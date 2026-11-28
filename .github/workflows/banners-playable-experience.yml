@@ -2,6 +2,7 @@ name: Banners of War Playable Experience Qualification
 on:
   pull_request:
     paths:
+      - 'apps/banners-of-war/index.html'
       - 'apps/banners-of-war/app.js'
       - 'apps/banners-of-war/styles.css'
       - 'apps/banners-of-war/research/custom-warfare/legacy-save-qualification.mjs'
@@ -107,13 +108,28 @@ jobs:
         with:
           node-version: 22
       - run: |
+          git config --global --add safe.directory "$(pwd -P)"
           mkdir -p "$BOW_LEGACY_ROOT"
           for sha in d9d938bc7d40480c9c2efe9d970780a23f881ff2 b9074d622becdd28ce3e3be4507648cf63aef318 148273b5425e941ce6a15285a53af0bc08219f8b; do
             git worktree add --detach "$BOW_LEGACY_ROOT/$sha" "$sha"
+            git config --global --add safe.directory "$(cd "$BOW_LEGACY_ROOT/$sha" && pwd -P)"
           done
           npm ci --legacy-peer-deps --no-audit --no-fund
           npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
           node apps/banners-of-war/research/custom-warfare/legacy-save-qualification.mjs
+      - name: Reproduce old brief layout on exact source
+        if: always()
+        run: |
+          git config --global --add safe.directory "$(pwd -P)"
+          git worktree add --detach "$BOW_LEGACY_ROOT/2d9968313b67755f2ccb292ca86b5d1218d17009" 2d9968313b67755f2ccb292ca86b5d1218d17009
+          git config --global --add safe.directory "$(cd "$BOW_LEGACY_ROOT/2d9968313b67755f2ccb292ca86b5d1218d17009" && pwd -P)"
+          node apps/banners-of-war/research/custom-warfare/brief-baseline.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-brief-layout-diagnostic
+          path: quality-artifacts/brief-baseline
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

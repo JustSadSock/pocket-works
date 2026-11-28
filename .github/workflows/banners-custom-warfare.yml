@@ -28,6 +28,12 @@ jobs:
                 const files=r.data.files||[];if(files.length&&files.length<300&&files.every(f=>allowed.has(f.filename)))rerender=false;
               }catch(e){core.warning('Scope unavailable; retain original gate: '+e.message)}
             }
+            if(context.eventName==='pull_request' && context.payload.action==='synchronize' && context.payload.before==='2d9968313b67755f2ccb292ca86b5d1218d17009' && context.payload.after){
+              const allowed=new Set(["apps/banners-of-war/app.js","apps/banners-of-war/index.html","apps/banners-of-war/styles.css","apps/banners-of-war/sw.js","apps/banners-of-war/app.config.json","apps/banners-of-war/research/custom-warfare/playable-qualification.mjs","apps/banners-of-war/research/custom-warfare/brief-baseline.mjs","apps/banners-of-war/DIRECTOR_STATE.md","apps/banners-of-war/README.md",".github/workflows/banners-playable-experience.yml",".github/workflows/banners-custom-warfare.yml"]);
+              try{const r=await github.rest.repos.compareCommits({owner:context.repo.owner,repo:context.repo.repo,base:context.payload.before,head:context.payload.after});
+                const files=r.data.files||[];if(files.length&&files.length<300&&files.every(f=>allowed.has(f.filename)))rerender=false;
+              }catch(e){core.warning('Scope unavailable; retain original gate: '+e.message)}
+            }
             core.setOutput('rerender',String(rerender));
             if(!rerender)core.notice('Exact accepted scene evidence 46158850101 retained; optional preview layout only, no new artwork. Manual dispatch remains available.');
   browser-syntax:

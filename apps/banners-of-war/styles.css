@@ -116,3 +116,26 @@ html[data-command-style=field] #setup,html[data-command-style=ledger] #setup{bac
  #desk[data-expanded="true"]{height:46%;max-height:46%;padding:5px;gap:3px}
  #desk[data-expanded="false"]{max-height:42%}
 }
+
+/* The last-round digest lives in the existing journal control, outside the
+   height-constrained command desk. No new navigation or palette. */
+.statusbar #log{flex:none;min-height:44px;min-width:44px}
+.statusbar #log.has-round-brief{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;text-align:left;padding:4px 8px}
+.statusbar #log-label{font-size:12px;font-weight:650;line-height:1.2}
+.statusbar #round-brief{display:block;max-height:none;overflow:visible;font-size:12px;font-weight:500;line-height:1.25;white-space:normal;color:inherit}
+.round-detail{margin-bottom:14px;border-bottom:1px solid #a5a98c}
+.round-detail .result-brief{grid-template-columns:repeat(2,minmax(0,1fr))}
+.round-table{overflow-x:auto}
+#round-events{padding-left:20px;font-size:13px;line-height:1.45}
+#round-events li{margin:4px 0}
+#desk .unitline b{font-weight:650}
+#desk .order-state b{line-height:1.3}
+@media (orientation:portrait) and (max-width:650px){
+ .statusbar #log.has-round-brief{max-width:145px;min-width:110px}
+ .statusbar:has(#log.has-round-brief){gap:5px}
+ .statusbar:has(#log.has-round-brief) .strength{flex-direction:column;gap:2px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #desk{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+ #desk #planning:not([hidden]){min-height:44px}
+}
