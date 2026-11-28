@@ -115,6 +115,11 @@ function zeroRuns(a,offset=0){
 function windows(a,offset){
  const out=[];for(let i=0;i<a.length;i+=9600){const e=rms(a.subarray(i,Math.min(i+9600,a.length)))/32767;out.push({at:offset+i/(2*SR),dbfs:20*Math.log10(Math.max(e,1e-12))});}return out;
 }
+// RMS is evaluated exactly once, not inside the per-sample callback.
+export function matchRms(a,target){
+ const level=rms(a);assert(Number.isFinite(level)&&level>0&&Number.isFinite(target)&&target>0&&target<=level);
+ return Int32Array.from(a,v=>Math.round(v*target/level));
+}
 function mix(stems){const a=new Int32Array(Object.values(stems)[0].length);for(const x of Object.values(stems))for(let i=0;i<a.length;i++)a[i]+=x[i];return a}
 function main(base,out){
  const started=performance.now(),ledger=read(path.join(base,'archive-sha256.json'));assert.equal(Object.keys(ledger).length,61);
@@ -156,7 +161,7 @@ function main(base,out){
  const files={};for(const [name,stems] of [['original',original],['corrected',corrected]])for(const [id,a] of Object.entries(stems))files[name+'-'+id]=timed('export '+name+'-'+id,()=>wav(out,name+'-'+id,a));
  files['original-master']=timed('export original master',()=>wav(out,'original-master',orig));files['corrected-master']=timed('export corrected master',()=>wav(out,'corrected-master',next));
  const target=Math.min(rms(orig),rms(next));
- for(const [name,a] of [['original',orig],['corrected',next]])files[name+'-matched']=wav(out,name+'-matched',Int32Array.from(a,v=>Math.round(v*target/rms(a))));
+ for(const [name,a] of [['original',orig],['corrected',next]])files[name+'-matched']=timed('export '+name+' RMS matched',()=>wav(out,name+'-matched',matchRms(a,target)));
  const [oldZeros,newZeros]=timed('PCM zero-run scan',()=>[zeroRuns(orig,from),zeroRuns(next,from)]);
  assert(oldZeros.some(([a,b])=>a<=17.26&&b>=17.99),'Original collective hole missing');
  assert(!newZeros.some(([a,b])=>a<18&&b>17.25&&b-a>=.1),'Collective hole persists');

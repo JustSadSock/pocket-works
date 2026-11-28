@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tools/audio-forge/winter-recovery.mjs'
+      - 'tools/audio-forge/winter-recovery.test.mjs'
+      - 'tools/audio-forge/winter-source-rights.py'
       - 'tools/audio-forge/winter-soundfont-control.py'
       - 'tools/audio-forge/recorded-performance.mjs'
       - 'tools/audio-forge/recorded-sustain.mjs'
@@ -38,6 +40,7 @@ jobs:
           run-id: 46173551756
           github-token: ${{ github.token }}
           path: .winter-original
+      - run: node --test tools/audio-forge/winter-recovery.test.mjs
       - name: Bounded recorded rendering with note-level trace
         shell: bash
         run: |
