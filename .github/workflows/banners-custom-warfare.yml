@@ -12,6 +12,15 @@ concurrency:
   group: banners-custom-warfare-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  browser-syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Parse research modules before browser work
+        run: find apps/banners-of-war/research -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
   core:
     runs-on: ubuntu-24.04
     steps:
@@ -39,6 +48,7 @@ jobs:
           path: quality-artifacts/custom-audit
           retention-days: 14
   browser:
+    needs: browser-syntax
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 90
@@ -155,6 +165,7 @@ jobs:
           path: quality-artifacts/validation-comparison
           retention-days: 14
   full-campaign-browser:
+    needs: browser-syntax
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 90
@@ -215,6 +226,7 @@ jobs:
           path: quality-artifacts/rhythm-audit
           retention-days: 14
   five-operation-campaign:
+    needs: browser-syntax
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 120
@@ -283,6 +295,7 @@ jobs:
           path: quality-artifacts/native-rhythm
           retention-days: 14
   living-scenes:
+    needs: browser-syntax
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 90
@@ -398,6 +411,7 @@ jobs:
           path: quality-artifacts/living-scenes/after-combat-close.png
           retention-days: 14
   command-experience:
+    needs: browser-syntax
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 90
