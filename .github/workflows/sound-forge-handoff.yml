@@ -1,0 +1,76 @@
+name: Sound Forge Handoff Closure
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-handoff/**'
+      - '.github/workflows/sound-forge-handoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan-and-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          pip install numpy==2.3.5 scipy==1.17.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-winter-river-46173551756
+          run-id: 46173551756
+          github-token: ${{ github.token }}
+          path: .handoff-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-winter-qualified-46189709966
+          run-id: 46189709966
+          github-token: ${{ github.token }}
+          path: .handoff-comparison
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46173551715
+          run-id: 46173551715
+          github-token: ${{ github.token }}
+          path: .handoff-acoustic
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-consumer-46189709966
+          run-id: 46189709966
+          github-token: ${{ github.token }}
+          path: .handoff-runtime
+      - name: Validate plan and build portable research package
+        run: |
+          python - <<'PY'
+          import pathlib,zipfile
+          for n in ('original','comparison','acoustic','runtime'):
+              p=pathlib.Path('.handoff-'+n)
+              with zipfile.ZipFile(str(p)+'.zip','w') as z:
+                  for f in sorted(p.rglob('*')):
+                      if f.is_file():z.write(f,f.relative_to(p))
+          PY
+          python tools/sound-forge-handoff/prepare.py .handoff-original.zip .handoff-comparison.zip .handoff-plan
+          python tools/sound-forge-handoff/package.py .handoff-acoustic.zip .handoff-comparison.zip .handoff-runtime.zip .handoff-plan .handoff-package
+          node .handoff-package/music/validate.mjs
+          node .handoff-package/music/replay-flute.mjs
+          cd .handoff-package/acoustic
+          python engine/production_authoring.py metal metal-package reference-tail.json "$RUNNER_TEMP/metal-replay"
+          python engine/production_authoring.py organic ujjayi-package ujjayi-custom.json "$RUNNER_TEMP/organic-replay"
+          cmp "$RUNNER_TEMP/metal-replay/hybrid-master.wav" reference-tail/hybrid-master.wav
+          cmp "$RUNNER_TEMP/organic-replay/gesture.wav" ujjayi-authored/gesture.wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-handoff-closure-${{ github.run_id }}
+          path: .handoff-package/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
