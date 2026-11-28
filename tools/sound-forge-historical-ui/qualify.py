@@ -17,7 +17,9 @@ for job in m['jobs']:
  name=job['name'];f=p/job['output'];assert f.read_bytes()==(q/job['output']).read_bytes()
  a=read(f);assert len(a)==round(job['recipe']['duration']*SR) and np.any(a) and np.max(abs(a))<.999
  report[name]=dict(sha256=sha(f),frames=len(a),rmsDbfs=db(rms(a)),peakDbfs=db(np.max(abs(a))))
-# Same padded comparison interval, attenuate stronger member only. Common ambience/gain.
+# Same padded comparison interval, match to the stronger member so the very quiet
+# generic Selection cannot mask both alternatives. Preserve raw WAV; cap only
+# the whole montage at a common gain. These are listening trims, not admission.
 # Keep base and historical absolute gains in separately archived WAVs.
 slot=round(.75*SR);bed=rain[:slot].copy();assert len(bed)==slot
 # Set ambience relative to median event energy, not an admission threshold.
@@ -26,7 +28,7 @@ bedGain=min(1,np.median([rms(a) for a in events])*.45/max(rms(bed),1e-12));bed*=
 for d in ['field-select','field-order','council-folio','council-seal']:
  a,b=[read(p/(n+'.wav')) for n in ['baseline-'+d,d]]
  def pad(x):return np.pad(x,((0,slot-len(x)),(0,0)))
- a,b=pad(a),pad(b);target=min(rms(a),rms(b));ga,gb=target/rms(a),target/rms(b)
+ a,b=pad(a),pad(b);target=max(rms(a),rms(b));ga,gb=target/rms(a),target/rms(b)
  # 4 consecutive repeats with actual event spacing; distinguishability remains human.
  comparison=[]
  for k,x,g in [('baseline',a,ga),('historical',b,gb)]:
