@@ -9,8 +9,9 @@ await mkdir(dir,{recursive:true});const raw=await readFile(resolve(source,'scene
 const native=archive.evidence.filter(e=>e.label.startsWith('crafted-battlefield'));
 for(const e of native){const png=await readFile(resolve(source,e.label+'.png'));assert.equal(createHash('sha256').update(png).digest('hex'),e.sha256);await copyFile(resolve(source,e.label+'.png'),resolve(dir,e.label+'.png'))}
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+let reviewPage=null;const errors=[],consoleMessages=[];
 try{
- const p=await browser.newPage({viewport:{width:1440,height:800},deviceScaleFactor:1});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(url+'?evidence=1');await p.waitForFunction(()=>!!window.dioramaReceipt?.().ready,{},{timeout:180000});
+ const p=reviewPage=await browser.newPage({viewport:{width:1440,height:800},deviceScaleFactor:1});p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')consoleMessages.push(m.text().slice(0,1800))});await p.goto(url+'?evidence=1');await p.waitForFunction(()=>!!window.dioramaReceipt?.().ready,{},{timeout:180000});
  for(const name of ['strategic','tactical','close','ford','preferred']){
   const button=p.locator('[data-view="'+name+'"]'); // native button remains available outside evidence mode
   await p.evaluate(()=>document.body.classList.remove('evidence'));await button.click();const initial=await p.evaluate(()=>window.dioramaReceipt());if(['strategic','tactical','close'].includes(name))await p.setViewportSize({width:Math.round(initial.camera.sourceWidth),height:Math.round(initial.camera.sourceHeight)});
@@ -31,4 +32,4 @@ try{
  async function pair(stage){const before=await saved(p);for(const style of ['field','ledger']){await p.locator('#review-style').selectOption(style);for(const finish of ['source','finished']){await p.evaluate(f=>document.documentElement.dataset.interfaceArt=f,finish);await p.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));await p.screenshot({path:resolve(dir,'interface-'+stage+'-'+style+'-'+finish+'.png')});assert.deepEqual(await saved(p),before)}}}
  await pair('muster');await p.locator('#start').click();await p.locator('#confirm').click();await p.waitForFunction(()=>window.integratedQA.receipt()?.phase==='plan');await p.locator('#regiment-panel').click();await p.locator('[data-role-pick="foot"]').click();await p.locator('#command-roster-apply').click();await pair('planning');await p.locator('#orders [data-kind="brace"]').click();await p.locator('#confirm').click();await p.locator('#confirm').click();await p.locator('#playback').waitFor({state:'visible',timeout:120000});if(await p.locator('#pause').innerText()==='Пауза')await p.locator('#pause').click();await pair('replay');await p.locator('#skip').click();await p.locator('#round-brief').waitFor({state:'visible'});await pair('brief');
  }finally{await c.close()}});
-}finally{await browser.close()}
+}catch(e){await writeFile(resolve(dir,'failure.json'),JSON.stringify({error:e.stack,errors,consoleMessages,receipt:await reviewPage?.evaluate(()=>window.dioramaReceipt?.()||null).catch(()=>null)},null,2));if(reviewPage)await reviewPage.screenshot({path:resolve(dir,'failure.png')}).catch(()=>{});throw e}finally{await browser.close()}
