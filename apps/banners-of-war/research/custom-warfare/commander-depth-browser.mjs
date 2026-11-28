@@ -22,11 +22,22 @@ try{for(const [engine,layout] of [[chromium,'desktop'],[webkit,'portrait']])awai
  let target={x:a.x+60,y:a.y},q=await p.evaluate(async target=>{await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));let el=document.getElementById('map'),cam=el.paintedCamera,rect=el.getBoundingClientRect(),x=Math.round(rect.left+cam.o.x+(cam.portrait?cam.H-target.y:target.x)*cam.k),y=Math.round(rect.top+cam.o.y+(cam.portrait?target.x:target.y)*cam.k);return {x,y,clear:document.elementFromPoint(x,y)===el}},target);
  assert(q.clear);if(layout==='desktop')await p.mouse.click(q.x,q.y);else await p.touchscreen.tap(q.x,q.y);
  const independentPlan=(await saved(p)).orders;assert.equal(Object.keys(independentPlan).length,2);assert(units.every(u=>!independentPlan[u.id].group));
+ // A real independent predecessor must not accept a subsequent group barrier.
+ await tap('#program');await p.locator('#condition').selectOption('time');await p.locator('#threshold').fill('15');await tap('#addStage');await tap('#orders [data-kind="move"]');
+ let lateTarget={x:a.x+120,y:a.y},lateQ=await p.evaluate(async target=>{await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));let el=document.getElementById('map'),cam=el.paintedCamera,rect=el.getBoundingClientRect(),x=Math.round(rect.left+cam.o.x+(cam.portrait?cam.H-target.y:target.x)*cam.k),y=Math.round(rect.top+cam.o.y+(cam.portrait?target.x:target.y)*cam.k);return {x,y,clear:document.elementFromPoint(x,y)===el}},lateTarget);
+ assert(lateQ.clear,'Native later stage route unobstructed');if(layout==='desktop')await p.mouse.click(lateQ.x,lateQ.y);else await p.touchscreen.tap(lateQ.x,lateQ.y);
+ const incompatible=(await saved(p)).orders;
+ assert(units.every(u=>incompatible[u.id].stages.length===1&&incompatible[u.id].stages[0].when==='time'&&!incompatible[u.id].stages[0].group));
+ await tap('#program');await p.locator('#condition').selectOption('groupReady');await tap('#addStage');
+ assert(await p.locator('#group-arrival-notice').isVisible(),'An incompatible plan must stay in its explanation dialog');
+ assert((await p.locator('#group-arrival-notice').innerText()).includes('не поддерживается'));
+ assert.deepEqual((await saved(p)).orders,incompatible,'Rejection must not mutate existing orders');
+ await p.screenshot({path:out+'/'+layout+'-late-group-rejected.png'});await tap('#close');await tap('#undo');assert.deepEqual((await saved(p)).orders,independentPlan);
  await tap('#program');await p.locator('#condition').selectOption('groupReady');assert((await p.locator('#group-arrival-notice').innerText()).includes('синхронизирует исходный маршрут'));await p.screenshot({path:out+'/'+layout+'-group-ready-explanation.png'});await tap('#addStage');await tap('#orders [data-kind="brace"]');
  const grouped=(await saved(p)).orders;let g=grouped[a.id].group;assert(g);assert(units.every(u=>grouped[u.id].group===g&&grouped[u.id].stages[0].when==='groupReady'&&grouped[u.id].stages[0].group===g));for(const u of units)assert.deepEqual(grouped[u.id].path,independentPlan[u.id].path);
  await tap('#undo');assert.deepEqual((await saved(p)).orders,independentPlan);await tap('#redo');assert.deepEqual((await saved(p)).orders,grouped);await p.reload();await p.waitForFunction(()=>window.integratedQA?.ready);await tap('#resume');await p.waitForFunction(()=>window.integratedQA.receipt()?.phase==='plan');assert.deepEqual((await saved(p)).orders,grouped);
  await round();let first=(await saved(p)).state;assert(units.every(u=>first.units.find(v=>v.id===u.id).program.length===1));await round();let end=(await saved(p)).state;assert(units.every(u=>{let v=end.units.find(v=>v.id===u.id);return v.order.kind==='brace'&&v.program.length===0}));
- records.push({layout,case:'groupReady',independentPlan,grouped,first:units.map(u=>{let v=first.units.find(v=>v.id===u.id);return {id:v.id,x:v.x,y:v.y,kind:v.order.kind,group:v.order.group}}),finalTime:end.time,final:units.map(u=>{let v=end.units.find(v=>v.id===u.id);return {id:v.id,kind:v.order.kind,stage:v.stageIndex}})});
+ records.push({layout,case:'groupReady',incompatibleLaterRejected:true,independentPlan,grouped,first:units.map(u=>{let v=first.units.find(v=>v.id===u.id);return {id:v.id,x:v.x,y:v.y,kind:v.order.kind,group:v.order.group}}),finalTime:end.time,final:units.map(u=>{let v=end.units.find(v=>v.id===u.id);return {id:v.id,kind:v.order.kind,stage:v.stageIndex}})});
 
  }catch(e){await p.screenshot({path:out+'/'+layout+'-failure.png'}).catch(()=>{});records.push({layout,error:e.stack,errors,receipt:await receipt(p).catch(()=>null)});throw e}finally{await c.close()}
  });}finally{await writeFile(out+'/commander-depth.json',JSON.stringify(records,null,2))}

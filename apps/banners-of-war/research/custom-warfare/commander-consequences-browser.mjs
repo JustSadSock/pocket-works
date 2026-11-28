@@ -8,6 +8,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {withPreview,saved,receipt,command,clearSelection} from './browser-helpers.mjs';
 import {configurations} from './configurations.mjs';
+import {E} from '../../engine.js';
 const which=process.env.BOW_CONSEQUENCES_CASE,source=resolve(process.env.BOW_CONSEQUENCES_SOURCE),out=resolve(process.env.BOW_INTEGRATED_OUTPUT),assets=process.env.BOW_ART_OUTPUT;
 await mkdir(out,{recursive:true});const bytes=await readFile(source),original=JSON.parse(bytes),campaign=which==='campaign',baseline=campaign?original.stages[1]:original,engine=which==='defence'?webkit:chromium,records=[];
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -50,13 +51,26 @@ async function alternativeRound(p,i,pre){
  const orders=(await saved(p)).orders,planMs=Date.now()-t;
  return {order:{executed:ordinary.executed,orders,attention,skippedRedundant:repeat,maneuver},planMs,...await executeRound(p,i)};
 }
+// Summarize actual saved state/cumulative counters, never infer inactivity
+// from end contact alone. Keep the old kind/target/path repeat definition
+// as a separate comparison; group/stages are additional semantic dimensions.
 function metrics(initial,rounds){
- let firstLoss=null,firstEndContact=null,firstContactEvent=null,quiet=0,changes=0,repeats=0,old={},prev=initial,insideEvidence=[];
- for(let q of rounds){let s=q.state,loss=s.units.some(u=>u.n<(prev.units.find(v=>v.id===u.id)?.n??u.n)-.01),contact=s.units.some(u=>u.contact>0),events=s.events.filter(e=>e.time>prev.time&&e.time<=s.time),engagement=events.find(e=>e.text==='Вступил в рукопашную');if(firstLoss===null&&loss)firstLoss=prev.round;if(firstEndContact===null&&contact)firstEndContact=prev.round;if(firstContactEvent===null&&engagement)firstContactEvent=engagement.time;if(!loss&&!contact)quiet++;
+ let firstLoss=null,firstEndContact=null,firstContactRound=null,firstContactEvent=null,quiet=0,changes=0,repeats=0,semanticChanges=0,semanticRepeats=0,old={},oldSemantic={},prev=initial,insideEvidence=[],noNewOrders=0,noNewSemantic=0,noMeleeOrAmmo=0;
+ const F=E.forState(initial),readiness=s=>[0,1].map(side=>F.power(s,side)/Math.max(1,F.total(s,side)));
+ for(let q of rounds){let s=q.state,loss=s.units.some(u=>u.n<(prev.units.find(v=>v.id===u.id)?.n??u.n)-.01),contact=s.units.some(u=>u.contact>0),events=s.events.filter(e=>e.time>=prev.time&&e.time<=s.time),engagement=events.filter(e=>e.text==='Вступил в рукопашную').sort((a,b)=>a.time-b.time)[0];if(firstLoss===null&&loss)firstLoss=prev.round;if(firstEndContact===null&&contact)firstEndContact=prev.round;
  const cumulativeContact=s.units.reduce((n,u)=>n+Math.max(0,(u.combatSeconds||0)-(prev.units.find(v=>v.id===u.id)?.combatSeconds||0)),0),rangedAmmoUsed=s.units.reduce((n,u)=>n+Math.max(0,(prev.units.find(v=>v.id===u.id)?.ammo||0)-(u.ammo||0)),0);
- insideEvidence.push({round:prev.round,cumulativeContactSeconds:cumulativeContact,rangedAmmoUsed,observedContactEvents:events.filter(e=>e.text==='Вступил в рукопашную').length,lossAtEnd:loss,contactAtEnd:contact});
- for(const [id,o] of Object.entries(q.order.orders)){let key=JSON.stringify([o.kind,o.target,o.path]);if(old[id]===key)repeats++;else changes++;old[id]=key}prev=s;
- }return {rounds:rounds.length,firstLoss,firstEndContact,firstContactEvent,endpointQuietRounds:quiet,changedOrFirst:changes,repeats,automatedPlanMs:rounds.reduce((n,r)=>n+r.planMs,0),skippedRedundant:rounds.reduce((n,r)=>n+(r.order.skippedRedundant?.length||0),0),insideEvidence,result:prev.result,reason:prev.resultReason,ownLoss:prev.units.filter(u=>u.side===0).reduce((n,u)=>n+u.initial-u.n,0),enemyLoss:prev.units.filter(u=>u.side===1).reduce((n,u)=>n+u.initial-u.n,0)};
+ if(firstContactRound===null&&cumulativeContact>0)firstContactRound=prev.round;
+ if(firstContactEvent===null&&engagement)firstContactEvent=engagement.time;
+ if(!loss&&!contact)quiet++;if(!cumulativeContact&&!rangedAmmoUsed)noMeleeOrAmmo++;
+ let semanticNew=0;
+ for(const [id,o] of Object.entries(q.order.orders)){let key=JSON.stringify([o.kind,o.target,o.path]);if(old[id]===key)repeats++;else changes++;old[id]=key;
+  let semantic=JSON.stringify([o.kind,o.target,o.path,o.group??null,o.form??null,o.cols??null,o.nav??false,o.stages||[]]);if(oldSemantic[id]===semantic)semanticRepeats++;else{semanticChanges++;semanticNew++}oldSemantic[id]=semantic;
+ }
+ if(!Object.keys(q.order.orders).length)noNewOrders++;
+ if(!semanticNew)noNewSemantic++;
+ insideEvidence.push({round:prev.round,interval:[prev.time,s.time],cumulativeContactSeconds:cumulativeContact,rangedAmmoUsed,lossAtEnd:loss,contactAtEnd:contact,territory:F.control(s),readiness:readiness(s),losses:[0,1].map(side=>s.units.filter(u=>u.side===side).reduce((n,u)=>n+u.initial-u.n,0)),newOrders:Object.keys(q.order.orders).length,semanticNew});
+ prev=s;
+ }return {rounds:rounds.length,firstLoss,firstLossInterval:insideEvidence.find(r=>r.round===firstLoss)?.interval??null,firstContactRound,firstEndContact,firstContactEvent,firstContactInterval:insideEvidence.find(r=>r.round===firstContactRound)?.interval??null,endpointQuietRounds:quiet,noMeleeOrAmmoRounds:noMeleeOrAmmo,roundsWithoutNewOrders:noNewOrders,roundsWithoutNewSemanticPayload:noNewSemantic,changedOrFirst:changes,repeats,semanticChanges,semanticRepeats,totalRegimentContactSeconds:insideEvidence.reduce((n,r)=>n+r.cumulativeContactSeconds,0),ammoUsed:insideEvidence.reduce((n,r)=>n+r.rangedAmmoUsed,0),territory:F.control(prev),readiness:readiness(prev),automatedPlanMs:rounds.reduce((n,r)=>n+r.planMs,0),skippedRedundant:rounds.reduce((n,r)=>n+(r.order.skippedRedundant?.length||0),0),insideEvidence,result:prev.result,reason:prev.resultReason,ownLoss:prev.units.filter(u=>u.side===0).reduce((n,u)=>n+u.initial-u.n,0),enemyLoss:prev.units.filter(u=>u.side===1).reduce((n,u)=>n+u.initial-u.n,0),interpretation:'No new orders/no new semantic payload describe this specific policy, not absence of meaningful human choices. First loss/contact intervals are round-bracketed; journal contact time is rounded. Sum of contact seconds is regiment-seconds, not wall-clock seconds.'};
 }
 await withPreview(assets,engine,async({browser,url})=>{
  let c=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1}),p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));let initial,storage;

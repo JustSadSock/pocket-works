@@ -46,9 +46,25 @@ try{
    await order('brace');await p.locator('#undo').click();const repacked=await saved(p);
    assert.deepEqual(repacked.state,before.state);assert.deepEqual(repacked.orders,before.orders);assert.deepEqual(repacked.historyGraph,before.historyGraph);
    assert.equal(repacked.state.custom.config.campaignRules,before.state.custom.config.campaignRules);
+   // The source is a real native format-5 save from the pinned old worktree.
+   // Inspect current rendered campaign continuity without changing the save.
+   let explanation=null;
+   if(fixture.length){
+    const frozen=await p.evaluate(k=>localStorage.getItem(k),key);
+    await p.locator('#menu').click();await p.locator('#army-continuity summary').click();
+    const pane=p.locator('#army-continuity'),text=await pane.innerText();
+    assert(text.includes('Резерв перед начислением текущей награды'));
+    assert(text.includes('не число выживших первоначальных бойцов'));
+    assert(text.includes('160'));
+    assert.equal(await pane.locator('[data-campaign-regiment]').count(),before.state.units.filter(u=>u.side===0&&u.type!=='guard').length);
+    assert((await p.locator('#dialogbody').innerText()).includes('боеспособности своей армии'));
+    explanation={rules:fixture.v2?'mission-v2':'legacy',length:fixture.length,text};
+    await p.screenshot({path:resolve(out,fixture.name+'-continuity.png')});await p.locator('#close').click();
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),frozen,'Opening continuity must not rewrite legacy authority');
+   }
    await writeFile(resolve(out,fixture.name+'-restored.json'),JSON.stringify(repacked));
    await p.screenshot({path:resolve(out,fixture.name+'-restored.png')});assert.equal(errors.length,0);
-   results.push({fixture,format:before.format,sha256:digest(raw),round:before.state.round,resource:before.state.custom.campaign?.resource,signature:restored.signature,identicalState:true,identicalOrders:true,identicalHistory:true,unchangedRules:true});
+   results.push({fixture,format:before.format,sha256:digest(raw),round:before.state.round,resource:before.state.custom.campaign?.resource,signature:restored.signature,identicalState:true,identicalOrders:true,identicalHistory:true,unchangedRules:true,explanation});
   }catch(e){results.push({fixture,error:e.stack,errors,receipt:await receipt(p).catch(()=>null)});throw e}finally{await context.close();if(host?.server.listening)await close(host.server)}
  }
 }finally{await writeFile(resolve(out,'qualification.json'),JSON.stringify(results,null,2));await browser.close()}
