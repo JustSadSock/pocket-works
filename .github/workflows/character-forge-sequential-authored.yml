@@ -1,0 +1,271 @@
+name: Character Forge Sequential Sewing and Authored Motion
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/sequential*.py'
+      - 'tools/character-forge/authored-mesh/seam_diagnosis.py'
+      - 'tools/character-forge/authored-mesh/pouch_join.py'
+      - 'tools/character-forge/authored-mesh/head_art.py'
+      - 'tools/character-forge/authored-mesh/contact_motion.py'
+      - 'tools/character-forge/authored-mesh/authored*.py'
+      - 'tools/character-forge/authored-mesh/authored-browser-runtime.mjs'
+      - 'tools/character-forge/authored-mesh/export-artisan-p10.mjs'
+      - '.github/workflows/character-forge-sequential-authored.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sequential-sewing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      BLENDER_VERSION: '5.2.1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p09-costume-motion
+          path: quality-artifacts/p10/control
+          run-id: '46183046575'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p10/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install optional authored tools
+        run: python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p09-external-sewing
+          path: quality-artifacts/p10/prior-sewing
+          run-id: '46183046575'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Diagnose old spring intersections and construct isometric staged assembly
+        run: |
+          root=quality-artifacts/p10
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          mkdir -p "$root/sewing"
+          cp "$root/prior-sewing/sew-draft.json" "$root/prior-sewing/sew-draft.svg" "$root/sewing/"
+          python "$script/seam_diagnosis.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing" "$root/prior-sewing"
+          python "$script/sequential_plan.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing" "$root/prior-sewing"
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Attempt A — separate torso and sleeve sewing, final assembly
+        run: |
+          "$BLENDER" --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tools/character-forge/authored-mesh/sequential-sew.py -- quality-artifacts/p10/sewing quality-artifacts/p10/source/morph/makehuman-base.json
+      - name: Actual raw geometry audit, images and conditional Forge import
+        if: ${{ always() && !cancelled() }}
+        run: |
+          root=quality-artifacts/p10
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          test -f "$root/sewing/sew-report.json"
+          python "$script/sequential-raw-audit.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing"
+          python "$script/sew-evidence.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing"
+          python "$script/sew-import.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing"
+          if test -f "$root/sewing/sewn-document.json"; then
+            node "$script/export-study.mjs" "$root/control/composed-model.json" "$root/sewing/sewn-document.json" "$root/sewing/sewn-native.glb"
+            outer=$(node -e 'console.log(require("./quality-artifacts/p10/sewing/sewn-document.json").parts[0].outerVertexCount)')
+            python "$script/audit-export.py" "$root/sewing/sewn-native.glb" "$source" "authored artisan tunic" "$outer" "$root/sewing/sewn-binary-audit67.json"
+          fi
+      - name: Strict staged sewing gate
+        run: |
+          node -e 'const fs=require("fs"),root="./quality-artifacts/p10/sewing/",s=require(root+"sew-report.json"),raw=require(root+"sequential-raw-audit.json");if(!s.drapeGate||raw.rawBody!==0||!fs.existsSync(root+"sewn-binary-audit67.json")||!require(root+"sewn-binary-audit67.json").isolatedGate)throw Error("Sequential sewing remains unqualified")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10-sequential-sewing
+          path: quality-artifacts/p10/sewing
+          retention-days: 30
+  authored-character:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p09-costume-motion
+          path: quality-artifacts/p10/control
+          run-id: '46183046575'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p10/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install optional authored tools
+        run: python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-candidate-artisan-base
+          path: quality-artifacts/p10/source-qualification
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reproducible original hair, beard and physical pouch terminal
+        run: |
+          root=quality-artifacts/p10
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for d in result repeat; do
+            python "$script/pouch_join.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/control/notch-document.json"
+            python "$script/head_art.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/$d/join-document.json"
+          done
+          cmp "$root/result/art-document.json" "$root/repeat/art-document.json"
+          node --test "$script/import.test.mjs"
+      - name: Native Forge export and unchanged rigid surface baker
+        run: |
+          root=quality-artifacts/p10
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for d in result repeat; do
+            node "$script/export-artisan-p10.mjs" "$root/control/composed-model.json" "$root/$d/art-document.json" "$root/$d"
+            python "$script/bake_rigid_study.py" "$root/$d/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/$d/art-document.json" "$script/rigid-groups.json"
+          done
+          cmp "$root/result/composed.glb" "$root/repeat/composed.glb"
+          cmp "$root/result/rigid-surface-study.glb" "$root/repeat/rigid-surface-study.glb"
+      - name: Contact-oriented IK using original archived contact labels
+        run: |
+          root=quality-artifacts/p10
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for d in result repeat; do
+            python "$script/contact_motion.py" "$root/$d/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/$d/rigid-surface-study.glb" "$root/source" "$root/$d/composed-model.json" "$root/source-qualification/p0-native-qa.json"
+          done
+          cmp "$root/result/authored-motion.glb" "$root/repeat/authored-motion.glb"
+          test "$(stat -c%s "$root/result/authored-motion.glb")" -le 16000000
+      - name: Independent actual final GLB audit of original and adapted clips
+        run: |
+          root=quality-artifacts/p10
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/authored_audit.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/authored-motion.glb" "$root/result/art-document.json"
+          python "$script/authored-runtime-samples.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/authored-motion.glb"
+      - name: Original final binary images and motion comparisons
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/p10
+          python tools/character-forge/authored-mesh/authored-evidence.py "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/result/authored-motion.glb" "$root/control/notch-document.json" "$root/result/art-document.json"
+      - name: Strict full resource and authored motion receipt
+        run: |
+          node -e 'const root="./quality-artifacts/p10/result/",r=require(root+"authored-full-audit.json"),m=require(root+"authored-motion-report.json");if(r.summary.original.states!==70||r.summary.adapted.states!==69||!r.summary.original.fullGate||!r.summary.adapted.fullGate||!m.summary["artisan-walk-contact-ik-v2"].contactGate||!m.summary["artisan-idle-contact-ik-v2"].contactGate||!m.qualified)throw Error("Full character remains unqualified")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10-authored-character
+          path: quality-artifacts/p10/result
+          retention-days: 30
+  browser:
+    needs: authored-character
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    env:
+      CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p10/runtime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-authored-character
+          path: quality-artifacts/p10/runtime
+      - name: Actual four-clip final GLB in both browsers
+        run: |
+          cp "$CHARACTER_EVIDENCE/authored-motion.glb" "$CHARACTER_EVIDENCE/rigid-surface-study.glb"
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0
+          node tools/character-forge/authored-mesh/authored-browser-runtime.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10-authored-browser
+          path: |
+            quality-artifacts/p10/runtime/p10-authored-browser.json
+            quality-artifacts/p10/runtime/p10-authored-gpu-*.png
+          retention-days: 30
+  blender:
+    needs: authored-character
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLENDER_VERSION: '5.2.1'
+      CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p10/runtime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-authored-character
+          path: quality-artifacts/p10/runtime
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Actual four-clip final GLB, frozen independent rigid importer audit
+        run: |
+          cp "$CHARACTER_EVIDENCE/authored-motion.glb" "$CHARACTER_EVIDENCE/rigid-surface-study.glb"
+          "$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/authored-mesh/rigid-blender-runtime.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10-authored-blender
+          path: quality-artifacts/p10/runtime/p07-blender-runtime.json
+          retention-days: 30

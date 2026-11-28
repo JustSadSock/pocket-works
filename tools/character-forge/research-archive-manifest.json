@@ -911,6 +911,22 @@
           "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46173240019/artifacts/15274826480"
         }
       ]
+    },
+    {
+      "head": "480ed9e956f1b0f98f0738ab9e6fe8046b7b8c98",
+      "run": 46183046575,
+      "artifacts": [
+        {
+          "id": 15278975936,
+          "name": "artisan-p09-costume-motion",
+          "sha256": "03b6c759de5955c2e068ca443f11db138023bb06c82cfdb77cd25ea12125d60b"
+        },
+        {
+          "id": 15278641069,
+          "name": "artisan-p09-external-sewing",
+          "sha256": "6425944819ab187ae37d05cd0bb6dee664e7ef97962705ef2fec3baa68551246"
+        }
+      ]
     }
   ],
   "source": {
@@ -947,7 +963,8 @@
     "p0_6": "P0.5 native baseline preserved. Motion-reference short sleeve exact source topology rejected. Projected beard and standard rigid root node recovery study only; all five distance/size connections pass locally, full costume rejected. No production admission.",
     "p0_7": "Independent section-drafted hose/turnshoes and compact purse; local final GLB 70 states rest 0/0/56, maxima 96/2251/297; still rejected, no production admission.",
     "p0_8": "Rigid final runtime contract frozen, both browsers and Blender pass. External geometric pattern draft and sole lift rejected; new apron full composition study not accepted. Preserve originals.",
-    "p0_9": "P0.8 native baseline archived; true Blender offline sewing experiment, physical apron buckle relief and separate root-lift motion rejection. No acceptance."
+    "p0_9": "P0.8 native baseline archived; true Blender offline sewing experiment, physical apron buckle relief and separate root-lift motion rejection. No acceptance.",
+    "p0_10": "Sequential sewing attempt A, authored contact IK v2, new hair/beard and physical pouch terminal; local numerical contact and rest pass, full moving costume rejected; native/runtime CI pending. Attempt B reserved."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
