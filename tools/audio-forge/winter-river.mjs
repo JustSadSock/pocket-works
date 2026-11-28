@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import {renderEnsembleRoom} from './ensemble-room.mjs';
 const [base,out,scoreFile='tools/audio-forge/scores/beyond-the-winter-river.json']=process.argv.slice(2),sr=48000,t0=performance.now(),sha=b=>createHash('sha256').update(b).digest('hex');
 const source=readFileSync(path.join(base,'metrics.json')),manifest=JSON.parse(source);
 assert.equal(manifest.zones.length,39);
-mkdirSync(out,{recursive:true});mkdirSync(path.join(out,'dependencies','objects'),{recursive:true});
+mkdirSync(out,{recursive:true});
 
 const scoreBytes=readFileSync(scoreFile),score=JSON.parse(scoreBytes);
 assert.equal(score.version,1);assert.equal(score.bars,32);assert.equal(score.meter[0],3);
@@ -104,4 +104,16 @@ writeFileSync(path.join(out,'performance.json'),JSON.stringify({scoreSha256:sha(
  outputGain,renderMs,wallMs:globalThis.performance.now()-t0,nodeMaxRssKiB:process.resourceUsage().maxRSS,deterministic:true,room:{layout:hall.layout,nominalRt60:hall.nominalRt60,wetRms:hall.wetRms},
  rights:'Recorded VSCO bank source declarations CC0; original score; research-only; no blanket production clearance or TimGM use.',
  scope:'Original complete composition; existing sampled sustains and modeled room, not genuine recorded transitions or measured IR. Human assessment pending.'},null,2)+'\n');
-copyFileSync('tools/audio-forge/winter-river.mjs',path.join(out,'winter-river.mjs'));
+const engineDir=path.dirname(new URL(import.meta.url).pathname);
+const engineFiles=['winter-river.mjs','recorded-sustain.mjs','recorded-ensemble.mjs','ensemble-room.mjs','recorded-performance.mjs','recorded-expression.mjs','recorded-phrasing.mjs','recorded-release.mjs'];
+mkdirSync(path.join(out,'engine'),{recursive:true});
+for(const name of engineFiles)copyFileSync(path.join(engineDir,name),path.join(out,'engine',name));
+function audit(prefix,ids){
+ const master=readFileSync(path.join(out,prefix+'-master.wav')),stems=ids.map(id=>readFileSync(path.join(out,prefix+'-'+id+'.wav')));
+ assert(stems.every(b=>b.length===master.length));
+ for(let i=44;i<master.length;i+=2){let sum=0;for(const b of stems)sum+=b.readInt16LE(i);assert.equal(sum,master.readInt16LE(i));}
+}
+audit('dry',Object.keys(rendered.trackStems));audit('hall',['direct','wet']);
+const archive={};function walk(dir){for(const e of readdirSync(dir,{withFileTypes:true})){const f=path.join(dir,e.name);if(e.isDirectory())walk(f);else archive[path.relative(out,f)]=sha(readFileSync(f));}}
+walk(out);writeFileSync(path.join(out,'archive-sha256.json'),JSON.stringify(archive,null,2)+'\n');
+

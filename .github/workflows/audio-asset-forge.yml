@@ -478,6 +478,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Render frozen original composition Beyond the Winter River
+        id: winter_river
+        if: ${{ !cancelled() && steps.recorded_dynamics.outcome == 'success' }}
+        run: node tools/audio-forge/winter-river.mjs .audio-recorded-dynamics .audio-winter-river
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.winter_river.outcome == 'success' }}
+        with:
+          name: sound-forge-winter-river-${{ github.run_id }}
+          path: .audio-winter-river/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Import and render unified recorded performance
         id: recorded_performance
         if: ${{ !cancelled() && steps.recorded_legato.outcome == 'success' }}

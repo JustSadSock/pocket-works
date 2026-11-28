@@ -6,6 +6,8 @@ on:
       - 'tools/audio-forge/acoustic_resynthesis.py'
       - 'tools/audio-forge/acoustic_craft.py'
       - 'tools/audio-forge/sound_craft.py'
+      - 'tools/audio-forge/production_authoring.py'
+      - 'tools/audio-forge/browser-production-context.mjs'
       - 'tools/audio-forge/browser-sound-craft.mjs'
       - 'tools/audio-forge/perceptual_production.py'
       - 'tools/audio-forge/perceptual_verify.py'
@@ -119,6 +121,14 @@ jobs:
       - name: Independent sound craft and portable organic authoring
         run: |
           python tools/audio-forge/sound_craft.py study .sound-craft-previous .acoustic/sound-craft
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46170571626
+          run-id: 46170571626
+          github-token: ${{ github.token }}
+          path: .production-prior
+      - name: Qualify portable material and organic authoring against immutable native archive
+        run: python tools/audio-forge/production_authoring.py qualify .production-prior .acoustic/production-authoring
       - name: Independent artifact checks
         run: |
           python - <<'PY'
@@ -202,10 +212,18 @@ jobs:
           github-token: ${{ github.token }}
           path: .context-recovery
       - run: node tools/audio-forge/browser-sound-craft.mjs .context-acoustic .context-recovery .sound-craft-context
+      - run: node tools/audio-forge/browser-production-context.mjs .context-acoustic .context-recovery .production-context
       - uses: actions/upload-artifact@v4
         with:
           name: sound-forge-context-capture-${{ github.run_id }}
           path: .sound-craft-context/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-production-context-${{ github.run_id }}
+          path: .production-context/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
