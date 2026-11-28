@@ -5,6 +5,8 @@ on:
       - 'tools/audio-forge/acoustic-corpus/**'
       - 'tools/audio-forge/acoustic_resynthesis.py'
       - 'tools/audio-forge/acoustic_craft.py'
+      - 'tools/audio-forge/perceptual_production.py'
+      - 'tools/audio-forge/perceptual-production.mjs'
       - 'tools/audio-forge/acoustic_ablation.py'
       - 'tools/audio-forge/acoustic-transfer.mjs'
       - 'tools/audio-forge/acoustic_documentary.py'
@@ -65,6 +67,12 @@ jobs:
           run-id: 46142279831
           github-token: ${{ github.token }}
           path: .acoustic-authoring-previous
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46156234615
+          run-id: 46156234615
+          github-token: ${{ github.token }}
+          path: .acoustic-craft-previous
       - name: Preserve exact rejected baseline and analyze separate reference events
         run: |
           python - <<'PY'
@@ -93,6 +101,11 @@ jobs:
           node tools/audio-forge/acoustic-transfer.mjs .acoustic/authoring
           cp tools/audio-forge/acoustic-transfer.mjs .acoustic/craft/
           cp tools/audio-forge/acoustic_craft.py tools/audio-forge/acoustic_ablation.py .acoustic/craft/
+      - name: Perceptual production on preserved native sources
+        run: |
+          python tools/audio-forge/perceptual_production.py .acoustic-craft-previous .acoustic/perceptual
+          node tools/audio-forge/perceptual-production.mjs .acoustic/perceptual
+          cp tools/audio-forge/perceptual_production.py tools/audio-forge/perceptual-production.mjs .acoustic/perceptual/
       - name: Independent artifact checks
         run: |
           python - <<'PY'
