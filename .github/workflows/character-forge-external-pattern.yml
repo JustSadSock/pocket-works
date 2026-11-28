@@ -1,0 +1,113 @@
+name: Character Forge External Pattern Tailoring Study
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/pattern_tailoring.py'
+      - 'tools/character-forge/authored-mesh/artisan_finish.py'
+      - 'tools/character-forge/authored-mesh/sole_fit.py'
+      - 'tools/character-forge/authored-mesh/blender-pattern-author.py'
+      - 'tools/character-forge/authored-mesh/export-finish.mjs'
+      - 'tools/character-forge/authored-mesh/finish-evidence.py'
+      - '.github/workflows/character-forge-external-pattern.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  artisan-pattern:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BLENDER_VERSION: '5.2.1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p07-lower-study
+          path: quality-artifacts/p08/control
+          run-id: '46158292317'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p08/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Independent cut sheets, assembled seam mesh, apron and sole controls
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+          root=quality-artifacts/p08
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for d in result repeat; do
+            python "$script/pattern_tailoring.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d"
+            python "$script/artisan_finish.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/control/composed-document.json"
+          done
+          cmp "$root/result/pattern-document.json" "$root/repeat/pattern-document.json"
+          cmp "$root/result/pattern.json" "$root/repeat/pattern.json"
+          cmp "$root/result/finished-document.json" "$root/repeat/finished-document.json"
+          python "$script/sole_fit.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/finished-document.json" "$root/control/composed-model.json"
+          node --test "$script/import.test.mjs"
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: External Blender edit scene and indexed geometry roundtrip
+        run: '"$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/authored-mesh/blender-pattern-author.py -- quality-artifacts/p08/result'
+      - name: Native Forge external pattern import and complete apron study export
+        run: |
+          root=quality-artifacts/p08
+          script=tools/character-forge/authored-mesh
+          node "$script/export-study.mjs" "$root/control/composed-model.json" "$root/result/blender-pattern-document.json" "$root/result/pattern-native.glb"
+          node "$script/export-finish.mjs" "$root/control/composed-model.json" "$root/result/finished-document.json" "$root/result"
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/finished-document.json" "$script/rigid-groups.json"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/repeat" "$root/result/finished-document.json" "$script/rigid-groups.json"
+          cmp "$root/result/rigid-surface-study.glb" "$root/repeat/rigid-surface-study.glb"
+          test "$(stat -c%s "$root/result/rigid-surface-study.glb")" -le 16000000
+      - name: Independent binary audit of full resource and external pattern
+        run: |
+          root=quality-artifacts/p08
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          outer=$(node -e 'console.log(require("./quality-artifacts/p08/result/pattern-document.json").parts[0].outerVertexCount)')
+          python "$script/audit-export.py" "$root/result/pattern-native.glb" "$source" "authored artisan tunic" "$outer" "$root/result/pattern-binary-audit67.json"
+          python "$script/audit_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/finished-document.json" "$root/result/rigid-surface-study.glb"
+          python "$script/binary-composition-audit.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/finished-document.json"
+          python "$script/runtime-samples.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/rigid-surface-study.glb"
+      - name: Original final binary comparison and three-cycle video
+        run: |
+          root=quality-artifacts/p08
+          python tools/character-forge/authored-mesh/finish-evidence.py "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/result/rigid-surface-study.glb" "$root/control/composed-document.json" "$root/result/finished-document.json" "$root/result/pattern-native.glb" "$root/result/blender-pattern-document.json"
+      - name: Fail-closed external pattern and complete character gate
+        run: |
+          node -e 'const root="./quality-artifacts/p08/result/",p=require(root+"pattern-binary-audit67.json"),f=require(root+"full-binary-audit.json"),r=require(root+"rigid-binary-audit.json"),s=require(root+"sole-control.json");if(p.states!==67||p.isolatedGate!==true||f.states!==70||f.layeredStudyGate!==true||r.states!==70||Object.values(r.maxCrossings).some(x=>x!==0)||!Object.values(r.attachments).every(x=>x.distanceAndSizeGate)||s.rows.some(x=>x.action==="walk"&&x.oldGroundDeltaMm < -3)){console.error("Unqualified external pattern/full resource/ground study",p.summary,r.maxCrossings);process.exit(1)}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p08-external-pattern-study
+          path: quality-artifacts/p08/result
+          retention-days: 30

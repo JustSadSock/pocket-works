@@ -885,6 +885,19 @@
           "sha256": "2eceee6b0687ae0454bbb383b28c516d109f2491444e8996e30a597b3b72bfa0"
         }
       ]
+    },
+    {
+      "head": "52e0fc58248c4a7339e8b2c37f622bc3a886f58a",
+      "run": 46165254261,
+      "artifacts": [
+        {
+          "id": 15270978921,
+          "name": "artisan-final-rigid-blender-qualification",
+          "sha256": "ba9e2b3a76d2e6b0e18faf5d81ccd8567a4d88e05ab8623e68b19d04ff60c7e9",
+          "sizeBytes": 4981,
+          "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46165254261/artifacts/15270978921"
+        }
+      ]
     }
   ],
   "source": {
@@ -919,7 +932,8 @@
     "p0_3_final": "Two base candidates rejected clothing and attachments; other gates pass, rest tunic 46 strict crossings, owner Artisan 6/10 and Merchant 5.5/10. Mantle rejected (max stretch 5.255 on expanded sample). No acceptance. Four other morphotypes not requalified.",
     "p0_5": "A3 native export passed, isolated fit rejected. P0.5 A/B/C bounded; A retained as unqualified full Artisan study. No new capability or approval.",
     "p0_6": "P0.5 native baseline preserved. Motion-reference short sleeve exact source topology rejected. Projected beard and standard rigid root node recovery study only; all five distance/size connections pass locally, full costume rejected. No production admission.",
-    "p0_7": "Independent section-drafted hose/turnshoes and compact purse; local final GLB 70 states rest 0/0/56, maxima 96/2251/297; still rejected, no production admission."
+    "p0_7": "Independent section-drafted hose/turnshoes and compact purse; local final GLB 70 states rest 0/0/56, maxima 96/2251/297; still rejected, no production admission.",
+    "p0_8": "Rigid final runtime contract frozen, both browsers and Blender pass. External geometric pattern draft and sole lift rejected; new apron full composition study not accepted. Preserve originals."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
