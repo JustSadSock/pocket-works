@@ -84,6 +84,8 @@ jobs:
           path: .winter-original
       - name: Research-only dry SoundFont control
         run: timeout --signal=TERM --kill-after=10s 180s python -u tools/audio-forge/winter-soundfont-control.py .winter-recovery /usr/share/sounds/sf2/TimGM6mb.sf2
+      - name: Verify per-source upstream revision and license
+        run: python -u tools/audio-forge/winter-source-rights.py .winter-original .winter-recovery
       - name: Verify archive and exact masters
         run: |
           python - <<'PY'
@@ -108,7 +110,7 @@ jobs:
           for f in p.glob('*.wav'):read(f)
           shutil.copytree(orig/'dependencies',p/'dependencies')
           shutil.copytree(orig/'engine',p/'engine')
-          for name in ('winter-recovery.mjs','winter-soundfont-control.py','lanterns-of-home.py'):
+          for name in ('winter-recovery.mjs','winter-soundfont-control.py','lanterns-of-home.py','recorded-performance.mjs'):
               shutil.copyfile(pathlib.Path('tools/audio-forge')/name,p/'engine'/name)
           (p/'audit-cost.json').write_text(json.dumps({'seconds':time.perf_counter()-start},indent=2)+'\n')
           (p/'archive-sha256.json').write_text(json.dumps({str(f.relative_to(p)):sha(f) for f in sorted(p.rglob('*')) if f.is_file()},indent=2)+'\n')
