@@ -51,15 +51,15 @@ def score():
         else:merged.append(e);last[k]=e
     return merged
 
-def synth_part(events,part,font,seconds,expressive=True,meter=3):
+def synth_part(events,part,font,seconds,expressive=True,meter=3,reverb=True):
     lib=C.CDLL(C.util.find_library('fluidsynth') or 'libfluidsynth.so.3');P=C.c_void_p;I=C.c_int;D=C.c_double
     def bind(n,ret,*args):f=getattr(lib,n);f.restype=ret;f.argtypes=args;return f
     settings=bind('new_fluid_settings',P)(); setn=bind('fluid_settings_setnum',I,P,C.c_char_p,D);seti=bind('fluid_settings_setint',I,P,C.c_char_p,I)
-    setn(settings,b'synth.sample-rate',SR);setn(settings,b'synth.gain',.65);seti(settings,b'synth.chorus.active',0);seti(settings,b'synth.reverb.active',1)
+    setn(settings,b'synth.sample-rate',SR);setn(settings,b'synth.gain',.65);seti(settings,b'synth.chorus.active',0);seti(settings,b'synth.reverb.active',int(reverb))
     sy=bind('new_fluid_synth',P,P)(settings);sf=bind('fluid_synth_sfload',I,P,C.c_char_p,I)(sy,str(font).encode(),0);assert sf>=0
     program,pan,gain=PARTS[part];assert bind('fluid_synth_program_select',I,P,I,I,I,I)(sy,0,sf,0,program)==0
     cc=bind('fluid_synth_cc',I,P,I,I,I);on=bind('fluid_synth_noteon',I,P,I,I,I);off=bind('fluid_synth_noteoff',I,P,I,I);write=bind('fluid_synth_write_float',I,P,I,P,I,I,P,I,I)
-    bind('fluid_synth_set_reverb',I,P,D,D,D,D)(sy,.44,.52,.70,.24)
+    if reverb:bind('fluid_synth_set_reverb',I,P,D,D,D,D)(sy,.44,.52,.70,.24)
     cc(sy,0,10,pan);cc(sy,0,7,100);cc(sy,0,91,40 if part in ('harp','pizz') else 56);cc(sy,0,93,0);cc(sy,0,11,95)
     schedule=[];N=round(seconds*SR);sustain=part not in ('harp','pizz');ev=[e for e in events if e['part']==part and e['beat']*BEAT<seconds-TAIL]
     # One shared phrase envelope per instrument, with continuity between adjacent different pitches.

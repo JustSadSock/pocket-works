@@ -9,6 +9,13 @@ import {renderRecordedPerformance} from './recorded-performance.mjs';
 import {prepareRecordedRelease} from './recorded-release.mjs';
 const SR=48000,sha=b=>createHash('sha256').update(b).digest('hex'),read=f=>JSON.parse(readFileSync(f,'utf8'));
 const frame=x=>Math.round(x*SR),sec=x=>x/SR;
+const timings=[];
+function timed(stage,fn){
+ const t=performance.now();console.log(new Date().toISOString(),'BEGIN',stage);
+ try{const result=fn();const ms=performance.now()-t;timings.push({stage,ms});console.log(new Date().toISOString(),'END',stage,ms.toFixed(2)+'ms');return result;}
+ catch(e){console.error(new Date().toISOString(),'FAILED',stage,String(e));throw e;}
+}
+const trace=(stage,meta)=>console.log(new Date().toISOString(),'NOTE',stage,JSON.stringify(meta));
 const rms=a=>Math.sqrt(a.reduce((s,v)=>s+v*v,0)/a.length);
 function put(dir,name,x){writeFileSync(path.join(dir,name),JSON.stringify(x,null,2)+'\n')}
 function wav(dir,name,a){
@@ -23,7 +30,7 @@ function nativeSlice(f,from,to){
 // Portable single-track phrase recipe, with independent gesture boundaries.
 // Agents can pass authored phrases directly to the existing renderer.
 export function renderAuthoredTrack(zones,track,seconds,releaseBank=[]){
- return renderRecordedPerformance({zones,instrument:track.instrument,notes:track.notes,phrases:track.phrases??[],seconds,mode:track.mode??'morph',releaseBank});
+ return renderRecordedPerformance({zones,instrument:track.instrument,notes:track.notes,phrases:track.phrases??[],seconds,mode:track.mode??'morph',releaseBank,diagnostic:track.diagnostic});
 }
 function revise(score,baseline){
  const log=[],tracks=score.parts.map(p=>{
@@ -111,7 +118,7 @@ function windows(a,offset){
 function mix(stems){const a=new Int32Array(Object.values(stems)[0].length);for(const x of Object.values(stems))for(let i=0;i<a.length;i++)a[i]+=x[i];return a}
 function main(base,out){
  const started=performance.now(),ledger=read(path.join(base,'archive-sha256.json'));assert.equal(Object.keys(ledger).length,61);
- for(const [f,h] of Object.entries(ledger))assert.equal(sha(readFileSync(path.join(base,f))),h,f);
+ timed('verify original 61 hashes',()=>{for(const [f,h] of Object.entries(ledger))assert.equal(sha(readFileSync(path.join(base,f))),h,f);});
  const scoreBytes=readFileSync(path.join(base,'score.json'));assert.equal(sha(scoreBytes),'74e0fc334ef72f952dfa7726f432c9508abcbfc0548c57217a6b77863e6bd4ca');
  assert.equal(ledger['dry-master.wav'],'64ee1a3c8db0f843433d49df1492bedeb8911190f52fe14ad89f79492e43836f');assert.equal(ledger['hall-master.wav'],'f07cd36d88a61097542d6524ad65bff1208f72d9d6740548cffd9809324deb7a');
  const score=JSON.parse(scoreBytes),baseline=read(path.join(base,'performance.json')),dep=path.join(base,'dependencies'),manifest=read(path.join(dep,'metrics.json')),index=read(path.join(dep,'library/index.json'));
@@ -120,20 +127,21 @@ function main(base,out){
  for(const z of manifest.zones){
   const f=path.join(dep,'library/objects',z.sourceSha256+'.wav');assert.equal(sha(readFileSync(f)),z.sourceSha256);
   const entry=index.entries.find(e=>e.sha256===z.sourceSha256);assert(entry?.license==='CC0-1.0'&&entry.sourceUrl.includes('28092772094b2d9f1148d84cea97f4545b8c687d'));
-  const raw=execFileSync('sox',['-R','-v','.8',f,'-t','raw','-e','floating-point','-b','32','-L','-c','1','-r','48000','-','trim','0','12'],{maxBuffer:4*1024*1024});
+  const raw=timed('decode '+z.id,()=>execFileSync('sox',['-R','-v','.8',f,'-t','raw','-e','floating-point','-b','32','-L','-c','1','-r','48000','-','trim','0','12'],{maxBuffer:4*1024*1024,timeout:30000}));
   const a=Float32Array.from({length:raw.length/4},(_,i)=>raw.readFloatLE(i*4)),v={...z,samples:a.slice(z.offsetFrames)};
-  try{v.loop=findSustainLoop(v);zones.push(v)}catch(e){if(!/No qualified sustain loop|Invalid sustain source/.test(String(e)))throw e;continue;}
-  try{bank.push(prepareRecordedRelease(a,v))}catch(e){if(!/No qualified natural recorded ending|Silent release source|Invalid release source/.test(String(e)))throw e;unavailable.push({id:z.id,reason:String(e)});}
+  try{v.loop=timed('sustain loop '+z.id,()=>findSustainLoop(v));zones.push(v)}catch(e){if(!/No qualified sustain loop|Invalid sustain source/.test(String(e)))throw e;continue;}
+  try{bank.push(timed('recorded ending '+z.id,()=>prepareRecordedRelease(a,v)))}catch(e){if(!/No qualified natural recorded ending|Silent release source|Invalid release source/.test(String(e)))throw e;unavailable.push({id:z.id,reason:String(e)});}
  }
- const revised=revise(score,baseline);put(out,'performance-edits.json',revised.log);put(out,'full-performance-plan.json',{scoreSha256:sha(scoreBytes),tracks:revised.tracks.map(t=>phrasesFor({...t,notes:t.notes.map(n=>({...n}))},74)),approval:'unrendered-research-plan'});
+ const revised=timed('revise score grid',()=>revise(score,baseline));put(out,'performance-edits.json',revised.log);put(out,'full-performance-plan.json',{scoreSha256:sha(scoreBytes),tracks:timed('full unrendered phrase plan',()=>revised.tracks.map(t=>phrasesFor({...t,notes:t.notes.map(n=>({...n}))},74))),approval:'unrendered-research-plan'});
  // 7 bars, includes the 17.25–18s collective hole and the ensuing phrase.
  const from=13.5,to=29.25,seconds=to-from,first=frame(from),last=frame(to);
  const original={},corrected={},raw={},choices={},recipes=[];
  for(const t of revised.tracks){
   const sliced=t.notes.filter(n=>n.start>=from&&n.start<to).map(n=>({...n,start:n.start-from,duration:Math.min(n.duration,to-n.start),connected:false}));
-  assert(sliced.length,t.id);const track=phrasesFor({...t,notes:sliced},seconds);
-  const selected=selectZones(zones,track);releaseRequests(track,selected,bank,seconds);
-  const render=renderAuthoredTrack(selected,track,seconds,bank),repeat=renderAuthoredTrack(selected,track,seconds,bank);
+  assert(sliced.length,t.id);const track=timed('prepare phrases '+t.id,()=>phrasesFor({...t,notes:sliced},seconds));
+  const selected=selectZones(zones,track);timed('release requests '+t.id,()=>releaseRequests(track,selected,bank,seconds));
+  const render=timed('render '+t.id,()=>renderAuthoredTrack(selected,{...track,diagnostic:meta=>trace(t.id+' first',meta)},seconds,bank));
+  const repeat=timed('deterministic repeat '+t.id,()=>renderAuthoredTrack(selected,{...track,diagnostic:meta=>trace(t.id+' repeat',meta)},seconds,bank));
   assert.equal(sha(Buffer.from(render.samples.buffer)),sha(Buffer.from(repeat.samples.buffer)));
   choices[t.id]=render.choices;recipes.push(track);
   const l=Math.sqrt((1-t.pan)/2)*t.gain,rr=Math.sqrt((1+t.pan)/2)*t.gain,a=new Float32Array(frame(seconds)*2);
@@ -144,22 +152,47 @@ function main(base,out){
  // master limiter was not stored; comparison also includes independent matched copies.
  const common=baseline.outputGain;
  for(const [id,a] of Object.entries(raw))corrected[id]=Int32Array.from(a,v=>Math.round(v*common*32767));
- const orig=mix(original),next=mix(corrected),native=nativeSlice(path.join(base,'dry-master.wav'),first,last);assert.deepEqual(orig,native);
- const files={};for(const [name,stems] of [['original',original],['corrected',corrected]])for(const [id,a] of Object.entries(stems))files[name+'-'+id]=wav(out,name+'-'+id,a);
- files['original-master']=wav(out,'original-master',orig);files['corrected-master']=wav(out,'corrected-master',next);
+ const [orig,next,native]=timed('mix and compare exact original',()=>[mix(original),mix(corrected),nativeSlice(path.join(base,'dry-master.wav'),first,last)]);assert.deepEqual(orig,native);
+ const files={};for(const [name,stems] of [['original',original],['corrected',corrected]])for(const [id,a] of Object.entries(stems))files[name+'-'+id]=timed('export '+name+'-'+id,()=>wav(out,name+'-'+id,a));
+ files['original-master']=timed('export original master',()=>wav(out,'original-master',orig));files['corrected-master']=timed('export corrected master',()=>wav(out,'corrected-master',next));
  const target=Math.min(rms(orig),rms(next));
  for(const [name,a] of [['original',orig],['corrected',next]])files[name+'-matched']=wav(out,name+'-matched',Int32Array.from(a,v=>Math.round(v*target/rms(a))));
- const oldZeros=zeroRuns(orig,from),newZeros=zeroRuns(next,from);
+ const [oldZeros,newZeros]=timed('PCM zero-run scan',()=>[zeroRuns(orig,from),zeroRuns(next,from)]);
  assert(oldZeros.some(([a,b])=>a<=17.26&&b>=17.99),'Original collective hole missing');
  assert(!newZeros.some(([a,b])=>a<18&&b>17.25&&b-a>=.1),'Collective hole persists');
  const gap=(a)=>rms(a.subarray(frame(17.25-from)*2,frame(18-from)*2))/32767;
  assert(gap(next)>gap(orig));
+ // Validate rendered choice grid, actual signal inside each note, and unexpected
+ // ensemble silence only where the corrected score has active notes.
+ const occupancy=new Uint8Array(frame(seconds)),perTrack={};
+ for(const t of recipes){
+  const c=choices[t.id],a=corrected[t.id];assert.equal(c.length,t.notes.length);
+  const baseTrack=baseline.tracks.find(x=>x.id===t.id).notes.filter(n=>n.start>=from&&n.start<to);
+  assert.equal(baseTrack.length,t.notes.length);
+  let minNoteRms=Infinity,maxStep=0;
+  for(const [i,n] of t.notes.entries()){
+   const x=c[i],s=frame(n.start),e=frame(n.start+n.duration);
+   assert.equal(n.midi,baseTrack[i].midi);assert.equal(s,frame(baseTrack[i].start-from));
+   assert.equal(x.midi,n.midi);assert.equal(x.startFrame,s);assert.equal(x.frames,e-s);
+   occupancy.fill(1,s,e);
+   const note=a.subarray(s*2,e*2);const rr=rms(note)/32767;assert(rr>0,t.id+' silent note '+i);minNoteRms=Math.min(minNoteRms,rr);
+   assert(!zeroRuns(note).length,t.id+' zero run inside note '+i);
+   maxStep=Math.max(maxStep,x.boundaryStep);
+  }
+  perTrack[t.id]={notes:c.length,phraseIds:[...new Set(c.map(x=>x.phrasing?.id).filter(Boolean))],connected:c.filter(x=>x.connected).length,reattacks:c.filter(x=>x.reattack).length,recordedEndings:c.filter(x=>x.release).length,minNoteRms,maxBoundaryStep:maxStep};
+ }
+ for(const [a,b] of newZeros){
+  const s=Math.max(0,frame(a-from)),e=Math.min(occupancy.length,frame(b-from));
+  let active=0;for(let i=s;i<e;i++)active+=occupancy[i];
+  assert(active<480,'Unexpected ensemble silence during written notes '+a+'–'+b);
+ }
  const noteCount=recipes.reduce((n,t)=>n+t.notes.length,0),connected=recipes.reduce((n,t)=>n+t.notes.filter(x=>x.connected).length,0);
  const originalConnected=baseline.tracks.reduce((n,t)=>n+t.notes.filter(x=>x.start>=from&&x.start<to&&x.connected).length,0);
- assert(connected>originalConnected&&recipes.some(t=>t.phrases.length),'Continuity did not improve');
+ assert.equal(noteCount,81);assert(connected>originalConnected&&recipes.some(t=>t.phrases.length),'Continuity did not improve');
  put(out,'excerpt-recipe.json',{version:1,from,to,seconds,tracks:recipes,approval:'research-only'});
  const used=[...new Set(Object.values(choices).flat().flatMap(c=>c.sourceHashes))];
+ timed('check exported WAV hashes',()=>{for(const [n,m] of Object.entries(files))assert.equal(sha(readFileSync(path.join(out,n+'.wav'))),m.sha256);});
  put(out,'source-receipts.json',{used:index.entries.filter(e=>used.includes(e.sha256)),upstreamRevision:'28092772094b2d9f1148d84cea97f4545b8c687d',scope:'CC0 declaration, not independent chain of title clearance'});
- put(out,'recorded-report.json',{from,to,seconds,files,originalZeros:oldZeros,correctedZeros:newZeros,originalWindows:windows(orig,from),correctedWindows:windows(next,from),gapRms:{original:gap(orig),corrected:gap(next)},noteCount,originalConnected,connected,phraseCount:recipes.reduce((s,t)=>s+t.phrases.length,0),reattacks:Object.values(choices).flat().filter(c=>c.reattack).length,recordedEndings:Object.values(choices).flat().filter(c=>c.release).length,unavailable,choices,commonOutputGain:common,scope:'Dry comparison, no added reverb/pad. Original PCM exact slice. Original internal limiter not separately archived. Matched controls separate. No artistic claim.',wallMs:performance.now()-started,maxRssKiB:process.resourceUsage().maxRSS});
+ put(out,'recorded-report.json',{from,to,seconds,files,originalZeros:oldZeros,correctedZeros:newZeros,originalWindows:windows(orig,from),correctedWindows:windows(next,from),gapRms:{original:gap(orig),corrected:gap(next)},noteCount,originalConnected,connected,perTrack,timings,qualifiedReleaseSources:bank.map(({samples,...meta})=>meta),phraseCount:recipes.reduce((s,t)=>s+t.phrases.length,0),reattacks:Object.values(choices).flat().filter(c=>c.reattack).length,recordedEndings:Object.values(choices).flat().filter(c=>c.release).length,unavailable,choices,commonOutputGain:common,scope:'Dry comparison, no added reverb/pad. Original PCM exact slice. Original internal limiter not separately archived. Matched controls separate. No artistic claim.',wallMs:performance.now()-started,maxRssKiB:process.resourceUsage().maxRSS});
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===new URL(import.meta.url).pathname)main(...process.argv.slice(2));

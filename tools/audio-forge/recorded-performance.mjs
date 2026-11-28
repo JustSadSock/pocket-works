@@ -23,7 +23,7 @@ function curveFor(n){
  if(!Array.isArray(c)||c.length<2||c.length>64||c[0].at!==0||c.at(-1).at!==1||c.some((p,i)=>!Number.isFinite(p.at)||!Number.isFinite(p.value)||p.value<.1||p.value>1||i>0&&p.at<=c[i-1].at))throw Error('Invalid performance pressure curve');
  return c;
 }
-export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='morph',transitionSeconds=.055,phrases=[],releaseBank=[]}={}){
+export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='morph',transitionSeconds=.055,phrases=[],releaseBank=[],diagnostic}={}){
  if(!Array.isArray(zones)||!zones.length||zones.length>256||!Array.isArray(notes)||!notes.length||notes.length>512||!Number.isFinite(seconds)||seconds<.15||seconds>90||!['morph','discrete'].includes(mode)||!Number.isFinite(transitionSeconds)||transitionSeconds<.015||transitionSeconds>.12)throw Error('Invalid recorded performance');
  const groups=new Map(),cursors=new Map(),ids=new Set(),hashes=new Set();
  for(const z of zones){
@@ -66,6 +66,7 @@ export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='
  let previous=null,maxStep=0,peak=0;
  for(const [i,e] of events.entries()){
   const {n,start,end,curve,selected,expression,phrase,reattack}=e,len=end-start,connected=n.connected===true,nextConnected=events[i+1]?.n.connected===true;
+  diagnostic?.({phase:'begin',note:i,midi:n.midi,startFrame:start,frames:len,connected,release:n.release??null});
   const fade=Math.min(Math.round(transitionSeconds*SR),Math.floor(len/3)),attack=Math.min(240,Math.floor(len/4)),release=Math.min(3840,Math.floor(len/3));
   if(n.release==='recorded'&&nextConnected)throw Error('Recorded ending cannot precede a connected note');
   const offset=connected&&!reattack?Math.round(.16*SR):0;
@@ -108,6 +109,7 @@ export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='
    out[start+j]=x;peak=Math.max(peak,Math.abs(x));if(start+j)maxStep=Math.max(maxStep,Math.abs(out[start+j]-out[start+j-1]));
   }
   if(n.release==='recorded'){
+   diagnostic?.({phase:'release',note:i,midi:n.midi});
    const plan=compileRecordedRelease({selected,releaseBank,midi:n.midi,pressure,correlation:alignment.correlation,availableFrames:(events[i+1]?.start??frames)-end});
    const ending=plan.render(next);
    out.set(ending.samples,end);
@@ -121,6 +123,7 @@ export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='
   meta.wraps=voices.map(v=>v.wraps);
   if(i>0)events[i-1].meta.wraps=events[i-1].voices.map(v=>v.wraps);
   e.meta=meta;e.voices=voices;
+  diagnostic?.({phase:'end',note:i,midi:n.midi,wraps:meta.wraps});
  }
  if(peak<1e-7)throw Error('Silent recorded performance');
  out[0]=out[out.length-1]=0;return {samples:out,choices,peak,maxStep,sampleRate:SR,channels:1};

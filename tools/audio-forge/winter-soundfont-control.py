@@ -18,7 +18,13 @@ def main(out,font):
     for t in r['tracks']:
         for n in t['notes']:
             events.append(dict(part=t['id'],beat=n['start']/.75,duration=n['duration']/.75,midi=n['midi'],velocity=round(35+65*max(p['value'] for p in n['curve'])),phrase=0))
-    def render():return {k:m.synth_part(events,k,font,seconds,True,meter=3) for k in m.PARTS}
+    def render():
+        result={}
+        for k in m.PARTS:
+            t=time.perf_counter();print('BEGIN SoundFont',k,flush=True)
+            result[k]=m.synth_part(events,k,font,seconds,True,meter=3,reverb=False)
+            print('END SoundFont',k,time.perf_counter()-t,flush=True)
+        return result
     a=render();b=render()
     for k in a:assert np.array_equal(a[k],b[k]),k
     def pcm(p):
@@ -44,5 +50,5 @@ def main(out,font):
         solo_targets[k]=level/32767
         for name,x in zip(('original','corrected','soundfont'),controls):
             files.append(m.save(out/('solo-'+k+'-'+name+'-matched.wav'),np.rint(x*level/rms(x)).astype(np.int32)))
-    (out/'soundfont-report.json').write_text(json.dumps(dict(approval='research-only',soundfontSha256=m.SFHASH,events=events,parts=m.PARTS,files=files,deterministic=True,commonBackendGain=float(g),matchedRms=target/32767,soloMatchedRms=solo_targets,wallSeconds=time.perf_counter()-start,maxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,scope='Same corrected pitches and timing; previously accepted expressive SoundFont renderer, native internal reverb and approximate overlap; not a dry timbre isolation. Rights unresolved; no production gate.'),indent=2)+'\n')
+    (out/'soundfont-report.json').write_text(json.dumps(dict(approval='research-only',soundfontSha256=m.SFHASH,events=events,parts=m.PARTS,files=files,deterministic=True,commonBackendGain=float(g),matchedRms=target/32767,soloMatchedRms=solo_targets,wallSeconds=time.perf_counter()-start,maxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,reverb=False,scope='Same corrected pitches and timing; previously accepted expressive SoundFont renderer, internal reverb disabled for this control; approximate overlap; native instrument gain differs. Rights unresolved; no production gate.'),indent=2)+'\n')
 if __name__=='__main__':main(*sys.argv[1:])
