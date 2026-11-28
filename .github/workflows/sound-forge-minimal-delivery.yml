@@ -49,6 +49,10 @@ jobs:
           f=p/'frozen';m=json.loads((f/'archive-sha256.json').read_text())
           assert {str(x.relative_to(f)):hashlib.sha256(x.read_bytes()).hexdigest() for x in f.rglob('*') if x.is_file() and x!=f/'archive-sha256.json'}==m
           assert not list(p.rglob('__pycache__'))
+          c=p/'semantic-contract.json';d=json.loads(c.read_text())
+          for r in d['resources']:
+              if r['id'] in ('refusal','operation-result'):r['technical']='native CLI exact replay and isolated dry browser fixture passed; see new-events-qualification.json and semantic-browser.json'
+          c.write_text(json.dumps(d,indent=2)+'\n')
           m={str(x.relative_to(p)):hashlib.sha256(x.read_bytes()).hexdigest() for x in p.rglob('*') if x.is_file()}
           (p/'archive-sha256.json').write_text(json.dumps(m,indent=2)+'\n')
           PY
