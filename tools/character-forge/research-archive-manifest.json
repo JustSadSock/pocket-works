@@ -851,6 +851,19 @@
           "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46151695344/artifacts/15265514761"
         }
       ]
+    },
+    {
+      "head": "5fd26437ed81804d668aa43f5bf0cd232a63c13d",
+      "run": 46154121560,
+      "artifacts": [
+        {
+          "id": 15266677148,
+          "name": "artisan-p06-recovery-study",
+          "sha256": "9f21ab436741805ec349e5141ea09f48c83d765115855844f4d61c45be3e4c5d",
+          "sizeBytes": 9827779,
+          "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46154121560/artifacts/15266677148"
+        }
+      ]
     }
   ],
   "source": {
@@ -884,7 +897,8 @@
     "p0_2_final": "Six candidates fail clothing and attachments; all other gates pass. Both browsers synthetic control passed. Research demonstrator restored, Dynamic Remesh gate remains failed. P0.3 base-first candidates only; no admission.",
     "p0_3_final": "Two base candidates rejected clothing and attachments; other gates pass, rest tunic 46 strict crossings, owner Artisan 6/10 and Merchant 5.5/10. Mantle rejected (max stretch 5.255 on expanded sample). No acceptance. Four other morphotypes not requalified.",
     "p0_5": "A3 native export passed, isolated fit rejected. P0.5 A/B/C bounded; A retained as unqualified full Artisan study. No new capability or approval.",
-    "p0_6": "P0.5 native baseline preserved. Motion-reference short sleeve exact source topology rejected. Projected beard and standard rigid root node recovery study only; all five distance/size connections pass locally, full costume rejected. No production admission."
+    "p0_6": "P0.5 native baseline preserved. Motion-reference short sleeve exact source topology rejected. Projected beard and standard rigid root node recovery study only; all five distance/size connections pass locally, full costume rejected. No production admission.",
+    "p0_7": "Independent section-drafted hose/turnshoes and compact purse; local final GLB 70 states rest 0/0/56, maxima 96/2251/297; still rejected, no production admission."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
