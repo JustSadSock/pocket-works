@@ -217,7 +217,7 @@ def study(prior,out):
         package=folder/'model';organic_package(package,x,original,rights)
         recipes=variants()
         waves={k:organic(package,c) for k,c in recipes.items()}
-        gain=min(128,.7/max(max(abs(v)) for v in [x,*waves.values()]))
+        gain=float(min(128,.7/max(max(abs(v)) for v in [x,*waves.values()])))
         files={'direct':save(folder/'direct.wav',x*gain)}
         for k,c in recipes.items():
             c['outputGain']=gain;dump(folder/(k+'.json'),c)
