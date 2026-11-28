@@ -69,3 +69,14 @@ test('withdrawal requires actual rear-line survival and cannot end before 120s',
 });
 
 test('five comparable-budget doctrine presets use the same individual-regiment rules',()=>{let costs=Object.values(ARMY_RECIPES).map(armyCost);assert(costs.every(v=>v>=1150&&v<=1300));for(let a of Object.values(ARMY_RECIPES)){assert(validArmy(a));let s=createCustom({...base,armies:[a,base.armies[1]],front:'field'});assert.equal(armyPopulation(a),s.units.filter(u=>u.side===0).reduce((n,u)=>n+u.n,0))}});
+
+test('new five-operation qualification rejects passive rear deployment and empty ammunition experience',()=>{
+ let s=createCustom({...base,front:'close',campaignLength:5,campaignRules:'mission-v2'});s.result='loss';s.units[2].ammo=0;let a=nextCampaign(s,'rest','withdraw');assert.equal(a.units.find(u=>u.campaignId==='R2').campaignExperience,0);
+ let F=E.forState(a);for(let u of a.units.filter(u=>u.side===0)){u.x=170;u.y=100+(u.id%100)*100}for(let u of a.units.filter(u=>u.side===1)){u.x=850;u.y=100+(u.id%100)*60}
+ while(!a.result&&a.time<360)F.step(a);assert.equal(a.result,'loss');assert.equal(a.missionProgress.eligible.length,0);
+ let b=nextCampaign(a,'rest','secure');assert.equal(b.custom.campaign.resource,160);assert.equal(campaignOutcome(a).points,0);
+});
+test('withdrawal qualification recognizes a real rear crossing, not merely starting at rear',()=>{
+ let s=createCustom({...base,front:'close',landscape:'dry-plain',objective:'withdrawal',campaignRules:'mission-v2',campaign:false}),F=E.forState(s);for(let u of s.units.filter(u=>u.side===1)){u.x=850;u.y=100+(u.id%100)*60}let own=s.units.filter(u=>u.side===0);
+ F.prepare(s,Object.fromEntries(own.map(u=>[u.id,{kind:'retreat',path:[{x:180,y:u.y}]}])));while(!s.result&&s.time<360)F.step(s);assert.equal(s.result,'win');assert.equal(s.resultReason,'operation-withdrawal');assert(s.time>=120);assert(s.objectiveResult.safe>=.65)
+});

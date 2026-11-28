@@ -22,7 +22,7 @@ export function perceive(E,s,side){if(s.commandView?.side===side)return s.comman
  for(const [id,v] of Object.entries({...previous,...Object.fromEntries(Object.entries(s.known?.[side]||{}).map(([k,q])=>[k,previous[k]&&previous[k].seen>=q.time?previous[k]:{...q,n:previous[k]?.n??E.spec(q).n,cohesion:previous[k]?.cohesion??75,morale:previous[k]?.morale??70,fatigue:previous[k]?.fatigue??30,motionX:previous[k]?.motionX??0,motionY:previous[k]?.motionY??0,seen:q.time}]))})){
   if(intel[id]||!s.fog)continue;let age=s.time-v.seen;if(age>180)continue;let q={...v,confidence:Math.max(.15,1-age/210)};intel[id]=q;enemy.push(q)
  }
- return {own,enemy:enemy.sort((a,b)=>a.id-b.id),intel,terrain:s.terrain,side,front:side?-1:1,round:s.round,time:s.time,remaining:Math.max(0,(s.objective?.seconds||1800)-s.time),objective:s.objective?.kind||"power",goals:s.objective?.zones||[],memory:s.aiIntent?.[side]||null,coordinated:s.custom?.rules==="coordinated"}
+ return {own,enemy:enemy.sort((a,b)=>a.id-b.id),intel,terrain:s.terrain,side,front:side?-1:1,round:s.round,time:s.time,remaining:Math.max(0,(s.objective?.seconds||1800)-s.time),objective:s.objective?.kind||"power",goals:s.objective?.zones||[],memory:s.aiIntent?.[side]||null,coordinated:["coordinated","field-command"].includes(s.custom?.rules),fieldCommand:s.custom?.rules==="field-command"}
 }
 function center(a,fallback){return a.length?point(mean(a,u=>u.x),mean(a,u=>u.y)):fallback}
 export function analyze(E,p){
@@ -140,8 +140,17 @@ export function plan(E,s,side,profile=null){
  if(p.coordinated){
   // The line is the moving reference, not the original deployment. Missiles
   // seek a clear neighboring lane rather than pushing through friendly bodies.
+  if(p.fieldCommand&&role==="reserve"&&commit&&dest){
+   const anchor=relief?crisis.unit:opportunity,frontage=E.dims(anchor).w/2+E.dims(u).w/2+16,preferred=u.y<anchor.y?-1:1,candidates=[preferred,-preferred].map(sign=>safe(anchor.x-p.front*35,anchor.y+sign*frontage)).filter(q=>E.sample(p.terrain,q.x,q.y).move>.5&&p.own.every(v=>v.id===u.id||dist(v,q)>Math.max(28,E.dims(v).w*.45+E.dims(u).w*.35)));
+   if(candidates.length){dest=candidates.sort((a,b)=>dist(a,u)-dist(b,u))[0];reason="reserve relief via separate frontage"}else{kind="brace";dest=null;reason="reserve waits for unblocked frontage"}
+  }
   if(role==="reserve"&&!commit&&!b.near&&["assault","maneuver"].includes(chosen.posture)){let q=safe(b.home.x-p.front*85,clamp(u.y,b.home.y-130,b.home.y+130));if(dist(u,q)>55){kind="move";dest=q;reason="follow moving front at reserve distance"}}
   if(role==="missiles"&&kind==="advance"&&dest){let screen=line.filter(v=>p.front*(v.x-u.x)>-15&&p.front*(v.x-u.x)<100&&Math.abs(v.y-u.y)<50);if(screen.length){let options=[-65,65,-100,100].map(dy=>safe(u.x+p.front*25,u.y+dy)).filter(q=>E.sample(p.terrain,q.x,q.y).move>.55&&E.passage(u,q,p.own.filter(w=>w.id!==u.id)));if(options.length){dest=options.sort((q,r)=>dist(q,v||b.enemy)-dist(r,v||b.enemy))[0];kind="move";reason="clear friendly firing lane"}else if(chosen.posture==="hold"&&!b.near){kind="hold";dest=null;reason="hold behind stationary screen"}}}
+  if(p.fieldCommand&&role==="wing"&&kind==="charge"&&v&&["spear","pike"].includes(v.type)&&v.cohesion>=65&&Math.abs(Math.atan2(Math.sin(E.angle(v,u)-v.a),Math.cos(E.angle(v,u)-v.a)))<1.1){
+   let flank=E.dims(v).w/2+E.dims(u).w/2+35,options=[-1,1].map(sign=>safe(v.x-p.front*20,v.y+sign*flank)).filter(q=>E.sample(p.terrain,q.x,q.y).move>.6&&p.own.every(w=>w.id===u.id||dist(w,q)>30));
+   if(options.length){dest=options.sort((a,b)=>dist(u,a)-dist(u,b))[0];kind="move";target=undefined;reason="avoid prepared spear frontage"}
+   else{kind="brace";target=undefined;reason="no safe cavalry approach"}
+  }
   if(role==="wing"&&dest&&line.length){let frontDistance=p.front*(u.x-b.home.x);if(frontDistance>140&&!b.near){dest=safe(b.home.x+p.front*95,u.y);reason="wait for infantry support on wing"}}
  }
  if(kind==="advance"&&dest&&chosen.posture==="assault"&&chosen.wing!==0)dest.y=clamp(dest.y+chosen.wing*35,25,E.H-25);if(!dest&&kind==="hold"&&u.fatigue>50)kind="rally";let path=dest?(kind==="retreat"?[dest]:route(E,p,b,u,dest,Math.floor(level.route/Math.max(1,p.own.length/8)))):[];

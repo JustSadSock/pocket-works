@@ -1,4 +1,4 @@
-name: Banners of War Battle Rhythm and Commander Campaign
+name: Banners of War Living Battlefield and Command Experience
 on:
   pull_request:
     paths:
@@ -281,4 +281,216 @@ jobs:
         with:
           name: native-rhythm-and-matched-original-art
           path: quality-artifacts/native-rhythm
+          retention-days: 14
+  living-scenes:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [plain, ford, woods]
+    env:
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/living-scenes
+      BOW_BROWSER: chromium
+      BOW_SIDE: '1'
+      BOW_SCENE: ${{ matrix.scene }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: /tmp/living-candidate
+      - run: |
+          atlas="$(find /tmp/living-candidate -name mixed-atlas.json -print -quit)"
+          test -n "$atlas"
+          echo "BOW_ART_OUTPUT=$(dirname "$atlas")" >> "$GITHUB_ENV"
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+      - run: node apps/banners-of-war/research/custom-warfare/living-scenes.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-scene-${{ matrix.scene }}-originals
+          path: quality-artifacts/living-scenes
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-scene-${{ matrix.scene }}-key-PNGs
+          path: quality-artifacts/living-scenes/*.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-before-deploy-strategic-PNG
+          path: quality-artifacts/living-scenes/before-deploy-strategic.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-before-deploy-tactical-PNG
+          path: quality-artifacts/living-scenes/before-deploy-tactical.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-before-deploy-close-PNG
+          path: quality-artifacts/living-scenes/before-deploy-close.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-before-combat-strategic-PNG
+          path: quality-artifacts/living-scenes/before-combat-strategic.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-before-combat-tactical-PNG
+          path: quality-artifacts/living-scenes/before-combat-tactical.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-before-combat-close-PNG
+          path: quality-artifacts/living-scenes/before-combat-close.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-after-deploy-strategic-PNG
+          path: quality-artifacts/living-scenes/after-deploy-strategic.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-after-deploy-tactical-PNG
+          path: quality-artifacts/living-scenes/after-deploy-tactical.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-after-deploy-close-PNG
+          path: quality-artifacts/living-scenes/after-deploy-close.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-after-combat-strategic-PNG
+          path: quality-artifacts/living-scenes/after-combat-strategic.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-after-combat-tactical-PNG
+          path: quality-artifacts/living-scenes/after-combat-tactical.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-${{ matrix.scene }}-after-combat-close-PNG
+          path: quality-artifacts/living-scenes/after-combat-close.png
+          retention-days: 14
+  command-experience:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 90
+    env:
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/command-experience
+      BOW_BROWSER: chromium
+      BOW_SIDE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: /tmp/living-candidate
+      - run: |
+          atlas="$(find /tmp/living-candidate -name mixed-atlas.json -print -quit)"
+          test -n "$atlas"
+          echo "BOW_ART_OUTPUT=$(dirname "$atlas")" >> "$GITHUB_ENV"
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+      - run: node apps/banners-of-war/research/custom-warfare/command-experience-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-experience-native-desktop-and-touch
+          path: quality-artifacts/command-experience
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-desktop-field-muster-PNG
+          path: quality-artifacts/command-experience/desktop-field-muster.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-desktop-field-orders-PNG
+          path: quality-artifacts/command-experience/desktop-field-orders.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-desktop-ledger-muster-PNG
+          path: quality-artifacts/command-experience/desktop-ledger-muster.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-desktop-ledger-orders-PNG
+          path: quality-artifacts/command-experience/desktop-ledger-orders.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-portrait-field-muster-PNG
+          path: quality-artifacts/command-experience/portrait-field-muster.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-portrait-field-orders-PNG
+          path: quality-artifacts/command-experience/portrait-field-orders.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-landscape-field-muster-PNG
+          path: quality-artifacts/command-experience/landscape-field-muster.png
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-landscape-field-orders-PNG
+          path: quality-artifacts/command-experience/landscape-field-orders.png
+          retention-days: 14
+  command-campaign-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BOW_AUDIT_OUTPUT: quality-artifacts/command-campaign-audit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node apps/banners-of-war/research/custom-warfare/command-campaign-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-tactics-and-mission-v2
+          path: quality-artifacts/command-campaign-audit
           retention-days: 14
