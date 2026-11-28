@@ -64,7 +64,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test apps/banners-of-war/custom-battle.test.mjs apps/banners-of-war/chronicles.test.mjs apps/banners-of-war/engine.test.mjs apps/banners-of-war/laboratory.test.mjs apps/banners-of-war/research/vertical-slice/standalone.test.mjs
+      - run: node --test apps/banners-of-war/command-advice.test.mjs apps/banners-of-war/custom-battle.test.mjs apps/banners-of-war/chronicles.test.mjs apps/banners-of-war/engine.test.mjs apps/banners-of-war/laboratory.test.mjs apps/banners-of-war/research/vertical-slice/standalone.test.mjs
   tactical-and-campaign:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -474,6 +474,7 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
       - run: node apps/banners-of-war/research/custom-warfare/command-experience-browser.mjs
+      - run: node apps/banners-of-war/research/custom-warfare/commander-depth-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

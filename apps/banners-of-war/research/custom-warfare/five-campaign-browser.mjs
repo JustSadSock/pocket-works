@@ -98,6 +98,7 @@ try{
  assert.equal((await saved(p)).state.custom.campaign.length,5);
  for(let stage=1;stage<=5;stage++){
   let before=(await saved(p)).state;assert.equal(before.custom.campaign.stage,stage);assert.equal(before.bounds.width,1000);
+  await p.locator('#menu').click();await p.locator('#army-continuity summary').click();assert.equal(await p.locator('#army-continuity [data-campaign-regiment]').count(),before.units.filter(u=>u.side===0&&u.type!=='guard').length);await p.locator('#close').click();
   // Art comparison: native saved deployment, same authoritative state, separate original frames.
   if(stage===1||stage===2){await p.goto(url+'?view=candidate&fieldArt=before');await p.waitForFunction(()=>window.integratedQA?.ready===true);await p.locator('#resume').click();await p.waitForFunction(()=>window.integratedQA.receipt()?.phase==='deploy');let a=await pair(p,'stage-'+stage+'-before',true);assert.deepEqual((await saved(p)).state,before);await p.goto(url+'?view=candidate');await p.waitForFunction(()=>window.integratedQA?.ready===true);await p.locator('#resume').click();await p.waitForFunction(()=>window.integratedQA.receipt()?.phase==='deploy');let b=await pair(p,'stage-'+stage+'-after',true);assert.equal(a.signature,b.signature);assert.deepEqual(a.camera,b.camera);assert.deepEqual((await saved(p)).state,before)}
   else await pair(p,'stage-'+stage+'-deploy',true);
@@ -109,10 +110,10 @@ try{
    await p.waitForFunction(()=>{let e=document.querySelector('#scrub');return +e.max>0&&+e.value===+e.max&&document.querySelector('#pause').textContent==='Играть'},{},{timeout:120000});await p.waitForFunction(()=>{let r=window.integratedQA.receipt();return r&&r.frame===r.lastFrame&&!r.playing});
    let playbackMs=Date.now()-playStart;if(i===0||i===5)await pair(p,'stage-'+stage+'-round-'+i,true);let end=await receipt(p);assert.equal(end.frame,end.lastFrame);await p.locator('#skip').click();await p.locator('#playback').waitFor({state:'hidden'});let after=(await saved(p)).state;assert.equal(after.round,pre.round+1);assert(after.time>pre.time);rounds.push({order,state:after,signature:end.signature,planMs,computeMs,playbackMs,speed,continued})
   }
-  let final=(await saved(p)).state;assert(final.result,'Complete native operation');assert(rounds.some(r=>r.order.executed.length)||final.objective?.mission==='withdrawal');await p.screenshot({path:out+'/stage-'+stage+'-result.png'});let record={stage,initial:before,final,rounds,route};stages.push(record);
+  let final=(await saved(p)).state;assert(final.result,'Complete native operation');await p.locator('#army-continuity summary').click();assert.equal(await p.locator('#army-continuity [data-campaign-regiment]').count(),final.units.filter(u=>u.side===0&&u.type!=='guard').length);await p.screenshot({path:out+'/stage-'+stage+'-continuity.png'});await p.locator('#army-continuity summary').click();assert(rounds.some(r=>r.order.executed.length)||final.objective?.mission==='withdrawal');await p.screenshot({path:out+'/stage-'+stage+'-result.png'});let record={stage,initial:before,final,rounds,route};stages.push(record);
   await writeFile(out+'/campaign-browser.json',JSON.stringify({path,stages,errors},null,2));
   if(stage<5){
-   assert(await p.locator('#campaign-route').isVisible(),'Campaign defeated before five operations');let available=await p.locator('#campaign-route option').evaluateAll(o=>o.map(q=>q.value));
+   assert(await p.locator('#campaign-route').isVisible(),'Campaign defeated before five operations');assert(await p.locator('#campaign-availability').isVisible());let available=await p.locator('#campaign-route option').evaluateAll(o=>o.map(q=>q.value));
    let choices=path==='conservative'?(stage===1?['secure','withdraw','crossing']:['withdraw','secure','crossing','bold','assault']):(stage===1?['crossing','assault','bold']:['assault','bold','crossing','secure','withdraw']);let nextRoute=choices.find(r=>available.includes(r));assert(nextRoute);
    await p.locator('#campaign-route').selectOption(nextRoute);let decision=path==='conservative'&&stage%2===0?'rest':stage===1&&await p.locator('#campaign-recruit').isEnabled()?'recruit':'reinforce';
    if(decision==='reinforce'){let priorities=await p.locator('#campaign-priority option').evaluateAll(o=>o.map(q=>q.value).filter(Boolean));if(priorities.length)await p.locator('#campaign-priority').selectOption(priorities[0])}
@@ -122,7 +123,7 @@ try{
   }
   await writeFile(out+'/campaign-browser.json',JSON.stringify({path,stages,errors},null,2));
  }
- assert.equal(stages.length,5);assert.equal(errors.length,0);assert.equal(await p.locator('#campaign-route').count(),0);assert((await p.locator('#dialogbody').innerText()).includes('операционных очков'));await p.locator('#custom-return').click();await p.locator('#setup').waitFor({state:'visible'});
+ assert.equal(stages.length,5);assert.equal(errors.length,0);assert.equal(await p.locator('#campaign-route').count(),0);assert(await p.locator('#campaign-outcome-explanation').isVisible());assert((await p.locator('#dialogbody').innerText()).includes('операционных очков'));await p.locator('#custom-return').click();await p.locator('#setup').waitFor({state:'visible'});
  console.log(JSON.stringify({path,stages:stages.map(s=>({stage:s.stage,result:s.final.result,route:s.next?.custom.campaign.route,resource:s.next?.custom.campaign.resource,rounds:s.rounds.length,planMs:s.rounds.reduce((n,r)=>n+r.planMs,0),playbackMs:s.rounds.reduce((n,r)=>n+r.playbackMs,0),continued:s.rounds.filter(r=>r.continued).length}))}));
 }catch(e){await p.screenshot({path:out+'/failure.png'}).catch(()=>{});await writeFile(out+'/failure.json',JSON.stringify({error:e.stack,receipt:await receipt(p).catch(()=>null),stages,errors}));throw e}
 finally{await context.close();await browser.close();server.close()}
