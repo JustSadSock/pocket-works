@@ -26,3 +26,6 @@ if(kind==='balance'&&shard===5){const child=spawnSync(process.execPath,[fileURLT
 if(kind==='balance'&&shard===5){const child=spawnSync(process.execPath,[fileURLToPath(new URL('world-origins-review.mjs',import.meta.url))],{stdio:'inherit',env:process.env});if(child.status!==0)process.exit(child.status??1);}
 
 if(kind==='balance'&&shard===4){const child=spawnSync(process.execPath,[fileURLToPath(new URL('grand-war-review.mjs',import.meta.url))],{stdio:'inherit',env:process.env});if(child.status!==0)process.exit(child.status??1);}
+
+// One bounded reconnaissance hypothesis; retain all original World Origins tasks.
+if(kind==='balance'&&shard===4){const child=spawnSync(process.execPath,[fileURLToPath(new URL('world-origins-review.mjs',import.meta.url)),'--recon'],{stdio:'inherit',env:process.env});if(child.status!==0)process.exit(child.status??1);}
