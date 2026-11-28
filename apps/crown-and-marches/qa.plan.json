@@ -30,7 +30,8 @@
         "atlas-qa-admission.test.mjs",
         "atlas-presentation-evidence.test.mjs",
         "atlas-streaming-plan.test.mjs",
-        "atlas-material-tiles.test.mjs"
+        "atlas-material-tiles.test.mjs",
+        "military-grand.test.mjs"
       ],
       "tier": "smoke"
     },

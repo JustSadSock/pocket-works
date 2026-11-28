@@ -1,4 +1,5 @@
 import {chromium,webkit} from '@playwright/test';
+import {runGrandMilitaryUI} from './grand-military-ui.mjs';
 import {spawn} from 'node:child_process';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -22,4 +23,5 @@ try{let ready=false;for(let i=0;i<80;i++){try{if((await fetch(url)).ok){ready=tr
  await setup('peace');await tap('home');await tap('build',0);await tap('recruit',0);await tap('tab','war');await tap('wargoal',1);await tap('warcity',1);await tap('finishgoal');await tap('togglearmy',0);await tap('opkind','scout');await tap('opplace');await tap('opcity',1);data=(await save()).state;assert.ok(data.wars.some(w=>w.status==='active'));assert.ok(data.operations.some(o=>o.kind==='scout'));await tap('armyfocus',0);await tap('supplyarmy',0);data=(await save()).state;assert.ok(data.convoys.length>0);await p.screenshot({path:join(output,engine+'-operation.png')});reports.push({engine,scenario:'peace, construction, mobilization, war declaration, reconnaissance and supply order'});
  await setup('island');await tap('home');await tap('portbuild');await tap('shiporder',1);data=await advance(35);assert.ok(data.fleets.some(v=>v.f===0&&v.type===1),'Transport built');const ship=data.fleets.find(v=>v.f===0&&v.type===1);await tap('tab','war');await tap('fleetfocus',ship.id);await tap('fleetcargo','0:10');await tap('fleetload',0);data=(await save()).state;assert.equal(data.armies.find(a=>a.id===0).fleet,ship.id);await tap('fleetroute');await tap('fleetcity',1);data=await advance(45);assert.equal(data.fleets.find(v=>v.id===ship.id).path.length,0);await tap('fleetland');await tap('fleetcity',1);data=(await save()).state;assert.equal(data.armies.find(a=>a.id===0).fleet,null);assert.equal(data.armies.find(a=>a.id===0).i,data.cities[1].i);await tap('fleetsupply',0);await p.screenshot({path:join(output,engine+'-landing.png')});reports.push({engine,scenario:'port construction, ship order, loading, crossing, landing and supply'});assert.deepEqual(errors,[]);
  }finally{await context.close();}}finally{await browser.close();}}
+ await runGrandMilitaryUI(url,output);
 }finally{server.kill('SIGTERM');writeFileSync(join(output,'journeys.json'),JSON.stringify(reports,null,2));}
