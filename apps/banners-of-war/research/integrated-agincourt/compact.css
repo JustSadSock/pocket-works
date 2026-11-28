@@ -10,3 +10,10 @@ html[data-command-layout="compact"] #desk .unitline,html[data-command-layout="co
 html[data-command-layout="compact"] #planning{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 html[data-command-layout="compact"] #desk button,html[data-command-layout="compact"] #desk select{min-height:44px}
 html[data-command-layout="compact"] #desk #undo,html[data-command-layout="compact"] #desk #redo{min-width:44px}
+
+@media(orientation:landscape) and (max-height:520px){
+ html[data-command-layout="compact"] #desk,html[data-command-layout="compact"] #desk[data-expanded="false"]{width:min(224px,31%);top:56px;bottom:8px;max-height:none}
+}
+@media(orientation:portrait) and (max-width:650px){
+ html[data-command-layout="compact"] #desk[data-expanded="true"]{height:42%;max-height:42%}
+}

@@ -88,3 +88,31 @@ dialog label{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:
 html[data-command-style=field] #setup,html[data-command-style=ledger] #setup{background:#e3dfc9}html[data-command-style=field] .intro h1,html[data-command-style=ledger] .intro h1{font-size:clamp(34px,4.4vw,60px);line-height:1.04;letter-spacing:-.03em}html[data-command-style=field] #desk,html[data-command-style=field] .statusbar{background:#eae6d4f5;border-color:#858978;box-shadow:0 5px 18px #202b2450}html[data-command-style=field] .primary{background:#36564d;border-color:#36564d}html[data-command-style=field] .muster{background:#f2eedb;padding:14px;border:1px solid #aaa88e}html[data-command-style=field] .muster-head{border-color:#7e8b75}html[data-command-style=ledger] #desk,html[data-command-style=ledger] .statusbar{background:#333d38;color:#f4e9cf;border-color:#878d7e}html[data-command-style=ledger] #desk small,html[data-command-style=ledger] #round-brief,html[data-command-style=ledger] .order-state,html[data-command-style=ledger] .order-state b{color:#e3d8bd}html[data-command-style=ledger] #desk button,html[data-command-style=ledger] #desk select,html[data-command-style=ledger] .statusbar button{background:#49564c;color:#f4e9cf;border-color:#858978}html[data-command-style=ledger] #desk .primary,html[data-command-style=ledger] #desk button.active{background:#c9ad76;color:#24352d}html[data-command-style=ledger] #desk .order-state b.pending{color:#efcf8a}html[data-command-style=ledger] .strength span:first-child{color:#a9cfec}html[data-command-style=ledger] .strength span:last-child{color:#e7ab95}html[data-command-style=ledger] .muster{background:#eae5d1;border-top:3px solid #6b715e;padding:14px}
 @media(orientation:portrait){#command-context{padding:4px 0}.order-state{gap:4px}.regiment-gauges{margin:3px 0}#round-brief{max-height:2.6em}.command-regiment{min-height:48px}#desk #regiment-panel{min-height:44px}.result-brief b{font-size:20px}}
 @media(orientation:landscape) and (max-height:520px){#command-context{padding:3px 0}.regiment-gauges{margin:2px 0}#round-brief{max-height:2.5em}.order-state b{font-size:11px}}
+
+/* Adaptive command: reserve genuine unobstructed atlas space for touch.
+   Independent of palette; desktop arrangement remains unchanged. */
+@media (pointer:coarse), (max-width:650px), (max-height:520px){
+ #mapwrap .maptools{top:var(--toolbar-top,58px);left:8px;right:8px;width:auto;max-width:none;justify-content:flex-start;gap:3px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:thin}
+ #mapwrap .maptools>*{flex:none}
+ #mapwrap .maptools button,#mapwrap .maptools select{min-height:44px;min-width:44px;touch-action:manipulation}
+ #mapwrap #integrated-status{max-width:130px!important;white-space:normal;pointer-events:none}
+ #mapwrap .scale,#mapwrap #maphint{pointer-events:none}
+ #mapwrap .maptools{scroll-behavior:auto}
+ #planning{touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain}
+ #planning .orders{touch-action:pan-x}
+ #desk .unitline,#desk .actionline{flex-shrink:0}
+ #desk button,#desk select{min-height:44px}
+ #desk .actionline{flex-wrap:wrap}
+ #mapwrap{overflow:clip}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #desk,#desk[data-expanded="false"]{left:auto;right:8px;top:56px;bottom:8px;width:min(260px,34%);max-height:none;gap:3px;padding:5px;justify-content:flex-start}
+ #desk .unitline>div,#desk[data-expanded="false"] .unitline>div{flex-basis:100%}
+ #desk .actionline{margin-top:auto;justify-content:flex-start}
+ #desk .actionline .primary{min-width:110px}
+ #mapwrap .maptools{right:calc(var(--field-right,276px) + 4px)}
+}
+@media (orientation:portrait) and (max-width:650px){
+ #desk[data-expanded="true"]{height:46%;max-height:46%;padding:5px;gap:3px}
+ #desk[data-expanded="false"]{max-height:42%}
+}

@@ -60,3 +60,8 @@ if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
 }
 await import('../../app.js');
 globalThis.integratedQA.ready=true;
+if(new URLSearchParams(location.search).get('review')==='1'){
+ const label=document.createElement('label');label.textContent='Вид: ';const select=document.createElement('select');select.id='review-style';select.setAttribute('aria-label','Визуальный стиль');
+ for(const v of ['field','ledger']){const o=document.createElement('option');o.value=v;o.textContent=v==='field'?'Field':'Ledger';select.append(o)}
+ select.value=document.documentElement.dataset.commandStyle||'field';select.onchange=()=>{document.documentElement.dataset.commandStyle=select.value};label.append(select);document.querySelector('header').append(label);
+}

@@ -13,6 +13,16 @@ const root=fileURLToPath(new URL('../../../../',import.meta.url));
 const cache=resolve(arg('--cache')||join(homedir(),'.pocket-works','banners-playtest',String(PIN.id)));
 const hash=async path=>{const h=createHash('sha256');for await(const b of createReadStream(path))h.update(b);return h.digest('hex')};
 async function present(path){try{return (await stat(path)).isFile()}catch{return false}}
+function verifyPng(buf,name){
+ if(buf.length<45||!buf.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error('Invalid PNG: '+name);
+ const table=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0});
+ let i=8,first=true,idat=false,end=false;
+ while(i+12<=buf.length){const size=buf.readUInt32BE(i),j=i+12+size;if(j>buf.length)throw Error('Truncated PNG: '+name);const type=buf.toString('ascii',i+4,i+8);
+  if(first){if(type!=='IHDR'||size!==13||!buf.readUInt32BE(i+8)||!buf.readUInt32BE(i+12))throw Error('Invalid PNG header: '+name);first=false}
+  let crc=0xffffffff;for(let k=i+4;k<j-4;k++)crc=(crc>>>8)^table[(crc^buf[k])&255];if(((crc^0xffffffff)>>>0)!==buf.readUInt32BE(j-4))throw Error('PNG checksum mismatch: '+name);
+  if(type==='IDAT')idat=true;if(type==='IEND'){if(size!==0||j!==buf.length||!idat)throw Error('Invalid PNG end: '+name);end=true;break}i=j;
+ }if(!end)throw Error('Missing PNG IEND: '+name);
+}
 async function verifyAssets(folder,expected=null){
  const meta=JSON.parse(await readFile(join(folder,'mixed-atlas.json'),'utf8'));
  if(!meta.pages||!meta.entries||!Object.keys(meta.pages).length||!Object.keys(meta.entries).length)throw Error('Invalid mixed atlas');
@@ -20,7 +30,7 @@ async function verifyAssets(folder,expected=null){
  const names=['mixed-atlas.json',...pages.map(i=>'page-'+i+'.png'),...['grass','sparse','road','stone'].map(k=>k+'.png'),...['tree1','tree2','tree3','bush'].flatMap(k=>[k+'.png',k+'.json'])];
  const files={};
  for(const name of names){const path=join(folder,name);if(!await present(path))throw Error('Missing required resource: '+path);
-  if(name.endsWith('.png')){const f=await import('node:fs/promises').then(m=>m.open(path));try{const b=Buffer.alloc(24);const {bytesRead}=await f.read(b,0,24,0);if(bytesRead!==24||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||!b.readUInt32BE(16)||!b.readUInt32BE(20))throw Error('Invalid PNG: '+name)}finally{await f.close()}}
+  if(name.endsWith('.png'))verifyPng(await readFile(path),name)
   else JSON.parse(await readFile(path,'utf8'));
   files[name]=await hash(path);if(expected&&expected[name]!==files[name])throw Error('Cached resource hash mismatch: '+name);
  }
