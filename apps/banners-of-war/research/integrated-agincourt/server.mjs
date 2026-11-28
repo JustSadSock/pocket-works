@@ -16,6 +16,6 @@ export async function startPreview(assets,port=0){
   res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'})[extname(file)]||'application/octet-stream');
   res.end(await readFile(file))
  }catch{res.statusCode=404;res.end()}});
- await new Promise(ok=>server.listen(port,'127.0.0.1',ok));return {server,url:'http://127.0.0.1:'+server.address().port+previewPath}
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',()=>{server.removeListener('error',fail);ok()})});return {server,url:'http://127.0.0.1:'+server.address().port+previewPath}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){let assets=process.env.BOW_ART_OUTPUT;if(!assets)throw Error('Set BOW_ART_OUTPUT to extracted candidate artifact directory');let {url}=await startPreview(assets,Number(process.env.PORT||4179));console.log(url)}

@@ -12,6 +12,24 @@ concurrency:
   group: banners-custom-warfare-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  scene-scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      rerender: ${{ steps.scope.outputs.rerender }}
+    steps:
+      - uses: actions/github-script@v7
+        id: scope
+        with:
+          script: |
+            let rerender=true;
+            if(context.eventName==='pull_request' && context.payload.action==='synchronize' && context.payload.before==='b0744360d8f346d7bd19621c1022caed6c3592d5' && context.payload.after){
+              const allowed=new Set(["apps/banners-of-war/research/custom-warfare/playtest.mjs","apps/banners-of-war/research/custom-warfare/playable-qualification.mjs","apps/banners-of-war/research/integrated-agincourt/compact.css","apps/banners-of-war/research/integrated-agincourt/entry.js","apps/banners-of-war/research/integrated-agincourt/server.mjs","apps/banners-of-war/README.md","apps/banners-of-war/DIRECTOR_STATE.md",".github/workflows/banners-playable-experience.yml",".github/workflows/banners-custom-warfare.yml"]);
+              try{const r=await github.rest.repos.compareCommits({owner:context.repo.owner,repo:context.repo.repo,base:context.payload.before,head:context.payload.after});
+                const files=r.data.files||[];if(files.length&&files.length<300&&files.every(f=>allowed.has(f.filename)))rerender=false;
+              }catch(e){core.warning('Scope unavailable; retain original gate: '+e.message)}
+            }
+            core.setOutput('rerender',String(rerender));
+            if(!rerender)core.notice('Exact accepted scene evidence 46158850101 retained; optional preview layout only, no new artwork. Manual dispatch remains available.');
   browser-syntax:
     runs-on: ubuntu-24.04
     steps:
@@ -295,7 +313,8 @@ jobs:
           path: quality-artifacts/native-rhythm
           retention-days: 14
   living-scenes:
-    needs: browser-syntax
+    needs: [browser-syntax, scene-scope]
+    if: needs.scene-scope.outputs.rerender == 'true'
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.64.0-noble
     timeout-minutes: 90

@@ -50,5 +50,13 @@ globalThis.__bowIntegratedPreview={
 };
 // Read-only evidence, no synthetic orders or state injection.
 globalThis.integratedQA={receipt:()=>globalThis.__bowIntegratedPreview.receipt()};
+if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
+ document.documentElement.dataset.commandLayout='compact';
+ const css=document.createElement('link');css.rel='stylesheet';css.href='./research/integrated-agincourt/compact.css';document.head.append(css);
+ await new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(Error('Compact stylesheet unavailable'))});
+ // Same native controls and handlers; undo remains reachable without expanding the scrollable sheet.
+ const action=document.querySelector('#desk .actionline');
+ for(const id of ['undo','redo'])action.insertBefore(document.getElementById(id),document.getElementById('confirm'));
+}
 await import('../../app.js');
 globalThis.integratedQA.ready=true;
