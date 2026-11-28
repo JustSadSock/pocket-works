@@ -65,3 +65,8 @@ if(new URLSearchParams(location.search).get('review')==='1'){
  for(const v of ['field','ledger']){const o=document.createElement('option');o.value=v;o.textContent=v==='field'?'Field':'Ledger';select.append(o)}
  select.value=document.documentElement.dataset.commandStyle||'field';select.onchange=()=>{document.documentElement.dataset.commandStyle=select.value};label.append(select);document.querySelector('header').append(label);
 }
+
+// Review-only visual finish of existing Field/Ledger, default source preserved.
+if(new URLSearchParams(location.search).get('interfaceArt')==='finished'){
+ document.documentElement.dataset.interfaceArt='finished';const css=document.createElement('link');css.rel='stylesheet';css.href='./research/diorama-3d/interface.css';document.head.append(css);
+}

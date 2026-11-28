@@ -173,16 +173,35 @@ test('two real Pocket ID clients complete and reconnect',async({browser},info)=>
  // Correspondence: close the original tab with sealed orders, then recover
  // the same Pocket ID in a separate browser context using the real recovery API.
  await expect(a.locator('#net-journal-back')).toBeVisible({timeout:20000});
+ // Deterministically reproduce the actual race using the original response,
+ // held until the user has edited the form. No synthetic server result.
+ let releaseJournal!:()=>void;const journalGate=new Promise<void>(ok=>{releaseJournal=ok});
+ let receivedJournal!:()=>void;const journalArrived=new Promise<void>(ok=>{receivedJournal=ok});
+ const holdJournal=async(route:any)=>{const response=await route.fetch();receivedJournal();await journalGate;await route.fulfill({response})};
+ await a.route('**/pocketnet/banners/rooms',holdJournal,{times:1});
  await a.locator('#net-journal-back').click();
  await expect(a.locator('#net-create')).toBeVisible();
+ await journalArrived;
  await a.locator('#net-mode').selectOption('correspondence');
  await a.locator('#net-time').selectOption('3600');
  await a.locator('#net-length').fill('60');
+ const editor=await a.locator('#net-mode').elementHandle();
+ releaseJournal();
+ await expect(a.locator('#net-status')).toContainText('Журнал синхронизирован');
+ await expect(a.locator('#net-mode')).toHaveValue('correspondence');
+ await expect(a.locator('#net-time')).toHaveValue('3600');
+ expect(await editor!.evaluate(el=>el.isConnected)).toBe(true);
+ const creation=a.waitForResponse(res=>res.url().endsWith('/pocketnet/banners/rooms')&&res.request().method()==='POST');
  await a.locator('#net-create').click();
+ const created=await creation;
+ expect(created.status()).toBe(201);
+ expect(created.request().postDataJSON()).toMatchObject({mode:'correspondence',planSeconds:3600,seconds:60});
+ expect((await created.json()).rules).toMatchObject({mode:'correspondence',planSeconds:3600});
  const corr=await roomCode(a);
  await joinAndAccept(a,b,corr);
  const planning=await waitPhase(a,corr,['planning']);
  expect(planning.rules.mode).toBe('correspondence');
+ expect(planning.rules.planSeconds).toBe(3600);
  expect(planning.deadline-planning.serverNow).toBeGreaterThan(0);
  expect(planning.deadline-planning.serverNow).toBeLessThanOrEqual(3600000);
  await seal(a);
