@@ -11,14 +11,14 @@ al=load(ac/'archive-sha256.json');ul=load(ui/'archive-sha256.json');rights=load(
 for name in ['impactWood_heavy_000','impactMetal_light_003','impactTin_medium_000','drawKnife1']:
  n='originals/'+name+'.ogg';p=out/'sources'/pathlib.Path(n).name;checked(ac,n,al,p)
  q=next(x for x in rights if x['id']==name);data=p.read_bytes();assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==q['gitBlob'];assert q['license']=='CC0-1.0'
- samples.append(dict(id=name.lower(),path=str(p.relative_to(out)),sha256=sha(p),creator=q['creator'],license=q['license'],sourceUrl=q['sourceUrl'],rightsEvidence='Archived sources.json CC0 declaration; original OGG and Git blob match; chain of title not independently cleared',title=q['event'],provenance=q['mirror'],tags=[q['group'],'foley'],redistribution=True))
-put(out/'source-receipts.json',[x for x in rights if x['id'].lower() in {s['id'] for s in samples}])
+ samples.append(dict(id=name.lower().replace('_','-'),path=str(p.relative_to(out)),sha256=sha(p),creator=q['creator'],license=q['license'],sourceUrl=q['sourceUrl'],rightsEvidence='Archived sources.json CC0 declaration; original OGG and Git blob match; chain of title not independently cleared',title=q['event'],provenance=q['mirror'],tags=[q['group'],'foley'],redistribution=True))
+put(out/'source-receipts.json',[x for x in rights if x['id'].lower().replace('_','-') in {s['id'] for s in samples}])
 # Each event is a distinct material gesture; shared sample/envelope/filter primitives.
 def layer(id,source,at,dur,gain,filter,env,offset=0):
  return dict(id=id,type='sample',source=source,at=at,duration=dur,gain=gain,filter=filter,offset=offset,envelope=[[round(t*dur,8),v] for t,v in env])
 def noise(id,at,dur,gain,band,env):
  return dict(id=id,type='noise',at=at,duration=dur,gain=gain,band=band,envelope=[[round(t*dur,8),v] for t,v in env])
-wood='impactwood_heavy_000';metal='impactmetal_light_003';tin='impacttin_medium_000';slide='drawknife1'
+wood='impactwood-heavy-000';metal='impactmetal-light-003';tin='impacttin-medium-000';slide='drawknife1'
 fast=[[0,0],[.018,1],[.18,.78],[.55,.20],[1,0]]
 settle=[[0,0],[.012,1],[.28,.72],[.65,.22],[1,0]]
 sweep=[[0,0],[.22,.40],[.50,1],[.78,.35],[1,0]]
