@@ -5,6 +5,7 @@ on:
       - 'tools/audio-forge/acoustic-corpus/**'
       - 'tools/audio-forge/acoustic_resynthesis.py'
       - 'tools/audio-forge/acoustic_craft.py'
+      - 'tools/audio-forge/sound_craft.py'
       - 'tools/audio-forge/perceptual_production.py'
       - 'tools/audio-forge/perceptual_verify.py'
       - 'tools/audio-forge/perceptual-production.mjs'
@@ -108,6 +109,15 @@ jobs:
           node tools/audio-forge/perceptual-production.mjs .acoustic/perceptual
           python tools/audio-forge/perceptual_verify.py .acoustic/perceptual
           cp tools/audio-forge/perceptual_production.py tools/audio-forge/perceptual-production.mjs tools/audio-forge/perceptual_verify.py .acoustic/perceptual/
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46157481685
+          run-id: 46157481685
+          github-token: ${{ github.token }}
+          path: .sound-craft-previous
+      - name: Independent sound craft and portable organic authoring
+        run: |
+          python tools/audio-forge/sound_craft.py study .sound-craft-previous .acoustic/sound-craft
       - name: Independent artifact checks
         run: |
           python - <<'PY'
