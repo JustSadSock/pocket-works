@@ -1,0 +1,58 @@
+name: Sound Forge Final Winter & UI
+on:
+  pull_request:
+    paths:
+      - 'tools/audio-forge/winter-final.mjs'
+      - 'tools/audio-forge/recorded-performance.mjs'
+      - 'tools/audio-forge/ui-authoring/**'
+      - '.github/workflows/sound-forge-final-winter.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  winter-final:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-winter-qualified-46189709966
+          run-id: 46189709966
+          github-token: ${{ github.token }}
+          path: .winter-comparison
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-handoff-closure-46192294732
+          run-id: 46192294732
+          github-token: ${{ github.token }}
+          path: .winter-plan
+      - run: node tools/audio-forge/winter-final.mjs .winter-comparison .winter-plan .winter-final
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-final-winter-${{ github.run_id }}
+          path: .winter-final/
+          include-hidden-files: true
+          if-no-files-found: error
+  ui-authoring:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/audio-forge/ui-authoring/render.mjs .ui-authoring
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-ui-authoring-${{ github.run_id }}
+          path: .ui-authoring/
+          include-hidden-files: true
+          if-no-files-found: error

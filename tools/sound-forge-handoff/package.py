@@ -1,7 +1,7 @@
 """Extract an intentionally small, source-pinned handoff; do not create new sounds."""
 import json,pathlib,zipfile,sys,shutil
 from prepare import verify,sha,dump
-ac,mu,rt,plan,out=map(pathlib.Path,sys.argv[1:]);out.mkdir(parents=True,exist_ok=True)
+ac,mu,rt,plan,out=map(pathlib.Path,sys.argv[1:]);out.mkdir(parents=True,exist_ok=False)
 a,m,c=map(zipfile.ZipFile,(ac,mu,rt));la,lm=verify(a),verify(m);assert len(la)==566 and len(lm)==107
 provenance={}
 def extract(z,name,dest,artifact):

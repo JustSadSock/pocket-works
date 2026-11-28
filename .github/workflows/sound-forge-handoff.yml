@@ -49,6 +49,8 @@ jobs:
           github-token: ${{ github.token }}
           path: .handoff-runtime
       - name: Validate plan and build portable research package
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           python - <<'PY'
           import pathlib,zipfile
@@ -67,6 +69,15 @@ jobs:
           python engine/production_authoring.py organic ujjayi-package ujjayi-custom.json "$RUNNER_TEMP/organic-replay"
           cmp "$RUNNER_TEMP/metal-replay/hybrid-master.wav" reference-tail/hybrid-master.wav
           cmp "$RUNNER_TEMP/organic-replay/gesture.wav" ujjayi-authored/gesture.wav
+      - name: Verify final inventory after executing consumers
+        run: |
+          python - <<'PY'
+          import pathlib,json,hashlib
+          p=pathlib.Path('.handoff-package');m=json.loads((p/'archive-sha256.json').read_text())
+          actual={str(f.relative_to(p)):hashlib.sha256(f.read_bytes()).hexdigest() for f in p.rglob('*') if f.is_file() and f.name!='archive-sha256.json'}
+          assert actual==m, (set(actual)-set(m),set(m)-set(actual))
+          assert not list(p.rglob('__pycache__'))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: sound-forge-handoff-closure-${{ github.run_id }}

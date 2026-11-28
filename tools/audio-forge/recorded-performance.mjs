@@ -23,7 +23,7 @@ function curveFor(n){
  if(!Array.isArray(c)||c.length<2||c.length>64||c[0].at!==0||c.at(-1).at!==1||c.some((p,i)=>!Number.isFinite(p.at)||!Number.isFinite(p.value)||p.value<.1||p.value>1||i>0&&p.at<=c[i-1].at))throw Error('Invalid performance pressure curve');
  return c;
 }
-export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='morph',transitionSeconds=.055,phrases=[],releaseBank=[],diagnostic}={}){
+export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='morph',transitionSeconds=.055,phrases=[],releaseBank=[],diagnostic,bowedBridge=false}={}){
  if(!Array.isArray(zones)||!zones.length||zones.length>256||!Array.isArray(notes)||!notes.length||notes.length>512||!Number.isFinite(seconds)||seconds<.15||seconds>90||!['morph','discrete'].includes(mode)||!Number.isFinite(transitionSeconds)||transitionSeconds<.015||transitionSeconds>.12)throw Error('Invalid recorded performance');
  const groups=new Map(),cursors=new Map(),ids=new Set(),hashes=new Set();
  for(const z of zones){
@@ -67,9 +67,13 @@ export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='
  for(const [i,e] of events.entries()){
   const {n,start,end,curve,selected,expression,phrase,reattack}=e,len=end-start,connected=n.connected===true,nextConnected=events[i+1]?.n.connected===true;
   diagnostic?.({phase:'begin',note:i,midi:n.midi,startFrame:start,frames:len,connected,release:n.release??null});
-  const fade=Math.min(Math.round(transitionSeconds*SR),Math.floor(len/3)),attack=Math.min(240,Math.floor(len/4)),release=Math.min(3840,Math.floor(len/3));
+  const interval=i?Math.abs(n.midi-events[i-1].n.midi):0;
+  const bowed=bowedBridge&&connected&&!reattack&&phrase?.technique==='bowed'&&events[i-1]?.phrase?.id===phrase.id&&interval>0;
+  // Small intervals retain more outgoing bow; large leaps avoid a prolonged double pitch.
+  const bridgeSeconds=bowed?(interval<=2?.072:interval<=5?.052:.034):transitionSeconds;
+  const fade=Math.min(Math.round(bridgeSeconds*SR),Math.floor(len/3)),attack=Math.min(240,Math.floor(len/4)),release=Math.min(3840,Math.floor(len/3));
   if(n.release==='recorded'&&nextConnected)throw Error('Recorded ending cannot precede a connected note');
-  const offset=connected&&!reattack?Math.round(.16*SR):0;
+  const offset=connected&&!reattack?Math.round((bowed?.20:.16)*SR):0;
   let alignment={correlation:0,delay:0};
   if(selected.length===2){
    const [a,b]=selected.map(x=>x.z),rates=[a,b].map(z=>2**((n.midi-z.measuredMidi)/12));
@@ -94,15 +98,17 @@ export function renderRecordedPerformance({zones,instrument,notes,seconds,mode='
    const c=clamp(alignment.correlation,0,1),correction=Math.min(1.35,1/Math.sqrt((1-t)**2+t*t+2*c*t*(1-t)));
    return (x*(1-t)+y*t)*p*correction;
   }
-  const meta={midi:n.midi,articulation:n.articulation,startFrame:start,frames:len,connected,sustain:n.sustain===true,sourceIds:voices.map(v=>v.id),sourceHashes:voices.map(v=>v.hash),variants:selected.map(x=>x.z.variant),layers:selected.map(x=>x.v),boundaryStep:0,wraps:[],alignment,expression:expression?.metadata??null,sourceOffsetFrames:offset,phrasing:phrase?{id:phrase.id,technique:phrase.technique,startFrame:phrase.startFrame,endFrame:phrase.endFrame,curve:phrase.curve,firstMultiplier:phrase.valueAt(start/SR),lastMultiplier:phrase.valueAt((end-1)/SR)}:null,reattack:reattack?.metadata??null};
+  const meta={midi:n.midi,articulation:n.articulation,startFrame:start,frames:len,connected,sustain:n.sustain===true,sourceIds:voices.map(v=>v.id),sourceHashes:voices.map(v=>v.hash),variants:selected.map(x=>x.z.variant),layers:selected.map(x=>x.v),boundaryStep:0,wraps:[],alignment,expression:expression?.metadata??null,sourceOffsetFrames:offset,phrasing:phrase?{id:phrase.id,technique:phrase.technique,startFrame:phrase.startFrame,endFrame:phrase.endFrame,curve:phrase.curve,firstMultiplier:phrase.valueAt(start/SR),lastMultiplier:phrase.valueAt((end-1)/SR)}:null,reattack:reattack?.metadata??null,...(bowed?{bowedBridge:{kind:'sampled-sustain-approximation',interval,frames:fade,sourceOffsetFrames:offset}}:{})};
   for(let j=0;j<len;j++){
    const u=j/(len-1);while(point+1<curve.length-1&&u>curve[point+1].at)point++;
    const l=curve[point],r=curve[point+1],notePressure=l.value+(r.value-l.value)*(u-l.at)/(r.at-l.at);
    const phraseMultiplier=phrase?phrase.valueAt((start+j)/SR):1;
    pressure=clamp(notePressure*phraseMultiplier,.1,1);
+   // Preserve bow pressure through the first bridge and recover the written curve smoothly.
+   if(bowed&&j<fade){const u=j/(fade-1),w=u*u*(3-2*u);pressure=previous.pressure*(1-w)+pressure*w;}
    let x=next(pressure);
    if(reattack)x*=reattack.gainAt(j/SR);
-   if(connected&&j<fade){const w=.5-.5*Math.cos(Math.PI*j/(fade-1));x=previous.next(previous.pressure)*(1-w)+x*w;}
+   if(connected&&j<fade){const w=.5-.5*Math.cos(Math.PI*j/(fade-1));const old=previous.next(previous.pressure);if(bowed){const a=1-w,b=w,g=1/Math.sqrt(a*a+b*b);x=(old*a+x*b)*Math.min(1.30,g);}else x=old*(1-w)+x*w;}
    else if(!connected)x*=Math.min(1,j/attack);
    if(!nextConnected&&n.release!=='recorded')x*=Math.min(1,(len-1-j)/release);
    if(!Number.isFinite(x)||Math.abs(x)>=.999)throw Error('Invalid unified performance PCM');
