@@ -39,7 +39,7 @@ for d in designs:
     for k in ['filter','band']:
      if k in l:l[k]=[round(v*.82) for v in l[k]]
   jobs.append(dict(name=name,type='recipe',output=name+'.wav',recipe=dict(version=1,intent=d['gesture']+'; '+d['material'],duration=round(d['duration']*factor,8),seed=1743,peak=.7,layers=layers)))
- put(out/'design-'+d['id']+'.json',{k:v for k,v in d.items() if k!='layers'})
+ put(out/('design-'+d['id']+'.json'),{k:v for k,v in d.items() if k!='layers'})
  checked(ui,d['baseline']+'.wav',ul,out/('baseline-'+d['id']+'.wav'))
 put(out/'manifest.json',dict(version=2,samples=samples,jobs=jobs))
 rr=load(rt/'report.json');checked(rt,'rain.wav',rr['sourceHashes'],out/'rain.wav')
