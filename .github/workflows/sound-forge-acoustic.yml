@@ -6,6 +6,7 @@ on:
       - 'tools/audio-forge/acoustic_resynthesis.py'
       - 'tools/audio-forge/acoustic_craft.py'
       - 'tools/audio-forge/perceptual_production.py'
+      - 'tools/audio-forge/perceptual_verify.py'
       - 'tools/audio-forge/perceptual-production.mjs'
       - 'tools/audio-forge/acoustic_ablation.py'
       - 'tools/audio-forge/acoustic-transfer.mjs'
@@ -105,7 +106,8 @@ jobs:
         run: |
           python tools/audio-forge/perceptual_production.py .acoustic-craft-previous .acoustic/perceptual
           node tools/audio-forge/perceptual-production.mjs .acoustic/perceptual
-          cp tools/audio-forge/perceptual_production.py tools/audio-forge/perceptual-production.mjs .acoustic/perceptual/
+          python tools/audio-forge/perceptual_verify.py .acoustic/perceptual
+          cp tools/audio-forge/perceptual_production.py tools/audio-forge/perceptual-production.mjs tools/audio-forge/perceptual_verify.py .acoustic/perceptual/
       - name: Independent artifact checks
         run: |
           python - <<'PY'

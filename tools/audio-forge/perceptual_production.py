@@ -100,17 +100,20 @@ def main(prior,out):
             return fade(candidate(u,z,power,v['seed'])*curve(v['flow'],np.linspace(0,1,len(u)))*v['gain'])
         s=make();assert np.array_equal(s,make()) and np.isfinite(s).all()
         breathWaves[name]=s;times[name]=time.perf_counter()-t
-    bg=min(.7/max(max(abs(v)) for v in [x,heldbreath,a+b,*breathWaves.values()]),.7/max(abs(x)))
+    rawCandidate=candidate(a,b,fine,77)
+    bg=.7/max(max(abs(v)) for v in [x,heldbreath,a+b,rawCandidate,*breathWaves.values()])
+    for name,v in {'recorded':x,'holdout':heldbreath,'baseline':a+b,'short-band':rawCandidate,**breathWaves}.items():
+        save(out/'references'/('breath-'+name+'-raw.wav'),v)
     for name,v in {'recorded':x,'holdout':heldbreath,'baseline':a+b,'short-band':candidate(a,b,fine,77),**breathWaves}.items():
         save(out/'references'/('breath-'+name+'.wav'),v*bg)
     for name,v in breathWaves.items():
-        items.append(sample(out,'breath-'+name,v,'public-domain',breath['creator'],breath['sourceUrl'],breath['rightsEvidence'],'Derived stochastic resynthesis of documentary breathing; direction unknown; not recording replay'))
+        items.append(sample(out,'breath-'+name,v*bg,'public-domain',breath['creator'],breath['sourceUrl'],breath['rightsEvidence'],'Derived stochastic resynthesis of documentary breathing; direction unknown; not recording replay'))
     # Reuse the qualified friction model without altering prior package.
     friction=prior/'authoring/packages/friction';dest=out/'packages/friction';shutil.copytree(friction,dest)
     models.append(dict(id='friction',path='packages/friction/package.json',sha256=sha(dest/'package.json')))
     dump(out/'inputs.json',dict(models=models,samples=items,metalGain=g,breathGain=bg,metalFrames=len(metalControls['recorded']),breathVariants=variants,breathFrames={k:len(v) for k,v in breathWaves.items()},
       timings=dict(metalPrepareRender=metalSeconds,breathPrepare=breathPrep,breathVariants=times,wall=time.perf_counter()-start,parentMaxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,childMaxRssKiB=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss),
-      metalMetrics={k:metrics(v) for k,v in metalControls.items()},breathMetrics={k:metrics(v) for k,v in breathWaves.items()},
+      breathComparisonGainDb=20*np.log10(bg),metalMetrics={k:metrics(v) for k,v in metalControls.items()},breathMetrics={k:metrics(v) for k,v in breathWaves.items()},
       metalCrossEvent={k:err(y,v) for k,v in metalControls.items() if k not in ('recorded','holdout')},
       breathingDirection='unknown',rights='CC BY smithy control separate from CC0/public-domain catalog; attribution in acquisition receipt. No production approval.'))
 if __name__=='__main__':main(*sys.argv[1:])

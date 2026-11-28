@@ -70,7 +70,7 @@ const hybrid=run('metal-hybrid',{...metalBase,layers:[
 for(const [name,n] of Object.entries(input.breathFrames)){
   const duration=n/48000;
   run('breath-'+name,{version:1,intent:'Individual breathing gesture, direction unknown; stochastic short-band model with authored flow',duration,seed:77,layers:[
-    {id:'gesture',type:'sample',source:'breath-'+name,duration,gain:input.breathGain,envelope:[[0,1],[duration,1]]}]});
+    {id:'gesture',type:'sample',source:'breath-'+name,duration,gain:1,envelope:[[0,1],[duration,1]]}]});
 }
 // A fictional spring-loaded map cabinet: two friction phases overlap spring resonance,
 // differentiated by timing, size and texture, not by a random seed alone.
@@ -78,9 +78,9 @@ const fm=JSON.parse(readFileSync(catalog.resolve('friction'))),fd=fm.model.frame
 const mech=(name,stretch,size,soft)=>{
   const d=fd*stretch,release=d*.62,total=d+.42;
   return {version:1,intent:'Map cabinet spring detent: tensioned scrape, slipping release and catch; '+name,duration:total,seed:914,layers:[
-    {id:'texture',type:'acoustic',model:'friction',duration:d,gain:2.4,acousticSeed:914,controls:{duration:stretch,size,noiseMix:soft?.65:1.1,excitation:[[0,.3],[.48,1],[.76,.8],[1,.1]]},envelope:[[0,0],[d*.12,1],[d*.8,1],[d,0]]},
-    {id:'spring',type:'oscillator',at:release,duration:.22,gain:soft?.018:.032,frequency:185,endFrequency:110,harmonics:[1,.25],envelope:[[0,0],[.025,1],[.22,0]]},
-    {id:'catch',type:'impulse',at:d+.025,duration:.32,width:.0015,gain:soft?.045:.075,modes:[[310,.035,.55],[760,.025,.32]],envelope:envelope(.32)}
+    {id:'texture',type:'acoustic',model:'friction',duration:d,gain:2.4,acousticSeed:914,controls:{duration:stretch,size,noiseMix:soft ? .65 : 1.1,excitation:[[0,.3],[.48,1],[.76,.8],[1,.1]]},envelope:[[0,0],[d*.12,1],[d*.8,1],[d,0]]},
+    {id:'spring',type:'oscillator',at:release,duration:.22,gain:soft ? .018 : .032,frequency:185,endFrequency:110,harmonics:[1,.25],envelope:[[0,0],[.025,1],[.22,0]]},
+    {id:'catch',type:'impulse',at:d+.025,duration:.32,width:.0015,gain:soft ? .045 : .075,modes:[[310,.035,.55],[760,.025,.32]],envelope:envelope(.32)}
   ]};
 };
 const normal=run('cabinet-normal',mech('normal',1.25,1,false),'texture');
