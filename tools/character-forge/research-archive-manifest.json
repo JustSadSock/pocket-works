@@ -953,6 +953,17 @@
           "sha256": "6b4b4df41197c90898006c8f2171aa6c811acd4f2bc8f6362f3ebc7283949a0b"
         }
       ]
+    },
+    {
+      "head": "4f6cd7835c1d0994c14a80f6de2879b4642aff18",
+      "run": 46197810723,
+      "artifacts": [
+        {
+          "id": 15283534916,
+          "name": "artisan-p10b-lower-diagnostics",
+          "sha256": "c59fc1d3a74d3d35b534d3bddfd3abd5815564e422603e399aa7402b7940c81e"
+        }
+      ]
     }
   ],
   "source": {
@@ -991,7 +1002,8 @@
     "p0_8": "Rigid final runtime contract frozen, both browsers and Blender pass. External geometric pattern draft and sole lift rejected; new apron full composition study not accepted. Preserve originals.",
     "p0_9": "P0.8 native baseline archived; true Blender offline sewing experiment, physical apron buckle relief and separate root-lift motion rejection. No acceptance.",
     "p0_10": "Sequential sewing attempt A, authored contact IK v2, new hair/beard and physical pouch terminal; local numerical contact and rest pass, full moving costume rejected; native/runtime CI pending. Attempt B reserved.",
-    "p0_10b": "Native P0.10 verified: original rest 0/0/0, contact numeric and two-browser runtime pass, rigid Blender pass, full moving costume rejected. Attempt A rejected. Final allowed B integral-cut offline drape; single localized knee study rejected locally. No acceptance."
+    "p0_10b": "Native P0.10 verified: original rest 0/0/0, contact numeric and two-browser runtime pass, rigid Blender pass, full moving costume rejected. Attempt A rejected. Final allowed B integral-cut offline drape; single localized knee study rejected locally. No acceptance.",
+    "p0_10art": "Separate radial jaw and moustache candidate; local139-state component zero crossings, native full candidate pending, no art acceptance."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
