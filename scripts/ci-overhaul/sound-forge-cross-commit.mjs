@@ -24,7 +24,7 @@ export function projectManifest(m){
  assert.equal([...names].filter(x=>x.startsWith('variants/')).length,33);assert.ok(names.has('contact-audition.wav'));
  const {wallMs,peakRssKiB,...semantic}=m;
  assert.ok(Number.isFinite(wallMs)&&wallMs>0&&Number.isFinite(peakRssKiB)&&peakRssKiB>0);
- return {semantic,wallMs,peakRssKiB};
+ return {semantic:structuredClone(semantic),wallMs,peakRssKiB};
 }
 function walk(root,p=''){
  const out=[];for(const n of readdirSync(join(root,p))){const name=p?p+'/'+n:n,s=lstatSync(join(root,name));if(s.isDirectory())out.push(...walk(root,name));else{assert.ok(s.isFile(),'Nonregular output');out.push(name);}}return out.sort();
