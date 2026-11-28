@@ -39,3 +39,6 @@ Lower localization on native 139-state four-clip source: knee dominates hose str
 
 ### P0.10 radial facial hair candidate
 Separate art experiment, not mandatory style: wrap jaw around actual radial head anatomy rather than frontal projection, sculpted tapered locks and two original moustache pieces, three closed shells, 2344 triangles vs2656. Seven original controls and 139-state isolated component comparison pass locally against full anatomy and all other layers. Preserve old native candidate; independent full native export and all strict gates in separate CI, no automatic art or production acceptance. No new haircut catalogue or Core mechanism.
+
+### P0.10 sewing closure
+B actual static drape passed all dimension and open surface fit criteria; subsequent lined/skinned native isolated garment failed strict motion and rest self checks. Both additional trials consumed, preserve full evidence and close automatic physical experiments; manually reproducible only. Source-access study for CC0 MakeHuman Viking garments is separate and does not alter the catalogue or current character. No automatically admitted third-party resource.

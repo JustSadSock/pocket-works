@@ -17,6 +17,8 @@ permissions:
   actions: read
 jobs:
   sequential-sewing:
+    # Rejected bounded research is archived; reproduce only by explicit dispatch.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:

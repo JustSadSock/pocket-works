@@ -1,0 +1,38 @@
+name: Character Forge CC0 Garment Source Access
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/licensed-source-probe.py'
+      - '.github/workflows/character-forge-licensed-source-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-access:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Try both official CC0 asset-pack mirrors
+        run: |
+          mkdir -p quality-artifacts/p10-source
+          root=quality-artifacts/p10-source
+          found=false
+          for url in https://files.makehumancommunity.org/asset_packs/suits02/suits02_cc0.zip https://files2.makehumancommunity.org/asset_packs/suits02/suits02_cc0.zip; do
+            if curl -fLsS --connect-timeout 15 --max-time 120 --max-filesize 200000000 "$url" -o /tmp/cc0-suits.zip && python -c 'import zipfile; assert zipfile.is_zipfile("/tmp/cc0-suits.zip")'; then
+              printf '%s\n' "$url" > "$root/source-url.txt"
+              found=true
+              break
+            fi
+          done
+          if test "$found" != true; then printf '%s\n' 'Both official mirrors unavailable; no asset imported.' > "$root/access-failure.txt"; exit 1; fi
+          python tools/character-forge/authored-mesh/licensed-source-probe.py /tmp/cc0-suits.zip "$root" "$(cat "$root/source-url.txt")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-cc0-garment-source-receipt
+          path: quality-artifacts/p10-source
+          retention-days: 30
