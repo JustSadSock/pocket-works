@@ -360,9 +360,18 @@ function generateManifest(manifestPath, baseDir, generated) {
           const x=new Float32Array(pcm.length/4);for(let i=0;i<x.length;i++)x[i]=pcm.readFloatLE(i*4);
           samples[l.source]=x;console.log('Sample provenance: '+entry.id+' '+entry.license+' sha256:'+entry.sha256);
         }
-        const a=renderRecipe(job.recipe,{samples,extensions:acousticExtensions(acoustic)});writePcm16Wav(rawOutput,a.samples,a.sampleRate,a.channels);
+        const a=renderRecipe(job.recipe,{samples,extensions:acousticExtensions(acoustic)});
+        if(job.recipe.layers.some(l=>l.type==='acoustic')){
+          // The integer master is the sum of independently quantized stems.
+          const b=Buffer.alloc(44+2*a.pcm.length);
+          b.write('RIFF',0);b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(a.channels,22);b.writeUInt32LE(a.sampleRate,24);b.writeUInt32LE(a.sampleRate*a.channels*2,28);b.writeUInt16LE(a.channels*2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(2*a.pcm.length,40);
+          for(let i=0;i<a.pcm.length;i++)b.writeInt16LE(a.pcm[i],44+2*i);
+          writeFileSync(rawOutput,b);
+        }else writePcm16Wav(rawOutput,a.samples,a.sampleRate,a.channels);
       } else synthesizeMusic(job, rawOutput, tempDir);
-      processWithSox(rawOutput, output, job);
+      // No-effect WAV exports of acoustic recipes preserve exact integer stem sum.
+      if(job.type==='recipe'&&job.recipe.layers.some(l=>l.type==='acoustic')&&/\.wav$/i.test(output)&&Object.keys(job.post??{}).length===0)writeFileSync(output,readFileSync(rawOutput));
+      else processWithSox(rawOutput, output, job);
       if (!existsSync(output) || statSync(output).size < 128) throw new Error(`Generated audio is empty: ${output}`);
       generated.add(path.relative(ROOT, output).replaceAll(path.sep, '/'));
       console.log(`Generated ${job.type}: ${path.relative(ROOT, output)}`);

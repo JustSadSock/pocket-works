@@ -26,7 +26,12 @@ export function acousticExtensions(catalog){
     if(!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid acoustic seed');
     const payload=JSON.stringify(controls);
     if(Buffer.byteLength(payload)>65536)throw Error('Acoustic controls too large');
-    const pcm=execFileSync('python3',[backend,catalog.resolve(layer.model),String(seed),payload,component,String(n)],{maxBuffer:n*8+4096,timeout:45000,env:{...process.env,OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1'}});
+    const file=catalog.resolve(layer.model);
+    const model=JSON.parse(readFileSync(file,'utf8'));
+    const nativeFrames=Math.round(model.model.frames*(controls.duration??model.controls.duration??1));
+    const start=process.hrtime.bigint();
+    const pcm=execFileSync('python3',[backend,file,String(seed),payload,component,String(n)],{maxBuffer:n*8+4096,timeout:45000,env:{...process.env,OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1'}});
+    console.error(JSON.stringify({acousticLayer:layer.id,nativeFrames,requestedFrames:n,paddedFrames:Math.max(0,n-nativeFrames),trimmedFrames:Math.max(0,nativeFrames-n),wallSeconds:Number(process.hrtime.bigint()-start)/1e9}));
     if(pcm.length!==n*8)throw Error('Invalid acoustic PCM size');
     return Float64Array.from({length:n},(_,i)=>pcm.readDoubleLE(i*8));
   }};

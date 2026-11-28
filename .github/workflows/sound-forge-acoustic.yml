@@ -4,6 +4,8 @@ on:
     paths:
       - 'tools/audio-forge/acoustic-corpus/**'
       - 'tools/audio-forge/acoustic_resynthesis.py'
+      - 'tools/audio-forge/acoustic_craft.py'
+      - 'tools/audio-forge/acoustic_ablation.py'
       - 'tools/audio-forge/acoustic_documentary.py'
       - 'tools/audio-forge/acoustic_authoring.py'
       - 'tools/audio-forge/acoustic_authoring_lab.py'
@@ -21,7 +23,7 @@ concurrency:
 jobs:
   reference-analysis:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     env:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
@@ -50,6 +52,12 @@ jobs:
           run-id: 46134677742
           github-token: ${{ github.token }}
           path: .acoustic-previous
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-recorded-performance-46142279809
+          run-id: 46142279809
+          github-token: ${{ github.token }}
+          path: .acoustic-instrument
       - name: Preserve exact rejected baseline and analyze separate reference events
         run: |
           python - <<'PY'
@@ -71,6 +79,11 @@ jobs:
           python tools/audio-forge/acoustic_authoring_lab.py .acoustic
           node tools/audio-forge/acoustic-mixed-stems.mjs .acoustic/authoring
           cp tools/audio-forge/acoustic_authoring.py tools/audio-forge/acoustic_authoring_lab.py tools/audio-forge/acoustic-authoring.mjs tools/audio-forge/acoustic-mixed-stems.mjs .acoustic/authoring/
+      - name: Multiresolution craft, exact ablation, isolated restore and instrument attack
+        run: |
+          python tools/audio-forge/acoustic_craft.py .acoustic .acoustic-instrument
+          python tools/audio-forge/acoustic_ablation.py .acoustic/authoring
+          cp tools/audio-forge/acoustic_craft.py tools/audio-forge/acoustic_ablation.py .acoustic/craft/
       - name: Independent artifact checks
         run: |
           python - <<'PY'
