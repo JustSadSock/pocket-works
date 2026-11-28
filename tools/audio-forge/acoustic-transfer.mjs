@@ -36,7 +36,8 @@ const rms=x=>Math.sqrt(x.reduce((a,b)=>a+(b/32767)**2,0)/Math.max(x.length,1));
 const db=x=>20*Math.log10(Math.max(rms(x),1e-12));
 const target=Math.min(rms(result.pcm),rms(without));
 for(const [name,s] of [['full',result.pcm],['without',without]]){
-  files[name+'-matched.wav']=wav(name+'-matched.wav',Int32Array.from(s,v=>Math.round(v*target/Math.max(rms(s),1e-12))));
+  const gain=target/Math.max(rms(s),1e-12);
+  files[name+'-matched.wav']=wav(name+'-matched.wav',Int32Array.from(s,v=>Math.round(v*gain)));
 }
 const exportMs=performance.now()-t,cliStart=performance.now();
 execFileSync('node',['tools/audio-forge/run_manifest.mjs','--manifest',manifestFile,'--base',root],{stdio:'inherit',timeout:60000});
