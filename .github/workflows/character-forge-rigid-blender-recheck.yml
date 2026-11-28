@@ -1,0 +1,57 @@
+name: Character Forge Final Rigid Blender Qualification
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/rigid-blender-runtime.py'
+      - '.github/workflows/character-forge-rigid-blender-recheck.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archived-final-blender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p07-final-runtime
+      BLENDER_VERSION: '5.2.1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p07-lower-study
+          path: quality-artifacts/p07-final-runtime
+          run-id: '46158292317'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify exact browser-qualified final GLB and original samples
+        run: |
+          cd "$CHARACTER_EVIDENCE"
+          printf '%s\n' '45967c85711daf81e1d199b71da7c797b2c3eaf91315406ba9a0da3de4edcf5a  rigid-surface-study.glb' '4551313f52c5bfd8cec8078f46eb84cae64603e4d7b24d43a7a2302535e16400  runtime-samples.json' | sha256sum --check --strict
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Independent Blender source inventory and final rigid playback
+        run: '"$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/authored-mesh/rigid-blender-runtime.py'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-final-rigid-blender-qualification
+          path: quality-artifacts/p07-final-runtime/p07-blender-runtime.json
+          retention-days: 30

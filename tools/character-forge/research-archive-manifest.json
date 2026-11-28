@@ -864,6 +864,27 @@
           "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46154121560/artifacts/15266677148"
         }
       ]
+    },
+    {
+      "head": "cdb654449851b2833ac6622328271ee5a3f3e01a",
+      "run": 46158292317,
+      "artifacts": [
+        {
+          "id": 15269210718,
+          "name": "artisan-p07-lower-study",
+          "sha256": "cf2d2d7789df416b3cabd735bf257d09a8d16ebbbeb26cf2cfca9a6887522025"
+        },
+        {
+          "id": 15269141271,
+          "name": "artisan-p07-blender-runtime",
+          "sha256": "5837b8a4d3cff98c8f73af0c21c67c7082692f831a9e94b152f1f1e8e27daef6"
+        },
+        {
+          "id": 15268961686,
+          "name": "artisan-p07-browser-runtime",
+          "sha256": "2eceee6b0687ae0454bbb383b28c516d109f2491444e8996e30a597b3b72bfa0"
+        }
+      ]
     }
   ],
   "source": {
