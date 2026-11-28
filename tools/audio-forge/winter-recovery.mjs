@@ -127,7 +127,7 @@ function main(base,out){
  }
  const revised=revise(score,baseline);put(out,'performance-edits.json',revised.log);
  // 7 bars, includes the 17.25–18s collective hole and the ensuing phrase.
- const from=9,to=24.75,seconds=to-from,first=frame(from),last=frame(to);
+ const from=13.5,to=29.25,seconds=to-from,first=frame(from),last=frame(to);
  const original={},corrected={},raw={},choices={},recipes=[];
  for(const t of revised.tracks){
   const sliced=t.notes.filter(n=>n.start>=from&&n.start<to).map(n=>({...n,start:n.start-from,duration:Math.min(n.duration,to-n.start),connected:false}));

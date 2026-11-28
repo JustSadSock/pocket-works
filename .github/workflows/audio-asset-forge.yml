@@ -1448,3 +1448,67 @@ jobs:
 
           git commit -m "Generate audio assets"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+  winter-performance-recovery:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all libfluidsynth3 timgm6mb-soundfont
+          pip install numpy==2.3.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-winter-river-46173551756
+          run-id: 46173551756
+          github-token: ${{ github.token }}
+          path: .winter-original
+      - name: Compare exact original excerpt and independent phrasing
+        run: node tools/audio-forge/winter-recovery.mjs .winter-original .winter-recovery
+      - name: Compare accepted-method SoundFont as research-only control
+        run: python tools/audio-forge/winter-soundfont-control.py .winter-recovery /usr/share/sounds/sf2/TimGM6mb.sf2
+      - name: Verify archive and exact masters
+        run: |
+          python - <<'PY'
+          import pathlib,json,wave,hashlib,shutil,numpy as np
+          p=pathlib.Path('.winter-recovery');orig=pathlib.Path('.winter-original')
+          sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+          report=json.loads((p/'recorded-report.json').read_text())
+          for name,meta in report['files'].items():assert sha(p/(name+'.wav'))==meta['sha256']
+          sf=json.loads((p/'soundfont-report.json').read_text())
+          for e in sf['files']:assert sha(p/e['file'])==e['sha256']
+          def read(f):
+              with wave.open(str(f),'rb') as w:
+                  assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(48000,2,2)
+                  assert w.getnframes()==756000
+                  a=np.frombuffer(w.readframes(w.getnframes()),'<i2').astype(np.int32)
+                  assert np.max(abs(a))<32768 and np.any(a),f
+                  return a
+          for pre in ('original','corrected','soundfont'):
+              stems=[read(p/(pre+'-'+name+'.wav')) for name in ('violin','cello','clarinet','flute','horn','trumpet')]
+              assert np.array_equal(read(p/(pre+'-master.wav')),sum(stems))
+          for f in p.glob('*.wav'):read(f)
+          shutil.copytree(orig/'dependencies',p/'dependencies')
+          shutil.copytree(orig/'engine',p/'engine')
+          for name in ('winter-recovery.mjs','winter-soundfont-control.py','lanterns-of-home.py'):
+              shutil.copyfile(pathlib.Path('tools/audio-forge')/name,p/'engine'/name)
+          (p/'archive-sha256.json').write_text(json.dumps({str(f.relative_to(p)):sha(f) for f in sorted(p.rglob('*')) if f.is_file()},indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-winter-recovery-${{ github.run_id }}
+          path: .winter-recovery/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
