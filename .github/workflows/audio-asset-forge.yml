@@ -465,6 +465,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Independent recorded orchestration and performance study
+        id: ridge_study
+        if: ${{ !cancelled() && steps.recorded_dynamics.outcome == 'success' }}
+        run: node tools/audio-forge/ridge-study.mjs .audio-recorded-dynamics .audio-ridge-study
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.ridge_study.outcome == 'success' }}
+        with:
+          name: sound-forge-ridge-study-${{ github.run_id }}
+          path: .audio-ridge-study/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Import and render unified recorded performance
         id: recorded_performance
         if: ${{ !cancelled() && steps.recorded_legato.outcome == 'success' }}

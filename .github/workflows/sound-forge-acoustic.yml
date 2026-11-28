@@ -6,6 +6,7 @@ on:
       - 'tools/audio-forge/acoustic_resynthesis.py'
       - 'tools/audio-forge/acoustic_craft.py'
       - 'tools/audio-forge/sound_craft.py'
+      - 'tools/audio-forge/browser-sound-craft.mjs'
       - 'tools/audio-forge/perceptual_production.py'
       - 'tools/audio-forge/perceptual_verify.py'
       - 'tools/audio-forge/perceptual-production.mjs'
@@ -172,6 +173,39 @@ jobs:
         with:
           name: sound-forge-acoustic-reference-${{ github.run_id }}
           path: .acoustic/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  contextual-capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/craft-browser" playwright@1.56.1
+          "$RUNNER_TEMP/craft-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/craft-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46157481685
+          run-id: 46157481685
+          github-token: ${{ github.token }}
+          path: .context-acoustic
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-recovery-46096987002
+          run-id: 46096987002
+          github-token: ${{ github.token }}
+          path: .context-recovery
+      - run: node tools/audio-forge/browser-sound-craft.mjs .context-acoustic .context-recovery .sound-craft-context
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-context-capture-${{ github.run_id }}
+          path: .sound-craft-context/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

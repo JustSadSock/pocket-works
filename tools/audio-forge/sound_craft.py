@@ -67,13 +67,23 @@ def metal(out,x,peak,rights):
     if cut<1 or cross<1:raise ValueError('Contact window too short')
     variants={
       'reference-tail':dict(duration=1.,modalMix=1.,noiseMix=1.),
-      'long-resonance':dict(duration=1.65,modalMix=1.3,noiseMix=.65,tonalEnvelope=[[0,1],[.4,1],[1,.12]]),
+      'long-resonance':dict(duration=1.65,modalMix=1.,noiseMix=1.),
+      'roughness-only':dict(duration=1.,modalMix=1.,noiseMix=1.6),
+      'uneven-decay-only':dict(duration=1.,modalMix=1.,noiseMix=1.,tonalEnvelope=[[0,1],[.35,1],[.5,.25],[.72,.55],[1,0]]),
       'rough-damped':dict(duration=.8,modalMix=.55,noiseMix=1.6,noiseEnvelope=[[0,1],[.45,.8],[1,.05]])}
     rendered={k:synthesize(dict(model=m,seed=914,controls={}),v) for k,v in variants.items()}
     n=max(len(x),*(len(a) for a,b in rendered.values()))
     mask=np.clip((np.arange(n)-cut)/cross,0,1)
     attack=pad(x,n)*(1-mask)
     stems={k:dict(attack=attack,body=pad(a,n)*mask,texture=pad(b,n)*mask) for k,(a,b) in rendered.items()}
+    # Add secondary modeled microcontacts to the unchanged reference hybrid only.
+    # Deliberate delayed timing and different amplitudes; not recovered physical strikes.
+    micro=np.zeros(n);a,b=rendered['reference-tail'];tick=fade((a+b)[:min(len(a),1920)])
+    offsets=[cut+cross+720,cut+cross+2640]
+    for at,level in zip(offsets,(.18,.09)):
+        length=min(len(tick),n-at)
+        if length>0:micro[at:at+length]+=tick[:length]*level
+    if np.any(micro):stems['secondary-contacts']={**stems['reference-tail'],'microimpact':micro}
     direct=pad(x,n)
     gain=min(1,.75/max(max(abs(v)) for v in [direct,*[sum(s.values()) for s in stems.values()],*[v for s in stems.values() for v in s.values()]]))
     files={'direct':save(out/'direct.wav',direct*gain)}
@@ -87,7 +97,8 @@ def metal(out,x,peak,rights):
                 metrics={k:metrics(sum(s.values())) for k,s in stems.items()},directMetrics=metrics(direct),
                 tailRms={k:rms(sum(s.values())[cut:]) for k,s in stems.items()},
                 tailEnergyByStem={k:{j:float(np.sum(v[cut:]**2)) for j,v in s.items()} for k,s in stems.items()},
-                scope='Recorded attack plus editable tonal and stochastic body; acoustic transforms, not force or measured physical geometry. Roughness is a noise-mix proxy; microimpacts not isolated.')
+                microimpact=dict(offsetsFrames=offsets,gains=[.18,.09],rendered='secondary-contacts' in stems),
+                scope='Recorded attack plus editable tonal and stochastic body; acoustic transforms, not force or measured physical geometry. Roughness is a noise-mix proxy; secondary contacts are authored delayed resynthesized ticks, not separately identified real impacts.')
     dump(out/'report.json',report)
     return report
 
