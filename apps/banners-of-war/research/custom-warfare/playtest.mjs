@@ -88,8 +88,9 @@ async function main(){
  const {server,url}=await startPreview(folder,port);
  const view=candidate?'candidate':'schematic';
  console.log('Loopback only. Custom Battle and Commander Campaign share saves on this port.');
- for(const style of ['field','ledger'])for(const art of candidate?['study','composition']:['composition'])console.log(style+' / '+art+': '+url+'?view='+view+'&commandStyle='+style+'&fieldArt='+art);
+ for(const style of ['field','ledger'])for(const art of candidate?['study','composition','crafted-battlefield']:['composition'])console.log(style+' / '+art+': '+url+'?view='+view+'&commandStyle='+style+'&fieldArt='+art);
  console.log('Compact command layout (experimental): '+url+'?view='+view+'&commandStyle=field&commandLayout=compact');
+ if(candidate)console.log('Crafted / compact: '+url+'?view=candidate&fieldArt=crafted-battlefield&commandStyle=field&commandLayout=compact');
  console.log('Ctrl+C to stop. Authorized local art cache: '+cache);
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>process.exit(0)));
 }

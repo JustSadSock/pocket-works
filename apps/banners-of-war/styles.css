@@ -139,3 +139,12 @@ html[data-command-style=field] #setup,html[data-command-style=ledger] #setup{bac
  #desk{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
  #desk #planning:not([hidden]){min-height:44px}
 }
+
+/* Shared finishing pass, independent of compact layout. No new palette or menu. */
+html[data-command-style] #desk .order-state b.pending{font-weight:750;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+html[data-command-style] .regiment-gauges meter{accent-color:#71866e}
+html[data-command-style] .result-brief b,html[data-command-style] #round-brief,html[data-command-style] .budget-line small{font-variant-numeric:tabular-nums}
+html[data-command-style] .round-table th{font-weight:650;border-bottom-color:#858978}
+html[data-command-style] .round-table td:nth-child(2),html[data-command-style] .round-table td:nth-child(3){font-variant-numeric:tabular-nums;text-align:right}
+html[data-command-style] .operation-card{border-left-color:#6d826a}
+html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9ad76}

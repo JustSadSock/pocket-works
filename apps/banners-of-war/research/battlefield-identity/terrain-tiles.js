@@ -61,7 +61,7 @@ export class TerrainTiles{
  pixel(U,V,k,axis='tactical'){let F=this.F,t=this.t,y=axis==='wide'?V:-U,x=axis==='wide'?U:axis==='tall'?V:V/S;if(axis==='tactical')for(let i=0;i<3;i++)x=(V+renderHeight(F,t,x,y)*T)/S;if(x<0||y<0||x>F.W||y>F.H)return [44,50,45];let q=F.sample(t,x,y),r=this.water(x,y,q),mo=q.wet||0,can=q.canopy||0,shade=this.fields?sampleSurfaceField(this.fields,x,y,2):clamp((renderHeight(F,t,x+3,y-3)-renderHeight(F,t,x-3,y+3))*13,-52,52),patch=clamp(.25+.42*(noise(x,y,44,193)-.5)+.36*(noise(x,y,19,617)-.5)+mo*.23,0,1);
  let natural=this.style==='B',atlas=this.style==='A',wx=natural&&!this.profileSkipWarp?x+13*(noise(x,y,43,842)-.5):x,wy=natural&&!this.profileSkipWarp?y+13*(noise(x,y,37,843)-.5):y;
  let grass=this.tex('grass',wx,wy,k),sparse=this.tex('sparse',wx+3,wy+7,k),stone=this.tex('stone',wx-9,wy+4,k),color=grass.map((v,z)=>mix(v,sparse[z],patch)),nx=this.fields?sampleSurfaceField(this.fields,x,y,0):0,ny=this.fields?sampleSurfaceField(this.fields,x,y,1):0,slope=Math.hypot(nx,ny),rock=smooth(.09,.31,slope)*(1-can)*(.28+.44*noise(x,y,13,522));color=color.map((v,z)=>mix(v,stone[z],Math.max(rock,smooth(.61,.92,patch)*(1-can)*.53)));let grain=(noise(x,y,.85,93)-.5)*Math.min(10,k*3.5)+(noise(x,y,14,179)-.5)*9;shade+=grain;
- const coverage=shoreCoverage(r.shore,k);
+ const crafted=this.style==='crafted-battlefield',physicalFord=crafted&&!q.water&&Number.isFinite(r.shore)&&r.shore<0&&t.hasRiver!==false&&!t.lab&&Math.abs(y-t.ford)<(t.historical?(t.fordWidth??42):42),coverage=physicalFord?0:shoreCoverage(r.shore,k);let inCrop=false;
  if(coverage<1){let roadD=this.roadDist(x,y),edge=4.8+.6*Math.sin(x*.23+y*.29),road=1-smooth(2.2,edge,roadD),tracks=Math.max(0,1-Math.abs(roadD-1.8)/.65)*road,soil=this.tex('road',x,y,k);let shore=(r.shore===undefined?0:1-smooth(0,3.2,Math.max(0,r.shore))),mud=r.bank*(.18+.3*mo);color=color.map((v,z)=>mix(mix(v,soil[z],Math.max(mud,road)),stone[z]*.91,shore*.35*(1-rock)));shade-=tracks*17;let woodland=this.fields?sampleSurfaceField(this.fields,x,y,3):can,leaf=woodland*(.30+.15*noise(x,y,12,413));color=color.map((v,z)=>mix(v,soil[z]*.77,leaf));shade-=woodland*9}
  if(coverage>0){let bed=this.tex('stone',x,y,k),waves=Math.sin(y*.68+x*.19)*1.7+Math.sin(x*.52-y*.27)*1.2,shallow=r.shallow,wet=[38,71,82].map((v,z)=>mix(v,[110,132,115][z],shallow));wet=wet.map((v,z)=>mix(v,bed[z],shallow*.42)+waves*(.45+.55*shallow));if(r.wetEdge!==undefined)wet=wet.map((v,z)=>mix(stone[z]*.74,v,clamp(.38+r.wetEdge,0,1)));color=color.map((v,z)=>mix(v,wet[z],coverage));shade*=1-coverage}
 
@@ -84,15 +84,50 @@ export class TerrainTiles{
    color=color.map((v,i)=>mix(mix(v,[112,137,113][i]+flow,shallows*.36),[39,76,83][i]+flow,deep*.30));
    shade*=1+.48*(1-coverage);
  }
- if(this.style==='field-study'||this.style==='field-composition'){let dry=(1-smooth(.18,.52,mo))*(1-can)*(1-coverage),damp=smooth(.45,.8,mo)*(1-coverage),wood=smooth(.44,.76,can)*(1-coverage),edge=(1-smooth(0,8,Math.abs(r.shore)))*(1-coverage);color=color.map((v,i)=>mix(mix(mix(mix(v,[168,153,102][i],dry*.22),[104,126,89][i],damp*.24),[79,93,59][i],wood*.23),[111,99,78][i],edge*.20));shade*=1+.24*(1-coverage);if(coverage>0)color=color.map((v,i)=>mix(v,[47,87,94][i],coverage*(1-r.shallow)*.17))}
- if(this.style==='field-composition'){
+ if(this.style==='field-study'||this.style==='field-composition'||crafted){let dry=(1-smooth(.18,.52,mo))*(1-can)*(1-coverage),damp=smooth(.45,.8,mo)*(1-coverage),wood=smooth(.44,.76,can)*(1-coverage),edge=(1-smooth(0,8,Math.abs(r.shore)))*(1-coverage);color=color.map((v,i)=>mix(mix(mix(mix(v,[168,153,102][i],dry*.22),[104,126,89][i],damp*.24),[79,93,59][i],wood*.23),[111,99,78][i],edge*.20));shade*=1+.24*(1-coverage);if(coverage>0)color=color.map((v,i)=>mix(v,[47,87,94][i],coverage*(1-r.shallow)*.17))}
+ if(this.style==='field-composition'||crafted){
    // World-anchored composition: actual crop parcels, natural glades and
    // the water's existing ford. Never change the physics or introduce cover.
    const open=(1-smooth(.30,.65,can))*(1-coverage),large=noise(x,y,105,410),tuft=noise(x,y,23,411),meadow=smooth(.44,.7,large)*open,rough=(1-smooth(.26,.52,tuft))*open;
    color=color.map((v,i)=>mix(mix(v,[172,165,111][i],meadow*.25),[113,125,79][i],rough*.23));shade+=open*(large-.5)*18;
-   if(open>.05&&!q.road&&!q.water){for(let f of this.fieldsNear){let dx=x-f.x,dy=y-f.y;if(Math.abs(dx)>=f.w/2||Math.abs(dy)>=f.h/2)continue;let rim=smooth(0,2.4,Math.min(f.w/2-Math.abs(dx),f.h/2-Math.abs(dy))),row=(Math.cos((dx*.96+dy*.28)*2.7)*.5+.5),crop=clamp(.38+row*.25+(tuft-.5)*.14,0,1);color=color.map((v,i)=>mix(v,[148,127,78][i]*(.86+crop*.32),rim*open*.76));shade-=rim*open*(1-row)*7;break}}
+   if(open>.05&&!q.road&&!q.water){for(let f of this.fieldsNear){let dx=x-f.x,dy=y-f.y;if(Math.abs(dx)>=f.w/2||Math.abs(dy)>=f.h/2)continue;inCrop=true;let rim=smooth(0,2.4,Math.min(f.w/2-Math.abs(dx),f.h/2-Math.abs(dy))),row=(Math.cos((dx*.96+dy*.28)*2.7)*.5+.5),crop=clamp(.38+row*.25+(tuft-.5)*.14,0,1);color=color.map((v,i)=>mix(v,[148,127,78][i]*(.86+crop*.32),rim*open*.76));shade-=rim*open*(1-row)*7;break}}
    if(coverage>0){let shoal=r.shallow,flow=Math.sin(y*.19+x*.42+(noise(x,y,17,414)-.5)*4),foam=(1-smooth(.2,2.2,Math.abs(r.shore)))*coverage;shade+=flow*shoal*3+foam*13;}
    shade*=1+.19*(1-coverage);
+ }
+
+ if(crafted){
+   // Broad woodland masses follow the physical canopy; small glades modulate
+   // the forest floor, never introduce visual cover on an open tile.
+   const land=1-coverage,wood=q.wood?smooth(.61,.88,can):0,grove=wood*smooth(.27,.73,noise(x,y,31,970)),dry=1-smooth(.24,.62,mo);
+   shade*=1+.23*land;shade-=grove*10*land;
+   color=color.map((v,i)=>mix(v,[81,94,62][i],grove*.22*land));
+   // The physical ford is exposed wet gravel, not an invented bridge.
+   if(physicalFord){
+    const gravel=this.tex('stone',x,y,k),road=this.roadDist(x,y),track=1-smooth(1.8,5.8,road);
+    color=color.map((v,i)=>mix(mix(gravel[i]*.83,[110,111,90][i],.30),[142,125,94][i],track*.42));shade*=.65;
+   }else if(coverage>0){
+    const deep=coverage*(1-r.shallow),bankLight=(1-smooth(.0,2.3,-r.shore))*coverage,flow=Math.sin(y*.33+x*.10+noise(x,y,23,971)*2.4);
+    color=color.map((v,i)=>mix(v,[31,64,70][i],deep*.27));shade+=flow*(2+4*r.shallow)*coverage+bankLight*5;
+   }
+   if(land>0&&!physicalFord&&Number.isFinite(r.shore)&&r.shore>=0&&r.shore<11){
+    const bank=1-smooth(1.2,10,r.shore),silt=this.tex('road',x,y,k);
+    color=color.map((v,i)=>mix(v,silt[i]*.80,bank*.42*land));shade-=bank*5*land;
+   }
+   // Authored micro-shapes in metre space: sparse grass clumps cast a tiny
+   // coherent base shadow and lit blades; rock grains only on dry slopes.
+   // They are baked into the existing surface tiles, not collidable props.
+   if(k>=2&&land>.95&&!q.water&&!q.road&&!q.village&&!inCrop&&!physicalFord&&this.roadDist(x,y)>4.8){
+    const cell=3.8,ix=Math.floor(x/cell),iy=Math.floor(y/cell),seed=hash(ix+973,iy),cx=(ix+.20+.60*hash(ix,iy+974))*cell,cy=(iy+.20+.60*hash(ix+975,iy))*cell,dx=x-cx,dy=y-cy,patch=noise(x,y,17,976),fade=smooth(2,4,k);
+    if(seed<(.13+.44*patch)*(1-.65*wood)){
+     const shadow=(1-smooth(.18,.68,Math.hypot(dx-.16,(dy-.13)*1.6)))*fade;
+     const blade=(1-smooth(.055,.19,Math.min(Math.abs(dx+.22-dy*.28),Math.abs(dx-.17+dy*.35),Math.abs(dx-dy*.07))))*(1-smooth(.16,.54,Math.abs(dy)))*fade;
+     shade+=blade*(7+8*dry)-shadow*16;
+     color=color.map((v,i)=>mix(v,[145,151,86][i],blade*.24));
+    }else if(seed>.89&&dry>.5&&slope>.055){
+     const grain=(1-smooth(.14,.48,Math.hypot(dx,dy*1.4)))*fade;
+     color=color.map((v,i)=>mix(v,stone[i]*1.12,grain*.70));shade+=grain*4;
+    }
+   }
  }
  return color.map(v=>clamp(v+shade,0,255))}
  async ensureFields(){if(!this.fields){this.fieldPromise??=prepareSurfaceFields(this.F,this.t);this.fields=await this.fieldPromise}return this.fields}
@@ -116,7 +151,11 @@ export class TerrainTiles{
  // Use bleed around tiles and clip to their projected integer-device rectangle.
  let rect=tileBlitRect(sx,sy,dx,dy,dst,k,t.l,d);if(rect[2]>0&&rect[3]>0)ctx.drawImage(t.c,...rect)}
  return {level:a[0]?.l,hits,miss,coarse,fallback,uncovered,backdropReady:!!backdrop,backdropBytes:[...this.backdrops.values()].reduce((n,v)=>n+v.bytes,0),pending:this.queue.size,dropped:this.dropped,evictions:this.evictions,bytes:this.bytes,prepared:this.prepared,prepCpuMs:this.prepMs}}
- vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let composed=this.style==='field-composition',natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(q.wood&&n<(composed?threshold*(.65+.65*noise(x,y,52,875)):threshold))arr.push({x,y,kind:'tree'+(1+Math.floor(hash(ix+j,iy)*3)),scale:natural?.65+hash(ix,iy+j)*.68+patch*.18:.8+hash(ix,iy+j)*.55});else if((q.wood||r.bank>.15||composed&&q.canopy>.43&&!q.road)&&n<(composed?.22:.35))arr.push({x,y,kind:'bush',scale:.5+hash(ix,iy+j)*.4})}this.props.set(key,arr)}items.push(...this.props.get(key))}
+ vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(crafted){
+ let stand=noise(x,y,48,977),edge=smooth(.61,.82,q.canopy||0),density=threshold*(.32+1.05*smooth(.24,.72,stand))*(.65+.35*edge);
+ if(q.wood&&n<density){let kind=stand>.58?1+Math.floor(hash(ix+iy,j)*2):2+Math.floor(hash(ix,j+iy)*2),size=.67+.53*hash(ix+31*j,iy+17)+.20*edge;arr.push({x,y,kind:'tree'+kind,scale:size})}
+ else if((q.wood||(!q.village&&!q.road&&r.bank>.20&&r.shore>=0&&r.shore<10))&&n<.20+.10*(1-edge))arr.push({x,y,kind:'bush',scale:.46+.45*hash(ix,iy+j)});
+ }else if(q.wood&&n<(composed?threshold*(.65+.65*noise(x,y,52,875)):threshold))arr.push({x,y,kind:'tree'+(1+Math.floor(hash(ix+j,iy)*3)),scale:natural?.65+hash(ix,iy+j)*.68+patch*.18:.8+hash(ix,iy+j)*.55});else if((q.wood||r.bank>.15||composed&&q.canopy>.43&&!q.road)&&n<(composed?.22:.35))arr.push({x,y,kind:'bush',scale:.5+hash(ix,iy+j)*.4})}this.props.set(key,arr)}items.push(...this.props.get(key))}
  return items}
  dispose(){this.epoch++;this.queue.clear();this.pins.clear();this.tiles.clear();this.props.clear();this.backdrops.clear();this.backdropPromises.clear();this.bytes=0}
 }
