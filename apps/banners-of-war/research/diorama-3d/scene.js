@@ -9,17 +9,17 @@ function noise(x,y,s){let a=x/s,b=y/s,i=Math.floor(a),j=Math.floor(b),u=smooth(0
 const rgb=s=>Color3.FromHexString(s);
 let engine,world,camera,active='preferred',sprites=[],receipt=null,source,base,F,t,meta,shadow,ground,counts={},environment={trees:0,roadSegments:0,waterSegments:0,grass:0},views={},buildMs=0,draws=[];
 function mat(name,color,rough=true){let m=new StandardMaterial(name,world);m.diffuseColor=rgb(color);m.specularColor=rough?Color3.Black():new Color3(.22,.25,.25);m.backFaceCulling=false;return m}
-function mesh(name,positions,indices,colors=null,material=null){let m=new Mesh(name,world),v=new VertexData(),normals=[];VertexData.ComputeNormals(positions,indices,normals,{useRightHandedSystem:true});v.positions=positions;v.indices=indices;v.normals=normals;if(colors)v.colors=colors;v.applyToMesh(m);m.material=material;m.receiveShadows=true;return m}
+function mesh(name,positions,indices,colors=null,material=null,physicalNormals=null){let m=new Mesh(name,world),v=new VertexData(),normals=physicalNormals||[];if(!physicalNormals)VertexData.ComputeNormals(positions,indices,normals,{useRightHandedSystem:true});v.positions=positions;v.indices=indices;v.normals=normals;if(colors)v.colors=colors;v.applyToMesh(m);m.material=material;m.receiveShadows=true;return m}
 const H=(x,y)=>renderHeight(F,t,x,y);
 function roadDist(x,y){let d=Infinity;for(let i=1;i<t.road.length;i++){let a=t.road[i-1],b=t.road[i],dx=b.x-a.x,dy=b.y-a.y,f=clamp(((x-a.x)*dx+(y-a.y)*dy)/Math.max(.01,dx*dx+dy*dy),0,1);d=Math.min(d,Math.hypot(x-a.x-dx*f,y-a.y-dy*f))}return d}
 function makeGround(){
- const step=4,nx=Math.ceil(F.W/step),ny=Math.ceil(F.H/step),pos=[],ind=[],col=[];
- for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){let x=Math.min(F.W,i*step),y=Math.min(F.H,j*step),q=F.sample(t,x,y),h=H(x,y);pos.push(x,h,y);
+ const step=4,nx=Math.ceil(F.W/step),ny=Math.ceil(F.H/step),pos=[],ind=[],col=[],normals=[];
+ for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){let x=Math.min(F.W,i*step),y=Math.min(F.H,j*step),q=F.sample(t,x,y),h=H(x,y);pos.push(x,h,y);let dx=(H(x+2,y)-H(x-2,y))/4,dy=(H(x,y+2)-H(x,y-2))/4,n=Math.hypot(dx,dy,1);normals.push(-dx/n,1/n,-dy/n);
   let can=smooth(.4,.85,q.canopy||0),wet=smooth(.22,.76,q.wet||0),dry=1-wet,field=t.fields?.some(f=>Math.abs(x-f.x)<f.w/2&&Math.abs(y-f.y)<f.h/2)&&!q.wood,road=roadDist(x,y),bank=Math.abs(x-F.riverX(t,y))-11,ford=!q.water&&bank<0;
   let c=rgb('#b1a979');c=Color3.Lerp(c,rgb('#7e9360'),wet*.68);c=Color3.Lerp(c,rgb('#596845'),can*.76);if(field)c=Color3.Lerp(c,rgb('#b69a5e'),.8);if(bank<9&&bank>=0)c=Color3.Lerp(c,rgb('#776a4b'),(1-smooth(0,9,bank))*.56);if(ford)c=rgb('#93866a');if(q.water)c=rgb('#655b46');if(road<3.7&&!q.water)c=Color3.Lerp(c,rgb('#c6ae80'),1-smooth(1.4,3.7,road));const broad=(noise(x,y,41)-.5)*.10;col.push(clamp(c.r+broad,0,1),clamp(c.g+broad,0,1),clamp(c.b+broad,0,1),1);
  }
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;ind.push(a,b,c,b,d,c)}
- let m=mat('earth','#ffffff');ground=mesh('authoritative-heightfield',pos,ind,col,m);ground.useVertexColors=true;ground.hasVertexAlpha=false;
+ let m=mat('earth','#ffffff');ground=mesh('authoritative-heightfield',pos,ind,col,m,normals);ground.useVertexColors=true;ground.hasVertexAlpha=false;
  // Side skirt is a presentation-only diorama edge, outside physical surface.
  const sides=[],idx=[],colors=[];for(const [a,b] of [[[0,0],[F.W,0]],[[F.W,0],[F.W,F.H]],[[F.W,F.H],[0,F.H]],[[0,F.H],[0,0]]]){let n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4);for(let i=0;i<n;i++){let p=i/n,q=(i+1)/n,x=mix(a[0],b[0],p),y=mix(a[1],b[1],p),xx=mix(a[0],b[0],q),yy=mix(a[1],b[1],q),o=sides.length/3;sides.push(x,H(x,y),y,xx,H(xx,yy),yy,xx,-12,yy,x,-12,y);idx.push(o,o+1,o+2,o,o+2,o+3);for(let k=0;k<4;k++)colors.push(.28,.25,.18,1)}}
  mesh('cut earth sides',sides,idx,colors,mat('cut earth','#ffffff'));
@@ -43,11 +43,21 @@ function vegetation(){
  let trunk=MeshBuilder.CreateCylinder('trunks',{height:1,diameterTop:.65,diameterBottom:1,tessellation:6},world);trunk.material=mat('bark','#665039');instances(trunk,trunks);shadow.addShadowCaster(trunk);
  for(let i=0;i<3;i++){let crown=MeshBuilder.CreateIcoSphere('canopy '+i,{radius:1,subdivisions:1,flat:true},world);crown.material=mat('foliage '+i,['#526d43','#69824b','#829356'][i]);instances(crown,crowns[i]);shadow.addShadowCaster(crown);crown.receiveShadows=true}
  const tuft=MeshBuilder.CreateCylinder('small grass clumps',{height:1,diameterBottom:1,diameterTop:0,tessellation:5},world);tuft.material=mat('grass','#78894e');instances(tuft,grasses);
+ const local=[],gravel=[],fordX=F.riverX(t,t.ford),focus=receipt.units.filter(u=>u.side===0||u.contact>0);
+ for(let ix=0;ix<F.W/2.8;ix++)for(let iy=0;iy<F.H/2.8;iy++){let x=ix*2.8+hash(ix+3,iy)*2.4,y=iy*2.8+hash(iy+19,ix)*2.4;if(x>F.W||y>F.H)continue;
+  if(Math.hypot(x-fordX,y-t.ford)>110&&!focus.some(u=>Math.hypot(x-u.x,y-u.y)<85))continue;let q=F.sample(t,x,y),r=roadDist(x,y),v=hash(ix+81,iy+9),band=noise(x,y,13),bank=Math.abs(x-F.riverX(t,y))-11;
+  if(q.water||q.road||q.wood||q.village||r<3.8)continue;
+  if(v<.12+.44*smooth(.28,.72,band)&&bank>1){let h=.18+.28*hash(iy,ix+7),a=v*6.28;local.push(M(x,H(x,y)+.015,y,.65+h,h/.32,.65+h,a))}
+  else if(v>.89&&bank<12&&Math.abs(y-t.ford)<58){let h=.09+.11*hash(ix,iy+15);gravel.push(M(x,H(x,y)+h*.32,y,h*1.5,h,h,v*6.28))}
+ }
+ const blade=mesh('three-dimensional grass blades',[-.12,0,0,.12,0,0,-.05,.32,.09,0,0,-.1,0,0,.12,.09,.24,.04,-.07,0,-.07,.08,0,.08,-.14,.21,-.06],[0,1,2,3,4,5,6,7,8],null,mat('local meadow','#818d4f'));instances(blade,local);
+ let pebble=MeshBuilder.CreateIcoSphere('bank gravel',{radius:1,subdivisions:1,flat:true},world);pebble.material=mat('gravel','#92836b');instances(pebble,gravel);environment.grass+=local.length;environment.gravel=gravel.length;
+
 }
 async function loadArmy(){
  const assetRoot='/art-evidence/';meta=await fetch(assetRoot+'mixed-atlas.json').then(r=>{if(!r.ok)throw Error('Missing authorized original atlas');return r.json()});const pages=new Map(),materials=new Map();
  async function page(id){if(!pages.has(id))pages.set(id,new Promise((ok,no)=>{let im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error('Missing atlas page '+id));im.src=assetRoot+'page-'+id+'.png'}));return pages.get(id)}
- async function imageMat(key){if(materials.has(key))return materials.get(key);let e=meta.entries[key];if(!e)throw Error('Missing original troop asset '+key);let [x,y,w,h]=e.rect,im=await page(e.page),tx=new DynamicTexture('atlas '+key,{width:w,height:h},world,false);tx.getContext().drawImage(im,x,y,w,h,0,0,w,h);tx.hasAlpha=true;tx.update();let m=mat('troop '+key,'#ffffff');m.diffuseTexture=tx;m.useAlphaFromDiffuseTexture=true;m.transparencyMode=Material.MATERIAL_ALPHATEST;m.alphaCutOff=.35;m.emissiveColor=Color3.White();m.disableLighting=true;materials.set(key,{m,e,w:w/e.ppm,h:h/e.ppm,anchor:e.anchor.map(v=>v/e.ppm)});return materials.get(key)}
+ async function imageMat(key){if(materials.has(key))return materials.get(key);let e=meta.entries[key];if(!e)throw Error('Missing original troop asset '+key);let [x,y,w,h]=e.rect,im=await page(e.page),tx=new DynamicTexture('atlas '+key,{width:w,height:h},world,false);tx.getContext().drawImage(im,x,y,w,h,0,0,w,h);tx.hasAlpha=true;tx.update();let m=mat('troop '+key,'#ffffff');m.diffuseTexture=tx;m.useAlphaFromDiffuseTexture=true;m.transparencyMode=Material.MATERIAL_ALPHATEST;m.alphaCutOff=.35;m.emissiveTexture=tx;m.emissiveColor=Color3.White();m.diffuseColor=Color3.Black();m.disableLighting=true;materials.set(key,{m,e,w:w/e.ppm,h:h/e.ppm,anchor:e.anchor.map(v=>v/e.ppm)});return materials.get(key)}
  // The archive contains exact regiment centers, directions, types and counts,
  // not each individual sector pose. Formation ranks are reconstructed from
  // that receipt plus column count from the same round's authoritative start.
@@ -57,6 +67,10 @@ async function loadArmy(){
   // A small true geometric banner is a presentation marker for the actual unit.
   let x=u.x-Math.cos(u.a)*dim.d*.36,y=u.y-Math.sin(u.a)*dim.d*.36,z=H(x,y),pole=MeshBuilder.CreateCylinder('standard pole '+u.id,{height:3.1,diameter:.09,tessellation:6},world);pole.position.set(x,z+1.55,y);pole.material=mat('pole '+u.id,'#594b38');let flag=MeshBuilder.CreatePlane('regiment standard '+u.id,{width:1.55,height:1.05,sideOrientation:Mesh.DOUBLESIDE},world);flag.position.set(x+.78,z+2.55,y);flag.billboardMode=Mesh.BILLBOARDMODE_Y;flag.material=mat('heraldry '+u.id,u.side?'#a14136':'#315d88');
  }
+}
+function contactShadows(){
+ const p=[],i=[];for(const s of sprites){let o=p.length/3,horse=['knight','lightHorse','guard'].includes(counts[s.unit].type),rx=horse?.68:.34,ry=horse?.36:.24;p.push(s.x,H(s.x,s.y)+.035,s.y);for(let k=0;k<8;k++){let a=k*Math.PI/4,x=s.x+Math.cos(a)*rx,y=s.y+Math.sin(a)*ry;p.push(x,H(x,y)+.035,y);i.push(o,o+1+k,o+1+(k+1)%8)}}
+ let m=mat('figure contact','#34382a');m.alpha=.26;m.disableLighting=true;const q=mesh('figure ground contact',p,i,null,m);q.receiveShadows=false;
 }
 function setCamera(name){
  const v=views[name];if(!v)throw Error('Unknown view '+name);active=name;let target=new Vector3(v.x,v.height||0,v.y),offset=v.axis==='wide'?new Vector3(0,900,0):new Vector3(Math.cos(v.angle)*900,Math.sin(v.angle)*900,0);
@@ -77,7 +91,7 @@ async function start(){
  engine=new Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true,antialias:true},false);world=new Scene(engine);world.useRightHandedSystem=true;world.clearColor=new Color4(.12,.17,.145,1);world.ambientColor=new Color3(.54,.54,.48);
  camera=new FreeCamera('orthographic review',new Vector3(0,900,0),world);world.activeCamera=camera;
  const hemi=new HemisphericLight('sky fill',new Vector3(.15,1,.25),world);hemi.intensity=.77;hemi.groundColor=rgb('#6f6751');const sun=new DirectionalLight('late morning',new Vector3(.58,-1,-.45),world);sun.position.set(-400,650,650);sun.intensity=1.25;shadow=new ShadowGenerator(2048,sun);shadow.usePercentageCloserFiltering=true;shadow.bias=.001;shadow.normalBias=.05;
- makeGround();ribbons();vegetation();await loadArmy();deriveViews();if(before!==JSON.stringify(t))throw Error('Authoritative terrain mutated');
+ makeGround();ribbons();vegetation();await loadArmy();contactShadows();deriveViews();if(before!==JSON.stringify(t))throw Error('Authoritative terrain mutated');
  if(Object.values(counts).reduce((s,u)=>s+u.n,0)!==sprites.length)throw Error('Representation mismatch');buildMs=performance.now()-at;
  for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>setCamera(b.dataset.view);setCamera(params.get('view')||'preferred');engine.runRenderLoop(()=>{const begin=performance.now();world.render();draws.push(performance.now()-begin);if(draws.length>180)draws.shift()});window.addEventListener('resize',()=>{engine.resize();setCamera(active)});
  $('#info').textContent='Round '+receipt.round+' · '+receipt.time+' s · '+sprites.length+' figures · original archived snapshot';

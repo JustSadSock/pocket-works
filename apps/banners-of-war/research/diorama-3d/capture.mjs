@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {withPreview,saved,receipt,waitReceipt} from '../custom-warfare/browser-helpers.mjs';
 const dir=resolve(process.env.BOW_DIORAMA_OUT),source=resolve(process.env.BOW_DIORAMA_SOURCE),assets=resolve(process.env.BOW_ART_OUTPUT),url=process.env.BOW_DIORAMA_URL;
-await mkdir(dir,{recursive:true});const archive=JSON.parse(await readFile(resolve(source,'scene.json'),'utf8')),images=[],measurements=[];
+await mkdir(dir,{recursive:true});const raw=await readFile(resolve(source,'scene.json'));assert.equal(createHash('sha256').update(raw).digest('hex'),'68d5d8db81c2fada70e8c89e36780fcfe605a64f13199317e702819f6396af58');const atlasMeta=await readFile(resolve(assets,'mixed-atlas.json'));assert.equal(createHash('sha256').update(atlasMeta).digest('hex'),'b23e2134d3365c8980ba4d07d208ea3c561fa516fcb5da694c531a8cf469b58d');const archive=JSON.parse(raw),images=[],measurements=[];
 const native=archive.evidence.filter(e=>e.label.startsWith('crafted-battlefield'));
 for(const e of native){const png=await readFile(resolve(source,e.label+'.png'));assert.equal(createHash('sha256').update(png).digest('hex'),e.sha256);await copyFile(resolve(source,e.label+'.png'),resolve(dir,e.label+'.png'))}
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
