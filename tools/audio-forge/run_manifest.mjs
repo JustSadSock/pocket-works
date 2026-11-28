@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -319,7 +319,14 @@ function generateManifest(manifestPath, baseDir, generated) {
     }
     const target = assertInside(baseDir, job.output, `Output for ${job.name}`);
     if (manifest.version === 2 && targets.has(target)) throw new Error('Duplicate resolved audio output: '+target);
-    if(acoustic.directories.some(d=>target===d||target.startsWith(d+path.sep)))throw Error('Generated output would overwrite an acoustic package');
+    if(acoustic.directories.length){
+      // Resolve existing symlink ancestors, even if the final output does not yet exist.
+      let ancestor=target;const tail=[];
+      while(!existsSync(ancestor)){tail.unshift(path.basename(ancestor));const parent=path.dirname(ancestor);if(parent===ancestor)throw Error('Missing output root');ancestor=parent;}
+      const canonical=path.resolve(realpathSync(ancestor),...tail),base=realpathSync(baseDir);
+      if(!canonical.startsWith(base+path.sep)||acoustic.directories.some(d=>canonical===d||canonical.startsWith(d+path.sep)))throw Error('Generated output would escape owning root or overwrite an acoustic package');
+      if(canonical!==target)throw Error('Symlinked acoustic recipe output forbidden');
+    }
     targets.add(target);
   }
   for (const {file} of resolvedSamples.values()) if (targets.has(file)) throw new Error('Generated output would overwrite a source sample');

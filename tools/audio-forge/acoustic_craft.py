@@ -72,10 +72,16 @@ def study(x,y,out):
     donor*=fine.sum()/max(donor.sum(),1e-20)
     hybrid=candidate(a,b,.5*fine+.5*donor,914)
     items=dict(reference=x,baseline=base,candidate=new,holdout=y,holdout_baseline=c+d,holdout_candidate=heldnew,edited=u+v,hybrid=hybrid)
+    variants={'time':{'duration':1.25},'noise':{'noiseMix':.5,'noiseBands':{'7':[[0,1],[1,.25]]}},'excitation':{'excitation':[[0,.3],[.35,1],[1,.1]]}}
+    if m['tracks']:variants['resonance']={'tracks':{'0':{'frequency':[[0,1],[1,.8]],'amplitude':[[0,1],[1,.5]]}}}
+    for key,control in variants.items():items['variant_'+key]=sum(synthesize(dict(model=m,controls={},seed=914),control))
+    # Isolate high-band sharpness change while keeping the underlying resonant model fixed.
+    sharp=fine.copy();sharp[:,2:]*=.35
+    items['variant_soft_high']=candidate(a,b,sharp,914)
     return dict(fit={'baseline':err(x,base),'candidate':err(x,new)},
         holdoutFit={'baseline':err(y,c+d),'candidate':err(y,heldnew)},
         crossEvent={'baseline':err(y,base),'candidate':err(y,new)},metrics={k:metrics(v) for k,v in items.items()},
-        controls=edits,preparationSeconds=prep,baselineRenderSeconds=renderTime,**clips(out,items))
+        controls=edits,isolatedControls=variants,preparationSeconds=prep,baselineRenderSeconds=renderTime,**clips(out,items))
 def restore(root,out):
     original=root/'authoring/packages/friction';p=load_package(original/'package.json')
     n=p['model']['frames'];edits={'duration':1.2,'noiseMix':.7}

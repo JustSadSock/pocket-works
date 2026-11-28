@@ -16,7 +16,7 @@ export function acousticCatalog(entries,root){
   }
   return {resolve(id){if(!models.has(id))throw Error('Unknown acoustic model '+id);return models.get(id)},directories:[...models.values()].map(p=>path.dirname(p))};
 }
-export function acousticExtensions(catalog){
+export function acousticExtensions(catalog,receipts=[]){
   return {acoustic({layer,n,r}){
     const controls=layer.controls??{};
     if(!controls||typeof controls!=='object'||Array.isArray(controls))throw Error('Invalid acoustic controls');
@@ -31,7 +31,8 @@ export function acousticExtensions(catalog){
     const nativeFrames=Math.round(model.model.frames*(controls.duration??model.controls.duration??1));
     const start=process.hrtime.bigint();
     const pcm=execFileSync('python3',[backend,file,String(seed),payload,component,String(n)],{maxBuffer:n*8+4096,timeout:45000,env:{...process.env,OPENBLAS_NUM_THREADS:'1',OMP_NUM_THREADS:'1'}});
-    console.error(JSON.stringify({acousticLayer:layer.id,nativeFrames,requestedFrames:n,paddedFrames:Math.max(0,n-nativeFrames),trimmedFrames:Math.max(0,nativeFrames-n),wallSeconds:Number(process.hrtime.bigint()-start)/1e9}));
+    const receipt={acousticLayer:layer.id,nativeFrames,requestedFrames:n,paddedFrames:Math.max(0,n-nativeFrames),trimmedFrames:Math.max(0,nativeFrames-n),wallSeconds:Number(process.hrtime.bigint()-start)/1e9};
+    receipts.push(receipt);console.error(JSON.stringify(receipt));
     if(pcm.length!==n*8)throw Error('Invalid acoustic PCM size');
     return Float64Array.from({length:n},(_,i)=>pcm.readDoubleLE(i*8));
   }};

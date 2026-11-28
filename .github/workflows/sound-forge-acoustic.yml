@@ -6,6 +6,7 @@ on:
       - 'tools/audio-forge/acoustic_resynthesis.py'
       - 'tools/audio-forge/acoustic_craft.py'
       - 'tools/audio-forge/acoustic_ablation.py'
+      - 'tools/audio-forge/acoustic-transfer.mjs'
       - 'tools/audio-forge/acoustic_documentary.py'
       - 'tools/audio-forge/acoustic_authoring.py'
       - 'tools/audio-forge/acoustic_authoring_lab.py'
@@ -58,6 +59,12 @@ jobs:
           run-id: 46142279809
           github-token: ${{ github.token }}
           path: .acoustic-instrument
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46142279831
+          run-id: 46142279831
+          github-token: ${{ github.token }}
+          path: .acoustic-authoring-previous
       - name: Preserve exact rejected baseline and analyze separate reference events
         run: |
           python - <<'PY'
@@ -83,12 +90,18 @@ jobs:
         run: |
           python tools/audio-forge/acoustic_craft.py .acoustic .acoustic-instrument
           python tools/audio-forge/acoustic_ablation.py .acoustic/authoring
+          node tools/audio-forge/acoustic-transfer.mjs .acoustic/authoring
+          cp tools/audio-forge/acoustic-transfer.mjs .acoustic/craft/
           cp tools/audio-forge/acoustic_craft.py tools/audio-forge/acoustic_ablation.py .acoustic/craft/
       - name: Independent artifact checks
         run: |
           python - <<'PY'
           import pathlib,hashlib,json,wave,numpy as np
           p=pathlib.Path('.acoustic');q=pathlib.Path('.acoustic-repeat');sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+          prior=pathlib.Path('.acoustic-authoring-previous');priorLedger=json.loads((prior/'archive-sha256.json').read_text())
+          assert len(priorLedger)==123
+          for name,h in priorLedger.items():assert sha(prior/name)==h,name
+          (p/'previous-authoring-native-receipt.json').write_text(json.dumps(priorLedger,indent=2)+'\n')
           old=pathlib.Path('.acoustic-previous');ledger=json.loads((old/'archive-sha256.json').read_text())
           assert len(ledger)==103
           for name,h in ledger.items():assert sha(old/name)==h,name
