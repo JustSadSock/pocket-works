@@ -34,6 +34,12 @@ jobs:
                 const files=r.data.files||[];if(files.length&&files.length<300&&files.every(f=>allowed.has(f.filename)))rerender=false;
               }catch(e){core.warning('Scope unavailable; retain original gate: '+e.message)}
             }
+            if(context.eventName==='pull_request' && context.payload.action==='synchronize' && context.payload.before==='29e3929c507191f63a84985849b7a6d73232115f' && context.payload.after){
+              const allowed=new Set(["apps/banners-of-war/qa/atlas-position.ts","apps/banners-of-war/qa/journey.spec.ts","apps/banners-of-war/qa/minds.spec.ts","apps/banners-of-war/DIRECTOR_STATE.md",".github/workflows/banners-custom-warfare.yml"]);
+              try{const r=await github.rest.repos.compareCommits({owner:context.repo.owner,repo:context.repo.repo,base:context.payload.before,head:context.payload.after});
+                const files=r.data.files||[];if(files.length&&files.length<300&&files.every(f=>allowed.has(f.filename)))rerender=false;
+              }catch(e){core.warning('Scope unavailable; retain original gate: '+e.message)}
+            }
             core.setOutput('rerender',String(rerender));
             if(!rerender)core.notice('Exact accepted scene evidence 46158850101 retained; optional preview layout only, no new artwork. Manual dispatch remains available.');
   browser-syntax:

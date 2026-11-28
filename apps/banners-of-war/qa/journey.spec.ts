@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {atlasPosition} from './atlas-position';
 for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, replay and reload · '+field,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/apps/banners-of-war/');await expect(page.locator('#start')).toBeEnabled();await page.locator('#front').selectOption(field);
@@ -6,10 +7,11 @@ for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, re
  await page.screenshot({path:test.info().outputPath('deployment.png')});
  await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
  const c=page.locator('#map'),b=await c.boundingBox();if(!b)throw new Error('Map unavailable');
- const position=async(wx:number,wy:number)=>page.evaluate(({wx,wy})=>{const canvas=document.querySelector('#map')!,r=canvas.getBoundingClientRect(),status=document.querySelector('.statusbar')!.getBoundingClientRect(),desk=document.querySelector('#desk')!.getBoundingClientRect(),portrait=innerHeight>innerWidth,wide=innerWidth>=720&&!portrait&&document.querySelector<HTMLElement>('#desk')!.dataset.expanded==='true',top=Math.max(0,status.bottom-r.top)+8,right=wide?Math.max(0,r.right-desk.left)+8:0,bottom=wide?8:Math.max(0,r.bottom-desk.top)+8,w=Math.max(40,r.width-right-16),h=Math.max(40,r.height-top-bottom),state=JSON.parse(localStorage.getItem('pocket-works:banners-of-war:battle:1')!).state,W=state.bounds?.width??1400,H=state.bounds?.height??900,mw=portrait?H:W,mh=portrait?W:H,k=Math.min(w/mw,h/mh);return {x:8+(w-mw*k)/2+(portrait?H-wy:wx)*k,y:top+(h-mh*k)/2+(portrait?wx:wy)*k}},{wx,wy});
+ const position=(wx:number,wy:number)=>atlasPosition(page,wx,wy);
  await c.click({position:await position(380,163)});await expect(page.locator('#unitname')).toContainText('Копейщики');
  await page.locator('[data-kind=move]').click();await c.click({position:await position(490,163)});
  await expect(page.locator('#maphint')).toContainText('Приказ записан');
+ const target=await page.evaluate(()=>JSON.parse(localStorage.getItem('pocket-works:banners-of-war:battle:1')!).orders[0]?.path?.at(-1));expect(target).toBeTruthy();expect(Math.hypot(target.x-490,target.y-163)).toBeLessThan(5);
  await page.locator('#program').click();await page.locator('#condition').selectOption('time');await page.locator('#threshold').fill('12');await page.locator('#addStage').click();await page.locator('[data-kind=brace]').click();await expect(page.locator('#program')).toContainText('1');
  await page.locator('#program').click();await page.locator('[data-edit-stage="0"]').click();await page.locator('#threshold').fill('15');await page.locator('#addStage').click();await page.locator('[data-kind=hold]').click();
  await page.locator('#undo').click();await page.locator('#redo').click();await page.locator('#program').click();await expect(page.locator('#dialogbody')).toContainText('15');await page.locator('#close').click();
