@@ -24,3 +24,5 @@ if(kind==='balance'&&(shard===0||shard===3)){const child=spawnSync(process.execP
 if(kind==='balance'&&shard===5){const child=spawnSync(process.execPath,[fileURLToPath(new URL('grand-start-isolation-review.mjs',import.meta.url))],{stdio:'inherit',env:process.env});if(child.status!==0)process.exit(child.status??1);}
 
 if(kind==='balance'&&shard===5){const child=spawnSync(process.execPath,[fileURLToPath(new URL('world-origins-review.mjs',import.meta.url))],{stdio:'inherit',env:process.env});if(child.status!==0)process.exit(child.status??1);}
+
+if(kind==='balance'&&shard===4){const child=spawnSync(process.execPath,[fileURLToPath(new URL('grand-war-review.mjs',import.meta.url))],{stdio:'inherit',env:process.env});if(child.status!==0)process.exit(child.status??1);}
