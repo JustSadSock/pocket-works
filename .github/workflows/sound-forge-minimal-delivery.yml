@@ -1,0 +1,60 @@
+name: Sound Forge Minimal Delivery
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-minimal-delivery/**'
+      - '.github/workflows/sound-forge-minimal-delivery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  minimal-delivery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          pip install numpy==2.3.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: historical-ui-46201140355
+          run-id: 46201140355
+          github-token: ${{ github.token }}
+          path: .minimal-frozen
+      - run: |
+          python tools/sound-forge-minimal-delivery/prepare.py .minimal-frozen .minimal-delivery
+          cp tools/sound-forge-minimal-delivery/{semantic-contract.json,index.html,README.md} .minimal-delivery/
+          node tools/audio-forge/run_manifest.mjs --manifest .minimal-delivery/manifest.json --base .minimal-delivery
+          mkdir .minimal-replay
+          node tools/audio-forge/run_manifest.mjs --manifest .minimal-delivery/manifest.json --base .minimal-replay
+          python tools/sound-forge-minimal-delivery/qualify.py .minimal-delivery .minimal-replay
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/minimal-browser" playwright@1.56.1
+          "$RUNNER_TEMP/minimal-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/minimal-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - run: node tools/sound-forge-minimal-delivery/browser.mjs .minimal-delivery
+      - run: |
+          python - <<'PY'
+          import pathlib,json,hashlib
+          p=pathlib.Path('.minimal-delivery')
+          f=p/'frozen';m=json.loads((f/'archive-sha256.json').read_text())
+          assert {str(x.relative_to(f)):hashlib.sha256(x.read_bytes()).hexdigest() for x in f.rglob('*') if x.is_file() and x!=f/'archive-sha256.json'}==m
+          assert not list(p.rglob('__pycache__'))
+          m={str(x.relative_to(p)):hashlib.sha256(x.read_bytes()).hexdigest() for x in p.rglob('*') if x.is_file()}
+          (p/'archive-sha256.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-minimal-delivery-${{ github.run_id }}
+          path: .minimal-delivery/
+          include-hidden-files: true
+          if-no-files-found: error
