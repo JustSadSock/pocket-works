@@ -975,6 +975,44 @@
           "sha256": "257261f64db23fa4acb4dfce42f4986ad7b67e6148135c3ef16aa020440c1bea"
         }
       ]
+    },
+    {
+      "head": "670700320bbd9bb2aac5094fce102cb91f6ade2a",
+      "run": 46198833683,
+      "artifacts": [
+        {
+          "id": 15284796540,
+          "name": "artisan-cc0-garment-source-receipt",
+          "sha256": "fc344638798bcda5058b985dfb5412077cdd80f1db9bf68b2b65ec1ccb1cdfc9"
+        }
+      ]
+    },
+    {
+      "head": "670700320bbd9bb2aac5094fce102cb91f6ade2a",
+      "run": 46198833717,
+      "artifacts": [
+        {
+          "id": 15285416207,
+          "name": "artisan-p10-authored-character",
+          "sha256": "80be6786aba18926037698d90327639bfbb421c96724d47c4609113eae244d8d"
+        },
+        {
+          "id": 15285515921,
+          "name": "artisan-p10-authored-browser",
+          "sha256": "fd3655984c962d621db4c80fcdc050522a4092cd6ba241b04ebe54572da5669a"
+        }
+      ]
+    },
+    {
+      "head": "670700320bbd9bb2aac5094fce102cb91f6ade2a",
+      "run": 46198833595,
+      "artifacts": [
+        {
+          "id": 15285341184,
+          "name": "artisan-p10-radial-beard-art-study",
+          "sha256": "1a50101462410b97f5b970cde7bdcce982b9e11c8daa160002d7da209dfdca94"
+        }
+      ]
     }
   ],
   "source": {
@@ -1014,7 +1052,8 @@
     "p0_9": "P0.8 native baseline archived; true Blender offline sewing experiment, physical apron buckle relief and separate root-lift motion rejection. No acceptance.",
     "p0_10": "Sequential sewing attempt A, authored contact IK v2, new hair/beard and physical pouch terminal; local numerical contact and rest pass, full moving costume rejected; native/runtime CI pending. Attempt B reserved.",
     "p0_10b": "A and B exhausted. B passed static offline drape and full-body open mesh audit; lined/skinned native isolated GLB rejected 79/0 rest, 1910/2876 max, stretch12.847/P951.473,3 collapsed. Preserve sources; no additional cloth trial. Evaluate verified licensed editable alternative.",
-    "p0_10art": "Separate radial jaw and moustache candidate; local139-state component zero crossings, native full candidate pending, no art acceptance."
+    "p0_10art": "Separate radial jaw and moustache candidate; local139-state component zero crossings, native full candidate pending, no art acceptance.",
+    "p0_11": "Two bounded source/region weight controls on actual archived A and B surfaces, one thickness correction rejected. Exact hm08 mapping, source files and UV evidence preserved; separate artistic historical draft not admitted. Four-clip isolated native audit scope. Freeze contact and original rest candidate; no Cloth."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
