@@ -6,12 +6,12 @@ const designs=[
  {id:'select',intent:'quiet selection of a regiment or settlement',duration:.12,impact:.12,intensity:.42,frequency:620,layers:[{type:'impulse',width:.0018,at:0,len:.85,gain:.09,modes:[[710,.018,.8],[1420,.012,.25]],env:[[0,0],[.015,1],[.2,.36],[1,0]]},{type:'noise',band:[900,3600],at:0,len:.30,gain:.045,env:[[0,0],[.05,1],[1,0]]}]},
  {id:'confirm',intent:'committed order, treaty or construction',duration:.24,impact:.35,intensity:.65,frequency:440,layers:[{type:'oscillator',frequency:440,endFrequency:440,harmonics:[1,.16,.05],at:0,len:.64,gain:.13,env:[[0,0],[.08,1],[.5,.58],[1,0]]},{type:'oscillator',frequency:660,endFrequency:660,harmonics:[1,.18],at:.30,len:.7,gain:.12,env:[[0,0],[.06,1],[.35,.8],[1,0]]}]},
  {id:'denied',intent:'insufficient resources or invalid command',duration:.23,impact:.08,intensity:.56,frequency:240,layers:[{type:'oscillator',frequency:294,endFrequency:210,harmonics:[1,.34,.11],at:0,len:.86,gain:.14,env:[[0,0],[.04,1],[.4,.63],[1,0]]},{type:'noise',band:[250,1100],at:0,len:.45,gain:.07,env:[[0,0],[.08,1],[1,0]]}]},
- {id:'drawer',intent:'panel opening, acceleration then physical settling',duration:.38,impact:.78,intensity:.52,frequency:380,layers:[{type:'noise',band:[400,3200],at:0,len:.78,gain:.19,env:[[0,0],[.25,.45],[.58,1],[.82,.45],[1,0]]},{type:'impulse',width:.003,at:.78,len:.22,gain:.10,modes:[[390,.024,.9],[870,.012,.35]],env:[[0,0],[.04,1],[1,0]]}]}
+ {id:'drawer',intent:'panel opening, acceleration then physical settling',duration:.38,impact:.78,intensity:.52,frequency:380,layers:[{type:'noise',band:[400,3200],at:0,len:.78,gain:.19,env:[[0,0],[.25,.45],[.58,1],[.82,.45],[1,0]]},{type:'impulse',width:.003,at:'impact',len:.22,gain:.10,modes:[[390,.024,.9],[870,.012,.35]],env:[[0,0],[.04,1],[1,0]]}]}
 ];
 function recipe(d,{duration=d.duration,intensity=d.intensity,timbre=1,impact=d.impact}={}){
  assert(duration>=.08&&duration<=1&&intensity>0&&intensity<=1&&timbre>=.6&&timbre<=1.5&&impact>=.05&&impact<=.9);
  return {version:1,intent:d.intent,duration,seed:1729,peak:.70,layers:d.layers.map((x,i)=>{
-  const {at,len,env,...p}=x,offset=d.id==='drawer'&&i===1?impact:at,seconds=duration*Math.min(len,1-offset);
+  const {at,len,env,...p}=x,offset=at==='impact'?impact:at,seconds=duration*Math.min(len,1-offset);
   if(p.frequency)p.frequency*=timbre;if(p.endFrequency)p.endFrequency*=timbre;if(p.band)p.band=p.band.map(v=>v*timbre);if(p.modes)p.modes=p.modes.map(([f,t,g])=>[f*timbre,t,g]);
   return {...p,id:'layer-'+i,at:duration*offset,duration:seconds,gain:p.gain*intensity,envelope:env.map(([t,v])=>[t*seconds,v])};})};
 }

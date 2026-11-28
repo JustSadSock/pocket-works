@@ -50,6 +50,17 @@ jobs:
         with:
           node-version: 22
       - run: node tools/audio-forge/ui-authoring/render.mjs .ui-authoring
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/ui-browser" playwright@1.56.1
+          "$RUNNER_TEMP/ui-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/ui-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - run: node tools/audio-forge/ui-authoring/browser-test.mjs .ui-authoring .ui-browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-ui-browser-${{ github.run_id }}
+          path: .ui-browser/
+          include-hidden-files: true
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: sound-forge-ui-authoring-${{ github.run_id }}
