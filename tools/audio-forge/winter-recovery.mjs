@@ -125,7 +125,7 @@ function main(base,out){
   try{v.loop=findSustainLoop(v);zones.push(v)}catch(e){if(!/No qualified sustain loop|Invalid sustain source/.test(String(e)))throw e;continue;}
   try{bank.push(prepareRecordedRelease(a,v))}catch(e){if(!/No qualified natural recorded ending|Silent release source|Invalid release source/.test(String(e)))throw e;unavailable.push({id:z.id,reason:String(e)});}
  }
- const revised=revise(score,baseline);put(out,'performance-edits.json',revised.log);
+ const revised=revise(score,baseline);put(out,'performance-edits.json',revised.log);put(out,'full-performance-plan.json',{scoreSha256:sha(scoreBytes),tracks:revised.tracks.map(t=>phrasesFor({...t,notes:t.notes.map(n=>({...n}))},74)),approval:'unrendered-research-plan'});
  // 7 bars, includes the 17.25–18s collective hole and the ensuing phrase.
  const from=13.5,to=29.25,seconds=to-from,first=frame(from),last=frame(to);
  const original={},corrected={},raw={},choices={},recipes=[];
@@ -155,10 +155,11 @@ function main(base,out){
  const gap=(a)=>rms(a.subarray(frame(17.25-from)*2,frame(18-from)*2))/32767;
  assert(gap(next)>gap(orig));
  const noteCount=recipes.reduce((n,t)=>n+t.notes.length,0),connected=recipes.reduce((n,t)=>n+t.notes.filter(x=>x.connected).length,0);
- assert(connected>0&&recipes.some(t=>t.phrases.length));
+ const originalConnected=baseline.tracks.reduce((n,t)=>n+t.notes.filter(x=>x.start>=from&&x.start<to&&x.connected).length,0);
+ assert(connected>originalConnected&&recipes.some(t=>t.phrases.length),'Continuity did not improve');
  put(out,'excerpt-recipe.json',{version:1,from,to,seconds,tracks:recipes,approval:'research-only'});
  const used=[...new Set(Object.values(choices).flat().flatMap(c=>c.sourceHashes))];
  put(out,'source-receipts.json',{used:index.entries.filter(e=>used.includes(e.sha256)),upstreamRevision:'28092772094b2d9f1148d84cea97f4545b8c687d',scope:'CC0 declaration, not independent chain of title clearance'});
- put(out,'recorded-report.json',{from,to,seconds,files,originalZeros:oldZeros,correctedZeros:newZeros,originalWindows:windows(orig,from),correctedWindows:windows(next,from),gapRms:{original:gap(orig),corrected:gap(next)},noteCount,connected,phraseCount:recipes.reduce((s,t)=>s+t.phrases.length,0),reattacks:Object.values(choices).flat().filter(c=>c.reattack).length,recordedEndings:Object.values(choices).flat().filter(c=>c.release).length,unavailable,choices,commonOutputGain:common,scope:'Dry comparison, no added reverb/pad. Original PCM exact slice. Original internal limiter not separately archived. Matched controls separate. No artistic claim.',wallMs:performance.now()-started,maxRssKiB:process.resourceUsage().maxRSS});
+ put(out,'recorded-report.json',{from,to,seconds,files,originalZeros:oldZeros,correctedZeros:newZeros,originalWindows:windows(orig,from),correctedWindows:windows(next,from),gapRms:{original:gap(orig),corrected:gap(next)},noteCount,originalConnected,connected,phraseCount:recipes.reduce((s,t)=>s+t.phrases.length,0),reattacks:Object.values(choices).flat().filter(c=>c.reattack).length,recordedEndings:Object.values(choices).flat().filter(c=>c.release).length,unavailable,choices,commonOutputGain:common,scope:'Dry comparison, no added reverb/pad. Original PCM exact slice. Original internal limiter not separately archived. Matched controls separate. No artistic claim.',wallMs:performance.now()-started,maxRssKiB:process.resourceUsage().maxRSS});
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===new URL(import.meta.url).pathname)main(...process.argv.slice(2));

@@ -12,7 +12,7 @@ def main(out,font):
     m.SECTIONS=[('transition',0,2),('current',2,7)]
     gm={'violin':40,'cello':42,'clarinet':71,'flute':73,'horn':60,'trumpet':56}
     # Reuse the existing accepted-method synth (including its internal reverb).
-    # Alias clarinet to reed and trumpet to horn-like phrase scheduling without changing GM patch.
+    # Keep original instrument IDs; the existing overlap rules apply only to supported roles.
     m.PARTS={t['id']:(gm[t['id']],round(64+48*t['pan']),t['gain']) for t in r['tracks']}
     events=[]
     for t in r['tracks']:
@@ -37,5 +37,12 @@ def main(out,font):
     target=min(map(rms,(orig,corrected,master)))
     for name,x in [('original',orig),('corrected',corrected),('soundfont',master)]:
         files.append(m.save(out/('threeway-'+name+'-matched.wav'),np.rint(x*target/rms(x)).astype(np.int32)))
-    (out/'soundfont-report.json').write_text(json.dumps(dict(approval='research-only',soundfontSha256=m.SFHASH,events=events,parts=m.PARTS,files=files,deterministic=True,commonBackendGain=float(g),matchedRms=target/32767,wallSeconds=time.perf_counter()-start,maxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,scope='Same corrected pitches and timing; previously accepted expressive SoundFont renderer, native internal reverb and approximate overlap; not a dry timbre isolation. Rights unresolved; no production gate.'),indent=2)+'\n')
+    solo_targets={}
+    for k in stems:
+        controls=[pcm(out/('original-'+k+'.wav')),pcm(out/('corrected-'+k+'.wav')),stems[k]]
+        level=min(map(rms,controls));assert level>0,k
+        solo_targets[k]=level/32767
+        for name,x in zip(('original','corrected','soundfont'),controls):
+            files.append(m.save(out/('solo-'+k+'-'+name+'-matched.wav'),np.rint(x*level/rms(x)).astype(np.int32)))
+    (out/'soundfont-report.json').write_text(json.dumps(dict(approval='research-only',soundfontSha256=m.SFHASH,events=events,parts=m.PARTS,files=files,deterministic=True,commonBackendGain=float(g),matchedRms=target/32767,soloMatchedRms=solo_targets,wallSeconds=time.perf_counter()-start,maxRssKiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,scope='Same corrected pitches and timing; previously accepted expressive SoundFont renderer, native internal reverb and approximate overlap; not a dry timbre isolation. Rights unresolved; no production gate.'),indent=2)+'\n')
 if __name__=='__main__':main(*sys.argv[1:])
