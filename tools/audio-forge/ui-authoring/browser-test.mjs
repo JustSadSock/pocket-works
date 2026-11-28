@@ -14,7 +14,7 @@ try{
   AudioBufferSourceNode.prototype.start=function(...args){const v=start.apply(this,args);probe.starts.push({duration:this.buffer.duration,at:this.context.currentTime});probe.live.add(this);probe.peakLive=Math.max(probe.peakLive,probe.live.size);this.addEventListener('ended',()=>probe.live.delete(this),{once:true});return v};
   AudioBufferSourceNode.prototype.stop=function(...args){const v=stop.apply(this,args);probe.stops.push(this.context.currentTime);return v};
  });
- await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.click('#start');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');
+ await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.click('#start');await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Enable audio to begin.',null,{timeout:10000});assert.equal(await page.locator('#status').textContent(),'Ready');console.log('UI audio ready',requests);
  const sequential=[];
  for(const k of ['select','confirm','denied','drawer']){
   const before=await page.evaluate(()=>probe.starts.length);await page.click('[data-event='+k+']');
@@ -31,4 +31,4 @@ try{
  await page.uncheck('#mute');await page.locator('#volume').fill('0');await page.waitForTimeout(200);const quietBefore=await page.evaluate(()=>probe.starts.length);await page.click('[data-event=denied]');await page.waitForFunction(n=>probe.starts.length>n,quietBefore);await page.waitForTimeout(60);const energy=await page.evaluate(()=>probe.energy());assert(energy<1e-10);assert.equal(errors.length,0);
  assert.equal(new Set(requests.filter(n=>n.endsWith('.wav'))).size,8);
  await fs.mkdir(out,{recursive:true});await page.screenshot({path:path.join(out,'workshop.png')});await fs.writeFile(path.join(out,'browser-report.json'),JSON.stringify({sequential,control,rapid,muted:true,zeroVolumeEnergy:energy,requests,errors,scope:'Actual isolated Chromium WebAudio output; not physical-device or artistic acceptance.'},null,2)+'\n');
-}finally{await browser?.close();await new Promise(r=>server.close(r));}
+}catch(e){console.error('UI qualification failure',String(e),requests);throw e;}finally{await browser?.close();await new Promise(r=>server.close(r));}
