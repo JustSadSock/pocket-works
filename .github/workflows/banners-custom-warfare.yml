@@ -546,3 +546,58 @@ jobs:
           name: command-tactics-and-mission-v2
           path: quality-artifacts/command-campaign-audit
           retention-days: 14
+
+  commander-consequences-native:
+    needs: browser-syntax
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: equal
+            artifact: 15282444648
+          - case: defence
+            artifact: 15282714402
+          - case: campaign
+            artifact: 15283172040
+    env:
+      BOW_CONSEQUENCES_CASE: ${{ matrix.case }}
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/commander-consequences
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46194293587
+          artifact-ids: ${{ matrix.artifact }}
+          path: /tmp/commander-original
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: /tmp/commander-assets
+      - run: |
+          atlas="$(find /tmp/commander-assets -name mixed-atlas.json -print -quit)"
+          if [ "$BOW_CONSEQUENCES_CASE" = campaign ]; then
+            source="$(find /tmp/commander-original -name campaign-browser.json -print -quit)"
+          else
+            source="$(find /tmp/commander-original -name '*-schematic.json' -print -quit)"
+          fi
+          test -n "$source" && test -n "$atlas"
+          echo "BOW_CONSEQUENCES_SOURCE=$source" >> "$GITHUB_ENV"
+          echo "BOW_ART_OUTPUT=$(dirname "$atlas")" >> "$GITHUB_ENV"
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+      - run: node apps/banners-of-war/research/custom-warfare/commander-consequences-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: commander-consequences-${{ matrix.case }}
+          path: quality-artifacts/commander-consequences
+          retention-days: 14
