@@ -1,0 +1,82 @@
+name: Character Forge Motion-Aware Recovery Study
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/motion_cut.py'
+      - 'tools/character-forge/authored-mesh/head_recovery.py'
+      - 'tools/character-forge/authored-mesh/rigid_surface.py'
+      - 'tools/character-forge/authored-mesh/bake_rigid_study.py'
+      - 'tools/character-forge/authored-mesh/audit_rigid_study.py'
+      - 'tools/character-forge/authored-mesh/rigid-groups.json'
+      - '.github/workflows/character-forge-motion-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  artisan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p05-composition-study
+          path: quality-artifacts/p06/control
+          run-id: '46151695344'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p06/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify motion-cut hypothesis and independent head authoring
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+          export OPENBLAS_NUM_THREADS=1
+          root=quality-artifacts/p06
+          script=tools/character-forge/authored-mesh
+          python "$script/rigid_surface.py"
+          python "$script/motion_cut.py" "$root/control/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result"
+          for d in result repeat; do
+            python "$script/head_recovery.py" "$root/control/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/$d" "$root/control/composed-document.json"
+          done
+          cmp "$root/result/recovered-document.json" "$root/repeat/recovered-document.json"
+          node --test "$script/import.test.mjs"
+      - name: Native Forge export and matched native evidence before rigid-node extension
+        run: |
+          root=quality-artifacts/p06
+          node tools/character-forge/authored-mesh/export-composed.mjs "$root/control/composed-model.json" "$root/result/recovered-document.json" "$root/result" p06
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          fps=$(node -e 'console.log(24/require("./quality-artifacts/p06/control/composed-model.json").spec.walkDuration)')
+          for view in front side; do ffmpeg -hide_banner -loglevel error -y -framerate "$fps" -i "$root/result/walk-$view/%02d.png" -frames:v 73 -c:v libx264 -pix_fmt yuv420p "$root/result/native-pre-rigid-walk-$view.mp4"; done
+      - name: Standard rigid-node export extension and independent binary QA
+        run: |
+          export OPENBLAS_NUM_THREADS=1
+          root=quality-artifacts/p06
+          script=tools/character-forge/authored-mesh
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/result/recovered-document.json" "$script/rigid-groups.json"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/repeat" "$root/result/recovered-document.json" "$script/rigid-groups.json"
+          cmp "$root/result/rigid-surface-study.glb" "$root/repeat/rigid-surface-study.glb"
+          python "$script/audit_rigid_study.py" "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/result/recovered-document.json" "$root/result/rigid-surface-study.glb"
+          python "$script/binary-composition-audit.py" "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/result/recovered-document.json"
+      - name: Fail-closed recovery study receipt
+        run: |
+          node -e 'const r=require("./quality-artifacts/p06/result/rigid-binary-audit.json"),f=require("./quality-artifacts/p06/result/full-binary-audit.json");if(r.states!==70||f.states!==70||Object.values(r.maxCrossings).some(x=>x!==0)||!Object.values(r.attachments).every(x=>x.distanceAndSizeGate)||!f.layeredStudyGate){console.error("Study remains rejected",r.maxCrossings,r.attachments);process.exit(1)}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p06-recovery-study
+          path: |
+            quality-artifacts/p06/result
+            !quality-artifacts/p06/result/walk-front
+            !quality-artifacts/p06/result/walk-side
+          retention-days: 30

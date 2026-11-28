@@ -838,6 +838,19 @@
           "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46143701216/artifacts/15262823644"
         }
       ]
+    },
+    {
+      "head": "4059cccf5b595ed4a9144ab0c4a75f6d4b86fce3",
+      "run": 46151695344,
+      "artifacts": [
+        {
+          "id": 15265514761,
+          "name": "artisan-p05-composition-study",
+          "sha256": "1cacfb2ca5dc3e4da3af2335541f7c07e413d5d7662b69af44f11a69f4eff113",
+          "sizeBytes": 12939652,
+          "downloadUrl": "https://github.com/JustSadSock/pocket-works/actions/runs/46151695344/artifacts/15265514761"
+        }
+      ]
     }
   ],
   "source": {
@@ -870,7 +883,8 @@
     "p0_1_final": "Six deterministic candidates; all technical gates except clothing and attachments pass. Owner Artisan 6/10, Merchant 6/10. No admission. Preserve exact archives. P0.2 A is an experimental skin-field candidate, not accepted.",
     "p0_2_final": "Six candidates fail clothing and attachments; all other gates pass. Both browsers synthetic control passed. Research demonstrator restored, Dynamic Remesh gate remains failed. P0.3 base-first candidates only; no admission.",
     "p0_3_final": "Two base candidates rejected clothing and attachments; other gates pass, rest tunic 46 strict crossings, owner Artisan 6/10 and Merchant 5.5/10. Mantle rejected (max stretch 5.255 on expanded sample). No acceptance. Four other morphotypes not requalified.",
-    "p0_5": "A3 native export passed, isolated fit rejected. P0.5 A/B/C bounded; A retained as unqualified full Artisan study. No new capability or approval."
+    "p0_5": "A3 native export passed, isolated fit rejected. P0.5 A/B/C bounded; A retained as unqualified full Artisan study. No new capability or approval.",
+    "p0_6": "P0.5 native baseline preserved. Motion-reference short sleeve exact source topology rejected. Projected beard and standard rigid root node recovery study only; all five distance/size connections pass locally, full costume rejected. No production admission."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
