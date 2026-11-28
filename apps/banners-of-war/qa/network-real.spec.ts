@@ -175,28 +175,59 @@ test('two real Pocket ID clients complete and reconnect',async({browser},info)=>
  await expect(a.locator('#net-journal-back')).toBeVisible({timeout:20000});
  // Deterministically reproduce the actual race using the original response,
  // held until the user has edited the form. No synthetic server result.
- let releaseJournal!:()=>void;const journalGate=new Promise<void>(ok=>{releaseJournal=ok});
- let receivedJournal!:()=>void;const journalArrived=new Promise<void>(ok=>{receivedJournal=ok});
- const holdJournal=async(route:any)=>{const response=await route.fetch();receivedJournal();await journalGate;await route.fulfill({response})};
- await a.route('**/pocketnet/banners/rooms',holdJournal,{times:1});
+ // Gate delivery to the journal at the page's fetch boundary, not at
+ // Playwright's engine-specific network interception layer. WebKit's
+ // original GET returned 200 without resolving the route handler barrier
+ // (46190919818, trace 15281494011). The actual response is not modified.
+ await a.evaluate(()=>{
+  type Gate={received:boolean;released:boolean;status:number|null;error:string|null;release:()=>void;restore:()=>void};
+  const original=window.fetch;
+  const gate:Gate={received:false,released:false,status:null,error:null,release:()=>{},restore:()=>{}};
+  const wait=new Promise<void>(resolve=>{gate.release=()=>{gate.released=true;resolve()}});
+  const wrapper:typeof fetch=async(input,init)=>{
+   const url=new URL(input instanceof Request?input.url:String(input),location.href);
+   const method=(init?.method??(input instanceof Request?input.method:'GET')).toUpperCase();
+   if(url.origin!==location.origin||url.pathname!=='/pocketnet/banners/rooms'||method!=='GET')return original.call(window,input,init);
+   gate.restore(); // exactly one genuine GET; every later request is native
+   try{
+    const response=await original.call(window,input,init);
+    gate.status=response.status;
+    await response.clone().arrayBuffer(); // real bytes arrived before the gate
+    gate.received=true;
+    await wait;
+    return response;
+   }catch(e){gate.error=String(e);throw e}
+  };
+  gate.restore=()=>{if(window.fetch===wrapper)window.fetch=original};
+  Object.defineProperty(window,'__bowJournalGate',{value:gate,configurable:true});
+  window.fetch=wrapper;
+ });
  await a.locator('#net-journal-back').click();
  await expect(a.locator('#net-create')).toBeVisible();
- await journalArrived;
+ await a.waitForFunction(()=>{const g=(window as unknown as {__bowJournalGate:{received:boolean;error:string|null}}).__bowJournalGate;return g.received||!!g.error},{},{timeout:20000});
+ const journal=await a.evaluate(()=>{const g=(window as unknown as {__bowJournalGate:{received:boolean;released:boolean;status:number|null;error:string|null}}).__bowJournalGate;return {received:g.received,released:g.released,status:g.status,error:g.error}});
+ expect(journal).toEqual({received:true,released:false,status:200,error:null});
  await a.locator('#net-mode').selectOption('correspondence');
  await a.locator('#net-time').selectOption('3600');
  await a.locator('#net-length').fill('60');
- const editor=await a.locator('#net-mode').elementHandle();
- releaseJournal();
+ const editor=await a.locator('#net-mode').elementHandle(),timeEditor=await a.locator('#net-time').elementHandle();
+ await expect(a.locator('#net-mode')).toHaveValue('correspondence');
+ await expect(a.locator('#net-time')).toHaveValue('3600');
+ await a.evaluate(()=>{const g=(window as unknown as {__bowJournalGate:{release:()=>void;restore:()=>void}}).__bowJournalGate;g.release();g.restore()});
  await expect(a.locator('#net-status')).toContainText('Журнал синхронизирован');
  await expect(a.locator('#net-mode')).toHaveValue('correspondence');
  await expect(a.locator('#net-time')).toHaveValue('3600');
- expect(await editor!.evaluate(el=>el.isConnected)).toBe(true);
+ const sameMode=await editor!.evaluate(el=>el.isConnected&&el===document.getElementById('net-mode'));
+ const sameTime=await timeEditor!.evaluate(el=>el.isConnected&&el===document.getElementById('net-time'));
+ expect(sameMode).toBe(true);expect(sameTime).toBe(true);
+ await editor!.dispose();await timeEditor!.dispose();
  const creation=a.waitForResponse(res=>res.url().endsWith('/pocketnet/banners/rooms')&&res.request().method()==='POST');
  await a.locator('#net-create').click();
  const created=await creation;
  expect(created.status()).toBe(201);
- expect(created.request().postDataJSON()).toMatchObject({mode:'correspondence',planSeconds:3600,seconds:60});
- expect((await created.json()).rules).toMatchObject({mode:'correspondence',planSeconds:3600});
+ const requestBody=created.request().postDataJSON(),createdRules=(await created.json()).rules;
+ expect(requestBody).toMatchObject({mode:'correspondence',planSeconds:3600,seconds:60});
+ expect(createdRules).toMatchObject({mode:'correspondence',planSeconds:3600});
  const corr=await roomCode(a);
  await joinAndAccept(a,b,corr);
  const planning=await waitPhase(a,corr,['planning']);
@@ -204,6 +235,8 @@ test('two real Pocket ID clients complete and reconnect',async({browser},info)=>
  expect(planning.rules.planSeconds).toBe(3600);
  expect(planning.deadline-planning.serverNow).toBeGreaterThan(0);
  expect(planning.deadline-planning.serverNow).toBeLessThanOrEqual(3600000);
+ const raceReceipt={journal,sameMode,sameTime,request:{mode:requestBody.mode,planSeconds:requestBody.planSeconds,seconds:requestBody.seconds},response:{status:created.status(),mode:createdRules.mode,planSeconds:createdRules.planSeconds},authority:{mode:planning.rules.mode,planSeconds:planning.rules.planSeconds,remainingMs:planning.deadline-planning.serverNow}};
+ await info.attach('correspondence-form-race',{body:JSON.stringify(raceReceipt,null,2),contentType:'application/json'});
  await seal(a);
  await expect.poll(async()=>((await view(b,corr)).ready[0]),{timeout:20000}).toBe(true);
  await a.close();
@@ -235,6 +268,7 @@ test('two real Pocket ID clients complete and reconnect',async({browser},info)=>
   b.once('dialog',d=>d.accept());
   await b.locator('#net-surrender').click();
   expect((await waitPhase(recovered,corr,['finished'])).resultReason).toBe('surrender');
+  await info.attach('correspondence-recovery',{body:JSON.stringify({sealedOrderRestored:restored.ready[restored.side]===true,replayCompleted:true,finalResult:'surrender'},null,2),contentType:'application/json'});
  } finally {await C.close()}
  expect(errors).toEqual([]);
  
