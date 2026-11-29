@@ -1,0 +1,70 @@
+name: Character Forge Frozen Studio and Art Forge Closure
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/studio.html'
+      - 'tools/character-forge/dressed-art/studio-check.mjs'
+      - 'tools/character-forge/dressed-art/stage-research.py'
+      - '.github/workflows/character-forge-finish-toolchain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  frozen-toolchain:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-art-extended
+          path: quality-artifacts/finish
+          run-id: '46304467396'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-art-runtime-staging
+          path: quality-artifacts/finish/result
+          run-id: '46304467396'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify exact frozen artifact
+        run: |
+          echo "56fc579eaae89901422175dc9832bd7d7dd696809137845ec0d0ba713f34a74c  quality-artifacts/finish/result/character.glb" | sha256sum -c
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0
+      - name: Reproduce original Studio failure in both engines, capture DOM and console
+        run: |
+          path=tools/character-forge/studio.html
+          cp "$path" /tmp/studio-fixed.html
+          trap 'cp /tmp/studio-fixed.html "$path"' EXIT
+          git show d15ccd76b3b106c6beec02f0641eb9bcbda7bd20:"$path" > "$path"
+          node tools/character-forge/dressed-art/studio-check.mjs quality-artifacts/finish/result quality-artifacts/finish/before before
+      - name: Verify fixed Studio in both browsers
+        run: node tools/character-forge/dressed-art/studio-check.mjs quality-artifacts/finish/result quality-artifacts/finish/after
+      - name: Actual isolated Art Forge atlas build and check
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          python tools/character-forge/dressed-art/stage-research.py quality-artifacts/finish/result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frozen-leatherworker-toolchain
+          path: |
+            quality-artifacts/finish/result/studio-*.png
+            quality-artifacts/finish/result/studio-*.json
+            quality-artifacts/finish/result/staging-receipt.json
+            quality-artifacts/finish/result/stage-manifest.json
+            quality-artifacts/finish/result/art-forge-index.json
+            quality-artifacts/finish/result/*atlas.png
+          retention-days: 30

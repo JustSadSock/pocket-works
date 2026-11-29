@@ -19,11 +19,18 @@ with tempfile.TemporaryDirectory(prefix='dressed-research-') as temp:
  app=Path(temp);src=app/'asset-forge';src.mkdir();shutil.copyfile(root/'walk-atlas.png',src/'atlas.png');(src/'atlas.json').write_text(json.dumps({'size':[640,320],'layers':[{'input':'asset-forge/atlas.png'}]}))
  manifest={'version':2,'runtimeRoot':'public','index':'public/forge-index.json','jobs':[{'id':'dressed-research-atlas','adapter':'raster','source':'asset-forge/atlas.json','inputs':['asset-forge/atlas.png'],'seed':17,'parameters':{},'outputs':{'image':'public/atlas.png'},'budget':{'maxWidth':640,'maxHeight':320,'maxBytes':1000000},'provenance':{'author':'Pocket Works','license':'original; CC0 MakeHuman source head/hands','origin':'Dressed research only'}}]}
  (src/'manifest.json').write_text(json.dumps(manifest));build(app,manifest,capabilities());index=check(app,manifest);shutil.copyfile(app/'public/atlas.png',root/'staged-atlas.png');(root/'art-forge-index.json').write_text(json.dumps(index,indent=2))
- original=(app/'public/atlas.png').read_bytes();(app/'public/atlas.png').write_bytes(original+b'changed');rejected=False
+ original=(app/'public/atlas.png').read_bytes();assert np.array_equal(np.asarray(Image.open(app/'public/atlas.png').convert('RGBA')),np.asarray(atlas));assert index['assets'][0]['provenance']==manifest['jobs'][0]['provenance'];(app/'public/atlas.png').write_bytes(original+b'changed');rejected=False
  try:check(app,manifest)
  except Exception:rejected=True
  assert rejected
+ (root/'stage-manifest.json').write_text(json.dumps(manifest,indent=2))
 # Native resource is validated by existing Art Forge metrics, not run through Blender or a new adapter.
 metrics=validate_output(root/'character.glb',{'maxBytes':16000000,'maxTriangles':35000,'maxTextureSize':4096})
-receipt={'artifactSha256':hashlib.sha256((root/'character.glb').read_bytes()).hexdigest(),'glbMetrics':metrics,'atlasBuildCheck':True,'tamperedAtlasRejected':rejected,'productionAccepted':False,'productionActivation':False,'scope':'actual temporary Art Forge raster staging; GLB validated and retained research-only, not native GLB adapter or production publication','seconds':time.perf_counter()-start}
+def require_release(approval):
+ if approval.get('productionAccepted') is not True or approval.get('profileAuthorized') is not True:raise ValueError('Research resource cannot be published')
+ raise ValueError('Production publishing not implemented by research staging')
+try:require_release({'productionAccepted':False,'profileAuthorized':False})
+except ValueError as error:releaseRefusal=str(error)
+else:raise AssertionError('Unauthorized publication')
+receipt={'releaseRefusal':releaseRefusal,'actualAtlasPixelsIdentical':True,'artifactSha256':hashlib.sha256((root/'character.glb').read_bytes()).hexdigest(),'glbMetrics':metrics,'atlasBuildCheck':True,'tamperedAtlasRejected':rejected,'productionAccepted':False,'productionActivation':False,'scope':'actual temporary Art Forge raster staging; GLB validated and retained research-only, not native GLB adapter or production publication','seconds':time.perf_counter()-start}
 (root/'staging-receipt.json').write_text(json.dumps(receipt,indent=2));print(receipt)
