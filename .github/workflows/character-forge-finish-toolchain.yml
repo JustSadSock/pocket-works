@@ -48,7 +48,7 @@ jobs:
           path=tools/character-forge/studio.html
           cp "$path" /tmp/studio-fixed.html
           trap 'cp /tmp/studio-fixed.html "$path"' EXIT
-          git show d15ccd76b3b106c6beec02f0641eb9bcbda7bd20:"$path" > "$path"
+          git -c safe.directory="$GITHUB_WORKSPACE" show d15ccd76b3b106c6beec02f0641eb9bcbda7bd20:"$path" > "$path"
           node tools/character-forge/dressed-art/studio-check.mjs quality-artifacts/finish/result quality-artifacts/finish/before before
       - name: Verify fixed Studio in both browsers
         run: node tools/character-forge/dressed-art/studio-check.mjs quality-artifacts/finish/result quality-artifacts/finish/after
