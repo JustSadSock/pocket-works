@@ -139,3 +139,23 @@
 @media(hover:hover) and (pointer:fine) and (min-width:1000px){.genesis-map-first #zoom button[data-act="zoom"]{display:none}.genesis-map-first:not(.experience-previous) #panel{right:16px;width:clamp(285px,24vw,350px)}.genesis-map-first #zoom{right:auto;left:8px;top:auto;bottom:calc(66px + env(safe-area-inset-bottom))}}
 @media(max-width:650px) and (orientation:portrait){.genesis-map-first #hud{gap:4px;flex-wrap:wrap}.genesis-map-first .brand{flex:1}.genesis-map-first .brand .crest{width:27px;height:32px}.genesis-map-first #stats{order:5;width:100%;justify-content:space-around;gap:5px}.genesis-map-first .realm-metric svg{width:17px;height:17px}.genesis-map-first #panel{max-height:34%;border-radius:10px 10px 0 0;padding:9px}.genesis-map-first #dock button,.genesis-map-first #layers button,.genesis-map-first #zoom button{min-height:44px}}
 @media(max-height:500px) and (orientation:landscape){.genesis-map-first #stats{gap:5px}.genesis-map-first .realm-metric svg{width:16px;height:16px}.genesis-map-first #panel{width:min(32vw,300px)}}
+
+/* Genesis folio: a restrained cartographer's rail and readable paper margin.
+   Keep all six destinations, no hidden core navigation. */
+.genesis-folio-v2 #dock{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);bottom:calc(10px + env(safe-area-inset-bottom));padding:3px 6px;gap:0;border:1px solid #a38e68;border-radius:5px;background:#2c372c;box-shadow:0 3px 13px #1b261a45}
+.genesis-folio-v2 #dock button{display:flex;align-items:center;gap:7px;justify-content:center;min-height:43px;min-width:0;padding:7px 13px;border:0;border-radius:0;background:transparent;color:#e6dcc2;border-right:1px solid #a38e6838;font:600 13px Georgia,serif}
+.genesis-folio-v2 #dock button:last-child{border-right:0}
+.genesis-folio-v2 #dock button svg{width:20px;height:20px;flex:0 0 20px;color:#c4af7e}
+.genesis-folio-v2 #dock button.on{color:#2d3628;background:#dfce9e}.genesis-folio-v2 #dock button.on svg{color:#49553a}
+.genesis-folio-v2:not(.experience-previous) #panel{border-radius:3px;border:1px solid #9d8863;background:#efe5ce;box-shadow:0 4px 14px #2f352946;padding:13px}
+.genesis-folio-v2 #panel .panelhead{border-bottom:1px solid #b9a584;padding-bottom:9px;margin-bottom:10px}
+.genesis-folio-v2 #panel .panelhead h2{font-weight:normal;letter-spacing:-.025em;font-size:26px}
+.genesis-folio-v2 #panel .city-tabs{gap:0;border-bottom:1px solid #b9a584}
+.genesis-folio-v2 #panel .city-tabs button{background:transparent;border:0;color:#594a35;border-radius:0;box-shadow:inset 0 -2px transparent}
+.genesis-folio-v2 #panel .city-tabs button.on{box-shadow:inset 0 -2px #80633c;color:#352c1e;font-weight:700}
+.genesis-folio-v2 #panel .entry{border-radius:0;background:transparent;box-shadow:none;border-width:0 0 1px;padding-inline:0}
+.genesis-folio-v2 #panel .city-summary>div,.genesis-folio-v2 #panel .crown-summary>div{border-radius:0;background:transparent;box-shadow:none}
+@media(hover:hover) and (pointer:fine) and (min-width:1000px){.genesis-folio-v2 #dock button{min-height:36px}.genesis-folio-v2 #panel{width:clamp(278px,23vw,330px);right:12px}.genesis-folio-v2 #layers button{min-height:36px}}
+@media(pointer:coarse),(max-width:650px){.genesis-folio-v2 #dock{bottom:0;left:0;right:0;transform:none;width:100%;max-width:none;padding:2px max(4px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));border-radius:0;border-width:1px 0 0}.genesis-folio-v2 #dock button{flex:1 1 0;flex-direction:column;gap:2px;padding:4px 2px;min-height:48px;font:600 10px system-ui,sans-serif}.genesis-folio-v2 #dock button svg{width:19px;height:19px;flex-basis:19px}.genesis-folio-v2 #panel .city-tabs button{min-height:44px}.genesis-folio-v2 #panel .panelhead h2{font-size:21px}}
+@media(max-width:650px) and (orientation:portrait){.genesis-folio-v2:not(.experience-previous) #panel{max-height:33%;padding:8px 10px;border-radius:8px 8px 0 0;bottom:calc(58px + env(safe-area-inset-bottom))}.genesis-folio-v2 #dock button span{white-space:nowrap}}
+@media(max-height:500px) and (orientation:landscape){.genesis-folio-v2:not(.experience-previous) #panel{width:min(34vw,300px);padding:8px;max-height:calc(100% - 115px)}}

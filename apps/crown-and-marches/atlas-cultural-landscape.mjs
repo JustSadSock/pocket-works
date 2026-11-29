@@ -28,3 +28,11 @@ export function organicGround(i,env,{adjacent=()=>false}={}){
  for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]])if(adjacent(x+dx,y+dy)){const a=[x+.5,y+.5],b=[x+.5+dx*.49,y+.5+dy*.49];if(sampleLine(a,b,ok,.035))paths.push([a,b]);}
  return {patches,paths};
 }
+
+// A world-anchored jitter lattice, independent of strategic cells and camera.
+// Candidate density is a continuous ecological probability, not a count per tile.
+const smoothDensity=t=>{t=C(t,0,1);return t*t*(3-2*t);};
+function forestNoise(x,y){const a=Math.floor(x),b=Math.floor(y),u=smoothDensity(x-a),v=smoothDensity(y-b);return (noise(a,b)*(1-u)+noise(a+1,b)*u)*(1-v)+(noise(a,b+1)*(1-u)+noise(a+1,b+1)*u)*v;}
+export function woodlandDensity(x,y,wet,height){const grove=forestNoise(x*.63+27,y*.63-9),opening=forestNoise(x*1.47-13,y*1.47+7);return C(smoothDensity((wet-.34)/.29)*(1-smoothDensity((height-.39)/.29))*(.22+.95*smoothDensity((grove-.19)/.64))*smoothDensity((opening-.16)/.48),0,1);}
+export function woodlandPoint(ix,iy){const pitch=.255,a=noise(ix+311,iy-711),b=noise(ix-581,iy+169),v=noise(ix+701,iy+93);return {x:(ix+.19+.62*a)*pitch,y:(iy+.19+.62*b)*pitch,roll:noise(ix-82,iy+551),r:.067+.054*v,variant:Math.floor(noise(ix+12,iy-111)*12)};}
+export function wallCrossings(a,b,streets){const dx=b[0]-a[0],dy=b[1]-a[1],out=[];for(const [u,v] of streets){const ex=v[0]-u[0],ey=v[1]-u[1],det=dx*ey-dy*ex;if(Math.abs(det)<1e-8)continue;const t=((u[0]-a[0])*ey-(u[1]-a[1])*ex)/det,q=((u[0]-a[0])*dy-(u[1]-a[1])*dx)/det;if(t>=0&&t<=1&&q>=0&&q<=1&&!out.some(z=>Math.abs(z-t)<1e-5))out.push(t);}return out.sort((a,b)=>a-b);}
