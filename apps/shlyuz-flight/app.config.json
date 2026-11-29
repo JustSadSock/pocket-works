@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "shlyuz-flight",
+  "name": "ШЛЮЗ — Встречный курс",
+  "shortName": "ШЛЮЗ",
+  "description": "Проведи встречные баржи через каскад шлюзов: выравнивай воду, планируй очереди и экономь запас.",
+  "version": "1.0.0",
+  "releaseDate": "2026-11-30",
+  "releaseDateTime": "2026-11-30T00:51:00+02:00",
+  "changelog": [
+    "Шесть логистических контрактов, встречные суда, одно- и двухкамерные каскады, ограниченный запас воды.",
+    "Интерактивный разрез канала, оптимальные подсказки, отмена, локальное сохранение, офлайн PWA."
+  ],
+  "status": "experimental",
+  "preset": "interactive",
+  "accent": "#af6038",
+  "backgroundColor": "#eee8d6",
+  "themeColor": "#eee8d6",
+  "orientation": "any",
+  "cacheName": "shlyuz-flight-v1.0.0",
+  "storageNamespace": "pocket-works:shlyuz-flight",
+  "tags": [
+    "game",
+    "puzzle",
+    "logistics",
+    "water",
+    "wildcard",
+    "offline"
+  ],
+  "order": 469
+}

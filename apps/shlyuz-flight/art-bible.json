@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "product": "shlyuz-flight",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "litera-matrix",
+      "evidence": "Previous release's actual desktop and mobile captures and current visual-direction.json; dense instrument matrix",
+      "lesson": "Do not use a grid of interchangeable editing cells; preserve the channel as a linear spatial system."
+    },
+    {
+      "slug": "flickyard",
+      "evidence": "Actual desktop entry frame reviewed in previous Wildcard release; current visual-direction.json",
+      "lesson": "Avoid a free-moving target arena and permanent side rail; each lock station owns contextual controls."
+    },
+    {
+      "slug": "pereves",
+      "evidence": "Current visual-direction.json; actual frames not retrieved for this launch",
+      "lesson": "Water level is a discrete connected constraint rather than torque and freely hung weights."
+    },
+    {
+      "slug": "echolot",
+      "evidence": "Current visual-direction.json; actual frames not retrieved for this launch",
+      "lesson": "Make all geography visible and the topology linear, not a circular exploration display."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://canalrivertrust.org.uk/canals-and-rivers/how-does-a-canal-lock-work",
+      "observation": "Explanation and model transcript show chamber filling before opening the destination gate.",
+      "principle": "Equal water height is the visible prerequisite for transfer.",
+      "application": "Make adjacent level equality the actual state-machine rule.",
+      "avoid": "Do not copy the organization's illustration, video or written instructions.",
+      "inspectedAt": "2026-11-30"
+    },
+    {
+      "url": "https://americancanalsociety.org/canal-structures-description/",
+      "observation": "The engineering description distinguishes floors, gates, stepped sills and intermediate basins.",
+      "principle": "Represent lock flights as separate chambers and intermediate berths.",
+      "application": "Use a stepped masonry floor and a one-ship intermediate berth.",
+      "avoid": "Do not reproduce published drawings or claim engineering-grade hydraulic modeling.",
+      "inspectedAt": "2026-11-30"
+    },
+    {
+      "url": "https://www.teachengineering.org/lessons/cub_dams_lesson03",
+      "observation": "Search result describes a higher reservoir behind a dam and a sequence of locks stepping vessels between levels; full page fetch failed.",
+      "principle": "A longitudinal section communicates elevation more clearly than a plan alone.",
+      "application": "Draw an original side section with each water level visibly aligned across neighboring zones.",
+      "avoid": "Do not reuse the cited government photo or educational illustrations.",
+      "inspectedAt": "2026-11-30"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "section",
+      "medium": "Authored SVG section with DOM station controls",
+      "composition": "One continuous longitudinal stepped canal with contextual station controls",
+      "interaction": "Toggle a chamber elevation and transfer a directed vessel to a free adjacent zone",
+      "motion": "Water and vessel slide vertically to the next exact elevation",
+      "rationale": "Makes gate compatibility and occupancy directly readable on phones without a camera."
+    },
+    {
+      "id": "map",
+      "medium": "Canvas top-down stylized canal landscape",
+      "composition": "Winding canal network with travel routes and a central basin",
+      "interaction": "Draw paths for boat fleets and manage traffic lights",
+      "motion": "Continuous lateral boat travel and route previews",
+      "rationale": "Conveys scenic geography but obscures actual vertical compatibility of chambers."
+    },
+    {
+      "id": "ledger",
+      "medium": "HTML typographic shipping manifest",
+      "composition": "Vertical list of freight requests and reservoir account",
+      "interaction": "Schedule operations in an ordered queue and execute a batch",
+      "motion": "Pages turn and completed entries are struck through",
+      "rationale": "Useful for planning many ships but removes the immediately comprehensible physical water relation."
+    }
+  ],
+  "selection": {
+    "concept": "section",
+    "reason": "The spatial section makes the mechanic itself legible and the discrete controls fit small phones.",
+    "rejected": [
+      {
+        "concept": "map",
+        "reason": "Top-down movement hides the decisive vertical height difference."
+      },
+      {
+        "concept": "ledger",
+        "reason": "A schedule list hides occupancy and removes direct hydraulic feedback."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg-dom",
+      "availability": "available",
+      "reason": "Browser-native SVG and DOM authoring can be implemented entirely with source files via GitHub API."
+    },
+    {
+      "id": "playwright",
+      "availability": "available",
+      "reason": "Repository Universal QA and GitHub-hosted Chromium and WebKit supported previous release."
+    }
+  ],
+  "assets": [
+    {
+      "id": "icon",
+      "tool": "svg-dom",
+      "source": "icon-source.mjs",
+      "output": "icons/icon.svg",
+      "role": "Original stepped water section with two posts and a freight barge.",
+      "acceptance": "The stepped levels and gate posts remain recognisable at small launcher icon sizes.",
+      "integration": "App manifest and browser tab use the same isolated app-owned icon.",
+      "provenance": "Original authored geometry, no external images or copied icon assets.",
+      "maxBytes": 4096
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Five columns on a 320-pixel viewport must remain actionable and readable.",
+      "SVG water and ship translations must remain synchronized after rapid operations."
+    ],
+    "comparisons": [
+      "litera-matrix",
+      "flickyard",
+      "pereves"
+    ]
+  }
+}
