@@ -1,0 +1,45 @@
+/* One reversible refinement of Field and Ledger. No third interface. */
+html[data-battle-composition=atlas] #desk{border-radius:0;box-shadow:0 4px 16px #202c2450}
+html[data-battle-composition=atlas] #desk .unitline b{font:600 17px/1.25 Georgia,serif}
+html[data-battle-composition=atlas] #desk small{font-size:12px;line-height:1.35}
+html[data-battle-composition=atlas] #desk .orders button{font-size:13px;font-weight:600}
+html[data-battle-composition=atlas] #desk .orders button[data-kind=move],html[data-battle-composition=atlas] #desk .orders button[data-kind=attack],html[data-battle-composition=atlas] #desk .orders button[data-kind=brace]{border-bottom:2px solid #71836e}
+html[data-battle-composition=atlas] #desk .orders button.active{outline:2px solid #b39758;outline-offset:-2px}
+html[data-battle-composition=atlas] #desk .order-state{gap:5px;font-size:11px}
+html[data-battle-composition=atlas] #desk .order-state span{padding:5px 6px;border-left:2px solid #71836e}
+html[data-battle-composition=atlas] #desk .order-state span:has(b.pending){border-left-color:#ae8237}
+html[data-battle-composition=atlas] #desk .order-state b{font-size:13px}
+html[data-battle-composition=atlas] #desk .regiment-gauges label{font-size:11px;grid-template-columns:1fr auto;align-items:center}
+html[data-battle-composition=atlas] #desk .regiment-gauges label[data-value]::after{content:attr(data-value);grid-column:2;grid-row:1;font-variant-numeric:tabular-nums;font-weight:650}
+html[data-battle-composition=atlas] #desk .regiment-gauges meter{grid-column:1/-1;height:10px}
+html[data-battle-composition=atlas] #desk .formline label{font-size:12px}
+html[data-battle-composition=atlas] #desk #plan-summary{font-size:12px;line-height:1.35}
+html[data-battle-composition=atlas] #desk #confirm{font-size:14px;font-weight:700}
+html[data-battle-composition=atlas] #maphint{font-size:12px;line-height:1.35;background:#f1ead4;color:#25392e;border-left:3px solid #687c63;max-width:min(60%,350px)}
+html[data-battle-composition=atlas] #scale{font-size:11px}
+html[data-battle-composition=atlas] .maptools button,html[data-battle-composition=atlas] .maptools select{background:#eee8d3;color:#26392f;border-color:#969e83}
+html[data-battle-composition=atlas] #integrated-status{font-size:11px!important;background:#34483a!important}
+html[data-battle-composition=atlas][data-command-style=field] #desk{background:#f0ead6;color:#263b32}
+html[data-battle-composition=atlas][data-command-style=field] #desk small{color:#435649}
+html[data-battle-composition=atlas][data-command-style=ledger] #desk small{color:#f0e3c4}
+html[data-battle-composition=atlas][data-command-style=ledger] #desk .order-state b{color:#f4e6c8}
+html[data-battle-composition=atlas][data-command-style=ledger] #desk .order-state b.pending{color:#ffe0a0}
+@media(min-width:720px) and (orientation:landscape){
+ html[data-battle-composition=atlas] #desk,html[data-battle-composition=atlas] #desk[data-expanded=false]{left:auto;right:8px;top:66px;bottom:8px;width:min(274px,33%);max-height:none;height:auto;padding:8px;gap:6px;justify-content:flex-start;overflow:auto}
+ html[data-battle-composition=atlas] #desk .unitline>div{flex-basis:100%}
+ html[data-battle-composition=atlas] #desk .actionline{margin-top:auto;flex-wrap:wrap}
+ html[data-battle-composition=atlas] #desk #planning{flex:1;min-height:0}
+ html[data-battle-composition=atlas] #desk #playback{flex-wrap:wrap;flex-basis:100%}
+ html[data-battle-composition=atlas] #desk .orders{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ html[data-battle-composition=atlas] .statusbar{height:54px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ html[data-battle-composition=atlas] #desk,html[data-battle-composition=atlas] #desk[data-expanded=false]{top:58px;width:min(248px,34%);padding:5px;gap:3px}
+ html[data-battle-composition=atlas] .statusbar{height:48px}
+}
+@media(orientation:portrait){
+ html[data-battle-composition=atlas] #desk[data-expanded=true]{max-height:43%}
+ html[data-battle-composition=atlas] #desk[data-expanded=false]{max-height:32%}
+ html[data-battle-composition=atlas] #desk .unitline b{font-size:15px}
+ html[data-battle-composition=atlas] #desk .regiment-gauges label{font-size:10px}
+}

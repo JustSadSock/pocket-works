@@ -58,7 +58,9 @@ export class TerrainTiles{
  let shore=dist-(t.height||t.historical?11:12);return {water:shore<0,shallow:clamp(ford*.82+smooth(3,11,dist)*.78,0,1),bank:1-smooth(11,21,dist),wetEdge,shore}}
  tex(kind,x,y,k){let metres=kind==='stone'?10:8,ls=this.textures[kind];let key=kind+':'+k,mip=this.mips.get(key);if(!mip){mip=ls.find(p=>p.n>=k*metres*1.3)||ls.at(-1);this.mips.set(key,mip)}const {n,a}=mip,sc=n/metres,px=x*sc,py=y*sc,ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy,xx=((ix%n)+n)%n,yy=((iy%n)+n)%n,i=(yy*n+xx)*4,j=(yy*n+(xx+1)%n)*4,l=(((yy+1)%n)*n+xx)*4,m=(((yy+1)%n)*n+(xx+1)%n)*4;return [mix(mix(a[i],a[j],fx),mix(a[l],a[m],fx),fy),mix(mix(a[i+1],a[j+1],fx),mix(a[l+1],a[m+1],fx),fy),mix(mix(a[i+2],a[j+2],fx),mix(a[l+2],a[m+2],fx),fy)]}
  point(x,y){return {u:-y,v:x*S-renderHeight(this.F,this.t,x,y)*T}}
- pixel(U,V,k,axis='tactical'){let F=this.F,t=this.t,y=axis==='wide'?V:-U,x=axis==='wide'?U:axis==='tall'?V:V/S;if(axis==='tactical')for(let i=0;i<3;i++)x=(V+renderHeight(F,t,x,y)*T)/S;if(x<0||y<0||x>F.W||y>F.H)return [44,50,45];let q=F.sample(t,x,y),r=this.water(x,y,q),mo=q.wet||0,can=q.canopy||0,shade=this.fields?sampleSurfaceField(this.fields,x,y,2):clamp((renderHeight(F,t,x+3,y-3)-renderHeight(F,t,x-3,y+3))*13,-52,52),patch=clamp(.25+.42*(noise(x,y,44,193)-.5)+.36*(noise(x,y,19,617)-.5)+mo*.23,0,1);
+ pixel(U,V,k,axis='tactical'){let F=this.F,t=this.t,y=axis==='wide'?V:-U,x=axis==='wide'?U:axis==='tall'?V:V/S;if(axis==='tactical')for(let i=0;i<3;i++)x=(V+renderHeight(F,t,x,y)*T)/S;if(x<0||y<0||x>F.W||y>F.H)return [44,50,45];let q=F.sample(t,x,y),r=this.water(x,y,q);
+ if(this.style==='ashford-atlas')return this.atlasPixel(x,y,k,q,r);
+ let mo=q.wet||0,can=q.canopy||0,shade=this.fields?sampleSurfaceField(this.fields,x,y,2):clamp((renderHeight(F,t,x+3,y-3)-renderHeight(F,t,x-3,y+3))*13,-52,52),patch=clamp(.25+.42*(noise(x,y,44,193)-.5)+.36*(noise(x,y,19,617)-.5)+mo*.23,0,1);
  let natural=this.style==='B',atlas=this.style==='A',wx=natural&&!this.profileSkipWarp?x+13*(noise(x,y,43,842)-.5):x,wy=natural&&!this.profileSkipWarp?y+13*(noise(x,y,37,843)-.5):y;
  let grass=this.tex('grass',wx,wy,k),sparse=this.tex('sparse',wx+3,wy+7,k),stone=this.tex('stone',wx-9,wy+4,k),color=grass.map((v,z)=>mix(v,sparse[z],patch)),nx=this.fields?sampleSurfaceField(this.fields,x,y,0):0,ny=this.fields?sampleSurfaceField(this.fields,x,y,1):0,slope=Math.hypot(nx,ny),rock=smooth(.09,.31,slope)*(1-can)*(.28+.44*noise(x,y,13,522));color=color.map((v,z)=>mix(v,stone[z],Math.max(rock,smooth(.61,.92,patch)*(1-can)*.53)));let grain=(noise(x,y,.85,93)-.5)*Math.min(10,k*3.5)+(noise(x,y,14,179)-.5)*9;shade+=grain;
  const crafted=this.style==='crafted-battlefield',physicalFord=crafted&&!q.water&&Number.isFinite(r.shore)&&r.shore<0&&t.hasRiver!==false&&!t.lab&&Math.abs(y-t.ford)<(t.historical?(t.fordWidth??42):42),coverage=physicalFord?0:shoreCoverage(r.shore,k);let inCrop=false;
@@ -130,6 +132,39 @@ export class TerrainTiles{
    }
  }
  return color.map(v=>clamp(v+shade,0,255))}
+ // Broad, physically grounded tonal masses. All apparent obstacles must
+ // correspond to actual wood/water/settlement classifications. No new parcels.
+ atlasPixel(x,y,k,q,r){
+  const f=this.fields,wet=clamp(q.wet||0,0,1),height=clamp(q.h/90,0,1),
+   nx=f?sampleSurfaceField(f,x,y,0):0,ny=f?sampleSurfaceField(f,x,y,1):0,
+   slope=Math.hypot(nx,ny),relief=f?sampleSurfaceField(f,x,y,2):0,
+   wood=q.wood?smooth(.50,.85,q.canopy||0):0,
+   meadow=[177+13*height,174+12*height,116+9*height],damp=[118,141,100],forest=[58,83,53],earth=[154,129,88];
+  let color=meadow.map((v,i)=>mix(mix(v,damp[i],smooth(.25,.8,wet)*.62),forest[i],q.wood?.72+.20*wood:0));
+  // The existing texture is a subordinate material, not the composition.
+  const detail=this.tex(q.wood?'sparse':'grass',x,y,k),material=smooth(.7,3.2,k)*.20;
+  color=color.map((v,i)=>mix(v,detail[i],material));
+  let shade=relief*1.30;
+  // Sparse contours follow actual elevation, fade on flat ground or close zoom.
+  const dz=Math.abs(q.h/15-Math.round(q.h/15))*15,
+   contour=(1-smooth(.12,.65,dz))*smooth(.022,.12,slope)*smooth(.25,.65,k)*(1-smooth(1.7,3.5,k));
+  shade-=contour*19;
+  if(q.village&&!q.wood&&!q.water)color=color.map((v,i)=>mix(v,earth[i],.34));
+  const roadD=this.roadDist(x,y);
+  if(q.road&&!q.water&&Number.isFinite(roadD)){
+   const shoulder=1-smooth(2.6,5.0,roadD),surface=this.tex('road',x,y,k);
+   color=color.map((v,i)=>mix(v,mix(earth[i]+13,surface[i],material),shoulder*.94));
+   shade-=shoulder*4;
+  }
+  if(q.water){
+   const shallows=clamp(r.shallow||0,0,1),water=[40,79,83],edge=[110,137,123];
+   color=water.map((v,i)=>mix(v,edge[i],shallows*.80));shade=0;
+  }else if(Number.isFinite(r.shore)&&r.shore<0){
+   // Existing passable ford; no bridge and no new water over passable ground.
+   const gravel=this.tex('stone',x,y,k);color=color.map((v,i)=>mix([147,139,108][i],gravel[i],material));shade*=.55;
+  }
+  return color.map(v=>clamp(v+shade,0,255));
+ }
  async ensureFields(){if(!this.fields){this.fieldPromise??=prepareSurfaceFields(this.F,this.t);this.fields=await this.fieldPromise}return this.fields}
  async ensureBackdrop(axis='tactical'){
   if(this.backdrops.has(axis))return this.backdrops.get(axis);if(this.backdropPromises.has(axis))return this.backdropPromises.get(axis);
@@ -151,7 +186,12 @@ export class TerrainTiles{
  // Use bleed around tiles and clip to their projected integer-device rectangle.
  let rect=tileBlitRect(sx,sy,dx,dy,dst,k,t.l,d);if(rect[2]>0&&rect[3]>0)ctx.drawImage(t.c,...rect)}
  return {level:a[0]?.l,hits,miss,coarse,fallback,uncovered,backdropReady:!!backdrop,backdropBytes:[...this.backdrops.values()].reduce((n,v)=>n+v.bytes,0),pending:this.queue.size,dropped:this.dropped,evictions:this.evictions,bytes:this.bytes,prepared:this.prepared,prepCpuMs:this.prepMs}}
- vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(crafted){
+ vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(this.style==='ashford-atlas'){
+ if(q.wood&&!q.water&&!q.village&&!q.road&&n<(.31+.30*smooth(.58,.86,q.canopy||0))){
+  const kind=1+Math.floor(hash(ix+iy,j)*3),size=.82+.42*hash(ix+31*j,iy+17);
+  arr.push({x,y,kind:'tree'+kind,scale:size});
+ }
+ }else if(crafted){
  let stand=noise(x,y,48,977),edge=smooth(.61,.82,q.canopy||0),density=threshold*(.32+1.05*smooth(.24,.72,stand))*(.65+.35*edge);
  if(q.wood&&n<density){let kind=stand>.58?1+Math.floor(hash(ix+iy,j)*2):2+Math.floor(hash(ix,j+iy)*2),size=.67+.53*hash(ix+31*j,iy+17)+.20*edge;arr.push({x,y,kind:'tree'+kind,scale:size})}
  else if((q.wood||(!q.village&&!q.road&&r.bank>.20&&r.shore>=0&&r.shore<10))&&n<.20+.10*(1-edge))arr.push({x,y,kind:'bush',scale:.46+.45*hash(ix,iy+j)});
