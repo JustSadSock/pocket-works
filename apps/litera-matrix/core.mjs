@@ -1,0 +1,14 @@
+export const CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const rows={
+A:'0E11111F111111',B:'1E11111E11111E',C:'0F10101010100F',D:'1E11111111111E',E:'1F10101E10101F',F:'1F10101E101010',G:'0F10101711110F',H:'1111111F111111',I:'1F04040404041F',J:'0702020202120C',K:'11121418141211',L:'1010101010101F',M:'111B1515111111',N:'11191915131311',O:'0E11111111110E',P:'1E11111E101010',Q:'0E11111115120D',R:'1E11111E141211',S:'0F10100E01011E',T:'1F040404040404',U:'1111111111110E',V:'11111111110A04',W:'11111115151B11',X:'11110A040A1111',Y:'11110A04040404',Z:'1F01020408101F',
+0:'0E11131519110E',1:'040C040404040E',2:'0E11010204081F',3:'1E01010E01011E',4:'02060A121F0202',5:'1F10101E01011E',6:'0E10101E11110E',7:'1F010204080808',8:'0E11110E11110E',9:'0E11110F01010E'};
+export const DEFAULT_TEXT='MAKE TYPE';
+export function fresh(){return Object.fromEntries([...CHARS].map(c=>[c,rows[c].match(/../g).map(x=>parseInt(x,16))]));}
+export function validFont(font){return !!font&&typeof font==='object'&&Object.keys(font).length===CHARS.length&&[...CHARS].every(c=>Array.isArray(font[c])&&font[c].length===7&&font[c].every(x=>Number.isInteger(x)&&x>=0&&x<=31));}
+export function cleanText(s){return String(s).toUpperCase().replace(/[^A-Z0-9 ]/g,'').slice(0,48);}
+export function toggle(rows,x,y){const r=rows.slice();if(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<5&&y>=0&&y<7)r[y]^=1<<(4-x);return r;}
+export function transform(rows,op){if(op==='mirror')return rows.map(n=>{let r=0;for(let x=0;x<5;x++)r|=((n>>x)&1)<<(4-x);return r;});if(op==='left')return rows.map(n=>(n<<1)&31);if(op==='right')return rows.map(n=>n>>1);if(op==='up')return [...rows.slice(1),0];if(op==='down')return [0,...rows.slice(0,6)];if(op==='clear')return Array(7).fill(0);return rows.slice();}
+export function glyphPath(rows,ox=0,oy=0){let p='';rows.forEach((r,y)=>{for(let x=0;x<5;x++)if(r&(1<<(4-x)))p+='M'+(ox+x)+' '+(oy+y)+'h1v1h-1z';});return p;}
+export function textSvg(font,text){text=cleanText(text);let p='';[...text].forEach((c,i)=>{if(font[c])p+=glyphPath(font[c],i*6,0);});return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+Math.max(1,text.length*6-1)+' 7" shape-rendering="crispEdges"><path fill="#202b25" d="'+p+'"/></svg>';}
+export function bdf(font){const all=[' ',...CHARS];return ['STARTFONT 2.1','FONT -litera-matrix-medium-r-normal--7-70-75-75-c-60-iso10646-1','SIZE 7 75 75','FONTBOUNDINGBOX 5 7 0 0','STARTPROPERTIES 3','FONT_ASCENT 7','FONT_DESCENT 0','DEFAULT_CHAR 32','ENDPROPERTIES','CHARS '+all.length,...all.flatMap(c=>['STARTCHAR '+(c===' '?'space':c),'ENCODING '+c.charCodeAt(0),'SWIDTH 857 0','DWIDTH 6 0','BBX 5 7 0 0','BITMAP',...(font[c]||Array(7).fill(0)).map(n=>(n<<3).toString(16).padStart(2,'0').toUpperCase()),'ENDCHAR']),'ENDFONT',''].join('\n');}
+export function parseProject(raw){const p=JSON.parse(raw);if(p?.schema!==1||!validFont(p.font))throw Error('Invalid project');return {font:p.font,text:cleanText(p.text??DEFAULT_TEXT)};}

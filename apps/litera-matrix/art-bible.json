@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "product": "litera-matrix",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "flickyard",
+      "evidence": "apps/flickyard/visual-direction.json; actual frames not yet available",
+      "lesson": "Avoid continuous playfield and peripheral rail; type requires discrete editing and a persistent text specimen."
+    },
+    {
+      "slug": "press",
+      "evidence": "apps/press/visual-direction.json; actual frames not yet available",
+      "lesson": "Replace batch ledger with a glyph matrix and alphabet tray; the real output is edited in place."
+    },
+    {
+      "slug": "pereves",
+      "evidence": "apps/pereves/visual-direction.json; actual frames not yet available",
+      "lesson": "Do not use a sparse sculpture scene or drag weights; prioritize grid precision and typography."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://fontstruct.com/pages/about",
+      "observation": "Official product description presents geometric shapes arranged on a regular grid as font construction.",
+      "principle": "Letter design can be a constrained modular assembly.",
+      "application": "Limit every glyph to a consistent 5×7 matrix with a fixed baseline.",
+      "avoid": "Do not copy brick shapes, platform interface or existing FontStructions.",
+      "inspectedAt": "2026-11-29"
+    },
+    {
+      "url": "https://didae.eu/tools/",
+      "observation": "Educational tool description identifies BitFontMaker2's reduced pixel editor, tracing template and text preview.",
+      "principle": "Immediate text preview makes a glyph useful in context.",
+      "application": "Update every instance of the active glyph in the sample as its bits change.",
+      "avoid": "Do not reproduce editor layout, sample fonts or export implementation.",
+      "inspectedAt": "2026-11-29"
+    },
+    {
+      "url": "https://pixelartmaker.itch.io/pixel-font-maker",
+      "observation": "Creator description explains glyph selection, pixel edits and testing spacing with typed sample text.",
+      "principle": "Separate reusable glyphs from the composed text specimen.",
+      "application": "Maintain a full character tray and export both BDF font and standalone SVG specimen.",
+      "avoid": "Do not copy source, asset files or screenshot composition.",
+      "inspectedAt": "2026-11-29"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "matrix",
+      "medium": "DOM buttons with SVG bitmap contours",
+      "composition": "Rectangular LCD strip above matrix and character tray",
+      "interaction": "Toggle single bits and propagate edits to every glyph instance",
+      "motion": "Immediate mechanical key press and stable persistent state",
+      "rationale": "A small discrete grid allows comfortable touch targets and exact predictable output."
+    },
+    {
+      "id": "press",
+      "medium": "Canvas procedural letterpress ink and paper",
+      "composition": "Full-width sheet and physical composing sticks",
+      "interaction": "Drag modular stamps to assemble each letter",
+      "motion": "Inertial stamp release and ink impression",
+      "rationale": "Strong craft metaphor but stamp movement complicates accessible pixel-precise edits."
+    },
+    {
+      "id": "projector",
+      "medium": "Vector projection with enlarged glyph silhouettes",
+      "composition": "Single central projected outline and surrounding tools",
+      "interaction": "Edit connected contour vertices with handles",
+      "motion": "Elastic vector deformation with continuous preview",
+      "rationale": "Better for curves but makes a compact raster font less direct to author."
+    }
+  ],
+  "selection": {
+    "concept": "matrix",
+    "reason": "Discrete touch cells and a live line communicate the real bit-level output with minimal tools.",
+    "rejected": [
+      {
+        "concept": "press",
+        "reason": "Dragging stamps adds precision and gesture complexity without improving bitmap authoring."
+      },
+      {
+        "concept": "projector",
+        "reason": "Continuous vertex editing is inappropriate for a strictly discrete 5×7 raster."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg-dom",
+      "availability": "available",
+      "reason": "Native DOM, CSS and authored SVG geometry supported by browser and GitHub text API."
+    },
+    {
+      "id": "playwright",
+      "availability": "available",
+      "reason": "Local Chromium executable and hosted Playwright QA are present; actual repository checkout via DNS unavailable."
+    }
+  ],
+  "assets": [
+    {
+      "id": "icon",
+      "tool": "svg-dom",
+      "source": "icon-source.mjs",
+      "output": "icons/icon.svg",
+      "role": "Original matrix enclosure and block A silhouette with active cursor.",
+      "acceptance": "The matrix enclosure and A remain recognisable at 48 CSS pixels.",
+      "integration": "App manifest, launcher and tab use this isolated SVG icon.",
+      "provenance": "Original geometry authored for this app with no third-party graphics.",
+      "maxBytes": 4096
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Small screen may require intentional vertical scrolling to the character tray.",
+      "Long samples must scroll within display without causing document overflow."
+    ],
+    "comparisons": [
+      "flickyard",
+      "press",
+      "pereves"
+    ]
+  }
+}
