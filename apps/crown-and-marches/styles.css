@@ -128,3 +128,14 @@
 
 /* Historical battlefield folio: preserve 44px actions but return horizontal space to the map. */
 @media(min-width:1000px) and (min-height:501px){.app-shell:not(.experience-previous).battlehud #panel:not(:has(.battle-quick)):not(:has(>button[data-act="showorders"])){width:clamp(290px,24vw,340px);padding:10px}.app-shell:not(.experience-previous).battlehud #panel .panelhead h2{font-size:22px}}
+
+/* Genesis opt-in map-first folio. Existing campaigns and tactical HUD unchanged. */
+.genesis-map-first #hud{background:linear-gradient(100deg,#29352c,#252b23);border-bottom:1px solid #bba173;gap:8px}
+.genesis-map-first .brand b{font:700 clamp(13px,1.45vw,20px) Georgia,serif;letter-spacing:.02em;text-transform:none;color:#f1e3c4}
+.genesis-map-first .brand .crest{display:grid;place-items:center;flex:0 0 auto;width:32px;height:38px;clip-path:polygon(0 0,100% 0,100% 69%,50% 100%,0 69%);font:23px Georgia,serif;color:#fff0c7;text-shadow:0 1px 3px #1b211a}
+.genesis-map-first #stats{gap:12px}.genesis-map-first .realm-metric{display:inline-flex;align-items:center;gap:5px;color:#ebdfc2;font-variant-numeric:tabular-nums}.genesis-map-first .realm-metric svg{width:20px;height:20px;color:#d9bd80;flex:none}.genesis-map-first .realm-metric:focus-visible{outline:2px solid #d9bd80}
+.genesis-map-first #layers{gap:5px}.genesis-map-first #layers button,.genesis-map-first #zoom button{border-radius:5px;background:#333a2e;border-color:#a18a60}.genesis-map-first #layers button.on{background:#ddc28b;color:#342b20}
+.genesis-map-first:not(.experience-previous) #panel{border-radius:8px;background:#eee2c8;border:1px solid #a38c63;box-shadow:0 8px 22px #2623184f}.genesis-map-first:not(.experience-previous) #panel .panelhead h2{font-size:24px}
+@media(hover:hover) and (pointer:fine) and (min-width:1000px){.genesis-map-first #zoom button[data-act="zoom"]{display:none}.genesis-map-first:not(.experience-previous) #panel{right:16px;width:clamp(285px,24vw,350px)}.genesis-map-first #zoom{right:auto;left:8px;top:auto;bottom:calc(66px + env(safe-area-inset-bottom))}}
+@media(max-width:650px) and (orientation:portrait){.genesis-map-first #hud{gap:4px;flex-wrap:wrap}.genesis-map-first .brand{flex:1}.genesis-map-first .brand .crest{width:27px;height:32px}.genesis-map-first #stats{order:5;width:100%;justify-content:space-around;gap:5px}.genesis-map-first .realm-metric svg{width:17px;height:17px}.genesis-map-first #panel{max-height:34%;border-radius:10px 10px 0 0;padding:9px}.genesis-map-first #dock button,.genesis-map-first #layers button,.genesis-map-first #zoom button{min-height:44px}}
+@media(max-height:500px) and (orientation:landscape){.genesis-map-first #stats{gap:5px}.genesis-map-first .realm-metric svg{width:16px;height:16px}.genesis-map-first #panel{width:min(32vw,300px)}}

@@ -34,5 +34,6 @@ try{let ready=false,last='no response';for(let i=0;i<80;i++){if(serverError||ser
  if(['all','0'].includes(mode))await runGrandCausalityJourney(url,'agrarian');
  if(['all','1'].includes(mode))await runGrandCausalityJourney(url,'maritime');
  if(mode==='all'){await runGrandCausalityJourney(url,'connected-land');await runGrandCausalityJourney(url,'maritime-natural');}else if(mode.startsWith('connected-'))await runGrandCausalityJourney(url,'connected-land',mode.slice(10));else if(mode.startsWith('maritime-'))await runGrandCausalityJourney(url,'maritime-natural',mode.slice(9));
+ if(mode==='all'||mode.startsWith('genesis-')){const {runGenesisGrandJourney}=await import('./genesis-grand-journey.mjs');for(const engine of mode==='all'?['chromium','webkit']:[mode.slice(8)])await runGenesisGrandJourney(url,engine,mode==='all'?join(output,'genesis-'+engine):output);}
 }finally{if(server.exitCode===null){server.kill('SIGTERM');await Promise.race([once(server,'exit'),new Promise(r=>setTimeout(r,2000))]);}writeFileSync(join(output,'journeys.json'),JSON.stringify(reports,null,2));}
 
