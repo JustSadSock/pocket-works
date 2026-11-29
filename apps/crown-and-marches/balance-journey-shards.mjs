@@ -5,3 +5,5 @@ export function balanceJourneyMode(shard='all'){
  if(!['all','0','1','connected-chromium','connected-webkit','maritime-chromium','maritime-webkit','genesis-chromium','genesis-webkit','genesis-matched-chromium','genesis-matched-webkit','genesis-geography-chromium','genesis-developed-chromium'].includes(mode))throw Error('Invalid balance journey shard');
  return mode;
 }
+
+export function commonScale(requested,...limits){const lo=Math.max(...limits.map(q=>q.minScale)),hi=Math.min(...limits.map(q=>q.maxScale));if(!limits.length||!Number.isFinite(requested)||!Number.isFinite(lo)||!Number.isFinite(hi)||lo>hi)throw Error('no common attainable camera scale');return Math.min(hi,Math.max(lo,requested));}
