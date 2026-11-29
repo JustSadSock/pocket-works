@@ -71,6 +71,11 @@
         "slug": "flickyard",
         "spatialDifference": "FLICKYARD has a stable horizontal mechanical target range with a separate drill rail; Banners has a camera-scaled geographic field and foldable contextual order ledger.",
         "interactionDifference": "FLICKYARD measures direct reticle acquisition and timed individual shots; Banners composes multi-regiment orders, resolves both sides simultaneously and replays continuous physical formations."
+      },
+      {
+        "slug": "litera-matrix",
+        "spatialDifference": "Litera Matrix arranges a 5×7 editable bit matrix, a 36-glyph tray and an LCD text specimen inside a compact rectangular instrument. Banners keeps a continuous camera-scaled battlefield beneath foldable contextual command controls, not an orthogonal editing grid.",
+        "interactionDifference": "Litera toggles binary glyph cells and immediately updates every occurrence in the specimen, then exports BDF/SVG/JSON. Banners selects physical regiments, drafts continuous world-coordinate movement and locks a simultaneous 30-second WEGO resolution; results retain casualties, cohesion and position."
       }
     ]
   },

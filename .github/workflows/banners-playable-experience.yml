@@ -11,6 +11,7 @@ on:
       - 'apps/banners-of-war/research/custom-warfare/playable-qualification.mjs'
       - 'apps/banners-of-war/research/custom-warfare/playtest.mjs'
       - 'apps/banners-of-war/research/custom-warfare/audio-cache.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/audio-native.mjs'
       - 'apps/banners-of-war/research/integrated-agincourt/audio-trial.js'
       - 'apps/banners-of-war/research/integrated-agincourt/server.mjs'
       - 'apps/banners-of-war/research/integrated-agincourt/compact.css'
@@ -89,6 +90,14 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
       - run: node apps/banners-of-war/research/custom-warfare/playable-qualification.mjs
+      - name: Actual game audio, matched sound off/on
+        if: matrix.layout == 'desktop' && matrix.view == 'candidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export BOW_SOUND_ZIP="$RUNNER_TEMP/bow-sound-original.zip"
+          curl --fail --silent --show-error --location -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/${{ github.repository }}/actions/artifacts/15286564491/zip' -o "$BOW_SOUND_ZIP"
+          node apps/banners-of-war/research/custom-warfare/audio-native.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
