@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 import {loadLibrary} from './geographic-dem-library.mjs';
+import {runDevelopedLandscape} from './genesis-developed-journey.mjs';
 import {packExemplars} from './genesis-natural.mjs';
 import {newGame,grandCampaign,simulationHash,serialize,restore,step,build,constructionReadiness,pathfind,navigationRoute,charted,neighbors,hash} from './world.mjs';
 
@@ -71,5 +72,6 @@ export async function runGenesisGrandJourney(base,engine,output){
   const lastSlots=await db();assert.deepEqual(lastSlots.primary,baseline.primary);assert.deepEqual(lastSlots.backup,baseline.backup);assert.deepEqual(lastSlots.genesis,slots.genesis);assert.deepEqual(errors,[]);evidence.passed=true;save();
   if(engine==='chromium'){evidence.landscapeLab={full:true,scenes:[],passed:false};try{await page.evaluate(()=>window.__atlasReview.scene('continent',{full:true,tilt:true,culture:'living-landscape'}));await receipt(null);const lab=await pose(null,4,'previous','current');assert.ok(lab.fullMap);for(const [name,cell] of Object.entries(lab.representative)){if(cell===null){evidence.landscapeLab.scenes.push({name,missing:true});continue;}for(const scale of [28,90]){for(const style of ['baseline','current']){const q=await pose(cell,scale,'previous',style);assert.ok(q.fullMap);if(name==='mountain')assert.ok(q.terrain.terrain===4&&q.terrain.height>=.49);if(name==='coast')assert.ok(q.terrain.coast);if(name==='forest')assert.equal(q.terrain.terrain,2);await shot('full-map-lab-'+name+'-'+scale+'-'+style);evidence.landscapeLab.scenes.push({name,style,cell,scale:q.actualScale,terrain:q.terrain,human:await page.evaluate(()=>JSON.parse(document.querySelector('#atlas').dataset.atlasHuman||'null'))});save();}}}assert.ok(evidence.landscapeLab.scenes.every(q=>!q.missing),'Representative geography is required');evidence.landscapeLab.passed=true;}catch(err){evidence.landscapeLab.error=String(err.stack||err);throw err;}finally{save();}}
   const finalSlots=await db();assert.deepEqual(finalSlots.primary,baseline.primary);assert.deepEqual(finalSlots.backup,baseline.backup);assert.deepEqual(finalSlots.genesis,slots.genesis);assert.deepEqual(errors,[]);
+  if(engine==='chromium')await runDevelopedLandscape(browser,url,output,exemplars);
  }catch(e){evidence.error=String(e.stack||e);await shot('genesis-grand-failure').catch(()=>{});throw e;}finally{await context.close();evidence.video=await video.path();save();await browser.close();}
 }
