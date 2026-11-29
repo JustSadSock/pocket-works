@@ -1,0 +1,8 @@
+export const W=96,H=40;
+export const PATTERNS=Object.freeze([3,5,6,9,10,12]);
+export function cleanText(raw){return String(raw).replace(/\r/g,'').split('\n').slice(0,2).map(s=>Array.from(s).slice(0,24).join('')).join('\n');}
+export function randomIndices(n,source=globalThis.crypto){if(!Number.isSafeInteger(n)||n<0||n>100000||typeof source?.getRandomValues!=='function')throw Error('Random source unavailable');const out=new Uint8Array(n);let i=0;const buf=new Uint8Array(Math.min(4096,Math.max(16,n)));while(i<n){source.getRandomValues(buf);for(const v of buf){if(v>=252)continue;out[i++]=v%6;if(i===n)break;}}return out;}
+export function split(bits,indices){if(bits.length!==indices.length||!Array.from(bits).every(x=>x===0||x===1)||!Array.from(indices).every(x=>Number.isInteger(x)&&x>=0&&x<6))throw Error('Invalid input');const a=new Uint8Array(bits.length),b=new Uint8Array(bits.length);for(let i=0;i<bits.length;i++){a[i]=PATTERNS[indices[i]];b[i]=bits[i]?(15^a[i]):a[i];}return {a,b};}
+export function expand(blocks,w,h){if(blocks.length!==w*h)throw Error('Invalid dimensions');const pixels=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const m=blocks[y*w+x];for(let sy=0;sy<2;sy++)for(let sx=0;sx<2;sx++)pixels[(y*2+sy)*w*2+x*2+sx]=(m>>(sy*2+sx))&1;}return pixels;}
+export function overlay(a,b,w,h,dx=0,dy=0){if(a.length!==w*h||b.length!==w*h||!Number.isInteger(dx)||!Number.isInteger(dy))throw Error('Invalid overlay');const result=a.slice();for(let y=0;y<h;y++)for(let x=0;x<w;x++){const sx=x-dx,sy=y-dy;if(sx>=0&&sx<w&&sy>=0&&sy<h)result[y*w+x]|=b[sy*w+sx];}return result;}
+export function count(bits){return Array.from(bits).reduce((a,b)=>a+b,0);}

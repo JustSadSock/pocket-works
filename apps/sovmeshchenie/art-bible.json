@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "product": "sovmeshchenie",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "shlyuz-flight",
+      "evidence": "Reviewed previous release actual WebKit and Chromium captures; current visual-direction.json describes stepped section.",
+      "lesson": "Avoid repeating the engineering cross-section and aligned station columns; use independent physical film artifacts."
+    },
+    {
+      "slug": "litera-matrix",
+      "evidence": "Previous release actual portrait and desktop captures, current visual-direction.json confirms pixel editor.",
+      "lesson": "Do not expose an editable grid; generate and move complete film sheets, with the stack as the focus."
+    },
+    {
+      "slug": "flickyard",
+      "evidence": "Previous actual desktop entry frame and current visual-direction.json.",
+      "lesson": "Avoid a full-bleed reactive scene; use stable tabletop optics and exact registration."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://cosec.bit.uni-bonn.de/science/cryptoschool/viskysample/",
+      "observation": "Inspected educational source page: monochrome source, two random linked pictures, overlay and printable transparencies.",
+      "principle": "Two independently viewed shares should be demonstrably different from the reconstructed visual result.",
+      "application": "Show both individual films and a larger optical stack; export identical-size transparent PNGs.",
+      "avoid": "Do not copy the example images, sample seed, PDF or published artwork.",
+      "inspectedAt": "2026-11-30"
+    },
+    {
+      "url": "https://annex.exploratorium.edu/xref/exhibits/moire_patterns_table.html",
+      "observation": "Inspected museum exhibit text: visitors rotate and overlay repetitive transparent sheets and see large-scale changes.",
+      "principle": "Physical registration and movement should explain the optical effect rather than an abstract decode button.",
+      "application": "Expose two signed subpixel offset sliders and an explicit exact-registration action.",
+      "avoid": "Do not reproduce museum exhibit photos or conflate moire patterns with the visual cryptography algorithm.",
+      "inspectedAt": "2026-11-30"
+    },
+    {
+      "url": "https://toolbox.thoughtasylum.com/visual-crypto/",
+      "observation": "Search excerpt describes matching print scale and aligning transparent sheets; full source page fetch returned a cache miss.",
+      "principle": "Printable reconstruction needs matching physical dimensions and precise alignment of both sheets.",
+      "application": "Export each transparent image at 768 by 320 with identical dimensions and provide printing instructions.",
+      "avoid": "Do not claim full-page visual inspection or copy its interface, assets, implementation or text.",
+      "inspectedAt": "2026-11-30"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "films",
+      "medium": "Canvas transparent pixel rasters with authored DOM tabletop",
+      "composition": "Central optical stack with two separate physical film sheets below",
+      "interaction": "Generate random paired sheets and register with signed subpixel offsets",
+      "motion": "Instant exact raster replacement with no interpolated pixels",
+      "rationale": "The real printable artifact and physical alignment are understandable without exposing a grid."
+    },
+    {
+      "id": "projector",
+      "medium": "WebGL shader on a dark projection wall with translucent planes",
+      "composition": "Full-bleed projected scene with two movable virtual projectors",
+      "interaction": "Drag projection cones and rotate the projectors in three dimensions",
+      "motion": "Continuous perspective motion and optical parallax",
+      "rationale": "Attractive but perspective obscures exact discrete alignment and complicates faithful printing."
+    },
+    {
+      "id": "manual",
+      "medium": "SVG vector cells and paper stencil workbench",
+      "composition": "Large editable stencil matrix with patterned tile tray",
+      "interaction": "Manually place complementary quadrants to construct each secret pixel",
+      "motion": "Spring-settle of individual pattern tiles into cells",
+      "rationale": "Useful for tiny educational examples but not for a complete user-authored phrase."
+    }
+  ],
+  "selection": {
+    "concept": "films",
+    "reason": "Exact whole-film alignment and export deliver the practical experiment without duplicating the recent glyph editor.",
+    "rejected": [
+      {
+        "concept": "projector",
+        "reason": "Perspective destroys the simple invariant of equal integer pixel dimensions."
+      },
+      {
+        "concept": "manual",
+        "reason": "Manual placement duplicates the matrix editor interaction and scales poorly to actual text."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "canvas-svg",
+      "availability": "available",
+      "reason": "Browser native Canvas and SVG are supported by Pocket Works Quick apps and external browser QA."
+    },
+    {
+      "id": "playwright",
+      "availability": "available",
+      "reason": "Prior release demonstrated GitHub-hosted Chromium and WebKit actual visual and offline qualification."
+    }
+  ],
+  "assets": [
+    {
+      "id": "icon",
+      "tool": "canvas-svg",
+      "source": "icon-source.mjs",
+      "output": "icons/icon.svg",
+      "role": "Original offset rectangular film sheets and checkerboard pattern.",
+      "acceptance": "Two offset film outlines and dark subpixels remain legible at launcher icon size.",
+      "integration": "App manifest and tab use the isolated authored vector icon.",
+      "provenance": "Original geometry, no external assets or third-party image content.",
+      "maxBytes": 4096
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Long text raster may become too small; bound input to two lines and fit each within the available source width.",
+      "Export must preserve alpha and equal dimensions without scaling interpolation.",
+      "On narrow screens sliders and export controls must remain touch accessible."
+    ],
+    "comparisons": [
+      "shlyuz-flight",
+      "litera-matrix",
+      "flickyard"
+    ]
+  }
+}
