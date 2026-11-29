@@ -95,6 +95,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$BOW_BROWSER" = chromium ]; then
+            if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+              apt-get update
+              apt-get install -y --no-install-recommends ffmpeg
+            fi
+            ffprobe -version | head -n 1
+            ffmpeg -version | head -n 1
+          fi
           export BOW_SOUND_ZIP="$RUNNER_TEMP/bow-sound-original.zip"
           curl --fail --silent --show-error --location -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/${{ github.repository }}/actions/artifacts/15286564491/zip' -o "$BOW_SOUND_ZIP"
           node apps/banners-of-war/research/custom-warfare/audio-native.mjs
