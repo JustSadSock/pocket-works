@@ -167,3 +167,18 @@
 .genesis-folio-v3 #panel .section{font:600 13px Georgia,serif;letter-spacing:.035em;border-bottom:1px solid #b9a584;padding-bottom:4px;margin-top:12px}
 .genesis-folio-v3 #panel .actions button{border-radius:3px}
 @media(max-height:500px) and (orientation:landscape){.app-shell.genesis-folio-v3:not(.experience-previous) #panel{right:max(4px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 50px);width:clamp(205px,27vw,266px);max-height:calc(100% - 102px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:7px 9px}.genesis-folio-v3 #hud{min-height:46px;padding-block:3px}.genesis-folio-v3 #layers{top:calc(env(safe-area-inset-top) + 50px);gap:2px}.genesis-folio-v3 #layers button{min-height:44px;padding-inline:6px}.genesis-folio-v3 #zoom{right:auto;left:max(4px,env(safe-area-inset-left));top:auto;bottom:calc(53px + env(safe-area-inset-bottom))}.genesis-folio-v3 #zoom button{min-width:44px;min-height:44px}.genesis-folio-v3 #dock button{flex-direction:row;gap:4px;min-height:44px}.genesis-folio-v3 #dock button span{font-size:11px}}
+
+/* Heraldic title + civic ledger + time controls. All remain real controls. */
+.genesis-folio-v4 #hud{background:linear-gradient(90deg,#292d25f5,#343d2de8 48%,#293128f5);border-bottom:1px solid #b8a579;box-shadow:0 3px 12px #20281d55;gap:12px;color:#ede3c9}
+.genesis-folio-v4 .brand{padding-inline:5px 16px;border-right:1px solid #b8a57960;gap:10px}
+.genesis-folio-v4 .brand b{font:500 19px Georgia,'Times New Roman',serif;letter-spacing:0;color:#f0e4c5;line-height:1.05}
+.genesis-folio-v4 .brand small{font:500 10px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#c9bd99}
+.genesis-folio-v4 .crest{border:1px solid #dfcda0;border-radius:3px 3px 40% 40%;box-shadow:inset 0 0 0 2px #252e2466;color:#f2dfae}
+.genesis-folio-v4 #stats{margin-left:auto;gap:0;align-self:stretch}
+.genesis-folio-v4 .realm-metric{padding:4px 13px;gap:7px;border-right:1px solid #b8a57945;background:none;border-radius:0;display:flex;align-items:center}
+.genesis-folio-v4 .metric-ledger{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.08}
+.genesis-folio-v4 .metric-ledger small{font:500 10px system-ui,sans-serif;color:#c3b897;letter-spacing:.03em}.genesis-folio-v4 .metric-ledger b{font:600 16px Georgia,serif;color:#f4e5bd}
+.genesis-folio-v4 #stats button{margin:3px 7px;border:1px solid #b4a07066;background:#3d4834;color:#e7dabb;border-radius:3px}
+.genesis-folio-v4 .speed{padding:2px;border:1px solid #ad9a6955;border-radius:3px;gap:0}.genesis-folio-v4 .speed button{background:none;border:0;border-radius:2px;color:#d9cfb3}.genesis-folio-v4 .speed button.on{background:#d0bd89;color:#33392c}
+@media(max-width:650px){.genesis-folio-v4 #hud{gap:4px}.genesis-folio-v4 .brand{border:0;padding:0;gap:6px}.genesis-folio-v4 .brand b{font-size:15px}.genesis-folio-v4 #stats{justify-content:space-between;width:100%;margin:0}.genesis-folio-v4 .realm-metric{padding:2px 6px}.genesis-folio-v4 .metric-ledger b{font-size:14px}.genesis-folio-v4 .metric-ledger small{font-size:9px}.genesis-folio-v4 #stats button{margin:0 2px}}
+@media(max-height:500px) and (orientation:landscape){.genesis-folio-v4 #hud{gap:5px}.genesis-folio-v4 .brand{padding-inline:1px 6px;gap:5px}.genesis-folio-v4 .brand b{font-size:14px}.genesis-folio-v4 .realm-metric{padding:2px 5px;gap:4px}.genesis-folio-v4 .metric-ledger b{font-size:14px}.genesis-folio-v4 .metric-ledger small{font-size:9px}.genesis-folio-v4 #stats button{margin:2px 3px}.genesis-folio-v4 .speed button{min-width:36px}}
