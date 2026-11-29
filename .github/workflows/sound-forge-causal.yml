@@ -1,0 +1,65 @@
+name: Sound Forge Causal Audio and Extended Piano
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-causal/**'
+      - 'tools/sound-forge-composable/**'
+      - 'tools/sound-forge-reusable/**'
+      - 'tools/audio-forge/**'
+      - '.github/workflows/sound-forge-causal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Acquire externally pinned baseline archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/source-archives"
+          curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/15312240168/zip -o "$RUNNER_TEMP/source-archives/practical.zip"
+          curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/15326666009/zip -o "$RUNNER_TEMP/source-archives/coin-baseline.zip"
+      - name: Isolated global actions, score, partition and portable replay
+        run: |
+          lock=tools/sound-forge-composable/source-lock.json
+          digest="$(sha256sum "$lock" | cut -d ' ' -f1)"
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-causal/qualify.py .causal "$lock" "$digest" "$RUNNER_TEMP/source-archives"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-causal-${{ github.run_id }}
+          path: |
+            .causal/
+            !.causal/pack/archives/**
+            !.causal/portable/**
+          include-hidden-files: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-causal-portable-${{ github.run_id }}
+          path: .causal/portable/
+          include-hidden-files: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-causal-review-${{ github.run_id }}
+          path: .causal/review-*.wav
+          include-hidden-files: true
+          if-no-files-found: error

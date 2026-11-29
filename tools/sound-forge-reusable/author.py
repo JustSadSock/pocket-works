@@ -113,8 +113,12 @@ def piano(pack,config,out):
         z=pack.zone(m,v);key=(m,z['root'],z['layer']);id='key-%s-%s-%s'%key
         if key not in cache:
             rate=2**((m-z['measuredMidi'])/12)
-            b=subprocess.check_output(['sox','-R',str(local(pack.root,z['path'])),'-t','raw','-e','floating-point','-b','32','-L','-c','1','-r',str(SR),'-','speed',str(rate),'rate',str(SR)])
-            a=np.frombuffer(b,'<f4').astype(np.float64)[round(z['offsetFrames']/rate):][:SR*12]
+            if hasattr(pack,'decode_piano'):
+                a=pack.decode_piano(z,rate)
+            else:
+                b=subprocess.check_output(['sox','-R',str(local(pack.root,z['path'])),'-t','raw','-e','floating-point','-b','32','-L','-c','1','-r',str(SR),'-','speed',str(rate),'rate',str(SR)])
+                a=np.frombuffer(b,'<f4').astype(np.float64)
+            a=a[round(z['offsetFrames']/rate):][:SR*12]
             require(len(a)>=round(.22*SR) and np.isfinite(a).all() and np.max(abs(a))>0,'Invalid piano decode')
             g=min(.20/np.max(abs(a)),.05/max(np.sqrt(np.mean(a[:round(.22*SR)]**2)),1e-9));a*=g
             p=out/'derived'/(id+'.wav')
