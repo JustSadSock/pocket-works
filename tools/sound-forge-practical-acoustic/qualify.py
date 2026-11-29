@@ -13,14 +13,14 @@ manifest=load('manifest.json');files={}
 for j in manifest['jobs']:
  n=j['name'];f=p/j['output'];assert sha(f)==sha(q/j['output']),n;a=pcm(n);assert len(a)==round(j['recipe']['duration']*48000) and 0<np.max(abs(a))<32768
  files[n]=dict(sha256=sha(f),frames=len(a),peak=int(np.max(abs(a))),rmsDbfs=db(rms(a)/32768))
-for n in ['grass-walk','wood-walk','grass-brisk','grass-group','grass-distant','grass-variant','grass-soft']:
- assert files[n]['sha256']!=files['grass-walk']['sha256'] or n=='grass-walk'
-assert rms(pcm('grass-soft'))<rms(pcm('grass-walk'));assert rms(pcm('grass-distant'))<rms(pcm('grass-group'))
+for n in ['track-walk','leaves-walk','track-brisk','track-group','track-distant','track-variant','track-soft']:
+ assert files[n]['sha256']!=files['track-walk']['sha256'] or n=='track-walk'
+assert rms(pcm('track-soft'))<rms(pcm('track-walk'));assert rms(pcm('track-distant'))<rms(pcm('track-group'))
 def cent(x):
  f,P=signal.welch(x[:,0].astype(float),48000,nperseg=2048);return float(np.dot(f,P)/P.sum())
-assert cent(pcm('grass-distant'))<cent(pcm('grass-group'))
+assert cent(pcm('track-distant'))<cent(pcm('track-group'))
 # Playback context: consecutive materials, then brisk group, then same distant group. No claimed historical armor.
-clips=[pcm(n) for n in ['grass-walk','wood-walk','grass-group','grass-distant']];common=min(2.5,29000/max(np.max(abs(a)) for a in clips));reel=[]
+clips=[pcm(n) for n in ['track-walk','leaves-walk','track-group','track-distant']];common=min(2.5,29000/max(np.max(abs(a)) for a in clips));reel=[]
 for a in clips:
  reel.append(np.rint(a*common).astype(np.int32));reel.append(np.zeros((12000,2),np.int32))
 def wav(n,a):
@@ -45,5 +45,5 @@ controls=[dict(layer=i,centroidHz=cent(pcm('piano-layer-'+str(i))[:9600]),rmsDbf
 assert len({files['piano-layer-'+str(i)]['sha256'] for i in [1,2,3]})==3
 for s in load('source-receipts.json'):assert sha(p/s['path'])==s['sha256']
 for s in manifest['samples']:assert sha(p/s['path'])==s['sha256']
-put('qualification.json',dict(scope='Research-only; technical, not artistic or game admission',jobs=len(files),exactReplay=True,files=files,movement=dict(auditionSeconds=sum(len(x) for x in reel[:-1])/48000,commonGain=common,auditionSha256=sha(p/'movement-audition.wav'),nearCentroid=cent(pcm('grass-group')),farCentroid=cent(pcm('grass-distant')),nearRms=files['grass-group']['rmsDbfs'],farRms=files['grass-distant']['rmsDbfs']),piano=dict(notes=len(notes),peakPolyphony=poly,threeLayerControls=controls,repeatedNoteOverlap=True,qualifiedZones=len(r['sourceZones']),maxRootShift=max(abs(n['midi']-n['root']) for n in notes),pedalApproximation=True),productionAdmission=False))
+put('qualification.json',dict(scope='Research-only; technical, not artistic or game admission',jobs=len(files),exactReplay=True,files=files,movement=dict(auditionSeconds=sum(len(x) for x in reel[:-1])/48000,commonGain=common,auditionSha256=sha(p/'movement-audition.wav'),nearCentroid=cent(pcm('track-group')),farCentroid=cent(pcm('track-distant')),nearRms=files['track-group']['rmsDbfs'],farRms=files['track-distant']['rmsDbfs']),piano=dict(notes=len(notes),peakPolyphony=poly,threeLayerControls=controls,repeatedNoteOverlap=True,qualifiedZones=len(r['sourceZones']),maxRootShift=max(abs(n['midi']-n['root']) for n in notes),pedalApproximation=True),productionAdmission=False))
 print('Exact replay',len(files),'jobs; note count',len(notes),'polyphony',poly,'movement audition',sha(p/'movement-audition.wav'))

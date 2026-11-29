@@ -22,17 +22,18 @@ def db(x):return 20*math.log10(max(x,1e-12))
 def metric(x):
  f,P=signal.welch(x,SR,nperseg=min(len(x),2048));return dict(rmsDbfs=db(rms(x)),peakDbfs=db(float(np.max(abs(x)))),centroidHz=float(np.dot(f,P)/P.sum()))
 sources=[];samples=[];jobs=[];steps={};pianos={}
-# Original field recordings, publisher-authored CC0 page. Archive exact downloaded bytes and metadata.
-fields=[('grass','1024','Steps in the tall grass','steps-in-the-tall-grass-s1024.html',45,'boots in tall grass; Tascam DR-40 + Sennheiser ME66'),('wood','1515','Steps on a Wooden Floor #1','steps-on-a-wooden-floor-1-s1515.html',38,'shoes on wooden floor; SoundDevices MixPre-3 + Sennheiser ME66')]
-for material,num,title,page,seconds,conditions in fields:
- url='https://bigsoundbank.com/'+page
- # Original author publishes these recordings through both domains; preserve original file and the actual download URL.
- p=get('https://lasonotheque.org/UPLOAD/wav/'+num+'.wav',OUT/'originals'/('field-'+material+'.wav'))
- with wave.open(str(p),'rb') as w:assert w.getnchannels()==1 and w.getframerate()==48000 and abs(w.getnframes()/w.getframerate()-seconds)<2,(title,w.getparams())
- x=raw(p);assert abs(len(x)/SR-seconds)<2
- # Segment separated recorded contacts by local 20ms RMS envelope and peak prominence.
+# PDSounds field recordings, archived Ogg transfers of the author's original MP3s.
+fields=[('track','Forest_track.ogg','1/10','32e8d58001bf636d9d1f062edb97aed6debdc8b5',848744,22.177959,'Walking slowly on wet stony forest track','1257375562'),('leaves','Forest_track_3.ogg','0/00','fab67983927a2fe1eefb41c63d5c56ed918703c1',224001,5.7469387755102,'Walking on wet leaves on forest track','1179128582')]
+for material,name,folder,checksum,size,seconds,conditions,revision in fields:
+ title=name.replace('_',' ').removesuffix('.ogg')
+ url='https://commons.wikimedia.org/w/index.php?title=File:'+name+'&oldid='+revision
+ download='https://upload.wikimedia.org/wikipedia/commons/'+folder+'/'+name
+ p=get(download,OUT/'originals'/name)
+ assert p.stat().st_size==size and hashlib.sha1(p.read_bytes()).hexdigest()==checksum,(name,'archive identity')
+ x=raw(p);assert abs(len(x)/SR-seconds)<.1
+ # Segment separated recorded contacts by local 10ms RMS envelope and peak prominence.
  # Keep the approach and entire contact body; no replacement noise or modal sound.
- env=np.sqrt(np.mean(x[:len(x)//480*480].reshape(-1,480)**2,axis=1));peaks,_=signal.find_peaks(env,distance=45,prominence=max(np.percentile(env,85)*.35,1e-5))
+ env=np.sqrt(np.mean(x[:len(x)//480*480].reshape(-1,480)**2,axis=1));peaks,_=signal.find_peaks(env,distance=40,prominence=max(np.percentile(env,85)*.12,1e-5))
  candidates=[]
  for k in peaks:
   st=int(k*480-.09*SR);end=st+round(.38*SR)
@@ -42,12 +43,12 @@ for material,num,title,page,seconds,conditions in fields:
  assert len(candidates)>=4,(material,len(candidates))
  # Select 4 non-overlapping takes distributed through the recording, reject extreme outliers.
  candidates.sort();mid=candidates[len(candidates)//4: max(len(candidates)//4+4,3*len(candidates)//4)]
- chosen=sorted(mid,key=lambda z:z[1]);indices=np.linspace(0,len(chosen)-1,4).round().astype(int);chosen=[chosen[i] for i in indices];assert len({z[1] for z in chosen})==4
- info=dict(id='field-'+material,title=title,creator='Joseph Sardin',license='CC0-1.0',sourceUrl=url,downloadUrl='https://lasonotheque.org/UPLOAD/wav/'+num+'.wav',path=str(p.relative_to(OUT)),sha256=sha(p),conditions=conditions,scope='Publisher declaration and actual downloaded recording; no independent chain-of-title certification.',seconds=len(x)/SR)
+ chosen=sorted(mid if len(mid)>=4 else candidates,key=lambda z:z[1]);indices=np.linspace(0,len(chosen)-1,4).round().astype(int);chosen=[chosen[i] for i in indices];assert len({z[1] for z in chosen})==4
+ info=dict(id='field-'+material,title=title,creator='tball74',license='public-domain',sourceUrl=url,downloadUrl=download,path=str(p.relative_to(OUT)),sha256=sha(p),archiveSHA1=checksum,archiveBytes=size,conditions=conditions,scope='Author public-domain dedication recorded by Commons/PDSounds. Archived Ogg transcode of original MP3; not original lossless capture. Date 2007-12-14; Commons transfer 2013-01-19. No independent chain-of-title certification.',seconds=len(x)/SR)
  sources.append(info);steps[material]=[]
  for i,(_,st,end) in enumerate(chosen):
   a=x[st:end].copy();a*=np.minimum(1,np.minimum(np.arange(len(a))/240,(len(a)-1-np.arange(len(a)))/960));a*=.28/max(abs(a));id=material+'-'+str(i);dst=OUT/'derived'/(id+'.wav');wav(dst,a)
-  entry=dict(id=id,path=str(dst.relative_to(OUT)),sha256=sha(dst),creator=info['creator'],license=info['license'],sourceUrl=url,rightsEvidence='Publisher CC0 declaration; archived original and exact sample interval',title=title+' contact '+str(i),provenance=info['id'],tags=['footstep',material],redistribution=True)
+  entry=dict(id=id,path=str(dst.relative_to(OUT)),sha256=sha(dst),creator=info['creator'],license=info['license'],sourceUrl=url,rightsEvidence='Author PD dedication; Commons archive SHA1 and exact decoded sample interval',title=title+' contact '+str(i),provenance=info['id'],tags=['footstep',material],redistribution=True)
   samples.append(entry);steps[material].append(dict(id=id,startFrame=st,endFrame=end,source=info['id'],normalizationPeak=.28,metric=metric(a),sha256=entry['sha256']))
 def movement(material,intensity,count,interval,actors,seed,far=False):
  assert material in steps and .15<=intensity<=1 and 1<=count<=12 and 1<=actors<=3 and count*actors<=32 and .26<=interval<=1
@@ -60,7 +61,7 @@ def movement(material,intensity,count,interval,actors,seed,far=False):
    layers.append(dict(id='step-'+str(actor)+'-'+str(i),type='sample',source=steps[material][take]['id'],at=at,duration=length,gain=gain,pan=[-.35,.27,.03][actor] if actors>1 else .05,filter=[75,2400 if far else 9500],envelope=[[0,0],[.005,1],[round(length*.70,6),1],[length,0]]))
    events.append(dict(actor=actor,index=i,take=take,at=at,gain=gain,length=length));duration=max(duration,at+length+.06)
  return dict(version=1,intent='Documentary footfalls '+material+'; authored group, not recorded regiment',duration=round(duration,6),seed=seed,peak=.82,layers=layers),events
-configs={'grass-walk':('grass',.58,6,.50,1,812,False),'wood-walk':('wood',.58,6,.50,1,812,False),'grass-soft':('grass',.25,6,.50,1,812,False),'grass-brisk':('grass',.92,8,.33,1,812,False),'grass-group':('grass',.65,7,.47,3,941,False),'grass-distant':('grass',.65,7,.47,3,941,True),'grass-variant':('grass',.65,7,.47,3,944,False)}
+configs={'track-walk':('track',.58,6,.50,1,812,False),'leaves-walk':('leaves',.58,6,.50,1,812,False),'track-soft':('track',.25,6,.50,1,812,False),'track-brisk':('track',.92,8,.33,1,812,False),'track-group':('track',.65,7,.47,3,941,False),'track-distant':('track',.65,7,.47,3,941,True),'track-variant':('track',.65,7,.47,3,944,False)}
 movementReceipts={}
 for name,args in configs.items():
  q,e=movement(*args);jobs.append(dict(name=name,type='recipe',output=name+'.wav',recipe=q));movementReceipts[name]=dict(parameters=list(args),events=e)
@@ -81,7 +82,7 @@ for name,git in [('LICENSE','670154e3538863b2d9891fd5483160fbdfc89164'),('Keys/U
 assert b'CC0 1.0 Universal' in (OUT/'originals/LICENSE').read_bytes()
 # Original 4-bar miniature "Lamplight", 100 BPM, C# minor. One bounded 11.8s polyphonic performance.
 # (midi, beat, key duration beats, velocity). Pedal is an authored key-release approximation, not separately sampled resonance.
-score=[(49,0,1.8,49),(61,0,.8,54),(68,.5,.43,61),(69,1,.4,66),(68,1.5,.45,60),(64,2,.83,57),(57,2,1.7,47),(61,3,.74,51),(57,4,1.6,55),(64,4,.7,68),(69,4.5,.42,74),(73,5,.42,84),(71,5.5,.43,77),(69,6,.75,71),(65,6,1.7,53),(68,7,.78,66),(61,8,1.55,77),(73,8,.38,113),(73,8.5,.38,119),(76,9,.42,118),(73,9.5,.45,102),(69,10,.85,89),(57,10,1.65,63),(68,11,.74,73),(49,12,3.4,55),(61,12,3.4,50),(64,12,3.1,56),(68,12,3.1,59),(69,12,.78,66),(68,13,.82,54),(61,14,1.2,42)]
+score=[(49,0,1.8,49),(61,0,.8,54),(68,.5,.43,61),(69,1,.4,66),(68,1.5,.45,60),(64,2,.83,57),(57,2,1.7,47),(61,3,.74,51),(57,4,1.6,55),(64,4,.7,68),(69,4.5,.42,74),(73,5,.42,84),(71,5.5,.43,77),(69,6,.75,71),(66,6,1.7,53),(68,7,.78,66),(61,8,1.55,77),(73,8,.38,113),(73,8.5,.38,119),(76,9,.42,118),(73,9.5,.45,102),(69,10,.85,89),(57,10,1.65,63),(68,11,.74,73),(49,12,3.4,55),(61,12,3.4,50),(64,12,3.1,56),(68,12,3.1,59),(69,12,.78,66),(68,13,.82,54),(61,14,1.2,42)]
 pedal=[(0,1.9),(2,3.9),(4,5.9),(6,7.9),(8,9.9),(10,11.9),(12,15.7)]
 beat=.6;duration=11.8;needed={}
 for m,b,d,v in score:
