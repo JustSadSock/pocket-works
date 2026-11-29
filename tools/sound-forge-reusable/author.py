@@ -63,7 +63,7 @@ class Pack:
         require(abs(z['root']-midi)<=2,'Note outside qualified pitch coverage')
         return z
 
-def acoustic(pack,config):
+def acoustic(pack,config,*,max_contact=.38,preserve_gesture=False):
     obj(config,['version','kind','duration','seed','sources','events','context'])
     duration=num(config['duration'],.08,12,'duration');seed=integer(config['seed'],0,2**32-1,'seed')
     c=obj(config['context'],['absorption','reflectionDelay','reflectionGain'])
@@ -79,7 +79,7 @@ def acoustic(pack,config):
         require(type(e['source']) is str and e['source'] in actors,'Unknown source')
         require(type(e['material']) is str and type(e['interaction']) is str,'Invalid material/interaction')
         bank=pack.contacts(e['material'],e['interaction'],e['semantic']) if 'semantic' in e else pack.contacts(e['material'],e['interaction']);require(bool(bank),'No qualified recording for interaction/material')
-        at=num(e['at'],0,duration-.001,'event time');length=num(e['duration'],.025,min(.38,duration-at),'contact duration')
+        at=num(e['at'],0,duration-.001,'event time');length=num(e['duration'],.025,min(max_contact,duration-at),'contact duration')
         intensity=num(e['intensity'],.01,1,'intensity');variation=num(e['variation'],0,1,'variation')
         x,y,level=actors[e['source']];x=num(e.get('x',x),-100,100,'event x');y=num(e.get('y',y),-100,100,'event y')
         key=(e['source'],e['material'],e['interaction']);candidates=[v for v in bank if v['id']!=last.get(key)] or bank
@@ -87,7 +87,7 @@ def acoustic(pack,config):
         distance=math.hypot(x,y);pan=x/max(1,distance)
         gain=(.42+.58*intensity)*level/(1+distance/4)*(1+variation*rng.uniform(-.12,.12))
         cutoff=max(400,9500/(1+distance/8)*(1-.75*absorb))
-        layer=dict(id='event-'+str(i),type='sample',source=take['id'],at=rnd(at),duration=rnd(length),gain=rnd(gain),pan=rnd(pan),filter=[75,rnd(cutoff)],envelope=[[0,0],[.005,1],[rnd(length*.7),1],[rnd(length),0]])
+        layer=dict(id='event-'+str(i),type='sample',source=take['id'],at=rnd(at),duration=rnd(length),gain=rnd(gain),pan=rnd(pan),filter=[75,rnd(cutoff)],envelope=[[0,0],[.005,1],[rnd(max(.006,length-.025) if preserve_gesture else length*.7),1],[rnd(length),0]])
         if wet:layer['delay']=dict(seconds=delay,gain=wet)
         layers.append(layer);receipts.append(dict(event=e,take=take['id'],distance=distance,gain=gain,pan=pan,cutoff=cutoff,**({'semantic':take['semantic']} if 'semantic' in take else {})))
     return duration,seed,layers,entries,receipts

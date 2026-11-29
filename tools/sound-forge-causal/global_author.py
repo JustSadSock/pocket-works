@@ -12,9 +12,9 @@ def secs(x):return x/SR
 def pos(v):
     arr(v,2,2,'position');return tuple(num(i,-90,90,'coordinate') for i in v)
 def source_spec(v):
-    obj(v,['material','interaction','semantic','stem','duration','gain','variation','offset'])
+    obj(v,['material','interaction','semantic','stem','duration','gain','variation','offset'],['playback'])
     ident(v['material']);ident(v['interaction']);ident(v['stem'])
-    num(v['duration'],.025,.38,'contact duration');num(v['gain'],.01,1,'source gain');num(v['variation'],0,1,'variation');pos(v['offset'])
+    require(v.get('playback','contact') in ('contact','gesture'),'Invalid playback mode');num(v['duration'],.025,8 if v.get('playback')=='gesture' else .38,'contact duration');num(v['gain'],.01,1,'source gain');num(v['variation'],0,1,'variation');pos(v['offset'])
     return v
 def action_graph(config):
     obj(config,['version','duration','seed','context','actors'])
@@ -43,7 +43,7 @@ def action_graph(config):
             rid=ident(rule['id']);require(rid not in rids,'Duplicate reaction rule');rids.add(rid)
             ident(rule['action']);require(rule['phase']=='*' or ident(rule['phase']),'Invalid phase')
             num(rule['probability'],0,1,'reaction probability');arr(rule['delay'],2,2,'reaction delay')
-            lo=num(rule['delay'][0],0,.8,'min delay');num(rule['delay'][1],lo,.8,'max delay')
+            lo=num(rule['delay'][0],0,8,'min delay');num(rule['delay'][1],lo,8,'max delay')
             num(rule['correlation'],0,1,'reaction intensity correlation');num(rule['jitter'],0,.5,'reaction intensity jitter')
             source_spec(rule['attachment']);rules.append(rule)
         aids=set();last=-1
@@ -81,8 +81,8 @@ def acoustic_layers(pack,config,graph):
         a=e['attachment'];id=e['id'];x,y=e['position']
         selector=(e['actor'],e['rule'],a['material'],a['interaction'],a['semantic']['role'])
         keyseed=seed(config['seed'],id)
-        request=dict(version=1,kind='acoustic',duration=1.2,seed=keyseed,sources=[dict(id='attached',x=x,y=y,gain=a['gain'])],events=[dict(source='attached',at=0,duration=a['duration'],material=a['material'],interaction=a['interaction'],semantic=a['semantic'],intensity=e['intensity'],variation=a['variation'])],context=context)
-        _,_,layers,entries,receipts=acoustic(Selection(pack,previous.get(selector)),request)
+        request=dict(version=1,kind='acoustic',duration=max(1.2,a['duration']+.3),seed=keyseed,sources=[dict(id='attached',x=x,y=y,gain=a['gain'])],events=[dict(source='attached',at=0,duration=a['duration'],material=a['material'],interaction=a['interaction'],semantic=a['semantic'],intensity=e['intensity'],variation=a['variation'])],context=context)
+        _,_,layers,entries,receipts=acoustic(Selection(pack,previous.get(selector)),request,**({'max_contact':8,'preserve_gesture':True} if a.get('playback')=='gesture' else {}))
         take=receipts[0]['take'];previous[selector]=take
         layer=layers[0];layer['id']='event-'+str(len(result));layer['at']=0
         e.update(take=take,pan=layer['pan'],gain=layer['gain'],cutoff=receipts[0]['cutoff'],stem=a['stem'],seed=keyseed)
