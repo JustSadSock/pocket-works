@@ -1,0 +1,124 @@
+name: Character Forge Independent Character Source Benchmark
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/independent-character/**'
+      - '.github/workflows/character-forge-independent-character.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  independent-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/p12/control
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Structural controls and exact existing native GLB admission
+        run: |
+          python -m pip install numpy==2.3.5
+          script=tools/character-forge/independent-character
+          root=quality-artifacts/p12/contract
+          mkdir -p "$root"
+          python -m unittest discover -s "$script" -p 'test_*.py' -v
+          python "$script/independent_glb.py" quality-artifacts/p12/control/authored-motion.glb "$root/artisan-preserved.glb" "$root/artisan-receipt.json" '{"idle":"idle","walk":"walk"}'
+          cmp quality-artifacts/p12/control/authored-motion.glb "$root/artisan-preserved.glb"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-character-contract-receipt
+          path: quality-artifacts/p12/contract
+          retention-days: 30
+  source-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLENDER_VERSION: '5.2.1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Obtain author original editable source, preserve license and archive
+        run: |
+          root=quality-artifacts/p12/reference
+          mkdir -p "$root" /tmp/p12-source
+          found=false
+          for url in https://opengameart.org/sites/default/files/Adventurer-Militia_0.zip https://lpc.opengameart.org/sites/default/files/Adventurer-Militia_0.zip; do
+            if curl -fLsS --connect-timeout 15 --max-time 120 --max-filesize 50000000 "$url" -o "$root/original-source.zip" && python -c 'import zipfile; assert zipfile.is_zipfile("quality-artifacts/p12/reference/original-source.zip")'; then
+              printf '%s\n' "$url" > "$root/source-url.txt"
+              found=true
+              break
+            fi
+          done
+          if test "$found" != true; then echo 'Original archive unavailable; no external character obtained' > "$root/access-failure.txt"; exit 1; fi
+          sha256sum "$root/original-source.zip" > "$root/source-sha256.txt"
+          printf '%s\n' 'Danimal — Adventurer-militia-peasant low poly, 2012; author states CC BY-SA 3.0; underlying base mesh https://opengameart.org/content/low-poly-base-meshes-male-female also CC BY-SA 3.0. Source page https://lpc.opengameart.org/content/adventurer-militia-peasant-low-poly. License https://creativecommons.org/licenses/by-sa/3.0/. Preserve attribution and share-alike for adapted assets; research only.' > "$root/LICENSE-PROVENANCE.txt"
+          python - <<'PY'
+          import zipfile,pathlib
+          z=zipfile.ZipFile('quality-artifacts/p12/reference/original-source.zip')
+          assert sum(i.file_size for i in z.infolist())<250000000
+          for i in z.infolist():
+              p=pathlib.PurePosixPath(i.filename)
+              assert not p.is_absolute() and '..' not in p.parts and chr(92) not in i.filename
+          z.extractall('/tmp/p12-source')
+          PY
+          find /tmp/p12-source -type f | sort > "$root/source-inventory-files.txt"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends p7zip-full
+          find /tmp/p12-source -type f \( -iname '*.rar' -o -iname '*.7z' \) -print0 | while IFS= read -r -d '' f; do 7z x -y -o"/tmp/p12-source/nested" "$f"; done
+          find /tmp/p12-source -type f | sort > "$root/extracted-inventory-files.txt"
+          mapfile -t blends < <(find /tmp/p12-source -type f -iname '*.blend' | sort)
+          test "${#blends[@]}" = 1 || { echo 'No unique authored scene; preserve inventory for review'; exit 1; }
+          printf '%s\n' "${blends[0]}" > "$root/source-blend-path.txt"
+          cp "${blends[0]}" "$root/original-editable.blend"
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Inspect actual independent author scene before adaptation, export documented clips
+        run: |
+          root=quality-artifacts/p12/reference
+          "$BLENDER" --background --factory-startup --disable-autoexec "$(cat "$root/source-blend-path.txt")" --threads 2 --python-exit-code 1 --python tools/character-forge/independent-character/source_reference.py -- "$root"
+      - name: Admit each exact source export and independently reimport
+        run: |
+          python -m pip install numpy==2.3.5
+          root=quality-artifacts/p12/reference
+          script=tools/character-forge/independent-character
+          for clip in idle walk; do
+            python "$script/independent_glb.py" "$root/$clip-original.glb" "$root/$clip-admitted.glb" "$root/$clip-receipt.json"
+            cmp "$root/$clip-original.glb" "$root/$clip-admitted.glb"
+          done
+          "$BLENDER" --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python "$script/source_fidelity.py" -- "$root"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independent-author-source-reference
+          path: quality-artifacts/p12/reference
+          retention-days: 30

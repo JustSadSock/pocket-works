@@ -1013,6 +1013,18 @@
           "sha256": "1a50101462410b97f5b970cde7bdcce982b9e11c8daa160002d7da209dfdca94"
         }
       ]
+    },
+    {
+      "head": "3bacc887cbd75b176ec9cfeab0a150fb8881743f",
+      "run": 46203116856,
+      "artifacts": [
+        {
+          "id": 15286686978,
+          "name": "artisan-p11-garment-production-stages",
+          "sha256": "0f45e1577f0a8446084c63dfcbb00af87386bcbfddd89a8796e467707672d86e",
+          "sizeBytes": 10348301
+        }
+      ]
     }
   ],
   "source": {
@@ -1053,7 +1065,8 @@
     "p0_10": "Sequential sewing attempt A, authored contact IK v2, new hair/beard and physical pouch terminal; local numerical contact and rest pass, full moving costume rejected; native/runtime CI pending. Attempt B reserved.",
     "p0_10b": "A and B exhausted. B passed static offline drape and full-body open mesh audit; lined/skinned native isolated GLB rejected 79/0 rest, 1910/2876 max, stretch12.847/P951.473,3 collapsed. Preserve sources; no additional cloth trial. Evaluate verified licensed editable alternative.",
     "p0_10art": "Separate radial jaw and moustache candidate; local139-state component zero crossings, native full candidate pending, no art acceptance.",
-    "p0_11": "Two bounded source/region weight controls on actual archived A and B surfaces, one thickness correction rejected. Exact hm08 mapping, source files and UV evidence preserved; separate artistic historical draft not admitted. Four-clip isolated native audit scope. Freeze contact and original rest candidate; no Cloth."
+    "p0_11": "Two bounded source/region weight controls on actual archived A and B surfaces, one thickness correction rejected. Exact hm08 mapping, source files and UV evidence preserved; separate artistic historical draft not admitted. Four-clip isolated native audit scope. Freeze contact and original rest candidate; no Cloth.",
+    "p0_12": "Close P0.11 native rejection; independent byte-preserving structural GLB subset and separate profile; one external author source access and original Blender benchmark, no automatic acceptance."
   },
   "retention": "Existing Research 14 days; P0 30 days; durable archive storage not configured."
 }
