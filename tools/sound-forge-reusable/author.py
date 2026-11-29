@@ -51,6 +51,8 @@ class Pack:
             if 'gitBlob' in e:require(e['revision']==REV and e['license']=='CC0-1.0' and gitblob(p)==e['gitBlob'],'Piano source mismatch')
             else:require(e['license']=='public-domain' and hashlib.sha1(p.read_bytes()).hexdigest()==e['archiveSHA1'] and p.stat().st_size==e['archiveBytes'],'Field source mismatch')
         require(gitblob(local(self.root,'originals/LICENSE'))=='670154e3538863b2d9891fd5483160fbdfc89164','CC0 license mismatch')
+    def sample_file(self,entry):
+        return local(self.root,entry['path'])
     def contacts(self,material,interaction):
         # Source tags describe actual recorded interaction, never infer material from a scene name.
         return sorted([e for e in self.catalog.values() if material in e['tags'] and interaction in e['tags']],key=lambda e:e['id'])
@@ -133,7 +135,7 @@ def compile_authoring(pack,config,out):
     try:
         if config['kind']=='acoustic':
             duration,seed,layers,entries,receipts=acoustic(pack,config)
-            for e in entries.values():shutil.copyfile(local(pack.root,e['path']),out/e['path'])
+            for e in entries.values():shutil.copyfile(pack.sample_file(e),out/e['path'])
         else:duration,seed,layers,entries,receipts=piano(pack,config,out)
         recipe=dict(version=1,intent='Caller-authored recorded '+config['kind']+'; research only',duration=duration,seed=seed,peak=.82,layers=layers)
         put(out/'manifest.json',dict(version=2,samples=list(entries.values()),jobs=[dict(name='authored',type='recipe',output='authored.wav',recipe=recipe)]))

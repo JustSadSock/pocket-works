@@ -37,6 +37,14 @@ jobs:
       - name: Offline namespace, external requests, exact repeated render and rejection
         run: |
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-reusable/qualify.py .frozen-practical .reusable-authoring
+      - name: Acquire documented coin pouch recording
+        run: |
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 90 --user-agent 'PocketWorksSoundForge/0.1' 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Bag_of_coins.ogg' -o "$RUNNER_TEMP/coin-pouch.ogg"
+          echo "617d19bbbfb364a1f4759b5818846b6bafa56341  $RUNNER_TEMP/coin-pouch.ogg" | sha1sum -c -
+          test "$(stat -c %s "$RUNNER_TEMP/coin-pouch.ogg")" = 857731
+      - name: Offline coin bank and independent market request
+        run: |
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-reusable/qualify_coin.py .frozen-practical "$RUNNER_TEMP/coin-pouch.ogg" .reusable-authoring/expansion
       - uses: actions/upload-artifact@v4
         with:
           name: reusable-authoring-${{ github.run_id }}
