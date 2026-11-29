@@ -70,7 +70,7 @@ layout(location=0) in vec3 pos;layout(location=1) in vec3 rgb;
 uniform vec2 center,viewport;uniform float scale,datum,tilt;out vec3 shade;out vec2 waterWorld;
 void main(){vec3 p=pos-vec3(center,datum);float cs=sqrt(1.-tilt*tilt);shade=rgb;waterWorld=pos.xy;gl_Position=vec4(p.x*scale*2./viewport.x,-(p.y*cs-p.z*tilt)*scale*2./viewport.y,-(p.y*tilt+p.z*cs)/160.,1.);}`;
 const WATER_FS=`#version 300 es
-precision highp float;in vec3 shade;in vec2 waterWorld;uniform float scale,micro,landscape;out vec4 color;void main(){float r=(sin(waterWorld.x*29.+waterWorld.y*13.)+sin(waterWorld.y*37.-waterWorld.x*8.))*.0035;if(landscape>2.5){float X=waterWorld.x,Y=waterWorld.y;r=(sin(X*6.7+Y*2.8+sin(Y*1.7)*1.6)+.32*sin(Y*9.3-X*3.7+sin(X*2.2)))*.0018;}float close=smoothstep(18.,55.,scale)*micro;float water=smoothstep(-.01,.08,shade.b-shade.r);color=vec4(clamp(shade+vec3(r*close*water),0.,1.),1.);}`;
+precision highp float;in vec3 shade;in vec2 waterWorld;uniform float scale,micro,landscape;out vec4 color;void main(){float r=(sin(waterWorld.x*29.+waterWorld.y*13.)+sin(waterWorld.y*37.-waterWorld.x*8.))*.0035;if(landscape>2.5){float X=waterWorld.x,Y=waterWorld.y;r=sin(X*6.7+Y*2.8+sin(Y*1.7)*1.6)*.0012;}float close=smoothstep(18.,55.,scale)*micro;float water=smoothstep(-.01,.08,shade.b-shade.r);color=vec4(clamp(shade+vec3(r*close*water),0.,1.),1.);}`;
 const FS=`#version 300 es
 precision highp float;
 in vec2 uv;
