@@ -59,6 +59,7 @@ export class TerrainTiles{
  tex(kind,x,y,k){let metres=kind==='stone'?10:8,ls=this.textures[kind];let key=kind+':'+k,mip=this.mips.get(key);if(!mip){mip=ls.find(p=>p.n>=k*metres*1.3)||ls.at(-1);this.mips.set(key,mip)}const {n,a}=mip,sc=n/metres,px=x*sc,py=y*sc,ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy,xx=((ix%n)+n)%n,yy=((iy%n)+n)%n,i=(yy*n+xx)*4,j=(yy*n+(xx+1)%n)*4,l=(((yy+1)%n)*n+xx)*4,m=(((yy+1)%n)*n+(xx+1)%n)*4;return [mix(mix(a[i],a[j],fx),mix(a[l],a[m],fx),fy),mix(mix(a[i+1],a[j+1],fx),mix(a[l+1],a[m+1],fx),fy),mix(mix(a[i+2],a[j+2],fx),mix(a[l+2],a[m+2],fx),fy)]}
  point(x,y){return {u:-y,v:x*S-renderHeight(this.F,this.t,x,y)*T}}
  pixel(U,V,k,axis='tactical'){let F=this.F,t=this.t,y=axis==='wide'?V:-U,x=axis==='wide'?U:axis==='tall'?V:V/S;if(axis==='tactical')for(let i=0;i<3;i++)x=(V+renderHeight(F,t,x,y)*T)/S;if(x<0||y<0||x>F.W||y>F.H)return [44,50,45];let q=F.sample(t,x,y),r=this.water(x,y,q);
+ if(this.style==='living-tactical-atlas')return this.livingPixel(x,y,k,q,r);
  if(this.style==='ashford-atlas')return this.atlasPixel(x,y,k,q,r);
  let mo=q.wet||0,can=q.canopy||0,shade=this.fields?sampleSurfaceField(this.fields,x,y,2):clamp((renderHeight(F,t,x+3,y-3)-renderHeight(F,t,x-3,y+3))*13,-52,52),patch=clamp(.25+.42*(noise(x,y,44,193)-.5)+.36*(noise(x,y,19,617)-.5)+mo*.23,0,1);
  let natural=this.style==='B',atlas=this.style==='A',wx=natural&&!this.profileSkipWarp?x+13*(noise(x,y,43,842)-.5):x,wy=natural&&!this.profileSkipWarp?y+13*(noise(x,y,37,843)-.5):y;
@@ -165,6 +166,63 @@ export class TerrainTiles{
   }
   return color.map(v=>clamp(v+shade,0,255));
  }
+ // One continuous world-space material, not two layered presentation profiles.
+ // Broad hills and canopy relief remain visible at atlas scales; fine material
+ // emerges with tile resolution. Individual trees are separate close-scale props.
+ livingPixel(x,y,k,q,r){
+  const F=this.F,t=this.t,f=this.fields,wet=clamp(q.wet||0,0,1),can=q.canopy||0,
+   relief=f?sampleSurfaceField(f,x,y,2):0,
+   slope=f?Math.hypot(sampleSurfaceField(f,x,y,0),sampleSurfaceField(f,x,y,1)):0,
+   ford=!q.water&&Number.isFinite(r.shore)&&r.shore<0&&t.hasRiver!==false&&!t.lab&&Math.abs(y-t.ford)<(t.historical?(t.fordWidth??42):42),
+   water=ford?0:shoreCoverage(r.shore,k),land=1-water,
+   broad=noise(x,y,76,2011),detail=noise(x,y,17,2012),
+   dry=(1-smooth(.18,.72,wet)),wood=q.wood?smooth(.45,.82,can):0,
+   material=smooth(1.2,4,k)*.29;
+  let color=[181,177,134].map((v,i)=>mix(mix(v,[137,153,111][i],(1-dry)*.80),[201,187,147][i],dry*broad*.32));
+  let shade=relief*1.55+(broad-.5)*17+(detail-.5)*5;
+  // Canopy is a lighted, coherent crown mass on the actual woodland mask,
+  // not black point sprites or a new movement obstacle.
+  if(wood>0){
+   const mass=noise(x,y,13,2013),edge=(noise(x-3,y+2,13,2013)-noise(x+3,y-2,13,2013))*30;
+   color=color.map((v,i)=>mix(v,mix([75,99,69][i],[121,139,90][i],mass),wood*.92));
+   shade+=wood*(edge-7);
+  }
+  if(material>0&&land>0){
+   const tx=x+3*(noise(x,y,29,2014)-.5),ty=y+3*(noise(x,y,31,2015)-.5),
+    ground=this.tex(q.wood?'sparse':'grass',tx,ty,k);
+   color=color.map((v,i)=>mix(v,ground[i],material*land));
+   // A small band of authored stone material follows real slope.
+   const stone=this.tex('stone',tx,ty,k),rock=smooth(.10,.35,slope)*(1-wood)*material;
+   color=color.map((v,i)=>mix(v,stone[i],rock));
+  }
+  // Real relief contours recede into surface shading at tactical/close scales.
+  const dz=Math.abs(q.h/20-Math.round(q.h/20))*20,
+   contour=(1-smooth(.16,.72,dz))*smooth(.025,.12,slope)*(1-smooth(1,2.3,k));
+  shade-=contour*12*land;
+  if(land>0){
+   const roadD=this.roadDist(x,y),road=1-smooth(2.2,4.8+.6*Math.sin(x*.23+y*.29),roadD),
+    tracks=Math.max(0,1-Math.abs(roadD-1.8)/.65)*road,
+    soil=this.tex('road',x,y,k),stone=this.tex('stone',x,y,k),
+    bank=Number.isFinite(r.shore)&&r.shore>=0?1-smooth(1.2,10,r.shore):0;
+   color=color.map((v,i)=>mix(mix(v,soil[i]*.82,bank*.42),mix([163,142,105][i],soil[i],material+.28),road));
+   shade-=tracks*13+bank*5;
+   if(ford){color=color.map((v,i)=>mix(mix(stone[i]*.83,[110,111,90][i],.30),[142,125,94][i],road*.42));shade*=.65}
+   if(q.village&&!q.wood&&!q.water)color=color.map((v,i)=>mix(v,[155,135,106][i],.20));
+  }
+  // Crafted's wet gravel ford and bank/deep-water material, with the same
+  // physical shore antialiasing; no new bridge or altered channel.
+  if(water>0){
+   const shallows=r.shallow,bed=this.tex('stone',x,y,k),
+    wave=Math.sin(y*.68+x*.19)*1.7+Math.sin(x*.52-y*.27)*1.2,
+    flow=Math.sin(y*.33+x*.10+noise(x,y,23,971)*2.4),
+    bankLight=(1-smooth(0,2.3,-r.shore))*water;
+   let rgb=[38,71,82].map((v,i)=>mix(v,[110,132,115][i],shallows));
+   rgb=rgb.map((v,i)=>mix(mix(v,bed[i],shallows*.42),[31,64,70][i],(1-shallows)*.27)+wave*(.45+.55*shallows)+flow*(2+4*shallows)+bankLight*5);
+   if(r.wetEdge!==undefined)rgb=rgb.map((v,i)=>mix(bed[i]*.74,v,clamp(.38+r.wetEdge,0,1)));
+   color=color.map((v,i)=>mix(v,rgb[i],water));shade*=land;
+  }
+  return color.map(v=>clamp(v+shade,0,255));
+ }
  async ensureFields(){if(!this.fields){this.fieldPromise??=prepareSurfaceFields(this.F,this.t);this.fields=await this.fieldPromise}return this.fields}
  async ensureBackdrop(axis='tactical'){
   if(this.backdrops.has(axis))return this.backdrops.get(axis);if(this.backdropPromises.has(axis))return this.backdropPromises.get(axis);
@@ -186,7 +244,7 @@ export class TerrainTiles{
  // Use bleed around tiles and clip to their projected integer-device rectangle.
  let rect=tileBlitRect(sx,sy,dx,dy,dst,k,t.l,d);if(rect[2]>0&&rect[3]>0)ctx.drawImage(t.c,...rect)}
  return {level:a[0]?.l,hits,miss,coarse,fallback,uncovered,backdropReady:!!backdrop,backdropBytes:[...this.backdrops.values()].reduce((n,v)=>n+v.bytes,0),pending:this.queue.size,dropped:this.dropped,evictions:this.evictions,bytes:this.bytes,prepared:this.prepared,prepCpuMs:this.prepMs}}
- vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(this.style==='ashford-atlas'){
+ vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield'||this.style==='living-tactical-atlas',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(this.style==='ashford-atlas'){
  if(q.wood&&!q.water&&!q.village&&!q.road&&n<(.31+.30*smooth(.58,.86,q.canopy||0))){
   const kind=1+Math.floor(hash(ix+iy,j)*3),size=.82+.42*hash(ix+31*j,iy+17);
   arr.push({x,y,kind:'tree'+kind,scale:size});

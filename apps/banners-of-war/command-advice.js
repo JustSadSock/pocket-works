@@ -60,3 +60,36 @@ export function campaignOutcomeText(s,opts,outcome){
  const v2=s.custom.config.campaignRules==='mission-v2';
  return 'Операционная победа: не менее '+(opts.length+2)+' очков'+(v2?' и укомплектованность исходных полков не ниже 60%.':' по прежним правилам, без порога укомплектованности.')+' Набрано '+outcome.points+'/'+outcome.max+'. '+(v2?'Отход не приносит операционных очков даже при ничьей или победе.':'Победа в операции отхода или ничья дают 1 очко, обычная победа — 2.')+' Укомплектованность учитывает пополнения и не является долей выживших первоначальных бойцов.';
 }
+
+// Intent v1: translate new UI actions into the authoritative order grammar.
+export function compileIntent({verb,prior={},unit,spec,path=[],target,options={},angle}){
+ const ranged=spec.range>0,point=path.at(-1),o={...prior,kind:verb,path:path.map(p=>({x:p.x,y:p.y})),target:target?.id,nav:false,intentVersion:1};
+ delete o.stages;
+ if(ranged){o.firePolicyVersion=1;o.fireAllowed=prior.kind!=='cease'&&!(prior.firePolicyVersion===1&&prior.fireAllowed===false)}
+ if(verb==='move'){o.kind=options.pace==='run'?'run':'move';o.nav=!!options.navigation}
+ else if(verb==='hold'){o.kind=options.posture==='brace'?'brace':'hold';o.path=[];delete o.target;o.a=unit.a}
+ else if(verb==='retreat'){o.kind='retreat';delete o.target}
+ else if(verb==='attack'){
+  if(ranged){
+   o.kind='shoot';
+   if(target?.rout){o.path=[];delete o.target;o.a=angle(unit,target)}else if(target){
+    const d=Math.hypot(target.x-unit.x,target.y-unit.y),reach=spec.range*.82;
+    o.path=d>reach?[{x:target.x+(unit.x-target.x)*reach/d,y:target.y+(unit.y-target.y)*reach/d}]:[];
+    o.a=angle(unit,target);
+   }else if(point)o.a=angle(unit,point);
+  }else if(target?.rout&&options.pursuit){o.kind='pursue';o.path=[];o.a=angle(unit,target)}
+  else if(target?.rout){o.kind='advance';o.path=[];delete o.target;o.a=angle(unit,target)}
+  else if(options.intensity==='charge'){o.kind='charge';if(target){o.path=[];o.a=angle(unit,target)}}
+  else if(options.intensity==='advance'){o.kind='advance';if(target){o.path=[{x:target.x,y:target.y}];delete o.target;o.a=angle(unit,target)}}
+  else {o.kind='attack';if(target){o.path=[];o.a=angle(unit,target)}}
+ }
+ if(o.path.length>1)o.a=angle(o.path.at(-2),o.path.at(-1));
+ return o;
+}
+export function changeFirePermission(order,allowed){
+ const o={...order,firePolicyVersion:1,fireAllowed:!!allowed};
+ if(o.kind==='cease'&&allowed)o.kind='hold';
+ if(Array.isArray(o.stages))o.stages=o.stages.map(s=>changeFirePermission(s,allowed));
+ return o;
+}
+export function squareFrontage(F,u){let best=null;for(let cols=4;cols<=28;cols++){let d=F.dims({...u,form:'block',cols}),error=Math.abs(d.w-d.d);if(!best||error<best.error)best={cols,w:d.w,d:d.d,error,exact:error<1e-6}}return best}

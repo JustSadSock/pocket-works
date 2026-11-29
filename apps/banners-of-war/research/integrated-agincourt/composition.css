@@ -59,3 +59,45 @@ html[data-battle-composition=atlas][data-command-style=ledger] #desk .order-stat
  html[data-battle-composition=atlas] #desk .unitline b{font-size:15px}
  html[data-battle-composition=atlas] #desk .regiment-gauges label{font-size:10px}
 }
+
+/* Living Tactical Atlas: the existing Field/Ledger hierarchy, not a third UI. */
+html[data-living-tactical-atlas]{--ink:#2d3034;--paper:#eee7d8;--command:#783c38;color:var(--ink);background:#e8e1d2}
+html[data-living-tactical-atlas] header{background:#343941;color:#faf3e4}
+html[data-living-tactical-atlas] #setup{background:#eee7d8}
+html[data-living-tactical-atlas] button,html[data-living-tactical-atlas] select{color:#30343a;background:#f4eddf;border-color:#aca392}
+html[data-living-tactical-atlas] button:active{background:#d8cbbb}
+html[data-living-tactical-atlas] button[aria-pressed=true],html[data-living-tactical-atlas] button.active,html[data-living-tactical-atlas] .primary{color:#fff8eb;background:#783c38;border-color:#783c38}
+html[data-living-tactical-atlas][data-command-style] .primary{background:#783c38;border-color:#783c38;color:#fff8eb}
+html[data-living-tactical-atlas] input[type=range],html[data-living-tactical-atlas][data-command-style] .regiment-gauges meter{accent-color:#843e3a}
+html[data-living-tactical-atlas] #desk,html[data-living-tactical-atlas] .statusbar{border-color:#a99d8c}
+html[data-living-tactical-atlas][data-command-style=field] #desk,html[data-living-tactical-atlas][data-command-style=field] .statusbar{background:#eee7d8;color:#30343a}
+html[data-living-tactical-atlas][data-command-style=field] #desk small{color:#625b50}
+html[data-living-tactical-atlas][data-command-style=ledger] #desk,html[data-living-tactical-atlas][data-command-style=ledger] .statusbar{background:#373b42;color:#f2e9d8}
+html[data-living-tactical-atlas][data-command-style=ledger] #desk button:not(.active):not([aria-pressed=true]):not(.primary),html[data-living-tactical-atlas][data-command-style=ledger] #desk select{background:#50545c;border-color:#8c8980;color:#f5ead9}
+html[data-living-tactical-atlas] #desk .orders button{font-size:15px;font-weight:650;min-height:44px;border-bottom:1px solid #aca392}
+html[data-living-tactical-atlas] #desk .orders button.active{outline:2px solid #783c38;box-shadow:none}
+html[data-living-tactical-atlas] #desk .order-state span{border-left-color:#a59887}
+html[data-living-tactical-atlas] #desk .order-state span:has(b.pending){border-left-color:#843e3a}
+html[data-living-tactical-atlas] #maphint{background:#eee7d8;color:#343941;border-left-color:#843e3a}
+html[data-living-tactical-atlas] .maptools button,html[data-living-tactical-atlas] .maptools select{background:#eee7d8;color:#343941;border-color:#aca392}
+html[data-living-tactical-atlas] #integrated-status{background:#343941!important}
+html[data-living-tactical-atlas] #desk details{border-top:1px solid #aaa18f;padding:0 0 4px}
+html[data-living-tactical-atlas] #desk summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:650}
+html[data-living-tactical-atlas] #desk summary::after{content:'＋';margin-left:auto}
+html[data-living-tactical-atlas] #desk details[open]>summary::after{content:'−'}
+html[data-living-tactical-atlas] #intent-options{display:grid;gap:5px;margin-bottom:6px}
+html[data-living-tactical-atlas] #intent-options label{font-size:13px;display:grid;gap:3px}
+html[data-living-tactical-atlas] #intent-options label.intent-check{display:flex;min-height:44px;align-items:center}
+html[data-living-tactical-atlas] #intent-options input[type=checkbox]{min-height:20px;width:20px;accent-color:#843e3a}
+html[data-living-tactical-atlas] #intent-options select{width:100%}
+html[data-living-tactical-atlas] #intent-formation-view{display:block;width:100%;height:108px;background:#e2dbcc;border:1px solid #b4aa98}
+html[data-living-tactical-atlas] #intent-formation-size{display:block;padding:5px 0;font-size:13px}
+html[data-living-tactical-atlas] .intent-tools{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+html[data-living-tactical-atlas] #desk #planning{flex:0 0 auto;min-height:auto;overflow:visible}
+html[data-living-tactical-atlas] #desk{overflow-y:auto;overflow-x:hidden;touch-action:pan-y;justify-content:flex-start}
+html[data-living-tactical-atlas] #desk .unitline,html[data-living-tactical-atlas] #desk .actionline{flex:0 0 auto}
+html[data-living-tactical-atlas] #desk .actionline{margin-top:0}
+html[data-living-tactical-atlas] #desk button{min-height:44px;min-width:44px}
+html[data-living-tactical-atlas] #orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+html[data-living-tactical-atlas] #orders[hidden],html[data-living-tactical-atlas] #intent-options[hidden]{display:none!important}
+@media(orientation:portrait){html[data-living-tactical-atlas] #desk[data-expanded=true]{max-height:46%}html[data-living-tactical-atlas] #desk .unitline b{font-size:16px}}
