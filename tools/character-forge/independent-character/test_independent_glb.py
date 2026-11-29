@@ -16,6 +16,8 @@ def fixture():
 class Test(unittest.TestCase):
  def test_distinct_rig(self):
   g,b=fixture();r=inspect(pack(g,b));self.assertEqual(r['jointCount'],3);self.assertEqual(r['rigidNodes'],[4]);self.assertEqual(r['morphTargetsByNode'][3],1);self.assertFalse(historical_profile(r,{'idle':'own-idle'})['inventoryGate']);self.assertFalse(historical_profile({**r,'jointCount':193},{'idle':'own-idle','walk':'own-idle'})['checks']['joints']);self.assertEqual(r['maxInfluences'],3)
+ def test_real_overbudget_rig(self):
+  g,b=fixture();skin=g['skins'][0];old=g['accessors'][skin['inverseBindMatrices']];oldv=g['bufferViews'][old['bufferView']];matrices=bytes(b[oldv['byteOffset']:oldv['byteOffset']+oldv['byteLength']]);extra=list(range(len(g['nodes']),len(g['nodes'])+190));g['nodes'].extend({'name':f'aux-{i}'} for i in extra);g['nodes'][0]['children'].extend(extra);skin['joints'].extend(extra);b.extend(b'\0'*(-len(b)%4));off=len(b);b.extend(matrices);b.extend(np.tile(np.eye(4,dtype='<f4'),(190,1,1)).tobytes());old.update(count=193,bufferView=len(g['bufferViews']));g['bufferViews'].append({'buffer':0,'byteOffset':off,'byteLength':193*64});g['buffers'][0]['byteLength']=len(b);r=inspect(pack(g,b));self.assertEqual(r['jointCount'],193);self.assertFalse(historical_profile(r,{'idle':'own-idle','walk':'own-idle'})['checks']['joints']);self.assertFalse(historical_profile(r,{'idle':'own-idle','walk':'own-idle'})['checks']['distinctClipRoles'])
  def test_bytes(self):
   g,b=fixture();blob=pack(g,b)
   with tempfile.TemporaryDirectory() as root:

@@ -115,7 +115,7 @@ def inspect(blob):
  return {'sha256':hashlib.sha256(blob).hexdigest(),'bytes':len(blob),'triangles':tri,'verticesInstanced':vertexCount,'meshInstances':instances,'nodes':len(reach),'jointCount':len(joints),'skinCount':len(skins),'skinnedNodes':skinned,'rigidNodes':rigid,'maxInfluences':maxInfluences,'morphTargetsByNode':targets,'materials':len(mats),'images':len(images),'clips':clips,'scope':'structural subset only; original bytes retained; no runtime, fidelity or production admission'}
 
 def historical_profile(r,clip_roles):
- names={c['name'] for c in r['clips']};checks={'triangles':r['triangles']<=35000,'joints':r['jointCount']<=192,'bytes':r['bytes']<=16000000,'idle':clip_roles.get('idle') in names,'walk':clip_roles.get('walk') in names,'influences':r['maxInfluences']<=8}
+ names={c['name'] for c in r['clips']};checks={'triangles':r['triangles']<=35000,'joints':r['jointCount']<=192,'bytes':r['bytes']<=16000000,'idle':clip_roles.get('idle') in names,'walk':clip_roles.get('walk') in names,'distinctClipRoles':bool(clip_roles.get('idle') and clip_roles.get('walk') and clip_roles['idle']!=clip_roles['walk']),'influences':r['maxInfluences']<=8}
  return {'checks':checks,'inventoryGate':all(checks.values()),'productionAccepted':False,'unverified':['deformation','full anatomy and layer collisions','contact','runtime','art','Studio','Art Forge staging']}
 
 def admit(source,dest,receipt,roles):
