@@ -18,6 +18,7 @@ const params=new URLSearchParams(location.search);
  await new Promise((ok,fail)=>{compositionCSS.onload=ok;compositionCSS.onerror=()=>fail(Error('Composition stylesheet unavailable'))});
  }
  let ready=false,active=new URLSearchParams(location.search).get('view')!=='schematic',failed=null,last=null,lastPaint=0,enabled=false,wake=true,terrainRef=null,terrainHash='';
+let comparisonFrame=null;
 let tacticalRequested=false,markerRound=-1,markers={},paintSequence=0;
 const canvas=document.querySelector('#map');
 function toggleLabel(){button.textContent=active?'Диорама':'Схема';button.setAttribute('aria-pressed',String(active));cameraButton.hidden=!enabled||!active||!ready;cameraButton.setAttribute('aria-pressed',String(tacticalRequested));cameraButton.textContent=tacticalRequested?'Обзор':'60°'}
@@ -34,7 +35,7 @@ globalThis.__bowIntegratedPreview={
  commandMarks,
  needsPaint(ts){if(wake){wake=false;return true}return enabled&&active&&ready&&!failed&&ts-lastPaint>180&&(last?.reason==='preparing terrain'||pendingArt()>0||((composition||params.get('compositionReview')==='1')&&last?.stats?.terrain?.miss>0))},
  present({s,visible,canvas,camera,phase,layer,selected,commandable,orders,projected,unproject,playing,frame,lastFrame,paletteAlt,study}){
-  lastPaint=performance.now();const F=E.forState(s),before=fingerprint(s),{k,o,dpr,portrait,tactical}=camera,w=canvas.clientWidth,h=canvas.clientHeight;
+  lastPaint=performance.now();if(params.get('compositionReview')==='1')comparisonFrame=playing?null:s;const F=E.forState(s),before=fingerprint(s),{k,o,dpr,portrait,tactical}=camera,w=canvas.clientWidth,h=canvas.clientHeight;
   if(terrainRef!==s.terrain){terrainRef=s.terrain;terrainHash=hash(JSON.stringify(s.terrain))}
   const expected=visible.filter(u=>supported.has(u.type)&&!u.pendingArrival);
   const fallback=visible.filter(u=>!supported.has(u.type)||u.pendingArrival);
@@ -61,6 +62,12 @@ globalThis.__bowIntegratedPreview={
 };
 // Read-only evidence, no synthetic orders or state injection.
 globalThis.integratedQA={receipt:()=>globalThis.__bowIntegratedPreview.receipt()};
+if(params.get('compositionReview')==='1'){
+ // Exact paused frame; separate from derived pixel coordinates.
+ globalThis.integratedQA.compositionFrame=()=>comparisonFrame?JSON.parse(JSON.stringify(comparisonFrame)):null;
+ // Small read-only sample avoids serializing the full receipt on every RAF.
+ globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
+}
 if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
  document.documentElement.dataset.commandLayout='compact';
  const css=document.createElement('link');css.rel='stylesheet';css.href='./research/integrated-agincourt/compact.css';document.head.append(css);
@@ -79,7 +86,7 @@ globalThis.integratedQA.ready=true;
 if(new URLSearchParams(location.search).get('review')==='1'){
  const label=document.createElement('label');label.textContent='Вид: ';const select=document.createElement('select');select.id='review-style';select.setAttribute('aria-label','Визуальный стиль');
  for(const v of ['field','ledger']){const o=document.createElement('option');o.value=v;o.textContent=v==='field'?'Field':'Ledger';select.append(o)}
- if(params.get('compositionReview')==='1'){const profile=document.createElement('button');profile.id='review-composition';profile.type='button';profile.textContent='Композиция: '+(composition?'Атлас':'Исходная');profile.setAttribute('aria-pressed',String(composition));profile.onclick=()=>{composition=!composition;applyComposition();profile.textContent='Композиция: '+(composition?'Атлас':'Исходная');profile.setAttribute('aria-pressed',String(composition));document.dispatchEvent(new Event('bow-composition-change'))};document.querySelector('header').append(profile)}
+ if(params.get('compositionReview')==='1'){const profile=document.createElement('button');profile.id='review-composition';profile.type='button';profile.textContent='Композиция: '+(composition?'Атлас':'Crafted');profile.setAttribute('aria-pressed',String(composition));profile.onclick=()=>{composition=!composition;applyComposition();profile.textContent='Композиция: '+(composition?'Атлас':'Crafted');profile.setAttribute('aria-pressed',String(composition));document.dispatchEvent(new Event('bow-composition-change'))};document.querySelector('header').append(profile)}
  select.value=document.documentElement.dataset.commandStyle||'field';select.onchange=()=>{document.documentElement.dataset.commandStyle=select.value};label.append(select);document.querySelector('header').append(label);
 }
 

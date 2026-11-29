@@ -10,12 +10,27 @@ import {spawnSync} from 'node:child_process';
 import {withPreview,saved,receipt,command,clearSelection} from './browser-helpers.mjs';
 const engine=process.env.BOW_BROWSER||'chromium',layout=process.env.BOW_LAYOUT||'desktop',mobile=layout!=='desktop',out=resolve(process.env.BOW_INTEGRATED_OUTPUT,'ashford-atlas');
 const viewport=layout==='portrait'?{width:390,height:844}:layout==='landscape'?{width:844,height:390}:{width:1440,height:900};
-const records=[],rounds=[],errors=[],details={engine,layout,viewport,records,rounds,errors};
+const records=[],rounds=[],errors=[],details={engine,layout,viewport,records,rounds,errors,control:'crafted-battlefield',variant:'ashford-atlas',layoutEvidence:[],performance:[]};
 await mkdir(out,{recursive:true});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromium,async({browser,url})=>{
  const c=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile}),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
- const tap=async sel=>{let el=p.locator(sel);await el.scrollIntoViewIfNeeded();assert(await el.isVisible()&&await el.isEnabled(),sel);if(mobile)await el.tap();else await el.click()};
+ const tap=async sel=>{let el=p.locator(sel);await el.scrollIntoViewIfNeeded();assert(await el.isVisible()&&await el.isEnabled(),sel);
+  if(mobile&&sel.startsWith('#orders ')){
+   const evidence=await layoutEvidence(sel);details.layoutEvidence.push({stage:'before-native-command-tap',...evidence});
+   assert(evidence.target.centerHit,'Command occluded after ordinary scroll: '+JSON.stringify(evidence));
+   assert(evidence.target.rect.height>=44&&evidence.target.rect.width>=44,'Command touch target below 44px');
+  }
+  if(mobile)await el.tap();else await el.click()
+ };
+ async function layoutEvidence(selector='#orders [data-kind="move"]'){
+  return p.evaluate(selector=>{
+   const desc=el=>{if(!el)return null;const r=el.getBoundingClientRect(),c=getComputedStyle(el),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:el.id,rect:r.toJSON(),clientHeight:el.clientHeight,scrollHeight:el.scrollHeight,scrollTop:el.scrollTop,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,display:c.display,flex:c.flex,overflowX:c.overflowX,overflowY:c.overflowY,minHeight:c.minHeight,centerHit:!!hit&&el.contains(hit),hit:hit?.id||hit?.className||hit?.tagName}};
+   const m=document.getElementById('map'),b=m.getBoundingClientRect(),step=8;let n=0,ok=0;
+   for(let x=b.left+4;x<b.right;x+=step)for(let y=b.top+4;y<b.bottom;y+=step){n++;if(document.elementFromPoint(x,y)===m)ok++}
+   return {target:desc(document.querySelector(selector)),desk:desc(document.getElementById('desk')),planning:desc(document.getElementById('planning')),unitline:desc(document.querySelector('#desk .unitline')),actionline:desc(document.querySelector('#desk .actionline')),orders:desc(document.getElementById('orders')),sheet:desc(document.getElementById('sheet')),summary:desc(document.getElementById('plan-summary')),map:{rect:b.toJSON(),hitPixels:ok*step*step,hitFraction:ok/Math.max(1,n),area:m.paintedCamera?.area},horizontalOverflow:document.documentElement.scrollWidth>innerWidth};
+  },selector)
+ }
  const tick=()=>p.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
  const phase=v=>p.waitForFunction(v=>window.integratedQA.receipt()?.phase===v,v,{timeout:120000});
  async function settle(profile='ashford-atlas'){
@@ -23,38 +38,68 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   // Existing 90-second preparation criterion; no acceptance of low-res
   // placeholder, missing tiles, or schematic fallback as Candidate art.
   await p.waitForFunction(profile=>{const r=window.integratedQA.receipt();return r?.art&&r.immutable&&r.composition===profile&&r.stats?.terrain?.uncovered===0&&r.stats?.terrain?.miss===0},profile,{timeout:90000});
-  const r=await receipt(p);assert(r.roundTripMax<.01);return r;
+  const r=await receipt(p);assert(r.roundTripMax<.01);assert.equal(r.stats.fieldStyle,profile==='original'?'crafted-battlefield':'ashford-atlas');return r;
  }
- function sameCamera(a,b){assert.equal(a.portrait,b.portrait);assert.equal(a.tactical,b.tactical);assert(Math.abs(a.k-b.k)<1e-7,'Camera scale changed');assert(Math.hypot(a.o.x-b.o.x,a.o.y-b.o.y)<.1,'Camera origin changed')}
+ function sameCamera(a,b){assert.equal(a.dpr,b.dpr);assert.equal(a.portrait,b.portrait);assert.equal(a.tactical,b.tactical);assert(Math.abs(a.k-b.k)<1e-7,'Camera scale changed');assert(Math.hypot(a.o.x-b.o.x,a.o.y-b.o.y)<.1,'Camera origin changed')}
  async function shot(name){const file=resolve(out,name+'.png');await p.screenshot({path:file});const b=await readFile(file);return {file:name+'.png',sha256:sha(b),bytes:b.length}}
+ function sameUnits(a,b){
+  const strip=({projected,...physical})=>physical;assert.deepEqual(a.map(strip),b.map(strip));
+  let maxPx=0;for(let i=0;i<a.length;i++){const x=a[i].projected,y=b[i].projected;assert(x&&y&&[x.x,x.y,y.x,y.y].every(Number.isFinite));maxPx=Math.max(maxPx,Math.hypot(x.x-y.x,x.y-y.y))}
+  assert(maxPx<=1e-6,'Projected coordinate divergence: '+maxPx+'px');return maxPx;
+ }
+ const exactFrame=()=>p.evaluate(()=>window.integratedQA.compositionFrame());
+ async function compareFrame(a,b,authority,snapshot){
+  sameCamera(a.camera,b.camera);for(const key of ['phase','time','round','frame','lastFrame','result','signature','terrainHash','playing'])assert.deepEqual(a[key],b[key],key);
+  for(const key of ['selected','commandable','orders','fallback','covered'])assert.deepEqual(a[key],b[key],key);
+  const maxPx=sameUnits(a.units,b.units);assert.deepEqual(await exactFrame(),authority,'Exact authoritative frame changed');assert.deepEqual(await saved(p),snapshot,'Exact save changed');return maxPx;
+ }
  async function pair(name){
-  assert(!mobile);const a=await settle(),snapshot=await saved(p);assert(!a.playing,'Pair requires paused authority');
-  await tap('#review-composition');const before=await settle('original');sameCamera(a.camera,before.camera);assert.equal(before.signature,a.signature);assert.equal(before.frame,a.frame);assert.equal(before.terrainHash,a.terrainHash);assert.deepEqual(before.units,a.units);assert.deepEqual(await saved(p),snapshot);
+  assert(!mobile);const a=await settle(),snapshot=await saved(p),authority=await exactFrame();assert(authority&&!a.playing,'Pair requires paused authority');
+  await tap('#review-composition');const before=await settle('original'),px1=await compareFrame(a,before,authority,snapshot),oldLayout=await layoutEvidence();
   const old=await shot(name+'-before');
-  await tap('#review-composition');const after=await settle();sameCamera(before.camera,after.camera);assert.equal(after.signature,before.signature);assert.equal(after.frame,before.frame);assert.equal(after.terrainHash,before.terrainHash);assert.deepEqual(after.units,before.units);assert.deepEqual(await saved(p),snapshot);
-  const next=await shot(name+'-after');records.push({name,phase:after.phase,time:after.time,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,camera:after.camera,oldStats:before.stats.terrain,newStats:after.stats.terrain,before:old,after:next});
+  await tap('#review-composition');const after=await settle(),px2=await compareFrame(before,after,authority,snapshot),newLayout=await layoutEvidence();
+  const next=await shot(name+'-after');records.push({name,phase:after.phase,time:after.time,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,camera:after.camera,authoritySHA256:sha(JSON.stringify(authority)),saveSHA256:sha(JSON.stringify(snapshot)),maxProjectionPx:Math.max(px1,px2),control:before.stats.fieldStyle,variant:after.stats.fieldStyle,oldStats:before.stats.terrain,newStats:after.stats.terrain,oldEnvironment:before.stats.environment,newEnvironment:after.stats.environment,oldDrawMs:before.stats.drawMs,newDrawMs:after.stats.drawMs,oldLayout,newLayout,before:old,after:next});
  }
  async function roster(ids){await tap('#regiment-panel');await tap('[data-role-pick="none"]');for(const id of ids)await tap('#command-roster [data-unit="'+id+'"]');await tap('#command-roster-apply');await p.waitForFunction(ids=>{let s=window.integratedQA.receipt()?.selected;return s?.length===ids.length&&ids.every(id=>s.includes(id))},ids)}
  async function fit(){await tap('#fit');await settle()}
- async function route(ids,target){await roster(ids);await fit();await tap('#orders [data-kind="move"]');await tick();
+ async function route(ids,target){await roster(ids);await fit();details.layoutEvidence.push({stage:'group-selected',...await layoutEvidence()});await tap('#orders [data-kind="move"]');await tick();
   const point=await p.evaluate(target=>{let el=document.getElementById('map'),cam=el.paintedCamera,b=el.getBoundingClientRect(),x=b.left+cam.o.x+(cam.portrait?cam.H-target.y:target.x)*cam.k,y=b.top+cam.o.y+(cam.portrait?target.x:target.y)*cam.k;return {x,y,clear:document.elementFromPoint(x,y)===el}},target);
   assert(point.clear,'Native route endpoint occluded');if(mobile)await p.touchscreen.tap(point.x,point.y);else await p.mouse.click(point.x,point.y);
   const savedOrders=(await saved(p)).orders;assert(ids.every(id=>savedOrders[id]?.kind==='move'&&savedOrders[id].path?.length));assert(Math.hypot(savedOrders[ids[0]].path.at(-1).x-target.x,savedOrders[ids[0]].path.at(-1).y-target.y)<5);
   return savedOrders;
  }
  async function startRound(){
-  const before=await saved(p),camera=(await settle()).camera;
+  const before=await saved(p),camera=(await settle()).camera,planning=await layoutEvidence();
   if(await p.locator('#continue-plan').isVisible())await tap('#continue-plan');else{await tap('#confirm');await tap('#confirm')}
   await p.locator('#playback').waitFor({state:'visible',timeout:120000});await p.locator('#speed').selectOption('4');
-  await phase('play');const after=await receipt(p);sameCamera(camera,after.camera);return {before,camera};
+  await phase('play');await tick();const after=await receipt(p);sameCamera(camera,after.camera);const execution=await layoutEvidence();details.layoutEvidence.push({stage:'phase-transition',round:before.state.round,planning,execution,cameraBefore:camera,cameraAfter:after.camera});assert(!planning.horizontalOverflow&&!execution.horizontalOverflow);return {before,camera};
  }
- async function pauseAt(n){if((await receipt(p)).playing)await tap('#pause');await p.locator('#scrub').fill(String(n));await p.waitForFunction(n=>{let r=window.integratedQA.receipt();return r?.frame===n&&!r.playing},n);return settle()}
+ async function pauseAt(n,profile='ashford-atlas'){if((await receipt(p)).playing)await tap('#pause');await p.locator('#scrub').fill(String(n));await p.waitForFunction(n=>{let r=window.integratedQA.receipt();return r?.frame===n&&!r.playing},n);return settle(profile)}
  async function finishRound(start){
   if(!(await receipt(p)).playing&&(await receipt(p)).frame<(await receipt(p)).lastFrame)await tap('#pause');
   await p.waitForFunction(()=>{let r=window.integratedQA.receipt();return r?.lastFrame>0&&r.frame===r.lastFrame&&!r.playing},{},{timeout:120000});const end=await settle();
   return end;
  }
  async function commitResult(start){const end=await receipt(p);await tap('#skip');await p.locator('#playback').waitFor({state:'hidden'});const after=await saved(p);const r=await settle();sameCamera(start.camera,r.camera);assert(after.state.time>start.before.state.time);rounds.push({round:start.before.state.round,before:start.before.state,orders:start.before.orders,after:after.state,frameSignature:end.signature,camera:r.camera});return after}
+ // A short native playback sample of the same already-resolved round,
+ // same camera and frame range, only at the existing overview scale where
+ // the earlier tree threshold applies. No new simulations or synthetic paint.
+ async function measurePlayback(profile){
+  const start=await pauseAt(8,profile),frameState=await exactFrame();
+  await p.locator('#speed').selectOption('1');await tap('#pause');
+  const measurement=await p.evaluate(async()=>{
+   const samples=[],first=performance.now();let prev=-1,lastAt=first;
+   await new Promise(ok=>{function next(now){let r=window.integratedQA.compositionSample();if(r&&r.sequence!==prev){samples.push({at:now,dt:now-lastAt,...r});prev=r.sequence;lastAt=now}if(now-first>=4000)ok();else requestAnimationFrame(next)}requestAnimationFrame(next)});
+   const elapsed=samples.at(-1).at-samples[0].at;return {elapsed,samples,fps:(samples.length-1)*1000/elapsed};
+  });
+  if((await receipt(p)).playing)await tap('#pause');
+  const restored=await pauseAt(8,profile);sameCamera(start.camera,restored.camera);assert.deepEqual(await exactFrame(),frameState);
+  assert(measurement.samples.length>1&&measurement.samples.every(x=>x.art&&x.playing&&x.style===(profile==='original'?'crafted-battlefield':'ashford-atlas')&&x.miss===0),'Not continuous qualified Candidate playback');
+  details.performance.push({profile,style:start.stats.fieldStyle,frame:8,camera:start.camera,trees:start.stats.environment.trees,represented:start.stats.regiments,elapsedMs:measurement.elapsed,fps:measurement.fps,samples:measurement.samples});
+ }
+ async function pairedPlayback(){
+  const baseline=await settle();await tap('#review-composition');await settle('original');await measurePlayback('original');await tap('#review-composition');const after=await settle();sameCamera(baseline.camera,after.camera);await measurePlayback('ashford-atlas');await p.locator('#speed').selectOption('4');
+ }
  async function beginVideo(){await p.evaluate(()=>{const stream=document.querySelector('#map').captureStream(20),mime='video/webm;codecs=vp8',rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};window.__ashfordClip={stream,rec,chunks};rec.start(200)})}
  async function finishVideo(){const v=await p.evaluate(async()=>{const {rec,stream,chunks}=window.__ashfordClip;await new Promise((ok,fail)=>{rec.onstop=ok;rec.onerror=fail;rec.stop()});stream.getTracks().forEach(t=>t.stop());const b=new Uint8Array(await new Blob(chunks,{type:rec.mimeType}).arrayBuffer());let binary='';for(let i=0;i<b.length;i+=32768)binary+=String.fromCharCode(...b.subarray(i,i+32768));const digest=await crypto.subtle.digest('SHA-256',b);return {bytes:b.length,data:btoa(binary),sha:Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')}});const file=resolve(out,'ashford-execution.webm');await writeFile(file,Buffer.from(v.data,'base64'));const actual=await readFile(file);assert.equal(actual.length,v.bytes);assert.equal(sha(actual),v.sha);
   const ff=spawnSync('ffprobe',['-v','error','-show_streams','-of','json',file]);assert.equal(ff.status,0,ff.stderr?.toString());const streams=JSON.parse(ff.stdout.toString()).streams;assert(streams.some(s=>s.codec_type==='video'&&s.codec_name==='vp8'));assert(!streams.some(s=>s.codec_type==='audio'));const decode=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-']);assert.equal(decode.status,0,decode.stderr?.toString());details.video={file:'ashford-execution.webm',bytes:actual.length,sha256:v.sha,streams,capture:'actual game canvas, no audio; full UI in PNGs'};
@@ -80,7 +125,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   for(let i=0;i<(mobile?1:12);i++){
    if(i>0)await command(p);
    const start=await startRound();
-   if(i===0&&!mobile){await pauseAt(8);await pair('06-execution');await beginVideo();await finishRound(start);await finishVideo()}
+   if(i===0&&!mobile){await pauseAt(8);await pair('06-execution');await pairedPlayback();await beginVideo();await finishRound(start);await finishVideo()}
    const end=await finishRound(start);
    if(!mobile&&!contact&&(end.markers?.infantry!=null||end.units.some(u=>u.contact>0))){
     await pauseAt(end.markers?.infantry??end.frame);const combat=await receipt(p);
@@ -91,7 +136,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    if(mobile){details.mobileExecution=await shot(layout+'-settled');break}
    if(after.state.result)break;
   }
-  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);assert((await saved(p)).state.result,'Battle not complete')}
+  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,2);assert(details.performance.find(x=>x.profile==='ashford-atlas').fps>=30,'Ashford Atlas actual overview playback below 30 FPS')}
   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;
- }catch(e){details.failure=e.stack;await p.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});details.last=await receipt(p).catch(()=>null);throw e}finally{await c.close()}
+ }catch(e){details.failure=e.stack;details.failureLayout=await layoutEvidence().catch(()=>null);await p.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});details.last=await receipt(p).catch(()=>null);throw e}finally{await c.close()}
 })}finally{await writeFile(resolve(out,'composition-receipt.json'),JSON.stringify(details,null,2))}

@@ -33,10 +33,26 @@ html[data-battle-composition=atlas][data-command-style=ledger] #desk .order-stat
  html[data-battle-composition=atlas] #desk .orders{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
  html[data-battle-composition=atlas] .statusbar{height:54px}
 }
+/* The short landscape rail must have one scroll owner. The previous
+   flexible planning child collapsed between non-shrinking header/footer. */
 @media(orientation:landscape) and (max-height:520px){
- html[data-battle-composition=atlas] #desk,html[data-battle-composition=atlas] #desk[data-expanded=false]{top:58px;width:min(248px,34%);padding:5px;gap:3px}
+ html[data-battle-composition=atlas] #desk,html[data-battle-composition=atlas] #desk[data-expanded=false]{top:58px;width:min(248px,34%);padding:5px;gap:3px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+ html[data-battle-composition=atlas] #desk #planning{flex:0 0 auto;min-height:auto;overflow:visible}
+ html[data-battle-composition=atlas] #desk .unitline,html[data-battle-composition=atlas] #desk .actionline{flex:0 0 auto}
+ html[data-battle-composition=atlas] #desk .actionline{margin-top:0}
+ html[data-battle-composition=atlas] #desk #planning .orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ html[data-battle-composition=atlas] #desk button,html[data-battle-composition=atlas] #desk select{min-height:44px;min-width:44px}
  html[data-battle-composition=atlas] .statusbar{height:48px}
 }
+/* On a tall desktop the collapsed sheet should not cover an empty rail.
+   Keep the same horizontal reservation for the actual camera, but expose
+   the unused map above the compact sheet. */
+@media(min-width:720px) and (orientation:landscape) and (min-height:521px){
+ html[data-battle-composition=atlas] #desk[data-expanded=false]{top:auto;bottom:8px;height:auto;max-height:42%}
+ html[data-battle-composition=atlas] #desk[data-expanded=false] .actionline{margin-top:0}
+}
+#review-style{color:#263b32;background:#eae6d0}
+
 @media(orientation:portrait){
  html[data-battle-composition=atlas] #desk[data-expanded=true]{max-height:43%}
  html[data-battle-composition=atlas] #desk[data-expanded=false]{max-height:32%}
