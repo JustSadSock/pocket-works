@@ -5,12 +5,12 @@
   "memoryReview": [
     {
       "slug": "flickyard",
-      "evidence": "apps/flickyard/visual-direction.json; actual frames not yet available",
+      "evidence": "Reviewed actual mobile/desktop entry frames: GitHub artifact 15156254545, run 45903185322; full-bleed range and narrow equipment rail.",
       "lesson": "Avoid continuous playfield and peripheral rail; type requires discrete editing and a persistent text specimen."
     },
     {
       "slug": "press",
-      "evidence": "apps/press/visual-direction.json; actual frames not yet available",
+      "evidence": "Reviewed actual WebKit mobile entry: GitHub artifact 15079700344, run 45736590471; operation tabs and file ledger.",
       "lesson": "Replace batch ledger with a glyph matrix and alphabet tray; the real output is edited in place."
     },
     {
@@ -127,7 +127,8 @@
     ],
     "risks": [
       "Small screen may require intentional vertical scrolling to the character tray.",
-      "Long samples must scroll within display without causing document overflow."
+      "Long samples must scroll within display without causing document overflow.",
+      "Initial WebKit portrait review: bottom of matrix below short viewport and switching glyphs required scrolling; compact picker and specimen reduce the problem. Re-review final commit."
     ],
     "comparisons": [
       "flickyard",

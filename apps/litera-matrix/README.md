@@ -5,3 +5,5 @@
 Экспорт: BDF 2.1, 37 знаков включая пробел, шаг 6 пикселей; SVG набранной строки; редактируемый JSON. BDF — растровый формат, не TTF/OTF; подходит для инструментов, поддерживающих BDF.
 
 Тесты: node --test apps/litera-matrix/core.test.mjs; Universal QA regression, visual, journey. Оригинальные матрицы и иконка, без внешнего кода, сетевых зависимостей и звука. Визуальные референсы исследованы по описаниям источников, не скопированы. CI и приёмка проверяются отдельно.
+
+First hosted portrait review (run 46252830213, artifact 15306722951): glyph edits were visible in the specimen; switching glyphs was unnecessarily scroll-heavy. Compact glyph picker and shorter mobile specimen added for requalification.
