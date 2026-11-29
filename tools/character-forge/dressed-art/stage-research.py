@@ -12,7 +12,7 @@ root=Path(sys.argv[1]).resolve();a=json.loads((root/'audit.json').read_text());e
 start=time.perf_counter();data=glb_data(root/'character.glb');atlas=Image.new('RGBA',(640,320))
 for j,d in enumerate([0,np.pi/2,np.pi,3*np.pi/2]):
  for i in range(8):
-  img=np.asarray(render(data,'walk',i/8,d,N=80,pitch=.35));alpha=np.where(np.any(img!=238,axis=2),255,0).astype(np.uint8);atlas.paste(Image.fromarray(np.dstack([img,alpha])),(i*80,j*80))
+  img=np.asarray(render(data,'walk',i/8,d,N=80,pitch=.35));alpha=np.where(np.any(img!=238,axis=2),255,0).astype(np.uint8);rgba=np.dstack([img,alpha]);rgba[alpha==0,:3]=0;atlas.paste(Image.fromarray(rgba),(i*80,j*80))
 atlas.save(root/'walk-atlas.png')
 # Real transactional Art Forge build/check in isolated temporary owner, not a game.
 with tempfile.TemporaryDirectory(prefix='dressed-research-') as temp:
@@ -32,5 +32,5 @@ def require_release(approval):
 try:require_release({'productionAccepted':False,'profileAuthorized':False})
 except ValueError as error:releaseRefusal=str(error)
 else:raise AssertionError('Unauthorized publication')
-receipt={'releaseRefusal':releaseRefusal,'actualAtlasPixelsIdentical':True,'artifactSha256':hashlib.sha256((root/'character.glb').read_bytes()).hexdigest(),'glbMetrics':metrics,'atlasBuildCheck':True,'tamperedAtlasRejected':rejected,'productionAccepted':False,'productionActivation':False,'scope':'actual temporary Art Forge raster staging; GLB validated and retained research-only, not native GLB adapter or production publication','seconds':time.perf_counter()-start}
+receipt={'releaseRefusal':releaseRefusal,'actualAtlasPixelsIdentical':True,'transparentRGB':'canonical zero before raster composition','artifactSha256':hashlib.sha256((root/'character.glb').read_bytes()).hexdigest(),'glbMetrics':metrics,'atlasBuildCheck':True,'tamperedAtlasRejected':rejected,'productionAccepted':False,'productionActivation':False,'scope':'actual temporary Art Forge raster staging; GLB validated and retained research-only, not native GLB adapter or production publication','seconds':time.perf_counter()-start}
 (root/'staging-receipt.json').write_text(json.dumps(receipt,indent=2));print(receipt)
