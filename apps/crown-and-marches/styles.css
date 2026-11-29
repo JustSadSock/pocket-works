@@ -182,3 +182,14 @@
 .genesis-folio-v4 .speed{padding:2px;border:1px solid #ad9a6955;border-radius:3px;gap:0}.genesis-folio-v4 .speed button{background:none;border:0;border-radius:2px;color:#d9cfb3}.genesis-folio-v4 .speed button.on{background:#d0bd89;color:#33392c}
 @media(max-width:650px){.genesis-folio-v4 #hud{gap:4px}.genesis-folio-v4 .brand{border:0;padding:0;gap:6px}.genesis-folio-v4 .brand b{font-size:15px}.genesis-folio-v4 #stats{justify-content:space-between;width:100%;margin:0}.genesis-folio-v4 .realm-metric{padding:2px 6px}.genesis-folio-v4 .metric-ledger b{font-size:14px}.genesis-folio-v4 .metric-ledger small{font-size:9px}.genesis-folio-v4 #stats button{margin:0 2px}}
 @media(max-height:500px) and (orientation:landscape){.genesis-folio-v4 #hud{gap:5px}.genesis-folio-v4 .brand{padding-inline:1px 6px;gap:5px}.genesis-folio-v4 .brand b{font-size:14px}.genesis-folio-v4 .realm-metric{padding:2px 5px;gap:4px}.genesis-folio-v4 .metric-ledger b{font-size:14px}.genesis-folio-v4 .metric-ledger small{font-size:9px}.genesis-folio-v4 #stats button{margin:2px 3px}.genesis-folio-v4 .speed button{min-width:36px}}
+
+/* Inhabited landscape: one compact touch-landscape ledger row. The 44px
+   controls set the height, not nested margins or the time-control frame.
+   Keep the full portrait layout and all existing actions. */
+@media (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ .genesis-folio-v4 #hud{min-height:0;padding-top:calc(env(safe-area-inset-top) + 2px);padding-bottom:2px;gap:5px}
+ .genesis-folio-v4 #stats{align-self:center;width:auto;min-width:0}
+ .genesis-folio-v4 #stats button{margin:0 3px}
+ .genesis-folio-v4 .speed{padding:0;border:0;box-shadow:inset 0 0 0 1px #ad9a6955}
+ .genesis-folio-v4 #hud button{min-width:44px;min-height:44px}
+}
