@@ -101,3 +101,6 @@ html[data-living-tactical-atlas] #desk button{min-height:44px;min-width:44px}
 html[data-living-tactical-atlas] #orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
 html[data-living-tactical-atlas] #orders[hidden],html[data-living-tactical-atlas] #intent-options[hidden]{display:none!important}
 @media(orientation:portrait){html[data-living-tactical-atlas] #desk[data-expanded=true]{max-height:46%}html[data-living-tactical-atlas] #desk .unitline b{font-size:16px}}
+
+html[data-living-tactical-atlas] #intent-options label[hidden],html[data-living-tactical-atlas] #intent-options small[hidden]{display:none!important}
+html[data-living-tactical-atlas] #intent-legacy-tools:not([open])>#intent-legacy{display:none!important}

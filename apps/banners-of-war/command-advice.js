@@ -61,10 +61,10 @@ export function campaignOutcomeText(s,opts,outcome){
  return 'Операционная победа: не менее '+(opts.length+2)+' очков'+(v2?' и укомплектованность исходных полков не ниже 60%.':' по прежним правилам, без порога укомплектованности.')+' Набрано '+outcome.points+'/'+outcome.max+'. '+(v2?'Отход не приносит операционных очков даже при ничьей или победе.':'Победа в операции отхода или ничья дают 1 очко, обычная победа — 2.')+' Укомплектованность учитывает пополнения и не является долей выживших первоначальных бойцов.';
 }
 
-// Intent v1: translate new UI actions into the authoritative order grammar.
+// Intent v2: translate new UI actions into the authoritative order grammar.
 export function compileIntent({verb,prior={},unit,spec,path=[],target,options={},angle}){
- const ranged=spec.range>0,point=path.at(-1),o={...prior,kind:verb,path:path.map(p=>({x:p.x,y:p.y})),target:target?.id,nav:false,intentVersion:1};
- delete o.stages;
+ const ranged=spec.range>0,point=path.at(-1),o={...prior,kind:verb,path:path.map(p=>({x:p.x,y:p.y})),target:target?.id,nav:false,intentVersion:2};
+ delete o.stages;delete o.allowPursuit;delete o.approachLimit;
  if(ranged){o.firePolicyVersion=1;o.fireAllowed=prior.kind!=='cease'&&!(prior.firePolicyVersion===1&&prior.fireAllowed===false)}
  if(verb==='move'){o.kind=options.pace==='run'?'run':'move';o.nav=!!options.navigation}
  else if(verb==='hold'){o.kind=options.posture==='brace'?'brace':'hold';o.path=[];delete o.target;o.a=unit.a}
@@ -74,14 +74,15 @@ export function compileIntent({verb,prior={},unit,spec,path=[],target,options={}
    o.kind='shoot';
    if(target?.rout){o.path=[];delete o.target;o.a=angle(unit,target)}else if(target){
     const d=Math.hypot(target.x-unit.x,target.y-unit.y),reach=spec.range*.82;
+    o.approachLimit=Math.max(0,d-reach)+Math.min(60,spec.range*.4);
     o.path=d>reach?[{x:target.x+(unit.x-target.x)*reach/d,y:target.y+(unit.y-target.y)*reach/d}]:[];
     o.a=angle(unit,target);
    }else if(point)o.a=angle(unit,point);
-  }else if(target?.rout&&options.pursuit){o.kind='pursue';o.path=[];o.a=angle(unit,target)}
+  }else if(target?.rout&&options.pursuit){o.allowPursuit=true;o.kind='pursue';o.path=[];o.a=angle(unit,target)}
   else if(target?.rout){o.kind='advance';o.path=[];delete o.target;o.a=angle(unit,target)}
-  else if(options.intensity==='charge'){o.kind='charge';if(target){o.path=[];o.a=angle(unit,target)}}
-  else if(options.intensity==='advance'){o.kind='advance';if(target){o.path=[{x:target.x,y:target.y}];delete o.target;o.a=angle(unit,target)}}
-  else {o.kind='attack';if(target){o.path=[];o.a=angle(unit,target)}}
+  else if(options.intensity==='charge'){o.kind='charge';if(target){o.allowPursuit=!!options.pursuit;o.path=[];o.a=angle(unit,target)}}
+  else if(options.intensity==='advance'){o.kind='advance';if(target){o.allowPursuit=!!options.pursuit;o.path=[];o.a=angle(unit,target)}}
+  else {o.kind='attack';if(target){o.allowPursuit=!!options.pursuit;o.path=[];o.a=angle(unit,target)}}
  }
  if(o.path.length>1)o.a=angle(o.path.at(-2),o.path.at(-1));
  return o;

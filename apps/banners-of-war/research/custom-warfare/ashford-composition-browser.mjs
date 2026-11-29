@@ -95,6 +95,14 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   assert(measurement.samples.length>1&&measurement.samples.every(x=>x.art&&x.playing&&x.style===(profile==='original'?'crafted-battlefield':'living-tactical-atlas')&&x.miss===0),'Not continuous qualified Candidate playback');
   details.performance.push({profile,style:start.stats.fieldStyle,frame:8,camera:start.camera,trees:start.stats.environment.trees,represented:start.stats.regiments,elapsedMs:measurement.elapsed,fps:measurement.fps,samples:measurement.samples});
  }
+ async function verifyFireEditing(){
+  const initial=await saved(p),u=initial.state.units.find(v=>v.side===0&&v.type==='archer'&&v.n>0&&!v.rout);assert(u);
+  await roster([u.id]);await tap('#intent-advanced > summary');assert(await p.locator('#intent-fire').isVisible());
+  const before=(await saved(p)).orders;await tap('#intent-fire');const off=(await saved(p)).orders;assert.equal(off[u.id].fireAllowed,false);assert.deepEqual(off[u.id].path,before[u.id].path);
+  await tap('#undo');assert.deepEqual((await saved(p)).orders,before);await tap('#redo');assert.deepEqual((await saved(p)).orders,off);
+  await tap('#intent-fire');assert.equal((await saved(p)).orders[u.id].fireAllowed,true);await tap('#undo');assert.deepEqual((await saved(p)).orders,off);await tap('#undo');assert.deepEqual((await saved(p)).orders,before);
+  await p.reload();await p.waitForFunction(()=>window.integratedQA?.ready===true);await tap('#resume');await phase('plan');await settle();assert.deepEqual((await saved(p)).orders,before);details.intentPersistence={unit:u.id,undoRedo:true,reloaded:true,firePolicy:true};
+ }
  async function pairedPlayback(){await measurePlayback('living-tactical-atlas');await p.locator('#speed').selectOption('4')}
  async function intentAttack(){
   const state=(await saved(p)).state;
@@ -107,7 +115,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const pt=await p.evaluate(({x,y})=>{const el=document.getElementById('map'),cam=el.paintedCamera,b=el.getBoundingClientRect(),px=b.left+cam.o.x+(cam.portrait?cam.H-y:x)*cam.k,py=b.top+cam.o.y+(cam.portrait?x:y)*cam.k;return {x:px,y:py,clear:document.elementFromPoint(px,py)===el}},{x:target.x,y:target.y});
    if(!pt.clear){await clearSelection(p);continue}
    if(mobile)await p.touchscreen.tap(pt.x,pt.y);else await p.mouse.click(pt.x,pt.y);
-   const order=(await saved(p)).orders[u.id];assert(order?.intentVersion===1&&['attack','shoot'].includes(order.kind),'Native intent not saved');issued++;
+   const order=(await saved(p)).orders[u.id];assert(order?.intentVersion===2&&['attack','shoot','advance'].includes(order.kind),'Native intent not saved');issued++;
   }
   return issued;
  }
@@ -131,11 +139,11 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const foot=initial.units.find(u=>u.side===0&&u.type==='spear'),horse=initial.units.find(u=>u.side===0&&u.type==='lightHorse');assert(foot&&horse);
   if(!mobile){await roster([foot.id]);await tap('#focus');await settle();await pair('04-close');await clearSelection(p)}
   await route([foot.id,horse.id],{x:foot.x+100,y:foot.y+15});
-  if(!mobile){await pair('05-group-plan');await p.locator('#review-style').selectOption('ledger');await tick();const ledger=await shot('05-ledger');details.ledger=ledger;await p.locator('#review-style').selectOption('field');await fit();await intentAttack();await fit()}
+  if(!mobile){await pair('05-group-plan');await p.locator('#review-style').selectOption('ledger');await tick();const ledger=await shot('05-ledger');details.ledger=ledger;await p.locator('#review-style').selectOption('field');await fit();await intentAttack();await fit();await verifyFireEditing();await fit()}
   else{details.mobilePlan=await shot(layout+'-group-plan');details.mobileHit=await p.evaluate(()=>{const m=document.getElementById('map'),b=m.getBoundingClientRect(),step=12;let n=0,ok=0;for(let x=b.left+6;x<b.right;x+=step)for(let y=b.top+6;y<b.bottom;y+=step){n++;if(document.elementFromPoint(x,y)===m)ok++}return {ratio:ok/n,horizontalOverflow:document.documentElement.scrollWidth>innerWidth}});assert(!details.mobileHit.horizontalOverflow&&details.mobileHit.ratio>.40)}
   let contact=false;
   for(let i=0;i<(mobile?1:12);i++){
-   if(i>0){await intentAttack();if(i===2){const st=(await saved(p)).state,u=st.units.find(x=>x.side===0&&x.type==='spear'&&x.n>0&&!x.rout);if(u){await roster([u.id]);await tap('#intent-advanced > summary');await p.locator('#intent-posture').selectOption('brace');await tap('#orders [data-kind="hold"]');assert.equal((await saved(p)).orders[u.id].kind,'brace');details.defense=await shot('defense');await tap('#intent-advanced > summary');}}if(i===4){const st=(await saved(p)).state,u=st.units.find(x=>x.side===0&&x.type==='spear'&&x.n>0&&!x.rout);if(u){await route([u.id],{x:Math.max(30,u.x-60),y:u.y},'retreat');details.retreat=await shot('withdrawal')}}}
+   if(i>0){await intentAttack();if(i===2){const st=(await saved(p)).state,u=st.units.find(x=>x.side===0&&x.type==='spear'&&x.n>0&&!x.rout);if(u){await roster([u.id]);await tap('#orders [data-kind="hold"]');await tap('#intent-advanced > summary');await p.locator('#intent-posture').selectOption('brace');await tap('#orders [data-kind="hold"]');assert.equal((await saved(p)).orders[u.id].kind,'brace');details.defense=await shot('defense');await tap('#intent-advanced > summary');}}if(i===4){const st=(await saved(p)).state,u=st.units.find(x=>x.side===0&&x.type==='spear'&&x.n>0&&!x.rout);if(u){await route([u.id],{x:Math.max(30,u.x-60),y:u.y},'retreat');details.retreat=await shot('withdrawal')}}}
    const start=await startRound();
    if(i===0&&!mobile){await pauseAt(8);await pair('06-execution');await pairedPlayback();await beginVideo();await finishRound(start);await finishVideo()}
    const end=await finishRound(start);
