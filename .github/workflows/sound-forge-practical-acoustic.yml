@@ -1,0 +1,46 @@
+name: Sound Forge Practical Acoustic Production
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-practical-acoustic/**'
+      - '.github/workflows/sound-forge-practical-acoustic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - run: |
+          python tools/sound-forge-practical-acoustic/prepare.py .practical-acoustic
+          node tools/audio-forge/run_manifest.mjs --manifest .practical-acoustic/manifest.json --base .practical-acoustic
+          mkdir .practical-replay
+          node tools/audio-forge/run_manifest.mjs --manifest .practical-acoustic/manifest.json --base .practical-replay
+          python tools/sound-forge-practical-acoustic/qualify.py .practical-acoustic .practical-replay
+          cp tools/sound-forge-practical-acoustic/{prepare.py,qualify.py,README.md} .practical-acoustic/
+          python - <<'PY'
+          import pathlib,json,hashlib
+          p=pathlib.Path('.practical-acoustic')
+          assert not list(p.rglob('__pycache__'))
+          (p/'archive-sha256.json').write_text(json.dumps({str(f.relative_to(p)):hashlib.sha256(f.read_bytes()).hexdigest() for f in p.rglob('*') if f.is_file()},indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: practical-acoustic-production-${{ github.run_id }}
+          path: .practical-acoustic/
+          include-hidden-files: true
+          if-no-files-found: error
