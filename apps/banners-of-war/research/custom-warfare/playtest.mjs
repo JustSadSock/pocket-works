@@ -6,6 +6,7 @@ import {homedir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {startPreview} from '../integrated-agincourt/server.mjs';
+import {SOUND_PIN,verifySound,importSound} from './audio-cache.mjs';
 
 const PIN={id:15244108584,sha256:'0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04',repo:'JustSadSock/pocket-works'};
 const args=process.argv.slice(2),has=x=>args.includes(x),arg=x=>{const i=args.indexOf(x);if(i<0)return null;if(!args[i+1]||args[i+1].startsWith('--'))throw Error('Missing value for '+x);return args[i+1]};
@@ -64,14 +65,14 @@ async function importArchive(archive){
  const temp=join(cache,'import-'+process.pid),folder=join(cache,'assets');
  try{await unpack(archive,temp);const files=await verifyAssets(temp);await writeFile(join(temp,'playtest-manifest.json'),JSON.stringify({source:PIN,files},null,2));await rm(folder,{recursive:true,force:true});await rename(temp,folder);return folder}finally{await rm(temp,{recursive:true,force:true})}
 }
-async function fetchArchive(){
- await mkdir(cache,{recursive:true});const path=join(cache,'candidate.zip'),tmp=path+'.partial-'+process.pid;
- if(await present(path)&&await hash(path)===PIN.sha256)return path;
- const fd=openSync(tmp,'wx');let res;try{res=spawnSync('gh',['api','repos/'+PIN.repo+'/actions/artifacts/'+PIN.id+'/zip'],{stdio:['ignore',fd,'inherit']})}finally{closeSync(fd)}
- try{if(res.error||res.status!==0)throw Error('GitHub CLI download failed. Install gh, authenticate with authorized repository access, or use --archive / --assets / --schematic.');if(await hash(tmp)!==PIN.sha256)throw Error('Downloaded archive failed pinned SHA-256');await rm(path,{force:true});await rename(tmp,path);return path}finally{await rm(tmp,{force:true})}
+async function fetchArchive(pin=PIN,dir=cache){
+ await mkdir(dir,{recursive:true});const path=join(dir,'candidate.zip'),tmp=path+'.partial-'+process.pid;
+ if(await present(path)&&await hash(path)===pin.sha256)return path;
+ const fd=openSync(tmp,'wx');let res;try{res=spawnSync('gh',['api','repos/'+pin.repo+'/actions/artifacts/'+pin.id+'/zip'],{stdio:['ignore',fd,'inherit']})}finally{closeSync(fd)}
+ try{if(res.error||res.status!==0)throw Error('GitHub CLI download failed. Install gh, authenticate with authorized repository access, or use --archive / --assets / --schematic.');if(await hash(tmp)!==pin.sha256)throw Error('Downloaded archive failed pinned SHA-256');await rm(path,{force:true});await rename(tmp,path);return path}finally{await rm(tmp,{force:true})}
 }
 async function main(){
- if(has('--help')){console.log('Node 22+; no npm install. Options: --schematic | --candidate | --fetch | --archive ZIP | --assets DIR | --cache DIR | --port 4179. --fetch needs authenticated gh + Python 3. Keep authorized Candidate resources privately.');return}
+ if(has('--help')){console.log('Node 22+; no npm install. Options: --schematic | --candidate | --fetch | --archive ZIP | --assets DIR | --cache DIR | --port 4179 | --audio-fetch | --audio. --fetch needs authenticated gh + Python 3. Keep authorized Candidate resources privately.');return}
  if(+process.versions.node.split('.')[0]<22)throw Error('Node.js 22+ required');
  const port=Number(arg('--port')||4179);if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Use a stable port from 1024 to 65535 (saves are origin-scoped)');
  if(has('--schematic')&&(has('--candidate')||has('--fetch')||arg('--archive')||arg('--assets')))throw Error('Choose schematic or Candidate resources, not both');
@@ -85,12 +86,15 @@ async function main(){
  if(!candidate&&has('--candidate'))throw Error('Candidate unavailable. Use --fetch while authorized original exists, or --archive/--assets; schematic is independent.');
  if(!candidate){folder=join(cache,'schematic-empty');await mkdir(folder,{recursive:true});console.log('Candidate absent: schematic playtest is available without artwork.')}
  process.chdir(root);
- const {server,url}=await startPreview(folder,port);
+ let audioFolder=null;const soundCache=join(cache,'sound-'+SOUND_PIN.id),soundAssets=join(soundCache,'assets');
+ if(has('--audio-fetch'))audioFolder=await importSound(await fetchArchive(SOUND_PIN,soundCache),soundAssets);else if(has('--audio'))audioFolder=await verifySound(soundAssets);
+ const {server,url}=await startPreview(folder,port,audioFolder);
  const view=candidate?'candidate':'schematic';
  console.log('Loopback only. Custom Battle and Commander Campaign share saves on this port.');
  for(const style of ['field','ledger'])for(const art of candidate?['study','composition','crafted-battlefield']:['composition'])console.log(style+' / '+art+': '+url+'?view='+view+'&commandStyle='+style+'&fieldArt='+art);
  console.log('Compact command layout (experimental): '+url+'?view='+view+'&commandStyle=field&commandLayout=compact');
  if(candidate)console.log('Crafted / compact: '+url+'?view=candidate&fieldArt=crafted-battlefield&commandStyle=field&commandLayout=compact');
+ if(audioFolder)console.log('Historical audio trial (off until enabled in Menu): '+url+'?view='+view+'&commandStyle=field&fieldArt=crafted-battlefield&audioTrial=1');
  console.log('Ctrl+C to stop. Authorized local art cache: '+cache);
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>process.exit(0)));
 }

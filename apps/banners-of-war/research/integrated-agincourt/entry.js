@@ -58,6 +58,11 @@ if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
  const action=document.querySelector('#desk .actionline');
  for(const id of ['undo','redo'])action.insertBefore(document.getElementById(id),document.getElementById('confirm'));
 }
+if(new URLSearchParams(location.search).get('audioTrial')==='1'){
+ const {createAudioTrial}=await import('./audio-trial.js');const audio=createAudioTrial();
+ Object.assign(globalThis.__bowIntegratedPreview,{audioCue:(id,key)=>audio.cue(id,key),audioHtml:()=>audio.html(),audioBind:()=>audio.bind()});
+ globalThis.integratedQA.audioReceipt=()=>audio.stats();window.addEventListener('pagehide',()=>{void audio.stop()});
+}
 await import('../../app.js');
 globalThis.integratedQA.ready=true;
 if(new URLSearchParams(location.search).get('review')==='1'){

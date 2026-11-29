@@ -10,6 +10,9 @@ on:
       - 'apps/banners-of-war/research/integrated-agincourt/entry.js'
       - 'apps/banners-of-war/research/custom-warfare/playable-qualification.mjs'
       - 'apps/banners-of-war/research/custom-warfare/playtest.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/audio-cache.mjs'
+      - 'apps/banners-of-war/research/integrated-agincourt/audio-trial.js'
+      - 'apps/banners-of-war/research/integrated-agincourt/server.mjs'
       - 'apps/banners-of-war/research/integrated-agincourt/compact.css'
       - '.github/workflows/banners-playable-experience.yml'
   workflow_dispatch:
@@ -155,7 +158,15 @@ jobs:
         run: |
           gh api repos/${{ github.repository }}/actions/artifacts/15244108584/zip > "$RUNNER_TEMP/bow-original.zip"
           echo "BOW_ORIGINAL_ZIP=$RUNNER_TEMP/bow-original.zip" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          py -3 --version
+          gh --version
+          'BOW_TEST_FETCH=1' >> $env:GITHUB_ENV
       - run: node apps/banners-of-war/research/custom-warfare/launch-qualification.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
