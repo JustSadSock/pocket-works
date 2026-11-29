@@ -1,0 +1,25 @@
+{
+  "id": "/apps/litera-matrix/",
+  "name": "ЛИТЕРА",
+  "short_name": "Литера",
+  "description": "Карманная мастерская пиксельных шрифтов: собери алфавит 5×7, набери текст и экспортируй свой шрифт.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#c5c9b9",
+  "theme_color": "#c5c9b9",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
