@@ -45,6 +45,12 @@
         "qa/journey.spec.js"
       ],
       "tier": "smoke"
+    },
+    {
+      "id": "production",
+      "kind": "browser-node",
+      "tier": "deep",
+      "entry": "qa/production-verify.mjs"
     }
   ]
 }
