@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "duration": 3.2,
+  "operations": [
+    {
+      "id": "jingle",
+      "stem": "coins",
+      "at": 0,
+      "gain": 1,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 3.2,
+        "seed": 771,
+        "sources": [
+          {
+            "id": "purse",
+            "x": 0.35,
+            "y": 1.1,
+            "gain": 0.86
+          }
+        ],
+        "events": [
+          {
+            "source": "purse",
+            "at": 0.19,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.6,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 0.65,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.83,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 1.45,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.42,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 2.12,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.72,
+            "variation": 0.75
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    }
+  ]
+}

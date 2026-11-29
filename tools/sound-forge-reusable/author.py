@@ -75,10 +75,10 @@ def acoustic(pack,config):
         actors[k]=(num(s['x'],-100,100,'x'),num(s['y'],-100,100,'y'),num(s['gain'],.01,1,'source gain'))
     rng=random.Random(seed);last={};layers=[];receipts=[];entries={}
     for i,e in enumerate(arr(config['events'],1,32,'events')):
-        obj(e,['source','at','duration','material','interaction','intensity','variation'],['x','y'])
+        obj(e,['source','at','duration','material','interaction','intensity','variation'],['x','y','semantic'])
         require(type(e['source']) is str and e['source'] in actors,'Unknown source')
         require(type(e['material']) is str and type(e['interaction']) is str,'Invalid material/interaction')
-        bank=pack.contacts(e['material'],e['interaction']);require(bool(bank),'No qualified recording for interaction/material')
+        bank=pack.contacts(e['material'],e['interaction'],e['semantic']) if 'semantic' in e else pack.contacts(e['material'],e['interaction']);require(bool(bank),'No qualified recording for interaction/material')
         at=num(e['at'],0,duration-.001,'event time');length=num(e['duration'],.025,min(.38,duration-at),'contact duration')
         intensity=num(e['intensity'],.01,1,'intensity');variation=num(e['variation'],0,1,'variation')
         x,y,level=actors[e['source']];x=num(e.get('x',x),-100,100,'event x');y=num(e.get('y',y),-100,100,'event y')
@@ -89,7 +89,7 @@ def acoustic(pack,config):
         cutoff=max(400,9500/(1+distance/8)*(1-.75*absorb))
         layer=dict(id='event-'+str(i),type='sample',source=take['id'],at=rnd(at),duration=rnd(length),gain=rnd(gain),pan=rnd(pan),filter=[75,rnd(cutoff)],envelope=[[0,0],[.005,1],[rnd(length*.7),1],[rnd(length),0]])
         if wet:layer['delay']=dict(seconds=delay,gain=wet)
-        layers.append(layer);receipts.append(dict(event=e,take=take['id'],distance=distance,gain=gain,pan=pan,cutoff=cutoff))
+        layers.append(layer);receipts.append(dict(event=e,take=take['id'],distance=distance,gain=gain,pan=pan,cutoff=cutoff,**({'semantic':take['semantic']} if 'semantic' in take else {})))
     return duration,seed,layers,entries,receipts
 
 def piano(pack,config,out):
