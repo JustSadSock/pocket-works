@@ -125,7 +125,13 @@ def main():
     if active:
      anchors.setdefault(side,anchor.copy());s=float(np.linalg.norm((anchor-anchors[side])[[0,2]])*1000);h=float((v[:,1].min()-ground)*1000);vert=max(vert,abs(h));drift=max(drift,s);contact.append({'cycle':cyc,'phase':phase,'side':side,'verticalMm':h,'slideMm':s})
     else:anchors.pop(side,None)
- summary={'scope':label+'; whole dressed surface and all separate parts, strict noncoplanar triangle crossings, no independent hidden full-body audit; unapproved proposed profile, not P0 acceptance','states':len(rows),'maxima':{k:max(r[k] for r in rows) for k in ['self','layer','max','p95','collapsed']},'rest':rows[0],'shortEdges':int((~valid).sum()),'contact':{'penetrationMm':pen,'verticalMm':vert,'slideMm':drift,'samples':len(contact),'gate':pen<=3 and vert<=10 and drift<=10,'schedule':'authored flat-foot duty .62, not old Cyclic49 source','rows':contact},'seconds':time.perf_counter()-start,'rows':rows};(out/'audit.json').write_text(json.dumps(summary,separators=(',',':'),allow_nan=False,default=int));print({k:v for k,v in summary.items() if k not in ['rows','rest','contact']}, {k:v for k,v in summary['contact'].items() if k!='rows'},flush=True)
+ summary={'scope':label+'; whole dressed surface and all separate parts, strict noncoplanar triangle crossings, no independent hidden full-body audit; unapproved proposed profile, not P0 acceptance','states':len(rows),'maxima':{k:max(r[k] for r in rows) for k in ['self','layer','max','p95','collapsed']},'rest':rows[0],'shortEdges':int((~valid).sum()),'contact':{'penetrationMm':pen,'verticalMm':vert,'slideMm':drift,'samples':len(contact),'gate':pen<=3 and vert<=10 and drift<=10,'schedule':'authored flat-foot duty .62, not old Cyclic49 source','rows':contact},'seconds':time.perf_counter()-start,'rows':rows};
+ if model['spec'].get('contactSchedule'):
+  from rocker_contact import rocker_contact
+  if label=='actual native GLB':
+   blob=(out/'character.glb').read_bytes();n=struct.unpack_from('<I',blob,12)[0];doc=json.loads(blob[20:20+n]);assert doc['extras']['spec']['contactSchedule']==model['spec']['contactSchedule']
+  summary['contact']=rocker_contact(new,posed,model['spec']['contactSchedule'])
+ (out/'audit.json').write_text(json.dumps(summary,separators=(',',':'),allow_nan=False,default=int));print({k:v for k,v in summary.items() if k not in ['rows','rest','contact']}, {k:v for k,v in summary['contact'].items() if k!='rows'},flush=True)
  
  for action,duration in [('idle',2),('walk',1.18)]:
   for angle,name in [(0,'front'),(.6,'quarter'),(np.pi/2,'side')]:
