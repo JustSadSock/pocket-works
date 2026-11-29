@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "kind": "piano",
+  "duration": 10.5,
+  "seed": 5423,
+  "tempo": 82,
+  "pedal": [
+    [
+      0,
+      2.5
+    ],
+    [
+      4,
+      6.5
+    ],
+    [
+      8,
+      11
+    ]
+  ],
+  "notes": [
+    {
+      "midi": 57,
+      "beat": 0,
+      "duration": 2,
+      "velocity": 48,
+      "articulation": 1,
+      "release": 0.35
+    },
+    {
+      "midi": 60,
+      "beat": 0,
+      "duration": 1.6,
+      "velocity": 55,
+      "articulation": 1,
+      "release": 0.4
+    },
+    {
+      "midi": 64,
+      "beat": 0,
+      "duration": 1.6,
+      "velocity": 69,
+      "articulation": 1,
+      "release": 0.45
+    },
+    {
+      "midi": 72,
+      "beat": 1,
+      "duration": 1,
+      "velocity": 91,
+      "articulation": 0.8,
+      "release": 0.25
+    },
+    {
+      "midi": 71,
+      "beat": 2,
+      "duration": 1,
+      "velocity": 75,
+      "articulation": 0.6,
+      "release": 0.15
+    },
+    {
+      "midi": 65,
+      "beat": 3,
+      "duration": 0.7,
+      "velocity": 115,
+      "articulation": 0.55,
+      "release": 0.18
+    },
+    {
+      "midi": 55,
+      "beat": 4,
+      "duration": 2,
+      "velocity": 61,
+      "articulation": 1,
+      "release": 0.5
+    },
+    {
+      "midi": 60,
+      "beat": 4,
+      "duration": 1.8,
+      "velocity": 70,
+      "articulation": 1,
+      "release": 0.4
+    },
+    {
+      "midi": 65,
+      "beat": 4,
+      "duration": 1.6,
+      "velocity": 82,
+      "articulation": 1,
+      "release": 0.4
+    },
+    {
+      "midi": 69,
+      "beat": 5,
+      "duration": 1,
+      "velocity": 100,
+      "articulation": 0.7,
+      "release": 0.2
+    },
+    {
+      "midi": 69,
+      "beat": 6,
+      "duration": 0.6,
+      "velocity": 119,
+      "articulation": 0.8,
+      "release": 0.22
+    },
+    {
+      "midi": 67,
+      "beat": 7,
+      "duration": 0.8,
+      "velocity": 87,
+      "articulation": 0.6,
+      "release": 0.23
+    },
+    {
+      "midi": 57,
+      "beat": 8,
+      "duration": 2.6,
+      "velocity": 45,
+      "articulation": 1,
+      "release": 0.6
+    },
+    {
+      "midi": 60,
+      "beat": 8,
+      "duration": 2.4,
+      "velocity": 53,
+      "articulation": 1,
+      "release": 0.5
+    },
+    {
+      "midi": 64,
+      "beat": 8,
+      "duration": 2.2,
+      "velocity": 60,
+      "articulation": 1,
+      "release": 0.5
+    },
+    {
+      "midi": 72,
+      "beat": 8.5,
+      "duration": 1.4,
+      "velocity": 79,
+      "articulation": 0.9,
+      "release": 0.4
+    },
+    {
+      "midi": 69,
+      "beat": 10,
+      "duration": 1,
+      "velocity": 50,
+      "articulation": 0.8,
+      "release": 0.3
+    }
+  ]
+}

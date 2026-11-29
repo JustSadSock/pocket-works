@@ -1,0 +1,45 @@
+name: Sound Forge Reusable Authoring
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-reusable/**'
+      - '.github/workflows/sound-forge-reusable.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5
+      - name: Acquire exact director-qualified immutable ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/15312240168/zip -o "$RUNNER_TEMP/frozen.zip"
+          echo "bdbcd3aa1f3c02c206b8e7734b5bdc4faaea2f58f125c6c141150b3103cbebec  $RUNNER_TEMP/frozen.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/frozen.zip" -d .frozen-practical
+      - name: Offline namespace, external requests, exact repeated render and rejection
+        run: |
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-reusable/qualify.py .frozen-practical .reusable-authoring
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reusable-authoring-${{ github.run_id }}
+          path: .reusable-authoring/
+          include-hidden-files: true
+          if-no-files-found: error

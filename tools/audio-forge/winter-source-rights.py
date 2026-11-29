@@ -1,11 +1,14 @@
 """Verify archived VSCO object bytes against the upstream Git tree, not merely an index label.
 No chain-of-title or production approval inferred."""
-import hashlib,json,pathlib,sys,time,urllib.request,urllib.parse
+import hashlib,json,os,pathlib,sys,time,urllib.request,urllib.parse
 base,out=map(pathlib.Path,sys.argv[1:]);t=time.perf_counter()
 rev='28092772094b2d9f1148d84cea97f4545b8c687d'
 repo='https://github.com/sgossner/VSCO-2-CE/blob/'+rev+'/'
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'PocketWorksSoundForge/0.1','Accept':'application/vnd.github+json'}),timeout=45) as r:
+    headers={'User-Agent':'PocketWorksSoundForge/0.1','Accept':'application/vnd.github+json'}
+    token=os.environ.get('GH_TOKEN')
+    if token:headers['Authorization']='Bearer '+token
+    with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=45) as r:
         return json.load(r)
 tree=get('https://api.github.com/repos/sgossner/VSCO-2-CE/git/trees/'+rev+'?recursive=1')
 assert tree['truncated'] is False

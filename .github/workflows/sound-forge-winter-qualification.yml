@@ -88,6 +88,8 @@ jobs:
       - name: Research-only dry SoundFont control
         run: timeout --signal=TERM --kill-after=10s 180s python -u tools/audio-forge/winter-soundfont-control.py .winter-recovery /usr/share/sounds/sf2/TimGM6mb.sf2
       - name: Verify per-source upstream revision and license
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python -u tools/audio-forge/winter-source-rights.py .winter-original .winter-recovery
       - name: Verify archive and exact masters
         run: |
