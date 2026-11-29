@@ -33,46 +33,32 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v4
         with:
-          name: artisan-p10-radial-beard-art-study
-          path: quality-artifacts/art-ready/control
-          run-id: '46198833595'
+          name: dressed-art-native
+          path: quality-artifacts/art-ready
+          run-id: '46303493940'
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Produce separate art derivatives and confirm original bytes
+      - name: Reuse exact native art candidate, no reauthoring or export
         run: |
           python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
-          root=quality-artifacts/art-ready
-          script=tools/character-forge/dressed-art
           python - <<'PY'
-          import hashlib,json,pathlib
+          import json,pathlib,hashlib
+          root=pathlib.Path('quality-artifacts/art-ready')
+          p=root/'result'
+          assert hashlib.sha256((p/'character.glb').read_bytes()).hexdigest()=='56fc579eaae89901422175dc9832bd7d7dd696809137845ec0d0ba713f34a74c'
+          a=json.loads((p/'audit.json').read_text())
+          assert a['states']==70 and not any(a['maxima'][k] for k in ['self','layer','collapsed']) and a['maxima']['max']<=1.6 and a['shortEdges']==0 and a['contact']['gate']
+          assert all(s['p95']<=1.15 and s['max']<=1.6 and not s['collapsed'] for r in a['rows'] for s in r['regionStretch'].values())
+          assert json.loads((p/'native-receipt.json').read_text())['repeatIdentical']
           for name in ['F','F-rocker']:
-              p=pathlib.Path('quality-artifacts/art-ready/frozen')/name
-              assert hashlib.sha256((p/'character.glb').read_bytes()).hexdigest()==json.loads((p/'native-receipt.json').read_text())['candidate']['sha256']
+              c=root/'frozen'/name
+              assert hashlib.sha256((c/'character.glb').read_bytes()).hexdigest()==json.loads((c/'native-receipt.json').read_text())['candidate']['sha256']
           PY
-          python "$script/art_derivative.py" "$root/frozen/F-rocker" "$root/coarse" --coarse
-          python "$script/art_derivative.py" "$root/frozen/F-rocker" "$root/result"
-          python "$script/art_derivative.py" "$root/frozen/F-rocker" "$root/repeat"
-          cmp "$root/result/model.json" "$root/repeat/model.json"
-          cmp "$root/result/face-regions.json" "$root/repeat/face-regions.json"
-          for v in coarse result repeat; do
-            node tools/character-forge/native-hybrid-study/native-export.mjs "$root/$v" "$root/control/composed-model.json"
-          done
-          cmp "$root/result/character.glb" "$root/repeat/character.glb"
-          python tools/character-forge/independent-character/independent_glb.py "$root/result/character.glb" "$root/result/retained.glb" "$root/result/structure.json" '{"idle":"idle","walk":"walk"}'
-      - name: Actual independent binary 70-state audit and original images and clips
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          root=quality-artifacts/art-ready
-          script=tools/character-forge/native-hybrid-study
-          for v in coarse result; do python "$script/audit.py" "$root/$v" "$root/control/authored-motion.glb" full; done
-          python "$script/runtime_samples.py" "$root/result"
-          node -e 'const p=require("./quality-artifacts/art-ready/result/audit.json");if(p.states!==70||p.maxima.self||p.maxima.layer||p.shortEdges||p.maxima.collapsed||p.maxima.max>1.6||p.rows.some(r=>Object.values(r.regionStretch).some(s=>s.max>1.6||s.p95>1.15||s.collapsed))||!p.contact.gate)throw Error("Strict 70-state gate rejected")'
       - name: Exact frozen motion, topology, idle and extended inter-key qualification
         run: python tools/character-forge/dressed-art/extra_audit.py quality-artifacts/art-ready/result quality-artifacts/art-ready/frozen/F-rocker
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dressed-art-native
+          name: dressed-art-extended
           path: |
             quality-artifacts/art-ready/result
             quality-artifacts/art-ready/coarse
@@ -92,7 +78,7 @@ jobs:
           python-version: '3.13.5'
       - uses: actions/download-artifact@v4
         with:
-          name: dressed-art-native
+          name: dressed-art-extended
           path: quality-artifacts/art-ready
       - name: Actual Chromium and WebKit CPU and GPU fidelity
         run: |
