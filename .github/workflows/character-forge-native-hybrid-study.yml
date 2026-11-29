@@ -35,33 +35,30 @@ jobs:
           path: quality-artifacts/native-hybrid/control
           run-id: '46198833595'
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Native and Hybrid source authoring, no Blender
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-hybrid-dressed-surface-study
+          path: quality-artifacts/native-hybrid
+          run-id: '46253901900'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Regression tests and verify original archived binaries
         run: |
           python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
-          root=quality-artifacts/native-hybrid
-          script=tools/character-forge/native-hybrid-study
-          for variant in A B C repeat; do
-            author=author.py
-            if [ "$variant" = A ] || [ "$variant" = B ]; then author="author_$variant.py"; fi
-            python "$script/$author" "$root/source/morph/makehuman-base.json" "$root/control/beard-wrap-document.json" "$root/$variant"
-          done
-          cmp "$root/C/model.json" "$root/repeat/model.json"
-          cmp "$root/C/face-regions.json" "$root/repeat/face-regions.json"
-      - name: Existing native GLB exporter, byte determinism and scoped performance comparison
-        run: |
-          root=quality-artifacts/native-hybrid
-          script=tools/character-forge/native-hybrid-study
-          for variant in A B C; do
-            node "$script/native-export.mjs" "$root/$variant" "$root/control/composed-model.json"
-          done
+          python -m unittest discover -s tools/character-forge/native-hybrid-study -p 'test_audit_color.py' -v
+          python - <<'PY'
+          import json,hashlib,pathlib
+          for v in 'ABC':
+              p=pathlib.Path('quality-artifacts/native-hybrid')/v
+              r=json.loads((p/'native-receipt.json').read_text())
+              assert hashlib.sha256((p/'character.glb').read_bytes()).hexdigest()==r['candidate']['sha256']
+          PY
       - name: Actual binary independent deformation, contact and visual receipts
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           root=quality-artifacts/native-hybrid
           script=tools/character-forge/native-hybrid-study
-          python "$script/audit.py" "$root/A" "$root/control/authored-motion.glb" quick
-          for variant in B C; do
+          for variant in A B C; do
             python "$script/audit.py" "$root/$variant" "$root/control/authored-motion.glb" full
           done
       - name: Preserve strict gate; no alternative profile admission
@@ -70,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-hybrid-dressed-surface-study
+          name: native-hybrid-original-binary-reaudit
           path: |
             quality-artifacts/native-hybrid/A
             quality-artifacts/native-hybrid/B
