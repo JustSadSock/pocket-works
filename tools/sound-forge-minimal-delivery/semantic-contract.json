@@ -1,11 +1,12 @@
 {
-  "version": 1,
-  "scope": "Research only; explicit opt-in, no production admission; proposed gains/priorities, not human balance approval",
+  "version": 2,
+  "scope": "Six artistically accepted historical cues; game-specific integration proposal, owner authorization and production admission pending",
   "pins": {
     "historicalArtifact": 15286020220,
     "comparisonSha256": "b12d11d15605f6d59287d540b97b26152d90c703ca45f97cf368b196629951ac",
-    "banners": "19201a025a1eaa19c012d50de1b6d5d2a4836821",
-    "crown": "8d4e641c198933b987da2025354a447a86703322"
+    "banners": "d1c15482289b0d30e3823a65e00c36f177100f4f",
+    "crown": "bfe2f53f015f4f06b7668e4a5e778ce26df43608",
+    "minimalArtifact": 15286897021
   },
   "runtime": {
     "module": "frozen/virtual-audio.js",
@@ -15,7 +16,7 @@
       "music": 0
     },
     "gainPolicy": "master user volume; family gain times event gain; disable old generic handler on same semantic path if authorized; do not stack",
-    "dedup": "stable campaign/battle branch ID + transition ID; persist resolved result IDs with save or seed ledger on reload; reserve before async play, do not retry suppressed events; bound transient refusal debounce; no event on render/reopen/replay/restore; recheck current context before async start",
+    "dedup": "Stable transaction/branch/operation identity persisted atomically with game save. Seed historical IDs on migration. Reserve committed IDs before async playback even if muted. Transient selection/folio use cooldown only; denial per game/action/target/reason; no permanent transient IDs. Bound reason cache; reset transient state on restore; no cue on restore, render, replay, report. Coalesce completions per settlement/tick, mark every completed job ID. Never retry dropped cues.",
     "rights": "all material recipes use original Kenney CC0 declarations and pinned OGG/Git blob receipts; not independent chain of title",
     "scope": "No game adapter implementation; fixture illustrates explicit event calls; code mappings are recommendations, not integration"
   },
@@ -32,14 +33,17 @@
       "recipe": "frozen/manifest.json#field-select",
       "backend": "Manifest v2 / renderRecipe / sample + envelope/filter and existing modes",
       "technical": "prior native 46201140355 accepted",
-      "art": "research candidate; human review pending",
-      "license": "CC0 source declarations; see frozen/source-receipts.json; derivative research only",
-      "productionAdmission": false
+      "art": "Owner accepted within demonstrated context, comment 7247789140; no numeric score",
+      "license": "Kenney CC0 official Impact Sounds/RPG Audio declarations; four exact mirror blobs pinned; upstream pack byte identity not independently verified. Context/production approval pending.",
+      "productionAdmission": false,
+      "sha256": "fb9d76d4969aca847ba3d2850762f1b2fea8209e1339ff237704f9baacd19388",
+      "admission": "proposed opt-in game trial; not activated",
+      "rollback": "disable historical profile, stop scene, restore legacy path exclusively; preserve save event IDs"
     },
     {
       "id": "field-order",
       "url": "frozen/field-order.wav",
-      "event": "Banners: commitRound after valid phase/confirmation; history.push and startPlayback accepted; not arm, preview, deployment, replay",
+      "event": "Banners: validated commitRound entering compute, once per fresh attempt ID; failure emits refusal, rollback removes history, retry gets fresh attempt ID; no result until live finish",
       "intent": "firm command latch",
       "gain": 0.85,
       "priority": 5,
@@ -48,9 +52,12 @@
       "recipe": "frozen/manifest.json#field-order",
       "backend": "Manifest v2 / renderRecipe / sample + envelope/filter and existing modes",
       "technical": "prior native 46201140355 accepted",
-      "art": "research candidate; human review pending",
-      "license": "CC0 source declarations; see frozen/source-receipts.json; derivative research only",
-      "productionAdmission": false
+      "art": "Owner accepted within demonstrated context, comment 7247789140; no numeric score",
+      "license": "Kenney CC0 official Impact Sounds/RPG Audio declarations; four exact mirror blobs pinned; upstream pack byte identity not independently verified. Context/production approval pending.",
+      "productionAdmission": false,
+      "sha256": "aa2e755be490d179bd7a7e7910de8ccb61f4a93da400b678a15fd996a273fbcd",
+      "admission": "proposed opt-in game trial; not activated",
+      "rollback": "disable historical profile, stop scene, restore legacy path exclusively; preserve save event IDs"
     },
     {
       "id": "council-folio",
@@ -64,9 +71,12 @@
       "recipe": "frozen/manifest.json#council-folio",
       "backend": "Manifest v2 / renderRecipe / sample + envelope/filter and existing modes",
       "technical": "prior native 46201140355 accepted",
-      "art": "research candidate; human review pending",
-      "license": "CC0 source declarations; see frozen/source-receipts.json; derivative research only",
-      "productionAdmission": false
+      "art": "Owner accepted within demonstrated context, comment 7247789140; no numeric score",
+      "license": "Kenney CC0 official Impact Sounds/RPG Audio declarations; four exact mirror blobs pinned; upstream pack byte identity not independently verified. Context/production approval pending.",
+      "productionAdmission": false,
+      "sha256": "370f80dee10e002df20d0b53f73bbe88cdc514ae004125b84dfb2f8eec85bdf3",
+      "admission": "proposed opt-in game trial; not activated",
+      "rollback": "disable historical profile, stop scene, restore legacy path exclusively; preserve save event IDs"
     },
     {
       "id": "council-seal",
@@ -80,9 +90,12 @@
       "recipe": "frozen/manifest.json#council-seal",
       "backend": "Manifest v2 / renderRecipe / sample + envelope/filter and existing modes",
       "technical": "prior native 46201140355 accepted",
-      "art": "research candidate; human review pending",
-      "license": "CC0 source declarations; see frozen/source-receipts.json; derivative research only",
-      "productionAdmission": false
+      "art": "Owner accepted within demonstrated context, comment 7247789140; no numeric score",
+      "license": "Kenney CC0 official Impact Sounds/RPG Audio declarations; four exact mirror blobs pinned; upstream pack byte identity not independently verified. Context/production approval pending.",
+      "productionAdmission": false,
+      "sha256": "6213bc8d7974bbe183dc8f75958ee4011c5a92f5f8351a885401bd2bba98c9e5",
+      "admission": "proposed opt-in game trial; not activated",
+      "rollback": "disable historical profile, stop scene, restore legacy path exclusively; preserve save event IDs"
     },
     {
       "id": "refusal",
@@ -95,10 +108,13 @@
       "repeat": "per action+reason debounce; one per explicit rejection, not polling/hover/toast re-render",
       "recipe": "manifest.json#refusal",
       "backend": "Manifest v2 / renderRecipe / sample + envelope/filter and existing modes",
-      "technical": "pending native qualification",
-      "art": "research candidate; human review pending",
-      "license": "CC0 source declarations; see frozen/source-receipts.json; derivative research only",
-      "productionAdmission": false
+      "technical": "native 46203323972 passed, exact CLI replay and dry browser",
+      "art": "Owner accepted within demonstrated context, comment 7247789140; no numeric score",
+      "license": "Kenney CC0 official Impact Sounds/RPG Audio declarations; four exact mirror blobs pinned; upstream pack byte identity not independently verified. Context/production approval pending.",
+      "productionAdmission": false,
+      "sha256": "abf42ff529be8c679a1c43a97e840a4b35feb3e55840a87457050a6881af80c5",
+      "admission": "proposed opt-in game trial; not activated",
+      "rollback": "disable historical profile, stop scene, restore legacy path exclusively; preserve save event IDs"
     },
     {
       "id": "operation-result",
@@ -111,10 +127,13 @@
       "repeat": "one per battle/branch/operation or stable completed job ID; coalesce batch completions per city/tick; never on report/replay/load; no duplicate immediate-build seal/result",
       "recipe": "manifest.json#operation-result",
       "backend": "Manifest v2 / renderRecipe / sample + envelope/filter and existing modes",
-      "technical": "pending native qualification",
-      "art": "research candidate; human review pending",
-      "license": "CC0 source declarations; see frozen/source-receipts.json; derivative research only",
-      "productionAdmission": false
+      "technical": "native 46203323972 passed, exact CLI replay and dry browser",
+      "art": "Owner accepted within demonstrated context, comment 7247789140; no numeric score",
+      "license": "Kenney CC0 official Impact Sounds/RPG Audio declarations; four exact mirror blobs pinned; upstream pack byte identity not independently verified. Context/production approval pending.",
+      "productionAdmission": false,
+      "sha256": "6b15f4bff4eec5483a948c2c606b45e6d947f48fb20acc84bd9dceb4b5d0cd66",
+      "admission": "proposed opt-in game trial; not activated",
+      "rollback": "disable historical profile, stop scene, restore legacy path exclusively; preserve save event IDs"
     }
   ],
   "otherResources": [
@@ -136,7 +155,7 @@
     {
       "id": "Winter River",
       "artifact": 15284181853,
-      "art": "composition accepted, instrument defect unresolved, game use not approved",
+      "art": "Composition accepted, violin identified; local replacement artistic gate pending, game use not approved",
       "productionAdmission": false
     },
     {
@@ -149,5 +168,13 @@
       "art": "artistically rejected; no delivery as ready assets",
       "productionAdmission": false
     }
-  ]
+  ],
+  "licenseEvidence": {
+    "official": [
+      "https://kenney.nl/assets/impact-sounds",
+      "https://kenney.nl/assets/rpg-audio",
+      "https://kenney.nl/support"
+    ],
+    "scope": "Publisher CC0 and commercial use declarations checked 2026-11-29; exact source mirror blobs retained; no independent legal chain-of-title clearance"
+  }
 }

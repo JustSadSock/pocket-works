@@ -26,17 +26,20 @@ jobs:
           pip install numpy==2.3.5
       - uses: actions/download-artifact@v4
         with:
-          name: historical-ui-46201140355
-          run-id: 46201140355
+          name: sound-forge-minimal-delivery-46203323972
+          run-id: 46203323972
           github-token: ${{ github.token }}
           path: .minimal-frozen
       - run: |
-          python tools/sound-forge-minimal-delivery/prepare.py .minimal-frozen .minimal-delivery
+          python - <<'PY'
+          import pathlib,json,hashlib,shutil
+          p=pathlib.Path('.minimal-frozen');m=json.loads((p/'archive-sha256.json').read_text())
+          assert len(m)==55
+          assert {str(f.relative_to(p)):hashlib.sha256(f.read_bytes()).hexdigest() for f in p.rglob('*') if f.is_file() and f!=p/'archive-sha256.json'}==m
+          shutil.copytree(p,'.minimal-delivery')
+          pathlib.Path('.minimal-delivery/archive-sha256.json').unlink()
+          PY
           cp tools/sound-forge-minimal-delivery/{semantic-contract.json,index.html,README.md} .minimal-delivery/
-          node tools/audio-forge/run_manifest.mjs --manifest .minimal-delivery/manifest.json --base .minimal-delivery
-          mkdir .minimal-replay
-          node tools/audio-forge/run_manifest.mjs --manifest .minimal-delivery/manifest.json --base .minimal-replay
-          python tools/sound-forge-minimal-delivery/qualify.py .minimal-delivery .minimal-replay
       - run: |
           npm install --prefix "$RUNNER_TEMP/minimal-browser" playwright@1.56.1
           "$RUNNER_TEMP/minimal-browser/node_modules/.bin/playwright" install --with-deps chromium
@@ -49,7 +52,11 @@ jobs:
           f=p/'frozen';m=json.loads((f/'archive-sha256.json').read_text())
           assert {str(x.relative_to(f)):hashlib.sha256(x.read_bytes()).hexdigest() for x in f.rglob('*') if x.is_file() and x!=f/'archive-sha256.json'}==m
           assert not list(p.rglob('__pycache__'))
+          original=json.loads(pathlib.Path('.minimal-frozen/archive-sha256.json').read_text())
+          for n,h in original.items():
+              if n not in ('semantic-contract.json','index.html','README.md','semantic-browser.json','semantic-workshop.png'):assert hashlib.sha256((p/n).read_bytes()).hexdigest()==h,n
           c=p/'semantic-contract.json';d=json.loads(c.read_text())
+          for r in d['resources']:assert hashlib.sha256((p/r['url']).read_bytes()).hexdigest()==r['sha256']
           for r in d['resources']:
               if r['id'] in ('refusal','operation-result'):r['technical']='native CLI exact replay and isolated dry browser fixture passed; see new-events-qualification.json and semantic-browser.json'
           c.write_text(json.dumps(d,indent=2)+'\n')
