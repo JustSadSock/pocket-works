@@ -42,55 +42,44 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      BLENDER_VERSION: '5.2.1'
+      BLENDER_VERSION: '4.5.0'
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.5'
-      - name: Obtain author original editable source, preserve license and archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-author-source-reference
+          path: quality-artifacts/p12/original
+          run-id: '46204500571'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reuse exact original author archive and verify source identity
         run: |
           root=quality-artifacts/p12/reference
           mkdir -p "$root" /tmp/p12-source
-          found=false
-          for url in https://opengameart.org/sites/default/files/Adventurer-Militia_0.zip https://lpc.opengameart.org/sites/default/files/Adventurer-Militia_0.zip; do
-            if curl -fLsS --connect-timeout 15 --max-time 120 --max-filesize 50000000 "$url" -o "$root/original-source.zip" && python -c 'import zipfile; assert zipfile.is_zipfile("quality-artifacts/p12/reference/original-source.zip")'; then
-              printf '%s\n' "$url" > "$root/source-url.txt"
-              found=true
-              break
-            fi
-          done
-          if test "$found" != true; then echo 'Original archive unavailable; no external character obtained' > "$root/access-failure.txt"; exit 1; fi
-          sha256sum "$root/original-source.zip" > "$root/source-sha256.txt"
-          printf '%s\n' 'Danimal — Adventurer-militia-peasant low poly, 2012; author states CC BY-SA 3.0; underlying base mesh https://opengameart.org/content/low-poly-base-meshes-male-female also CC BY-SA 3.0. Source page https://lpc.opengameart.org/content/adventurer-militia-peasant-low-poly. License https://creativecommons.org/licenses/by-sa/3.0/. Preserve attribution and share-alike for adapted assets; research only.' > "$root/LICENSE-PROVENANCE.txt"
+          cp quality-artifacts/p12/original/original-source.zip "$root/"
+          cp quality-artifacts/p12/original/LICENSE-PROVENANCE.txt quality-artifacts/p12/original/source-url.txt "$root/"
+          echo "c2c1f44e9bad39c589738b1d4a4f08e4639ece32bdd9af36e75892c55fa75d3a  $root/original-source.zip" | sha256sum --check --strict
           python - <<'PY'
-          import zipfile,pathlib
-          z=zipfile.ZipFile('quality-artifacts/p12/reference/original-source.zip')
-          assert sum(i.file_size for i in z.infolist())<250000000
-          for i in z.infolist():
-              p=pathlib.PurePosixPath(i.filename)
-              assert not p.is_absolute() and '..' not in p.parts and chr(92) not in i.filename
+          import zipfile,pathlib,hashlib
+          root=pathlib.Path('quality-artifacts/p12/reference');z=zipfile.ZipFile(root/'original-source.zip')
+          assert set(z.namelist())=={'Militia-Adventurer-RIGGED.blend','Militia-Texture.jpg','Militia-Texture.psd'}
+          assert hashlib.sha256(z.read('Militia-Adventurer-RIGGED.blend')).hexdigest()=='484ae9877b91a14415f6525f7de1497a9e11d71f418bf22f35a69a29f30f9e79'
           z.extractall('/tmp/p12-source')
+          (root/'source-blend-path.txt').write_text('/tmp/p12-source/Militia-Adventurer-RIGGED.blend')
+          (root/'original-editable.blend').write_bytes(z.read('Militia-Adventurer-RIGGED.blend'))
           PY
-          find /tmp/p12-source -type f | sort > "$root/source-inventory-files.txt"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends p7zip-full
-          find /tmp/p12-source -type f \( -iname '*.rar' -o -iname '*.7z' \) -print0 | while IFS= read -r -d '' f; do 7z x -y -o"/tmp/p12-source/nested" "$f"; done
-          find /tmp/p12-source -type f | sort > "$root/extracted-inventory-files.txt"
-          mapfile -t blends < <(find /tmp/p12-source -type f -iname '*.blend' | sort)
-          test "${#blends[@]}" = 1 || { echo 'No unique authored scene; preserve inventory for review'; exit 1; }
-          printf '%s\n' "${blends[0]}" > "$root/source-blend-path.txt"
-          cp "${blends[0]}" "$root/original-editable.blend"
       - name: Install verified editor
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin libegl1 libegl-mesa0 libgl1-mesa-dri libgbm1 libxkbcommon0 xvfb xauth
           cd /tmp
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
           verified=false
-          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+          for base in "https://mirror.blender.org/release/Blender4.5" "https://download.blender.org/release/Blender4.5" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5"; do
             rm -f "$archive" blender.sha256
             if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
                curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
@@ -105,7 +94,7 @@ jobs:
       - name: Inspect actual independent author scene before adaptation, export documented clips
         run: |
           root=quality-artifacts/p12/reference
-          "$BLENDER" --background --factory-startup --disable-autoexec "$(cat "$root/source-blend-path.txt")" --threads 2 --python-exit-code 1 --python tools/character-forge/independent-character/source_reference.py -- "$root"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$BLENDER" --background --factory-startup --disable-autoexec "$(cat "$root/source-blend-path.txt")" --threads 2 --python-exit-code 1 --python tools/character-forge/independent-character/source_reference.py -- "$root"
       - name: Admit each exact source export and independently reimport
         run: |
           python -m pip install numpy==2.3.5

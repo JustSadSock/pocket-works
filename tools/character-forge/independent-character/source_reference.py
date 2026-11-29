@@ -7,7 +7,12 @@ from mathutils import Vector
 import numpy as np
 start=time.perf_counter();args=sys.argv[sys.argv.index('--')+1:];out=Path(args[0]).resolve();out.mkdir(parents=True,exist_ok=True);source=Path(bpy.data.filepath);scene=bpy.context.scene
 def bound(ob,rig):
- return any(m.type=='ARMATURE' and m.object==rig for m in ob.modifiers) or ob.parent==rig
+ if any(m.type=='ARMATURE' and m.object==rig for m in ob.modifiers):return True
+ p=ob.parent
+ while p:
+  if p==rig:return True
+  p=p.parent
+ return False
 rigs=[o for o in scene.objects if o.type=='ARMATURE'];candidates=[]
 for rig in rigs:
  meshes=[o for o in scene.objects if o.type=='MESH' and o.visible_get() and bound(o,rig)]
@@ -31,8 +36,8 @@ def snapshot():
   finally:ev.to_mesh_clear()
  return data
 def render_reference():
- # Neutral geometry-only source evidence; texture fidelity is a separate gate.
- scene.render.engine='BLENDER_WORKBENCH';scene.display.shading.light='STUDIO';scene.display.shading.color_type='MATERIAL';scene.display.shading.show_shadows=True;scene.display.shading.show_cavity=True;scene.display.shading.background_type='WORLD';scene.world.color=(.15,.15,.15)
+ # Source geometry and restored original packed UV texture; material reconstruction is separately recorded.
+ scene.render.engine='BLENDER_WORKBENCH';scene.display.shading.light='STUDIO';scene.display.shading.color_type='TEXTURE';scene.display.shading.show_shadows=True;scene.display.shading.show_cavity=True;scene.display.shading.background_type='WORLD';scene.world.color=(.15,.15,.15)
  for o in scene.objects:
   if o.type=='MESH' and o not in meshes:o.hide_render=True
  p=np.concatenate([v for v,f,e in snapshot().values()]);lo=p.min(0);hi=p.max(0);center=Vector((lo+hi)/2);height=max(hi-lo);assert height>0
@@ -43,7 +48,32 @@ def render_reference():
  for size in [32,64,128,256]:
   scene.render.resolution_x=scene.render.resolution_y=size;scene.render.filepath=str(out/f'source-scale-{size}.png');bpy.ops.render.render(write_still=True)
  return {'bounds': [lo.tolist(),hi.tolist()],'rawHeightBlenderUnits':float(hi[2]-lo[2])}
-scene.frame_set(1);inventory['visualReference']=render_reference();(out/'source-inventory.json').write_text(json.dumps(inventory,indent=2))
+# A pre-2.50 file must be loaded by Blender <=4.5 to recover legacy animation.
+assert bpy.app.version[:2]==(4,5),'Use the compatible legacy animation loader'
+samples=[]
+for frame in [1,105,210,395,400,405,410,415]:
+ scene.frame_set(frame);bpy.context.view_layer.update();samples.append({'frame':frame,'bones':{b.name:[list(x) for x in b.matrix] for b in rig.pose.bones}})
+def movement(x,y):return max(float(np.linalg.norm(np.array(x['bones'][k])-np.array(y['bones'][k]))) for k in x['bones'])
+walkMotion=max(movement(samples[3],s) for s in samples[4:]);inventory['legacyMotionRecovery']={'samples':samples,'maxWalkBoneMatrixDifference':walkMotion,'sourceLoader':bpy.app.version_string};(out/'source-inventory.json').write_text(json.dumps(inventory,indent=2))
+assert walkMotion>1e-5,'Original legacy Walk not recovered; do not export a static substitute'
+scene.frame_set(1);bpy.ops.wm.save_as_mainfile(filepath=str(out/'legacy-converted.blend'))
+# Legacy Blender Internal material can lose the texture node connection. Restore
+# only the actual single packed author texture on its original UVs in a copy.
+images=[im for im in bpy.data.images if im.name.lower()=='militia-texture.jpg' and im.packed_file]
+assert len(images)==1,'Missing exact author packed texture'
+image=images[0];inventory['textureRecovery']={'name':image.name,'packedSha256':hashlib.sha256(bytes(image.packed_file.data)).hexdigest(),'source':'original packed image and original UV; reconstructed base-color node only, no invented PBR maps','originalNodeMaterials':inventory['meshDetails']}
+for o in meshes:
+ assert o.data.uv_layers,'No source UV: '+o.name
+ for m in o.data.materials:
+  if not m:continue
+  m.use_nodes=True;nodes=m.node_tree.nodes;links=m.node_tree.links
+  bs=next((n for n in nodes if n.type=='BSDF_PRINCIPLED'),None)
+  assert bs,'No Principled material after legacy conversion'
+  tex=next((n for n in nodes if n.type=='TEX_IMAGE' and n.image==image),None)
+  if tex is None:tex=nodes.new('ShaderNodeTexImage');tex.image=image
+  links.new(tex.outputs['Color'],bs.inputs['Base Color']);nodes.active=tex
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'source-texture-restored.blend'))
+inventory['visualReference']=render_reference();(out/'source-inventory.json').write_text(json.dumps(inventory,indent=2))
 rig.data.pose_position='REST';bpy.context.view_layer.update();rest=snapshot();rig.data.pose_position='POSE';bpy.context.view_layer.update()
 base={}
 for name,(v,f,e) in rest.items():

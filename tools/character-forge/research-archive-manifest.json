@@ -1025,6 +1025,22 @@
           "sizeBytes": 10348301
         }
       ]
+    },
+    {
+      "head": "b7745a11ca1f50d38ad643f1c9d3aafe7aadd0f6",
+      "run": 46204500571,
+      "artifacts": [
+        {
+          "id": 15286478705,
+          "name": "independent-character-contract-receipt",
+          "sha256": "1519abb9af668110f38578474ebee646a063595bd61dedc62cbb6bb35dca2d45"
+        },
+        {
+          "id": 15287311412,
+          "name": "independent-author-source-reference",
+          "sha256": "ceb14ac545f84cae9643cccd124be2db0814576832f2cbecb43086633a2bd9ff"
+        }
+      ]
     }
   ],
   "source": {
