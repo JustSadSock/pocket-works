@@ -25,21 +25,21 @@ document.querySelector('#start').onclick=async()=>{
   const general=createSoundFamilyPlayer({context:c,destination:local,families,maxVoices:3,random:()=>.5}),critical=createSoundFamilyPlayer({context:c,destination:local,families,maxVoices:1,random:()=>.5});
   for(const p of [general,critical])for(const id of Object.keys(families))check(await p.preload(id),'preload '+id);
   d=new Delivery({ledger,general,critical,clock:()=>c.currentTime,maxQueue:24});
-  let seq=140;const starts=[],samples=[];d.onStart=r=>starts.push({sequence:r.sequence,priority:r.priority,family:r.family,start:r.start,end:r.end});
+  let seq=140;const starts=[],samples=[];d.onStart=r=>starts.push({sequence:r.sequence,priority:r.priority,family:r.family,start:r.start,end:r.end,ordinaryVoices:general.stats.voices});
   const request=(family,priority,ttl=3)=>({...id(++seq),family,priority,ttl,gain:.75});
   const wait=async(test,limit=5000,pump=true)=>{const end=performance.now()+limit;while(!test()){if(pump)d.pump();samples.push({audio:c.currentTime,local:rms(la),bed:rms(ba),voices:d.voices,queue:d.queued});check(d.voices<=4&&d.activeReceipts<=4&&d.queued<=24,'budget');check(performance.now()<end,'deadline');await sleep(15)}};
   const raw=await c.decodeAudioData(await (await fetch('./assets/test-rain.wav')).arrayBuffer()),loop=makeSeamlessLoop(c,raw,{crossfadeSeconds:.35});
   const gains=[],origin=c.currentTime;
   for(let i=0;i<2;i++){const g=c.createGain();g.gain.value=i?0:1;g.connect(bed);gains.push(g);const e=createDynamicEmitter({context:c,destination:g,buffer:loop,volume:.4,spatial:{source:{x:0,y:0},listener:{x:0,y:0},referenceDistance:5,maxDistance:30,zone:i?'interior':'open',occlusion:i?.65:0}});check(await e.start({offsetSeconds:c.currentTime-origin,fadeInSeconds:.02}),'bed start');emitters.push(e)}
   const zones=createZoneTransition(c,gains);await sleep(200);
-  const reversal=[];for(const distance of [.5,-.5,.5,-.5]){const x=zones.boundary(distance);check(x.changed,'zone transition');const error=Math.max(...x.before.map((v,i)=>Math.abs(v-x.after[i])));check(error<1e-8,'reversal jump');reversal.push({audio:c.currentTime,distance,before:x.before,after:x.after,error,bedRms:rms(ba)});await sleep(90)}
+  const reversal=[];for(const distance of [.5,-.5,.5,-.5]){const x=zones.boundary(distance);check(x.changed,'zone transition');const error=Math.max(...x.before.map((v,i)=>Math.abs(v-x.after[i])));check(error<1e-8,'reversal jump');reversal.push({audio:c.currentTime,scheduledAt:x.at,distance,before:x.before,after:x.after,error,bedRms:rms(ba)});await sleep(90)}
   await sleep(500);check(zones.values()[0]>.999&&zones.values()[1]<.001&&emitters.every(e=>e.active),'zone settle');
   // Occupy ordinary slots first; three important requests arrive before the next pump.
   for(let i=0;i<3;i++)d.submit(request('refusal',40));d.pump();await wait(()=>general.stats.voices===3);
   const burst=[request('field-order',85),request('operation-result',95),request('field-order',90)];
   for(const e of burst)check(d.submit(e)==='queued','critical admission');
   const burstSeq=new Set(burst.map(e=>e.sequence));await wait(()=>starts.filter(r=>burstSeq.has(r.sequence)).length===3,6000);
-  const ordered=starts.filter(r=>burstSeq.has(r.sequence));check(ordered.map(r=>r.priority).join(',')==='95,90,85','priority order');
+  const ordered=starts.filter(r=>burstSeq.has(r.sequence));check(ordered.map(r=>r.priority).join(',')==='95,90,85','priority order');check(ordered[0].ordinaryVoices>0,'Critical start not under ordinary load');
   check(ordered.slice(1).every((r,i)=>r.start>=ordered[i].end-.015),'critical tail cut');check(d.count.importantMissed===0,'important missed');
   await wait(()=>d.voices===0);
   // Queue a real event, suspend without pumping, then resume from explicit call.
@@ -52,5 +52,5 @@ document.querySelector('#start').onclick=async()=>{
   const report={audioSeconds:c.currentTime-start,wallSeconds:(performance.now()-wall)/1000,sampleRate:c.sampleRate,burst:ordered,criticalRequested:d.count.importantRequested,criticalPlayed:d.count.importantPlayed,criticalMissed:d.count.importantMissed,reversal,suspendWallMs,frozenDelta,postResumeStart:starts.find(r=>r.sequence===delayed.sequence),ledger:ledger.stats,peakVoices:d.count.peakVoices,peakQueue:d.count.peakQueue,peakActiveReceipts:d.count.peakActiveReceipts,starts,samples,actualLocalRms:Math.max(...samples.map(s=>s.local)),actualBedRms:Math.max(...samples.map(s=>s.bed)),productionAdmission:false};
   check(report.actualLocalRms>1e-5&&report.actualBedRms>1e-6,'silent actual signal');check(report.criticalRequested===4&&report.criticalPlayed===4,'critical conservation');
   d.close();emitters.forEach(e=>e.destroy());await c.close();report.closed=c.state==='closed';window.result=report;document.querySelector('#status').textContent=JSON.stringify(report,null,2);
- }catch(e){window.error=String(e.stack||e);document.querySelector('#status').textContent=window.error;try{d?.close();emitters.forEach(e=>e.destroy());await c?.close()}catch{}}
+ }catch(e){window.error=String(e.message||e)+'\n'+String(e.stack||'');document.querySelector('#status').textContent=window.error;try{d?.close();emitters.forEach(e=>e.destroy());await c?.close()}catch{}}
 };
