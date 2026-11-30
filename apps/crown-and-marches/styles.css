@@ -193,3 +193,57 @@
  .genesis-folio-v4 .speed{padding:0;border:0;box-shadow:inset 0 0 0 1px #ad9a6955}
  .genesis-folio-v4 #hud button{min-width:44px;min-height:44px}
 }
+
+/* Living Realm — a civic ledger, not a stack of cards. Scope to the new settlement slice. */
+.genesis-folio-v4 #panel:has(.realm-ledger){--ledger-ink:#313e34;--ledger-rule:#b7ad91;--ledger-accent:#375d4c;color:var(--ledger-ink);background:#f3ecd9}
+.genesis-folio-v4 #panel .realm-ledger{font:13px/1.4 system-ui,sans-serif;color:var(--ledger-ink)}
+.realm-ledger svg{width:23px;height:23px;flex:none;color:var(--ledger-accent)}
+.realm-facts,.realm-price{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-block:1px solid var(--ledger-rule)}
+.realm-fact{display:flex;align-items:center;gap:7px;padding:7px 3px;min-width:0}
+.realm-fact span{display:flex;flex-direction:column;min-width:0;font-size:11px;color:#625b4b}
+.realm-fact b{font:600 19px/1.15 Georgia,serif;color:var(--ledger-ink);font-variant-numeric:tabular-nums}
+.realm-decision{margin:10px 0;padding:9px 0;border-block:1px solid var(--ledger-rule)}
+.realm-decision-title{display:flex;align-items:center;gap:10px}
+.realm-decision-title>svg{width:48px;height:48px;padding:5px;border:1px solid var(--ledger-rule);background:#e2e0c8}
+.realm-decision-title small,.realm-receipt small{font-size:11px;color:#625b4b;display:block}
+.realm-decision-title h3{font:600 23px/1.1 Georgia,serif;margin:2px 0;color:var(--ledger-ink)}
+.realm-decision-title span{font-size:12px}
+.realm-flow{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 4px;margin-top:5px;background:#e6e4ce;color:#385344}
+.realm-flow svg{width:19px;height:19px}
+.realm-ledger p{margin:6px 0;line-height:1.4}
+.realm-price .realm-fact b{font:600 17px Georgia,serif}
+.realm-availability{font-size:12px;padding:6px 0}
+.genesis-folio-v4 #panel .realm-decision>button,.genesis-folio-v4 #panel .realm-receipt>button{display:block;width:100%;background:#375d4c;color:#fff9e7;border:1px solid #264a3b;min-height:44px;font-weight:650}
+.genesis-folio-v4 #panel .realm-ledger button{min-height:44px;min-width:44px;transition:background .12s,color .12s,transform .12s}
+.realm-explain{border-bottom:1px solid var(--ledger-rule)}
+.realm-explain summary{cursor:pointer;display:flex;align-items:center;min-height:44px;gap:8px;font-weight:600;color:#3e5140}
+.realm-explain summary::before{content:'+';font-size:17px;line-height:1}
+.realm-explain[open]>summary::before{content:'−'}
+.realm-explain details{padding-left:9px;border-left:1px solid var(--ledger-rule)}
+.realm-explain summary:focus-visible{outline:2px solid #375d4c;outline-offset:-2px}
+.realm-receipt{padding:8px 0;border-block:2px solid #637e59;display:grid;gap:5px;animation:realm-ink .24s ease-out}
+.realm-receipt strong{font:600 20px Georgia,serif;color:#375d4c}
+.realm-receipt progress{width:100%;height:9px;accent-color:#375d4c}
+.realm-links{display:grid;grid-template-columns:1fr;gap:4px}
+.genesis-folio-v4 #panel .realm-links button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--ledger-rule);color:#314b3c}
+@keyframes realm-ink{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(hover:hover) and (pointer:fine){.genesis-folio-v4 #panel .realm-ledger button:not(:disabled):hover{box-shadow:inset 0 0 0 2px #637e5970}}
+@media(max-width:650px) and (orientation:portrait){
+ .genesis-folio-v4 #layers{top:calc(var(--realm-hud-bottom,114px) + 5px);max-height:44px}
+ .genesis-folio-v4 #zoom{top:calc(var(--realm-hud-bottom,114px) + 55px)}
+ .genesis-folio-v4 #hud button,.genesis-folio-v4 #layers button{min-width:44px;min-height:44px}
+ .genesis-folio-v4 #panel:has(.realm-ledger){padding:8px 10px}
+ .realm-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .realm-facts .realm-fact{display:block;padding:5px 3px}
+ .realm-facts .realm-fact svg{width:17px;height:17px}
+ .realm-facts .realm-fact b{font-size:16px}
+ .realm-price{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .realm-price .realm-fact{gap:3px}
+ .realm-price svg{width:16px;height:16px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .realm-ledger{font-size:12px}.realm-fact{padding:4px 2px;gap:4px}
+ .realm-fact svg{width:19px;height:19px}.realm-fact b{font-size:16px}
+ .realm-decision-title>svg{width:36px;height:36px}.realm-decision-title h3{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){.realm-receipt{animation:none}.realm-ledger button{transition:none!important}}
