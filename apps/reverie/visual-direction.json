@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "reverie",
+  "direction": {
+    "premise": "A visual refuge for unconstrained thought, without a demand to perform or produce a result.",
+    "composition": "Asymmetric editorial entry on a full screen atmospheric horizon, followed by a nearly empty session with a restrained bottom control island.",
+    "shapeLanguage": "Wide low-contrast horizontal strata and soft reflected lines; rectangular minimal controls.",
+    "surfaceAndMaterial": "Muted ink-wash-like water and air, with layered low contrast veils and an unframed horizon.",
+    "paletteLogic": "Mineral greens, slate and warm muted ivory; no neon, no saturated moving accents.",
+    "typography": "Georgia for rare contemplative statements; system sans for controls and notes.",
+    "signature": "The horizon continues while interface recedes, leaving long uninterrupted intervals of open attention.",
+    "distinction": "Unlike a puzzle tray or historic map, no board, score, permanent navigation or object to manipulate during a session."
+  },
+  "architecture": {
+    "spatialLayout": "full-bleed-world",
+    "controlLocation": "contextual",
+    "navigation": "other",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "other",
+    "primaryVerb": "Begin a timed contemplative session and optionally capture a thought without requiring any task.",
+    "physicalFeedback": "Text recedes slowly and the horizon stays visible; pause and note entry stop the audio and session clock.",
+    "spatialRationale": "The foreground entry panel gives way to an unframed environment, reducing visual demand while retaining visible exit controls.",
+    "comparisons": [
+      {
+        "slug": "sovmeshchenie",
+        "spatialDifference": "An unframed horizon with controls fading during the session replaces the light table, films and registration controls.",
+        "interactionDifference": "Starting an optional-input session replaces exact alignment and image export."
+      },
+      {
+        "slug": "shlyuz-flight",
+        "spatialDifference": "An uninterrupted atmospheric horizon replaces the stepped canal cutaway and zone-aligned controls.",
+        "interactionDifference": "Quiet observation and optional thought capture replace planning lock operations and managing water."
+      },
+      {
+        "slug": "trace-mosaic",
+        "spatialDifference": "Instead of the mosaic grid and inventory, the entire viewport is an unframed atmospheric horizon.",
+        "interactionDifference": "There are no draggable fragments or shared routes; a timed session can continue without input."
+      },
+      {
+        "slug": "palimpsest-atlas",
+        "spatialDifference": "There is no geographic map or persistent atlas controls; the horizon fills the available viewport.",
+        "interactionDifference": "Instead of inspecting historical places, the user chooses an environment and may let thoughts arise unaided."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Canvas 2D layered gradients, distant silhouettes and slowly moving reflection strokes; DOM typography and controls.",
+    "focalAsset": "Original vector icon and a procedural low contrast horizon authored in world.js."
+  },
+  "motion": {
+    "character": "Unhurried low contrast movement and restrained opacity changes, no flicker or rapid zoom.",
+    "action": "Start a timed session and allow the entry text to disappear.",
+    "anticipation": "The entry control visibly depresses before the session replaces setup.",
+    "response": "The session starts with a clear time and quiet atmospheric audio after a user gesture.",
+    "followThrough": "The guidance fades away and the control island dims during the open interval.",
+    "interruption": "Pause, note entry, hidden tab and end stop the relevant session clock or audio.",
+    "reducedMotion": "A still landscape replaces animation when selected or when the system preference requests it."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#start"
+    },
+    "expectedChange": "A timed session replaces the entry options and displays the initial guidance and controls.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

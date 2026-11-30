@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "product": "reverie",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "sovmeshchenie",
+      "evidence": "visual-direction.json inspected; actual cover not available",
+      "lesson": "Its optical laboratory has precise high-contrast instruments; Reverie instead avoids continuous alignment tasks."
+    },
+    {
+      "slug": "shlyuz-flight",
+      "evidence": "visual-direction.json inspected; actual cover not available",
+      "lesson": "Its segmented engineering scene serves resource management; Reverie needs an open view without zone controls."
+    },
+    {
+      "slug": "trace-mosaic",
+      "evidence": "visual-direction.json inspected; captured frames unavailable",
+      "lesson": "The mosaic uses a persistent workbench; Reverie should remove the need for repeated manipulation."
+    },
+    {
+      "slug": "palimpsest-atlas",
+      "evidence": "Referenced in trace-mosaic visual profile; actual visual memory catalog and captures unavailable",
+      "lesson": "Avoid the information-rich map interaction; leave the open scene as a perceptual refuge."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://www.guggenheim.org/artwork/4089",
+      "observation": "Skyspace uses light and an aperture to make ordinary perception the focus.",
+      "principle": "Let the environment itself be a quiet subject instead of showing content cards.",
+      "application": "A single low contrast horizon occupies the session view.",
+      "avoid": "Do not copy the original installation geometry or artwork.",
+      "inspectedAt": "2026-11-30"
+    },
+    {
+      "url": "https://www.nationalgallery.org.uk/paintings/claude-monet-water-lilies",
+      "observation": "The gallery describes a field of water that removes ordinary spatial anchors.",
+      "principle": "A gently layered field can suggest immersion without an object to track.",
+      "application": "Use muted reflections and a low-contrast continuous canvas.",
+      "avoid": "Do not reproduce Monet paintings or imitate particular brush marks.",
+      "inspectedAt": "2026-11-30"
+    },
+    {
+      "url": "https://www.musee-orangerie.fr/en/node/24",
+      "observation": "The museum describes the Water Lilies cycle as an immersive environment concerned with time.",
+      "principle": "Allow a continuous environment to unfold at an unhurried pace.",
+      "application": "Use long session intervals rather than a changing content feed.",
+      "avoid": "Do not copy the oval galleries or reproduce the artworks.",
+      "inspectedAt": "2026-11-30"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "horizon",
+      "medium": "Procedural canvas layers with restrained reflected light and ambient synthesized air.",
+      "composition": "Full viewport horizon with an off-center entry panel that disappears during use.",
+      "interaction": "Start an open session; optionally capture a thought, otherwise remain inactive.",
+      "motion": "Slow lateral water reflections and gradual changes in text visibility.",
+      "rationale": "Chosen because perceptual interest can remain present without demanding active tracking."
+    },
+    {
+      "id": "ink",
+      "medium": "Static authored ink illustrations accompanied by optional quiet audio cues.",
+      "composition": "A paper folio with isolated abstract illustrations and generous blank margins.",
+      "interaction": "Turn a page whenever a spontaneous association emerges and choose a new image.",
+      "motion": "Discrete page transitions with a tactile fold rather than continuous movement.",
+      "rationale": "Could be beautiful but page turning invites recurrent deliberate choices."
+    },
+    {
+      "id": "acoustic",
+      "medium": "Audio-only continuous composition with a nearly blank control surface.",
+      "composition": "A central physical-style listening instrument with one playback control.",
+      "interaction": "Close eyes and listen, optionally mark moments without written entry.",
+      "motion": "No visible motion apart from a clear start and stop state.",
+      "rationale": "Useful for closed eyes but does not provide a visual anchor for users who prefer it."
+    }
+  ],
+  "selection": {
+    "concept": "horizon",
+    "reason": "Combines a subtle external anchor and an optional sound bed without a repeated task.",
+    "rejected": [
+      {
+        "concept": "ink",
+        "reason": "Recurrent page manipulation may interrupt the open thought interval."
+      },
+      {
+        "concept": "acoustic",
+        "reason": "Audio-only removes the optional visual anchor requested by the product brief."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg-canvas",
+      "availability": "available",
+      "reason": "Browser-native source and vector geometry authored directly."
+    },
+    {
+      "id": "playwright",
+      "availability": "unverified",
+      "reason": "Direct repository checkout is unavailable in the current environment.",
+      "fallback": "Use the app-owned hosted Universal QA plan and inspect its captured frames before approval."
+    }
+  ],
+  "assets": [
+    {
+      "id": "identity",
+      "tool": "svg-canvas",
+      "source": "icons/source.svg",
+      "output": "icons/icon.svg",
+      "role": "A circular horizon with quiet water lines represents the app at launcher scale.",
+      "acceptance": "The horizon and reflection are legible as a small install icon.",
+      "integration": "The manifest and entry HTML load the local vector icon without remote dependencies.",
+      "provenance": "Original hand-authored vector geometry for this product.",
+      "maxBytes": 8192
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 22
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Verify short phone scrolling and session controls remain reachable.",
+      "Check audio comfort on speakers and headphones; no clinical claims."
+    ],
+    "comparisons": [
+      "Compare the phone horizon with the discrete optical film workspace of Sovmeshchenie.",
+      "Compare the unframed session to the canal diagram and local controls of Shlyuz Flight."
+    ],
+    "review": "Initial hosted browser artifact 15338986785: inspected Chromium and WebKit entry, session, finish and journal frames at mobile and desktop. Main issues addressed: guidance contrast, empty journal entries and persistent controls. Final revision still needs renewed CI and screenshot review."
+  }
+}

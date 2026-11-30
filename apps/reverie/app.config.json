@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "reverie",
+  "name": "Reverie",
+  "shortName": "Reverie",
+  "description": "Пространство свободных ассоциаций: медленные пейзажи, непрерывная акустика и необязательный дневник мыслей.",
+  "version": "0.1.0",
+  "releaseDate": "2026-11-30",
+  "releaseDateTime": "2026-11-30T01:00:00Z",
+  "changelog": [
+    "Первый эксперимент: три среды, свободное погружение, необязательные мысли-искры и локальный дневник."
+  ],
+  "status": "experimental",
+  "preset": "canvas",
+  "accent": "#cbb99a",
+  "backgroundColor": "#252e2b",
+  "themeColor": "#252e2b",
+  "orientation": "any",
+  "cacheName": "reverie-v0.1.0",
+  "storageNamespace": "pocket-works:reverie",
+  "tags": [
+    "utility",
+    "offline"
+  ],
+  "order": 190
+}
