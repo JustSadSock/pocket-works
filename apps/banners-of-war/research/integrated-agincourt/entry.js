@@ -12,6 +12,7 @@ const cameraButton=document.createElement('button');cameraButton.id='integrated-
 const status=document.createElement('output');status.id='integrated-status';status.setAttribute('aria-live','polite');status.style.cssText='display:block;max-width:180px;font-size:11px;color:#efe7d4;background:#273b30;padding:3px 5px';button.after(status);status.hidden=true;
 const params=new URLSearchParams(location.search);
  const hud=params.get('interfaceArt')==='command-hud';
+ let authoredSurface=hud&&params.get('surface')==='authored';
  const living=!hud&&params.get('fieldArt')==='living-tactical-atlas';
  if(living)document.documentElement.dataset.livingTacticalAtlas='true';
  let composition=!hud&&(living||params.get('fieldArt')==='ashford-atlas');
@@ -52,7 +53,7 @@ globalThis.__bowIntegratedPreview={
   try{
    // Visibility comes from the native UI. Unsupported troops use native renderRegiment.
    // No independently advancing state, no substitution of crossbows with longbows.
-   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?'command-hud':composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
+   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?(authoredSurface&&s.seed==='Ashford muster'&&s.terrain.kind==='plain'?'authored-surface':'command-hud'):composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
    const stats=paintArt(drawState,{w,h,d:dpr},cam);
    if(stats.terrain.uncovered>0){last.reason='preparing terrain';status.textContent='Подготовка поверхности';if(tactical)return new Set(expected.map(u=>u.id));return null}
    if(before!==fingerprint(s))throw Error('Renderer mutated authoritative state');
@@ -70,6 +71,8 @@ globalThis.integratedQA={receipt:()=>globalThis.__bowIntegratedPreview.receipt()
 if(params.get('compositionReview')==='1'){
  // Exact paused frame; separate from derived pixel coordinates.
  globalThis.integratedQA.compositionFrame=()=>comparisonFrame?JSON.parse(JSON.stringify(comparisonFrame)):null;
+ // Review-only switch changes presentation, never authority, selection or camera.
+ if(hud&&params.get('surface')==='authored')globalThis.integratedQA.setSurface=value=>{if(!['control','authored-surface'].includes(value))throw Error('Unknown review surface');authoredSurface=value==='authored-surface';wake=true};
  // Small read-only sample avoids serializing the full receipt on every RAF.
  globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
 }
