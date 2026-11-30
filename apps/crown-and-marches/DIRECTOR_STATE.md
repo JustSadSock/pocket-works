@@ -254,3 +254,53 @@ The single readiness-gated Civic Ledger action now follows the full compact diag
 ## Civic Ledger Sticky Action Correction — Journal #026 follow-up (2026-11-30)
 Starting HEAD3663ec4b866e37563b43d91c331d749013e1701d, PR Draft, 563 commits. Journals #024–026 reviewed. Original artifact15425779938 downloaded, SHA256 31571df87fe3354e1534039128f7aad2aa02dc176225f5189af03e6660e069da. Actual developed report: paid-native, developed-region, touch, living-realm-touch-decision, survey passed; living-realm-interface failed on primary action remains reachable while reading details. Prior portrait task 550px/1 transition; current aborted before desktop. Verified initial original portrait frame, missing action in expanded details and landscape label defect. Validate46515206347 passed per director. New architecture: existing single real action is a separate flex footer outside the actual scrollport; header and footer never cover the scroll area. Same panel exterior geometry, safe-area/dock offsets retained. The current ledger only receives a real independently scrollable contents region (including original tabs and trailing actions); old comparison is unchanged. Short visible split label retains exact actual price, accessible full action name. Compact diagnosis precedes the early cost disclosure; all original facts, chain, tradeoff and alternatives remain in the reading area. Panel scroll restoration and explicit reset use the actual scrollport; paid receipt starts at top. No economic engine, save schema, receipts/history logic or QA task count changes.
 QA captures the actual nested scroll distance, including scroll resets across re-render, without relaxing portrait550/desktop602 or one transition limit. Strengthens initial and expanded action checks with 44px, three hit points, text range bounds, opaque footer, disjoint header/body/footer and dock, adds existing touch landscape and portrait disclosure/reading verification. Existing payment, complete, history, raw equality, second economic action, map frame and all mandatory45 checks retained. Syntax checks passed; no final browser result claimed. No broad composition rollout. Connected Economy remains gated until actual browser qualification and original evidence. Geography Review release blocker. Draft, no merge/deployment/activation.
+
+
+## Civic Ledger II — Sticky Action Geometry Verified; Browser Journey Still Open — Journal #027 (2026-12-01)
+
+Starting HEAD `7cf2e8ccf94355ba149ad2c4ab1a175807537ae7`, PR #1354 Draft/open/mergeable, 564 commits, 173 changed files. Journal #026 and current source reviewed. The app-only correction is confined to app.js/styles.css; the associated browser journey changes are in genesis-developed-journey.mjs; QA plan and 45 mandatory tasks are unchanged. The economy engine and save schema are untouched.
+
+Validate Pocket Works #46523704711 completed successfully: Creative Direction, Release Preflight, Change Scope, Platform Smoke, Health, Enhanced Presets, Production Packaging, Lighthouse, and all four Chromium/WebKit portrait/landscape browser-quality jobs passed. Art Forge, Godot Web Runtime and Mobile QA also passed.
+
+Universal Pocket Works QA #46523704845 completed with failure. The browser-002 wrapper job itself reports success because the runner records internal task failures and uploads the shard artifact. Original artifact15430295567 contains `crown-and-marches-balance-journeys-11/result.json` with `success:false`. Do not treat the green wrapper job as task acceptance. The report records: paid-native Passed; developed-region Passed; living-realm-interface Failed; touch Failed; living-realm-touch-decision Passed; survey Passed.
+
+### 1. Sticky action acceptance evidence
+
+The exact action-visibility assertions now pass in both current portrait and desktop:
+- Initial action visibility: true.
+- Visibility after opening cost and nested production details: true.
+- Three hit-test points pass; no clipping.
+- Portrait action 356×44px, one programmatic scroll, 176px total scroll (limit550).
+- Desktop action 285.19×44px, zero programmatic scroll (limit602).
+- Touch landscape 844×390 action 205.88×44px; three hit-test points pass, no clipping.
+- Current landscape map fraction .4590872410074128, exactly the retained floor; prior/refined .4558428082087739. No threshold was lowered.
+
+The original screenshots and ten WebM recordings are present in artifact15430295567. Full-resolution portrait, desktop and landscape screenshots were independently inspected. The separate `living-realm-touch-decision` browser stage confirms real payment, material debit, actual construction completion, and a second no-investment alternative in both portrait and landscape: two active mills, output5.512, coverage100%, progress1, zero queued orders. This is meaningful browser evidence, but does not replace desktop completion/repeatability evidence.
+
+### 2. Remaining Civic Ledger test failures
+
+The enclosing `living-realm-interface` stage fails after its target visibility assertions and actual desktop payment. At `genesis-developed-journey.mjs:154`, `receipt.scrollIntoViewIfNeeded()` receives an element detached during the application rerender while the construction simulation advances. This is a DOM lifecycle/test synchronization race to diagnose. Reacquire the current receipt after render/state transition and wait for its phase; do not suppress the check. The stage must still prove desktop progress, completion, history, presentation-only return, and second real alternative action.
+
+The same developed journey's `touch` stage later times out in `waitSurfaceFrame` after changing viewport from landscape844×390 to portrait390×844 and requesting a new pose (line181). The exact request/ready IDs, intent, frame, receipt, viewport and expected scale need to be recorded at timeout. Synchronize against the exact new committed frame; do not increase the 90-second timeout or weaken frame matching. The separate Civic Ledger touch-decision stage passes both orientations, but this does not excuse the independent map presentation transition failure.
+
+The browser-005 shard also fails the existing Geography Review / Historical Identity camera-presentation gate. Its log reports camera motion and independent RAF/frame-delivery thresholds failing across candidate/composition combinations. This remains a separate release blocker and must not be conflated with the Civic Ledger layout correction. The run's overall Universal QA conclusion is failure.
+
+A portrait paid-state screenshot was captured after the test explicitly scrolls the receipt into view; it shows only part of the receipt. This is not yet classified as a product defect because the test performs additional scrolling. Next run must capture the immediate post-purchase state before helper scrolling; if the payment/status/progress header is not initially readable, correct the real receipt entry position.
+
+### 3. Independent assessment
+
+- Game Design 7.5/10: real costs, production constraints and alternatives remain grounded in the existing economy; desktop end-to-end repeatability is not yet verified.
+- Art Direction 7/10: the new hierarchy is coherent in inspected portrait and desktop captures; landscape reading density and post-purchase receipt framing still need confirmation. No owner artistic acceptance or 8/10 claim.
+- Technical Direction 7.5/10: scoped flex/header/scroll/action regions work and generic Validate is green; test lifecycle and viewport frame synchronization remain unresolved.
+- Producer 8/10: correction is tightly scoped, with no new economic subsystem or engine rewrite.
+- QA 6/10: the key button geometry assertions pass, but the full Developed Journey and Universal QA do not.
+
+### 4. Next assignment
+
+1. Fix the detached receipt locator/render race while preserving desktop payment, progress, completion, history, raw-state equality on return, and the second actual alternative action.
+2. Diagnose and fix the exact-frame handshake after viewport resize with explicit request/receipt diagnostics. Do not relax matching or extend timeouts.
+3. Capture immediate post-payment portrait/desktop states before any test-driven scrolling; inspect all original PNG and video evidence.
+4. Rerun the targeted Genesis Developed Journey, inspect its internal result.json and original media, then rerun Universal QA. Track Geography Review separately.
+5. Only after the Civic Ledger journey passes, resume the existing marketTrade Riven→Riven Posad Connected Economy scenario. No new logistics subsystem.
+
+No broad interface rollout. No changes to economic mechanics, save schema, natural geography or closed renderer tracks. Geography Review remains a release blocker. PR #1354 remains Draft; no merge, deployment or production activation.
