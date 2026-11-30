@@ -40,6 +40,8 @@ export function glb(model,{detailMaps=null,researchMorph=null}={}){
  if((action==='walk'&&model.sampledWalk)||['v3','v4','v9'].includes(model.spec.motionRevision)){let root=model.joints.find(j=>j.parent<0),values=times.flatMap((_,i)=>root.local.map((x,k)=>x+rootOffset(model,action,i/steps)[k]));samplers.push({input,output:accessor(values,'VEC3'),interpolation:'LINEAR'});channels.push({sampler:samplers.length-1,target:{node:root.id,path:'translation'}})}
  if(researchMorph){const values=researchMorph.weights;if(action!=='walk'||values.length!==times.length||values.some(x=>!Number.isFinite(x)||x<0||x>1))throw Error('Invalid research morph animation');samplers.push({input,output:accessor(values,'SCALAR'),interpolation:'LINEAR'});channels.push({sampler:samplers.length-1,target:{node:meshNode,path:'weights'}})}
  doc.animations.push({name:action,samplers,channels})}
+ // glTF schema requires a nonempty animations array when present.
+ if(!doc.animations.length)delete doc.animations;
  doc.extras.uvAudit=uvAudit;
  let pad=(4-offset%4)%4;if(pad){chunks.push(Buffer.alloc(pad));offset+=pad}doc.buffers[0].byteLength=offset;
  const raw=Buffer.from(JSON.stringify(doc)),json=Buffer.concat([raw,Buffer.alloc((4-raw.length%4)%4,0x20)]),bin=Buffer.concat(chunks),header=Buffer.alloc(12),jh=Buffer.alloc(8),bh=Buffer.alloc(8);header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(12+8+json.length+8+bin.length,8);jh.writeUInt32LE(json.length,0);jh.writeUInt32LE(0x4e4f534a,4);bh.writeUInt32LE(bin.length,0);bh.writeUInt32LE(0x004e4942,4);
