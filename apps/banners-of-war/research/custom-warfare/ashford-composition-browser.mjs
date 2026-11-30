@@ -8,6 +8,8 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {withPreview,saved,receipt,clearSelection} from './browser-helpers.mjs';
+import {E} from '../../engine.js';
+import {project as tacticalProject} from '../integrated-agincourt/tactical-camera.js';
 const engine=process.env.BOW_BROWSER||'chromium',layout=process.env.BOW_LAYOUT||'desktop',mobile=layout!=='desktop',out=resolve(process.env.BOW_INTEGRATED_OUTPUT,'ashford-atlas');
 const viewport=layout==='portrait'?{width:390,height:844}:layout==='landscape'?{width:844,height:390}:{width:1440,height:900};
 const hud=process.env.BOW_LEGACY_ART!=='1',profile=hud?'command-hud':'living-tactical-atlas',fieldStyle=hud?'control':'living-tactical-atlas';
@@ -58,6 +60,54 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   assert(!mobile);const before=await settle(),snapshot=await saved(p),authority=await exactFrame();assert(authority&&!before.playing,'Capture requires paused authority');
   const original=await shot(name);const after=await settle(),px=await compareFrame(before,after,authority,snapshot);
   records.push({name,phase:after.phase,time:after.time,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,camera:after.camera,authoritySHA256:sha(JSON.stringify(authority)),saveSHA256:sha(JSON.stringify(snapshot)),maxProjectionPx:px,stats:after.stats,layout:await layoutEvidence(),original});
+ }
+ // Camera-only review of the same real paused battle. No unit/state injection.
+ async function contactViews(){
+  const original=await settle(),authority=await exactFrame(),snapshot=await saved(p);
+  const F=E.forState(authority),visible=new Set(original.units.map(u=>u.id));
+  const live=authority.units.filter(u=>visible.has(u.id)&&F.alive(u)&&!u.rout);
+  const pairs=live.filter(u=>u.side===0&&u.contact>0).flatMap(a=>live.filter(b=>b.side===1&&b.contact>0).map(b=>({a,b,d:F.dist(a,b)})));
+  pairs.sort((x,y)=>x.d-y.d||x.a.id-y.a.id||x.b.id-y.b.id);
+  assert(pairs.length,'No opposing physical contact pair in the paused frame');
+  const {a,b}=pairs[0],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  const cluster=live.filter(u=>u.contact>0&&F.dist(u,mid)<140);
+  const bounds=units=>{
+   const pts=units.flatMap(u=>F.bodies(u).flatMap(body=>[-1,1].flatMap(dx=>[-1,1].map(dy=>{
+    const x=dx*body.geometry.d/2,y=dy*body.geometry.w/2;
+    return tacticalProject(authority,{x:body.x+x*Math.cos(body.a)-y*Math.sin(body.a),y:body.y+x*Math.sin(body.a)+y*Math.cos(body.a)},{x:0,y:0},1)
+   }))));
+   assert(pts.length);return {minX:Math.min(...pts.map(p=>p.x)),maxX:Math.max(...pts.map(p=>p.x)),minY:Math.min(...pts.map(p=>p.y)),maxY:Math.max(...pts.map(p=>p.y))};
+  };
+  const center={x:viewport.width*.50,y:viewport.height*.46};
+  async function recenter(box){
+   const r=await receipt(p),cam=r.camera;
+   const dx=center.x-(cam.o.x+(box.minX+box.maxX)*cam.k/2),dy=center.y-(cam.o.y+(box.minY+box.maxY)*cam.k/2);
+   // A real pointer drag on unobstructed canvas, with pointer capture.
+   const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/180));
+   for(let i=0;i<n;i++){
+    if(Math.hypot(dx/n,dy/n)<.1)break;
+    const at=await p.evaluate(({x,y,dx,dy})=>{const map=document.getElementById('map');for(const [a,b] of [[x,y],[x+80,y],[x-80,y],[x,y+80],[x,y-80]])if(document.elementFromPoint(a,b)===map&&a+dx>1&&a+dx<innerWidth-1&&b+dy>1&&b+dy<innerHeight-1)return {x:a,y:b};return null},{...center,dx:dx/n,dy:dy/n});
+    assert(at,'No unobstructed native pan origin');await p.mouse.move(at.x,at.y);await p.mouse.down();await p.mouse.move(at.x+dx/n,at.y+dy/n,{steps:5});await p.mouse.up();await tick();
+   }
+  }
+  if(!original.camera.tactical){await tap('#integrated-camera');await settle()}
+  const views=[];
+  for(const [name,units,max,margin] of [['08-contact-tactical',cluster,3.2,38],['09-contact-close',[a,b],6.4,12]]){
+   const box=bounds(units),want=Math.min(max,viewport.width*.73/(box.maxX-box.minX+margin*2),viewport.height*.64/(box.maxY-box.minY+margin*2));
+   const before=await receipt(p),started=Date.now();assert(before.camera.tactical);
+   await recenter(box);await tick();
+   const r=await receipt(p);
+   const clear=await p.evaluate(({x,y})=>document.elementFromPoint(x,y)===document.getElementById('map'),center);assert(clear,'Zoom anchor occluded');
+   await p.mouse.move(center.x,center.y);await p.mouse.wheel(0,-1000*Math.log(want/r.camera.k));await tick();await recenter(box);
+   const settled=await settle();assert(settled.camera.tactical&&Math.abs(settled.camera.k-want)<.03,'Native camera did not reach contact scale');
+   assert.deepEqual(await exactFrame(),authority);assert.deepEqual(await saved(p),snapshot);
+   for(const id of [a.id,b.id]){const u=settled.units.find(u=>u.id===id);assert(u&&u.projected.x>0&&u.projected.x<viewport.width&&u.projected.y>0&&u.projected.y<viewport.height,'Opposing contact outside frame');assert.equal(settled.stats.regiments.find(v=>v.id===id)?.represented,Math.round(u.n));}
+   const originalPNG=await shot(name),after=await settle();await compareFrame(settled,after,authority,snapshot);
+   views.push({name,original:originalPNG,contactPair:[a.id,b.id],cluster:units.map(u=>u.id),time:after.time,round:after.round,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,authoritySHA256:sha(JSON.stringify(authority)),camera:after.camera,projectedBounds:box,stats:after.stats,preparationWallMs:Date.now()-started,layout:await layoutEvidence(),materialMip:{sourceMax:512,metres:{grass:8,sparse:8,road:8,stone:10},tilePixels:256,tileLevel:after.stats.terrain.level,effectiveTilePixelsPerScreenPixel:after.stats.terrain.level/(after.camera.k*after.camera.dpr)}});
+  }
+  if(!original.camera.tactical)await tap('#integrated-camera');await fit();
+  const restored=await settle();await compareFrame(original,restored,authority,snapshot);
+  details.contactViews=views;
  }
  async function roster(ids){await tap('#regiment-panel');await tap('[data-role-pick="none"]');for(const id of ids)await tap('#command-roster [data-unit="'+id+'"]');await tap('#command-roster-apply');await p.waitForFunction(ids=>{let s=window.integratedQA.receipt()?.selected;return s?.length===ids.length&&ids.every(id=>s.includes(id))},ids)}
  async function fit(){await tap('#fit');await settle()}
@@ -150,14 +200,14 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const end=await finishRound(start);
    if(!mobile&&!contact&&(end.markers?.infantry!=null||end.units.some(u=>u.contact>0))){
     await pauseAt(end.markers?.infantry??end.frame);const combat=await receipt(p);
-    if(combat.units.some(u=>u.contact>0)){await pair('07-combat-contact');contact=true}
+    if(combat.units.some(u=>u.contact>0)){await pair('07-combat-contact');if(hud)await contactViews();contact=true}
     await finishRound(start);
    }
    const after=await commitResult(start);
    if(mobile){details.mobileExecution=await shot(layout+'-settled');break}
    if(after.state.result)break;
   }
-  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,1);assert(details.performance.find(x=>x.profile===profile).fps>=30,'Actual overview playback below 30 FPS')}
+  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);if(hud)assert.equal(details.contactViews?.length,2);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,1);assert(details.performance.find(x=>x.profile===profile).fps>=30,'Actual overview playback below 30 FPS')}
   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;
  }catch(e){details.failure=e.stack;details.failureLayout=await layoutEvidence().catch(()=>null);await p.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});details.last=await receipt(p).catch(()=>null);throw e}finally{await c.close()}
 })}finally{await writeFile(resolve(out,'composition-receipt.json'),JSON.stringify(details,null,2))}

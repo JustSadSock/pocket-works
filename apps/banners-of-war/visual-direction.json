@@ -76,6 +76,16 @@
         "slug": "litera-matrix",
         "spatialDifference": "Litera Matrix arranges a 5×7 editable bit matrix, a 36-glyph tray and an LCD text specimen inside a compact rectangular instrument. Banners keeps a continuous camera-scaled battlefield beneath foldable contextual command controls, not an orthogonal editing grid.",
         "interactionDifference": "Litera toggles binary glyph cells and immediately updates every occurrence in the specimen, then exports BDF/SVG/JSON. Banners selects physical regiments, drafts continuous world-coordinate movement and locks a simultaneous 30-second WEGO resolution; results retain casualties, cohesion and position."
+      },
+      {
+        "slug": "sovmeshchenie",
+        "spatialDifference": "Sovmeshchenie (main app.js 85358b7, index db75da6) uses a fixed 192×80 optical light-table canvas, adjacent two-axis registration sliders, and two separately exportable film specimens. Banners uses a full-viewport geographic canvas with a pan/zoom camera and contextual overlays; registration marks are world-space formation boundaries, not raster alignment controls.",
+        "interactionDifference": "Sovmeshchenie rasterizes text, splits each source pixel into paired random 2×2 masks, and immediately previews their offset overlay; it exports transparent PNGs and does not save secret text. Banners selects physical regiments, drafts routes and locks both sides' simultaneous WEGO orders; outcomes persist as simulation state and replay."
+      },
+      {
+        "slug": "shlyuz-flight",
+        "spatialDifference": "Shlyuz Flight (main app.js 35d7c57, index 91d7ff2) builds a fixed SVG longitudinal canal section with clipped water levels, moving barge groups, gates and a grid of per-station controls beneath the diagram. Banners is a continuous zoomable world behind overlay controls, with free-oriented physical formations rather than a row of discrete zones.",
+        "interactionDifference": "Shlyuz Flight derives legal moves and fill/drain actions from a discrete water-budget puzzle, replays an action log for undo and uses a solver for hints. Banners drafts simultaneous multi-regiment routes and resolves time, contact, casualties and formation geometry; there is no per-station action grid or single optimal puzzle path."
       }
     ]
   },
