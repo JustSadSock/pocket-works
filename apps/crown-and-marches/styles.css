@@ -251,3 +251,48 @@
 .realm-risk{font-weight:600;color:#873e2f;border-left:3px solid #a66b48;padding-left:7px}.realm-decision-title>.realm-mill-art{width:52px;height:52px;padding:2px;background:#e5dfc7;color:#52634d}
 @media(max-height:500px) and (orientation:landscape){.realm-decision-title>.realm-mill-art{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){.realm-receipt.realm-arrived{animation:none}}
+
+/* Civic Ledger II: the decision is an actionable entry in an illustrated account.
+   The header retains settlement identity while the account scrolls. */
+.civic-ledger-current #hud{background:linear-gradient(90deg,#29392f,#35463a 48%,#28362e);border-bottom-color:#c2ac79}
+.civic-ledger-current .crest svg{width:78%;height:78%;filter:drop-shadow(0 1px 1px #1c281d)}
+.civic-ledger-current .realm-metric svg{color:#d4bc87}
+.civic-ledger-current .metric-ledger b{font-variant-numeric:tabular-nums;letter-spacing:.015em}
+.civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead{position:sticky;top:0;z-index:3;background:#f3ecd9;box-shadow:0 5px 6px #f3ecd9;min-height:44px}
+.civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead button{min-width:44px;min-height:44px}
+.civic-ledger-current #panel:has(.realm-ledger-v2) .city-tabs button{min-height:44px}
+.realm-ledger-v2 .realm-decision{margin:6px 0;padding-top:0;border-top:0}
+.realm-ledger-v2 .realm-primary{display:grid;gap:4px;padding:5px 0 9px;border-bottom:1px solid var(--ledger-rule)}
+.civic-ledger-current #panel .realm-primary button{background:#375d4c;color:#fff9e7;font-weight:650;width:100%;min-height:44px;border-color:#264a3b}
+.realm-ledger-v2 .realm-primary small{font-size:11px;text-align:center;color:#5b5848}
+.realm-ledger-v2 .realm-case{padding:12px 0 8px}
+.realm-ledger-v2 .realm-kicker{font-size:10px;letter-spacing:.055em;color:#6e6956}
+.realm-ledger-v2 .realm-case h3{font:500 22px/1.1 Georgia,serif;margin:4px 0;color:#314b3c}
+.realm-ledger-v2 .realm-decision-title{padding-block:5px;border-bottom:1px solid #b7ad9160}
+.realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:64px;height:64px;border:0;background:linear-gradient(135deg,#ddd9bf,#eee7d2)}
+.realm-ledger-v2 .realm-decision-title h3{font-size:21px;font-weight:500}
+.realm-ledger-v2 .realm-reason{font-size:13px;color:#384d40}
+.realm-ledger-v2 .realm-alternatives article{border-top:1px solid #b7ad9160;padding:8px 0}
+.realm-ledger-v2 .realm-alternatives article strong{display:flex;align-items:center;gap:6px;color:#344c3b}
+.realm-ledger-v2 .realm-alternatives article button{width:100%;background:#e4ddc5;color:#344c3b;border-color:#9e997b}
+.realm-ledger-v2 .realm-receipt-head{display:flex;align-items:center;gap:10px}
+.realm-ledger-v2 .realm-receipt-head .realm-mill-art{width:48px;height:48px}
+.realm-ledger-v2 .realm-progress-label{display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:12px}
+.realm-ledger-v2 .realm-observed{padding:7px 0;border-top:1px solid var(--ledger-rule);display:grid;gap:4px}
+.realm-ledger-v2 .realm-observed p{font-size:12px;color:#5d624e}
+.realm-ledger-v2 .realm-receipt[data-phase="complete"]{border-color:#416950}
+.civic-ledger-current #panel .realm-ledger-v2 button:not(:disabled):active{transform:translateY(1px);filter:brightness(.93)}
+@media(max-width:650px) and (orientation:portrait){
+ .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead{margin-bottom:3px;padding-bottom:3px}
+ .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead h2{font-size:20px}
+ .civic-ledger-current #panel:has(.realm-ledger-v2) .city-tabs{margin-bottom:0}
+ .realm-ledger-v2 .realm-primary{padding-top:0}
+ .realm-ledger-v2 .realm-case h3{font-size:20px}
+ .civic-ledger-current #notice{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100% - 28px);pointer-events:none}
+ .civic-ledger-current #panel:has(.realm-ledger-v2)~#notice{bottom:calc(35% + 64px + env(safe-area-inset-bottom))}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .realm-ledger-v2 .realm-case h3{font-size:19px}
+ .realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:44px;height:44px}
+}
+@media(prefers-reduced-motion:reduce){.realm-ledger-v2 *{animation:none!important;transition:none!important}}
