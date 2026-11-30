@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "regression",
+      "kind": "node-test",
+      "files": [
+        "core.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#view-a",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#view-a"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#view-both"
+        },
+        {
+          "action": "screenshot"
+        }
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "journey",
+      "kind": "playwright",
+      "files": [
+        "qa/journey.spec.js"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "production",
+      "kind": "browser-node",
+      "tier": "deep",
+      "entry": "qa/production-verify.mjs"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "/apps/sovmeshchenie/",
+  "name": "СОВМЕЩЕНИЕ",
+  "short_name": "Совмещение",
+  "description": "Лаборатория визуальной криптографии: раздели надпись на две шумовые плёнки и прояви её точным наложением.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#dfd9ce",
+  "theme_color": "#dfd9ce",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

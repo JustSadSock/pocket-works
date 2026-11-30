@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "sovmeshchenie",
+  "name": "СОВМЕЩЕНИЕ",
+  "shortName": "Совмещение",
+  "description": "Лаборатория визуальной криптографии: раздели надпись на две шумовые плёнки и прояви её точным наложением.",
+  "version": "1.0.0",
+  "releaseDate": "2026-11-30",
+  "releaseDateTime": "2026-11-30T01:52:00+02:00",
+  "changelog": [
+    "Две независимые на вид плёнки, визуальное восстановление надписи при наложении, смещение по двум осям.",
+    "Экспорт двух прозрачных PNG, случайные маски через Web Crypto, локальная обработка без сохранения секретного текста."
+  ],
+  "status": "experimental",
+  "preset": "interactive",
+  "accent": "#b04a35",
+  "backgroundColor": "#dfd9ce",
+  "themeColor": "#dfd9ce",
+  "orientation": "any",
+  "cacheName": "sovmeshchenie-v1.0.0",
+  "storageNamespace": "pocket-works:sovmeshchenie",
+  "tags": [
+    "utility",
+    "optics",
+    "cryptography",
+    "wildcard",
+    "offline"
+  ],
+  "order": 470
+}
