@@ -89,7 +89,7 @@ def synth(n,at):
         l.update(type='oscillator',frequency=103,endFrequency=43,harmonics=[1,.05],gain=.36*v,envelope=[[0,0],[.004,1],[.055,.52],[length,0]])
     else:l.update(type='noise',band=[1800,7800],gain=.08*v,envelope=[[0,0],[.004,1],[.035,.35],[length,0]])
     return l
-def render(p,banks,out):
+def render(p,banks,out,window=5):
     pianoBank,guitar,bank,pool=banks;notes=note_plan(p);out.mkdir();(out/'operations').mkdir()
     selected={};assignment={};endByString={}
     for n in notes:
@@ -104,7 +104,7 @@ def render(p,banks,out):
             z=min(pool[inst],key=lambda z:(abs(z['root']-m),abs(z['velocity']-n['velocity']/127),z['id']))
             require(abs(z['root']-m)<=5,'Source pitch coverage '+part+' '+str(m));selected[n['id']]=z
     ops=[];receipts=[]
-    for i,(part,group) in enumerate(partitions(notes,5)):
+    for i,(part,group) in enumerate(partitions(notes,window)):
         id,dest=operation_path(out,i);start=min(n['atFrame'] for n in group);end=max(n['endFrame'] for n in group)+frames(.205);require(end<=frames(p['duration']),'Operation beyond master')
         duration=secs(end-start);layers=[];entries={}
         if part in ('pad','sub','pluck','kick','texture'):
