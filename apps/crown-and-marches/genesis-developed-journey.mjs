@@ -98,7 +98,7 @@ async function developedLandscape(browser,url,output,exemplars,replayFile){
    // Capture actual events; automated task metrics do NOT measure understanding.
    const task=async(style,viewport,touch)=>{
     await open(viewport,touch,style);await load(file,touch);await pose(cell,35);assert.equal(await raw(),baseRaw);
-    await page.evaluate(()=>{const p=document.querySelector('#panel'),log={clicks:0,scrollEvents:0,scrollPixels:0,misses:0,last:p.scrollTop};window.__civicTask=log;document.addEventListener('click',e=>{log.clicks++;if(e.target.closest('button:disabled'))log.misses++;},true);p.addEventListener('scroll',()=>{const n=p.scrollTop;log.scrollEvents++;log.scrollPixels+=Math.abs(n-log.last);log.last=n;});});
+    await page.evaluate(()=>{const p=document.querySelector('#panel'),log={clicks:0,keyboardActions:0,scrollEvents:0,scrollPixels:0,misses:0,last:p.scrollTop};window.__civicTask=log;document.addEventListener('click',e=>{log.clicks++;if(e.target.closest('button:disabled'))log.misses++;},true);document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')log.keyboardActions++;},true);p.addEventListener('scroll',()=>{const n=p.scrollTop;log.scrollEvents++;log.scrollPixels+=Math.abs(n-log.last);log.last=n;});});
     const started=Date.now();let captureMs=0;const capture=async name=>{const t=Date.now();await shot(name);captureMs+=Date.now()-t;};const pt=await page.evaluate(i=>window.__grandJourneyReview.point(i),cell);if(touch)await page.touchscreen.tap(pt.x,pt.y);else await page.mouse.click(pt.x,pt.y);
     const ledger=page.locator('[data-realm-ledger]');await ledger.waitFor({state:'visible'});assert.equal(await raw(),baseRaw);
     const buy=ledger.locator('[data-act="build"][data-value="0"]'),cost=ledger.locator('details[data-disclosure="realm-cost"]>summary');
@@ -107,7 +107,7 @@ async function developedLandscape(browser,url,output,exemplars,replayFile){
     await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-opening');
     let scrollActions=0,interactionErrors=0;const interact=async el=>{if(!await visible(el)){scrollActions++;await el.scrollIntoViewIfNeeded();}try{if(touch)await el.tap({timeout:10000});else await el.click({timeout:10000});}catch(e){interactionErrors++;throw e;}};
     // Common task: inspect the actual cost, then buy. Same actions on both variants.
-    await interact(cost);assert.ok(await ledger.locator('details[data-disclosure="realm-cost"]').evaluate(el=>el.open));await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-cost');
+    if(touch)await interact(cost);else{if(!await visible(cost)){scrollActions++;await cost.scrollIntoViewIfNeeded();}await cost.focus();await cost.press('Enter');}assert.ok(await ledger.locator('details[data-disclosure="realm-cost"]').evaluate(el=>el.open));await interact(ledger.locator('details[data-disclosure="realm-production"]>summary'));assert.ok(await ledger.locator('details[data-disclosure="realm-production"]').evaluate(el=>el.open));await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-cost');
     await interact(buy);const paid=measure(await raw(),id);assert.equal(paid.gold,before.gold-20);for(const [g,n] of [[10,4],[2,3],[12,1]])assert.equal(paid.stock[g],before.stock[g]-n);
     assert.equal(paid.build,before.build+1);assert.equal(paid.orders.length,before.orders.length+1);
     const receipt=ledger.locator('[data-realm-receipt]');await receipt.waitFor();await receipt.scrollIntoViewIfNeeded();await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-paid');
