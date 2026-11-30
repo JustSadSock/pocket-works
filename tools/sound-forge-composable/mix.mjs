@@ -10,6 +10,7 @@ const root=path.resolve(process.argv[2]),plan=read(path.join(root,'plan.json'));
 const frames=plan.frames;
 if(!Number.isInteger(frames)||frames<3840||frames>SR*120||!Array.isArray(plan.operations)||!plan.operations.length||plan.operations.length>64)fail('Invalid timeline');
 const stems=new Map(),ids=new Set(),report=[];
+const allowSynthesis=process.argv[3]==='--allow-synthesis';
 const maxabs=a=>{let p=0;for(const v of a){if(!Number.isFinite(v))fail('Nonfinite mix');p=Math.max(p,Math.abs(v))}return p};
 function pcm(file){
   const b=readFileSync(file);
@@ -29,9 +30,9 @@ for(const op of plan.operations){
   if(m.version!==2||m.jobs.length!==1||m.jobs[0].type!=='recipe')fail('Invalid operation manifest');
   const recipe=m.jobs[0].recipe,cat=createCatalog(m.samples,base),samples=Object.create(null);
   for(const l of recipe.layers){
-    if(l.type!=='sample')fail('Only qualified recorded layers in this compositor');
+    if(l.type!=='sample'&&!(allowSynthesis&&['oscillator','noise'].includes(l.type)))fail('Only qualified recorded layers unless explicit synthesis opt-in');
     if((l.at??0)+l.duration+(l.delay?.seconds??0)>recipe.duration+1/SR)fail('Operation truncates an event tail');
-    if(!Object.hasOwn(samples,l.source))samples[l.source]=pcm(cat.resolve(l.source).file);
+    if(l.type==='sample'&&!Object.hasOwn(samples,l.source))samples[l.source]=pcm(cat.resolve(l.source).file);
   }
   const r=renderRecipe(recipe,{samples,unscaled:true});
   if(op.atFrame+r.metrics.frames>frames)fail('Timeline truncates operation');
