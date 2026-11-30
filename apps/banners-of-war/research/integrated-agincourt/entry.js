@@ -13,6 +13,7 @@ const status=document.createElement('output');status.id='integrated-status';stat
 const params=new URLSearchParams(location.search);
  const hud=params.get('interfaceArt')==='command-hud';
  let authoredSurface=hud&&params.get('surface')==='authored';
+ let relief=hud&&params.get('surface')==='relief';
  const living=!hud&&params.get('fieldArt')==='living-tactical-atlas';
  if(living)document.documentElement.dataset.livingTacticalAtlas='true';
  let composition=!hud&&(living||params.get('fieldArt')==='ashford-atlas');
@@ -53,7 +54,7 @@ globalThis.__bowIntegratedPreview={
   try{
    // Visibility comes from the native UI. Unsupported troops use native renderRegiment.
    // No independently advancing state, no substitution of crossbows with longbows.
-   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?(authoredSurface&&s.seed==='Ashford muster'&&s.terrain.kind==='plain'?'authored-surface':'command-hud'):composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
+   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationSurface:relief&&s.terrain.geography==='alder-reach-v1'?'alder-relief':null,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?(authoredSurface&&s.seed==='Ashford muster'&&s.terrain.kind==='plain'?'authored-surface':'command-hud'):composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
    const stats=paintArt(drawState,{w,h,d:dpr},cam);
    if(stats.terrain.uncovered>0){last.reason='preparing terrain';status.textContent='Подготовка поверхности';if(tactical)return new Set(expected.map(u=>u.id));return null}
    if(before!==fingerprint(s))throw Error('Renderer mutated authoritative state');
@@ -72,6 +73,7 @@ if(params.get('compositionReview')==='1'){
  // Exact paused frame; separate from derived pixel coordinates.
  globalThis.integratedQA.compositionFrame=()=>comparisonFrame?JSON.parse(JSON.stringify(comparisonFrame)):null;
  // Review-only switch changes presentation, never authority, selection or camera.
+ if(hud&&params.get('surface')==='relief')globalThis.integratedQA.setRelief=value=>{if(typeof value!=='boolean')throw Error('Invalid relief selection');relief=value;wake=true};
  if(hud&&params.get('surface')==='authored')globalThis.integratedQA.setSurface=value=>{if(!['control','authored-surface'].includes(value))throw Error('Unknown review surface');authoredSurface=value==='authored-surface';wake=true};
  // Small read-only sample avoids serializing the full receipt on every RAF.
  globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
