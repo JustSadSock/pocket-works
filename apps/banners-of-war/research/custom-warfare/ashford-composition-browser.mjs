@@ -10,7 +10,8 @@ import {spawnSync} from 'node:child_process';
 import {withPreview,saved,receipt,clearSelection} from './browser-helpers.mjs';
 const engine=process.env.BOW_BROWSER||'chromium',layout=process.env.BOW_LAYOUT||'desktop',mobile=layout!=='desktop',out=resolve(process.env.BOW_INTEGRATED_OUTPUT,'ashford-atlas');
 const viewport=layout==='portrait'?{width:390,height:844}:layout==='landscape'?{width:844,height:390}:{width:1440,height:900};
-const records=[],rounds=[],errors=[],details={engine,layout,viewport,records,rounds,errors,variant:'living-tactical-atlas',layoutEvidence:[],performance:[]};
+const hud=process.env.BOW_LEGACY_ART!=='1',profile=hud?'command-hud':'living-tactical-atlas',fieldStyle=hud?'control':'living-tactical-atlas';
+const records=[],rounds=[],errors=[],details={engine,layout,viewport,records,rounds,errors,variant:profile,layoutEvidence:[],performance:[]};
 await mkdir(out,{recursive:true});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromium,async({browser,url})=>{
@@ -28,17 +29,17 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const desc=el=>{if(!el)return null;const r=el.getBoundingClientRect(),c=getComputedStyle(el),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:el.id,rect:r.toJSON(),clientHeight:el.clientHeight,scrollHeight:el.scrollHeight,scrollTop:el.scrollTop,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,display:c.display,flex:c.flex,overflowX:c.overflowX,overflowY:c.overflowY,minHeight:c.minHeight,centerHit:!!hit&&el.contains(hit),hit:hit?.id||hit?.className||hit?.tagName}};
    const m=document.getElementById('map'),b=m.getBoundingClientRect(),step=8;let n=0,ok=0;
    for(let x=b.left+4;x<b.right;x+=step)for(let y=b.top+4;y<b.bottom;y+=step){n++;if(document.elementFromPoint(x,y)===m)ok++}
-   return {target:desc(document.querySelector(selector)),desk:desc(document.getElementById('desk')),planning:desc(document.getElementById('planning')),unitline:desc(document.querySelector('#desk .unitline')),actionline:desc(document.querySelector('#desk .actionline')),orders:desc(document.getElementById('orders')),sheet:desc(document.getElementById('sheet')),summary:desc(document.getElementById('plan-summary')),map:{rect:b.toJSON(),hitPixels:ok*step*step,hitFraction:ok/Math.max(1,n),area:m.paintedCamera?.area},horizontalOverflow:document.documentElement.scrollWidth>innerWidth};
+   return {target:desc(document.querySelector(selector)),desk:desc(document.getElementById('desk')),planning:desc(document.getElementById('planning')),unitline:desc(document.querySelector('#desk .unitline')),actionline:desc(document.querySelector('#desk .actionline')),orders:desc(document.getElementById('orders')),sheet:desc(document.getElementById('sheet')),summary:desc(document.getElementById('plan-summary')),map:{rect:b.toJSON(),backing:{width:m.width,height:m.height},deviceDpr:devicePixelRatio,effectiveDpr:m.width/Math.max(1,b.width),hitPixels:ok*step*step,hitFraction:ok/Math.max(1,n),area:m.paintedCamera?.area},horizontalOverflow:document.documentElement.scrollWidth>innerWidth};
   },selector)
  }
  const tick=()=>p.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
  const phase=v=>p.waitForFunction(v=>window.integratedQA.receipt()?.phase===v,v,{timeout:120000});
- async function settle(profile='living-tactical-atlas'){
+ async function settle(expected=profile){
   await tick();
   // Existing 90-second preparation criterion; no acceptance of low-res
   // placeholder, missing tiles, or schematic fallback as Candidate art.
-  await p.waitForFunction(profile=>{const r=window.integratedQA.receipt();return r?.art&&r.immutable&&r.composition===profile&&r.stats?.terrain?.uncovered===0&&r.stats?.terrain?.miss===0},profile,{timeout:90000});
-  const r=await receipt(p);assert(r.roundTripMax<.01);assert.equal(r.stats.fieldStyle,profile);return r;
+  await p.waitForFunction(profile=>{const r=window.integratedQA.receipt();return r?.art&&r.immutable&&r.composition===profile&&r.stats?.terrain?.uncovered===0&&r.stats?.terrain?.miss===0},expected,{timeout:90000});
+  const r=await receipt(p);assert(r.roundTripMax<.01);assert.equal(r.stats.fieldStyle,fieldStyle);return r;
  }
  function sameCamera(a,b){assert.equal(a.dpr,b.dpr);assert.equal(a.portrait,b.portrait);assert.equal(a.tactical,b.tactical);assert(Math.abs(a.k-b.k)<1e-7,'Camera scale changed');assert(Math.hypot(a.o.x-b.o.x,a.o.y-b.o.y)<.1,'Camera origin changed')}
  async function shot(name){const file=resolve(out,name+'.png');await p.screenshot({path:file});const b=await readFile(file);return {file:name+'.png',sha256:sha(b),bytes:b.length}}
@@ -67,12 +68,12 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   return savedOrders;
  }
  async function startRound(){
-  const before=await saved(p),camera=(await settle()).camera,planning=await layoutEvidence();
+  const before=await saved(p),camera=(await settle()).camera,planning=await layoutEvidence();if(hud)assert(planning.map.hitFraction>.40,'Planning HUD obscures field');
   if(await p.locator('#continue-plan').isVisible())await tap('#continue-plan');else{await tap('#confirm');await tap('#confirm')}
   await p.locator('#playback').waitFor({state:'visible',timeout:120000});await p.locator('#speed').selectOption('4');
-  await phase('play');await tick();const after=await receipt(p);sameCamera(camera,after.camera);const execution=await layoutEvidence();details.layoutEvidence.push({stage:'phase-transition',round:before.state.round,planning,execution,cameraBefore:camera,cameraAfter:after.camera});assert(!planning.horizontalOverflow&&!execution.horizontalOverflow);return {before,camera};
+  await phase('play');await tick();const after=await receipt(p);sameCamera(camera,after.camera);const execution=await layoutEvidence();details.layoutEvidence.push({stage:'phase-transition',round:before.state.round,planning,execution,cameraBefore:camera,cameraAfter:after.camera});assert(!planning.horizontalOverflow&&!execution.horizontalOverflow);if(hud){assert(execution.map.hitFraction>.40,'Execution HUD obscures field');assert.deepEqual(execution.map.area,planning.map.area,'Viewport area changed across phase')}return {before,camera};
  }
- async function pauseAt(n,profile='living-tactical-atlas'){if((await receipt(p)).playing)await tap('#pause');await p.locator('#scrub').fill(String(n));await p.waitForFunction(n=>{let r=window.integratedQA.receipt();return r?.frame===n&&!r.playing},n);return settle(profile)}
+ async function pauseAt(n,expected=profile){if((await receipt(p)).playing)await tap('#pause');await p.locator('#scrub').fill(String(n));await p.waitForFunction(n=>{let r=window.integratedQA.receipt();return r?.frame===n&&!r.playing},n);return settle(expected)}
  async function finishRound(start){
   if(!(await receipt(p)).playing&&(await receipt(p)).frame<(await receipt(p)).lastFrame)await tap('#pause');
   await p.waitForFunction(()=>{let r=window.integratedQA.receipt();return r?.lastFrame>0&&r.frame===r.lastFrame&&!r.playing},{},{timeout:120000});const end=await settle();
@@ -92,7 +93,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   });
   if((await receipt(p)).playing)await tap('#pause');
   const restored=await pauseAt(8,profile);sameCamera(start.camera,restored.camera);assert.deepEqual(await exactFrame(),frameState);
-  assert(measurement.samples.length>1&&measurement.samples.every(x=>x.art&&x.playing&&x.style===(profile==='original'?'crafted-battlefield':'living-tactical-atlas')&&x.miss===0),'Not continuous qualified Candidate playback');
+  assert(measurement.samples.length>1&&measurement.samples.every(x=>x.art&&x.playing&&x.style===fieldStyle&&x.miss===0),'Not continuous qualified Candidate playback');
   details.performance.push({profile,style:start.stats.fieldStyle,frame:8,camera:start.camera,trees:start.stats.environment.trees,represented:start.stats.regiments,elapsedMs:measurement.elapsed,fps:measurement.fps,samples:measurement.samples});
  }
  async function verifyFireEditing(){
@@ -103,7 +104,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   await tap('#intent-fire');assert.equal((await saved(p)).orders[u.id].fireAllowed,true);await tap('#undo');assert.deepEqual((await saved(p)).orders,off);await tap('#undo');assert.deepEqual((await saved(p)).orders,before);
   await p.reload();await p.waitForFunction(()=>window.integratedQA?.ready===true);await tap('#resume');await phase('plan');await settle();assert.deepEqual((await saved(p)).orders,before);details.intentPersistence={unit:u.id,undoRedo:true,reloaded:true,firePolicy:true};
  }
- async function pairedPlayback(){await measurePlayback('living-tactical-atlas');await p.locator('#speed').selectOption('4')}
+ async function pairedPlayback(){await measurePlayback(profile);await p.locator('#speed').selectOption('4')}
  async function intentAttack(){
   const state=(await saved(p)).state;
   const friends=state.units.filter(u=>u.side===0&&u.n>0&&!u.rout&&u.type!=='guard');
@@ -124,12 +125,12 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const ff=spawnSync('ffprobe',['-v','error','-show_streams','-of','json',file]);assert.equal(ff.status,0,ff.stderr?.toString());const streams=JSON.parse(ff.stdout.toString()).streams;assert(streams.some(s=>s.codec_type==='video'&&s.codec_name==='vp8'));assert(!streams.some(s=>s.codec_type==='audio'));const decode=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-']);assert.equal(decode.status,0,decode.stderr?.toString());details.video={file:'ashford-execution.webm',bytes:actual.length,sha256:v.sha,streams,capture:'actual game canvas, no audio; full UI in PNGs'};
  }
  try{
-  await p.goto(url+'?view=candidate&fieldArt=living-tactical-atlas&commandStyle=field'+(mobile?'':'&review=1&compositionReview=1'));await p.waitForFunction(()=>window.integratedQA?.ready===true);
+  await p.goto(url+'?view=candidate&commandStyle=field'+(hud?'&fieldArt=before&interfaceArt=command-hud':'&fieldArt=living-tactical-atlas')+(mobile?'':'&review=1&compositionReview=1'));await p.waitForFunction(()=>window.integratedQA?.ready===true);
   await p.locator('#seed').fill('Ashford muster');await p.locator('#front').selectOption('field');await p.locator('#landscape').selectOption('plain');await p.locator('#objective').selectOption('time');await p.locator('#duration').selectOption('360');await p.locator('#visibility').selectOption('open');
   for(const side of [0,1]){await p.locator('#army-side').selectOption(String(side));await tap('#compact')}await p.locator('#army-side').selectOption('0');details.army=await shot('army');await tap('#start');await phase('deploy');await settle();
   if(!mobile)await pair('01-deployment');
-  const initial=(await saved(p)).state;assert.equal(initial.bounds.width,1200);assert.equal(initial.bounds.height,900);details.initial=initial;
-  const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);await roster([designUnit.id]);await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);
+  if(hud){const box=await layoutEvidence();assert(Math.abs(box.map.rect.width-viewport.width)<1&&Math.abs(box.map.rect.height-viewport.height)<1,'Map does not fill viewport');assert.equal(box.map.rect.x,0);assert.equal(box.map.rect.y,0);details.fullViewport=box.map.rect}const initial=(await saved(p)).state;assert.equal(initial.bounds.width,1200);assert.equal(initial.bounds.height,900);details.initial=initial;
+  const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
   if(!mobile){
    await pair('02-strategic');
@@ -139,7 +140,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const foot=initial.units.find(u=>u.side===0&&u.type==='spear'),horse=initial.units.find(u=>u.side===0&&u.type==='lightHorse');assert(foot&&horse);
   if(!mobile){await roster([foot.id]);await tap('#focus');await settle();await pair('04-close');await clearSelection(p)}
   await route([foot.id,horse.id],{x:foot.x+100,y:foot.y+15});
-  if(!mobile){await pair('05-group-plan');await p.locator('#review-style').selectOption('ledger');await tick();const ledger=await shot('05-ledger');details.ledger=ledger;await p.locator('#review-style').selectOption('field');await fit();await intentAttack();await fit();await verifyFireEditing();await fit()}
+  if(!mobile){await pair('05-group-plan');if(!hud){await p.locator('#review-style').selectOption('ledger');await tick();const ledger=await shot('05-ledger');details.ledger=ledger;await p.locator('#review-style').selectOption('field')}await fit();await intentAttack();await fit();await verifyFireEditing();await fit()}
   else{details.mobilePlan=await shot(layout+'-group-plan');details.mobileHit=await p.evaluate(()=>{const m=document.getElementById('map'),b=m.getBoundingClientRect(),step=12;let n=0,ok=0;for(let x=b.left+6;x<b.right;x+=step)for(let y=b.top+6;y<b.bottom;y+=step){n++;if(document.elementFromPoint(x,y)===m)ok++}return {ratio:ok/n,horizontalOverflow:document.documentElement.scrollWidth>innerWidth}});assert(!details.mobileHit.horizontalOverflow&&details.mobileHit.ratio>.40)}
   let contact=false;
   for(let i=0;i<(mobile?1:12);i++){
@@ -156,7 +157,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    if(mobile){details.mobileExecution=await shot(layout+'-settled');break}
    if(after.state.result)break;
   }
-  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,1);assert(details.performance.find(x=>x.profile==='living-tactical-atlas').fps>=30,'Living Tactical Atlas actual overview playback below 30 FPS')}
+  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,1);assert(details.performance.find(x=>x.profile===profile).fps>=30,'Actual overview playback below 30 FPS')}
   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;
  }catch(e){details.failure=e.stack;details.failureLayout=await layoutEvidence().catch(()=>null);await p.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});details.last=await receipt(p).catch(()=>null);throw e}finally{await c.close()}
 })}finally{await writeFile(resolve(out,'composition-receipt.json'),JSON.stringify(details,null,2))}

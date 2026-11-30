@@ -3,6 +3,7 @@ import {E} from '../../engine.js';
 import {renderHeight} from '../battlefield-identity/terrain-tiles.js';
 import {extent,project,unproject,overlay} from './tactical-camera.js';
 import {commandMarks} from './composition-marks.js';
+import {mountCommandHUD,updateCommandHUD,standardMarks} from './command-hud.js';
 // Loaded only by the loopback research server. No production registration.
 const supported=new Set(['spear','sword','archer','knight','lightHorse','guard']);
 const button=document.createElement('button');button.id='integrated-view';button.type='button';button.hidden=true;button.textContent='Диорама: загрузка';
@@ -10,12 +11,14 @@ document.querySelector('.maptools').append(button);
 const cameraButton=document.createElement('button');cameraButton.id='integrated-camera';cameraButton.type='button';cameraButton.hidden=true;cameraButton.textContent='60°';cameraButton.setAttribute('aria-label','Тактическая камера 60 градусов');button.after(cameraButton);
 const status=document.createElement('output');status.id='integrated-status';status.setAttribute('aria-live','polite');status.style.cssText='display:block;max-width:180px;font-size:11px;color:#efe7d4;background:#273b30;padding:3px 5px';button.after(status);status.hidden=true;
 const params=new URLSearchParams(location.search);
- const living=params.get('fieldArt')==='living-tactical-atlas';
+ const hud=params.get('interfaceArt')==='command-hud';
+ const living=!hud&&params.get('fieldArt')==='living-tactical-atlas';
  if(living)document.documentElement.dataset.livingTacticalAtlas='true';
- let composition=living||params.get('fieldArt')==='ashford-atlas';
+ let composition=!hud&&(living||params.get('fieldArt')==='ashford-atlas');
  function applyComposition(){document.documentElement.dataset.battleComposition=composition?'atlas':'original';wake=true}
  document.documentElement.dataset.battleComposition=composition?'atlas':'original';
- if(composition||params.get('compositionReview')==='1'){
+ if(hud){document.documentElement.dataset.commandHud='true';const css=document.createElement('link');css.rel='stylesheet';css.href='./research/integrated-agincourt/command-hud.css';document.head.append(css);await new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(Error('Command HUD stylesheet unavailable'))});}
+ if(!hud&&(composition||params.get('compositionReview')==='1')){
  const compositionCSS=document.createElement('link');compositionCSS.rel='stylesheet';compositionCSS.href='./research/integrated-agincourt/composition.css';document.head.append(compositionCSS);
  await new Promise((ok,fail)=>{compositionCSS.onload=ok;compositionCSS.onerror=()=>fail(Error('Composition stylesheet unavailable'))});
  }
@@ -32,10 +35,10 @@ function fingerprint(s){return hash(JSON.stringify([s.time,s.round,s.result,s.un
 globalThis.__bowIntegratedPreview={
  update({state,study}){enabled=(state?.historical?.id==='agincourt'||!!state?.custom)&&!study;button.hidden=!enabled;status.hidden=!enabled;cameraButton.hidden=!enabled||!active||!ready},
  tactical(s,layer,paletteAlt){return !!(enabled&&active&&ready&&!failed&&tacticalRequested&&(s?.historical?.id==='agincourt'||!!s?.custom)&&!s.commandHierarchy&&layer==='normal'&&!paletteAlt)},
- get composition(){return composition}, intentCommand:living, extent,project,unproject,
- overlay(args){overlay({...args,composition:composition&&!!args.s.custom});if(composition&&args.s.custom)commandMarks(args)},
- commandMarks,
- needsPaint(ts){if(wake){wake=false;return true}return enabled&&active&&ready&&!failed&&ts-lastPaint>180&&(last?.reason==='preparing terrain'||pendingArt()>0||((composition||params.get('compositionReview')==='1')&&last?.stats?.terrain?.miss>0))},
+ get composition(){return composition||hud}, get fullViewport(){return hud&&document.documentElement.dataset.hudBattle==='true'}, intentCommand:living||hud, hudUpdate:hud?updateCommandHUD:null, extent,project,unproject,
+ overlay(args){overlay({...args,composition:(composition||hud)&&!!args.s.custom,standard:hud});if(hud&&args.s.custom)standardMarks(args);else if(composition&&args.s.custom)commandMarks(args)},
+ commandMarks:hud?standardMarks:commandMarks,
+ needsPaint(ts){if(wake){wake=false;return true}return enabled&&active&&ready&&!failed&&ts-lastPaint>180&&(last?.reason==='preparing terrain'||pendingArt()>0||((hud||composition||params.get('compositionReview')==='1')&&last?.stats?.terrain?.miss>0))},
  present({s,visible,canvas,camera,phase,layer,selected,commandable,orders,projected,unproject,playing,frame,lastFrame,paletteAlt,study}){
   lastPaint=performance.now();if(params.get('compositionReview')==='1')comparisonFrame=playing?null:s;const F=E.forState(s),before=fingerprint(s),{k,o,dpr,portrait,tactical}=camera,w=canvas.clientWidth,h=canvas.clientHeight;
   if(terrainRef!==s.terrain){terrainRef=s.terrain;terrainHash=hash(JSON.stringify(s.terrain))}
@@ -49,13 +52,13 @@ globalThis.__bowIntegratedPreview={
   try{
    // Visibility comes from the native UI. Unsupported troops use native renderRegiment.
    // No independently advancing state, no substitution of crossbows with longbows.
-   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
+   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?'command-hud':composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
    const stats=paintArt(drawState,{w,h,d:dpr},cam);
    if(stats.terrain.uncovered>0){last.reason='preparing terrain';status.textContent='Подготовка поверхности';if(tactical)return new Set(expected.map(u=>u.id));return null}
    if(before!==fingerprint(s))throw Error('Renderer mutated authoritative state');
    const represented=new Map((stats.regiments||[]).map(r=>[r.id,r.represented]));
    for(const u of expected)if(represented.get(u.id)!==Math.round(u.n))throw Error('Representation mismatch '+u.id);
-   last.art=true;last.composition=composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):'original';last.stats={...stats};last.covered=expected.map(u=>u.id);last.immutable=true;
+   last.art=true;last.composition=hud&&s.custom?'command-hud':composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):'original';last.stats={...stats};last.covered=expected.map(u=>u.id);last.immutable=true;
    status.textContent=(tactical?'60° · ':'Диорама · ')+(fallback.length?fallback.length+' полка в схеме (нет ресурса)':'все видимые полки');
    return new Set(last.covered);
   }catch(e){failed=String(e);active=false;tacticalRequested=false;wake=true;last.reason=failed;status.textContent='Схема · '+failed;toggleLabel();return null}
@@ -84,8 +87,9 @@ if(new URLSearchParams(location.search).get('audioTrial')==='1'){
  globalThis.integratedQA.audioReceipt=()=>audio.stats();window.addEventListener('pagehide',()=>{void audio.stop()});
 }
 await import('../../app.js');
+if(hud)mountCommandHUD();
 globalThis.integratedQA.ready=true;
-if(new URLSearchParams(location.search).get('review')==='1'){
+if(!hud&&new URLSearchParams(location.search).get('review')==='1'){
  const label=document.createElement('label');label.textContent='Вид: ';const select=document.createElement('select');select.id='review-style';select.setAttribute('aria-label','Визуальный стиль');
  for(const v of ['field','ledger']){const o=document.createElement('option');o.value=v;o.textContent=v==='field'?'Field':'Ledger';select.append(o)}
  if(!living&&params.get('compositionReview')==='1'){const profile=document.createElement('button');profile.id='review-composition';profile.type='button';profile.textContent='Композиция: '+(composition?'Атлас':'Crafted');profile.setAttribute('aria-pressed',String(composition));profile.onclick=()=>{composition=!composition;applyComposition();profile.textContent='Композиция: '+(composition?'Атлас':'Crafted');profile.setAttribute('aria-pressed',String(composition));document.dispatchEvent(new Event('bow-composition-change'))};document.querySelector('header').append(profile)}
