@@ -296,3 +296,8 @@
  .realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:44px;height:44px}
 }
 @media(prefers-reduced-motion:reduce){.realm-ledger-v2 *{animation:none!important;transition:none!important}}
+
+/* Keep keyboard/touch reveal targets out from under the sticky settlement title.
+   Scope only to the current ledger, not the preserved comparison or map geometry. */
+.civic-ledger-current #panel:has(.realm-ledger-v2){scroll-padding-top:68px}
+.realm-ledger-v2 .realm-primary .realm-risk{margin:2px 0;font-size:12px;text-align:left}
