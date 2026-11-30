@@ -61,12 +61,12 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
  async function pair(name){
   assert(!mobile);const before=await settle(),snapshot=await saved(p),authority=await exactFrame();assert(authority&&!before.playing,'Capture requires paused authority');
   const original=await shot(name);const after=await settle(),px=await compareFrame(before,after,authority,snapshot);
-  const baseline=prototype?await matchedControl(name,after,authority,snapshot):null;
+  const baseline=prototype?await matchedReference(name,after,authority,snapshot):null;
   records.push({name,baseline,phase:after.phase,time:after.time,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,camera:after.camera,authoritySHA256:sha(JSON.stringify(authority)),saveSHA256:sha(JSON.stringify(snapshot)),maxProjectionPx:px,stats:after.stats,layout:await layoutEvidence(),original});
  }
- async function matchedControl(name,candidate,authority,snapshot){
-  const started=Date.now();await p.evaluate(()=>window.integratedQA.setRelief(false));surfaceProfile='control';const control=await settle();await compareFrame(candidate,control,authority,snapshot);const original=await shot(name+'-control'),wallMs=Date.now()-started;
-  assert(wallMs<=90000,'Matched Control preparation exceeded 90 seconds');await p.evaluate(()=>window.integratedQA.setRelief(true));surfaceProfile='alder-relief';const restored=await settle();await compareFrame(candidate,restored,authority,snapshot);return {original,stats:control.stats,camera:control.camera,wallMs};
+ async function matchedReference(name,candidate,authority,snapshot){
+  const started=Date.now();await p.evaluate(()=>window.integratedQA.setReliefReference(true));surfaceProfile='alder-relief-reference';const control=await settle();await compareFrame(candidate,control,authority,snapshot);const original=await shot(name+'-reference'),wallMs=Date.now()-started;
+  assert(wallMs<=90000,'Matched reference preparation exceeded 90 seconds');await p.evaluate(()=>window.integratedQA.setReliefReference(false));surfaceProfile='alder-relief';const restored=await settle();await compareFrame(candidate,restored,authority,snapshot);return {original,stats:control.stats,camera:control.camera,wallMs};
  }
  // Camera-only review of the same real paused battle. No unit/state injection.
  async function contactViews(){
@@ -99,7 +99,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   }
   if(!original.camera.tactical){await tap('#integrated-camera');await settle()}
   const views=[];
-  for(const [name,units,max,margin] of [['08-contact-tactical',cluster,3.2,38],['09-contact-close',[a,b],6.4,12]]){
+  for(const [name,units,max,margin] of [['08-contact-tactical',cluster,3.2,38],['09-contact-close',[a,b],14,7]]){
    const box=bounds(units),want=Math.min(max,viewport.width*.73/(box.maxX-box.minX+margin*2),viewport.height*.64/(box.maxY-box.minY+margin*2));
    const before=await receipt(p),started=Date.now();assert(before.camera.tactical);
    await recenter(box);await tick();
@@ -110,12 +110,13 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    assert.deepEqual(await exactFrame(),authority);assert.deepEqual(await saved(p),snapshot);
    for(const id of [a.id,b.id]){const u=settled.units.find(u=>u.id===id);assert(u&&u.projected.x>0&&u.projected.x<viewport.width&&u.projected.y>0&&u.projected.y<viewport.height,'Opposing contact outside frame');assert.equal(settled.stats.regiments.find(v=>v.id===id)?.represented,Math.round(u.n));}
    const originalPNG=await shot(name),after=await settle();await compareFrame(settled,after,authority,snapshot);
-   const baseline=prototype?await matchedControl(name,after,authority,snapshot):null;
+   const baseline=prototype?await matchedReference(name,after,authority,snapshot):null;
    views.push({name,original:originalPNG,baseline,contactPair:[a.id,b.id],cluster:units.map(u=>u.id),time:after.time,round:after.round,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,authoritySHA256:sha(JSON.stringify(authority)),camera:after.camera,projectedBounds:box,stats:after.stats,preparationWallMs:Date.now()-started,layout:await layoutEvidence(),materialMip:{sourceMax:512,metres:{grass:8,sparse:8,road:8,stone:10},tilePixels:256,tileLevel:after.stats.terrain.level,effectiveTilePixelsPerScreenPixel:after.stats.terrain.level/(after.camera.k*after.camera.dpr)}});
   }
-  if(prototype){details.landmarks=[];for(const [name,world,want] of [['10-forest-relief',{x:240,y:185},3.2],['11-river-ford',{x:598,y:460},4.0]]){
+  if(prototype){const playback=await settle(),at=Math.max(0,Math.min(playback.frame,playback.lastFrame-5));await measurePlayback(profile,at,true);await pauseAt(playback.frame);await compareFrame(playback,await settle(),authority,snapshot);await p.locator('#speed').selectOption('4');}
+  if(prototype){details.landmarks=[];for(const [name,world,want] of [['10-forest-relief',{x:190,y:755},4.0],['11-river-ford',{x:598,y:460},5.0],['12-ridge',{x:260,y:245},3.5]]){
    const q=tacticalProject(authority,world,{x:0,y:0},1),box={minX:q.x,maxX:q.x,minY:q.y,maxY:q.y};await recenter(box);const r=await receipt(p);assert(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)===document.getElementById('map'),center));await p.mouse.move(center.x,center.y);await p.mouse.wheel(0,-1000*Math.log(want/r.camera.k));await tick();await recenter(box);
-   const view=await settle();assert(Math.abs(view.camera.k-want)<.03);const original=await shot(name);const baseline=await matchedControl(name,view,authority,snapshot);details.landmarks.push({name,world,original,baseline,camera:view.camera,stats:view.stats,authoritySHA256:sha(JSON.stringify(authority))});
+   const view=await settle();assert(Math.abs(view.camera.k-want)<.03);const original=await shot(name);const baseline=await matchedReference(name,view,authority,snapshot);details.landmarks.push({name,world,original,baseline,camera:view.camera,stats:view.stats,authoritySHA256:sha(JSON.stringify(authority))});
   }}
   if(!original.camera.tactical)await tap('#integrated-camera');await fit();
   const restored=await settle();await compareFrame(original,restored,authority,snapshot);
@@ -145,8 +146,8 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
  // A short native playback sample of the same already-resolved round,
  // same camera and frame range, only at the existing overview scale where
  // the earlier tree threshold applies. No new simulations or synthetic paint.
- async function measurePlayback(profile){
-  const start=await pauseAt(8,profile),frameState=await exactFrame();
+ async function measurePlayback(profile,at=8,contact=false){
+  const start=await pauseAt(at,profile),frameState=await exactFrame();
   await p.locator('#speed').selectOption('1');await tap('#pause');
   const measurement=await p.evaluate(async()=>{
    const samples=[],first=performance.now();let prev=-1,lastAt=first;
@@ -154,9 +155,35 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const elapsed=samples.at(-1).at-samples[0].at;return {elapsed,samples,fps:(samples.length-1)*1000/elapsed};
   });
   if((await receipt(p)).playing)await tap('#pause');
-  const restored=await pauseAt(8,profile);sameCamera(start.camera,restored.camera);assert.deepEqual(await exactFrame(),frameState);
+  const restored=await pauseAt(at,profile);sameCamera(start.camera,restored.camera);assert.deepEqual(await exactFrame(),frameState);
   assert(measurement.samples.length>1&&measurement.samples.every(x=>x.art&&x.playing&&x.style===surfaceProfile&&x.miss===0),'Not continuous qualified Candidate playback');
-  details.performance.push({profile,style:start.stats.fieldStyle,frame:8,camera:start.camera,trees:start.stats.environment.trees,represented:start.stats.regiments,elapsedMs:measurement.elapsed,fps:measurement.fps,samples:measurement.samples});
+  const list=contact?(details.contactPerformance??=[]):details.performance;
+  list.push({profile,style:start.stats.fieldStyle,frame:at,camera:start.camera,trees:start.stats.environment.trees,represented:start.stats.regiments,elapsedMs:measurement.elapsed,fps:measurement.fps,samples:measurement.samples});
+ }
+ async function cameraMotion(kind){
+  await clearSelection(p);await fit();const start=await settle(),authority=await exactFrame(),snapshot=await saved(p);const at=await p.evaluate(()=>{const m=document.getElementById('map'),b=m.getBoundingClientRect();for(const [x,y] of [[.5,.46],[.6,.44],[.4,.46],[.55,.57]]){const px=b.left+b.width*x,py=b.top+b.height*y;if(document.elementFromPoint(px,py)===m)return {x:px,y:py}}return null});assert(at,'No unobstructed native camera anchor');
+  await p.evaluate(()=>{const trace={samples:[],prev:-1,active:true};window.__reliefMotion=trace;function next(now){if(!trace.active)return;const r=window.integratedQA.compositionSample();if(r&&r.sequence!==trace.prev){trace.samples.push({at:now,...r});trace.prev=r.sequence}requestAnimationFrame(next)}requestAnimationFrame(next)});
+  let inputs=0;const started=Date.now();
+  try{if(kind==='pan'){await p.mouse.move(at.x,at.y);await p.mouse.down();try{while(Date.now()-started<4000){const t=(Date.now()-started)/1000;await p.mouse.move(at.x+Math.sin(t*2.8)*28,at.y+Math.sin(t*1.9)*20);inputs++}}finally{await p.mouse.up()}}else{if(mobile){while(Date.now()-started<4000){await tap(inputs%2===0?'#plus':'#minus');inputs++}}else{await p.mouse.move(at.x,at.y);while(Date.now()-started<4000){await p.mouse.wheel(0,inputs%2===0?-55:55);inputs++}}}
+  }finally{await p.evaluate(()=>{window.__reliefMotion.active=false})}
+  const samples=await p.evaluate(()=>window.__reliefMotion.samples),elapsed=samples.length>1?samples.at(-1).at-samples[0].at:0,redraws=samples.filter(x=>x.reused===false),intervals=samples.slice(1).map((x,i)=>x.at-samples[i].at),fps=elapsed>0?(samples.length-1)*1000/elapsed:0;
+  details.cameraMotion??=[];details.cameraMotion.push({kind,inputs,elapsedMs:elapsed,fps,redrawCount:redraws.length,cachedCount:samples.filter(x=>x.reused===true).length,intervals,samples,scope:'native input, actual RAF-to-RAF painted cadence; GPU submit is CPU time only'});
+  assert(inputs>4&&redraws.length>4,'Insufficient active camera redraw evidence');assert(samples.every(x=>x.art&&x.style==='alder-relief'&&x.miss===0),'Camera fell back from Relief');
+  // Native input cadence depends on Playwright/device input delivery. Also
+  // exercise the same real DOM zoom handlers on each animation frame, no
+  // direct camera/state mutation. This sustained-load measure has its own 30 FPS gate.
+  if(kind==='zoom'){
+   await fit();const continuous=await p.evaluate(async()=>{const samples=[],started=performance.now();let last=-1,i=0;await new Promise(ok=>{function frame(now){const r=window.integratedQA.compositionSample();if(r&&r.sequence!==last){samples.push({at:now,...r});last=r.sequence}if(now-started>=4000){ok();return}document.getElementById(i++%2?'minus':'plus').click();requestAnimationFrame(frame)}requestAnimationFrame(frame)});return {samples,inputs:i,fps:(samples.length-1)*1000/(samples.at(-1).at-samples[0].at),scope:'sustained native DOM zoom handlers, programmatic click each RAF; no state injection'}});details.sustainedZoom=continuous;assert(continuous.samples.length>4&&continuous.samples.every(x=>x.art&&x.style==='alder-relief'&&x.miss===0),'Invalid sustained zoom sample');assert(continuous.samples.filter(x=>x.reused===false).length>=continuous.samples.length-3,'Sustained zoom was cached');
+  }
+  await fit();const restored=await settle();await compareFrame(start,restored,authority,snapshot);
+ }
+ async function resourceLifecycle(){
+  await fit();const original=await settle(),authority=await exactFrame(),snapshot=await saved(p),before=await p.evaluate(()=>window.integratedQA.reliefResources());assert.equal(before.created,before.released+1);
+  const supported=await p.evaluate(()=>window.integratedQA.loseRelief());assert(supported,'Chromium WEBGL_lose_context unavailable');await p.locator('#relief-retry').waitFor({state:'visible',timeout:15000});surfaceProfile='control';const fallback=await settle();await compareFrame(original,fallback,authority,snapshot);const lost=await p.evaluate(()=>window.integratedQA.reliefResources());assert(!lost.active&&lost.created===lost.released);
+  // Emulate a device without WebGL2 at the real canvas boundary only.
+  await p.evaluate(()=>{const proto=HTMLCanvasElement.prototype,original=proto.getContext;window.__reliefRestoreContext=()=>{proto.getContext=original};proto.getContext=function(type,...args){return type==='webgl2'?null:original.call(this,type,...args)}});
+  try{await tap('#relief-retry');await p.waitForFunction(()=>document.querySelector('#integrated-status')?.textContent.includes('requires WebGL2'));await settle()}finally{await p.evaluate(()=>window.__reliefRestoreContext())}
+  await tap('#relief-retry');surfaceProfile='alder-relief';const recovered=await settle();await compareFrame(original,recovered,authority,snapshot);const after=await p.evaluate(()=>window.integratedQA.reliefResources());assert(after.active&&after.created===after.released+1&&after.created===before.created+1);details.resourceLifecycle={before,lost,after,unavailableEmulated:true,actualContextLoss:true,cameraAndAuthorityUnchanged:true};
  }
  async function verifyFireEditing(){
   const initial=await saved(p),u=initial.state.units.find(v=>v.side===0&&v.type==='archer'&&v.n>0&&!v.rout);assert(u);
@@ -166,7 +193,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   await tap('#intent-fire');assert.equal((await saved(p)).orders[u.id].fireAllowed,true);await tap('#undo');assert.deepEqual((await saved(p)).orders,off);await tap('#undo');assert.deepEqual((await saved(p)).orders,before);
   await p.reload();await p.waitForFunction(()=>window.integratedQA?.ready===true);await tap('#resume');await phase('plan');await settle();const reloaded=await saved(p);assert.deepEqual(reloaded.orders,before);if(prototype)assert.deepEqual(reloaded.state.terrain,initial.state.terrain,'Alder geography changed during restoration');details.intentPersistence={unit:u.id,undoRedo:true,reloaded:true,firePolicy:true};
  }
- async function pairedPlayback(){await measurePlayback(profile);if(prototype){const before=await settle(),authority=await exactFrame(),snapshot=await saved(p);await p.evaluate(()=>window.integratedQA.setRelief(false));surfaceProfile='control';const control=await settle();await compareFrame(before,control,authority,snapshot);await measurePlayback(profile);await p.evaluate(()=>window.integratedQA.setRelief(true));surfaceProfile='alder-relief';const restored=await settle();await compareFrame(before,restored,authority,snapshot)}await p.locator('#speed').selectOption('4')}
+ async function pairedPlayback(){await measurePlayback(profile);if(prototype){const before=await settle(),authority=await exactFrame(),snapshot=await saved(p);await p.evaluate(()=>window.integratedQA.setReliefReference(true));surfaceProfile='alder-relief-reference';const control=await settle();await compareFrame(before,control,authority,snapshot);await measurePlayback(profile);await p.evaluate(()=>window.integratedQA.setReliefReference(false));surfaceProfile='alder-relief';const restored=await settle();await compareFrame(before,restored,authority,snapshot)}await p.locator('#speed').selectOption('4')}
  async function intentAttack(){
   const state=(await saved(p)).state;
   const friends=state.units.filter(u=>u.side===0&&u.n>0&&!u.rout&&u.type!=='guard');
@@ -187,20 +214,21 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const ff=spawnSync('ffprobe',['-v','error','-show_streams','-of','json',file]);assert.equal(ff.status,0,ff.stderr?.toString());const streams=JSON.parse(ff.stdout.toString()).streams;assert(streams.some(s=>s.codec_type==='video'&&s.codec_name==='vp8'));assert(!streams.some(s=>s.codec_type==='audio'));const decode=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-']);assert.equal(decode.status,0,decode.stderr?.toString());details.video={file:'ashford-execution.webm',bytes:actual.length,sha256:v.sha,streams,capture:'actual game canvas, no audio; full UI in PNGs'};
  }
  try{
-  await p.goto(url+'?view=candidate&commandStyle=field'+(hud?'&fieldArt=before&interfaceArt=command-hud'+(geography?'&battlefield=alder-reach&surface=relief':''):'&fieldArt=living-tactical-atlas')+(mobile?'':'&review=1&compositionReview=1'));await p.waitForFunction(()=>window.integratedQA?.ready===true);
+  await p.goto(url+'?view=candidate&commandStyle=field'+(hud?'&fieldArt=before&interfaceArt=command-hud'+(geography?'&battlefield=alder-reach&surface=relief':''):'&fieldArt=living-tactical-atlas')+(mobile&&!prototype?'':'&review=1&compositionReview=1'));await p.waitForFunction(()=>window.integratedQA?.ready===true);
   await p.locator('#seed').fill(geography?'Alder Reach':'Ashford muster');await p.locator('#front').selectOption('field');await p.locator('#landscape').selectOption(geography?'alder-reach':'plain');await p.locator('#objective').selectOption('time');await p.locator('#duration').selectOption('360');await p.locator('#visibility').selectOption('open');
   for(const side of [0,1]){await p.locator('#army-side').selectOption(String(side));await tap('#compact')}await p.locator('#army-side').selectOption('0');details.army=await shot('army');const coldStart=Date.now();await tap('#start');await phase('deploy');const cold=await settle();details.coldPreparation={wallMs:Date.now()-coldStart,terrain:cold.stats.terrain};if(geography)assert(details.coldPreparation.wallMs<=90000,'Complete cold surface preparation exceeded 90 seconds');
   if(!mobile)await pair('01-deployment');
   if(hud){const box=await layoutEvidence();assert(Math.abs(box.map.rect.width-viewport.width)<1&&Math.abs(box.map.rect.height-viewport.height)<1,'Map does not fill viewport');assert.equal(box.map.rect.x,0);assert.equal(box.map.rect.y,0);details.fullViewport=box.map.rect}const initial=(await saved(p)).state;assert.equal(initial.bounds.width,1200);assert.equal(initial.bounds.height,900);details.initial=initial;if(geography){assert.equal(initial.terrain.geography,'alder-reach-v1');assert(initial.terrain.lab);const F=E.forState(initial),t=initial.terrain;assert.equal(F.sample(t,F.riverX(t,t.ford),t.ford).move,.76);assert.equal(F.sample(t,F.riverX(t,t.ford),t.ford).water,false);assert.equal(initial.units.reduce((n,u)=>n+u.n,0),816);}
   const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
+  if(prototype){await cameraMotion('pan');await cameraMotion('zoom');if(!mobile)await resourceLifecycle()}
   if(!mobile){
    await pair('02-strategic');
    await tap('#integrated-camera');await settle();await tap('#plus');await settle();await pair('03-tactical');
    await tap('#integrated-camera');await settle();await fit();
   }
   const foot=initial.units.find(u=>u.side===0&&u.type==='spear'),horse=initial.units.find(u=>u.side===0&&u.type==='lightHorse');assert(foot&&horse);
-  if(!mobile){await roster([foot.id]);await tap('#focus');await settle();await pair('04-close');await clearSelection(p)}
+  if(!mobile){if(prototype){await tap('#integrated-camera');await settle()}await roster([foot.id]);await tap('#focus');const focused=await settle();if(prototype)assert(Math.abs(focused.camera.k-14)<.03,'Native close focus did not reach 14px/m');await pair('04-close');await clearSelection(p);if(prototype){await roster([horse.id]);await tap('#focus');const cavalry=await settle(),authority=await exactFrame(),snapshot=await saved(p);details.cavalry={original:await shot('13-cavalry'),baseline:await matchedReference('13-cavalry',cavalry,authority,snapshot),stats:cavalry.stats,camera:cavalry.camera};await clearSelection(p);await tap('#integrated-camera');await settle();await fit()}}
   await route([foot.id,horse.id],{x:foot.x+100,y:foot.y+15});
   if(!mobile){await pair('05-group-plan');if(!hud){await p.locator('#review-style').selectOption('ledger');await tick();const ledger=await shot('05-ledger');details.ledger=ledger;await p.locator('#review-style').selectOption('field')}await fit();await intentAttack();await fit();await verifyFireEditing();await fit()}
   else{details.mobilePlan=await shot(layout+'-group-plan');details.mobileHit=await p.evaluate(()=>{const m=document.getElementById('map'),b=m.getBoundingClientRect(),step=12;let n=0,ok=0;for(let x=b.left+6;x<b.right;x+=step)for(let y=b.top+6;y<b.bottom;y+=step){n++;if(document.elementFromPoint(x,y)===m)ok++}return {ratio:ok/n,horizontalOverflow:document.documentElement.scrollWidth>innerWidth}});assert(!details.mobileHit.horizontalOverflow&&details.mobileHit.ratio>.40)}
@@ -208,7 +236,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   for(let i=0;i<(mobile?1:12);i++){
    if(i>0){await intentAttack();if(i===2){const st=(await saved(p)).state,u=st.units.find(x=>x.side===0&&x.type==='spear'&&x.n>0&&!x.rout);if(u){await roster([u.id]);await tap('#orders [data-kind="hold"]');await tap('#intent-advanced > summary');await p.locator('#intent-posture').selectOption('brace');await tap('#orders [data-kind="hold"]');assert.equal((await saved(p)).orders[u.id].kind,'brace');details.defense=await shot('defense');await tap('#intent-advanced > summary');}}if(i===4){const st=(await saved(p)).state,u=st.units.find(x=>x.side===0&&x.type==='spear'&&x.n>0&&!x.rout);if(u){await route([u.id],{x:Math.max(30,u.x-60),y:u.y},'retreat');details.retreat=await shot('withdrawal')}}}
    const start=await startRound();
-   if(i===0&&!mobile){await pauseAt(8);await pair('06-execution');await pairedPlayback();await beginVideo();await finishRound(start);await finishVideo()}
+   if(i===0&&!mobile){await pauseAt(8);await pair('06-execution');await pairedPlayback();await beginVideo();if(prototype){await p.locator('#speed').selectOption('1');await tap('#pause');const at=await p.evaluate(()=>{const m=document.querySelector('#map');for(const [x,y] of [[innerWidth*.5,innerHeight*.46],[innerWidth*.6,innerHeight*.44]])if(document.elementFromPoint(x,y)===m)return {x,y};return null});assert(at,'Video camera anchor occluded');await p.mouse.move(at.x,at.y);await p.mouse.wheel(0,-160);await p.waitForTimeout(600);await p.mouse.down();await p.mouse.move(at.x+50,at.y+22,{steps:12});await p.mouse.up();await p.waitForTimeout(700);await fit();await p.locator('#speed').selectOption('4')}await finishRound(start);await finishVideo()}
    const end=await finishRound(start);
    if(!mobile&&!contact&&(end.markers?.infantry!=null||end.units.some(u=>u.contact>0))){
     await pauseAt(end.markers?.infantry??end.frame);const combat=await receipt(p);
@@ -219,7 +247,8 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    if(mobile){details.mobileExecution=await shot(layout+'-settled');break}
    if(after.state.result)break;
   }
-  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);if(hud)assert.equal(details.contactViews?.length,2);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,prototype?2:1);assert(details.performance.every(x=>x.fps>=30),'Actual overview playback below 30 FPS');if(prototype)assert.equal(details.landmarks?.length,2)}
+  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);if(hud)assert.equal(details.contactViews?.length,2);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,prototype?2:1);assert(details.performance.every(x=>x.fps>=30),'Actual overview playback below 30 FPS');if(prototype){assert.equal(details.landmarks?.length,3);assert(details.cavalry);assert(details.resourceLifecycle?.actualContextLoss);assert.equal(details.cameraMotion?.length,2)}}
+  if(prototype){assert(details.sustainedZoom?.fps>=30,'Sustained active Relief zoom below 30 FPS');if(!mobile){assert(details.contactPerformance?.length===1&&details.contactPerformance[0].fps>=30,'Relief close contact playback below 30 FPS');assert(details.contactPerformance[0].samples.some(x=>x.physicalContact),'Close playback sample lacks real physical contact')}}
   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;
  }catch(e){details.failure=e.stack;details.failureLayout=await layoutEvidence().catch(()=>null);await p.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});details.last=await receipt(p).catch(()=>null);throw e}finally{await c.close()}
 })}finally{await writeFile(resolve(out,'composition-receipt.json'),JSON.stringify(details,null,2))}
