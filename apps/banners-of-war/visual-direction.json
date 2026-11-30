@@ -86,6 +86,11 @@
         "slug": "shlyuz-flight",
         "spatialDifference": "Shlyuz Flight (main app.js 35d7c57, index 91d7ff2) builds a fixed SVG longitudinal canal section with clipped water levels, moving barge groups, gates and a grid of per-station controls beneath the diagram. Banners is a continuous zoomable world behind overlay controls, with free-oriented physical formations rather than a row of discrete zones.",
         "interactionDifference": "Shlyuz Flight derives legal moves and fill/drain actions from a discrete water-budget puzzle, replays an action log for undo and uses a solver for hints. Banners drafts simultaneous multi-regiment routes and resolves time, contact, casualties and formation geometry; there is no per-station action grid or single optimal puzzle path."
+      },
+      {
+        "slug": "reverie",
+        "spatialDifference": "Reverie fixes a non-interactive atmospheric horizon canvas behind an asymmetric entry panel; its immersed session removes that panel and dims a small bottom control island. Banners keeps a pan-and-zoom tactical surface with persistent spatially anchored formation marks, a separate contextual inspector and command overlays.",
+        "interactionDifference": "Reverie starts an 8/15/25-minute session, advances a clock with optional fading prompts, pauses for thought capture and stores optional journal entries. Banners manipulates actual oriented regiments and continuous routes, then resolves simultaneous thirty-second WEGO orders with authoritative changes to positions, casualties and cohesion."
       }
     ]
   },
