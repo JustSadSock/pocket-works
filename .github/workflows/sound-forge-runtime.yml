@@ -21,7 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tools/sound-forge-runtime/test-ledger.mjs
+      - run: |
+          node tools/sound-forge-runtime/test-ledger.mjs
+          node tools/sound-forge-runtime/test-delivery.mjs
       - name: Acquire accepted sources
         env:
           GH_TOKEN: ${{ github.token }}

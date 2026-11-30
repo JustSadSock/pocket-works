@@ -5,8 +5,8 @@ import {eventKey} from './ledger.mjs';
 export class Delivery{
  constructor({ledger,general,critical,clock,ordinarySlots=3,criticalSlots=1,maxQueue=24}){
   if(!Number.isInteger(maxQueue)||maxQueue<2||!Number.isInteger(ordinarySlots)||ordinarySlots<1||!Number.isInteger(criticalSlots)||criticalSlots<1)throw Error('delivery config');
-  this.ledger=ledger;this.clock=clock;this.maxQueue=maxQueue;this.lanes=[{player:general,cap:ordinarySlots,q:[]},{player:critical,cap:criticalSlots,q:[]}];this.pending=new Map();this.order=0;
-  this.count={claimed:0,duplicate:0,expired:0,staleGeneration:0,queued:0,displaced:0,overflow:0,deadline:0,cancelled:0,played:0,failed:0,importantRequested:0,importantPlayed:0,importantMissed:0,activeCancellation:0,peakQueue:0,peakVoices:0,maxImportantLatency:0};this.closed=false;
+  this.ledger=ledger;this.clock=clock;this.maxQueue=maxQueue;this.lanes=[{player:general,cap:ordinarySlots,q:[]},{player:critical,cap:criticalSlots,q:[]}];this.pending=new Map();this.active=new Map();this.order=0;
+  this.count={claimed:0,duplicate:0,expired:0,staleGeneration:0,queued:0,displaced:0,overflow:0,deadline:0,cancelled:0,played:0,failed:0,importantRequested:0,importantPlayed:0,importantMissed:0,activeCancellation:0,peakActiveReceipts:0,peakQueue:0,peakVoices:0,maxImportantLatency:0};this.closed=false;
  }
  submit(e){
   if(this.closed)throw Error('Closed delivery');
@@ -28,13 +28,17 @@ export class Delivery{
   this.count.peakQueue=Math.max(this.count.peakQueue,this.lanes.reduce((n,l)=>n+l.q.length,0));
   return 'queued';
  }
+ pruneActive(){const now=this.clock();for(const [k,r] of this.active)if(r.end<=now)this.active.delete(k)}
  cancel(e){
-  const c=this.ledger.claim(e),key=eventKey(e);
+  const c=this.ledger.claim(e),key=eventKey(e);this.pruneActive();
+  const emitted=this.active.get(key);
+  if(emitted){if(!emitted.cancelledAfterStart){emitted.cancelledAfterStart=true;this.count.activeCancellation++}return 'natural-tail'}
   for(const l of this.lanes){const i=l.q.findIndex(r=>r.key===key);if(i>=0){l.q.splice(i,1);this.count.cancelled++;return 'cancelled-queued'}}
   const r=this.pending.get(key);
-  if(r){if(!r.started){r.controller.abort();return 'cancelled-pending'}this.count.activeCancellation++;return 'natural-tail'}
+  if(r&&!r.started){r.controller.abort();return 'cancelled-pending'}
   // A cancellation after physical start does not stop the recorded gesture.
-  // No unbounded active-ID ledger; dedup already consumed the event.
+  // After the source duration, its reflection may still drain in the player;
+  // it is never interrupted here, and the durable ID remains consumed.
   return c==='claimed'?'cancelled-before-delivery':c;
  }
  retire(actor,generation){
@@ -45,7 +49,7 @@ export class Delivery{
  }
  pump(){
   if(this.closed)return;
-  const now=this.clock();
+  const now=this.clock();this.pruneActive();
   for(const l of this.lanes){
    l.q=l.q.filter(r=>{if(r.until>now&&this.ledger.live(r.actor,r.generation))return true;this.count.deadline++;if(r.important)this.count.importantMissed++;return false});
    // Reserve in-flight slots as well as actual voices. The underlying player
@@ -55,7 +59,7 @@ export class Delivery{
     const canStart=()=>!this.closed&&!r.controller.signal.aborted&&this.clock()<r.until&&this.ledger.live(r.actor,r.generation);
     // play synchronously increments pending before its first await.
     const p=l.player.play(r.family,{gain:r.gain??1,priority:r.priority,spatial:r.spatial,signal:r.controller.signal,canStart,onStart:({time,duration,url})=>{
-      r.started=true;r.start=time;r.end=time+duration;r.url=url;this.count.played++;
+      r.started=true;r.start=time;r.end=time+duration;r.url=url;this.pruneActive();this.active.set(r.key,r);this.count.peakActiveReceipts=Math.max(this.count.peakActiveReceipts,this.active.size);this.count.played++;
       if(r.important){this.count.importantPlayed++;this.count.maxImportantLatency=Math.max(this.count.maxImportantLatency,time-r.arrival)}
       this.onStart?.(r);
     }});
@@ -64,7 +68,8 @@ export class Delivery{
   }
   this.count.peakVoices=Math.max(this.count.peakVoices,this.voices);
  }
+ get activeReceipts(){this.pruneActive();return this.active.size}
  get voices(){return this.lanes.reduce((n,l)=>n+l.player.stats.voices,0)}
  get queued(){return this.lanes.reduce((n,l)=>n+l.q.length,0)}
- close(){this.closed=true;for(const l of this.lanes){l.q=[];l.player.destroy()}for(const r of this.pending.values())r.controller.abort()}
+ close(){this.closed=true;for(const l of this.lanes){l.q=[];l.player.destroy()}for(const r of this.pending.values())r.controller.abort();this.active.clear()}
 }

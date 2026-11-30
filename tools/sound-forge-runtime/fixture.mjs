@@ -14,7 +14,7 @@ document.querySelector('#start').onclick=async()=>{
   document.querySelector('#start').disabled=true;status.textContent='Loading accepted source recordings';
   c=new AudioContext();await c.resume();check(c.state==='running','Audio unlock');
   const ledger=makeLedger(),prior=JSON.parse(localStorage.getItem('forge-runtime-last')||'null');
-  if(prior){check(ledger.claim(prior)==='duplicate'||ledger.claim(prior)==='expired','Reload replay');window.reloadVerified=true;await c.close();window.result={reloadVerified:true};return}
+  if(prior){const result=ledger.claim(prior.last);check(result==='duplicate'||result==='expired','Reload replay');check(ledger.claim(prior.old)==='expired','Old save replay');check(ledger.claim(prior.retired)==='stale-generation','Retired generation replay');window.reloadVerified=true;await c.close();window.result={reloadVerified:true};return}
   const gen=ledger.spawn('walker'),identity=sequence=>({actor:'walker',generation:gen,sequence});
   const master=c.createGain();master.gain.value=.65;master.connect(c.destination);
   mixer=createSpatialMixer({context:c,destination:master,volume:1});
@@ -42,9 +42,9 @@ document.querySelector('#start').onclick=async()=>{
   const general=createSoundFamilyPlayer({context:c,destination:local,families,maxVoices:3,random}),critical=createSoundFamilyPlayer({context:c,destination:local,families,maxVoices:1,random});
   check(await general.preload('step')&&await critical.preload('knock')&&await general.preload('open'),'Source preload');
   delivery=new Delivery({ledger,general,critical,clock:()=>c.currentTime,ordinarySlots:3,criticalSlots:1,maxQueue:24});
-  let seq=0;const starts=[],samples=[],started=c.currentTime,wall=performance.now(),duration=Number(new URL(location.href).searchParams.get('seconds')||600);
+  let seq=0;const starts=[],samples=[],duration=Number(new URL(location.href).searchParams.get('seconds')||600);
   check(Number.isFinite(duration)&&duration>=12&&duration<=600,'duration');
-  let nextBurst=0,nextImportant=1,nextZone=3,peakLedger=0,peakBits=0,peakVoices=0,peakDecoded=0,minBed=Infinity,maxMix=0,previousClock=c.currentTime,maxClockGap=0,stalls=0,zoneChanges=0,tailCheck=false,cancelCheck=false,importantDuringLoad=0;
+  let nextBurst=0,nextImportant=1,nextZone=3,peakLedger=0,peakBits=0,peakVoices=0,peakDecoded=0,minBed=Infinity,maxMix=0,maxClockGap=0,stalls=0,zoneChanges=0,tailCheck=false,cancelCheck=false,importantDuringLoad=0;
   const request=(family,priority,ttl=2)=>({...identity(++seq),family,priority,ttl,gain:family==='step'?.4:.65,spatial:{...spatial,source:{x:1,y:1}}});
   delivery.onStart=r=>{starts.push({sequence:r.sequence,family:r.family,priority:r.priority,start:r.start,end:r.end,url:r.url});if(r.important&&general.stats.voices>=2)importantDuringLoad++};
   // Cancellation prior to dispatch must consume the identity.
@@ -52,22 +52,37 @@ document.querySelector('#start').onclick=async()=>{
   const queued=request('open',50);check(delivery.submit(queued)==='queued'&&delivery.cancel(queued)==='cancelled-queued','Cancel queued');cancelCheck=true;
   const oldGen=ledger.spawn('temporary');check(ledger.claim({actor:'temporary',generation:oldGen,sequence:1})==='claimed','Initial generation');check(ledger.retire('temporary',oldGen),'Retire');const newGen=ledger.spawn('temporary');check(newGen>oldGen&&ledger.claim({actor:'temporary',generation:oldGen,sequence:1})==='stale-generation','Generation replay');ledger.retire('temporary',newGen);
   const read=a=>{const v=new Float32Array(a.fftSize);a.getFloatTimeDomainData(v);return v};
-  let lastMetric=-1,tailEvent=null;
+  // Separate actual cancellation trace, with no other local event that could mask the result.
+  const tailEvent=request('open',70,3);
+  check(delivery.submit(tailEvent)==='queued','Tail admission');
+  const waitUntil=async(test,limit)=>{const end=performance.now()+limit;while(!test()){delivery.pump();await sleep(20);check(performance.now()<end,'Tail deadline')}};
+  await waitUntil(()=>starts.some(s=>s.sequence===tailEvent.sequence),3000);
+  const tailRow=starts.find(s=>s.sequence===tailEvent.sequence);
+  await waitUntil(()=>c.currentTime>=tailRow.start+.12,2000);
+  const cancelledAt=c.currentTime;
+  check(general.stats.voices===1&&critical.stats.voices===0,'Tail not isolated');
+  check(delivery.cancel(tailEvent)==='natural-tail'&&delivery.cancel(tailEvent)==='natural-tail','Active cancellation classification');
+  check(delivery.count.activeCancellation===1&&delivery.submit(tailEvent)==='duplicate','Active cancellation idempotence');
+  let tailPeakRms=0,tailSamples=0,minActive=1;
+  while(c.currentTime<tailRow.end-.10){
+    tailPeakRms=Math.max(tailPeakRms,rms(read(ea)));tailSamples++;minActive=Math.min(minActive,general.stats.voices);
+    await sleep(40);delivery.pump();
+  }
+  check(tailPeakRms>1e-5&&minActive===1&&tailSamples>10,'Isolated emitted tail missing');
+  await waitUntil(()=>general.stats.voices===0,2000);
+  check(c.currentTime>=tailRow.end-.02,'Source released too early');
+  tailCheck=true;
+  const tailEvidence={cancelledAt,sourceStart:tailRow.start,sourceEnd:tailRow.end,releasedAt:c.currentTime,tailPeakRms,tailSamples,minActive};
+  const started=c.currentTime,wall=performance.now();let previousClock=started,lastMetric=-1;
   while(c.currentTime-started<duration){
    const t=c.currentTime-started;
    if(t>=nextBurst&&t<duration-2){nextBurst+=.5;for(let i=0;i<8;i++)delivery.submit(request('step',i%3+1,.8))}
    if(t>=nextImportant&&t<duration-3){nextImportant+=6;delivery.submit(request('knock',95,2))}
    if(t>=nextZone){nextZone+=3;boundary(zone?-.5:.5);zoneChanges++}
-   // At least one long recorded event plays through cancellation after actual start.
-   if(!tailEvent&&t>2){tailEvent=request('open',70,3);delivery.submit(tailEvent)}
-   if(tailEvent&&!tailCheck&&starts.some(s=>s.sequence===tailEvent.sequence)){
-    const row=starts.find(s=>s.sequence===tailEvent.sequence);
-    if(c.currentTime>=row.start+.12){const before=general.stats.voices;check(delivery.submit(tailEvent)==='duplicate','Active replay');delivery.cancel(tailEvent);check(general.stats.voices===before&&before>0,'Cancellation cut active tail');tailCheck=true}
-   }
    delivery.pump();const ls=ledger.stats,total=delivery.voices+emitters.filter(e=>e.active).length;
    peakLedger=Math.max(peakLedger,ls.bytes);peakBits=Math.max(peakBits,ls.retainedBits);peakVoices=Math.max(peakVoices,total);
    peakDecoded=Math.max(peakDecoded,general.stats.decodedBytes+critical.stats.decodedBytes+loop.length*loop.numberOfChannels*4+b.length*b.numberOfChannels*4);
-   check(total<=6&&ls.retainedBits<=128&&delivery.queued<=24,'Bound violated');
+   check(total<=6&&ls.retainedBits<=128&&delivery.queued<=24&&delivery.activeReceipts<=4,'Bound violated');
    const dt=c.currentTime-previousClock;maxClockGap=Math.max(maxClockGap,dt);if(dt===0)stalls++;previousClock=c.currentTime;
    if(Math.floor(t*4)>lastMetric){lastMetric=Math.floor(t*4);const br=rms(read(ba)),er=rms(read(ea)),mix=read(ma);if(t>.5)minBed=Math.min(minBed,br);maxMix=Math.max(maxMix,...mix.map(Math.abs));samples.push({audio:t,wall:(performance.now()-wall)/1000,bed:br,events:er,voices:total,queued:delivery.queued,ledgerBytes:ls.bytes,decodedBytes:peakDecoded});status.textContent=t.toFixed(1)+' / '+duration+' audio seconds'}
    await sleep(35);
@@ -79,8 +94,8 @@ document.querySelector('#start').onclick=async()=>{
   check(importantDuringLoad>0,'No critical event under load');
   check(tailCheck&&cancelCheck&&zoneChanges>=3,'Lifecycle scenarios missing');
   check(minBed>1e-5&&samples.some(s=>s.events>.0001)&&maxMix<1,'PCM signal/clip');
-  const saved=identity(seq);check(ledger.claim(saved)==='duplicate','Final event receipt');localStorage.setItem('forge-runtime-last',JSON.stringify(saved));
-  window.result={requestedSeconds:duration,audioSeconds,wallSeconds,sampleRate:c.sampleRate,peakVoices,peakLedger,peakBits,peakDecoded,minBed,maxMix,maxClockGap,stalls,zoneChanges,tailCheck,cancelCheck,importantDuringLoad,counts:delivery.count,starts,samples,liveContext:true};
+  const saved=identity(seq);check(ledger.claim(saved)==='duplicate','Final event receipt');localStorage.setItem('forge-runtime-last',JSON.stringify({last:saved,old:identity(1),retired:{actor:'temporary',generation:oldGen,sequence:1}}));
+  window.result={requestedSeconds:duration,audioSeconds,wallSeconds,sampleRate:c.sampleRate,peakVoices,peakLedger,peakBits,peakDecoded,minBed,maxMix,maxClockGap,stalls,zoneChanges,tailCheck,tailEvidence,cancelCheck,importantDuringLoad,counts:delivery.count,starts,samples,liveContext:true};
   delivery.close();for(const e of emitters)e.destroy();for(const g of zones)g.disconnect();mixer.destroy();await c.close();window.result.closed=true;
   status.textContent='Qualified';document.querySelector('#report').textContent=JSON.stringify({...window.result,starts:undefined,samples:undefined},null,2);
  }catch(e){window.error=String(e.stack||e);status.textContent=window.error;try{delivery?.close();for(const em of emitters)em.destroy();mixer?.destroy();await c?.close()}catch{}}
