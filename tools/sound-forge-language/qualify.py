@@ -21,17 +21,54 @@ def prepare(archives,root):
     p=SafePiano(root/'piano');g=GuitarBank(load(t/'tools'/'sound-forge-transfer'/'source-lock.json'),t/'raw',root/'guitar-admission.json')
     require(len(g.original)==49 and not REJECT.intersection(g.original),'Guitar admission changed')
     return p,g
-def attack(x):
-    """Separate first sustained signal and energy rise; not a psychoacoustic oracle."""
-    x=np.asarray(x,dtype=float);step=48;n=min(len(x)//step,200)
-    require(n>=100,'Insufficient attack window')
-    env=np.sqrt(np.mean(x[:n*step].reshape(n,step)**2,axis=1))
+def energy_rise(x,window_ms):
+    """Centered RMS envelope on a 1ms grid, zero padding at playback start.
+    Window support is explicit; threshold times are energy proxies, not auditory judgments.
+    """
+    x=np.asarray(x,dtype=np.float64);step=48;half=window_ms*step//2
+    n=min(len(x)//step,200);require(n>=100,'Insufficient attack window')
+    a=np.pad(x[:n*step],(half,half));e=np.r_[0.,np.cumsum(a*a)]
+    k=np.arange(n)*step;env=np.sqrt(np.maximum(0,(e[k+2*half]-e[k])/(2*half)))
     peak=float(max(env));require(peak>1e-7,'Silent attack')
     def first(frac):
         hits=np.flatnonzero(np.convolve((env>=peak*frac).astype(int),np.ones(3,dtype=int),mode='valid')==3)
-        require(len(hits)>0,'Unresolved attack')
+        require(len(hits)>0,'Unresolved sustained energy rise')
         return int(hits[0]*step)
-    return dict(signalFrame=first(.025),attackFrame=first(.50),rise25Frame=first(.25),rise75Frame=first(.75),peakRms=peak,windowMs=n)
+    return dict(signalFrame=first(.025),attackFrame=first(.50),rise25Frame=first(.25),rise75Frame=first(.75),peakRms=peak,windowMs=window_ms,hopMs=1,analysisMs=n)
+def attack(x):
+    # 1ms nonoverlapping bins are shorter than the period of low piano notes;
+    # they make the 75% sustained criterion phase-dependent. Preserve the 3ms
+    # persistence and all thresholds, smooth over several periods instead.
+    c=energy_rise(x,8);s=energy_rise(x,12)
+    c['sensitivity12ms']=s;c['attackWindowDifferenceMs']=abs(c['attackFrame']-s['attackFrame'])/48
+    require(c['attackWindowDifferenceMs']<=15,'Unstable acoustic attack proxy')
+    # A separate signal onset proxy with 1ms bins uses a lower threshold only.
+    n=min(len(x)//48,200);env=np.sqrt(np.mean(x[:n*48].reshape(n,48)**2,axis=1))
+    peak=float(max(env));hits=np.flatnonzero(np.convolve((env>=peak*.025).astype(int),np.ones(3,dtype=int),mode='valid')==3)
+    require(len(hits)>0,'Unresolved signal onset')
+    c['signalFrame']=int(hits[0]*48);c['signalWindowMs']=1
+    return c
+def allocate_strings(notes,candidates):
+    """Search actual compensated sounding intervals, not a pessimistic fixed pre-roll.
+    Keep preferred strings when possible and backtrack before declaring a conflict.
+    """
+    from functools import lru_cache
+    guitar=[n for n in notes if n['part']=='guitar']
+    strings=sorted({c['string'] for n in guitar for c in candidates[n['id']]})
+    @lru_cache(None)
+    def solve(i,ends):
+        if i==len(guitar):return ()
+        n=guitar[i]
+        for j,c in enumerate(candidates[n['id']]):
+            k=strings.index(c['string'])
+            if ends[k]>c['start']:continue
+            nextEnds=list(ends);nextEnds[k]=c['end']
+            tail=solve(i+1,tuple(max(-1,v) if v>n['targetFrame']-frames(.1) else -1 for v in nextEnds))
+            if tail is not None:return (j,)+tail
+        return None
+    solution=solve(0,tuple(-1 for _ in strings))
+    require(solution is not None,'No playable complete string assignment after measured compensation')
+    return {n['id']:candidates[n['id']][i] for n,i in zip(guitar,solution)}
 def pcm_mono(p):
     with wave.open(str(p),'rb') as w:
         require((w.getnchannels(),w.getsampwidth(),w.getframerate())==(1,2,SR),'Invalid calibration PCM')
@@ -41,33 +78,44 @@ def request(n,tempo,at=0):
     return dict(midi=n['midi'],beat=secs(at)/unit,duration=secs(n['holdFrames'])/unit,velocity=n['velocity'],articulation=1,release=n['release'])
 def render(score,model,banks,out,window=5):
     pb,gb=banks;notes=compile_language(score,model);out.mkdir();(out/'operations').mkdir();assignment={};ends={};cal={};rows=[]
-    # Resolve every note and actual waveform with the existing finite-note compiler BEFORE scheduling operations.
+    # Resolve candidate waveforms before assignment and global scheduling.
     with tempfile.TemporaryDirectory() as tmp:
+        candidates={}
         for n in notes:
             m=n['midi'];part=n['part']
             if part=='guitar':
                 options=sorted((s for midi,s,l in gb.zones if midi==m and l==n['technique'] and gb.zones[midi,s,l]['id'] not in REJECT),key=lambda s:(s!=n['string'],s))
-                options=[s for s in options if ends.get(s,-1)<=n['targetFrame']-frames(.10)]
-                require(bool(options),'No playable admitted string '+n['id']);s=options[0];assignment[n['id']]=dict(string=s,layer=n['technique']);adapter=AssignedZones(gb,[n],assignment);z=gb.zones[m,s,n['technique']]
+                require(bool(options),'No admitted string '+n['id'])
             else:
-                require(part=='piano','Unsupported instrument');adapter=pb;z=pb.zone(m,n['velocity'])
-            dest=pathlib.Path(tmp)/n['id'];dest.mkdir();(dest/'derived').mkdir()
-            req=dict(version=1,kind='piano',duration=secs(n['holdFrames'])+n['release']+.25,seed=0,tempo=score['bpm'],pedal=[],notes=[request(n,score['bpm'])])
-            _,_,layers,entries,rr=piano(adapter,req,dest);l=layers[0];r=rr[0];e=entries[l['source']]
-            a=pcm_mono(dest/e['path']);length=frames(l['duration']);a=a[:length].copy()
-            # Exact existing renderer envelope including the 1ms fade and end guard.
-            t=np.arange(len(a))/SR;pts=np.array(l['envelope']);a*=np.interp(t,pts[:,0],pts[:,1])*np.minimum(1,np.minimum(np.arange(len(a))/4,(len(a)-1-np.arange(len(a)))/16))
-            key=(e['sha256'],length,tuple(tuple(x) for x in l['envelope']))
-            c=cal.get(key)
-            if c is None:
-                c=attack(a);cal[key]=c
-            require(c['attackFrame']<=frames(.10),'Attack compensation exceeds bounded pre-roll')
-            start=n['targetFrame']-c['attackFrame'];require(start>=0,'Negative playback')
-            n.update(atFrame=start,endFrame=start+length,source=r['source'],rate=r['rate'],derivedSHA256=e['sha256'],originalSHA256=z['sha256'],attack=c)
-            if part=='guitar':ends[s]=n['endFrame']
-            # preserve full admitted natural waveform and envelope; only move whole event.
-            l['id']=n['id'];l['pan']=n['pan'];l['gain']=rnd(l['gain']*n['gain']);n['layer']=l;n['entry']=e;n['path']=dest/e['path']
-            rows.append({k:v for k,v in n.items() if k not in ('layer','entry','path') }|dict(playbackFrame=start,signalFrame=start+c['signalFrame'],estimatedAttackFrame=start+c['attackFrame'],uncompensatedAttackFrame=n['targetFrame']+c['attackFrame'],sourceOffsetFrames=z['offsetFrames']))
+                require(part=='piano','Unsupported instrument');options=[None]
+            candidates[n['id']]=[]
+            for i,s in enumerate(options):
+                if s is not None:
+                    adapter=AssignedZones(gb,[n],{n['id']:dict(string=s,layer=n['technique'])});z=gb.zones[m,s,n['technique']]
+                else:adapter=pb;z=pb.zone(m,n['velocity'])
+                dest=pathlib.Path(tmp)/(n['id']+'-'+str(i));dest.mkdir();(dest/'derived').mkdir()
+                req=dict(version=1,kind='piano',duration=secs(n['holdFrames'])+n['release']+.25,seed=0,tempo=score['bpm'],pedal=[],notes=[request(n,score['bpm'])])
+                _,_,layers,entries,rr=piano(adapter,req,dest);l=layers[0];r=rr[0];e=entries[l['source']]
+                a=pcm_mono(dest/e['path']);length=frames(l['duration']);a=a[:length].copy()
+                t=np.arange(len(a))/SR;pts=np.array(l['envelope']);a*=np.interp(t,pts[:,0],pts[:,1])*np.minimum(1,np.minimum(np.arange(len(a))/4,(len(a)-1-np.arange(len(a)))/16))
+                key=(e['sha256'],length,tuple(tuple(x) for x in l['envelope']))
+                c=cal.get(key)
+                if c is None:
+                    try:c=attack(a)
+                    except ValueError as exc:raise ValueError(f"{n['id']} {part} MIDI {m} {r['source']}: {exc}") from exc
+                    cal[key]=c
+                require(c['attackFrame']<=frames(.10),'Attack compensation exceeds bounded pre-roll')
+                start=n['targetFrame']-c['attackFrame'];require(start>=0,'Negative playback')
+                candidates[n['id']].append(dict(string=s,start=start,end=start+length,z=z,c=c,l=l,r=r,e=e,path=dest/e['path']))
+        chosen=allocate_strings(notes,candidates)
+        for n in notes:
+            part=n['part'];q=chosen[n['id']] if part=='guitar' else candidates[n['id']][0]
+            s,z,c,l,r,e=q['string'],q['z'],q['c'],q['l'],q['r'],q['e']
+            start=q['start'];n.update(atFrame=start,endFrame=q['end'],source=r['source'],rate=r['rate'],derivedSHA256=e['sha256'],originalSHA256=z['sha256'],attack=c)
+            if part=='guitar':assignment[n['id']]=dict(string=s,layer=n['technique'])
+            l['id']=n['id'];l['pan']=n['pan'];l['gain']=rnd(l['gain']*n['gain']);n['layer']=l;n['entry']=e;n['path']=q['path']
+            rows.append({k:v for k,v in n.items() if k not in ('layer','entry','path')}|dict(playbackFrame=start,signalFrame=start+c['signalFrame'],estimatedAttackFrame=start+c['attackFrame'],uncompensatedAttackFrame=n['targetFrame']+c['attackFrame'],sourceOffsetFrames=z['offsetFrames'],actualString=s))
+        put(out/'calibration-candidates.json',[dict(noteId=id,string=c['string'],source=c['r']['source'],originalSHA256=c['z']['sha256'],derivedSHA256=c['e']['sha256'],attack=c['c'],playbackFrame=c['start'],endFrame=c['end']) for id,cs in candidates.items() for c in cs])
         ops=[]
         for i,(stem,group) in enumerate(partitions(notes,window)):
             id,dest=operation_path(out,i);start=min(n['atFrame'] for n in group);end=max(n['endFrame'] for n in group)+2;layers=[];entries={}
@@ -92,6 +140,14 @@ def verify(score,model,out,repeat,alternate):
         require(n['source'] not in REJECT and n['estimatedAttackFrame']==n['targetFrame'],'Invalid admission/attack alignment')
         if n['joint']:joint.setdefault(n['joint'],[]).append(n)
     require(all(len({n['estimatedAttackFrame'] for n in group})==1 for group in joint.values()),'Joint attack mismatch')
+    for s in {n['actualString'] for n in rows if n['part']=='guitar'}:
+        rr=sorted([n for n in rows if n['actualString']==s],key=lambda n:n['playbackFrame'])
+        require(all(a['endFrame']<=b['playbackFrame'] for a,b in zip(rr,rr[1:])),'Actual string overlap')
+    # Independent renderer probe (no audio published): compare 8ms proxy on actual unscaled isolated rendered notes.
+    subprocess.run(['node',str(HERE/'probe.mjs'),str(out)],check=True)
+    probes=load(out/'rendered-onsets.json');byid={n['id']:n for n in rows}
+    require(len(probes)==len(rows) and len({p['id'] for p in probes})==len(rows),'Probe inventory')
+    for p in probes:require(abs(p['attackFrame']-byid[p['id']]['attack']['attackFrame'])<=48,'Renderer calibration mismatch')
     require(any(n['grooveFrame']!=n['gridFrame'] for n in rows),'No swing')
     require(any(n['targetFrame']!=n['grooveFrame'] for n in rows),'No expression')
     # Report per-phrase stem balance, not a subjective aesthetic metric.
@@ -100,7 +156,7 @@ def verify(score,model,out,repeat,alternate):
         lo=2*frames(model['leadIn']+p['start']*unit);hi=2*frames(model['leadIn']+p['end']*unit)
         vals={s:float(20*np.log10(max(np.sqrt(np.mean((v[lo:hi]/32768.)**2)),1e-10))) for s,v in stems.items()}
         balance.append(dict(phrase=p['id'],rmsDbfs=vals,leadMinusAccompanimentDb=vals['guitar']-vals['piano']))
-    return dict(title=score['title'],seconds=score['duration'],notes=len(rows),jointGroups=len(joint),operations=len(r['operations']),peak=int(np.max(abs(a))),sha256=sha(out/'master.wav'),stems={s:sha(out/('stem-'+s+'.wav')) for s in stems},attackDelayMs={s:[min(n['attack']['attackFrame'] for n in rows if n['part']==s)/48,max(n['attack']['attackFrame'] for n in rows if n['part']==s)/48] for s in stems},balance=balance,deterministic=True,exactStemSum=True,artisticApproval=False)
+    return dict(renderedOnsetProbeCount=len(probes),renderedAttackMaxErrorMs=max(abs(p['attackFrame']-byid[p['id']]['attack']['attackFrame'])/48 for p in probes),crossInstrumentJointGroups=sum(len({n['part'] for n in v})>1 for v in joint.values()),uncompensatedJointSpreadMs=[max(n['attack']['attackFrame'] for n in v)/48-min(n['attack']['attackFrame'] for n in v)/48 for v in joint.values()],title=score['title'],seconds=score['duration'],notes=len(rows),jointGroups=len(joint),operations=len(r['operations']),peak=int(np.max(abs(a))),sha256=sha(out/'master.wav'),stems={s:sha(out/('stem-'+s+'.wav')) for s in stems},attackDelayMs={s:[min(n['attack']['attackFrame'] for n in rows if n['part']==s)/48,max(n['attack']['attackFrame'] for n in rows if n['part']==s)/48] for s in stems},balance=balance,deterministic=True,exactStemSum=True,artisticApproval=False)
 def main(archives,out):
     out.mkdir();banks=prepare(archives,out/'inputs');score=load(HERE/'score.json');model=load(HERE/'language.json')
     with tempfile.TemporaryDirectory() as t:
