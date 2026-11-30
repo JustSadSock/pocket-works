@@ -1,0 +1,55 @@
+name: Sound Forge Shared Musical Language
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-language/**'
+      - '.github/workflows/sound-forge-language.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Acquire pinned sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/language"
+          for spec in 15336273953:transfer 15339033876:living 15337139377:showcase; do
+            curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/${spec%:*}/zip" -o "$RUNNER_TEMP/language/${spec#*:}.zip"
+          done
+      - name: Offline qualification
+        run: |
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-language/qualify.py "$RUNNER_TEMP/language" .language
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-language-review-${{ github.run_id }}
+          path: .language/review/
+          include-hidden-files: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-language-production-${{ github.run_id }}
+          path: |
+            .language/
+            !.language/inputs/transfer/**
+            !.language/inputs/piano/**
+          include-hidden-files: true
+          if-no-files-found: error
