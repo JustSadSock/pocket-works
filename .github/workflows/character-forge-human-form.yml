@@ -1,0 +1,49 @@
+name: Character Forge Artist-directed Human Form
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/human-form-authoring/**'
+      - '.github/workflows/character-forge-human-form.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  static-form:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: character-forge-morph-v9
+          path: quality-artifacts/human-form/source
+          run-id: '46086149619'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: One authored static form and local edit replay
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          code=tools/character-forge/human-form-authoring
+          root=quality-artifacts/human-form
+          mkdir -p "$root/evidence"
+          python "$code/recipe.py" "$root/recipe.json"
+          python "$code/run.py" "$root/source" "$root/evidence" "$root/recipe.json"
+      - name: Exact native geometry and Khronos verification
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          node tools/character-forge/human-form-authoring/export-check.mjs quality-artifacts/human-form/evidence quality-artifacts/human-form/source
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artist-directed-human-form
+          path: quality-artifacts/human-form/evidence
+          retention-days: 90
