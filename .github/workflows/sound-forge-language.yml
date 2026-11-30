@@ -35,6 +35,8 @@ jobs:
           for spec in 15336273953:transfer 15339033876:living 15337139377:showcase; do
             curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/${spec%:*}/zip" -o "$RUNNER_TEMP/language/${spec#*:}.zip"
           done
+      - name: Shared musical language contract
+        run: python tools/sound-forge-language/test_language.py
       - name: Offline qualification
         run: |
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-language/qualify.py "$RUNNER_TEMP/language" .language
