@@ -2,6 +2,8 @@
 import copy,pathlib,shutil,subprocess,sys,tempfile,wave,zipfile
 import numpy as np
 from transfer import *
+from pitch_admission import selftest
+selftest()
 root=pathlib.Path(sys.argv[1]).resolve();raw=pathlib.Path(sys.argv[2]).resolve();archives=pathlib.Path(sys.argv[3]).resolve()
 lockfile=HERE/'source-lock.json';lock=load(lockfile);bl=HERE.parent/'sound-forge-composable'/'source-lock.json'
 # Confirm exact previously accepted review package; do not rerender either accepted master.
@@ -26,23 +28,33 @@ child=next(e for e in g['events'] if e['rule']);parent=next(e for e in g['action
 assert frames(2.05)<=child['atFrame']-parent['atFrame']<=frames(2.35) and child['take']=='gesture-opening'
 assert {e['take'] for e in g['events']}=={'gesture-knocker','gesture-opening','gesture-closing'}
 assert all(e['attachment']['duration']>1 for e in g['events'])
+assert all(z['ingest']['fullScaleSamples']==0 and z['ingest']['peak']<.98 for z in gesture.report)
+close=next(e for e in g['events'] if e['take']=='gesture-closing')
+assert close['rule'] is None and close['atFrame']>child['atFrame']+frames(child['attachment']['duration'])
+for e in g['events']:
+    length=frames(e['attachment']['duration']);start=e['atFrame'];assert np.any(a[2*start:2*(start+length)])
+    assert np.any(a[2*(start+int(length*.7)):2*(start+length)])
 p=load(root/'ensemble'/'global-score.json');r=load(root/'ensemble'/'realized-notes.json')
-assert len(p['notes'])==len(r)==len(score['notes'])
+assert len(p['notes'])==len(r)==len(score['notes'])==107
+assert len(guitar.audit)==51 and len(guitar.original)>0
+resolved=load(root/'ensemble'/'assignment.json');changes=load(root/'ensemble'/'assignment-changes.json')
+assert all(n['source'] in guitar.original for n in r if n['instrument']=='guitar')
+assert all(c['previous']['layer']==c['replacement']['layer'] for c in changes)
 assert all(n['root']==next(x['midi'] for x in p['notes'] if x['id']==n['id']) for n in r if n['instrument']=='guitar')
 assert {n['assignment']['layer'] for n in r if n['instrument']=='guitar'}=={1,2,3}
 assert any(n['pedalOffFrame']>n['keyOffFrame'] for n in p['notes'] if n['voice']=='piano')
 assert all(n['pedalOffFrame']==n['keyOffFrame'] for n in p['notes'] if n['voice']=='guitar')
 gn=[n for n in p['notes'] if n['voice']=='guitar']
 assert any(a['midi']==b['midi'] and a['id']!=b['id'] for a in gn for b in gn)
-assert any(a['atFrame']<=b['atFrame']<a['keyOffFrame'] and a['id']!=b['id'] and assignment[a['id']]['string']!=assignment[b['id']]['string'] for a in gn for b in gn)
+assert any(a['atFrame']<=b['atFrame']<a['keyOffFrame'] and a['id']!=b['id'] and resolved[a['id']]['string']!=resolved[b['id']]['string'] for a in gn for b in gn)
 assert np.count_nonzero((ms[0]!=0)&(ms[1]!=0))>SR
 # Actual recorded layers/takes, not gain variants; measure decay and brightness.
 for z in guitar.original.values():assert z['ingest']['fullScaleSamples']==0
 metrics=[]
 for k in sorted({(z['midi'],z['string']) for z in guitar.original.values()}):
-    zones=[guitar.zones[(*k,i)] for i in (1,2,3)]
+    zones=[z for z in guitar.audit if (z['midi'],z['string'])==k]
     assert len({z['sha256'] for z in zones})==3
-    metrics.append(dict(midi=k[0],string=k[1],decayDb=[z['decayDb'] for z in zones]))
+    metrics.append(dict(midi=k[0],string=k[1],decayDb=[z.get('decayDb') for z in zones],admitted=[z['performerEligible'] for z in zones]))
 with tempfile.TemporaryDirectory() as tmp:
     tmp=pathlib.Path(tmp);build_acoustic(gesture,door,tmp/'door',2.7)
     assert load(tmp/'door'/'global-actions.json')==g and np.max(abs(pcm(tmp/'door'/'master.wav')-a))<=1
@@ -50,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert load(tmp/'music'/'global-score.json')==p and load(tmp/'music'/'realized-notes.json')==r and np.max(abs(pcm(tmp/'music'/'master.wav')-b))<=1
     # Portable executable subset plus exact source bytes and dependency archives.
     portable=root/'portable';(portable/'tools').mkdir(parents=True);(portable/'archives').mkdir()
-    for folder,names in [('sound-forge-transfer',['transfer.py','door.json','score.json','performance.json','assignment.json','source-lock.json']),('sound-forge-causal',['global_author.py']),('sound-forge-composable',['source_pack.py','mix.mjs','source-lock.json']),('sound-forge-reusable',['author.py']),('audio-forge',['programmable.mjs','sample-library.mjs'])]:
+    for folder,names in [('sound-forge-transfer',['transfer.py','pitch_admission.py','door.json','score.json','performance.json','assignment.json','source-lock.json']),('sound-forge-causal',['global_author.py']),('sound-forge-composable',['source_pack.py','mix.mjs','source-lock.json']),('sound-forge-reusable',['author.py']),('audio-forge',['programmable.mjs','sample-library.mjs'])]:
         (portable/'tools'/folder).mkdir()
         for n in names:shutil.copyfile(HERE.parent/folder/n,portable/'tools'/folder/n)
     for n in ('practical.zip','coin-baseline.zip'):shutil.copyfile(archives/n,portable/'archives'/n)
@@ -62,5 +74,5 @@ with tempfile.TemporaryDirectory() as tmp:
     (portable/'REPLAY.txt').write_text('Python 3.13, NumPy 2.3.5, SciPy 1.17.0, Node22, SoX14.4.2. transfer.py render LOCK LOCK_SHA RAW BASE_LOCK ARCHIVES NEW_OUTPUT; independently verify both lock files from reviewed revision.\n')
     put(portable/'inventory.json',{str(p.relative_to(portable)):sha(p) for p in sorted(portable.rglob('*')) if p.is_file()})
 shutil.copyfile(root/'door'/'master.wav',root/'review-doorway.wav');shutil.copyfile(root/'ensemble'/'master.wav',root/'review-light-falls.wav')
-result=dict(door=dict(actions=len(g['actions']),events=len(g['events']),seconds=door['duration'],sha256=sha(root/'door'/'master.wav')),ensemble=dict(notes=len(r),guitarNotes=len(gn),seconds=score['duration'],zones=len(guitar.original),operations=len(m['operations']),sha256=sha(root/'ensemble'/'master.wav')),guitarMetrics=metrics,portableReplay=True,acceptedMastersVerified=True,artisticApproval=False)
+result=dict(door=dict(actions=len(g['actions']),events=len(g['events']),seconds=door['duration'],sha256=sha(root/'door'/'master.wav')),ensemble=dict(notes=len(r),guitarNotes=len(gn),seconds=score['duration'],zones=len(guitar.original),auditedZones=len(guitar.audit),rejectedZones=[z['id'] for z in guitar.audit if not z['performerEligible']],assignmentChanges=changes,operations=len(m['operations']),sha256=sha(root/'ensemble'/'master.wav')),guitarMetrics=metrics,portableReplay=True,acceptedMastersVerified=True,artisticApproval=False)
 put(root/'qualification.json',result);print(__import__('json').dumps(result,indent=2))

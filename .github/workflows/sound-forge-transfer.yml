@@ -44,6 +44,14 @@ jobs:
       - name: Isolated transfer, ensemble and portable replay
         run: |
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-transfer/qualify.py .transfer "$RUNNER_TEMP/transfer-raw" "$RUNNER_TEMP/source-archives"
+      - name: Retain pitch diagnostics even on qualification failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-transfer-pitch-diagnostics-${{ github.run_id }}
+          path: .transfer/guitar-admission.json
+          include-hidden-files: true
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: sound-forge-transfer-${{ github.run_id }}

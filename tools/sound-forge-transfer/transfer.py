@@ -1,7 +1,7 @@
 """Recorded gesture extension and two-instrument finite-note ensemble. Existing graph/compiler/mixer."""
 import copy,hashlib,math,pathlib,re,shutil,subprocess,sys,urllib.parse,wave
 import numpy as np
-from scipy.signal import correlate
+from pitch_admission import diagnose
 HERE=pathlib.Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/'sound-forge-causal'))
 from global_author import UniversalPack,SafePiano,build_acoustic,score_plan,partitions,operation_path,manifest,invoke,frames,secs,SR,load,put,sha,require,local,piano,rnd
@@ -45,30 +45,39 @@ class GesturePack:
         p=local(self.root,e['path']);require(sha(p)==e['sha256'],'Gesture derivative mismatch');return p
 class GuitarBank:
     """Recorded exact pitch, explicit string and technique; adapt to existing finite-note compiler."""
-    def __init__(self,lock,raw):
-        self.root=(raw/'guitar').resolve();self.spec=lock['guitar'];self.zones={};self.original={};self.decodes={}
+    def __init__(self,lock,raw,report=None):
+        self.root=(raw/'guitar').resolve();self.spec=lock['guitar'];self.zones={};self.original={};self.decodes={};self.audit=[]
         for d in self.spec['documents']:verify_bytes(local(self.root,d['path']),d)
         require('CC0 1.0 Universal' in (self.root/'LICENSE').read_text(),'Unexpected guitar license')
         for z in self.spec['zones']:
-            p=local(self.root,z['file']);verify_bytes(p,z);x,diag=safe_decode(p)
-            env=np.sqrt(np.mean(x[:len(x)//480*480].reshape(-1,480)**2,axis=1))
-            active=np.flatnonzero(env>max(env)*.035);require(len(active)>0,'Silent string')
-            offset=max(0,int(active[0]*480-240));a=x[offset:];expected=440*2**((z['midi']-69)/12)
-            y=a[round(.055*SR):round(.35*SR)];require(len(y)>1024,'Short pitch analysis')
-            lags=np.arange(max(2,math.floor(SR/(expected*2**(.65/12)))),math.ceil(SR/(expected*2**(-.65/12)))+1)
-            corr=np.array([np.dot(y[:-k],y[k:])/max(np.linalg.norm(y[:-k])*np.linalg.norm(y[k:]),1e-12) for k in lags])
-            i=int(np.argmax(corr));lag=float(lags[i])
-            if 0<i<len(corr)-1:
-                aa,bb,cc=corr[i-1:i+2];den=aa-2*bb+cc
-                if abs(den)>1e-12:lag+=float(np.clip(.5*(aa-cc)/den,-.5,.5))
-            measured=69+12*math.log2(SR/lag/440);require(abs(measured-z['midi'])<=.65 and corr[i]>.55,'Unqualified guitar pitch '+z['id'])
-            first=a[:round(.18*SR)];tail=a[round(.85*SR):round(1.1*SR)];require(len(tail)>0,'Insufficient finite decay')
-            rms=lambda v:float(np.sqrt(np.mean(v*v)))
-            decay=20*math.log10(max(rms(tail),1e-12)/max(rms(first),1e-12))
-            # Distinct layer ID includes physical string; no collision in existing sample cache.
-            stringIndex=['StringLowE','StringA','StringD','StringG','StringB','StringHighE'].index(z['string'])
-            q=dict(z,root=z['midi'],layer=stringIndex*3+z['layer'],techniqueLayer=z['layer'],measuredMidi=measured,offsetFrames=offset,path=z['file'],creator=self.spec['creator'],license=self.spec['license'],sourceUrl='https://github.com/'+self.spec['repository']+'/blob/'+self.spec['revision']+'/'+self.spec['directory']+'/'+z['file'],pitchCorrelation=float(corr[i]),decayDb=decay,ingest=diag)
-            self.zones[(z['midi'],z['string'],z['layer'])]=q;self.original[z['id']]=q
+            result=dict(z,provenancePassed=False,decodePassed=False,pitchPassed=False,decayMeasured=False,performerEligible=False)
+            try:
+                p=local(self.root,z['file']);verify_bytes(p,z);result['provenancePassed']=True
+                x,diag=safe_decode(p);result.update(decodePassed=True,ingest=diag)
+                env=np.sqrt(np.mean(x[:len(x)//480*480].reshape(-1,480)**2,axis=1))
+                active=np.flatnonzero(env>max(env)*.035);require(len(active)>0,'Silent string')
+                offset=max(0,int(active[0]*480-240));a=x[offset:]
+                pitch=diagnose(a,z['midi']);result['pitch']=pitch;result['pitchPassed']=pitch['pitchPassed']
+                rms=lambda v:float(np.sqrt(np.mean(v*v)))
+                first=a[:round(.18*SR)];tail=a[round(.85*SR):round(1.1*SR)]
+                require(len(tail)>0 and rms(first)>1e-8,'Insufficient finite decay')
+                decay=20*math.log10(max(rms(tail),1e-12)/rms(first))
+                last=a[max(0,len(a)-round(.15*SR)):]
+                result.update(decayMeasured=True,decayDb=decay,terminalDecayDb=20*math.log10(max(rms(last),1e-12)/rms(first)),availableSeconds=len(a)/SR,offsetFrames=offset)
+                # Decay measurements characterize the recorded envelope; they do not prove musical quality.
+                result['performerEligible']=bool(pitch['pitchPassed'] and decay<0)
+                if result['performerEligible']:
+                    stringIndex=['StringLowE','StringA','StringD','StringG','StringB','StringHighE'].index(z['string'])
+                    q=dict(z,root=z['midi'],layer=stringIndex*3+z['layer'],techniqueLayer=z['layer'],measuredMidi=pitch['measuredMidi'],offsetFrames=offset,path=z['file'],creator=self.spec['creator'],license=self.spec['license'],sourceUrl='https://github.com/'+self.spec['repository']+'/blob/'+self.spec['revision']+'/'+self.spec['directory']+'/'+z['file'],pitchCorrelation=pitch['correlation'],decayDb=decay,ingest=diag)
+                    self.zones[(z['midi'],z['string'],z['layer'])]=q;self.original[z['id']]=q
+                else:result['reason']=pitch['reason'] if not pitch['pitchPassed'] else 'no measured decay in 0.85–1.1s window'
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:result['reason']=str(exc)
+            self.audit.append(result)
+            print('GUITAR_ADMISSION '+__import__('json').dumps({k:result.get(k) for k in ('id','provenancePassed','decodePassed','pitchPassed','decayDb','performerEligible','reason')}|{'pitch':{k:v for k,v in result.get('pitch',{}).items() if k!='windows'}},allow_nan=False),flush=True)
+        if report is not None:put(report,self.audit)
+        target=next((z for z in self.audit if z['id']=='g-6-71-1'),None)
+        if target:print('B4_DIAGNOSTIC '+__import__('json').dumps(target,allow_nan=False),flush=True)
+        require(all(z['provenancePassed'] and z['decodePassed'] for z in self.audit),'Original source provenance/decode failure')
     def decode_piano(self,z,rate):
         # Exact recorded MIDI root; only bounded tuning correction, not note transposition.
         require(abs(rate-1)<.05,'Excess correction')
@@ -88,6 +97,23 @@ class AssignedZones:
         n=next(self.pending);require(n['midi']==midi,'Note ordering mismatch')
         a=self.assign[n['id']];return self.bank.zones[(midi,a['string'],a['layer'])]
     def decode_piano(self,z,rate):return self.bank.decode_piano(z,rate)
+def resolve_assignment(bank,plan,assignment):
+    """Keep existing assignments; only rejected source zones may change string.
+    Same MIDI and recorded technique required. Check complete release intervals.
+    """
+    notes=[n for n in plan['notes'] if n['voice']=='guitar'];chosen=copy.deepcopy(assignment);changes=[]
+    for n in notes:
+        a=assignment[n['id']]
+        if (n['midi'],a['string'],a['layer']) in bank.zones:continue
+        alternatives=sorted((s for m,s,l in bank.zones if m==n['midi'] and l==a['layer']),key=lambda s:(abs(['StringLowE','StringA','StringD','StringG','StringB','StringHighE'].index(s)-['StringLowE','StringA','StringD','StringG','StringB','StringHighE'].index(a['string'])),s))
+        compatible=[]
+        for s in alternatives:
+            if any(q['id']!=n['id'] and chosen[q['id']]['string']==s and n['atFrame']<q['endFrame'] and q['atFrame']<n['endFrame'] for q in notes):continue
+            compatible.append(s)
+        require(bool(compatible),'No admitted same-pitch same-technique playable alternative for '+n['id'])
+        chosen[n['id']]=dict(a,string=compatible[0]);changes.append(dict(note=n['id'],midi=n['midi'],previous=a,replacement=chosen[n['id']],reason='original zone failed admission'))
+    return chosen,changes
+
 def ensemble(base,bank,score,performance,assignment,out,window=4):
     plan=score_plan(score,performance);out=pathlib.Path(out).resolve();require(not out.exists(),'Output exists')
     require(set(assignment)=={n['id'] for n in plan['notes'] if n['voice']=='guitar'},'Missing or extra guitar assignment')
@@ -96,12 +122,13 @@ def ensemble(base,bank,score,performance,assignment,out,window=4):
     for n in plan['notes']:
         if n['voice']=='guitar':
             n['pedalOffFrame']=n['keyOffFrame'];n['endFrame']=n['keyOffFrame']+frames(n['release'])
+    original_assignment=assignment;assignment,changes=resolve_assignment(bank,plan,assignment)
     strings={}
     for n in plan['notes']:
         if n['voice']!='guitar':continue
         a=assignment[n['id']];obj(a,['string','layer']);integer(a['layer'],1,3,'technique')
         require((n['midi'],a['string'],a['layer']) in bank.zones,'Missing exact guitar recording')
-        last=strings.get(a['string'],-1);require(n['atFrame']>=last,'Overlapping notes on one guitar string');strings[a['string']]=n['keyOffFrame']
+        last=strings.get(a['string'],-1);require(n['atFrame']>=last,'Overlapping notes on one guitar string');strings[a['string']]=n['endFrame']
     out.mkdir();(out/'operations').mkdir();ops=[];real=[]
     try:
         for i,(stem,group) in enumerate(partitions(plan['notes'],window)):
@@ -115,12 +142,12 @@ def ensemble(base,bank,score,performance,assignment,out,window=4):
                 if stem=='guitar':l['gain']=rnd(l['gain']*.90)
                 real.append(dict(id=n['id'],instrument=stem,source=r['source'],root=r['root'],layer=r['layer'],atFrame=n['atFrame'],effectiveFrames=frames(l['duration']),scheduledEndFrame=n['endFrame'],pan=l['pan'],assignment=assignment.get(n['id'])))
             manifest(dest,layers,entries,req['duration']);ops.append(dict(id=id,stem=stem,atFrame=start,gain=1))
-        put(out/'global-score.json',plan);put(out/'realized-notes.json',sorted(real,key=lambda n:n['id']));put(out/'guitar-zones.json',list(bank.original.values()));put(out/'score.json',score);put(out/'performance.json',performance);put(out/'assignment.json',assignment);invoke(out,plan['frames'],ops)
+        put(out/'global-score.json',plan);put(out/'realized-notes.json',sorted(real,key=lambda n:n['id']));put(out/'guitar-zones.json',list(bank.original.values()));put(out/'score.json',score);put(out/'performance.json',performance);put(out/'assignment.json',assignment);put(out/'requested-assignment.json',original_assignment);put(out/'assignment-changes.json',changes);invoke(out,plan['frames'],ops)
     except Exception:shutil.rmtree(out);raise
 def render_all(lock,raw,base_lock,base_digest,archives,out):
     out.mkdir();base=UniversalPack(base_lock,base_digest,archives,out/'base-pack')
     gestures=GesturePack(base,lock,raw,out/'gestures');build_acoustic(gestures,load(HERE/'door.json'),out/'door')
-    guitar=GuitarBank(lock,raw);ensemble(SafePiano(base.archives['practical']),guitar,load(HERE/'score.json'),load(HERE/'performance.json'),load(HERE/'assignment.json'),out/'ensemble')
+    guitar=GuitarBank(lock,raw,out/'guitar-admission.json');ensemble(SafePiano(base.archives['practical']),guitar,load(HERE/'score.json'),load(HERE/'performance.json'),load(HERE/'assignment.json'),out/'ensemble')
     return base,gestures,guitar
 if __name__=='__main__':
     if len(sys.argv)==4 and sys.argv[1]=='acquire':acquire(load(pathlib.Path(sys.argv[2])),pathlib.Path(sys.argv[3]))
