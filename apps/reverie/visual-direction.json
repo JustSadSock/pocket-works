@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "status": "draft",
+  "status": "ready",
   "product": "reverie",
   "direction": {
     "premise": "A visual refuge for unconstrained thought, without a demand to perform or produce a result.",
@@ -22,6 +22,16 @@
     "physicalFeedback": "Text recedes slowly and the horizon stays visible; pause and note entry stop the audio and session clock.",
     "spatialRationale": "The foreground entry panel gives way to an unframed environment, reducing visual demand while retaining visible exit controls.",
     "comparisons": [
+      {
+        "slug": "sovmeshchenie",
+        "spatialDifference": "An unframed horizon with controls fading during the session replaces the light table, films and registration controls.",
+        "interactionDifference": "Starting an optional-input session replaces exact alignment and image export."
+      },
+      {
+        "slug": "shlyuz-flight",
+        "spatialDifference": "An uninterrupted atmospheric horizon replaces the stepped canal cutaway and zone-aligned controls.",
+        "interactionDifference": "Quiet observation and optional thought capture replace planning lock operations and managing water."
+      },
       {
         "slug": "trace-mosaic",
         "spatialDifference": "Instead of the mosaic grid and inventory, the entire viewport is an unframed atmospheric horizon.",

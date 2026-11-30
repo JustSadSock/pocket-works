@@ -4,7 +4,7 @@ const APP_VERSION = "0.1.0";
 const RELEASE_DATE = "2026-11-30";
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = ["Первый эксперимент: три среды, свободное погружение, необязательные мысли-искры и локальный дневник."]; завершён первый этап сетевой устойчивости.","Стабилизация PocketNet: переподключение, возврат в комнату, 20-секундное окно восстановления, смена ведущего и передача фрагментов."];
-const APP_SHELL = ["./","./index.html","./styles.css","./app.js","./core.js","./audio.js","./world.js","./app.config.json","./manifest.webmanifest","./icons/icon.svg","./sw.js","../../shared/mobile-runtime.css","../../shared/mobile-runtime.js","../../shared/update-manager.js","../../shared/update-manager.css","../../shared/pwa-utils.js"];
+const APP_SHELL = ["./","./index.html","./styles.css","./app.js","./core.js","./audio.js","./world.js","./app.config.json","./manifest.webmanifest","./icons/icon.svg","./sw.js","../../shared/mobile-runtime.css","../../shared/mobile-runtime.js","../../shared/update-manager.js","../../shared/update-manager.css","../../shared/pwa-utils.js","../../shared/capabilities/motion.js","../../shared/capabilities/storage.js","../../shared/capabilities/transfer.js","../../shared/capabilities/audio.js","../../shared/capabilities/device.js","../../shared/capabilities/diagnostics.js","../../shared/workshop-mode.js","../../shared/workshop-mode.css"];
 
 const SCOPE_URL = new URL('./', self.registration.scope);
 const BUILD_TOKEN = `${APP_VERSION}-p${CACHE_PROTOCOL}`;

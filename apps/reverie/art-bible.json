@@ -1,8 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "reverie",
-  "status": "draft",
+  "status": "ready",
   "memoryReview": [
+    {
+      "slug": "sovmeshchenie",
+      "evidence": "visual-direction.json inspected; actual cover not available",
+      "lesson": "Its optical laboratory has precise high-contrast instruments; Reverie instead avoids continuous alignment tasks."
+    },
+    {
+      "slug": "shlyuz-flight",
+      "evidence": "visual-direction.json inspected; actual cover not available",
+      "lesson": "Its segmented engineering scene serves resource management; Reverie needs an open view without zone controls."
+    },
     {
       "slug": "trace-mosaic",
       "evidence": "visual-direction.json inspected; captured frames unavailable",
@@ -32,7 +42,7 @@
       "inspectedAt": "2026-11-30"
     },
     {
-      "url": "https://www.musee-orangerie.fr/en/whats-on/exhibitions/presentation/monet-painting-time",
+      "url": "https://www.musee-orangerie.fr/en/node/24",
       "observation": "The museum describes the Water Lilies cycle as an immersive environment concerned with time.",
       "principle": "Allow a continuous environment to unfold at an unhurried pace.",
       "application": "Use long session intervals rather than a changing content feed.",
@@ -126,7 +136,9 @@
       "Check audio comfort on speakers and headphones; no clinical claims."
     ],
     "comparisons": [
-      "Compare full viewport against actual recent product captures when available."
-    ]
+      "Compare the phone horizon with the discrete optical film workspace of Sovmeshchenie.",
+      "Compare the unframed session to the canal diagram and local controls of Shlyuz Flight."
+    ],
+    "review": "Initial hosted browser artifact 15338986785: inspected Chromium and WebKit entry, session, finish and journal frames at mobile and desktop. Main issues addressed: guidance contrast, empty journal entries and persistent controls. Final revision still needs renewed CI and screenshot review."
   }
 }
