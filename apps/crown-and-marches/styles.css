@@ -221,7 +221,7 @@
 .realm-explain[open]>summary::before{content:'−'}
 .realm-explain details{padding-left:9px;border-left:1px solid var(--ledger-rule)}
 .realm-explain summary:focus-visible{outline:2px solid #375d4c;outline-offset:-2px}
-.realm-receipt{padding:8px 0;border-block:2px solid #637e59;display:grid;gap:5px;animation:realm-ink .24s ease-out}
+.realm-receipt{padding:8px 0;border-block:2px solid #637e59;display:grid;gap:5px}.realm-receipt.realm-arrived{animation:realm-ink .24s ease-out}
 .realm-receipt strong{font:600 20px Georgia,serif;color:#375d4c}
 .realm-receipt progress{width:100%;height:9px;accent-color:#375d4c}
 .realm-links{display:grid;grid-template-columns:1fr;gap:4px}
@@ -247,3 +247,7 @@
  .realm-decision-title>svg{width:36px;height:36px}.realm-decision-title h3{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.realm-receipt{animation:none}.realm-ledger button{transition:none!important}}
+
+.realm-risk{font-weight:600;color:#873e2f;border-left:3px solid #a66b48;padding-left:7px}.realm-decision-title>.realm-mill-art{width:52px;height:52px;padding:2px;background:#e5dfc7;color:#52634d}
+@media(max-height:500px) and (orientation:landscape){.realm-decision-title>.realm-mill-art{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.realm-receipt.realm-arrived{animation:none}}
