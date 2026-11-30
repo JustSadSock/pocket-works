@@ -91,7 +91,7 @@ async function developedLandscape(browser,url,output,exemplars,replayFile){
    // Look for actual scarcity through ordinary time; keep the best real state,
    // including a documented output gap if no crisis is found.
    const search=restore(initial);
-   for(let t=0;t<40&&bestScore<3&&!search.battle;t++){step(search);if(search.day%4)continue;const c=pick(search);if(c&&score(c)>bestScore){candidate=c;baseRaw=serialize(search);bestScore=score(c);}}
+   for(let t=0;t<40&&bestScore<3&&!search.battle;t++){step(search);if(search.battle)break;if(search.day%4)continue;const c=pick(search);if(c&&score(c)>bestScore){candidate=c;baseRaw=serialize(search);bestScore=score(c);}}
    assert.ok(candidate&&baseRaw,'native affordable problem required');const id=candidate.id,cell=candidate.i,before=measure(baseRaw,id),file=join(output,'civic-ledger-economic-save.json');
    writeFileSync(file,JSON.stringify({format:2,campaign:baseRaw,battle:null,quality:'high'}));economicCase={id,cell,file,raw:baseRaw,before,problem:bestScore};evidence.livingRealm={city:id,problem:['none','output-gap','reserve-risk','food-deficit'][bestScore],before,comparisons:[]};report();
    // Matched tasks: same native save, camera and goal, previous vs current.
@@ -99,19 +99,19 @@ async function developedLandscape(browser,url,output,exemplars,replayFile){
    const task=async(style,viewport,touch)=>{
     await open(viewport,touch,style);await load(file,touch);await pose(cell,35);assert.equal(await raw(),baseRaw);
     await page.evaluate(()=>{const p=document.querySelector('#panel'),log={clicks:0,scrollEvents:0,scrollPixels:0,misses:0,last:p.scrollTop};window.__civicTask=log;document.addEventListener('click',e=>{log.clicks++;if(e.target.closest('button:disabled'))log.misses++;},true);p.addEventListener('scroll',()=>{const n=p.scrollTop;log.scrollEvents++;log.scrollPixels+=Math.abs(n-log.last);log.last=n;});});
-    const started=Date.now(),pt=await page.evaluate(i=>window.__grandJourneyReview.point(i),cell);if(touch)await page.touchscreen.tap(pt.x,pt.y);else await page.mouse.click(pt.x,pt.y);
+    const started=Date.now();let captureMs=0;const capture=async name=>{const t=Date.now();await shot(name);captureMs+=Date.now()-t;};const pt=await page.evaluate(i=>window.__grandJourneyReview.point(i),cell);if(touch)await page.touchscreen.tap(pt.x,pt.y);else await page.mouse.click(pt.x,pt.y);
     const ledger=page.locator('[data-realm-ledger]');await ledger.waitFor({state:'visible'});assert.equal(await raw(),baseRaw);
     const buy=ledger.locator('[data-act="build"][data-value="0"]'),cost=ledger.locator('details[data-disclosure="realm-cost"]>summary');
     const visible=async el=>el.evaluate(b=>{const r=b.getBoundingClientRect(),p=document.querySelector('#panel').getBoundingClientRect(),h=document.querySelector('#panel .panelhead').getBoundingClientRect();return r.top>=h.bottom&&r.bottom<=p.bottom&&r.left>=p.left&&r.right<=p.right;});
     const initialVisible=await visible(buy),rect=await buy.boundingBox();assert.ok(rect.width>=44&&rect.height>=44);if(style==='current'&&touch)assert.ok(initialVisible,'portrait primary action visible without scroll');
-    await shot('civic-'+style+'-'+(touch?'portrait':'desktop')+'-opening');
+    await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-opening');
     let scrollActions=0,interactionErrors=0;const interact=async el=>{if(!await visible(el)){scrollActions++;await el.scrollIntoViewIfNeeded();}try{if(touch)await el.tap({timeout:10000});else await el.click({timeout:10000});}catch(e){interactionErrors++;throw e;}};
     // Common task: inspect the actual cost, then buy. Same actions on both variants.
-    await interact(cost);assert.ok(await ledger.locator('details[data-disclosure="realm-cost"]').evaluate(el=>el.open));await shot('civic-'+style+'-'+(touch?'portrait':'desktop')+'-cost');
+    await interact(cost);assert.ok(await ledger.locator('details[data-disclosure="realm-cost"]').evaluate(el=>el.open));await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-cost');
     await interact(buy);const paid=measure(await raw(),id);assert.equal(paid.gold,before.gold-20);for(const [g,n] of [[10,4],[2,3],[12,1]])assert.equal(paid.stock[g],before.stock[g]-n);
     assert.equal(paid.build,before.build+1);assert.equal(paid.orders.length,before.orders.length+1);
-    const receipt=ledger.locator('[data-realm-receipt]');await receipt.waitFor();await receipt.scrollIntoViewIfNeeded();await shot('civic-'+style+'-'+(touch?'portrait':'desktop')+'-paid');
-    const metrics=await page.evaluate(()=>({...window.__civicTask}));evidence.livingRealm.comparisons.push({style,viewport,initialVisible,button:rect,scrollActions,interactionErrors,elapsedMs:Date.now()-started,...metrics,paid});report();
+    const receipt=ledger.locator('[data-realm-receipt]');await receipt.waitFor();await receipt.scrollIntoViewIfNeeded();await capture('civic-'+style+'-'+(touch?'portrait':'desktop')+'-paid');
+    const metrics=await page.evaluate(()=>({...window.__civicTask}));evidence.livingRealm.comparisons.push({style,viewport,initialVisible,button:rect,scrollActions,interactionErrors,elapsedMs:Date.now()-started-captureMs,captureMs,...metrics,paid});report();
     if(style==='current'){assert.equal(await receipt.getAttribute('data-phase'),'building');assert.equal(await page.locator('#notice').textContent(),'');assert.equal(await ledger.locator('[data-act="build"][data-value="0"]').count(),0,'do not repeat paid offer');}
     return {receipt,paid,ledger};
    };
@@ -139,6 +139,7 @@ async function developedLandscape(browser,url,output,exemplars,replayFile){
    assert.ok(evidence.livingRealm.complete,'construction did not complete within the bounded real simulation; see samples and blockers');
    assert.equal(await receipt.getAttribute('data-phase'),'complete');assert.equal(await receipt.locator('progress').evaluate(e=>e.value),1);
    assert.ok(Number.isFinite(observed.output));assert.equal(await ledger.locator('[data-act="build"][data-value="0"]').count(),0);
+   await open({width:390,height:844},true);await load(file,true);await pose(cell,35);const point=await page.evaluate(i=>window.__grandJourneyReview.point(i),cell);await page.touchscreen.tap(point.x,point.y);const alt=page.locator('details[data-disclosure="realm-alternatives"]');await alt.locator('summary').tap();assert.ok(await alt.evaluate(e=>e.open));await shot('civic-alternatives-portrait');const farm=alt.locator('[data-act="specialize"][data-value="farming"]');if(await farm.isEnabled())await farm.tap();const chosen=measure(await raw(),id);assert.equal(chosen.specialization,'farming');assert.equal(chosen.gold,before.gold);assert.deepEqual(chosen.stock,before.stock);evidence.livingRealm.alternativeInteraction=chosen;report();
   });
   await stage('touch',async()=>{assert.ok(fixture,'paid native stage required');await open({width:844,height:390},true);await load(saveFile,true);const touchRaw=await raw();assert.equal(touchRaw,initial);
   const ui=async(style)=>{await pose(fixture.chosen.capital,35,'current',style);await btn('home').tap();if(style==='current'){await page.locator('[data-realm-ledger]').waitFor();await shot('ledger-landscape-overview');}await btn('citypage','economy').tap();await ready();const metrics=await page.evaluate(()=>{const v=JSON.parse(document.querySelector('#atlas').dataset.atlasViewport||'null');return {width:innerWidth,height:innerHeight,touch:navigator.maxTouchPoints,coarse:matchMedia('(pointer:coarse)').matches,mapFraction:v.width*v.height/(innerWidth*innerHeight),overflow:document.documentElement.scrollWidth>innerWidth,viewport:v,hud:document.querySelector('#hud').getBoundingClientRect().height,hudButtons:[...document.querySelectorAll('#hud button')].filter(b=>b.getClientRects().length).map(b=>{const r=b.getBoundingClientRect();return {label:b.textContent,w:r.width,h:r.height};}),buttons:[...document.querySelectorAll('#dock button')].map(b=>{const r=b.getBoundingClientRect();return {label:b.textContent,w:r.width,h:r.height};})};});assert.ok(metrics.touch>0&&metrics.coarse&&!metrics.overflow);assert.ok(await btn('build',1).isEnabled());await shot('touch-landscape-'+style);evidence.touch.push({style,...metrics,actions:2});report();};
