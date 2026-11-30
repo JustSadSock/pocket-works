@@ -38,8 +38,9 @@ button.onclick=()=>{if(!ready||failed)return;active=!active;if(!active)tacticalR
 cameraButton.onclick=()=>{if(!ready||!active||failed)return;tacticalRequested=!tacticalRequested;wake=true;toggleLabel();document.querySelector('#fit').click()};
 function hash(s){let v=2166136261;for(let i=0;i<s.length;i++){v=Math.imul(v^s.charCodeAt(i),16777619)}return (v>>>0).toString(16)}
 function fingerprint(s){return hash(JSON.stringify([s.time,s.round,s.result,s.units.map(u=>[u.id,u.side,u.type,u.x,u.y,u.a,u.n,u.v,u.contact,u.morale,u.cohesion,u.fatigue,u.rout,u.form,u.cols,u.order,u.sectors])]))}
+let audio=null;
 globalThis.__bowIntegratedPreview={
- update({state,study}){enabled=(state?.historical?.id==='agincourt'||!!state?.custom)&&!study;button.hidden=!enabled;status.hidden=!enabled;cameraButton.hidden=!enabled||!active||!ready},
+ update({state,study,observer,phase,audioPilotEligible,battleId,branchId,network}){enabled=(state?.historical?.id==='agincourt'||!!state?.custom)&&!study;audio?.updateContext({eligible:!!audioPilotEligible&&!!state?.custom&&!state.custom.campaign&&!state.commandHierarchy&&!observer&&!study&&!network&&phase!=='setup',battleId,branchId,phase});button.hidden=!enabled;status.hidden=!enabled;cameraButton.hidden=!enabled||!active||!ready},
  tactical(s,layer,paletteAlt){return !!(enabled&&active&&ready&&!failed&&tacticalRequested&&(s?.historical?.id==='agincourt'||!!s?.custom)&&!s.commandHierarchy&&layer==='normal'&&!paletteAlt)},
  get focusScale(){return relief&&!reliefReference&&terrainRef?.geography==='alder-reach-v1'?14:6.4},
  reliefLost(){suspendRelief('WebGL context lost')},
@@ -97,8 +98,8 @@ if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
  for(const id of ['undo','redo'])action.insertBefore(document.getElementById(id),document.getElementById('confirm'));
 }
 if(new URLSearchParams(location.search).get('audioTrial')==='1'){
- const {createAudioTrial}=await import('./audio-trial.js');const audio=createAudioTrial();
- Object.assign(globalThis.__bowIntegratedPreview,{audioCue:(id,key)=>audio.cue(id,key),audioHtml:()=>audio.html(),audioBind:()=>audio.bind()});
+ const {createAudioTrial}=await import('./audio-trial.js');audio=createAudioTrial();
+ Object.assign(globalThis.__bowIntegratedPreview,{audioCue:(id,key)=>audio.cue(id,key),audioHtml:()=>audio.html(),audioBind:()=>audio.bind(),audioStop:()=>audio.stop()});
  globalThis.integratedQA.audioReceipt=()=>audio.stats();window.addEventListener('pagehide',()=>{void audio.stop()});
 }
 await import('../../app.js');
