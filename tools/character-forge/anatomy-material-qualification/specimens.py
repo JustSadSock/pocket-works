@@ -18,7 +18,8 @@ def grid(name,kind,fn,W,H,nu=32,nv=32,mirror=False):
  xyz=[];uv=[];faces=[]
  for j in range(nv+1):
   for i in range(nu+1):
-   u=i/nu;t=j/nv;xyz.append(fn(u,t));uv.append(((1-u if mirror else u)*W/period[kind],t*H/period[kind]))
+   u=i/nu;t=j/nv;xyz.append(fn(u,t))
+ Q=np.array(xyz).reshape(nv+1,nu+1,3);U=np.c_[np.zeros(nv+1),np.cumsum(np.linalg.norm(np.diff(Q,axis=1),axis=2),axis=1)];V=np.r_[np.zeros((1,nu+1)),np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=2),axis=0)];uv=np.stack([(-U if mirror else U)/period[kind],V/period[kind]],axis=-1).reshape(-1,2)
  for j in range(nv):
   for i in range(nu):a=j*(nu+1)+i;b=a+1;c=a+nu+1;d=c+1;faces.extend([[a,b,d],[a,d,c]])
  return make(name,kind,xyz,uv,faces)
@@ -29,14 +30,16 @@ def shell(name,kind,centers,axis,clearance,thickness,limit,fold):
  for k,c in enumerate(centers):
   theta,r=section(c,axis,a,b,limit);radii=np.interp(angles,theta,r,period=2*np.pi);raw.append(radii.copy());radii+=clearance+fold*np.cos(5*angles+.2*k)**2;rows.append(c+radii[:,None]*(np.cos(angles)[:,None]*a+np.sin(angles)[:,None]*b))
  rows=np.array(rows);rad=norm(rows-np.array(centers)[:,None,:]);inner=rows-thickness*rad
- xyz=[];uv=[];faces=[];L=np.linalg.norm(centers[-1]-centers[0]);W=2*np.pi*np.mean(raw)
+ xyz=[];uv=[];faces=[];seams=[];L=np.linalg.norm(centers[-1]-centers[0]);W=2*np.pi*np.mean(raw);W=max(1,round(W/period[kind]))*period[kind]
  def append(R,reverse,width,height):
-  start=len(xyz);nr,nc=R.shape[:2];xyz.extend(R.reshape(-1,3));uv.extend([(i/(nc-1)*width/period[kind],j/(nr-1)*height/period[kind]) for j in range(nr) for i in range(nc)])
+  start=len(xyz);nr,nc=R.shape[:2];seams.extend([(start+j*nc,start+j*nc+nc-1) for j in range(nr)]);xyz.extend(R.reshape(-1,3));uv.extend([(i/(nc-1)*width/period[kind],j/(nr-1)*height/period[kind]) for j in range(nr) for i in range(nc)])
   for j in range(nr-1):
    for i in range(nc-1):
     a0=start+j*nc+i;b0=a0+1;c0=a0+nc;d0=c0+1;ts=[[a0,b0,d0],[a0,d0,c0]];faces.extend([t[::-1] if reverse else t for t in ts])
  append(rows,False,W,L);append(inner,True,W,L);append(np.stack([inner[0],rows[0]]),False,W,thickness);append(np.stack([rows[-1],inner[-1]]),False,W,thickness)
- p=make(name,kind,xyz,uv,faces);receipt.append({'panel':name,'thicknessMm':thickness*1000,'nominalClearanceMm':clearance*1000,'uvRepeatM':period[kind],'sectionRadiusMinMaxM':[float(np.min(raw)),float(np.max(raw))],'scope':'bind-pose cross-section approximation, not collision or dynamic fit proof'});return p
+ p=make(name,kind,xyz,uv,faces);N=np.array(p['normals']).reshape(-1,3);V0=np.array(p['positions']).reshape(-1,3);U0=np.array(p['texcoords']).reshape(-1,2);assert all(np.linalg.norm(V0[i]-V0[j])<1e-8 and np.allclose(U0[j]-U0[i],np.round(U0[j]-U0[i]),atol=1e-8) for i,j in seams)
+ for i,j in seams:N[i]=N[j]=norm(N[i]+N[j])
+ p['normals']=N.ravel().tolist();p['periodicSeams']=seams;receipt.append({'panel':name,'thicknessMm':thickness*1000,'nominalClearanceMm':clearance*1000,'uvRepeatM':period[kind],'sectionRadiusMinMaxM':[float(np.min(raw)),float(np.max(raw))],'scope':'bind-pose cross-section approximation, not collision or dynamic fit proof'});return p
 u=J['upperarm01.L'];el=J['lowerarm01.L'];d=norm(el-u)
 parts.append(shell('sleeve','wool',np.array([u+t*d for t in np.linspace(.09,.23,18)]),d,.012,.004,.115,.004))
 parts.append(shell('collar','linen',np.array([[0,y,.025] for y in np.linspace(1.477,1.52,8)]),np.array([0,1,0]),.008,.003,.105,.001))
@@ -47,7 +50,7 @@ swatches.append(grid('linen drape','linen',lambda u,t:[(u-.5)*.32-.39,(t-.5)*.35
 swatches.append(grid('leather rolled edge','leather',lambda u,t:[(u-.5)*.30,(t-.5)*.35,.025*np.cos(np.pi*(u-.5))+.006*np.exp(-((u-.06)/.035)**2)+.006*np.exp(-((u-.94)/.035)**2)],.30,.35))
 swatches.append(grid('metal curved plate','metal',lambda u,t:[(u-.5)*.32+.39,(t-.5)*.35,.055*np.cos(np.pi*(u-.5))+.01*np.cos(2*np.pi*t)],.32,.35,mirror=True))
 # Only outward-facing anatomical surface: reject the folded planar UV of initial trial.
-c0=J['lowerarm01.L'];c1=J['wrist.L'];axis=norm(c1-c0);a=norm(np.cross(axis,[0,0,1]));baxis=np.cross(axis,a);r=v-c0;long=r@axis;lat=r@a;depth=r@baxis;mask=(long>.045)&(long<.16)&(depth>.012);tri=f[mask[f].all(1)];normals=norm(np.cross(v[tri[:,1]]-v[tri[:,0]],v[tri[:,2]]-v[tri[:,0]]));tri=tri[normals@baxis>.35];used=np.unique(tri);mp=np.full(len(v),-1);mp[used]=np.arange(len(used));xyz=np.c_[-lat[used],long[used]-.10,depth[used]];xyz[:,0]+=.78;uv=np.c_[-lat[used]/period['skin'],long[used]/period['skin']];swatches.append(make('skin anatomical forearm','skin',xyz,uv,mp[tri]))
+c0=J['lowerarm01.L'];c1=J['wrist.L'];axis=norm(c1-c0);a=norm(np.cross(axis,[0,0,1]));baxis=np.cross(axis,a);r=v-c0;long=r@axis;lat=r@a;depth=r@baxis;mask=(long>.02)&(long<.19)&(depth>.008)&(np.hypot(lat,depth)<.095);tri=f[mask[f].all(1)];normals=norm(np.cross(v[tri[:,1]]-v[tri[:,0]],v[tri[:,2]]-v[tri[:,0]]));tri=tri[normals@baxis>.25];used=np.unique(tri);mp=np.full(len(v),-1);mp[used]=np.arange(len(used));xyz=np.c_[-lat[used],long[used]-.10,depth[used]];xyz[:,0]+=.78;uv=np.c_[-lat[used]/period['skin'],long[used]/period['skin']];swatches.append(make('skin anatomical forearm','skin',xyz,uv,mp[tri]))
 (out/'garment-parts.json').write_text(json.dumps(parts,separators=(',',':')));(out/'material-parts.json').write_text(json.dumps(swatches,separators=(',',':')));(out/'garment-receipt.json').write_text(json.dumps(receipt,indent=2))
 def study_data(pp,body=False):
  P=[]
