@@ -13,6 +13,14 @@ def main(archives,out):
         require(z.namelist()==['copper-and-sunlight.wav'] and hashlib.sha256(z.read(z.namelist()[0])).hexdigest()=='ae22c31b0d8f832905b948e90c81e4e8a960c01f186d7529a15bf4404dce3287','Frozen Copper master')
     banks=language.prepare(archives,out/'inputs');score=load(HERE/'score.json');model=load(HERE/'language.json');plan=load(HERE/'interaction.json')
     require(30<=score['duration']<=45,'Duration');turns=validate(score,plan)
+    # A physical piano key cannot have two simultaneous held-key requests.
+    # Allow natural release overlap on re-articulation; reject overlapping holds.
+    from language import compile_language
+    held={}
+    for n in compile_language(score,model):
+        if n['part']!='piano':continue
+        require(held.get(n['midi'],-1)<=n['targetFrame'],'Conflicting piano key '+n['id'])
+        held[n['midi']]=n['targetFrame']+n['holdFrames']
     with tempfile.TemporaryDirectory() as t:
         t=pathlib.Path(t);language.render(score,model,banks,out/'ensemble');language.render(score,model,banks,t/'repeat');language.render(score,model,banks,t/'alternate',3.5)
         report=language.verify(score,model,out/'ensemble',t/'repeat',t/'alternate')
