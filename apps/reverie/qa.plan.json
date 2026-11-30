@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "regression",
+      "kind": "node-test",
+      "tier": "smoke",
+      "files": [
+        "core.test.mjs"
+      ]
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#start",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#start"
+        },
+        {
+          "action": "visible",
+          "selector": "#session"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#pause"
+        },
+        {
+          "action": "click",
+          "selector": "#end"
+        },
+        {
+          "action": "visible",
+          "selector": "#finish"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#save"
+        },
+        {
+          "action": "visible",
+          "selector": "#history"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}

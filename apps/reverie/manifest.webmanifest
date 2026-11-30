@@ -1,0 +1,20 @@
+{
+  "id": "/apps/reverie/",
+  "name": "Reverie",
+  "short_name": "Reverie",
+  "description": "Пространство свободных ассоциаций: медленные пейзажи, непрерывная акустика и необязательный дневник мыслей.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#252e2b",
+  "theme_color": "#252e2b",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
