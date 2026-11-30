@@ -90,7 +90,7 @@ if(new URLSearchParams(location.search).get('audioTrial')==='1'){
  globalThis.integratedQA.audioReceipt=()=>audio.stats();window.addEventListener('pagehide',()=>{void audio.stop()});
 }
 await import('../../app.js');
-if(hud)mountCommandHUD();
+if(hud){mountCommandHUD();const landscape=document.getElementById('landscape');const option=document.createElement('option');option.value='alder-reach';option.textContent='Ольховый брод · Alder Reach';landscape.append(option);if(params.get('battlefield')==='alder-reach'){landscape.value=option.value;document.getElementById('front').value='field';document.getElementById('seed').value='Alder Reach';document.getElementById('campaign').checked=false;}}
 globalThis.integratedQA.ready=true;
 if(!hud&&new URLSearchParams(location.search).get('review')==='1'){
  const label=document.createElement('label');label.textContent='Вид: ';const select=document.createElement('select');select.id='review-style';select.setAttribute('aria-label','Визуальный стиль');

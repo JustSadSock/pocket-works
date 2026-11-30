@@ -12,7 +12,8 @@ import {E} from '../../engine.js';
 import {project as tacticalProject} from '../integrated-agincourt/tactical-camera.js';
 const engine=process.env.BOW_BROWSER||'chromium',layout=process.env.BOW_LAYOUT||'desktop',mobile=layout!=='desktop',out=resolve(process.env.BOW_INTEGRATED_OUTPUT,'ashford-atlas');
 const viewport=layout==='portrait'?{width:390,height:844}:layout==='landscape'?{width:844,height:390}:{width:1440,height:900};
-const hud=process.env.BOW_LEGACY_ART!=='1',profile=hud?'command-hud':'living-tactical-atlas',fieldStyle=hud?'authored-surface':'living-tactical-atlas';
+const hud=process.env.BOW_LEGACY_ART!=='1',profile=hud?'command-hud':'living-tactical-atlas',fieldStyle=hud?'control':'living-tactical-atlas';
+const geography=hud&&!mobile;
 let surfaceProfile=fieldStyle;
 const records=[],rounds=[],errors=[],details={engine,layout,viewport,records,rounds,errors,variant:profile,layoutEvidence:[],performance:[]};
 await mkdir(out,{recursive:true});
@@ -91,23 +92,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
     assert(at,'No unobstructed native pan origin');await p.mouse.move(at.x,at.y);await p.mouse.down();await p.mouse.move(at.x+dx/n,at.y+dy/n,{steps:5});await p.mouse.up();await tick();
    }
   }
-  const surfacePairs=[];
-  async function compareSurface(name){
-   const after=await settle(),candidate=await shot(name+'-authored');
-   await p.evaluate(()=>window.integratedQA.setSurface('control'));surfaceProfile='control';const before=await settle();await compareFrame(after,before,authority,snapshot);const baseline=await shot(name+'-control');
-   await p.evaluate(()=>window.integratedQA.setSurface('authored-surface'));surfaceProfile='authored-surface';const restored=await settle();await compareFrame(after,restored,authority,snapshot);
-   surfacePairs.push({name,baseline,candidate,camera:after.camera,before:before.stats.terrain,after:after.stats.terrain,signature:after.signature,terrainHash:after.terrainHash});
-  }
-  const site=original.stats.terrain.authored?.site;if(hud&&site){assert(site.wood&&site.wood.d<220,'Physical woodland missing near ford');await compareSurface('surface-01-strategic');}
   if(!original.camera.tactical){await tap('#integrated-camera');await settle()}
-  if(hud&&site){
-   // Same actual ford and nearest woodland across both close views. No unit moves.
-   const centerWorld=site.center,q=tacticalProject(authority,centerWorld,{x:0,y:0},1),box={minX:q.x,maxX:q.x,minY:q.y,maxY:q.y};
-   for(const [name,want] of [['surface-02-tactical',2.5],['surface-03-close',4.4]]){
-    await recenter(box);const r=await receipt(p);assert(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)===document.getElementById('map'),center));await p.mouse.move(center.x,center.y);await p.mouse.wheel(0,-1000*Math.log(want/r.camera.k));await tick();await recenter(box);const settled=await settle();assert(Math.abs(settled.camera.k-want)<.03);await compareSurface(name);
-   }
-   details.surfacePairs=surfacePairs;
-  }
   const views=[];
   for(const [name,units,max,margin] of [['08-contact-tactical',cluster,3.2,38],['09-contact-close',[a,b],6.4,12]]){
    const box=bounds(units),want=Math.min(max,viewport.width*.73/(box.maxX-box.minX+margin*2),viewport.height*.64/(box.maxY-box.minY+margin*2));
@@ -192,11 +177,11 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const ff=spawnSync('ffprobe',['-v','error','-show_streams','-of','json',file]);assert.equal(ff.status,0,ff.stderr?.toString());const streams=JSON.parse(ff.stdout.toString()).streams;assert(streams.some(s=>s.codec_type==='video'&&s.codec_name==='vp8'));assert(!streams.some(s=>s.codec_type==='audio'));const decode=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-']);assert.equal(decode.status,0,decode.stderr?.toString());details.video={file:'ashford-execution.webm',bytes:actual.length,sha256:v.sha,streams,capture:'actual game canvas, no audio; full UI in PNGs'};
  }
  try{
-  await p.goto(url+'?view=candidate&commandStyle=field'+(hud?'&fieldArt=before&interfaceArt=command-hud&surface=authored':'&fieldArt=living-tactical-atlas')+(mobile?'':'&review=1&compositionReview=1'));await p.waitForFunction(()=>window.integratedQA?.ready===true);
-  await p.locator('#seed').fill('Ashford muster');await p.locator('#front').selectOption('field');await p.locator('#landscape').selectOption('plain');await p.locator('#objective').selectOption('time');await p.locator('#duration').selectOption('360');await p.locator('#visibility').selectOption('open');
-  for(const side of [0,1]){await p.locator('#army-side').selectOption(String(side));await tap('#compact')}await p.locator('#army-side').selectOption('0');details.army=await shot('army');await tap('#start');await phase('deploy');await settle();
+  await p.goto(url+'?view=candidate&commandStyle=field'+(hud?'&fieldArt=before&interfaceArt=command-hud'+(geography?'&battlefield=alder-reach':''):'&fieldArt=living-tactical-atlas')+(mobile?'':'&review=1&compositionReview=1'));await p.waitForFunction(()=>window.integratedQA?.ready===true);
+  await p.locator('#seed').fill(geography?'Alder Reach':'Ashford muster');await p.locator('#front').selectOption('field');await p.locator('#landscape').selectOption(geography?'alder-reach':'plain');await p.locator('#objective').selectOption('time');await p.locator('#duration').selectOption('360');await p.locator('#visibility').selectOption('open');
+  for(const side of [0,1]){await p.locator('#army-side').selectOption(String(side));await tap('#compact')}await p.locator('#army-side').selectOption('0');details.army=await shot('army');const coldStart=Date.now();await tap('#start');await phase('deploy');const cold=await settle();details.coldPreparation={wallMs:Date.now()-coldStart,terrain:cold.stats.terrain};if(geography)assert(details.coldPreparation.wallMs<=90000,'Complete cold surface preparation exceeded 90 seconds');
   if(!mobile)await pair('01-deployment');
-  if(hud){const box=await layoutEvidence();assert(Math.abs(box.map.rect.width-viewport.width)<1&&Math.abs(box.map.rect.height-viewport.height)<1,'Map does not fill viewport');assert.equal(box.map.rect.x,0);assert.equal(box.map.rect.y,0);details.fullViewport=box.map.rect}const initial=(await saved(p)).state;assert.equal(initial.bounds.width,1200);assert.equal(initial.bounds.height,900);details.initial=initial;
+  if(hud){const box=await layoutEvidence();assert(Math.abs(box.map.rect.width-viewport.width)<1&&Math.abs(box.map.rect.height-viewport.height)<1,'Map does not fill viewport');assert.equal(box.map.rect.x,0);assert.equal(box.map.rect.y,0);details.fullViewport=box.map.rect}const initial=(await saved(p)).state;assert.equal(initial.bounds.width,1200);assert.equal(initial.bounds.height,900);details.initial=initial;if(geography){assert.equal(initial.terrain.geography,'alder-reach-v1');assert(initial.terrain.lab);const F=E.forState(initial),t=initial.terrain;assert.equal(F.sample(t,F.riverX(t,t.ford),t.ford).move,.76);assert.equal(F.sample(t,F.riverX(t,t.ford),t.ford).water,false);assert.equal(initial.units.reduce((n,u)=>n+u.n,0),816);}
   const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
   if(!mobile){
@@ -224,7 +209,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    if(mobile){details.mobileExecution=await shot(layout+'-settled');break}
    if(after.state.result)break;
   }
-  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);if(hud){assert.equal(details.contactViews?.length,2);assert.equal(details.surfacePairs?.length,3)}assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,1);assert(details.performance.find(x=>x.profile===profile).fps>=30,'Actual overview playback below 30 FPS')}
+  if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);if(hud)assert.equal(details.contactViews?.length,2);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,1);assert(details.performance.find(x=>x.profile===profile).fps>=30,'Actual overview playback below 30 FPS')}
   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;
  }catch(e){details.failure=e.stack;details.failureLayout=await layoutEvidence().catch(()=>null);await p.screenshot({path:resolve(out,'failure.png')}).catch(()=>{});details.last=await receipt(p).catch(()=>null);throw e}finally{await c.close()}
 })}finally{await writeFile(resolve(out,'composition-receipt.json'),JSON.stringify(details,null,2))}
