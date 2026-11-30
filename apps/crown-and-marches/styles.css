@@ -258,21 +258,35 @@
 .civic-ledger-current .crest svg{width:78%;height:78%;filter:drop-shadow(0 1px 1px #1c281d)}
 .civic-ledger-current .realm-metric svg{color:#d4bc87}
 .civic-ledger-current .metric-ledger b{font-variant-numeric:tabular-nums;letter-spacing:.015em}
-.civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead{position:sticky;top:0;z-index:3;background:#f3ecd9;box-shadow:0 5px 6px #f3ecd9;min-height:44px}
+.civic-ledger-current #panel:has(.realm-ledger-v2){scroll-padding-block:76px 72px;overflow-x:hidden}
+.civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead{position:sticky;top:0;z-index:10;isolation:isolate;background:#f3ecd9;background-clip:padding-box;box-shadow:0 7px 0 #f3ecd9,0 10px 12px #29372e20;min-height:44px;margin:-8px -10px 8px;padding:7px 10px 8px}
 .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead button{min-width:44px;min-height:44px}
 .civic-ledger-current #panel:has(.realm-ledger-v2) .city-tabs button{min-height:44px}
-.realm-ledger-v2 .realm-decision{margin:6px 0;padding-top:0;border-top:0}
-.realm-ledger-v2 .realm-primary{display:grid;gap:4px;padding:5px 0 9px;border-bottom:1px solid var(--ledger-rule)}
+.realm-ledger-v2 .realm-decision{display:grid;gap:6px;margin:6px 0;padding:0 0 6px;border-block:0;border-bottom:1px solid var(--ledger-rule)}
+.realm-ledger-v2 .realm-primary{position:sticky;bottom:-8px;z-index:5;display:grid;gap:4px;margin:0 -10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #a9a184;background:#f3ecd9;box-shadow:0 -7px 12px #29372e14}
 .civic-ledger-current #panel .realm-primary button{background:#375d4c;color:#fff9e7;font-weight:650;width:100%;min-height:44px;border-color:#264a3b}
-.realm-ledger-v2 .realm-primary small{font-size:11px;text-align:center;color:#5b5848}
-.realm-ledger-v2 .realm-case{padding:12px 0 8px}
+.realm-ledger-v2 .realm-primary small{font-size:11px;text-align:left;color:#5b5848}
+.realm-ledger-v2 .realm-primary .realm-need{font-weight:650;color:#3e5140}
+.realm-ledger-v2 .realm-primary .realm-action-note{font-size:10px;color:#68614f}
+.realm-ledger-v2 .realm-case{padding:2px 0 4px}
 .realm-ledger-v2 .realm-kicker{font-size:10px;letter-spacing:.055em;color:#6e6956}
-.realm-ledger-v2 .realm-case h3{font:500 22px/1.1 Georgia,serif;margin:4px 0;color:#314b3c}
-.realm-ledger-v2 .realm-decision-title{padding-block:5px;border-bottom:1px solid #b7ad9160}
-.realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:64px;height:64px;border:0;background:linear-gradient(135deg,#ddd9bf,#eee7d2)}
-.realm-ledger-v2 .realm-decision-title h3{font-size:21px;font-weight:500}
-.realm-ledger-v2 .realm-reason{font-size:13px;color:#384d40}
-.realm-ledger-v2 .realm-alternatives article{border-top:1px solid #b7ad9160;padding:8px 0}
+.realm-ledger-v2 .realm-case h3{font:500 20px/1.1 Georgia,serif;margin:3px 0;color:#314b3c}
+.realm-ledger-v2 .realm-case p{font-size:12px;margin:4px 0 0}
+.realm-ledger-v2 .realm-facts{margin:2px 0}
+.realm-ledger-v2 .realm-decision-title{padding-block:4px;border-bottom:1px solid #b7ad9160}
+.realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:52px;height:52px;border:0;background:linear-gradient(135deg,#ddd9bf,#eee7d2)}
+.realm-ledger-v2 .realm-decision-title h3{font-size:19px;font-weight:500}
+.realm-ledger-v2 .realm-decision-title span{font-size:11px;color:#5d624e}
+.realm-ledger-v2 .realm-flow{display:flex;align-items:center;justify-content:space-around;gap:5px;padding:6px 4px;margin:0;background:#e6e4ce;color:#385344;font-size:11px}
+.realm-ledger-v2 .realm-flow svg{width:18px;height:18px}
+.realm-ledger-v2 .realm-price{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;border-block:1px solid var(--ledger-rule)}
+.realm-ledger-v2 .realm-price .realm-fact{padding:4px 5px;gap:5px}
+.realm-ledger-v2 .realm-price .realm-fact b{font:600 15px/1.1 Georgia,serif}
+.realm-ledger-v2 .realm-tradeoff{display:flex;align-items:flex-start;gap:8px;padding:5px 7px;background:#e9e4cf;border-left:2px solid #9b906e;font-size:11px;line-height:1.35}
+.realm-ledger-v2 .realm-tradeoff strong{white-space:nowrap;color:#425744}
+.realm-ledger-v2 .realm-explain{scroll-margin-block-start:76px;overflow-wrap:anywhere}
+.realm-ledger-v2 .realm-explain>summary{position:relative;z-index:0;isolation:isolate}
+.realm-ledger-v2 .realm-alternatives article{border-top:1px solid #b7ad9160;padding:7px 0}
 .realm-ledger-v2 .realm-alternatives article strong{display:flex;align-items:center;gap:6px;color:#344c3b}
 .realm-ledger-v2 .realm-alternatives article button{width:100%;background:#e4ddc5;color:#344c3b;border-color:#9e997b}
 .realm-ledger-v2 .realm-receipt-head{display:flex;align-items:center;gap:10px}
@@ -281,23 +295,35 @@
 .realm-ledger-v2 .realm-observed{padding:7px 0;border-top:1px solid var(--ledger-rule);display:grid;gap:4px}
 .realm-ledger-v2 .realm-observed p{font-size:12px;color:#5d624e}
 .realm-ledger-v2 .realm-receipt[data-phase="complete"]{border-color:#416950}
+.realm-ledger-v2 .realm-receipt [data-act="realmnext"]{position:sticky;bottom:-8px;z-index:5}
 .civic-ledger-current #panel .realm-ledger-v2 button:not(:disabled):active{transform:translateY(1px);filter:brightness(.93)}
 @media(max-width:650px) and (orientation:portrait){
- .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead{margin-bottom:3px;padding-bottom:3px}
+ .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead{margin:-8px -10px 6px;padding:6px 10px 7px}
  .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead h2{font-size:20px}
  .civic-ledger-current #panel:has(.realm-ledger-v2) .city-tabs{margin-bottom:0}
- .realm-ledger-v2 .realm-primary{padding-top:0}
- .realm-ledger-v2 .realm-case h3{font-size:20px}
+ .realm-ledger-v2 .realm-case h3{font-size:19px}
+ .realm-ledger-v2 .realm-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .realm-ledger-v2 .realm-facts .realm-fact{display:block;padding:4px 3px}
+ .realm-ledger-v2 .realm-facts .realm-fact svg{width:17px;height:17px}
+ .realm-ledger-v2 .realm-facts .realm-fact b{font-size:15px}
+ .realm-ledger-v2 .realm-price{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .realm-ledger-v2 .realm-price .realm-fact{display:block;padding:4px 2px;text-align:center}
+ .realm-ledger-v2 .realm-price .realm-fact svg{width:15px;height:15px}
+ .realm-ledger-v2 .realm-price .realm-fact span{font-size:9px;align-items:center}
+ .realm-ledger-v2 .realm-price .realm-fact b{font-size:13px}
  .civic-ledger-current #notice{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100% - 28px);pointer-events:none}
  .civic-ledger-current #panel:has(.realm-ledger-v2)~#notice{bottom:calc(35% + 64px + env(safe-area-inset-bottom))}
 }
+@media(max-width:650px) and (orientation:landscape){
+ .realm-ledger-v2 .realm-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .realm-ledger-v2 .realm-facts .realm-fact{display:block;padding:4px 2px}
+ .realm-ledger-v2 .realm-price{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .realm-ledger-v2 .realm-price .realm-fact{display:block;padding:4px 2px;text-align:center}
+ .realm-ledger-v2 .realm-price .realm-fact span{font-size:9px;align-items:center}
+}
 @media(max-height:500px) and (orientation:landscape){
- .realm-ledger-v2 .realm-case h3{font-size:19px}
- .realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:44px;height:44px}
+ .realm-ledger-v2 .realm-case h3{font-size:18px}
+ .realm-ledger-v2 .realm-decision-title>.realm-mill-art{width:40px;height:40px}
 }
 @media(prefers-reduced-motion:reduce){.realm-ledger-v2 *{animation:none!important;transition:none!important}}
-
-/* Keep keyboard/touch reveal targets out from under the sticky settlement title.
-   Scope only to the current ledger, not the preserved comparison or map geometry. */
-.civic-ledger-current #panel:has(.realm-ledger-v2){scroll-padding-top:68px}
 .realm-ledger-v2 .realm-primary .realm-risk{margin:2px 0;font-size:12px;text-align:left}
