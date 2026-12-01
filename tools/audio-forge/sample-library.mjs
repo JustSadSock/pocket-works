@@ -5,14 +5,15 @@ const allowed=new Set(['original','CC0-1.0','public-domain']);
 const idPattern=/^[a-z0-9][a-z0-9-]{0,63}$/;
 const relativePattern=/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/;
 const str=(x)=>typeof x==='string'&&x.trim().length>0;
-export function createCatalog(entries=[],root){
+export function createCatalog(entries=[],root,{attributedResearch=false}={}){
   if(!Array.isArray(entries)||entries.length>512)throw new Error('Invalid sample catalog');
   const map=new Map();
   for(const e of entries){
-    if(!e||!idPattern.test(e.id??'')||map.has(e.id)||!allowed.has(e.license)||!str(e.creator)||!str(e.title)||!str(e.provenance)||e.redistribution!==true||!(/^[a-f0-9]{64}$/.test(e.sha256??'')))throw new Error('Missing sample rights or identity metadata');
+    if(!e||!idPattern.test(e.id??'')||map.has(e.id)||!(allowed.has(e.license)||attributedResearch===true&&e.license==='CC-BY-4.0'&&e.approval==='research-only'&&str(e.attribution)&&e.licenseUrl==='https://creativecommons.org/licenses/by/4.0/')||!str(e.creator)||!str(e.title)||!str(e.provenance)||e.redistribution!==true||!(/^[a-f0-9]{64}$/.test(e.sha256??'')))throw new Error('Missing sample rights or identity metadata');
     if(e.license!=='original'&&(!str(e.sourceUrl)||!/^https:\/\//.test(e.sourceUrl)||!str(e.rightsEvidence)))throw new Error('External sample requires rights evidence and source URL');
     if(!str(e.path)||!relativePattern.test(e.path)||e.path.split('/').some(p=>p==='.'||p==='..')||!/\.(wav|ogg|flac)$/i.test(e.path))throw new Error('Invalid sample path');
     if(!Array.isArray(e.tags)||e.tags.some(t=>!str(t)))throw new Error('Invalid sample tags');
+    if(e.license==='CC-BY-4.0'&&!str(e.attribution))throw Error('Missing attribution');
     map.set(e.id,Object.freeze({...e,tags:Object.freeze([...e.tags])}));
   }
   const base=realpathSync(root);

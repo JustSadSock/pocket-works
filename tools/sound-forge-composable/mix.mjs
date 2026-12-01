@@ -10,7 +10,8 @@ const root=path.resolve(process.argv[2]),plan=read(path.join(root,'plan.json'));
 const frames=plan.frames;
 if(!Number.isInteger(frames)||frames<3840||frames>SR*120||!Array.isArray(plan.operations)||!plan.operations.length||plan.operations.length>64)fail('Invalid timeline');
 const stems=new Map(),ids=new Set(),report=[];
-const allowSynthesis=process.argv[3]==='--allow-synthesis';
+const allowSynthesis=process.argv.slice(3).includes('--allow-synthesis');
+const attributedResearch=process.argv.slice(3).includes('--allow-attributed-research');
 const maxabs=a=>{let p=0;for(const v of a){if(!Number.isFinite(v))fail('Nonfinite mix');p=Math.max(p,Math.abs(v))}return p};
 function pcm(file){
   const b=readFileSync(file);
@@ -28,7 +29,7 @@ for(const op of plan.operations){
   if(!/^[a-z][a-z0-9-]{0,40}$/.test(op.id)||ids.has(op.id)||!/^[a-z][a-z0-9-]{0,40}$/.test(op.stem)||!Number.isInteger(op.atFrame)||op.atFrame<0||!Number.isFinite(op.gain)||op.gain<0||op.gain>2)fail('Invalid operation');ids.add(op.id);
   const base=path.join(root,'operations',op.id),m=read(path.join(base,'manifest.json'));
   if(m.version!==2||m.jobs.length!==1||m.jobs[0].type!=='recipe')fail('Invalid operation manifest');
-  const recipe=m.jobs[0].recipe,cat=createCatalog(m.samples,base),samples=Object.create(null);
+  const recipe=m.jobs[0].recipe,cat=createCatalog(m.samples,base,{attributedResearch}),samples=Object.create(null);
   for(const l of recipe.layers){
     if(l.type!=='sample'&&!(allowSynthesis&&['oscillator','noise'].includes(l.type)))fail('Only qualified recorded layers unless explicit synthesis opt-in');
     if((l.at??0)+l.duration+(l.delay?.seconds??0)>recipe.duration+1/SR)fail('Operation truncates an event tail');
