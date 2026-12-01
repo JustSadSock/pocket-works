@@ -97,9 +97,9 @@ def qualify(s,archive,out):
         t=pathlib.Path(t);build(s,x,t/'repeat');need(all(sha(t/'repeat'/n)==h for n,h in hashes.items()),'Repeated source-to-render mismatch')
         build(s,x,t/'bed',False);need(sha(t/'bed'/'stem-ambience.wav')==hashes['stem-ambience.wav'],'Ambient changes with foreground')
     # Causal change must affect descendants, not independent absolute actions.
-    altered=copy.deepcopy(s);altered['actions'][1]['delay']+=.1
+    altered=copy.deepcopy(s);altered['actions'][1]['delay']-=.1
     before=resolve(s);after=resolve(altered)
-    need(before[0]['start']==after[0]['start'] and after[2]['start']>before[2]['start'],'Causal transfer')
+    need(before[0]['start']==after[0]['start'] and after[2]['start']<before[2]['start'],'Causal transfer')
     report=dict(title=s['title'],seconds=s['duration'],actions=len(before),events=sum(len(a['events']) for a in before),operations=len(receipt['operations']),stems=stems,sha256=hashes,peaks=peaks,minimumAmbientRms=minimum,deterministic=True,exactStemSum=True,bedIndependent=True,source=a,artisticApproval=False,productionAdmission=False)
     put(out/'qualification.json',report)
     (out/'ATTRIBUTION.md').write_text('Source: '+a['file']+' — '+a['creator']+'; '+a['sourceUrl']+'; CC BY 4.0 '+a['licenseUrl']+'. Changes: mono 48 kHz decode, excerpting, crossfade, gain, panning, deterministic room-air layer. Research only.\n')
