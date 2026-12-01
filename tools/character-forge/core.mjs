@@ -167,6 +167,7 @@ export function animation(model,action,phase){if(!model.spec.actions.includes(ac
 }
 function swingQuat(a,b){a=unit(a);b=unit(b);const d=clamp(dot(a,b),-1,1);return d<-.99999?quat(unit(cross(a,Math.abs(a[1])>.9?[1,0,0]:[0,1,0])),Math.PI):unit([...cross(a,b),1+d])}
 export function solveLegIK(model,q,side,target){
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const J=n=>{const j=model.joints.find(x=>x.name===n);if(!j)throw Error('Missing '+n);return j};
  const hip=J('upperleg01.'+side),knee=J('lowerleg01.'+side),foot=J('foot.'+side);
  const apply=(joint,delta)=>{const w=poseFrom(model,q),world=qmul(delta,w[joint.id].q);q[joint.id]=qmul([-w[joint.parent].q[0],-w[joint.parent].q[1],-w[joint.parent].q[2],w[joint.parent].q[3]],world)};
