@@ -18,7 +18,7 @@ const phase=(p,v)=>p.waitForFunction(v=>window.integratedQA.receipt()?.phase===v
 const stats=p=>p.evaluate(()=>window.integratedQA.audioReceipt());
 const tap=async(p,s)=>{let el=p.locator(s);await el.scrollIntoViewIfNeeded();assert(await el.isVisible()&&await el.isEnabled(),s+' unavailable');await el.click()};
 const events=(s,id)=>s.entries.filter(e=>e.id===id&&e.outcome==='played').length;
-const waitPlayed=(p,id,n)=>p.waitForFunction(({id,n})=>window.integratedQA.audioReceipt().entries.filter(e=>e.id===id&&e.outcome==='played').length>=n,{id,n},{timeout:10000});
+const waitPlayed=async(p,id,n)=>{try{await p.waitForFunction(({id,n})=>window.integratedQA.audioReceipt().entries.filter(e=>e.id===id&&e.outcome==='played').length>=n,{id,n},{timeout:10000})}catch(error){const evidence=await p.evaluate(()=>({phase:window.integratedQA.receipt()?.phase,audio:window.integratedQA.audioReceipt()})).catch(()=>null);throw new Error('Audio cue '+id+' did not reach played count '+n+'; evidence='+JSON.stringify(evidence),{cause:error})}};
 async function setup(p,url,view='schematic'){
  await p.goto(url+'?view='+view+'&commandStyle=field&fieldArt=crafted-battlefield&audioTrial=1');await p.waitForFunction(()=>window.integratedQA?.ready===true);
  await p.locator('#seed').fill('Ashford muster');await p.locator('#front').selectOption('field');await p.locator('#landscape').selectOption('plain');await p.locator('#objective').selectOption('time');await p.locator('#duration').selectOption('360');
@@ -31,8 +31,15 @@ async function roster(p,id){
 async function enable(p){
  await tap(p,'#menu');assert.equal(await p.locator('#bow-audio-toggle').getAttribute('aria-pressed'),'false');
  await tap(p,'#bow-audio-toggle');await p.waitForFunction(()=>window.integratedQA.audioReceipt().enabled,{},{timeout:20000});
- const a=await stats(p);assert.equal(a.player.decodes,4);assert.equal(a.player.buffers,4);assert.equal(a.player.accepted,0);
+ const a=await stats(p);assert.equal(a.volume,.7,'Fresh browser profile must default to 0.7');assert.equal(a.player.decodes,4);assert.equal(a.player.buffers,4);assert.equal(a.player.accepted,0);
  await tap(p,'#close');return a;
+}
+async function restartAudio(p){
+ await tap(p,'#menu');await tap(p,'#bow-audio-toggle');
+ await p.waitForFunction(()=>{const a=window.integratedQA.audioReceipt();return !a.enabled&&!a.busy&&!a.player},{},{timeout:20000});
+ await p.waitForTimeout(300);await tap(p,'#bow-audio-toggle');
+ await p.waitForFunction(()=>{const a=window.integratedQA.audioReceipt();return a.enabled&&a.player?.decodes===4&&a.player?.buffers===4},{},{timeout:20000});
+ const restored=await stats(p);assert.equal(restored.volume,.7,'Saved volume must survive a fresh AudioContext');await tap(p,'#close');return restored;
 }
 // Observe real Web Audio nodes. Forward native calls unmodified; connect an
 // additional analyser and, in Chromium, capture the actual output bus.
@@ -140,7 +147,7 @@ async function playback(p){
 async function journey(url,on,reference){
  const context=await browser.newContext({viewport:{width:1440,height:900}});await observe(context);const p=await context.newPage(),errors=[],requests=[],rounds=[],actions=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('request',q=>{if(q.url().includes('/audio-evidence/'))requests.push(q.url())});
- let result;
+ let result,acceptedBeforeAudioRestart=0;
  try{
   await setup(p,url);assert.equal((await stats(p)).enabled,false);assert.equal(requests.length,0);
   const initial=await saved(p),u=initial.state.units.find(u=>u.side===0&&u.type==='spear');assert(u);
@@ -181,6 +188,7 @@ async function journey(url,on,reference){
     await tap(p,'#menu');await p.locator('#bow-audio-volume').press('Home');assert.equal((await stats(p)).volume,0);if(on)assert.equal((await stats(p)).player.voices,0);await tap(p,'#close');
     await clearSelection(p);const current=(await stats(p)).player?.accepted??0;const own=(await saved(p)).state.units.find(u=>u.side===0&&u.n>=1&&!u.rout&&u.type!=='guard');assert(own);await roster(p,own.id);await p.waitForTimeout(180);assert.equal((await stats(p)).player?.accepted??0,current);
     await tap(p,'#menu');await p.locator('#bow-audio-volume').press('End');for(let n=0;n<6;n++)await p.locator('#bow-audio-volume').press('ArrowLeft');assert.equal((await stats(p)).volume,.7);await tap(p,'#close');await clearSelection(p);
+    if(on){acceptedBeforeAudioRestart=(await stats(p)).player.accepted;await restartAudio(p)}
    }
    if(after.state.result){result=after;break}
   }
@@ -189,7 +197,7 @@ async function journey(url,on,reference){
   const finalClip=await p.evaluate(()=>!!window.__bowSoundProbe.rec)?await endClip(p,on?'result-sound-on':'result-sound-off'):null;
   if(finalClip)actions.push({resultClip:finalClip});
   const finalAudio=await stats(p),native=await nativeReceipt(p);
-  if(on){verifyCues(native,finalAudio,['field-select','field-order','refusal','operation-result']);assert.equal(events(finalAudio,'operation-result'),1);assert.equal(native.starts,finalAudio.player.accepted);assert(native.starts>0&&native.peak<=4&&native.signalPeak>0);assert(finalAudio.player.voices<=4);assert.equal(finalAudio.player.decodes,4);assert.equal(requests.filter(x=>x.endsWith('.wav')).length,4)}
+  if(on){verifyCues(native,finalAudio,['field-select','field-order','refusal','operation-result']);assert.equal(events(finalAudio,'operation-result'),1);assert.equal(native.starts,acceptedBeforeAudioRestart+finalAudio.player.accepted);assert(native.starts>0&&native.peak<=4&&native.signalPeak>0);assert(finalAudio.player.voices<=4);assert.equal(finalAudio.player.decodes,4);assert.equal(requests.filter(x=>x.endsWith('.wav')).length,4)}
   else{assert.equal(native.starts,0);assert.equal(requests.length,0)}
   // Normal report and native replay, no new result or order sounds.
   if(await p.locator('#dialog').evaluate(e=>e.open))await tap(p,'#close');
