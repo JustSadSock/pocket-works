@@ -183,7 +183,6 @@ async function journey(url,on,reference){
   if(on){await waitPlayed(p,'operation-result',1);await waitCueSignal(p,'operation-result');await p.waitForTimeout(850)}
   const finalClip=await p.evaluate(()=>!!window.__bowSoundProbe.rec)?await endClip(p,on?'result-sound-on':'result-sound-off'):null;
   if(finalClip)actions.push({resultClip:finalClip});
-  if(on){await tap(p,'#menu');await p.locator('#bow-audio-volume').press('Home');assert.equal((await stats(p)).volume,0);assert.equal((await stats(p)).player.voices,0);await tap(p,'#close');await tap(p,'#menu');await p.locator('#bow-audio-volume').press('End');for(let n=0;n<6;n++)await p.locator('#bow-audio-volume').press('ArrowLeft');assert.equal((await stats(p)).volume,.7);await tap(p,'#close')}
   const finalAudio=await stats(p),native=await nativeReceipt(p);
   if(on){verifyCues(native,finalAudio,['field-select','field-order','refusal','operation-result']);assert.equal(events(finalAudio,'operation-result'),1);assert.equal(native.starts,finalAudio.player.accepted);assert(native.starts>0&&native.peak<=4&&native.signalPeak>0);assert(finalAudio.player.voices<=4);assert.equal(finalAudio.player.decodes,4);assert.equal(requests.filter(x=>x.endsWith('.wav')).length,4)}
   else{assert.equal(native.starts,0);assert.equal(requests.length,0)}
@@ -193,6 +192,7 @@ async function journey(url,on,reference){
   if(await p.locator('#dialog').evaluate(e=>e.open))await tap(p,'#close');
   const afterReplay=await stats(p);assert.equal((await nativeReceipt(p)).starts,native.starts);assert.equal(events(afterReplay,'operation-result'),events(finalAudio,'operation-result'));assert.equal(events(afterReplay,'field-order'),events(finalAudio,'field-order'));
   assert.deepEqual(await saved(p),result);
+  if(on){const beforeMute=(await stats(p)).entries.length;await tap(p,'#menu');await p.locator('#bow-audio-volume').press('Home');assert.equal((await stats(p)).volume,0);assert.equal((await stats(p)).player.voices,0);await tap(p,'#close');await tap(p,'#menu');await p.locator('#bow-audio-volume').press('End');for(let n=0;n<6;n++)await p.locator('#bow-audio-volume').press('ArrowLeft');assert.equal((await stats(p)).volume,.7);assert.equal((await stats(p)).entries.length,beforeMute);await tap(p,'#close')}
   if(on){await tap(p,'#menu');await tap(p,'#bow-audio-toggle');await p.waitForFunction(()=>!window.integratedQA.audioReceipt().enabled&&!window.integratedQA.audioReceipt().player);await tap(p,'#close');assert.equal((await nativeReceipt(p)).active,0)}
   const requestCount=requests.length;await p.reload();await p.waitForFunction(()=>window.integratedQA?.ready===true);await tap(p,'#resume');await phase(p,'result');assert.deepEqual(await saved(p),result);
   assert.equal((await stats(p)).enabled,false);assert.equal((await stats(p)).entries.length,0);assert.equal(requests.length,requestCount);
