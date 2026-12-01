@@ -13,6 +13,7 @@ on:
       - 'apps/banners-of-war/research/custom-warfare/audio-cache.mjs'
       - 'apps/banners-of-war/research/custom-warfare/audio-native.mjs'
       - 'apps/banners-of-war/research/integrated-agincourt/audio-trial.js'
+      - 'apps/banners-of-war/research/integrated-agincourt/audio-trial.test.mjs'
       - 'apps/banners-of-war/research/integrated-agincourt/server.mjs'
       - 'apps/banners-of-war/research/integrated-agincourt/compact.css'
       - 'apps/banners-of-war/research/integrated-agincourt/composition.css'
@@ -35,6 +36,8 @@ jobs:
         with:
           node-version: 22
       - run: find apps/banners-of-war/research -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
+      - name: Audio volume preference regression
+        run: node --test apps/banners-of-war/research/integrated-agincourt/audio-trial.test.mjs
       - name: Owner launch without npm or art archive
         run: |
           node apps/banners-of-war/research/custom-warfare/playtest.mjs --schematic --cache /tmp/bow-local --port 4179 > /tmp/bow.log 2>&1 &

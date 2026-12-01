@@ -10,7 +10,7 @@ const defs={
 };
 const LEDGER_KEY='pocket-works:banners-of-war:audio-ledger:v1',META_KEY='pocket-works:banners-of-war:audio-meta:v1',VOLUME_KEY='pocket-works:banners-of-war:audio-volume:v1',LOCK_NAME='pocket-works:banners-of-war:command-audio-writer-v1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function volumeFromStorage(){try{const v=Number(localStorage.getItem(VOLUME_KEY));return Number.isFinite(v)?clamp(v,0,1):.7}catch{return .7}}
+export function volumeFromStorage(){try{const raw=localStorage.getItem(VOLUME_KEY);if(raw===null||typeof raw!=='string'||!raw.trim()||!/^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+)$/.test(raw.trim()))return .7;const value=Number(raw);return Number.isFinite(value)&&value>=0&&value<=1?value:.7}catch{return .7}}
 function actorFor(c){const lineage=JSON.stringify([c.battleId,c.branchId]);let h=14695981039346656037n;for(const b of new TextEncoder().encode(lineage)){h^=BigInt(b);h=BigInt.asUintN(64,h*1099511628211n)}return 'bow-'+h.toString(16).padStart(16,'0')}
 function exclusiveLock(){
  if(!navigator.locks?.request)return Promise.reject(new Error('Web Locks недоступен'));
