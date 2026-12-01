@@ -87,9 +87,9 @@ async function observe(context){
 }
 const nativeReceipt=p=>p.evaluate(()=>{const q=window.__bowSoundProbe;return {starts:q.starts,active:q.active,peak:q.peak,signalPeak:q.signalPeak,decoded:q.decoded,sourceEvents:q.sourceEvents}});
 async function waitCueSignal(p,id){await p.waitForFunction(id=>window.__bowSoundProbe.sourceEvents.some(e=>e.id===id&&e.signalPeak>0),id,{timeout:10000})}
-function verifyCues(native,audio,required){
+function verifyCues(native,audio,required,acceptedOffset=0){
  assert.equal(native.decoded.length,4);assert.deepEqual(native.decoded.map(e=>e.id).sort(),['field-order','field-select','operation-result','refusal']);
- assert.equal(native.starts,audio.player.accepted);assert.equal(native.starts,native.sourceEvents.length);assert(native.peak<=4);
+ assert.equal(native.starts,acceptedOffset+audio.player.accepted);assert.equal(native.starts,native.sourceEvents.length);assert(native.peak<=4);
  for(const e of native.sourceEvents){assert(e.id&&e.hash&&e.connected&&e.running&&e.pcmPeak>0&&e.gain>0,'Invalid actual source receipt '+JSON.stringify(e))}
  for(const id of ['field-select','field-order','refusal','operation-result']){const starts=native.sourceEvents.filter(e=>e.id===id);assert.equal(starts.length,events(audio,id));if(required.includes(id)){assert(starts.length>0,id+' did not start');assert(starts.some(e=>e.signalPeak>0),id+' had no per-source measured signal')}}
  assert(native.sourceEvents.every((e,i)=>!i||e.startedAt>=native.sourceEvents[i-1].startedAt));
@@ -197,7 +197,7 @@ async function journey(url,on,reference){
   const finalClip=await p.evaluate(()=>!!window.__bowSoundProbe.rec)?await endClip(p,on?'result-sound-on':'result-sound-off'):null;
   if(finalClip)actions.push({resultClip:finalClip});
   const finalAudio=await stats(p),native=await nativeReceipt(p);
-  if(on){verifyCues(native,finalAudio,['field-select','field-order','refusal','operation-result']);assert.equal(events(finalAudio,'operation-result'),1);assert.equal(native.starts,acceptedBeforeAudioRestart+finalAudio.player.accepted);assert(native.starts>0&&native.peak<=4&&native.signalPeak>0);assert(finalAudio.player.voices<=4);assert.equal(finalAudio.player.decodes,4);assert.equal(requests.filter(x=>x.endsWith('.wav')).length,4)}
+  if(on){verifyCues(native,finalAudio,['field-select','field-order','refusal','operation-result'],acceptedBeforeAudioRestart);assert.equal(events(finalAudio,'operation-result'),1);assert.equal(native.starts,acceptedBeforeAudioRestart+finalAudio.player.accepted);assert(native.starts>0&&native.peak<=4&&native.signalPeak>0);assert(finalAudio.player.voices<=4);assert.equal(finalAudio.player.decodes,4);assert.equal(requests.filter(x=>x.endsWith('.wav')).length,4)}
   else{assert.equal(native.starts,0);assert.equal(requests.length,0)}
   // Normal report and native replay, no new result or order sounds.
   if(await p.locator('#dialog').evaluate(e=>e.open))await tap(p,'#close');
