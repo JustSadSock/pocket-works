@@ -165,7 +165,7 @@ export function animation(model,action,phase){if(!model.spec.actions.includes(ac
  if(j.role==='spine')angle=.035*Math.sin(t);if(j.role==='tail'||j.role==='trunk')angle=.12*Math.sin(t+j.id*.3);if(j.role==='wing'||j.role==='wing.tip')angle=move?.4*Math.sin(t):.04*Math.sin(t);if(action==='turn'&&j.parent===-1)return quat([0,1,0],.7*Math.sin(t));if(action==='guard'&&j.role==='arm.upper')angle=-.25;if(action==='interact'&&j.role==='arm.lower')angle=.35*Math.sin(t);
  return quat(j.axis,Math.max(-j.limitDegrees*Math.PI/180,Math.min(j.limitDegrees*Math.PI/180,angle)))})
 }
-function swingQuat(a,b){a=unit(a);b=unit(b);const d=clamp(dot(a,b),-1,1);return d<-.99999?quat(unit(cross(a,Math.abs(a[1])>.9?[1,0,0]:[0,1,0])),Math.PI):unit([...cross(a,b),1+d])}
+function swingQuat(a,b){a=unit(a);b=unit(b);const d=Math.max(-1,Math.min(1,dot(a,b)));return d<-.99999?quat(unit(cross(a,Math.abs(a[1])>.9?[1,0,0]:[0,1,0])),Math.PI):unit([...cross(a,b),1+d])}
 export function solveLegIK(model,q,side,target){
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const J=n=>{const j=model.joints.find(x=>x.name===n);if(!j)throw Error('Missing '+n);return j};
