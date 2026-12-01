@@ -140,17 +140,25 @@ export class AlderRelief {
   }
   this.uniforms=Object.fromEntries(['camera','viewport','viewDirection','ppm'].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   if(gl.getError()!==gl.NO_ERROR)throw Error('Alder Relief GPU upload failed');
-  this.preparationMs=performance.now()-start;this.key=null;this.frameMs=0;
+  this.timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');this.queries=[];this.gpuSamples=[];this.gpuStatus=this.timer?'available':'unsupported';this.preparationMs=performance.now()-start;this.key=null;this.frameMs=0;
   }catch(e){this.dispose();throw e}
  }
- draw(camera,w,h,d){
-  if(this.disposed||this.lost||this.gl.isContextLost())throw Error('Alder Relief WebGL context lost');
-  const key=[camera.axis,camera.u,camera.v,camera.k,w,h,d].join('|');if(key===this.key){this.frameMs=0;return false;}
-  const start=performance.now(),gl=this.gl,W=Math.max(1,Math.round(w*d)),H=Math.max(1,Math.round(h*d));if(this.canvas.width!==W||this.canvas.height!==H){this.canvas.width=W;this.canvas.height=H}
-  gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.clearColor(44/255,50/255,45/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);gl.bindVertexArray(this.vao);
-  const axis=camera.axis==='wide'?0:camera.axis==='tall'?1:2,un=this.uniforms;gl.uniform4f(un.camera,camera.u,camera.v,camera.k,axis);gl.uniform2f(un.viewport,w,h);gl.uniform3f(un.viewDirection,axis===2?.5:0,0,axis===2?S:1);gl.uniform1f(un.ppm,camera.k*d);gl.drawElements(gl.TRIANGLES,this.count,gl.UNSIGNED_INT,0);
-  if(gl.getError()!==gl.NO_ERROR)throw Error('Alder Relief GPU draw failed');
-  this.frameMs=performance.now()-start;this.key=key;this.drawCount++;return true
+ pollGPU(){
+  const gl=this.gl,e=this.timer;if(!e||!this.queries.length||this.disposed||this.lost||gl.isContextLost())return;
+  if(gl.getParameter(e.GPU_DISJOINT_EXT)){for(const q of this.queries)gl.deleteQuery(q.query);this.queries=[];this.gpuSamples=[];this.gpuStatus='disjoint';return}
+  this.gpuStatus='available';while(this.queries.length&&gl.getQueryParameter(this.queries[0].query,gl.QUERY_RESULT_AVAILABLE)){const q=this.queries.shift(),ns=gl.getQueryParameter(q.query,gl.QUERY_RESULT);gl.deleteQuery(q.query);this.gpuSamples.push({draw:q.draw,kind:q.kind,ms:ns/1e6});if(this.gpuSamples.length>64)this.gpuSamples.shift()}
  }
- dispose(){if(this.disposed)return;this.disposed=true;const gl=this.gl;this.canvas.removeEventListener('webglcontextlost',this.onLoss);for(const t of this.textures)gl.deleteTexture(t);if(this.vertex)gl.deleteBuffer(this.vertex);if(this.index)gl.deleteBuffer(this.index);if(this.vao)gl.deleteVertexArray(this.vao);if(this.program)gl.deleteProgram(this.program);this.textures=[];this.vertex=this.index=this.vao=this.program=null;this.key=null;if(!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();this.canvas.width=this.canvas.height=1}
+ gpuReceipt(){this.pollGPU();return {status:this.gpuStatus,pending:this.queries?.length||0,samples:this.gpuSamples?.slice()||[]}}
+ draw(camera,w,h,d,kind='viewport'){
+  if(this.disposed||this.lost||this.gl.isContextLost())throw Error('Alder Relief WebGL context lost');
+  this.pollGPU();const key=[camera.axis,camera.u,camera.v,camera.k,w,h,d].join('|');if(key===this.key){this.frameMs=this.resizeMs=this.validationMs=0;return false;}
+  const resizeStart=performance.now(),gl=this.gl,W=Math.max(1,Math.round(w*d)),H=Math.max(1,Math.round(h*d));if(this.canvas.width!==W||this.canvas.height!==H){this.canvas.width=W;this.canvas.height=H}
+  this.resizeMs=performance.now()-resizeStart;const start=performance.now();gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.clearColor(44/255,50/255,45/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);gl.bindVertexArray(this.vao);
+  const axis=camera.axis==='wide'?0:camera.axis==='tall'?1:2,un=this.uniforms;gl.uniform4f(un.camera,camera.u,camera.v,camera.k,axis);gl.uniform2f(un.viewport,w,h);gl.uniform3f(un.viewDirection,axis===2?.5:0,0,axis===2?S:1);gl.uniform1f(un.ppm,camera.k*d);
+  // Asynchronous extension timing, never finish/readPixels or a busy wait.
+  let query=null;if(this.timer&&this.queries.length<8){query=gl.createQuery();if(query)gl.beginQuery(this.timer.TIME_ELAPSED_EXT,query)}
+  try{gl.drawElements(gl.TRIANGLES,this.count,gl.UNSIGNED_INT,0)}finally{if(query){gl.endQuery(this.timer.TIME_ELAPSED_EXT);this.queries.push({query,draw:this.drawCount+1,kind})}}
+  this.frameMs=performance.now()-start;const validation=performance.now();if(gl.getError()!==gl.NO_ERROR)throw Error('Alder Relief GPU draw failed');this.validationMs=performance.now()-validation;this.key=key;this.drawCount++;return true
+ }
+ dispose(){if(this.disposed)return;this.disposed=true;const gl=this.gl;this.canvas.removeEventListener('webglcontextlost',this.onLoss);for(const q of this.queries||[])gl.deleteQuery(q.query);this.queries=[];for(const t of this.textures)gl.deleteTexture(t);if(this.vertex)gl.deleteBuffer(this.vertex);if(this.index)gl.deleteBuffer(this.index);if(this.vao)gl.deleteVertexArray(this.vao);if(this.program)gl.deleteProgram(this.program);this.textures=[];this.vertex=this.index=this.vao=this.program=null;this.key=null;if(!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();this.canvas.width=this.canvas.height=1}
 }

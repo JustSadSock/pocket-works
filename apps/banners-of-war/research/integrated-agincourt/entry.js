@@ -13,7 +13,7 @@ const status=document.createElement('output');status.id='integrated-status';stat
 const params=new URLSearchParams(location.search);
  const hud=params.get('interfaceArt')==='command-hud';
  let authoredSurface=hud&&params.get('surface')==='authored';
- let relief=hud&&params.get('surface')==='relief',reliefReference=false,reliefError=null;
+ let relief=hud&&params.get('surface')==='relief',reliefReference=false,reliefError=null,reliefPipeline='cache';
  const living=!hud&&params.get('fieldArt')==='living-tactical-atlas';
  if(living)document.documentElement.dataset.livingTacticalAtlas='true';
  let composition=!hud&&(living||params.get('fieldArt')==='ashford-atlas');
@@ -61,7 +61,7 @@ globalThis.__bowIntegratedPreview={
   try{
    // Visibility comes from the native UI. Unsupported troops use native renderRegiment.
    // No independently advancing state, no substitution of crossbows with longbows.
-   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationSurface:relief&&s.terrain.geography==='alder-reach-v1'?(reliefReference?'alder-relief-reference':'alder-relief'):null,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?(authoredSurface&&s.seed==='Ashford muster'&&s.terrain.kind==='plain'?'authored-surface':'command-hud'):composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
+   const ids=new Set(visible.map(u=>u.id)),drawState={...s,presentationPipeline:reliefPipeline,presentationSurface:relief&&s.terrain.geography==='alder-reach-v1'?(reliefReference?'alder-relief-reference':'alder-relief'):null,presentationTerrainKey:(s.historical?.id||'custom')+'|'+terrainHash,presentationComposition:hud&&s.custom?(authoredSurface&&s.seed==='Ashford muster'&&s.terrain.kind==='plain'?'authored-surface':'command-hud'):composition&&s.custom?(living?'living-tactical-atlas':'ashford-atlas'):null,units:expected,shots:(s.shots||[]).filter(q=>ids.has(q.id))};
    const stats=paintArt(drawState,{w,h,d:dpr},cam);
    if(stats.terrain.uncovered>0){last.reason='preparing terrain';status.textContent='Подготовка поверхности';if(tactical)return new Set(expected.map(u=>u.id));return null}
    if(before!==fingerprint(s))throw Error('Renderer mutated authoritative state');
@@ -72,6 +72,7 @@ globalThis.__bowIntegratedPreview={
    return new Set(last.covered);
   }catch(e){if(relief){suspendRelief(e);last.reason=reliefError;return tactical?new Set(expected.map(u=>u.id)):null}failed=String(e);active=false;tacticalRequested=false;wake=true;last.reason=failed;status.textContent='Схема · '+failed;toggleLabel();return null}
  },
+ frameComplete(ms){if(last?.art)last.fullFrameCpuMs=ms},
  receipt(){return last?JSON.parse(JSON.stringify(last)):null}
 };
 // Read-only evidence, no synthetic orders or state injection.
@@ -82,12 +83,13 @@ if(params.get('compositionReview')==='1'){
  // Review-only switch changes presentation, never authority, selection or camera.
  if(hud&&params.get('surface')==='relief'){
  globalThis.integratedQA.setReliefReference=value=>{if(typeof value!=='boolean')throw Error('Invalid review selection');relief=true;reliefReference=value;wake=true};
+ globalThis.integratedQA.setReliefPipeline=value=>{if(!['direct','cache'].includes(value))throw Error('Invalid pipeline');reliefPipeline=value;wake=true};
  globalThis.integratedQA.reliefResources=reliefResources;
  globalThis.integratedQA.loseRelief=loseReliefForReview;
  }
  if(hud&&params.get('surface')==='authored')globalThis.integratedQA.setSurface=value=>{if(!['control','authored-surface'].includes(value))throw Error('Unknown review surface');authoredSurface=value==='authored-surface';wake=true};
  // Small read-only sample avoids serializing the full receipt on every RAF.
- globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,groundMs:last.stats?.groundMs,gpuSubmitMs:last.stats?.terrain?.gpuSubmitMs,reused:last.stats?.terrain?.reused,contacts:last.stats?.localContacts,physicalContact:last.units.some(u=>u.contact>0),miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
+ globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,groundMs:last.stats?.groundMs,gpuSubmitMs:last.stats?.terrain?.gpuSubmitMs,fullFrameCpuMs:last.fullFrameCpuMs,glCallMs:last.stats?.terrain?.glCallMs,glResizeMs:last.stats?.terrain?.glResizeMs,glValidationMs:last.stats?.terrain?.glValidationMs,transferMs:last.stats?.terrain?.transferMs,transfers:last.stats?.terrain?.transfers,gpuRedrawn:last.stats?.terrain?.gpuRedrawn,terrainComposeMs:last.stats?.terrain?.terrainComposeMs,vegetationBuildMs:last.stats?.terrain?.vegetationBuildMs,vegetationDrawMs:last.stats?.terrain?.vegetationDrawMs,vegetationBlits:last.stats?.terrain?.vegetationBlits,detailReady:last.stats?.terrain?.detailReady,quality:last.stats?.terrain?.quality,backend:last.stats?.terrain?.backend,camera:last.camera,gpuTimer:last.stats?.terrain?.gpuTimer,reused:last.stats?.terrain?.reused,contacts:last.stats?.localContacts,physicalContact:last.units.some(u=>u.contact>0),miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
 }
 if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
  document.documentElement.dataset.commandLayout='compact';
