@@ -334,3 +334,39 @@
 }
 @media(prefers-reduced-motion:reduce){.realm-ledger-v2 *{animation:none!important;transition:none!important}}
 .realm-ledger-v2 .realm-primary .realm-risk{margin:2px 0;font-size:12px;text-align:left}
+
+/* Living Markets — Civic Ledger paper and ink. */
+.market-ledger{--market-green:#536c4c;--market-amber:#9a632c;color:#363d30}
+.market-heading{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #a99b7d}
+.market-heading h3,.market-logistics h4{margin:2px 0;font-family:Georgia,serif}
+.market-heading span,.market-heading small,.market-source small,.market-cargo small,.market-delivery small{display:block;font-size:11px}
+.market-art{width:62px;flex:0 0 62px;color:#5b604b}
+.market-materials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.market-material{min-width:0;padding:6px 4px;border-bottom:2px solid #b1a17c}
+.market-material>span{font-size:11px;display:block;overflow-wrap:anywhere}
+.market-material>b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.market-material small{display:block;font-size:10px;line-height:1.3}
+.market-material b small{display:inline;font-size:11px;font-weight:400}
+.market-material i,.market-cargo i{display:block;height:4px;background:#d9cdb3;margin:5px 0;overflow:hidden}
+.market-material em,.market-cargo em{display:block;height:100%;background:var(--market-green);transition:width .25s ease}
+.market-material.short{border-color:var(--market-amber);color:#82511f}
+.market-material.short em{background:#ab783c}
+.market-source,.market-logistics{padding:7px 0;border-top:1px solid #b5a78a}
+.market-chain{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:7px 0;font-size:11px}
+.market-chain span:nth-child(odd){padding:4px;background:#ddd3b8}
+.market-price{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px;gap:3px}
+.market-price small{grid-column:1/-1}
+.market-route{border-block:1px solid #b5a78a;padding:5px 0;background:#e5dcc2}
+.market-places{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;padding:4px 6px}
+.market-route svg{display:block;width:100%;height:66px}
+.market-route button,.market-ledger details button{min-height:44px;width:100%;margin:3px 0}
+.market-cargo{padding:7px 0;border-bottom:1px solid #b5a78a;font-size:12px}
+.market-cargo>span{display:block;line-height:1.45}
+.market-delivery{padding:7px;border-left:3px solid var(--market-green);background:#dbe0c7;margin:5px 0;font-weight:600;font-size:12px}
+.market-delivery small{font-weight:400}
+.market-ledger details{margin:6px 0}
+.market-ledger details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.market-ledger details p,.market-ledger details small{font-size:11px;line-height:1.4;display:block;margin:4px 0}
+.market-ok{color:var(--market-green)}
+@media(max-height:480px) and (orientation:landscape){.market-art{width:44px;flex-basis:44px}.market-route svg{height:48px}.market-materials{margin:5px 0}}
+@media(prefers-reduced-motion:reduce){.market-ledger em{transition:none}}

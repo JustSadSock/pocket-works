@@ -304,3 +304,9 @@ A portrait paid-state screenshot was captured after the test explicitly scrolls 
 5. Only after the Civic Ledger journey passes, resume the existing marketTrade Riven→Riven Posad Connected Economy scenario. No new logistics subsystem.
 
 No broad interface rollout. No changes to economic mechanics, save schema, natural geography or closed renderer tracks. Geography Review remains a release blocker. PR #1354 remains Draft; no merge, deployment or production activation.
+
+## 2026-12-01 — Connected Economy: Living Markets candidate
+
+Director #028 closes isolated mill development (regressions only): accepted baseline 2ba4924bd80e1193fbb0656155f3015f9500b75d, original artifacts 15433299781 / 15433894986 / 15431499365, 199/199 regression, Universal QA 44/45. Geography Review remains the independent release blocker.
+
+New candidate: Genesis v3 Civic Ledger Market tab, real domestic material shortages, available source, prices, demand, production chain, native paid shipments and charted route, session-observed delivery, existing road investment / specialization / reserve alternatives. No simulation, save schema, natural geography or renderer research changes. Riven–Posad paid shortage and equal-horizon comparison are added within the existing developed journey; all existing tasks and thresholds retained. Original browser PNG, video and economic evidence must be inspected before acceptance. Target 8/10 is not an awarded grade. Draft; no merge, deployment or production activation.
