@@ -223,3 +223,35 @@ Targeted first run #46519779903 Chromium passed (job142205087853), WebKit job142
 Baseline 29ba5e682f91806b2d4a90bb9250e953d893ff58, 421 commits/307 changed files, Draft; all27 applicable workflows successful, two skipped; Validate retry passed. Canonical Director Journal #7254400004 and owner decision #7313696025: freeze unaccepted game pilot and its known absent-volume defect, no game edits, no Reverie/Lighthouse work, no merge or activation. Isolated Game Consumer Admission and Practical Audio Runtime technical scope retained. Priorities35/35/25/5. Copper partially accepted, Where the Light Falls accepted, Olive pending; preserve exact masters. New The Farther Shore 69.2s 32 compound-duple bars, explicit motif transformations and authored harmonic/role/phrase plan through unchanged shared music compiler. New At the Anvil 38s documented CC BY hot-steel forging excerpts, causal passes and silent inspection, continuous recorded ambience + seeded room-air, explicit attributed research-only catalog opt-in; default source license gate unchanged. No library acquisition or new renderer. Native qualification pending, no artistic approval, no game/production admission. All prior files preserved except opt-in catalog and compositor entrypoint. Source pins, attribution, two review WAVs and full production package via single new bounded offline workflow, not a new runtime matrix.
 
 Causal transfer negative control shortened a dependency delay within the fixed scene duration; explicit tests verify CC BY default denial, missing attribution and production scope rejection. No change to either authored master plan.
+
+
+## Independent Artistic & Production Development — native qualification — 2026-12-01
+
+Render code and authored plans qualified at HEAD `8fc58700d755c38ba80052bd66fa2a1094db2907` (423 commits / 315 changed PR files, Draft). The actual PR head was checked before this report; owner decision #7313696025 remains authoritative. No game branch or Reverie/Lighthouse source changed. The existing unaccepted game pilot remains frozen, with its absent-volume defect deferred and not accepted.
+
+### Native CI and original artifacts
+
+- Sound Forge Independent Artistic Production #46681309714, job 142763115023: **success**. The job ran acquisition, attributed-research license tests, offline qualification and both artifact uploads.
+- Validate Pocket Works #46681309709: **success**.
+- Universal Pocket Works QA #46681310630: **success**.
+- At this HEAD: 30 workflow runs; 25 success, 3 cancelled, 2 skipped, 0 failed, 0 pending. The cancelled runs were Audio Asset Forge, Game Consumer Admission and Recovery Slice; they are not claimed as passed. The new independent production, Validate and Universal QA gates passed.
+- Review artifact 15505134494: SHA-256 `b50c029111fbee0477ff2127e055c7106e98677221ba0fb73888be93dd990b5b`, 10,010,954 bytes, exactly two review WAVs and attribution.
+- Production artifact 15503594846: SHA-256 `f03e75be3025fb40e40c4ef628583d93da4954748adda53820e36f1d35cdc966`, 79,279,900 bytes, 181 files. All 179 entries in the internal SHA-256 inventory were independently recomputed and matched.
+
+### The Farther Shore — technical result, artistic review pending
+
+69.2 seconds, stereo PCM16 / 48 kHz; 32 bars of compound duple 6/8 at 56 dotted-quarter BPM, G major / E minor. The authored plan contains 18 motif instances, 128 notes (79 piano / 49 guitar), 25 production operations and two stems. The roles are piano lead/counter/bass and guitar lead/answer. The composition uses inversion, retrograde, diatonic transposition, rhythmic augmentation, displacement, phrase-level dynamics and a shared final cadence. Existing admitted banks only; no new instrument source.
+
+Master SHA-256 `2e71271289cd2f9744d7d8d0ed38a0948cade3a620bae3c7b8db21aef764627a`; peak 8218/32768 (no clipping), RMS −32.42 dBFS. Piano stem `e3547b62eaf2a77d5c35925a0c82db0d8466b4901383ae7b859e7a92af8ae6f9`; guitar stem `9ac23fcd6f6a8c89f956b0d9a6dfb4e3fce919468b1857a57f9e898300949d0a`. Exact integer stem sum. All 128 renderer attack probes matched the calibrated per-note attack proxy; same plan and master were deterministic across repeated renders and 5s/3.5s operation partitioning. Forty-nine guitar notes were assigned to admitted strings with no same-string interval conflict. These are technical results, not evidence of perceived ensemble quality.
+
+### At the Anvil — technical result, artistic review pending
+
+38 seconds, stereo PCM16 / 48 kHz; seven causal action nodes, four distinct non-overlapping excerpts from the documented horseshoe-forging recording, eight operations and two stems. The continuous bed is independent of foreground scheduling, built from two quiet intervals of the same original recording plus a seeded 80–350 Hz procedural layer. Minimum 200 ms bed-window RMS: 0.0009947; the ambience is low in level by design. This is not a second room recording. Turn/inspection/reposition transitions remain silent; no isolated tongs, bellows or fire source is claimed.
+
+Original source archive SHA-256 `3b5c6cac5dcbddf22f0dd56badde94d12944bb503afdd2ea738fc24fe3687c3b`; original OGG SHA-256 `c9801d9d3a6d2bd2243d1140cdb8346f4baea3873ff977f465d89e3cf50d1093`; SHA-1 `3cf8410514ed2db800c181a81e8af9ef74ccd8fa`; size 968,290 bytes. Attribution record hash `0b3c072a062859960b60b3741b1107f5ee1f0b63d527d74a2a07055c1d8e4b57`. Commons revision 1234708420 identifies manual steel forging for a horseshoe by Work With Sounds / Museum of Municipal Engineering, recordist Monika Widzicka, under CC BY 4.0. Exact original bytes and attribution are pinned in the acquired archive. CC BY is admitted only by explicit research-only opt-in; default catalog denial remains intact.
+
+Master SHA-256 `3cdd02d6f875eb76e94ce8b104292647ac7af4889cab7bdd499afc3cb1d8de64`; peak 20642/32768 (no clipping), RMS −32.52 dBFS. Ambience stem `1dc09c98fe50fc3d3350744ad930fb473fdd3f331e35d39206b444f9a726271d`; forging stem `a1964b4f12aa0cc91e5ac8ee4097ad8938629f50443e73cd1041b7e5f4442dbc`. Exact integer stem sum. Offline rerender was byte-deterministic; changing an upstream action delay moved its dependent actions while absolute independent ambience remained unchanged. This verifies the authored causal graph and mix, not a physical forge simulation or artistic acceptance.
+
+### Preservation and decision
+
+The two review masters, stems, score, performance language, motif lineage, action graph, recipes, Manifest v2 operations, original source and attribution are preserved in the artifacts above. The two review WAVs match the production archive byte-for-byte. All previously accepted and rejected resources remain unchanged. No new alternative masters or third audition were produced. The acoustic source is research-only and not production-admitted; neither work has artistic approval until the owner reviews it. No game changes, game integration, merge, production activation or paid services.
