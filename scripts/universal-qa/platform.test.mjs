@@ -95,6 +95,8 @@ test('owner Issue may pin one exact Git SHA without changing legacy request defa
     ...event, issue: { ...event.issue, body: JSON.stringify({ app: 'test-app', ref: 'abc123' }) }
   }, 'issues', 'JustSadSock'), /full 40-character lowercase Git SHA/);
   assert.throws(() => requestFromInputs({ app: 'test-app', ref }), /Unknown QA request field/);
+  assert.deepEqual(requestFromEvent({ inputs: { app: 'test-app', suite: 'journey', profile: 'deep' } },
+    'workflow_dispatch', 'JustSadSock'), { app: 'test-app', suite: 'journey', profile: 'deep' });
   assert.equal(resolveTargetSha({ app: 'test-app' }, workflowSha), workflowSha);
   assert.throws(() => resolveTargetSha({ app: 'test-app' }, 'not-a-sha'), /full 40-character/);
   assert.throws(() => requestFromEvent(event, 'issues', 'stranger'), /Untrusted/);
