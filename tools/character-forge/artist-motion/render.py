@@ -32,18 +32,30 @@ def raster(img,zbuf,xy,depth,faces,normals):
                         zbuf[py,px]=z
                         img[py,px,0]=col[0];img[py,px,1]=col[1];img[py,px,2]=col[2]
 
-def render_mesh(vertices,faces,angle,center,span,size=320):
+def projected_xy(vertices,angle,center,span,size=320):
     v=np.asarray(vertices,dtype=np.float64);c=np.asarray(center,dtype=np.float64);rel=v-c
     ca,sa=math.cos(angle),math.sin(angle)
     x=ca*rel[:,0]-sa*rel[:,2];z=sa*rel[:,0]+ca*rel[:,2];y=rel[:,1]
-    xy=np.empty((len(v),2),dtype=np.float64);xy[:,0]=(x/span+.5)*(size-1);xy[:,1]=(.90-y/span)*(size-1)
+    xy=np.empty((len(v),2),dtype=np.float64);xy[:,0]=(x/span+.5)*(size-1);xy[:,1]=(.5-y/span)*(size-1)
+    return xy,z
+
+def assert_full_body_visible(vertices,angle,center,span,label,size=320):
+    xy,_=projected_xy(vertices,angle,center,span,size)
+    bounds=[float(xy[:,0].min()),float(xy[:,1].min()),float(xy[:,0].max()),float(xy[:,1].max())]
+    if bounds[0]<0 or bounds[1]<0 or bounds[2]>size-1 or bounds[3]>size-1:
+        raise AssertionError(f'Full-body evidence camera clips {label}: bounds={bounds}, size={size}')
+    return bounds
+
+def render_mesh(vertices,faces,angle,center,span,size=320):
+    v=np.asarray(vertices,dtype=np.float64);c=np.asarray(center,dtype=np.float64)
+    xy,z=projected_xy(v,angle,center,span,size)
     depth=-z
     tri=v[faces];n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]);ln=np.linalg.norm(n,axis=1);n=n/np.maximum(ln[:,None],1e-12)
     img=np.zeros((size,size,3),dtype=np.uint8);img[:]=[24,29,34]
     zbuf=np.full((size,size),np.inf,dtype=np.float64)
     raster(img,zbuf,xy,depth,faces.astype(np.int64),n.astype(np.float64))
     out=Image.fromarray(img,'RGB');d=ImageDraw.Draw(out)
-    ground_y=int((.90-(0-c[1])/span)*(size-1))
+    ground_y=int((.5-(0-c[1])/span)*(size-1))
     if 0<=ground_y<size:d.line((0,ground_y,size,ground_y),fill=(115,123,126),width=1)
     return out
 
@@ -73,6 +85,8 @@ def write_video(path,ga,gf,model,form_model,action,angle,center,span,slow=1.0,wo
         phase=i/(frames-1);t=phase*duration
         mats,trans,root=sample_transforms(ga,action,t,P);matsf,transf,rootf=sample_transforms(gf,action,t,PF)
         va=skin(ga,ga['V'],P,mats,trans);vb=skin(gf,gf['V'],PF,matsf,transf)
+        assert_full_body_visible(va,angle,center,span,'MakeHuman '+action+' '+str(i))
+        assert_full_body_visible(vb,angle,center,span,'Human Form II '+action+' '+str(i))
         overlay=None
         if world_overlay and action=='walk':
             distance=float(np.linalg.norm((root-root0)[[0,2]]))
@@ -113,14 +127,14 @@ def main():
     for label,ga,gf in [('archive',archive_s,archive_f),('artist',artist_s,artist_f)]:
         for action in ['idle','walk']:
             for view,(angle,center,span) in views.items():
-                if label=='artist' and action=='walk' and view=='side':
+                if label=='artist' and action=='walk' and view in ['side','threequarter']:
                     center=(0,.90,.36);span=2.20
                 name=label+'-'+action+'-'+view+'.mp4'
                 receipts.append(write_video(out/name,ga,gf,source_model,form_model,action,angle,center,span,1.0,label=='artist' and action=='walk'))
     receipts.append(write_video(out/'artist-idle-slow-front.mp4',artist_s,artist_f,source_model,form_model,'idle',0,(0,.90,.06),2.05,2.0,False))
     receipts.append(write_video(out/'artist-walk-slow-side.mp4',artist_s,artist_f,source_model,form_model,'walk',math.pi/2,(0,.90,.36),2.20,2.0,True))
     details_image(artist_s,artist_f,source_model,form_model,out/'artist-motion-details.png')
-    (out/'video-receipt.json').write_text(json.dumps({'fps':FPS,'videos':receipts,'details':'artist-motion-details.png','geometry':'actual skinned mesh; no proxy geometry'},indent=2))
+    (out/'video-receipt.json').write_text(json.dumps({'fps':FPS,'videos':receipts,'details':'artist-motion-details.png','geometry':'actual skinned mesh; no proxy geometry','framing':{'verticalProjection':'centered 0.5','fullBodyBoundsChecked':True,'walkingSideAndThreeQuarterCenteredOnMidCycleRootTravel':True}},indent=2))
     print(json.dumps({'videos':len(receipts),'details':str(out/'artist-motion-details.png')},indent=2))
 
 if __name__=='__main__':main()

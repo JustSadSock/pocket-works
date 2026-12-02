@@ -33,3 +33,5 @@ A research workflow may complete successfully while the motion candidate is reje
 
 - The bind-pose gate evaluates the actual exported GLB joint hierarchy and inverse-bind matrices. It must reproduce both frozen joint world positions and source vertices within 1e-6 m; an identity-only skinning check is insufficient.
 - Foot world orientation is reapplied after each two-bone IK solve because the solver changes the parent-chain orientation. Contact correction is evaluated only after that reapplication.
+
+- Motion evidence uses a centered orthographic projection. Every frame of all full-body videos checks the projected bounds of both actual skinned meshes; walking side and three-quarter views are centered on the midpoint of the 0.72 m root path. Cropped diagnostic detail panels remain intentionally local.

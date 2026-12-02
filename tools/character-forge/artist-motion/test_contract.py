@@ -70,6 +70,8 @@ assert report['gameChanges']==0 and report['clothingStarted'] is False
 assert recipe['qualification']['productionAdmission'] is False
 assert khronos['newErrors']==0 and khronos['newWarnings']==0
 assert len(videos['videos'])==14
+assert videos['framing']['verticalProjection']=='centered 0.5'
+assert videos['framing']['fullBodyBoundsChecked'] is True
 for video in videos['videos']:
     p=root/video['file']
     assert p.exists() and p.stat().st_size>1000,p
