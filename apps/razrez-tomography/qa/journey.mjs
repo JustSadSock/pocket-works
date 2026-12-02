@@ -15,7 +15,7 @@ try{
   const browser=await launcher.launch({headless:true});
   try{for(const [device,width,height,mobile] of [['phone',390,844,true],['small',320,568,true],['landscape',844,390,true],['desktop',1366,768,false]]){
    const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,reducedMotion:'reduce'});
-   const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+   const page=await ctx.newPage();const errors=[];let offline=false;page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!(offline&&m.text().includes('net::ERR_INTERNET_DISCONNECTED')))errors.push(m.text())});
    const prefix=engine+'-'+device;const shot=state=>page.screenshot({path:join(out,prefix+'-'+state+'.png'),fullPage:true});
    try{
     await page.goto(url);await page.locator('.cell').first().waitFor();
@@ -31,10 +31,10 @@ try{
     await page.reload();await page.locator('.cell').first().waitFor();assert.equal(await page.locator('.diag').count(),2);
     const answer=specimen(s.n,s.seed);
     for(let i=0;i<answer.length;i++){const cell=page.locator('.cell').nth(i);for(let j=0;j<3;j++){if(Number(await cell.getAttribute('data-value'))===answer[i])break;await cell.click()}assert.equal(Number(await cell.getAttribute('data-value')),answer[i])}
-    await page.locator('#check').click();assert.match(await page.locator('#status').innerText(),/Реконструкция принята/);assert.match(await page.locator('#record').innerText(),/1\/3/);await shot('solved');
+    await page.locator('#check').click();assert.match(await page.locator('#status').innerText(),/Реконструкция принята/);assert.match(await page.locator('#record').innerText(),/3\/3/);await shot('solved');
     await page.locator('#size').selectOption('6');assert.equal(await page.locator('.cell').count(),36);await shot('six');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
-    if(engine==='chromium'){await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await ctx.setOffline(true);await page.reload();await page.locator('.cell').first().waitFor();assert.equal(await page.locator('.cell').count(),36);await page.locator('.cell').first().click();assert.equal(await page.locator('.cell').first().getAttribute('data-value'),'1');await ctx.setOffline(false)}
+    if(engine==='chromium'){await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);offline=true;await ctx.setOffline(true);await page.reload();await page.locator('.cell').first().waitFor();assert.equal(await page.locator('.cell').count(),36);await page.locator('.cell').first().click();assert.equal(await page.locator('.cell').first().getAttribute('data-value'),'1');await ctx.setOffline(false);offline=false}
     assert.deepEqual(errors,[],'browser errors');records.push({engine,device,success:true,offline:engine==='chromium'});
    }catch(e){records.push({engine,device,success:false,error:String(e),errors});await shot('failure').catch(()=>{})}
    finally{await ctx.close()}

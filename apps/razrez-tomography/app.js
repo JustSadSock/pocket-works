@@ -21,11 +21,11 @@ function render(){
   b.onclick=()=>{history.push([i,s.cells[i]]);s.cells[i]=s.cells[i]===-1?1:s.cells[i]===1?0:-1;s.message='';s.solved=false;render();board.querySelectorAll('button')[i].focus({preventScroll:true})};board.append(b)
  }}
  $('diagonals').replaceChildren();for(const a of s.axes.slice(2)){const row=document.createElement('div');row.className='diag';const title=document.createElement('strong');title.textContent=a===2?'r+c ↗':'r−c ↘';row.append(title);lines[a].forEach((l,i)=>{const e=document.createElement('span');e.textContent=(a===2?i:i-n+1)+': '+l.have+'/'+l.want;e.dataset.ok=String(l.ok);e.dataset.conflict=String(l.conflict);row.append(e)});$('diagonals').append(row)}
- $('scan').disabled=s.axes.length===4||s.solved===true;$('undo').disabled=!history.length;$('status').dataset.success=String(s.solved===true);
- $('status').textContent=s.message||('Заполнено '+s.cells.filter(v=>v!==-1).length+' / '+n*n+' · ранг '+grade(s.axes)+'/3');
+ $('scan').disabled=s.axes.length===4;$('undo').disabled=!history.length;$('status').dataset.success=String(s.solved===true);
+ $('status').textContent=s.message||('Заполнено '+s.cells.filter(v=>v!==-1).length+' / '+n*n+' · цель '+grade(s.axes)+'/3');
  $('record').textContent='Лучший ранг '+n+'×'+n+': '+(Number.isInteger(record[n])?record[n]+'/3':'—');save()
 }
-$('scan').onclick=()=>{if(s.axes.length<4&&!s.solved){s.axes.push(s.axes.length);s.message='Получена диагональная проекция. Ранг '+grade(s.axes)+'/3.';render()}};
+$('scan').onclick=()=>{if(s.axes.length<4){s.axes.push(s.axes.length);s.solved=false;s.message='Новый луч. Подтверди реконструкцию для ранга '+grade(s.axes)+'/3.';render()}};
 $('undo').onclick=()=>{const h=history.pop();if(h){s.cells[h[0]]=h[1];s.message='';s.solved=false;render()}};
 $('check').onclick=()=>{s.solved=!s.cells.includes(-1)&&matches(s.cells,specimen(s.n,s.seed),s.n,s.axes);s.message=s.cells.includes(-1)?'Сначала обозначь все неизвестные ячейки.':s.solved?'Реконструкция принята. Ранг '+grade(s.axes)+'/3.':'Измерения не совпадают. Проверь суммы по лучам.';if(s.solved)record[s.n]=Math.max(Number(record[s.n])||0,grade(s.axes));render()};
 function requestNew(){pending=Number($('size').value);if(s.cells.some(v=>v!==-1)&&!s.solved){$('confirm').hidden=false}else fresh(pending)}

@@ -3,7 +3,7 @@ const CACHE_NAME = 'razrez-tomography-v0.1.0';
 const APP_VERSION = '0.1.0';
 const RELEASE_DATE = '2026-12-02';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Три уровня томографической реконструкции, дополнительные диагональные измерения и локальное сохранение."];
+const RELEASE_NOTES = ["Три размера образца, дополнительные диагональные измерения, три ранга достоверности и локальные рекорды."];
 const APP_SHELL = [
   './',
   './index.html',

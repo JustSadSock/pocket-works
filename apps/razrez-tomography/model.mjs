@@ -5,4 +5,4 @@ export function matches(a,b,n,axes){return axes.every(axis=>projection(a,n,axis)
 export function valid(s){return s&&sizes.includes(s.n)&&Number.isInteger(s.seed)&&Array.isArray(s.cells)&&s.cells.length===s.n*s.n&&s.cells.every(v=>[-1,0,1].includes(v))&&Array.isArray(s.axes)&&s.axes.every(v=>[0,1,2,3].includes(v))&&s.axes.length>=2&&s.axes.length<=4&&s.axes.every((v,i)=>v===i)}
 
 export function lineStates(cells,target,n,axis){const want=projection(target,n,axis),have=projection(cells,n,axis),unknown=projection(cells.map(v=>Number(v===-1)),n,axis);return want.map((t,i)=>({want:t,have:have[i],unknown:unknown[i],ok:have[i]===t,conflict:have[i]>t||have[i]+unknown[i]<t}))}
-export function grade(axes){return 5-axes.length}
+export function grade(axes){return axes.length-1}

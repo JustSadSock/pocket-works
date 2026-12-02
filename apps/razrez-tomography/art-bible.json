@@ -40,7 +40,7 @@
       "url": "https://www.cambridge.org/core/journals/european-journal-of-applied-mathematics/article/battleship-tomography-and-quantum-annealing/90D6461BEDB5D0295D7EE70D2586389B",
       "observation": "The paper describes multiplying a grid by a projection matrix to obtain row and column sum vectors.",
       "principle": "Treat projection as a deterministic observation with independently checkable arithmetic.",
-      "application": "Optional diagonal measurements add distinct linear constraints and reduce the attainable rank.",
+      "application": "Optional diagonal measurements add independent linear constraints and increase the maximum verified rank.",
       "avoid": "Do not reproduce published diagrams or claim quantum hardware is required.",
       "inspectedAt": "2026-12-02"
     }
@@ -134,6 +134,6 @@
       "Compare entry specimen geometry against the optical films of Sovmeshchenie.",
       "Compare the static report against the full bleed landscape of Reverie."
     ],
-    "review": "Authored design contract; browser evidence and final sign-off pending. No visual acceptance claimed."
+    "review": "Local provisional Chromium preview rendered entry, scan, solved and six-cell states at 390×844, 320×568, 844×390 and 1366×768 using app source with shared runtime omitted. Observed desktop cell/counter misalignment and excessive mobile instructions; corrected square tracks and expandable rules. This preview does not qualify the integrated application. Hosted checks and artifact inspection remain required."
   }
 }
