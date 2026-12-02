@@ -128,12 +128,12 @@ def write_musicxml(score, destination):
                     ET.SubElement(pitch, "alter").text = str(alter)
                 ET.SubElement(pitch, "octave").text = str(octave)
                 ET.SubElement(element, "duration").text = str(duration)
+                ET.SubElement(element, "instrument", id=pid + "-I1")
                 ET.SubElement(element, "voice").text = "1"
-                note_type = "half" if duration >= 150 else ("quarter" if duration >= 75 else "eighth")
+                note_type = "half" if duration >= 150 else "quarter"
                 ET.SubElement(element, "type").text = note_type
                 ET.SubElement(element, "stem").text = "up"
                 ET.SubElement(element, "staff").text = "1"
-                ET.SubElement(element, "instrument", id=pid + "-I1")
                 cursor = onset + duration
             if cursor < 400:
                 forward = ET.SubElement(measure, "forward")
