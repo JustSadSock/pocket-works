@@ -24,12 +24,15 @@ export function summarize(dir, expected) {
     success: !missing.length && results.length === expected.length && results.every(x => x.success) };
 }
 
-export function reportMarkdown(report) {
+export function reportMarkdown(report, sourceSha = report.sourceSha ?? null) {
+  if (sourceSha !== null && !/^[0-9a-f]{40}$/.test(sourceSha))
+    throw Error('Invalid QA source SHA in report');
   const lines = [
     '## Pocket Works Universal QA',
     '',
     '**' + report.passed + '/' + report.expected + ' passed**' +
        (report.success ? ' — all planned tasks completed.' : ' — requires attention.'),
+    ...(sourceSha ? ['', '**Source commit:** `' + sourceSha + '`'] : []),
     '',
     '| Application | Suite | Seed | Result | Duration |',
     '|---|---|---:|---|---:|'
@@ -52,8 +55,11 @@ if (process.argv[1] && process.argv[1].endsWith('/aggregate.mjs')) {
     const dir = resolve(process.env.QA_COLLECTED_DIR || 'qa-collected');
     mkdirSync(dir, { recursive: true });
     const summary = summarize(dir, expected);
+    const sourceSha = process.env.QA_TARGET_SHA || null;
+    if (sourceSha && !/^[0-9a-f]{40}$/.test(sourceSha)) throw Error('Invalid QA_TARGET_SHA');
+    if (sourceSha) summary.sourceSha = sourceSha;
     writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 2));
-    const markdown = reportMarkdown(summary);
+    const markdown = reportMarkdown(summary, sourceSha);
     writeFileSync(join(dir, 'SUMMARY.md'), markdown);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
     console.log(markdown);
