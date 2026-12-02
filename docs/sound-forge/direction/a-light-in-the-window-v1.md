@@ -1,6 +1,6 @@
 # A Light in the Window — Stage I: Composition Design
 
-**Status:** Frozen before Stage II score authoring  
+**Status:** Frozen before Stage II score authoring (final Stage I revision)  
 **Target duration:** 20.5 seconds  
 **Forces:** piano (sole lead) + nylon guitar (accompaniment)  
 **Tempo / meter:** 96 BPM, straight 4/4  
@@ -38,14 +38,14 @@ One chord per bar. The progression begins in the tonic, moves through its relati
 ## Instrument roles
 
 - **Piano:** sole melodic lead throughout all eight bars. No role swaps, counter-melody, or competing piano bass pattern.
-- **Nylon guitar:** one continuous broken-chord accompaniment. It never takes the melody. Each bar outlines its harmony with a bass note on beat 1 and chord tones on 2&, 3&, and 4&.
-- The guitar pattern uses a small, repeatable rhythmic cell so the pulse remains audible while the piano carries the tune.
+- **Nylon guitar:** one continuous broken-chord accompaniment. It never takes the melody. Each bar outlines its harmony with four quarter-note plucks in the order root–fifth–third–fifth.
+- The guitar stays in the lower register and at a subordinate dynamic level. Its repeating arpeggio is the rhythmic and harmonic floor, not a second melody.
 
 ## Rhythm and phrase behaviour
 
 - Straight quarter-note pulse at 96 BPM; no swing or microtiming experiment.
 - Piano notes are mostly quarter-note gestures with small breathing gaps; phrase endings lengthen to two beats.
-- Guitar plucks are shorter eighth-note offbeats after the downbeat, creating an interlocking pulse rather than doubling every piano attack.
+- Guitar plays one short pluck on each beat, outlining the chord while the piano carries the tune above it.
 - Dynamics move from soft to gently fuller on the return, then taper into the final tonic.
 
 ## Explicit exclusions
