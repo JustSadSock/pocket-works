@@ -1,0 +1,140 @@
+name: Banners of War Targeted Relief Qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: Full 40-character commit SHA to qualify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  relief:
+    name: ${{ matrix.browser }} / ${{ matrix.layout }} — Alder Relief
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            layout: desktop
+          - browser: webkit
+            layout: landscape
+    env:
+      BOW_BROWSER: ${{ matrix.browser }}
+      BOW_LAYOUT: ${{ matrix.layout }}
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/relief-targeted/${{ matrix.browser }}-${{ matrix.layout }}
+    steps:
+      - name: Validate target SHA format
+        env:
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TARGET_SHA" =~ ^[[:xdigit:]]{40}$ ]]; then
+            echo "::error::target_sha must be a full 40-character hexadecimal commit SHA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact target checkout
+        env:
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="$(printf '%s' "$TARGET_SHA" | tr '[:upper:]' '[:lower:]')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Checkout mismatch: expected $expected, got $actual"
+            exit 1
+          fi
+          git cat-file -e "$TARGET_SHA^{commit}"
+          echo "Checked out exact target commit: $actual"
+
+      - name: Verify pinned Candidate Artifact identity and digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+
+          const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/artifacts/15244108584`;
+          const response = await fetch(url, {
+            headers: {
+              authorization: `Bearer ${process.env.GH_TOKEN}`,
+              accept: 'application/vnd.github+json',
+              'x-github-api-version': '2022-11-28'
+            }
+          });
+          assert.equal(response.status, 200, `Candidate artifact metadata request failed: ${response.status}`);
+
+          const artifact = await response.json();
+          assert.equal(artifact.id, 15244108584, 'Unexpected Candidate Artifact ID');
+          assert.equal(artifact.name, 'banners-diorama-candidate', 'Unexpected Candidate Artifact name');
+          assert.equal(artifact.digest, 'sha256:0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04', 'Candidate Artifact SHA-256 mismatch');
+          assert.equal(artifact.workflow_run?.id, 46097554811, 'Candidate Artifact came from an unexpected workflow run');
+          assert.equal(artifact.expired, false, 'Candidate Artifact has expired');
+
+          console.log(`Verified ${artifact.name} (${artifact.id}) — ${artifact.digest}`);
+          NODE
+
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: ${{ runner.temp }}/banners-relief-candidate
+
+      - name: Validate Candidate assets and set BOW_ART_OUTPUT
+        run: |
+          set -euo pipefail
+          mapfile -t atlases < <(find "$RUNNER_TEMP/banners-relief-candidate" -type f -name mixed-atlas.json -print)
+          if [[ "${#atlases[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one mixed-atlas.json in Candidate Artifact 15244108584; found ${#atlases[@]}."
+            exit 1
+          fi
+          art_dir="$(dirname "${atlases[0]}")"
+          echo "BOW_ART_OUTPUT=$art_dir" >> "$GITHUB_ENV"
+          echo "Using Candidate Artifact 15244108584 from $art_dir"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright 1.64.0
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+
+      - name: Ensure ffmpeg and ffprobe for Chromium Desktop video
+        if: matrix.browser == 'chromium' && matrix.layout == 'desktop'
+        run: |
+          set -euo pipefail
+          if ! command -v ffprobe >/dev/null 2>&1 || ! command -v ffmpeg >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffprobe -version | head -n 1
+          ffmpeg -version | head -n 1
+
+      - name: Run existing Ashford Alder Relief scenario
+        run: node apps/banners-of-war/research/custom-warfare/ashford-composition-browser.mjs
+
+      - name: Preserve original browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: banners-relief-${{ matrix.browser }}-${{ matrix.layout }}-${{ inputs.target_sha }}
+          path: ${{ env.BOW_INTEGRATED_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 14
