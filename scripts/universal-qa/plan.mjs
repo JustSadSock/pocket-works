@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const OWNER = 'JustSadSock';
 export const ISSUE_TITLE = '[qa] pocket-works';
+export const MAX_SUITES = 24;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IDENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -97,8 +98,10 @@ export function loadSuites(root, slug) {
   let suites;
   if (existsSync(manifest)) {
     const data = JSON.parse(readFileSync(manifest, 'utf8'));
-    if (data.schema !== 1 || !Array.isArray(data.suites) || !data.suites.length || data.suites.length > 16)
+    if (data.schema !== 1 || !Array.isArray(data.suites) || !data.suites.length)
       throw Error('Invalid qa.plan.json schema/suites for ' + slug);
+    if (data.suites.length > MAX_SUITES)
+      throw Error('Too many QA suites (' + data.suites.length + ' > ' + MAX_SUITES + ') for ' + slug);
     suites = data.suites;
   } else {
     suites = [];
