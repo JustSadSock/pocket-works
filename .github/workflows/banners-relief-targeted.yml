@@ -12,6 +12,10 @@ permissions:
   contents: read
   actions: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   relief:
     name: ${{ matrix.browser }} / ${{ matrix.layout }} — Alder Relief
@@ -61,14 +65,15 @@ jobs:
           git cat-file -e "$TARGET_SHA^{commit}"
           echo "Checked out exact target commit: $actual"
 
-      - name: Verify pinned Candidate Artifact identity and digest
+      - name: Verify pinned Candidate Artifact identity and retention
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           node --input-type=module <<'NODE'
-          import assert from 'node:assert/strict';
-
-          const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/artifacts/15244108584`;
+          const artifactId = 15244108584;
+          const expectedDigest = 'sha256:0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04';
+          const expectedExpiry = '2026-12-12T02:32:35Z';
+          const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/artifacts/${artifactId}`;
           const response = await fetch(url, {
             headers: {
               authorization: `Bearer ${process.env.GH_TOKEN}`,
@@ -76,24 +81,64 @@ jobs:
               'x-github-api-version': '2022-11-28'
             }
           });
-          assert.equal(response.status, 200, `Candidate artifact metadata request failed: ${response.status}`);
+
+          if (!response.ok) {
+            const unavailable = response.status === 404 || response.status === 410;
+            throw new Error(unavailable
+              ? `Pinned Candidate Artifact ${artifactId} is unavailable or expired. Its retention deadline is ${expectedExpiry}; no replacement artifact will be used.`
+              : `Pinned Candidate Artifact metadata request failed: HTTP ${response.status}.`);
+          }
 
           const artifact = await response.json();
-          assert.equal(artifact.id, 15244108584, 'Unexpected Candidate Artifact ID');
-          assert.equal(artifact.name, 'banners-diorama-candidate', 'Unexpected Candidate Artifact name');
-          assert.equal(artifact.digest, 'sha256:0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04', 'Candidate Artifact SHA-256 mismatch');
-          assert.equal(artifact.workflow_run?.id, 46097554811, 'Candidate Artifact came from an unexpected workflow run');
-          assert.equal(artifact.expired, false, 'Candidate Artifact has expired');
+          const requireMatch = (actual, expected, label) => {
+            if (actual !== expected) {
+              throw new Error(`${label}: expected ${expected}, received ${String(actual)}.`);
+            }
+          };
 
-          console.log(`Verified ${artifact.name} (${artifact.id}) — ${artifact.digest}`);
+          requireMatch(artifact.id, artifactId, 'Candidate Artifact ID mismatch');
+          requireMatch(artifact.name, 'banners-diorama-candidate', 'Candidate Artifact name mismatch');
+          requireMatch(artifact.digest, expectedDigest, 'Candidate Artifact metadata SHA-256 mismatch');
+          requireMatch(artifact.workflow_run?.id, 46097554811, 'Candidate Artifact source run mismatch');
+          if (artifact.expired !== false) {
+            throw new Error(`Pinned Candidate Artifact ${artifactId} has expired; no replacement artifact will be used.`);
+          }
+          requireMatch(artifact.expires_at, expectedExpiry, 'Candidate Artifact retention deadline mismatch');
+          if (Date.now() >= Date.parse(expectedExpiry)) {
+            throw new Error(`Pinned Candidate Artifact ${artifactId} reached its retention deadline (${expectedExpiry}); no replacement artifact will be used.`);
+          }
+
+          console.log(`Verified pinned source ${artifact.name} (${artifact.id}), metadata digest ${artifact.digest}; expires ${artifact.expires_at}.`);
           NODE
 
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 46097554811
-          artifact-ids: 15244108584
-          path: ${{ runner.temp }}/banners-relief-candidate
+      - name: Download and verify pinned Candidate Artifact ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/banners-relief-candidate-15244108584.zip"
+          destination="$RUNNER_TEMP/banners-relief-candidate"
+          url="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/15244108584/zip"
+          expected_sha256='0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04'
+
+          if ! curl --fail --location --silent --show-error \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header 'Accept: application/vnd.github+json' \
+            --header 'X-GitHub-Api-Version: 2022-11-28' \
+            "$url" --output "$archive"; then
+            echo "::error::Pinned Candidate Artifact 15244108584 could not be downloaded (expired, unavailable, or access denied). No replacement artifact will be used."
+            exit 1
+          fi
+
+          if ! printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --status; then
+            echo "::error::Downloaded Candidate Artifact 15244108584 ZIP SHA-256 mismatch; refusing to extract or use the archive."
+            exit 1
+          fi
+          echo "Verified downloaded Candidate Artifact ZIP SHA-256: $expected_sha256"
+
+          mkdir -p "$destination"
+          unzip -q "$archive" -d "$destination"
+          rm -- "$archive"
 
       - name: Validate Candidate assets and set BOW_ART_OUTPUT
         run: |
@@ -105,7 +150,7 @@ jobs:
           fi
           art_dir="$(dirname "${atlases[0]}")"
           echo "BOW_ART_OUTPUT=$art_dir" >> "$GITHUB_ENV"
-          echo "Using Candidate Artifact 15244108584 from $art_dir"
+          echo "Using verified Candidate Artifact 15244108584 from $art_dir"
 
       - uses: actions/setup-node@v4
         with:
