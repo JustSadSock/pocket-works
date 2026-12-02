@@ -254,4 +254,79 @@ Master SHA-256 `3cdd02d6f875eb76e94ce8b104292647ac7af4889cab7bdd499afc3cb1d8de64
 
 ### Preservation and decision
 
-The two review masters, stems, score, performance language, motif lineage, action graph, recipes, Manifest v2 operations, original source and attribution are preserved in the artifacts above. The two review WAVs match the production archive byte-for-byte. All previously accepted and rejected resources remain unchanged. No new alternative masters or third audition were produced. The acoustic source is research-only and not production-admitted; neither work has artistic approval until the owner reviews it. No game changes, game integration, merge, production activation or paid services.
+The two review masters, stems, score, performance language, motif lineage, action graph, recipes, Manifest v2 operations, original source and attribution are preserved in the artifacts above. The two review WAVs match the production archive byte-for-byte. All previously accepted and rejected resources remain unchanged. No new alternative masters or third audition were produced. The Farther Shore was subsequently rejected by the owner and remains untouched; no cosmetic repair or derivative version is authorized. At the Anvil was accepted artistically and is frozen, but its CC BY 4.0 source remains research-only under explicit opt-in and is not production-admitted. No game changes, game integration, merge, production activation or paid services.
+
+## 2026-12-02 — Musical Composition Method Reset
+
+Source decision: Director Journal #7254400004. This section supersedes the earlier pending-artistic-review wording above.
+
+### Owner verdicts and preservation
+
+- **The Farther Shore — rejected.** The owner stopped listening around the midpoint because piano and guitar sounded like unrelated note streams without a coherent composition. No cosmetic repair, no reuse of its score as the basis of another version, and no further rendering of it as a new candidate.
+- **At the Anvil — artistically accepted and frozen.** Original master, stems, source recording and authored scenario remain unchanged. The source is CC BY 4.0; artistic acceptance does not grant production admission. It remains research-only under the existing explicit opt-in.
+- No previously accepted or rejected master was edited.
+
+### Diagnostic findings
+
+The review focused on musical continuity and role ownership, not note count or microtiming.
+
+- **The Farther Shore:** 32 bars, 6/8, 56 BPM, 69.2 seconds. Piano and guitar repeatedly exchange lead/answer/counter roles; the piano's bass function appears only in the opening and closing sections. Maximum uncovered line gaps were approximately 6.37 beats for piano and 6.15 for guitar. The arrangement had no continuous harmonic floor.
+- **Copper and Sunlight:** 14 bars, 4/4, 112 BPM, 32 seconds. Guitar lead and piano reply/bass roles are more stable; maximum uncovered gaps were approximately 0.78 beats for guitar and 1.08 for piano. Useful diagnostic comparator, not a fully accepted benchmark.
+- **The Olive Courtyard:** 16 bars, 3/4, 80 BPM, 38 seconds. It alternates lead functions and has an approximately 3.01-beat maximum gap in the guitar line. Useful diagnostic comparator, not a fully accepted benchmark.
+- **Where the Light Falls:** a positive comparison for a clear guitar-led theme with intentional piano support and call/response.
+- **The Road Home:** a positive comparison for explicit A/A′ return and a legible cadence.
+
+### Stage I — frozen composition design
+
+**A Light in the Window** is the single new composition. The Stage I design was committed separately before Stage II score authoring.
+
+- 20.5 seconds; 96 BPM; straight 4/4; G major.
+- Piano is the sole melodic lead. Nylon guitar is the subordinate harmonic/rhythmic accompaniment.
+- Main hook: D5–B4–G4–A4 | B4–D5–B4–G4.
+- Form: A statement (bars 1–2), B response (3–4), exact A return (5–6), cadence (7–8).
+- Harmony: G → G/B → Em7 → C → G → Em7 → D7 → G.
+- Guitar uses a steady quarter-note broken-chord pattern; the final bar resolves its last pluck to the root.
+- No lead hand-offs, independent counter-melody, microtiming experiment, additional instruments or alternate versions.
+
+Design source: `docs/sound-forge/direction/a-light-in-the-window-v1.md`.
+
+### Stage II — score and performance
+
+One original score was authored in `tools/sound-forge-composition-reset/composition.json`. It reuses the existing piano/guitar compiler, pinned CC0-1.0 sample sources, recorded-note renderer and Manifest v2 mixer. No new engine or instrument bank was introduced.
+
+The review package contains:
+
+- Original stereo WAV master.
+- Separate piano and nylon-guitar WAV stems.
+- Machine-readable score JSON and MusicXML.
+- Readable score map and the frozen Stage I composition design.
+- Qualification report and reproducibility package.
+
+### Technical qualification
+
+GitHub Actions run [#46904720787](https://github.com/JustSadSock/pocket-works/actions/runs/46904720787), commit `2fe39433b13b7a908ced27d520265df65f9357b1`:
+
+- Frozen design tests — Passed.
+- Pinned CC0 source acquisition — Passed.
+- Offline score/render/qualification — Passed.
+- Master and both stems: 48 kHz, stereo, PCM16, 20.5 seconds.
+- 62 actual renderer attack probes; maximum attack error 0 ms.
+- Exact integer sum of the two stems reconstructs the master.
+- Deterministic repeat is byte-identical; alternate operation partition has 0 PCM-unit difference.
+- No clipping; master peak 7,499/32,768.
+- Piano RMS is approximately 7.34–8.62 dB above guitar across the four phrases, confirming the intended subordinate accompaniment level. This is a technical balance measurement, not artistic acceptance.
+- Guitar string allocation and non-overlap checks passed.
+- Both instrument sources are CC0-1.0.
+
+Master SHA-256: `e8a703ed8e592fdbaf27e3e0e629fe8757551466168d6e2264642e111cbc80e4`.
+
+Piano stem SHA-256: `d959a1038ab64c055cb5c04035f89c612939dd9a3512ab35f35b54e67d805fa2`.
+
+Guitar stem SHA-256: `d73f53d8a8abb8805bf357742f09fbda042f0fdba8e723a295557872e1f43ef9`.
+
+Review artifact ID: `15616941868`. Full reproducibility artifact ID: `15616966856`. Both are retained in GitHub Actions through 2026-12-09.
+
+### Current gate
+
+**Technical qualification passed; artistic acceptance remains pending.** The 62-note inventory is only a score-integrity invariant and is not a quality metric. The owner must listen to the master before any expansion or revision. Production admission remains false; game integration remains false; PR #1392 remains Draft and unmerged.
+
