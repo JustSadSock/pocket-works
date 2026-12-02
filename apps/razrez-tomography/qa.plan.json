@@ -24,7 +24,7 @@
         },
         {
           "action": "click",
-          "selector": "#board button"
+          "selector": "#board button:first-of-type"
         },
         {
           "action": "click",
