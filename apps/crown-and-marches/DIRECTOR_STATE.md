@@ -335,3 +335,20 @@ P0 acceptance requires the real Civic Ledger journey to pass in Chromium and Web
 - After each gate, inspect original artifacts and score Game Design, Art Direction, Technical Direction, Producer and QA independently. Distinguish Implemented, Tested, Validated and Accepted.
 
 **Next assignment: P0 only — Civic Ledger Strategic Readability.** P1 and P2 remain explicitly blocked until written director acceptance of the preceding gate.
+
+
+## 2026-12-02 — Living Markets P0: Strategic Readability implementation (not yet accepted)
+
+Starting PR head `a06546d66a5aa87bc8a8dbda61ccb7a1bfa76517`, Draft. Reviewed Director Journals #024 and #026–028, Director Decision #029, current `DIRECTOR_STATE.md`, and original browser archives 15439458845 and 15440995666. The PR issue timeline contains #024 and #026–028; no separate #025 entry was present in the available comment history. Original portrait, landscape and desktop market captures confirm that the previous layout pushed shortage and cargo facts below the visible reading area on touch devices, while placing road improvement in the sticky primary-action position.
+
+### P0 implementation in progress
+
+- Recompose the Market folio around a compact first-screen summary: shortage, supplier identity/status, price and demand context, and current cargo state. Keep the three construction-material balances visible in a compact row.
+- Keep exactly one sticky primary action: construction, disabled until the actual treasury/material readiness predicate is satisfied. Road investment is moved into the disclosed alternatives and is no longer presented as the default recommendation.
+- Show the actual or candidate supplier distinctly. Explain when cargo has not been dispatched, and expose dispatch/progress/escrow details in the expanded ledger.
+- Preview the real current path, road cells, bridges, travel-cost delta and route capacity before charging. Show explicit blockers for missing route, money, boards, tools or a fully improved route.
+- Prevent a completed route upgrade from charging again: `buildConnection` now rejects a route with no remaining road/bridge improvement before debiting the treasury or materials.
+- Distinguish planned route from an actual shipment on the existing map; increase the selected physical caravan marker's visibility without reopening renderer performance research.
+- Strengthen the existing original Developed Journey with first-screen geometry/hit visibility assertions, actual moving-caravan evidence, repeated route-upgrade debit/effect checks, and a no-op capped-route check. Add the same developed journey to WebKit; do not reduce existing assertions or QA task counts.
+
+**Status:** Implemented in the candidate commit; not yet tested, validated or director-accepted. P0 remains active pending Chromium/WebKit browser evidence and original PNG/video inspection. P1 and P2 remain blocked. No economic production rules, save format, natural geography, release metadata, deployment or production activation are changed. Geography Review remains an independent release blocker.

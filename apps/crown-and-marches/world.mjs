@@ -79,7 +79,7 @@ export function assignLand(s,i,cityId){
 export function buildConnection(s,c,target){
  ensureLiving(s);if(!c||c.occupation>=0||controller(s,target)!==c.f)return 'Участок недоступен';
  const path=pathfind(s,c.i,target,c.f,i=>controller(s,i)===c.f);if(!path.length||path.some(i=>controller(s,i)!==c.f))return 'Нет безопасного маршрута';
- economicInit(s);const cost=10+path.length*2;if(s.states[c.f].gold<cost||c.stock[10]<Math.ceil(path.length/3)||c.stock[12]<path.length*.08)return 'Недостаточно монет или досок: '+cost;
+ economicInit(s);if(!path.some(i=>s.road[i]<3||s.map.river[i]&&!s.bridge[i]))return 'Маршрут уже полностью улучшен';const cost=10+path.length*2;if(s.states[c.f].gold<cost||c.stock[10]<Math.ceil(path.length/3)||c.stock[12]<path.length*.08)return 'Недостаточно монет или досок: '+cost;
  s.states[c.f].gold-=cost;c.cash+=cost;s.states[c.f].budget.investment+=cost;consume(s,c,10,Math.ceil(path.length/3));consume(s,c,12,path.length*.08);delete s.marketRouteCache;for(const i of path){s.road[i]=Math.min(3,s.road[i]+1);if(s.map.river[i])s.bridge[i]=1;}return 'Дорога построена · '+path.length+' клеток';
 }
 // Units of goods are standardized lots; money is conserved between households, treasury and merchants.
