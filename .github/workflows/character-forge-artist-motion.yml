@@ -76,7 +76,7 @@ jobs:
           node tools/character-forge/rig-compatibility/validate-glb.mjs \
             artifacts/artist-motion/artist-source.glb \
             artifacts/artist-motion/artist-form-ii.glb \
-            artifacts/artist-motion/khronos-receipt.json
+            artifacts/artist-motion
       - name: Initial qualification · 193 states per clip
         run: |
           python tools/character-forge/artist-motion/audit.py \
