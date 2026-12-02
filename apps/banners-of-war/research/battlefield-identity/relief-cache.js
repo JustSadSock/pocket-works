@@ -7,6 +7,8 @@ const S=Math.sin(Math.PI/3);
 export const projectionKey=(c,w,h,d)=>[c.axis,c.u,c.v,c.k,w,h,d].join('|');
 export function bounds(c,w,h){return {u:c.u-w/(2*c.k),v:c.v-h/(2*c.k),r:c.u+w/(2*c.k),b:c.v+h/(2*c.k)}}
 const time=()=>performance.now();
+const detailDelay=180;
+const terrainMetrics=()=>({gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null});
 function surface(w,h,alpha=false){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w));canvas.height=Math.max(1,Math.round(h));return {canvas,ctx:canvas.getContext('2d',{alpha})}}
 function drop(o){if(o?.canvas)o.canvas.width=o.canvas.height=1}
 function rectForAxis(F,mesh,axis,pad=0){return axis==='wide'?{u:-pad,v:-pad,r:F.W+pad,b:F.H+pad}:axis==='tall'?{u:-F.H-pad,v:-pad,r:pad,b:F.W+pad}:{u:-F.H-pad,v:-mesh.height[1]/2-pad,r:pad,b:F.W*S-mesh.height[0]/2+pad}}
@@ -21,7 +23,7 @@ export function paintRegion(ctx,img,view,k){
  ctx.drawImage(img.canvas,sx,sy,sw,sh,(u-view.u)*k,(v-view.v)*k,(right-u)*k,(bottom-v)*k);return true
 }
 export class ReliefTerrainCache{
- constructor(relief,F){this.relief=relief;this.F=F;this.base=new Map();this.detail=null;this.key=null;this.changedAt=0;this.pending=false;this.copies=0;this.frames=0}
+ constructor(relief,F){this.relief=relief;this.F=F;this.base=new Map();this.detail=null;this.key=null;this.changedAt=0;this.pending=false;this.copies=0;this.frames=0;this.stepSerial=0}
  capture(cam,w,h,d,rect,kind,metrics){
   const start=time(),changed=this.relief.draw(cam,w,h,d,kind);metrics.glCallMs+=time()-start;metrics.gpuSubmitMs+=this.relief.frameMs;metrics.glResizeMs+=this.relief.resizeMs||0;metrics.glValidationMs+=this.relief.validationMs||0;
   const W=this.relief.canvas.width,H=this.relief.canvas.height,img=surface(W,H);let t=time();
@@ -36,26 +38,87 @@ export class ReliefTerrainCache{
   r.r=r.u+W/ppm;r.b=r.v+H/ppm;
   const img=this.capture(regionCamera(c,r,ppm),W,H,1,r,'world-base',metrics);this.base.set(c.axis,img);while(this.base.size>2){const old=this.base.keys().next().value;drop(this.base.get(old));this.base.delete(old)}return img
  }
+ cancelDetail(){
+  const work=this.work;
+  if(!work)return;
+  const gl=this.relief.gl;
+  if(work.fence)gl.deleteSync(work.fence);
+  if(work.buffer)gl.deleteBuffer(work.buffer);
+  drop(work.image);this.work=null
+ }
  prepareDetail(c,w,h,d,key,metrics){
-  // Integer backing-pixel overscan gives the same pixel lattice and ppm as
-  // the original viewport, with margin for near-scale panning.
-  const W=Math.round(w*d),H=Math.round(h*d),px=Math.ceil(W*.18),py=Math.ceil(H*.18),ww=(W+2*px)/d,hh=(H+2*py)/d,r=bounds(c,ww,hh);
-  const next=this.capture(c,ww,hh,d,r,'settled-detail',metrics);next.key=key;next.width=w;next.height=h;next.dpr=d;
-  drop(this.detail);this.detail=next;this.pending=false;return next
+  const gl=this.relief.gl,t=time();
+  if(!this.work){
+   const W=Math.round(w*d),H=Math.round(h*d);
+   this.work={rect:bounds(c,W/d,H/d),W,H,row:0,image:surface(W,H)};
+  }
+  const work=this.work,{W,H}=work,stride=W*4;
+  if(work.fence){
+   const status=gl.clientWaitSync(work.fence,0,0);
+   metrics.detailStage='wait';metrics.detailStepMs=time()-t;
+   if(status===gl.TIMEOUT_EXPIRED)return;
+   if(status===gl.WAIT_FAILED)throw Error('Alder Relief readback fence failed');
+   gl.deleteSync(work.fence);work.fence=null;
+   const rows=work.rows;
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
+   try{gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,work.pixels,0,rows*stride)}
+   finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)}
+   // WebGL rows are bottom-up. Publish only when all flipped rows exist.
+   const data=work.image.ctx.createImageData(W,rows);
+   for(let y=0;y<rows;y++)data.data.set(work.pixels.subarray(y*stride,(y+1)*stride),(rows-y-1)*stride);
+   work.image.ctx.putImageData(data,0,work.row);
+   work.row+=rows;metrics.detailStage='readback';metrics.transferMs=metrics.detailStepMs=time()-t;
+   if(work.row===H){
+    drop(this.detail);
+    this.detail={...work.image,rect:work.rect,key,axis:c.axis,ppm:c.k*d,bytes:W*H*4};
+    work.image=null;this.cancelDetail();this.copies++;metrics.transfers++;metrics.detailStage='complete';return
+   }
+   if(metrics.detailStepMs>=6)return
+  }
+  // Submit another bounded strip as soon as the previous one has been
+  // collected, without extending frames already spent on CPU conversion.
+  const rows=Math.min(Math.max(1,Math.floor(98304/W)),H-work.row);
+  const tile={...c,v:c.v+(work.row+(rows-H)/2)/(c.k*d)},start=time();
+  const changed=this.relief.draw(tile,W/d,rows/d,d,'settled-detail');
+  metrics.glCallMs=time()-start;metrics.gpuSubmitMs=this.relief.frameMs;
+  metrics.glResizeMs=this.relief.resizeMs;metrics.glValidationMs=this.relief.validationMs;
+  metrics.gpuRedrawn=Number(changed);
+  const packStart=time();
+  if(!work.buffer){
+   work.buffer=gl.createBuffer();
+   if(!work.buffer)throw Error('Alder Relief readback buffer unavailable');
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
+   gl.bufferData(gl.PIXEL_PACK_BUFFER,rows*stride,gl.STREAM_READ);
+   work.pixels=new Uint8Array(rows*stride)
+  }else gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
+  try{gl.readPixels(0,0,W,rows,gl.RGBA,gl.UNSIGNED_BYTE,0)}
+  finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)}
+  metrics.transferMs+=time()-packStart;
+  work.rows=rows;work.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!work.fence)throw Error('Alder Relief readback fence unavailable');
+  gl.flush();metrics.detailStage=work.row?'advance':'draw';metrics.detailStepMs=time()-t
+ }
+ advanceDetail(now,metrics=terrainMetrics()){
+  if(!this.pending||now-this.changedAt<detailDelay)return false;
+  const {c,w,h,d,key}=this.request;
+  this.prepareDetail(c,w,h,d,key,metrics);
+  this.step={serial:++this.stepSerial,at:time(),...metrics};
+  this.pending=this.detail?.key!==key;
+  return !this.pending
  }
  draw(ctx,c,w,h,d,now=time()){
-  const metrics={gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0};
-  const key=projectionKey(c,w,h,d),changed=key!==this.key,first=this.key===null,axisChanged=!this.base.has(c.axis);
-  if(changed){this.key=key;this.changedAt=now}
+  const metrics=terrainMetrics();
+  const key=projectionKey(c,w,h,d),changed=key!==this.key;
+  if(changed){this.cancelDetail();this.key=key;this.changedAt=now;this.request={c,w,h,d,key}}
   const base=this.prepareBase(c,metrics);
-  if(this.detail?.key!==key&&(first||axisChanged||now-this.changedAt>=180))this.prepareDetail(c,w,h,d,key,metrics);
-  const ready=this.detail?.key===key,view=bounds(c,w,h);this.pending=!ready;let t=time();
+  this.pending=this.detail?.key!==key;
+  this.advanceDetail(now,metrics);
+  const ready=!this.pending,view=bounds(c,w,h);let t=time();
   // Explicit clear handles off-map regions; no missing pixels or stale camera.
   ctx.fillStyle='#2c322d';ctx.fillRect(0,0,w,h);
   const detail=this.detail?.axis===c.axis?this.detail:null;
   if(ready){
-   // Identical native pixel density. Integer overscan/crop preserves shader
-   // sampling in the actual viewport, no low-density atlas used at rest.
+   // The staged strips use the same native sampling lattice as the viewport.
    paintRegion(ctx,detail,view,c.k)
   }else{
    // Reuse exact nearby detail when possible; otherwise compose the full
@@ -67,7 +130,7 @@ export class ReliefTerrainCache{
   metrics.terrainComposeMs=time()-t;this.frames++;
   return {...metrics,reused:!changed,detailReady:ready,quality:ready?'native-density':'motion-preview',baseDensity:base.ppm,detailDensity:detail?.ppm||null,cacheBytes:[...this.base.values()].reduce((n,o)=>n+o.bytes,0)+(this.detail?.bytes||0),totalTransfers:this.copies,frames:this.frames}
  }
- dispose(){for(const o of this.base.values())drop(o);this.base.clear();drop(this.detail);this.detail=null;this.pending=false}
+ dispose(){this.cancelDetail();for(const o of this.base.values())drop(o);this.base.clear();drop(this.detail);this.detail=null;this.pending=false}
 }
 // Independent world-space vegetation cache. Reuses the actual deterministic
 // tree placements, authored sprites, canopy scale and anchor. At rest the

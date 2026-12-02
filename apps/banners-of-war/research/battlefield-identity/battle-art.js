@@ -37,7 +37,7 @@ function ensureRelief(s){
 function reliefGround(s){
  ensureRelief(s);const direct=s.presentationPipeline==='direct',metrics=timings();let detailReady=true,reused=false,quality='native-density';
  if(direct){
-  if(reliefTerrain)reliefTerrain.pending=false;
+  if(reliefTerrain){reliefTerrain.cancelDetail();reliefTerrain.pending=false}
   // Instrumented original pipeline: exact old transfer and background path.
   let t=performance.now(),changed=alderRelief.draw(cam,w,h,d,'direct-viewport');metrics.glCallMs=performance.now()-t;metrics.gpuSubmitMs=alderRelief.frameMs;metrics.glResizeMs=alderRelief.resizeMs||0;metrics.glValidationMs=alderRelief.validationMs||0;metrics.gpuRedrawn=Number(changed);
   const key=projectionKey(cam,w,h,d);reused=!changed&&reliefBackgroundKey===key;
@@ -222,7 +222,9 @@ export function paintArt(s,layout,C){getScene(s,layout,C);if(!isRelief(s)&&alder
  drawSerial++;let r=render(s,mode),cost=Math.max(0,r.drawMs-r.groundMs);costs[mode]=trials[mode]?costs[mode]*.85+cost*.15:cost;trials[mode]=(trials[mode]||0)+1;
  previousDraw={at:now,bucket,mode};return {...r,policy,costs:{...costs},trials:{...trials},cadence:JSON.parse(JSON.stringify(learned)),terrainLevel:r.terrain.level,zoomHold:performance.now()<zoomUntil}}
 
-export function pendingArt(){return (terrainTiles?.queue.size||0)+(performance.now()<zoomUntil?1:0)+(reliefTerrain?.pending?1:0)}
+export function advanceReliefDetail(now){return reliefTerrain?.advanceDetail(now)??false}
+export function reliefDetailStep(){return reliefTerrain?.step??null}
+export function pendingArt(){return (terrainTiles?.queue.size||0)+(performance.now()<zoomUntil?1:0)}
 
 // Synchronous diagnostic only, never selected by game renderer. Restore all settings.
 export function profileArtSurface(){

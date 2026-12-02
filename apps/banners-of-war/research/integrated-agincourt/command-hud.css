@@ -135,6 +135,6 @@ html[data-command-hud] #desk .regiment-gauges meter::-moz-meter-bar{background:#
 @media(orientation:landscape) and (max-width:1000px){
  html[data-command-hud][data-hud-battle=true] #desk[data-hud-selected=false] .unitline{width:168px}
  html[data-command-hud][data-hud-battle=true] #desk #planning{width:min(350px,43vw);max-height:calc(100% - 140px)}
- html[data-command-hud][data-hud-battle=true] #desk .actionline{width:min(182px,24vw)}
+ html[data-command-hud][data-hud-battle=true] #desk .actionline{width:min(182px,24vw);max-height:calc(100% - 128px - env(safe-area-inset-bottom));overflow-y:auto}
  html[data-command-hud] #mapwrap .maptools{top:64px}
 }

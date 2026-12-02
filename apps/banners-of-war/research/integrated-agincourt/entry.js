@@ -1,4 +1,4 @@
-import {initArt,paintArt,pendingArt,releaseRelief,reliefResources,loseReliefForReview} from '../battlefield-identity/battle-art.js';
+import {initArt,paintArt,pendingArt,advanceReliefDetail,reliefDetailStep,releaseRelief,reliefResources,loseReliefForReview} from '../battlefield-identity/battle-art.js';
 import {E} from '../../engine.js';
 import {renderHeight} from '../battlefield-identity/terrain-tiles.js';
 import {extent,project,unproject,overlay} from './tactical-camera.js';
@@ -47,7 +47,15 @@ globalThis.__bowIntegratedPreview={
  get composition(){return composition||hud}, get fullViewport(){return hud&&document.documentElement.dataset.hudBattle==='true'}, intentCommand:living||hud, hudUpdate:hud?updateCommandHUD:null, extent,project,unproject,
  overlay(args){overlay({...args,composition:(composition||hud)&&!!args.s.custom,standard:hud});if(hud&&args.s.custom)standardMarks(args);else if(composition&&args.s.custom)commandMarks(args)},
  commandMarks:hud?standardMarks:commandMarks,
- needsPaint(ts){if(wake){wake=false;return true}return enabled&&active&&ready&&!failed&&ts-lastPaint>180&&(last?.reason==='preparing terrain'||pendingArt()>0||((hud||composition||params.get('compositionReview')==='1')&&last?.stats?.terrain?.miss>0))},
+ needsPaint(ts,dirty){
+  if(wake){wake=false;return true}
+  if(!enabled||!active||!ready||failed)return false;
+  if(!dirty&&relief&&reliefPipeline==='cache'){
+   try{if(advanceReliefDetail(ts))return true}
+   catch(e){suspendRelief(e);return true}
+  }
+  return ts-lastPaint>180&&(last?.reason==='preparing terrain'||pendingArt()>0||((hud||composition||params.get('compositionReview')==='1')&&last?.stats?.terrain?.miss>0))
+ },
  present({s,visible,canvas,camera,phase,layer,selected,commandable,orders,projected,unproject,playing,frame,lastFrame,paletteAlt,study}){
   lastPaint=performance.now();if(params.get('compositionReview')==='1')comparisonFrame=playing?null:s;const F=E.forState(s),before=fingerprint(s),{k,o,dpr,portrait,tactical}=camera,w=canvas.clientWidth,h=canvas.clientHeight;
   if(terrainRef!==s.terrain){terrainRef=s.terrain;terrainHash=hash(JSON.stringify(s.terrain))}
@@ -84,12 +92,14 @@ if(params.get('compositionReview')==='1'){
  if(hud&&params.get('surface')==='relief'){
  globalThis.integratedQA.setReliefReference=value=>{if(typeof value!=='boolean')throw Error('Invalid review selection');relief=true;reliefReference=value;wake=true};
  globalThis.integratedQA.setReliefPipeline=value=>{if(!['direct','cache'].includes(value))throw Error('Invalid pipeline');reliefPipeline=value;wake=true};
+ globalThis.integratedQA.cameraInputTrace=active=>canvas.cameraInputTrace(active);
+ globalThis.integratedQA.reliefDetailStep=reliefDetailStep;
  globalThis.integratedQA.reliefResources=reliefResources;
  globalThis.integratedQA.loseRelief=loseReliefForReview;
  }
  if(hud&&params.get('surface')==='authored')globalThis.integratedQA.setSurface=value=>{if(!['control','authored-surface'].includes(value))throw Error('Unknown review surface');authoredSurface=value==='authored-surface';wake=true};
  // Small read-only sample avoids serializing the full receipt on every RAF.
- globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,groundMs:last.stats?.groundMs,gpuSubmitMs:last.stats?.terrain?.gpuSubmitMs,fullFrameCpuMs:last.fullFrameCpuMs,glCallMs:last.stats?.terrain?.glCallMs,glResizeMs:last.stats?.terrain?.glResizeMs,glValidationMs:last.stats?.terrain?.glValidationMs,transferMs:last.stats?.terrain?.transferMs,transfers:last.stats?.terrain?.transfers,gpuRedrawn:last.stats?.terrain?.gpuRedrawn,terrainComposeMs:last.stats?.terrain?.terrainComposeMs,vegetationBuildMs:last.stats?.terrain?.vegetationBuildMs,vegetationDrawMs:last.stats?.terrain?.vegetationDrawMs,vegetationBlits:last.stats?.terrain?.vegetationBlits,detailReady:last.stats?.terrain?.detailReady,quality:last.stats?.terrain?.quality,baseDensity:last.stats?.terrain?.baseDensity,detailDensity:last.stats?.terrain?.detailDensity,cacheBytes:last.stats?.terrain?.cacheBytes,vegetationCacheBytes:last.stats?.terrain?.vegetationCacheBytes,backend:last.stats?.terrain?.backend,camera:last.camera,gpuTimer:last.stats?.terrain?.gpuTimer,reused:last.stats?.terrain?.reused,contacts:last.stats?.localContacts,physicalContact:last.units.some(u=>u.contact>0),miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
+ globalThis.integratedQA.compositionSample=()=>last?{sequence:last.paintSequence,art:last.art,playing:last.playing,frame:last.frame,time:last.time,style:last.stats?.fieldStyle,trees:last.stats?.environment?.trees,drawMs:last.stats?.drawMs,groundMs:last.stats?.groundMs,gpuSubmitMs:last.stats?.terrain?.gpuSubmitMs,fullFrameCpuMs:last.fullFrameCpuMs,glCallMs:last.stats?.terrain?.glCallMs,glResizeMs:last.stats?.terrain?.glResizeMs,glValidationMs:last.stats?.terrain?.glValidationMs,transferMs:last.stats?.terrain?.transferMs,detailStage:last.stats?.terrain?.detailStage,detailStepMs:last.stats?.terrain?.detailStepMs,transfers:last.stats?.terrain?.transfers,gpuRedrawn:last.stats?.terrain?.gpuRedrawn,terrainComposeMs:last.stats?.terrain?.terrainComposeMs,vegetationBuildMs:last.stats?.terrain?.vegetationBuildMs,vegetationDrawMs:last.stats?.terrain?.vegetationDrawMs,vegetationBlits:last.stats?.terrain?.vegetationBlits,detailReady:last.stats?.terrain?.detailReady,quality:last.stats?.terrain?.quality,baseDensity:last.stats?.terrain?.baseDensity,detailDensity:last.stats?.terrain?.detailDensity,cacheBytes:last.stats?.terrain?.cacheBytes,vegetationCacheBytes:last.stats?.terrain?.vegetationCacheBytes,backend:last.stats?.terrain?.backend,camera:last.camera,gpuTimer:last.stats?.terrain?.gpuTimer,reused:last.stats?.terrain?.reused,contacts:last.stats?.localContacts,physicalContact:last.units.some(u=>u.contact>0),miss:last.stats?.terrain?.miss,dpr:last.camera.dpr}:null;
 }
 if(new URLSearchParams(location.search).get('commandLayout')==='compact'){
  document.documentElement.dataset.commandLayout='compact';
