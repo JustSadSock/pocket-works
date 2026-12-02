@@ -41,6 +41,12 @@
           "action": "screenshot"
         }
       ]
+    },
+    {
+      "id": "reconstruction-journey",
+      "kind": "browser-node",
+      "tier": "smoke",
+      "entry": "qa/journey.mjs"
     }
   ]
 }
