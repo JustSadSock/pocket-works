@@ -96,7 +96,7 @@ def skin(g,V,P,mats,trans):
     out=np.zeros_like(V)
     for k in range(g['j'].shape[1]):
         ji=g['j'][:,k]
-        transformed=np.einsum('nij,nj->ni',mats[ji],V-P[ji])+trans[ji]
+        transformed=np.einsum('nij,nj->ni',mats[ji],V)+trans[ji]
         out+=transformed*g['w'][:,k,None]
     return out
 
@@ -171,7 +171,7 @@ def active_contacts(phase,side):
 def contact_audit(g,model,phases):
     P=np.asarray([x['position'] for x in model['joints']],dtype=np.float64)
     marks={s:markers_for(g,model,s) for s in ['L','R']}
-    anchors={};rows=[];max_pen=0;max_vert=0;max_slip=0;max_centroid_slip=0
+    anchors={};rows=[];max_pen=0;max_vert=0;max_centroid_vert=0;max_slip=0;max_centroid_slip=0
     clip=g['clips']['walk'];root=[]
     for phase in phases:
         t=phase*clip['duration'];mats,trans,rootp=sample_transforms(g,'walk',t,P)
@@ -189,10 +189,14 @@ def contact_audit(g,model,phases):
                     if key not in anchors:anchors[key]=pts.copy()
                     delta=pts-anchors[key];drift=float(np.linalg.norm(delta[:,[0,2]],axis=1).max()*1000)
                     centroid_drift=float(np.linalg.norm((cent-anchors[key].mean(axis=0))[[0,2]])*1000)
-                    vertical=abs(miny)*1000;max_slip=max(max_slip,drift);max_centroid_slip=max(max_centroid_slip,centroid_drift);max_vert=max(max_vert,vertical)
-                    row[group]['slipMm']=drift;row[group]['centroidSlipMm']=centroid_drift;row[group]['verticalErrorMm']=vertical
+                    centroid_vertical=abs(float(cent[1]))*1000
+                    p95_vertical=float(np.quantile(np.abs(pts[:,1]),.95)*1000)
+                    max_slip=max(max_slip,drift);max_centroid_slip=max(max_centroid_slip,centroid_drift)
+                    max_vert=max(max_vert,p95_vertical);max_centroid_vert=max(max_centroid_vert,centroid_vertical)
+                    row[group]['slipMm']=drift;row[group]['centroidSlipMm']=centroid_drift
+                    row[group]['verticalErrorMm']=p95_vertical;row[group]['centroidVerticalErrorMm']=centroid_vertical
             rows.append(row)
-    return {'maxPenetrationMm':max_pen,'maxVerticalErrorMm':max_vert,'maxSlipMm':max_slip,'maxCentroidSlipMm':max_centroid_slip,'pass':max_pen<=3 and max_vert<=10 and max_slip<=10},rows,root
+    return {'maxPenetrationMm':max_pen,'maxVerticalErrorMm':max_vert,'maxCentroidVerticalErrorMm':max_centroid_vert,'maxSlipMm':max_slip,'maxCentroidSlipMm':max_centroid_slip,'pass':max_pen<=3 and max_vert<=10 and max_slip<=10},rows,root
 
 def collision_audit(g,model,action,phases,label,model_name):
     P=np.asarray([x['position'] for x in model['joints']],dtype=np.float64);rows=[];allpairs={}
@@ -249,6 +253,14 @@ def main():
             Pcheck=np.asarray([x['position'] for x in model['joints']],dtype=np.float64);expected=np.repeat(np.eye(4)[None,:,:],len(Pcheck),axis=0);expected[:,:3,3]=-Pcheck
             delta=float(np.max(np.abs(g['ibm']-expected)));bind_deltas.append(delta)
             if delta>1e-6:raise AssertionError('Inverse bind matrices changed: '+g['path']+' delta='+str(delta))
+    bind_skin_deltas=[]
+    for label,(sg,fg) in pairs.items():
+        for g,model in [(sg,source_model),(fg,form_model)]:
+            Pcheck=np.asarray([x['position'] for x in model['joints']],dtype=np.float64)
+            identity=np.repeat(np.eye(3)[None,:,:],len(Pcheck),axis=0);zero=np.zeros((len(Pcheck),3),dtype=np.float64)
+            reconstructed=skin(g,g['V'],Pcheck,identity,zero)
+            delta=float(np.max(np.linalg.norm(reconstructed-g['V'],axis=1)));bind_skin_deltas.append(delta)
+            if delta>1e-6:raise AssertionError('Bind-pose skinning does not reproduce source geometry: '+g['path']+' delta='+str(delta))
     phases=np.linspace(0,1,193);results={};raw_arrays={};collision_rows=[];collision_arrays={};contact_rows=[];root_rows=[]
     for label,(sg,fg) in pairs.items():
         results[label]={}
@@ -282,26 +294,32 @@ def main():
     else:travel=[0,0,0];duration=pairs['artist'][0]['clips']['walk']['duration']
     report={
       'schema':'artist-directed-motion-audit-v1','sampleCountPerClip':193,'sampleCountAcrossIdleWalkPerModel':386,
-      'rig':{'jointCount':163,'skeletonExact':True,'weightsExact':True,'anatomyChanged':False,'weightsChanged':False,'inverseBindMatricesValidated':max(bind_deltas)<=1e-6,'maxInverseBindMatrixDelta':max(bind_deltas)},
+      'rig':{'jointCount':163,'skeletonExact':True,'weightsExact':True,'anatomyChanged':False,'weightsChanged':False,'inverseBindMatricesValidated':max(bind_deltas)<=1e-6,'maxInverseBindMatrixDelta':max(bind_deltas),'bindPoseSkinningMaxDelta':max(bind_skin_deltas)},
       'clips':results,
       'artistQualification':{'idle':{'pass':idle_pass,'collisionPairsMax':idle_collision},'walk':{'pass':walk_pass,'collisionPairsMax':walk_collision},'overall':idle_pass and walk_pass},
       'rootMotion':{'present':root_motion,'translationMeters':travel,'horizontalTravelMeters':float(np.linalg.norm(np.asarray(travel)[[0,2]])),'durationSeconds':duration,'averageSpeedMetersPerSecond':float(np.linalg.norm(np.asarray(travel)[[0,2]])/duration),'worldSpaceContactEvaluated':True},
       'contactPhases':{'heel':[0,.12],'flat':[.12,.46],'toe':[.46,.58],'swing':[.58,1.0],'stanceDuty':.58},
       'collisionChecks':{'count':len(collision_rows),'archiveCount':sum(x['set']=='archive' for x in collision_rows),'artistCount':sum(x['set']=='artist' for x in collision_rows),'phases':[0,.125,.25,.5,.75,.875,1]},
       'archiveBaseline':{'sourceWalkMaxStretch':results['archive']['walk']['source']['maxStretch'],'sourceWalkMaxRegionalP95':results['archive']['walk']['source']['maxRegionalP95'],'sourceWalkCollapsedEdges':results['archive']['walk']['source']['maxCollapsedEdges']},
-      'extendedAudit':{'requiredStates':866,'performed':False,'reason':'Initial qualification failed; bounded stage stops without coefficient/weight search.'},
+      'extendedAudit':{'requiredStates':866,'performed':False,'reason':'The 193-state initial stage is complete; the 866-state extended audit is deferred until the owner reviews the motion evidence.'},
       'humanArtReview':{'required':True,'status':'pending-owner-review','targetScore':8},
       'productionAdmission':False,'mergeAllowed':False,'gameChanges':0,'clothingStarted':False
     }
     # Evidence-based blockers, kept explicit even though the research workflow itself is green.
     blockers=[]
-    if idle_collision: blockers.append({'clip':'idle','type':'self-intersection','maxPairs':idle_collision,'detail':'The lowered shoulder/upper-arm envelope intersects the torso in the frozen skinning.'})
     for model_name in ['source','formII']:
-        x=artist_walk[model_name]
-        if x['maxStretch']>1.6:blockers.append({'clip':'walk','model':model_name,'type':'edge-stretch','maxStretch':x['maxStretch'],'edge':x['worstState']['maxEdge'],'restMm':x['worstState']['maxRestMm'],'posedMm':x['worstState']['maxPosedMm']})
-        if x['maxCollapsedEdges']:blockers.append({'clip':'walk','model':model_name,'type':'collapsed-edge','count':x['maxCollapsedEdges'],'edge':x['worstState']['minEdge']})
-        if x['maxRegionalP95'].get('transitions',0)>1.15:blockers.append({'clip':'walk','model':model_name,'type':'transition-p95','value':x['maxRegionalP95']['transitions'],'limit':1.15})
-        if x['specificEdges'].get('4374-10995',{}).get('maxRatio',0)>1.6:blockers.append({'clip':'walk','model':model_name,'type':'spine05-hip-edge','edge':'4374-10995','measurement':x['specificEdges']['4374-10995']})
+        idle=artist_idle[model_name]
+        walk=artist_walk[model_name]
+        if not idle['deformationPass']:
+            blockers.append({'clip':'idle','model':model_name,'type':'deformation','maxStretch':idle['maxStretch'],'maxRegionalP95':idle['maxRegionalP95'],'collapsedEdges':idle['maxCollapsedEdges']})
+        if not walk['deformationPass']:
+            blockers.append({'clip':'walk','model':model_name,'type':'deformation','maxStretch':walk['maxStretch'],'maxRegionalP95':walk['maxRegionalP95'],'collapsedEdges':walk['maxCollapsedEdges']})
+        if not walk['contact']['pass']:
+            c=walk['contact']
+            blockers.append({'clip':'walk','model':model_name,'type':'ground-contact','maxPenetrationMm':c['maxPenetrationMm'],'maxVerticalErrorMm':c['maxVerticalErrorMm'],'maxSlipMm':c['maxSlipMm']})
+        if walk['specificEdges'].get('4374-10995',{}).get('maxRatio',0)>1.6:
+            blockers.append({'clip':'walk','model':model_name,'type':'spine05-hip-edge','edge':'4374-10995','measurement':walk['specificEdges']['4374-10995']})
+    if idle_collision:blockers.append({'clip':'idle','type':'self-intersection','maxPairs':idle_collision})
     if walk_collision:blockers.append({'clip':'walk','type':'self-intersection','maxPairs':walk_collision})
     report['blockers']=blockers
     (out/'audit-report.json').write_text(json.dumps(report,indent=2))

@@ -22,7 +22,7 @@ const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const quantile=(values,p)=>{const s=[...values].sort((a,b)=>a-b);return s[Math.floor((s.length-1)*p)]};
 const mean=(ids,positions)=>[0,1,2].map(k=>ids.reduce((s,i)=>s+positions[i*3+k],0)/ids.length);
-const STRIDE=.72,DURATION=1.0,DUTY=.58,HEEL_END=.12,TOE_START=.46,CLEARANCE=.075,HEEL_FORWARD=.18,HEEL_PITCH=-8.5,TOE_PITCH=11.5,KEYS=97;
+const STRIDE=.72,DURATION=1.0,DUTY=.58,HEEL_END=.12,TOE_START=.46,CLEARANCE=.075,HEEL_FORWARD=.18,HEEL_PITCH=-8.5,TOE_PITCH=11.5,KEYS=97,MAX_SOLE_PROJECTION=.010;
 const rootOffsetAt=p=>[.008*Math.sin(TAU*p),-.028-.008*(1-Math.cos(TAU*p))/2,STRIDE*p];
 const rootRotation=p=>quat([0,1,0],rad(2.6)*Math.sin(TAU*p));
 
@@ -110,9 +110,9 @@ function walkFrames(){
    }
    const footQ=quat([1,0,0],theta);setFootWorldRotation(source,q,side,footQ);
    let targetLocal=sub(targetWorld,off),reach=solveLegIK(source,q,side,targetLocal);
-   const minY=Math.min(soleMinimum(source,markersSource,side,q,off),soleMinimum(form,markersForm,side,q,off)),desiredMin=active.length?0:.003,projection=Math.max(0,desiredMin-minY);
-   if(projection>.0005){targetLocal[1]+=projection;reach=solveLegIK(source,q,side,targetLocal)}
-   diagnostics.push({phase:p,side,localPhase:u,active,footPitchDeg:theta*180/Math.PI,reachDeficitMm:Math.max(0,reach)*1000,soleProjectionMm:projection*1000});
+   const minY=Math.min(soleMinimum(source,markersSource,side,q,off),soleMinimum(form,markersForm,side,q,off)),desiredMin=active.length?0:.003,projectionRequired=Math.max(0,desiredMin-minY),projectionApplied=Math.min(projectionRequired,MAX_SOLE_PROJECTION);
+   if(projectionApplied>.0005){targetLocal[1]+=projectionApplied;reach=solveLegIK(source,q,side,targetLocal)}
+   diagnostics.push({phase:p,side,localPhase:u,active,footPitchDeg:theta*180/Math.PI,reachDeficitMm:Math.max(0,reach)*1000,soleProjectionRequiredMm:projectionRequired*1000,soleProjectionAppliedMm:projectionApplied*1000,projectionCapExceeded:projectionRequired>MAX_SOLE_PROJECTION+1e-9});
   }
   rotations.push(q);offsets.push(off);
  }
@@ -122,9 +122,9 @@ function walkFrames(){
 }
 const idle=idleFrames(),walk=walkFrames();
 const rootTravel=walk.offsets.at(-1).map((v,i)=>v-walk.offsets[0][i]);
-const maxReach=Math.max(...walk.diagnostics.map(x=>x.reachDeficitMm)),maxProjection=Math.max(...walk.diagnostics.map(x=>x.soleProjectionMm));
+const maxReach=Math.max(...walk.diagnostics.map(x=>x.reachDeficitMm)),maxProjectionRequired=Math.max(...walk.diagnostics.map(x=>x.soleProjectionRequiredMm)),maxProjectionApplied=Math.max(...walk.diagnostics.map(x=>x.soleProjectionAppliedMm)),projectionCapExceededKeys=walk.diagnostics.filter(x=>x.projectionCapExceeded).length;
 function candidate(model){
- const m=structuredClone(model);m.spec={...m.spec,actions:['idle','walk'],idleDuration:4.8,walkDuration:DURATION,motionRevision:'artist-directed-v1',gaitStride:STRIDE,gaitDuty:DUTY,swingHeight:CLEARANCE,groundY:0};
+ const m=structuredClone(model);m.spec={...m.spec,actions:['idle','walk'],idleDuration:4.8,walkDuration:DURATION,motionRevision:'artist-directed-v1.1',gaitStride:STRIDE,gaitDuty:DUTY,swingHeight:CLEARANCE,groundY:0};
  m.sampledIdle={rotations:idle};m.sampledWalk={rotations:walk.rotations,offsets:walk.offsets};
  m.contacts=['L','R'].flatMap(side=>[{joint:J('foot.'+side).id,phase:0,local:markersSource[side].heelLocal,role:'heel',groundY:0},{joint:J('foot.'+side).id,phase:TOE_START,local:markersSource[side].toeLocal,role:'toe',groundY:0}]);
  m.approval='research-candidate';return m;
@@ -133,14 +133,14 @@ const sourceCandidate=candidate(source),formCandidate=candidate(form);
 write('artist-source.glb',glb(sourceCandidate));write('artist-form-ii.glb',glb(formCandidate));
 const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const recipe={
- id:'artist-directed-motion-v1',scope:'frozen 163-joint MakeHuman rig; no anatomy, weight, skeleton or inverse-bind edits',
+ id:'artist-directed-motion-v1.1',scope:'frozen 163-joint MakeHuman rig; no anatomy, weight, skeleton or inverse-bind edits',
  idle:{durationSeconds:4.8,controlKeys:KEYS,breathingCycles:1,shoulderAdductionDegrees:{left:25.78,right:26.93},elbowFlexDegrees:8.6,fingerCurlDegrees:[7,11,7],rootMotion:false},
  walk:{durationSeconds:DURATION,controlKeys:KEYS,strideMeters:STRIDE,stepLengthMeters:STRIDE/2,speedMetersPerSecond:STRIDE/DURATION,stanceDuty:DUTY,heelPhase:[0,HEEL_END],flatPhase:[HEEL_END,TOE_START],toePhase:[TOE_START,DUTY],swingPhase:[DUTY,1],heelStrikePitchDegrees:HEEL_PITCH,toeOffPitchDegrees:TOE_PITCH,swingClearanceMeters:CLEARANCE,heelForwardOffsetMeters:HEEL_FORWARD,armSwingDegrees:13,pelvisYawDegrees:2.6,spine05Rotation:'unchanged rest rotation',rootMotionMeters:rootTravel},
- contact:{landmarks:'actual foot-weighted mesh vertices; heel/toe centroids; full low sole vertices for penetration',worldCoordinates:true,verticalProjection:'one bounded geometry-derived projection per authored key',maxProjectionMm:maxProjection},
- authoring:{operations:['poseFrom','quat','qmul','rotate','deform','existing Contact IKv2 two-bone solveLegIK','native glb exporter','existing sampledWalk cyclic interpolation and exact seam closure'],newAnimationEngine:false,weightChanges:0,anatomyChanges:0,iterationBudget:'one authored recipe plus one geometry-derived contact projection; no coefficient search'},
+ contact:{landmarks:'actual foot-weighted mesh vertices; heel/toe centroids; full low sole vertices for penetration',worldCoordinates:true,verticalProjection:'one geometry-derived correction per authored key, capped at 10 mm; required and applied values are recorded, and cap exceedance remains visible to the contact gate',projectionLimitMm:MAX_SOLE_PROJECTION*1000,maxProjectionRequiredMm:maxProjectionRequired,maxProjectionAppliedMm:maxProjectionApplied,projectionCapExceededKeys},
+ authoring:{operations:['poseFrom','quat','qmul','rotate','deform','existing Contact IKv2 two-bone solveLegIK','native glb exporter','existing sampledWalk cyclic interpolation and exact seam closure'],newAnimationEngine:false,weightChanges:0,anatomyChanges:0,iterationBudget:'one authored recipe plus one geometry-derived contact projection capped at 10 mm; no coefficient search'},
  qualification:{humanArtReviewRequired:true,extendedAuditRequiredStates:866,extendedAuditRun:false,productionAdmission:false}
 };
 json('artist-motion-recipe.json',recipe);
 json('artist-motion-keys.json',{keyCount:KEYS,idleRotations:idle,walkRotations:walk.rotations,walkRootOffsets:walk.offsets});
-json('artist-authoring-diagnostics.json',{maxReachDeficitMm:maxReach,maxSoleProjectionMm:maxProjection,rootTravelMeters:rootTravel,walkKeyDiagnostics:walk.diagnostics,sourceRigSha256:sha(source.joints),formIIRigSha256:sha(form.joints),sourceWeightsSha256:sha({joints8:part.joints8,weights8:part.weights8}),formIIWeightsSha256:sha({joints8:formPart.joints8,weights8:formPart.weights8}),frozenRigExact:true,frozenWeightsExact:true,sourceVertices:part.positions.length/3,formIIVertices:formPart.positions.length/3,sourceTriangles:part.indices.length/3,formIITriangles:formPart.indices.length/3});
-console.log(JSON.stringify({sourceGlbBytes:readFileSync(join(outPath,'artist-source.glb')).length,formIIGlbBytes:readFileSync(join(outPath,'artist-form-ii.glb')).length,keyCount:KEYS,maxReachDeficitMm:maxReach,maxSoleProjectionMm:maxProjection,rootTravelMeters:rootTravel},null,2));
+json('artist-authoring-diagnostics.json',{maxReachDeficitMm:maxReach,maxSoleProjectionRequiredMm:maxProjectionRequired,maxSoleProjectionAppliedMm:maxProjectionApplied,projectionLimitMm:MAX_SOLE_PROJECTION*1000,projectionCapExceededKeys,rootTravelMeters:rootTravel,walkKeyDiagnostics:walk.diagnostics,sourceRigSha256:sha(source.joints),formIIRigSha256:sha(form.joints),sourceWeightsSha256:sha({joints8:part.joints8,weights8:part.weights8}),formIIWeightsSha256:sha({joints8:formPart.joints8,weights8:formPart.weights8}),frozenRigExact:true,frozenWeightsExact:true,sourceVertices:part.positions.length/3,formIIVertices:formPart.positions.length/3,sourceTriangles:part.indices.length/3,formIITriangles:formPart.indices.length/3});
+console.log(JSON.stringify({sourceGlbBytes:readFileSync(join(outPath,'artist-source.glb')).length,formIIGlbBytes:readFileSync(join(outPath,'artist-form-ii.glb')).length,keyCount:KEYS,maxReachDeficitMm:maxReach,maxSoleProjectionRequiredMm:maxProjectionRequired,maxSoleProjectionAppliedMm:maxProjectionApplied,projectionLimitMm:MAX_SOLE_PROJECTION*1000,projectionCapExceededKeys,rootTravelMeters:rootTravel},null,2));

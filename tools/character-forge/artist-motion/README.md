@@ -22,3 +22,11 @@ node tools/character-forge/artist-motion/author.mjs \
 The authoring script writes two native GLBs, an editable parameter recipe, the complete per-joint key arrays, and raw authoring diagnostics. audit.py compares archived and new clips on both meshes, evaluates world-space contact, measures edge strain, and runs the strict self-intersection classifier.
 
 A research workflow may complete successfully while the motion candidate is rejected. A green workflow means the evidence is reproducible and the rejection is accurately represented; it does not imply production admission.
+
+## Motion qualification invariants
+
+- GLB linear-blend skinning is evaluated as `R_j * vertex + translation_j`, where `translation_j = jointWorldPosition - R_j * jointRestPosition`. The bind-pose regression must reproduce the original vertices within 1e-6 m.
+- Ground-contact vertical error uses the 95th percentile of absolute heel/toe marker heights, not the lowest point alone. Full-sole penetration and world-space marker slip remain separate gates.
+- The geometry-derived sole correction is capped at 10 mm per authored key. Required and applied values, plus cap exceedances, are preserved in the receipt.
+- The initial 193-state stage reports actual pass/fail results. The test contract must not hard-code a desired failure; the 866-state audit, owner art review, and production admission remain separate gates.
+- Browser runtime qualification has not been performed by the software-rendered comparison videos.
