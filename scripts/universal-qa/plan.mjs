@@ -10,6 +10,7 @@ export const OWNER = 'JustSadSock';
 export const ISSUE_TITLE = '[qa] pocket-works';
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IDENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SHA = /^[0-9a-f]{40}$/;
 const MAX_TASKS = 20;
 // GitHub permits up to 256 jobs per matrix. Keep manual requests tightly bounded.
 const MAX_PR_TASKS = 256;
@@ -139,21 +140,34 @@ export function requestFromEvent(event, eventName, actor) {
         event.issue?.user?.login !== OWNER || actor !== OWNER) throw Error('Untrusted QA issue');
     if ((event.issue.body ?? '').length > 2048) throw Error('Issue body too long');
     const data = JSON.parse(event.issue.body || '{}');
-    return requestFromInputs(data);
+    return requestFromInputs(data, { allowRef: true });
   }
   if (eventName === 'workflow_dispatch') return requestFromInputs(event.inputs ?? {});
   if (eventName === 'pull_request') return { app: null, suite: 'all', profile: 'smoke' };
   throw Error('Unsupported QA event');
 }
 
-export function requestFromInputs(data) {
+export function requestFromInputs(data, { allowRef = false } = {}) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('QA request must be an object');
-  if (Object.keys(data).some(k => !['app', 'suite', 'profile'].includes(k))) throw Error('Unknown QA request field');
+  const allowed = allowRef ? ['app', 'suite', 'profile', 'ref'] : ['app', 'suite', 'profile'];
+  if (Object.keys(data).some(k => !allowed.includes(k))) throw Error('Unknown QA request field');
   const req = { app: data.app ?? null, suite: data.suite || 'all', profile: data.profile || 'smoke' };
   if (!req.app || (req.app !== 'all' && !SLUG.test(req.app))) throw Error('Provide valid app slug or all');
   if (req.suite !== 'all' && !IDENT.test(req.suite)) throw Error('Invalid suite');
   if (!['smoke', 'deep'].includes(req.profile)) throw Error('Invalid profile');
+  if (allowRef && Object.hasOwn(data, 'ref')) {
+    if (typeof data.ref !== 'string' || !SHA.test(data.ref))
+      throw Error('ref must be a full 40-character lowercase Git SHA');
+    req.ref = data.ref;
+  }
   return req;
+}
+
+export function resolveTargetSha(request, workflowSha) {
+  const target = request?.ref ?? workflowSha;
+  if (typeof target !== 'string' || !SHA.test(target))
+    throw Error('Target must be a full 40-character lowercase Git SHA');
+  return target;
 }
 
 export function changedApps(root, base, head) {
@@ -177,20 +191,49 @@ async function main() {
   const eventName = process.env.GITHUB_EVENT_NAME;
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const request = requestFromEvent(event, eventName, process.env.GITHUB_ACTOR);
+  const targetSha = resolveTargetSha(request, process.env.QA_WORKFLOW_SHA || process.env.GITHUB_SHA);
+
+  // The workflow definition and this resolver always run from main. Only the
+  // app source/manifest is checked out at an Issue-requested target commit.
+  if (process.argv.includes('--resolve-target')) {
+    const output = 'target_sha=' + targetSha + '\n';
+    if (process.env.GITHUB_OUTPUT) {
+      const { appendFileSync } = await import('node:fs');
+      appendFileSync(process.env.GITHUB_OUTPUT, output);
+    } else console.log(output.trim());
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const { appendFileSync } = await import('node:fs');
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+        '## Universal QA source\n\nTarget commit: `' + targetSha + '`\n');
+    }
+    return;
+  }
+
+  let sourceRoot = ROOT;
+  if (request.ref) {
+    sourceRoot = process.env.QA_SOURCE_ROOT ? resolve(process.env.QA_SOURCE_ROOT) : ROOT;
+    const checkedOutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: sourceRoot, encoding: 'utf8'
+    }).trim();
+    if (checkedOutSha !== targetSha)
+      throw Error('QA source checkout mismatch: expected ' + targetSha + ', received ' + checkedOutSha);
+  }
+
   let apps;
   if (eventName === 'pull_request') {
     apps = changedApps(ROOT, process.env.QA_BASE_SHA, process.env.QA_HEAD_SHA);
   } else if (request.app === 'all') {
-    apps = readdirSync(join(ROOT, 'apps')).filter(slug => SLUG.test(slug) && existsSync(join(ROOT, 'apps', slug, 'app.config.json')));
+    apps = readdirSync(join(sourceRoot, 'apps')).filter(slug => SLUG.test(slug) && existsSync(join(sourceRoot, 'apps', slug, 'app.config.json')));
   } else apps = [request.app];
-  const tasks = resolveTasks(ROOT, { apps, suite: request.suite, profile: request.profile, pullRequest: eventName === 'pull_request' });
+  const tasks = resolveTasks(sourceRoot, { apps, suite: request.suite, profile: request.profile, pullRequest: eventName === 'pull_request' });
   const matrices = partition(tasks);
   const output = [
     'cpu_matrix=' + JSON.stringify(matrices.cpu),
     'browser_matrix=' + JSON.stringify(matrices.browser),
     'has_cpu=' + String(matrices.cpu.include.length > 0),
     'has_browser=' + String(matrices.browser.include.length > 0),
-    'expected=' + JSON.stringify(tasks.map(t => t.key))
+    'expected=' + JSON.stringify(tasks.map(t => t.key)),
+    'target_sha=' + targetSha
   ].join('\n') + '\n';
   if (process.env.GITHUB_OUTPUT) {
     const { appendFileSync } = await import('node:fs');
@@ -199,7 +242,8 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import('node:fs');
     appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-      '## Universal QA plan\n' + (tasks.length ? tasks.map(t => '- ' + t.key + ' (' + t.kind + ')').join('\n') : 'No applicable app suites') + '\n');
+      '## Universal QA plan\n\nSource commit: `' + targetSha + '`\n\n' +
+      (tasks.length ? tasks.map(t => '- ' + t.key + ' (' + t.kind + ')').join('\n') : 'No applicable app suites') + '\n');
   }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
