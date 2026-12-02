@@ -9,7 +9,13 @@ Workflow: https://github.com/JustSadSock/pocket-works/actions/workflows/universa
 
 - **Automatic PR smoke:** changes to an application trigger tests for that app only, including generic browser evidence if no manifest exists.
 - **Manual deep runs:** GitHub Actions → Universal Pocket Works QA → Run workflow. Set app to a slug, suite to all or a suite id, profile to smoke/deep.
-- **Agent-controlled run:** create an Issue as account JustSadSock with exact title **[qa] pocket-works** and JSON body: {"app":"living-history","suite":"century","profile":"deep"}. No arbitrary commands from Issue bodies are evaluated.
+- **Agent-controlled run:** create an Issue as account JustSadSock with exact title **[qa] pocket-works** and JSON body containing `app`, `suite` and `profile`. An optional `ref` may pin the run to a full 40-character lowercase Git commit SHA:
+
+  ```json
+  {"app":"living-history","suite":"century","profile":"deep","ref":"<full-40-character-commit-sha>"}
+  ```
+
+  The workflow definition and resolver still come from `main`; when `ref` is supplied, the app source and `qa.plan.json` are checked out at that exact commit for planning and CPU/Browser execution. The resolved SHA is recorded in the run summary and aggregate report. Omitting `ref` preserves the existing default-branch behavior. No arbitrary commands from Issue bodies are evaluated.
 - At most 20 task shards in one run; split larger experiments into separate requests. CPU shards run on GitHub-hosted machines (max 20) and browser shards use hosted Playwright image (max 8). GitHub's concurrency limits govern actual throughput.
 
 ## Contract for app agents
@@ -57,7 +63,7 @@ Outputs:
 
 - Read-only token (contents: read), no deployment secrets or production writes.
 - All QA jobs use GitHub-hosted Linux workers, never home self-hosted runner.
-- Issue launches are allowed only for owner as actor and original issue author, exact title, JSON with only app/suite/profile. Never publish secrets in an issue.
+- Issue launches are allowed only for owner as actor and original issue author, exact title, JSON with app/suite/profile and optional full 40-character lowercase `ref` SHA. The `ref` field is accepted only for this protected Issue path; manual `workflow_dispatch` inputs remain unchanged. Never publish secrets in an issue.
 - Node runs via spawn, without shell, for existing app-local files; unknown paths and unsafe inputs rejected.
 - Application tests are executable untrusted code; these workflows must stay secret-free.
 - 45-minute job timeout, max 20 tasks/request; deep opt-in.
@@ -68,14 +74,14 @@ Outputs:
 
 Visual agents must use **Playwright to see what they actually built**. For any visible change, capture a baseline, render the changed commit, download/open the screenshots from the `qa-<app>-<suite>` artifact and visually compare at least desktop and mobile. Inspect the first frame, active interaction and result; check actual geometry, lighting/materials, clipping, contrast and visual noise. Record concrete defects, fix them and rerun. A successful GitHub Actions job is not enough. Check `docs/agent-skills/VISUAL-QA.md` for the full mandatory protocol.
 
-An app-owned `visual` suite captures entry states and scripted clicks; an app-owned `browser-node` Playwright script can switch the experimental theme, execute a full scenario and save meaningful screenshots with `PW_QA_OUTPUT_DIR` or an app-specific artifact directory. **A visual suite that captures only the classic/default appearance cannot validate an experimental redesign.** Issue-triggered runs check `main`, while `workflow_dispatch` can check an intended branch. Always check the run's head SHA and read screenshots rather than relying on job success.
+An app-owned `visual` suite captures entry states and scripted clicks; an app-owned `browser-node` Playwright script can switch the experimental theme, execute a full scenario and save meaningful screenshots with `PW_QA_OUTPUT_DIR` or an app-specific artifact directory. **A visual suite that captures only the classic/default appearance cannot validate an experimental redesign.** Issue-triggered runs check `main` by default. An owner-authored Issue may instead specify an exact commit SHA in `ref`; the workflow definition remains loaded from `main`, while the app source and manifest are pinned to that SHA. `workflow_dispatch` behavior and inputs remain unchanged. Always check the recorded source SHA and read screenshots rather than relying on job success.
 
 ## Workflow for agents
 
 1. Modify one application inside apps/<slug>/.
 2. Add or extend local tests and/or its qa.plan.json.
 3. Open an application-only PR; automatic smoke generates logs and browser evidence.
-4. For deep tests of unmerged PR code use workflow_dispatch selecting the PR branch in GitHub. Issue event tests main, not PR branch.
+4. For deep tests of unmerged PR code, use `workflow_dispatch` as before, or create an owner-authored `[qa] pocket-works` Issue with the exact 40-character commit SHA in `ref`. Without `ref`, Issue runs continue to test `main`.
 5. Read raw data and screenshots; fix defects; rerun. Passing browser smoke does not imply visual sign-off.
 
 For larger experiments, run multiple batches of up to 20 independent shards. Scheduling overhead and service quotas may limit acceleration.
