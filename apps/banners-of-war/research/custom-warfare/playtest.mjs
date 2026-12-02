@@ -94,6 +94,7 @@ async function main(){
  for(const style of ['field','ledger'])for(const art of candidate?['study','composition','crafted-battlefield']:['composition'])console.log(style+' / '+art+': '+url+'?view='+view+'&commandStyle='+style+'&fieldArt='+art);
  console.log('Compact command layout (experimental): '+url+'?view='+view+'&commandStyle=field&commandLayout=compact');
  if(candidate)console.log('Crafted / compact: '+url+'?view=candidate&fieldArt=crafted-battlefield&commandStyle=field&commandLayout=compact');
+ if(candidate)console.log('Alder Reach · Custom Battle: '+url+'?view=candidate&commandStyle=field&fieldArt=before&interfaceArt=command-hud&battlefield=alder-reach&surface=relief');
  if(audioFolder)console.log('Historical audio trial (off until enabled in Menu): '+url+'?view='+view+'&commandStyle=field&fieldArt=crafted-battlefield&audioTrial=1');
  console.log('Ctrl+C to stop. Authorized local art cache: '+cache);
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>process.exit(0)));

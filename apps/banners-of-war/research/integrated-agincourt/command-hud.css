@@ -138,3 +138,21 @@ html[data-command-hud] #desk .regiment-gauges meter::-moz-meter-bar{background:#
  html[data-command-hud][data-hud-battle=true] #desk .actionline{width:min(182px,24vw);max-height:calc(100% - 128px - env(safe-area-inset-bottom));overflow-y:auto}
  html[data-command-hud] #mapwrap .maptools{top:64px}
 }
+
+/* Alder Reach field orders share the ledger's paper, ink and rank marks. */
+html[data-alder-presentation] #hud-formation{display:block;margin-top:4px;color:#dfc58f;font:600 11px system-ui,sans-serif}
+html[data-alder-presentation] #hud-formation[hidden]{display:none}
+html[data-alder-presentation] #unitname{font-size:clamp(15px,1.4vw,20px);line-height:1.12}
+html[data-alder-presentation] #desk #orders button{font-family:system-ui,sans-serif;font-size:12px}
+html[data-alder-presentation] #desk #orders button:hover{border-color:#c69f62}
+html[data-alder-presentation] #desk #plan-summary{max-width:none;line-height:1.45;color:#dfd0b6}
+html[data-alder-presentation] #desk #playback{align-items:center;row-gap:7px}
+html[data-alder-presentation] #scrub{appearance:none;height:26px;background:transparent}
+html[data-alder-presentation] #scrub::-webkit-slider-runnable-track{height:4px;background:#806b51;border-radius:4px}
+html[data-alder-presentation] #scrub::-moz-range-track{height:4px;background:#806b51;border-radius:4px}
+html[data-alder-presentation] #scrub::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border:1px solid #f3d79b;border-radius:50%;background:#b68d50}
+html[data-alder-presentation] #scrub::-moz-range-thumb{width:13px;height:13px;border:1px solid #f3d79b;border-radius:50%;background:#b68d50}
+html[data-alder-presentation] #scrub:focus-visible{outline:2px solid #ffe2a2;outline-offset:2px}
+html[data-alder-presentation] #dialog .result-brief{color:#443428}
+html[data-alder-presentation] #dialog .result-brief>div{background:#e6d7bd;border-color:#b49a75}
+html[data-alder-presentation] #dialog h2{font:600 clamp(21px,2.5vw,30px)/1.12 Georgia,serif}

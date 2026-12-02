@@ -22,6 +22,10 @@ function decorate(button,key,label){if(!button)return;button.replaceChildren();b
 export function mountCommandHUD(){
  const desk=by('desk'),line=desk.querySelector('.unitline'),title=line.firstElementChild;
  const crest=document.createElement('span');crest.id='hud-crest';crest.setAttribute('aria-hidden','true');crest.innerHTML=svg('herald');title.prepend(crest);
+ if(document.documentElement.dataset.alderPresentation){
+  const formation=document.createElement('small');formation.id='hud-formation';formation.hidden=true;
+  by('unitstats').before(formation)
+ }
  const details=document.createElement('details');details.id='hud-regiment-details';details.innerHTML='<summary>Состояние полка</summary>';details.append(by('command-context'));title.append(details);
  for(const [kind,label] of [['move','Марш'],['attack','Атака'],['hold','Удержать'],['retreat','Отход']])decorate(by('orders').querySelector('[data-kind="'+kind+'"]'),kind,label);
  for(const [id,label] of [['plus','Приблизить'],['minus','Отдалить'],['fit','Обзор'],['focus','Полк']])decorate(by(id),id,label);
@@ -37,6 +41,15 @@ export function updateCommandHUD({state,unit,selected,own,phase,mode,observer}){
  const crest=by('hud-crest');if(crest){const key=role(unit);if(crest.dataset.role!==key){crest.dataset.role=key;crest.innerHTML=svg(key)}}
  const details=by('hud-regiment-details');if(details){details.hidden=!unit||unit.side!==0||!active;if(!unit)details.open=false}
  if(unit&&unit.side===0&&own.length&&active){const group=state.units.filter(u=>u.side===0&&selected.includes(u.id)),men=group.reduce((n,u)=>n+Math.round(u.n),0),max=group.reduce((n,u)=>n+u.initial,0);by('unitstats').textContent=men+' / '+max+' бойцов'+(group.length===1&&E.spec(unit).range?' · стрелы '+unit.ammo:'')+(unit.contact?' · контакт':'')+(unit.rout?' · бегство':'');}
+ const formation=by('hud-formation');if(formation){
+  formation.hidden=!unit;
+  if(unit){
+   const form=E.forms[unit.form]?.name;
+   formation.textContent=selected.length>1?selected.length+' полка':[
+    form,unit.rout?'Бегство':unit.contact?'В бою':phase==='play'&&Math.abs(unit.v||0)>.18?'Движение':null
+   ].filter(Boolean).join(' · ')
+  }
+ }
  for(const button of by('orders').children)button.setAttribute('aria-pressed',String(button.dataset.kind===mode));
 }
 const pathCache=new Map();function rolePaths(key){if(!pathCache.has(key))pathCache.set(key,Array.from(glyphs[key].matchAll(/<path d="([^"]+)"/g),m=>new Path2D(m[1])));return pathCache.get(key);}
@@ -46,6 +59,7 @@ function mark(g,key,x,y,size,color){
 }
 export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors,orders={},phase,sighting}){
  const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[];
+ const alder=document.documentElement.dataset.alderPresentation&&s.terrain.geography==='alder-reach-v1';
  const poly=(u,b=F.dims(u))=>{let c=Math.cos(u.a),n=Math.sin(u.a);return [[-b.d/2,-b.w/2],[b.d/2,-b.w/2],[b.d/2,b.w/2],[-b.d/2,b.w/2]].map(([x,y])=>P({x:u.x+x*c-y*n,y:u.y+x*n+y*c}))};
  const path=ps=>{g.beginPath();ps.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y))};
  const toward=(a,b,len)=>{let d=Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y));return {x:a.x+(b.x-a.x)*Math.min(.4,len/d),y:a.y+(b.y-a.y)*Math.min(.4,len/d)}};
@@ -54,10 +68,18 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
  for(const u of visible){if(!selected.has(u.id))continue;const q=poly(u);
   for(let i=0;i<4;i++){const a=q[i],b=toward(a,q[(i+3)%4],13),c=toward(a,q[(i+1)%4],13);path([b,a,c]);g.strokeStyle='#2c2821';g.lineWidth=5;g.stroke();g.strokeStyle='#fff0c6';g.lineWidth=2.5;g.stroke();}
  }
+ if(alder&&phase!=='result'&&k>=1.8)for(const u of visible){
+  if(!selected.has(u.id)||(phase==='play'&&!u.contact))continue;
+  const q=poly(u),a=q[1],b=q[2],pad=Math.min(14,Math.hypot(b.x-a.x,b.y-a.y)*.18);
+  path([toward(a,b,pad),toward(b,a,pad)]);
+  g.strokeStyle='#302923';g.lineWidth=4;g.stroke();
+  g.strokeStyle=u.contact?'#e3a87a':'#d7b67b';g.lineWidth=1.8;g.stroke()
+ }
  // Real native route endpoint and order target. No invented path or target visibility.
  if(phase==='plan')for(const u of visible){if(u.side!==0||!selected.has(u.id))continue;const o=orders[u.id]||u.order,pts=[u,...(o?.path||[])];if(o?.target!==undefined&&sighting){const v=sighting(s,o.target);if(v)pts.push(v)}if(pts.length<2)continue;const a=P(pts.at(-2)),b=P(pts.at(-1)),ang=Math.atan2(b.y-a.y,b.x-a.x);g.save();g.translate(b.x,b.y);g.rotate(ang);path([{x:-12,y:-6},{x:0,y:0},{x:-12,y:6}]);g.strokeStyle='#252321';g.lineWidth=5;g.stroke();g.strokeStyle='#ffe5a5';g.lineWidth=2.5;g.stroke();g.restore();}
  for(const u of [...visible].sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||a.id-b.id)){
   const p=P(u),chosen=selected.has(u.id);if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
+  if(alder&&k>=7&&phase==='play'&&!chosen)continue;
   const dims=F.dims(u),z=chosen?30:23,off=Math.max(14,Math.min(50,dims.w*k*.35+9)),label=String(u.id%100+1),width=chosen?72:36;let x=p.x-width/2,y=p.y-off-z;
   for(let i=0;i<3&&used.some(b=>x<b.x+b.w+3&&x+width+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y);i++)y-=z+4;
   if(y<3)y=p.y+off;if(!chosen&&used.some(b=>x<b.x+b.w+3&&x+width+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y))continue;used.push({x,y,w:width,h:z});

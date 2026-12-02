@@ -118,7 +118,18 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const baseline=prototype?await matchedReference(name,after,authority,snapshot):null;
    views.push({name,original:originalPNG,baseline,contactPair:[a.id,b.id],cluster:units.map(u=>u.id),time:after.time,round:after.round,frame:after.frame,signature:after.signature,terrainHash:after.terrainHash,authoritySHA256:sha(JSON.stringify(authority)),camera:after.camera,projectedBounds:box,stats:after.stats,preparationWallMs:Date.now()-started,layout:await layoutEvidence(),materialMip:{sourceMax:512,metres:{grass:8,sparse:8,road:8,stone:10},tilePixels:256,tileLevel:after.stats.terrain.level,effectiveTilePixelsPerScreenPixel:after.stats.terrain.level/(after.camera.k*after.camera.dpr)}});
   }
-  if(prototype){const playback=await settle(),at=Math.max(0,Math.min(playback.frame,playback.lastFrame-5));await measurePlayback(profile,at,true);await pauseAt(playback.frame);await compareFrame(playback,await settle(),authority,snapshot);await p.locator('#speed').selectOption('4');}
+  if(prototype){
+   const playback=await settle(),at=Math.max(0,Math.min(playback.frame,playback.lastFrame-5));
+   await measurePlayback(profile,at,true);
+   if(!mobile&&engine==='chromium'){
+    await beginVideo();
+    await tap('#pause');await p.waitForTimeout(3400);
+    details.gameplayVideo=(await finishVideo('alder-contact-playback.webm')).video;
+    assert(details.gameplayVideo.samples.some(x=>x.playing&&x.contact),'Gameplay video missed physical contact');
+   }
+   await pauseAt(playback.frame);await compareFrame(playback,await settle(),authority,snapshot);
+   await p.locator('#speed').selectOption('4');
+  }
   if(prototype){details.landmarks=[];for(const [name,world,want] of [['10-forest-relief',{x:190,y:755},4.0],['11-river-ford',{x:598,y:460},5.0],['12-ridge',{x:260,y:245},3.5]]){
    const q=tacticalProject(authority,world,{x:0,y:0},1),box={minX:q.x,maxX:q.x,minY:q.y,maxY:q.y};await recenter(box);const r=await receipt(p);assert(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)===document.getElementById('map'),center));await contactZoom(want,r.camera.k);await recenter(box);
    const view=await settle();assert(Math.abs(view.camera.k-want)<.03);const original=await shot(name);const baseline=await matchedReference(name,view,authority,snapshot);details.landmarks.push({name,world,original,baseline,camera:view.camera,stats:view.stats,authoritySHA256:sha(JSON.stringify(authority))});
@@ -309,7 +320,22 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   }
   return issued;
  }
- async function beginVideo(){await p.evaluate(()=>{const stream=document.querySelector('#map').captureStream(20),mime='video/webm;codecs=vp8',rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[],startedAt=performance.now();rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};window.__ashfordClip={stream,rec,chunks,startedAt};rec.start(200)})}
+ async function beginVideo(){
+  await p.evaluate(()=>{
+   const map=document.querySelector('#map'),copy=document.createElement('canvas');
+   copy.width=map.width;copy.height=map.height;
+   const ctx=copy.getContext('2d',{alpha:false}),stream=copy.captureStream(0),[track]=stream.getVideoTracks();
+   const rec=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'}),chunks=[],startedAt=performance.now(),samples=[];
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   const sample=()=>{
+    const r=window.integratedQA.compositionSample();
+    track.requestFrame();ctx.drawImage(map,0,0,copy.width,copy.height);
+    samples.push({at:performance.now()-startedAt,sequence:r?.sequence,quality:r?.quality,frame:r?.frame,playing:r?.playing,contact:r?.physicalContact})
+   };
+   rec.start(200);sample();
+   window.__ashfordClip={stream,rec,chunks,startedAt,samples,timer:setInterval(sample,50)}
+  })
+ }
  async function recordReliefTransition(){
   const start=await settle(),authority=await exactFrame(),raw=await saveBytes();
   const map=p.locator('#map'),box=await map.boundingBox(),x=box.x+box.width*.5,y=box.y+box.height*.46;
@@ -346,14 +372,19 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   async function pan(from,to){await p.mouse.move(...from);await p.mouse.down();await p.mouse.move(...to);await p.mouse.up()}
   const from=[x,y],to=[x+35,y+17];
   await pan(to,from);await settle();
-  if(record)await beginVideo();
+  if(record){await beginVideo();await p.waitForTimeout(250)}
   await pan(from,to);
   await p.waitForFunction(()=>window.integratedQA.compositionSample()?.quality==='motion-preview');
   const preview=await p.evaluate(()=>window.integratedQA.compositionSample());
   sameCamera(preview.camera,settled.camera);
   const previewPNG=await shot('relief-transition-preview');
   await settle();
+  if(record)await p.waitForTimeout(400);
   const video=record?(await finishVideo('relief-motion-transition.webm')).video:null;
+  if(video){
+   const preview=video.samples.findIndex(x=>x.quality==='motion-preview');
+   assert(preview>0&&video.samples.slice(preview+1).some(x=>x.quality==='native-density'),'Video sampling missed the change from preview to native density')
+  }
   details.motionTransition={beforeDetail,settledCamera:settled.camera,previewPNG,nativePNG,totalCaptureMs:duration,
    restoreMs:native.at-stop,intervals,samples:trace.samples,stages:trace.stages,video};
   await verifyCameraBytes(beforeDetail,settled,authority,raw);
@@ -361,12 +392,17 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   await verifyCameraBytes(start,await settle(),authority,raw);
  }
  async function finishVideo(name='ashford-execution.webm',frameRequests=[]){
-  const v=await p.evaluate(async()=>{const {rec,stream,chunks,startedAt}=window.__ashfordClip;await new Promise((ok,fail)=>{rec.onstop=ok;rec.onerror=fail;rec.stop()});stream.getTracks().forEach(t=>t.stop());const b=new Uint8Array(await new Blob(chunks,{type:rec.mimeType}).arrayBuffer());let binary='';for(let i=0;i<b.length;i+=32768)binary+=String.fromCharCode(...b.subarray(i,i+32768));const digest=await crypto.subtle.digest('SHA-256',b);return {bytes:b.length,data:btoa(binary),sha:Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join(''),startedAt}});
+  const v=await p.evaluate(async()=>{const {rec,stream,chunks,startedAt,timer,samples}=window.__ashfordClip;clearInterval(timer);await new Promise((ok,fail)=>{rec.onstop=ok;rec.onerror=fail;rec.stop()});stream.getTracks().forEach(t=>t.stop());const b=new Uint8Array(await new Blob(chunks,{type:rec.mimeType}).arrayBuffer());let binary='';for(let i=0;i<b.length;i+=32768)binary+=String.fromCharCode(...b.subarray(i,i+32768));const digest=await crypto.subtle.digest('SHA-256',b);return {bytes:b.length,data:btoa(binary),sha:Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join(''),startedAt,samples}});
   const file=resolve(out,name);await writeFile(file,Buffer.from(v.data,'base64'));const actual=await readFile(file);assert.equal(actual.length,v.bytes);assert.equal(sha(actual),v.sha);
   const ff=spawnSync('ffprobe',['-v','error','-show_streams','-of','json',file]);assert.equal(ff.status,0,ff.stderr?.toString());const streams=JSON.parse(ff.stdout.toString()).streams;assert(streams.some(s=>s.codec_type==='video'&&s.codec_name==='vp8'));assert(!streams.some(s=>s.codec_type==='audio'));const decode=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-']);assert.equal(decode.status,0,decode.stderr?.toString());
-  const video={file:name,bytes:actual.length,sha256:v.sha,streams,capture:'actual game canvas, no audio; full UI in PNGs'};
+  const hashes=spawnSync('ffmpeg',['-nostdin','-v','error','-i',file,'-map','0:v:0','-f','framemd5','-'],{encoding:'utf8'});
+  assert.equal(hashes.status,0,hashes.stderr);
+  const decoded=hashes.stdout.split('\n').filter(line=>line&&!line.startsWith('#')).map(line=>line.split(',').at(-1).trim());
+  const distinct=new Set(decoded).size;
+  assert(decoded.length>=8&&distinct>=2,`Insufficient video evidence in ${name}: ${decoded.length} frames, ${distinct} distinct`);
+  const video={file:name,bytes:actual.length,sha256:v.sha,streams,decodedFrames:decoded.length,distinctFrames:distinct,samples:v.samples,capture:'live game canvas sampled at 20 Hz; full interface in original PNGs'};
   const frames=[];for(const request of frameRequests){const path=resolve(out,request.file),extract=spawnSync('ffmpeg',['-nostdin','-v','error','-ss',String(Math.max(0,request.seconds)),'-i',file,'-frames:v','1','-y',path]);assert.equal(extract.status,0,extract.stderr?.toString());const bytes=await readFile(path);frames.push({file:request.file,seconds:request.seconds,bytes:bytes.length,sha256:sha(bytes)})}
-  if(name==='ashford-execution.webm')details.video=video;else{details.motionTransition??={};details.motionTransition.video=video;details.motionTransition.frames=frames}
+  if(name==='ashford-execution.webm')details.video=video;
   return {video,frames,startedAt:v.startedAt}
  }
  try{
@@ -404,6 +440,13 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const after=await commitResult(start);
    if(mobile&&i===0)details.mobileExecution=await shot(layout+'-settled');if(mobile&&!prototype)break
    if(after.state.result)break;
+  }
+  if(prototype){
+   const result=await saved(p);assert(result.state.result,'Completed battle has no result');
+   const report=p.locator('#dialog[open] .result-brief');
+   if(!await report.isVisible())await tap('#confirm');
+   await report.waitFor({state:'visible'});
+   details.battleResult={outcome:result.state.result,authoritySHA256:sha(JSON.stringify(result.state)),original:await shot('14-battle-result')};
   }
   if(!mobile){assert(contact,'No actual contact during the single battle');assert.equal(records.length,7);if(hud)assert.equal(details.contactViews?.length,2);assert((await saved(p)).state.result,'Battle not complete');assert.equal(details.performance.length,prototype?2:1);assert(details.performance.every(x=>x.fps>=30),'Actual overview playback below 30 FPS');if(prototype){assert.equal(details.landmarks?.length,3);assert(details.cavalry);assert(details.resourceLifecycle?.actualContextLoss);assert.equal(details.cameraMotion?.length,2)}}
   if(prototype){assert(contact&&(await saved(p)).state.result,'Alder native battle incomplete');assert.equal(rounds.length,12,'Alder native 12-round battle incomplete');assert.equal(details.motionProfiles?.length,12);const active=details.motionProfiles.filter(x=>x.backend==='relief-cache');assert.equal(active.length,6);assert(active.every(x=>x.fps>=30),'Sustained active Relief pan/zoom below 30 FPS: '+JSON.stringify(active.map(x=>({kind:x.kind,scale:x.scale,fps:x.fps}))));assert(details.performance.every(x=>x.fps>=30),'Actual overview playback below 30 FPS');assert(details.contactPerformance?.length===1&&details.contactPerformance[0].fps>=30,'Relief close contact playback below 30 FPS');assert(details.contactPerformance[0].samples.some(x=>x.physicalContact),'Close playback sample lacks real physical contact');assert(details.resourceLifecycle?.actualContextLoss);

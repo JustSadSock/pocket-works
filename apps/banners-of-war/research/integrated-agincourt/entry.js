@@ -19,7 +19,7 @@ const params=new URLSearchParams(location.search);
  let composition=!hud&&(living||params.get('fieldArt')==='ashford-atlas');
  function applyComposition(){document.documentElement.dataset.battleComposition=composition?'atlas':'original';wake=true}
  document.documentElement.dataset.battleComposition=composition?'atlas':'original';
- if(hud){document.documentElement.dataset.commandHud='true';const css=document.createElement('link');css.rel='stylesheet';css.href='./research/integrated-agincourt/command-hud.css';document.head.append(css);await new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(Error('Command HUD stylesheet unavailable'))});}
+ if(hud){document.documentElement.dataset.commandHud='true';if(relief)document.documentElement.dataset.alderPresentation='true';const css=document.createElement('link');css.rel='stylesheet';css.href='./research/integrated-agincourt/command-hud.css';document.head.append(css);await new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(Error('Command HUD stylesheet unavailable'))});}
  if(!hud&&(composition||params.get('compositionReview')==='1')){
  const compositionCSS=document.createElement('link');compositionCSS.rel='stylesheet';compositionCSS.href='./research/integrated-agincourt/composition.css';document.head.append(compositionCSS);
  await new Promise((ok,fail)=>{compositionCSS.onload=ok;compositionCSS.onerror=()=>fail(Error('Composition stylesheet unavailable'))});

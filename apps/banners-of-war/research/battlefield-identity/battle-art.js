@@ -44,7 +44,7 @@ function reliefGround(s){
   if(!reused){
    if(!reliefBackground)reliefBackground=document.createElement('canvas');const W=Math.max(1,Math.round(w*d)),H=Math.max(1,Math.round(h*d));if(reliefBackground.width!==W||reliefBackground.height!==H){reliefBackground.width=W;reliefBackground.height=H}
    const ctx=reliefBackground.getContext('2d',{alpha:false});ctx.setTransform(d,0,0,d,0,0);t=performance.now();ctx.drawImage(alderRelief.canvas,0,0,w,h);metrics.transferMs=performance.now()-t;metrics.transfers=1;reliefStaticTrees=0;
-   if(cam.k<1.1){t=performance.now();const list=[];for(const o of terrainTiles.vegetation(cam,w,h)){const p=project(o.x,o.y),k=cam.k*o.scale,asset=treeAsset[o.kind];if(!asset)continue;const span=asset.meta.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;list.push({p,k,kind:o.kind,width:canopyWidth(o.kind,o.scale,improvedRelief(s))})}list.sort((a,b)=>a.p.y-b.p.y);metrics.vegetationBuildMs=performance.now()-t;t=performance.now();for(const item of list)tree(item,ctx);metrics.vegetationDrawMs=performance.now()-t;metrics.vegetationBlits=list.length;reliefStaticTrees=list.length}
+   if(cam.k<1.1){t=performance.now();const list=[];for(const o of terrainTiles.vegetation(cam,w,h,improvedRelief(s))){const p=project(o.x,o.y),k=cam.k*o.scale,asset=treeAsset[o.kind];if(!asset)continue;const span=asset.meta.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;list.push({p,k,kind:o.kind,width:canopyWidth(o.kind,o.scale,improvedRelief(s))})}list.sort((a,b)=>a.p.y-b.p.y);metrics.vegetationBuildMs=performance.now()-t;t=performance.now();for(const item of list)tree(item,ctx);metrics.vegetationDrawMs=performance.now()-t;metrics.vegetationBlits=list.length;reliefStaticTrees=list.length}
    reliefBackgroundKey=key
   }
   t=performance.now();g.drawImage(reliefBackground,0,0,w,h);metrics.terrainComposeMs=performance.now()-t;
@@ -57,7 +57,7 @@ function reliefGround(s){
 function landscape(s){let ground=isRelief(s)?reliefGround(s):terrainTiles.draw(g,cam,w,h,d,performance.now()<zoomUntil?zoomLevel:null),trees=[];let t=performance.now();g.fillStyle='#30342142';g.beginPath();
  if(cam.k>=(terrainTiles.style==='living-tactical-atlas'?2.4:terrainTiles.style==='ashford-atlas'?.72:1.1)){
   if(isRelief(s)&&ground.backend==='relief-cache')trees=reliefVegetation.visible(cam,w,h);
-  else for(let o of terrainTiles.vegetation(cam,w,h)){let p=project(o.x,o.y),k=cam.k*o.scale,asset=treeAsset[o.kind];if(!asset)continue;let m=asset.meta,span=m.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;trees.push({p,k,kind:o.kind,width:canopyWidth(o.kind,o.scale,improvedRelief(s))})}
+  else for(let o of terrainTiles.vegetation(cam,w,h,improvedRelief(s))){let p=project(o.x,o.y),k=cam.k*o.scale,asset=treeAsset[o.kind];if(!asset)continue;let m=asset.meta,span=m.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;trees.push({p,k,kind:o.kind,width:canopyWidth(o.kind,o.scale,improvedRelief(s))})}
   if(isRelief(s))ground.vegetationBuildMs+=performance.now()-t;t=performance.now();
   for(const o of trees){const {p,k,kind}=o,span=treeAsset[kind].meta.height*k,radius=Math.max(1,span*.29),sx=diorama==='B'?span*.43:span*.32,sy=diorama==='B'?span*.19:span*.13;g.moveTo(p.x+sx+radius,p.y+sy);g.ellipse(p.x+sx,p.y+sy,radius*(diorama==='B'?1.16:1),radius*.38,.35,0,7)}
  }
@@ -165,7 +165,10 @@ function geometry(s,F){let cacheable=Object.isFrozen(s);let prior=cacheable?geom
  for(let u of s.units){if(!F.alive(u)||u.pendingArrival)continue;let dim=F.dims(u),pad=Math.max(dim.w,dim.d),reg={id:u.id,side:u.side,a:u.a,cohesion:u.cohesion,rout:u.rout,contact:u.contact,kind:u.type==='guard'?'knight':u.type,x:u.x,y:u.y,h:renderHeight(F,s.terrain,u.x,u.y),pad,groups:[],dim};result.regiments.push(reg);let kind=u.type==='guard'?'knight':u.type;if(!['spear','sword','archer','knight','lightHorse'].includes(kind))throw Error('Unsupported visual troop '+u.type);let reach=F.spec(u).reach||0;
  let bodies=F.bodies(u),sectors=F.sectors(u),ns=bodies.map(b=>Math.floor(b.n)),remaining=Math.max(0,Math.round(u.n)-ns.reduce((a,b)=>a+b,0)),rank=bodies.map((b,i)=>({i,f:b.n-ns[i]})).sort((a,b)=>b.f-a.f||a.i-b.i);for(let r=0;r<remaining&&r<rank.length;r++)ns[rank[r].i]++;
  for(let [j,b] of bodies.entries()){let q=sectors[j],n=ns[j],cols=Math.max(1,Math.min(n,Math.round(b.geometry.cols))),rows=Math.ceil(n/cols),ca=Math.cos(b.a),sa=Math.sin(b.a),loose=clamp((100-q.cohesion)/100,0,1),gap=b.geometry.gap||1.5,step=1,dir=heading(b.a);let group={n,rows:[]};reg.groups.push(group);let list=contacts.get(u.id+':'+j),frontRows=Math.ceil(rows*.26),backRows=Math.ceil(rows*.5);
- for(let row=0;row<rows;row+=step){let rowList=[],rowData={points:rowList,group:u.id+':'+j+':'+row,eligible:loose<.25&&!(q.contact>0&&row<frontRows)};group.rows.push(rowData);for(let col=0;col<cols;col+=step){let i=row*cols+col;if(i>=n)continue;let seed=u.id*931+j*143+i,dx=b.geometry.d/2-(row+.5)*b.geometry.d/rows,dy=(col+.5-cols/2)*b.geometry.w/cols;dx=clamp(dx+(hash(seed,5)-.5)*gap*loose*1.15,-b.geometry.d/2,b.geometry.d/2);dy=clamp(dy+(hash(seed,7)-.5)*gap*loose*1.35,-b.geometry.w/2,b.geometry.w/2);let point={x:b.x+dx*ca-dy*sa,y:b.y+dx*sa+dy*ca},local=row<frontRows&&list?engagement(point,b,list,reach):null;let f=pose(u,q,row,rows,s,seed,local),dir2=local?heading(b.a+clamp(Math.atan2(Math.sin(local.angle-b.a),Math.cos(local.angle-b.a)),-Math.PI/4,Math.PI/4)):dir,baseKey=[kind,u.side,dir2,f].join(':'),variantKey=baseKey+':v',rear=row===Math.floor((rows-1)/step)*step&&j===Math.floor(bodies.length/2),role=diorama==='control'?(rear&&col===0?'banner':rear&&col===step?'officer':null):(rear&&Math.abs(u.v||0)<.18&&!u.rout&&!local?(col===Math.floor((cols-1)/2)?'banner':cols>1&&col===Math.floor((cols-1)/2)+1?'officer':null):null),roleKey=[kind,u.side,dir2,1,role].join(':'),key=role&&atlas.meta.entries[roleKey]?roleKey:(row>=backRows&&atlas.meta.entries[variantKey]?variantKey:baseKey);let e=atlas.meta.entries[key],alt=renderHeight(F,s.terrain,point.x,point.y);
+ for(let row=0;row<rows;row+=step){let rowList=[],rowData={points:rowList,group:u.id+':'+j+':'+row,eligible:loose<.25&&!(q.contact>0&&row<frontRows)};group.rows.push(rowData);for(let col=0;col<cols;col+=step){let i=row*cols+col;if(i>=n)continue;let seed=u.id*931+j*143+i,dx=b.geometry.d/2-(row+.5)*b.geometry.d/rows,dy=(col+.5-cols/2)*b.geometry.w/cols;dx=clamp(dx+(hash(seed,5)-.5)*gap*loose*1.15,-b.geometry.d/2,b.geometry.d/2);dy=clamp(dy+(hash(seed,7)-.5)*gap*loose*1.35,-b.geometry.w/2,b.geometry.w/2);let point={x:b.x+dx*ca-dy*sa,y:b.y+dx*sa+dy*ca},local=row<frontRows&&list?engagement(point,b,list,reach):null;let f=pose(u,q,row,rows,s,seed,local);
+ if(improvedRelief(s)&&kind==='spear'&&!u.rout&&row===0&&Math.abs(u.v||0)<.18&&['brace','hold'].includes(u.order?.kind))f=21;
+ let dir2=local?heading(b.a+clamp(Math.atan2(Math.sin(local.angle-b.a),Math.cos(local.angle-b.a)),-Math.PI/4,Math.PI/4)):dir,baseKey=[kind,u.side,dir2,f].join(':'),variantKey=baseKey+':v',rear=row===Math.floor((rows-1)/step)*step&&j===Math.floor(bodies.length/2),role=improvedRelief(s)?(rear&&!u.rout&&!local&&Math.abs(u.v||0)<.18?
+  (col===Math.floor((cols-1)/2)?'banner':cols>1&&col===Math.floor((cols-1)/2)+1?'officer':null):null):diorama==='control'?(rear&&col===0?'banner':rear&&col===step?'officer':null):(rear&&Math.abs(u.v||0)<.18&&!u.rout&&!local?(col===Math.floor((cols-1)/2)?'banner':cols>1&&col===Math.floor((cols-1)/2)+1?'officer':null):null),roleKey=[kind,u.side,dir2,1,role].join(':'),key=role&&atlas.meta.entries[roleKey]?roleKey:(row>=backRows&&atlas.meta.entries[variantKey]?variantKey:baseKey);let e=atlas.meta.entries[key],alt=renderHeight(F,s.terrain,point.x,point.y);
  rowList.push({u:-point.y,v:point.x*S-alt*T,worldX:point.x,worldY:point.y,e,key,role:role&&key===roleKey?role:null,contact:!!local,mismatch:!!local&&local.d>e.weaponForwardMetres+.2,flag:j===0&&row===0&&col===0})}
  }
 
@@ -173,6 +176,25 @@ function geometry(s,F){let cacheable=Object.isFrozen(s);let prior=cacheable?geom
 
  result.contactMs=contactMs;result.geometryMs=performance.now()-start-contactMs;result.cached=false;
  if(cacheable){geometryCache.set(s,result);while(geometryCache.size>26)geometryCache.delete(geometryCache.keys().next().value)}return result}
+
+function drawContactDust(regiments,s,k){
+ g.fillStyle='#b49c7140';g.beginPath();
+ for(const reg of regiments){
+  if(!reg.contact||reg.rout)continue;
+  for(const group of reg.groups){
+   const front=group.rows[0]?.points.filter(p=>p.contact);
+   if(!front?.length)continue;
+   const a=front[0],b=front.at(-1),x=(a.worldX+b.worldX)/2,y=(a.worldY+b.worldY)/2;
+   const terrain=scene.F.sample(s.terrain,x,y);
+   if(terrain.water||terrain.marsh||terrain.wet>.62)continue;
+   const p=project(x,y),width=clamp(Math.hypot(a.worldX-b.worldX,a.worldY-b.worldY)*.30,.65,3.6)*k;
+   if(p.x<-width||p.x>w+width||p.y<-width||p.y>h+width)continue;
+   const drift=.8+.2*Math.sin(s.time*2.4+reg.id);
+   g.moveTo(p.x+width*drift,p.y);g.ellipse(p.x,p.y,width*drift,k*.36,0,0,Math.PI*2)
+  }
+ }
+ g.fill()
+}
 
 function render(s,mode='direct',environmentOnly=false){let start=performance.now();scaleHits=scaleMisses=scaleMs=0;resize();const k=cam.k,F=scene.F,groundStart=performance.now(),land=landscape(s),groundMs=performance.now()-groundStart;stats={groundMs,terrain:land.ground,fieldStyle:isRelief(s)?s.presentationSurface:terrainTiles.style,environment:{trees:land.trees.length+(land.ground.staticTrees||0),staticTrees:land.ground.staticTrees||0,buildings:land.buildings.length},sprites:0,represented:0,visible:0,drawCalls:0,hits:0,misses:0,prepBlits:0,atlasBytes:atlas.bytes,missMs:0,evictions:0,localContacts:0,contactSectors:0,proxy:0,byType:{},reachMismatch:0,atlasLoadMs:atlas.loadMs};
  let items=[],flags=[],profileStart=performance.now(),geo=environmentOnly?{regiments:[],contactSectors:0}:geometry(s,F),originX=Math.round(w/2-cam.u*k),originY=Math.round(h/2-cam.v*k),size=Math.max(4,k*6);
@@ -186,6 +208,7 @@ function render(s,mode='direct',environmentOnly=false){let start=performance.now
  if(cam.mode==='A'&&pt.flag)flags.push({p:{x:px,y:py},side:reg.side,k,reg});stats.sprites++;if(pt.role)stats[pt.role]=(stats[pt.role]||0)+1;if(pt.contact){stats.localContacts++;if(pt.mismatch)stats.reachMismatch++}
  }}}
  }
+ if(improvedRelief(s)&&k>=5)drawContactDust(geo.regiments,s,k);
  if(bandPass){const batch=reliefVegetation.batchTrees(land.trees,items,cam,w,h,land.ground);for(const t of batch.dynamic)items.push({y:t.p.y,tree:t});items.push(...batch.bands);stats.environment.cachedBands=batch.bands.length;stats.environment.dynamicTrees=batch.dynamic.length}else{stats.environment.dynamicTrees=land.trees.length}
  stats.positionMs=performance.now()-profileStart-stats.geometryMs-stats.contactMs;
  // Strategic unit mass is a translucent outline of the actual formation, never a replacement for individual sprites.

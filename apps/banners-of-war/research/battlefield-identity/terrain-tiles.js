@@ -246,7 +246,18 @@ export class TerrainTiles{
  // Use bleed around tiles and clip to their projected integer-device rectangle.
  let rect=tileBlitRect(sx,sy,dx,dy,dst,k,t.l,d);if(rect[2]>0&&rect[3]>0)ctx.drawImage(t.c,...rect)}
  return {level:a[0]?.l,hits,miss,coarse,fallback,uncovered,authored: this.authored&&backdrop?{site:backdrop.site,bakeMs:backdrop.ms,baseDensity:backdrop.scale,marks:backdrop.marks,woodPolygons:backdrop.woods,roadSegments:backdrop.roadSegments}:null,backdropReady:!!backdrop,backdropBytes:[...this.backdrops.values()].reduce((n,v)=>n+v.bytes,0),pending:this.queue.size,dropped:this.dropped,evictions:this.evictions,bytes:this.bytes,prepared:this.prepared,prepCpuMs:this.prepMs}}
- vegetation(cam,w,h){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield'||this.style==='living-tactical-atlas',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(this.style==='ashford-atlas'){
+ vegetation(cam,w,h,woodland=false){let F=this.F,t=this.t,rx=(cam.axis==='wide'?w:h)/cam.k/(cam.axis==='tactical'?S:1)/2+28,ry=(cam.axis==='wide'?h:w)/cam.k/2+28,items=[];for(let ix=Math.max(0,Math.floor((cam.x-rx)/12));ix<=Math.min(Math.ceil(F.W/12),Math.ceil((cam.x+rx)/12));ix++)for(let iy=Math.max(0,Math.floor((cam.y-ry)/12));iy<=Math.min(Math.ceil(F.H/12),Math.ceil((cam.y+ry)/12));iy++){let key=(woodland?'alder:':'')+ix+':'+iy;if(!this.props.has(key)){let arr=[];for(let j=0;j<4;j++){let x=ix*12+hash(ix*9+j,iy)*12,y=iy*12+hash(iy*11+j,ix)*12,q=F.sample(t,clamp(x,0,F.W),clamp(y,0,F.H)),r=this.water(x,y,q),n=hash(ix*17+j,iy*19);if(r.water||q.road||x>F.W||y>F.H)continue;let crafted=this.style==='crafted-battlefield'||this.style==='living-tactical-atlas',composed=this.style==='field-composition'||crafted,natural=this.style==='B'||composed,patch=natural?noise(x,y,36,864):.5,threshold=.35+.31*smooth(.61,.85,q.canopy||.85)+(natural?(patch-.5)*.32:0);if(composed&&q.village)continue;if(woodland){
+  // Moist interior groves, open gaps and a graduated scrub margin.
+  const stand=noise(x,y,51,977),canopy=smooth(.43,.88,q.canopy||0);
+  const grove=smooth(.21,.78,stand),riparian=smooth(.47,.8,q.wet||0);
+  const size=hash(ix+31*j,iy+17),species=hash(ix+j,iy);
+  if(q.wood&&n<(.24+.49*grove)*(.47+.53*canopy)){
+   const kind=riparian>.5?(species<.70?2:3):(species<.60?1:3);
+   arr.push({x,y,kind:'tree'+kind,scale:.62+size*.60+grove*.23})
+  }else if((q.wood||(q.canopy||0)>.43)&&n<.32+.12*(1-canopy)){
+   arr.push({x,y,kind:'bush',scale:.46+size*.45})
+  }
+ }else if(this.style==='ashford-atlas'){
  if(q.wood&&!q.water&&!q.village&&!q.road&&n<(.31+.30*smooth(.58,.86,q.canopy||0))){
   const kind=1+Math.floor(hash(ix+iy,j)*3),size=.82+.42*hash(ix+31*j,iy+17);
   arr.push({x,y,kind:'tree'+kind,scale:size});

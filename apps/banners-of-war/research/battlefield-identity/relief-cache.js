@@ -139,11 +139,11 @@ export class ReliefTerrainCache{
 export class ReliefVegetationCache{
  constructor(F,t,tiles,assets,height,canopyWidth,reference){this.F=F;this.t=t;this.tiles=tiles;this.assets=assets;this.height=height;this.width=canopyWidth;this.reference=reference;this.axes=new Map();this.exact=null;this.coords=new WeakMap();this.builds=0}
  point(o,axis){let p=this.coords.get(o);if(!p){const h=this.height(this.F,this.t,o.x,o.y);p={wide:{u:o.x,v:o.y},tall:{u:-o.y,v:o.x},tactical:{u:-o.y,v:o.x*S-h*.5}};this.coords.set(o,p)}return p[axis]}
- visible(c,w,h){const list=[];for(const o of this.tiles.vegetation(c,w,h)){const a=this.assets[o.kind];if(!a)continue;const {u,v}=this.point(o,c.axis),p={x:w/2+(u-c.u)*c.k,y:h/2+(v-c.v)*c.k},k=c.k*o.scale,span=a.meta.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;list.push({p,k,kind:o.kind,width:this.width(o.kind,o.scale,!this.reference),u,v,source:o})}return list}
+ visible(c,w,h){const list=[];for(const o of this.tiles.vegetation(c,w,h,!this.reference)){const a=this.assets[o.kind];if(!a)continue;const {u,v}=this.point(o,c.axis),p={x:w/2+(u-c.u)*c.k,y:h/2+(v-c.v)*c.k},k=c.k*o.scale,span=a.meta.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;list.push({p,k,kind:o.kind,width:this.width(o.kind,o.scale,!this.reference),u,v,source:o})}return list}
  sprite(ctx,o){const {im,meta}=this.assets[o.kind],s=o.k/meta.ppm;ctx.drawImage(im,o.p.x-meta.anchor[0]*s*o.width,o.p.y-meta.anchor[1]*s,im.width*s*o.width,im.height*s)}
  buildAxis(axis){
   if(this.axes.has(axis)){const a=this.axes.get(axis);this.axes.delete(axis);this.axes.set(axis,a);return a}
-  const F=this.F,ppm=1.5,all=this.tiles.vegetation({axis:'wide',k:1,x:F.W/2,y:F.H/2},F.W,F.H),groups=new Map();
+  const F=this.F,ppm=1.5,all=this.tiles.vegetation({axis:'wide',k:1,x:F.W/2,y:F.H/2},F.W,F.H,!this.reference),groups=new Map();
   for(const o of all){const a=this.assets[o.kind];if(!a)continue;const q=this.point(o,axis),width=this.width(o.kind,o.scale,!this.reference),s=o.scale/a.meta.ppm,idx=Math.floor(q.v/32),list=groups.get(idx)||[];
    list.push({u:q.u,v:q.v,kind:o.kind,width,scale:o.scale,source:o,rect:{u:q.u-a.meta.anchor[0]*s*width,v:q.v-a.meta.anchor[1]*s,r:q.u+(a.im.width-a.meta.anchor[0])*s*width,b:q.v+(a.im.height-a.meta.anchor[1])*s}});groups.set(idx,list)
   }

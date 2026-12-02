@@ -4,7 +4,7 @@
 const S=Math.sin(Math.PI/3),T=.5,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
 import {referenceFragment} from './alder-relief-reference.js';
-const SUN=[-.83,.34,.44],REFERENCE_SUN=[-.61,.47,.638];
+const SUN=[-.846,.391,.362],REFERENCE_SUN=[-.61,.47,.638];
 export function gridMask(t,name,x,y){
  const xx=clamp(x/t.cell,0,t.cols-1),yy=clamp(y/t.cell,0,t.rows-1),i=Math.min(t.cols-2,Math.floor(xx)),j=Math.min(t.rows-2,Math.floor(yy)),a=xx-i,b=yy-j,q=t[name],k=j*t.cols+i;
  return mix(mix(q[k],q[k+1],a),mix(q[k+t.cols],q[k+t.cols+1],a),b)
@@ -73,46 +73,50 @@ void main(){
  float regional=broad(p),small=noise(p*.22+7.0),blend=smoothstep(.12,.88,regional);
  vec3 grass=material(grassTex,p,7.5,blend),dry=material(dryTex,p+23.0,11.7,1.0-blend);
  vec3 earth=material(earthTex,p+51.0,8.1,blend),stone=material(stoneTex,p-17.0,6.3,1.0-blend);
- vec3 normal=normalize(N);float slope=length(normal.xy),woods=smoothstep(.38,.84,can);
- float meadow=smoothstep(.12,.60,wet+(.5-regional)*.20);
+ vec3 normal=normalize(N);
+ float slope=length(normal.xy);
+ // A moist flood meadow gives way to dry ridge shoulders and exposed
+ // material on steep faces. The forest floor follows canopy density.
+ float woods=smoothstep(.34,.88,can+(.5-regional)*.10);
+ float flood=smoothstep(.30,.68,wet-(world.z-12.0)*.004);
+ float shoulder=smoothstep(15.0,39.0,world.z)*smoothstep(.09,.32,slope)*(1.0-flood);
  float grassLum=dot(grass,vec3(.2126,.7152,.0722));
- vec3 living=grassLum*mix(vec3(.78,1.16,.54),vec3(.88,1.12,.66),regional);
- grass=mix(grass,living,.78);
- vec3 land=mix(dry,grass,.66+meadow*.28);
- land=mix(land,stone,smoothstep(.19,.55,slope)*.42*(1.0-woods));
- vec3 forestFloor=mix(grass*vec3(.56,.68,.43),earth*vec3(.43,.55,.34),.45+small*.18);
- land=mix(land,forestFloor,woods*.88);land*=mix(.78,1.15,regional);
+ vec3 bent=grassLum*mix(vec3(.83,1.08,.58),vec3(.72,1.10,.69),flood);
+ vec3 meadow=mix(dry*vec3(1.04,1.03,.88),mix(grass,bent,.60),.52+flood*.39);
+ vec3 shoulderSoil=mix(dry,stone,smoothstep(.15,.53,slope)*.54);
+ vec3 duff=mix(earth*vec3(.57,.62,.39),bent*vec3(.43,.64,.43),wet*.7+.12);
+ vec3 land=mix(mix(meadow,shoulderSoil,shoulder*.82),duff,woods*.94);
  float micro=smoothstep(1.0,3.5,ppm);
  vec2 bump=vec2(noise(p*1.31+vec2(.18,0))-noise(p*1.31-vec2(.18,0)),noise(p*1.31+vec2(0,.18))-noise(p*1.31-vec2(0,.18)));
  normal=normalize(normal+vec3(bump*.12*micro,0));
- float roadWidth=3.7+noise(p*.075)*1.5;
+ float roadWidth=mix(3.2,5.0,crossing)+small;
  float road=1.0-smoothstep(roadWidth-2.5,roadWidth+3.8,surface.x);
  float trackDistance=(surface.x-1.65)/.74;
  float track=exp(-trackDistance*trackDistance)*road;
- vec3 lane=mix(earth,stone,.22+small*.18)*vec3(1.11,1.02,.92);
+ vec3 lane=mix(earth,stone,.25+crossing*.47)*vec3(1.13,1.04,.87);
  land=mix(land,lane,road*.87);land*=1.0-track*.10;
  float aa=max(.015,fwidth(river)*.65);
  float water=smoothstep(.48-aa,.48+aa,river);
- float bank=(1.0-smoothstep(.025,.15,abs(river-.48)))*(1.0-water);
- land=mix(land,mix(earth,grass,.40)*vec3(.58,.69,.58),bank*.45);
- vec3 sun=normalize(vec3(-.83,.34,.44));
+ float bank=smoothstep(.27,.47,river)*(1.0-water);
+ vec3 wetSilt=mix(earth,stone,smoothstep(.27,.77,crossing))*vec3(.74,.77,.59);
+ land=mix(land,wetSilt,bank*.85);
+ vec3 sun=normalize(vec3(-.846,.391,.362));
  float direct=max(0.0,dot(normal,sun)),occlusion=surface.y;
- vec3 light=vec3(.29,.36,.44)+vec3(1.29,1.19,.94)*direct*(1.0-occlusion);
+ vec3 light=vec3(.24,.32,.41)+vec3(1.51,1.34,1.03)*direct*(1.0-occlusion);
  vec3 shaded=land*light*(1.0-woods*.12);
  // Crossing affects optical depth only. Never erase the river at the ford.
- float depth=smoothstep(.48,.99,river)*(1.0-crossing*.91);
- float ripple=noise(vec2(p.x*.73,p.y*.24))+noise(vec2(p.x*.22,p.y*.095)+19.3);
+ float depth=smoothstep(.48,.95,river)*(1.0-crossing*.93);
+ // The visible bed and shore shallows continue across the existing ford.
+ float ripple=noise(vec2(p.x*.80,p.y*.18))+noise(vec2(p.x*.22,p.y*.091)+19.3);
  vec2 wave=vec2(noise(p*vec2(.52,.17)+vec2(.18,0))-noise(p*vec2(.52,.17)-vec2(.18,0)),noise(p*vec2(.52,.17)+vec2(0,.18))-noise(p*vec2(.52,.17)-vec2(0,.18)));
- vec3 waterN=normalize(vec3(wave*.11,1.0));
- float fresnel=.045+.42*pow(1.0-max(0.0,dot(waterN,viewDirection)),4.0);
- float highlight=pow(max(0.0,dot(waterN,normalize(sun+viewDirection))),38.0);
- vec3 gravel=mix(stone,earth,.35)*vec3(.76,.90,.88);
- vec3 waterBody=mix(gravel*.76,vec3(.024,.080,.083),depth*.96+.03);
- vec3 reflection=vec3(.22,.33,.36)*(.86+.17*ripple);
- vec3 waterLit=mix(waterBody,reflection,fresnel)+vec3(.28,.29,.26)*highlight;
- waterLit*=1.0-occlusion*.45;
- float edge=(1.0-smoothstep(.48,.55,river))*water;
- waterLit=mix(waterLit,gravel*.74,edge*.18);
+ vec3 waterN=normalize(vec3(wave*.09,1.0));
+ float fresnel=.064+.39*pow(1.0-max(0.0,dot(waterN,viewDirection)),4.0);
+ float highlight=pow(max(0.0,dot(waterN,normalize(sun+viewDirection))),30.0);
+ vec3 gravel=mix(stone,earth,.25)*vec3(.93,.97,.79);
+ vec3 waterBody=mix(gravel*.78,vec3(.018,.068,.078),depth*.96+.03);
+ vec3 reflection=vec3(.27,.39,.43)*(.80+.22*ripple);
+ vec3 waterLit=mix(waterBody,reflection,fresnel)+vec3(.32,.31,.26)*highlight;
+ waterLit*=1.0-occlusion*.47;
  vec3 result=mix(shaded,waterLit,water);
  outputColor=vec4(pow(clamp(result,0.0,1.0),vec3(1.0/2.2)),1.0);
 }`;
