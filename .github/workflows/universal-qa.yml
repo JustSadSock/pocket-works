@@ -56,6 +56,7 @@ jobs:
       has_cpu: ${{ steps.plan.outputs.has_cpu }}
       has_browser: ${{ steps.plan.outputs.has_browser }}
       expected: ${{ steps.plan.outputs.expected }}
+      target_sha: ${{ steps.target.outputs.target_sha }}
       route: ${{ steps.route.outputs.route }}
       count: ${{ steps.route.outputs.count }}
       plan_digest: ${{ steps.route.outputs.plan_digest }}
@@ -69,11 +70,24 @@ jobs:
           node-version: '22'
       - name: Test planning and reporting infrastructure
         run: node --test scripts/universal-qa/platform.test.mjs scripts/universal-qa/eta.test.mjs scripts/universal-qa/branch-diff.test.mjs scripts/ci-overhaul/delivery-gate.test.mjs scripts/universal-qa/fresh-split.test.mjs scripts/ci-overhaul/gameplay-receipt-discovery.test.mjs scripts/ci-overhaul/gameplay-production-delivery.test.mjs scripts/universal-qa/attempt-artifacts.test.mjs scripts/ci-overhaul/universal-reuse-economics.test.mjs scripts/ci-overhaul/gameplay-scoped-production.test.mjs
+      - name: Resolve exact QA source commit
+        id: target
+        env:
+          QA_WORKFLOW_SHA: ${{ github.sha }}
+        run: node scripts/universal-qa/plan.mjs --resolve-target
+      - uses: actions/checkout@v4
+        if: github.event_name == 'issues' && steps.target.outputs.target_sha != github.sha
+        with:
+          ref: ${{ steps.target.outputs.target_sha }}
+          path: qa-target
+          persist-credentials: false
       - name: Prepare application QA matrix
         id: plan
         env:
           QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          QA_WORKFLOW_SHA: ${{ github.sha }}
+          QA_SOURCE_ROOT: ${{ github.event_name == 'issues' && steps.target.outputs.target_sha != github.sha && format('{0}/qa-target', github.workspace) || '' }}
         run: node scripts/universal-qa/plan.mjs
       - name: Economic preflight (advisory, original plan unchanged)
         continue-on-error: true
@@ -158,7 +172,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.plan.outputs.target_sha }}
           persist-credentials: false
+      - name: Verify exact QA source commit
+        env:
+          QA_TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
+        run: test "$(git rev-parse HEAD)" = "$QA_TARGET_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -228,7 +247,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.plan.outputs.target_sha }}
           persist-credentials: false
+      - name: Verify exact QA source commit
+        env:
+          QA_TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
+        run: test "$(git rev-parse HEAD)" = "$QA_TARGET_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -293,6 +317,7 @@ jobs:
           QA_PR_NUMBER: ${{ github.event.pull_request.number }}
           QA_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           QA_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          QA_TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
           QA_COLLECTED_DIR: qa-collected
         shell: bash
         run: |
