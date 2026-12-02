@@ -8,6 +8,10 @@ export const projectionKey=(c,w,h,d)=>[c.axis,c.u,c.v,c.k,w,h,d].join('|');
 export function bounds(c,w,h){return {u:c.u-w/(2*c.k),v:c.v-h/(2*c.k),r:c.u+w/(2*c.k),b:c.v+h/(2*c.k)}}
 const time=()=>performance.now();
 const detailDelay=180;
+// Three times the former 96 Ki-pixel strip reduces serial fence round trips.
+// Native sampling density and output dimensions are unchanged; the existing
+// 6 ms cooperative yield still bounds CPU-side readback conversion.
+const detailPixelsPerStrip=294912;
 const terrainMetrics=()=>({gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null});
 function surface(w,h,alpha=false){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w));canvas.height=Math.max(1,Math.round(h));return {canvas,ctx:canvas.getContext('2d',{alpha})}}
 function drop(o){if(o?.canvas)o.canvas.width=o.canvas.height=1}
@@ -77,7 +81,7 @@ export class ReliefTerrainCache{
   }
   // Submit another bounded strip as soon as the previous one has been
   // collected, without extending frames already spent on CPU conversion.
-  const rows=Math.min(Math.max(1,Math.floor(98304/W)),H-work.row);
+  const rows=Math.min(Math.max(1,Math.floor(detailPixelsPerStrip/W)),H-work.row);
   const tile={...c,v:c.v+(work.row+(rows-H)/2)/(c.k*d)},start=time();
   const changed=this.relief.draw(tile,W/d,rows/d,d,'settled-detail');
   metrics.glCallMs=time()-start;metrics.gpuSubmitMs=this.relief.frameMs;
