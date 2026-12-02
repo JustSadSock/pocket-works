@@ -11,6 +11,8 @@ export const ISSUE_TITLE = '[qa] pocket-works';
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IDENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_TASKS = 20;
+// Permit app-owned manifests to grow while keeping configuration size bounded.
+export const MAX_SUITES = 24;
 // GitHub permits up to 256 jobs per matrix. Keep manual requests tightly bounded.
 const MAX_PR_TASKS = 256;
 
@@ -96,8 +98,8 @@ export function loadSuites(root, slug) {
   let suites;
   if (existsSync(manifest)) {
     const data = JSON.parse(readFileSync(manifest, 'utf8'));
-    if (data.schema !== 1 || !Array.isArray(data.suites) || !data.suites.length || data.suites.length > 16)
-      throw Error('Invalid qa.plan.json schema/suites for ' + slug);
+    if (data.schema !== 1 || !Array.isArray(data.suites) || !data.suites.length || data.suites.length > MAX_SUITES)
+      throw Error('Invalid qa.plan.json schema/suites for ' + slug + ' (1-' + MAX_SUITES + ' suites)');
     suites = data.suites;
   } else {
     suites = [];
