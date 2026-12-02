@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requestFromEvent, requestFromInputs, loadSuites, resolveTasks, partition, ISSUE_TITLE } from './plan.mjs';
+import { requestFromEvent, requestFromInputs, resolveTargetSha, loadSuites, resolveTasks, partition, ISSUE_TITLE } from './plan.mjs';
 import { summarize, reportMarkdown } from './aggregate.mjs';
 
 const createFixture = () => {
@@ -82,6 +82,47 @@ test('only owner-issued requests may start agent dispatch', () => {
   assert.throws(() => requestFromInputs({ app: '../evil' }), /valid app slug/);
 });
 
+test('owner Issue may pin one exact Git SHA without changing legacy request defaults', () => {
+  const workflowSha = 'b'.repeat(40);
+  const ref = 'a'.repeat(40);
+  const event = { action: 'opened', issue: { title: ISSUE_TITLE,
+    user: { login: 'JustSadSock' },
+    body: JSON.stringify({ app: 'test-app', suite: 'journey', profile: 'smoke', ref }) } };
+  const request = requestFromEvent(event, 'issues', 'JustSadSock');
+  assert.deepEqual(request, { app: 'test-app', suite: 'journey', profile: 'smoke', ref });
+  assert.equal(resolveTargetSha(request, workflowSha), ref);
+  assert.throws(() => requestFromEvent({
+    ...event, issue: { ...event.issue, body: JSON.stringify({ app: 'test-app', ref: 'abc123' }) }
+  }, 'issues', 'JustSadSock'), /full 40-character lowercase Git SHA/);
+  assert.throws(() => requestFromInputs({ app: 'test-app', ref }), /Unknown QA request field/);
+  assert.deepEqual(requestFromEvent({ inputs: { app: 'test-app', suite: 'journey', profile: 'deep' } },
+    'workflow_dispatch', 'JustSadSock'), { app: 'test-app', suite: 'journey', profile: 'deep' });
+  assert.equal(resolveTargetSha({ app: 'test-app' }, workflowSha), workflowSha);
+  assert.throws(() => resolveTargetSha({ app: 'test-app' }, 'not-a-sha'), /full 40-character/);
+  assert.throws(() => requestFromEvent(event, 'issues', 'stranger'), /Untrusted/);
+});
+
+test('plan, CPU and Browser jobs all pin the same resolved target SHA', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/universal-qa.yml', import.meta.url), 'utf8');
+  const section = (name, next) => {
+    const start = workflow.indexOf('\n  ' + name + ':');
+    const end = workflow.indexOf('\n  ' + next + ':', start + 1);
+    assert(start >= 0 && end > start, 'workflow job section exists: ' + name);
+    return workflow.slice(start, end);
+  };
+  const plan = section('plan', 'receipt_discovery');
+  const cpu = section('cpu', 'browser');
+  const browser = section('browser', 'summary');
+  assert.match(plan, /ref: \$\{\{ steps\.target\.outputs\.target_sha \}\}/);
+  assert.match(plan, /path: qa-target/);
+  assert.match(plan, /QA_SOURCE_ROOT:/);
+  assert.match(cpu, /ref: \$\{\{ needs\.plan\.outputs\.target_sha \}\}/);
+  assert.match(browser, /ref: \$\{\{ needs\.plan\.outputs\.target_sha \}\}/);
+  assert.match(workflow, /target_sha: \$\{\{ steps\.target\.outputs\.target_sha \}\}/);
+  assert.match(workflow, /node scripts\/universal-qa\/plan\.mjs --resolve-target/);
+  assert.match(workflow, /QA_TARGET_SHA: \$\{\{ needs\.plan\.outputs\.target_sha \}\}/);
+});
+
 test('aggregate fails closed when reports are missing or failed', () => {
   const f = createFixture();
   try {
@@ -91,6 +132,9 @@ test('aggregate fails closed when reports are missing or failed', () => {
     const complete = summarize(f.root, ['x']);
     assert.equal(complete.success, true);
     assert.match(reportMarkdown(complete), /1\/1 passed/);
+    const sourceSha = 'a'.repeat(40);
+    assert.match(reportMarkdown(complete, sourceSha), new RegExp(sourceSha));
+    assert.throws(() => reportMarkdown(complete, 'not-a-sha'), /Invalid QA source SHA/);
     assert.deepEqual(summarize(f.root, ['x', 'y']).missing, ['y']);
     writeFileSync(join(good, 'result.json'), '{"app":"test-app","suite":"visual","success":false}');
     assert.equal(summarize(f.root, ['x']).success, false);
