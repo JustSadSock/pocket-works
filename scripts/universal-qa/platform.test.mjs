@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requestFromEvent, requestFromInputs, loadSuites, resolveTasks, partition, ISSUE_TITLE } from './plan.mjs';
+import { requestFromEvent, requestFromInputs, loadSuites, resolveTasks, partition, ISSUE_TITLE, MAX_SUITES } from './plan.mjs';
 import { summarize, reportMarkdown } from './aggregate.mjs';
 
 const createFixture = () => {
@@ -50,6 +50,52 @@ test('agent-owned deep profiles fan out multiple seeds with no shell command', (
     assert.equal(partition(full).cpu.include.length, 4);
     assert.equal(partition(full).browser.include.length, 2);
     assert(full.some(t => t.key === 'test-app-parameter-sweep-7777'));
+  } finally { f.cleanup(); }
+});
+
+test('accepts 17 valid suites and selects exactly one Genesis Developed browser job', () => {
+  const f = createFixture();
+  try {
+    const suites = Array.from({ length: 17 }, (_, i) => ({
+      id: i === 0 ? 'genesis-developed-chromium' : 'suite-' + String(i).padStart(2, '0'),
+      kind: i === 0 ? 'browser-node' : 'node',
+      entry: 'qa/trial.mjs',
+      ...(i === 0 ? { args: ['genesis-developed-chromium'] } : {})
+    }));
+    writeFileSync(join(f.dir, 'qa.plan.json'), JSON.stringify({ schema: 1, suites }));
+
+    assert.equal(loadSuites(f.root, 'test-app').length, 17);
+    const tasks = resolveTasks(f.root, {
+      apps: ['test-app'], suite: 'genesis-developed-chromium', profile: 'smoke'
+    });
+    assert.deepEqual(tasks, [{
+      key: 'test-app-genesis-developed-chromium',
+      app: 'test-app',
+      suite: 'genesis-developed-chromium',
+      kind: 'browser-node',
+      seed: null,
+      install: false
+    }]);
+    const matrix = partition(tasks);
+    assert.deepEqual(matrix.browser.include, tasks);
+    assert.deepEqual(matrix.cpu.include, []);
+  } finally { f.cleanup(); }
+});
+
+test('suite manifest capacity is bounded at MAX_SUITES', () => {
+  const f = createFixture();
+  try {
+    const makeSuites = count => Array.from({ length: count }, (_, i) => ({
+      id: 'suite-' + String(i).padStart(2, '0'),
+      kind: 'node',
+      entry: 'qa/trial.mjs'
+    }));
+    const cfg = join(f.dir, 'qa.plan.json');
+    writeFileSync(cfg, JSON.stringify({ schema: 1, suites: makeSuites(MAX_SUITES) }));
+    assert.equal(loadSuites(f.root, 'test-app').length, MAX_SUITES);
+
+    writeFileSync(cfg, JSON.stringify({ schema: 1, suites: makeSuites(MAX_SUITES + 1) }));
+    assert.throws(() => loadSuites(f.root, 'test-app'), new RegExp('1-' + MAX_SUITES + ' suites'));
   } finally { f.cleanup(); }
 });
 
