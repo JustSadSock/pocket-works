@@ -328,7 +328,7 @@
     {
       "id": "guitar-bar-2",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 1,
       "toBar": 2,
       "events": [
@@ -361,7 +361,7 @@
     {
       "id": "guitar-bar-3",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 2,
       "toBar": 3,
       "events": [
@@ -394,7 +394,7 @@
     {
       "id": "guitar-bar-4",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 3,
       "toBar": 4,
       "events": [
@@ -427,7 +427,7 @@
     {
       "id": "guitar-bar-5",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 4,
       "toBar": 5,
       "events": [
@@ -460,7 +460,7 @@
     {
       "id": "guitar-bar-6",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 5,
       "toBar": 6,
       "events": [
@@ -493,7 +493,7 @@
     {
       "id": "guitar-bar-7",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 6,
       "toBar": 7,
       "events": [
@@ -526,7 +526,7 @@
     {
       "id": "guitar-bar-8",
       "part": "guitar",
-      "role": "guitarAccompanient",
+      "role": "guitarAccompaniment",
       "fromBar": 7,
       "toBar": 8,
       "events": [
