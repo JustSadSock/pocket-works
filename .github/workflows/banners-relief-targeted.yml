@@ -121,6 +121,11 @@ jobs:
           url="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/15244108584/zip"
           expected_sha256='0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04'
 
+          if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends curl unzip
+          fi
+
           if ! curl --fail --location --silent --show-error \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header 'Accept: application/vnd.github+json' \
