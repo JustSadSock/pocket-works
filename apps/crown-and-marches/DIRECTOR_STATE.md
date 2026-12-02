@@ -310,3 +310,28 @@ No broad interface rollout. No changes to economic mechanics, save schema, natur
 Director #028 closes isolated mill development (regressions only): accepted baseline 2ba4924bd80e1193fbb0656155f3015f9500b75d, original artifacts 15433299781 / 15433894986 / 15431499365, 199/199 regression, Universal QA 44/45. Geography Review remains the independent release blocker.
 
 New candidate: Genesis v3 Civic Ledger Market tab, real domestic material shortages, available source, prices, demand, production chain, native paid shipments and charted route, session-observed delivery, existing road investment / specialization / reserve alternatives. No simulation, save schema, natural geography or renderer research changes. Riven–Posad paid shortage and equal-horizon comparison are added within the existing developed journey; all existing tasks and thresholds retained. Original browser PNG, video and economic evidence must be inspected before acceptance. Target 8/10 is not an awarded grade. Draft; no merge, deployment or production activation.
+
+
+## Director Decision #029 — Living Markets: Strategic Readability & Regional Economy (2026-12-02)
+
+Owner acceptance: the Chromium Living Markets vertical slice is technically accepted as a bounded implementation, but it is NOT a completed product or full browser qualification. Preserve the existing Genesis v3 economy, shipment model, save schema, and current PR draft status.
+
+### Mandatory sequential gates — no parallel advancement
+
+**P0 — Strategic Readability (active; sole priority).** Correct Civic Ledger and remove ambiguity from economic decisions before adding more economic scope. The Market view must make shortage, actual source, available stock, demand/price, shipment state and consequences legible without hiding key information below the fold. Keep exactly one real primary action, visible and reachable while reading details, without covering cargo, route, diagnosis or decision explanations. Explain why each action is available/unavailable and what it actually changes. Do not present road investment as an automatic recommendation. Verify that completed road upgrades are not offered again unless a further legal, useful improvement exists. Review original desktop, portrait and landscape screenshots and actual browser interaction, not DOM-only assertions.
+
+P0 acceptance requires the real Civic Ledger journey to pass in Chromium and WebKit on desktop, portrait and landscape; the player can inspect shortage, source, cargo, route and decision consequences; the single primary action remains accessible during disclosure/scroll; all relevant targets meet existing 44px requirements; no regression to existing ledger payment, construction, receipts/history, save/load or repeatability. Supply original PNG/video evidence. Do not relax existing QA thresholds or task counts. No regional expansion before explicit P0 acceptance.
+
+**P1 — Strategic Alternatives (blocked until P0 accepted).** On one identical serialized initial state and identical horizon, compare all three independently available choices: reserve/no investment, infrastructure investment, and specialization change. Do not select specialization only when road investment is unavailable. Record exact preconditions, costs, stock/labor changes, production, prices, shipment quantities/timing, construction readiness, treasury and end-state balances. Preserve real differences and negative outcomes; do not tune the economy to guarantee that investment wins. Prove deterministic replay and conservation.
+
+**P2 — Regional Economy (blocked until P1 accepted).** Expand the existing Genesis v3 economy to a connected network of at least three settlements, using only existing production, specialization, local markets, demand/prices, native shipments, escrow, tariffs and routes. Demonstrate competing demand for scarce goods, multiple suppliers, spillover effects of specialization and infrastructure choices, and regional consequences. No duplicate economic engine, new logistics subsystem or isolated mill-style content expansion.
+
+### Director constraints
+
+- P0 → P1 → P2 is mandatory; no skipping, overlapping or starting P2 early.
+- Keep PR #1354 Draft. No merge, deployment or production activation.
+- Geography Review remains an independent release blocker; do not conflate it with Living Markets acceptance or weaken its thresholds.
+- Do not change natural geography, save schema, Genesis v3 economic rules or closed renderer tracks without a demonstrated necessity.
+- After each gate, inspect original artifacts and score Game Design, Art Direction, Technical Direction, Producer and QA independently. Distinguish Implemented, Tested, Validated and Accepted.
+
+**Next assignment: P0 only — Civic Ledger Strategic Readability.** P1 and P2 remain explicitly blocked until written director acceptance of the preceding gate.
