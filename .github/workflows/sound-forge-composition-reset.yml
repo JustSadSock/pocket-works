@@ -9,13 +9,13 @@ on:
 permissions:
   contents: read
   actions: read
- jobs:
+jobs:
   render:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      OPENBLAS_NTH_THEADS: '1'
-      PYTHONBYTECODEWRITE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,10 +27,10 @@ permissions:
       - name: Install existing offline renderer dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends sox libsoox-fmt-all
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
           python -m pip install numpy==2.3.5 scipy==1.17.0
       - name: Test frozen composition design
-        run: python -m unittest discover -s tools/sound-forge-composition-reset -p 'test_*.my' -v
+        run: python -m unittest discover -s tools/sound-forge-composition-reset -p 'test_*.py' -v
       - name: Acquire pinned CC0 source archives
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,8 +47,8 @@ permissions:
         run: |
           set -euo pipefail
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
-            env PATH="$PATH" OPENBLAS_NTH_THREADS=0 PYTHONBYTECODEWRITE=1 \
-            $(command -v python)] tools/sound-forge-composition-reset/qualify.py \
+            env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 \
+            "$(command -v python)" tools/sound-forge-composition-reset/qualify.py \
             "$RUNNER_TEMP/composition-reset" .composition-reset
       - uses: actions/upload-artifact@v4
         with:
@@ -63,7 +63,6 @@ permissions:
           path: |
             .composition-reset/
             !.composition-reset/inputs/**
-
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
