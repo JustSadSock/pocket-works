@@ -62,6 +62,26 @@ def read_glb(path):
         clips[anim['name']]={'rotations':rotations,'translations':translations,'duration':duration}
     return {'path':str(path),'doc':doc,'V':V,'F':F,'j':j,'w':w,'ibm':ibm,'joint_nodes':joint_nodes,'parents':parents,'clips':clips,'accessor':acc,'mesh_node':mesh_node}
 
+def bind_pose_transforms(g,P):
+    nodes=g['doc']['nodes'];joint_nodes=g['joint_nodes']
+    local_q={};local_p={}
+    for node_id in joint_nodes:
+        node=nodes[node_id]
+        local_q[node_id]=R.from_quat(node.get('rotation',[0,0,0,1]))
+        local_p[node_id]=np.asarray(node.get('translation',[0,0,0]),dtype=np.float64)
+    world_q={};world_p={}
+    for node_id in joint_nodes:
+        parent=g['parents'].get(node_id,-1)
+        if parent<0:
+            world_q[node_id]=local_q[node_id];world_p[node_id]=local_p[node_id]
+        else:
+            world_q[node_id]=world_q[parent]*local_q[node_id]
+            world_p[node_id]=world_p[parent]+world_q[parent].apply(local_p[node_id])
+    mats=np.asarray([world_q[i].as_matrix() for i in joint_nodes])
+    pos=np.asarray([world_p[i] for i in joint_nodes])
+    trans=pos-np.einsum('nij,nj->ni',mats,P)
+    return mats,trans,pos
+
 def track_value(track,t,rotation=False):
     ts,values=track
     if t<=ts[0]: return R.from_quat(values[0]) if rotation else values[0].copy()
@@ -253,14 +273,16 @@ def main():
             Pcheck=np.asarray([x['position'] for x in model['joints']],dtype=np.float64);expected=np.repeat(np.eye(4)[None,:,:],len(Pcheck),axis=0);expected[:,:3,3]=-Pcheck
             delta=float(np.max(np.abs(g['ibm']-expected)));bind_deltas.append(delta)
             if delta>1e-6:raise AssertionError('Inverse bind matrices changed: '+g['path']+' delta='+str(delta))
-    bind_skin_deltas=[]
+    bind_skin_deltas=[];bind_joint_deltas=[]
     for label,(sg,fg) in pairs.items():
         for g,model in [(sg,source_model),(fg,form_model)]:
             Pcheck=np.asarray([x['position'] for x in model['joints']],dtype=np.float64)
-            identity=np.repeat(np.eye(3)[None,:,:],len(Pcheck),axis=0);zero=np.zeros((len(Pcheck),3),dtype=np.float64)
-            reconstructed=skin(g,g['V'],Pcheck,identity,zero)
+            mats,trans,world_positions=bind_pose_transforms(g,Pcheck)
+            joint_delta=float(np.max(np.linalg.norm(world_positions-Pcheck,axis=1)));bind_joint_deltas.append(joint_delta)
+            if joint_delta>1e-6:raise AssertionError('GLB rest joint hierarchy differs from frozen model: '+g['path']+' delta='+str(joint_delta))
+            reconstructed=skin(g,g['V'],Pcheck,mats,trans)
             delta=float(np.max(np.linalg.norm(reconstructed-g['V'],axis=1)));bind_skin_deltas.append(delta)
-            if delta>1e-6:raise AssertionError('Bind-pose skinning does not reproduce source geometry: '+g['path']+' delta='+str(delta))
+            if delta>1e-6:raise AssertionError('GLB bind-pose skinning does not reproduce source geometry: '+g['path']+' delta='+str(delta))
     phases=np.linspace(0,1,193);results={};raw_arrays={};collision_rows=[];collision_arrays={};contact_rows=[];root_rows=[]
     for label,(sg,fg) in pairs.items():
         results[label]={}
@@ -294,7 +316,7 @@ def main():
     else:travel=[0,0,0];duration=pairs['artist'][0]['clips']['walk']['duration']
     report={
       'schema':'artist-directed-motion-audit-v1','sampleCountPerClip':193,'sampleCountAcrossIdleWalkPerModel':386,
-      'rig':{'jointCount':163,'skeletonExact':True,'weightsExact':True,'anatomyChanged':False,'weightsChanged':False,'inverseBindMatricesValidated':max(bind_deltas)<=1e-6,'maxInverseBindMatrixDelta':max(bind_deltas),'bindPoseSkinningMaxDelta':max(bind_skin_deltas)},
+      'rig':{'jointCount':163,'skeletonExact':True,'weightsExact':True,'anatomyChanged':False,'weightsChanged':False,'inverseBindMatricesValidated':max(bind_deltas)<=1e-6,'maxInverseBindMatrixDelta':max(bind_deltas),'bindPoseSkinningMaxDelta':max(bind_skin_deltas),'bindPoseJointPositionMaxDelta':max(bind_joint_deltas)},
       'clips':results,
       'artistQualification':{'idle':{'pass':idle_pass,'collisionPairsMax':idle_collision},'walk':{'pass':walk_pass,'collisionPairsMax':walk_collision},'overall':idle_pass and walk_pass},
       'rootMotion':{'present':root_motion,'translationMeters':travel,'horizontalTravelMeters':float(np.linalg.norm(np.asarray(travel)[[0,2]])),'durationSeconds':duration,'averageSpeedMetersPerSecond':float(np.linalg.norm(np.asarray(travel)[[0,2]])/duration),'worldSpaceContactEvaluated':True},

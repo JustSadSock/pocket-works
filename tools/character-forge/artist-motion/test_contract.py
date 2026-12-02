@@ -18,6 +18,7 @@ assert report['rig']['jointCount']==163
 assert report['rig']['skeletonExact'] and report['rig']['weightsExact']
 assert report['rig']['inverseBindMatricesValidated'] and report['rig']['maxInverseBindMatrixDelta']<=1e-6
 assert report['rig']['bindPoseSkinningMaxDelta']<=1e-6
+assert report['rig']['bindPoseJointPositionMaxDelta']<=1e-6
 assert author['frozenRigExact'] and author['frozenWeightsExact']
 assert author['sourceRigSha256']==author['formIIRigSha256']
 assert author['sourceWeightsSha256']==author['formIIWeightsSha256']

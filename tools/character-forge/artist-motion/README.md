@@ -30,3 +30,6 @@ A research workflow may complete successfully while the motion candidate is reje
 - The geometry-derived sole correction is capped at 10 mm per authored key. Required and applied values, plus cap exceedances, are preserved in the receipt.
 - The initial 193-state stage reports actual pass/fail results. The test contract must not hard-code a desired failure; the 866-state audit, owner art review, and production admission remain separate gates.
 - Browser runtime qualification has not been performed by the software-rendered comparison videos.
+
+- The bind-pose gate evaluates the actual exported GLB joint hierarchy and inverse-bind matrices. It must reproduce both frozen joint world positions and source vertices within 1e-6 m; an identity-only skinning check is insufficient.
+- Foot world orientation is reapplied after each two-bone IK solve because the solver changes the parent-chain orientation. Contact correction is evaluated only after that reapplication.

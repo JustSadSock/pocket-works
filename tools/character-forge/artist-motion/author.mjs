@@ -108,10 +108,11 @@ function walkFrames(){
     const marker=add(mul(heelStart,1-sv),mul(next,sv));marker[1]+=CLEARANCE*Math.sin(Math.PI*v)**2;
     targetWorld=sub(marker,rotate(quat([1,0,0],theta),markersSource[side].heelLocal));
    }
-   const footQ=quat([1,0,0],theta);setFootWorldRotation(source,q,side,footQ);
+   const footQ=quat([1,0,0],theta);
    let targetLocal=sub(targetWorld,off),reach=solveLegIK(source,q,side,targetLocal);
+   setFootWorldRotation(source,q,side,footQ);
    const minY=Math.min(soleMinimum(source,markersSource,side,q,off),soleMinimum(form,markersForm,side,q,off)),desiredMin=active.length?0:.003,projectionRequired=Math.max(0,desiredMin-minY),projectionApplied=Math.min(projectionRequired,MAX_SOLE_PROJECTION);
-   if(projectionApplied>.0005){targetLocal[1]+=projectionApplied;reach=solveLegIK(source,q,side,targetLocal)}
+   if(projectionApplied>.0005){targetLocal[1]+=projectionApplied;reach=solveLegIK(source,q,side,targetLocal);setFootWorldRotation(source,q,side,footQ)}
    diagnostics.push({phase:p,side,localPhase:u,active,footPitchDeg:theta*180/Math.PI,reachDeficitMm:Math.max(0,reach)*1000,soleProjectionRequiredMm:projectionRequired*1000,soleProjectionAppliedMm:projectionApplied*1000,projectionCapExceeded:projectionRequired>MAX_SOLE_PROJECTION+1e-9});
   }
   rotations.push(q);offsets.push(off);
