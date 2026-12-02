@@ -352,3 +352,8 @@ Starting PR head `a06546d66a5aa87bc8a8dbda61ccb7a1bfa76517`, Draft. Reviewed Dir
 - Strengthen the existing original Developed Journey with first-screen geometry/hit visibility assertions, actual moving-caravan evidence, repeated route-upgrade debit/effect checks, and a no-op capped-route check. Add the same developed journey to WebKit; do not reduce existing assertions or QA task counts.
 
 **Status:** Implemented in the candidate commit; not yet tested, validated or director-accepted. P0 remains active pending Chromium/WebKit browser evidence and original PNG/video inspection. P1 and P2 remain blocked. No economic production rules, save format, natural geography, release metadata, deployment or production activation are changed. Geography Review remains an independent release blocker.
+
+
+## 2026-12-02 — P0 browser qualification extended
+
+Candidate `91a97a6a50343ca0d9af5da62f04640bb669e285` contains the compact market folio, explicit infrastructure preview and no-op guard. The next qualification commit adds geometric first-screen assertions for shortage/source/cargo/material balances, confirms the primary action is a single 44px construction control, records repeated legal road-upgrade costs and physical changes, and verifies that a fully upgraded route is rejected without any serialized-state mutation. The full developed journey is scheduled for both Chromium and WebKit, retaining desktop, portrait and landscape captures. This is test implementation only; no acceptance is inferred until original CI artifacts are inspected.
