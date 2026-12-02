@@ -306,7 +306,7 @@ def main(archives, out):
     out.mkdir(parents=True)
     banks = language.prepare(archives, out / "inputs")
     spec = load(HERE / "composition.json")
-    score, model, lineage = composer.compile_composition(spec, language.capabilities(banks[1]))
+    score, model, lineage = composer.compile_composition(spec, composer.capabilities(banks[1]))
     validate_design(spec, score, model, lineage)
     language.compile_language(score, model)
 
