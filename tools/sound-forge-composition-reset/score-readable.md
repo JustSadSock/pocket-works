@@ -11,7 +11,7 @@
 | 3 | Em7 | E5 · D5 · C5 · A4 |
 | 4 | C | B4 · A4 · G4 (hold 2 beats) |
 | 5 | G | D5 · B4 · G4 · A4 |
-| 6 | Em7 | B4 · D5 · E5 · D5 |
+| 6 | Em7 | B4 · D5 · B4 · G4 |
 | 7 | D7 | C5 · B4 · A4 · F#4 |
 | 8 | G | G4 · A4 · G4 (hold 2 beats) |
 
