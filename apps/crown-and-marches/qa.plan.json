@@ -427,6 +427,15 @@
       ]
     },
     {
+      "id": "genesis-developed-chromium",
+      "kind": "browser-node",
+      "tier": "smoke",
+      "entry": "balance-journeys.mjs",
+      "args": [
+        "genesis-developed-chromium"
+      ]
+    },
+    {
       "id": "grand-history",
       "kind": "node",
       "entry": "grand-experiment.mjs",

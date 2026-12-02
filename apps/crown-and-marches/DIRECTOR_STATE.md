@@ -366,3 +366,19 @@ Starting HEAD `3352bea2907413704adf95925642487aaff7003d`, PR #1354 Draft. Review
 Correction is test-only: after pausing on a real dispatch, explicitly reopen the existing market disclosure, wait for its `open` state, then require the actual cargo card to be Playwright-visible with non-zero geometry and visible heading/content matching the live shipment ID and positive cargo goods. Apply the same sequence to the actual delivery receipt after pausing on its delivery event. Existing first-screen shortage/source/cargo summary assertions, shipment identity, movement, map route, goods, delivery, readiness and paid-construction assertions remain intact. No timeout increased, no assertion skipped or relaxed, no test-only cargo injected, and no application rendering behavior changed.
 
 Scope is limited to `genesis-developed-journey.mjs` and this state record. No economic rules, shipment logic, road logic, geography, renderer, save format, QA task manifest or release metadata changed. P0.1 awaits the targeted Genesis Developed Chromium result and original refreshed artifact inspection. No full qualification requested in this session. P1/P2 remain blocked; Geography Review remains an independent release blocker. PR Draft; no merge, deployment or production activation.
+
+
+## 2026-12-02 — P0.1.1 Dual Shipment State Visibility (implementation; targeted Chromium pending)
+
+Reviewed Director Decision #029 and original browser artifact `15653453351` (SHA-256 `9f1e3582bad8b871f1855b15de5adb6f13291de1282c9f5f53d13b1de0576352`). The native Living Markets evidence confirms two overlapping shipments on the same source/receiver route: shipment №0 dispatched day 4 and delivered day 12; shipment №5 dispatched day 8 and remained physically in transit at day 12, completing on day 16. The previous `cargoStatus` conditional showed only the active caravan and masked the latest completed delivery in the first-screen summary. The receipt itself and delivery event already existed.
+
+### P0.1.1 implementation
+
+- Preserve the active caravan status as its own compact summary row with an explicit shipment ID.
+- Add a separate latest-delivery row with the exact delivery ID and day; do not replace the active status or alter the receipt.
+- Keep the detailed cargo card and receipt inside the existing market disclosure.
+- Strengthen the existing Genesis Developed journey to require the native overlapping state (№5 in transit while №0 is delivered), match the receipt ID/date/positive goods quantities to the actual event, and assert both summary rows remain visible, non-overlapping and horizontally contained.
+- Capture a post-delivery market screenshot for Desktop, Portrait and Landscape through the existing three-viewport journey.
+- Add a separate app-owned `genesis-developed-chromium` QA suite selector so this single Chromium journey can be dispatched without running the 12-seed balance-journeys suite; the existing suite and all existing tasks remain unchanged.
+
+Scope: `app.js`, `styles.css`, `genesis-developed-journey.mjs`, `qa.plan.json` and this director record only. No economic rules, shipment mechanics, routes, save schema, geography, QA thresholds, or other applications changed. The targeted Chromium Genesis Developed qualification is pending; no full Universal QA or WebKit run is authorized at this stage. P1/P2 remain blocked. PR #1354 stays Draft; no merge, deployment or production activation.
