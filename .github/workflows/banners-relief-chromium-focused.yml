@@ -8,6 +8,9 @@ on:
       - .github/workflows/banners-relief-chromium-focused.yml
       - apps/banners-of-war/research/battlefield-identity/relief-cache.js
       - apps/banners-of-war/research/battlefield-identity/relief-cache.test.mjs
+      - apps/banners-of-war/research/battlefield-identity/battle-art.js
+      - apps/banners-of-war/research/integrated-agincourt/entry.js
+      - apps/banners-of-war/research/custom-warfare/ashford-composition-browser.mjs
       - apps/banners-of-war/research/custom-warfare/relief-restoration-chromium.mjs
 
 permissions:
@@ -106,6 +109,11 @@ jobs:
 
       - name: Run focused native-detail Chromium verification
         run: node apps/banners-of-war/research/custom-warfare/relief-restoration-chromium.mjs
+
+      - name: Run matched strategic motion A/B/C diagnosis
+        env:
+          BOW_MOTION_DIAGNOSTIC: '1'
+        run: node apps/banners-of-war/research/custom-warfare/ashford-composition-browser.mjs
 
       - name: Preserve original focused Chromium evidence
         if: always()

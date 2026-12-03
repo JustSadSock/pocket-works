@@ -250,6 +250,120 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const gpu=new Map();for(const s of samples)for(const g of s.gpuTimer?.samples||[])gpu.set(g.draw+':'+g.kind,g);
   return {elapsedMs:elapsed,fps,intervals,timings,gpu:{statuses:[...new Set(samples.map(x=>x.gpuTimer?.status).filter(Boolean))],samples:[...gpu.values()]},changed:samples.filter(x=>x.reused===false).length,transfers:samples.reduce((a,x)=>a+(x.transfers||0),0),gpuRedraws:samples.reduce((a,x)=>a+(x.gpuRedrawn||0),0)}
  }
+
+ function percentile(values,p){const q=values.filter(Number.isFinite).sort((a,b)=>a-b);return q.length?q[Math.min(q.length-1,Math.ceil(p*q.length)-1)]:null}
+ function metricSummary(values){const q=values.filter(Number.isFinite).sort((a,b)=>a-b);return q.length?{mean:q.reduce((a,b)=>a+b,0)/q.length,p50:percentile(q,.5),p95:percentile(q,.95),max:q.at(-1)}:null}
+ async function runMotionLayerDiagnostic(kind,variant,mask){
+  await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),mask);
+  await fit();const start=await settle(),authority=await exactFrame(),snapshot=await saved(p);
+  const beforeCamera=start.camera,box=await p.locator('#map').boundingBox(),anchor={x:box.x+box.width*.5,y:box.y+box.height*.46};
+  assert(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)===document.getElementById('map'),anchor),'Motion diagnostic anchor is occluded');
+  await p.evaluate(()=>{
+   const map=document.getElementById('map'),events=[],listeners=[];
+   for(const type of ['pointerdown','pointermove','pointerup','wheel']){
+    const listener=e=>events.push({type,at:performance.now(),trusted:e.isTrusted,buttons:e.buttons??0,clientX:e.clientX,clientY:e.clientY,deltaY:e.deltaY??null});
+    map.addEventListener(type,listener,true);listeners.push([type,listener])
+   }
+   window.__bowNativeMotionEvents={events,listeners,map}
+  });
+  await p.evaluate(async()=>{
+   const map=document.getElementById('map'),stream=map.captureStream(60),video=document.createElement('video');
+   if(typeof video.requestVideoFrameCallback!=='function')throw Error('Chromium requestVideoFrameCallback unavailable');
+   video.muted=true;video.playsInline=true;video.srcObject=stream;video.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1';
+   document.body.append(video);await video.play();
+   const trace={active:false,rafIntervals:[],rafFrames:[],painted:[],videoFrames:[],lastRaf:null,lastSequence:-1,video,stream};
+   function raf(now){
+    if(!trace.active)return;
+    if(trace.lastRaf!==null)trace.rafIntervals.push(now-trace.lastRaf);
+    trace.lastRaf=now;trace.rafFrames.push(now);
+    const sample=window.integratedQA.compositionSample();
+    if(sample&&sample.sequence!==trace.lastSequence){trace.lastSequence=sample.sequence;trace.painted.push({at:now,...sample})}
+    requestAnimationFrame(raf)
+   }
+   function videoFrame(now,metadata){
+    if(!trace.active)return;
+    const sample=window.integratedQA.compositionSample();
+    trace.videoFrames.push({at:now,expectedDisplayTime:metadata.expectedDisplayTime,mediaTime:metadata.mediaTime,presentedFrames:metadata.presentedFrames,sequence:sample?.sequence??null});
+    video.requestVideoFrameCallback(videoFrame)
+   }
+   video.requestVideoFrameCallback(videoFrame);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   trace.lastSequence=window.integratedQA.compositionSample()?.sequence??-1;
+   trace.active=true;trace.start=performance.now();window.__bowMotionLayerTrace=trace;requestAnimationFrame(raf)
+  });
+  if(kind==='pan'){
+   await p.mouse.move(anchor.x,anchor.y);await p.mouse.down();
+   for(let i=0;i<240;i++){
+    const t=i/240*Math.PI*4,x=anchor.x+Math.sin(t*1.4)*28,y=anchor.y+Math.sin(t*.95)*20;
+    await p.mouse.move(x,y);await p.waitForTimeout(16)
+   }
+   await p.mouse.move(anchor.x,anchor.y);await p.mouse.up()
+  }else{
+   await p.mouse.move(anchor.x,anchor.y);
+   for(let i=0;i<240;i++){await p.mouse.wheel(0,i%2===0?-40:40);await p.waitForTimeout(16)}
+  }
+  const stopped=await p.evaluate(()=>{
+   const t=window.__bowMotionLayerTrace;t.end=performance.now();t.active=false;
+   const capture=window.__bowNativeMotionEvents;
+   for(const [type,listener] of capture.listeners)capture.map.removeEventListener(type,listener,true);
+   const video=t.video,stream=t.stream;video.pause();stream.getTracks().forEach(track=>track.stop());video.remove();
+   return {start:t.start,end:t.end,rafIntervals:t.rafIntervals,rafFrames:t.rafFrames,painted:t.painted,videoFrames:t.videoFrames,input:capture.events}
+  });
+  const active=stopped.painted.filter(x=>x.at>=stopped.start&&x.at<=stopped.end),raf=stopped.rafIntervals.filter((x,i)=>stopped.rafFrames[i+1]>=stopped.start&&stopped.rafFrames[i+1]<=stopped.end);
+  const paintIntervals=active.slice(1).map((x,i)=>x.at-active[i].at),video=stopped.videoFrames.filter(x=>x.expectedDisplayTime>=stopped.start&&x.expectedDisplayTime<=stopped.end),uniqueVideo=video.filter((x,i)=>i===0||x.sequence!==video[i-1].sequence),videoIntervals=uniqueVideo.slice(1).map((x,i)=>x.expectedDisplayTime-uniqueVideo[i].expectedDisplayTime);
+  const cpu=active.map(x=>x.fullFrameCpuMs),draw=active.map(x=>x.drawMs),ground=active.map(x=>x.groundMs),drawImages=active.map(x=>x.drawImageCalls),miniImages=active.map(x=>x.miniatureDrawImageCalls),vegImages=active.map(x=>x.vegetationDrawImageCalls),terrainImages=active.map(x=>x.terrainDrawImageCalls);
+  const last=await settle(),cameraDeltaPx=Math.hypot(last.camera.o.x-beforeCamera.o.x,last.camera.o.y-beforeCamera.o.y),scaleDelta=Math.abs(last.camera.k-beforeCamera.k);
+  await compareFrame(start,last,authority,snapshot);
+  const trusted=kind==='pan'
+   ?stopped.input.filter(x=>['pointerdown','pointermove','pointerup'].includes(x.type)).every(x=>x.trusted)
+   :stopped.input.filter(x=>x.type==='wheel').every(x=>x.trusted);
+  assert(trusted,'Motion diagnostic used an untrusted native input event');
+  assert(stopped.input.length>=200,'Insufficient native input events');
+  assert(active.length>=20&&uniqueVideo.length>=20,'Insufficient actual painted/captured frame evidence');
+  assert(cameraDeltaPx<.1&&scaleDelta<1e-7,'Camera did not return to its exact initial state');
+  const first=active[0]||{};
+  return {
+   variant,kind,mask,elapsedMs:stopped.end-stopped.start,
+   input:{events:stopped.input.length,trusted,kind:stopped.input.filter(x=>kind==='pan'?x.type==='pointermove':x.type==='wheel').length},
+   painted:{fps:paintIntervals.length?(active.length-1)*1000/(active.at(-1).at-active[0].at):0,frames:active.length,intervalsMs:metricSummary(paintIntervals)},
+   browserPresented:{fps:videoIntervals.length?(uniqueVideo.length-1)*1000/(uniqueVideo.at(-1).expectedDisplayTime-uniqueVideo[0].expectedDisplayTime):0,frames:uniqueVideo.length,captureCallbacks:video.length,intervalsMs:metricSummary(videoIntervals),presentedFrames:video.at(-1)?.presentedFrames??0},
+   raf:{callbacks:raf.length+1,intervalsMs:metricSummary(raf)},
+   cpu:{fullFrameMs:metricSummary(cpu),drawMs:metricSummary(draw),groundMs:metricSummary(ground),terrainComposeMs:metricSummary(active.map(x=>x.terrainComposeMs)),vegetationDrawMs:metricSummary(active.map(x=>x.vegetationDrawMs)),vegetationBuildMs:metricSummary(active.map(x=>x.vegetationBuildMs))},
+   drawImage:{total:metricSummary(drawImages),miniatures:metricSummary(miniImages),vegetation:metricSummary(vegImages),terrain:metricSummary(terrainImages)},
+   surfaces:{vegetation:{count:first.vegetationSurfaceCount,bytes:first.vegetationSurfaceBytes,pixels:first.vegetationSurfacePixels,maxWidth:first.vegetationSurfaceMaxWidth,maxHeight:first.vegetationSurfaceMaxHeight,sourceBlitPixels:metricSummary(active.map(x=>x.vegetationBlitSourcePixels)),destinationBlitPixels:metricSummary(active.map(x=>x.vegetationBlitDestinationPixels)),visibleTrees:first.vegetationVisibleCount},miniatures:{count:first.miniatureCount,surfaceCount:first.miniatureSurfaceCount,bytes:first.miniatureSurfaceBytes,maxWidth:first.miniatureSurfaceMaxWidth,maxHeight:first.miniatureSurfaceMaxHeight,sourcePixels:metricSummary(active.map(x=>x.miniatureSourcePixels)),destinationPixels:metricSummary(active.map(x=>x.miniatureDestinationPixels))},terrain:{count:first.terrainSurfaceCount,bytes:first.terrainSurfaceBytes,pixels:first.terrainSurfacePixels,maxWidth:first.terrainSurfaceMaxWidth,maxHeight:first.terrainSurfaceMaxHeight,sourceBlitPixels:metricSummary(active.map(x=>x.terrainBlitSourcePixels)),destinationBlitPixels:metricSummary(active.map(x=>x.terrainBlitDestinationPixels))}},
+   camera:{before:beforeCamera,after:last.camera,deltaPx:cameraDeltaPx,scaleDelta},sampleCount:active.length
+  }
+ }
+ async function runStrategicMotionDiagnostic(){
+  await fit();const initial=await settle(),authority=await exactFrame(),snapshot=await saved(p),layout=await layoutEvidence();
+  assert.equal(layout.map.rect.width,viewport.width);assert.equal(layout.map.rect.height,viewport.height);
+  assert.equal(layout.map.deviceDpr,1);assert.equal(layout.map.effectiveDpr,1);
+  assert.equal(initial.stats.terrain.backend,'relief-cache');assert.equal(initial.stats.fieldStyle,'alder-relief');
+  const baselineState={authoritySHA256:sha(JSON.stringify(authority)),saveSHA256:sha(JSON.stringify(snapshot)),armyCount:initial.units.length,represented:initial.stats.represented,trees:initial.stats.environment.trees,viewport,dpr:layout.map.deviceDpr,backing:layout.map.backing,camera:initial.camera};
+  await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),{vegetation:true,miniatures:true});
+  await fit();
+  for(const kind of ['pan','zoom']){
+   const box=await p.locator('#map').boundingBox(),at={x:box.x+box.width*.5,y:box.y+box.height*.46};
+   if(kind==='pan'){
+    await p.mouse.move(at.x,at.y);await p.mouse.down();
+    for(let i=0;i<60;i++){const t=i/60*Math.PI*4;await p.mouse.move(at.x+Math.sin(t*1.4)*28,at.y+Math.sin(t*.95)*20);await p.waitForTimeout(16)}
+    await p.mouse.move(at.x,at.y);await p.mouse.up()
+   }else{
+    await p.mouse.move(at.x,at.y);for(let i=0;i<60;i++){await p.mouse.wheel(0,i%2===0?-40:40);await p.waitForTimeout(16)}
+   }
+   await fit()
+  }
+  await settle();
+  const variants=[
+   {name:'A-full-relief',mask:{vegetation:true,miniatures:true}},
+   {name:'B-no-vegetation',mask:{vegetation:false,miniatures:true}},
+   {name:'C-no-miniatures',mask:{vegetation:true,miniatures:false}}
+  ],results=[];
+  for(const variant of variants)for(const kind of ['pan','zoom'])results.push(await runMotionLayerDiagnostic(kind,variant.name,variant.mask));
+  await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),{vegetation:true,miniatures:true});await fit();
+  const restored=await settle();await compareFrame(initial,restored,authority,snapshot);
+  return {baselineState,layout,results,methodology:{durationTargetMs:4000,eventsPerProfile:240,inputs:'trusted Playwright mouse pointer and wheel actions; no direct camera mutation',warmup:'one matched 1-second pan and zoom with full Relief',browserPresentation:'canvas.captureStream(60) plus requestVideoFrameCallback',raf:'requestAnimationFrame callback timestamps',painted:'compositionSample paint sequence changes',layers:'B disables only Relief vegetation drawImage composition; C disables only miniature sprite composition; source geometry, tree population, regiment representation, terrain, camera and authority remain unchanged'}};
+ }
  async function sustainedMotion(kind,scaleName,backend='relief-cache'){
   const original=await settle(),authority=await exactFrame(),snapshot=await saved(p),raw=await saveBytes();
   await p.evaluate(()=>window.integratedQA.cameraInputTrace(true));
@@ -413,6 +527,9 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   if(hud){const box=await layoutEvidence();assert(Math.abs(box.map.rect.width-viewport.width)<1&&Math.abs(box.map.rect.height-viewport.height)<1,'Map does not fill viewport');assert.equal(box.map.rect.x,0);assert.equal(box.map.rect.y,0);details.fullViewport=box.map.rect}const initial=(await saved(p)).state;assert.equal(initial.bounds.width,1200);assert.equal(initial.bounds.height,900);details.initial=initial;if(geography){assert.equal(initial.terrain.geography,'alder-reach-v1');assert(initial.terrain.lab);const F=E.forState(initial),t=initial.terrain;assert.equal(F.sample(t,F.riverX(t,t.ford),t.ford).move,.76);assert.equal(F.sample(t,F.riverX(t,t.ford),t.ford).water,false);assert.equal(initial.units.reduce((n,u)=>n+u.n,0),816);}
   const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
+  if(prototype&&process.env.BOW_MOTION_DIAGNOSTIC==='1'){
+   details.motionDiagnostic=await runStrategicMotionDiagnostic();details.passed=true;return
+  }
   if(prototype){await cameraMotion('pan');await cameraMotion('zoom');await qualifyMotionScale('strategic');await resourceLifecycle();await tap('#integrated-camera');await settle();await tap('#plus');await settle();await qualifyMotionScale('tactical');await recordReliefTransition();if(mobile)details.mobileTactical=await shot('mobile-tactical');await tap('#integrated-camera');await settle();await fit()}
   if(!mobile){
    await pair('02-strategic');

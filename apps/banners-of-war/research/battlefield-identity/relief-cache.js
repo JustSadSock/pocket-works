@@ -32,7 +32,7 @@ export function detailStripPixelBudget(navigatorLike=globalThis.navigator){
 }
 const detailPixelsPerStrip=detailStripPixelBudget();
 const terrainMetrics=()=>({
- gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null,
+ gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,terrainBlits:0,terrainBlitSourcePixels:0,terrainBlitDestinationPixels:0,terrainSurfaceCount:0,terrainSurfacePixels:0,terrainSurfaceBytes:0,terrainSurfaceMaxWidth:0,terrainSurfaceMaxHeight:0,vegetationBlitSourcePixels:0,vegetationBlitDestinationPixels:0,vegetationSurfaceCount:0,vegetationSurfacePixels:0,vegetationSurfaceBytes:0,vegetationSurfaceMaxWidth:0,vegetationSurfaceMaxHeight:0,vegetationVisibleCount:0,detailStepMs:0,detailStage:null,
  detailBudgetPixels:detailPixelsPerStrip,detailWidth:0,detailHeight:0,detailDpr:0,detailPixels:0,detailWorkPixels:0,detailReusedPixels:0,detailRegionCount:0,
  detailStripCount:0,detailStripIndex:0,detailStripRegionIndex:0,detailStripWidth:0,detailStripRows:0,detailStripPixels:0,
  detailFencePolls:0,detailFencePollsTotal:0,detailFencePollCpuMs:0,detailFencePollCpuMsTotal:0,detailFenceElapsedMs:0,
@@ -70,11 +70,17 @@ function rectForAxis(F,mesh,axis,pad=0){return axis==='wide'?{u:-pad,v:-pad,r:F.
 function regionCamera(c,r,ppm){return {...c,u:(r.u+r.r)/2,v:(r.v+r.b)/2,k:ppm}}
 function intersects(a,b){return a.u<b.r&&a.r>b.u&&a.v<b.b&&a.b>b.v}
 function contains(a,b){return a.u<=b.u+1e-8&&a.v<=b.v+1e-8&&a.r>=b.r-1e-8&&a.b>=b.b-1e-8}
-export function paintRegion(ctx,img,view,k){
+export function paintRegion(ctx,img,view,k,metrics=null,layer='terrain',dpr=1){
  const r=img.rect;if(!intersects(r,view))return false;
  const u=Math.max(r.u,view.u),v=Math.max(r.v,view.v),right=Math.min(r.r,view.r),bottom=Math.min(r.b,view.b);
  const sx=(u-r.u)*img.canvas.width/(r.r-r.u),sy=(v-r.v)*img.canvas.height/(r.b-r.v),sw=(right-u)*img.canvas.width/(r.r-r.u),sh=(bottom-v)*img.canvas.height/(r.b-r.v);
  if(sw<=0||sh<=0)return false;
+ if(metrics){
+  const suffix=layer==='terrain'?'terrain':'vegetation';
+  metrics[suffix+'Blits']=(metrics[suffix+'Blits']||0)+1;
+  metrics[suffix+'BlitSourcePixels']=(metrics[suffix+'BlitSourcePixels']||0)+sw*sh;
+  metrics[suffix+'BlitDestinationPixels']=(metrics[suffix+'BlitDestinationPixels']||0)+(right-u)*k*(bottom-v)*k*dpr*dpr;
+ }
  ctx.drawImage(img.canvas,sx,sy,sw,sh,(u-view.u)*k,(v-view.v)*k,(right-u)*k,(bottom-v)*k);return true
 }
 export class ReliefTerrainCache{
@@ -191,7 +197,7 @@ export class ReliefTerrainCache{
   this.pending=this.detail?.key!==key;
   return !this.pending
  }
- draw(ctx,c,w,h,d,now=time()){
+ draw(ctx,c,w,h,d,now=time(),diagnostic=false){
   const metrics=terrainMetrics();
   const key=projectionKey(c,w,h,d),changed=key!==this.key;
   if(changed){this.cancelDetail();this.key=key;this.changedAt=now;this.request={c,w,h,d,key}}
@@ -199,18 +205,26 @@ export class ReliefTerrainCache{
   this.pending=this.detail?.key!==key;
   this.advanceDetail(now,metrics);
   const ready=!this.pending,view=bounds(c,w,h);let t=time();
+  if(diagnostic){
+   const surfaces=[...this.base.values(),...(this.detail?[this.detail]:[])];
+   metrics.terrainSurfaceCount=surfaces.length;
+   metrics.terrainSurfacePixels=surfaces.reduce((n,o)=>n+o.canvas.width*o.canvas.height,0);
+   metrics.terrainSurfaceBytes=surfaces.reduce((n,o)=>n+(o.bytes||o.canvas.width*o.canvas.height*4),0);
+   metrics.terrainSurfaceMaxWidth=Math.max(0,...surfaces.map(o=>o.canvas.width));
+   metrics.terrainSurfaceMaxHeight=Math.max(0,...surfaces.map(o=>o.canvas.height));
+  }
   // Explicit clear handles off-map regions; no missing pixels or stale camera.
   ctx.fillStyle='#2c322d';ctx.fillRect(0,0,w,h);
-  const detail=this.detail?.axis===c.axis?this.detail:null;
+  const detail=this.detail?.axis===c.axis?this.detail:null,measure=diagnostic?metrics:null;
   if(ready){
    // The staged strips use the same native sampling lattice as the viewport.
-   paintRegion(ctx,detail,view,c.k)
+   paintRegion(ctx,detail,view,c.k,measure,'terrain',d)
   }else{
    // Reuse exact nearby detail when possible; otherwise compose the full
    // projection at its prepared density. No on-motion shader/transfer.
    const usable=detail&&detail.ppm>=c.k*d*.5&&detail.ppm<=c.k*d*2;
-   if(!usable||!contains(detail.rect,view))paintRegion(ctx,base,view,c.k);
-   if(usable)paintRegion(ctx,detail,view,c.k)
+   if(!usable||!contains(detail.rect,view))paintRegion(ctx,base,view,c.k,measure,'terrain',d);
+   if(usable)paintRegion(ctx,detail,view,c.k,measure,'terrain',d)
   }
   metrics.terrainComposeMs=time()-t;this.frames++;
   return {...metrics,reused:!changed,detailReady:ready,quality:ready?'native-density':'motion-preview',baseDensity:base.ppm,detailDensity:detail?.ppm||null,cacheBytes:[...this.base.values()].reduce((n,o)=>n+o.bytes,0)+(this.detail?.bytes||0),totalTransfers:this.copies,frames:this.frames}
@@ -245,17 +259,43 @@ export class ReliefVegetationCache{
   return result
  }
  bytes(){return [...this.axes.values()].reduce((n,o)=>n+o.bytes,0)+(this.exact?.bytes||0)}
- drawStrategic(ctx,c,w,h,d,detailReady,metrics){
+ drawStrategic(ctx,c,w,h,d,detailReady,metrics,diagnostic={}){
   const key=projectionKey(c,w,h,d);let started=time();const img=this.buildAxis(c.axis);metrics.vegetationBuildMs+=time()-started;
+  if(diagnostic.enabled){
+   const surfaces=[...img.bands.values(),...(this.exact?[this.exact]:[])];
+   metrics.vegetationSurfaceCount=surfaces.length;
+   metrics.vegetationSurfacePixels=surfaces.reduce((n,o)=>n+o.canvas.width*o.canvas.height,0);
+   metrics.vegetationSurfaceBytes=surfaces.reduce((n,o)=>n+(o.bytes||o.canvas.width*o.canvas.height*4),0);
+   metrics.vegetationSurfaceMaxWidth=Math.max(0,...surfaces.map(o=>o.canvas.width));
+   metrics.vegetationSurfaceMaxHeight=Math.max(0,...surfaces.map(o=>o.canvas.height));
+  }
   if(detailReady&&this.exact?.key!==key){
    started=time();const list=this.visible(c,w,h);list.sort((a,b)=>a.p.y-b.p.y);const layer=surface(Math.round(w*d),Math.round(h*d),true);layer.ctx.setTransform(d,0,0,d,0,0);
    metrics.vegetationBuildMs+=time()-started;started=time();for(const o of list)this.sprite(layer.ctx,o);metrics.vegetationDrawMs+=time()-started;
    drop(this.exact);this.exact={...layer,key,count:list.length,bytes:layer.canvas.width*layer.canvas.height*4}
   }
   let count=0;started=time();
-  if(detailReady&&this.exact?.key===key){ctx.drawImage(this.exact.canvas,0,0,w,h);count=this.exact.count;metrics.vegetationBlits++}
-  else{const view=bounds(c,w,h);for(const band of img.bands.values())if(paintRegion(ctx,band,view,c.k)){metrics.vegetationBlits++;count+=band.list.filter(o=>intersects(o.rect,view)).length}}
-  metrics.vegetationDrawMs+=time()-started;metrics.vegetationCacheBytes=this.bytes();metrics.vegetationCacheBuilds=this.builds;metrics.vegetationWorldCount=img.count;return count
+  if(detailReady&&this.exact?.key===key){
+   count=this.exact.count;
+   if(!diagnostic.skipVegetation){
+    ctx.drawImage(this.exact.canvas,0,0,w,h);metrics.vegetationBlits++;
+    if(diagnostic.enabled){
+     metrics.vegetationBlitSourcePixels+=this.exact.canvas.width*this.exact.canvas.height;
+     metrics.vegetationBlitDestinationPixels+=Math.round(w*d)*Math.round(h*d);
+    }
+   }
+  }else{
+   const view=bounds(c,w,h);
+   for(const band of img.bands.values()){
+    if(!intersects(band.rect,view))continue;
+    count+=band.list.filter(o=>intersects(o.rect,view)).length;
+    if(!diagnostic.skipVegetation){
+     const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d);
+     if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++;
+    }
+   }
+  }
+  metrics.vegetationDrawMs+=time()-started;metrics.vegetationCacheBytes=this.bytes();metrics.vegetationCacheBuilds=this.builds;metrics.vegetationWorldCount=img.count;metrics.vegetationVisibleCount=count;return count
  }
  batchTrees(trees,items,c,w,h,metrics){
   // On moving mid-scale views use a cached depth band only when all
