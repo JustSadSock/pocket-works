@@ -384,6 +384,6 @@
 .market-ledger > .realm-primary{gap:2px;padding:4px 9px}
 .market-ledger > .realm-primary button{min-height:44px}
 .market-ledger > .realm-primary small{font-size:10px;line-height:1.2}
-@media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:44%}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+@media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:48%}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
 @media(max-height:500px) and (orientation:landscape){.market-art{width:30px;height:26px;flex-basis:30px}.market-heading{padding:1px 0}.market-heading h3{font-size:15px}.market-summary{gap:2px;padding:3px 0}.market-summary-shortage b,.market-summary-source b{font-size:11px}.market-summary-source span{font-size:9px}.market-materials{margin:2px 0}.market-material{padding:2px}.market-material>b{font-size:13px}.market-material small{font-size:8px}.market-route{grid-template-columns:minmax(0,1fr) 68px;gap:4px;padding:2px 0}.market-route svg{height:22px}.market-route button{min-height:44px}.market-ledger details summary{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.market-ledger em{transition:none}}
