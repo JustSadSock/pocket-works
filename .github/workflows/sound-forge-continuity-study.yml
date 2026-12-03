@@ -1,6 +1,12 @@
 name: Sound Forge Continuity Recovery Prototype I
 
 on:
+  push:
+    branches:
+      - continuity/prototype-i-artifact-delivery
+    paths:
+      - ".github/workflows/sound-forge-continuity-study.yml"
+      - "tools/sound-forge-continuity-study/**"
   pull_request:
     paths:
       - ".github/workflows/sound-forge-continuity-study.yml"
