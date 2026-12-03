@@ -17,6 +17,7 @@ export function setMotionDiagnosticForReview(value={}){
  if(!value||typeof value!=='object'||typeof value.enabled!=='boolean'||typeof value.skipVegetation!=='boolean'||typeof value.skipMiniatures!=='boolean')throw Error('Invalid motion diagnostic layer mask');
  motionDiagnostic={enabled:value.enabled,skipVegetation:value.skipVegetation,skipMiniatures:value.skipMiniatures};
 }
+export function inspectSparseVegetationForReview(){if(!reliefVegetation||!cam||cam.k>=1.1)throw Error('Strategic Relief required');return reliefVegetation.inspectSparse(cam,w,h,d)}
 function resize(){g.setTransform(d,0,0,d,0,0)}
 const image=url=>new Promise((ok,no)=>{let i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Missing '+url));i.src=url});
 async function setStyle(){playing=false;let t=performance.now(),meta=await fetch('/art-evidence/mixed-atlas.json').then(r=>{if(!r.ok)throw Error('Missing baked atlas');return r.json()});let pages=await Promise.all(Object.keys(meta.pages).map(i=>image('/art-evidence/page-'+i+'.png')));atlas={pages,meta,loadMs:performance.now()-t,bytes:pages.reduce((n,p)=>n+p.width*p.height*4,0)};

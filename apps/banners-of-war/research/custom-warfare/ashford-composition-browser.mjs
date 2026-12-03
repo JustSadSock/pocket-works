@@ -535,7 +535,9 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
   if(prototype&&process.env.BOW_MOTION_DIAGNOSTIC==='1'){
-   details.motionDiagnostic=await runStrategicMotionDiagnostic();details.passed=true;return
+   details.sparsePreflight=await p.evaluate(()=>window.integratedQA.inspectSparseVegetation());
+   await writeFile(resolve(out,'sparse-preflight.json'),JSON.stringify(details.sparsePreflight,null,2));
+   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;return
   }
   if(prototype){await cameraMotion('pan');await cameraMotion('zoom');await qualifyMotionScale('strategic');await resourceLifecycle();await tap('#integrated-camera');await settle();await tap('#plus');await settle();await qualifyMotionScale('tactical');await recordReliefTransition();if(mobile)details.mobileTactical=await shot('mobile-tactical');await tap('#integrated-camera');await settle();await fit()}
   if(!mobile){

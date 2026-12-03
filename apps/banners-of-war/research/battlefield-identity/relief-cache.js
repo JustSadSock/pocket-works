@@ -235,6 +235,55 @@ export class ReliefTerrainCache{
 // tree placements, authored sprites, canopy scale and anchor. At rest the
 // exact existing viewport tree pass is kept. At tactical/close scales the
 // renderer continues to sort each visible tree with physical troops.
+// Review-only preflight: read each original band's alpha once via a temporary
+// canvas. Keep every nonzero-alpha pixel; only cut through wide empty gutters.
+export function sparseBandPlan(data,width,height,pad=16){
+ const pixels=width*height;
+ if(data.length!==pixels*4)throw Error('Invalid RGBA band');
+ const occupied=new Uint8Array(pixels),rows=new Uint32Array(height),cols=new Uint32Array(width);
+ let nonzero=0,partial=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*width+x,a=data[i*4+3];if(a){occupied[i]=1;rows[y]++;cols[x]++;nonzero++;if(a<255)partial++}
+ }
+ function tight(r){
+  let l=r.x+r.w,t=r.y+r.h,rr=-1,b=-1;
+  for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(occupied[y*width+x]){l=Math.min(l,x);rr=Math.max(rr,x);t=Math.min(t,y);b=Math.max(b,y)}
+  if(rr<0)return null;
+  const x=Math.max(r.x,l-pad),y=Math.max(r.y,t-pad);
+  return {x,y,w:Math.min(r.x+r.w,rr+1+pad)-x,h:Math.min(r.y+r.h,b+1+pad)-y}
+ }
+ const area=r=>r?r.w*r.h:0;
+ function bestSplit(r){
+  let best=null;
+  for(const horizontal of [false,true]){
+   const n=horizontal?r.h:r.w,offset=horizontal?r.y:r.x,counts=new Uint32Array(n);
+   for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(occupied[y*width+x])counts[(horizontal?y:x)-offset]++;
+   for(let i=0;i<n;){if(counts[i]){i++;continue}let j=i+1;while(j<n&&!counts[j])j++;
+    if(i>0&&j<n&&j-i>=2*pad+8){
+     const cut=Math.floor((i+j)/2),a=tight(horizontal?{...r,h:cut}:{...r,w:cut}),b=tight(horizontal?{...r,y:r.y+cut,h:r.h-cut}:{...r,x:r.x+cut,w:r.w-cut});
+     const gain=area(r)-area(a)-area(b);
+     if(a&&b&&gain>=Math.max(512,area(r)*.08)&&(!best||gain>best.gain))best={a,b,gain};
+    }i=j
+   }
+  }return best
+ }
+ const full={x:0,y:0,w:width,h:height},first=tight(full),regions=first?[first]:[];
+ // Single fixed candidate: no more than three regions per band.
+ while(regions.length&&regions.length<3){
+  const plans=regions.map(bestSplit);let i=-1;for(let j=0;j<plans.length;j++)if(plans[j]&&(i<0||plans[j].gain>plans[i].gain))i=j;
+  if(i<0)break;regions.splice(i,1,plans[i].a,plans[i].b)
+ }
+ return {width,height,pixels,nonzero,transparent:pixels-nonzero,partial,occupancy:nonzero/pixels,rows:[...rows],columns:[...cols],regions,regionPixels:regions.reduce((n,r)=>n+area(r),0)}
+}
+function sparseRegionWorld(band,r){
+ const b=band.rect,dx=(b.r-b.u)/band.canvas.width,dy=(b.b-b.v)/band.canvas.height;
+ return {u:b.u+r.x*dx,v:b.v+r.y*dy,r:b.u+(r.x+r.w)*dx,b:b.v+(r.y+r.h)*dy}
+}
+function sparseArea(rect,view,k,d,sourceDensityX,sourceDensityY){
+ const width=Math.max(0,Math.min(rect.r,view.r)-Math.max(rect.u,view.u)),height=Math.max(0,Math.min(rect.b,view.b)-Math.max(rect.v,view.v));
+ return {calls:Number(width>0&&height>0),source:width*height*sourceDensityX*sourceDensityY,destination:width*height*k*k*d*d}
+}
+
 export class ReliefVegetationCache{
  constructor(F,t,tiles,assets,height,canopyWidth,reference){this.F=F;this.t=t;this.tiles=tiles;this.assets=assets;this.height=height;this.width=canopyWidth;this.reference=reference;this.axes=new Map();this.exact=null;this.coords=new WeakMap();this.builds=0}
  point(o,axis){let p=this.coords.get(o);if(!p){const h=this.height(this.F,this.t,o.x,o.y);p={wide:{u:o.x,v:o.y},tall:{u:-o.y,v:o.x},tactical:{u:-o.y,v:o.x*S-h*.5}};this.coords.set(o,p)}return p[axis]}
@@ -257,6 +306,29 @@ export class ReliefVegetationCache{
   const result={bands,axis,ppm,count,bytes};this.axes.set(axis,result);this.builds++;
   while(this.axes.size>2){const old=this.axes.keys().next().value;for(const band of this.axes.get(old).bands.values())drop(band);this.axes.delete(old)}
   return result
+ }
+ inspectSparse(c,w,h,d){
+  const axis=this.buildAxis(c.axis),started=time(),bands=[];
+  for(const [id,band] of axis.bands){
+   const width=band.canvas.width,height=band.canvas.height,copy=surface(width,height,true);
+   copy.ctx.drawImage(band.canvas,0,0);
+   const plan=sparseBandPlan(copy.ctx.getImageData(0,0,width,height).data,width,height);
+   drop(copy);bands.push({id,rect:band.rect,...plan,worldRegions:plan.regions.map(r=>sparseRegionWorld(band,r))});
+  }
+  const samples=[];
+  for(const factor of [1,1.05,.95])for(const [x,y] of [[0,0],[-22,-12],[22,12],[-88,48],[88,-48]]){
+   const camera={...c,k:c.k*factor,u:c.u+x/c.k,v:c.v+y/c.k},view=bounds(camera,w,h);
+   const baseline={calls:0,source:0,destination:0},sparse={calls:0,source:0,destination:0};
+   for(const band of bands){
+    const sx=band.width/(band.rect.r-band.rect.u),sy=band.height/(band.rect.b-band.rect.v);
+    const add=(into,r)=>{const a=sparseArea(r,view,camera.k,d,sx,sy);for(const key of Object.keys(into))into[key]+=a[key]};
+    add(baseline,band.rect);for(const r of band.worldRegions)add(sparse,r)
+   }
+   samples.push({factor,x,y,baseline,sparse,sourceReduction:1-sparse.source/baseline.source,destinationReduction:1-sparse.destination/baseline.destination})
+  }
+  const pixels=bands.reduce((n,b)=>n+b.pixels,0),transparent=bands.reduce((n,b)=>n+b.transparent,0),regionPixels=bands.reduce((n,b)=>n+b.regionPixels,0);
+  const minReduction=Math.min(...samples.map(s=>s.destinationReduction)),maxCallRatio=Math.max(...samples.map(s=>s.sparse.calls/s.baseline.calls));
+  return {axis:c.axis,camera:c,viewport:{w,h,d},trees:axis.count,pixels,transparent,occupancy:1-transparent/pixels,regionPixels,bands,samples,elapsedMs:time()-started,pad:16,minimumScaleRatio:.25,gate:{minReduction,maxCallRatio,passed:minReduction>=.25&&maxCallRatio<=2&&samples.every(s=>c.k*s.factor*d/axis.ppm>=.25),rule:'at least 25% destination reduction in every sampled viewport; at most 2x draw calls; scale ratio >= .25'}};
  }
  bytes(){return [...this.axes.values()].reduce((n,o)=>n+o.bytes,0)+(this.exact?.bytes||0)}
  drawStrategic(ctx,c,w,h,d,detailReady,metrics,diagnostic={}){

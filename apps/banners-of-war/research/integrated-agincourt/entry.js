@@ -1,4 +1,4 @@
-import {initArt,paintArt,pendingArt,advanceReliefDetail,reliefDetailStep,releaseRelief,reliefResources,loseReliefForReview,setMotionDiagnosticForReview} from '../battlefield-identity/battle-art.js';
+import {initArt,paintArt,pendingArt,advanceReliefDetail,reliefDetailStep,releaseRelief,reliefResources,loseReliefForReview,setMotionDiagnosticForReview,inspectSparseVegetationForReview} from '../battlefield-identity/battle-art.js';
 import {E} from '../../engine.js';
 import {renderHeight} from '../battlefield-identity/terrain-tiles.js';
 import {extent,project,unproject,overlay} from './tactical-camera.js';
@@ -99,6 +99,7 @@ if(params.get('compositionReview')==='1'){
  globalThis.integratedQA.cameraInputTrace=active=>canvas.cameraInputTrace(active);
  globalThis.integratedQA.reliefDetailStep=reliefDetailStep;
  globalThis.integratedQA.reliefResources=reliefResources;
+ globalThis.integratedQA.inspectSparseVegetation=inspectSparseVegetationForReview;
  globalThis.integratedQA.loseRelief=loseReliefForReview;
  }
  if(hud&&params.get('surface')==='authored')globalThis.integratedQA.setSurface=value=>{if(!['control','authored-surface'].includes(value))throw Error('Unknown review surface');authoredSurface=value==='authored-surface';wake=true};
