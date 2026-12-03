@@ -3,15 +3,19 @@ Date: 2026-12-03. Independent Audio & Music Director. Owner is final artistic ar
 
 ## Текущая точка — 2026-12-03
 
-- **Between Two Voices:** artistically Accepted and frozen. Its accepted master, stems, score and source resources remain immutable.
-- **The Gilded Turn:** Stage I design conditionally accepted and frozen in `docs/sound-forge/direction/the-gilded-turn-v1.md`; that document is unchanged.
-- **Current stage:** source admission preflight completed at candidate level; Director Review Required.
-- **Source status:** 27 selected CC0-1.0 sources remain research-only. Five selected violin arco layers have technical sustain admission receipts; G4 piano is rejected. Seventeen cello/clarinet/flute sustain layers have viable loop candidates but lack per-source multi-wrap admission receipts. Four pizzicato takes are transient-admitted for finite accents only. No production admission is implied.
-- **Performance feasibility:** five tracks are supportable under the constraints in `the-gilded-turn-stage-i-review.md`; G4 has forte only, flute is non-vibrato, clarinet is sustain-only, cello is a section, pizzicato is finite, and no genuine recorded interval transitions exist.
-- **Stage II:** blocked pending Director Review. No note-level score, MIDI, MusicXML, audio render, new bank, engine change, game integration, merge or production activation is authorized.
-- **Branches and heads:** `music/court-dance-stage-i` remains at `95576f74363b96b265059bb49a9521b341274c22`; preflight work is isolated on `music/court-dance-preflight`, based on that exact commit. `main` remains at `a54b36a525253e13c082cbf47d2c5e2863a548d1`.
-- **PR #1392:** open, Draft, unmerged; separate head `6021b25c362d5a4e2e4b2402cdd76f5a2dce0a5c`. This task does not modify the PR or main.
-- **Evidence:** Source Archive #15241568254; Violin Naturalness archive #15287585936; canonical Director Journal #7254400004. Previous 27-file SHA-256 and upstream blob checks are carried forward and were not repeated.
+- **Between Two Voices:** Accepted and frozen; original master, stems, score and source resources remain immutable.
+- **The Gilded Turn — Stage I:** Accepted / Frozen. The original design at `docs/sound-forge/direction/the-gilded-turn-v1.md` is unchanged.
+- **Source Preflight:** Accepted with restrictions. The review at `docs/sound-forge/direction/the-gilded-turn-stage-i-review.md` is unchanged. The 17 flute/clarinet/cello loop candidates remain research-only; this score uses finite samples only and does not use or claim multi-wrap admission.
+- **Current stage — Stage II-A:** four-bar Opening Phrase Score Prototype; draft only; Director Review Required.
+- **Canonical score:** `docs/sound-forge/direction/the-gilded-turn-opening-phrase-v0.1.json`. Exactly 4 bars, 2/4, 120 quarter-note BPM, 4.0 seconds, D Dorian; harmony Dm / Dm / G/D / G/D. The note ledger contains 21 events across five performance parts.
+- **Musical scope:** violin question D–E–F–G–A; answer C–A–G–D. Flute has an independent non-vibrato counterline; clarinet enters only for a two-note answer fragment; cello section changes bass by bar; violin pizzicato supplies two short offbeat finite attacks.
+- **Source discipline:** one exact source per note; discrete layer selection only; no velocity-layer blending; all pitch shifts are checked against measuredMidi and remain within ±5 semitones. G4 violin uses only `vsco-violin-67` forte. No connected-note transitions or sustain loops are claimed or used.
+- **Source status:** selected violin arco layers have technical sustain admission receipts; pizzicato takes are transient-admitted; flute, clarinet and cello layers remain loop-candidate-only. All source-library entries remain research-only; no production admission is implied.
+- **Restrictions:** no notes beyond bar 4; no MIDI, MusicXML, WAV, rendering, new sources, engine changes, production admission or game integration. Stage II-B/full composition remains blocked pending Director Review.
+- **Branch:** `music/the-gilded-turn-opening-phrase`, based on `9e3a932d9bed2aaa717fccf59677ef490b26b05a`; one score/state commit only.
+- **PR #1392:** remains open, Draft, unmerged; its separate head is `6021b25c362d5a4e2e4b2402cdd76f5a2dce0a5c`. This work does not modify it.
+- **main:** remains at `a54b36a525253e13c082cbf47d2c5e2863a548d1`; no changes made.
+- **Frozen design and preflight:** unchanged at base `9e3a932d9bed2aaa717fccf59677ef490b26b05a`.
 
 ## Product vision
 A universal, reproducible audio production platform for Pocket Works: music, game effects, soundscapes, reusable instruments/variations, spatial/runtime delivery. Historical acoustic and electronic/procedural directions coexist. The product is judged by finished game-ready experiences, not source counts, commits or passing tests alone.
