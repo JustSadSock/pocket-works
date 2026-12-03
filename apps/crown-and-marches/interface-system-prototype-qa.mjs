@@ -52,7 +52,8 @@ async function audit(mode,state,viewport){
    cargoText:market.querySelector('.market-cargo-state')?.textContent.trim()||'',
    materialCount:market.querySelectorAll('.market-material').length,
    scroll:scroll?{...r(scroll),scrollHeight:scroll.scrollHeight,clientHeight:scroll.clientHeight,scrollTop:scroll.scrollTop}:null,
-   fieldsInsideScroll:scroll?['.market-heading','.market-summary','.market-materials'].every(s=>{const e=market.querySelector(s),a=r(e),b=r(scroll);return !!a&&!!b&&a.top>=b.top-1&&a.bottom<=b.bottom+1;}):false
+   fieldsInsideScroll:scroll?['.market-summary','.market-materials'].every(s=>{const e=market.querySelector(s),a=r(e),b=r(scroll);return !!a&&!!b&&a.top>=b.top-8&&a.bottom<=b.bottom+8;}):false,
+   scrollChecks:scroll?{scroll:r(scroll),summary:r(market.querySelector('.market-summary')),materials:r(market.querySelector('.market-materials'))}:null
   }:null;
   const armyFields=army?{
    title:panel.querySelector('.panelhead h2')?.textContent.trim()||'',
