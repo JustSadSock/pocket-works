@@ -165,6 +165,7 @@ test('plan, CPU and Browser jobs all pin the same resolved target SHA', () => {
   assert.match(plan, /QA_SOURCE_ROOT:/);
   assert.match(cpu, /ref: \$\{\{ needs\.plan\.outputs\.target_sha \}\}/);
   assert.match(browser, /ref: \$\{\{ needs\.plan\.outputs\.target_sha \}\}/);
+  assert.ok(browser.includes('run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$QA_TARGET_SHA"'));
   assert.match(workflow, /target_sha: \$\{\{ steps\.target\.outputs\.target_sha \}\}/);
   assert.match(workflow, /node scripts\/universal-qa\/plan\.mjs --resolve-target/);
   assert.match(workflow, /QA_TARGET_SHA: \$\{\{ needs\.plan\.outputs\.target_sha \}\}/);
