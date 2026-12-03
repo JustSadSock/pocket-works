@@ -61,7 +61,8 @@ function enhanceBrand() {
   if (title) {
     if (!Object.hasOwn(title.dataset, 'royalFullText')) title.dataset.royalFullText = title.textContent.trim();
     const full = title.dataset.royalFullText;
-    title.textContent = portrait ? full.replace(/^Корона\s+/, '') : full;
+    const nextTitle = portrait ? full.replace(/^Корона\s+/, '') : full;
+    if (title.textContent !== nextTitle) title.textContent = nextTitle;
     title.setAttribute('aria-label', full);
     title.title = full;
   }
@@ -69,20 +70,21 @@ function enhanceBrand() {
     if (!Object.hasOwn(subtitle.dataset, 'royalFullText')) subtitle.dataset.royalFullText = subtitle.textContent.trim();
     const full = subtitle.dataset.royalFullText;
     const day = full.match(/\d+\s*день/i);
-    subtitle.textContent = portrait ? (day ? day[0] : '') : full;
+    const nextSubtitle = portrait ? (day ? day[0] : '') : full;
+    if (subtitle.textContent !== nextSubtitle) subtitle.textContent = nextSubtitle;
   }
 }
 function restoreBrand() {
   const title = shell.querySelector('.brand b');
   const subtitle = shell.querySelector('.brand small');
   if (title && Object.hasOwn(title.dataset, 'royalFullText')) {
-    title.textContent = title.dataset.royalFullText;
+    if (title.textContent !== title.dataset.royalFullText) title.textContent = title.dataset.royalFullText;
     delete title.dataset.royalFullText;
     title.removeAttribute('aria-label');
     title.removeAttribute('title');
   }
   if (subtitle && Object.hasOwn(subtitle.dataset, 'royalFullText')) {
-    subtitle.textContent = subtitle.dataset.royalFullText;
+    if (subtitle.textContent !== subtitle.dataset.royalFullText) subtitle.textContent = subtitle.dataset.royalFullText;
     delete subtitle.dataset.royalFullText;
   }
 }
