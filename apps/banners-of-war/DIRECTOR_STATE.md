@@ -272,6 +272,54 @@ See [Journal 033](./DIRECTOR_JOURNAL_033.md) for decisions and evidence, and [Al
 
 ## Alder Reach — Native Detail Restoration P0
 
-The original Chromium Desktop candidate-cycle receipt and one unchanged-source rerun reproduced the native-density restoration overrun: **1051.9 ms** and **1052.8 ms** against the 1000 ms gate. The 180 ms debounce is included. Both receipts report 55 preparation stages (40 zero-timeout fence waits, 13 advances, one initial draw and one completion), maximum individual stages of 4.0/3.8 ms, and maximum painted-frame intervals of 16.8 ms. The failure is cumulative serial GPU-fence/readback cadence, not an overlong JavaScript frame.
+### Baseline diagnosis
 
-The bounded readback strip budget is increased from 98,304 to 294,912 pixels (3×). The native pixel lattice, shader, viewport dimensions, density, PBO readback, zero-timeout fence polling, 180 ms debounce, motion-preview visibility, atomic publication and cooperative 6 ms CPU yield remain unchanged. No synchronous `gl.finish()` or synchronous `readPixels()` is introduced. Targeted post-change verification is pending; this is not yet Validated or Accepted. PR remains Draft; merge and production activation remain prohibited.
+Targeted run [#47018008874](https://github.com/JustSadSock/pocket-works/actions/runs/47018008874) on `8e68be51cdc93238dd64255f6d4b47f44b3cfb57`:
+- WebKit Landscape — Passed.
+- Chromium Desktop native restoration — 1055.9 ms, over the unchanged 1000 ms limit.
+- Chromium's separate strategic pan/zoom profiles also failed 30 FPS (23.53/24.69 FPS); that issue remains outside this P0.
+
+Original Chromium artifact #15676638661, SHA-256 `fc0e90560170ddca8f226dd8e22d352f4ccf8cd7fbd5812646f7e41924d3d1e9`.
+
+Runtime reconstruction: Chromium Desktop backing 1440×900, DPR/effective DPR 1, 1,296,000 native pixels, runtime strip budget 294,912. The old path submitted five strips of 204, 204, 204, 204 and 84 rows. Their fence polls were 11/11/11/11/5 (49 total); submission-to-next-stage intervals were 198.9/197.0/200.5/201.2/97.4 ms. The earlier 98,304-pixel candidate had 14 fences and 40 polls. Larger strips reduced fence count but increased polls per fence from 2.86 to 9.8, leaving total restoration unchanged.
+
+The original instrumentation showed 9.7 ms cumulative CPU GL calls, 8.1 ms resize, 13.7 ms combined readback/publication, maximum JS stage 6.8 ms and maximum RAF interval 16.8 ms. GPU timer queries were unsupported, so fence signal latency could be measured but pure GPU execution time could not. The old receipt did not split `getBufferSubData` from Canvas publication.
+
+### Chromium P0 correction — focused verification passed
+
+Verified code snapshot: `522f19f532232ba707c883ba41027c5a93f45688`.
+
+- Focused run [#47024467360](https://github.com/JustSadSock/pocket-works/actions/runs/47024467360) — Passed.
+- Original receipt artifact #15680217973, SHA-256 `d56d345edcc49c24eae785510074a3224f4cfee5a79999c2545fcecdc25c57d7`.
+- Candidate Artifact #15244108584 was revalidated against its original SHA-256 `0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04`.
+
+Chromium runtime: HeadlessChromium 156, UA-CH brands include Chromium; backing 1440×900, DPR/effective DPR 1; runtime budget remains 294,912 pixels. On the measured 35×17 CSS-pixel pan, the cache reused 1,240,615 pixels (95.73%) and rasterized only 55,385 pixels (4.27%) in two edge regions:
+
+| Region | Native dimensions | Pixels | Fence polls | Fence signal elapsed | getBufferSubData | Canvas publication |
+|---|---:|---:|---:|---:|---:|---:|
+| Bottom edge | 1440×17 | 24,480 | 3 | 46.3 ms | 0.3 ms | 0.1 ms |
+| Right edge | 35×883 | 30,905 | 2 | 30.8 ms | 0.3 ms | 0.2 ms |
+
+CPU GL submission was 1.2/2.2 ms; PBO readPixels submission 0.1/0.0 ms; total fence polls 5. GPU timer query remains unsupported, so the measured fence elapsed includes GPU queue completion and RAF polling rather than representing pure GPU execution.
+
+**Focused acceptance:**
+- Native restoration: 212.6 ms (previously 1055.9 ms; 79.9% lower).
+- Maximum preparation stage: 3.7 ms (limit 50 ms).
+- Maximum RAF interval: 16.7 ms (limit 50 ms).
+- Camera drift: 0 px.
+- Direct-render pixel comparison: 0% changed pixels at threshold 12.
+- Mean absolute channel error: 0.0022.
+- Save and authoritative frame unchanged.
+- Browser errors: 0.
+- Node syntax checks — Passed.
+- Production-helper regression tests — 19/19 Passed.
+
+### Implementation boundary
+
+For Chromium only, integer-aligned pans at unchanged axis, native density, DPR and backing dimensions now reuse the exact native-pixel overlap and rasterize only exposed edges. Fractional translations, zoom changes, axis changes, non-overlapping views and oversized exposed regions fall back to the existing full native-density strip path.
+
+The 294,912/98,304 budgets, shader, geometry, native-density, DPR, PBO readback, zero-timeout fence polling, 180 ms debounce and 6 ms cooperative yield are unchanged. The WebKit 98,304-pixel path was not modified or rerun.
+
+This is a focused restoration result, not a full strategic FPS qualification or a 12-round battlefield requalification. The separate 23.53/24.69 FPS issue from run #47018008874 remains explicitly out of scope.
+
+PR #1355 remains open and Draft at its original head `462b98c8d0e800518b14c3b4f4710c9db578e5ad`. Main, Candidate Artifact, gameplay simulation and production activation remain untouched. See Director Journal 034 for the complete diagnosis and evidence.

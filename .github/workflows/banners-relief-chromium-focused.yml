@@ -1,0 +1,117 @@
+name: Banners of War Focused Chromium Relief Restoration
+
+on:
+  push:
+    branches:
+      - research/alder-relief-browser-strip-budget-20261203
+    paths:
+      - .github/workflows/banners-relief-chromium-focused.yml
+      - apps/banners-of-war/research/battlefield-identity/relief-cache.js
+      - apps/banners-of-war/research/battlefield-identity/relief-cache.test.mjs
+      - apps/banners-of-war/research/custom-warfare/relief-restoration-chromium.mjs
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  chromium-restoration:
+    name: Chromium Desktop — native Relief restoration
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 25
+    env:
+      BOW_BROWSER: chromium
+      BOW_LAYOUT: desktop
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/relief-restoration/chromium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact pushed commit
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_SHA"
+          echo "Focused Chromium candidate: $actual"
+
+      - name: Verify pinned Candidate Artifact identity and retention
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const artifactId = 15244108584;
+          const expectedDigest = 'sha256:0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04';
+          const expectedExpiry = '2026-12-12T02:32:35Z';
+          const url = 'https://api.github.com/repos/' + process.env.GITHUB_REPOSITORY + '/actions/artifacts/' + artifactId;
+          const response = await fetch(url, {headers:{authorization:'Bearer ' + process.env.GH_TOKEN,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}});
+          if (!response.ok) throw new Error('Pinned Candidate Artifact metadata request failed: HTTP ' + response.status + '.');
+          const artifact = await response.json();
+          const required = [
+            ['id',artifact.id,artifactId],['name',artifact.name,'banners-diorama-candidate'],
+            ['digest',artifact.digest,expectedDigest],['source run',artifact.workflow_run?.id,46097554811],
+            ['expiry',artifact.expires_at,expectedExpiry]
+          ];
+          for (const [label,actual,expected] of required) if(actual!==expected) throw new Error('Candidate Artifact ' + label + ' mismatch: ' + actual + '.');
+          if(artifact.expired!==false||Date.now()>=Date.parse(expectedExpiry))throw new Error('Pinned Candidate Artifact is expired or past its retention deadline.');
+          console.log('Verified immutable Candidate Artifact ' + artifact.id + ' / ' + artifact.digest);
+          NODE
+
+      - name: Download and verify pinned Candidate Artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/banners-relief-candidate.zip"
+          destination="$RUNNER_TEMP/banners-relief-candidate"
+          url="https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15244108584/zip"
+          expected='0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04'
+          if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends curl unzip
+          fi
+          curl --fail --location --silent --show-error --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/vnd.github+json' --header 'X-GitHub-Api-Version: 2022-11-28' "$url" --output "$archive"
+          printf '%s  %s\n' "$expected" "$archive" | sha256sum --check --status
+          mkdir -p "$destination"
+          unzip -q "$archive" -d "$destination"
+          mapfile -t atlases < <(find "$destination" -type f -name mixed-atlas.json -print)
+          test "${#atlases[@]}" -eq 1
+          echo "BOW_ART_OUTPUT=$(dirname "${atlases[0]}")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install project and pinned Playwright
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+
+      - name: Run syntax and production-helper regression tests
+        run: |
+          node --check apps/banners-of-war/research/battlefield-identity/relief-cache.js
+          node --check apps/banners-of-war/research/battlefield-identity/relief-cache.test.mjs
+          node --check apps/banners-of-war/research/custom-warfare/relief-restoration-chromium.mjs
+          node --test apps/banners-of-war/research/battlefield-identity/relief-cache.test.mjs
+
+      - name: Run focused native-detail Chromium verification
+        run: node apps/banners-of-war/research/custom-warfare/relief-restoration-chromium.mjs
+
+      - name: Preserve original focused Chromium evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: banners-relief-chromium-restoration-${{ github.sha }}
+          path: ${{ env.BOW_INTEGRATED_OUTPUT }}
+          if-no-files-found: error
+          retention-days: 14

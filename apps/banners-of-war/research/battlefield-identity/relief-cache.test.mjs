@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {detailStripPixelBudget} from './relief-cache.js';
+import {detailStripPixelBudget,detailReusePlan} from './relief-cache.js';
 
 const desktopChromium='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const androidChromium='Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -60,4 +60,38 @@ test('iOS WebKit engine tokens take precedence over Chromium-like brand hints',(
  const brands=[{brand:'Chromium',version:'131'},{brand:'Google Chrome',version:'131'}];
  assert.equal(detailStripPixelBudget({userAgent:edgeIOS,userAgentData:{brands}}),98304);
  assert.equal(detailStripPixelBudget({userAgent:chromeIOS,userAgentData:{brands}}),98304);
+});
+
+
+const previousDetail={axis:'tactical',ppm:1,canvas:{width:1440,height:900},rect:{u:0,v:0,r:1440,b:900}};
+test('Chromium integer-aligned diagonal pan reuses the native overlap and exposes two bounded regions',()=>{
+ const view={u:35,v:17,r:1475,b:917};
+ const plan=detailReusePlan(previousDetail,view,1440,900,1,'tactical',294912);
+ assert(plan);
+ assert.equal(plan.dxPixels,35);assert.equal(plan.dyPixels,17);
+ assert.equal(plan.missingPixels,55385);assert.equal(plan.reusedPixels,1240615);
+ assert.deepEqual(plan.regions.map(({destX,destY,width,height})=>({destX,destY,width,height})),[
+  {destX:0,destY:883,width:1440,height:17},
+  {destX:1405,destY:0,width:35,height:883}
+ ]);
+});
+test('Chromium overlap reuse supports reverse diagonal pans',()=>{
+ const plan=detailReusePlan(previousDetail,{u:-35,v:-17,r:1405,b:883},1440,900,1,'tactical',294912);
+ assert(plan);assert.equal(plan.missingPixels,55385);assert.equal(plan.reusedPixels,1240615);
+});
+test('fractional native-pixel shifts fall back instead of resampling old detail',()=>{
+ assert.equal(detailReusePlan(previousDetail,{u:35.25,v:17,r:1475.25,b:917},1440,900,1,'tactical',294912),null);
+});
+test('different axis, density, or backing dimensions do not reuse detail',()=>{
+ const view={u:35,v:17,r:1475,b:917};
+ assert.equal(detailReusePlan(previousDetail,view,1440,900,1,'wide',294912),null);
+ assert.equal(detailReusePlan(previousDetail,view,1440,900,1.01,'tactical',294912),null);
+ assert.equal(detailReusePlan(previousDetail,view,720,900,1,'tactical',294912),null);
+});
+test('non-overlapping views and oversized exposed areas retain full-viewport preparation',()=>{
+ assert.equal(detailReusePlan(previousDetail,{u:1500,v:0,r:2940,b:900},1440,900,1,'tactical',294912),null);
+ assert.equal(detailReusePlan(previousDetail,{u:35,v:17,r:1475,b:917},1440,900,1,'tactical',50000),null);
+});
+test('unchanged viewport has no exposed region and does not manufacture a reuse plan',()=>{
+ assert.equal(detailReusePlan(previousDetail,previousDetail.rect,1440,900,1,'tactical',294912),null);
 });

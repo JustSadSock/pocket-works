@@ -31,7 +31,39 @@ export function detailStripPixelBudget(navigatorLike=globalThis.navigator){
  return blink?294912:98304
 }
 const detailPixelsPerStrip=detailStripPixelBudget();
-const terrainMetrics=()=>({gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null});
+const terrainMetrics=()=>({
+ gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null,
+ detailBudgetPixels:detailPixelsPerStrip,detailWidth:0,detailHeight:0,detailDpr:0,detailPixels:0,detailWorkPixels:0,detailReusedPixels:0,detailRegionCount:0,
+ detailStripCount:0,detailStripIndex:0,detailStripRegionIndex:0,detailStripWidth:0,detailStripRows:0,detailStripPixels:0,
+ detailFencePolls:0,detailFencePollsTotal:0,detailFencePollCpuMs:0,detailFencePollCpuMsTotal:0,detailFenceElapsedMs:0,
+ completedStripIndex:0,completedStripWidth:0,completedStripRows:0,completedStripPixels:0,completedFencePolls:0,completedFenceElapsedMs:0,
+ gpuSubmitCpuMs:0,readPixelsSubmitMs:0,getBufferSubDataMs:0,detailPublishMs:0,detailGpuTimerStatus:'unsupported'
+});
+export function detailReusePlan(previous,view,W,H,ppm,axis,maxPixels=detailPixelsPerStrip){
+ if(!previous?.canvas||!previous?.rect||previous.axis!==axis)return null;
+ if(previous.canvas.width!==W||previous.canvas.height!==H||Math.abs(previous.ppm-ppm)>1e-8)return null;
+ const source=previous.rect;
+ if(Math.abs((source.r-source.u)*ppm-W)>1e-4||Math.abs((source.b-source.v)*ppm-H)>1e-4)return null;
+ const dx=(view.u-source.u)*ppm,dy=(view.v-source.v)*ppm;
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx-Math.round(dx))>1e-4||Math.abs(dy-Math.round(dy))>1e-4)return null;
+ const overlap={u:Math.max(view.u,source.u),v:Math.max(view.v,source.v),r:Math.min(view.r,source.r),b:Math.min(view.b,source.b)};
+ if(overlap.r<=overlap.u||overlap.b<=overlap.v)return null;
+ const regions=[];
+ const add=rect=>{
+  if(rect.r<=rect.u||rect.b<=rect.v)return;
+  const destX=Math.round((rect.u-view.u)*ppm),destY=Math.round((rect.v-view.v)*ppm);
+  const width=Math.round((rect.r-rect.u)*ppm),height=Math.round((rect.b-rect.v)*ppm);
+  if(width>0&&height>0)regions.push({rect,destX,destY,width,height});
+ };
+ if(view.v<source.v)add({u:view.u,v:view.v,r:view.r,b:Math.min(view.b,source.v)});
+ if(view.b>source.b)add({u:view.u,v:Math.max(view.v,source.b),r:view.r,b:view.b});
+ if(view.u<source.u)add({u:view.u,v:overlap.v,r:Math.min(view.r,source.u),b:overlap.b});
+ if(view.r>source.r)add({u:Math.max(view.u,source.r),v:overlap.v,r:view.r,b:overlap.b});
+ const missingPixels=regions.reduce((sum,region)=>sum+region.width*region.height,0);
+ if(!missingPixels||missingPixels>maxPixels)return null;
+ return {dxPixels:Math.round(dx),dyPixels:Math.round(dy),missingPixels,reusedPixels:W*H-missingPixels,regions};
+}
+
 function surface(w,h,alpha=false){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w));canvas.height=Math.max(1,Math.round(h));return {canvas,ctx:canvas.getContext('2d',{alpha})}}
 function drop(o){if(o?.canvas)o.canvas.width=o.canvas.height=1}
 function rectForAxis(F,mesh,axis,pad=0){return axis==='wide'?{u:-pad,v:-pad,r:F.W+pad,b:F.H+pad}:axis==='tall'?{u:-F.H-pad,v:-pad,r:pad,b:F.W+pad}:{u:-F.H-pad,v:-mesh.height[1]/2-pad,r:pad,b:F.W*S-mesh.height[0]/2+pad}}
@@ -72,54 +104,84 @@ export class ReliefTerrainCache{
  prepareDetail(c,w,h,d,key,metrics){
   const gl=this.relief.gl,t=time();
   if(!this.work){
-   const W=Math.round(w*d),H=Math.round(h*d);
-   this.work={rect:bounds(c,W/d,H/d),W,H,row:0,image:surface(W,H)};
+   const W=Math.round(w*d),H=Math.round(h*d),ppm=c.k*d,rect=bounds(c,W/d,H/d);
+   // Chromium reuses the exact native-pixel overlap after integer-aligned pans.
+   // WebKit and unknown engines retain the established bounded full-viewport path.
+   const reuse=detailPixelsPerStrip===294912
+    ?detailReusePlan(this.detail,rect,W,H,ppm,c.axis,detailPixelsPerStrip)
+    :null;
+   const image=surface(W,H);
+   if(reuse)paintRegion(image.ctx,this.detail,rect,ppm);
+   const regions=reuse?reuse.regions:[{rect,destX:0,destY:0,width:W,height:H}];
+   const workPixels=regions.reduce((sum,region)=>sum+region.width*region.height,0);
+   const stripCount=regions.reduce((sum,region)=>sum+Math.ceil(region.height/Math.max(1,Math.floor(detailPixelsPerStrip/region.width))),0);
+   this.work={rect,W,H,d,ppm,row:0,regionIndex:0,regions,image,buffer:null,bufferBytes:0,pixels:null,fence:null,stripIndex:0,stripCount,workPixels,reusedPixels:W*H-workPixels,totalFencePolls:0};
   }
-  const work=this.work,{W,H}=work,stride=W*4;
+  const work=this.work;
+  metrics.detailWidth=work.W;metrics.detailHeight=work.H;metrics.detailDpr=work.d;metrics.detailPixels=work.W*work.H;
+  metrics.detailBudgetPixels=detailPixelsPerStrip;metrics.detailWorkPixels=work.workPixels;metrics.detailReusedPixels=work.reusedPixels;
+  metrics.detailRegionCount=work.regions.length;metrics.detailStripCount=work.stripCount;
+  metrics.detailGpuTimerStatus=this.relief.gpuStatus||'unsupported';
   if(work.fence){
-   const status=gl.clientWaitSync(work.fence,0,0);
-   metrics.detailStage='wait';metrics.detailStepMs=time()-t;
-   if(status===gl.TIMEOUT_EXPIRED)return;
+   const pollStart=time(),status=gl.clientWaitSync(work.fence,0,0),pollMs=time()-pollStart;
+   work.pollsForStrip=(work.pollsForStrip||0)+1;work.totalFencePolls++;
+   work.fencePollCpuMs=(work.fencePollCpuMs||0)+pollMs;
+   metrics.detailStripIndex=work.stripIndex;metrics.detailStripRegionIndex=work.regionIndex+1;
+   metrics.detailStripWidth=work.stripWidth;metrics.detailStripRows=work.stripRows;metrics.detailStripPixels=work.stripPixels;
+   metrics.detailFencePolls=work.pollsForStrip;metrics.detailFencePollsTotal=work.totalFencePolls;
+   metrics.detailFencePollCpuMs=pollMs;metrics.detailFencePollCpuMsTotal=work.fencePollCpuMs;
+   metrics.detailFenceElapsedMs=time()-work.fenceSubmittedAt;
+   if(status===gl.TIMEOUT_EXPIRED){metrics.detailStage='wait';metrics.detailStepMs=time()-t;return}
    if(status===gl.WAIT_FAILED)throw Error('Alder Relief readback fence failed');
+   const completedStripIndex=work.stripIndex,completedPolls=work.pollsForStrip,completedFenceElapsed=time()-work.fenceSubmittedAt;
    gl.deleteSync(work.fence);work.fence=null;
-   const rows=work.rows;
+   const region=work.regions[work.regionIndex],rows=work.stripRows,width=work.stripWidth,stride=width*4,byteLength=rows*stride;
+   const readStart=time();
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
-   try{gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,work.pixels,0,rows*stride)}
+   try{gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,work.pixels,0,byteLength)}
    finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)}
-   // WebGL rows are bottom-up. Publish only when all flipped rows exist.
-   const data=work.image.ctx.createImageData(W,rows);
+   metrics.getBufferSubDataMs=time()-readStart;
+   const publishStart=time(),data=work.image.ctx.createImageData(width,rows);
    for(let y=0;y<rows;y++)data.data.set(work.pixels.subarray(y*stride,(y+1)*stride),(rows-y-1)*stride);
-   work.image.ctx.putImageData(data,0,work.row);
-   work.row+=rows;metrics.detailStage='readback';metrics.transferMs=metrics.detailStepMs=time()-t;
-   if(work.row===H){
+   work.image.ctx.putImageData(data,region.destX,region.destY+work.row);
+   metrics.detailPublishMs=time()-publishStart;
+   metrics.transferMs=metrics.getBufferSubDataMs+metrics.detailPublishMs;
+   metrics.completedStripIndex=completedStripIndex;metrics.completedStripWidth=width;metrics.completedStripRows=rows;metrics.completedStripPixels=width*rows;
+   metrics.completedFencePolls=completedPolls;metrics.completedFenceElapsedMs=completedFenceElapsed;
+   work.row+=rows;
+   if(work.row>=region.height){work.regionIndex++;work.row=0}
+   if(work.regionIndex===work.regions.length){
     drop(this.detail);
-    this.detail={...work.image,rect:work.rect,key,axis:c.axis,ppm:c.k*d,bytes:W*H*4};
-    work.image=null;this.cancelDetail();this.copies++;metrics.transfers++;metrics.detailStage='complete';return
+    this.detail={...work.image,rect:work.rect,key,axis:c.axis,ppm:work.ppm,bytes:work.W*work.H*4};
+    work.image=null;this.cancelDetail();this.copies++;metrics.transfers++;metrics.detailStage='complete';metrics.detailStepMs=time()-t;return
    }
+   metrics.detailStage='readback';metrics.detailStepMs=time()-t;
    if(metrics.detailStepMs>=6)return
   }
-  // Submit another bounded strip as soon as the previous one has been
-  // collected, without extending frames already spent on CPU conversion.
-  const rows=Math.min(Math.max(1,Math.floor(detailPixelsPerStrip/W)),H-work.row);
-  const tile={...c,v:c.v+(work.row+(rows-H)/2)/(c.k*d)},start=time();
-  const changed=this.relief.draw(tile,W/d,rows/d,d,'settled-detail');
-  metrics.glCallMs=time()-start;metrics.gpuSubmitMs=this.relief.frameMs;
-  metrics.glResizeMs=this.relief.resizeMs;metrics.glValidationMs=this.relief.validationMs;
+  const region=work.regions[work.regionIndex],rows=Math.min(Math.max(1,Math.floor(detailPixelsPerStrip/region.width)),region.height-work.row);
+  const stripRect={u:region.rect.u,v:region.rect.v+work.row/work.ppm,r:region.rect.r,b:region.rect.v+(work.row+rows)/work.ppm};
+  const tile={...c,u:(stripRect.u+stripRect.r)/2,v:(stripRect.v+stripRect.b)/2},start=time();
+  const changed=this.relief.draw(tile,region.width/work.d,rows/work.d,work.d,'settled-detail');
+  metrics.glCallMs=time()-start;metrics.gpuSubmitCpuMs=metrics.glCallMs;
+  metrics.gpuSubmitMs=this.relief.frameMs;metrics.glResizeMs=this.relief.resizeMs||0;metrics.glValidationMs=this.relief.validationMs||0;
   metrics.gpuRedrawn=Number(changed);
-  const packStart=time();
-  if(!work.buffer){
-   work.buffer=gl.createBuffer();
-   if(!work.buffer)throw Error('Alder Relief readback buffer unavailable');
-   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
-   gl.bufferData(gl.PIXEL_PACK_BUFFER,rows*stride,gl.STREAM_READ);
-   work.pixels=new Uint8Array(rows*stride)
-  }else gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
-  try{gl.readPixels(0,0,W,rows,gl.RGBA,gl.UNSIGNED_BYTE,0)}
+  const packStart=time(),byteLength=region.width*rows*4;
+  if(!work.buffer){work.buffer=gl.createBuffer();if(!work.buffer)throw Error('Alder Relief readback buffer unavailable');work.bufferBytes=0}
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,work.buffer);
+  if(work.bufferBytes<byteLength){gl.bufferData(gl.PIXEL_PACK_BUFFER,byteLength,gl.STREAM_READ);work.bufferBytes=byteLength}
+  work.pixels=new Uint8Array(byteLength);
+  try{gl.readPixels(0,0,region.width,rows,gl.RGBA,gl.UNSIGNED_BYTE,0)}
   finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)}
-  metrics.transferMs+=time()-packStart;
-  work.rows=rows;work.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  metrics.readPixelsSubmitMs=time()-packStart;
+  work.stripRows=rows;work.stripWidth=region.width;work.stripPixels=rows*region.width;
+  work.stripIndex++;work.pollsForStrip=0;work.fencePollCpuMs=0;
+  work.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
   if(!work.fence)throw Error('Alder Relief readback fence unavailable');
-  gl.flush();metrics.detailStage=work.row?'advance':'draw';metrics.detailStepMs=time()-t
+  gl.flush();work.fenceSubmittedAt=time();
+  metrics.detailStage=work.stripIndex===1?'draw':'advance';
+  metrics.detailStripIndex=work.stripIndex;metrics.detailStripRegionIndex=work.regionIndex+1;
+  metrics.detailStripWidth=region.width;metrics.detailStripRows=rows;metrics.detailStripPixels=work.stripPixels;
+  metrics.detailStepMs=time()-t
  }
  advanceDetail(now,metrics=terrainMetrics()){
   if(!this.pending||now-this.changedAt<detailDelay)return false;
