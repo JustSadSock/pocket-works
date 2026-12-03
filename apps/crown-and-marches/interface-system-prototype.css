@@ -920,3 +920,40 @@
 /* Keep every visible navigation and panel action at the 44px touch minimum. */
 .app-shell.royal-field-atlas #stats button,
 .app-shell.royal-field-atlas #panel .city-tabs button{min-height:44px}
+
+/* Desktop keeps the command ribbon horizontal: AtlasCampaignSurface reserves
+   the dock's bottom edge as a map inset. A vertical dock would consume the map. */
+@media(min-width:651px) and (min-height:501px){
+  .app-shell.royal-field-atlas #dock{
+    top:auto;
+    right:auto;
+    bottom:16px;
+    left:12px;
+    width:min(900px,calc(100vw - 430px));
+    height:68px;
+    flex-direction:row;
+    align-items:stretch;
+    justify-content:space-between;
+    gap:3px;
+    padding:6px 7px;
+    overflow:hidden;
+    border:1px solid #a48e64;
+    border-radius:0;
+    transform:none;
+  }
+  .app-shell.royal-field-atlas #dock button{
+    width:auto;
+    min-width:0;
+    min-height:54px;
+    height:54px;
+    flex:1 1 0;
+    flex-direction:column;
+    gap:4px;
+    padding:4px 2px;
+    border:0;
+    font-size:11px;
+  }
+  .app-shell.royal-field-atlas #zoom{bottom:100px}
+  .app-shell.royal-field-atlas #notice{bottom:96px}
+}
+.app-shell.royal-field-atlas #panel .entry button{min-width:44px}

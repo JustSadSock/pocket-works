@@ -35,7 +35,8 @@ async function audit(mode,state,viewport){
   const overlap=(a,b)=>!!a&&!!b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
   const targets=[...document.querySelectorAll('#hud button,#dock button,#layers button,#zoom button,#panel button,#panel summary')].filter(visible).map(e=>({label:e.getAttribute('aria-label')||e.textContent.trim(),...r(e)}));
   const badTargets=targets.filter(q=>q.width<44||q.height<44);
-  const mapLeft=viewport.name==='desktop'?r(dock).right:0;
+  const layers=$('#layers');
+  const mapLeft=viewport.name==='desktop'?r(layers).right:0;
   const mapRight=viewport.name==='portrait'?innerWidth:r(panel).left;
   const mapTop=r(hud).bottom;
   const mapBottom=viewport.name==='desktop'?innerHeight:viewport.name==='portrait'?r(panel).top:r(dock).top;
@@ -62,8 +63,8 @@ async function audit(mode,state,viewport){
    commandCount:panel.querySelectorAll('.actions button').length,
    visibleCommands:[...panel.querySelectorAll('.actions button')].filter(visible).length
   }:null;
-  const panelRect=r(panel),hudRect=r(hud),dockRect=r(dock);
-  return {mode,state,viewport:{width:innerWidth,height:innerHeight},panel:panelRect,hud:hudRect,dock:dockRect,overlapPanelDock:overlap(panelRect,dockRect),mapFraction,documentOverflow:document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight,badTargets,targets:targets.length,marketFields,armyFields};
+  const panelRect=r(panel),hudRect=r(hud),dockRect=r(dock),layersRect=r(layers),atlasRect=r($('#atlas'));
+  return {mode,state,viewport:{width:innerWidth,height:innerHeight},panel:panelRect,hud:hudRect,dock:dockRect,layers:layersRect,atlas:atlasRect,overlapPanelDock:overlap(panelRect,dockRect),mapFraction,documentOverflow:document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight,badTargets,targets:targets.length,marketFields,armyFields};
  },{mode,state,viewport});
  if(mode==='royal-field-atlas'){
   assert.ok(result.panel&&result.panel.width>200&&result.panel.height>180,'Context panel is not usefully visible: '+JSON.stringify(result.panel));
