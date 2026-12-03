@@ -74,6 +74,7 @@ async function audit(mode,state,viewport){
    assert.ok(result.marketFields,'Settlement market panel missing');
    for(const key of ['heading','shortage','supplier','cargo','materials','construction'])assert.ok(result.marketFields[key],key+' is clipped or hidden: '+JSON.stringify(result.marketFields));
    assert.ok(result.marketFields.sourceText&&result.marketFields.sourceText!=='Поставщик не найден','No actual supplier is represented');
+   assert.ok(result.marketFields.shortageText.includes('Дефицит'),'A real construction-material deficit must be visible');
    assert.equal(result.marketFields.materialCount,3,'All three construction material balances must be present');
    assert.ok(result.marketFields.fieldsInsideScroll,'Market information extends outside its scrollport');
   }else{
@@ -109,6 +110,7 @@ try{
  const army=await page.evaluate(()=>window.__crownInterfaceReview.selectArmy());
  report.armyFixture=army;
  report.marketAdvance=await page.evaluate(()=>window.__crownInterfaceReview.advanceMarket(48));
+ report.shortageFixture=await page.evaluate(()=>window.__crownInterfaceReview.prepareShortageSettlement());
  const viewports=[
   {name:'portrait',width:390,height:844,touch:true},
   {name:'landscape',width:844,height:390,touch:true},

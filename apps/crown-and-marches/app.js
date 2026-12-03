@@ -464,6 +464,28 @@ if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(lo
    const market=marketModel(chosen.city);
    return {id:chosen.city.id,name:chosen.city.name,page,source:market.source?.name??null,shortage:market.rows.reduce((n,r)=>n+r.short,0),cargo:market.incoming.length,materials:market.rows.map(r=>({name:LABELS[r.k],stock:r.stock,need:r.n,short:r.short}))};
   },
+  prepareShortageSettlement(){
+   if(!grandActive()||state.mapVersion!==3)throw Error('Genesis Grand Campaign required');
+   let city=null,attempts=0;
+   for(let i=0;i<N&&!city;i++){
+    if(!state.map.land[i]||!charted(state,player(),i)||state.occ[i]>=0||(state.owner[i]>=0&&state.owner[i]!==player()))continue;
+    if(state.cities.some(c=>dist(c.i,i)<7))continue;
+    const near=state.cities.filter(c=>c.f===player()&&c.occupation<0).sort((a,b)=>dist(a.i,i)-dist(b.i,i))[0];
+    if(!near||dist(near.i,i)<7||dist(near.i,i)>29||near.pop<450||near.stock[9]<35||near.stock[10]<15||state.states[player()].gold<85)continue;
+    attempts++;
+    const result=settle(state,player(),i);
+    if(result.startsWith('Основано'))city=state.cities[state.cities.length-1];
+   }
+   let built=0;
+   if(!city){
+    city=state.cities.filter(c=>c.f===player()&&!c.capital&&c.occupation<0).sort((a,b)=>a.stock[2]-b.stock[2])[0];
+    if(!city)throw Error('No settlement can demonstrate a material shortage');
+    while(built<8&&constructionReadiness(state,city,1).ok){const result=build(state,city,1);if(result!=='Построено')break;built++;}
+   }
+   renderUI();dirty=true;
+   const market=marketModel(city);
+   return {id:city.id,name:city.name,source:market.source?.name??null,shortage:market.rows.reduce((n,r)=>n+r.short,0),materials:market.rows.map(r=>({name:LABELS[r.k],stock:r.stock,need:r.n,short:r.short})),founded:!!city&&!built,buildingsAdded:built,settlementAttempts:attempts};
+  },
   advanceMarket(days=48){if(!grandActive()||state.mapVersion!==3)throw Error('Genesis Grand Campaign required');const count=clamp(Math.floor(days),1,60);for(let i=0;i<count;i++)step(state);speed=0;renderUI();dirty=true;return {days:count,day:state.day,shipments:state.shipments.length,events:marketEvents.length};},
   selectArmy(){
    if(!grandActive()||state.mapVersion!==3||battle)throw Error('Genesis Grand Campaign required');
