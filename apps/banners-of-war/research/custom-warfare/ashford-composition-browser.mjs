@@ -294,6 +294,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    await p.evaluate(()=>{const map=document.getElementById('map');map.addEventListener('pointerdown',e=>{window.__bowMotionPointer={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY,trusted:e.isTrusted}},{once:true,capture:true})});
    await p.mouse.move(anchor.x,anchor.y);await p.mouse.down();
    const down=await p.evaluate(()=>window.__bowMotionPointer);assert(down?.trusted,'Missing trusted native pointerdown');
+   await p.mouse.move(down.x+22,down.y);
    await p.evaluate(async({down})=>{
     const map=document.getElementById('map'),move=(x,y)=>map.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,cancelable:true,pointerId:down.id,pointerType:down.type,buttons:1,clientX:x,clientY:y}));
     await new Promise(resolve=>{const start=performance.now();let i=0;function frame(now){if(now-start>=4000&&i%2===0){resolve(i);return}move(down.x+(i%2?22:-22),down.y+(i%2?12:-12));i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
@@ -323,7 +324,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const trusted=kind==='pan'
    ?!!pointerDown?.trusted&&!!pointerUp?.trusted&&nativeMoves.length>=2&&syntheticMoves.length>=200&&syntheticMoves.every(x=>x.pointerId===pointerDown.pointerId)
    :wheels.length>=200&&wheels.every(x=>!x.trusted);
-  assert(trusted,'Motion diagnostic diverged from the existing sustainedMotion input path');
+  assert(trusted,'Motion diagnostic diverged from the existing sustainedMotion input path: '+JSON.stringify({kind,pointerDown,pointerUp,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticPointerIds:[...new Set(syntheticMoves.map(x=>x.pointerId))],wheels:wheels.length}));
   assert(stopped.input.length>=200,'Insufficient sustained motion input events');
   assert(active.length>=20&&uniqueVideo.length>=20,'Insufficient actual painted/captured frame evidence');
   assert(cameraDeltaPx<.1&&scaleDelta<1e-7,'Camera did not return to its exact initial state');
