@@ -251,12 +251,16 @@ def main(archives, raw, destination):
     receipt = load(music / "mix-receipt.json")
 
     require(actual_plan == planned, "Global score/pedal plan differs from direct score_plan result")
+    require(actual_plan["pedalFrames"] == planned["pedalFrames"], "Piano global pedal intervals differ from score_plan")
     require(set(receipt["stems"]) == {"piano", "guitar"}, "Expected exactly two independent stems")
     require(len(realized) == len(score["notes"]), "Rendered note inventory mismatch")
     require(len(actual_plan["pedalFrames"]) == 6, "Expected six harmonic pedal intervals")
 
     piano_notes = [n for n in actual_plan["notes"] if n["voice"] == "piano"]
     guitar_notes = [n for n in actual_plan["notes"] if n["voice"] == "guitar"]
+    expected_piano_notes = [n for n in planned["notes"] if n["voice"] == "piano"]
+    require(piano_notes == expected_piano_notes, "Piano notes or pedal-up extensions differ from the full global plan")
+    require(all(n["pedalOffFrame"] == n["keyOffFrame"] for n in guitar_notes), "Guitar received piano pedal")
     extended = [n for n in piano_notes if n["pedalOffFrame"] > n["keyOffFrame"]]
     require(len(extended) >= 10, "Piano notes were not materially extended to pedal-up")
     require(all(n["pedalOffFrame"] == n["keyOffFrame"] for n in guitar_notes), "Piano pedal leaked into guitar")
@@ -271,18 +275,33 @@ def main(archives, raw, destination):
     same_string_conflicts = []
     cross_string_overlaps = []
     used_guitar = {}
+    audit_by_id = {entry["id"]: entry for entry in guitar.audit}
+    require(len(audit_by_id) == len(guitar.audit), "Duplicate guitar audit source IDs")
     for note in guitar_notes:
         a = actual_assignment[note["id"]]
         require((note["midi"], a["string"], a["layer"]) in guitar.zones, "Unadmitted exact guitar zone: " + note["id"])
         zone = guitar.zones[(note["midi"], a["string"], a["layer"])]
         require(zone["license"] == "CC0-1.0" and zone["sha256"], "Guitar source provenance missing")
+        audit = audit_by_id.get(zone["id"])
+        require(audit is not None, "Missing GuitarBank audit receipt: " + zone["id"])
+        require(
+            audit["provenancePassed"] and audit["decodePassed"] and audit["pitchPassed"]
+            and audit["decayMeasured"] and audit["performerEligible"],
+            "Guitar source did not pass original recording admission: " + zone["id"],
+        )
+        available_seconds = float(audit["availableSeconds"])
+        required_seconds = (note["endFrame"] - note["atFrame"]) / SR
+        require(
+            available_seconds >= required_seconds,
+            "Original guitar recording is shorter than the scheduled note and release: " + zone["id"],
+        )
         used_guitar[zone["id"]] = {
             "id": zone["id"], "midi": note["midi"], "string": a["string"],
             "techniqueLayer": a["layer"], "sha256": zone["sha256"],
             "gitBlob": zone["gitBlob"], "size": zone["size"],
             "license": zone["license"], "sourceUrl": zone["sourceUrl"],
             "measuredMidi": zone["measuredMidi"], "decayDb": zone["decayDb"],
-            "availableSeconds": zone["availableSeconds"],
+            "availableSeconds": available_seconds,
         }
     for i, left in enumerate(guitar_notes):
         la = actual_assignment[left["id"]]

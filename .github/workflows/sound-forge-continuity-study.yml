@@ -56,25 +56,33 @@ jobs:
             tools/sound-forge-transfer/source-lock.json \
             "$RUNNER_TEMP/continuity/raw"
       - name: Offline single-prototype render and qualification
+        id: qualify
         run: |
           set -euo pipefail
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
             env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 \
             "$(command -v python)" tools/sound-forge-continuity-study/qualify.py \
             "$RUNNER_TEMP/continuity/archives" "$RUNNER_TEMP/continuity/raw" .continuity-study
-      - name: Verify review package contains only the original master and two stems
+      - name: Assemble exact owner review payload
+        id: package_review
+        if: always()
+        env:
+          QUALIFICATION_OUTCOME: ${{ steps.qualify.outcome }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          test "$(find .continuity-study/review -maxdepth 1 -name '*.wav' | wc -l)" -eq 3
-          test -s .continuity-study/review/master.wav
-          test -s .continuity-study/review/stem-piano.wav
-          test -s .continuity-study/review/stem-guitar.wav
-          test -s .continuity-study/review/score.musicxml
-          test -s .continuity-study/review/qualification.json
-      - uses: actions/upload-artifact@v4
+          python tools/sound-forge-continuity-study/package_review.py .continuity-study
+      - name: Upload owner review artifact
+        if: always() && steps.package_review.outcome == 'success'
+        uses: actions/upload-artifact@v4
         with:
-          name: sound-forge-continuity-study-${{ github.run_id }}
-          path: .continuity-study/review/
-          include-hidden-files: true
+          name: between-two-voices-review-${{ github.run_id }}
+          path: |
+            .continuity-study/review/master.wav
+            .continuity-study/review/stem-piano.wav
+            .continuity-study/review/stem-guitar.wav
+            .continuity-study/review/score.json
+            .continuity-study/review/qualification-report.json
+            .continuity-study/review/sha256-manifest.json
           if-no-files-found: error
           retention-days: 30
