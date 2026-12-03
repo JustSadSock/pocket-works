@@ -3,7 +3,7 @@ name: Banners of War Focused Chromium Relief Restoration
 on:
   push:
     branches:
-      - research/alder-vegetation-motion-overlap-20261203
+      - research/alder-relief-browser-strip-budget-20261203
     paths:
       - .github/workflows/banners-relief-chromium-focused.yml
       - apps/banners-of-war/research/battlefield-identity/relief-cache.js
@@ -34,13 +34,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e70f4457d9ecceffa8078a464489d89aae0643ff
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Verify exact pushed commit
         env:
-          EXPECTED_SHA: e70f4457d9ecceffa8078a464489d89aae0643ff
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           actual="$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)"
@@ -110,17 +110,16 @@ jobs:
       - name: Run focused native-detail Chromium verification
         run: node apps/banners-of-war/research/custom-warfare/relief-restoration-chromium.mjs
 
-      - name: Run matched strategic vegetation baseline and candidate
+      - name: Run matched strategic motion A/B/C diagnosis
         env:
           BOW_MOTION_DIAGNOSTIC: '1'
-          BOW_VEGETATION_OVERLAP_PAIR: '1'
         run: node apps/banners-of-war/research/custom-warfare/ashford-composition-browser.mjs
 
       - name: Preserve original focused Chromium evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: banners-relief-vegetation-overlap-e70f4457d9ecceffa8078a464489d89aae0643ff
+          name: banners-relief-chromium-restoration-${{ github.sha }}
           path: ${{ env.BOW_INTEGRATED_OUTPUT }}
           if-no-files-found: error
           retention-days: 14

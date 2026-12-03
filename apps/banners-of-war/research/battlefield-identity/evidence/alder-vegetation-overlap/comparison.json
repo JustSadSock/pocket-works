@@ -1,0 +1,1334 @@
+{
+  "candidateSha": "e70f4457d9ecceffa8078a464489d89aae0643ff",
+  "workflowSha": "1fecd1986768d1a062f1fb223257363d755962ef",
+  "run": 47086482452,
+  "artifact": 15709875428,
+  "archiveSHA256": "5ac4f1e0df05a603ad498100ae93fa7942ee757a0a575307ffc789fc98139669",
+  "motionPanFPSRequired": 30,
+  "motionPanGatePassed": false,
+  "errors": [],
+  "motionDiagnostic": {
+    "baselineState": {
+      "authoritySHA256": "c1556823a5d565d1e7ea2af4e54318afefdd9c58e5417fc17e695303d5fa3f8b",
+      "saveSHA256": "b4ae963ab5fe0db7b692c1835d94cc5a102309ba00dd680cab382e3ceeb8601e",
+      "armyCount": 10,
+      "represented": 816,
+      "trees": 3198,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "backing": {
+        "width": 1440,
+        "height": 900
+      },
+      "camera": {
+        "k": 1,
+        "o": {
+          "x": 120,
+          "y": 0
+        },
+        "dpr": 1,
+        "portrait": false,
+        "tactical": false
+      }
+    },
+    "layout": {
+      "target": {
+        "id": "",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "clientHeight": 0,
+        "scrollHeight": 0,
+        "scrollTop": 0,
+        "clientWidth": 0,
+        "scrollWidth": 0,
+        "display": "flex",
+        "flex": "0 0 auto",
+        "overflowX": "visible",
+        "overflowY": "visible",
+        "minHeight": "44px",
+        "centerHit": false,
+        "hit": "map"
+      },
+      "desk": {
+        "id": "desk",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "clientHeight": 900,
+        "scrollHeight": 900,
+        "scrollTop": 0,
+        "clientWidth": 1440,
+        "scrollWidth": 1440,
+        "display": "block",
+        "flex": "0 1 auto",
+        "overflowX": "visible",
+        "overflowY": "visible",
+        "minHeight": "0px",
+        "centerHit": false,
+        "hit": "map"
+      },
+      "planning": {
+        "id": "planning",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "clientHeight": 0,
+        "scrollHeight": 0,
+        "scrollTop": 0,
+        "clientWidth": 0,
+        "scrollWidth": 0,
+        "display": "none",
+        "flex": "0 1 auto",
+        "overflowX": "auto",
+        "overflowY": "auto",
+        "minHeight": "0px",
+        "centerHit": false,
+        "hit": "map"
+      },
+      "unitline": {
+        "id": "",
+        "rect": {
+          "x": 12,
+          "y": 74,
+          "width": 194,
+          "height": 133.078125,
+          "top": 74,
+          "right": 206,
+          "bottom": 207.078125,
+          "left": 12
+        },
+        "clientHeight": 131,
+        "scrollHeight": 131,
+        "scrollTop": 0,
+        "clientWidth": 194,
+        "scrollWidth": 194,
+        "display": "grid",
+        "flex": "0 1 auto",
+        "overflowX": "auto",
+        "overflowY": "auto",
+        "minHeight": "0px",
+        "centerHit": true,
+        "hit": "unitstats"
+      },
+      "actionline": {
+        "id": "",
+        "rect": {
+          "x": 1192,
+          "y": 692.125,
+          "width": 236,
+          "height": 197.875,
+          "top": 692.125,
+          "right": 1428,
+          "bottom": 890,
+          "left": 1192
+        },
+        "clientHeight": 196,
+        "scrollHeight": 196,
+        "scrollTop": 0,
+        "clientWidth": 236,
+        "scrollWidth": 236,
+        "display": "flex",
+        "flex": "0 1 auto",
+        "overflowX": "visible",
+        "overflowY": "visible",
+        "minHeight": "0px",
+        "centerHit": true,
+        "hit": "actionline"
+      },
+      "orders": {
+        "id": "orders",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "clientHeight": 0,
+        "scrollHeight": 0,
+        "scrollTop": 0,
+        "clientWidth": 0,
+        "scrollWidth": 0,
+        "display": "grid",
+        "flex": "0 1 auto",
+        "overflowX": "visible",
+        "overflowY": "visible",
+        "minHeight": "0px",
+        "centerHit": false,
+        "hit": "map"
+      },
+      "sheet": {
+        "id": "sheet",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "clientHeight": 0,
+        "scrollHeight": 0,
+        "scrollTop": 0,
+        "clientWidth": 0,
+        "scrollWidth": 0,
+        "display": "none",
+        "flex": "0 1 auto",
+        "overflowX": "visible",
+        "overflowY": "visible",
+        "minHeight": "44px",
+        "centerHit": false,
+        "hit": "map"
+      },
+      "summary": {
+        "id": "plan-summary",
+        "rect": {
+          "x": 1200,
+          "y": 702.125,
+          "width": 220,
+          "height": 35.875,
+          "top": 702.125,
+          "right": 1420,
+          "bottom": 738,
+          "left": 1200
+        },
+        "clientHeight": 36,
+        "scrollHeight": 36,
+        "scrollTop": 0,
+        "clientWidth": 220,
+        "scrollWidth": 220,
+        "display": "block",
+        "flex": "1 1 100%",
+        "overflowX": "visible",
+        "overflowY": "visible",
+        "minHeight": "auto",
+        "centerHit": true,
+        "hit": "plan-summary"
+      },
+      "map": {
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "backing": {
+          "width": 1440,
+          "height": 900
+        },
+        "deviceDpr": 1,
+        "effectiveDpr": 1,
+        "hitPixels": 1125440,
+        "hitFraction": 0.8722718253968254,
+        "area": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 900
+        }
+      },
+      "horizontalOverflow": false
+    },
+    "results": [
+      {
+        "variant": "baseline",
+        "kind": "pan",
+        "mask": {
+          "vegetation": true,
+          "miniatures": true
+        },
+        "elapsedMs": 4111,
+        "input": {
+          "events": 205,
+          "valid": true,
+          "matchesBaselineEventPath": true,
+          "kind": "RAF-synchronized synthetic pointermove",
+          "nativePointerDown": true,
+          "nativePointerUp": true,
+          "nativeMoves": 2,
+          "syntheticMoves": 200,
+          "syntheticWheels": 0
+        },
+        "painted": {
+          "fps": 49.42825525636299,
+          "frames": 202,
+          "intervalsMs": {
+            "mean": 20.23134328358208,
+            "p50": 16.700000000000728,
+            "p95": 33.399999999999636,
+            "max": 50
+          }
+        },
+        "browserPresented": {
+          "fps": 27.29122215054829,
+          "frames": 111,
+          "captureCallbacks": 111,
+          "intervalsMs": {
+            "mean": 36.6418181818182,
+            "p50": 33.30000000000109,
+            "p95": 50.100000000000364,
+            "max": 80.80000000000109
+          },
+          "presentedFrames": 114
+        },
+        "raf": {
+          "callbacks": 206,
+          "intervalsMs": {
+            "mean": 19.9180487804878,
+            "p50": 16.700000000000728,
+            "p95": 33.39999999999782,
+            "max": 33.400000000001455
+          }
+        },
+        "cpu": {
+          "fullFrameMs": {
+            "mean": 2.2811881188138408,
+            "p50": 2.099999999976717,
+            "p95": 2.900000000023283,
+            "max": 6
+          },
+          "drawMs": {
+            "mean": 1.8920792079205615,
+            "p50": 1.7000000000698492,
+            "p95": 2.5,
+            "max": 5.199999999953434
+          },
+          "groundMs": {
+            "mean": 0.2841584158411231,
+            "p50": 0.2999999999301508,
+            "p95": 0.5,
+            "max": 0.6999999999534339
+          },
+          "terrainComposeMs": {
+            "mean": 0.043564356432416206,
+            "p50": 0,
+            "p95": 0.10000000009313226,
+            "max": 0.2000000000698492
+          },
+          "vegetationDrawMs": {
+            "mean": 0.18217821782835214,
+            "p50": 0.19999999995343387,
+            "p95": 0.40000000002328306,
+            "max": 0.5999999999767169
+          },
+          "vegetationBuildMs": {
+            "mean": 0.001980198019917243,
+            "p50": 0,
+            "p95": 0,
+            "max": 0.10000000009313226
+          }
+        },
+        "drawImage": {
+          "total": {
+            "mean": 836.4108910891089,
+            "p50": 836,
+            "p95": 837,
+            "max": 837
+          },
+          "miniatures": {
+            "mean": 816,
+            "p50": 816,
+            "p95": 816,
+            "max": 816
+          },
+          "vegetation": {
+            "mean": 18.415841584158414,
+            "p50": 18,
+            "p95": 19,
+            "max": 19
+          },
+          "terrain": {
+            "mean": 1.995049504950495,
+            "p50": 2,
+            "p95": 2,
+            "max": 2
+          }
+        },
+        "surfaces": {
+          "vegetation": {
+            "count": 20,
+            "bytes": 12661384,
+            "pixels": 3165346,
+            "maxWidth": 1806,
+            "maxHeight": 900,
+            "sourceBlitPixels": {
+              "mean": 1842999.3366336634,
+              "p50": 1826708,
+              "p95": 1864506,
+              "max": 1868466
+            },
+            "destinationBlitPixels": {
+              "mean": 822675.1727172727,
+              "p50": 828669.3333333335,
+              "p95": 828669.3333333335,
+              "max": 1296000
+            },
+            "visibleTrees": 3198
+          },
+          "miniatures": {
+            "count": 816,
+            "surfaceCount": 9,
+            "bytes": 28573696,
+            "maxWidth": 1024,
+            "maxHeight": 1024,
+            "sourcePixels": {
+              "mean": 2299389,
+              "p50": 2299389,
+              "p95": 2299389,
+              "max": 2299389
+            },
+            "destinationPixels": {
+              "mean": 2181.912283555892,
+              "p50": 2181.912283555888,
+              "p95": 2181.912283555888,
+              "max": 2181.912283555888
+            }
+          },
+          "terrain": {
+            "count": 2,
+            "bytes": 15055776,
+            "pixels": 3763944,
+            "maxWidth": 1812,
+            "maxHeight": 1362,
+            "sourceBlitPixels": {
+              "mean": 3672011.881188119,
+              "p50": 3683640,
+              "p95": 3683640,
+              "max": 3722400
+            },
+            "destinationBlitPixels": {
+              "mean": 2331700,
+              "p50": 2336720,
+              "p95": 2336720,
+              "max": 2363400
+            }
+          }
+        },
+        "vegetationMotion": {
+          "reuseFrames": 0,
+          "bytes": {
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "reusedPixels": null,
+          "redrawnPixels": null
+        },
+        "camera": {
+          "before": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "after": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "deltaPx": 0,
+          "scaleDelta": 0
+        },
+        "sampleCount": 202
+      },
+      {
+        "variant": "baseline",
+        "kind": "zoom",
+        "mask": {
+          "vegetation": true,
+          "miniatures": true
+        },
+        "elapsedMs": 4045.4000000000233,
+        "input": {
+          "events": 241,
+          "valid": true,
+          "matchesBaselineEventPath": true,
+          "kind": "RAF-synchronized synthetic wheel",
+          "nativePointerDown": false,
+          "nativePointerUp": false,
+          "nativeMoves": 0,
+          "syntheticMoves": 0,
+          "syntheticWheels": 240
+        },
+        "painted": {
+          "fps": 60.00200843542879,
+          "frames": 240,
+          "intervalsMs": {
+            "mean": 16.66610878661088,
+            "p50": 16.700000000000728,
+            "p95": 16.799999999999272,
+            "max": 16.80000000000291
+          }
+        },
+        "browserPresented": {
+          "fps": 29.52630641179018,
+          "frames": 117,
+          "captureCallbacks": 117,
+          "intervalsMs": {
+            "mean": 33.86810344827584,
+            "p50": 33.29999999999927,
+            "p95": 66.70000000000073,
+            "max": 66.70000000000073
+          },
+          "presentedFrames": 119
+        },
+        "raf": {
+          "callbacks": 242,
+          "intervalsMs": {
+            "mean": 16.666390041493784,
+            "p50": 16.700000000000728,
+            "p95": 16.799999999999272,
+            "max": 16.80000000000291
+          }
+        },
+        "cpu": {
+          "fullFrameMs": {
+            "mean": 2.0841666666674428,
+            "p50": 2,
+            "p95": 2.599999999976717,
+            "max": 3.5
+          },
+          "drawMs": {
+            "mean": 1.7333333333299379,
+            "p50": 1.599999999976717,
+            "p95": 2.199999999953434,
+            "max": 2.700000000069849
+          },
+          "groundMs": {
+            "mean": 0.21124999999883584,
+            "p50": 0.19999999995343387,
+            "p95": 0.5999999999767169,
+            "max": 0.7000000000698492
+          },
+          "terrainComposeMs": {
+            "mean": 0.0387499999992239,
+            "p50": 0,
+            "p95": 0.10000000009313226,
+            "max": 0.2000000000698492
+          },
+          "vegetationDrawMs": {
+            "mean": 0.11958333333604969,
+            "p50": 0.09999999997671694,
+            "p95": 0.40000000002328306,
+            "max": 0.6000000000931323
+          },
+          "vegetationBuildMs": {
+            "mean": 0.0012500000001940256,
+            "p50": 0,
+            "p95": 0,
+            "max": 0.10000000009313226
+          }
+        },
+        "drawImage": {
+          "total": {
+            "mean": 827.5,
+            "p50": 818,
+            "p95": 837,
+            "max": 837
+          },
+          "miniatures": {
+            "mean": 816,
+            "p50": 816,
+            "p95": 816,
+            "max": 816
+          },
+          "vegetation": {
+            "mean": 10,
+            "p50": 1,
+            "p95": 19,
+            "max": 19
+          },
+          "terrain": {
+            "mean": 1.5,
+            "p50": 1,
+            "p95": 2,
+            "max": 2
+          }
+        },
+        "surfaces": {
+          "vegetation": {
+            "count": 20,
+            "bytes": 12661384,
+            "pixels": 3165346,
+            "maxWidth": 1806,
+            "maxHeight": 900,
+            "sourceBlitPixels": {
+              "mean": 1582673,
+              "p50": 1296000,
+              "p95": 1869346,
+              "max": 1869346
+            },
+            "destinationBlitPixels": {
+              "mean": 1031471.9665894381,
+              "p50": 766943.9331788766,
+              "p95": 1296000,
+              "max": 1296000
+            },
+            "visibleTrees": 3198
+          },
+          "miniatures": {
+            "count": 816,
+            "surfaceCount": 9,
+            "bytes": 28573696,
+            "maxWidth": 1024,
+            "maxHeight": 1024,
+            "sourcePixels": {
+              "mean": 2299389,
+              "p50": 2299389,
+              "p95": 2299389,
+              "max": 2299389
+            },
+            "destinationPixels": {
+              "mean": 2098.035589444059,
+              "p50": 2014.1588953322268,
+              "p95": 2181.912283555888,
+              "max": 2181.912283555888
+            }
+          },
+          "terrain": {
+            "count": 2,
+            "bytes": 15055776,
+            "pixels": 3763944,
+            "maxWidth": 1812,
+            "maxHeight": 1362,
+            "sourceBlitPixels": {
+              "mean": 2529972,
+              "p50": 1296000,
+              "p95": 3763944,
+              "max": 3763944
+            },
+            "destinationBlitPixels": {
+              "mean": 1752445.9365400607,
+              "p50": 1296000,
+              "p95": 2208891.8730801106,
+              "max": 2208891.8730801106
+            }
+          }
+        },
+        "vegetationMotion": {
+          "reuseFrames": 0,
+          "bytes": {
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "reusedPixels": null,
+          "redrawnPixels": null
+        },
+        "camera": {
+          "before": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "after": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "deltaPx": 0,
+          "scaleDelta": 0
+        },
+        "sampleCount": 240
+      },
+      {
+        "variant": "candidate",
+        "kind": "pan",
+        "mask": {
+          "vegetation": true,
+          "miniatures": true,
+          "vegetationMotion": true
+        },
+        "elapsedMs": 4127,
+        "input": {
+          "events": 217,
+          "valid": true,
+          "matchesBaselineEventPath": true,
+          "kind": "RAF-synchronized synthetic pointermove",
+          "nativePointerDown": true,
+          "nativePointerUp": true,
+          "nativeMoves": 2,
+          "syntheticMoves": 212,
+          "syntheticWheels": 0
+        },
+        "painted": {
+          "fps": 52.16624623447868,
+          "frames": 214,
+          "intervalsMs": {
+            "mean": 19.169483568075126,
+            "p50": 16.700000000000728,
+            "p95": 33.39999999999782,
+            "max": 49.900000000001455
+          }
+        },
+        "browserPresented": {
+          "fps": 28.663207314059797,
+          "frames": 117,
+          "captureCallbacks": 117,
+          "intervalsMs": {
+            "mean": 34.88793103448276,
+            "p50": 33.30000000000291,
+            "p95": 50.099999999998545,
+            "max": 80.5
+          },
+          "presentedFrames": 120
+        },
+        "raf": {
+          "callbacks": 218,
+          "intervalsMs": {
+            "mean": 18.893548387096782,
+            "p50": 16.700000000000728,
+            "p95": 33.39999999999782,
+            "max": 33.400000000001455
+          }
+        },
+        "cpu": {
+          "fullFrameMs": {
+            "mean": 6.012149532714523,
+            "p50": 5.800000000046566,
+            "p95": 7.100000000093132,
+            "max": 12.399999999906868
+          },
+          "drawMs": {
+            "mean": 5.602803738317757,
+            "p50": 5.5,
+            "p95": 6.699999999953434,
+            "max": 11.900000000023283
+          },
+          "groundMs": {
+            "mean": 4.080841121499352,
+            "p50": 4.099999999976717,
+            "p95": 5,
+            "max": 10.199999999953434
+          },
+          "terrainComposeMs": {
+            "mean": 0.03411214953455987,
+            "p50": 0,
+            "p95": 0.10000000009313226,
+            "max": 0.19999999995343387
+          },
+          "vegetationDrawMs": {
+            "mean": 3.9714953271078084,
+            "p50": 3.900000000023283,
+            "p95": 4.900000000023283,
+            "max": 10
+          },
+          "vegetationBuildMs": {
+            "mean": 0.03925233644925093,
+            "p50": 0,
+            "p95": 0.10000000009313226,
+            "max": 2.099999999976717
+          }
+        },
+        "drawImage": {
+          "total": {
+            "mean": 819.0794392523364,
+            "p50": 819,
+            "p95": 819,
+            "max": 837
+          },
+          "miniatures": {
+            "mean": 816,
+            "p50": 816,
+            "p95": 816,
+            "max": 816
+          },
+          "vegetation": {
+            "mean": 1.0841121495327102,
+            "p50": 1,
+            "p95": 1,
+            "max": 19
+          },
+          "terrain": {
+            "mean": 1.9953271028037383,
+            "p50": 2,
+            "p95": 2,
+            "max": 2
+          }
+        },
+        "surfaces": {
+          "vegetation": {
+            "count": 20,
+            "bytes": 12661384,
+            "pixels": 3165346,
+            "maxWidth": 1806,
+            "maxHeight": 900,
+            "sourceBlitPixels": {
+              "mean": 1298675.074766355,
+              "p50": 1296000,
+              "p95": 1296000,
+              "max": 1868466
+            },
+            "destinationBlitPixels": {
+              "mean": 1293824.4361370718,
+              "p50": 1296000,
+              "p95": 1296000,
+              "max": 1296000
+            },
+            "visibleTrees": 3198
+          },
+          "miniatures": {
+            "count": 816,
+            "surfaceCount": 9,
+            "bytes": 28573696,
+            "maxWidth": 1024,
+            "maxHeight": 1024,
+            "sourcePixels": {
+              "mean": 2299389,
+              "p50": 2299389,
+              "p95": 2299389,
+              "max": 2299389
+            },
+            "destinationPixels": {
+              "mean": 2181.9122835558924,
+              "p50": 2181.912283555888,
+              "p95": 2181.912283555888,
+              "max": 2181.912283555888
+            }
+          },
+          "terrain": {
+            "count": 2,
+            "bytes": 15055776,
+            "pixels": 3763944,
+            "maxWidth": 1812,
+            "maxHeight": 1362,
+            "sourceBlitPixels": {
+              "mean": 3672663.925233645,
+              "p50": 3683640,
+              "p95": 3683640,
+              "max": 3722400
+            },
+            "destinationBlitPixels": {
+              "mean": 2331981.495327103,
+              "p50": 2336720,
+              "p95": 2336720,
+              "max": 2363400
+            }
+          }
+        },
+        "vegetationMotion": {
+          "reuseFrames": 211,
+          "bytes": {
+            "mean": 5135551.401869159,
+            "p50": 5184000,
+            "p95": 5184000,
+            "max": 5184000
+          },
+          "reusedPixels": {
+            "mean": 1222896,
+            "p50": 1222896,
+            "p95": 1222896,
+            "max": 1222896
+          },
+          "redrawnPixels": {
+            "mean": 73104,
+            "p50": 73104,
+            "p95": 73104,
+            "max": 73104
+          }
+        },
+        "camera": {
+          "before": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "after": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "deltaPx": 0,
+          "scaleDelta": 0
+        },
+        "sampleCount": 214
+      },
+      {
+        "variant": "candidate",
+        "kind": "zoom",
+        "mask": {
+          "vegetation": true,
+          "miniatures": true,
+          "vegetationMotion": true
+        },
+        "elapsedMs": 4044.29999999993,
+        "input": {
+          "events": 241,
+          "valid": true,
+          "matchesBaselineEventPath": true,
+          "kind": "RAF-synchronized synthetic wheel",
+          "nativePointerDown": false,
+          "nativePointerUp": false,
+          "nativeMoves": 0,
+          "syntheticMoves": 0,
+          "syntheticWheels": 240
+        },
+        "painted": {
+          "fps": 60.00200843542879,
+          "frames": 240,
+          "intervalsMs": {
+            "mean": 16.66610878661088,
+            "p50": 16.700000000000728,
+            "p95": 16.700000000000728,
+            "max": 16.80000000000291
+          }
+        },
+        "browserPresented": {
+          "fps": 30.033819595174393,
+          "frames": 120,
+          "captureCallbacks": 120,
+          "intervalsMs": {
+            "mean": 33.29579831932774,
+            "p50": 33.29999999999927,
+            "p95": 66.70000000000073,
+            "max": 66.70000000000073
+          },
+          "presentedFrames": 122
+        },
+        "raf": {
+          "callbacks": 242,
+          "intervalsMs": {
+            "mean": 16.66597510373444,
+            "p50": 16.700000000000728,
+            "p95": 16.700000000000728,
+            "max": 16.80000000000291
+          }
+        },
+        "cpu": {
+          "fullFrameMs": {
+            "mean": 1.9987499999949554,
+            "p50": 1.900000000023283,
+            "p95": 2.5,
+            "max": 3.200000000069849
+          },
+          "drawMs": {
+            "mean": 1.649999999992724,
+            "p50": 1.599999999976717,
+            "p95": 2.099999999976717,
+            "max": 2.5
+          },
+          "groundMs": {
+            "mean": 0.19833333332499023,
+            "p50": 0.19999999995343387,
+            "p95": 0.5,
+            "max": 0.6999999999534339
+          },
+          "terrainComposeMs": {
+            "mean": 0.03833333332974386,
+            "p50": 0,
+            "p95": 0.10000000009313226,
+            "max": 0.2000000000698492
+          },
+          "vegetationDrawMs": {
+            "mean": 0.1016666666638533,
+            "p50": 0.09999999997671694,
+            "p95": 0.40000000002328306,
+            "max": 0.5
+          },
+          "vegetationBuildMs": {
+            "mean": 0.0020833333328482695,
+            "p50": 0,
+            "p95": 0,
+            "max": 0.09999999997671694
+          }
+        },
+        "drawImage": {
+          "total": {
+            "mean": 827.5,
+            "p50": 818,
+            "p95": 837,
+            "max": 837
+          },
+          "miniatures": {
+            "mean": 816,
+            "p50": 816,
+            "p95": 816,
+            "max": 816
+          },
+          "vegetation": {
+            "mean": 10,
+            "p50": 1,
+            "p95": 19,
+            "max": 19
+          },
+          "terrain": {
+            "mean": 1.5,
+            "p50": 1,
+            "p95": 2,
+            "max": 2
+          }
+        },
+        "surfaces": {
+          "vegetation": {
+            "count": 20,
+            "bytes": 12661384,
+            "pixels": 3165346,
+            "maxWidth": 1806,
+            "maxHeight": 900,
+            "sourceBlitPixels": {
+              "mean": 1582673,
+              "p50": 1296000,
+              "p95": 1869346,
+              "max": 1869346
+            },
+            "destinationBlitPixels": {
+              "mean": 1031471.9665894381,
+              "p50": 766943.9331788766,
+              "p95": 1296000,
+              "max": 1296000
+            },
+            "visibleTrees": 3198
+          },
+          "miniatures": {
+            "count": 816,
+            "surfaceCount": 9,
+            "bytes": 28573696,
+            "maxWidth": 1024,
+            "maxHeight": 1024,
+            "sourcePixels": {
+              "mean": 2299389,
+              "p50": 2299389,
+              "p95": 2299389,
+              "max": 2299389
+            },
+            "destinationPixels": {
+              "mean": 2098.035589444059,
+              "p50": 2014.1588953322268,
+              "p95": 2181.912283555888,
+              "max": 2181.912283555888
+            }
+          },
+          "terrain": {
+            "count": 2,
+            "bytes": 15055776,
+            "pixels": 3763944,
+            "maxWidth": 1812,
+            "maxHeight": 1362,
+            "sourceBlitPixels": {
+              "mean": 2529972,
+              "p50": 1296000,
+              "p95": 3763944,
+              "max": 3763944
+            },
+            "destinationBlitPixels": {
+              "mean": 1752445.9365400607,
+              "p50": 1296000,
+              "p95": 2208891.8730801106,
+              "max": 2208891.8730801106
+            }
+          }
+        },
+        "vegetationMotion": {
+          "reuseFrames": 0,
+          "bytes": {
+            "mean": 0,
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "reusedPixels": null,
+          "redrawnPixels": null
+        },
+        "camera": {
+          "before": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "after": {
+            "k": 1,
+            "o": {
+              "x": 120,
+              "y": 0
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "deltaPx": 0,
+          "scaleDelta": 0
+        },
+        "sampleCount": 240
+      }
+    ],
+    "methodology": {
+      "durationTargetMs": 4000,
+      "inputs": "same RAF-synchronized DOM-handler stress as the original sustainedMotion qualification: trusted pointerdown/up for pan and high-rate synthetic pointermove/wheel events through existing camera handlers; no direct camera mutation",
+      "warmup": "one matched 1-second pan and zoom with full Relief",
+      "browserPresentation": "canvas.captureStream(60) plus requestVideoFrameCallback; unique canvas paint sequences counted",
+      "raf": "requestAnimationFrame callback timestamps",
+      "painted": "compositionSample paint sequence changes",
+      "layers": "B disables only Relief vegetation drawImage composition; C disables only miniature sprite composition; source geometry, tree population, regiment representation, terrain, camera and authority remain unchanged"
+    }
+  },
+  "vegetationMotionPair": {
+    "frames": [
+      {
+        "file": "baseline-pan.png",
+        "sha256": "a02393c4c44bc62893d2a629a459d47b22ba76b51f7738a2e35bc0b77d0aafc5",
+        "sample": {
+          "sequence": 1050,
+          "art": true,
+          "playing": false,
+          "frame": 0,
+          "time": 0,
+          "style": "alder-relief",
+          "trees": 3167,
+          "drawMs": 1.8000000000465661,
+          "groundMs": 0.30000000004656613,
+          "gpuSubmitMs": 0,
+          "fullFrameCpuMs": 2.099999999976717,
+          "glCallMs": 0,
+          "glResizeMs": 0,
+          "glValidationMs": 0,
+          "transferMs": 0,
+          "detailStage": null,
+          "detailStepMs": 0,
+          "transfers": 0,
+          "gpuRedrawn": 0,
+          "terrainComposeMs": 0,
+          "vegetationBuildMs": 0,
+          "vegetationDrawMs": 0.10000000009313226,
+          "vegetationBlits": 18,
+          "vegetationDrawImageCalls": 18,
+          "vegetationBlitSourcePixels": 1826708,
+          "vegetationBlitDestinationPixels": 811870.2222222224,
+          "vegetationSurfaceCount": 20,
+          "vegetationSurfacePixels": 3165346,
+          "vegetationSurfaceBytes": 12661384,
+          "vegetationSurfaceMaxWidth": 1806,
+          "vegetationSurfaceMaxHeight": 900,
+          "vegetationMotionBytes": 0,
+          "vegetationMotionReusedPixels": 0,
+          "vegetationMotionRedrawnPixels": 0,
+          "vegetationVisibleCount": 3167,
+          "terrainDrawImageCalls": 2,
+          "terrainBlitSourcePixels": 3683640,
+          "terrainBlitDestinationPixels": 2336720,
+          "terrainSurfaceCount": 2,
+          "terrainSurfacePixels": 3763944,
+          "terrainSurfaceBytes": 15055776,
+          "terrainSurfaceMaxWidth": 1812,
+          "terrainSurfaceMaxHeight": 1362,
+          "drawImageCalls": 836,
+          "miniatureDrawImageCalls": 816,
+          "miniatureCount": 816,
+          "miniatureSourcePixels": 2299389,
+          "miniatureDestinationPixels": 2181.912283555888,
+          "miniatureSurfaceCount": 9,
+          "miniatureSurfaceBytes": 28573696,
+          "miniatureSurfaceMaxWidth": 1024,
+          "miniatureSurfaceMaxHeight": 1024,
+          "drawCalls": 816,
+          "detailReady": false,
+          "quality": "motion-preview",
+          "baseDensity": 1.5,
+          "detailDensity": 1,
+          "cacheBytes": 15055776,
+          "vegetationCacheBytes": 12661384,
+          "backend": "relief-cache",
+          "camera": {
+            "k": 1,
+            "o": {
+              "x": 142,
+              "y": 12
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "gpuTimer": {
+            "status": "unsupported",
+            "pending": 0,
+            "samples": []
+          },
+          "reused": false,
+          "contacts": 0,
+          "physicalContact": false,
+          "miss": 0,
+          "dpr": 1
+        }
+      },
+      {
+        "file": "candidate-pan.png",
+        "sha256": "206dbdf24abd0247e399f4b802628fe1f9197a5862e6d1ace7cc8d0384280527",
+        "sample": {
+          "sequence": 1056,
+          "art": true,
+          "playing": false,
+          "frame": 0,
+          "time": 0,
+          "style": "alder-relief",
+          "trees": 3167,
+          "drawMs": 6,
+          "groundMs": 4.599999999976717,
+          "gpuSubmitMs": 0,
+          "fullFrameCpuMs": 6.400000000023283,
+          "glCallMs": 0,
+          "glResizeMs": 0,
+          "glValidationMs": 0,
+          "transferMs": 0,
+          "detailStage": null,
+          "detailStepMs": 0,
+          "transfers": 0,
+          "gpuRedrawn": 0,
+          "terrainComposeMs": 0.19999999995343387,
+          "vegetationBuildMs": 0,
+          "vegetationDrawMs": 4.400000000023283,
+          "vegetationBlits": 1,
+          "vegetationDrawImageCalls": 1,
+          "vegetationBlitSourcePixels": 1296000,
+          "vegetationBlitDestinationPixels": 1296000,
+          "vegetationSurfaceCount": 21,
+          "vegetationSurfacePixels": 4461346,
+          "vegetationSurfaceBytes": 17845384,
+          "vegetationSurfaceMaxWidth": 1806,
+          "vegetationSurfaceMaxHeight": 900,
+          "vegetationMotionBytes": 5184000,
+          "vegetationMotionReusedPixels": 1222896,
+          "vegetationMotionRedrawnPixels": 73104,
+          "vegetationVisibleCount": 3167,
+          "terrainDrawImageCalls": 2,
+          "terrainBlitSourcePixels": 3683640,
+          "terrainBlitDestinationPixels": 2336720,
+          "terrainSurfaceCount": 2,
+          "terrainSurfacePixels": 3763944,
+          "terrainSurfaceBytes": 15055776,
+          "terrainSurfaceMaxWidth": 1812,
+          "terrainSurfaceMaxHeight": 1362,
+          "drawImageCalls": 819,
+          "miniatureDrawImageCalls": 816,
+          "miniatureCount": 816,
+          "miniatureSourcePixels": 2299389,
+          "miniatureDestinationPixels": 2181.912283555888,
+          "miniatureSurfaceCount": 9,
+          "miniatureSurfaceBytes": 28573696,
+          "miniatureSurfaceMaxWidth": 1024,
+          "miniatureSurfaceMaxHeight": 1024,
+          "drawCalls": 816,
+          "detailReady": false,
+          "quality": "motion-preview",
+          "baseDensity": 1.5,
+          "detailDensity": 1,
+          "cacheBytes": 15055776,
+          "vegetationCacheBytes": 17845384,
+          "backend": "relief-cache",
+          "camera": {
+            "k": 1,
+            "o": {
+              "x": 142,
+              "y": 12
+            },
+            "dpr": 1,
+            "portrait": false,
+            "tactical": false
+          },
+          "gpuTimer": {
+            "status": "unsupported",
+            "pending": 0,
+            "samples": []
+          },
+          "reused": false,
+          "contacts": 0,
+          "physicalContact": false,
+          "miss": 0,
+          "dpr": 1
+        }
+      }
+    ],
+    "pixels": {
+      "width": 1440,
+      "height": 900,
+      "changedFraction": 0,
+      "meanAbsoluteChannelError": 0.036401748971193415,
+      "maximum": 2,
+      "threshold": 12,
+      "scope": "decoded original browser PNGs, outside all timing samples; no GL readback"
+    },
+    "passed": true
+  },
+  "nativeDetail": {
+    "passed": true,
+    "cameraDriftPx": 0,
+    "pixelParity": {
+      "width": 1440,
+      "height": 900,
+      "changedFraction": 0,
+      "meanAbsoluteChannelError": 0.002199588477366255,
+      "threshold": 12
+    },
+    "restoreMs": 247.30000000002292,
+    "maxStageMs": 3.2000000000116415,
+    "maxRafMs": 16.800000000000182
+  }
+}
