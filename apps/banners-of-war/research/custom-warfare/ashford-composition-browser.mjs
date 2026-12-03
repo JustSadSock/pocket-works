@@ -270,7 +270,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    const map=document.getElementById('map'),stream=map.captureStream(60),video=document.createElement('video');
    if(typeof video.requestVideoFrameCallback!=='function')throw Error('Chromium requestVideoFrameCallback unavailable');
    video.muted=true;video.playsInline=true;video.srcObject=stream;video.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1';
-   document.body.append(video);await video.play();
+   document.body.append(video);video.play().catch(()=>{});
    const trace={active:false,rafIntervals:[],rafFrames:[],painted:[],videoFrames:[],lastRaf:null,lastSequence:-1,video,stream};
    function raf(now){
     if(!trace.active)return;
