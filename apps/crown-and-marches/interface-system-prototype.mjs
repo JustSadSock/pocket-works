@@ -61,14 +61,14 @@ function enhanceBrand() {
   if (title) {
     if (!Object.hasOwn(title.dataset, 'royalFullText')) title.dataset.royalFullText = title.textContent.trim();
     const full = title.dataset.royalFullText;
-    title.textContent = portrait ? full.replace(/^Корона\\s+/, '') : full;
+    title.textContent = portrait ? full.replace(/^Корона\s+/, '') : full;
     title.setAttribute('aria-label', full);
     title.title = full;
   }
   if (subtitle) {
     if (!Object.hasOwn(subtitle.dataset, 'royalFullText')) subtitle.dataset.royalFullText = subtitle.textContent.trim();
     const full = subtitle.dataset.royalFullText;
-    const day = full.match(/\\d+\\s*день/i);
+    const day = full.match(/\d+\s*день/i);
     subtitle.textContent = portrait ? (day ? day[0] : '') : full;
   }
 }
