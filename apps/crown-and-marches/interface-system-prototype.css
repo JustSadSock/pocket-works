@@ -1,0 +1,916 @@
+/* Crown & Marches — Royal Field Atlas, holistic interface prototype.
+   Development-only stylesheet. The map renderer and game systems are untouched. */
+.app-shell.royal-field-atlas{
+  --field-forest:#26392f;
+  --field-forest-deep:#1e3027;
+  --field-forest-light:#3d5744;
+  --field-paper:#f0e8d6;
+  --field-paper-soft:#e7ddc7;
+  --field-paper-dark:#d6c8aa;
+  --field-ink:#303a32;
+  --field-muted:#6e6d5e;
+  --field-rule:#b9aa8b;
+  --field-copper:#a46e43;
+  --field-ochre:#d5bd83;
+  --field-alert:#98563d;
+  background:#d2d0c2;
+  color:var(--field-ink);
+}
+.app-shell.royal-field-atlas #hud{
+  z-index:5;
+  height:68px;
+  min-height:68px;
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr) auto 44px 44px;
+  grid-template-areas:"brand stats speed menu workshop";
+  gap:0;
+  align-items:center;
+  padding:0 16px;
+  background:linear-gradient(105deg,#26392f 0%,#304638 54%,#26372d 100%);
+  border:0;
+  border-bottom:3px double #aa9164;
+  box-shadow:0 4px 14px #17251e55;
+}
+.royal-field-atlas .brand{
+  grid-area:brand;
+  min-width:0;
+  gap:10px;
+  padding-right:14px;
+  border-right:1px solid #b9a77a55;
+}
+.royal-field-atlas .brand .crest{
+  display:grid;
+  place-items:center;
+  flex:0 0 38px;
+  width:38px;
+  height:44px;
+  clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);
+  background:#d1bd8c;
+  color:#2b3b30;
+  font:700 24px Georgia,serif;
+  text-shadow:none;
+}
+.royal-field-atlas .brand b{
+  display:block;
+  overflow:hidden;
+  color:#f0e6d1;
+  font:700 16px Georgia,serif;
+  letter-spacing:.045em;
+  text-overflow:ellipsis;
+}
+.royal-field-atlas .brand small{
+  margin-top:3px;
+  color:#c8b995;
+  font:10px system-ui,sans-serif;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+.app-shell.royal-field-atlas #stats{
+  grid-area:stats;
+  min-width:0;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:0;
+  margin:0;
+  padding:0 10px;
+  color:#e8dfca;
+  font-size:11px;
+}
+.royal-field-atlas #stats .realm-metric{
+  min-width:0;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:0 12px;
+  border-right:1px solid #b9a77a42;
+  color:#e6ddc8;
+  font-variant-numeric:tabular-nums;
+}
+.royal-field-atlas #stats .realm-metric svg{width:19px;height:19px;color:#d7bd83;flex:none}
+.royal-field-atlas #stats .realm-metric b{color:#f1d59a;font-weight:700}
+.royal-field-atlas #stats button{
+  min-height:44px;
+  margin-left:8px;
+  padding:5px 10px;
+  border:1px solid #b9a77a70;
+  border-radius:1px;
+  background:#344b3a;
+  color:#eee4cf;
+  font:11px Georgia,serif;
+}
+.app-shell.royal-field-atlas .speed{
+  grid-area:speed;
+  display:flex;
+  align-items:center;
+  gap:2px;
+  margin:0 10px;
+  padding:3px;
+  border:1px solid #b5a176;
+  background:#1f3027;
+  box-shadow:inset 0 0 0 1px #ffffff0c;
+}
+.app-shell.royal-field-atlas .speed::before{
+  content:"ВРЕМЯ";
+  padding:0 8px;
+  color:#c9b98f;
+  font:600 9px system-ui,sans-serif;
+  letter-spacing:.12em;
+}
+.app-shell.royal-field-atlas .speed button{
+  min-width:44px;
+  min-height:44px;
+  padding:4px 7px;
+  border:1px solid transparent;
+  border-radius:0;
+  background:transparent;
+  color:#e9e0cc;
+  font:600 12px Georgia,serif;
+}
+.app-shell.royal-field-atlas .speed button.on{
+  border-color:#d0b77f;
+  background:#d0b77f;
+  color:#27372d;
+}
+.app-shell.royal-field-atlas #hud>[data-act="menu"],
+.app-shell.royal-field-atlas #hud>[data-workshop-trigger]{
+  width:44px;
+  min-width:44px;
+  min-height:44px;
+  padding:8px;
+  border:1px solid #a99265;
+  border-radius:0;
+  background:#314739;
+  color:#e9dfc9;
+}
+.royal-field-atlas .royal-interface-icon{
+  display:block;
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.app-shell.royal-field-atlas #dock{
+  z-index:4;
+  position:absolute;
+  top:84px;
+  right:auto;
+  bottom:16px;
+  left:12px;
+  width:72px;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:flex-start;
+  gap:3px;
+  padding:7px 5px;
+  overflow:visible;
+  transform:none;
+  border:1px solid #a48e64;
+  border-radius:0;
+  background:linear-gradient(180deg,#2d4235,#22352b);
+  box-shadow:0 5px 18px #17251e50;
+}
+.app-shell.royal-field-atlas #dock button{
+  width:60px;
+  min-width:60px;
+  min-height:62px;
+  flex:0 0 62px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:5px 2px;
+  border:1px solid transparent;
+  border-bottom:1px solid #b9a77a38;
+  border-radius:0;
+  background:transparent;
+  color:#dcd2bc;
+  font:11px Georgia,serif;
+}
+.app-shell.royal-field-atlas #dock button svg{
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  color:#d1b77e;
+}
+.app-shell.royal-field-atlas #dock button.on{
+  border-color:#b7a078;
+  background:#d5c18f;
+  color:#293a30;
+}
+.app-shell.royal-field-atlas #dock button.on svg{color:#354b3b}
+.app-shell.royal-field-atlas #layers{
+  z-index:3;
+  top:84px;
+  left:96px;
+  right:auto;
+  max-width:260px;
+  max-height:56px;
+  display:flex;
+  flex-direction:row;
+  gap:4px;
+  padding:0;
+  overflow:visible;
+}
+.app-shell.royal-field-atlas #layers button{
+  min-width:44px;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:7px;
+  padding:5px 9px;
+  border:1px solid #a18c65;
+  border-radius:0;
+  background:#f0e8d6ed;
+  color:#3b483c;
+  box-shadow:0 2px 8px #1d2d2440;
+  font:11px Georgia,serif;
+}
+.app-shell.royal-field-atlas #layers button.on{
+  background:#d4c18f;
+  color:#283a2f;
+  border-color:#816d48;
+}
+.royal-field-atlas .royal-layer-label{white-space:nowrap}
+.app-shell.royal-field-atlas #zoom{
+  z-index:3;
+  top:auto;
+  right:auto;
+  bottom:18px;
+  left:96px;
+  display:flex;
+  flex-direction:row;
+  gap:4px;
+}
+.app-shell.royal-field-atlas #zoom button{
+  width:44px;
+  min-width:44px;
+  min-height:44px;
+  padding:7px;
+  border:1px solid #a18c65;
+  border-radius:0;
+  background:#f0e8d6ed;
+  color:#39483b;
+  box-shadow:0 2px 8px #1d2d2440;
+}
+.app-shell.royal-field-atlas #panel{
+  z-index:4;
+  top:84px;
+  right:16px;
+  bottom:16px;
+  left:auto;
+  width:clamp(330px,26vw,370px);
+  max-height:none;
+  display:block;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:0;
+  border:1px solid #9c8966;
+  border-radius:2px;
+  background:linear-gradient(145deg,#f3ecd9,#e9dfc8);
+  color:var(--field-ink);
+  box-shadow:0 8px 28px #1b2a214d,inset 0 0 0 3px #fff8e855;
+  scrollbar-color:#a99875 transparent;
+}
+.app-shell.royal-field-atlas #panel:empty{display:none}
+.app-shell.royal-field-atlas #panel .panelhead{
+  position:relative;
+  min-height:68px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin:0;
+  padding:12px 15px 10px;
+  border-bottom:1px solid var(--field-rule);
+}
+.royal-field-atlas .royal-panel-kicker{
+  display:block;
+  margin-bottom:3px;
+  color:#87704e;
+  font:600 9px system-ui,sans-serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.app-shell.royal-field-atlas #panel .panelhead h2{
+  margin:0;
+  color:#35463a;
+  font:normal 25px/1.05 Georgia,serif;
+  letter-spacing:-.025em;
+}
+.app-shell.royal-field-atlas #panel .panelhead .muted{
+  margin-top:3px;
+  color:#746d5c;
+  font-size:10px;
+  line-height:1.25;
+}
+.app-shell.royal-field-atlas #panel .panelhead button{
+  width:44px;
+  min-width:44px;
+  min-height:44px;
+  padding:8px;
+  border:1px solid #b6a47f;
+  border-radius:0;
+  background:#e7ddc7;
+  color:#425243;
+}
+.app-shell.royal-field-atlas #panel .city-tabs{
+  display:flex;
+  flex-wrap:nowrap;
+  gap:0;
+  margin:0;
+  padding:0 9px;
+  border-bottom:1px solid var(--field-rule);
+}
+.app-shell.royal-field-atlas #panel .city-tabs button{
+  min-width:0;
+  min-height:44px;
+  flex:1 1 0;
+  padding:5px 4px;
+  border:0;
+  border-bottom:2px solid transparent;
+  border-radius:0;
+  background:transparent;
+  color:#6b6655;
+  font:11px Georgia,serif;
+  white-space:nowrap;
+}
+.app-shell.royal-field-atlas #panel .city-tabs button.on{
+  border-bottom-color:var(--field-copper);
+  background:transparent;
+  color:#344a39;
+  font-weight:700;
+}
+.app-shell.royal-field-atlas #panel .section{
+  margin:13px 0 6px;
+  padding-bottom:5px;
+  border-bottom:1px solid #b9aa8b;
+  color:#485b47;
+  font:700 14px Georgia,serif;
+  letter-spacing:.015em;
+}
+.app-shell.royal-field-atlas #panel .muted{color:#706b5b;font-size:11px;line-height:1.4}
+.app-shell.royal-field-atlas #panel .rows{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px 12px;
+}
+.app-shell.royal-field-atlas #panel .rows>div{
+  min-width:0;
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:5px;
+  padding:4px 0;
+  border-bottom:1px solid #c9bea65c;
+  color:#5c5b4e;
+  font-size:11px;
+}
+.app-shell.royal-field-atlas #panel .rows b{color:#3f5944;font-variant-numeric:tabular-nums}
+.app-shell.royal-field-atlas #panel .actions{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}
+.app-shell.royal-field-atlas #panel button,
+.app-shell.royal-field-atlas #panel summary{
+  min-height:44px;
+  border-radius:0;
+  border:1px solid #b5a27c;
+  background:#e8ddc5;
+  color:#43513f;
+  font:11px Georgia,serif;
+}
+.app-shell.royal-field-atlas #panel button:hover:not(:disabled){background:#dfd0ae}
+.app-shell.royal-field-atlas #panel button.on,
+.app-shell.royal-field-atlas #panel button:active{
+  background:#52664e;
+  border-color:#425540;
+  color:#f5ecd9;
+}
+.app-shell.royal-field-atlas #panel button:disabled{opacity:.48}
+.app-shell.royal-field-atlas #panel .entry{
+  padding:7px 0;
+  border-bottom:1px solid #c2b49377;
+  color:#465144;
+}
+.app-shell.royal-field-atlas #panel .rule{background:#b9aa8b}
+.app-shell.royal-field-atlas #panel .realm-ledger-v2{
+  min-height:0;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:transparent;
+}
+.app-shell.royal-field-atlas #panel .realm-scroll{
+  min-height:0;
+  flex:1 1 auto;
+  overflow:auto;
+  padding:9px 13px 8px;
+  overscroll-behavior:contain;
+  scrollbar-color:#a99875 transparent;
+}
+.app-shell.royal-field-atlas #panel .realm-primary{
+  position:relative;
+  z-index:1;
+  flex:0 0 auto;
+  display:grid;
+  gap:4px;
+  padding:9px 13px 10px;
+  border-top:1px solid #b7a887;
+  background:#e8dfcb;
+  box-shadow:0 -4px 10px #51442c0d;
+}
+.app-shell.royal-field-atlas #panel .realm-primary button{
+  width:100%;
+  min-height:46px;
+  border:1px solid #334c39;
+  background:#3e5a45;
+  color:#f5eddc;
+  font:700 13px Georgia,serif;
+  letter-spacing:.01em;
+}
+.app-shell.royal-field-atlas #panel .realm-primary button:disabled{
+  border-color:#9e8c69;
+  background:#d6c9ad;
+  color:#756b58;
+  opacity:1;
+}
+.app-shell.royal-field-atlas #panel .realm-primary small{
+  color:#746b59;
+  font-size:10px;
+  line-height:1.2;
+}
+.app-shell.royal-field-atlas #panel .realm-primary .market-ok{color:#4d694c}
+.app-shell.royal-field-atlas #panel .realm-primary .realm-risk{color:#98563d}
+.app-shell.royal-field-atlas #panel .market-heading{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:1px 0 8px;
+  border-bottom:1px solid #c3b493;
+}
+.app-shell.royal-field-atlas #panel .market-art{
+  width:34px;
+  height:30px;
+  flex:0 0 34px;
+  color:#52664e;
+}
+.app-shell.royal-field-atlas #panel .market-heading h3{
+  margin:1px 0 2px;
+  color:#364b3b;
+  font:normal 17px/1.05 Georgia,serif;
+}
+.app-shell.royal-field-atlas #panel .market-heading small,
+.app-shell.royal-field-atlas #panel .market-heading span{
+  color:#77705d;
+  font-size:9px;
+  line-height:1.2;
+}
+.app-shell.royal-field-atlas #panel .market-summary{
+  display:grid;
+  gap:5px;
+  padding:7px 0 6px;
+  border-bottom:1px solid #c3b493;
+}
+.app-shell.royal-field-atlas #panel .market-summary-main{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:9px;
+}
+.app-shell.royal-field-atlas #panel .market-summary-shortage,
+.app-shell.royal-field-atlas #panel .market-summary-source{min-width:0}
+.app-shell.royal-field-atlas #panel .market-summary-shortage small,
+.app-shell.royal-field-atlas #panel .market-summary-source small{
+  display:block;
+  color:#81765f;
+  font-size:9px;
+  line-height:1.1;
+}
+.app-shell.royal-field-atlas #panel .market-summary-shortage b{
+  display:block;
+  margin-top:3px;
+  color:#955a3e;
+  font:700 12px/1.15 Georgia,serif;
+}
+.app-shell.royal-field-atlas #panel .market-summary-source b{
+  display:block;
+  margin-top:3px;
+  color:#3f5b46;
+  font:700 14px/1.1 Georgia,serif;
+}
+.app-shell.royal-field-atlas #panel .market-summary-source span{
+  display:block;
+  margin-top:3px;
+  color:#746d5c;
+  font-size:9px;
+  line-height:1.2;
+}
+.app-shell.royal-field-atlas #panel .market-cargo-state{
+  min-width:0;
+  padding:5px 7px;
+  border-left:3px solid #a8794c;
+  background:#e6deca;
+  color:#5d5d4e;
+  font-size:10px;
+  line-height:1.2;
+}
+.app-shell.royal-field-atlas #panel .market-cargo-active{color:#405c46;font-weight:700}
+.app-shell.royal-field-atlas #panel .market-cargo-latest-delivery{color:#8b623f}
+.app-shell.royal-field-atlas #panel .market-materials{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:7px;
+  margin:7px 0;
+  padding:0 0 7px;
+  border-bottom:1px solid #c3b493;
+}
+.app-shell.royal-field-atlas #panel .market-material{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  padding:5px 4px;
+  border:0;
+  border-bottom:2px solid #829174;
+  background:transparent;
+}
+.app-shell.royal-field-atlas #panel .market-material.short{border-bottom-color:#a86645}
+.app-shell.royal-field-atlas #panel .market-material>span{
+  color:#706a58;
+  font-size:10px;
+  line-height:1.1;
+}
+.app-shell.royal-field-atlas #panel .market-material>b{
+  color:#3d5140;
+  font:700 16px/1 Georgia,serif;
+  font-variant-numeric:tabular-nums;
+}
+.app-shell.royal-field-atlas #panel .market-material>b small{
+  color:#77705e;
+  font:10px system-ui,sans-serif;
+}
+.app-shell.royal-field-atlas #panel .market-material>small{
+  color:#756d5b;
+  font-size:9px;
+  line-height:1.1;
+}
+.app-shell.royal-field-atlas #panel .market-route{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 72px;
+  align-items:center;
+  gap:7px;
+  margin:6px 0;
+  padding:5px 6px;
+  border:1px solid #c3b493;
+  background:#eae2d0;
+}
+.app-shell.royal-field-atlas #panel .market-route button{min-width:0;padding:4px;font-size:10px}
+.app-shell.royal-field-atlas #panel .market-route svg{max-width:100%}
+.app-shell.royal-field-atlas #panel details{border-top:1px solid #c3b493}
+.app-shell.royal-field-atlas #panel details summary{
+  display:flex;
+  align-items:center;
+  padding:4px 7px;
+  border:0;
+  background:transparent;
+  color:#485c48;
+  font-weight:700;
+}
+.app-shell.royal-field-atlas #panel .market-choice{
+  margin:7px 0;
+  padding:7px 0;
+  border-top:1px solid #c3b493;
+}
+.app-shell.royal-field-atlas #panel .market-choice>b{color:#435a45;font:700 13px Georgia,serif}
+.app-shell.royal-field-atlas #panel .market-choice p{color:#716b5b;font-size:10px;line-height:1.3}
+.app-shell.royal-field-atlas #panel .market-choice button{width:100%}
+.app-shell.royal-field-atlas #panel[data-context="army"]{
+  overflow:auto;
+  padding-bottom:10px;
+}
+.app-shell.royal-field-atlas #panel[data-context="army"] .rows{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:4px 12px;
+  margin:6px 14px;
+}
+.app-shell.royal-field-atlas #panel[data-context="army"] .rows>div{
+  min-height:32px;
+  padding:3px 0;
+  font-size:11px;
+}
+.app-shell.royal-field-atlas #panel[data-context="army"] .rows+.rows{
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  margin-top:10px;
+  padding:7px 0;
+  border-top:1px solid #b9aa8b;
+  border-bottom:1px solid #b9aa8b;
+}
+.app-shell.royal-field-atlas #panel[data-context="army"] .rows+.rows>div{
+  min-height:36px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  text-align:center;
+}
+.app-shell.royal-field-atlas #panel[data-context="army"] .actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+  margin:9px 13px;
+}
+.app-shell.royal-field-atlas #panel[data-context="army"] .actions button{
+  min-width:0;
+  min-height:44px;
+  padding:5px 6px;
+  font-size:10px;
+}
+.app-shell.royal-field-atlas #notice{
+  z-index:6;
+  left:50%;
+  bottom:18px;
+  max-width:min(60vw,520px);
+  transform:translateX(-50%);
+  padding:7px 12px;
+  border:1px solid #a48e64;
+  border-radius:0;
+  background:#263a2ff0;
+  color:#f0e5cb;
+  font:11px Georgia,serif;
+  box-shadow:0 4px 14px #17251e55;
+}
+.app-shell.royal-field-atlas #modal{background:#17271fcc}
+.app-shell.royal-field-atlas #modalbody{
+  border:1px solid #b39a6a;
+  border-radius:0;
+  background:#eee4ce;
+  color:#394539;
+  box-shadow:0 18px 70px #101d16a8;
+}
+.app-shell.royal-field-atlas #modalbody h1{color:#344b39;font-family:Georgia,serif}
+.app-shell.royal-field-atlas #modalbody p{color:#6d6858}
+.app-shell.royal-field-atlas button:focus-visible,
+.app-shell.royal-field-atlas a:focus-visible,
+.app-shell.royal-field-atlas select:focus-visible{
+  outline:2px solid #a46e43;
+  outline-offset:2px;
+}
+.app-shell.royal-field-atlas button{transition:background-color .14s ease,border-color .14s ease,transform .14s ease}
+@media(min-width:1000px) and (min-height:501px){
+  .app-shell.royal-field-atlas #panel:has(.market-ledger){display:flex;flex-direction:column;overflow:hidden}
+  .app-shell.royal-field-atlas #panel:has(.market-ledger) .realm-ledger-v2{flex:1 1 auto}
+}
+@media(max-width:650px) and (orientation:portrait){
+  .app-shell.royal-field-atlas #hud{
+    height:104px;
+    min-height:104px;
+    grid-template-columns:minmax(0,1fr) auto 44px 44px;
+    grid-template-rows:48px 48px;
+    grid-template-areas:"brand speed menu workshop" "stats stats stats stats";
+    gap:2px 3px;
+    padding:3px 6px 4px;
+  }
+  .royal-field-atlas .brand{gap:6px;padding-right:4px;border:0}
+  .royal-field-atlas .brand .crest{width:29px;height:34px;flex-basis:29px;font-size:19px}
+  .royal-field-atlas .brand b{font-size:13px;letter-spacing:.015em}
+  .royal-field-atlas .brand small{font-size:8px;letter-spacing:.06em}
+  .app-shell.royal-field-atlas .speed{gap:1px;margin:0;padding:1px}
+  .app-shell.royal-field-atlas .speed::before{display:none}
+  .app-shell.royal-field-atlas .speed button{min-width:38px;min-height:44px;padding:3px 4px;font-size:11px}
+  .app-shell.royal-field-atlas #hud>[data-act="menu"],
+  .app-shell.royal-field-atlas #hud>[data-workshop-trigger]{width:44px;min-width:44px;min-height:44px;padding:8px}
+  .app-shell.royal-field-atlas #stats{
+    height:48px;
+    justify-content:space-between;
+    gap:2px;
+    padding:0 2px;
+    font-size:9px;
+  }
+  .royal-field-atlas #stats .realm-metric{gap:3px;padding:0 3px;font-size:9px}
+  .royal-field-atlas #stats .realm-metric svg{width:15px;height:15px}
+  .royal-field-atlas #stats button{min-height:40px;margin:0;padding:3px 5px;font-size:9px}
+  .app-shell.royal-field-atlas #layers{
+    top:112px;
+    left:7px;
+    right:auto;
+    max-width:44px;
+    max-height:200px;
+    flex-direction:column;
+    gap:4px;
+  }
+  .app-shell.royal-field-atlas #layers button{
+    width:44px;
+    min-width:44px;
+    min-height:44px;
+    justify-content:center;
+    padding:0;
+  }
+  .royal-field-atlas .royal-layer-label{display:none}
+  .app-shell.royal-field-atlas #zoom{
+    top:112px;
+    right:7px;
+    bottom:auto;
+    left:auto;
+    flex-direction:column;
+    gap:4px;
+  }
+  .app-shell.royal-field-atlas #panel{
+    top:auto;
+    right:7px;
+    bottom:calc(64px + env(safe-area-inset-bottom));
+    left:7px;
+    width:auto;
+    height:45%;
+    min-height:330px;
+    max-height:45%;
+    border-radius:4px 4px 0 0;
+  }
+  .app-shell.royal-field-atlas #panel .panelhead{min-height:54px;padding:7px 11px}
+  .app-shell.royal-field-atlas #panel .panelhead h2{font-size:21px}
+  .app-shell.royal-field-atlas #panel .city-tabs{padding:0 5px}
+  .app-shell.royal-field-atlas #panel .city-tabs button{min-height:42px;font-size:10px}
+  .app-shell.royal-field-atlas #panel:has(.market-ledger){display:flex;flex-direction:column;overflow:hidden}
+  .app-shell.royal-field-atlas #panel .realm-ledger-v2{flex:1 1 auto}
+  .app-shell.royal-field-atlas #panel .realm-scroll{padding:6px 9px 5px}
+  .app-shell.royal-field-atlas #panel .market-heading{gap:6px;padding:0 0 5px}
+  .app-shell.royal-field-atlas #panel .market-art{width:28px;height:25px;flex-basis:28px}
+  .app-shell.royal-field-atlas #panel .market-heading h3{font-size:15px}
+  .app-shell.royal-field-atlas #panel .market-summary{gap:3px;padding:4px 0}
+  .app-shell.royal-field-atlas #panel .market-summary-main{gap:6px}
+  .app-shell.royal-field-atlas #panel .market-summary-shortage small,
+  .app-shell.royal-field-atlas #panel .market-summary-source small{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-summary-shortage b{font-size:10px}
+  .app-shell.royal-field-atlas #panel .market-summary-source b{font-size:12px}
+  .app-shell.royal-field-atlas #panel .market-summary-source span{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-cargo-state{padding:3px 5px;font-size:9px}
+  .app-shell.royal-field-atlas #panel .market-materials{gap:4px;margin:4px 0;padding-bottom:5px}
+  .app-shell.royal-field-atlas #panel .market-material{gap:2px;padding:3px 2px}
+  .app-shell.royal-field-atlas #panel .market-material>span{font-size:9px}
+  .app-shell.royal-field-atlas #panel .market-material>b{font-size:14px}
+  .app-shell.royal-field-atlas #panel .market-material>small{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-route{grid-template-columns:minmax(0,1fr) 60px;gap:4px;margin:3px 0;padding:3px}
+  .app-shell.royal-field-atlas #panel .market-route svg{height:22px}
+  .app-shell.royal-field-atlas #panel .realm-primary{gap:2px;padding:6px 9px}
+  .app-shell.royal-field-atlas #panel .realm-primary button{min-height:44px;font-size:11px}
+  .app-shell.royal-field-atlas #panel .realm-primary small{font-size:8px;line-height:1.1}
+  .app-shell.royal-field-atlas #panel[data-context="army"]{
+    height:43%;
+    min-height:330px;
+    max-height:43%;
+    padding-bottom:5px;
+  }
+  .app-shell.royal-field-atlas #panel[data-context="army"] .panelhead{min-height:50px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 7px;margin:5px 10px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows>div{min-height:35px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:9px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows+.rows{grid-template-columns:repeat(5,minmax(0,1fr));margin:6px 10px;padding:5px 0}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows+.rows>div{align-items:center;text-align:center;font-size:9px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 10px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .actions button{min-height:44px;font-size:9px}
+  .app-shell.royal-field-atlas #dock{
+    top:auto;
+    right:0;
+    bottom:0;
+    left:0;
+    width:auto;
+    height:64px;
+    flex-direction:row;
+    justify-content:space-between;
+    align-items:stretch;
+    gap:1px;
+    padding:3px 4px calc(4px + env(safe-area-inset-bottom));
+    overflow:hidden;
+    transform:none;
+    border:0;
+    border-top:2px solid #a99166;
+  }
+  .app-shell.royal-field-atlas #dock button{
+    width:auto;
+    min-width:0;
+    min-height:44px;
+    height:54px;
+    flex:1 1 0;
+    flex-direction:column;
+    gap:2px;
+    padding:3px 1px;
+    border:0;
+    font-size:9px;
+  }
+  .app-shell.royal-field-atlas #dock button svg{width:18px;height:18px;flex-basis:18px}
+  .app-shell.royal-field-atlas #notice{
+    top:110px;
+    bottom:auto;
+    left:50%;
+    max-width:calc(100vw - 104px);
+    padding:5px 8px;
+    transform:translateX(-50%);
+    font-size:9px;
+  }
+}
+@media(max-height:500px) and (orientation:landscape){
+  .app-shell.royal-field-atlas #hud{
+    height:54px;
+    min-height:54px;
+    grid-template-columns:155px minmax(0,1fr) auto 44px 44px;
+    grid-template-areas:"brand stats speed menu workshop";
+    padding:2px 7px;
+  }
+  .royal-field-atlas .brand{gap:6px;padding-right:7px}
+  .royal-field-atlas .brand .crest{width:29px;height:34px;flex-basis:29px;font-size:18px}
+  .royal-field-atlas .brand b{font-size:12px;letter-spacing:0}
+  .royal-field-atlas .brand small{font-size:8px}
+  .app-shell.royal-field-atlas #stats{gap:0;padding:0 3px;font-size:9px}
+  .royal-field-atlas #stats .realm-metric{gap:3px;padding:0 5px;font-size:9px}
+  .royal-field-atlas #stats .realm-metric svg{width:15px;height:15px}
+  .royal-field-atlas #stats button{min-height:44px;margin-left:3px;padding:3px 5px;font-size:9px}
+  .app-shell.royal-field-atlas .speed{gap:1px;margin:0 4px;padding:1px}
+  .app-shell.royal-field-atlas .speed::before{display:none}
+  .app-shell.royal-field-atlas .speed button{min-width:40px;min-height:44px;padding:3px 5px;font-size:11px}
+  .app-shell.royal-field-atlas #layers{top:60px;left:7px;max-width:44px;max-height:180px;flex-direction:column;gap:4px}
+  .app-shell.royal-field-atlas #layers button{width:44px;min-width:44px;min-height:44px;justify-content:center;padding:0}
+  .royal-field-atlas .royal-layer-label{display:none}
+  .app-shell.royal-field-atlas #zoom{top:auto;right:auto;bottom:61px;left:7px;flex-direction:row;gap:3px}
+  .app-shell.royal-field-atlas #panel{
+    top:60px;
+    right:7px;
+    bottom:62px;
+    left:auto;
+    width:min(38vw,320px);
+    max-height:none;
+  }
+  .app-shell.royal-field-atlas #panel .panelhead{min-height:43px;padding:5px 9px}
+  .app-shell.royal-field-atlas #panel .panelhead h2{font-size:18px}
+  .app-shell.royal-field-atlas #panel .panelhead button{min-height:44px}
+  .app-shell.royal-field-atlas #panel .city-tabs{padding:0 4px}
+  .app-shell.royal-field-atlas #panel .city-tabs button{min-height:44px;padding:3px 2px;font-size:9px}
+  .app-shell.royal-field-atlas #panel:has(.market-ledger){display:flex;flex-direction:column;overflow:hidden}
+  .app-shell.royal-field-atlas #panel .realm-ledger-v2{flex:1 1 auto}
+  .app-shell.royal-field-atlas #panel .realm-scroll{padding:4px 8px}
+  .app-shell.royal-field-atlas #panel .market-heading{gap:5px;padding:0 0 3px}
+  .app-shell.royal-field-atlas #panel .market-art{width:23px;height:22px;flex-basis:23px}
+  .app-shell.royal-field-atlas #panel .market-heading h3{font-size:13px}
+  .app-shell.royal-field-atlas #panel .market-heading small,
+  .app-shell.royal-field-atlas #panel .market-heading span{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-summary{gap:2px;padding:3px 0}
+  .app-shell.royal-field-atlas #panel .market-summary-main{gap:4px}
+  .app-shell.royal-field-atlas #panel .market-summary-shortage small,
+  .app-shell.royal-field-atlas #panel .market-summary-source small{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-summary-shortage b{font-size:9px}
+  .app-shell.royal-field-atlas #panel .market-summary-source b{font-size:11px}
+  .app-shell.royal-field-atlas #panel .market-summary-source span{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-cargo-state{padding:2px 4px;font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-materials{gap:3px;margin:3px 0;padding-bottom:3px}
+  .app-shell.royal-field-atlas #panel .market-material{gap:1px;padding:2px}
+  .app-shell.royal-field-atlas #panel .market-material>span{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-material>b{font-size:12px}
+  .app-shell.royal-field-atlas #panel .market-material>small{font-size:7px}
+  .app-shell.royal-field-atlas #panel .market-route{grid-template-columns:minmax(0,1fr) 52px;gap:3px;margin:2px 0;padding:2px}
+  .app-shell.royal-field-atlas #panel .market-route svg{height:18px}
+  .app-shell.royal-field-atlas #panel .market-route button{min-height:44px;font-size:8px}
+  .app-shell.royal-field-atlas #panel .realm-primary{gap:2px;padding:4px 8px}
+  .app-shell.royal-field-atlas #panel .realm-primary button{min-height:44px;font-size:10px}
+  .app-shell.royal-field-atlas #panel .realm-primary small{font-size:8px;line-height:1.05}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 6px;margin:4px 8px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows>div{min-height:30px;font-size:8px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .rows+.rows{grid-template-columns:repeat(5,minmax(0,1fr));margin:4px 8px;padding:4px 0}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:4px 8px}
+  .app-shell.royal-field-atlas #panel[data-context="army"] .actions button{min-height:44px;font-size:8px;padding:3px}
+  .app-shell.royal-field-atlas #dock{
+    top:auto;
+    right:0;
+    bottom:0;
+    left:0;
+    width:auto;
+    height:54px;
+    flex-direction:row;
+    justify-content:space-between;
+    gap:2px;
+    padding:2px 4px calc(2px + env(safe-area-inset-bottom));
+    overflow:hidden;
+    transform:none;
+    border:0;
+    border-top:2px solid #a99166;
+  }
+  .app-shell.royal-field-atlas #dock button{
+    width:auto;
+    min-width:0;
+    min-height:44px;
+    height:48px;
+    flex:1 1 0;
+    flex-direction:row;
+    gap:5px;
+    padding:2px;
+    border:0;
+    font-size:10px;
+  }
+  .app-shell.royal-field-atlas #dock button svg{width:17px;height:17px;flex-basis:17px}
+  .app-shell.royal-field-atlas #notice{bottom:58px;max-width:calc(100vw - 90px);font-size:9px;padding:4px 7px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app-shell.royal-field-atlas button{transition:none!important}
+}

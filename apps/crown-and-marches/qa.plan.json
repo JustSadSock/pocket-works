@@ -507,6 +507,12 @@
         11
       ],
       "tier": "smoke"
+    },
+    {
+      "id": "interface-system-prototype",
+      "kind": "browser-node",
+      "entry": "interface-system-prototype-qa.mjs",
+      "tier": "smoke"
     }
   ]
 }

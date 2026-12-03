@@ -451,6 +451,38 @@ function exportAtlasCampaign(){if(state?.sandboxKind!=='atlas')return;const url=
 // Read-only browser journey telemetry, never present on deployed hosts.
 
 if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('grand-journey-review')==='1')window.__grandJourneyReview={settlementStyle(style){if(!grandActive()||!['borough','urban','historical','organic','organic-previous','organic-refined-previous','organic-folio-previous','organic-atlas-previous','historical-manuscript','living-landscape'].includes(style))throw Error('Invalid settlement review');cam.grandSettlements=style;dirty=true;return style;},settlements(){return {stats:atlas.humanStats??null,scale:cam.s,pose:{x:cam.x,y:cam.y,zoom:cam.zoom},presented:presentedCampaignCamera?{x:presentedCampaignCamera.x,y:presentedCampaignCamera.y,zoom:presentedCampaignCamera.zoom,frame:presentedCampaignFrame,mode:presentedCampaignCamera.presentedMode,viewport:presentedCampaignCamera.viewport}:null,mode,selection};},status(){return {day:state?.day??null,speed,notice:document.querySelector('#notice')?.textContent??''};},snapshot(){if(!grandActive())throw Error('Grand Campaign required');if(grandAuditState!==state){grandAuditStop?.();grandAuditState=state;grandAuditEvents=[];if(state.mapVersion===3){grandAuditStop=null;observeMarket(state);}else grandAuditStop=beginCampaignCausalityAudit(state,e=>{if(grandAuditEvents.length<10000)grandAuditEvents.push(e);});}return {events:grandAuditEvents.slice(),raw:serialize(state),speed,notice:document.querySelector('#notice')?.textContent??'',camera:{x:cam.x,y:cam.y,zoom:cam.zoom},viewport:{...cam.viewport}};},regionPose(){if(!grandActive()||battle)throw Error('Campaign region required');const own=state.cities.filter(c=>c.f===player()),capital=own.find(c=>c.capital)||own[0],near=own.filter(c=>c!==capital).sort((a,b)=>dist(capital.i,a.i)-dist(capital.i,b.i))[0];if(!capital||!near)throw Error('Two inhabited places required');cam.x=(xx(capital.i)+xx(near.i))/2+.5;cam.y=(yy(capital.i)+yy(near.i))/2+.5;atlas.fit(cam,false);cam.layout(atlas.width,atlas.height);const v=cam.viewport,base=Math.min(v.width/W,v.height/H),scale=Math.min(40,v.width/(Math.abs(xx(capital.i)-xx(near.i))+4),v.height/(Math.abs(yy(capital.i)-yy(near.i))+4));cam.zoom=clamp(scale/base,1,72);dirty=true;return {capital:capital.id,neighbor:near.id,pose:{x:cam.x,y:cam.y,zoom:cam.zoom}};},experienceStyle(style){if(!['previous','folio-v1','current'].includes(style))throw Error('Invalid experience style');experiencePrevious=style==='previous';experienceV1=style==='folio-v1';document.querySelector('.app-shell').classList.toggle('experience-previous',experiencePrevious);panelSource='';renderUI();dirty=true;return style;},battleStyle(style){if(!battle||!['previous','readable-previous','readable-folio-previous','readable-atlas-previous','readable'].includes(style))throw Error('Battle review unavailable');atlas.battleReadability=style!=='previous';atlas.battleArt=style==='readable'?'refined':style==='readable-atlas-previous'?'atlas-previous':style==='readable-folio-previous'?'folio-previous':'previous';dirty=true;return style;},battle(){if(!battle)return null;const view=presentedBattleCamera??bcam;return {time:battle.time,winner:battle.winner,style:atlas.lastBattleStyle,pressure:battle.soldiers.filter(p=>p.side===controlSide&&p.hp<1).length,fighting:battle.soldiers.filter(p=>p.side===controlSide&&p.state==='fight').length,selected:selected.slice(),flags:(atlas.battleHitTargets??[]).map(q=>({...q})),units:battle.units.map(g=>({id:g.id,f:g.f,type:g.type,alive:g.alive,order:g.order,form:g.form,morale:g.morale,cohesion:g.cohesion,x:g.x,y:g.y,point:view.point(g.x,g.y)})),result:battle.winner===null?null:result(battle),viewport:{...view.viewport}};},point(i){const view=presentedCampaignCamera??cam,[x,y]=view.point(xx(i)+.5,yy(i)+.5);return {x,y,viewport:{...view.viewport},frame:presentedCampaignFrame};}};
+if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('grand-journey-review')==='1'){
+ window.__crownInterfaceReview={
+  mode(enabled){const shell=document.querySelector('.app-shell');shell.classList.toggle('royal-field-atlas',!!enabled);shell.dataset.interfacePrototype=enabled?'royal-field-atlas':'original';window.dispatchEvent(new Event('crown-interface-mode'));return shell.dataset.interfacePrototype;},
+  selectSettlement(page='market'){
+   if(!grandActive()||state.mapVersion!==3||battle)throw Error('Genesis Grand Campaign required');
+   const choices=state.cities.filter(c=>c.f===player()&&c.occupation<0).map(c=>{const m=marketModel(c);return {city:c,source:!!m.source,shortage:m.rows.reduce((n,r)=>n+r.short,0),cargo:m.incoming.length};});
+   choices.sort((a,b)=>Number(b.source)-Number(a.source)||b.shortage-a.shortage||b.cargo-a.cargo||Number(b.city.capital)-Number(a.city.capital));
+   const chosen=choices[0];if(!chosen)throw Error('No available player settlement');
+   selection={kind:'city',id:chosen.city.id};cityPage=page;tab=null;placing=null;speed=0;
+   cam.x=xx(chosen.city.i)+.5;cam.y=yy(chosen.city.i)+.5;cam.zoom=16;renderUI();dirty=true;
+   const market=marketModel(chosen.city);
+   return {id:chosen.city.id,name:chosen.city.name,page,source:market.source?.name??null,shortage:market.rows.reduce((n,r)=>n+r.short,0),cargo:market.incoming.length,materials:market.rows.map(r=>({name:LABELS[r.k],stock:r.stock,need:r.n,short:r.short}))};
+  },
+  selectArmy(){
+   if(!grandActive()||state.mapVersion!==3||battle)throw Error('Genesis Grand Campaign required');
+   let army=state.armies.find(a=>a.f===player()&&a.fleet==null);
+   let recruitment=null;
+   if(!army){
+    const city=state.cities.find(c=>c.f===player()&&c.occupation<0&&recruitmentReadiness(state,c,0).ok);
+    if(!city)throw Error('No eligible city can recruit a demonstration army');
+    recruitment=recruit(state,city,0);
+    army=state.armies.find(a=>a.f===player()&&a.fleet==null);
+    if(!army||!recruitment.startsWith('Нанято'))throw Error('Army fixture recruitment failed: '+recruitment);
+   }
+   selection={kind:'army',id:army.id};tab=null;placing=null;speed=0;
+   cam.x=xx(army.i)+.5;cam.y=yy(army.i)+.5;cam.zoom=16;renderUI();dirty=true;
+   return {id:army.id,faction:state.states[army.f].name,strength:strength(army),units:army.units.slice(),supply:army.supply,morale:army.morale,recruitment};
+  },
+  snapshot(){return {day:state?.day??null,mapVersion:state?.mapVersion??null,selected:selection?{...selection}:null,cities:state?.cities?.length??0,armies:state?.armies?.length??0,prototype:document.querySelector('.app-shell')?.classList.contains('royal-field-atlas')??false};}
+ };
+}
+
 if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('atlas-review')==='1'){
  window.__atlasReview={
   landscapeObjectAt(x,y){if(!state||!atlas.humanStats?.modelAnchors||!Number.isFinite(x)||!Number.isFinite(y))return [];return atlas.humanStats.modelAnchors.map(q=>{const sx=cam.ox+q.projected[0]*cam.s,sy=cam.oy+q.projected[1]*cam.s;return {...q,screen:[sx,sy],distance:Math.hypot(x-sx,y-sy)};}).filter(q=>q.distance<=Math.max(12,q.radius*cam.s*2)).sort((a,b)=>a.distance-b.distance);},
