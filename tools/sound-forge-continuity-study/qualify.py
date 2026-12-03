@@ -234,6 +234,14 @@ def main(archives, raw, destination):
     requested_assignment = load(HERE / "assignment.json")
     validate_design(score, performance, requested_assignment)
     planned = json.loads(json.dumps(score_plan(score, performance)))
+    # score_plan is instrument-neutral and initially applies global pedal to
+    # every voice. The ensemble adapter deliberately restricts pedal to piano.
+    # Mirror that established instrument contract in the expected plan before
+    # comparing it with the adapter's persisted global-score.json.
+    for note in planned["notes"]:
+        if note["voice"] == "guitar":
+            note["pedalOffFrame"] = note["keyOffFrame"]
+            note["endFrame"] = note["keyOffFrame"] + frames(note["release"])
 
     music = destination / "music"
     ensemble(piano, guitar, score, performance, requested_assignment, music, 4)
