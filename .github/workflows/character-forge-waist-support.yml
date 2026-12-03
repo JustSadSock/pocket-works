@@ -26,7 +26,6 @@ jobs:
       P0_CORE_PASSED: '1'
       P0_WAIST_PREFIELD: ${{ github.workspace }}/quality-artifacts/p0/p0-pre-field-tunic.json
       P0_SOURCE_SHA: b629e63c01b808528eac3f950c730b66edb8ece5
-      BLENDER_VERSION: 5.2.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,25 +69,13 @@ jobs:
         run: |
           node --check research/waist-support-preservation/diagnose.mjs
           node research/waist-support-preservation/diagnose.mjs
-      - name: Install verified Blender for the existing native surface audit
+      - name: Install Blender mathutils runtime for the existing native audit
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xz-utils libgl1 libx11-6 libxi6 libxrender1
-          cd /tmp
-          archive="blender-\${BLENDER_VERSION}-linux-x64.tar.xz"
-          verified=false
-          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
-            rm -f "$archive" blender.sha256
-            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-\${BLENDER_VERSION}.sha256" &&
-               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
-               grep -E "[[:space:]]\\*?\${archive}$" blender.sha256 | sha256sum --check --strict; then
-              verified=true
-              break
-            fi
-          done
-          test "$verified" = true
-          tar -xf "$archive"
-          echo "BLENDER=/tmp/blender-\${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+          sudo apt-get install -y --no-install-recommends blender
+          command -v blender
+          blender --version | head -1
+          echo "BLENDER=$(command -v blender)" >> "$GITHUB_ENV"
       - name: Existing native attachment, collision and stretch audit
         run: |
           "$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/p0-surface-audit.py
