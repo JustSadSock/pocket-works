@@ -382,3 +382,76 @@ Reviewed Director Decision #029 and original browser artifact `15653453351` (SHA
 - Add a separate app-owned `genesis-developed-chromium` QA suite selector so this single Chromium journey can be dispatched without running the 12-seed balance-journeys suite; the existing suite and all existing tasks remain unchanged.
 
 Scope: `app.js`, `styles.css`, `genesis-developed-journey.mjs`, `qa.plan.json` and this director record only. No economic rules, shipment mechanics, routes, save schema, geography, QA thresholds, or other applications changed. The targeted Chromium Genesis Developed qualification is pending; no full Universal QA or WebKit run is authorized at this stage. P1/P2 remain blocked. PR #1354 stays Draft; no merge, deployment or production activation.
+
+## 2026-12-03 — Living Markets P0.1.1: Chromium evidence and portrait gate (Journal #030)
+
+Reviewed the exact Chromium Developed artifact from Universal Pocket Works QA run 47006336077, artifact 15672132267, downloaded archive SHA-256 e1f3a3d38479a4c12c3462b4732c98cea088df50cd2ecd45c236e28013a438f8. The workflow controller ran on main d8c056951afc356ba7caae222a2c0f92c81b975c, but its plan explicitly resolved and the browser job independently checked out target commit e3d653cf4eb9e343da0364cf3cffcef482a70667. Do not mislabel the controller SHA as the tested application SHA.
+
+### Qualification result
+
+The single selected task crown-and-marches-genesis-developed-chromium failed. Planning, exact target resolution/checkout, Playwright setup and artifact upload passed. The browser report records:
+
+- paid-native — Passed.
+- developed-region — Passed.
+- living-realm-interface — Passed.
+- touch — Passed.
+- living-realm-touch-decision — Passed.
+- living-markets — Failed.
+- survey — Passed.
+
+The failure occurs in the portrait iteration of the Living Markets viewport loop, after the desktop iteration completed. It is not a generic portrait HUD or touch-control failure.
+
+### Confirmed desktop market evidence
+
+On Chromium desktop (1280×800), the complete Riven → Riven Posad browser journey passed:
+
+- The market shortage/source/cargo/material summary was readable.
+- Actual shipment №0 dispatched on day 4 and arrived on day 12.
+- Actual shipment №5 dispatched on day 8 and arrived on day 16; it remained in transit while shipment №0 was delivered.
+- The browser observed dispatch, physical movement, route focus, delivery and construction becoming available.
+- The construction action measured 287.19×44 px; the resulting treasury balance was 92.181549.
+- The independent route-mechanics fixture recorded two paid upgrades (24 coins, 3 boards and 0.56 tools each), five changed road cells per upgrade, travel cost 6.1914 → 5.4424 → 4.9214, and a fully upgraded route returning a no-op without mutation.
+
+These are tested results from the artifact, not evidence that the full Living Markets gate is accepted.
+
+### Portrait failure — diagnosis remains open
+
+At 390×844, the first-screen assertion reported:
+
+- summaryVisible=true, summaryWithinScroll=true, and summaryBeforeAction=true.
+- No horizontal overflow and no overlap between active-cargo and latest-delivery rows.
+- The active-cargo summary row was visible.
+- Exactly one disabled primary action measured 358×44 px, correctly disabled while boards remained insufficient.
+- materialsVisible=false — the sole failing predicate in the reported first-screen geometry object.
+
+The helper uses a single center-point elementFromPoint hit test plus scrollport bounds. The artifact does not record the material-grid rectangle or individual material-cell hit tests. The assertion fires before the portrait Market screenshot is captured; chromium-developed-failure.png is the general map state, not a portrait Market failure capture. Therefore the evidence does not yet distinguish actual clipping/occlusion from a false-negative visibility helper. Do not call this a proven CSS defect or dismiss it as a test bug.
+
+Independent portrait checks in the same run passed: the existing touch-decision journey passed in portrait and landscape; HUD bottom was 143 px, layers began at 148 px, and the army metric ended at 132.5 px. The portrait problem is isolated to the Market first-screen gate.
+
+### Current branch state and acceptance status
+
+Current PR #1354 HEAD is dc681e8a9d1ce63107555a9bbd8ea1ece85cecb1, three commits ahead of the tested target e3d653c. It adds a dedicated genesis-living-markets-portrait-chromium selector and portrait-only scenario, and changes the portrait Market panel max-height from 44% to 48%. This is an isolation/mitigation candidate, not a qualified fix. The current HEAD's Godot Web Runtime run 47013454283 passed; no targeted Chromium portrait result has yet been observed.
+
+- Implemented: dedicated portrait-only qualification path and 48% panel-height candidate.
+- Tested: earlier target e3d653c failed the portrait Market visibility assertion; current HEAD build passed.
+- Validated: not yet.
+- Accepted: not yet. Owner approval not requested or implied.
+
+### Independent director assessment
+
+- Game Design — 8/10: the real shortage, competing shipments, delivery timing and construction consequences are demonstrated in the desktop scenario.
+- Art Direction — 7/10: desktop market hierarchy is legible in the inspected capture; portrait Market composition remains unverified and has no owner sign-off.
+- Technical Direction — 7.5/10: the existing economy and shipment model remain intact; the current isolated portrait selector reduces diagnosis scope.
+- Producer — 8/10: the next step is bounded and does not require reopening the economic system.
+- QA — 6.5/10: six developed stages passed, but the mandatory portrait Market gate failed and the current HEAD has not completed its targeted browser run.
+
+### Next assignment — P0.1.2 only
+
+1. Run the dedicated portrait-only Chromium Living Markets scenario on current HEAD dc681e8.
+2. Before changing CSS, record the bounding rectangles of the material grid and all three material cells, the scrollport, summary, route and sticky action; record hit tests at multiple points within each material cell.
+3. Capture the actual 390×844 Market state before the visibility assertion.
+4. Decide from that evidence whether the materials are clipped/occluded or the single-center-point helper is producing a false negative.
+5. If the UI is wrong, make the smallest layout correction. If the helper is wrong, correct its visibility measurement without weakening the requirement that all material balances are genuinely visible.
+6. Repeat only the targeted Chromium portrait scenario and inspect its original screenshot and report.
+
+Do not change economy, prices, shipment rules, routes, save schema, or P1/P2 scope. Keep P1 Strategic Alternatives and P2 Regional Economy blocked until P0 acceptance. Keep PR #1354 Draft; no merge, deployment or production activation. Geography Review remains an independent release blocker.
