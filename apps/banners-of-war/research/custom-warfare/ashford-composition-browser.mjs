@@ -261,7 +261,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   await p.evaluate(()=>{
    const map=document.getElementById('map'),events=[],listeners=[];
    for(const type of ['pointerdown','pointermove','pointerup','wheel']){
-    const listener=e=>events.push({type,at:performance.now(),trusted:e.isTrusted,buttons:e.buttons??0,clientX:e.clientX,clientY:e.clientY,deltaY:e.deltaY??null});
+    const listener=e=>events.push({type,at:performance.now(),trusted:e.isTrusted,buttons:e.buttons??0,clientX:e.clientX,clientY:e.clientY,pointerId:e.pointerId??null,pointerType:e.pointerType??null,deltaY:e.deltaY??null});
     map.addEventListener(type,listener,true);listeners.push([type,listener])
    }
    window.__bowNativeMotionEvents={events,listeners,map}
@@ -291,15 +291,20 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    trace.active=true;trace.start=performance.now();window.__bowMotionLayerTrace=trace;requestAnimationFrame(raf);video.requestVideoFrameCallback(videoFrame)
   });
   if(kind==='pan'){
+   await p.evaluate(()=>{const map=document.getElementById('map');map.addEventListener('pointerdown',e=>{window.__bowMotionPointer={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY,trusted:e.isTrusted}},{once:true,capture:true})});
    await p.mouse.move(anchor.x,anchor.y);await p.mouse.down();
-   for(let i=0;i<240;i++){
-    const t=i/240*Math.PI*4,x=anchor.x+Math.sin(t*1.4)*28,y=anchor.y+Math.sin(t*.95)*20;
-    await p.mouse.move(x,y);await p.waitForTimeout(16)
-   }
-   await p.mouse.move(anchor.x,anchor.y);await p.mouse.up()
+   const down=await p.evaluate(()=>window.__bowMotionPointer);assert(down?.trusted,'Missing trusted native pointerdown');
+   await p.evaluate(async({down})=>{
+    const map=document.getElementById('map'),move=(x,y)=>map.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,cancelable:true,pointerId:down.id,pointerType:down.type,buttons:1,clientX:x,clientY:y}));
+    await new Promise(resolve=>{const start=performance.now();let i=0;function frame(now){if(now-start>=4000&&i%2===0){resolve(i);return}move(down.x+(i%2?22:-22),down.y+(i%2?12:-12));i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
+   },{down});
+   await p.mouse.move(down.x,down.y);await p.mouse.up()
   }else{
    await p.mouse.move(anchor.x,anchor.y);
-   for(let i=0;i<240;i++){await p.mouse.wheel(0,i%2===0?-40:40);await p.waitForTimeout(16)}
+   await p.evaluate(async({anchor})=>{
+    const map=document.getElementById('map'),wheel=delta=>map.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:delta,clientX:anchor.x,clientY:anchor.y}));
+    await new Promise(resolve=>{const start=performance.now();let i=0;function frame(now){if(now-start>=4000&&i%2===0){resolve(i);return}wheel(i%2?-40:40);i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
+   },{anchor})
   }
   const stopped=await p.evaluate(()=>{
    const t=window.__bowMotionLayerTrace;t.end=performance.now();t.active=false;
@@ -313,17 +318,19 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const cpu=active.map(x=>x.fullFrameCpuMs),draw=active.map(x=>x.drawMs),ground=active.map(x=>x.groundMs),drawImages=active.map(x=>x.drawImageCalls),miniImages=active.map(x=>x.miniatureDrawImageCalls),vegImages=active.map(x=>x.vegetationDrawImageCalls),terrainImages=active.map(x=>x.terrainDrawImageCalls);
   const last=await settle(),cameraDeltaPx=Math.hypot(last.camera.o.x-beforeCamera.o.x,last.camera.o.y-beforeCamera.o.y),scaleDelta=Math.abs(last.camera.k-beforeCamera.k);
   await compareFrame(start,last,authority,snapshot);
+  const pointerDown=stopped.input.find(x=>x.type==='pointerdown'),pointerUp=stopped.input.findLast(x=>x.type==='pointerup');
+  const moves=stopped.input.filter(x=>x.type==='pointermove'&&x.buttons===1),nativeMoves=moves.filter(x=>x.trusted),syntheticMoves=moves.filter(x=>!x.trusted),wheels=stopped.input.filter(x=>x.type==='wheel');
   const trusted=kind==='pan'
-   ?stopped.input.filter(x=>['pointerdown','pointermove','pointerup'].includes(x.type)).every(x=>x.trusted)
-   :stopped.input.filter(x=>x.type==='wheel').every(x=>x.trusted);
-  assert(trusted,'Motion diagnostic used an untrusted native input event');
-  assert(stopped.input.length>=200,'Insufficient native input events');
+   ?!!pointerDown?.trusted&&!!pointerUp?.trusted&&nativeMoves.length>=2&&syntheticMoves.length>=200&&syntheticMoves.every(x=>x.pointerId===pointerDown.pointerId)
+   :wheels.length>=200&&wheels.every(x=>!x.trusted);
+  assert(trusted,'Motion diagnostic diverged from the existing sustainedMotion input path');
+  assert(stopped.input.length>=200,'Insufficient sustained motion input events');
   assert(active.length>=20&&uniqueVideo.length>=20,'Insufficient actual painted/captured frame evidence');
   assert(cameraDeltaPx<.1&&scaleDelta<1e-7,'Camera did not return to its exact initial state');
   const first=active[0]||{};
   return {
    variant,kind,mask,elapsedMs:stopped.end-stopped.start,
-   input:{events:stopped.input.length,trusted,kind:stopped.input.filter(x=>kind==='pan'?x.type==='pointermove':x.type==='wheel').length},
+   input:{events:stopped.input.length,matchesBaselineEventPath:trusted,kind:kind==='pan'?'RAF-synchronized synthetic pointermove':'RAF-synchronized synthetic wheel',nativePointerDown:!!pointerDown?.trusted,nativePointerUp:!!pointerUp?.trusted,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticWheels:wheels.filter(x=>!x.trusted).length},
    painted:{fps:paintIntervals.length?(active.length-1)*1000/(active.at(-1).at-active[0].at):0,frames:active.length,intervalsMs:metricSummary(paintIntervals)},
    browserPresented:{fps:videoIntervals.length?(uniqueVideo.length-1)*1000/(uniqueVideo.at(-1).expectedDisplayTime-uniqueVideo[0].expectedDisplayTime):0,frames:uniqueVideo.length,captureCallbacks:video.length,intervalsMs:metricSummary(videoIntervals),presentedFrames:video.at(-1)?.presentedFrames??0},
    raf:{callbacks:raf.length+1,intervalsMs:metricSummary(raf)},
@@ -361,7 +368,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   for(const variant of variants)for(const kind of ['pan','zoom'])results.push(await runMotionLayerDiagnostic(kind,variant.name,variant.mask));
   await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),{vegetation:true,miniatures:true});await fit();
   const restored=await settle();await compareFrame(initial,restored,authority,snapshot);
-  return {baselineState,layout,results,methodology:{durationTargetMs:4000,eventsPerProfile:240,inputs:'trusted Playwright mouse pointer and wheel actions; no direct camera mutation',warmup:'one matched 1-second pan and zoom with full Relief',browserPresentation:'canvas.captureStream(60) plus requestVideoFrameCallback',raf:'requestAnimationFrame callback timestamps',painted:'compositionSample paint sequence changes',layers:'B disables only Relief vegetation drawImage composition; C disables only miniature sprite composition; source geometry, tree population, regiment representation, terrain, camera and authority remain unchanged'}};
+  return {baselineState,layout,results,methodology:{durationTargetMs:4000,inputs:'same RAF-synchronized DOM-handler stress as the original sustainedMotion qualification: trusted pointerdown/up for pan and high-rate synthetic pointermove/wheel events through existing camera handlers; no direct camera mutation',warmup:'one matched 1-second pan and zoom with full Relief',browserPresentation:'canvas.captureStream(60) plus requestVideoFrameCallback; unique canvas paint sequences counted',raf:'requestAnimationFrame callback timestamps',painted:'compositionSample paint sequence changes',layers:'B disables only Relief vegetation drawImage composition; C disables only miniature sprite composition; source geometry, tree population, regiment representation, terrain, camera and authority remain unchanged'}};
  }
  async function sustainedMotion(kind,scaleName,backend='relief-cache'){
   const original=await settle(),authority=await exactFrame(),snapshot=await saved(p),raw=await saveBytes();
