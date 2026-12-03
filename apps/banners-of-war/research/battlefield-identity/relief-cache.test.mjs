@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {detailStripPixelBudget,detailReusePlan} from './relief-cache.js';
+import {detailStripPixelBudget,detailReusePlan,sparseBandPlan,paintRegion} from './relief-cache.js';
 
 const desktopChromium='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const androidChromium='Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -94,4 +94,21 @@ test('non-overlapping views and oversized exposed areas retain full-viewport pre
 });
 test('unchanged viewport has no exposed region and does not manufacture a reuse plan',()=>{
  assert.equal(detailReusePlan(previousDetail,previousDetail.rect,1440,900,1,'tactical',294912),null);
+});
+
+test('sparse plan preserves every nonzero alpha including translucent pixels and gutters',()=>{
+ const w=240,h=80,rgba=new Uint8Array(w*h*4);
+ for(let y=20;y<60;y++)for(const [l,r] of [[12,45],[190,225]])for(let x=l;x<r;x++)rgba[(y*w+x)*4+3]=x%2?1:255;
+ const plan=sparseBandPlan(rgba,w,h);assert.equal(plan.regions.length,2);assert.equal(plan.nonzero,2720);assert.equal(plan.transparent,w*h-2720);assert.equal(plan.partial,1360);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(rgba[(y*w+x)*4+3])assert(plan.regions.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h));
+ assert(plan.regions[1].x>=plan.regions[0].x+plan.regions[0].w);assert(plan.regionPixels<w*h*.65);
+});
+test('sparse plan handles transparent and fully occupied bands',()=>{
+ const w=50,h=40,rgba=new Uint8Array(w*h*4);assert.deepEqual(sparseBandPlan(rgba,w,h).regions,[]);
+ rgba.fill(255);assert.deepEqual(sparseBandPlan(rgba,w,h).regions,[{x:0,y:0,w,h}]);
+});
+test('cropped band keeps original affine transform and viewport clipping',()=>{
+ const calls=[],ctx={drawImage(...args){calls.push(args)}},canvas={width:240,height:80},band={canvas,rect:{u:10,v:20,r:170,b:20+80/1.5}},view={u:30,v:25,r:150,b:65},region={u:50,v:30,r:90,b:50},m={};
+ assert(paintRegion(ctx,band,view,.9,m,'vegetation',1,region));
+ const a=calls[0];assert.equal(a[0],canvas);assert(Math.abs(a[1]-60)<1e-9);assert(Math.abs(a[2]-15)<1e-9);assert(Math.abs(a[3]-60)<1e-9);assert(Math.abs(a[4]-30)<1e-9);assert.deepEqual(a.slice(5),[18,4.5,36,18]);assert.equal(m.vegetationBlits,1);
 });

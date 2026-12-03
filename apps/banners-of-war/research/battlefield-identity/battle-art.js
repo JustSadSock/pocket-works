@@ -15,7 +15,7 @@ let cadence=new Map(),previousDraw=null,compositionLayer=null,worldRows=new Map(
 let motionDiagnostic={enabled:false,skipVegetation:false,skipMiniatures:false};
 export function setMotionDiagnosticForReview(value={}){
  if(!value||typeof value!=='object'||typeof value.enabled!=='boolean'||typeof value.skipVegetation!=='boolean'||typeof value.skipMiniatures!=='boolean')throw Error('Invalid motion diagnostic layer mask');
- motionDiagnostic={enabled:value.enabled,skipVegetation:value.skipVegetation,skipMiniatures:value.skipMiniatures};
+ motionDiagnostic={enabled:value.enabled,skipVegetation:value.skipVegetation,skipMiniatures:value.skipMiniatures,sparseVegetation:value.sparseVegetation===true};
 }
 export function inspectSparseVegetationForReview(){if(!reliefVegetation||!cam||cam.k>=1.1)throw Error('Strategic Relief required');return reliefVegetation.inspectSparse(cam,w,h,d)}
 function resize(){g.setTransform(d,0,0,d,0,0)}

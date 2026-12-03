@@ -70,9 +70,9 @@ function rectForAxis(F,mesh,axis,pad=0){return axis==='wide'?{u:-pad,v:-pad,r:F.
 function regionCamera(c,r,ppm){return {...c,u:(r.u+r.r)/2,v:(r.v+r.b)/2,k:ppm}}
 function intersects(a,b){return a.u<b.r&&a.r>b.u&&a.v<b.b&&a.b>b.v}
 function contains(a,b){return a.u<=b.u+1e-8&&a.v<=b.v+1e-8&&a.r>=b.r-1e-8&&a.b>=b.b-1e-8}
-export function paintRegion(ctx,img,view,k,metrics=null,layer='terrain',dpr=1){
- const r=img.rect;if(!intersects(r,view))return false;
- const u=Math.max(r.u,view.u),v=Math.max(r.v,view.v),right=Math.min(r.r,view.r),bottom=Math.min(r.b,view.b);
+export function paintRegion(ctx,img,view,k,metrics=null,layer='terrain',dpr=1,clip=null){
+ const r=img.rect,limit=clip||r;if(!intersects(limit,view))return false;
+ const u=Math.max(limit.u,view.u),v=Math.max(limit.v,view.v),right=Math.min(limit.r,view.r),bottom=Math.min(limit.b,view.b);
  const sx=(u-r.u)*img.canvas.width/(r.r-r.u),sy=(v-r.v)*img.canvas.height/(r.b-r.v),sw=(right-u)*img.canvas.width/(r.r-r.u),sh=(bottom-v)*img.canvas.height/(r.b-r.v);
  if(sw<=0||sh<=0)return false;
  if(metrics){
@@ -313,7 +313,8 @@ export class ReliefVegetationCache{
    const width=band.canvas.width,height=band.canvas.height,copy=surface(width,height,true);
    copy.ctx.drawImage(band.canvas,0,0);
    const plan=sparseBandPlan(copy.ctx.getImageData(0,0,width,height).data,width,height);
-   drop(copy);bands.push({id,rect:band.rect,...plan,worldRegions:plan.regions.map(r=>sparseRegionWorld(band,r))});
+   drop(copy);const worldRegions=plan.regions.map(r=>sparseRegionWorld(band,r));
+   band.sparseRegions=worldRegions;bands.push({id,rect:band.rect,...plan,worldRegions});
   }
   const samples=[];
   for(const factor of [1,1.05,.95])for(const [x,y] of [[0,0],[-22,-12],[22,12],[-88,48],[88,-48]]){
@@ -347,6 +348,8 @@ export class ReliefVegetationCache{
    drop(this.exact);this.exact={...layer,key,count:list.length,bytes:layer.canvas.width*layer.canvas.height*4}
   }
   let count=0;started=time();
+  const sparse=diagnostic.sparseVegetation&&c.k*d/img.ppm>=.25&&[...img.bands.values()].every(b=>Array.isArray(b.sparseRegions));
+  if(diagnostic.enabled){metrics.vegetationSparseActive=0;metrics.vegetationSparseRectangles=sparse?[...img.bands.values()].reduce((n,b)=>n+b.sparseRegions.length,0):0;metrics.vegetationSparseMetadataBytes=metrics.vegetationSparseRectangles*4*8}
   if(detailReady&&this.exact?.key===key){
    count=this.exact.count;
    if(!diagnostic.skipVegetation){
@@ -362,8 +365,18 @@ export class ReliefVegetationCache{
     if(!intersects(band.rect,view))continue;
     count+=band.list.filter(o=>intersects(o.rect,view)).length;
     if(!diagnostic.skipVegetation){
-     const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d);
-     if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++;
+     if(sparse){
+      // Same source canvas and affine mapping, disjoint rectangles separated by
+      // transparent gutters. Preserve complete band order and all alpha edges.
+      metrics.vegetationSparseActive=1;
+      for(const region of band.sparseRegions){
+       const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d,region);
+       if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++
+      }
+     }else{
+      const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d);
+      if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++
+     }
     }
    }
   }

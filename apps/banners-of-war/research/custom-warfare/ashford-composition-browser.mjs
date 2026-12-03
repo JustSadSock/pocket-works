@@ -253,7 +253,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
 
  function percentile(values,p){const q=values.filter(Number.isFinite).sort((a,b)=>a-b);return q.length?q[Math.min(q.length-1,Math.ceil(p*q.length)-1)]:null}
  function metricSummary(values){const q=values.filter(Number.isFinite).sort((a,b)=>a-b);return q.length?{mean:q.reduce((a,b)=>a+b,0)/q.length,p50:percentile(q,.5),p95:percentile(q,.95),max:q.at(-1)}:null}
- async function runMotionLayerDiagnostic(kind,variant,mask){
+ async function runMotionLayerDiagnostic(kind,variant,mask,pattern='cyclic'){
   await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),mask);
   await fit();const start=await settle(),authority=await exactFrame(),snapshot=await saved(p);
   const beforeCamera=start.camera,box=await p.locator('#map').boundingBox(),anchor={x:box.x+box.width*.5,y:box.y+box.height*.46};
@@ -295,17 +295,17 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    await p.mouse.move(anchor.x,anchor.y);await p.mouse.down();
    const down=await p.evaluate(()=>window.__bowMotionPointer);assert(down?.trusted,'Missing trusted native pointerdown');
    await p.mouse.move(down.x+22,down.y);
-   await p.evaluate(async({down})=>{
+   await p.evaluate(async({down,pattern})=>{
     const map=document.getElementById('map'),move=(x,y)=>map.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,cancelable:true,pointerId:down.id,pointerType:down.type,buttons:1,clientX:x,clientY:y}));
-    await new Promise(resolve=>{const start=performance.now();let i=0;function frame(now){if(now-start>=4000&&i%2===0){resolve(i);return}move(down.x+(i%2?22:-22),down.y+(i%2?12:-12));i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
-   },{down});
+    await new Promise(resolve=>{const start=performance.now();let i=0;function frame(now){if(now-start>=4000&&i%2===0){resolve(i);return}const t=(now-start)/4000*Math.PI*4;move(down.x+(pattern==='continuous'?88*Math.sin(t):i%2?22:-22),down.y+(pattern==='continuous'?48*Math.sin(t*2):i%2?12:-12));i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
+   },{down,pattern});
    await p.mouse.move(down.x,down.y);await p.mouse.up()
   }else{
    await p.mouse.move(anchor.x,anchor.y);
-   await p.evaluate(async({anchor})=>{
+   await p.evaluate(async({anchor,pattern})=>{
     const map=document.getElementById('map'),wheel=delta=>map.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:delta,clientX:anchor.x,clientY:anchor.y}));
-    await new Promise(resolve=>{const start=performance.now();let i=0;function frame(now){if(now-start>=4000&&i%2===0){resolve(i);return}wheel(i%2?-40:40);i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
-   },{anchor})
+    await new Promise(resolve=>{const start=performance.now();let i=0;const cycle=pattern==='continuous'?8:2;function frame(now){if(now-start>=4000&&i%cycle===0){resolve(i);return}wheel(pattern==='continuous'?(i%8<4?10:-10):i%2?-40:40);i++;requestAnimationFrame(frame)}requestAnimationFrame(frame)})
+   },{anchor,pattern})
   }
   const stopped=await p.evaluate(()=>{
    const t=window.__bowMotionLayerTrace;t.end=performance.now();t.active=false;
@@ -330,7 +330,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   assert(cameraDeltaPx<.1&&scaleDelta<1e-7,'Camera did not return to its exact initial state');
   const first=active[0]||{};
   return {
-   variant,kind,mask,elapsedMs:stopped.end-stopped.start,
+   variant,kind,pattern,mask,elapsedMs:stopped.end-stopped.start,sparse:{activePaints:active.filter(x=>x.vegetationSparseActive===1).length,rectangles:Math.max(0,...active.map(x=>x.vegetationSparseRectangles||0)),metadataNumericBytes:Math.max(0,...active.map(x=>x.vegetationSparseMetadataBytes||0))},
    input:{events:stopped.input.length,matchesBaselineEventPath:trusted,kind:kind==='pan'?'RAF-synchronized synthetic pointermove':'RAF-synchronized synthetic wheel',nativePointerDown:!!pointerDown?.trusted,nativePointerUp:!!pointerUp?.trusted,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticWheels:wheels.filter(x=>!x.trusted).length},
    painted:{fps:paintIntervals.length?(active.length-1)*1000/(active.at(-1).at-active[0].at):0,frames:active.length,intervalsMs:metricSummary(paintIntervals)},
    browserPresented:{fps:videoIntervals.length?(uniqueVideo.length-1)*1000/(uniqueVideo.at(-1).expectedDisplayTime-uniqueVideo[0].expectedDisplayTime):0,frames:uniqueVideo.length,captureCallbacks:video.length,intervalsMs:metricSummary(videoIntervals),presentedFrames:video.at(-1)?.presentedFrames??0},
@@ -371,6 +371,61 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const restored=await settle();await compareFrame(initial,restored,authority,snapshot);
   return {baselineState,layout,results,methodology:{durationTargetMs:4000,inputs:'same RAF-synchronized DOM-handler stress as the original sustainedMotion qualification: trusted pointerdown/up for pan and high-rate synthetic pointermove/wheel events through existing camera handlers; no direct camera mutation',warmup:'one matched 1-second pan and zoom with full Relief',browserPresentation:'canvas.captureStream(60) plus requestVideoFrameCallback; unique canvas paint sequences counted',raf:'requestAnimationFrame callback timestamps',painted:'compositionSample paint sequence changes',layers:'B disables only Relief vegetation drawImage composition; C disables only miniature sprite composition; source geometry, tree population, regiment representation, terrain, camera and authority remain unchanged'}};
  }
+
+ async function captureSparsePair(variants,kind){
+  const frames=[];
+  for(const {name,mask} of variants){
+   await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),mask);await fit();const original=await settle(),authority=await exactFrame(),snapshot=await saved(p);
+   const box=await p.locator('#map').boundingBox(),at={x:box.x+box.width*.5,y:box.y+box.height*.46};
+   await p.mouse.move(at.x,at.y);
+   if(kind==='pan'){await p.evaluate(()=>document.querySelector('#map').addEventListener('pointerdown',e=>{window.__bowSparsePointer={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY}},{once:true,capture:true}));await p.mouse.down()}
+   try{
+    const result=await p.evaluate(async({kind,at})=>{
+     const map=document.querySelector('#map'),down=window.__bowSparsePointer;
+     const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const output=[],moves=kind==='pan'?[[22,0],[-22,-12],[22,12],[-88,48],[88,-48]]:[[40,0],[-40,0],[10,0],[10,0],[-20,0]];
+     for(const [x,y] of moves){
+      if(kind==='pan')map.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,buttons:1,pointerId:down.id,pointerType:down.type,clientX:down.x+x,clientY:down.y+y}));
+      else map.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:x,clientX:at.x,clientY:at.y}));
+      await paint();const sample=window.integratedQA.compositionSample();
+      if(!sample||sample.detailReady)throw Error('Parity probe did not sample motion composition');
+      output.push({png:map.toDataURL('image/png').split(',')[1],sample});
+     }return output
+    },{kind,at});
+    for(let i=0;i<result.length;i++){const frame=result[i],file=name+'-'+kind+'-'+i+'.png',bytes=Buffer.from(frame.png,'base64');await writeFile(resolve(out,file),bytes);frames.push({name,kind,index:i,file,sha256:sha(bytes),sample:frame.sample})}
+   }finally{if(kind==='pan'){const down=await p.evaluate(()=>window.__bowSparsePointer);await p.mouse.move(down.x,down.y);await p.mouse.up()}}
+   await fit();await compareFrame(original,await settle(),authority,snapshot)
+  }
+  const pairs=[];
+  for(let i=0;i<5;i++){const a=frames[i],b=frames[i+5];assert.deepEqual(a.sample.camera,b.sample.camera);assert(b.sample.vegetationSparseActive===1,'Parity did not sample sparse composition');pairs.push({baseline:a,candidate:b,pixels:await comparePixels(a,b)})}
+  return pairs
+ }
+ async function runSparseComparison(){
+  await fit();const initial=await settle(),authority=await exactFrame(),snapshot=await saved(p);
+  const baselineState={camera:initial.camera,viewport,trees:initial.stats.environment.trees,represented:initial.stats.represented,authoritySHA256:sha(JSON.stringify(authority)),saveSHA256:sha(JSON.stringify(snapshot))};
+  // Reconstruct the already admitted plan once, outside timing, on the same original sources.
+  const preflight=await p.evaluate(()=>window.integratedQA.inspectSparseVegetation());assert(preflight.gate.passed,'Sparse preflight gate failed on comparison build');
+  const variants=[{name:'baseline',mask:{vegetation:true,miniatures:true}},{name:'candidate',mask:{vegetation:true,miniatures:true,sparseVegetation:true}}];
+  const results=[],originalQualification=[],parity=[];
+  details.sparseComparison={baselineState,plan:{gate:preflight.gate,rectangles:preflight.bands.reduce((n,b)=>n+b.regions.length,0),occupancy:preflight.occupancy},results,originalQualification,parity};
+  for(const variant of variants){
+   await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),variant.mask);await fit();
+   for(const kind of ['pan','zoom']){
+    await fit();const q=await sustainedMotion(kind,'strategic');originalQualification.push({variant:variant.name,kind,fps:q.fps,inputs:q.inputs,changed:q.changed,transfers:q.transfers,gpuRedraws:q.gpuRedraws,intervals:q.intervals,timings:q.timings});
+   }
+   for(const pattern of ['cyclic','continuous'])for(const kind of ['pan','zoom']){
+    results.push(await runMotionLayerDiagnostic(kind,variant.name,variant.mask,pattern));
+    await writeFile(resolve(out,'sparse-comparison.json'),JSON.stringify(details.sparseComparison,null,2));
+   }
+  }
+  for(const kind of ['pan','zoom'])parity.push(...await captureSparsePair(variants,kind));
+  await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),variants[0].mask);await fit();await compareFrame(initial,await settle(),authority,snapshot);
+  assert.equal(errors.length,0,JSON.stringify(errors));await writeFile(resolve(out,'sparse-comparison.json'),JSON.stringify(details.sparseComparison,null,2));
+  assert(originalQualification.filter(x=>x.variant==='candidate').every(x=>x.fps>=30),'Original 30 FPS qualification failed');
+  assert(results.filter(x=>x.variant==='candidate').every(x=>x.sparse.activePaints>0&&x.browserPresented.fps>=30),'Candidate capture FPS below 30 or sparse path inactive');
+  assert(parity.every(x=>x.pixels.changedFraction<=.05),'Sparse motion pixel parity failed');
+ }
+
  async function sustainedMotion(kind,scaleName,backend='relief-cache'){
   const original=await settle(),authority=await exactFrame(),snapshot=await saved(p),raw=await saveBytes();
   await p.evaluate(()=>window.integratedQA.cameraInputTrace(true));
@@ -535,9 +590,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
   if(prototype&&process.env.BOW_MOTION_DIAGNOSTIC==='1'){
-   details.sparsePreflight=await p.evaluate(()=>window.integratedQA.inspectSparseVegetation());
-   await writeFile(resolve(out,'sparse-preflight.json'),JSON.stringify(details.sparsePreflight,null,2));
-   assert.equal(errors.length,0,JSON.stringify(errors));details.passed=true;return
+   await runSparseComparison();details.passed=true;return
   }
   if(prototype){await cameraMotion('pan');await cameraMotion('zoom');await qualifyMotionScale('strategic');await resourceLifecycle();await tap('#integrated-camera');await settle();await tap('#plus');await settle();await qualifyMotionScale('tactical');await recordReliefTransition();if(mobile)details.mobileTactical=await shot('mobile-tactical');await tap('#integrated-camera');await settle();await fit()}
   if(!mobile){
