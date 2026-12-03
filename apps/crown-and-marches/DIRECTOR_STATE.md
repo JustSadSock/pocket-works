@@ -472,3 +472,46 @@ Starting PR #1354 Draft at HEAD 06e652054f1d4800d187bf315bacac61f5f9bf33. Portra
 ### Frozen scope
 
 No CSS or application source changes. No economy, prices, routes, delivery, save schema, or geography changes. No Desktop, Portrait, WebKit, or full matrix run. The next step is to inspect the single targeted artifact and determine the smallest layout-only correction; no CSS change is authorized in this diagnostic commit. PR remains Draft; no merge, deployment, or production activation.
+## 2026-12-03 — P0.1.3 Landscape-only diagnosis result (confirmed UI defect; CSS frozen)
+
+Target application commit: 5752a54c7e674bd6b2702eda3c70355e073e1356. Universal QA run 47016896929 resolved and checked out this exact target SHA in both the planner and the single browser job. The controller itself ran on main a54b36a525253e13c082cbf47d2c5e2863a548d1; do not confuse it with the tested target. The planner selected exactly one browser task: crown-and-marches-living-markets-landscape-chromium. Planning passed; Chromium browser qualification failed at the existing first-screen visibility gate. All other browser engines, orientations, and suites were skipped.
+
+### Original evidence
+
+- Artifact: 15677431726, qa-task-1-crown-and-marches-living-markets-landscape-chromium.
+- Downloaded archive SHA-256: b389c630f972c73948413ef5cdf10fbe881aa90c1cee781854fb2b7bdc7f2abe.
+- Original pre-assertion screenshot: chromium-developed-market-landscape-visibility-diagnostic-before-assertion.png.
+- Screenshot SHA-256: f85e1e7d558f320f6b7769c6e8850fb8d2345ae4344ad25dba8d029b88d0374a. It is byte-identical to chromium-developed-failure.png in the same artifact; the Market screenshot was captured before the first-screen assertion.
+
+### Measured geometry — Chromium 844×390
+
+| Element | Bounds / size |
+| --- | --- |
+| Panel | x=612.125–840; y=50–338; 227.875×288 px |
+| Panel header | x=613.125–839; y=51–106.875; 225.875×55.875 px |
+| Scrollport | x=613.125–839; y=106.875–263.609; 225.875×156.734 px |
+| Scroll client bottom | y=263.875 px |
+| Scroll content | 396 px high; client 157 px; total overflow 239 px |
+| Shortage + supplier summary | y=204.875–299.063; 94.188 px high |
+| Active caravan status | y=266.063–291.063; 25 px high |
+| Materials grid | y=301.063–372.438; 205.875×71.375 px |
+| Sticky primary region | y=263.609–337; 73.391 px high |
+| Primary button | x=622.125–830; y=268.609–312.609; 207.875×44 px |
+| Bottom dock | y=340–390; 50 px high |
+
+The summary extends 35.188 px beyond the scroll client; its active-caravan row extends 27.188 px beyond it. The materials grid and each of its three cards extend 108.563 px below the scroll client. Each material card is approximately 65.95×71.375 px. All three cards recorded 0/9 successful elementFromPoint hits. Points within the obscured cards resolve to the pinned .realm-primary region or the bottom dock, not to the cards. The shortage and supplier subregions themselves are inside the scroll client and their sampled hit tests succeed.
+
+### Diagnosis
+
+**This is a real layout/clipping defect, not a Playwright false negative.** The screenshot shows the primary footer covering the market content. The summary's cargo row and all three material cards fall below the 156.734 px scroll viewport; the footer begins exactly at the scrollport bottom and the dock begins at y=340. The 44 px action is retained and visibly pinned. The panel already occupies the available vertical band: its bottom is y=338 and the dock begins at y=340, leaving only 2 px. Increasing panel height would overlap the dock and is not an acceptable correction.
+
+The first-screen content from scrollport top to the materials bottom requires 265.563 px, while only 156.734 px is available: a deficit of 108.829 px (the material grid alone is 108.563 px beyond the client bottom). The landscape panel is only 227.875 px wide under the existing 27vw cap, which causes the supplier and cargo summary to wrap and the three material cards to remain narrow and tall. The existing 44 px city-tab row and vertically stacked market heading/summary also consume the scroll budget.
+
+### Minimum correction plan — not implemented in this diagnostic stage
+
+1. Keep panel top/bottom clear of the HUD and dock; do not increase its height or rely on scrolling.
+2. Add one Landscape-only compact Market composition: widen the panel from the current 27vw constraint (initial candidate around 40vw, capped near 340 px) and reflow the market heading with the shortage/supplier summary into a shared horizontal band rather than two stacked blocks.
+3. Compact only the Landscape market summary and material-card vertical spacing/line wrapping enough to reclaim at least 108.829 px before the bottom of all three cards. Preserve the shortage value, supplier identity, caravan state, all three complete material balances, and one pinned 44×44-or-larger action.
+4. Keep the existing first-screen assertions strict. Acceptance requires summary, active-caravan state and every complete material card to fit inside the actual scroll client with zero positive overflow; retain multi-point hit tests and the pre-assertion screenshot. No scrolling workaround.
+
+The 40vw width is a starting candidate for the next CSS-only implementation, not a proven final value. No CSS, app.js, economy, prices, routes, delivery, save schema, or geography changed in P0.1.3. PR #1354 remains Draft; no merge, deployment, or production activation. Next step: implement the smallest landscape-only CSS reflow and rerun only genesis-living-markets-landscape-chromium.
