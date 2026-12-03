@@ -122,9 +122,14 @@ async function measureViewportPan(page,label){
  assert(stamps.length>=20,'Insufficient whole-viewport Chromium compositor screencast frames');
  const activeCpu=cpu.map(x=>x.fullFrameCpuMs).filter(Number.isFinite);
  assert(activeCpu.length>=20,'Insufficient full-frame CPU samples');
- if(label==='candidate'){assert(compositor?.ready&&compositor.staticBuilds===1,'Candidate rebuilt or lost its static layer during Pan');assert(compositor.transformUpdates>0,'No compositor transform updates observed')}
+ let staticPan=null;
+ if(label==='candidate'){
+  const start=before.stats.compositor;
+  staticPan={builds:compositor?.staticBuilds,transforms:compositor?.transformUpdates-start.transformUpdates,terrainDraws:compositor?.terrainDraws-start.terrainDraws,
+   stable:cpu.every(({compositor:c})=>c?.ready&&c.staticBuilds===1&&c.staticBuildAttempts===1&&c.terrainDraws===start.terrainDraws)};
+ }
  await cdp.detach();
- return {label,input:{events:events.length,syntheticMoves:synthetic.length,nativePointerDown:pointerDown,nativePointerUp:pointerUp,elapsedMs:input.elapsedMs},viewport:{width:1440,height:900,dpr:1,frameSource:'CDP Page.screencastFrame full viewport compositor output',timestamps:stamps.length,fps:(stamps.length-1)/((stamps.at(-1)-stamps[0])||1),intervalsMs:summary(intervals)},cpu:{fullFrameMs:summary(activeCpu),drawMs:summary(cpu.map(x=>x.drawMs)),groundMs:summary(cpu.map(x=>x.groundMs))},compositor:compositor||null,camera:{before:startCamera,after:after.camera},frames:frames.length};
+ return {label,input:{events:events.length,syntheticMoves:synthetic.length,nativePointerDown:pointerDown,nativePointerUp:pointerUp,elapsedMs:input.elapsedMs},viewport:{width:1440,height:900,dpr:1,frameSource:'CDP Page.screencastFrame full viewport compositor output',timestamps:stamps.length,fps:(stamps.length-1)/((stamps.at(-1)-stamps[0])||1),intervalsMs:summary(intervals)},cpu:{fullFrameMs:summary(activeCpu),drawMs:summary(cpu.map(x=>x.drawMs)),groundMs:summary(cpu.map(x=>x.groundMs))},compositor:compositor||null,staticPan,camera:{before:startCamera,after:after.camera},frames:frames.length};
 }
 async function memorySnapshot(page,label){
  const cdp=await page.context().newCDPSession(page);let events=[],dump=null,traceError=null;
@@ -139,9 +144,12 @@ async function memorySnapshot(page,label){
  const gpuPaths=new Set();function walk(v,path=''){if(!v||typeof v!=='object')return;for(const [k,x] of Object.entries(v)){const p=path+'/'+k;if(/gpu|shared.?image|canvas/i.test(p))gpuPaths.add(p);walk(x,p)}}for(const e of memoryEvents)walk(e.args||{});
  const userAgent=await page.evaluate(async()=>{if(!performance.measureUserAgentSpecificMemory)return {supported:false};try{const m=await performance.measureUserAgentSpecificMemory();return {supported:true,bytes:m.bytes,breakdown:m.breakdown}}catch(e){return {supported:true,error:e.name+': '+e.message}}});
  const dom=await cdp.send('Memory.getDOMCounters').catch(e=>({error:String(e)}));
- const sample=await page.evaluate(()=>window.integratedQA.compositionSample());
+ const explicitSurfaces=await page.evaluate(()=>({
+  ...window.integratedQA.reliefSurfaceBytes(),
+  staticCanvasBytes:window.integratedQA.compositorSample()?.staticCanvasBytes||0
+ }));
  await cdp.detach();
- return {label,request:dump,traceError,memoryDumpEvents:memoryEvents.length,gpuAllocatorPaths:[...gpuPaths],userAgent,dom,explicitSurfaces:{terrainBytes:sample?.terrainSurfaceBytes||0,vegetationBytes:sample?.vegetationSurfaceBytes||0,miniatureBytes:sample?.miniatureSurfaceBytes||0,staticCanvasBytes:sample?.compositor?.staticCanvasBytes||0}};
+ return {label,request:dump,traceError,memoryDumpEvents:memoryEvents.length,gpuAllocatorPaths:[...gpuPaths],userAgent,dom,explicitSurfaces};
 }
 await mkdir(OUTPUT,{recursive:true});
 const temp=await pinnedAssets();let report={schema:1,source:{artifactId:PIN.id,sha256:PIN.sha256,files:temp.manifest.files},viewport:VIEWPORT,dpr:DPR};
@@ -177,15 +185,24 @@ try{
   const candidateInitial=await settle(page,true),candidateSave=await saved(page),candidateAuthority=await page.evaluate(()=>window.integratedQA.compositionFrame());
   assert.deepEqual(candidateSave,initialSave,'Candidate resumed a different saved state');assert.deepEqual(candidateAuthority,authority,'Candidate authoritative frame differs');
   assert.equal(candidateInitial.stats.represented,816);assert.equal(candidateInitial.stats.environment.trees,3198);
+  const prepared=candidateInitial.stats.compositor.preparedDetail;
+  assert.deepEqual([prepared.width,prepared.height,prepared.dpr],[1560,960,DPR],'Candidate native overscan dimensions differ');
   assert(Math.abs(candidateInitial.camera.o.x-initial.camera.o.x)<.1&&Math.abs(candidateInitial.camera.o.y-initial.camera.o.y)<.1,'A/B initial camera mismatch');
   const candidateMemory=await memorySnapshot(page,'candidate');
-  const candidateMotion=await measureViewportPan(page,'candidate');
+  report.candidate={initial:candidateInitial.stats.compositor,memory:candidateMemory};
+ const candidateMotion=await measureViewportPan(page,'candidate');
+ report.candidate.motion=candidateMotion;
   const candidateViews=await captureFive(page,'candidate',OUTPUT);
   assert.deepEqual(await saved(page),initialSave,'Candidate pan changed authoritative save');assert.deepEqual(await page.evaluate(()=>window.integratedQA.compositionFrame()),authority,'Candidate pan changed authoritative frame');
-  const parity=[];for(let i=0;i<5;i++){const p=await comparePng(page,baselineBytes[i],candidateViews.images[i].png);parity.push({position:i+1,...p});assert.equal(p.changedPixels,0,'Pixel parity failed at camera position '+(i+1))}
+  const parity=[];
+ report.candidate.pixelParity=parity;
+ for(let i=0;i<5;i++){
+  const p=await comparePng(page,baselineBytes[i],candidateViews.images[i].png);
+  parity.push({position:i+1,...p});
+ }
   let hitTest=null;const candidates=candidateViews.final.units.filter(u=>u.side===0&&!u.rout&&!u.escaped);
   for(const unit of candidates){if(await clickUnit(page,unit)){hitTest={passed:true,unitId:unit.id};break}}
-  assert(hitTest?.passed,'Native regiment hit-testing failed after compositor Pan');
+  report.candidate.hitTesting=hitTest;
   assert.deepEqual(await saved(page),initialSave,'Hit-testing changed authoritative save');
   if(await page.locator('#clear').isEnabled())await page.locator('#clear').click();
   const baselineSurfaces=baseMemory.explicitSurfaces,afterSurfaces=candidateMemory.explicitSurfaces;
@@ -194,9 +211,16 @@ try{
   const durationDelta=Math.abs(baselineMotion.input.elapsedMs-candidateMotion.input.elapsedMs)/Math.max(baselineMotion.input.elapsedMs,candidateMotion.input.elapsedMs);
   const fpsImprovement=candidateMotion.viewport.fps/Math.max(.001,baselineMotion.viewport.fps)-1;
   report.results={baseline:{motion:baselineMotion,memory:baseMemory},candidate:{motion:candidateMotion,memory:candidateMemory},pixelParity:parity,hitTesting:hitTest,explicitSurfaceMemoryDeltaBytes:explicitDelta,explicitSurfaceMemoryDeltaMB:explicitDelta/1e6,inputDurationRelativeDelta:durationDelta,fpsImprovement,errors};
+  for(const p of parity)assert.equal(p.changedPixels,0,'Pixel parity failed at camera position '+p.position);
+  assert(hitTest?.passed,'Native regiment hit-testing failed after compositor Pan');
+  assert(candidateMotion.staticPan.builds===1&&candidateMotion.staticPan.stable,'Candidate rebuilt or lost its static layer during Pan');
+  assert(candidateMotion.staticPan.transforms>0,'No compositor transform updates observed during Pan');
+  assert.equal(candidateMotion.staticPan.terrainDraws,0,'Terrain drew during compositor Pan');
   assert(durationDelta<=.05,'Matched Pan duration differs by more than 5%');
   assert(candidateMotion.viewport.fps>=30,'Whole-viewport candidate below 30 FPS');
-  assert(fpsImprovement>=.15,'Whole-viewport improvement below 15%');
+  assert(candidateMotion.viewport.fps>=33.01,'Whole-viewport candidate below Decision 042 floor of 33.01 FPS');
+  assert(candidateMotion.viewport.fps/28.7028-1>=.15,'Candidate improvement below 15% against Decision 041 baseline');
+ assert(fpsImprovement>=.15,'Whole-viewport improvement below 15%');
   assert(explicitDelta<=12_000_000,'Explicit additional surface memory exceeds 12 MB');
   assert(candidateMotion.compositor?.staticBuilds===1&&candidateMotion.compositor.painterOrderVerified,'Static painter-order contract failed');
   assert.equal(errors.length,0,'Browser page errors: '+JSON.stringify(errors));

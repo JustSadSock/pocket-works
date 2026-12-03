@@ -83,21 +83,13 @@ export function paintRegion(ctx,img,view,k,metrics=null,layer='terrain',dpr=1){
  }
  ctx.drawImage(img.canvas,sx,sy,sw,sh,(u-view.u)*k,(v-view.v)*k,(right-u)*k,(bottom-v)*k);return true
 }
-export class ReliefTerrainCache{
- constructor(relief,F){this.relief=relief;this.F=F;this.base=new Map();this.detail=null;this.key=null;this.changedAt=0;this.pending=false;this.copies=0;this.frames=0;this.stepSerial=0}
- capture(cam,w,h,d,rect,kind,metrics){
-  const start=time(),changed=this.relief.draw(cam,w,h,d,kind);metrics.glCallMs+=time()-start;metrics.gpuSubmitMs+=this.relief.frameMs;metrics.glResizeMs+=this.relief.resizeMs||0;metrics.glValidationMs+=this.relief.validationMs||0;
-  const W=this.relief.canvas.width,H=this.relief.canvas.height,img=surface(W,H);let t=time();
-  img.ctx.drawImage(this.relief.canvas,0,0);metrics.transferMs+=time()-t;this.copies++;metrics.transfers++;metrics.gpuRedrawn+=Number(changed);
-  return {...img,rect,axis:cam.axis,ppm:cam.k*d,bytes:W*H*4}
- }
- prepareBase(c,metrics){
-  if(this.base.has(c.axis)){const a=this.base.get(c.axis);this.base.delete(c.axis);this.base.set(c.axis,a);return a}
-  // 1.5 projected pixels/metre is above both overview fit densities.
-  // This image is a movement preview, never a settled close-quality claim.
-  const ppm=1.5,r=rectForAxis(this.F,this.relief.mesh,c.axis,4),W=Math.ceil((r.r-r.u)*ppm),H=Math.ceil((r.b-r.v)*ppm);
-  r.r=r.u+W/ppm;r.b=r.v+H/ppm;
-  const img=this.capture(regionCamera(c,r,ppm),W,H,1,r,'world-base',metrics);this.base.set(c.axis,img);while(this.base.size>2){const old=this.base.keys().next().value;drop(this.base.get(old));this.base.delete(old)}return img
+export class ReliefDetailCache{
+ constructor(relief){this.relief=relief;this.detail=null;this.key=null;this.changedAt=0;this.pending=false;this.copies=0;this.stepSerial=0}
+ requestDetail(c,w,h,d,now){
+  const key=projectionKey(c,w,h,d),changed=key!==this.key;
+  if(changed){this.cancelDetail();this.key=key;this.changedAt=now;this.request={c,w,h,d,key}}
+  this.pending=this.detail?.key!==key;
+  return changed
  }
  cancelDetail(){
   const work=this.work;
@@ -197,12 +189,29 @@ export class ReliefTerrainCache{
   this.pending=this.detail?.key!==key;
   return !this.pending
  }
+ dispose(){this.cancelDetail();drop(this.detail);this.detail=null;this.key=null;this.request=null;this.pending=false}
+}
+export class ReliefTerrainCache extends ReliefDetailCache{
+ constructor(relief,F){super(relief);this.F=F;this.base=new Map();this.frames=0}
+ capture(cam,w,h,d,rect,kind,metrics){
+  const start=time(),changed=this.relief.draw(cam,w,h,d,kind);metrics.glCallMs+=time()-start;metrics.gpuSubmitMs+=this.relief.frameMs;metrics.glResizeMs+=this.relief.resizeMs||0;metrics.glValidationMs+=this.relief.validationMs||0;
+  const W=this.relief.canvas.width,H=this.relief.canvas.height,img=surface(W,H);let t=time();
+  img.ctx.drawImage(this.relief.canvas,0,0);metrics.transferMs+=time()-t;this.copies++;metrics.transfers++;metrics.gpuRedrawn+=Number(changed);
+  return {...img,rect,axis:cam.axis,ppm:cam.k*d,bytes:W*H*4}
+ }
+ prepareBase(c,metrics){
+  if(this.base.has(c.axis)){const a=this.base.get(c.axis);this.base.delete(c.axis);this.base.set(c.axis,a);return a}
+  // 1.5 projected pixels/metre is above both overview fit densities.
+  // This image is a movement preview, never a settled close-quality claim.
+  const ppm=1.5,r=rectForAxis(this.F,this.relief.mesh,c.axis,4),W=Math.ceil((r.r-r.u)*ppm),H=Math.ceil((r.b-r.v)*ppm);
+  r.r=r.u+W/ppm;r.b=r.v+H/ppm;
+  const img=this.capture(regionCamera(c,r,ppm),W,H,1,r,'world-base',metrics);this.base.set(c.axis,img);while(this.base.size>2){const old=this.base.keys().next().value;drop(this.base.get(old));this.base.delete(old)}return img
+ }
+ bytes(){return [...this.base.values()].reduce((n,o)=>n+o.bytes,0)+(this.detail?.bytes||0)}
  draw(ctx,c,w,h,d,now=time(),diagnostic=false){
   const metrics=terrainMetrics();
-  const key=projectionKey(c,w,h,d),changed=key!==this.key;
-  if(changed){this.cancelDetail();this.key=key;this.changedAt=now;this.request={c,w,h,d,key}}
+  const changed=this.requestDetail(c,w,h,d,now);
   const base=this.prepareBase(c,metrics);
-  this.pending=this.detail?.key!==key;
   this.advanceDetail(now,metrics);
   const ready=!this.pending,view=bounds(c,w,h);let t=time();
   if(diagnostic){
@@ -227,9 +236,9 @@ export class ReliefTerrainCache{
    if(usable)paintRegion(ctx,detail,view,c.k,measure,'terrain',d)
   }
   metrics.terrainComposeMs=time()-t;this.frames++;
-  return {...metrics,reused:!changed,detailReady:ready,quality:ready?'native-density':'motion-preview',baseDensity:base.ppm,detailDensity:detail?.ppm||null,cacheBytes:[...this.base.values()].reduce((n,o)=>n+o.bytes,0)+(this.detail?.bytes||0),totalTransfers:this.copies,frames:this.frames}
+  return {...metrics,reused:!changed,detailReady:ready,quality:ready?'native-density':'motion-preview',baseDensity:base.ppm,detailDensity:detail?.ppm||null,cacheBytes:this.bytes(),totalTransfers:this.copies,frames:this.frames}
  }
- dispose(){this.cancelDetail();for(const o of this.base.values())drop(o);this.base.clear();drop(this.detail);this.detail=null;this.pending=false}
+ dispose(){super.dispose();for(const o of this.base.values())drop(o);this.base.clear()}
 }
 // Independent world-space vegetation cache. Reuses the actual deterministic
 // tree placements, authored sprites, canopy scale and anchor. At rest the

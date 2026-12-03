@@ -432,3 +432,9 @@ See [Director Journal 037](./DIRECTOR_JOURNAL_037.md) for the run-by-run record 
 No WebKit was launched. No renderer, simulation, gameplay, geography, tactical/close rendering or production activation was changed by Decision #041. PR #1355 and main remain untouched. No PR was created and no merge or publication was performed.
 
 The earlier Decision #040 artifact-access BLOCKED status is superseded: artifact access is now working. The current NO-GO is the renderer's expanded-viewport detail-cache readiness boundary. See Director Journal 038 for the full evidence and exact run record.
+
+### Persistent Overscan Preparation — Director Decision #042
+
+The Chromium research candidate schedules one independent 1560×960 native-detail request once the ordinary 1440×900 viewport is settled. It shares the Alder Relief WebGL2 renderer and uses the existing staged readback. The RAF lifecycle advances viewport detail first and then the overscan request. A completed request builds one terrain and vegetation layer, then releases the intermediate detail. Leaving the prepared margins falls back to the original renderer.
+
+Qualification uses the existing Chromium compositor probe and pinned Alder Reach artifact. See [Director Journal 039](./DIRECTOR_JOURNAL_039.md) for the cutoffs and evidence location.

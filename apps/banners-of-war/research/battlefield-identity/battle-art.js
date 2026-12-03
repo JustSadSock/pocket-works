@@ -2,11 +2,17 @@ import {E} from '../../engine.js';
 import {TerrainTiles,renderHeight} from './terrain-tiles.js';
 import {motionPose} from './motion.js';
 import {AlderRelief} from './alder-relief.js';
-import {ReliefTerrainCache,ReliefVegetationCache,bounds as reliefBounds,paintRegion,projectionKey} from './relief-cache.js';
-let alderRelief=null,reliefBackground=null,reliefBackgroundKey=null,reliefStaticTrees=0,reliefGeneration=0,reliefReleased=0,reliefTerrain=null,reliefVegetation=null;
+import {ReliefDetailCache,ReliefTerrainCache,ReliefVegetationCache,bounds as reliefBounds,paintRegion,projectionKey} from './relief-cache.js';
+let alderRelief=null,reliefBackground=null,reliefBackgroundKey=null,reliefStaticTrees=0,reliefGeneration=0,reliefReleased=0,reliefTerrain=null,reliefVegetation=null,overscanDetail=null;
 const timings=()=>({gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,terrainBlits:0,terrainBlitSourcePixels:0,terrainBlitDestinationPixels:0,terrainSurfaceCount:0,terrainSurfacePixels:0,terrainSurfaceBytes:0,terrainSurfaceMaxWidth:0,terrainSurfaceMaxHeight:0,vegetationBuildMs:0,vegetationDrawMs:0,vegetationBlits:0,vegetationBlitSourcePixels:0,vegetationBlitDestinationPixels:0,vegetationSurfaceCount:0,vegetationSurfacePixels:0,vegetationSurfaceBytes:0,vegetationSurfaceMaxWidth:0,vegetationSurfaceMaxHeight:0,vegetationVisibleCount:0,vegetationCacheBytes:0,vegetationCacheBuilds:0});
-export function releaseRelief(){reliefTerrain?.dispose();reliefVegetation?.dispose();reliefTerrain=reliefVegetation=null;if(reliefBackground)reliefBackground.width=reliefBackground.height=1;if(alderRelief){alderRelief.dispose();alderRelief=null;reliefReleased++}reliefBackground=null;reliefBackgroundKey=null;reliefStaticTrees=0}
+function releaseOverscanDetail(){overscanDetail?.dispose();overscanDetail=null}
+export function releaseRelief(){releaseOverscanDetail();reliefTerrain?.dispose();reliefVegetation?.dispose();reliefTerrain=reliefVegetation=null;if(reliefBackground)reliefBackground.width=reliefBackground.height=1;if(alderRelief){alderRelief.dispose();alderRelief=null;reliefReleased++}reliefBackground=null;reliefBackgroundKey=null;reliefStaticTrees=0}
 export function reliefResources(){return {created:reliefGeneration,released:reliefReleased,active:!!alderRelief,draws:alderRelief?.drawCount||0,lost:!!alderRelief?.lost,terrainAxes:reliefTerrain?.base.size||0,vegetationAxes:reliefVegetation?.axes.size||0,pendingQueries:alderRelief?.queries?.length||0}}
+export function reliefSurfaceBytes(){return {
+ terrainBytes:reliefTerrain?.bytes()||0,
+ vegetationBytes:reliefVegetation?.bytes()||0,
+ miniatureBytes:(atlas?.bytes||0)+cacheBytes+scaledBytes+worldRowBytes
+}}
 export function loseReliefForReview(){const ext=alderRelief?.gl.getExtension('WEBGL_lose_context');if(!ext)return false;ext.loseContext();return true}
 let cv,g;const zoomRecovery=typeof location==='undefined'?null:new URLSearchParams(location.search).get('zoomRecovery');const S=Math.sin(Math.PI/3),T=Math.cos(Math.PI/3),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},hash=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296};
 let moving=false,motionKind='none',lastCam=null,policy='auto',costs={direct:0,batch:0},trials={direct:0,batch:0},drawSerial=0,terrainKey=null,zoomLevel=null,zoomUntil=0;let atlas,style='A',textures={},treeAsset={},terrainTiles=null,scene,frame=0,cam,ground,playing=false,batch=true,stats={},last=0,w,h,d,cache=new Map(),cacheBytes=0;
@@ -39,7 +45,7 @@ function ensureRelief(s){
  if(!reliefTerrain)reliefTerrain=new ReliefTerrainCache(alderRelief,scene.F);
  if(!reliefVegetation)reliefVegetation=new ReliefVegetationCache(scene.F,s.terrain,terrainTiles,treeAsset,renderHeight,canopyWidth,reference)
 }
-function reliefGround(s,directStatic=false){
+function reliefGround(s,staticDetail=null){
  ensureRelief(s);const direct=s.presentationPipeline==='direct',metrics=timings();let detailReady=true,reused=false,quality='native-density';
  if(direct){
   if(reliefTerrain){reliefTerrain.cancelDetail();reliefTerrain.pending=false}
@@ -54,12 +60,21 @@ function reliefGround(s,directStatic=false){
   }
   t=performance.now();g.drawImage(reliefBackground,0,0,w,h);metrics.terrainComposeMs=performance.now()-t;
  }else{
-  const r=reliefTerrain.draw(g,cam,w,h,d,performance.now(),motionDiagnostic.enabled);Object.assign(metrics,r);detailReady=r.detailReady;reused=r.reused;quality=r.quality;
-  reliefStaticTrees=cam.k<1.1?reliefVegetation.drawStrategic(g,cam,w,h,d,detailReady,metrics,motionDiagnostic,directStatic):0;
+  if(staticDetail){
+   const t=performance.now();
+   g.fillStyle='#2c322d';g.fillRect(0,0,w,h);
+   paintRegion(g,staticDetail,reliefBounds(cam,w,h),cam.k,motionDiagnostic.enabled?metrics:null,'terrain',d);
+   metrics.terrainComposeMs=performance.now()-t;
+   metrics.cacheBytes=reliefTerrain.bytes();metrics.detailDensity=staticDetail.ppm;
+  }else{
+   const r=reliefTerrain.draw(g,cam,w,h,d,performance.now(),motionDiagnostic.enabled);
+   Object.assign(metrics,r);detailReady=r.detailReady;reused=r.reused;quality=r.quality;
+  }
+  reliefStaticTrees=cam.k<1.1?reliefVegetation.drawStrategic(g,cam,w,h,d,detailReady,metrics,motionDiagnostic,!!staticDetail):0;
  }
  return {...metrics,level:cam.k*d,hits:1,miss:0,coarse:0,fallback:0,uncovered:0,pending:detailReady?0:1,backend:direct?'relief-direct':'relief-cache',mesh:alderRelief.mesh,prepareMs:alderRelief.preparationMs,gpuTimer:alderRelief.gpuReceipt(),reused,detailReady,quality,staticTrees:reliefStaticTrees,resources:reliefResources()}
 }
-function landscape(s,options={}){let ground=isRelief(s)?reliefGround(s,!!options.directStatic):terrainTiles.draw(g,cam,w,h,d,performance.now()<zoomUntil?zoomLevel:null),trees=[];let t=performance.now();g.fillStyle='#30342142';g.beginPath();
+function landscape(s,options={}){let ground=isRelief(s)?reliefGround(s,options.staticDetail):terrainTiles.draw(g,cam,w,h,d,performance.now()<zoomUntil?zoomLevel:null),trees=[];let t=performance.now();g.fillStyle='#30342142';g.beginPath();
  if(cam.k>=(terrainTiles.style==='living-tactical-atlas'?2.4:terrainTiles.style==='ashford-atlas'?.72:1.1)){
   if(isRelief(s)&&ground.backend==='relief-cache')trees=reliefVegetation.visible(cam,w,h);
   else for(let o of terrainTiles.vegetation(cam,w,h,improvedRelief(s))){let p=project(o.x,o.y),k=cam.k*o.scale,asset=treeAsset[o.kind];if(!asset)continue;let m=asset.meta,span=m.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;trees.push({p,k,kind:o.kind,width:canopyWidth(o.kind,o.scale,improvedRelief(s))})}
@@ -201,7 +216,7 @@ function drawContactDust(regiments,s,k){
  g.fill()
 }
 
-function render(s,mode='direct',environmentOnly=false,options={}){let start=performance.now();scaleHits=scaleMisses=scaleMs=0;resize();if(options.clearDynamic)g.clearRect(0,0,w,h);const k=cam.k,F=scene.F,groundStart=performance.now(),land=options.skipLandscape?options.staticLand:landscape(s,{directStatic:!!options.directStatic}),groundMs=performance.now()-groundStart;stats={groundMs,terrain:land.ground,fieldStyle:isRelief(s)?s.presentationSurface:terrainTiles.style,environment:{trees:land.trees.length+(land.ground.staticTrees||0),staticTrees:land.ground.staticTrees||0,buildings:land.buildings.length},sprites:0,represented:0,visible:0,drawCalls:0,hits:0,misses:0,prepBlits:0,atlasBytes:atlas.bytes,missMs:0,evictions:0,localContacts:0,contactSectors:0,proxy:0,byType:{},reachMismatch:0,atlasLoadMs:atlas.loadMs};
+function render(s,mode='direct',environmentOnly=false,options={}){let start=performance.now();scaleHits=scaleMisses=scaleMs=0;resize();if(options.clearDynamic)g.clearRect(0,0,w,h);const k=cam.k,F=scene.F,groundStart=performance.now(),land=options.skipLandscape?options.staticLand:landscape(s,options),groundMs=performance.now()-groundStart;stats={groundMs,terrain:land.ground,fieldStyle:isRelief(s)?s.presentationSurface:terrainTiles.style,environment:{trees:land.trees.length+(land.ground.staticTrees||0),staticTrees:land.ground.staticTrees||0,buildings:land.buildings.length},sprites:0,represented:0,visible:0,drawCalls:0,hits:0,misses:0,prepBlits:0,atlasBytes:atlas.bytes,missMs:0,evictions:0,localContacts:0,contactSectors:0,proxy:0,byType:{},reachMismatch:0,atlasLoadMs:atlas.loadMs};
  let items=[],flags=[],profileStart=performance.now(),geo=environmentOnly?{regiments:[],contactSectors:0}:geometry(s,F),originX=Math.round(w/2-cam.u*k),originY=Math.round(h/2-cam.v*k),size=Math.max(4,k*6);
  if(s.presentationTerrainKey)stats.regiments=geo.regiments.map(r=>({id:r.id,side:r.side,kind:r.kind,represented:r.groups.reduce((n,g)=>n+g.rows.reduce((m,row)=>m+row.points.length,0),0)}));stats.contactSectors=geo.contactSectors;stats.contactMs=geo.contactMs||0;stats.geometryMs=geo.geometryMs||0;stats.geometryCached=!!geo.cached;
  const bandPass=isRelief(s)&&land.ground.backend==='relief-cache'&&!land.ground.detailReady&&k>=1.1&&k<3.2;
@@ -267,58 +282,82 @@ export function paintArt(s,layout,C,compositor=null){
   if(!unknown&&drawSerial%180===37){let contender=choices.filter(m=>m!==mode&&learned[m].ms<=learned[mode].ms*1.12)[0];if(contender)mode=contender}
  }
  if(improvedRelief(s)&&cam.k>=8)mode='atlas';
- let r=null,compositorSample=null;
+ let r=null,compositorSample=null,canPrepareOverscan=false;
  if(compositor?.enabled){
-  const supported=isRelief(s)&&cam.axis==='wide'&&cam.k<1.1&&Math.abs(d-1)<1e-7;
+  const supported=isRelief(s)&&s.presentationPipeline!=='direct'&&cam.axis==='wide'&&cam.k<1.1&&Math.abs(d-1)<1e-7;
   if(!supported){
+   releaseOverscanDetail();
    compositor.failure??='unsupported strategic compositor conditions (requires Alder Relief, wide projection, fixed strategic zoom and DPR 1)';
    compositor.ready=false;compositor.canvas.style.visibility='hidden';
   }else{
    const signature=[terrainKey,cam.axis,cam.k,w,h,d].join('|');
-   if(compositor.signature!==signature){compositor.signature=signature;compositor.ready=false;compositor.failure=null;compositor.staticLand=null;compositor.staticBuilds=0;compositor.baseCamera=null}
-   if(!compositor.ready&&!compositor.failure){
-    const ox=compositor.overscanX??60,oy=compositor.overscanY??30,base={g,w,h,d,cam:{...cam}},extW=w+2*ox,extH=h+2*oy,layer=compositor.canvas;
-    compositor.baseCamera={...cam};compositor.staticBuildAttempts=(compositor.staticBuildAttempts||0)+1;
-    const pixelWidth=Math.round(extW*d),pixelHeight=Math.round(extH*d);
-    if(layer.width!==pixelWidth)layer.width=pixelWidth;
-    if(layer.height!==pixelHeight)layer.height=pixelHeight;
-    layer.style.width=extW+'px';layer.style.height=extH+'px';layer.style.left=(-ox)+'px';layer.style.top=(-oy)+'px';
-    layer.style.transformOrigin='0 0';layer.style.willChange='transform';
-    try{
-     g=layer.getContext('2d',{alpha:false});w=extW;h=extH;d=base.d;cam={...base.cam};
-     const staticStats=render(s,'direct',true,{directStatic:true,clearDynamic:true});
-     compositor.staticBuildMs=(compositor.staticBuildMs||0)+(staticStats.drawMs||0);
-     const orderSafe=staticStats.environment?.trees>0&&staticStats.environment?.buildings===0&&staticStats.environment?.dynamicTrees===0&&staticStats.visible===0&&staticStats.represented===0&&!(staticStats.regiments||[]).length;
-     const ready=staticStats.terrain?.backend==='relief-cache'&&staticStats.terrain?.detailReady===true&&staticStats.terrain?.uncovered===0&&staticStats.terrain?.miss===0&&orderSafe;
-     compositor.lastBuild={ready,detailReady:staticStats.terrain?.detailReady,uncovered:staticStats.terrain?.uncovered,miss:staticStats.terrain?.miss,orderSafe,trees:staticStats.environment?.trees,buildings:staticStats.environment?.buildings,dynamicTrees:staticStats.environment?.dynamicTrees,visible:staticStats.visible,represented:staticStats.represented};
-     if(ready){
-      compositor.staticLand={trees:[],buildings:[],ground:staticStats.terrain};
-      compositor.ready=true;compositor.staticBuilds=(compositor.staticBuilds||0)+1;compositor.painterOrderVerified=true;layer.style.visibility='visible';
-     }else layer.style.visibility='hidden';
-    }catch(error){compositor.failure=String(error);compositor.ready=false;layer.style.visibility='hidden'}
-    finally{g=base.g;w=base.w;h=base.h;d=base.d;cam=base.cam}
+   if(compositor.signature!==signature){
+    releaseOverscanDetail();
+    Object.assign(compositor,{signature,ready:false,failure:null,staticLand:null,staticBuilds:0,baseCamera:null,lastBuild:null,painterOrderVerified:false});
+    compositor.canvas.style.visibility='hidden';
    }
-   if(compositor.ready){
-    const dx=-(cam.u-compositor.baseCamera.u)*cam.k,dy=-(cam.v-compositor.baseCamera.v)*cam.k,ox=compositor.overscanX??60,oy=compositor.overscanY??30;
+   const ox=compositor.overscanX??60,oy=compositor.overscanY??30,layer=compositor.canvas;
+   if(compositor.baseCamera&&!compositor.failure){
+    const dx=-(cam.u-compositor.baseCamera.u)*cam.k,dy=-(cam.v-compositor.baseCamera.v)*cam.k;
     if(Math.abs(dx)>ox-2||Math.abs(dy)>oy-2){
-     compositor.failure='Pan exceeded the prepared static-layer overscan';compositor.ready=false;compositor.canvas.style.visibility='hidden';
+     releaseOverscanDetail();
+     compositor.failure='Pan exceeded the prepared static-layer overscan';compositor.ready=false;layer.style.visibility='hidden';
     }else{
-     compositor.canvas.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
-     compositor.transformUpdates=(compositor.transformUpdates||0)+1;compositor.lastTransform={x:dx,y:dy};
-     r=render(s,mode,false,{skipLandscape:true,staticLand:compositor.staticLand,clearDynamic:true});
-     compositorSample={enabled:true,ready:true,staticBuilds:compositor.staticBuilds,staticBuildAttempts:compositor.staticBuildAttempts,staticCanvasBytes:compositor.canvas.width*compositor.canvas.height*4,staticWidth:compositor.canvas.width,staticHeight:compositor.canvas.height,overscanX:ox,overscanY:oy,transformUpdates:compositor.transformUpdates,transform:{x:dx,y:dy},baseCamera:compositor.baseCamera,currentCamera:{...cam},staticBuildMs:compositor.staticBuildMs||0,painterOrder:'terrain-and-strategic-vegetation below unchanged dynamic regiment painter',painterOrderVerified:!!compositor.painterOrderVerified,fullViewport:true,zoomSeparation:false};
+     if(!compositor.ready&&overscanDetail?.detail){
+      const base={g,w,h,d,cam},extW=w+2*ox,extH=h+2*oy;
+      compositor.staticBuildAttempts=(compositor.staticBuildAttempts||0)+1;
+      layer.width=overscanDetail.detail.canvas.width;layer.height=overscanDetail.detail.canvas.height;
+      layer.style.width=extW+'px';layer.style.height=extH+'px';layer.style.left=(-ox)+'px';layer.style.top=(-oy)+'px';
+      try{
+       g=layer.getContext('2d',{alpha:false});w=extW;h=extH;cam=compositor.baseCamera;
+       const staticStats=render(s,'direct',true,{staticDetail:overscanDetail.detail});
+       compositor.staticBuildMs=(compositor.staticBuildMs||0)+(staticStats.drawMs||0);
+       const orderSafe=staticStats.environment?.trees>0&&staticStats.environment?.buildings===0&&staticStats.environment?.dynamicTrees===0&&staticStats.visible===0&&staticStats.represented===0&&!(staticStats.regiments||[]).length;
+       const ready=staticStats.terrain?.backend==='relief-cache'&&staticStats.terrain?.detailReady===true&&staticStats.terrain?.uncovered===0&&staticStats.terrain?.miss===0&&orderSafe;
+       compositor.lastBuild={ready,detailReady:staticStats.terrain?.detailReady,uncovered:staticStats.terrain?.uncovered,miss:staticStats.terrain?.miss,orderSafe,trees:staticStats.environment?.trees,buildings:staticStats.environment?.buildings,dynamicTrees:staticStats.environment?.dynamicTrees,visible:staticStats.visible,represented:staticStats.represented};
+       if(ready){
+         const step=overscanDetail.step;
+        compositor.preparedDetail={width:step.detailWidth,height:step.detailHeight,dpr:step.detailDpr,strips:step.detailStripCount,steps:step.serial};
+        compositor.staticLand={trees:[],buildings:[],ground:staticStats.terrain};
+        compositor.ready=true;compositor.staticBuilds++;compositor.painterOrderVerified=true;
+       }else compositor.failure='Static compositor layer failed admission';
+      }catch(error){compositor.failure=String(error)}
+      finally{
+       g=base.g;w=base.w;h=base.h;d=base.d;cam=base.cam;
+       releaseOverscanDetail();
+       if(!compositor.ready)layer.width=layer.height=1;
+      }
+     }
+     if(compositor.ready){
+      layer.style.transform='translate3d('+dx+'px,'+dy+'px,0)';layer.style.visibility='visible';
+      compositor.transformUpdates=(compositor.transformUpdates||0)+1;compositor.lastTransform={x:dx,y:dy};
+      r=render(s,mode,false,{skipLandscape:true,staticLand:compositor.staticLand,clearDynamic:true});
+      compositorSample={enabled:true,ready:true,staticBuilds:compositor.staticBuilds,staticBuildAttempts:compositor.staticBuildAttempts,staticCanvasBytes:layer.width*layer.height*4,staticWidth:layer.width,staticHeight:layer.height,overscanX:ox,overscanY:oy,transformUpdates:compositor.transformUpdates,transform:{x:dx,y:dy},baseCamera:compositor.baseCamera,currentCamera:{...cam},terrainDraws:alderRelief.drawCount,preparedDetail:compositor.preparedDetail,staticBuildMs:compositor.staticBuildMs||0,painterOrder:'terrain-and-strategic-vegetation below unchanged dynamic regiment painter',painterOrderVerified:!!compositor.painterOrderVerified,fullViewport:true,zoomSeparation:false};
+     }
     }
    }
+   canPrepareOverscan=!compositor.baseCamera&&!compositor.failure;
   }
  }
  if(!r)r=render(s,mode);
+ if(canPrepareOverscan&&r.terrain.detailReady){
+  // Freeze the anchor after the normal viewport reaches native detail.
+  // The overscan job shares the GL renderer, while its request and readback
+  // state live independently of the viewport cache and its world base.
+  compositor.baseCamera={...cam};
+  overscanDetail=new ReliefDetailCache(alderRelief);
+  overscanDetail.requestDetail(compositor.baseCamera,w+2*(compositor.overscanX??60),h+2*(compositor.overscanY??30),d,performance.now());
+ }
  let cost=Math.max(0,r.drawMs-r.groundMs);costs[mode]=trials[mode]?costs[mode]*.85+cost*.15:cost;trials[mode]=(trials[mode]||0)+1;
  previousDraw={at:now,bucket,mode};
- const fallbackSample=compositor?.enabled?{enabled:true,ready:false,staticBuilds:compositor.staticBuilds||0,staticBuildAttempts:compositor.staticBuildAttempts||0,staticCanvasBytes:compositor.canvas.width*compositor.canvas.height*4,overscanX:compositor.overscanX,overscanY:compositor.overscanY,transformUpdates:compositor.transformUpdates||0,failure:compositor.failure||null,lastBuild:compositor.lastBuild||null,painterOrderVerified:!!compositor.painterOrderVerified,fullViewport:true,zoomSeparation:false}:null;
+ const fallbackSample=compositor?.enabled?{enabled:true,ready:false,staticBuilds:compositor.staticBuilds||0,staticBuildAttempts:compositor.staticBuildAttempts||0,staticCanvasBytes:compositor.canvas.width*compositor.canvas.height*4,overscanX:compositor.overscanX,overscanY:compositor.overscanY,transformUpdates:compositor.transformUpdates||0,failure:compositor.failure||null,lastBuild:compositor.lastBuild||null,preparation:overscanDetail?.step??null,painterOrderVerified:!!compositor.painterOrderVerified,fullViewport:true,zoomSeparation:false}:null;
  return {...r,policy,costs:{...costs},trials:{...trials},cadence:JSON.parse(JSON.stringify(learned)),terrainLevel:r.terrain.level,zoomHold:performance.now()<zoomUntil,...(compositor?{compositor:compositorSample||fallbackSample}:{})}
 }
 
-export function advanceReliefDetail(now){return reliefTerrain?.advanceDetail(now)??false}
+export function advanceReliefDetail(now){
+ if(reliefTerrain?.pending)return reliefTerrain.advanceDetail(now);
+ return overscanDetail?.advanceDetail(now)??false
+}
 export function reliefDetailStep(){return reliefTerrain?.step??null}
 export function pendingArt(){return (terrainTiles?.queue.size||0)+(performance.now()<zoomUntil?1:0)}
 
