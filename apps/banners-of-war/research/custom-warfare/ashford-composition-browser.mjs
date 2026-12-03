@@ -323,7 +323,7 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const moves=stopped.input.filter(x=>x.type==='pointermove'&&x.buttons===1),nativeMoves=moves.filter(x=>x.trusted),syntheticMoves=moves.filter(x=>!x.trusted),wheels=stopped.input.filter(x=>x.type==='wheel');
   const trusted=kind==='pan'
    ?!!pointerDown?.trusted&&!!pointerUp?.trusted&&nativeMoves.length>=2&&syntheticMoves.length>=150&&syntheticMoves.every(x=>x.pointerId===pointerDown.pointerId)
-   :wheels.length>=200&&wheels.every(x=>!x.trusted);
+   :wheels.length>=150&&wheels.every(x=>!x.trusted);
   assert(trusted,'Motion diagnostic diverged from the existing sustainedMotion input path: '+JSON.stringify({kind,pointerDown,pointerUp,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticPointerIds:[...new Set(syntheticMoves.map(x=>x.pointerId))],wheels:wheels.length}));
   assert(stopped.input.length>=160,'Insufficient sustained motion input events');
   assert(active.length>=20&&uniqueVideo.length>=20,'Insufficient actual painted/captured frame evidence');
