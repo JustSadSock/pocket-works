@@ -252,7 +252,7 @@ jobs:
       - name: Verify exact QA source commit
         env:
           QA_TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
-        run: test "$(git rev-parse HEAD)" = "$QA_TARGET_SHA"
+        run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$QA_TARGET_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
