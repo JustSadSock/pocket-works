@@ -455,3 +455,20 @@ Current PR #1354 HEAD is dc681e8a9d1ce63107555a9bbd8ea1ece85cecb1, three commits
 6. Repeat only the targeted Chromium portrait scenario and inspect its original screenshot and report.
 
 Do not change economy, prices, shipment rules, routes, save schema, or P1/P2 scope. Keep P1 Strategic Alternatives and P2 Regional Economy blocked until P0 acceptance. Keep PR #1354 Draft; no merge, deployment or production activation. Geography Review remains an independent release blocker.
+
+## 2026-12-03 — P0.1.3 Living Markets Landscape-only diagnosis (CSS frozen; targeted Chromium pending)
+
+Starting PR #1354 Draft at HEAD 06e652054f1d4800d187bf315bacac61f5f9bf33. Portrait-only Living Markets QA is retained unchanged. The suite manifest contained 18 entries; this step adds exactly one living-markets-landscape-chromium suite (19/20).
+
+### Diagnostic path
+
+- Add genesis-living-markets-landscape-chromium as a separate app-owned selector, Chromium only, 844×390 touch landscape, onlyStage: living-markets, orientation: landscape.
+- Reuse the existing native Living Markets fixture and browser journey; execute only the requested landscape viewport.
+- Capture the original 844×390 market screen before the first visibility assertion.
+- Record panel, panel header, scrollport/client box, summary/shortage/supplier/cargo rows, material grid and each material card, route, sticky primary region/button, dock and notice rectangles.
+- Record signed boundary clearances and positive overflow pixels against the scrollport, panel and viewport; record 3×3 elementFromPoint hit-test grids for each material card and key first-screen regions.
+- Preserve all existing visibility, no-overlap, 44×44 action, shipment and delivery assertions. Do not scroll to satisfy first-screen visibility.
+
+### Frozen scope
+
+No CSS or application source changes. No economy, prices, routes, delivery, save schema, or geography changes. No Desktop, Portrait, WebKit, or full matrix run. The next step is to inspect the single targeted artifact and determine the smallest layout-only correction; no CSS change is authorized in this diagnostic commit. PR remains Draft; no merge, deployment, or production activation.

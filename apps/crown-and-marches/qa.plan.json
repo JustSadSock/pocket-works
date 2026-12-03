@@ -445,6 +445,15 @@
       ]
     },
     {
+      "id": "living-markets-landscape-chromium",
+      "kind": "browser-node",
+      "tier": "smoke",
+      "entry": "balance-journeys.mjs",
+      "args": [
+        "genesis-living-markets-landscape-chromium"
+      ]
+    },
+    {
       "id": "grand-history",
       "kind": "node",
       "entry": "grand-experiment.mjs",
