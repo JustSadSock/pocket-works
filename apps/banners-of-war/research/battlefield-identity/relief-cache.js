@@ -17,9 +17,9 @@ function normalizedBrand(brand){
 }
 export function detailStripPixelBudget(navigatorLike=globalThis.navigator){
  const userAgent=String(navigatorLike?.userAgent||'');
- // Every iOS browser is WebKit, including wrappers whose product names contain
- // Chrome or Edge. Check their engine-specific tokens before consulting brands.
- if(/(?:\bCriOS\/|\bEdgiOS\/|\bFxiOS\/|\bOPiOS\/|\biPhone\b|\biPad\b|\biPod\b)/i.test(userAgent))return 98304;
+ // These iOS product tokens identify WebKit wrappers, not Blink engines.
+ // Check them before Client Hints so a product brand cannot override the engine.
+ if(/(?:\bCriOS\/|\bEdgiOS\/|\bFxiOS\/|\bOPiOS\/)/i.test(userAgent))return 98304;
  const brands=navigatorLike?.userAgentData?.brands;
  if(Array.isArray(brands)){
   const realBrands=brands.map(entry=>normalizedBrand(entry?.brand)).filter(brand=>brand&&brand!=='notabrand');
