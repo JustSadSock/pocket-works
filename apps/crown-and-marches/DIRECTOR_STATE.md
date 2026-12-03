@@ -515,3 +515,18 @@ The first-screen content from scrollport top to the materials bottom requires 26
 4. Keep the existing first-screen assertions strict. Acceptance requires summary, active-caravan state and every complete material card to fit inside the actual scroll client with zero positive overflow; retain multi-point hit tests and the pre-assertion screenshot. No scrolling workaround.
 
 The 40vw width is a starting candidate for the next CSS-only implementation, not a proven final value. No CSS, app.js, economy, prices, routes, delivery, save schema, or geography changed in P0.1.3. PR #1354 remains Draft; no merge, deployment, or production activation. Next step: implement the smallest landscape-only CSS reflow and rerun only genesis-living-markets-landscape-chromium.
+## 2026-12-03 — P0.1.4 Landscape Market Composition (CSS implementation; targeted Chromium pending)
+
+Starting PR #1354 Draft at HEAD 5613d146852080faca0b43a5f00ff51b1aa15d51. This change is limited to `styles.css` and `DIRECTOR_STATE.md`; `app.js`, generated DOM, QA harness, data, and gameplay systems remain untouched.
+
+### CSS-only layout change
+
+- Landscape-only (`max-height:500px`, `orientation:landscape`) scope, limited to the current Genesis Folio v4 Living Markets panel.
+- Market panel width set to 36vw (capped at 340px), with the existing right inset retained.
+- Compact 44px panel header and reduced sticky action padding; all action buttons retain the 44px minimum.
+- The existing scroll content is laid out as a two-column composition: city tabs full width; market heading and shortage/supplier summary side by side; cargo state retained in the summary; all three material cards full width beneath; route and expandable decisions remain full-width later in the same scroll flow.
+- Material typography and spacing are compacted only in short landscape. No content is hidden or replaced by scrolling; no Portrait selector is affected.
+
+### Qualification status
+
+The exact 844×390 Chromium Landscape scenario is the only authorized browser run. Acceptance remains pending until the original post-change screenshot, all 27 material hit-test points, zero overflow, shortage/supplier/caravan visibility, 44px action size, and dock separation are inspected. If any criterion fails, stop and record the residual geometry; do not widen scope or launch another browser configuration.

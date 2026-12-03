@@ -387,3 +387,33 @@
 @media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:48%}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
 @media(max-height:500px) and (orientation:landscape){.market-art{width:30px;height:26px;flex-basis:30px}.market-heading{padding:1px 0}.market-heading h3{font-size:15px}.market-summary{gap:2px;padding:3px 0}.market-summary-shortage b,.market-summary-source b{font-size:11px}.market-summary-source span{font-size:9px}.market-materials{margin:2px 0}.market-material{padding:2px}.market-material>b{font-size:13px}.market-material small{font-size:8px}.market-route{grid-template-columns:minmax(0,1fr) 68px;gap:4px;padding:2px 0}.market-route svg{height:22px}.market-route button{min-height:44px}.market-ledger details summary{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.market-ledger em{transition:none}}
+
+
+/* P0.1.4 — Landscape Living Markets: compact first-screen composition.
+   Keep the original route and decision disclosure in the same scroll flow. */
+@media(max-height:500px) and (orientation:landscape){
+ .app-shell.genesis-folio-v4:not(.experience-previous) #panel:has(.market-ledger){width:min(36vw,340px);right:max(4px,env(safe-area-inset-right))}
+ .app-shell.civic-ledger-current #panel:has(.market-ledger)>.panelhead{min-height:44px;padding-block:0;margin:0}
+ .market-ledger>.realm-primary{gap:1px;padding:3px 8px}
+ .market-ledger>.realm-primary small{font-size:9px;line-height:1.05}
+ .market-ledger>.realm-scroll{display:grid;grid-template-columns:minmax(0,.42fr) minmax(0,.58fr);grid-auto-rows:max-content;align-content:start;column-gap:8px;row-gap:2px}
+ .market-ledger>.realm-scroll>.city-tabs{grid-column:1/-1;margin:0 0 2px;padding-bottom:1px;gap:2px}
+ .market-ledger>.realm-scroll>.market-heading{grid-column:1;align-self:start;min-width:0;align-items:flex-start;gap:4px;padding:0 4px 0 0;border-bottom:0;border-right:1px solid #b5a78a}
+ .market-ledger>.realm-scroll>.market-heading>div{min-width:0}
+ .market-ledger>.realm-scroll>.market-heading h3{font-size:14px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-heading small,.market-ledger>.realm-scroll>.market-heading span{font-size:9px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-art{width:26px;height:24px;flex:0 0 26px}
+ .market-ledger>.realm-scroll>.market-summary{grid-column:2;align-self:start;min-width:0;display:grid;gap:2px;padding:0 0 2px;border-bottom:1px solid #b5a78a}
+ .market-ledger>.realm-scroll>.market-summary-main{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:5px}
+ .market-ledger>.realm-scroll>.market-summary small{font-size:8.5px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-summary-shortage b,.market-ledger>.realm-scroll>.market-summary-source b{font-size:10.5px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-summary-source span{font-size:8.5px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-summary>.market-cargo-state{padding:3px 5px;gap:1px;font-size:9px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-summary>.market-cargo-state .market-cargo-active,.market-ledger>.realm-scroll>.market-summary>.market-cargo-state .market-cargo-latest-delivery{font-size:9px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-materials{grid-column:1/-1;gap:4px;margin:2px 0}
+ .market-ledger>.realm-scroll>.market-materials>.market-material{padding:2px 3px}
+ .market-ledger>.realm-scroll>.market-materials>.market-material>span{font-size:9px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-materials>.market-material>b{font-size:13px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-materials>.market-material small{font-size:8px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-route,.market-ledger>.realm-scroll>details[data-market-decisions]{grid-column:1/-1}
+}
