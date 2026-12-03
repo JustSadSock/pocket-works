@@ -99,7 +99,7 @@ test('unchanged viewport has no exposed region and does not manufacture a reuse 
 test('sparse plan preserves every nonzero alpha including translucent pixels and gutters',()=>{
  const w=240,h=80,rgba=new Uint8Array(w*h*4);
  for(let y=20;y<60;y++)for(const [l,r] of [[12,45],[190,225]])for(let x=l;x<r;x++)rgba[(y*w+x)*4+3]=x%2?1:255;
- const plan=sparseBandPlan(rgba,w,h);assert.equal(plan.regions.length,2);assert.equal(plan.nonzero,2720);assert.equal(plan.transparent,w*h-2720);assert.equal(plan.partial,1360);
+ const plan=sparseBandPlan(rgba,w,h);assert.equal(plan.regions.length,2);assert.equal(plan.nonzero,2720);assert.equal(plan.transparent,w*h-2720);assert.equal(plan.partial,1320);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(rgba[(y*w+x)*4+3])assert(plan.regions.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h));
  assert(plan.regions[1].x>=plan.regions[0].x+plan.regions[0].w);assert(plan.regionPixels<w*h*.65);
 });
