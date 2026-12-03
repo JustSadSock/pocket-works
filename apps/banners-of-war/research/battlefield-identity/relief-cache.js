@@ -11,13 +11,24 @@ const detailDelay=180;
 // Chromium amortizes larger native-density readbacks efficiently; WebKit's
 // transfer path uses smaller bounded strips to cap each restoration stage.
 // Unknown engines take the conservative budget; sampling density is unchanged.
-function detailStripPixelBudget(navigatorLike=globalThis.navigator){
+const chromiumBrandNames=new Set(['chromium','googlechrome','microsoftedge','opera','brave']);
+function normalizedBrand(brand){
+ return typeof brand==='string'?brand.toLowerCase().replace(/[^a-z]/g,''):''
+}
+export function detailStripPixelBudget(navigatorLike=globalThis.navigator){
+ const userAgent=String(navigatorLike?.userAgent||'');
+ // Every iOS browser is WebKit, including wrappers whose product names contain
+ // Chrome or Edge. Check their engine-specific tokens before consulting brands.
+ if(/(?:\bCriOS\/|\bEdgiOS\/|\bFxiOS\/|\bOPiOS\/|\biPhone\b|\biPad\b|\biPod\b)/i.test(userAgent))return 98304;
  const brands=navigatorLike?.userAgentData?.brands;
- const chromiumBrands=/^(?:Chromium|Google Chrome|Microsoft Edge|Opera|Brave)$/i;
- const chromium=Array.isArray(brands)&&brands.length
-  ?brands.some(({brand})=>chromiumBrands.test(brand))
-  :/(?:Chromium|Chrome|Edg(?:A|iOS)?|OPR|SamsungBrowser|Vivaldi)\//i.test(navigatorLike?.userAgent||'');
- return chromium?294912:98304
+ if(Array.isArray(brands)){
+  const realBrands=brands.map(entry=>normalizedBrand(entry?.brand)).filter(brand=>brand&&brand!=='notabrand');
+  if(realBrands.length)return realBrands.some(brand=>chromiumBrandNames.has(brand))?294912:98304
+ }
+ // Chrome/Chromium plus AppleWebKit compatibility tokens identify Blink UAs.
+ // iOS Chrome/Edge use CriOS/EdgiOS instead and were rejected above.
+ const blink=/\bAppleWebKit\/[\d.]+/i.test(userAgent)&&/\b(?:Chrome|Chromium)\/[\d.]+/i.test(userAgent);
+ return blink?294912:98304
 }
 const detailPixelsPerStrip=detailStripPixelBudget();
 const terrainMetrics=()=>({gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null});
