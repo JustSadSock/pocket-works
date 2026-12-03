@@ -199,6 +199,12 @@
         "qa/orthographic-performance.spec.ts"
       ],
       "tier": "smoke"
+    },
+    {
+      "id": "strategic-compositor",
+      "kind": "browser-node",
+      "entry": "research/custom-warfare/strategic-compositor-browser.mjs",
+      "tier": "deep"
     }
   ]
 }
