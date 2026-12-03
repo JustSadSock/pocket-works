@@ -916,3 +916,7 @@
 @media(prefers-reduced-motion:reduce){
   .app-shell.royal-field-atlas button{transition:none!important}
 }
+
+/* Keep every visible navigation and panel action at the 44px touch minimum. */
+.app-shell.royal-field-atlas #stats button,
+.app-shell.royal-field-atlas #panel .city-tabs button{min-height:44px}
