@@ -680,8 +680,8 @@
   }
   .royal-field-atlas .brand{gap:6px;padding-right:4px;border:0}
   .royal-field-atlas .brand .crest{width:29px;height:34px;flex-basis:29px;font-size:19px}
-  .royal-field-atlas .brand b{font-size:13px;letter-spacing:.015em}
-  .royal-field-atlas .brand small{font-size:8px;letter-spacing:.06em}
+  .royal-field-atlas .brand b{font-size:12px;letter-spacing:0}
+  .royal-field-atlas .brand small{font-size:7px;letter-spacing:0}
   .app-shell.royal-field-atlas .speed{gap:1px;margin:0;padding:1px}
   .app-shell.royal-field-atlas .speed::before{display:none}
   .app-shell.royal-field-atlas .speed button{min-width:38px;min-height:44px;padding:3px 4px;font-size:11px}
@@ -746,10 +746,10 @@
   .app-shell.royal-field-atlas #panel .market-summary{gap:3px;padding:4px 0}
   .app-shell.royal-field-atlas #panel .market-summary-main{gap:6px}
   .app-shell.royal-field-atlas #panel .market-summary-shortage small,
-  .app-shell.royal-field-atlas #panel .market-summary-source small{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-summary-source small{font-size:7px}
   .app-shell.royal-field-atlas #panel .market-summary-shortage b{font-size:10px}
   .app-shell.royal-field-atlas #panel .market-summary-source b{font-size:12px}
-  .app-shell.royal-field-atlas #panel .market-summary-source span{font-size:8px}
+  .app-shell.royal-field-atlas #panel .market-summary-source span{font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .app-shell.royal-field-atlas #panel .market-cargo-state{padding:3px 5px;font-size:9px}
   .app-shell.royal-field-atlas #panel .market-materials{gap:4px;margin:4px 0;padding-bottom:5px}
   .app-shell.royal-field-atlas #panel .market-material{gap:2px;padding:3px 2px}
@@ -838,7 +838,7 @@
   .royal-field-atlas .royal-layer-label{display:none}
   .app-shell.royal-field-atlas #zoom{top:auto;right:auto;bottom:61px;left:7px;flex-direction:row;gap:3px}
   .app-shell.royal-field-atlas #panel{
-    top:60px;
+    top:54px;
     right:7px;
     bottom:54px;
     left:auto;
@@ -853,25 +853,25 @@
   .app-shell.royal-field-atlas #panel:has(.market-ledger){display:flex;flex-direction:column;overflow:hidden}
   .app-shell.royal-field-atlas #panel .realm-ledger-v2{flex:1 1 auto}
   .app-shell.royal-field-atlas #panel .realm-scroll{padding:4px 8px}
-  .app-shell.royal-field-atlas #panel .market-heading{gap:5px;padding:0 0 3px}
-  .app-shell.royal-field-atlas #panel .market-art{width:23px;height:22px;flex-basis:23px}
-  .app-shell.royal-field-atlas #panel .market-heading h3{font-size:13px}
+  .app-shell.royal-field-atlas #panel .market-heading{gap:4px;padding:0 0 2px}
+  .app-shell.royal-field-atlas #panel .market-art{width:20px;height:19px;flex-basis:20px}
+  .app-shell.royal-field-atlas #panel .market-heading h3{font-size:12px}
   .app-shell.royal-field-atlas #panel .market-heading small,
-  .app-shell.royal-field-atlas #panel .market-heading span{font-size:8px}
-  .app-shell.royal-field-atlas #panel .market-summary{gap:2px;padding:3px 0}
-  .app-shell.royal-field-atlas #panel .market-summary-main{gap:4px}
+  .app-shell.royal-field-atlas #panel .market-heading span{font-size:7px}
+  .app-shell.royal-field-atlas #panel .market-summary{gap:1px;padding:2px 0}
+  .app-shell.royal-field-atlas #panel .market-summary-main{gap:3px}
   .app-shell.royal-field-atlas #panel .market-summary-shortage small,
   .app-shell.royal-field-atlas #panel .market-summary-source small{font-size:8px}
-  .app-shell.royal-field-atlas #panel .market-summary-shortage b{font-size:9px}
-  .app-shell.royal-field-atlas #panel .market-summary-source b{font-size:11px}
+  .app-shell.royal-field-atlas #panel .market-summary-shortage b{font-size:8px;white-space:nowrap}
+  .app-shell.royal-field-atlas #panel .market-summary-source b{font-size:10px;white-space:nowrap}
   .app-shell.royal-field-atlas #panel .market-summary-source span{font-size:8px}
-  .app-shell.royal-field-atlas #panel .market-cargo-state{padding:2px 4px;font-size:8px}
-  .app-shell.royal-field-atlas #panel .market-materials{gap:3px;margin:3px 0;padding-bottom:3px}
-  .app-shell.royal-field-atlas #panel .market-material{gap:1px;padding:2px}
-  .app-shell.royal-field-atlas #panel .market-material>span{font-size:8px}
-  .app-shell.royal-field-atlas #panel .market-material>b{font-size:12px}
-  .app-shell.royal-field-atlas #panel .market-material>small{font-size:7px}
-  .app-shell.royal-field-atlas #panel .market-route{grid-template-columns:minmax(0,1fr) 52px;gap:3px;margin:2px 0;padding:2px}
+  .app-shell.royal-field-atlas #panel .market-cargo-state{max-height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:1px 3px;font-size:7px;line-height:1.05}
+  .app-shell.royal-field-atlas #panel .market-materials{gap:2px;margin:2px 0;padding-bottom:2px}
+  .app-shell.royal-field-atlas #panel .market-material{gap:0;padding:1px}
+  .app-shell.royal-field-atlas #panel .market-material>span{font-size:7px}
+  .app-shell.royal-field-atlas #panel .market-material>b{font-size:11px}
+  .app-shell.royal-field-atlas #panel .market-material>small{font-size:7px;line-height:1}
+  .app-shell.royal-field-atlas #panel .market-route{display:none}
   .app-shell.royal-field-atlas #panel .market-route svg{height:18px}
   .app-shell.royal-field-atlas #panel .market-route button{min-height:44px;font-size:8px}
   .app-shell.royal-field-atlas #panel .realm-primary{gap:2px;padding:4px 8px}

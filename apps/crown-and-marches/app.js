@@ -460,7 +460,7 @@ if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(lo
    choices.sort((a,b)=>Number(b.source)-Number(a.source)||b.shortage-a.shortage||b.cargo-a.cargo||Number(b.city.capital)-Number(a.city.capital));
    const chosen=choices[0];if(!chosen)throw Error('No available player settlement');
    selection={kind:'city',id:chosen.city.id};cityPage=page;tab=null;placing=null;speed=0;
-   cam.x=xx(chosen.city.i)+.5;cam.y=yy(chosen.city.i)+.5;cam.zoom=16;renderUI();dirty=true;
+   cam.x=xx(chosen.city.i)+.5;cam.y=yy(chosen.city.i)+.5;cam.zoom=20;renderUI();dirty=true;
    const market=marketModel(chosen.city);
    return {id:chosen.city.id,name:chosen.city.name,page,source:market.source?.name??null,shortage:market.rows.reduce((n,r)=>n+r.short,0),cargo:market.incoming.length,materials:market.rows.map(r=>({name:LABELS[r.k],stock:r.stock,need:r.n,short:r.short}))};
   },
@@ -499,7 +499,7 @@ if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(lo
     if(!army||!recruitment.startsWith('Нанято'))throw Error('Army fixture recruitment failed: '+recruitment);
    }
    selection={kind:'army',id:army.id};tab=null;placing=null;speed=0;
-   cam.x=xx(army.i)+.5;cam.y=yy(army.i)+.5;cam.zoom=16;renderUI();dirty=true;
+   cam.x=xx(army.i)+.5;cam.y=yy(army.i)+.5;cam.zoom=20;renderUI();dirty=true;
    return {id:army.id,faction:state.states[army.f].name,strength:strength(army),units:army.units.slice(),supply:army.supply,morale:army.morale,recruitment};
   },
   snapshot(){return {day:state?.day??null,mapVersion:state?.mapVersion??null,selected:selection?{...selection}:null,cities:state?.cities?.length??0,armies:state?.armies?.length??0,prototype:document.querySelector('.app-shell')?.classList.contains('royal-field-atlas')??false};}

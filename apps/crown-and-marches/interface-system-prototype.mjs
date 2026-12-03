@@ -54,7 +54,40 @@ function enhanceButton(button, name, label) {
   button.setAttribute('aria-label', label);
   button.title = label;
 }
+function enhanceBrand() {
+  const title = shell.querySelector('.brand b');
+  const subtitle = shell.querySelector('.brand small');
+  const portrait = window.matchMedia('(max-width:650px) and (orientation:portrait)').matches;
+  if (title) {
+    if (!Object.hasOwn(title.dataset, 'royalFullText')) title.dataset.royalFullText = title.textContent.trim();
+    const full = title.dataset.royalFullText;
+    title.textContent = portrait ? full.replace(/^Корона\\s+/, '') : full;
+    title.setAttribute('aria-label', full);
+    title.title = full;
+  }
+  if (subtitle) {
+    if (!Object.hasOwn(subtitle.dataset, 'royalFullText')) subtitle.dataset.royalFullText = subtitle.textContent.trim();
+    const full = subtitle.dataset.royalFullText;
+    const day = full.match(/\\d+\\s*день/i);
+    subtitle.textContent = portrait ? (day ? day[0] : '') : full;
+  }
+}
+function restoreBrand() {
+  const title = shell.querySelector('.brand b');
+  const subtitle = shell.querySelector('.brand small');
+  if (title && Object.hasOwn(title.dataset, 'royalFullText')) {
+    title.textContent = title.dataset.royalFullText;
+    delete title.dataset.royalFullText;
+    title.removeAttribute('aria-label');
+    title.removeAttribute('title');
+  }
+  if (subtitle && Object.hasOwn(subtitle.dataset, 'royalFullText')) {
+    subtitle.textContent = subtitle.dataset.royalFullText;
+    delete subtitle.dataset.royalFullText;
+  }
+}
 function restoreButtons() {
+  restoreBrand();
   for (const button of shell.querySelectorAll('button[data-royal-enhanced="true"]')) {
     button.textContent = button.dataset.royalOriginal || '';
     delete button.dataset.royalOriginal;
@@ -97,6 +130,7 @@ function enhance() {
     restoreButtons();
     return;
   }
+  enhanceBrand();
   const crest = shell.querySelector('.brand .crest');
   if (crest && crest.dataset.royalCrest !== 'true') { crest.dataset.royalOriginal = crest.textContent.trim(); crest.replaceChildren(icon('crest')); crest.dataset.royalCrest = 'true'; crest.setAttribute('aria-hidden', 'true'); }
   enhanceButton(shell.querySelector('#hud [data-act="menu"]'), 'menu', 'Меню');
@@ -121,4 +155,5 @@ const observer = new MutationObserver(enhance);
 observer.observe(shell, {subtree:true,childList:true,attributes:true,attributeFilter:['class']});
 enhance();
 window.addEventListener('crown-interface-mode', enhance);
+window.addEventListener('resize', enhance);
 window.__royalFieldAtlas = {enabled:()=>shell.classList.contains('royal-field-atlas'),refresh:enhance};

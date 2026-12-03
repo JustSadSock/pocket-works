@@ -135,10 +135,10 @@ try{
   for(const state of ['settlement','army']){
    const selection=await page.evaluate(s=>s==='settlement'?window.__crownInterfaceReview.selectSettlement('market'):window.__crownInterfaceReview.selectArmy(),state);
    await page.waitForFunction(s=>s==='settlement'?!!document.querySelector('#panel .market-ledger'):document.querySelector('#panel .panelhead h2')?.textContent.startsWith('Армия'),state,{timeout:10000});
-   const geometry=await audit('royal-field-atlas',state,viewport);
    const filename='prototype-'+viewport.name+'-'+state+'.png';
    await page.screenshot({path:join(output,filename),timeout:15000});
    report.screenshots.push(filename);
+   const geometry=await audit('royal-field-atlas',state,viewport);
    report.viewports.push({...geometry,selection});
   }
  }
