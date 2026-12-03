@@ -412,3 +412,23 @@ The candidate is **not qualified and not rejected**. No performance or visual-eq
 The next prerequisite is an authorized way to make the exact pinned runtime subset available to the existing Chromium-only browser-node task (for example, narrowly exposing the repository read-only \`actions:read\` token to that task, or supplying an isolated verified fixture). This requires an explicit workflow/fixture authorization; no shared workflow was changed in this experiment.
 
 See [Director Journal 037](./DIRECTOR_JOURNAL_037.md) for the run-by-run record and stop decision.
+
+
+## Strategic Compositor Separation — Director Decision #041 (2026-12-03)
+
+**Status: NO-GO for the current candidate. Artifact access recovered; compositor qualification reached the browser but the overscan static layer did not become ready.**
+
+- Implementation commit: 1f6d3bb73140a4a2601b5ea9a3c0da59a37bcd6b (one substantive commit on the research branch, parent b29c97720d363e6b620b78e0c23c92be4c8a8fe9).
+- Chromium QA: #47204339599. Planning passed; the existing mobile renderer diagnostic passed 3/3; artifact preparation passed; the desktop compositor candidate was rejected at static-layer readiness.
+- Original source artifact: Run 46097554811, Artifact 15244108584, banners-diorama-candidate. It was not expired and expires 2026-12-12T02:32:35Z. The downloaded ZIP SHA-256 matched 0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04.
+- The Chromium-only preparation step extracted 22 runtime resources (8,130,551 bytes) and generated a per-file SHA-256 manifest. The browser runner independently verified the manifest and resource hashes.
+- GH_TOKEN is scoped only to the artifact-preparation step. The signed storage redirect is fetched without GH_TOKEN. The later browser step unsets GH_TOKEN, GITHUB_TOKEN and ACTIONS_RUNTIME_TOKEN; runner logs explicitly confirm credential isolation before Playwright/Chromium.
+- Baseline full-viewport CDP screencast: 28.70 presented FPS; P50/P95 frame intervals 34.26/45.27 ms; CPU full-frame P50/P95 3.10/5.50 ms. Baseline is already below the 30 FPS threshold.
+- Candidate static-layer admission: 5 attempts, 0 successful builds, 0 compositor transforms. The 1560×960 overscan surface (DPR 1) reports detailReady=false while the original 1440×900 renderer reports native detail ready. Uncovered and miss are both 0; painter-order admission itself reports orderSafe=true.
+- Static Canvas backing allocation was 5,990,400 bytes. This is not a complete additional-memory measurement. The available browser memory interfaces did not provide a usable total-memory delta.
+- Because the static layer never became ready, there is no candidate presented FPS, matched A/B improvement, candidate P50/P95, candidate CPU/memory delta, five-position pixel parity or post-Pan hit-test result. The authoritative save and frame hashes remained unchanged across the five baseline camera positions.
+- Resolving the overscan detail-cache preparation requires changing renderer/terrain-cache preparation. Decision #041 forbids renderer changes, so no such fix was attempted.
+
+No WebKit was launched. No renderer, simulation, gameplay, geography, tactical/close rendering or production activation was changed by Decision #041. PR #1355 and main remain untouched. No PR was created and no merge or publication was performed.
+
+The earlier Decision #040 artifact-access BLOCKED status is superseded: artifact access is now working. The current NO-GO is the renderer's expanded-viewport detail-cache readiness boundary. See Director Journal 038 for the full evidence and exact run record.
