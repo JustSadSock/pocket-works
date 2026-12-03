@@ -1,0 +1,30 @@
+name: UCF Native Authoring Surface Feasibility Probe
+on:
+  pull_request:
+    paths:
+      - 'research/ucf-native-authoring-probe/**'
+      - '.github/workflows/ucf-native-authoring-probe.yml'
+permissions:
+  contents: read
+jobs:
+  native-authoring-probe:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned local validation tools
+        run: npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 gltf-validator@2.0.0-dev.3.10
+      - name: Run deterministic native authoring probe
+        run: |
+          node --check research/ucf-native-authoring-probe/probe.mjs
+          node research/ucf-native-authoring-probe/probe.mjs quality-artifacts/ucf-native-authoring-probe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ucf-native-authoring-probe
+          path: quality-artifacts/ucf-native-authoring-probe
+          retention-days: 30
