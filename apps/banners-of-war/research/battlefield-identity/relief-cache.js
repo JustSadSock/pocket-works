@@ -259,7 +259,7 @@ export class ReliefVegetationCache{
   return result
  }
  bytes(){return [...this.axes.values()].reduce((n,o)=>n+o.bytes,0)+(this.exact?.bytes||0)}
- drawStrategic(ctx,c,w,h,d,detailReady,metrics,diagnostic={}){
+ drawStrategic(ctx,c,w,h,d,detailReady,metrics,diagnostic={},directStatic=false){
   const key=projectionKey(c,w,h,d);let started=time();const img=this.buildAxis(c.axis);metrics.vegetationBuildMs+=time()-started;
   if(diagnostic.enabled){
    const surfaces=[...img.bands.values(),...(this.exact?[this.exact]:[])];
@@ -269,29 +269,42 @@ export class ReliefVegetationCache{
    metrics.vegetationSurfaceMaxWidth=Math.max(0,...surfaces.map(o=>o.canvas.width));
    metrics.vegetationSurfaceMaxHeight=Math.max(0,...surfaces.map(o=>o.canvas.height));
   }
-  if(detailReady&&this.exact?.key!==key){
-   started=time();const list=this.visible(c,w,h);list.sort((a,b)=>a.p.y-b.p.y);const layer=surface(Math.round(w*d),Math.round(h*d),true);layer.ctx.setTransform(d,0,0,d,0,0);
-   metrics.vegetationBuildMs+=time()-started;started=time();for(const o of list)this.sprite(layer.ctx,o);metrics.vegetationDrawMs+=time()-started;
-   drop(this.exact);this.exact={...layer,key,count:list.length,bytes:layer.canvas.width*layer.canvas.height*4}
-  }
   let count=0;started=time();
-  if(detailReady&&this.exact?.key===key){
-   count=this.exact.count;
+  if(detailReady&&directStatic){
+   // The research-only static DOM layer becomes the native-density vegetation
+   // surface. Paint the same depth-sorted sprites directly into that surface,
+   // avoiding an additional viewport-sized intermediate Canvas.
+   drop(this.exact);this.exact=null;
+   const list=this.visible(c,w,h);list.sort((a,b)=>a.p.y-b.p.y);count=list.length;
    if(!diagnostic.skipVegetation){
-    ctx.drawImage(this.exact.canvas,0,0,w,h);metrics.vegetationBlits++;
-    if(diagnostic.enabled){
-     metrics.vegetationBlitSourcePixels+=this.exact.canvas.width*this.exact.canvas.height;
-     metrics.vegetationBlitDestinationPixels+=Math.round(w*d)*Math.round(h*d);
-    }
+    for(const o of list)this.sprite(ctx,o);
+    metrics.vegetationBlits+=list.length;
+    if(diagnostic.enabled)metrics.vegetationBlitDestinationPixels+=list.reduce((n,o)=>{const a=this.assets[o.kind],scale=o.k/a.meta.ppm;return n+Math.round(a.im.width*scale*o.width)*Math.round(a.im.height*scale)*d*d},0);
    }
   }else{
-   const view=bounds(c,w,h);
-   for(const band of img.bands.values()){
-    if(!intersects(band.rect,view))continue;
-    count+=band.list.filter(o=>intersects(o.rect,view)).length;
+   if(detailReady&&this.exact?.key!==key){
+    started=time();const list=this.visible(c,w,h);list.sort((a,b)=>a.p.y-b.p.y);const layer=surface(Math.round(w*d),Math.round(h*d),true);layer.ctx.setTransform(d,0,0,d,0,0);
+    metrics.vegetationBuildMs+=time()-started;started=time();for(const o of list)this.sprite(layer.ctx,o);metrics.vegetationDrawMs+=time()-started;
+    drop(this.exact);this.exact={...layer,key,count:list.length,bytes:layer.canvas.width*layer.canvas.height*4}
+   }
+   if(detailReady&&this.exact?.key===key){
+    count=this.exact.count;
     if(!diagnostic.skipVegetation){
-     const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d);
-     if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++;
+     ctx.drawImage(this.exact.canvas,0,0,w,h);metrics.vegetationBlits++;
+     if(diagnostic.enabled){
+      metrics.vegetationBlitSourcePixels+=this.exact.canvas.width*this.exact.canvas.height;
+      metrics.vegetationBlitDestinationPixels+=Math.round(w*d)*Math.round(h*d);
+     }
+    }
+   }else{
+    const view=bounds(c,w,h);
+    for(const band of img.bands.values()){
+     if(!intersects(band.rect,view))continue;
+     count+=band.list.filter(o=>intersects(o.rect,view)).length;
+     if(!diagnostic.skipVegetation){
+      const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d);
+      if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++;
+     }
     }
    }
   }
