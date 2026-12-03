@@ -233,7 +233,7 @@ def main(archives, raw, destination):
     performance = load(HERE / "performance.json")
     requested_assignment = load(HERE / "assignment.json")
     validate_design(score, performance, requested_assignment)
-    planned = score_plan(score, performance)
+    planned = json.loads(json.dumps(score_plan(score, performance)))
 
     music = destination / "music"
     ensemble(piano, guitar, score, performance, requested_assignment, music, 4)
@@ -410,7 +410,7 @@ def main(archives, raw, destination):
     put(review / "piano-source-receipts.json", piano_sources)
     put(review / "guitar-source-receipts.json", sorted(used_guitar.values(), key=lambda x: x["id"]))
     report["reviewFileSha256"] = {
-        p.name: sha(p) for p in sorted(review.iterdir()) if p.is_file()
+        p.name: sha(p) for p in sorted(review.iterdir()) if p.is_file() and p.name != "qualification.json"
     }
     put(destination / "qualification.json", report)
     shutil.copyfile(destination / "qualification.json", review / "qualification.json")
