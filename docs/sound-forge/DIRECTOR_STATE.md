@@ -344,4 +344,17 @@ Owner-authorized one-prototype scope, based on the frozen Stage I decision in Di
 - Implementation is isolated to `tools/sound-forge-continuity-study/` and `docs/sound-forge/direction/continuity-study-v1.md`. It reuses `global_author.score_plan()`, the existing finite-note piano path, `transfer.GuitarBank`, exact string/technique assignments, and Manifest v2.
 - No changes to shared engines, piano/guitar source locks, accepted/rejected composition directories, prior WAVs/stems, or game projects.
 - Dedicated narrow CI qualifies only this prototype. It must not run the existing full Transfer Qualification or rerender Where the Light Falls.
-- Initial implementation status: technical qualification pending. Artistic acceptance pending human review. One prototype only; no next composition without a separate owner decision. PR #1392 remains Draft; no merge or production activation.
+- Final owner verdict — 2026-12-03: **Between Two Voices — artistically accepted and frozen.** The original candidate, corrected master/stems, score, source resources and review package #15674469704 are immutable. Corrected Master SHA-256: 951fd019727c9a2763bb197add29c170bccc161eb823285f513cbbd7c7f46e2f; Piano stem: 60e3cb4bf88a05bc525c7362890ecd69b50421c65ceacbecd5a2941ba4a5f23b; Guitar stem: 3b7996cf375b580a79167a8a8714c6b5bf975ec94cd320d697207bef03bd4f50. Narrow Continuity Recovery CI #47012211016 passed at commit 2deab714cadb883dfcece0e4fb7764fdd1db243e. No further revision or alternative is authorized. PR #1392 remains Draft; no merge or production activation.
+
+
+## 2026-12-03 — Original Ensemble Composition: Stage I
+
+Owner-authorized direction: develop one original 60–90-second historical court-dance composition. The new concept is **The Gilded Turn**, a late-eighteenth-century contredanse-inspired chamber dance.
+
+- **Frozen Stage I design:** 64 bars of 2/4 at 120 quarter-note BPM; 64 seconds of music; D Dorian; violin, flute, clarinet and cello-section ensemble, with a separate violin pizzicato accent track.
+- **Design document:** docs/sound-forge/direction/the-gilded-turn-v1.md.
+- **Source feasibility:** 27 selected CC0-1.0 recordings from the pinned VSCO-2-CE revision 28092772094b2d9f1148d84cea97f4545b8c687d. All 27 SHA-256 values and upstream Git blobs were independently matched. Source archive artifact 15241568254; library index SHA-256 3331ab877eae96d2dd39571b64aa370d19d14545ada93756be92157dba120677.
+- All selected source entries remain research-only. The CC0 declaration is verified; a complete independent contributor chain of title is not established. No production admission is implied.
+- Existing recorded-performance and recorded-ensemble compilers support the planned five tracks and 64-second duration. The design explicitly accepts their limited pitch roots and sample-to-sample transition approximation; no true recorded interval legato is claimed.
+- **Current priorities:** (1) coherent theme and stable role ownership; (2) natural duple dance rhythm and meaningful motif transformation; (3) exact source, license and pitch-coverage discipline; (4) deterministic technical qualification followed by human artistic review.
+- **Current stage:** Stage I design frozen; Director Review Required. Stage II note-level score authoring is blocked until a separate instruction. No MIDI, MusicXML, audio, render, new source bank, engine change, game edit, merge or production activation was authorized.
