@@ -278,7 +278,7 @@ The review focused on musical continuity and role ownership, not note count or m
 
 ### Stage I — frozen composition design
 
-**A Light in the Window** is the single new composition. The Stage I design was committed separately before Stage II score authoring.
+**A Light in the Window** was the single new composition at that historical stage. Its later owner verdict is recorded below as rejected and frozen.
 
 - 20.5 seconds; 96 BPM; straight 4/4; G major.
 - Piano is the sole melodic lead. Nylon guitar is the subordinate harmonic/rhythmic accompaniment.
@@ -326,7 +326,22 @@ Guitar stem SHA-256: `d73f53d8a8abb8805bf357742f09fbda042f0fdba8e723a295557872e1
 
 Review artifact ID: `15616941868`. Full reproducibility artifact ID: `15616966856`. Both are retained in GitHub Actions through 2026-12-09.
 
-### Current gate
+### Final owner verdict — 2026-12-03
 
-**Technical qualification passed; artistic acceptance remains pending.** The 62-note inventory is only a score-integrity invariant and is not a quality metric. The owner must listen to the master before any expansion or revision. Production admission remains false; game integration remains false; PR #1392 remains Draft and unmerged.
+**A Light in the Window — artistically rejected and frozen.** The owner identified a major piano-and-guitar continuity regression. Do not edit, repair, derive another score from it, or rerender its original package. Its original master, stems, score and source records remain immutable.
 
+**The Road Home and Where the Light Falls remain artistically accepted and frozen.** Their exact original masters, stems, scores, performance plans, source locks and receipts are reference material only; do not alter or rerender them.
+
+The earlier pending-artistic-review wording above is superseded by this owner verdict. Technical qualification of A Light remains historical evidence, not acceptance. Production admission and game integration remain false; PR #1392 remains Draft and unmerged.
+
+
+
+## Continuity Recovery Prototype I — 2026-12-03
+
+Owner-authorized one-prototype scope, based on the frozen Stage I decision in Director Journal #7254400004: **Between Two Voices**. This section supersedes any earlier proposal to create another composition from the A Light score.
+
+- Frozen design: 4/4, 88 BPM, G Mixolydian; G(add2) → F(add2)/G → C/G → Dm7 → G7sus4 → G6. Piano states an original two-bar theme; nylon guitar enters before its release completes, owns a related two-bar answer, and both instruments meet on the final G6.
+- Implementation is isolated to `tools/sound-forge-continuity-study/` and `docs/sound-forge/direction/continuity-study-v1.md`. It reuses `global_author.score_plan()`, the existing finite-note piano path, `transfer.GuitarBank`, exact string/technique assignments, and Manifest v2.
+- No changes to shared engines, piano/guitar source locks, accepted/rejected composition directories, prior WAVs/stems, or game projects.
+- Dedicated narrow CI qualifies only this prototype. It must not run the existing full Transfer Qualification or rerender Where the Light Falls.
+- Initial implementation status: technical qualification pending. Artistic acceptance pending human review. One prototype only; no next composition without a separate owner decision. PR #1392 remains Draft; no merge or production activation.

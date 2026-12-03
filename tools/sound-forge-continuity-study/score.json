@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "id": "between-two-voices",
+  "title": "Between Two Voices",
+  "tempo": 88,
+  "duration": 14.8,
+  "design": {
+    "meter": "4/4",
+    "mode": "G Mixolydian",
+    "musicalBars": 5,
+    "musicalDurationSeconds": 13.636364,
+    "harmony": [
+      {
+        "startBeat": 0,
+        "endBeat": 4,
+        "symbol": "G(add2)"
+      },
+      {
+        "startBeat": 4,
+        "endBeat": 8,
+        "symbol": "F(add2)/G"
+      },
+      {
+        "startBeat": 8,
+        "endBeat": 12,
+        "symbol": "C/G"
+      },
+      {
+        "startBeat": 12,
+        "endBeat": 16,
+        "symbol": "Dm7"
+      },
+      {
+        "startBeat": 16,
+        "endBeat": 18,
+        "symbol": "G7sus4"
+      },
+      {
+        "startBeat": 18,
+        "endBeat": 20,
+        "symbol": "G6"
+      }
+    ],
+    "form": "Piano states an original two-bar lyrical theme; guitar anticipates the release and answers with its own two-bar melodic line; piano bass sustains the harmonic floor; both instruments converge on G6.",
+    "pianoTheme": [
+      67,
+      71,
+      69,
+      74,
+      72,
+      69,
+      67,
+      65
+    ],
+    "guitarAnswer": [
+      64,
+      67,
+      69,
+      71,
+      69,
+      67,
+      65,
+      64
+    ],
+    "finalCadence": {
+      "beat": 18,
+      "pianoMidi": 67,
+      "guitarMidi": 59,
+      "bassMidi": 55,
+      "chord": "G6"
+    },
+    "roles": {
+      "piano": "Two-bar melodic statement, then restrained harmonic floor and shared cadence",
+      "guitar": "Independent melodic answer with fingerstyle foundation, light-pick motion and one firm-pick high point"
+    },
+    "performance": "Global piano pedal intervals stop at every harmonic change; guitar retains recorded natural decay, exact-pitch string assignment and note-specific 0.13 s release. No artificial legato flag or microtiming experiment."
+  },
+  "pedal": [
+    [
+      0.08,
+      3.92
+    ],
+    [
+      4.08,
+      7.92
+    ],
+    [
+      8.08,
+      11.92
+    ],
+    [
+      12.08,
+      15.92
+    ],
+    [
+      16.08,
+      17.92
+    ],
+    [
+      18.08,
+      19.92
+    ]
+  ],
+  "notes": [
+    {
+      "id": "p1-bass-g",
+      "midi": 55,
+      "beat": 0,
+      "duration": 3.7,
+      "voice": "piano"
+    },
+    {
+      "id": "p1-m1",
+      "midi": 67,
+      "beat": 0,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p1-m2",
+      "midi": 71,
+      "beat": 1,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p1-m3",
+      "midi": 69,
+      "beat": 2,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p1-m4",
+      "midi": 74,
+      "beat": 3,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p2-bass-g",
+      "midi": 55,
+      "beat": 4,
+      "duration": 3.7,
+      "voice": "piano"
+    },
+    {
+      "id": "p2-m1",
+      "midi": 72,
+      "beat": 4,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p2-m2",
+      "midi": 69,
+      "beat": 5,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p2-m3",
+      "midi": 67,
+      "beat": 6,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "p2-m4",
+      "midi": 65,
+      "beat": 7,
+      "duration": 0.86,
+      "voice": "piano"
+    },
+    {
+      "id": "g-answer-01",
+      "midi": 64,
+      "beat": 7.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "p3-bass-g",
+      "midi": 55,
+      "beat": 8,
+      "duration": 3.7,
+      "voice": "piano"
+    },
+    {
+      "id": "g-answer-02",
+      "midi": 67,
+      "beat": 8.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "g-answer-03",
+      "midi": 69,
+      "beat": 9.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "g-answer-04",
+      "midi": 71,
+      "beat": 10.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "g-answer-05",
+      "midi": 69,
+      "beat": 11.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "p4-bass-d",
+      "midi": 50,
+      "beat": 12,
+      "duration": 3.7,
+      "voice": "piano"
+    },
+    {
+      "id": "g-answer-06",
+      "midi": 67,
+      "beat": 12.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "g-answer-07",
+      "midi": 65,
+      "beat": 13.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "g-answer-08",
+      "midi": 64,
+      "beat": 14.5,
+      "duration": 0.9,
+      "voice": "guitar"
+    },
+    {
+      "id": "p5-bass-sus",
+      "midi": 55,
+      "beat": 16,
+      "duration": 1.7,
+      "voice": "piano"
+    },
+    {
+      "id": "g-cadence-b",
+      "midi": 59,
+      "beat": 18,
+      "duration": 1.8,
+      "voice": "guitar"
+    },
+    {
+      "id": "p5-bass-sixth",
+      "midi": 55,
+      "beat": 18,
+      "duration": 1.7,
+      "voice": "piano"
+    },
+    {
+      "id": "p5-cadence-g",
+      "midi": 67,
+      "beat": 18,
+      "duration": 1.7,
+      "voice": "piano"
+    }
+  ]
+}

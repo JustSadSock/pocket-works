@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "notes": [
+    {
+      "id": "p1-bass-g",
+      "velocity": 40,
+      "articulation": 0.98,
+      "timing": 0,
+      "release": 0.72
+    },
+    {
+      "id": "p2-bass-g",
+      "velocity": 40,
+      "articulation": 0.98,
+      "timing": 0,
+      "release": 0.72
+    },
+    {
+      "id": "p3-bass-g",
+      "velocity": 40,
+      "articulation": 0.98,
+      "timing": 0,
+      "release": 0.72
+    },
+    {
+      "id": "p4-bass-d",
+      "velocity": 39,
+      "articulation": 0.98,
+      "timing": 0,
+      "release": 0.72
+    },
+    {
+      "id": "p5-bass-sus",
+      "velocity": 42,
+      "articulation": 0.98,
+      "timing": 0,
+      "release": 0.72
+    },
+    {
+      "id": "p5-bass-sixth",
+      "velocity": 42,
+      "articulation": 0.98,
+      "timing": 0,
+      "release": 0.72
+    },
+    {
+      "id": "p1-m1",
+      "velocity": 57,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p1-m2",
+      "velocity": 62,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p1-m3",
+      "velocity": 59,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p1-m4",
+      "velocity": 67,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p2-m1",
+      "velocity": 64,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p2-m2",
+      "velocity": 61,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p2-m3",
+      "velocity": 58,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p2-m4",
+      "velocity": 54,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "p5-cadence-g",
+      "velocity": 59,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.55
+    },
+    {
+      "id": "g-answer-01",
+      "velocity": 56,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-02",
+      "velocity": 56,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-03",
+      "velocity": 66,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-04",
+      "velocity": 78,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-05",
+      "velocity": 66,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-06",
+      "velocity": 56,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-07",
+      "velocity": 66,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-answer-08",
+      "velocity": 56,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    },
+    {
+      "id": "g-cadence-b",
+      "velocity": 56,
+      "articulation": 1,
+      "timing": 0,
+      "release": 0.13
+    }
+  ]
+}
