@@ -50,6 +50,8 @@ jobs:
           run-id: '46901138657'
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: quality-artifacts/baseline
+      - name: Preserve archived native baseline before same-version replay
+        run: cp "$BASELINE_EVIDENCE/p0-surface-qa.json" "$BASELINE_EVIDENCE/p0-surface-qa-archived.json"
       - name: Capture exact pre-field civilianP0 weights
         run: |
           python3 - <<'PY'
@@ -76,7 +78,14 @@ jobs:
           command -v blender
           blender --version | head -1
           echo "BLENDER=$(command -v blender)" >> "$GITHUB_ENV"
-      - name: Existing native attachment, collision and stretch audit
+      - name: Existing native audit — same-version baseline replay
+        env:
+          CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/baseline
+        run: |
+          "$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/p0-surface-audit.py
+      - name: Existing native audit — protected-weight candidate
+        env:
+          CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p0
         run: |
           "$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/p0-surface-audit.py
       - name: Compare three target attachments and local deformation against archived baseline
@@ -95,4 +104,5 @@ jobs:
             quality-artifacts/p0/p0-surface-qa.json
             quality-artifacts/p0/waist-support-comparison.json
             quality-artifacts/baseline/p0-surface-qa.json
+            quality-artifacts/baseline/p0-surface-qa-archived.json
           retention-days: 30
