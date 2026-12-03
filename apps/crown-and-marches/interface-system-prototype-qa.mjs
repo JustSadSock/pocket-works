@@ -98,6 +98,7 @@ try{
  await page.locator('#atlasseed').fill('atlas-mountain-173');
  await page.locator('#atlasshape').selectOption('continents');
  await page.locator('#genesisplayer').selectOption('0');
+ await page.locator('#genesisorigins').selectOption('moderate');
  await page.locator('#atlasdem').setInputFiles(payload);
  await page.locator('[data-act="genesisgrandstart"]').click();
  await page.waitForFunction(()=>document.querySelector('.app-shell')?.dataset.atlasStage==='active',null,{timeout:90000});
@@ -105,6 +106,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('link[data-royal-field-styles]')?.sheet,null,{timeout:10000});
  const army=await page.evaluate(()=>window.__crownInterfaceReview.selectArmy());
  report.armyFixture=army;
+ report.marketAdvance=await page.evaluate(()=>window.__crownInterfaceReview.advanceMarket(48));
  const viewports=[
   {name:'portrait',width:390,height:844,touch:true},
   {name:'landscape',width:844,height:390,touch:true},

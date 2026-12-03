@@ -464,6 +464,7 @@ if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(lo
    const market=marketModel(chosen.city);
    return {id:chosen.city.id,name:chosen.city.name,page,source:market.source?.name??null,shortage:market.rows.reduce((n,r)=>n+r.short,0),cargo:market.incoming.length,materials:market.rows.map(r=>({name:LABELS[r.k],stock:r.stock,need:r.n,short:r.short}))};
   },
+  advanceMarket(days=48){if(!grandActive()||state.mapVersion!==3)throw Error('Genesis Grand Campaign required');const count=clamp(Math.floor(days),1,60);for(let i=0;i<count;i++)step(state);speed=0;renderUI();dirty=true;return {days:count,day:state.day,shipments:state.shipments.length,events:marketEvents.length};},
   selectArmy(){
    if(!grandActive()||state.mapVersion!==3||battle)throw Error('Genesis Grand Campaign required');
    let army=state.armies.find(a=>a.f===player()&&a.fleet==null);
