@@ -1,0 +1,111 @@
+name: P0 Waist Support Weight Preservation Diagnostic
+
+on:
+  push:
+    branches:
+      - research/p0-waist-support-preservation-20261203-0233
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnostic:
+    name: Base ${{ matrix.role }} · protected waist host weights
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [artisan, merchant]
+    env:
+      CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p0
+      BASELINE_EVIDENCE: ${{ github.workspace }}/quality-artifacts/baseline
+      P0_ROLE: ${{ matrix.role }}
+      P0_MORPH: base
+      P0_CORE_PASSED: '1'
+      P0_WAIST_PREFIELD: ${{ github.workspace }}/quality-artifacts/p0/p0-pre-field-tunic.json
+      P0_SOURCE_SHA: b629e63c01b808528eac3f950c730b66edb8ece5
+      BLENDER_VERSION: 5.2.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Download exact P0 source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          repository: JustSadSock/pocket-works
+          run-id: '46901138657'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: quality-artifacts/p0
+      - name: Download matching Base qualification control
+        uses: actions/download-artifact@v4
+        with:
+          name: p0-qualification-${{ matrix.role }}-base
+          repository: JustSadSock/pocket-works
+          run-id: '46901138657'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: quality-artifacts/baseline
+      - name: Capture exact pre-field civilianP0 weights
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('tools/character-forge/roles-v9.mjs')
+          source = path.read_text()
+          needle = "const tunic=m.parts.find(p=>p.name==='tunic');reweightLinedSurface(tunic,{sigma:.10});"
+          replacement = "const tunic=m.parts.find(p=>p.name==='tunic');writeFileSync(process.env.P0_WAIST_PREFIELD,JSON.stringify(tunic));reweightLinedSurface(tunic,{sigma:.10});"
+          if source.count(needle) != 1:
+              raise SystemExit(f'Expected one civilianP0 reweight call, found {source.count(needle)}')
+          path.write_text("import {writeFileSync} from 'node:fs';\n" + source.replace(needle, replacement))
+          PY
+          node --check tools/character-forge/roles-v9.mjs
+          node tools/character-forge/p0-build.mjs
+          test -s "$P0_WAIST_PREFIELD"
+      - name: Restore only protected host weights and build native audit frames
+        run: |
+          node --check research/waist-support-preservation/diagnose.mjs
+          node research/waist-support-preservation/diagnose.mjs
+      - name: Install verified Blender for the existing native surface audit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xz-utils libgl1 libx11-6 libxi6 libxrender1
+          cd /tmp
+          archive="blender-\${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-\${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?\${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-\${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Existing native attachment, collision and stretch audit
+        run: |
+          "$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/p0-surface-audit.py
+      - name: Compare three target attachments and local deformation against archived baseline
+        run: |
+          python3 -m py_compile research/waist-support-preservation/compare.py
+          python3 research/waist-support-preservation/compare.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p0-waist-support-${{ matrix.role }}
+          path: |
+            quality-artifacts/p0/p0-pre-field-tunic.json
+            quality-artifacts/p0/p0-build.json
+            quality-artifacts/p0/p0-model.json
+            quality-artifacts/p0/weight-preservation-report.json
+            quality-artifacts/p0/p0-surface-qa.json
+            quality-artifacts/p0/waist-support-comparison.json
+            quality-artifacts/baseline/p0-surface-qa.json
+          retention-days: 30
