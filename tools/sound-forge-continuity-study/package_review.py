@@ -7,9 +7,9 @@ import shutil
 import sys
 
 EXPECTED = {
-    "master.wav": "84bf121cbad0ae5c21669967a60b0a56ec93f02657a7445fa9e8421529017391",
+    "master.wav": "951fd019727c9a2763bb197add29c170bccc161eb823285f513cbbd7c7f46e2f",
     "stem-piano.wav": "60e3cb4bf88a05bc525c7362890ecd69b50421c65ceacbecd5a2941ba4a5f23b",
-    "stem-guitar.wav": "ca03ab62e0e1772d8be07cea6ad59e454e7d4178cc72d66edd7d4c89b37ca616",
+    "stem-guitar.wav": "3b7996cf375b580a79167a8a8714c6b5bf975ec94cd320d697207bef03bd4f50",
 }
 FILES = ("master.wav", "stem-piano.wav", "stem-guitar.wav", "score.json", "qualification-report.json")
 
