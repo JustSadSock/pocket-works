@@ -270,6 +270,7 @@ def main(archives, raw, destination):
 
     same_string_conflicts = []
     cross_string_overlaps = []
+    guitar_audit_by_id = {entry["id"]: entry for entry in guitar.audit}
     used_guitar = {}
     for note in guitar_notes:
         a = actual_assignment[note["id"]]
@@ -282,7 +283,7 @@ def main(archives, raw, destination):
             "gitBlob": zone["gitBlob"], "size": zone["size"],
             "license": zone["license"], "sourceUrl": zone["sourceUrl"],
             "measuredMidi": zone["measuredMidi"], "decayDb": zone["decayDb"],
-            "availableSeconds": zone["availableSeconds"],
+            "availableSeconds": guitar_audit_by_id[zone["id"]]["availableSeconds"],
         }
     for i, left in enumerate(guitar_notes):
         la = actual_assignment[left["id"]]
