@@ -15,7 +15,7 @@ let cadence=new Map(),previousDraw=null,compositionLayer=null,worldRows=new Map(
 let motionDiagnostic={enabled:false,skipVegetation:false,skipMiniatures:false};
 export function setMotionDiagnosticForReview(value={}){
  if(!value||typeof value!=='object'||typeof value.enabled!=='boolean'||typeof value.skipVegetation!=='boolean'||typeof value.skipMiniatures!=='boolean')throw Error('Invalid motion diagnostic layer mask');
- motionDiagnostic={enabled:value.enabled,skipVegetation:value.skipVegetation,skipMiniatures:value.skipMiniatures};
+ motionDiagnostic={enabled:value.enabled,skipVegetation:value.skipVegetation,skipMiniatures:value.skipMiniatures,vegetationMotion:value.vegetationMotion};
 }
 function resize(){g.setTransform(d,0,0,d,0,0)}
 const image=url=>new Promise((ok,no)=>{let i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Missing '+url));i.src=url});
@@ -55,7 +55,8 @@ function reliefGround(s){
   t=performance.now();g.drawImage(reliefBackground,0,0,w,h);metrics.terrainComposeMs=performance.now()-t;
  }else{
   const r=reliefTerrain.draw(g,cam,w,h,d,performance.now(),motionDiagnostic.enabled);Object.assign(metrics,r);detailReady=r.detailReady;reused=r.reused;quality=r.quality;
-  reliefStaticTrees=cam.k<1.1?reliefVegetation.drawStrategic(g,cam,w,h,d,detailReady,metrics,motionDiagnostic):0;
+  reliefStaticTrees=cam.k<1.1?reliefVegetation.drawStrategic(g,cam,w,h,d,detailReady,metrics,motionDiagnostic,motionDiagnostic.vegetationMotion&&motionKind!=='zoom'):0;
+  if(cam.k>=1.1)reliefVegetation.clearMotion();
  }
  return {...metrics,level:cam.k*d,hits:1,miss:0,coarse:0,fallback:0,uncovered:0,pending:detailReady?0:1,backend:direct?'relief-direct':'relief-cache',mesh:alderRelief.mesh,prepareMs:alderRelief.preparationMs,gpuTimer:alderRelief.gpuReceipt(),reused,detailReady,quality,staticTrees:reliefStaticTrees,resources:reliefResources()}
 }

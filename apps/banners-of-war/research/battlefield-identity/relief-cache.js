@@ -236,7 +236,7 @@ export class ReliefTerrainCache{
 // exact existing viewport tree pass is kept. At tactical/close scales the
 // renderer continues to sort each visible tree with physical troops.
 export class ReliefVegetationCache{
- constructor(F,t,tiles,assets,height,canopyWidth,reference){this.F=F;this.t=t;this.tiles=tiles;this.assets=assets;this.height=height;this.width=canopyWidth;this.reference=reference;this.axes=new Map();this.exact=null;this.coords=new WeakMap();this.builds=0}
+ constructor(F,t,tiles,assets,height,canopyWidth,reference){this.F=F;this.t=t;this.tiles=tiles;this.assets=assets;this.height=height;this.width=canopyWidth;this.reference=reference;this.axes=new Map();this.exact=null;this.motion=null;this.motionView=null;this.coords=new WeakMap();this.builds=0}
  point(o,axis){let p=this.coords.get(o);if(!p){const h=this.height(this.F,this.t,o.x,o.y);p={wide:{u:o.x,v:o.y},tall:{u:-o.y,v:o.x},tactical:{u:-o.y,v:o.x*S-h*.5}};this.coords.set(o,p)}return p[axis]}
  visible(c,w,h){const list=[];for(const o of this.tiles.vegetation(c,w,h,!this.reference)){const a=this.assets[o.kind];if(!a)continue;const {u,v}=this.point(o,c.axis),p={x:w/2+(u-c.u)*c.k,y:h/2+(v-c.v)*c.k},k=c.k*o.scale,span=a.meta.height*k;if(p.x<-span||p.x>w+span||p.y<-span||p.y>h+span)continue;list.push({p,k,kind:o.kind,width:this.width(o.kind,o.scale,!this.reference),u,v,source:o})}return list}
  sprite(ctx,o){const {im,meta}=this.assets[o.kind],s=o.k/meta.ppm;ctx.drawImage(im,o.p.x-meta.anchor[0]*s*o.width,o.p.y-meta.anchor[1]*s,im.width*s*o.width,im.height*s)}
@@ -258,9 +258,62 @@ export class ReliefVegetationCache{
   while(this.axes.size>2){const old=this.axes.keys().next().value;for(const band of this.axes.get(old).bands.values())drop(band);this.axes.delete(old)}
   return result
  }
- bytes(){return [...this.axes.values()].reduce((n,o)=>n+o.bytes,0)+(this.exact?.bytes||0)}
- drawStrategic(ctx,c,w,h,d,detailReady,metrics,diagnostic={}){
+ bytes(){return [...this.axes.values()].reduce((n,o)=>n+o.bytes,0)+(this.exact?.bytes||0)+(this.motion?this.motion.canvas.width*this.motion.canvas.height*4:0)}
+ clearMotion(){
+  drop(this.motion);this.motion=null;this.motionView=null
+ }
+ drawMotion(ctx,img,c,w,h,d,view,metrics){
+  const W=Math.round(w*d),H=Math.round(h*d),ppm=c.k*d,previous=this.motionView;
+  this.motionView={canvas:{width:W,height:H},rect:view,ppm,axis:c.axis};
+  if(!Number.isInteger(w*d)||!Number.isInteger(h*d)||W*H>2_000_000){this.clearMotion();return false}
+  const plan=detailReusePlan(previous,view,W,H,ppm,c.axis,Math.floor(W*H/8));
+  const sameView=previous?.axis===c.axis&&previous.ppm===ppm&&previous.canvas.width===W&&previous.canvas.height===H&&previous.rect.u===view.u&&previous.rect.v===view.v;
+  if(!plan&&!(sameView&&this.motion)){drop(this.motion);this.motion=null;return false}
+
+  const start=time();
+  if(!this.motion){
+   this.motion=surface(W,H,true);
+   const layer=this.motion.ctx;
+   if(!layer){this.clearMotion();return false}
+   layer.imageSmoothingEnabled=ctx.imageSmoothingEnabled;
+   layer.imageSmoothingQuality=ctx.imageSmoothingQuality;
+   layer.setTransform(d,0,0,d,0,0);
+   for(const band of img.bands.values())paintRegion(layer,band,view,c.k);
+   metrics.vegetationMotionRedrawnPixels=W*H
+  }else if(plan){
+   const {canvas,ctx:layer}=this.motion;
+   const {dxPixels:dx,dyPixels:dy}=plan;
+   const x=Math.max(0,-dx),y=Math.max(0,-dy),width=W-Math.abs(dx),height=H-Math.abs(dy);
+   // Canvas self-copy uses a snapshot. Keep source and destination on the
+   // backing-pixel grid, including transparent pixels in the overlap.
+   layer.save();
+   layer.setTransform(1,0,0,1,0,0);
+   layer.beginPath();layer.rect(x,y,width,height);layer.clip();
+   layer.globalCompositeOperation='copy';
+   layer.drawImage(canvas,Math.max(0,dx),Math.max(0,dy),width,height,x,y,width,height);
+   layer.restore();
+   for(const {rect,destX,destY,width,height} of plan.regions){
+    layer.save();layer.beginPath();layer.rect(destX/d,destY/d,width/d,height/d);layer.clip();
+    layer.clearRect(destX/d,destY/d,width/d,height/d);
+    // Keep the original viewport sampling coordinates where a band crosses
+    // the clip boundary. Cropping its source to the edge can change filtering.
+    for(const band of img.bands.values())if(intersects(band.rect,rect))paintRegion(layer,band,view,c.k);
+    layer.restore()
+   }
+   metrics.vegetationMotionReusedPixels=plan.reusedPixels;
+   metrics.vegetationMotionRedrawnPixels=plan.missingPixels
+  }
+  metrics.vegetationBuildMs+=time()-start;
+  metrics.vegetationMotionBytes=W*H*4;
+  ctx.drawImage(this.motion.canvas,0,0,w,h);
+  metrics.vegetationBlits++;
+  metrics.vegetationBlitSourcePixels+=W*H;
+  metrics.vegetationBlitDestinationPixels+=W*H;
+  return true
+ }
+ drawStrategic(ctx,c,w,h,d,detailReady,metrics,diagnostic={},motionEnabled=false){
   const key=projectionKey(c,w,h,d);let started=time();const img=this.buildAxis(c.axis);metrics.vegetationBuildMs+=time()-started;
+  if(!motionEnabled||detailReady||diagnostic.skipVegetation)this.clearMotion();
   if(diagnostic.enabled){
    const surfaces=[...img.bands.values(),...(this.exact?[this.exact]:[])];
    metrics.vegetationSurfaceCount=surfaces.length;
@@ -286,10 +339,18 @@ export class ReliefVegetationCache{
    }
   }else{
    const view=bounds(c,w,h);
+   const motion=motionEnabled&&!diagnostic.skipVegetation&&this.drawMotion(ctx,img,c,w,h,d,view,metrics);
+   if(motion&&diagnostic.enabled){
+    metrics.vegetationSurfaceCount++;
+    metrics.vegetationSurfacePixels+=this.motion.canvas.width*this.motion.canvas.height;
+    metrics.vegetationSurfaceBytes+=metrics.vegetationMotionBytes;
+    metrics.vegetationSurfaceMaxWidth=Math.max(metrics.vegetationSurfaceMaxWidth,this.motion.canvas.width);
+    metrics.vegetationSurfaceMaxHeight=Math.max(metrics.vegetationSurfaceMaxHeight,this.motion.canvas.height)
+   }
    for(const band of img.bands.values()){
     if(!intersects(band.rect,view))continue;
     count+=band.list.filter(o=>intersects(o.rect,view)).length;
-    if(!diagnostic.skipVegetation){
+    if(!motion&&!diagnostic.skipVegetation){
      const drawn=paintRegion(ctx,band,view,c.k,diagnostic.enabled?metrics:null,'vegetation',d);
      if(drawn&&!diagnostic.enabled)metrics.vegetationBlits++;
     }
@@ -310,5 +371,5 @@ export class ReliefVegetationCache{
   }
   metrics.vegetationBuildMs+=time()-start;metrics.vegetationCacheBytes=this.bytes();metrics.vegetationCacheBuilds=this.builds;return {dynamic,bands}
  }
- dispose(){for(const o of this.axes.values())for(const band of o.bands.values())drop(band);this.axes.clear();drop(this.exact);this.exact=null;this.coords=new WeakMap()}
+ dispose(){this.clearMotion();for(const o of this.axes.values())for(const band of o.bands.values())drop(band);this.axes.clear();drop(this.exact);this.exact=null;this.coords=new WeakMap()}
 }

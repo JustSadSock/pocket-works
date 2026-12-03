@@ -324,22 +324,63 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const trusted=kind==='pan'
    ?!!pointerDown?.trusted&&!!pointerUp?.trusted&&nativeMoves.length>=2&&syntheticMoves.length>=150&&syntheticMoves.every(x=>x.pointerId===pointerDown.pointerId)
    :wheels.length>=150&&wheels.every(x=>!x.trusted);
-  assert(trusted,'Motion diagnostic diverged from the existing sustainedMotion input path: '+JSON.stringify({kind,pointerDown,pointerUp,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticPointerIds:[...new Set(syntheticMoves.map(x=>x.pointerId))],wheels:wheels.length}));
-  assert(stopped.input.length>=160,'Insufficient sustained motion input events');
+  if(process.env.BOW_VEGETATION_OVERLAP_PAIR!=='1')assert(trusted,'Motion diagnostic diverged from the existing sustainedMotion input path: '+JSON.stringify({kind,pointerDown,pointerUp,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticPointerIds:[...new Set(syntheticMoves.map(x=>x.pointerId))],wheels:wheels.length}));
+  if(process.env.BOW_VEGETATION_OVERLAP_PAIR!=='1')assert(stopped.input.length>=160,'Insufficient sustained motion input events');
   assert(active.length>=20&&uniqueVideo.length>=20,'Insufficient actual painted/captured frame evidence');
   assert(cameraDeltaPx<.1&&scaleDelta<1e-7,'Camera did not return to its exact initial state');
   const first=active[0]||{};
   return {
    variant,kind,mask,elapsedMs:stopped.end-stopped.start,
-   input:{events:stopped.input.length,matchesBaselineEventPath:trusted,kind:kind==='pan'?'RAF-synchronized synthetic pointermove':'RAF-synchronized synthetic wheel',nativePointerDown:!!pointerDown?.trusted,nativePointerUp:!!pointerUp?.trusted,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticWheels:wheels.filter(x=>!x.trusted).length},
+   input:{events:stopped.input.length,valid:trusted&&stopped.input.length>=160,matchesBaselineEventPath:trusted,kind:kind==='pan'?'RAF-synchronized synthetic pointermove':'RAF-synchronized synthetic wheel',nativePointerDown:!!pointerDown?.trusted,nativePointerUp:!!pointerUp?.trusted,nativeMoves:nativeMoves.length,syntheticMoves:syntheticMoves.length,syntheticWheels:wheels.filter(x=>!x.trusted).length},
    painted:{fps:paintIntervals.length?(active.length-1)*1000/(active.at(-1).at-active[0].at):0,frames:active.length,intervalsMs:metricSummary(paintIntervals)},
    browserPresented:{fps:videoIntervals.length?(uniqueVideo.length-1)*1000/(uniqueVideo.at(-1).expectedDisplayTime-uniqueVideo[0].expectedDisplayTime):0,frames:uniqueVideo.length,captureCallbacks:video.length,intervalsMs:metricSummary(videoIntervals),presentedFrames:video.at(-1)?.presentedFrames??0},
    raf:{callbacks:raf.length+1,intervalsMs:metricSummary(raf)},
    cpu:{fullFrameMs:metricSummary(cpu),drawMs:metricSummary(draw),groundMs:metricSummary(ground),terrainComposeMs:metricSummary(active.map(x=>x.terrainComposeMs)),vegetationDrawMs:metricSummary(active.map(x=>x.vegetationDrawMs)),vegetationBuildMs:metricSummary(active.map(x=>x.vegetationBuildMs))},
    drawImage:{total:metricSummary(drawImages),miniatures:metricSummary(miniImages),vegetation:metricSummary(vegImages),terrain:metricSummary(terrainImages)},
    surfaces:{vegetation:{count:first.vegetationSurfaceCount,bytes:first.vegetationSurfaceBytes,pixels:first.vegetationSurfacePixels,maxWidth:first.vegetationSurfaceMaxWidth,maxHeight:first.vegetationSurfaceMaxHeight,sourceBlitPixels:metricSummary(active.map(x=>x.vegetationBlitSourcePixels)),destinationBlitPixels:metricSummary(active.map(x=>x.vegetationBlitDestinationPixels)),visibleTrees:first.vegetationVisibleCount},miniatures:{count:first.miniatureCount,surfaceCount:first.miniatureSurfaceCount,bytes:first.miniatureSurfaceBytes,maxWidth:first.miniatureSurfaceMaxWidth,maxHeight:first.miniatureSurfaceMaxHeight,sourcePixels:metricSummary(active.map(x=>x.miniatureSourcePixels)),destinationPixels:metricSummary(active.map(x=>x.miniatureDestinationPixels))},terrain:{count:first.terrainSurfaceCount,bytes:first.terrainSurfaceBytes,pixels:first.terrainSurfacePixels,maxWidth:first.terrainSurfaceMaxWidth,maxHeight:first.terrainSurfaceMaxHeight,sourceBlitPixels:metricSummary(active.map(x=>x.terrainBlitSourcePixels)),destinationBlitPixels:metricSummary(active.map(x=>x.terrainBlitDestinationPixels))}},
+   vegetationMotion:{
+    reuseFrames:active.filter(x=>x.vegetationMotionReusedPixels>0).length,
+    bytes:metricSummary(active.map(x=>x.vegetationMotionBytes)),
+    reusedPixels:metricSummary(active.filter(x=>x.vegetationMotionReusedPixels).map(x=>x.vegetationMotionReusedPixels)),
+    redrawnPixels:metricSummary(active.filter(x=>x.vegetationMotionReusedPixels).map(x=>x.vegetationMotionRedrawnPixels))
+   },
    camera:{before:beforeCamera,after:last.camera,deltaPx:cameraDeltaPx,scaleDelta},sampleCount:active.length
   }
+ }
+ async function captureMotionPair(variants){
+  const frames=[];
+  for(const {name,mask} of variants){
+   await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),mask);
+   await fit();await settle();
+   const box=await p.locator('#map').boundingBox();
+   await p.mouse.move(box.x+box.width*.5,box.y+box.height*.46);
+   await p.evaluate(()=>document.querySelector('#map').addEventListener('pointerdown',e=>{
+    window.__bowPairPointer={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY}
+   },{once:true,capture:true}));
+   await p.mouse.down();
+   try{
+    const frame=await p.evaluate(async()=>{
+     const map=document.querySelector('#map'),down=window.__bowPairPointer;
+     const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     for(const [x,y] of [[22,0],[-22,-12],[22,12]]){
+      map.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,buttons:1,pointerId:down.id,pointerType:down.type,clientX:down.x+x,clientY:down.y+y}));
+      await paint()
+     }
+     const sample=window.integratedQA.compositionSample();
+     return {png:map.toDataURL('image/png').split(',')[1],sample}
+    });
+    const file=name+'-pan.png',bytes=Buffer.from(frame.png,'base64');
+    await writeFile(resolve(out,file),bytes);
+    frames.push({file,sha256:sha(bytes),sample:frame.sample});
+   }finally{
+    const down=await p.evaluate(()=>window.__bowPairPointer);
+    await p.mouse.move(down.x,down.y);await p.mouse.up()
+   }
+  }
+  assert.deepEqual(frames[0].sample.camera,frames[1].sample.camera);
+  assert(frames[1].sample.vegetationMotionReusedPixels>0,'Candidate PNG did not capture overlap reuse');
+  const pixels=await comparePixels(frames[0],frames[1]);
+  return {frames,pixels,passed:pixels.changedFraction<=.05}
  }
  async function runStrategicMotionDiagnostic(){
   await fit();const initial=await settle(),authority=await exactFrame(),snapshot=await saved(p),layout=await layoutEvidence();
@@ -361,12 +402,17 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
    await fit()
   }
   await settle();
-  const variants=[
+  const paired=process.env.BOW_VEGETATION_OVERLAP_PAIR==='1';
+  const variants=paired?[
+   {name:'baseline',mask:{vegetation:true,miniatures:true}},
+   {name:'candidate',mask:{vegetation:true,miniatures:true,vegetationMotion:true}}
+  ]:[
    {name:'A-full-relief',mask:{vegetation:true,miniatures:true}},
    {name:'B-no-vegetation',mask:{vegetation:false,miniatures:true}},
    {name:'C-no-miniatures',mask:{vegetation:true,miniatures:false}}
   ],results=[];
   for(const variant of variants)for(const kind of ['pan','zoom'])results.push(await runMotionLayerDiagnostic(kind,variant.name,variant.mask));
+  if(paired)details.vegetationMotionPair=await captureMotionPair(variants);
   await p.evaluate(mask=>window.integratedQA.setMotionLayers(mask),{vegetation:true,miniatures:true});await fit();
   const restored=await settle();await compareFrame(initial,restored,authority,snapshot);
   return {baselineState,layout,results,methodology:{durationTargetMs:4000,inputs:'same RAF-synchronized DOM-handler stress as the original sustainedMotion qualification: trusted pointerdown/up for pan and high-rate synthetic pointermove/wheel events through existing camera handlers; no direct camera mutation',warmup:'one matched 1-second pan and zoom with full Relief',browserPresentation:'canvas.captureStream(60) plus requestVideoFrameCallback; unique canvas paint sequences counted',raf:'requestAnimationFrame callback timestamps',painted:'compositionSample paint sequence changes',layers:'B disables only Relief vegetation drawImage composition; C disables only miniature sprite composition; source geometry, tree population, regiment representation, terrain, camera and authority remain unchanged'}};
@@ -535,7 +581,12 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
   const designUnit=initial.units.find(u=>u.side===0&&u.type==='spear');assert(designUnit);const camBefore=(await settle()).camera;await roster([designUnit.id]);if(hud){sameCamera(camBefore,(await settle()).camera);const chosen=await layoutEvidence();assert(chosen.map.hitFraction>.40&&!chosen.horizontalOverflow,'Selected HUD obscures field');await tap('#sheet');sameCamera(camBefore,(await settle()).camera);await tap('#sheet');sameCamera(camBefore,(await settle()).camera);details.selection=await shot('selected-regiment');details.selectedLayout=chosen;}await tap('#intent-formation > summary');await tap('#intent-square');const formed=(await saved(p)).state.units.find(u=>u.id===designUnit.id);assert.equal(formed.n,designUnit.n);assert.equal(formed.form,'block');assert.equal(formed.cols,11);details.formation=await shot('formation');await tap('#intent-formation > summary');await clearSelection(p);if(hud)sameCamera(camBefore,(await settle()).camera);
   await tap('#confirm');await phase('plan');await fit();
   if(prototype&&process.env.BOW_MOTION_DIAGNOSTIC==='1'){
-   details.motionDiagnostic=await runStrategicMotionDiagnostic();details.passed=true;return
+   details.motionDiagnostic=await runStrategicMotionDiagnostic();
+   if(details.vegetationMotionPair){
+    assert(details.vegetationMotionPair.passed,'Motion vegetation pixel parity failed');
+    assert(details.motionDiagnostic.results.every(r=>r.input.valid),'Insufficient sustained motion input cadence for qualification');
+   }
+   assert.equal(errors.length,0);details.passed=true;return
   }
   if(prototype){await cameraMotion('pan');await cameraMotion('zoom');await qualifyMotionScale('strategic');await resourceLifecycle();await tap('#integrated-camera');await settle();await tap('#plus');await settle();await qualifyMotionScale('tactical');await recordReliefTransition();if(mobile)details.mobileTactical=await shot('mobile-tactical');await tap('#integrated-camera');await settle();await fit()}
   if(!mobile){
