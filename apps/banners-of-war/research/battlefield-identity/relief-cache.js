@@ -8,10 +8,18 @@ export const projectionKey=(c,w,h,d)=>[c.axis,c.u,c.v,c.k,w,h,d].join('|');
 export function bounds(c,w,h){return {u:c.u-w/(2*c.k),v:c.v-h/(2*c.k),r:c.u+w/(2*c.k),b:c.v+h/(2*c.k)}}
 const time=()=>performance.now();
 const detailDelay=180;
-// Three times the former 96 Ki-pixel strip reduces serial fence round trips.
-// Native sampling density and output dimensions are unchanged; the existing
-// 6 ms cooperative yield still bounds CPU-side readback conversion.
-const detailPixelsPerStrip=294912;
+// Chromium amortizes larger native-density readbacks efficiently; WebKit's
+// transfer path uses smaller bounded strips to cap each restoration stage.
+// Unknown engines take the conservative budget; sampling density is unchanged.
+function detailStripPixelBudget(navigatorLike=globalThis.navigator){
+ const brands=navigatorLike?.userAgentData?.brands;
+ const chromiumBrands=/^(?:Chromium|Google Chrome|Microsoft Edge|Opera|Brave)$/i;
+ const chromium=Array.isArray(brands)&&brands.length
+  ?brands.some(({brand})=>chromiumBrands.test(brand))
+  :/(?:Chromium|Chrome|Edg(?:A|iOS)?|OPR|SamsungBrowser|Vivaldi)\//i.test(navigatorLike?.userAgent||'');
+ return chromium?294912:98304
+}
+const detailPixelsPerStrip=detailStripPixelBudget();
 const terrainMetrics=()=>({gpuSubmitMs:0,glCallMs:0,glResizeMs:0,glValidationMs:0,transferMs:0,transfers:0,gpuRedrawn:0,terrainComposeMs:0,detailStepMs:0,detailStage:null});
 function surface(w,h,alpha=false){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w));canvas.height=Math.max(1,Math.round(h));return {canvas,ctx:canvas.getContext('2d',{alpha})}}
 function drop(o){if(o?.canvas)o.canvas.width=o.canvas.height=1}
