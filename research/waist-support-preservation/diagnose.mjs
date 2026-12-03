@@ -102,6 +102,7 @@ function evaluation(model){
  frames.sort((a,b)=>a.action.localeCompare(b.action)||a.phase-b.phase);
  return {sourceFaces:tri(source.parts[0]),frames,restParts:model.parts.map(p=>({name:p.name,positions:pts(p),faces:tri(p),attachmentBindings:p.attachmentBindings??null,outerVertexCount:p.outerVertexCount??null,weights:p.attachment||p.attachmentSpec||/buckle|clasp|welt/.test(p.name)?pts(p).map((_,i)=>weights(p,i)):null,attachment:p.attachment??null,attachmentSpec:p.attachmentSpec??(/neck binding|waist belt|welt/.test(p.name)?{type:'skinned-trim',host:p.name.includes('welt')?p.name.replace(' welt',''):'tunic'}:/pouch/.test(p.name)?{type:'fitted-interface',host:p.name==='belt pouch'?'pouch belt loop':'waist belt'}:null)}))};
 }
+write(base,'p0-evaluated.json',evaluation(baseModel));
 write(out,'p0-model.json',model);
 write(out,'p0-evaluated.json',evaluation(model));
 
