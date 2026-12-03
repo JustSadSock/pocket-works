@@ -186,11 +186,9 @@
     },
     {
       "id": "renderer-diagnostic",
-      "kind": "playwright",
-      "files": [
-        "qa/renderer-diagnostic.spec.ts"
-      ],
-      "tier": "deep"
+      "kind": "browser-node",
+      "tier": "deep",
+      "entry": "research/custom-warfare/renderer-diagnostic-compositor-runner.mjs"
     },
     {
       "id": "orthographic-performance",
@@ -199,12 +197,6 @@
         "qa/orthographic-performance.spec.ts"
       ],
       "tier": "smoke"
-    },
-    {
-      "id": "strategic-compositor",
-      "kind": "browser-node",
-      "entry": "research/custom-warfare/strategic-compositor-browser.mjs",
-      "tier": "deep"
     }
   ]
 }
