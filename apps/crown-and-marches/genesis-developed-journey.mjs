@@ -98,7 +98,7 @@ async function developedLandscape(browser,url,output,exemplars,replayFile,option
   if(replayFile){assert.deepEqual(evidence.errors,[]);if(failures.length)throw new AggregateError(failures,'Reference review failed');evidence.reviewPassed=true;report();return;}
   // Select a genuine native economic problem; never overwrite stocks or coverage.
   let economicCase=null;
-  await stage('living-realm-interface',async()=>{
+  if(!options.onlyStage)await stage('living-realm-interface',async()=>{
    const root=restore(initial),f=root.playerFaction;
    const measure=(raw,id)=>{const s=JSON.parse(raw),c=s.cities.find(c=>c.id===id);return {day:s.day,gold:s.states[f].gold,stock:c.stock.slice(),build:c.build[0],orders:c.orders.filter(o=>o.kind===0),output:c.output[9],pop:c.pop,coverage:c.lastFoodRatio,need:c.pop/320,work:{...c.work},occupation:c.occupation,specialization:c.specialization};};
    const score=c=>c.lastFoodRatio<.85?3:(c.stock[9]+c.stock[0]/1.2)/(c.pop/320)<1?2:c.output[9]+.05<c.pop/320?1:0;
