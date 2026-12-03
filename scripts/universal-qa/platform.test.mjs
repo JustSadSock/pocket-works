@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requestFromEvent, requestFromInputs, resolveTargetSha, loadSuites, resolveTasks, partition, ISSUE_TITLE } from './plan.mjs';
+import { requestFromEvent, requestFromInputs, resolveTargetSha, loadSuites, resolveTasks, partition, ISSUE_TITLE, MAX_SUITES } from './plan.mjs';
 import { summarize, reportMarkdown } from './aggregate.mjs';
 
 const createFixture = () => {
@@ -29,6 +29,53 @@ const manifest = fixture => {
     ]
   }));
 };
+
+test('manifest capacity accepts 17 and 24 suites and rejects 25', () => {
+  const f = createFixture();
+  try {
+    assert.equal(MAX_SUITES, 24);
+    const cfg = join(f.dir, 'qa.plan.json');
+    const writeSuites = count => writeFileSync(cfg, JSON.stringify({
+      schema: 1,
+      suites: Array.from({ length: count }, (_, i) => ({
+        id: 'suite-' + (i + 1), kind: 'visual'
+      }))
+    }));
+    for (const count of [17, 24]) {
+      writeSuites(count);
+      assert.equal(loadSuites(f.root, 'test-app').length, count);
+    }
+    writeSuites(25);
+    assert.throws(() => loadSuites(f.root, 'test-app'),
+      /Too many QA suites \(25 > 24\) for test-app/);
+  } finally { f.cleanup(); }
+});
+
+test('genesis-developed-chromium selection from 17 suites creates one Browser task and no CPU task', () => {
+  const f = createFixture();
+  try {
+    const suites = [{
+      id: 'genesis-developed-chromium',
+      kind: 'browser-node',
+      tier: 'smoke',
+      entry: 'qa/trial.mjs',
+      args: ['genesis-developed-chromium']
+    }];
+    for (let i = 1; i < 17; i++)
+      suites.push({ id: 'support-' + i, kind: 'visual' });
+    writeFileSync(join(f.dir, 'qa.plan.json'), JSON.stringify({ schema: 1, suites }));
+
+    assert.equal(loadSuites(f.root, 'test-app').length, 17);
+    const tasks = resolveTasks(f.root, {
+      apps: ['test-app'], suite: 'genesis-developed-chromium', profile: 'smoke'
+    });
+    const matrices = partition(tasks);
+    assert.equal(tasks.length, 1);
+    assert.equal(tasks[0].kind, 'browser-node');
+    assert.equal(matrices.browser.include.length, 1);
+    assert.equal(matrices.cpu.include.length, 0);
+  } finally { f.cleanup(); }
+});
 
 test('fallback discovers tests and browser capture for any standalone app', () => {
   const f = createFixture();
