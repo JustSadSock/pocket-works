@@ -282,7 +282,7 @@ def main(archives, raw, destination):
             "gitBlob": zone["gitBlob"], "size": zone["size"],
             "license": zone["license"], "sourceUrl": zone["sourceUrl"],
             "measuredMidi": zone["measuredMidi"], "decayDb": zone["decayDb"],
-            "availableSeconds": zone["availableSeconds"],
+            "availableSeconds": guitar_audit_by_id[zone["id"]]["availableSeconds"],
         }
     for i, left in enumerate(guitar_notes):
         la = actual_assignment[left["id"]]
@@ -333,6 +333,7 @@ def main(archives, raw, destination):
     base_lock_sha = sha(BASE_LOCK)
     guitar_lock_sha = sha(GUITAR_LOCK)
     require(len(guitar.audit) == 51, "Incomplete guitar admission audit")
+    guitar_audit_by_id = {entry["id"]: entry for entry in guitar.audit}
     used_decays = [v["decayDb"] for v in used_guitar.values()]
     report = {
         "title": score["title"],
