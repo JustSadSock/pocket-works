@@ -4,6 +4,9 @@
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {mkdir,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {createWriteStream,createReadStream} from 'node:fs';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -14,45 +17,42 @@ const PIN={id:15244108584,sha256:'0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b
 const VIEWPORT={width:1440,height:900},DPR=1,INPUTS=240,INPUT_MS=4000;
 const OUTPUT=resolve(process.env.PW_QA_OUTPUT_DIR||'qa-artifacts/strategic-compositor');
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0});
-function crc32(b){let c=0xffffffff;for(const x of b)c=(c>>>8)^crcTable[(c^x)&255];return (c^0xffffffff)>>>0}
-function unzipEntries(zip){
- let eocd=-1;for(let i=zip.length-22;i>=Math.max(0,zip.length-65557);i--)if(zip.readUInt32LE(i)===0x06054b50){eocd=i;break}
- if(eocd<0)throw Error('Candidate ZIP has no EOCD');
- const count=zip.readUInt16LE(eocd+10);let at=zip.readUInt32LE(eocd+16);const entries=[];
- for(let i=0;i<count;i++){
-  if(zip.readUInt32LE(at)!==0x02014b50)throw Error('Invalid ZIP central directory');
-  const method=zip.readUInt16LE(at+10),crc=zip.readUInt32LE(at+16),compressed=zip.readUInt32LE(at+20),size=zip.readUInt32LE(at+24),nameLen=zip.readUInt16LE(at+28),extraLen=zip.readUInt16LE(at+30),commentLen=zip.readUInt16LE(at+32),local=zip.readUInt32LE(at+42);
-  const name=zip.toString('utf8',at+46,at+46+nameLen);at+=46+nameLen+extraLen+commentLen;
-  if(name.endsWith('/'))continue;
-  if(zip.readUInt32LE(local)!==0x04034b50)throw Error('Invalid ZIP local header: '+name);
-  const localName=zip.readUInt16LE(local+26),localExtra=zip.readUInt16LE(local+28),offset=local+30+localName+localExtra,packed=zip.subarray(offset,offset+compressed);
-  const data=method===0?Buffer.from(packed):method===8?inflateRawSync(packed):null;
-  if(!data)throw Error('Unsupported ZIP compression '+method+' for '+name);
-  if(data.length!==size||crc32(data)!==crc)throw Error('ZIP entry checksum mismatch: '+name);
-  entries.push({name,data});
- }
- return entries;
-}
+async function hashFile(path){const h=createHash('sha256');for await(const chunk of createReadStream(path))h.update(chunk);return h.digest('hex')}
 async function pinnedAssets(){
+ const token=process.env.GITHUB_TOKEN||process.env.GH_TOKEN||process.env.ACTIONS_RUNTIME_TOKEN;
+ if(!token)throw Error('Pinned Candidate Artifact requires the workflow actions:read token; this browser-node runner exposes no GITHUB_TOKEN/GH_TOKEN/ACTIONS_RUNTIME_TOKEN.');
  const url='https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/'+PIN.id+'/zip';
- const response=await fetch(url,{headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'PocketWorks-Strategic-Compositor-QA'}});
- if(!response.ok)throw Error('Pinned Candidate Artifact download failed without credentials: HTTP '+response.status);
- const zip=Buffer.from(await response.arrayBuffer());assert.equal(sha(zip),PIN.sha256,'Pinned Candidate Artifact ZIP SHA-256 mismatch');
- const entries=unzipEntries(zip),atlases=entries.filter(x=>x.name.split('/').at(-1)==='mixed-atlas.json');
- assert.equal(atlases.length,1,'Expected exactly one mixed-atlas.json');
- const prefix=atlases[0].name.slice(0,-'mixed-atlas.json'.length),meta=JSON.parse(atlases[0].data.toString('utf8'));
- const pages=Array.isArray(meta.pages)?meta.pages.map((_,i)=>i):Object.keys(meta.pages);
- const required=['mixed-atlas.json',...pages.map(i=>'page-'+i+'.png'),...['grass','sparse','road','stone'].map(k=>k+'.png'),...['tree1','tree2','tree3','bush'].flatMap(k=>[k+'.png',k+'.json'])];
- const byName=new Map(entries.filter(x=>x.name.startsWith(prefix)).map(x=>[x.name.slice(prefix.length),x.data]));
- const dir=await mkdtemp(join(tmpdir(),'bow-compositor-art-'));
- const manifest={artifactId:PIN.id,zipSha256:PIN.sha256,files:{}};
- for(const name of required){
-  const data=byName.get(name);if(!data)throw Error('Pinned Candidate missing '+name);
-  if(name.endsWith('.json'))JSON.parse(data.toString('utf8'));
-  const target=join(dir,name);await mkdir(join(target,'..'),{recursive:true});await writeFile(target,data);manifest.files[name]=sha(data);
- }
- await writeFile(join(dir,'verified-artifact.json'),JSON.stringify(manifest,null,2));
+ const response=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'PocketWorks-Strategic-Compositor-QA'}});
+ if(!response.ok)throw Error('Pinned Candidate Artifact download failed: HTTP '+response.status);
+ const dir=await mkdtemp(join(tmpdir(),'bow-compositor-art-')),zipPath=join(dir,'candidate.zip');
+ await pipeline(Readable.fromWeb(response.body),createWriteStream(zipPath));
+ assert.equal(await hashFile(zipPath),PIN.sha256,'Pinned Candidate Artifact ZIP SHA-256 mismatch');
+ const py=String.raw`import sys,zipfile,pathlib,json,hashlib
+archive,out=sys.argv[1:]
+with zipfile.ZipFile(archive) as z:
+ names=z.namelist()
+ matches=[n for n in names if pathlib.PurePosixPath(n).name=='mixed-atlas.json']
+ if len(matches)!=1: raise ValueError('Expected one mixed atlas')
+ prefix=matches[0][:-len('mixed-atlas.json')]
+ meta=json.loads(z.read(matches[0]))
+ pages=list(meta['pages'])
+ if isinstance(meta['pages'],list): pages=list(range(len(meta['pages'])))
+ if any(not str(k).isdigit() for k in pages): raise ValueError('Invalid atlas pages')
+ files=['mixed-atlas.json']+['page-'+str(k)+'.png' for k in pages]+[k+'.png' for k in ['grass','sparse','road','stone']]+[k+'.'+e for k in ['tree1','tree2','tree3','bush'] for e in ['png','json']]
+ files += [n[len(prefix):] for n in names if n.startswith(prefix) and '/' not in n[len(prefix):] and ('provenance' in n[len(prefix):].lower() or 'license' in n[len(prefix):].lower()) and not n.endswith('/')]
+ manifest={'artifactId':15244108584,'zipSha256':'0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04','files':{}}
+ for n in dict.fromkeys(files):
+  if names.count(prefix+n)!=1: raise ValueError('Missing or ambiguous resource '+n)
+  data=z.read(prefix+n)
+  (pathlib.Path(out)/n).write_bytes(data)
+  manifest['files'][n]=hashlib.sha256(data).hexdigest()
+ (pathlib.Path(out)/'verified-artifact.json').write_text(json.dumps(manifest,indent=2))
+`;
+ const {spawnSync}=await import('node:child_process');
+ const run=spawnSync('python3',['-c',py,zipPath,dir],{stdio:'inherit'});
+ await rm(zipPath,{force:true});
+ if(run.error||run.status!==0){await rm(dir,{recursive:true,force:true});throw Error('Pinned artifact extraction failed; Python 3 is required')}
+ const manifest=JSON.parse(await (await import('node:fs/promises')).readFile(join(dir,'verified-artifact.json'),'utf8'));
  return {dir,manifest};
 }
 function summary(values){
