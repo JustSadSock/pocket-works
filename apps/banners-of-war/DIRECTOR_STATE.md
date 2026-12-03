@@ -377,3 +377,38 @@ The cause is localized to the **pixel-area raster/compositing workload of the ve
 The next bounded candidate is a motion-local vegetation cache using the existing band surfaces: exact native-pixel overlap reuse for integer-aligned pans, with a small scale-keyed cache for repeated zoom states and fallback to the existing band path for fractional or large camera changes. It would preserve tree population, geometry, density and painter order while avoiding repeated composition of most of the approximately 0.82-million-pixel vegetation destination area during pans. This remains a proposal; no expected FPS is claimed before measurement.
 
 P0 Strategic Motion Recovery remains open. No Tactical/Close change, shader/geography/physics change, strip-budget change, merge, production activation or two-browser targeted qualification was performed because no correction passed focused performance verification. PR #1355 and `main` remain untouched. See Director Journal 035.
+
+
+## Strategic Compositor Separation Probe — Director Decision #040
+
+### Research branch and implementation
+
+- Branch: \`research/strategic-compositor-separation-20261203\`.
+- Base: \`514f1a8e25548d872092dd84e9e863c89a4a7493\`.
+- Implementation snapshot before this journal update: \`f508f3465700ec32c62f530492c06b8820f031ff\`.
+- Scope remains app-local and research-only: \`battle-art.js\`, \`relief-cache.js\`, integrated Agincourt \`entry.js\`, and the app QA plan/runner.
+- Candidate query switch: \`?compositor=separation\`.
+- The static Canvas is prepared at 1560×960 CSS pixels for the 1440×900, DPR 1 viewport, with 60×30 CSS-pixel overscan. The transparent main Canvas remains the dynamic layer. Both use the same camera snapshot.
+- The candidate is guarded to Alder Relief, wide strategic projection, fixed zoom and DPR 1. Unsupported conditions and overscan exhaustion fall back to the original renderer.
+- Static painter-order admission requires terrain and strategic vegetation only; any dynamic trees, buildings or regiment content in that layer prevents admission.
+- No simulation, geography, sprite population, DPR, tactical/close rendering or production code was changed. No WebKit, merge or publication.
+
+### Verification status
+
+**BLOCKED — no compositor qualification result.**
+
+- The Universal QA browser-node route is Chromium-only and can run a full-viewport CDP probe, but its isolated browser container does not receive the repository \`actions:read\` credential and has no checkout \`.git/config\` extraheader.
+- Original Candidate Artifact #15244108584 is pinned to SHA-256 \`0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04\`. The artifact ZIP is approximately 329 MB; the runtime subset required by the existing playtest loader is approximately 8.1 MB.
+- QA #47191155823 initially rejected the added suite because the app plan had reached its 15-suite limit. The test was folded into the existing deep \`renderer-diagnostic\` runner without adding a workflow.
+- QA #47192148444 and #47193696411 ran the existing mobile-Chromium renderer diagnostic successfully (3/3 tests), but stopped before the compositor probe because the pinned artifact could not be downloaded without a token.
+- QA #47194390461 repeated the mobile-Chromium diagnostic successfully (3/3). Attempting to use the checkout credential from inside the browser container confirmed that the container does not expose it. The compositor test stopped before artifact extraction or browser launch.
+- The existing \`banners-relief-targeted.yml\` workflow has artifact-download authorization, but its fixed matrix launches both Chromium and WebKit. It was not used because WebKit is explicitly deferred.
+- No valid whole-viewport presented-frame timestamps, FPS, P50/P95, CPU frame time, compositor diagnostics, memory delta, five-position pixel parity or post-Pan hit-testing were obtained.
+
+### Decision
+
+The candidate is **not qualified and not rejected**. No performance or visual-equivalence claim is made. The experiment remains BLOCKED at the input-artifact boundary, before its Chromium browser scenario.
+
+The next prerequisite is an authorized way to make the exact pinned runtime subset available to the existing Chromium-only browser-node task (for example, narrowly exposing the repository read-only \`actions:read\` token to that task, or supplying an isolated verified fixture). This requires an explicit workflow/fixture authorization; no shared workflow was changed in this experiment.
+
+See [Director Journal 037](./DIRECTOR_JOURNAL_037.md) for the run-by-run record and stop decision.
