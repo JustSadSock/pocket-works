@@ -436,6 +436,15 @@
       ]
     },
     {
+      "id": "living-markets-portrait-chromium",
+      "kind": "browser-node",
+      "tier": "smoke",
+      "entry": "balance-journeys.mjs",
+      "args": [
+        "genesis-living-markets-portrait-chromium"
+      ]
+    },
+    {
       "id": "grand-history",
       "kind": "node",
       "entry": "grand-experiment.mjs",
