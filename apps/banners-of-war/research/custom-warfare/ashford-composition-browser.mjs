@@ -286,10 +286,9 @@ try{await withPreview(process.env.BOW_ART_OUTPUT,engine==='webkit'?webkit:chromi
     trace.videoFrames.push({at:now,expectedDisplayTime:metadata.expectedDisplayTime,mediaTime:metadata.mediaTime,presentedFrames:metadata.presentedFrames,sequence:sample?.sequence??null});
     video.requestVideoFrameCallback(videoFrame)
    }
-   video.requestVideoFrameCallback(videoFrame);
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    trace.lastSequence=window.integratedQA.compositionSample()?.sequence??-1;
-   trace.active=true;trace.start=performance.now();window.__bowMotionLayerTrace=trace;requestAnimationFrame(raf)
+   trace.active=true;trace.start=performance.now();window.__bowMotionLayerTrace=trace;requestAnimationFrame(raf);video.requestVideoFrameCallback(videoFrame)
   });
   if(kind==='pan'){
    await p.mouse.move(anchor.x,anchor.y);await p.mouse.down();
