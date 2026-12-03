@@ -1,6 +1,17 @@
 # Universal Sound Forge — DIRECTOR_STATE
-Date: 2026-11-28. Independent Audio & Music Director. Owner is final artistic arbiter.
-PR #1392, branch platform/sound-forge-foundation. Research-only Draft; no merge, production activation, game branch changes or paid service without authorization.
+Date: 2026-12-03. Independent Audio & Music Director. Owner is final artistic arbiter.
+
+## Текущая точка — 2026-12-03
+
+- **Between Two Voices:** artistically Accepted and frozen. Its accepted master, stems, score and source resources remain immutable.
+- **The Gilded Turn:** Stage I design conditionally accepted and frozen in `docs/sound-forge/direction/the-gilded-turn-v1.md`; that document is unchanged.
+- **Current stage:** source admission preflight completed at candidate level; Director Review Required.
+- **Source status:** 27 selected CC0-1.0 sources remain research-only. Five selected violin arco layers have technical sustain admission receipts; G4 piano is rejected. Seventeen cello/clarinet/flute sustain layers have viable loop candidates but lack per-source multi-wrap admission receipts. Four pizzicato takes are transient-admitted for finite accents only. No production admission is implied.
+- **Performance feasibility:** five tracks are supportable under the constraints in `the-gilded-turn-stage-i-review.md`; G4 has forte only, flute is non-vibrato, clarinet is sustain-only, cello is a section, pizzicato is finite, and no genuine recorded interval transitions exist.
+- **Stage II:** blocked pending Director Review. No note-level score, MIDI, MusicXML, audio render, new bank, engine change, game integration, merge or production activation is authorized.
+- **Branches and heads:** `music/court-dance-stage-i` remains at `95576f74363b96b265059bb49a9521b341274c22`; preflight work is isolated on `music/court-dance-preflight`, based on that exact commit. `main` remains at `a54b36a525253e13c082cbf47d2c5e2863a548d1`.
+- **PR #1392:** open, Draft, unmerged; separate head `6021b25c362d5a4e2e4b2402cdd76f5a2dce0a5c`. This task does not modify the PR or main.
+- **Evidence:** Source Archive #15241568254; Violin Naturalness archive #15287585936; canonical Director Journal #7254400004. Previous 27-file SHA-256 and upstream blob checks are carried forward and were not repeated.
 
 ## Product vision
 A universal, reproducible audio production platform for Pocket Works: music, game effects, soundscapes, reusable instruments/variations, spatial/runtime delivery. Historical acoustic and electronic/procedural directions coexist. The product is judged by finished game-ready experiences, not source counts, commits or passing tests alone.
