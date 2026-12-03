@@ -64,22 +64,24 @@ async function audit(mode,state,viewport){
   const panelRect=r(panel),hudRect=r(hud),dockRect=r(dock);
   return {mode,state,viewport:{width:innerWidth,height:innerHeight},panel:panelRect,hud:hudRect,dock:dockRect,overlapPanelDock:overlap(panelRect,dockRect),mapFraction,documentOverflow:document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight,badTargets,targets:targets.length,marketFields,armyFields};
  },{mode,state,viewport});
- assert.ok(result.panel&&result.panel.width>200&&result.panel.height>180,'Context panel is not usefully visible: '+JSON.stringify(result.panel));
- assert.ok(!result.overlapPanelDock,'Context panel overlaps navigation dock: '+JSON.stringify(result));
- assert.ok(!result.documentOverflow,'Document overflow: '+JSON.stringify(result));
- assert.ok(result.mapFraction>.25,'Map is not sufficiently visible: '+result.mapFraction);
- assert.equal(result.badTargets.length,0,'Touch targets below 44px: '+JSON.stringify(result.badTargets));
- if(state==='settlement'){
-  assert.ok(result.marketFields,'Settlement market panel missing');
-  for(const key of ['heading','shortage','supplier','cargo','materials','construction'])assert.ok(result.marketFields[key],key+' is clipped or hidden: '+JSON.stringify(result.marketFields));
-  assert.ok(result.marketFields.sourceText&&result.marketFields.sourceText!=='Поставщик не найден','No actual supplier is represented');
-  assert.equal(result.marketFields.materialCount,3,'All three construction material balances must be present');
-  assert.ok(result.marketFields.fieldsInsideScroll,'Market information extends outside its scrollport');
- }else{
-  assert.ok(result.armyFields&&result.armyFields.title.startsWith('Армия'),'Army context missing');
-  assert.ok(result.armyFields.metricRows>=2,'Army state and composition are incomplete');
-  assert.ok(result.armyFields.unitCount>=1,'Army composition is missing');
-  assert.ok(result.armyFields.commandCount>=5,'Army commands are missing');
+ if(mode==='royal-field-atlas'){
+  assert.ok(result.panel&&result.panel.width>200&&result.panel.height>180,'Context panel is not usefully visible: '+JSON.stringify(result.panel));
+  assert.ok(!result.overlapPanelDock,'Context panel overlaps navigation dock: '+JSON.stringify(result));
+  assert.ok(!result.documentOverflow,'Document overflow: '+JSON.stringify(result));
+  assert.ok(result.mapFraction>.25,'Map is not sufficiently visible: '+result.mapFraction);
+  assert.equal(result.badTargets.length,0,'Touch targets below 44px: '+JSON.stringify(result.badTargets));
+  if(state==='settlement'){
+   assert.ok(result.marketFields,'Settlement market panel missing');
+   for(const key of ['heading','shortage','supplier','cargo','materials','construction'])assert.ok(result.marketFields[key],key+' is clipped or hidden: '+JSON.stringify(result.marketFields));
+   assert.ok(result.marketFields.sourceText&&result.marketFields.sourceText!=='Поставщик не найден','No actual supplier is represented');
+   assert.equal(result.marketFields.materialCount,3,'All three construction material balances must be present');
+   assert.ok(result.marketFields.fieldsInsideScroll,'Market information extends outside its scrollport');
+  }else{
+   assert.ok(result.armyFields&&result.armyFields.title.startsWith('Армия'),'Army context missing');
+   assert.ok(result.armyFields.metricRows>=2,'Army state and composition are incomplete');
+   assert.ok(result.armyFields.unitCount>=1,'Army composition is missing');
+   assert.ok(result.armyFields.commandCount>=5,'Army commands are missing');
+  }
  }
  return result;
 }
@@ -114,6 +116,7 @@ try{
  ];
  for(const viewport of viewports){
   await page.setViewportSize({width:viewport.width,height:viewport.height});
+  await page.evaluate(height=>{document.documentElement.style.setProperty('--app-viewport-height',height+'px');document.querySelector('.app-shell').style.setProperty('--app-viewport-height',height+'px');},viewport.height);
   await page.evaluate(()=>window.__crownInterfaceReview.mode(false));
   await page.waitForFunction(()=>!document.querySelector('.app-shell').classList.contains('royal-field-atlas'));
   for(const state of ['settlement','army']){

@@ -8,6 +8,7 @@ stylesheet.dataset.royalFieldStyles = 'true';
 document.head.append(stylesheet);
 
 const paths = {
+  crest: 'M4 4h16v8c0 4-3.4 7-8 8-4.6-1-8-4-8-8V4ZM7 9h10M8 9V6h3v3M13 9V6h3v3M12 11v5',
   menu: 'M4 7h16M4 12h16M4 17h16',
   workshop: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
   pause: 'M8 5v14M16 5v14',
@@ -65,6 +66,8 @@ function restoreButtons() {
     delete button.dataset.royalOriginal;
     button.removeAttribute('aria-label');
   }
+  const crest = shell.querySelector('.brand .crest');
+  if (crest?.dataset.royalCrest === 'true') { crest.textContent = crest.dataset.royalOriginal || '♜'; delete crest.dataset.royalOriginal; delete crest.dataset.royalCrest; }
   shell.querySelector('#panel')?.querySelectorAll('.royal-panel-kicker').forEach(node => node.remove());
   const panel = shell.querySelector('#panel');
   if (panel) delete panel.dataset.context;
@@ -94,6 +97,8 @@ function enhance() {
     restoreButtons();
     return;
   }
+  const crest = shell.querySelector('.brand .crest');
+  if (crest && crest.dataset.royalCrest !== 'true') { crest.dataset.royalOriginal = crest.textContent.trim(); crest.replaceChildren(icon('crest')); crest.dataset.royalCrest = 'true'; crest.setAttribute('aria-hidden', 'true'); }
   enhanceButton(shell.querySelector('#hud [data-act="menu"]'), 'menu', 'Меню');
   enhanceButton(shell.querySelector('#hud [data-workshop-trigger]'), 'workshop', 'Мастерская');
   enhanceButton(shell.querySelector('.speed [data-value="0"]'), 'pause', 'Пауза');
