@@ -270,6 +270,7 @@ def main(archives, raw, destination):
 
     same_string_conflicts = []
     cross_string_overlaps = []
+    guitar_audit_by_id = {entry["id"]: entry for entry in guitar.audit}
     used_guitar = {}
     for note in guitar_notes:
         a = actual_assignment[note["id"]]
@@ -333,7 +334,6 @@ def main(archives, raw, destination):
     base_lock_sha = sha(BASE_LOCK)
     guitar_lock_sha = sha(GUITAR_LOCK)
     require(len(guitar.audit) == 51, "Incomplete guitar admission audit")
-    guitar_audit_by_id = {entry["id"]: entry for entry in guitar.audit}
     used_decays = [v["decayDb"] for v in used_guitar.values()]
     report = {
         "title": score["title"],
