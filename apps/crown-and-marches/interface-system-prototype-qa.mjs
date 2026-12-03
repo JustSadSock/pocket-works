@@ -31,14 +31,14 @@ async function audit(mode,state,viewport){
  const result=await page.evaluate(({mode,state,viewport})=>{
   const $=selector=>document.querySelector(selector),r=e=>{if(!e)return null;const q=e.getBoundingClientRect();return {left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height};};
   const visible=e=>{if(!e)return false;const q=e.getBoundingClientRect();return q.width>0&&q.height>0&&q.left>=-1&&q.top>=-1&&q.right<=innerWidth+1&&q.bottom<=innerHeight+1&&getComputedStyle(e).visibility!=='hidden';};
-  const panel=$('#panel'),hud=$('#hud'),dock=$('#dock'),scroll=panel?.querySelector('.realm-scroll'),market=panel?.querySelector('.market-ledger'),army=panel?.dataset.context==='army';
+  const panel=$('#panel'),hud=$('#hud'),dock=$('#dock'),scroll=panel?.querySelector('.realm-scroll'),market=panel?.querySelector('.market-ledger'),army=(panel?.querySelector('.panelhead h2')?.textContent.trim()||'').startsWith('Армия');
   const overlap=(a,b)=>!!a&&!!b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
   const targets=[...document.querySelectorAll('#hud button,#dock button,#layers button,#zoom button,#panel button,#panel summary')].filter(visible).map(e=>({label:e.getAttribute('aria-label')||e.textContent.trim(),...r(e)}));
   const badTargets=targets.filter(q=>q.width<44||q.height<44);
   const mapLeft=viewport.name==='desktop'?r(dock).right:0;
-  const mapRight=r(panel).left;
+  const mapRight=viewport.name==='portrait'?innerWidth:r(panel).left;
   const mapTop=r(hud).bottom;
-  const mapBottom=viewport.name==='desktop'?innerHeight:r(dock).top;
+  const mapBottom=viewport.name==='desktop'?innerHeight:viewport.name==='portrait'?r(panel).top:r(dock).top;
   const mapFraction=Math.max(0,mapRight-mapLeft)*Math.max(0,mapBottom-mapTop)/(innerWidth*innerHeight);
   const marketFields=market?{
    heading:visible(market.querySelector('.market-heading')),
@@ -57,7 +57,7 @@ async function audit(mode,state,viewport){
   const armyFields=army?{
    title:panel.querySelector('.panelhead h2')?.textContent.trim()||'',
    metricRows:panel.querySelectorAll('.rows').length,
-   unitCount:panel.querySelectorAll('.rows+.rows>div').length,
+   unitCount:(()=>{const rows=[...panel.querySelectorAll('.rows')];return rows.length?rows[rows.length-1].children.length:0;})(),
    commandCount:panel.querySelectorAll('.actions button').length,
    visibleCommands:[...panel.querySelectorAll('.actions button')].filter(visible).length
   }:null;

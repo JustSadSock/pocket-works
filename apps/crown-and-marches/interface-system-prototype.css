@@ -401,7 +401,8 @@
 .app-shell.royal-field-atlas #panel .rule{background:#b9aa8b}
 .app-shell.royal-field-atlas #panel .realm-ledger-v2{
   min-height:0;
-  height:100%;
+  height:auto;
+  flex:1 1 auto;
   display:flex;
   flex-direction:column;
   overflow:hidden;
@@ -838,7 +839,7 @@
   .app-shell.royal-field-atlas #panel{
     top:60px;
     right:7px;
-    bottom:62px;
+    bottom:54px;
     left:auto;
     width:min(38vw,320px);
     max-height:none;
