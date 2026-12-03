@@ -1,6 +1,14 @@
 name: Universal Pocket Works QA
 
 on:
+  push:
+    branches:
+      - research/strategic-compositor-separation-20261203
+    paths:
+      - '.github/workflows/universal-qa.yml'
+      - 'scripts/universal-qa/plan.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/renderer-diagnostic-compositor-runner.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/strategic-compositor-browser.mjs'
   workflow_dispatch:
     inputs:
       app:
@@ -236,10 +244,195 @@ jobs:
         run: |
           npm ci --legacy-peer-deps --no-audit --no-fund
           node -e "if(require('@playwright/test/package.json').version!=='1.55.0')process.exit(1)"
+      - name: Prepare pinned Banners compositor runtime artifact
+        if: ${{ matrix.key == 'banners-of-war-renderer-diagnostic' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import shutil
+          import tempfile
+          import urllib.error
+          import urllib.request
+          import urllib.parse
+          import zipfile
+
+          REPO = "JustSadSock/pocket-works"
+          RUN_ID = 46097554811
+          ARTIFACT_ID = 15244108584
+          ARTIFACT_NAME = "banners-diorama-candidate"
+          ZIP_SHA256 = "0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04"
+          API = "https://api.github.com/repos/" + REPO
+          token = os.environ["GH_TOKEN"]
+          headers = {
+              "Authorization": "Bearer " + token,
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "PocketWorks-Strategic-Compositor-QA",
+          }
+
+          def api_json(path):
+              request = urllib.request.Request(API + path, headers=headers)
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  if response.status != 200:
+                      raise RuntimeError("GitHub Actions metadata request failed")
+                  return json.load(response)
+
+          artifact = api_json("/actions/artifacts/" + str(ARTIFACT_ID))
+          run = api_json("/actions/runs/" + str(RUN_ID))
+          if artifact.get("id") != ARTIFACT_ID:
+              raise RuntimeError("Pinned artifact ID mismatch")
+          if artifact.get("name") != ARTIFACT_NAME:
+              raise RuntimeError("Pinned artifact name mismatch")
+          if artifact.get("expired") is not False:
+              raise RuntimeError("Pinned artifact is expired")
+          expiry_text = artifact.get("expires_at")
+          if not expiry_text:
+              raise RuntimeError("Pinned artifact has no expiry metadata")
+          expiry = datetime.datetime.fromisoformat(expiry_text.replace("Z", "+00:00"))
+          if expiry <= datetime.datetime.now(datetime.timezone.utc):
+              raise RuntimeError("Pinned artifact expiry has passed")
+          if artifact.get("digest") != "sha256:" + ZIP_SHA256:
+              raise RuntimeError("Pinned artifact API digest mismatch")
+          if (artifact.get("workflow_run") or {}).get("id") != RUN_ID:
+              raise RuntimeError("Pinned artifact does not belong to the specified workflow run")
+          if run.get("id") != RUN_ID:
+              raise RuntimeError("Pinned source workflow run ID mismatch")
+          if (run.get("repository") or {}).get("full_name") != REPO:
+              raise RuntimeError("Pinned source workflow run repository mismatch")
+
+          runner_temp = pathlib.Path(os.environ["RUNNER_TEMP"]).resolve()
+          target = runner_temp / "banners-compositor-artifact"
+          if target.exists():
+              shutil.rmtree(target)
+          target.mkdir(parents=True)
+          download_dir = pathlib.Path(tempfile.mkdtemp(prefix="banners-compositor-download-", dir=str(runner_temp)))
+          archive_path = download_dir / "candidate.zip"
+          try:
+              download_url = API + "/actions/artifacts/" + str(ARTIFACT_ID) + "/zip"
+              request = urllib.request.Request(download_url, headers=headers)
+              class CaptureRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, req, fp, code, msg, response_headers, newurl):
+                      return None
+              opener = urllib.request.build_opener(CaptureRedirect)
+              try:
+                  response = opener.open(request, timeout=60)
+              except urllib.error.HTTPError as redirect:
+                  if redirect.code not in (301, 302, 303, 307, 308):
+                      raise RuntimeError("Pinned artifact ZIP API request failed")
+                  signed_url = redirect.headers.get("Location")
+                  redirect.close()
+                  if not signed_url or urllib.parse.urlparse(signed_url).scheme != "https":
+                      raise RuntimeError("Pinned artifact ZIP redirect is missing or not HTTPS")
+                  # The signed storage URL is intentionally fetched without GH_TOKEN.
+                  response = urllib.request.urlopen(
+                      urllib.request.Request(signed_url, headers={"User-Agent": "PocketWorks-Strategic-Compositor-QA"}),
+                      timeout=300,
+                  )
+              with response, archive_path.open("wb") as output:
+                  if response.status != 200:
+                      raise RuntimeError("Pinned artifact ZIP download failed")
+                  shutil.copyfileobj(response, output, length=1024 * 1024)
+              digest = hashlib.sha256()
+              with archive_path.open("rb") as source:
+                  for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              actual_zip_sha = digest.hexdigest()
+              if actual_zip_sha != ZIP_SHA256:
+                  raise RuntimeError("Pinned artifact ZIP SHA-256 mismatch before extraction")
+
+              with zipfile.ZipFile(archive_path, "r") as archive:
+                  names = archive.namelist()
+                  atlas_entries = [name for name in names if pathlib.PurePosixPath(name).name == "mixed-atlas.json"]
+                  if len(atlas_entries) != 1:
+                      raise RuntimeError("Pinned artifact must contain exactly one mixed-atlas.json")
+                  atlas_entry = atlas_entries[0]
+                  prefix = atlas_entry[:-len("mixed-atlas.json")]
+                  meta = json.loads(archive.read(atlas_entry))
+                  pages = meta.get("pages")
+                  if isinstance(pages, dict):
+                      page_ids = list(pages.keys())
+                  elif isinstance(pages, list):
+                      page_ids = [str(index) for index in range(len(pages))]
+                  else:
+                      raise RuntimeError("Mixed atlas has no supported pages index")
+                  if not page_ids or any(not str(page).isdigit() for page in page_ids):
+                      raise RuntimeError("Mixed atlas page identifiers are invalid")
+                  required = (
+                      ["mixed-atlas.json"]
+                      + ["page-" + str(page) + ".png" for page in page_ids]
+                      + [kind + ".png" for kind in ("grass", "sparse", "road", "stone")]
+                      + [kind + suffix for kind in ("tree1", "tree2", "tree3", "bush") for suffix in (".png", ".json")]
+                  )
+                  if len(required) != len(set(required)):
+                      raise RuntimeError("Runtime resource manifest contains duplicate names")
+                  file_hashes = {}
+                  total_bytes = 0
+                  for relative_name in required:
+                      archive_name = prefix + relative_name
+                      matches = [name for name in names if name == archive_name]
+                      if len(matches) != 1:
+                          raise RuntimeError("Pinned artifact is missing or duplicates runtime resource: " + relative_name)
+                      info = archive.getinfo(archive_name)
+                      if info.is_dir():
+                          raise RuntimeError("Runtime resource unexpectedly names a directory")
+                      data = archive.read(info)
+                      (target / relative_name).write_bytes(data)
+                      file_hashes[relative_name] = hashlib.sha256(data).hexdigest()
+                      total_bytes += len(data)
+
+              manifest = {
+                  "schema": 1,
+                  "artifact": {
+                      "id": ARTIFACT_ID,
+                      "name": ARTIFACT_NAME,
+                      "runId": RUN_ID,
+                      "expired": False,
+                      "expiresAt": expiry_text,
+                      "zipSha256": actual_zip_sha,
+                  },
+                  "files": file_hashes,
+                  "runtimeBytes": total_bytes,
+              }
+              (target / "verified-artifact.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          finally:
+              shutil.rmtree(download_dir, ignore_errors=True)
+
+          summary = (
+              "## Pinned Banners compositor artifact\n\n"
+              "- Source run: " + str(RUN_ID) + "\n"
+              "- Artifact: " + ARTIFACT_NAME + " (ID " + str(ARTIFACT_ID) + ")\n"
+              "- Expired: false (expires " + expiry_text + ")\n"
+              "- ZIP SHA-256 verified before extraction: " + actual_zip_sha + "\n"
+              "- Extracted runtime files: " + str(len(file_hashes)) + " (" + str(total_bytes) + " bytes)\n"
+              "- Per-file SHA-256 manifest: verified-artifact.json\n"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              output.write(summary)
+          print("Pinned Candidate Artifact identity, source run, expiry and ZIP SHA-256 verified.")
+          print("Extracted " + str(len(file_hashes)) + " runtime resources (" + str(total_bytes) + " bytes); manifest written.")
+          PY
       - name: Capture application browser QA
         env:
           PW_QA_TASK: ${{ toJSON(matrix) }}
-        run: node scripts/universal-qa/run.mjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ACTIONS_RUNTIME_TOKEN
+          export PW_COMPOSITOR_ARTIFACT_DIR="$RUNNER_TEMP/banners-compositor-artifact"
+          if env | grep -Eq '^(GH_TOKEN|GITHUB_TOKEN|ACTIONS_RUNTIME_TOKEN)='; then
+            echo "::error::GitHub credential leaked into the browser QA step."
+            exit 1
+          fi
+          echo "Credential isolation: PASS — no GitHub token is present in run.mjs, Playwright or the inherited Chromium process environment."
+          node scripts/universal-qa/run.mjs
       - name: Upload screenshots, traces and evidence
         if: always()
         uses: actions/upload-artifact@v4

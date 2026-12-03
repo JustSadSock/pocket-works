@@ -141,6 +141,12 @@ export function requestFromEvent(event, eventName, actor) {
     const data = JSON.parse(event.issue.body || '{}');
     return requestFromInputs(data);
   }
+  if (eventName === 'push') {
+    if (event.ref !== 'refs/heads/research/strategic-compositor-separation-20261203' ||
+        actor !== OWNER || event.deleted === true)
+      throw Error('Untrusted research-only compositor QA push');
+    return { app: 'banners-of-war', suite: 'renderer-diagnostic', profile: 'deep' };
+  }
   if (eventName === 'workflow_dispatch') return requestFromInputs(event.inputs ?? {});
   if (eventName === 'pull_request') return { app: null, suite: 'all', profile: 'smoke' };
   throw Error('Unsupported QA event');

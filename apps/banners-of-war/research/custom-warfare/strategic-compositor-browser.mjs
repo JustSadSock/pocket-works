@@ -3,16 +3,11 @@
 // No camera/state injection; all viewport timing comes from CDP screencast frames.
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-import {mkdir,writeFile,mkdtemp,rm} from 'node:fs/promises';
-import {createWriteStream,createReadStream} from 'node:fs';
-import {Readable} from 'node:stream';
-import {pipeline} from 'node:stream/promises';
-import {tmpdir} from 'node:os';
+import {mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {inflateRawSync} from 'node:zlib';
 import {withPreview,saved,receipt,clickUnit,key} from './browser-helpers.mjs';
-import {execFileSync} from 'node:child_process';
 
 const PIN={id:15244108584,sha256:'0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04'};
 const VIEWPORT={width:1440,height:900},DPR=1,INPUTS=240,INPUT_MS=4000;
@@ -20,42 +15,27 @@ const OUTPUT=resolve(process.env.PW_QA_OUTPUT_DIR||'qa-artifacts/strategic-compo
 const sha=b=>createHash('sha256').update(b).digest('hex');
 async function hashFile(path){const h=createHash('sha256');for await(const chunk of createReadStream(path))h.update(chunk);return h.digest('hex')}
 async function pinnedAssets(){
- const token=process.env.GITHUB_TOKEN||process.env.GH_TOKEN||process.env.ACTIONS_RUNTIME_TOKEN;
- let authorization=token?'Bearer '+token:null;
- if(!authorization){try{const extra=execFileSync('git',['config','--get','http.https://github.com/.extraheader'],{encoding:'utf8'}).trim();const match=extra.match(/^AUTHORIZATION:\s*(.+)$/i);if(match)authorization=match[1]}catch{}}
- if(!authorization)throw Error('Pinned Candidate Artifact requires the repository read-only actions:read credential; no workflow checkout credential was available.');
- const url='https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/'+PIN.id+'/zip';
- const response=await fetch(url,{headers:{Authorization:authorization,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'PocketWorks-Strategic-Compositor-QA'}});
- if(!response.ok)throw Error('Pinned Candidate Artifact download failed: HTTP '+response.status);
- const dir=await mkdtemp(join(tmpdir(),'bow-compositor-art-')),zipPath=join(dir,'candidate.zip');
- await pipeline(Readable.fromWeb(response.body),createWriteStream(zipPath));
- assert.equal(await hashFile(zipPath),PIN.sha256,'Pinned Candidate Artifact ZIP SHA-256 mismatch');
- const py=String.raw`import sys,zipfile,pathlib,json,hashlib
-archive,out=sys.argv[1:]
-with zipfile.ZipFile(archive) as z:
- names=z.namelist()
- matches=[n for n in names if pathlib.PurePosixPath(n).name=='mixed-atlas.json']
- if len(matches)!=1: raise ValueError('Expected one mixed atlas')
- prefix=matches[0][:-len('mixed-atlas.json')]
- meta=json.loads(z.read(matches[0]))
- pages=list(meta['pages'])
- if isinstance(meta['pages'],list): pages=list(range(len(meta['pages'])))
- if any(not str(k).isdigit() for k in pages): raise ValueError('Invalid atlas pages')
- files=['mixed-atlas.json']+['page-'+str(k)+'.png' for k in pages]+[k+'.png' for k in ['grass','sparse','road','stone']]+[k+'.'+e for k in ['tree1','tree2','tree3','bush'] for e in ['png','json']]
- files += [n[len(prefix):] for n in names if n.startswith(prefix) and '/' not in n[len(prefix):] and ('provenance' in n[len(prefix):].lower() or 'license' in n[len(prefix):].lower()) and not n.endswith('/')]
- manifest={'artifactId':15244108584,'zipSha256':'0ddcfdbf284976394f8100ba9485602356e087f1ea3e5b5271db00ddb4a84d04','files':{}}
- for n in dict.fromkeys(files):
-  if names.count(prefix+n)!=1: raise ValueError('Missing or ambiguous resource '+n)
-  data=z.read(prefix+n)
-  (pathlib.Path(out)/n).write_bytes(data)
-  manifest['files'][n]=hashlib.sha256(data).hexdigest()
- (pathlib.Path(out)/'verified-artifact.json').write_text(json.dumps(manifest,indent=2))
-`;
- const {spawnSync}=await import('node:child_process');
- const run=spawnSync('python3',['-c',py,zipPath,dir],{stdio:'inherit'});
- await rm(zipPath,{force:true});
- if(run.error||run.status!==0){await rm(dir,{recursive:true,force:true});throw Error('Pinned artifact extraction failed; Python 3 is required')}
- const manifest=JSON.parse(await (await import('node:fs/promises')).readFile(join(dir,'verified-artifact.json'),'utf8'));
+ const dir=process.env.PW_COMPOSITOR_ARTIFACT_DIR;
+ assert(dir,'Workflow did not prepare the pinned compositor runtime artifact');
+ assert(process.env.RUNNER_TEMP,'GitHub runner temp directory is unavailable');
+ assert.equal(resolve(dir),resolve(process.env.RUNNER_TEMP,'banners-compositor-artifact'),'Prepared artifact must remain in the ephemeral runner temp directory');
+ const manifest=JSON.parse(await readFile(join(dir,'verified-artifact.json'),'utf8'));
+ assert.equal(manifest.schema,1,'Unsupported runtime artifact manifest schema');
+ assert.deepEqual(manifest.artifact,{id:PIN.id,name:'banners-diorama-candidate',runId:46097554811,expired:false,expiresAt:manifest.artifact?.expiresAt,zipSha256:PIN.sha256},'Pinned artifact identity manifest mismatch');
+ assert(Date.parse(manifest.artifact.expiresAt)>Date.now(),'Pinned artifact expired before browser qualification');
+ const atlas=JSON.parse(await readFile(join(dir,'mixed-atlas.json'),'utf8'));
+ const pages=Array.isArray(atlas.pages)?atlas.pages.map((_,i)=>String(i)):Object.keys(atlas.pages||{});
+ assert(pages.length>0&&pages.every(id=>/^\d+$/.test(id)),'Prepared mixed atlas page index is invalid');
+ const required=['mixed-atlas.json',...pages.map(id=>'page-'+id+'.png'),...['grass','sparse','road','stone'].map(k=>k+'.png'),...['tree1','tree2','tree3','bush'].flatMap(k=>[k+'.png',k+'.json'])];
+ assert.deepEqual(Object.keys(manifest.files||{}).sort(),required.slice().sort(),'Prepared runtime resource list differs from the pinned loader requirements');
+ let runtimeBytes=0;
+ for(const name of required){
+  const actual=await hashFile(join(dir,name));
+  assert.equal(actual,manifest.files[name],'Prepared runtime resource SHA-256 mismatch: '+name);
+  runtimeBytes+=(await readFile(join(dir,name))).length;
+ }
+ assert.equal(runtimeBytes,manifest.runtimeBytes,'Prepared runtime byte count does not match its manifest');
+ console.log('Prepared Candidate Artifact verified: run='+manifest.artifact.runId+', id='+manifest.artifact.id+', name='+manifest.artifact.name+', ZIP SHA-256='+manifest.artifact.zipSha256+', runtimeFiles='+required.length+', runtimeBytes='+runtimeBytes+'.');
  return {dir,manifest};
 }
 function summary(values){
@@ -65,7 +45,21 @@ function summary(values){
 }
 async function settle(page,compositor=false){
  await page.waitForFunction(()=>{const r=window.integratedQA?.receipt();return r?.art&&r.immutable&&r.stats?.fieldStyle==='alder-relief'&&r.stats?.terrain?.backend==='relief-cache'&&r.stats?.terrain?.uncovered===0&&r.stats?.terrain?.miss===0&&r.stats?.terrain?.detailReady===true},{},{timeout:90000});
- if(compositor)await page.waitForFunction(()=>window.integratedQA?.compositorSample()?.ready===true,{},{timeout:90000});
+ if(compositor){
+  try{
+   await page.waitForFunction(()=>{const c=window.integratedQA?.compositorSample();return c?.ready===true||!!c?.failure||(c?.lastBuild?.detailReady===false&&c.staticBuildAttempts>=5)},{},{timeout:90000});
+  }catch(error){
+   const sample=await page.evaluate(()=>window.integratedQA?.compositorSample()??null),currentReceipt=await receipt(page);
+   await writeFile(join(OUTPUT,'candidate-compositor-state.json'),JSON.stringify({sample,receipt:currentReceipt},null,2));
+   throw new Error('Compositor readiness timed out; last state='+JSON.stringify(sample),{cause:error});
+  }
+  const sample=await page.evaluate(()=>window.integratedQA?.compositorSample()??null);
+  if(!sample?.ready){
+   const currentReceipt=await receipt(page);
+   await writeFile(join(OUTPUT,'candidate-compositor-state.json'),JSON.stringify({sample,receipt:currentReceipt},null,2));
+   throw new Error('Compositor rejected candidate: '+JSON.stringify(sample));
+  }
+ }
  return receipt(page);
 }
 async function tick(page){await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))))}
@@ -168,8 +162,14 @@ try{
   const layout=await page.locator('#map').boundingBox();assert(layout&&layout.width===1440&&layout.height===900&&layout.x===0&&layout.y===0);
   report.scenario={units:816,trees:3198,armyStateSha256:sha(JSON.stringify(initialSave)),authoritySha256:sha(JSON.stringify(authority)),camera:initial.camera,layout};
   const baseMemory=await memorySnapshot(page,'baseline');
+  report.baseline={memory:baseMemory};
   const baselineMotion=await measureViewportPan(page,'baseline');
+  report.baseline.motion=baselineMotion;
   const baselineViews=await captureFive(page,'baseline',OUTPUT);
+  report.baseline.positions=baselineViews.images.map((item,index)=>({position:index+1,camera:item.camera,saveSha256:sha(JSON.stringify(item.save)),authoritySha256:sha(JSON.stringify(item.authority))}));
+  report.baseline.finalCamera=baselineViews.final.camera;
+  report.baseline.saveSha256=sha(JSON.stringify(baselineViews.save));
+  report.baseline.authoritySha256=sha(JSON.stringify(baselineViews.authority));
   assert.deepEqual(await saved(page),initialSave,'Baseline pan changed authoritative save');assert.deepEqual(await page.evaluate(()=>window.integratedQA.compositionFrame()),authority,'Baseline pan changed authoritative frame');
   const baselineBytes=baselineViews.images.map(x=>x.png);
   await page.goto(url+query+'&compositor=separation');await page.waitForFunction(()=>window.integratedQA?.ready===true);
