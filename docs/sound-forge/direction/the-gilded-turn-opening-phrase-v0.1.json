@@ -736,7 +736,7 @@
       "group": "strings",
       "pan": -0.04,
       "gain": 0.36,
-      "role": "Changing bass foundation: D, A, D pedal, then G over the D-rooted harmony; section recording",
+      "role": "Changing bass foundation: D3–A3 under Dm, then D3 rearticulated in both G/D bars; section recording",
       "sourceDurationRangeSeconds": [
         8.26,
         12.44
@@ -745,7 +745,7 @@
         "50:2",
         "57:2",
         "50:2",
-        "55:2"
+        "50:2"
       ],
       "events": [
         {
@@ -875,29 +875,29 @@
           "pressure": 0.46
         },
         {
-          "id": "cello-04-000-55",
+          "id": "cello-04-000-50",
           "bar": 4,
           "beat": 0,
           "onsetSeconds": 3,
           "durationSeconds": 1,
           "durationBeats": 2,
-          "midi": 55,
+          "midi": 50,
           "dynamics": {
             "velocity": 72,
             "dynamicMarking": "mf",
             "pressure": 0.48
           },
           "articulation": "arco-vib",
-          "phraseRole": "bass-shift-to-G",
+          "phraseRole": "bass-pedal-rearticulation",
           "connected": false,
           "sustain": false,
           "morph": false,
-          "sourceId": "vsco-cello-section-53-v1",
-          "sourceSha256": "162054eab4ba118924f8f8986cf1b17ccfd65211d1945743ffbae30b4953f901",
-          "upstreamGitBlob": "78f52c49ddc8a357657d92b05cd89f15beb6c717",
-          "sourceRootMidi": 53,
-          "measuredMidi": 53.061,
-          "transpositionSemitones": 1.939,
+          "sourceId": "vsco-cello-section-50-v1",
+          "sourceSha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8",
+          "upstreamGitBlob": "8076f809d4f6a8057f3835e12d22751a25e39252",
+          "sourceRootMidi": 50,
+          "measuredMidi": 50.037,
+          "transpositionSemitones": -0.037,
           "sourceVelocityLayer": 0.35,
           "sourceVariant": 1,
           "sourceTechnicalAdmission": "loop-candidate-only",
@@ -925,25 +925,25 @@
       "group": "strings",
       "pan": -0.18,
       "gain": 0.16,
-      "role": "Two selective offbeat dance accents; finite attacks, natural decay only",
+      "role": "Two selective weak-beat dance accents on beat two of bars 1 and 3; 0.5-second finite attacks allow the recorded decay to become quiet; no sustain or connection",
       "sourceDurationRangeSeconds": [
         1.39,
         2.76
       ],
       "bars": [
-        "0:1.5 69:0.36 0:0.14",
+        "0:1 69:1",
         "0:2",
-        "0:1.5 72:0.36 0:0.14",
+        "0:1 72:1",
         "0:2"
       ],
       "events": [
         {
-          "id": "violin-pizzicato-01-150-69",
+          "id": "violin-pizzicato-01-100-69",
           "bar": 1,
-          "beat": 1.5,
-          "onsetSeconds": 0.75,
-          "durationSeconds": 0.18,
-          "durationBeats": 0.36,
+          "beat": 1,
+          "onsetSeconds": 0.5,
+          "durationSeconds": 0.5,
+          "durationBeats": 1,
           "midi": 69,
           "dynamics": {
             "velocity": 88,
@@ -951,7 +951,7 @@
             "pressure": 0.85
           },
           "articulation": "pizzicato",
-          "phraseRole": "offbeat-accent",
+          "phraseRole": "selective-weak-beat-accent",
           "connected": false,
           "sustain": false,
           "morph": false,
@@ -972,20 +972,20 @@
           "sourceSelection": "one-source-discrete",
           "simultaneousVelocityLayerCount": 1,
           "recordedSamplePlayback": "finite-one-shot",
-          "start": 0.75,
-          "duration": 0.18,
+          "start": 0.5,
+          "duration": 0.5,
           "instrument": "violin",
           "velocity": 88,
           "dynamicMarking": "f",
           "pressure": 0.85
         },
         {
-          "id": "violin-pizzicato-03-150-72",
+          "id": "violin-pizzicato-03-100-72",
           "bar": 3,
-          "beat": 1.5,
-          "onsetSeconds": 2.75,
-          "durationSeconds": 0.18,
-          "durationBeats": 0.36,
+          "beat": 1,
+          "onsetSeconds": 2.5,
+          "durationSeconds": 0.5,
+          "durationBeats": 1,
           "midi": 72,
           "dynamics": {
             "velocity": 90,
@@ -993,7 +993,7 @@
             "pressure": 0.85
           },
           "articulation": "pizzicato",
-          "phraseRole": "offbeat-accent",
+          "phraseRole": "selective-weak-beat-accent",
           "connected": false,
           "sustain": false,
           "morph": false,
@@ -1014,8 +1014,8 @@
           "sourceSelection": "one-source-discrete",
           "simultaneousVelocityLayerCount": 1,
           "recordedSamplePlayback": "finite-one-shot",
-          "start": 2.75,
-          "duration": 0.18,
+          "start": 2.5,
+          "duration": 0.5,
           "instrument": "violin",
           "velocity": 90,
           "dynamicMarking": "f",
@@ -1032,8 +1032,8 @@
     "sourceSelection": "one exact source per note; discrete selection only",
     "simultaneousVelocityLayerMixing": false,
     "recordedIntervalTransitions": "not claimed; all notes are detached and connected=false",
-    "sustainPolicy": "finite one-shot samples only; no sustain loops required or used in this four-second prototype",
-    "researchOnlyLoopCandidates": "Flute, clarinet and cello source layers remain research-only; loop candidates are not treated as multi-wrap admitted or production admitted.",
+    "sustainPolicy": "Owner-authorized finite one-shot samples only; no sustain loops required or used in this four-second prototype. Individual multi-wrap admission is not required for finite, non-looped use; loop-dependent use remains blocked.",
+    "researchOnlyLoopCandidates": "All 17 flute, clarinet and cello loop candidates remain research-only. Owner permits finite, non-looped playback within recorded source length without multi-wrap admission; no multi-wrap or production admission is granted.",
     "productionAdmission": false
   },
   "renderContract": {
