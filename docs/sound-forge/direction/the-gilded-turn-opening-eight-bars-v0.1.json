@@ -2179,7 +2179,7 @@
 "group": "strings",
 "pan": -0.18,
 "gain": 0.16,
-"role": "Two short finite weak-beat accents in bars 5 and 7 only; independent transient articulation, no sustain and no connection.",
+"role": "Four short finite weak-beat accents: the owner-accepted accents in bars 1 and 3 are preserved, with two additional accents in bars 5 and 7; independent transient articulation, no sustain and no connection.",
 "sourceDurationRangeSeconds": [
 1.39,
 2.76
@@ -2412,7 +2412,7 @@
 },
 "flute": "Non-vibrato counterline; only the two-note D5–B4 figure in bar 6 uses connected. Other entries are separate phrase starts.",
 "clarinet": "Sustain-only, sparse quarter-note replies separated by rests; no staccato articulation is claimed.",
-"violinPizzicato": "Two 0.25-second finite accents on beat two of bars 5 and 7; no connection or sustain."
+"violinPizzicato": "Four finite accents: the owner-accepted accents in bars 1 and 3 are preserved, with two additional 0.25-second accents on beat two of bars 5 and 7; no connection or sustain."
 },
 "sourceAudit": [
 {
@@ -2761,7 +2761,7 @@
 "cello-08-000-50",
 "cello-08-150-50"
 ],
-"audioRenderAuthorized": false,
+"audioRenderAuthorized": true,
 "midiOrMusicXmlAuthorized": false
 },
 "status": "stage-ii-c-opening-eight-bars-score-draft",
