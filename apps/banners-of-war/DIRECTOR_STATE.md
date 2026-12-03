@@ -323,3 +323,57 @@ The 294,912/98,304 budgets, shader, geometry, native-density, DPR, PBO readback,
 This is a focused restoration result, not a full strategic FPS qualification or a 12-round battlefield requalification. The separate 23.53/24.69 FPS issue from run #47018008874 remains explicitly out of scope.
 
 PR #1355 remains open and Draft at its original head `462b98c8d0e800518b14c3b4f4710c9db578e5ad`. Main, Candidate Artifact, gameplay simulation and production activation remain untouched. See Director Journal 034 for the complete diagnosis and evidence.
+
+
+## Alder Reach — Strategic Motion Recovery P0 (diagnosis)
+
+### Director acceptance #034 boundary
+
+The Chromium native-detail overlap-reuse result is accepted **only for the tested 35×17 CSS-pixel pan scenario**. It is not a full cross-browser qualification. WebKit and broader battlefield qualification remain open.
+
+### Matched A/B/C diagnosis
+
+Valid focused run [#47076064940](https://github.com/JustSadSock/pocket-works/actions/runs/47076064940), code snapshot `39a9e0c6d25aa4f9c8a7cb69082227175d3d5623`, original artifact #15704675561, SHA-256 `2a31cd6768e7876b48fa879e51b29c32f08652053bb7377823f9210a12abf165`.
+
+Chromium Desktop: 1440×900, DPR/effective DPR 1, 816 soldiers, 3,198 trees. Each variant reset to the same camera and saved state; camera delta and scale delta were zero. The test uses the existing sustainedMotion path: trusted pointerdown/up for Pan and RAF-synchronized pointermove/wheel events through the existing camera handlers, with no direct camera-state mutation.
+
+Canvas capture FPS uses `canvas.captureStream(60)`, `requestVideoFrameCallback`, and unique composition paint sequences. It is reported separately from JavaScript paint-sequence FPS and RAF timing.
+
+| Variant | Pan capture FPS | Zoom capture FPS | Pan CPU mean | Zoom CPU mean |
+|---|---:|---:|---:|---:|
+| A — full Relief | 27.06 | 34.58 | 2.15 ms | 1.97 ms |
+| B — vegetation draw disabled | 57.28 | 50.41 | 1.93 ms | 1.82 ms |
+| C — miniature draw disabled | 35.46 | 41.36 | 1.40 ms | 1.16 ms |
+
+RAF P50/P95:
+- A Pan: 16.7/33.4 ms; A Zoom: 16.7/16.7 ms.
+- B Pan/Zoom: 16.7/16.7 ms.
+- C Pan: 16.7/16.8 ms; C Zoom: 16.7/16.8 ms.
+
+A's JavaScript paint-sequence rate was 49.72/60.00 FPS for Pan/Zoom while canvas capture delivered only 27.06/34.58 FPS. B delivered 57.28/50.41 FPS. This separates browser raster/compositing throughput from JavaScript frame time.
+
+### Layer workload
+
+Full Relief A:
+- Vegetation: 3,198 trees across 20 cached surfaces; 12,661,384 bytes (12.66 MB), 3,165,346 source pixels, maximum surface 1806×900.
+- Per-frame vegetation composition: 18–19 `drawImage` calls, approximately 1.843 million source pixels and 822,652 destination pixels.
+- Miniatures: 816 `drawImage` calls, 9 surfaces, 28,573,696 bytes (28.57 MB); approximately 2.30 million source pixels but only 2,182 destination pixels.
+- Terrain: 2 `drawImage` calls; terrain composition CPU mean about 0.03 ms.
+
+B removes only vegetation composition while preserving all 3,198 tree records, all 816 soldiers, terrain and camera. Capture rises to 57.28/50.41 FPS. C removes only miniature composition; capture rises to 35.46/41.36 FPS. Therefore vegetation raster/compositing is the dominant bottleneck; miniature composition is secondary. The small CPU-time reductions do not explain the large capture-FPS changes.
+
+### Rejected single-canvas experiment
+
+A temporary vegetation-band coalescing candidate was tested in [#47078002284](https://github.com/JustSadSock/pocket-works/actions/runs/47078002284), artifact #15703484925, SHA-256 `369f788bb5d32833960a865b9841d0f5c90c394511b2c63e5aadf92b26431ef5`.
+
+It reduced vegetation output calls from 18–19 to one, but merged the visible band bounds into a 1807×1353 surface (2,444,871 pixels). Per-frame source/destination blit area increased to approximately 2.404/1.072 million pixels, about 30% above the original band path. Vegetation cache surfaces grew from 12.66 MB to 22.44 MB.
+
+Full-Relief capture fell to 25.25 FPS Pan and 29.16 FPS Zoom; it did not solve the problem. The coalescing implementation was discarded. The branch was reset to the pre-experiment diagnostic snapshot `39a9e0c6d25aa4f9c8a7cb69082227175d3d5623`. No production rendering optimization is retained.
+
+### Conclusion and next architecture candidate
+
+The cause is localized to the **pixel-area raster/compositing workload of the vegetation layer**, not the number of `drawImage` calls alone and not JavaScript CPU time.
+
+The next bounded candidate is a motion-local vegetation cache using the existing band surfaces: exact native-pixel overlap reuse for integer-aligned pans, with a small scale-keyed cache for repeated zoom states and fallback to the existing band path for fractional or large camera changes. It would preserve tree population, geometry, density and painter order while avoiding repeated composition of most of the approximately 0.82-million-pixel vegetation destination area during pans. This remains a proposal; no expected FPS is claimed before measurement.
+
+P0 Strategic Motion Recovery remains open. No Tactical/Close change, shader/geography/physics change, strip-budget change, merge, production activation or two-browser targeted qualification was performed because no correction passed focused performance verification. PR #1355 and `main` remain untouched. See Director Journal 035.
