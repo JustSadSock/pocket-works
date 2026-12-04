@@ -1,4 +1,5 @@
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
+import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { FIRST_SEED,WEEKS,ORDERS,UPKEEP,REPAIR,SITES,GOODS,CROSSINGS,WEATHER,CHARTERS,
   EDGES,createGame,activeJobs,delivery,repairReason,crossingCost,done,step,outcome,restore } from './game.mjs';
 import { icon, landmark, mapArt } from './art.mjs';
@@ -264,3 +265,14 @@ $('map-art').innerHTML=mapArt();
 for(const id of dialogs) $(id).querySelector('.x').innerHTML=icon('close');
 render();
 if(done(state)) showResult();
+
+createWorkshopMode({
+  appName: 'Право переправы',
+  version: '0.1.0',
+  cachePrefix: 'ford-charter-',
+  storageNamespace: 'pocket-works:ford-charter',
+  onReset() {
+    records = [];
+    fresh(FIRST_SEED);
+  }
+});

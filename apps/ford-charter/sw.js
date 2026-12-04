@@ -8,7 +8,11 @@ const APP_SHELL = [
   './', './index.html', './app.config.json', './styles.css', './app.js',
   './game.mjs', './art.mjs', './manifest.webmanifest', './icons/icon.svg', './icons/touch.png',
   '../../shared/mobile-runtime.css', '../../shared/mobile-runtime.js',
-  '../../shared/update-manager.css', '../../shared/update-manager.js'
+  '../../shared/update-manager.css', '../../shared/update-manager.js',
+  '../../shared/workshop-mode.css', '../../shared/workshop-mode.js',
+  '../../shared/capabilities/motion.js', '../../shared/capabilities/storage.js',
+  '../../shared/capabilities/transfer.js', '../../shared/capabilities/audio.js',
+  '../../shared/capabilities/device.js', '../../shared/capabilities/diagnostics.js'
 ];
 
 const SCOPE_URL = new URL('./', self.registration.scope);
