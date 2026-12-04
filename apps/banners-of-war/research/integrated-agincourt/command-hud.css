@@ -156,3 +156,32 @@ html[data-alder-presentation] #scrub:focus-visible{outline:2px solid #ffe2a2;out
 html[data-alder-presentation] #dialog .result-brief{color:#443428}
 html[data-alder-presentation] #dialog .result-brief>div{background:#e6d7bd;border-color:#b49a75}
 html[data-alder-presentation] #dialog h2{font:600 clamp(21px,2.5vw,30px)/1.12 Georgia,serif}
+
+/* A single field-console row stays clear of the battle and native map tools. */
+html[data-command-hud]:is([data-hud-execution="compute"],[data-hud-execution="play"],[data-hud-execution="replay"]) #mapwrap #maphint,
+html[data-command-hud]:is([data-hud-execution="compute"],[data-hud-execution="play"],[data-hud-execution="replay"]) #desk[data-hud-selected=false] .unitline,
+html[data-command-hud]:is([data-hud-execution="compute"],[data-hud-execution="play"],[data-hud-execution="replay"]) #desk :is(#undo,#redo),
+html[data-command-hud][data-hud-execution="compute"] #desk #confirm{display:none}
+html[data-command-hud]:is([data-hud-execution="compute"],[data-hud-execution="play"],[data-hud-execution="replay"]) #desk .actionline{
+ left:auto;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));
+ width:min(488px,calc(100% - max(10px,env(safe-area-inset-left)) - max(10px,env(safe-area-inset-right))));
+ max-height:none;overflow:visible;padding:6px;touch-action:auto
+}
+html[data-command-hud][data-hud-execution="compute"] #desk .actionline{width:max-content}
+html[data-command-hud]:is([data-hud-execution="play"],[data-hud-execution="replay"]) #desk #playback{
+ display:grid;grid-template-columns:116px 76px 56px minmax(44px,1fr) 84px;
+ gap:5px;align-items:center
+}
+html[data-command-hud] #hud-playback-status{display:grid;gap:1px;align-content:center;min-height:44px;padding:0 6px}
+html[data-command-hud] #hud-playback-status[hidden]{display:none}
+html[data-command-hud] #hud-playback-phase{font:600 14px/1.1 Georgia,serif;color:var(--hud-ink)}
+html[data-command-hud] #hud-playback-time{font:600 13px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--hud-brass)}
+html[data-command-hud] #desk #playback #scrub{min-width:44px;height:44px;margin:0;accent-color:var(--hud-brass);touch-action:none;cursor:pointer}
+html[data-command-hud] #desk #playback :is(button,select){font-size:13px;padding:4px 6px}
+html[data-command-hud] #desk #playback #skip{color:#f3dbab;border-color:#93774f}
+@media(max-width:470px){
+ html[data-command-hud]:is([data-hud-execution="play"],[data-hud-execution="replay"]) #desk #playback{
+  grid-template-columns:minmax(94px,1fr) 68px 56px 72px
+ }
+ html[data-command-hud] #desk #playback #scrub{grid-column:1/-1;grid-row:2}
+}

@@ -22,3 +22,7 @@ Forcing the cavalry into an attack cycle at those distances would suggest weapon
 ## Evidence and verification
 
 `decision-046-combat-evidence.zip` includes the original video, per-frame receipts, the physical-distance calculation and the isolated atlas crops for the two actual headings. Archive SHA-256 `8209083f52b3132065b211b1dfa477edce6d59f0e80b1f94f919efeef9df44d1`. The motion invariants suite passed locally and the browser capture recorded zero page errors.
+
+## Director closure
+
+**CLOSED / NO-GO.** Decision #046 closes on the documented reach and pose limits. Its stock playback evidence is retained. Decision #047 covers the execution interface.

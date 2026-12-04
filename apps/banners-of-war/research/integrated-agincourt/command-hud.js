@@ -33,10 +33,40 @@ export function mountCommandHUD(){
  for(const id of ['layer','integrated-view','integrated-camera','integrated-status']){const node=by(id);if(node)body.append(node)}tools.append(extra);
  // Keep direct access to the native camera toggle for browser QA and keyboard.
  if(by('integrated-camera'))tools.insertBefore(by('integrated-camera'),extra);
+ by('playback').insertAdjacentHTML('afterbegin','<div id="hud-playback-status" hidden><span id="hud-playback-phase" role="status"></span><output id="hud-playback-time" aria-label="Время раунда" aria-live="off"></output></div>');
+ by('speed').setAttribute('aria-label','Скорость воспроизведения');
 }
-export function updateCommandHUD({state,unit,selected,own,phase,mode,observer}){
+const roundTime=seconds=>{const t=Math.max(0,Math.floor(seconds));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+
+function updateBattleExecution(active,phase,time,playback){
+ const execution=active&&['compute','play','replay'].includes(phase);
+ document.documentElement.dataset.hudExecution=execution?phase:'';
+ const status=by('hud-playback-status'),pause=by('pause'),speed=by('speed'),scrub=by('scrub'),skip=by('skip');
+ status.hidden=!execution;
+ const computing=execution&&phase==='compute';
+ const finished=execution&&!!playback?.atEnd;
+ pause.hidden=speed.hidden=scrub.hidden=skip.hidden=computing;
+ pause.disabled=finished;
+ skip.textContent=finished?(phase==='replay'?'Закрыть':playback.result?'К итогу':'К плану'):'К концу';
+ if(!execution)return;
+ if(computing)by('playback').hidden=false;
+ const stage=computing?'Расчёт раунда':finished?(phase==='replay'?'Повтор завершён':'Раунд завершён'):playback.playing?(phase==='replay'?'Повтор':'Исполнение'):'Пауза';
+ by('phase').textContent=stage;
+ const phaseText=by('hud-playback-phase');
+ if(phaseText.textContent!==stage)phaseText.textContent=stage;
+ const clock=by('hud-playback-time');
+ clock.hidden=computing;
+ if(playback){
+  const elapsed=roundTime(time-playback.startTime),duration=roundTime(playback.endTime-playback.startTime);
+  clock.textContent=elapsed+' / '+duration;
+  scrub.setAttribute('aria-label','Время раунда');
+  scrub.setAttribute('aria-valuetext',elapsed+' из '+duration);
+ }
+}
+export function updateCommandHUD({state,unit,selected,own,phase,mode,observer,playback}){
  const desk=by('desk');if(!desk)return;const active=!!state.custom&&!state.commandHierarchy&&!observer;
  document.documentElement.dataset.hudBattle=String(active);
+ updateBattleExecution(active,phase,state.time,playback);
  desk.dataset.hudSelected=String(!!unit);desk.dataset.hudPhase=phase;desk.dataset.hudSide=String(unit?.side??0);
  const crest=by('hud-crest');if(crest){const key=role(unit);if(crest.dataset.role!==key){crest.dataset.role=key;crest.innerHTML=svg(key)}}
  const details=by('hud-regiment-details');if(details){details.hidden=!unit||unit.side!==0||!active;if(!unit)details.open=false}

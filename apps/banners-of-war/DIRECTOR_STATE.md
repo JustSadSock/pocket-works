@@ -466,3 +466,11 @@ The director verified the original archive and reviewed all three matched views.
 ### Decision #046 — Combat Action Readability
 
 The stock Alder Reach contact clip and atlas inspection identify a representation limit. Across eight sampled snapshots of round 4, the light cavalry is in physical sector contact but no front miniature satisfies the renderer's individual reach check. The swordsmen's eligible front miniatures stay in their brace pose. The pinned alternate sword poses retain a raised blade while changing the stance. There is no verified visual candidate in this iteration. [Director Journal 043](./DIRECTOR_JOURNAL_043.md)
+
+### Decision #046 — CLOSED / NO-GO
+
+The director closed the combat-action iteration on the reproducible reach and atlas limits documented in [Director Journal 043](./DIRECTOR_JOURNAL_043.md#director-closure).
+
+### Decision #047 — Battle Execution UX
+
+The research Command HUD now uses a compact playback row that shows the actual state of the round and elapsed time. The calculation view presents status only. During playback, stale map hints and planning-only controls leave the field. Local matched captures and native control verification cover desktop and mobile landscape. See [Director Journal 044](./DIRECTOR_JOURNAL_044.md). Artistic acceptance remains with the director.
