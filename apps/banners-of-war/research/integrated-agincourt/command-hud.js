@@ -1,3 +1,4 @@
+import {combatStateMark,drawCombatStates} from './combat-state-marks.js';
 import {E} from '../../engine.js';
 // Hand-authored SVG vocabulary. These are the native buttons, not proxy actions.
 const glyphs={
@@ -131,8 +132,9 @@ function mark(g,key,x,y,size,color){
  for(const p of rolePaths(key))g.stroke(p);g.restore();
 }
 export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors,orders={},phase,sighting,orderInk}){
- const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[];
+ const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[],statuses=[];
  const alder=document.documentElement.dataset.alderPresentation&&s.terrain.geography==='alder-reach-v1';
+ const annotate=alder&&document.documentElement.dataset.hudBattle==='true'&&['plan','play','replay'].includes(phase);
  const poly=(u,b=F.dims(u))=>{let c=Math.cos(u.a),n=Math.sin(u.a);return [[-b.d/2,-b.w/2],[b.d/2,-b.w/2],[b.d/2,b.w/2],[-b.d/2,b.w/2]].map(([x,y])=>P({x:u.x+x*c-y*n,y:u.y+x*n+y*c}))};
  const path=ps=>{g.beginPath();ps.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y))};
  const toward=(a,b,len)=>{let d=Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y));return {x:a.x+(b.x-a.x)*Math.min(.4,len/d),y:a.y+(b.y-a.y)*Math.min(.4,len/d)}};
@@ -171,7 +173,9 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
    x=Math.max(3,Math.min(w-width-3,x));y=Math.max(3,Math.min(h-z-3,y));
   }else if(y<3)y=p.y+off;
   if(!chosen&&overlaps())continue;
-  used.push({x,y,w:width,h:z});
+  const flag={x,y,w:width,h:z};used.push(flag);
+  const status=annotate?combatStateMark(u):null;
+  if(status)statuses.push({flag,shield:z,status});
   const mid=x+z/2,edge=chosen?'#f2d695':'#cfba95',cloth=u.side===0?'#355775':'#883e38';
   const tether=rearContact
    ?{x:Math.max(x,Math.min(x+width,anchor.x)),y:Math.max(y,Math.min(y+z,anchor.y))}
@@ -181,5 +185,6 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
   path([{x,y},{x:x+z,y},{x:x+z,y:y+z*.62},{x:mid,y:y+z},{x,y:y+z*.62},{x,y}]);g.fillStyle=cloth;g.fill();g.strokeStyle=edge;g.lineWidth=chosen?2:1;g.stroke();mark(g,role(u),x+3,y+2,z-6,'#fff0d0');
   g.fillStyle='#262421';g.fillRect(x+z,y+1,width-z,z-4);g.fillStyle=chosen?'#f2d695':'#f2ead8';g.font=(chosen?'600 13':'600 10')+'px Georgia,serif';g.textBaseline='middle';g.textAlign='center';g.fillText(chosen?label+' · '+Math.round(u.n):label,x+z+(width-z)/2,y+z/2);
  }
+ if(statuses.length)drawCombatStates(g,statuses,used,w,h);
  g.restore();
 }
