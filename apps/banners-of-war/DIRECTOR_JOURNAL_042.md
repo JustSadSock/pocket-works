@@ -26,3 +26,9 @@ The authority SHA-256 in both runs is `1a9ec7c96af75299a7ec96a887df238f93ac3e595
 `decision-045-battlefield-contact-evidence.zip` contains the six unmodified browser PNGs, matching receipts and per-file hashes. Archive SHA-256 `698999d55cf9512ef04a806b60edb770a85718595eb492f423a8c9b05a198839`.
 
 At the tactical scale, weapon direction still depends on tiny silhouettes and formation alignment. At close scale, steel against mottled grass has low contrast in parts of the formation. This iteration leaves those observations for director review.
+
+## Director acceptance
+
+**ACCEPTED.** The director verified the original archive SHA-256 and inspected all three image pairs. The independent comparison found 2,963 changed pixels in the tactical pair and exact pixel identity in the strategic and close pairs. The relocation clears the line of contact as intended.
+
+The director rated the local correction **8/10**. The overall battlefield art score remains **5.5/10**.

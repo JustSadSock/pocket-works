@@ -458,3 +458,11 @@ Playwright 1.55.0 with WebKit 26.0 / build 2203 did deliver raw WebKit screencas
 ### Decision #045 — Battlefield Contact Readability
 
 One local Alder Reach visual iteration is ready for director review. The tactical view of contact showed the red regiment's shield and tether crossing the opposing blue cavalry's ranks. During close-order action at tactical scale, the existing unselected contact markers now sit behind their own formations. The matched strategic and close captures are pixel-identical. The matched tactical capture clears the contact line and retains the original icons and side colors. The candidate was captured with the original art archive and default Relief path. See [Director Journal 042](./DIRECTOR_JOURNAL_042.md).
+
+### Decision #045 — ACCEPTED by the director
+
+The director verified the original archive and reviewed all three matched views. The tactical comparison reproduced 2,963 changed pixels and the strategic and close pairs were pixel-identical. The local correction scored 8/10. The overall battlefield score remains 5.5/10. [Director Journal 042](./DIRECTOR_JOURNAL_042.md#director-acceptance)
+
+### Decision #046 — Combat Action Readability
+
+The stock Alder Reach contact clip and atlas inspection identify a representation limit. Across eight sampled snapshots of round 4, the light cavalry is in physical sector contact but no front miniature satisfies the renderer's individual reach check. The swordsmen's eligible front miniatures stay in their brace pose. The pinned alternate sword poses retain a raised blade while changing the stance. There is no verified visual candidate in this iteration. [Director Journal 043](./DIRECTOR_JOURNAL_043.md)
