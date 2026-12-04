@@ -48,7 +48,7 @@ export function overlay({ctx:g,s,visible,painted,projected:P,selected,orders,dra
    if(order?.target!==undefined){const q=sighting(s,order.target);if(q)points.push(q)}
    let end=points.at(-1);
    if(points.length>1){
-    if(orderInk)orderInk.add(points,isSelected,assigned?'assigned':'current');
+    if(orderInk)orderInk.add(points,isSelected,assigned?'assigned':'current',order);
     else{
      line(points);
      if(composition){g.strokeStyle='#27332cc9';g.lineWidth=4;g.stroke()}

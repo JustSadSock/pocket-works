@@ -2,7 +2,7 @@
 
 **Decision #050**  
 **Base** `ec6125f33e023190539a0a0d4c142dae030fec3d`  
-**Disposition** Interrupted. Partial evidence retained.
+**Disposition** INTERRUPTED / PARTIAL EVIDENCE ACCEPTED by the director.
 
 One agent played Alder Reach through the native Custom Battle UI in desktop Chromium at 1440×900. The same compact preset supplied 408 fighters in five regiments on each side. Open visibility, Adaptive AI and Commander difficulty were used. The selected battle objective set the actual limit to 1,800 seconds.
 
@@ -25,3 +25,7 @@ One agent played Alder Reach through the native Custom Battle UI in desktop Chro
 The last diagnostic capture records planning for round 23 at 660 s, with 121/408 blue and 217/408 red readiness and no battle result. The temporary Chromium process, native save and video were unavailable after the environment changed. Diagnostic JSON does not contain the full native save. Surviving evidence includes 11 original PNGs, 22 round diagnostics and the event log. The melee PNG at 233 s remains available, and the log records the filmed interval at 228.8–240 s. A second battle was not started and a final native report was never reached.
 
 Evidence archive `decision-050-surviving-evidence.zip`, SHA-256 `503cf5fee533e7d5c7d0f388b69381a31f3c15e413fb87c21777ddb13e451e05`.
+
+## Director acceptance
+
+The director accepted the partial evidence from the interrupted playtest. Decision #051 addresses the movement feedback gap observed on the approach to the Alder Reach ford.

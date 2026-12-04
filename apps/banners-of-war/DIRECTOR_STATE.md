@@ -488,6 +488,10 @@ The Alder Reach Command HUD keeps the planning controls at the left edge. The em
 
 The Alder Reach planning overlay draws selected regiment routes in brass above the quieter assigned routes. Existing endpoints retain their actual direction, and the route in progress uses white dashes and an open endpoint. The director accepted Decision #049 and froze the command interface. See [Director Journal 046](./DIRECTOR_JOURNAL_046.md).
 
-### Decision #050 — Integrated Battle Experience (interrupted)
+### Decision #050 — Integrated Battle Experience (interrupted; partial evidence accepted)
 
 One agent-played Alder Reach Custom Battle reached the planning phase of round 23 at 660 seconds before the temporary Chromium profile was lost. The last recorded readiness was 121/408 versus 217/408, with no battle result. The surviving evidence documents three usability issues: route execution and travel delays are difficult to anticipate, long phases offer few meaningful decisions, and combat consequences are clearer in after-action reports than during playback. See [Director Journal 047](./DIRECTOR_JOURNAL_047.md).
+
+### Decision #051 — Terrain-aware Order Feedback
+
+The Alder Reach map marks severe terrain penalties on a selected regiment’s direct march, during preparation and after assignment. It uses the terrain factors already applied by the engine and has no arrival-time estimate. A controlled native round gave 152.8 m on open ground, 128.5 m through the ford and 62.1 m outside it, with only the latter marked. The native round and baseline engine match exactly. See [Director Journal 048](./DIRECTOR_JOURNAL_048.md).

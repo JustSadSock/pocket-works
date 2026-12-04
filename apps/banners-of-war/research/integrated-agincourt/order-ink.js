@@ -1,8 +1,34 @@
+import {terrainSections} from './route-terrain.js';
+
 // One screen-space ink hierarchy for the map and the 60° view.
-export function createOrderInk({ctx,projected,dpr}){
+export function createOrderInk({ctx,projected,dpr,s,selected,draftMarch}){
  const routes=[];
- function add(points,selected,kind){
-  if(points.length>1)routes.push({points,selected,kind});
+ const unit=selected.size===1?s.units.find(u=>selected.has(u.id)&&u.side===0&&!u.rout&&u.n>=1):null;
+ function add(points,selected,kind,order){
+  if(points.length>1)routes.push({points,selected,kind,order});
+ }
+ function warn(points,trace){
+  const sections=terrainSections(s,unit,points);
+  let strongest=null;
+  for(const section of sections){
+   trace(section.points);
+   ctx.setLineDash([]);
+   ctx.strokeStyle='#5a2e23';ctx.lineWidth=9;ctx.stroke();
+   ctx.strokeStyle='#db8b61';ctx.lineWidth=7;ctx.stroke();
+   if(!strongest||section.pace<strongest.pace)strongest=section;
+  }
+  return strongest;
+ }
+ function caption(section){
+  const {x,y}=projected(section.anchor);
+  const width=ctx.canvas.width/dpr,height=ctx.canvas.height/dpr;
+  if(x<0||y<0||x>width||y>height)return;
+  ctx.font='600 12px system-ui, sans-serif';
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  const w=ctx.measureText(section.label).width+14;
+  const left=Math.max(6,Math.min(width-w-6,x+12)),cy=y>height-64?y-22:y+22;
+  ctx.fillStyle='#302722';ctx.fillRect(left,cy-10,w,21);
+  ctx.fillStyle='#ffc5a2';ctx.fillText(section.label,left+7,cy);
  }
  function traceProjected(points){
   ctx.beginPath();
@@ -41,9 +67,11 @@ export function createOrderInk({ctx,projected,dpr}){
   ctx.lineCap='round';ctx.lineJoin='round';
   // Preserve queue order within each level. Selected ink wins at crossings.
   routes.sort((a,b)=>Number(a.selected)-Number(b.selected));
-  for(const {points,selected,kind} of routes){
+  let warning=null;
+  for(const {points,selected,kind,order} of routes){
    const ink=selected?'#ffe2a0':kind==='assigned'?'#e6d8af':'#bdc7b4';
    ctx.globalAlpha=selected?1:.8;
+   if(unit&&selected&&order&&!order.nav&&order.target===undefined&&(order.kind==='move'||order.kind==='run'))warning=warn(points,trace);
    trace(points);
    ctx.setLineDash(kind==='stage'?[2,4]:[]);
    ctx.strokeStyle='#292620';ctx.lineWidth=selected?5:3;ctx.stroke();
@@ -53,12 +81,15 @@ export function createOrderInk({ctx,projected,dpr}){
   if(draft?.length){
    const ink='#fff1cf';
    ctx.globalAlpha=1;
-   trace(draft);
+   const points=unit&&draftMarch?[unit,...draft]:draft;
+   if(unit&&draftMarch)warning=warn(points,trace);
+   trace(points);
    ctx.setLineDash([5,5]);
    ctx.strokeStyle='#292620';ctx.lineWidth=5;ctx.stroke();
    ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.stroke();
    endpoint(draft,true,true,ink);
   }
+  if(warning)caption(warning);
   ctx.restore();
  }
  return {add,paint};
