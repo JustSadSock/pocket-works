@@ -3,6 +3,18 @@ Date: 2026-12-03. Independent Audio & Music Director. Owner is final artistic ar
 
 ## Current Point — 2026-12-04
 
+### The Gilded Turn — Stage II-C.3: Complete Opening Section A
+
+- **Status: OWNER AUTHORIZED / NOT STARTED.** On 2026-12-04 the owner approved completing bars 9–16 and preparing one unified 16-second audio preview of the complete first 16-bar section.
+- **Musical goal:** complete Section A — Invitation as a coherent unit, not as another isolated transition experiment. Stage I defines this section as establishing the dance step, introducing the principal violin idea, then revealing the flute and clarinet as independent voices.
+- **Frozen foundation:** preserve bars 1–8 of the current score and the existing Stage II-C.2 master/stems exactly. No rewriting accepted notes, rhythm, tempo, harmony or orchestration in bars 1–8.
+- **Composition direction for bars 9–16:** continue the four-part dance conversation with five performance tracks; develop the existing motif and its question/answer logic; bring flute and clarinet forward as independent lines rather than doubling the violin; keep cello as moving harmonic floor and pizzicato as selective offbeat punctuation. Maintain 2/4, 120 BPM, D Dorian and the Stage I late-eighteenth-century court-contredanse-inspired character.
+- **Harmony:** use the second eight-bar A-cycle as a related development of the Stage I A spine. It must alter bass motion, inversion or inner-voice direction; do not mechanically repeat bars 1–8. Preserve the D-centred harmonic language and cadence logic.
+- **Articulation review:** the owner has not diagnosed the abruptness as a definite renderer/violin-transition defect. Do not blindly add connected flags or make an articulation-only repair. Judge note motion and phrasing in the context of the complete 16-bar section.
+- **Execution gate:** first author bars 9–16 in the existing score schema and statically validate the full 16 bars. Stop for director score review. After score review, render one unified 16-second master and five stems using the existing renderer and qualified source inventory, then perform deterministic and PCM/stem QA and package the review artifacts. The owner's authorization covers this two-step Stage II-C.3 scope; the score-review gate is a quality-control checkpoint, not a request for renewed owner permission.
+- **Source restrictions:** use only already reviewed sources and finite recorded samples within their available durations. No new acquisition, loop playback or production admission. All 17 sustain-loop candidates remain research-only.
+- **Hard boundary:** do not compose sections B (17–32), A′ (33–48) or Coda (49–64). No engine/bank changes, game integration, merge, deployment or main changes.
+
 ### The Gilded Turn — Owner Contextual Review
 
 - **Status: STAGE II-C.2 TECHNICALLY VALIDATED / OWNER ARTISTIC REVIEW INCONCLUSIVE — CONTEXT INSUFFICIENT.** The owner finds the melody and combination of sounds beautiful, but says the eight-second excerpt is too short and lacks the character, style and wider compositional context needed to judge whether its note-to-note motion is appropriate. The concern may be in the musical writing or phrasing, not necessarily the renderer's transition mechanics.
@@ -10,7 +22,7 @@ Date: 2026-12-03. Independent Audio & Music Director. Owner is final artistic ar
 - **Preserve current material:** bars 1–8, the accepted four-bar B basis, all five parts, sources, renderer, stems and Stage II-C.2 master remain unchanged. Do not revise notes, timing, tempo, harmony, orchestration or engine in response to this review alone.
 - **Stage I context:** the frozen composition design defines four 16-bar sections. Bars 1–16 form Section A — Invitation, whose function is to establish the dance step, introduce the violin idea, then reveal the flute and clarinet as independent voices. The current eight-bar preview is only half of that opening section, not a complete musical unit.
 - **Director recommendation:** the smallest useful next unit is bars 9–16, completing the first 16-bar A section. Then present the full 16-second section as one contextual preview, without altering bars 1–8. This will allow the owner to assess the phrase, role interplay, style and articulation in the intended musical context before deciding whether any targeted correction is warranted.
-- **Authorization gate:** bars 9–16 have NOT been authorized. Await explicit owner approval before score authoring or rendering. No Stage II-C.3, sections B/A′/Coda, production admission, game integration, source admission, loop playback, merge or deployment.
+- **Authorization update (2026-12-04):** owner has now authorized Stage II-C.3 for bars 9–16 and a unified 16-second preview, with a director score-review checkpoint before rendering. See the Stage II-C.3 scope above. Sections B/A′/Coda remain unauthorized.
 - **Owner clarification (2026-12-04):** the abruptness is not confidently attributed to sample transitions; the owner is unsure whether the issue is note-to-note musical motion or a context-dependent stylistic choice. The eight-second fragment is too short to establish the intended character.
 
 ### The Gilded Turn — Stage II-C.2: First Eight-Bar Audio Realization
