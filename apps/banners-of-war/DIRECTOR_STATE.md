@@ -486,4 +486,8 @@ The Alder Reach Command HUD keeps the planning controls at the left edge. The em
 
 ### Decision #049 — Order Route Readability
 
-The Alder Reach planning overlay draws selected regiment routes in brass above the quieter assigned routes. Existing endpoints retain their actual direction, and the route in progress uses white dashes and an open endpoint. Matched desktop and emulated touch landscape evidence is ready for director review. See [Director Journal 046](./DIRECTOR_JOURNAL_046.md).
+The Alder Reach planning overlay draws selected regiment routes in brass above the quieter assigned routes. Existing endpoints retain their actual direction, and the route in progress uses white dashes and an open endpoint. The director accepted Decision #049 and froze the command interface. See [Director Journal 046](./DIRECTOR_JOURNAL_046.md).
+
+### Decision #050 — Integrated Battle Experience (interrupted)
+
+One agent-played Alder Reach Custom Battle reached the planning phase of round 23 at 660 seconds before the temporary Chromium profile was lost. The last recorded readiness was 121/408 versus 217/408, with no battle result. The surviving evidence documents three usability issues: route execution and travel delays are difficult to anticipate, long phases offer few meaningful decisions, and combat consequences are clearer in after-action reports than during playback. See [Director Journal 047](./DIRECTOR_JOURNAL_047.md).
