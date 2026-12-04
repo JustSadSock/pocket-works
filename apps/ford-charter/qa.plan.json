@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "suites": [
+    {"id":"rules","kind":"node-test","files":["game.test.mjs"],"tier":"smoke"},
+    {"id":"map-journal","kind":"visual","tier":"smoke","viewports":["mobile","desktop"],"ready":"#primary-action","steps":[
+      {"action":"screenshot"},
+      {"action":"click","selector":"#primary-action"},
+      {"action":"visible","selector":"#last-event"},
+      {"action":"screenshot"}
+    ]},
+    {"id":"journey","kind":"playwright","tier":"deep","files":["qa/game.spec.ts"]}
+  ]
+}

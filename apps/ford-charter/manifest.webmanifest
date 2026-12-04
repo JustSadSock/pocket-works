@@ -1,0 +1,31 @@
+{
+  "id": "/apps/ford-charter/",
+  "name": "Право переправы",
+  "short_name": "Переправа",
+  "description": "Восемь недель, три переправы и торговая хартия. Пошаговая стратегия на одной речной карте.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#efe0b9",
+  "theme_color": "#263c35",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/touch.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
