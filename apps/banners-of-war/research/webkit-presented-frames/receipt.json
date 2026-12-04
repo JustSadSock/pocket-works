@@ -1,0 +1,4104 @@
+{
+  "playwright": "1.55.0",
+  "webkit": "26.0",
+  "revision": "2203",
+  "platform": "linux",
+  "headless": true,
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "dpr": 1
+  },
+  "protocolChecks": {
+    "pageCDP": {
+      "ok": false,
+      "error": "browserContext.newCDPSession: CDP session is only available in Chromium"
+    },
+    "browserCDP": {
+      "ok": false,
+      "error": "browser.newBrowserCDPSession: CDP session is only available in Chromium"
+    },
+    "schemaDiscovery": {
+      "ok": false,
+      "error": "Protocol error (Schema.getDomains): 'Schema' domain was not found"
+    },
+    "chromiumScreencastCommand": {
+      "ok": false,
+      "error": "Protocol error (Page.startScreencast): 'Page.startScreencast' was not found"
+    },
+    "timeline": {
+      "ok": true,
+      "result": {}
+    }
+  },
+  "domain": {
+    "protocol": "Screencast.screencastFrame",
+    "frames": 45,
+    "uniqueJpegs": 45,
+    "timestamps": 0,
+    "payloadKeys": [
+      "deviceHeight",
+      "deviceWidth",
+      "data"
+    ]
+  },
+  "records": {
+    "RenderingFrame": {
+      "count": 145,
+      "nondecreasingStartTimes": true
+    },
+    "Composite": {
+      "count": 135,
+      "nondecreasingStartTimes": true
+    }
+  },
+  "captures": [
+    {
+      "phase": "static-before",
+      "receivedAfterMs": 257.2066350000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "3778983d080121b0bf8185987cfa90200a56977f6853131242af8c40100f7a48"
+    },
+    {
+      "phase": "static-before",
+      "receivedAfterMs": 278.4818610000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "4208235a090545e7dd374488ec41c7b9b572532f37bd69952d88adcb543d3c46"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 429.129,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "a75b3d8f9d359c9035a25e1b7ebdf886e51a33ccb4ea2f5fdc35405e1517a939"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 444.7473120000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "2a7f5f0abe6242a641c47681f2cced006a59d18b425505c211b73112cbc02565"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 468.4717260000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "707729854ffd3cd5028cb0ed1a577fa35603286ff2756a5620a4128b878b1da1"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 497.5387400000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "19f6ad31c5bbf7df767a3838b9154896e294d63471f6a474831bdc755834b8d0"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 534.835256,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "92a2fd29ea39591160f9716de3ed169d7079eff9af63ca2c4f3155669fe9b4c3"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 580.4954309999999,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "249536e8f7bd3b2b9dbc970f99e72fdfd70973f982de0dc13708ef0ed3af7e72"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 608.028109,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "acd69a1440b157e0d70a2974dbbb3267814743e69fa2683ef464a767231e1531"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 645.391264,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "c6010ae93e9b8b0df1426419d8bb6359d48d73a5f08f3f334d9598e386e7fdcf"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 689.7629800000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "401fcedca9ef77e6ae318d931be52a354c574fcfc4d7bcb1ea087eff6caf9616"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 713.294974,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "1e3a788d116f4590f38fb454aa31912aef52e45c33e84017415a655c151ea7fa"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 757.4640210000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "e46b8c04d5b76d7a0b242e498253a9a21f9d4615ccc7f32e60b0ab23d905fec2"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 781.446883,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "4d9d014be7c32a4910b299a7d2aaa524a2df80cdd7d34ca79162009f1c198f74"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 826.103438,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "606678e7268e3540b00b7a2d223efe609c5084a5fdee7ed0985200083b6465ba"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 853.4213060000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "0e5c74a3f06801c417cfc21889249ddf641ede45b37a98c9864110913f2abddd"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 893.3503710000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "17a5c68aba1149c7e6ebd1f14064ef571e8e3ad9978e22673c7ef129c4c8fe7d"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 921.353121,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "ce8fc387633350b12219d9717452805e23064f2ec1a9c8453d969cf1d38330f0"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 958.6213080000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "d150e866ce9bea3c767daa493935489c62290794caf62749dcdc85cfcdcc35b4"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1002.6678860000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "1c223668bcbbe0452d8f453519d76c81fcdb984588798ecdfb9be93327238da9"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1030.715267,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "7487098a6722ad4b832b4badfe26abbbbdfc2e34bc3aa491bc77577b68857f8f"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1068.660058,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "9a66efa6cfb7b6e823e3863f5058eb5c792fd2c1068b8e3521ee938715111a9c"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1113.9143060000001,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "28a373a6d924185e7f8f277ad7d31d9503a08bf665bfab522fc1fdfafc91c60b"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1137.427654,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "24c2d167ff821fe98938fbb1b400f83664a57609cb0c21666a1d1329f52c50f6"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1181.7268480000002,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "9795529e13bdc3a9e75fa7b8c49d3949c722bd8ec38b038263702f674b0041e4"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1205.916871,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "0ae8e1bcf90af9a5a26dcfd9fefaf547820fa97e1d7050caac74b6856b191a8c"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1250.360311,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "fd380eb8e7f99ea3c5ed2966fb44d58e91ab9ef155be0270c58c9f45ff9b277c"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1274.3243199999997,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "52be144f81fd2696f9c1c0cf58e130dd181adb63da28eb0a92c9bb00041d556c"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1319.41212,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "90c2c43a671b33965d92a2ed3d10cedc9fa5845d4c88cc3501db7303f5a34731"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1343.133487,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "5966f47ea2a09203a5b4848cf0dfa326b793aef6c0d2ef968ebf197108dc811a"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1387.5253779999998,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "7a6e833626f7553f622de7063f949f1513378a9cee3f3d268ab8146ed525cf8d"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1414.9197589999999,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "9a68835536e2a752721a0f07687003169eb046e82f124ccb95b36a3cef53422d"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1455.5090919999998,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "6f19d07f9b3e80bf9c65902e1111ba5fe835df183c3be8743f2b790609b6992e"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1483.594827,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "1ffbbb16ca6c59cd28f9c8c20b2a1064bdbe9b8c864beca9c452c7d699941747"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1520.1256899999998,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "3a831e9a084ab72ff7dbcda4825057f62e3a236a7cbf60950ad50c4ba10a013f"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1564.6273919999999,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "0eb66369cf68929645737031c1bc891d04a82bed4f9b8f6224a2e8f98dc6b641"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1592.236676,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "0767cfcaebeeb0935914ce92af1bb2e281065492854f309b5e8833f1b1217271"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1629.517746,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "f3c6e89a12268bda268cf9b761a1a4392d12eeffdf2b651908c8039696db02b9"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1673.607214,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "6e5eeec9d32356b3c29c0215a291440a72c0eb5b8e0669be1d223b03565efdb3"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1697.1269629999997,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "d98aa6228c0ea98066bfe06f51c07121463d838b82ec0fb30d9455d1b6247d24"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1743.504426,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "51760bce0ebcfcc40d34c82d011ea4dc7ae91c05a17358f3fe1a3bd812f312cc"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1767.041785,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "9bfbda7eaaa1742910a7428ba0fb516f3b498570180444816d6cdaccdcd124bb"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1811.472108,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "f80072201536ad494f93b70d6e8c6c0a1a9d5ae18f349894f7d826185b8a4e41"
+    },
+    {
+      "phase": "animation",
+      "receivedAfterMs": 1838.897524,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "22243d68afda94fcf5ac5d0b98767453047b5d283e459609710770678d658ebd"
+    },
+    {
+      "phase": "static-after",
+      "receivedAfterMs": 1876.033289,
+      "fields": {
+        "deviceWidth": 1440,
+        "deviceHeight": 900
+      },
+      "jpegSha256": "f891dccb840afd77008431bb2070e9b47429bac18f8c75dcb6eef1d44a2ffe8e"
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "static-before",
+      "type": "RenderingFrame",
+      "startTime": 0.12459600000011051,
+      "endTime": 0.12514099999998507,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-before",
+      "type": "RenderingFrame",
+      "startTime": 0.18970500000023094,
+      "endTime": 0.18971099999998842,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-before",
+      "type": "Composite",
+      "startTime": 0.18970699999999852,
+      "endTime": 0.18971000000010463,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-before",
+      "type": "RenderingFrame",
+      "startTime": 0.2665850000003047,
+      "endTime": 0.266606000000138,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-before",
+      "type": "Composite",
+      "startTime": 0.2665860000001885,
+      "endTime": 0.2666020000001481,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.3893600000001243,
+      "endTime": 0.3910220000002482,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.39106500000025335,
+      "endTime": 0.39238800000021,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.39248700000007375,
+      "endTime": 0.39263400000027104,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.3931790000001456,
+      "endTime": 0.3948870000003808,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.3949470000002293,
+      "endTime": 0.3949500000003354,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.3949480000001131,
+      "endTime": 0.3949489999999969,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.4510560000003352,
+      "endTime": 0.45125800000005256,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.4548630000003868,
+      "endTime": 0.4548660000000382,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.4548640000002706,
+      "endTime": 0.4548650000001544,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.47181300000011106,
+      "endTime": 0.4718510000002425,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.4718160000002172,
+      "endTime": 0.4718500000003587,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.4804010000002563,
+      "endTime": 0.4804340000000593,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.48040400000036243,
+      "endTime": 0.4804330000001755,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.49570800000037707,
+      "endTime": 0.49571300000025076,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.49571000000014465,
+      "endTime": 0.49571200000036697,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5026780000002873,
+      "endTime": 0.5026860000002671,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5026810000003934,
+      "endTime": 0.5026840000000448,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5194390000001476,
+      "endTime": 0.5194450000003599,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5194420000002538,
+      "endTime": 0.5194440000000213,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5243020000002616,
+      "endTime": 0.5243070000001353,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5243040000000292,
+      "endTime": 0.5243060000002515,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5410400000000664,
+      "endTime": 0.5410450000003948,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5410420000002887,
+      "endTime": 0.5410440000000563,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.54854400000022,
+      "endTime": 0.5485490000000937,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5485459999999875,
+      "endTime": 0.5485480000002099,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5617879999999786,
+      "endTime": 0.5617940000001909,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.561790000000201,
+      "endTime": 0.5617930000003071,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.569948000000295,
+      "endTime": 0.5699520000002849,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5699500000000626,
+      "endTime": 0.5699510000004011,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5857820000001084,
+      "endTime": 0.5857880000003206,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5857840000003307,
+      "endTime": 0.5857869999999821,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.5905110000003333,
+      "endTime": 0.590516000000207,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.5905120000002171,
+      "endTime": 0.5905150000003232,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6063240000003134,
+      "endTime": 0.6063290000001871,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6063270000004195,
+      "endTime": 0.6063280000003033,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6146250000001601,
+      "endTime": 0.6146310000003723,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6146280000002662,
+      "endTime": 0.6146300000000338,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6313450000002376,
+      "endTime": 0.6313560000003235,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6313500000001113,
+      "endTime": 0.6313540000001012,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6353870000002644,
+      "endTime": 0.6353900000003705,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6353880000001482,
+      "endTime": 0.6353900000003705,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6519660000003569,
+      "endTime": 0.6519710000002306,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6519680000001244,
+      "endTime": 0.6519700000003468,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6589480000002368,
+      "endTime": 0.6589520000002267,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6589490000001206,
+      "endTime": 0.6589510000003429,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6727420000001985,
+      "endTime": 0.6727480000004107,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6727440000004208,
+      "endTime": 0.6727460000001884,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6795870000000832,
+      "endTime": 0.6795930000002954,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6795900000001893,
+      "endTime": 0.6795920000004116,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.6963220000002366,
+      "endTime": 0.6963270000001103,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.6963240000000042,
+      "endTime": 0.6963270000001103,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7003990000002887,
+      "endTime": 0.7004020000003948,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7004000000001724,
+      "endTime": 0.7004010000000562,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7172050000003765,
+      "endTime": 0.7172130000003563,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.717207000000144,
+      "endTime": 0.7172120000000177,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7239610000001448,
+      "endTime": 0.7239670000003571,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.723964000000251,
+      "endTime": 0.7239660000000185,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7407070000003841,
+      "endTime": 0.7407180000000153,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7407100000000355,
+      "endTime": 0.7407120000002578,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.747494000000188,
+      "endTime": 0.7474980000001779,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7474960000004103,
+      "endTime": 0.7474970000002941,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7642380000002049,
+      "endTime": 0.7642420000001948,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7642399999999725,
+      "endTime": 0.764241000000311,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7681310000002668,
+      "endTime": 0.7681360000001405,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7681330000000344,
+      "endTime": 0.7681350000002567,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.7848149999999805,
+      "endTime": 0.7848440000002483,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7848400000002584,
+      "endTime": 0.784842000000026,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.791653000000224,
+      "endTime": 0.79166000000032,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.7916549999999916,
+      "endTime": 0.7916589999999815,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8084010000002309,
+      "endTime": 0.8084330000001501,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.808404000000337,
+      "endTime": 0.8084320000002663,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8156500000000051,
+      "endTime": 0.8156550000003335,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8156520000002274,
+      "endTime": 0.815653999999995,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8323970000001282,
+      "endTime": 0.8324330000000373,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8324010000001181,
+      "endTime": 0.8324310000002697,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8369510000002265,
+      "endTime": 0.8369550000002164,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8369520000001103,
+      "endTime": 0.8369550000002164,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8529600000001665,
+      "endTime": 0.8529660000003787,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8529630000002726,
+      "endTime": 0.8529650000000402,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8603420000004007,
+      "endTime": 0.8603500000003805,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8603450000000521,
+      "endTime": 0.8603480000001582,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8772750000002816,
+      "endTime": 0.8772810000000391,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8772770000000492,
+      "endTime": 0.8772800000001553,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8809519999999793,
+      "endTime": 0.880956000000424,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8809540000002016,
+      "endTime": 0.8809550000000854,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.8976560000000973,
+      "endTime": 0.8976620000003095,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.8976580000003196,
+      "endTime": 0.8976610000004257,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9042920000001686,
+      "endTime": 0.9042950000002747,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9042930000000524,
+      "endTime": 0.904294000000391,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9205620000002455,
+      "endTime": 0.9205690000003415,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.920564000000013,
+      "endTime": 0.9205670000001192,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9275489999999991,
+      "endTime": 0.9275550000002113,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9275520000001052,
+      "endTime": 0.927552999999989,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9443120000000818,
+      "endTime": 0.9443160000000717,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9443140000003041,
+      "endTime": 0.9443150000001879,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.948247000000265,
+      "endTime": 0.9482500000003711,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9482480000001487,
+      "endTime": 0.9482500000003711,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9650420000002669,
+      "endTime": 0.9650480000000243,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.965045000000373,
+      "endTime": 0.9650470000001405,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9721120000003793,
+      "endTime": 0.9721160000003692,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9721140000001469,
+      "endTime": 0.9721150000000307,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9855370000000221,
+      "endTime": 0.985541000000012,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9855390000002444,
+      "endTime": 0.985541000000012,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 0.9927020000000084,
+      "endTime": 0.9927070000003368,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 0.9927040000002307,
+      "endTime": 0.9927059999999983,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.009469000000081,
+      "endTime": 1.0094740000004094,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.009472000000187,
+      "endTime": 1.009473000000071,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.013274000000365,
+      "endTime": 1.0132770000000164,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0132750000002488,
+      "endTime": 1.0132760000001326,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.0300240000001395,
+      "endTime": 1.0300310000002355,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0300270000002456,
+      "endTime": 1.0300290000000132,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.0367949999999837,
+      "endTime": 1.0368050000001858,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.036801000000196,
+      "endTime": 1.0368030000004183,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.0535600000002887,
+      "endTime": 1.0535650000001624,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0535630000003948,
+      "endTime": 1.0535640000002786,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.0574169999999867,
+      "endTime": 1.0574209999999766,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0574180000003253,
+      "endTime": 1.0574200000000928,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.074200000000019,
+      "endTime": 1.0742060000002311,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0742020000002412,
+      "endTime": 1.0742040000000088,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.0815520000001015,
+      "endTime": 1.0815560000000914,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0815529999999853,
+      "endTime": 1.0815550000002077,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.0948660000003656,
+      "endTime": 1.0948710000002393,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.0948680000001332,
+      "endTime": 1.0948700000003555,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1025200000003679,
+      "endTime": 1.1025260000001254,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1025230000000192,
+      "endTime": 1.1025250000002416,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1195240000001832,
+      "endTime": 1.1195290000000568,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1195270000002893,
+      "endTime": 1.119528000000173,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1233610000003864,
+      "endTime": 1.1233890000003157,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1233620000002702,
+      "endTime": 1.1233879999999772,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1400910000002114,
+      "endTime": 1.140096000000085,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.140092999999979,
+      "endTime": 1.1400950000002013,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1479960000001483,
+      "endTime": 1.1480040000001281,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1479990000002545,
+      "endTime": 1.1480020000003606,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.164651000000049,
+      "endTime": 1.164658000000145,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1646560000003774,
+      "endTime": 1.1646570000002612,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1715750000003027,
+      "endTime": 1.1715790000002926,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1715770000000703,
+      "endTime": 1.1715790000002926,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1883210000000872,
+      "endTime": 1.1883250000000771,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1883230000003095,
+      "endTime": 1.1883240000001933,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.1920070000001033,
+      "endTime": 1.1920320000003812,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.1920100000002094,
+      "endTime": 1.1920310000000427,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.2087450000003628,
+      "endTime": 1.2087510000001203,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.2087480000000141,
+      "endTime": 1.2087500000002365,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.2160740000003898,
+      "endTime": 1.2160790000002635,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.2160760000001574,
+      "endTime": 1.2160780000003797,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.23293300000023,
+      "endTime": 1.2329380000001038,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.2329360000003362,
+      "endTime": 1.23293700000022,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.2401340000001255,
+      "endTime": 1.2401389999999992,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.2401360000003478,
+      "endTime": 1.2401380000001154,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.25691900000038,
+      "endTime": 1.25692300000037,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.2569200000002638,
+      "endTime": 1.2569220000000314,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.2607860000002802,
+      "endTime": 1.2607890000003863,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.260787000000164,
+      "endTime": 1.2607880000000478,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.277541000000383,
+      "endTime": 1.2775460000002568,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.2775430000001506,
+      "endTime": 1.277545000000373,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.2845730000003641,
+      "endTime": 1.2845940000001974,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.284577000000354,
+      "endTime": 1.2845930000003136,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.3013110000001689,
+      "endTime": 1.3013160000000425,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.301314000000275,
+      "endTime": 1.3013150000001588,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.308379000000059,
+      "endTime": 1.3083850000002712,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3083820000001651,
+      "endTime": 1.3083840000003875,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.325144000000364,
+      "endTime": 1.325148000000354,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3251460000001316,
+      "endTime": 1.325148000000354,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.3307520000003024,
+      "endTime": 1.330757000000176,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3307530000001861,
+      "endTime": 1.3307560000002923,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.345756000000165,
+      "endTime": 1.3457620000003772,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3457580000003873,
+      "endTime": 1.3457610000000386,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.3539770000002136,
+      "endTime": 1.3539820000000873,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3539800000003197,
+      "endTime": 1.3539810000002035,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.37035700000024,
+      "endTime": 1.3703620000001138,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3703590000000077,
+      "endTime": 1.37036100000023,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.3771860000001652,
+      "endTime": 1.3771920000003774,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3771890000002713,
+      "endTime": 1.377191000000039,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.3939640000003237,
+      "endTime": 1.3939700000000812,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3939660000000913,
+      "endTime": 1.3939680000003136,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.397693000000345,
+      "endTime": 1.3976970000003348,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.3976940000002287,
+      "endTime": 1.3976959999999963,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.414462000000185,
+      "endTime": 1.414469000000281,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4144650000002912,
+      "endTime": 1.4144680000003973,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.4217970000004243,
+      "endTime": 1.421802000000298,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4217990000001919,
+      "endTime": 1.4218010000004142,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.438546000000315,
+      "endTime": 1.4385500000003049,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4385480000000825,
+      "endTime": 1.438549000000421,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.4425260000002709,
+      "endTime": 1.4425310000001446,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4425270000001547,
+      "endTime": 1.4425310000001446,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.4590570000000298,
+      "endTime": 1.4590610000000197,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4590590000002521,
+      "endTime": 1.459060000000136,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.4658450000001721,
+      "endTime": 1.4658480000002783,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.465846000000056,
+      "endTime": 1.4658470000003945,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.479428999999982,
+      "endTime": 1.4794350000001941,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4794310000002042,
+      "endTime": 1.4794340000003103,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.4895790000000488,
+      "endTime": 1.4895860000001448,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.4895830000000387,
+      "endTime": 1.489585000000261,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.506286000000273,
+      "endTime": 1.5062900000002628,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5062870000001567,
+      "endTime": 1.506289000000379,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.510530000000017,
+      "endTime": 1.5105360000002293,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5105330000001231,
+      "endTime": 1.5105350000003455,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.5269120000002658,
+      "endTime": 1.5269170000001395,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.526915000000372,
+      "endTime": 1.5269160000002557,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.534400000000005,
+      "endTime": 1.534403999999995,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5344020000002274,
+      "endTime": 1.5344030000001112,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.547345000000405,
+      "endTime": 1.5473500000002787,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5473480000000563,
+      "endTime": 1.5473490000003949,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.555239000000256,
+      "endTime": 1.5552440000001297,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5552410000000236,
+      "endTime": 1.555243000000246,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.5709920000003876,
+      "endTime": 1.5710050000002411,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5710010000002512,
+      "endTime": 1.5710040000003573,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.5758930000001783,
+      "endTime": 1.5758970000001682,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.575894000000062,
+      "endTime": 1.5758960000002844,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.5919090000002143,
+      "endTime": 1.5919149999999718,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5919120000003204,
+      "endTime": 1.591914000000088,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.59890600000017,
+      "endTime": 1.5989110000000437,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.5989080000003923,
+      "endTime": 1.59891000000016,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.6157050000001618,
+      "endTime": 1.615711000000374,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.615708000000268,
+      "endTime": 1.6157100000000355,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.619470999999976,
+      "endTime": 1.6194750000004206,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.6194720000003144,
+      "endTime": 1.619474000000082,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.6362310000004072,
+      "endTime": 1.6362370000001647,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.6362340000000586,
+      "endTime": 1.6362350000003971,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.6430660000000898,
+      "endTime": 1.6430700000000797,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.6430680000003122,
+      "endTime": 1.643069000000196,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.656716000000415,
+      "endTime": 1.6567210000002888,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.6567190000000664,
+      "endTime": 1.656720000000405,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.6636500000004162,
+      "endTime": 1.6636550000002899,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.6636530000000675,
+      "endTime": 1.663654000000406,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.6804460000003019,
+      "endTime": 1.6804540000002817,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.6804500000002918,
+      "endTime": 1.6804520000000593,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.6843960000001061,
+      "endTime": 1.684400000000096,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.68439699999999,
+      "endTime": 1.6843990000002123,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.701140000000123,
+      "endTime": 1.7011470000002191,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7011449999999968,
+      "endTime": 1.7011460000003353,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.707998000000316,
+      "endTime": 1.7080030000001898,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7080000000000837,
+      "endTime": 1.708002000000306,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.7246140000002015,
+      "endTime": 1.7246190000000752,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7246170000003076,
+      "endTime": 1.7246180000001914,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.7312940000001618,
+      "endTime": 1.7312990000000354,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.731296000000384,
+      "endTime": 1.7312980000001517,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.748171000000184,
+      "endTime": 1.7481760000000577,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.74817400000029,
+      "endTime": 1.748175000000174,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.7540670000003047,
+      "endTime": 1.7540700000004108,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7540680000001885,
+      "endTime": 1.7540690000000723,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.7709240000003774,
+      "endTime": 1.770929000000251,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7709270000000288,
+      "endTime": 1.7709280000003673,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.777639000000363,
+      "endTime": 1.7776450000001205,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7776420000000144,
+      "endTime": 1.7776440000002367,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.7943560000003345,
+      "endTime": 1.794362000000092,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.7943589999999858,
+      "endTime": 1.7943610000002082,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.8011850000002596,
+      "endTime": 1.8011900000001333,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8011870000000272,
+      "endTime": 1.8011890000002495,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.8180170000000544,
+      "endTime": 1.8180210000000443,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8180190000002767,
+      "endTime": 1.8180210000000443,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.822212000000036,
+      "endTime": 1.8222160000000258,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8222140000002582,
+      "endTime": 1.822215000000142,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.8389690000003611,
+      "endTime": 1.8389750000001186,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8389720000000125,
+      "endTime": 1.8389740000002348,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.84570100000019,
+      "endTime": 1.8457070000004023,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8457030000004124,
+      "endTime": 1.8457060000000638,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.862442000000101,
+      "endTime": 1.8624469999999747,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8624440000003233,
+      "endTime": 1.8624460000000909,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.8661540000002788,
+      "endTime": 1.8661580000002687,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8661550000001625,
+      "endTime": 1.8661570000003849,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "RenderingFrame",
+      "startTime": 1.8829410000003008,
+      "endTime": 1.8829450000002907,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "animation",
+      "type": "Composite",
+      "startTime": 1.8829430000000684,
+      "endTime": 1.8829450000002907,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.889788000000408,
+      "endTime": 1.8897920000003978,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "Composite",
+      "startTime": 1.8897900000001755,
+      "endTime": 1.8897910000000593,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.8935270000001765,
+      "endTime": 1.894188000000213,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.894231000000218,
+      "endTime": 1.8945430000003398,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.8945910000002186,
+      "endTime": 1.894753000000037,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.9033520000002682,
+      "endTime": 1.9033570000001419,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "Composite",
+      "startTime": 1.9033550000003743,
+      "endTime": 1.903356000000258,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.9100890000004256,
+      "endTime": 1.9100940000002993,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "Composite",
+      "startTime": 1.9100910000001932,
+      "endTime": 1.9100930000004155,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.9122660000002725,
+      "endTime": 1.9143210000002,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "RenderingFrame",
+      "startTime": 1.9268730000003416,
+      "endTime": 1.9268799999999828,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    },
+    {
+      "phase": "static-after",
+      "type": "Composite",
+      "startTime": 1.9268770000003315,
+      "endTime": 1.926879000000099,
+      "sourceFields": [
+        "children",
+        "data",
+        "endTime",
+        "startTime",
+        "type"
+      ]
+    }
+  ]
+}

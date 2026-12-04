@@ -13,3 +13,21 @@ The existing Chromium-only renderer-diagnostic uses the pinned source run 460975
 The gates require 33.01 presented FPS or more, at least 15% improvement over the matched baseline and the Decision #041 reference, zero changed pixels at the existing channel-delta threshold in all five positions, and at most 12,000,000 additional explicit surface bytes. The Pan must keep one static build, one viewport blit per paint, zero terrain draws, less than 0.1 px camera drift, passing native hit-testing, zero browser errors, and an input duration difference of at most 5%.
 
 The existing Universal QA push trigger and owner-only ref allowlist include this exact research branch. The [exact-commit QA run](https://github.com/JustSadSock/pocket-works/actions/workflows/universal-qa.yml?query=branch%3Aresearch%2Fopaque-static-surface-blit-20261204) retains the baseline and candidate PNGs and report. Decision #043 stops after one qualifying run of this implementation.
+
+## Final result — QUALIFIED
+
+[Chromium QA #47232685718](https://github.com/JustSadSock/pocket-works/actions/runs/47232685718) passed at `f74df2b3db3a856657e2ec94a5e4d2383651d8b5`. [Original evidence #15788040276](https://github.com/JustSadSock/pocket-works/actions/runs/47232685718/artifacts/15788040276), ZIP SHA-256 `bb979e50d5578c9783ea32c45496e3a4213a6fc10b656f22b06f0edbea9fe2f4`, contains the five original frame pairs and the report.
+
+| Gate | Result |
+| --- | --- |
+| Presented FPS | 25.0286 baseline, 47.0394 candidate |
+| Presented FPS improvement | +87.94% against the matched baseline |
+| Full-viewport parity | 0 changed pixels above the existing 12-unit channel threshold in each of five positions. Maximum RGB-channel difference 4 |
+| Native HUD hint | Visible and matched in text and bounds in all five positions |
+| Additional explicit surfaces | 806,400 bytes after preparation |
+| Static builds and viewport blits | 1 build. 191 blits for 191 Pan paints |
+| Terrain draws during Pan | 0 |
+| Camera drift | 0 px |
+| Native hit-testing | Passed, regiment 0 |
+| Browser errors | 0 |
+| Matched input duration difference | 0.50% |

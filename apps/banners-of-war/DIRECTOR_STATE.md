@@ -446,3 +446,11 @@ Qualification uses the existing Chromium compositor probe and pinned Alder Reach
 ### Opaque Static-Surface Blit — Decision #043
 
 The separate Chromium research branch uses one detached native overscan surface. Each Pan paint copies the current viewport from that surface into the opaque map Canvas before drawing the existing dynamic regiment pass. The matched probe synchronizes the visible native Plan hint through the normal HUD lifecycle and compares the entire viewport. The exact-commit CI evidence determines qualification. See [Director Journal 040](./DIRECTOR_JOURNAL_040.md).
+
+### Decision #043 — QUALIFIED (Chromium)
+
+[Universal QA #47232685718](https://github.com/JustSadSock/pocket-works/actions/runs/47232685718) qualified the opaque static-surface blit at `f74df2b3db3a856657e2ec94a5e4d2383651d8b5`. Presented FPS was 47.04 against the matched 25.03 baseline. The original parity gate passed in all five positions with the native HUD hint visible, and the 191 Pan paints used one blit each and zero terrain draws. The run recorded zero camera drift, a passing native hit-test and 806,400 additional explicit surface bytes. [Director Journal 040](./DIRECTOR_JOURNAL_040.md#final-result--qualified) · [Original evidence #15788040276](https://github.com/JustSadSock/pocket-works/actions/runs/47232685718/artifacts/15788040276).
+
+### Decision #044 — BLOCKED (WebKit presented-frame measurement)
+
+Playwright 1.55.0 with WebKit 26.0 / build 2203 did deliver raw WebKit screencast images in the Linux WPE probe. The event omitted presentation timestamps and frame IDs. Web Inspector Timeline supplied monotonic instrumentation intervals without a link to the WPE display callback or individual screencast images. No presented FPS can be established with those sources. [Director Journal 041](./DIRECTOR_JOURNAL_041.md) · [Protocol receipt](./research/webkit-presented-frames/receipt.json).
