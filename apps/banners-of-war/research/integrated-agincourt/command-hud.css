@@ -185,3 +185,48 @@ html[data-command-hud] #desk #playback #skip{color:#f3dbab;border-color:#93774f}
  }
  html[data-command-hud] #desk #playback #scrub{grid-column:1/-1;grid-row:2}
 }
+
+/* Planning only. The selected regiment and its orders share one edge of the map. */
+html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #hud-plan-condition{
+ margin:4px 0 0;font:500 11px/1.35 system-ui,sans-serif;color:var(--hud-muted)
+}
+html[data-command-hud] #hud-plan-mode:not([hidden]){
+ display:block;margin-top:7px;padding:6px 8px;border-left:2px solid var(--hud-brass);
+ background:#393127;color:#fff0d2;font:600 12px/1.35 system-ui,sans-serif
+}
+html[data-command-hud] #hud-plan-tools{margin-top:4px;border-top:1px solid #594d40}
+html[data-command-hud] #hud-plan-tools summary{padding-inline:8px}
+html[data-command-hud] #hud-plan-tools > details{margin-inline:8px}
+html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] :is(#undo,#redo):disabled{display:none}
+html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] :is(#replay,#branch){
+ flex:1 1 auto;font-size:11px;padding-inline:5px
+}
+@media(orientation:landscape){
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"]{
+  display:grid;grid-template-columns:min(288px,42vw) 1fr;grid-template-rows:auto minmax(0,1fr);
+  padding:max(72px,calc(env(safe-area-inset-top) + 60px)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))
+ }
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] .unitline,
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #planning{
+  position:static;grid-column:1;align-self:start;width:100%;transform:none;max-height:100%
+ }
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] .unitline{
+  grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible
+ }
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] .unitline>div{padding:0 0 5px}
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] .unitline button{
+  min-width:44px;white-space:normal;font:600 12px/1.15 system-ui,sans-serif;padding:3px
+ }
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"][data-hud-selected=false] .unitline{
+  width:132px;grid-template-columns:repeat(2,minmax(44px,1fr));padding:4px
+ }
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"][data-hud-selected=false] .unitline>div,
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"][data-hud-selected=false] #clear{display:none}
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #planning{
+  grid-row:2;overscroll-behavior:contain;border-top:1px solid #594d40;padding:7px 8px 2px
+ }
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #orders button{height:52px}
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #orders button:not(.active){background:#332f2b}
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #orders svg{width:22px;height:22px}
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #orders button.active{border-color:var(--hud-brass)}
+}

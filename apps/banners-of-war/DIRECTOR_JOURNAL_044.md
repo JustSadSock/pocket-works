@@ -3,7 +3,7 @@
 **Decision #047**  
 **Base** `2a12468e06c308002d8cec1afba612f42381e5d2`  
 **Research branch** `research/battle-execution-ux-20261204`  
-**Disposition** Ready for director review.
+**Disposition** ACCEPTED by the director.
 
 ## Execution interface
 
@@ -25,3 +25,7 @@ The four control centers were unobstructed and each hit box measured at least 44
 The evidence archive includes 12 original browser PNGs, four receipts and per-file checksums. Local Chromium desktop and emulated touch landscape were covered.
 
 `decision-047-battle-execution-evidence.zip` SHA-256 `5b3324456875c6f4ba62533adf7c312ea9ec728699605d9e1f1bdffb056b5441`.
+
+## Director acceptance
+
+Decision #047 was accepted. Decision #048 preserves the accepted execution panel and uses the #047 commit as its planning baseline.

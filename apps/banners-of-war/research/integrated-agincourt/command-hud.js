@@ -35,6 +35,10 @@ export function mountCommandHUD(){
  if(by('integrated-camera'))tools.insertBefore(by('integrated-camera'),extra);
  by('playback').insertAdjacentHTML('afterbegin','<div id="hud-playback-status" hidden><span id="hud-playback-phase" role="status"></span><output id="hud-playback-time" aria-label="Время раунда" aria-live="off"></output></div>');
  by('speed').setAttribute('aria-label','Скорость воспроизведения');
+ const planning=by('planning');
+ by('unitstats').insertAdjacentHTML('afterend','<small id="hud-plan-condition" hidden></small>');
+ by('orders').insertAdjacentHTML('afterend','<output id="hud-plan-mode" hidden></output>');
+ planning.insertAdjacentHTML('beforeend','<details id="hud-plan-tools" hidden><summary>Строй и параметры</summary></details>');
 }
 const roundTime=seconds=>{const t=Math.max(0,Math.floor(seconds));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 
@@ -63,6 +67,44 @@ function updateBattleExecution(active,phase,time,playback){
   scrub.setAttribute('aria-valuetext',elapsed+' из '+duration);
  }
 }
+const routePrompts={
+ move:'Укажите точку или проведите маршрут.',
+ attack:'Выберите цель или проведите маршрут.',
+ retreat:'Укажите точку отхода или проведите маршрут.'
+};
+const routeHints=[
+ 'Нарисуйте маршрут пальцем. Нажмите ещё раз для отмены.',
+ 'Коснитесь вражеского полка или проведите маршрут.'
+];
+function updatePlanningHUD(planning,own,mode){
+ const tools=by('hud-plan-tools'),parent=by('planning');
+ const details=by('hud-regiment-details');
+ if(tools.hidden===planning){
+  const advanced=by('intent-advanced'),formation=by('intent-formation');
+  if(planning){
+   for(const item of [formation,advanced,details])if(item)tools.append(item);
+  }else{
+   for(const item of [advanced,formation])if(item)parent.insertBefore(item,tools);
+   by('unitstats').parentElement.append(details);
+   tools.open=false;
+  }
+  tools.hidden=!planning;
+ }
+ if(!own.length)tools.open=false;
+ const condition=by('hud-plan-condition');
+ condition.hidden=!planning||!own.length;
+ if(!condition.hidden)condition.textContent=['Мораль','Строй','Усталость'].map((label,i)=>
+  label+' '+by(['command-morale','command-cohesion','command-fatigue'][i]).value+'%'
+ ).join(' · ');
+ const prompt=by('hud-plan-mode'),message=planning&&own.length&&routePrompts[mode];
+ const text=message||'';
+ if(prompt.textContent!==text)prompt.textContent=text;
+ const clear=by('clear'),clearLabel=message?'Отмена':'Сброс';
+ if(clear.textContent!==clearLabel)clear.textContent=clearLabel;
+ prompt.hidden=!message;
+ const hint=by('maphint');
+ if(message&&!parent.hidden&&routeHints.includes(hint.textContent))hint.textContent='';
+}
 export function updateCommandHUD({state,unit,selected,own,phase,mode,observer,playback}){
  const desk=by('desk');if(!desk)return;const active=!!state.custom&&!state.commandHierarchy&&!observer;
  document.documentElement.dataset.hudBattle=String(active);
@@ -80,6 +122,7 @@ export function updateCommandHUD({state,unit,selected,own,phase,mode,observer,pl
    ].filter(Boolean).join(' · ')
   }
  }
+ updatePlanningHUD(active&&phase==='plan',own,mode);
  for(const button of by('orders').children)button.setAttribute('aria-pressed',String(button.dataset.kind===mode));
 }
 const pathCache=new Map();function rolePaths(key){if(!pathCache.has(key))pathCache.set(key,Array.from(glyphs[key].matchAll(/<path d="([^"]+)"/g),m=>new Path2D(m[1])));return pathCache.get(key);}

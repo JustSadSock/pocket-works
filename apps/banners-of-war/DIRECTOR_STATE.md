@@ -474,3 +474,12 @@ The director closed the combat-action iteration on the reproducible reach and at
 ### Decision #047 — Battle Execution UX
 
 The research Command HUD now uses a compact playback row that shows the actual state of the round and elapsed time. The calculation view presents status only. During playback, stale map hints and planning-only controls leave the field. Local matched captures and native control verification cover desktop and mobile landscape. See [Director Journal 044](./DIRECTOR_JOURNAL_044.md). Artistic acceptance remains with the director.
+
+
+### Decision #047 — ACCEPTED by the director
+
+Director acceptance is recorded in [Director Journal 044](./DIRECTOR_JOURNAL_044.md#director-acceptance).
+
+### Decision #048 — Planning Command Hierarchy
+
+The Alder Reach Command HUD keeps the planning controls at the left edge. The empty selection exposes the roster and group controls. A selected regiment brings strength and condition above the four primary orders. The active order shows its next map action beside the commands, and formation and rule settings sit in a separate disclosure. The matched local desktop and touch landscape captures are ready for director review. See [Director Journal 045](./DIRECTOR_JOURNAL_045.md).
