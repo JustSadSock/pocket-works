@@ -454,3 +454,7 @@ The separate Chromium research branch uses one detached native overscan surface.
 ### Decision #044 — BLOCKED (WebKit presented-frame measurement)
 
 Playwright 1.55.0 with WebKit 26.0 / build 2203 did deliver raw WebKit screencast images in the Linux WPE probe. The event omitted presentation timestamps and frame IDs. Web Inspector Timeline supplied monotonic instrumentation intervals without a link to the WPE display callback or individual screencast images. No presented FPS can be established with those sources. [Director Journal 041](./DIRECTOR_JOURNAL_041.md) · [Protocol receipt](./research/webkit-presented-frames/receipt.json).
+
+### Decision #045 — Battlefield Contact Readability
+
+One local Alder Reach visual iteration is ready for director review. The tactical view of contact showed the red regiment's shield and tether crossing the opposing blue cavalry's ranks. During close-order action at tactical scale, the existing unselected contact markers now sit behind their own formations. The matched strategic and close captures are pixel-identical. The matched tactical capture clears the contact line and retains the original icons and side colors. The candidate was captured with the original art archive and default Relief path. See [Director Journal 042](./DIRECTOR_JOURNAL_042.md).

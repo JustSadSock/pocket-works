@@ -81,9 +81,29 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
   const p=P(u),chosen=selected.has(u.id);if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
   if(alder&&k>=7&&phase==='play'&&!chosen)continue;
   const dims=F.dims(u),z=chosen?30:23,off=Math.max(14,Math.min(50,dims.w*k*.35+9)),label=String(u.id%100+1),width=chosen?72:36;let x=p.x-width/2,y=p.y-off-z;
-  for(let i=0;i<3&&used.some(b=>x<b.x+b.w+3&&x+width+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y);i++)y-=z+4;
-  if(y<3)y=p.y+off;if(!chosen&&used.some(b=>x<b.x+b.w+3&&x+width+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y))continue;used.push({x,y,w:width,h:z});
-  const mid=x+z/2,edge=chosen?'#f2d695':'#cfba95',cloth=u.side===0?'#355775':'#883e38';g.strokeStyle='#27231f';g.lineWidth=2;path([{x:p.x,y:p.y},{x:mid,y:y+z}]);g.stroke();
+  const rearContact=alder&&!chosen&&!u.rout&&u.contact>0&&k>=1.8&&k<7&&(phase==='play'||phase==='replay');
+  let anchor=p,stepX=0,stepY=-z-4;
+  if(rearContact){
+   // Keep the shield and its tether behind the physical formation during contact.
+   const [left,,,right]=poly(u);
+   anchor={x:(left.x+right.x)/2,y:(left.y+right.y)/2};
+   const dx=anchor.x-p.x,dy=anchor.y-p.y,length=Math.max(.001,Math.hypot(dx,dy));
+   const nx=dx/length,ny=dy/length,offset=9+(Math.abs(nx)*width+Math.abs(ny)*z)/2;
+   x=anchor.x+nx*offset-width/2;y=anchor.y+ny*offset-z/2;
+   stepX=nx*(z+4);stepY=ny*(z+4);
+  }
+  const overlaps=()=>used.some(b=>x<b.x+b.w+3&&x+width+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y);
+  for(let i=0;i<3&&overlaps();i++){x+=stepX;y+=stepY}
+  if(rearContact){
+   x=Math.max(3,Math.min(w-width-3,x));y=Math.max(3,Math.min(h-z-3,y));
+  }else if(y<3)y=p.y+off;
+  if(!chosen&&overlaps())continue;
+  used.push({x,y,w:width,h:z});
+  const mid=x+z/2,edge=chosen?'#f2d695':'#cfba95',cloth=u.side===0?'#355775':'#883e38';
+  const tether=rearContact
+   ?{x:Math.max(x,Math.min(x+width,anchor.x)),y:Math.max(y,Math.min(y+z,anchor.y))}
+   :{x:mid,y:y+z};
+  g.strokeStyle='#27231f';g.lineWidth=2;path([anchor,tether]);g.stroke();
   // Heraldic shield outline with legible troop silhouette and numbered tail.
   path([{x,y},{x:x+z,y},{x:x+z,y:y+z*.62},{x:mid,y:y+z},{x,y:y+z*.62},{x,y}]);g.fillStyle=cloth;g.fill();g.strokeStyle=edge;g.lineWidth=chosen?2:1;g.stroke();mark(g,role(u),x+3,y+2,z-6,'#fff0d0');
   g.fillStyle='#262421';g.fillRect(x+z,y+1,width-z,z-4);g.fillStyle=chosen?'#f2d695':'#f2ead8';g.font=(chosen?'600 13':'600 10')+'px Georgia,serif';g.textBaseline='middle';g.textAlign='center';g.fillText(chosen?label+' · '+Math.round(u.n):label,x+z+(width-z)/2,y+z/2);
