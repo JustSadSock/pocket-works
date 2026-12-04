@@ -1,0 +1,206 @@
+name: Banners of War Playable Experience Qualification
+on:
+  pull_request:
+    paths:
+      - 'apps/banners-of-war/index.html'
+      - 'apps/banners-of-war/app.js'
+      - 'apps/banners-of-war/styles.css'
+      - 'apps/banners-of-war/research/custom-warfare/legacy-save-qualification.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/launch-qualification.mjs'
+      - 'apps/banners-of-war/research/integrated-agincourt/entry.js'
+      - 'apps/banners-of-war/research/custom-warfare/playable-qualification.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/playtest.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/audio-cache.mjs'
+      - 'apps/banners-of-war/research/custom-warfare/audio-native.mjs'
+      - 'apps/banners-of-war/research/integrated-agincourt/audio-trial.js'
+      - 'apps/banners-of-war/research/integrated-agincourt/audio-trial.test.mjs'
+      - 'apps/banners-of-war/research/integrated-agincourt/server.mjs'
+      - 'apps/banners-of-war/research/integrated-agincourt/compact.css'
+      - 'apps/banners-of-war/research/integrated-agincourt/composition.css'
+      - 'apps/banners-of-war/research/integrated-agincourt/composition-marks.js'
+      - 'apps/banners-of-war/research/custom-warfare/ashford-composition-browser.mjs'
+      - '.github/workflows/banners-playable-experience.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: banners-playable-experience-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  syntax-and-local-launch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: find apps/banners-of-war/research -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
+      - name: Audio volume preference regression
+        run: node --test apps/banners-of-war/research/integrated-agincourt/audio-trial.test.mjs
+      - name: Owner launch without npm or art archive
+        run: |
+          node apps/banners-of-war/research/custom-warfare/playtest.mjs --schematic --cache /tmp/bow-local --port 4179 > /tmp/bow.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4179/apps/banners-of-war/research/integrated-agincourt/ > /tmp/bow.html; then break; fi
+            sleep 1
+          done
+          grep -q 'integrated-agincourt/entry.js' /tmp/bow.html
+          grep -q 'Commander Campaign' /tmp/bow.log
+          cat /tmp/bow.log
+  native:
+    needs: syntax-and-local-launch
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {browser: chromium, layout: desktop, view: schematic, task: practical}
+          - {browser: chromium, layout: desktop, view: candidate, task: cycle}
+          - {browser: webkit, layout: desktop, view: candidate, task: mobile}
+          - {browser: webkit, layout: portrait, view: schematic, task: mobile}
+          - {browser: webkit, layout: landscape, view: candidate, task: mobile}
+          - {browser: chromium, layout: portrait, view: candidate, task: mobile}
+          - {browser: chromium, layout: landscape, view: candidate, task: mobile}
+    env:
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/playable-experience
+      BOW_BROWSER: ${{ matrix.browser }}
+      BOW_LAYOUT: ${{ matrix.layout }}
+      BOW_VIEW: ${{ matrix.view }}
+      BOW_TASK: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        if: matrix.view == 'candidate'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: /tmp/playable-candidate
+      - run: |
+          mkdir -p /tmp/playable-empty
+          if [ "$BOW_VIEW" = candidate ]; then
+            atlas="$(find /tmp/playable-candidate -name mixed-atlas.json -print -quit)"
+            test -n "$atlas"
+            echo "BOW_ART_OUTPUT=$(dirname "$atlas")" >> "$GITHUB_ENV"
+          else
+            echo "BOW_ART_OUTPUT=/tmp/playable-empty" >> "$GITHUB_ENV"
+          fi
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+      - run: node apps/banners-of-war/research/custom-warfare/playable-qualification.mjs
+      - name: Actual game audio, matched sound off/on
+        if: matrix.layout == 'desktop' && matrix.view == 'candidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$BOW_BROWSER" = chromium ]; then
+            if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+              apt-get update
+              apt-get install -y --no-install-recommends ffmpeg
+            fi
+            ffprobe -version | head -n 1
+            ffmpeg -version | head -n 1
+          fi
+          export BOW_SOUND_ZIP="$RUNNER_TEMP/bow-sound-original.zip"
+          curl --fail --silent --show-error --location -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/${{ github.repository }}/actions/artifacts/15286564491/zip' -o "$BOW_SOUND_ZIP"
+          node apps/banners-of-war/research/custom-warfare/audio-native.mjs
+      - name: Ashford matched composition and native controls
+        if: matrix.view == 'candidate' && ((matrix.browser == 'chromium' && (matrix.layout == 'desktop' || matrix.layout == 'portrait')) || (matrix.browser == 'webkit' && matrix.layout == 'landscape'))
+        run: |
+          if [ "$BOW_LAYOUT" = desktop ]; then
+            command -v ffprobe >/dev/null
+            command -v ffmpeg >/dev/null
+          fi
+          node apps/banners-of-war/research/custom-warfare/ashford-composition-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playable-${{ matrix.browser }}-${{ matrix.layout }}-${{ matrix.view }}-${{ matrix.task }}
+          path: quality-artifacts/playable-experience
+          retention-days: 14
+  legacy-save:
+    needs: syntax-and-local-launch
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 25
+    env:
+      BOW_LEGACY_ROOT: /tmp/bow-legacy-source
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/legacy-saves
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          git config --global --add safe.directory "$(pwd -P)"
+          mkdir -p "$BOW_LEGACY_ROOT"
+          for sha in d9d938bc7d40480c9c2efe9d970780a23f881ff2 b9074d622becdd28ce3e3be4507648cf63aef318 148273b5425e941ce6a15285a53af0bc08219f8b; do
+            git worktree add --detach "$BOW_LEGACY_ROOT/$sha" "$sha"
+            git config --global --add safe.directory "$(cd "$BOW_LEGACY_ROOT/$sha" && pwd -P)"
+          done
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+          node apps/banners-of-war/research/custom-warfare/legacy-save-qualification.mjs
+      - name: Reproduce old brief layout on exact source
+        if: always()
+        run: |
+          git config --global --add safe.directory "$(pwd -P)"
+          git worktree add --detach "$BOW_LEGACY_ROOT/2d9968313b67755f2ccb292ca86b5d1218d17009" 2d9968313b67755f2ccb292ca86b5d1218d17009
+          git config --global --add safe.directory "$(cd "$BOW_LEGACY_ROOT/2d9968313b67755f2ccb292ca86b5d1218d17009" && pwd -P)"
+          node apps/banners-of-war/research/custom-warfare/brief-baseline.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-brief-layout-diagnostic
+          path: quality-artifacts/brief-baseline
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: authentic-legacy-save-receipts
+          path: quality-artifacts/legacy-saves
+          retention-days: 14
+  launch-paths:
+    needs: syntax-and-local-launch
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15244108584/zip > "$RUNNER_TEMP/bow-original.zip"
+          echo "BOW_ORIGINAL_ZIP=$RUNNER_TEMP/bow-original.zip" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          py -3 --version
+          gh --version
+          'BOW_TEST_FETCH=1' >> $env:GITHUB_ENV
+      - run: node apps/banners-of-war/research/custom-warfare/launch-qualification.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-launch-${{ runner.os }}
+          path: quality-artifacts/launch-audit
+          retention-days: 14
