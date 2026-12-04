@@ -142,7 +142,11 @@ export function requestFromEvent(event, eventName, actor) {
     return requestFromInputs(data);
   }
   if (eventName === 'push') {
-    if (event.ref !== 'refs/heads/research/strategic-compositor-separation-20261203' ||
+    const researchRefs = [
+      'refs/heads/research/strategic-compositor-separation-20261203',
+      'refs/heads/research/opaque-static-surface-blit-20261204',
+    ];
+    if (!researchRefs.includes(event.ref) ||
         actor !== OWNER || event.deleted === true)
       throw Error('Untrusted research-only compositor QA push');
     return { app: 'banners-of-war', suite: 'renderer-diagnostic', profile: 'deep' };

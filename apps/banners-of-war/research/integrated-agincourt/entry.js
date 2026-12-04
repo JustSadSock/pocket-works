@@ -32,14 +32,8 @@ let comparisonFrame=null;
  window.addEventListener('pagehide',releaseRelief);window.addEventListener('pageshow',()=>{wake=true});
 let tacticalRequested=false,markerRound=-1,markers={},paintSequence=0;
 const canvas=document.querySelector('#map');
-const compositorRequested=hud&&relief&&params.get('compositor')==='separation';
-const compositorLayer=compositorRequested?{enabled:true,canvas:document.createElement('canvas'),overscanX:60,overscanY:30,staticBuilds:0,staticBuildAttempts:0,transformUpdates:0,ready:false}:null;
-if(compositorLayer){
- const mapwrap=document.getElementById('mapwrap'),layer=compositorLayer.canvas;
- layer.id='bow-compositor-static';layer.setAttribute('aria-hidden','true');
- layer.style.cssText='position:absolute;z-index:0;pointer-events:none;visibility:hidden;transform:translate3d(0,0,0);transform-origin:0 0;will-change:transform;display:block';
- mapwrap.insertBefore(layer,canvas);canvas.style.position='absolute';canvas.style.inset='0';canvas.style.zIndex='1';
-}
+const compositorRequested=hud&&relief&&params.get('compositor')==='opaque-blit';
+const compositorLayer=compositorRequested?{enabled:true,canvas:document.createElement('canvas'),overscanX:60,overscanY:30}:null;
 function toggleLabel(){button.textContent=active?'Диорама':'Схема';button.setAttribute('aria-pressed',String(active));cameraButton.hidden=!enabled||!active||!ready;cameraButton.setAttribute('aria-pressed',String(tacticalRequested));cameraButton.textContent=tacticalRequested?'Обзор':'60°'}
 initArt(canvas).then(()=>{ready=true;wake=true;toggleLabel()}).catch(e=>{failed=String(e);active=false;wake=true;toggleLabel();status.textContent='Ресурсы недоступны: '+failed});
 button.onclick=()=>{if(!ready||failed)return;active=!active;if(!active)tacticalRequested=false;wake=true;toggleLabel();document.querySelector('#fit').click()};

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/strategic-compositor-separation-20261203
+      - research/opaque-static-surface-blit-20261204
     paths:
       - '.github/workflows/universal-qa.yml'
       - 'scripts/universal-qa/plan.mjs'

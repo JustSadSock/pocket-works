@@ -438,3 +438,11 @@ The earlier Decision #040 artifact-access BLOCKED status is superseded: artifact
 The Chromium research candidate schedules one independent 1560×960 native-detail request once the ordinary 1440×900 viewport is settled. It shares the Alder Relief WebGL2 renderer and uses the existing staged readback. The RAF lifecycle advances viewport detail first and then the overscan request. A completed request builds one terrain and vegetation layer, then releases the intermediate detail. Leaving the prepared margins falls back to the original renderer.
 
 Qualification uses the existing Chromium compositor probe and pinned Alder Reach artifact. See [Director Journal 039](./DIRECTOR_JOURNAL_039.md) for the cutoffs and evidence location.
+
+### Decision #042 — NO-GO
+
+[Chromium QA #47227604262](https://github.com/JustSadSock/pocket-works/actions/runs/47227604262) at `2aadeb2aa25a98473e442b898f73e8906119c42e` reached native 1560×960 overscan, built the static layer once and recorded 58.7366 presented FPS versus 26.5726 in the matched baseline. It issued 239 CSS transform updates, drew no terrain during Pan, had zero camera drift, passed native hit-testing, and added 806,400 explicit surface bytes. Pixel parity failed at all five positions with 21,342, 9,101, 9,093, 9,107 and 9,103 pixels exceeding the existing channel-delta threshold. The native HUD hint accounted for the largest mismatch and 270 pixels per position remained around regiment label glyphs. [Original evidence #15783809175](https://github.com/JustSadSock/pocket-works/actions/runs/47227604262/artifacts/15783809175).
+
+### Opaque Static-Surface Blit — Decision #043
+
+The separate Chromium research branch uses one detached native overscan surface. Each Pan paint copies the current viewport from that surface into the opaque map Canvas before drawing the existing dynamic regiment pass. The matched probe synchronizes the visible native Plan hint through the normal HUD lifecycle and compares the entire viewport. The exact-commit CI evidence determines qualification. See [Director Journal 040](./DIRECTOR_JOURNAL_040.md).
