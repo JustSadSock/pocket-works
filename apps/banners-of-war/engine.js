@@ -1,3 +1,4 @@
+import {watchQuietRound} from './quiet-round.js';
 import {applyLabEvents} from './battle-events.js';
 import {plannedOrders} from './battle-plans.js';
 import {plan as enemyPlan, deploy as enemyDeploy, delegate as staffOrders} from './commander.js';
@@ -205,7 +206,24 @@ let yieldNow=(u.causes?.yield||0)-(a.causes?.yield||0),advance=["attack","advanc
  function frameSnapshot(s){let t=s.terrain,intent=s.aiIntent;return {...copy({...s,terrain:null,aiIntent:null}),terrain:t,aiIntent:intent}}
  function planRound(s,orders,observer=false,profile=null){if(s.fog)refreshVisibility(s);let red=command(s,1,profile),blue=observer?command(s,0,profile):orders,op={...red,...blue};s.aiIntent={...(s.aiIntent||{})};if(red.intent)s.aiIntent[1]=red.intent;if(observer&&blue.intent)s.aiIntent[0]=blue.intent;if(s.lab?.plans?.length){for(let side of [0,1]){if(s.round===1){let planned=plannedOrders(api,s,side);if(side===0&&!observer)planned={...planned,...orders};let key=side===0?"__historical":"__enemyHistorical";if(planned[key]&&op[key]&&(observer||side===1))planned[key]=[...op[key].filter(q=>!planned[key].some(v=>v.group===q.group)),...planned[key]];Object.assign(op,planned)}else if(side===1||observer){for(let u of s.units.filter(u=>u.side===side&&s.lab.plans.some(q=>q.side===side&&q.group===u.groupName)&&(u.program?.length||u.order.labPlan&&u.order.path.length)))delete op[u.id]}}}return op}
  function resolveHeadless(state,orders={},observer=true,profile=null){let s=snapshot(state),op=planRound(s,orders,observer,profile);prepare(s,op);for(let i=0;i<STEPS&&!s.result;i++)step(s);if(s.fog)refreshVisibility(s);s.round++;return {state:s,orders:op}}
- function resolve(state,orders,observer=false,profile=null){let clock=profile?.clock||(()=>0),start=clock(),s=snapshot(state),op=planRound(s,orders,observer,profile);prepare(s,op);let planned=clock(),frames=[frameSnapshot(s)],frameMs=clock()-planned,physicsMs=0;for(let i=0;i<STEPS&&!s.result;i++){let t=clock();step(s);physicsMs+=clock()-t;if(i%4===3||s.result){t=clock();frames.push(frameSnapshot(s));frameMs+=clock()-t}}if(s.fog)refreshVisibility(s);s.round++;if(profile){profile.planning=planned-start;profile.physics=physicsMs;profile.snapshots=frameMs}return {state:s,frames,orders:op}}
+ function resolve(state,orders,observer=false,profile=null,quiet=false){
+  const clock=profile?.clock||(()=>0),start=clock(),s=snapshot(state);
+  const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,api):null;
+  watch?.observe(s);
+  const op=planRound(s,orders,observer,profile);
+  prepare(s,op);watch?.observe(s);
+  const planned=clock(),frames=[frameSnapshot(s)];let frameMs=clock()-planned,physicsMs=0;
+  for(let i=0;i<STEPS&&!s.result;i++){
+   let t=clock();step(s);watch?.observe(s,DT);physicsMs+=clock()-t;
+   if(i%4===3||s.result){t=clock();frames.push(frameSnapshot(s));frameMs+=clock()-t}
+  }
+  if(s.fog)refreshVisibility(s);
+  watch?.observe(s);
+  s.round++;
+  if(profile){profile.planning=planned-start;profile.physics=physicsMs;profile.snapshots=frameMs}
+  return {state:s,frames,orders:op,...(quiet?{quietRound:watch?.result()||"unknown"}:{})}
+ }
+
  const api={W,H,DT,STEPS,types,spec,forms,landscapes,landscape,riverHeight,lineOfSight,visibility,refreshVisibility,visible,clamp,copy,dist,angle,terrain,riverX,sample,movementTerrain,dims,create,alive,power,total,ai,prepare,overlap,frontage,groupPaths,sectors,bodies,sectorContact,connectivity,passage,navigate,control,spatial,snapshot,step,resolve,resolveHeadless,planRound,command,deployAI,staff};return api;
 }
 

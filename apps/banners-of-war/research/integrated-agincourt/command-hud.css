@@ -230,3 +230,5 @@ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] :is(#r
  html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #orders svg{width:22px;height:22px}
  html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] #orders button.active{border-color:var(--hud-brass)}
 }
+
+html[data-command-hud] #desk #continue-quiet{flex:1 1 100%;white-space:normal}

@@ -496,6 +496,10 @@ One agent-played Alder Reach Custom Battle reached the planning phase of round 2
 
 The Alder Reach map marks severe terrain penalties on a selected regiment’s direct march, during preparation and after assignment. It uses the terrain factors already applied by the engine and has no arrival-time estimate. A controlled native round gave 152.8 m on open ground, 128.5 m through the ford and 62.1 m outside it, with only the latter marked. The native round and baseline engine match exactly. See [Director Journal 048](./DIRECTOR_JOURNAL_048.md).
 
-### Decision #052 — Combat State Readability
+### Decision #052 — Combat State Readability (accepted)
 
 The Alder Reach command field attaches a broken-formation or rout marker to existing friendly banners. A formation is disordered below 35 cohesion and the native rout flag takes priority. The marker uses a symbol in crowded terrain and never inspects the opposing army’s condition. Matched desktop and emulated landscape captures show the actual transition in one native round. See [Director Journal 049](./DIRECTOR_JOURNAL_049.md).
+
+### Decision #053 — Quiet Round Continuation
+
+On the Alder Reach command field, an explicit action may play up to two native rounds with the current orders. The second round starts only after a full quiet observation of the first round and a successful native save. The first observed significant event or uncertainty returns control to the player. See [Director Journal 050](./DIRECTOR_JOURNAL_050.md).
