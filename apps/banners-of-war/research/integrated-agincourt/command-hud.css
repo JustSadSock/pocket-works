@@ -232,3 +232,11 @@ html[data-command-hud][data-hud-battle=true] #desk[data-hud-phase="plan"] :is(#r
 }
 
 html[data-command-hud] #desk #continue-quiet{flex:1 1 100%;white-space:normal}
+
+/* Keep confirmation in reach when the two continuation actions share the landscape panel. */
+@media(orientation:landscape) and (min-width:760px) and (max-width:1000px){
+ html[data-command-hud] #desk[data-hud-phase="plan"] .actionline:has(#continue-quiet:not([hidden])) :is(#continue-plan,#continue-quiet){
+  flex:1 1 calc(50% - 2px);min-width:44px;padding:4px 3px;
+  font-size:11px;line-height:1.15;white-space:normal
+ }
+}

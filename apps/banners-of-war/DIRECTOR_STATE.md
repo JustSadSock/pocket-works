@@ -500,6 +500,10 @@ The Alder Reach map marks severe terrain penalties on a selected regiment’s di
 
 The Alder Reach command field attaches a broken-formation or rout marker to existing friendly banners. A formation is disordered below 35 cohesion and the native rout flag takes priority. The marker uses a symbol in crowded terrain and never inspects the opposing army’s condition. Matched desktop and emulated landscape captures show the actual transition in one native round. See [Director Journal 049](./DIRECTOR_JOURNAL_049.md).
 
-### Decision #053 — Quiet Round Continuation
+### Decision #053 — Quiet Round Continuation (Desktop scope accepted)
 
 On the Alder Reach command field, an explicit action may play up to two native rounds with the current orders. The second round starts only after a full quiet observation of the first round and a successful native save. The first observed significant event or uncertainty returns control to the player. See [Director Journal 050](./DIRECTOR_JOURNAL_050.md).
+
+### Decision #054 — Mobile Continuation Qualification
+
+The two-round continuation is qualified and frozen for the verified Alder Reach Desktop and Chromium touch landscape scopes. At 844×390, two quiet rounds advance normally; contact, terrain delay or a touch stop prevent the second commit. A failed first-round save also prevents it and preserves the prior save. The compact landscape continuation pair shares one row, restoring the full confirmation touch target. Native history and saves match manual play. See [Director Journal 051](./DIRECTOR_JOURNAL_051.md).

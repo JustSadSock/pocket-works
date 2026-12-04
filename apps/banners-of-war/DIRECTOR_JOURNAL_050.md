@@ -3,7 +3,7 @@
 **Decision #053**  
 **Base** `f0e477250fe57916c5ca921744d04ed7d7c84cd0`  
 **Research branch** `research/quiet-round-continuation-20261204`  
-**Disposition** Ready for director review.
+**Disposition** ACCEPTED by the director in the verified Desktop scope.
 
 “Продолжить до 2 раундов” shares the ordinary continue-plan commit and playback. The mode starts only on explicit input with the existing orders. At the end of the first playback, the app writes the ordinary native save, then commits the second round only on a definite quiet result. The second round returns to planning. The stop button stops further automation, and pause, seeking, skipping or hiding the page cancel the pending continuation. Each committed round still resolves normally.
 
@@ -23,3 +23,7 @@ The native-format fixtures resume in Chromium at 1440×900, DPR 1, with existing
 The four paired browser runs match native state, history and complete native saves, including the interim save of the two-round case. The baseline engine and the candidate produced identical native frames, final states and orders across all four simulated rounds in the three main scenarios. Existing scoped tests plus the quiet observer tests passed 56/56. The loopback launcher verified original Candidate Artifact #15244108584. Screenshots and complete native saves were captured outside the temporary profile.
 
 Archive `decision-053-quiet-round-evidence.zip` SHA-256 `a64e644d46bb10026db657f0583d1e079069bd9fc72ea4885dbeebf3a25f7866`.
+
+## Director acceptance
+
+Decision #053 was accepted in the verified Desktop Chromium Alder Reach scope. See [Director Journal 051](./DIRECTOR_JOURNAL_051.md) for mobile qualification.
