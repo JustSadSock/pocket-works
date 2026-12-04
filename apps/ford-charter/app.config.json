@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "ford-charter",
+  "name": "Право переправы",
+  "shortName": "Переправа",
+  "description": "Восемь недель, три переправы и торговая хартия. Пошаговая стратегия на одной речной карте.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-04",
+  "releaseDateTime": "2026-12-04T00:41:22.225Z",
+  "changelog": [
+    "Первая версия: восемь недель торговли, три хартии, погода и улучшение переправ."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#a34931",
+  "backgroundColor": "#efe0b9",
+  "themeColor": "#263c35",
+  "orientation": "any",
+  "cacheName": "ford-charter-v0.1.0",
+  "storageNamespace": "pocket-works:ford-charter",
+  "tags": [
+    "strategy",
+    "medieval",
+    "offline"
+  ],
+  "order": 105
+}
