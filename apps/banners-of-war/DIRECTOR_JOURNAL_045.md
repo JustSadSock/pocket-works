@@ -3,7 +3,7 @@
 **Decision #048**  
 **Base** `d85f327b51a346bb1142efdd5f25a65c92f980c7`  
 **Research branch** `research/planning-command-hierarchy-20261204`  
-**Disposition** Ready for director review.
+**Disposition** ACCEPTED by the director.
 
 In the original mobile landscape captures, the regiment toolbar clipped its labels, while the orders panel obscured the march instruction. The selected regiment was presented in one corner and its main orders in the center of the playfield. The planning HUD now uses one left-hand column for identity, strength, condition, and the four native orders. The current route command is highlighted, with its map instruction below the orders and an explicit cancel label. Formation, parameters, and detailed regiment state remain available through the secondary disclosure. With no selection, the tools at the left are limited to roster and group selection.
 
@@ -17,3 +17,9 @@ The local launcher used original Candidate Artifact #15244108584, SHA-256 `0ddcf
 The accepted #047 execution panel is pixel-identical in both paused-playback comparisons and measures 488×58 CSS px. The desktop execution image matches throughout. The landscape execution image differs in 328 pixels in the map region, with matching camera, authoritative frame, and saved state. The mobile result is from emulated Chromium touch. The expanded formation controls can be scrolled on the short viewport.
 
 Evidence: `decision-048-planning-command-evidence.zip` contains 12 original planning PNGs, four original playback PNGs, four receipts, and per-file checksums. Archive SHA-256 `bbec880072d429094cacd66d6ad6d64c277467d7c06070d3f55e1107a2691c2e`.
+
+## Director acceptance
+
+Decision #048 was accepted. The planning and execution panels are frozen.
+
+Mobile qualification covered Chromium touch emulation at 844×390, DPR 1. Real handsets and WebKit were outside that qualification.

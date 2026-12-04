@@ -130,7 +130,7 @@ function mark(g,key,x,y,size,color){
  g.save();g.translate(x,y);g.scale(size/24,size/24);g.strokeStyle=color;g.lineWidth=1.7;g.lineCap='round';g.lineJoin='round';
  for(const p of rolePaths(key))g.stroke(p);g.restore();
 }
-export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors,orders={},phase,sighting}){
+export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors,orders={},phase,sighting,orderInk}){
  const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[];
  const alder=document.documentElement.dataset.alderPresentation&&s.terrain.geography==='alder-reach-v1';
  const poly=(u,b=F.dims(u))=>{let c=Math.cos(u.a),n=Math.sin(u.a);return [[-b.d/2,-b.w/2],[b.d/2,-b.w/2],[b.d/2,b.w/2],[-b.d/2,b.w/2]].map(([x,y])=>P({x:u.x+x*c-y*n,y:u.y+x*n+y*c}))};
@@ -149,7 +149,7 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
   g.strokeStyle=u.contact?'#e3a87a':'#d7b67b';g.lineWidth=1.8;g.stroke()
  }
  // Real native route endpoint and order target. No invented path or target visibility.
- if(phase==='plan')for(const u of visible){if(u.side!==0||!selected.has(u.id))continue;const o=orders[u.id]||u.order,pts=[u,...(o?.path||[])];if(o?.target!==undefined&&sighting){const v=sighting(s,o.target);if(v)pts.push(v)}if(pts.length<2)continue;const a=P(pts.at(-2)),b=P(pts.at(-1)),ang=Math.atan2(b.y-a.y,b.x-a.x);g.save();g.translate(b.x,b.y);g.rotate(ang);path([{x:-12,y:-6},{x:0,y:0},{x:-12,y:6}]);g.strokeStyle='#252321';g.lineWidth=5;g.stroke();g.strokeStyle='#ffe5a5';g.lineWidth=2.5;g.stroke();g.restore();}
+ if(phase==='plan'&&!orderInk)for(const u of visible){if(u.side!==0||!selected.has(u.id))continue;const o=orders[u.id]||u.order,pts=[u,...(o?.path||[])];if(o?.target!==undefined&&sighting){const v=sighting(s,o.target);if(v)pts.push(v)}if(pts.length<2)continue;const a=P(pts.at(-2)),b=P(pts.at(-1)),ang=Math.atan2(b.y-a.y,b.x-a.x);g.save();g.translate(b.x,b.y);g.rotate(ang);path([{x:-12,y:-6},{x:0,y:0},{x:-12,y:6}]);g.strokeStyle='#252321';g.lineWidth=5;g.stroke();g.strokeStyle='#ffe5a5';g.lineWidth=2.5;g.stroke();g.restore();}
  for(const u of [...visible].sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||a.id-b.id)){
   const p=P(u),chosen=selected.has(u.id);if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
   if(alder&&k>=7&&phase==='play'&&!chosen)continue;

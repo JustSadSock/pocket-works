@@ -482,4 +482,8 @@ Director acceptance is recorded in [Director Journal 044](./DIRECTOR_JOURNAL_044
 
 ### Decision #048 — Planning Command Hierarchy
 
-The Alder Reach Command HUD keeps the planning controls at the left edge. The empty selection exposes the roster and group controls. A selected regiment brings strength and condition above the four primary orders. The active order shows its next map action beside the commands, and formation and rule settings sit in a separate disclosure. The matched local desktop and touch landscape captures are ready for director review. See [Director Journal 045](./DIRECTOR_JOURNAL_045.md).
+The Alder Reach Command HUD keeps the planning controls at the left edge. The empty selection exposes the roster and group controls. A selected regiment brings strength and condition above the four primary orders. The active order shows its next map action beside the commands, and formation and rule settings sit in a separate disclosure. The director accepted Decision #048. Mobile qualification was limited to Chromium touch emulation at 844×390. The planning and execution panels are frozen. See [Director Journal 045](./DIRECTOR_JOURNAL_045.md).
+
+### Decision #049 — Order Route Readability
+
+The Alder Reach planning overlay draws selected regiment routes in brass above the quieter assigned routes. Existing endpoints retain their actual direction, and the route in progress uses white dashes and an open endpoint. Matched desktop and emulated touch landscape evidence is ready for director review. See [Director Journal 046](./DIRECTOR_JOURNAL_046.md).
