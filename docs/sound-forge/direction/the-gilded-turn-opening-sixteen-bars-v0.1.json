@@ -5211,14 +5211,14 @@
       "cello-14-000-52",
       "cello-16-100-50"
     ],
-    "audioRenderAuthorized": false,
+    "audioRenderAuthorized": true,
     "midiOrMusicXmlAuthorized": false
   },
-  "status": "stage-ii-c-opening-section-a-score-draft",
-  "review": "DIRECTOR SCORE REVIEW REQUIRED",
+  "status": "stage-ii-c-opening-section-a-rendered-technically-validated",
+  "review": "HUMAN ARTISTIC REVIEW REQUIRED",
   "staticValidation": {
     "status": "STATICALLY VALIDATED",
-    "rendered": false,
+    "rendered": true,
     "midiOrMusicXmlCreated": false,
     "bars": 16,
     "quarterNoteBeats": 32,
