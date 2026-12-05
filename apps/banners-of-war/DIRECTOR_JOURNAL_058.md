@@ -3,7 +3,7 @@
 **Decision #061**\
 **Base** `f34ff26e3445e8c0cb3a4f6dcda560d23f10d887`\
 **Research branch** `research/ford-assault-20261205`\
-**Disposition** Implemented and completed one native agent playtest. Director review pending.
+**Disposition** ACCEPTED — scenario and technical behavior. Balance unqualified.
 
 ## Scenario
 
@@ -30,3 +30,7 @@ This was one agent playtest. It demonstrates an objective-driven outcome and a t
 `decision-061-ford-assault-evidence.zip` contains original PNGs, the native deployment and per-round saves, the restored checkpoint, the exact final report and a chronological decision log.
 
 Archive SHA-256 \`9e4a026000eb18a96e79d1c8b88ba0d906be873018b27e16a98d265ff3581f63\`.
+
+## Director acceptance
+
+Decision #061 is accepted. The single playtest leaves scenario balance unqualified. Decision #062 compares a coordinated attack on the same scenario under identical starting conditions.

@@ -532,6 +532,10 @@ In Alder Reach compact landscape planning, generic selection guidance yields the
 
 Desktop Alder Reach planning now shares the #059 caption placement. A readable caption stays at its original anchor. The verified Desktop draft clears the flag and route endpoint. Selection and route review are pixel-identical to #059 on Desktop, as are all three accepted Mobile Landscape states. Diagnostics, orders and battle state match the reference. The director accepted #060. Tactical annotations are frozen and the interface cycle is closed. See [Director Journal 057](./DIRECTOR_JOURNAL_057.md).
 
-### Decision #061 — The Ford Assault
+### Decision #061 — The Ford Assault (accepted, balance unqualified)
 
 Custom Battle offers one fixed Alder Reach assault. The blue player must take the authored ford and hold it with an organised regiment on the eastern bank for 90 consecutive seconds after opposition is present. The battle limit is 480 seconds. The standard combat-readiness cutoff still ends the battle early. A complete native playtest and its balance limitations are recorded in [Director Journal 058](./DIRECTOR_JOURNAL_058.md).
+
+### Decision #062 — The Ford Assault — Coordinated Attack
+
+At the identical #061 start, one coordinated native attempt changed the 480-second result from a loss to a draw. Blue controlled the zone at the deadline and retained a fresh west-bank reserve. Friendly physical losses were 68.63 versus 80.12, with one routed regiment versus four. No organised blue regiment met the east-bank core criterion in #062, and both attempts recorded zero qualifying hold time. Keep the scenario parameters for now. The result confirms meaningful variation in the outcome and leaves victory difficulty unqualified. See [Director Journal 059](./DIRECTOR_JOURNAL_059.md).
