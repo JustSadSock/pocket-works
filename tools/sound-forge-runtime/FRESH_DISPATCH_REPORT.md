@@ -1,0 +1,17 @@
+# Fresh Dispatch Boundary — Abandoned Reservation Probe
+
+PASS_FRESH_DISPATCH_BOUNDARY / DIRECTOR REVIEW REQUIRED. Base 21b0390beb79fe616adfa1dbe044b31c757788d8. Restored prior package, 5/5 inventory entries verified; original restore probe and EventLedger/Delivery Git blob pins checked against HEAD. The original probe reproduced journal SHA-256 4ba9dd36a161538b89ed035cfa309e7d738be34f757f530b30343bf5565c415c. No duplicate standalone ledger test suite.
+
+## Baseline and candidate
+
+Two isolated copies of the original final authority/ledger and old save are reopened. In the negative control, direct Delivery.submit of abandoned sequences 5 and 7 returns queued and produces two mock starts, without new reservations. The candidate exposes one frozen caller-facing dispatch operation accepting only the primitive trusted intent fresh-action or fresh-cancel, with no extra arguments. Reserve and submit/cancel occur synchronously within that operation; no token, sequence or event object is returned. Any exception exits with a status and no retry. Existing local highwater files, atomic replacement/fsync model, EventLedger and Delivery are unchanged. Instrumentation counts actual reserve/submit/cancel invocations; real Delivery is used with mock players only.
+
+## Evidence
+
+51 rejected attempts: abandoned 5/7, old 1/2/8, cancelled 4 via raw object, extra token, wrapped token, replay, numeric and serialized key inputs; bare replay intent; post-fault restore attempts for 5/7/9/10/11/12/13; repeated 14. Every rejection preserves complete observed state and has zero reserve, submit, cancel and mock start calls. Fresh 9 starts once; fresh-cancel 10 consumes its ID without playback. Issuer before-commit fault leaves highwater 10 (no reservation committed); issuer after-commit fault advances to 11 without submit; ledger before-commit fault abandons reserved 12 with no queue/start; ledger after-commit fault consumes 13 without queue/start. Restore leaves external stores unchanged; next explicitly fresh action receives 14 and starts once. Candidate starts [9,14], final highwater 14, total reserve attempts 7, submit attempts 4, cancel calls 1. Two independent Node 22.16.0 executions generate byte-identical fresh-dispatch-journal.json SHA-256 a9e86cf4eb2b56b3c2b50f43b370c8cf30b491944d6ce01e9b48cd9902e37f33.
+
+## Scope and limitations
+
+This is a caller-contract boundary, not a security sandbox. Trusted upstream code must distinguish genuine fresh authorization from historical/replayed commands; a new valid fresh-action invocation is intentionally a new action. No authorization inferred from a historical token. Arbitrary code with direct Delivery access can still submit unclaimed gaps, as the negative control proves. No new storage, token registry, persistent tombstones or public API. Same single-writer and external-store rollback limitations as the restore probe; simulated storage exceptions, not power-loss or concurrent-writer qualification. A pre-commit failure does not allocate a durable ID; committed or ambiguously committed reservations are never retried by this boundary. At-most-once under the stated trusted caller contract, not guaranteed delivery. No audio, engine/game edits, Doorway, steps, Wet-track, music, bowed strings or Acoustic Transition changes. No CI, merge, publication or production integration.
+
+Reproduce from tools/sound-forge-runtime: node fresh-dispatch-probe.mjs /tmp/fresh-a.json; node fresh-dispatch-probe.mjs /tmp/fresh-b.json; cmp /tmp/fresh-a.json /tmp/fresh-b.json. Stop for director review.
