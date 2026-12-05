@@ -1,0 +1,158 @@
+/* Command HUD: a compact command table laid directly over the native field.
+   This is an opt-in research surface. No changes to Field/Ledger. */
+html[data-command-hud]{--hud-ink:#f0e4ce;--hud-muted:#c7bba6;--hud-surface:#292725;--hud-line:#78664e;--hud-red:#834137;--hud-brass:#dbba7c;--hud-side:#385a78}
+html[data-command-hud][data-hud-battle=true] #shell{position:relative;padding:0;background:#292725}
+html[data-command-hud][data-hud-battle=true] #shell>header{position:absolute;z-index:6;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));min-height:0;padding:0;gap:4px;background:none;color:var(--hud-ink)}
+html[data-command-hud][data-hud-battle=true] header .brand,html[data-command-hud][data-hud-battle=true] header [data-workshop-trigger]{display:none}
+html[data-command-hud][data-hud-battle=true] #battle:not([hidden]){position:absolute;inset:0;display:block;isolation:isolate;min-height:0}
+html[data-command-hud][data-hud-battle=true] #mapwrap{position:absolute;inset:0;z-index:0;overflow:hidden}
+html[data-command-hud][data-hud-battle=true] #map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+html[data-command-hud][data-hud-battle=true] #battle .statusbar{position:absolute;z-index:3;top:max(10px,env(safe-area-inset-top));left:164px;right:max(10px,env(safe-area-inset-right));width:auto;max-width:none;gap:12px;min-height:48px;justify-content:space-between;padding:4px 9px 4px 13px;background:#292725f5;color:var(--hud-ink);border:0;border-bottom:2px solid var(--hud-line);box-shadow:0 4px 12px #17161255}
+html[data-command-hud] #battle .statusbar>div:first-child{min-width:70px}
+html[data-command-hud] #round{font:600 18px Georgia,serif;letter-spacing:.02em}
+html[data-command-hud] #phase{color:var(--hud-muted);font-size:10px}
+html[data-command-hud] .statusbar .strength{gap:15px;align-items:center}
+html[data-command-hud] .strength span{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--hud-ink)!important}
+html[data-command-hud] .strength span:before{content:"";width:17px;height:21px;flex:none;background:#456a8a;clip-path:polygon(0 0,100% 0,100% 65%,50% 100%,0 65%);box-shadow:inset 0 0 0 2px #c6b190}
+html[data-command-hud] .strength span:last-child:before{background:#9b5147}
+html[data-command-hud][data-hud-battle=true] #desk,html[data-command-hud][data-hud-battle=true] #desk[data-expanded=false],html[data-command-hud][data-hud-battle=true] #desk[data-expanded=true]{position:absolute;inset:0;width:auto;height:auto;max-height:none;z-index:4;display:block;pointer-events:none;background:none;border:0;box-shadow:none;padding:0;overflow:visible;touch-action:auto}
+html[data-command-hud][data-hud-battle=true] #desk .unitline,html[data-command-hud][data-hud-battle=true] #desk #planning,html[data-command-hud][data-hud-battle=true] #desk .actionline,html[data-command-hud][data-hud-battle=true] #desk #study-controls{position:absolute;pointer-events:auto;background:#292725f6;color:var(--hud-ink);box-shadow:0 4px 16px #17161275;border:0;border-top:2px solid var(--hud-line);padding:8px;max-width:none;min-width:0;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+html[data-command-hud][data-hud-battle=true] #desk .unitline{left:max(12px,env(safe-area-inset-left));top:74px;width:218px;max-height:calc(100% - 220px);overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+html[data-command-hud] #desk .unitline>div{grid-column:1/-1;min-width:0;padding:2px 0 5px;display:flow-root}
+html[data-command-hud] #hud-crest{float:left;width:38px;height:42px;margin:0 8px 3px 0;padding:7px 5px;background:#385a78;color:#fff1cc;clip-path:polygon(0 0,100% 0,100% 69%,50% 100%,0 69%)}
+html[data-command-hud] #desk[data-hud-side="1"] #hud-crest{background:#883e38}
+html[data-command-hud] #desk[data-hud-selected=false] #hud-crest{display:none}
+html[data-command-hud] #unitname{display:block;font:600 17px/1.15 Georgia,serif;color:#fff0d2}
+html[data-command-hud] #unitstats{display:block;font-size:11px;line-height:1.35;color:var(--hud-muted);margin:4px 0}
+html[data-command-hud] #hud-regiment-details{clear:both}
+html[data-command-hud] #command-context{border:0;padding:3px 0;margin:0}
+html[data-command-hud] #desk .regiment-gauges{display:grid;gap:3px;margin:5px 0}
+html[data-command-hud] #desk .regiment-gauges label{display:grid;grid-template-columns:58px 1fr;align-items:center;font-size:10px;color:var(--hud-muted)}
+html[data-command-hud] meter{width:100%;height:7px;accent-color:var(--hud-brass)}
+html[data-command-hud] meter::-webkit-meter-bar{background:#46403a;border:0}
+html[data-command-hud] meter::-webkit-meter-optimum-value,html[data-command-hud] meter::-webkit-meter-suboptimum-value,html[data-command-hud] meter::-webkit-meter-even-less-good-value{background:#c4a570}
+html[data-command-hud] #desk[data-hud-selected=false] .unitline{width:194px}
+html[data-command-hud] #desk #planning{left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(448px,45vw);max-height:calc(100% - 155px);overflow:auto;padding:5px 8px}
+html[data-command-hud] #desk #orders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0;overflow:visible}
+html[data-command-hud] #desk #orders button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:64px;min-width:44px;white-space:normal;line-height:1.15;font:600 13px Georgia,serif;padding:4px 1px}
+html[data-command-hud] #orders svg{width:27px;height:27px;color:#dfc594}
+html[data-command-hud] #desk #orders button.active svg{color:#fff3d0}
+html[data-command-hud] #desk #intent-advanced,html[data-command-hud] #desk #intent-formation,html[data-command-hud] #hud-regiment-details{background:none;border:0;padding:0;margin:3px 0}
+html[data-command-hud] #desk details summary,html[data-command-hud] #hud-map-tools summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;color:var(--hud-muted);font:600 12px system-ui}
+html[data-command-hud] #desk details summary::before,html[data-command-hud] #hud-map-tools summary::before{content:"";width:6px;height:6px;transform:rotate(-45deg);border-right:1px solid currentColor;border-bottom:1px solid currentColor;transition:transform .18s}
+html[data-command-hud] #desk details[open]>summary::before,html[data-command-hud] #hud-map-tools[open]>summary::before{transform:rotate(45deg)}
+html[data-command-hud] #intent-options{display:flex;flex-wrap:wrap;gap:5px}
+html[data-command-hud] #intent-options label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 145px;font-size:12px}
+html[data-command-hud] #intent-options label[hidden],html[data-command-hud] #intent-options small[hidden]{display:none!important}
+html[data-command-hud] #intent-legacy-tools:not([open])>#intent-legacy{display:none!important}
+html[data-command-hud] #intent-formation-view{display:block;width:100%;max-width:240px;height:auto;margin:auto;background:#39342d;border:1px solid #75634b}
+html[data-command-hud] #intent-formation-size{display:block;font-size:11px;margin:5px 0}
+html[data-command-hud] #desk .formline{display:flex;flex-wrap:wrap;gap:5px}
+html[data-command-hud] #desk .actionline{right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(236px,26vw);display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin:0}
+html[data-command-hud] #desk .actionline .primary{flex:1 1 100%;font:600 16px Georgia,serif}
+html[data-command-hud] #desk #plan-summary{font-size:11px;line-height:1.35;color:var(--hud-muted);flex:1 1 100%;padding:2px 0}
+html[data-command-hud] #desk #continue-plan{flex:1 1 100%}
+html[data-command-hud] #desk #playback{display:flex;flex-wrap:wrap;gap:4px;width:100%}
+html[data-command-hud] #desk #playback input{width:100%;max-width:none;flex:1 1 100%}
+html[data-command-hud] #mapwrap .maptools{position:absolute;left:auto;right:max(12px,env(safe-area-inset-right));top:74px;width:auto;max-width:none;overflow:visible;display:flex;flex-direction:column;align-items:stretch;gap:4px;z-index:2;touch-action:manipulation}
+html[data-command-hud] .maptools svg{width:21px;height:21px}
+html[data-command-hud] .maptools button{min-width:44px;padding:5px;display:flex;align-items:center;justify-content:center}
+html[data-command-hud] .maptools button svg+span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html[data-command-hud] #hud-map-tools{position:relative;background:#292725;color:var(--hud-muted);padding:0 6px}
+html[data-command-hud] #hud-map-tools>div{position:absolute;right:100%;top:0;background:#292725;padding:8px;display:grid;gap:4px;width:165px;box-shadow:0 5px 16px #0006}
+html[data-command-hud] #hud-map-tools:not([open])>div{display:none}
+html[data-command-hud] #integrated-status{background:none!important;color:var(--hud-muted)!important;max-width:none!important}
+html[data-command-hud] #mapwrap #maphint{left:50%;bottom:165px;transform:translateX(-50%);max-width:min(480px,60vw);padding:5px 9px;background:#292725e8;color:var(--hud-ink);font-size:12px;pointer-events:none}
+html[data-command-hud] #mapwrap #maphint:empty{display:none}
+html[data-command-hud] #mapwrap .scale{right:12px;bottom:210px;color:#fff0d2;background:#292725d9;padding:4px 7px;pointer-events:none}
+html[data-command-hud] #battle button,html[data-command-hud] #battle select,html[data-command-hud][data-hud-battle=true] header button,html[data-command-hud][data-hud-battle=true] header .back{min-height:44px;min-width:44px;background:#3a3631;color:var(--hud-ink);border:1px solid #76644e;border-radius:2px;box-shadow:none;transition:background .16s,color .16s,border-color .16s,transform .12s}
+html[data-command-hud][data-hud-battle=true] header .back{justify-content:center;padding:5px}
+html[data-command-hud] #battle button.active,html[data-command-hud] #battle button[aria-pressed=true]{background:#76583b;color:#fff0ce;border-color:#e0bc78;box-shadow:inset 0 -2px #dbba7c}
+html[data-command-hud] #battle button.primary{background:#834137;border-color:#c08c68;color:#fff0d2}
+html[data-command-hud] #battle button:active{transform:translateY(1px);background:#9b7548}
+html[data-command-hud] #battle button:focus-visible,html[data-command-hud] #battle summary:focus-visible{outline:2px solid #ffe2a2;outline-offset:2px}
+html[data-command-hud] #battle small,html[data-command-hud] #battle .order-state,html[data-command-hud] #battle .order-state b{color:var(--hud-muted)}
+html[data-command-hud] #battle .order-state b.pending{color:#ffe0a2}
+html[data-command-hud] #battle input{accent-color:#c9a56a}
+html[data-command-hud] #battle input[type=checkbox]{min-height:20px;min-width:20px}
+html[data-command-hud] #battle .order-state{display:grid;gap:4px;font-size:10px}
+html[data-command-hud] #battle .order-state span{display:grid;gap:1px}
+@media(max-width:1000px) and (orientation:landscape){
+ html[data-command-hud][data-hud-battle=true] #desk .unitline{width:168px;top:70px}
+ html[data-command-hud] #desk #planning{width:min(350px,43vw);max-height:calc(100% - 140px)}
+ html[data-command-hud] #desk .actionline{width:min(182px,24vw)}
+ html[data-command-hud] #desk #orders button{height:52px;font-size:11px}
+ html[data-command-hud] #orders svg{width:23px;height:23px}
+ html[data-command-hud] #mapwrap #maphint{bottom:144px}
+ html[data-command-hud] #mapwrap .scale{bottom:145px}
+ html[data-command-hud] #desk details summary{min-height:44px}
+}
+@media(orientation:portrait){
+ html[data-command-hud][data-hud-battle=true] #shell>header{top:max(5px,env(safe-area-inset-top));left:7px}
+ html[data-command-hud][data-hud-battle=true] #battle .statusbar{top:calc(max(5px,env(safe-area-inset-top)) + 48px);left:7px;right:7px;gap:6px;padding:3px 5px;min-height:48px}
+ html[data-command-hud] #round{font-size:15px}
+ html[data-command-hud] .statusbar .strength{flex-direction:column;align-items:flex-start;gap:3px}
+ html[data-command-hud] .strength span{font-size:10px}
+ html[data-command-hud] .strength span:before{width:12px;height:14px}
+ html[data-command-hud] .statusbar #log{max-width:110px;min-width:44px}
+ html[data-command-hud][data-hud-battle=true] #desk .unitline{left:7px;top:calc(max(5px,env(safe-area-inset-top)) + 104px);width:155px;max-height:34%;padding:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-command-hud] #desk .unitline button{font-size:11px;padding:3px}
+ html[data-command-hud] #hud-crest{width:30px;height:33px;margin-right:5px;padding:5px}
+ html[data-command-hud] #unitname{font-size:15px}
+ html[data-command-hud][data-hud-battle=true] #desk #planning{left:7px;right:7px;width:auto;transform:none;bottom:calc(max(7px,env(safe-area-inset-bottom)) + 112px);max-height:35%;padding:4px}
+ html[data-command-hud][data-hud-battle=true] #desk .actionline{left:7px;right:7px;width:auto;bottom:max(7px,env(safe-area-inset-bottom));padding:4px;max-height:110px;overflow:auto;justify-content:flex-start}
+ html[data-command-hud] #desk .actionline .primary{flex:1 1 auto;font-size:14px}
+ html[data-command-hud] #desk #continue-plan{flex:1 1 auto}
+ html[data-command-hud] #desk #plan-summary{display:none}
+ html[data-command-hud] #desk #orders button{height:56px;font-size:12px}
+ html[data-command-hud] #desk #orders svg{width:24px;height:24px}
+ html[data-command-hud] #mapwrap .maptools{right:7px;top:calc(max(5px,env(safe-area-inset-top)) + 104px)}
+ html[data-command-hud] #mapwrap #maphint{bottom:260px;max-width:70vw;font-size:11px}
+ html[data-command-hud] #mapwrap .scale{bottom:310px}
+}
+@media(prefers-reduced-motion:reduce){html[data-command-hud] #battle *,html[data-command-hud] #battle *::before{transition:none!important;animation:none!important}}
+
+/* Modal and setup controls use the same ink/ivory palette; no status-color green accents. */
+html[data-command-hud] #dialog{background:#eee5d3;color:#3c3028;border:1px solid #9a8164;box-shadow:0 12px 36px #19151277}
+html[data-command-hud] #dialog::backdrop{background:#211e1ac2}
+html[data-command-hud] #dialog button,html[data-command-hud] #dialog select{background:#e0d4bd;color:#3e3126;border-color:#a28e70}
+html[data-command-hud] #dialog .primary,html[data-command-hud] #dialog button.active,html[data-command-hud] #dialog button[aria-pressed=true]{background:#834137;color:#fff0d2;border-color:#834137}
+html[data-command-hud] #dialog small{color:#6f6053}
+html[data-command-hud] #dialog input,html[data-command-hud] #setup input,html[data-command-hud] #setup progress{accent-color:#a47a49}
+html[data-command-hud] #dialog .command-regiment,html[data-command-hud] #dialog td,html[data-command-hud] #dialog th{border-color:#bcab94}
+html[data-command-hud] #setup .primary{background:#834137;color:#fff0d2;border-color:#834137}
+html[data-command-hud] #setup button.active,html[data-command-hud] #setup button[aria-pressed=true]{background:#76583b;color:#fff0ce;border-color:#76583b}
+html[data-command-hud] #setup .intro h1,html[data-command-hud] #setup .troop-role{color:#3b322a}
+html[data-command-hud] #shell>header{background:#292725;color:#f0e4ce}
+html[data-command-hud] #battle .statusbar #round-brief{color:var(--hud-muted)}
+html[data-command-hud] #battle #desk #unitstats{color:var(--hud-muted)}
+html[data-command-hud] #desk .regiment-gauges{grid-template-columns:1fr}
+html[data-command-hud] #desk .regiment-gauges meter::-moz-meter-bar{background:#c4a570}
+@media(orientation:landscape){
+ html[data-command-hud] #mapwrap .maptools{flex-direction:row;top:68px;right:12px}
+ html[data-command-hud] #hud-map-tools>div{top:100%;right:0}
+}
+@media(orientation:landscape) and (max-width:1000px){
+ html[data-command-hud][data-hud-battle=true] #desk[data-hud-selected=false] .unitline{width:168px}
+ html[data-command-hud][data-hud-battle=true] #desk #planning{width:min(350px,43vw);max-height:calc(100% - 140px)}
+ html[data-command-hud][data-hud-battle=true] #desk .actionline{width:min(182px,24vw);max-height:calc(100% - 128px - env(safe-area-inset-bottom));overflow-y:auto}
+ html[data-command-hud] #mapwrap .maptools{top:64px}
+}
+
+/* Alder Reach field orders share the ledger's paper, ink and rank marks. */
+html[data-alder-presentation] #hud-formation{display:block;margin-top:4px;color:#dfc58f;font:600 11px system-ui,sans-serif}
+html[data-alder-presentation] #hud-formation[hidden]{display:none}
+html[data-alder-presentation] #unitname{font-size:clamp(15px,1.4vw,20px);line-height:1.12}
+html[data-alder-presentation] #desk #orders button{font-family:system-ui,sans-serif;font-size:12px}
+html[data-alder-presentation] #desk #orders button:hover{border-color:#c69f62}
+html[data-alder-presentation] #desk #plan-summary{max-width:none;line-height:1.45;color:#dfd0b6}
+html[data-alder-presentation] #desk #playback{align-items:center;row-gap:7px}
+html[data-alder-presentation] #scrub{appearance:none;height:26px;background:transparent}
+html[data-alder-presentation] #scrub::-webkit-slider-runnable-track{height:4px;background:#806b51;border-radius:4px}
+html[data-alder-presentation] #scrub::-moz-range-track{height:4px;background:#806b51;border-radius:4px}
+html[data-alder-presentation] #scrub::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border:1px solid #f3d79b;border-radius:50%;background:#b68d50}
+html[data-alder-presentation] #scrub::-moz-range-thumb{width:13px;height:13px;border:1px solid #f3d79b;border-radius:50%;background:#b68d50}
+html[data-alder-presentation] #scrub:focus-visible{outline:2px solid #ffe2a2;outline-offset:2px}
+html[data-alder-presentation] #dialog .result-brief{color:#443428}
+html[data-alder-presentation] #dialog .result-brief>div{background:#e6d7bd;border-color:#b49a75}
+html[data-alder-presentation] #dialog h2{font:600 clamp(21px,2.5vw,30px)/1.12 Georgia,serif}

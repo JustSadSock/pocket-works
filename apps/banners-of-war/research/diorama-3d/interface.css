@@ -1,0 +1,16 @@
+/* One reversible visual finish for the two established palettes. Layout and hit
+ areas deliberately unchanged. The source style can be compared on the same save. */
+html[data-command-style][data-interface-art="finished"] header .brand{font-family:Georgia,serif;letter-spacing:.17em;font-weight:500}
+html[data-command-style][data-interface-art="finished"] #desk .unitline b{font-family:Georgia,serif;font-weight:700;letter-spacing:.01em}
+html[data-command-style][data-interface-art="finished"] .orders button{border-radius:2px;border-color:transparent;border-bottom-color:#9c9d83;background:transparent}
+html[data-command-style][data-interface-art="finished"] .orders button.active{background:#3f594b;color:#f5ead0;border-bottom-color:#c3ab76}
+html[data-command-style=ledger][data-interface-art="finished"] #desk .orders button{background:transparent;border-color:transparent;border-bottom-color:#697467}
+html[data-command-style=ledger][data-interface-art="finished"] #desk .orders button.active{background:#c9ad76;color:#24352d}
+html[data-command-style][data-interface-art="finished"] #desk .actionline .primary{border-radius:3px;box-shadow:inset 0 -2px #0002;letter-spacing:.02em}
+html[data-command-style][data-interface-art="finished"] #desk .order-state{border-left:2px solid #8e967d;padding-left:7px}
+html[data-command-style][data-interface-art="finished"] #desk .order-state b.pending{text-decoration:none;border-bottom:1px solid currentColor}
+html[data-command-style][data-interface-art="finished"] #playback{border-top:1px solid #a5a58c;padding-top:2px}
+html[data-command-style][data-interface-art="finished"] #playback input{accent-color:#9b8050}
+html[data-command-style][data-interface-art="finished"] .statusbar #log.has-round-brief{border-color:#97845a}
+html[data-command-style][data-interface-art="finished"] .result-brief b{font-family:Georgia,serif;font-weight:500}
+html[data-command-style][data-interface-art="finished"] .muster-head h2,html[data-command-style][data-interface-art="finished"] dialog h2{letter-spacing:-.025em}

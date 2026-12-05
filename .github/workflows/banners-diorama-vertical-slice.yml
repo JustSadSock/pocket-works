@@ -1,0 +1,71 @@
+name: Banners of War Diorama Vertical Slice
+on:
+  pull_request:
+    paths:
+      - 'apps/banners-of-war/research/diorama-3d/**'
+      - '.github/workflows/banners-diorama-vertical-slice.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: banners-diorama-vertical-slice-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  spatial-and-interface:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 35
+    env:
+      BOW_DIORAMA_OUT: quality-artifacts/diorama
+      BOW_DIORAMA_SOURCE: apps/banners-of-war/research/diorama-3d/archive
+      BOW_DIORAMA_URL: http://127.0.0.1:4178/apps/banners-of-war/research/diorama-3d/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46182058862
+          artifact-ids: 15278372065
+          path: /tmp/diorama-source
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: /tmp/diorama-assets
+      - run: |
+          node --check apps/banners-of-war/research/diorama-3d/scene.js
+          node --check apps/banners-of-war/research/diorama-3d/capture.mjs
+          node --check apps/banners-of-war/network-ui.js
+          source="$(find /tmp/diorama-source -name scene.json -print -quit)"
+          test -n "$source"
+          mkdir -p "$BOW_DIORAMA_SOURCE"
+          cp "$source" "$(dirname "$source")"/crafted-battlefield-combat-*.png "$BOW_DIORAMA_SOURCE/"
+          test -f "$BOW_DIORAMA_SOURCE/scene.json"
+          atlas="$(find /tmp/diorama-assets -name mixed-atlas.json -print -quit)"
+          test -n "$atlas"
+          echo "BOW_ART_OUTPUT=$(dirname "$atlas")" >> "$GITHUB_ENV"
+          mkdir -p art-evidence
+          cp "$atlas" "$(dirname "$atlas")"/page-*.png art-evidence/
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+      - run: |
+          ./node_modules/.bin/vite --config apps/banners-of-war/research/diorama-3d/vite.config.mjs --host 127.0.0.1 --port 4178 --strictPort > /tmp/diorama-vite.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/diorama-vite.log' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS "$BOW_DIORAMA_URL" >/dev/null; then break; fi
+            sleep 1
+          done
+          mkdir -p "$BOW_DIORAMA_OUT"
+          node apps/banners-of-war/research/diorama-3d/capture.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diorama-vertical-slice-originals
+          path: quality-artifacts/diorama
+          retention-days: 14

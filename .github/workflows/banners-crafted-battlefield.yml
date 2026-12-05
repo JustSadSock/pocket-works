@@ -1,0 +1,65 @@
+name: Banners of War Crafted Battlefield Comparison
+on:
+  pull_request:
+    paths:
+      - 'apps/banners-of-war/research/battlefield-identity/terrain-tiles.js'
+      - 'apps/banners-of-war/research/battlefield-identity/battle-art.js'
+      - 'apps/banners-of-war/research/custom-warfare/crafted-scenes.mjs'
+      - '.github/workflows/banners-crafted-battlefield.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: banners-crafted-battlefield-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --check apps/banners-of-war/app.js
+          node --check apps/banners-of-war/research/battlefield-identity/terrain-tiles.js
+          node --check apps/banners-of-war/research/battlefield-identity/battle-art.js
+          node --check apps/banners-of-war/research/custom-warfare/crafted-scenes.mjs
+          node --test apps/banners-of-war/research/custom-warfare/crafted-material.test.mjs
+  scene:
+    needs: syntax
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [plain, ford, woods]
+    env:
+      BOW_SCENE: ${{ matrix.scene }}
+      BOW_INTEGRATED_OUTPUT: quality-artifacts/crafted
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46097554811
+          artifact-ids: 15244108584
+          path: /tmp/crafted-candidate
+      - run: |
+          atlas="$(find /tmp/crafted-candidate -name mixed-atlas.json -print -quit)"
+          test -n "$atlas"
+          echo "BOW_ART_OUTPUT=$(dirname "$atlas")" >> "$GITHUB_ENV"
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund --no-package-lock @playwright/test@1.64.0
+      - run: node apps/banners-of-war/research/custom-warfare/crafted-scenes.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crafted-${{ matrix.scene }}-originals
+          path: quality-artifacts/crafted
+          retention-days: 14
