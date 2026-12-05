@@ -1,0 +1,53 @@
+name: Sound Forge Practical Audio Runtime
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-runtime/**'
+      - '.github/workflows/sound-forge-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        seconds: [15, 600]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node tools/sound-forge-runtime/test-ledger.mjs
+          node tools/sound-forge-runtime/test-delivery.mjs
+      - name: Acquire accepted sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/runtime"
+          for spec in 15338939241:living 15336403269:transfer 15394545962:olive; do
+            curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/${spec%:*}/zip" -o "$RUNNER_TEMP/runtime/${spec#*:}.zip"
+          done
+          mkdir .runtime
+          python tools/sound-forge-runtime/prepare.py "$RUNNER_TEMP/runtime" .runtime/assets
+          cp tools/sound-forge-runtime/{index.html,fixture.mjs,ledger.mjs,delivery.mjs} .runtime/
+          mkdir .runtime/shared
+          cp shared/capabilities/{continuous-audio.js,spatial-audio.js,sound-family.js} .runtime/shared/
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/runtime-browser" playwright@1.56.1
+          "$RUNNER_TEMP/runtime-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/runtime-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Actual audio-clock qualification
+        run: node tools/sound-forge-runtime/browser.mjs .runtime ${{ matrix.seconds }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-runtime-${{ matrix.seconds }}-${{ github.run_id }}
+          path: |
+            .runtime/runtime-*.json
+            .runtime/assets/resources.json
+          if-no-files-found: error
+          include-hidden-files: true

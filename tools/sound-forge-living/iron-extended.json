@@ -1,0 +1,4619 @@
+{
+  "id": "iron-and-dawn-extended",
+  "title": "Iron and Dawn — Extended Development",
+  "genre": "Cinematic Epic",
+  "mood": "От тяжёлого ожидания к решимости, преодолению и светлому разрешению",
+  "bpm": 92,
+  "meter": 4,
+  "bars": 24,
+  "duration": 66,
+  "design": {
+    "key": "D minor; relative F major contrast; G minor development; A dominant; final D major",
+    "motif": "Original D3–A3–F3–G3 call and A–D–F–E–D fanfare, developed by augmentation, inversion of direction and altered harmony",
+    "form": [
+      [
+        "oath",
+        1,
+        4
+      ],
+      [
+        "advance",
+        5,
+        10
+      ],
+      [
+        "doubt and answer",
+        11,
+        16
+      ],
+      [
+        "breakthrough",
+        17,
+        22
+      ],
+      [
+        "resolution",
+        23,
+        24
+      ]
+    ],
+    "roles": "Low piano open fifths and low horn in introduction; second horn counterline; later trumpet takes theme; sparse harp provides contrasting middle; frame drum grows from heartbeat to march. No bowed strings."
+  },
+  "notes": [
+    {
+      "id": "n1",
+      "part": "horn",
+      "midi": 50,
+      "beat": 0.12,
+      "duration": 2.45
+    },
+    {
+      "id": "n2",
+      "part": "horn",
+      "midi": 57,
+      "beat": 2.8,
+      "duration": 0.94
+    },
+    {
+      "id": "n3",
+      "part": "horn-harmony",
+      "midi": 57,
+      "beat": 0.42,
+      "duration": 2.95
+    },
+    {
+      "id": "n4",
+      "part": "piano",
+      "midi": 50,
+      "beat": 0,
+      "duration": 3.05
+    },
+    {
+      "id": "n5",
+      "part": "piano",
+      "midi": 57,
+      "beat": 0.1,
+      "duration": 2.7
+    },
+    {
+      "id": "n6",
+      "part": "piano",
+      "midi": 62,
+      "beat": 2.1,
+      "duration": 1.25
+    },
+    {
+      "id": "n7",
+      "part": "drum",
+      "midi": null,
+      "beat": 0,
+      "duration": 0.4
+    },
+    {
+      "id": "n8",
+      "part": "horn",
+      "midi": 53,
+      "beat": 4,
+      "duration": 1.75
+    },
+    {
+      "id": "n9",
+      "part": "horn",
+      "midi": 55,
+      "beat": 6.15,
+      "duration": 1.38
+    },
+    {
+      "id": "n10",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 4.42,
+      "duration": 2.95
+    },
+    {
+      "id": "n11",
+      "part": "piano",
+      "midi": 50,
+      "beat": 4,
+      "duration": 3.05
+    },
+    {
+      "id": "n12",
+      "part": "piano",
+      "midi": 57,
+      "beat": 4.1,
+      "duration": 2.7
+    },
+    {
+      "id": "n13",
+      "part": "piano",
+      "midi": 62,
+      "beat": 6.1,
+      "duration": 1.25
+    },
+    {
+      "id": "n14",
+      "part": "horn",
+      "midi": 58,
+      "beat": 8,
+      "duration": 2.3
+    },
+    {
+      "id": "n15",
+      "part": "horn",
+      "midi": 57,
+      "beat": 10.65,
+      "duration": 0.95
+    },
+    {
+      "id": "n16",
+      "part": "horn-harmony",
+      "midi": 53,
+      "beat": 8.42,
+      "duration": 2.95
+    },
+    {
+      "id": "n17",
+      "part": "piano",
+      "midi": 58,
+      "beat": 8,
+      "duration": 3.05
+    },
+    {
+      "id": "n18",
+      "part": "piano",
+      "midi": 65,
+      "beat": 8.1,
+      "duration": 2.7
+    },
+    {
+      "id": "n19",
+      "part": "piano",
+      "midi": 58,
+      "beat": 10.1,
+      "duration": 1.25
+    },
+    {
+      "id": "n20",
+      "part": "drum",
+      "midi": null,
+      "beat": 8,
+      "duration": 0.4
+    },
+    {
+      "id": "n21",
+      "part": "horn",
+      "midi": 57,
+      "beat": 12.1,
+      "duration": 1.4
+    },
+    {
+      "id": "n22",
+      "part": "horn",
+      "midi": 61,
+      "beat": 13.8,
+      "duration": 0.85
+    },
+    {
+      "id": "n23",
+      "part": "horn",
+      "midi": 57,
+      "beat": 15,
+      "duration": 0.7
+    },
+    {
+      "id": "n24",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 12.42,
+      "duration": 2.95
+    },
+    {
+      "id": "n25",
+      "part": "piano",
+      "midi": 57,
+      "beat": 12,
+      "duration": 3.05
+    },
+    {
+      "id": "n26",
+      "part": "piano",
+      "midi": 64,
+      "beat": 12.1,
+      "duration": 2.7
+    },
+    {
+      "id": "n27",
+      "part": "piano",
+      "midi": 57,
+      "beat": 14.1,
+      "duration": 1.25
+    },
+    {
+      "id": "n28",
+      "part": "horn",
+      "midi": 50,
+      "beat": 16,
+      "duration": 1.2
+    },
+    {
+      "id": "n29",
+      "part": "horn",
+      "midi": 57,
+      "beat": 17.5,
+      "duration": 0.8
+    },
+    {
+      "id": "n30",
+      "part": "horn",
+      "midi": 62,
+      "beat": 18.5,
+      "duration": 1.15
+    },
+    {
+      "id": "n31",
+      "part": "piano",
+      "midi": 50,
+      "beat": 16,
+      "duration": 0.85
+    },
+    {
+      "id": "n32",
+      "part": "piano",
+      "midi": 50,
+      "beat": 17,
+      "duration": 0.55
+    },
+    {
+      "id": "n33",
+      "part": "piano",
+      "midi": 57,
+      "beat": 17.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n34",
+      "part": "piano",
+      "midi": 50,
+      "beat": 18,
+      "duration": 0.76
+    },
+    {
+      "id": "n35",
+      "part": "piano",
+      "midi": 62,
+      "beat": 19,
+      "duration": 0.55
+    },
+    {
+      "id": "n36",
+      "part": "drum",
+      "midi": null,
+      "beat": 16,
+      "duration": 0.4
+    },
+    {
+      "id": "n37",
+      "part": "drum",
+      "midi": null,
+      "beat": 18,
+      "duration": 0.4
+    },
+    {
+      "id": "n38",
+      "part": "horn",
+      "midi": 58,
+      "beat": 20,
+      "duration": 1.6
+    },
+    {
+      "id": "n39",
+      "part": "horn",
+      "midi": 57,
+      "beat": 22,
+      "duration": 0.8
+    },
+    {
+      "id": "n40",
+      "part": "horn",
+      "midi": 53,
+      "beat": 23,
+      "duration": 0.7
+    },
+    {
+      "id": "n41",
+      "part": "piano",
+      "midi": 58,
+      "beat": 20,
+      "duration": 0.85
+    },
+    {
+      "id": "n42",
+      "part": "piano",
+      "midi": 58,
+      "beat": 21,
+      "duration": 0.55
+    },
+    {
+      "id": "n43",
+      "part": "piano",
+      "midi": 65,
+      "beat": 21.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n44",
+      "part": "piano",
+      "midi": 58,
+      "beat": 22,
+      "duration": 0.76
+    },
+    {
+      "id": "n45",
+      "part": "piano",
+      "midi": 58,
+      "beat": 23,
+      "duration": 0.55
+    },
+    {
+      "id": "n46",
+      "part": "drum",
+      "midi": null,
+      "beat": 20,
+      "duration": 0.4
+    },
+    {
+      "id": "n47",
+      "part": "drum",
+      "midi": null,
+      "beat": 22,
+      "duration": 0.4
+    },
+    {
+      "id": "n48",
+      "part": "horn",
+      "midi": 55,
+      "beat": 24,
+      "duration": 1
+    },
+    {
+      "id": "n49",
+      "part": "horn",
+      "midi": 60,
+      "beat": 25.3,
+      "duration": 1
+    },
+    {
+      "id": "n50",
+      "part": "horn",
+      "midi": 62,
+      "beat": 26.65,
+      "duration": 1
+    },
+    {
+      "id": "n51",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 24,
+      "duration": 3.25
+    },
+    {
+      "id": "n52",
+      "part": "piano",
+      "midi": 48,
+      "beat": 24,
+      "duration": 0.85
+    },
+    {
+      "id": "n53",
+      "part": "piano",
+      "midi": 48,
+      "beat": 25,
+      "duration": 0.55
+    },
+    {
+      "id": "n54",
+      "part": "piano",
+      "midi": 55,
+      "beat": 25.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n55",
+      "part": "piano",
+      "midi": 48,
+      "beat": 26,
+      "duration": 0.76
+    },
+    {
+      "id": "n56",
+      "part": "piano",
+      "midi": 60,
+      "beat": 27,
+      "duration": 0.55
+    },
+    {
+      "id": "n57",
+      "part": "drum",
+      "midi": null,
+      "beat": 24,
+      "duration": 0.4
+    },
+    {
+      "id": "n58",
+      "part": "drum",
+      "midi": null,
+      "beat": 26,
+      "duration": 0.4
+    },
+    {
+      "id": "n59",
+      "part": "horn",
+      "midi": 61,
+      "beat": 28,
+      "duration": 1.4
+    },
+    {
+      "id": "n60",
+      "part": "horn",
+      "midi": 57,
+      "beat": 30.1,
+      "duration": 1.5
+    },
+    {
+      "id": "n61",
+      "part": "horn-harmony",
+      "midi": 53,
+      "beat": 28,
+      "duration": 3.25
+    },
+    {
+      "id": "n62",
+      "part": "piano",
+      "midi": 57,
+      "beat": 28,
+      "duration": 0.85
+    },
+    {
+      "id": "n63",
+      "part": "piano",
+      "midi": 57,
+      "beat": 29,
+      "duration": 0.55
+    },
+    {
+      "id": "n64",
+      "part": "piano",
+      "midi": 64,
+      "beat": 29.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n65",
+      "part": "piano",
+      "midi": 57,
+      "beat": 30,
+      "duration": 0.76
+    },
+    {
+      "id": "n66",
+      "part": "piano",
+      "midi": 57,
+      "beat": 31,
+      "duration": 0.55
+    },
+    {
+      "id": "n67",
+      "part": "drum",
+      "midi": null,
+      "beat": 28,
+      "duration": 0.4
+    },
+    {
+      "id": "n68",
+      "part": "drum",
+      "midi": null,
+      "beat": 30,
+      "duration": 0.4
+    },
+    {
+      "id": "n69",
+      "part": "horn",
+      "midi": 50,
+      "beat": 32,
+      "duration": 0.8
+    },
+    {
+      "id": "n70",
+      "part": "horn",
+      "midi": 57,
+      "beat": 33,
+      "duration": 0.7
+    },
+    {
+      "id": "n71",
+      "part": "horn",
+      "midi": 62,
+      "beat": 34,
+      "duration": 1.6
+    },
+    {
+      "id": "n72",
+      "part": "horn-harmony",
+      "midi": 48,
+      "beat": 32,
+      "duration": 3.25
+    },
+    {
+      "id": "n73",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 34,
+      "duration": 0.9
+    },
+    {
+      "id": "n74",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 35,
+      "duration": 0.8
+    },
+    {
+      "id": "n75",
+      "part": "piano",
+      "midi": 50,
+      "beat": 32,
+      "duration": 0.85
+    },
+    {
+      "id": "n76",
+      "part": "piano",
+      "midi": 50,
+      "beat": 33,
+      "duration": 0.55
+    },
+    {
+      "id": "n77",
+      "part": "piano",
+      "midi": 57,
+      "beat": 33.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n78",
+      "part": "piano",
+      "midi": 50,
+      "beat": 34,
+      "duration": 0.76
+    },
+    {
+      "id": "n79",
+      "part": "piano",
+      "midi": 62,
+      "beat": 35,
+      "duration": 0.55
+    },
+    {
+      "id": "n80",
+      "part": "drum",
+      "midi": null,
+      "beat": 32,
+      "duration": 0.4
+    },
+    {
+      "id": "n81",
+      "part": "drum",
+      "midi": null,
+      "beat": 34,
+      "duration": 0.4
+    },
+    {
+      "id": "n82",
+      "part": "horn",
+      "midi": 55,
+      "beat": 36,
+      "duration": 1.3
+    },
+    {
+      "id": "n83",
+      "part": "horn",
+      "midi": 58,
+      "beat": 37.6,
+      "duration": 1
+    },
+    {
+      "id": "n84",
+      "part": "horn",
+      "midi": 62,
+      "beat": 39,
+      "duration": 0.75
+    },
+    {
+      "id": "n85",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 36,
+      "duration": 3.25
+    },
+    {
+      "id": "n86",
+      "part": "trumpet",
+      "midi": 79,
+      "beat": 36,
+      "duration": 1.15
+    },
+    {
+      "id": "n87",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 37.5,
+      "duration": 0.8
+    },
+    {
+      "id": "n88",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 38.6,
+      "duration": 1.1
+    },
+    {
+      "id": "n89",
+      "part": "piano",
+      "midi": 55,
+      "beat": 36,
+      "duration": 0.85
+    },
+    {
+      "id": "n90",
+      "part": "piano",
+      "midi": 55,
+      "beat": 37,
+      "duration": 0.55
+    },
+    {
+      "id": "n91",
+      "part": "piano",
+      "midi": 50,
+      "beat": 37.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n92",
+      "part": "piano",
+      "midi": 55,
+      "beat": 38,
+      "duration": 0.76
+    },
+    {
+      "id": "n93",
+      "part": "piano",
+      "midi": 55,
+      "beat": 39,
+      "duration": 0.55
+    },
+    {
+      "id": "n94",
+      "part": "drum",
+      "midi": null,
+      "beat": 36,
+      "duration": 0.4
+    },
+    {
+      "id": "n95",
+      "part": "drum",
+      "midi": null,
+      "beat": 38,
+      "duration": 0.4
+    },
+    {
+      "id": "n96",
+      "part": "horn",
+      "midi": 60,
+      "beat": 40.2,
+      "duration": 2.1
+    },
+    {
+      "id": "n97",
+      "part": "horn",
+      "midi": 57,
+      "beat": 42.6,
+      "duration": 1
+    },
+    {
+      "id": "n98",
+      "part": "horn-harmony",
+      "midi": 53,
+      "beat": 40,
+      "duration": 3.25
+    },
+    {
+      "id": "n99",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 40.3,
+      "duration": 1.65
+    },
+    {
+      "id": "n100",
+      "part": "trumpet",
+      "midi": 81,
+      "beat": 42.35,
+      "duration": 1.2
+    },
+    {
+      "id": "n101",
+      "part": "piano",
+      "midi": 65,
+      "beat": 40,
+      "duration": 1.75
+    },
+    {
+      "id": "n102",
+      "part": "piano",
+      "midi": 69,
+      "beat": 42.15,
+      "duration": 1.2
+    },
+    {
+      "id": "n103",
+      "part": "harp",
+      "midi": 65,
+      "beat": 40.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n104",
+      "part": "harp",
+      "midi": 69,
+      "beat": 41.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n105",
+      "part": "harp",
+      "midi": 72,
+      "beat": 43,
+      "duration": 0.58
+    },
+    {
+      "id": "n106",
+      "part": "horn",
+      "midi": 55,
+      "beat": 44,
+      "duration": 1.65
+    },
+    {
+      "id": "n107",
+      "part": "horn",
+      "midi": 60,
+      "beat": 46.1,
+      "duration": 1.45
+    },
+    {
+      "id": "n108",
+      "part": "horn-harmony",
+      "midi": 55,
+      "beat": 44,
+      "duration": 3.25
+    },
+    {
+      "id": "n109",
+      "part": "trumpet",
+      "midi": 79,
+      "beat": 44,
+      "duration": 1.55
+    },
+    {
+      "id": "n110",
+      "part": "trumpet",
+      "midi": 76,
+      "beat": 46.1,
+      "duration": 1.3
+    },
+    {
+      "id": "n111",
+      "part": "piano",
+      "midi": 48,
+      "beat": 44,
+      "duration": 1.75
+    },
+    {
+      "id": "n112",
+      "part": "piano",
+      "midi": 64,
+      "beat": 46.15,
+      "duration": 1.2
+    },
+    {
+      "id": "n113",
+      "part": "harp",
+      "midi": 60,
+      "beat": 44.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n114",
+      "part": "harp",
+      "midi": 64,
+      "beat": 45.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n115",
+      "part": "harp",
+      "midi": 67,
+      "beat": 47,
+      "duration": 0.58
+    },
+    {
+      "id": "n116",
+      "part": "horn",
+      "midi": 58,
+      "beat": 48,
+      "duration": 2.45
+    },
+    {
+      "id": "n117",
+      "part": "horn-harmony",
+      "midi": 53,
+      "beat": 48,
+      "duration": 3.25
+    },
+    {
+      "id": "n118",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 48,
+      "duration": 1.8
+    },
+    {
+      "id": "n119",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 50.3,
+      "duration": 1
+    },
+    {
+      "id": "n120",
+      "part": "piano",
+      "midi": 58,
+      "beat": 48,
+      "duration": 1.75
+    },
+    {
+      "id": "n121",
+      "part": "piano",
+      "midi": 62,
+      "beat": 50.15,
+      "duration": 1.2
+    },
+    {
+      "id": "n122",
+      "part": "harp",
+      "midi": 58,
+      "beat": 48.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n123",
+      "part": "harp",
+      "midi": 62,
+      "beat": 49.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n124",
+      "part": "harp",
+      "midi": 65,
+      "beat": 51,
+      "duration": 0.58
+    },
+    {
+      "id": "n125",
+      "part": "horn",
+      "midi": 55,
+      "beat": 52,
+      "duration": 1
+    },
+    {
+      "id": "n126",
+      "part": "horn",
+      "midi": 53,
+      "beat": 53.5,
+      "duration": 1
+    },
+    {
+      "id": "n127",
+      "part": "horn",
+      "midi": 50,
+      "beat": 55,
+      "duration": 0.7
+    },
+    {
+      "id": "n128",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 52,
+      "duration": 3.25
+    },
+    {
+      "id": "n129",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 53,
+      "duration": 1.25
+    },
+    {
+      "id": "n130",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 54.7,
+      "duration": 1.05
+    },
+    {
+      "id": "n131",
+      "part": "piano",
+      "midi": 55,
+      "beat": 52,
+      "duration": 1.75
+    },
+    {
+      "id": "n132",
+      "part": "piano",
+      "midi": 58,
+      "beat": 54.15,
+      "duration": 1.2
+    },
+    {
+      "id": "n133",
+      "part": "harp",
+      "midi": 67,
+      "beat": 52.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n134",
+      "part": "harp",
+      "midi": 58,
+      "beat": 53.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n135",
+      "part": "harp",
+      "midi": 62,
+      "beat": 55,
+      "duration": 0.58
+    },
+    {
+      "id": "n136",
+      "part": "horn",
+      "midi": 50,
+      "beat": 56,
+      "duration": 0.95
+    },
+    {
+      "id": "n137",
+      "part": "horn",
+      "midi": 53,
+      "beat": 57.2,
+      "duration": 0.75
+    },
+    {
+      "id": "n138",
+      "part": "horn",
+      "midi": 57,
+      "beat": 58.2,
+      "duration": 1.45
+    },
+    {
+      "id": "n139",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 56,
+      "duration": 3.25
+    },
+    {
+      "id": "n140",
+      "part": "piano",
+      "midi": 50,
+      "beat": 56,
+      "duration": 0.85
+    },
+    {
+      "id": "n141",
+      "part": "piano",
+      "midi": 50,
+      "beat": 57,
+      "duration": 0.55
+    },
+    {
+      "id": "n142",
+      "part": "piano",
+      "midi": 57,
+      "beat": 57.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n143",
+      "part": "piano",
+      "midi": 50,
+      "beat": 58,
+      "duration": 0.76
+    },
+    {
+      "id": "n144",
+      "part": "piano",
+      "midi": 62,
+      "beat": 59,
+      "duration": 0.55
+    },
+    {
+      "id": "n145",
+      "part": "harp",
+      "midi": 62,
+      "beat": 56.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n146",
+      "part": "harp",
+      "midi": 65,
+      "beat": 57.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n147",
+      "part": "harp",
+      "midi": 69,
+      "beat": 59,
+      "duration": 0.58
+    },
+    {
+      "id": "n148",
+      "part": "drum",
+      "midi": null,
+      "beat": 56,
+      "duration": 0.4
+    },
+    {
+      "id": "n149",
+      "part": "drum",
+      "midi": null,
+      "beat": 58,
+      "duration": 0.4
+    },
+    {
+      "id": "n150",
+      "part": "horn",
+      "midi": 57,
+      "beat": 60,
+      "duration": 1.2
+    },
+    {
+      "id": "n151",
+      "part": "horn",
+      "midi": 61,
+      "beat": 61.6,
+      "duration": 0.9
+    },
+    {
+      "id": "n152",
+      "part": "horn",
+      "midi": 64,
+      "beat": 62.8,
+      "duration": 0.9
+    },
+    {
+      "id": "n153",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 60,
+      "duration": 3.25
+    },
+    {
+      "id": "n154",
+      "part": "trumpet",
+      "midi": 73,
+      "beat": 62,
+      "duration": 1.5
+    },
+    {
+      "id": "n155",
+      "part": "piano",
+      "midi": 57,
+      "beat": 60,
+      "duration": 0.85
+    },
+    {
+      "id": "n156",
+      "part": "piano",
+      "midi": 57,
+      "beat": 61,
+      "duration": 0.55
+    },
+    {
+      "id": "n157",
+      "part": "piano",
+      "midi": 64,
+      "beat": 61.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n158",
+      "part": "piano",
+      "midi": 57,
+      "beat": 62,
+      "duration": 0.76
+    },
+    {
+      "id": "n159",
+      "part": "piano",
+      "midi": 57,
+      "beat": 63,
+      "duration": 0.55
+    },
+    {
+      "id": "n160",
+      "part": "harp",
+      "midi": 57,
+      "beat": 60.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n161",
+      "part": "harp",
+      "midi": 61,
+      "beat": 61.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n162",
+      "part": "harp",
+      "midi": 64,
+      "beat": 63,
+      "duration": 0.58
+    },
+    {
+      "id": "n163",
+      "part": "drum",
+      "midi": null,
+      "beat": 60,
+      "duration": 0.4
+    },
+    {
+      "id": "n164",
+      "part": "drum",
+      "midi": null,
+      "beat": 62,
+      "duration": 0.4
+    },
+    {
+      "id": "n165",
+      "part": "horn",
+      "midi": 50,
+      "beat": 64,
+      "duration": 1.65
+    },
+    {
+      "id": "n166",
+      "part": "horn",
+      "midi": 57,
+      "beat": 66,
+      "duration": 1.5
+    },
+    {
+      "id": "n167",
+      "part": "horn-harmony",
+      "midi": 50,
+      "beat": 64,
+      "duration": 3.25
+    },
+    {
+      "id": "n168",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 64,
+      "duration": 0.85
+    },
+    {
+      "id": "n169",
+      "part": "trumpet",
+      "midi": 81,
+      "beat": 65,
+      "duration": 0.85
+    },
+    {
+      "id": "n170",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 66,
+      "duration": 0.85
+    },
+    {
+      "id": "n171",
+      "part": "trumpet",
+      "midi": 76,
+      "beat": 67,
+      "duration": 0.82
+    },
+    {
+      "id": "n172",
+      "part": "piano",
+      "midi": 50,
+      "beat": 64,
+      "duration": 0.85
+    },
+    {
+      "id": "n173",
+      "part": "piano",
+      "midi": 50,
+      "beat": 65,
+      "duration": 0.55
+    },
+    {
+      "id": "n174",
+      "part": "piano",
+      "midi": 57,
+      "beat": 65.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n175",
+      "part": "piano",
+      "midi": 50,
+      "beat": 66,
+      "duration": 0.76
+    },
+    {
+      "id": "n176",
+      "part": "piano",
+      "midi": 62,
+      "beat": 67,
+      "duration": 0.55
+    },
+    {
+      "id": "n177",
+      "part": "drum",
+      "midi": null,
+      "beat": 64,
+      "duration": 0.48
+    },
+    {
+      "id": "n178",
+      "part": "drum",
+      "midi": null,
+      "beat": 65.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n179",
+      "part": "drum",
+      "midi": null,
+      "beat": 66.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n180",
+      "part": "drum",
+      "midi": null,
+      "beat": 67.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n181",
+      "part": "horn",
+      "midi": 58,
+      "beat": 68,
+      "duration": 1.2
+    },
+    {
+      "id": "n182",
+      "part": "horn",
+      "midi": 62,
+      "beat": 69.5,
+      "duration": 1.2
+    },
+    {
+      "id": "n183",
+      "part": "horn",
+      "midi": 65,
+      "beat": 71,
+      "duration": 0.7
+    },
+    {
+      "id": "n184",
+      "part": "horn-harmony",
+      "midi": 53,
+      "beat": 68,
+      "duration": 3.25
+    },
+    {
+      "id": "n185",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 68,
+      "duration": 1.4
+    },
+    {
+      "id": "n186",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 69.65,
+      "duration": 0.8
+    },
+    {
+      "id": "n187",
+      "part": "trumpet",
+      "midi": 82,
+      "beat": 70.65,
+      "duration": 1.1
+    },
+    {
+      "id": "n188",
+      "part": "piano",
+      "midi": 58,
+      "beat": 68,
+      "duration": 0.85
+    },
+    {
+      "id": "n189",
+      "part": "piano",
+      "midi": 58,
+      "beat": 69,
+      "duration": 0.55
+    },
+    {
+      "id": "n190",
+      "part": "piano",
+      "midi": 65,
+      "beat": 69.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n191",
+      "part": "piano",
+      "midi": 58,
+      "beat": 70,
+      "duration": 0.76
+    },
+    {
+      "id": "n192",
+      "part": "piano",
+      "midi": 58,
+      "beat": 71,
+      "duration": 0.55
+    },
+    {
+      "id": "n193",
+      "part": "drum",
+      "midi": null,
+      "beat": 68,
+      "duration": 0.48
+    },
+    {
+      "id": "n194",
+      "part": "drum",
+      "midi": null,
+      "beat": 69.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n195",
+      "part": "drum",
+      "midi": null,
+      "beat": 70.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n196",
+      "part": "drum",
+      "midi": null,
+      "beat": 71.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n197",
+      "part": "horn",
+      "midi": 55,
+      "beat": 72,
+      "duration": 1.2
+    },
+    {
+      "id": "n198",
+      "part": "horn",
+      "midi": 58,
+      "beat": 73.5,
+      "duration": 0.8
+    },
+    {
+      "id": "n199",
+      "part": "horn",
+      "midi": 62,
+      "beat": 74.6,
+      "duration": 1.1
+    },
+    {
+      "id": "n200",
+      "part": "horn-harmony",
+      "midi": 55,
+      "beat": 72,
+      "duration": 3.25
+    },
+    {
+      "id": "n201",
+      "part": "trumpet",
+      "midi": 79,
+      "beat": 72,
+      "duration": 1.4
+    },
+    {
+      "id": "n202",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 73.7,
+      "duration": 0.85
+    },
+    {
+      "id": "n203",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 74.8,
+      "duration": 0.9
+    },
+    {
+      "id": "n204",
+      "part": "piano",
+      "midi": 55,
+      "beat": 72,
+      "duration": 0.85
+    },
+    {
+      "id": "n205",
+      "part": "piano",
+      "midi": 55,
+      "beat": 73,
+      "duration": 0.55
+    },
+    {
+      "id": "n206",
+      "part": "piano",
+      "midi": 50,
+      "beat": 73.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n207",
+      "part": "piano",
+      "midi": 55,
+      "beat": 74,
+      "duration": 0.76
+    },
+    {
+      "id": "n208",
+      "part": "piano",
+      "midi": 55,
+      "beat": 75,
+      "duration": 0.55
+    },
+    {
+      "id": "n209",
+      "part": "drum",
+      "midi": null,
+      "beat": 72,
+      "duration": 0.48
+    },
+    {
+      "id": "n210",
+      "part": "drum",
+      "midi": null,
+      "beat": 73.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n211",
+      "part": "drum",
+      "midi": null,
+      "beat": 74.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n212",
+      "part": "drum",
+      "midi": null,
+      "beat": 75.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n213",
+      "part": "horn",
+      "midi": 60,
+      "beat": 76,
+      "duration": 2
+    },
+    {
+      "id": "n214",
+      "part": "horn",
+      "midi": 62,
+      "beat": 78.4,
+      "duration": 1.3
+    },
+    {
+      "id": "n215",
+      "part": "horn-harmony",
+      "midi": 55,
+      "beat": 76,
+      "duration": 3.25
+    },
+    {
+      "id": "n216",
+      "part": "trumpet",
+      "midi": 76,
+      "beat": 76,
+      "duration": 0.85
+    },
+    {
+      "id": "n217",
+      "part": "trumpet",
+      "midi": 79,
+      "beat": 77,
+      "duration": 0.8
+    },
+    {
+      "id": "n218",
+      "part": "trumpet",
+      "midi": 84,
+      "beat": 78,
+      "duration": 1.6
+    },
+    {
+      "id": "n219",
+      "part": "piano",
+      "midi": 48,
+      "beat": 76,
+      "duration": 0.85
+    },
+    {
+      "id": "n220",
+      "part": "piano",
+      "midi": 48,
+      "beat": 77,
+      "duration": 0.55
+    },
+    {
+      "id": "n221",
+      "part": "piano",
+      "midi": 55,
+      "beat": 77.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n222",
+      "part": "piano",
+      "midi": 48,
+      "beat": 78,
+      "duration": 0.76
+    },
+    {
+      "id": "n223",
+      "part": "piano",
+      "midi": 60,
+      "beat": 79,
+      "duration": 0.55
+    },
+    {
+      "id": "n224",
+      "part": "drum",
+      "midi": null,
+      "beat": 76,
+      "duration": 0.48
+    },
+    {
+      "id": "n225",
+      "part": "drum",
+      "midi": null,
+      "beat": 77.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n226",
+      "part": "drum",
+      "midi": null,
+      "beat": 78.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n227",
+      "part": "drum",
+      "midi": null,
+      "beat": 79.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n228",
+      "part": "horn",
+      "midi": 58,
+      "beat": 80,
+      "duration": 1
+    },
+    {
+      "id": "n229",
+      "part": "horn",
+      "midi": 62,
+      "beat": 81.25,
+      "duration": 0.75
+    },
+    {
+      "id": "n230",
+      "part": "horn",
+      "midi": 65,
+      "beat": 82.2,
+      "duration": 1.35
+    },
+    {
+      "id": "n231",
+      "part": "horn-harmony",
+      "midi": 53,
+      "beat": 80,
+      "duration": 3.25
+    },
+    {
+      "id": "n232",
+      "part": "trumpet",
+      "midi": 82,
+      "beat": 80,
+      "duration": 1
+    },
+    {
+      "id": "n233",
+      "part": "trumpet",
+      "midi": 81,
+      "beat": 81.2,
+      "duration": 0.65
+    },
+    {
+      "id": "n234",
+      "part": "trumpet",
+      "midi": 77,
+      "beat": 82,
+      "duration": 1.45
+    },
+    {
+      "id": "n235",
+      "part": "piano",
+      "midi": 58,
+      "beat": 80,
+      "duration": 0.85
+    },
+    {
+      "id": "n236",
+      "part": "piano",
+      "midi": 58,
+      "beat": 81,
+      "duration": 0.55
+    },
+    {
+      "id": "n237",
+      "part": "piano",
+      "midi": 65,
+      "beat": 81.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n238",
+      "part": "piano",
+      "midi": 58,
+      "beat": 82,
+      "duration": 0.76
+    },
+    {
+      "id": "n239",
+      "part": "piano",
+      "midi": 58,
+      "beat": 83,
+      "duration": 0.55
+    },
+    {
+      "id": "n240",
+      "part": "drum",
+      "midi": null,
+      "beat": 80,
+      "duration": 0.48
+    },
+    {
+      "id": "n241",
+      "part": "drum",
+      "midi": null,
+      "beat": 81.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n242",
+      "part": "drum",
+      "midi": null,
+      "beat": 82.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n243",
+      "part": "drum",
+      "midi": null,
+      "beat": 83.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n244",
+      "part": "horn",
+      "midi": 57,
+      "beat": 84,
+      "duration": 1.6
+    },
+    {
+      "id": "n245",
+      "part": "horn",
+      "midi": 61,
+      "beat": 86,
+      "duration": 1.6
+    },
+    {
+      "id": "n246",
+      "part": "horn-harmony",
+      "midi": 52,
+      "beat": 84,
+      "duration": 3.25
+    },
+    {
+      "id": "n247",
+      "part": "trumpet",
+      "midi": 76,
+      "beat": 84,
+      "duration": 0.85
+    },
+    {
+      "id": "n248",
+      "part": "trumpet",
+      "midi": 73,
+      "beat": 85.2,
+      "duration": 0.6
+    },
+    {
+      "id": "n249",
+      "part": "trumpet",
+      "midi": 81,
+      "beat": 86.2,
+      "duration": 1.35
+    },
+    {
+      "id": "n250",
+      "part": "piano",
+      "midi": 57,
+      "beat": 84,
+      "duration": 0.85
+    },
+    {
+      "id": "n251",
+      "part": "piano",
+      "midi": 57,
+      "beat": 85,
+      "duration": 0.55
+    },
+    {
+      "id": "n252",
+      "part": "piano",
+      "midi": 64,
+      "beat": 85.5,
+      "duration": 0.36
+    },
+    {
+      "id": "n253",
+      "part": "piano",
+      "midi": 57,
+      "beat": 86,
+      "duration": 0.76
+    },
+    {
+      "id": "n254",
+      "part": "piano",
+      "midi": 57,
+      "beat": 87,
+      "duration": 0.55
+    },
+    {
+      "id": "n255",
+      "part": "drum",
+      "midi": null,
+      "beat": 84,
+      "duration": 0.48
+    },
+    {
+      "id": "n256",
+      "part": "drum",
+      "midi": null,
+      "beat": 85.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n257",
+      "part": "drum",
+      "midi": null,
+      "beat": 86.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n258",
+      "part": "drum",
+      "midi": null,
+      "beat": 87.5,
+      "duration": 0.48
+    },
+    {
+      "id": "n259",
+      "part": "horn",
+      "midi": 62,
+      "beat": 88,
+      "duration": 2.9
+    },
+    {
+      "id": "n260",
+      "part": "horn-harmony",
+      "midi": 57,
+      "beat": 88,
+      "duration": 3.25
+    },
+    {
+      "id": "n261",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 88,
+      "duration": 1.15
+    },
+    {
+      "id": "n262",
+      "part": "trumpet",
+      "midi": 78,
+      "beat": 89.4,
+      "duration": 0.8
+    },
+    {
+      "id": "n263",
+      "part": "trumpet",
+      "midi": 81,
+      "beat": 90.45,
+      "duration": 1.25
+    },
+    {
+      "id": "n264",
+      "part": "piano",
+      "midi": 50,
+      "beat": 88,
+      "duration": 1.55
+    },
+    {
+      "id": "n265",
+      "part": "piano",
+      "midi": 57,
+      "beat": 88.04,
+      "duration": 1.4
+    },
+    {
+      "id": "n266",
+      "part": "piano",
+      "midi": 50,
+      "beat": 90,
+      "duration": 1.45
+    },
+    {
+      "id": "n267",
+      "part": "piano",
+      "midi": 66,
+      "beat": 90.04,
+      "duration": 1.3
+    },
+    {
+      "id": "n268",
+      "part": "harp",
+      "midi": 62,
+      "beat": 88.5,
+      "duration": 0.58
+    },
+    {
+      "id": "n269",
+      "part": "harp",
+      "midi": 66,
+      "beat": 89.75,
+      "duration": 0.58
+    },
+    {
+      "id": "n270",
+      "part": "harp",
+      "midi": 69,
+      "beat": 91,
+      "duration": 0.58
+    },
+    {
+      "id": "n271",
+      "part": "drum",
+      "midi": null,
+      "beat": 88,
+      "duration": 0.48
+    },
+    {
+      "id": "n272",
+      "part": "drum",
+      "midi": null,
+      "beat": 90,
+      "duration": 0.48
+    },
+    {
+      "id": "n273",
+      "part": "horn",
+      "midi": 50,
+      "beat": 92,
+      "duration": 3.35
+    },
+    {
+      "id": "n274",
+      "part": "horn-harmony",
+      "midi": 57,
+      "beat": 92,
+      "duration": 3.25
+    },
+    {
+      "id": "n275",
+      "part": "trumpet",
+      "midi": 74,
+      "beat": 92,
+      "duration": 2.75
+    },
+    {
+      "id": "n276",
+      "part": "piano",
+      "midi": 50,
+      "beat": 92,
+      "duration": 3.2
+    },
+    {
+      "id": "n277",
+      "part": "piano",
+      "midi": 57,
+      "beat": 92.09,
+      "duration": 3
+    },
+    {
+      "id": "n278",
+      "part": "piano",
+      "midi": 66,
+      "beat": 92.16,
+      "duration": 2.8
+    },
+    {
+      "id": "n279",
+      "part": "piano",
+      "midi": 74,
+      "beat": 92.22,
+      "duration": 2.6
+    },
+    {
+      "id": "n280",
+      "part": "harp",
+      "midi": 62,
+      "beat": 92,
+      "duration": 0.58
+    },
+    {
+      "id": "n281",
+      "part": "harp",
+      "midi": 66,
+      "beat": 92.7,
+      "duration": 0.58
+    },
+    {
+      "id": "n282",
+      "part": "harp",
+      "midi": 69,
+      "beat": 93.4,
+      "duration": 0.58
+    },
+    {
+      "id": "n283",
+      "part": "drum",
+      "midi": null,
+      "beat": 92,
+      "duration": 0.48
+    }
+  ],
+  "performance": [
+    {
+      "id": "n1",
+      "velocity": 48,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n2",
+      "velocity": 48,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n3",
+      "velocity": 35,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n4",
+      "velocity": 39,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n5",
+      "velocity": 39,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n6",
+      "velocity": 39,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n7",
+      "velocity": 45,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 0.72,
+      "variant": 0
+    },
+    {
+      "id": "n8",
+      "velocity": 54,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n9",
+      "velocity": 52,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n10",
+      "velocity": 39,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n11",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n12",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n13",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n14",
+      "velocity": 57,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n15",
+      "velocity": 55,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n16",
+      "velocity": 42,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n17",
+      "velocity": 46,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n18",
+      "velocity": 46,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n19",
+      "velocity": 46,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n20",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 0.72,
+      "variant": 0
+    },
+    {
+      "id": "n21",
+      "velocity": 58,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n22",
+      "velocity": 58,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n23",
+      "velocity": 58,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n24",
+      "velocity": 45,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n25",
+      "velocity": 49,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n26",
+      "velocity": 49,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n27",
+      "velocity": 49,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.52,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n28",
+      "velocity": 67,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n29",
+      "velocity": 65,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n30",
+      "velocity": 65,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n31",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n32",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n33",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n34",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n35",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n36",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n37",
+      "velocity": 47,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n38",
+      "velocity": 71,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n39",
+      "velocity": 69,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n40",
+      "velocity": 69,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n41",
+      "velocity": 55,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n42",
+      "velocity": 55,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n43",
+      "velocity": 55,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n44",
+      "velocity": 55,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n45",
+      "velocity": 55,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n46",
+      "velocity": 66,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n47",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n48",
+      "velocity": 74,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n49",
+      "velocity": 72,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n50",
+      "velocity": 72,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n51",
+      "velocity": 55,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n52",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n53",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n54",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n55",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n56",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n57",
+      "velocity": 69,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n58",
+      "velocity": 54,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n59",
+      "velocity": 76,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n60",
+      "velocity": 74,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n61",
+      "velocity": 57,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n62",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n63",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n64",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n65",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n66",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n67",
+      "velocity": 71,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n68",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n69",
+      "velocity": 80,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n70",
+      "velocity": 78,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n71",
+      "velocity": 78,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n72",
+      "velocity": 61,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n73",
+      "velocity": 71,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n74",
+      "velocity": 71,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n75",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n76",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n77",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n78",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n79",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n80",
+      "velocity": 75,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n81",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n82",
+      "velocity": 81,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n83",
+      "velocity": 79,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n84",
+      "velocity": 79,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n85",
+      "velocity": 62,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n86",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n87",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n88",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n89",
+      "velocity": 65,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n90",
+      "velocity": 65,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n91",
+      "velocity": 65,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n92",
+      "velocity": 65,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n93",
+      "velocity": 65,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n94",
+      "velocity": 76,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n95",
+      "velocity": 61,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n96",
+      "velocity": 63,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n97",
+      "velocity": 63,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n98",
+      "velocity": 46,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n99",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n100",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n101",
+      "velocity": 49,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n102",
+      "velocity": 49,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n103",
+      "velocity": 40,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n104",
+      "velocity": 40,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n105",
+      "velocity": 40,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n106",
+      "velocity": 62,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n107",
+      "velocity": 60,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n108",
+      "velocity": 43,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n109",
+      "velocity": 53,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n110",
+      "velocity": 53,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n111",
+      "velocity": 46,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n112",
+      "velocity": 46,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n113",
+      "velocity": 37,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n114",
+      "velocity": 37,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n115",
+      "velocity": 37,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n116",
+      "velocity": 59,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n117",
+      "velocity": 40,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n118",
+      "velocity": 50,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n119",
+      "velocity": 50,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n120",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n121",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n122",
+      "velocity": 34,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n123",
+      "velocity": 34,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n124",
+      "velocity": 34,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n125",
+      "velocity": 61,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n126",
+      "velocity": 59,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n127",
+      "velocity": 59,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n128",
+      "velocity": 42,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n129",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n130",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n131",
+      "velocity": 45,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n132",
+      "velocity": 45,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n133",
+      "velocity": 36,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n134",
+      "velocity": 36,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n135",
+      "velocity": 36,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n136",
+      "velocity": 68,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n137",
+      "velocity": 66,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n138",
+      "velocity": 66,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n139",
+      "velocity": 49,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n140",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n141",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n142",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n143",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n144",
+      "velocity": 52,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n145",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n146",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n147",
+      "velocity": 43,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n148",
+      "velocity": 63,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n149",
+      "velocity": 48,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n150",
+      "velocity": 78,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n151",
+      "velocity": 76,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n152",
+      "velocity": 76,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n153",
+      "velocity": 59,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n154",
+      "velocity": 69,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n155",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n156",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n157",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n158",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n159",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n160",
+      "velocity": 53,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n161",
+      "velocity": 53,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n162",
+      "velocity": 53,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n163",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n164",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n165",
+      "velocity": 88,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n166",
+      "velocity": 86,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n167",
+      "velocity": 69,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n168",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n169",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n170",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n171",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n172",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n173",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n174",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n175",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n176",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n177",
+      "velocity": 83,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n178",
+      "velocity": 68,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n179",
+      "velocity": 68,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n180",
+      "velocity": 68,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n181",
+      "velocity": 93,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n182",
+      "velocity": 91,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n183",
+      "velocity": 91,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n184",
+      "velocity": 74,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n185",
+      "velocity": 94,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n186",
+      "velocity": 94,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n187",
+      "velocity": 94,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n188",
+      "velocity": 77,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n189",
+      "velocity": 77,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n190",
+      "velocity": 77,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n191",
+      "velocity": 77,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n192",
+      "velocity": 77,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n193",
+      "velocity": 88,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n194",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n195",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n196",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n197",
+      "velocity": 96,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n198",
+      "velocity": 94,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n199",
+      "velocity": 94,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n200",
+      "velocity": 77,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n201",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n202",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n203",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n204",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n205",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n206",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n207",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n208",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n209",
+      "velocity": 91,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n210",
+      "velocity": 76,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n211",
+      "velocity": 76,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n212",
+      "velocity": 76,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n213",
+      "velocity": 98,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n214",
+      "velocity": 96,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n215",
+      "velocity": 79,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n216",
+      "velocity": 99,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n217",
+      "velocity": 99,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n218",
+      "velocity": 99,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n219",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n220",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n221",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n222",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n223",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n224",
+      "velocity": 93,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n225",
+      "velocity": 78,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n226",
+      "velocity": 78,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n227",
+      "velocity": 78,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n228",
+      "velocity": 102,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n229",
+      "velocity": 100,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n230",
+      "velocity": 100,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n231",
+      "velocity": 83,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n232",
+      "velocity": 103,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n233",
+      "velocity": 103,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n234",
+      "velocity": 103,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n235",
+      "velocity": 86,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n236",
+      "velocity": 86,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n237",
+      "velocity": 86,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n238",
+      "velocity": 86,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n239",
+      "velocity": 86,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n240",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n241",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n242",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n243",
+      "velocity": 82,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n244",
+      "velocity": 105,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n245",
+      "velocity": 103,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n246",
+      "velocity": 86,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n247",
+      "velocity": 106,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n248",
+      "velocity": 106,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n249",
+      "velocity": 106,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n250",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n251",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n252",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n253",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n254",
+      "velocity": 89,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.27,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n255",
+      "velocity": 100,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    },
+    {
+      "id": "n256",
+      "velocity": 85,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n257",
+      "velocity": 85,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n258",
+      "velocity": 85,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 2
+    },
+    {
+      "id": "n259",
+      "velocity": 96,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n260",
+      "velocity": 77,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n261",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n262",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n263",
+      "velocity": 97,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n264",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n265",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n266",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n267",
+      "velocity": 80,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n268",
+      "velocity": 71,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n269",
+      "velocity": 71,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n270",
+      "velocity": 71,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n271",
+      "velocity": 91,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 0
+    },
+    {
+      "id": "n272",
+      "velocity": 76,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 3
+    },
+    {
+      "id": "n273",
+      "velocity": 72,
+      "articulation": 0.96,
+      "timing": 0,
+      "release": 0.18,
+      "pan": -0.23,
+      "gain": 1.1
+    },
+    {
+      "id": "n274",
+      "velocity": 53,
+      "articulation": 0.97,
+      "timing": 0,
+      "release": 0.19,
+      "pan": 0.25,
+      "gain": 0.7
+    },
+    {
+      "id": "n275",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0.008,
+      "release": 0.15,
+      "pan": 0.12,
+      "gain": 0.9
+    },
+    {
+      "id": "n276",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n277",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n278",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n279",
+      "velocity": 56,
+      "articulation": 0.94,
+      "timing": 0.004,
+      "release": 0.65,
+      "pan": -0.05,
+      "gain": 1
+    },
+    {
+      "id": "n280",
+      "velocity": 47,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n281",
+      "velocity": 47,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n282",
+      "velocity": 47,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.25,
+      "pan": -0.37,
+      "gain": 0.65
+    },
+    {
+      "id": "n283",
+      "velocity": 67,
+      "articulation": 0.94,
+      "timing": 0,
+      "release": 0.15,
+      "pan": 0.03,
+      "gain": 1.1,
+      "variant": 1
+    }
+  ]
+}

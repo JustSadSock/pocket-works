@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "meter": {
+    "beats": 3,
+    "subdivision": 2,
+    "swing": 0.53,
+    "accents": [
+      1.08,
+      0.96,
+      1
+    ],
+    "subdivisionAccents": [
+      1,
+      0.94
+    ]
+  },
+  "leadIn": 0.16,
+  "roles": {
+    "guitarLead": {
+      "gain": 1.35,
+      "velocity": 76,
+      "offsetMs": 0,
+      "pan": 0.22,
+      "articulation": 0.91,
+      "release": 0.14
+    },
+    "guitarReply": {
+      "gain": 1.1,
+      "velocity": 65,
+      "offsetMs": 5,
+      "pan": 0.22,
+      "articulation": 0.91,
+      "release": 0.13
+    },
+    "guitarSupport": {
+      "gain": 0.68,
+      "velocity": 51,
+      "offsetMs": 3,
+      "pan": 0.22,
+      "articulation": 0.86,
+      "release": 0.12
+    },
+    "pianoLead": {
+      "gain": 1.32,
+      "velocity": 73,
+      "offsetMs": 0,
+      "pan": -0.19,
+      "articulation": 0.94,
+      "release": 0.2
+    },
+    "pianoReply": {
+      "gain": 1.04,
+      "velocity": 65,
+      "offsetMs": 3,
+      "pan": -0.19,
+      "articulation": 0.9,
+      "release": 0.17
+    },
+    "pianoBass": {
+      "gain": 0.72,
+      "velocity": 53,
+      "offsetMs": 0,
+      "pan": -0.1,
+      "articulation": 0.88,
+      "release": 0.22
+    },
+    "pianoSupport": {
+      "gain": 0.63,
+      "velocity": 51,
+      "offsetMs": 5,
+      "pan": -0.23,
+      "articulation": 0.85,
+      "release": 0.15
+    }
+  },
+  "phrases": [
+    {
+      "id": "question",
+      "start": 0,
+      "end": 12,
+      "dynamic": [
+        0.91,
+        1.05
+      ],
+      "timingMs": [
+        0,
+        3
+      ],
+      "roles": {
+        "guitarLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        },
+        "pianoLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        }
+      }
+    },
+    {
+      "id": "answer",
+      "start": 12,
+      "end": 24,
+      "dynamic": [
+        0.93,
+        1.05
+      ],
+      "timingMs": [
+        -2,
+        4
+      ],
+      "roles": {
+        "guitarLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        },
+        "pianoLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        }
+      }
+    },
+    {
+      "id": "exchange",
+      "start": 24,
+      "end": 36,
+      "dynamic": [
+        1.02,
+        1.12
+      ],
+      "timingMs": [
+        0,
+        -3
+      ],
+      "roles": {
+        "guitarLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        },
+        "pianoLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        }
+      }
+    },
+    {
+      "id": "resolution",
+      "start": 36,
+      "end": 48,
+      "dynamic": [
+        1.06,
+        0.79
+      ],
+      "timingMs": [
+        0,
+        20
+      ],
+      "roles": {
+        "guitarLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        },
+        "pianoLead": {
+          "gain": [
+            1,
+            1.04
+          ]
+        }
+      }
+    }
+  ],
+  "jointAttacks": [
+    {
+      "id": "joint-0",
+      "notes": [
+        "n1",
+        "n4"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-2",
+      "notes": [
+        "n5",
+        "n6",
+        "n7"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-3",
+      "notes": [
+        "n8",
+        "n11"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-4p95",
+      "notes": [
+        "n13",
+        "n14"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-6",
+      "notes": [
+        "n15",
+        "n18"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-8",
+      "notes": [
+        "n19",
+        "n20",
+        "n21"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-9",
+      "notes": [
+        "n22",
+        "n25"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-11",
+      "notes": [
+        "n24",
+        "n26"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-10p95",
+      "notes": [
+        "n27",
+        "n28"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-12",
+      "notes": [
+        "n29",
+        "n32"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-15",
+      "notes": [
+        "n36",
+        "n39"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-18",
+      "notes": [
+        "n43",
+        "n46"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-21",
+      "notes": [
+        "n50",
+        "n53"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-23",
+      "notes": [
+        "n52",
+        "n54"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-24",
+      "notes": [
+        "n57",
+        "n61"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-27",
+      "notes": [
+        "n63",
+        "n67"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-30",
+      "notes": [
+        "n69",
+        "n73"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-33",
+      "notes": [
+        "n75",
+        "n79"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-36",
+      "notes": [
+        "n81",
+        "n84",
+        "n87"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-37",
+      "notes": [
+        "n82",
+        "n85"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-38",
+      "notes": [
+        "n83",
+        "n86"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-39",
+      "notes": [
+        "n88",
+        "n91",
+        "n94"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-40",
+      "notes": [
+        "n89",
+        "n92"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-41",
+      "notes": [
+        "n90",
+        "n93"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-42",
+      "notes": [
+        "n95",
+        "n98",
+        "n101"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-43",
+      "notes": [
+        "n96",
+        "n99"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-44",
+      "notes": [
+        "n97",
+        "n100"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-45",
+      "notes": [
+        "n102",
+        "n103",
+        "n106"
+      ],
+      "offsetMs": 0
+    },
+    {
+      "id": "joint-45p12",
+      "notes": [
+        "n107",
+        "n108"
+      ],
+      "offsetMs": 0
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+name: Sound Forge Continuity Recovery Prototype I
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/sound-forge-continuity-study.yml"
+      - "tools/sound-forge-continuity-study/**"
+      - "docs/sound-forge/direction/continuity-study-v1.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sound-forge-continuity-study-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned offline render dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Download the pinned practical piano archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/continuity/archives"
+          curl --fail --location --retry 2 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/15312240168/zip" \
+            -o "$RUNNER_TEMP/continuity/archives/practical.zip"
+          echo "bdbcd3aa1f3c02c206b8e7734b5bdc4faaea2f58f125c6c141150b3103cbebec  $RUNNER_TEMP/continuity/archives/practical.zip" | sha256sum --check
+      - name: Acquire exact locked Meta Nylon Guitar source files
+        run: |
+          set -euo pipefail
+          python tools/sound-forge-transfer/transfer.py acquire \
+            tools/sound-forge-transfer/source-lock.json \
+            "$RUNNER_TEMP/continuity/raw"
+      - name: Offline single-prototype render and qualification
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+            env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 \
+            "$(command -v python)" tools/sound-forge-continuity-study/qualify.py \
+            "$RUNNER_TEMP/continuity/archives" "$RUNNER_TEMP/continuity/raw" .continuity-study
+      - name: Verify review package contains only the original master and two stems
+        run: |
+          set -euo pipefail
+          test "$(find .continuity-study/review -maxdepth 1 -name '*.wav' | wc -l)" -eq 3
+          test -s .continuity-study/review/master.wav
+          test -s .continuity-study/review/stem-piano.wav
+          test -s .continuity-study/review/stem-guitar.wav
+          test -s .continuity-study/review/score.musicxml
+          test -s .continuity-study/review/qualification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-continuity-study-${{ github.run_id }}
+          path: .continuity-study/review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "duration": 16,
+  "seed": 2844,
+  "context": {
+    "absorption": 0.05,
+    "reflectionDelay": 0.065,
+    "reflectionGain": 0.08
+  },
+  "actors": [
+    {
+      "id": "doorway",
+      "trajectory": [
+        [
+          0,
+          -0.35,
+          1.1
+        ],
+        [
+          16,
+          -0.35,
+          1.1
+        ]
+      ],
+      "actions": [
+        {
+          "id": "request",
+          "at": 0.35,
+          "type": "request-entry",
+          "phase": "visitor",
+          "intensity": 0.84,
+          "primary": {
+            "material": "metal",
+            "interaction": "knock",
+            "semantic": {
+              "object": "door-knocker",
+              "character": "three-knocks",
+              "role": "request-entry",
+              "minConfidence": 0.8
+            },
+            "stem": "knock",
+            "duration": 1.47,
+            "gain": 0.95,
+            "variation": 0,
+            "offset": [
+              0,
+              0
+            ],
+            "playback": "gesture"
+          }
+        },
+        {
+          "id": "close",
+          "at": 9.8,
+          "type": "close-entry",
+          "phase": "host",
+          "intensity": 0.67,
+          "primary": {
+            "material": "unknown",
+            "interaction": "closing",
+            "semantic": {
+              "object": "old-door",
+              "character": "recorded-close",
+              "role": "close-entry",
+              "minConfidence": 0.8
+            },
+            "stem": "mechanism",
+            "duration": 5.5,
+            "gain": 0.9,
+            "variation": 0,
+            "offset": [
+              0,
+              0
+            ],
+            "playback": "gesture"
+          }
+        }
+      ],
+      "rules": [
+        {
+          "id": "admit",
+          "action": "request-entry",
+          "phase": "visitor",
+          "probability": 1,
+          "delay": [
+            2.05,
+            2.35
+          ],
+          "correlation": 0.6,
+          "jitter": 0.04,
+          "attachment": {
+            "material": "mixed",
+            "interaction": "opening",
+            "semantic": {
+              "object": "wooden-door",
+              "character": "creaking-handle",
+              "role": "admit-entry",
+              "minConfidence": 0.8
+            },
+            "stem": "mechanism",
+            "duration": 5.08,
+            "gain": 0.9,
+            "variation": 0,
+            "offset": [
+              0,
+              0
+            ],
+            "playback": "gesture"
+          }
+        }
+      ]
+    }
+  ]
+}

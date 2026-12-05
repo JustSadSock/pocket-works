@@ -1,0 +1,35 @@
+name: Sound Forge Violin Naturalness
+on:
+  pull_request:
+    paths:
+      - 'tools/audio-forge/violin-naturalness.mjs'
+      - '.github/workflows/sound-forge-violin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  violin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-final-winter-46196832911
+          run-id: 46196832911
+          github-token: ${{ github.token }}
+          path: .violin-original
+      - run: node tools/audio-forge/violin-naturalness.mjs .violin-original .violin-candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: violin-naturalness-${{ github.run_id }}
+          path: .violin-candidate/
+          include-hidden-files: true
+          if-no-files-found: error

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Sound Forge research consumer</title><button id="start">Start rain</button> <button id="event" disabled>Cabinet (research)</button> <button id="stop" disabled>Stop</button><p id="status" role="status">Research only; no game admission.</p><script type="module">
+import {createBudgetedAudioScene} from './virtual-audio.js';
+const start=document.querySelector('#start'),event=document.querySelector('#event'),stop=document.querySelector('#stop'),status=document.querySelector('#status');
+let context,scene;
+async function close(){scene?.destroy();scene=null;if(context&&context.state!=='closed')await context.close();context=null;start.disabled=false;event.disabled=stop.disabled=true;}
+start.onclick=async()=>{start.disabled=true;try{
+ context=new AudioContext();await context.resume();scene=createBudgetedAudioScene({context,destination:context.destination,budget:{total:3,events:1,music:0},families:{cabinet:{variants:['./cabinet.wav'],pitchCents:0,gainSpread:0}},random:()=>.5,volume:.7});
+ const response=await fetch('./rain.wav');if(!response.ok)throw Error('Rain download failed');
+ const rain=await context.decodeAudioData(await response.arrayBuffer());if(!await scene.events.preload('cabinet'))throw Error('Event preload failed');
+ if(!await scene.world.reconcile({listener:{x:0,y:0},sources:[{id:'rain',buffer:rain,position:{x:3,y:-2},volume:.45,referenceDistance:5,maxDistance:40,zone:'interior'}]}))throw Error('Rain start failed');
+ event.disabled=stop.disabled=false;status.textContent='Rain playing; cabinet research control ready.';
+}catch(e){await close();status.textContent=String(e)}};
+event.onclick=async()=>{if(!scene)return;event.disabled=true;try{const ok=await scene.events.play('cabinet',{gain:.4,priority:4,spatial:{source:{x:1.6,y:1.2},listener:{x:0,y:0},referenceDistance:3,maxDistance:40,zone:'interior',occlusion:.12}});status.textContent=ok?'Cabinet event scheduled.':'Event rejected by voice budget.';}catch(e){status.textContent=String(e)}finally{if(scene)event.disabled=false}};
+stop.onclick=async()=>{await close();status.textContent='Stopped.'};
+</script>

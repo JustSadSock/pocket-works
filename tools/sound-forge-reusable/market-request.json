@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "kind": "acoustic",
+  "duration": 5.2,
+  "seed": 64207,
+  "sources": [
+    {
+      "id": "merchant",
+      "x": -0.6,
+      "y": 1.1,
+      "gain": 0.8
+    },
+    {
+      "id": "customer",
+      "x": 2,
+      "y": 3,
+      "gain": 0.7
+    }
+  ],
+  "events": [
+    {
+      "source": "merchant",
+      "at": 0.15,
+      "duration": 0.35,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.58,
+      "variation": 0.8
+    },
+    {
+      "source": "merchant",
+      "at": 0.62,
+      "duration": 0.38,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.91,
+      "variation": 0.9
+    },
+    {
+      "source": "customer",
+      "at": 1.45,
+      "duration": 0.3,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.4,
+      "variation": 0.7
+    },
+    {
+      "source": "customer",
+      "at": 1.91,
+      "duration": 0.38,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.83,
+      "variation": 0.9
+    },
+    {
+      "source": "merchant",
+      "at": 3.03,
+      "duration": 0.38,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.72,
+      "variation": 0.9
+    },
+    {
+      "source": "merchant",
+      "at": 3.53,
+      "duration": 0.34,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.36,
+      "variation": 0.7
+    },
+    {
+      "source": "customer",
+      "at": 4.24,
+      "duration": 0.36,
+      "material": "coin-pouch",
+      "interaction": "jingle",
+      "intensity": 0.64,
+      "variation": 0.8,
+      "x": 3.4,
+      "y": 5
+    }
+  ],
+  "context": {
+    "absorption": 0.14,
+    "reflectionDelay": 0.04,
+    "reflectionGain": 0.08
+  }
+}
