@@ -516,6 +516,10 @@ One agent completed a native 360-second Alder Reach Custom Battle in 12 rounds o
 
 The native round report distinguishes friendly firing, arrow losses and melee losses using each friendly regiment’s before/after ammunition and cause counters. Physical headcount, readiness and formation remain separate. Chromium comparison used the original #055 checkpoints for 60–90, 210–240 and 270–300 seconds on Desktop 1440×900 and emulated touch Landscape 844×390. See [Director Journal 053](./DIRECTOR_JOURNAL_053.md).
 
-### Decision #057 — Friendly Congestion Feedback
+### Decision #057 — Friendly Congestion Feedback (accepted)
 
-On the Alder Reach command field, a selected friendly regiment with a movement route and the native crowding delay has a map label. The collision pair is available in the simulation tick and is absent from saves, so the label identifies only the selected regiment. Original #055 checkpoints and a native diversion of the light cavalry verified free movement, congestion and release on Chromium Desktop and emulated Landscape. See [Director Journal 054](./DIRECTOR_JOURNAL_054.md).
+On the Alder Reach command field, a selected friendly regiment with a movement route and the native crowding delay has a map label. In #057, the collision pair was available only in the simulation tick, so the label identified the selected regiment. Original #055 checkpoints and a native diversion of the light cavalry verified free movement, congestion and release on Chromium Desktop and emulated Landscape. See [Director Journal 054](./DIRECTOR_JOURNAL_054.md).
+
+### Decision #058 — Friendly Contact Attribution
+
+The Alder Reach map adds the congestion symbol to the banners of actual friendly contact partners of the selected delayed regiment. New native saves retain only the player's unordered contact pairs from the latest completed step. Legacy saves retain the #057 label. The original free, contact and release scenarios match the baseline simulation and frame data apart from the new metadata. See [Director Journal 055](./DIRECTOR_JOURNAL_055.md).

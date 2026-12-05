@@ -3,7 +3,7 @@
 **Decision #057**\
 **Base** `2a1a96980184b38881c5d109c49f4d714a7640f7`\
 **Research branch** `research/friendly-congestion-feedback-20261205`\
-**Disposition** Implemented and locally verified. Artistic review pending.
+**Disposition** ACCEPTED — friendly congestion feedback reviewed by the director.
 
 ## Mechanism and attribution limit
 
@@ -32,3 +32,7 @@ The comparison covers three before/after pairs per screen size in Chromium 140 a
 Pixels in the free and released pairs are identical. In the congested pairs, the only changed area is the 157×18 px label beside the selected flag.
 
 Archive SHA-256 \`2533b7c94ec95d2fb97ed23cf4c7457951879cd35fb7a78db43b1c351b6688f7\`.
+
+## Director acceptance
+
+Decision #057 is accepted. Decision #058 uses the original collision pairs to mark participants in a confirmed contact. The original #057 limit and evidence above document the behavior of the accepted base.

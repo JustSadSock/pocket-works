@@ -1,4 +1,4 @@
-import {combatStateMark,drawCombatStates,hasFriendlyCongestion} from './combat-state-marks.js';
+import {combatStateMark,drawCombatStates,drawFriendlyContact,friendlyContactPartners,hasFriendlyCongestion} from './combat-state-marks.js';
 import {E} from '../../engine.js';
 // Hand-authored SVG vocabulary. These are the native buttons, not proxy actions.
 const glyphs={
@@ -135,6 +135,10 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
  const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[],statuses=[];
  const alder=document.documentElement.dataset.alderPresentation&&s.terrain.geography==='alder-reach-v1';
  const annotate=alder&&document.documentElement.dataset.hudBattle==='true'&&['plan','play','replay'].includes(phase);
+ const selectedUnit=annotate&&phase==='plan'&&selected.size===1?visible.find(u=>selected.has(u.id)):null;
+ const partners=friendlyContactPartners(s,selectedUnit);
+ const isPartner=u=>u.side===0&&F.alive(u)&&partners.has(u.id);
+ const flagPriority=u=>selected.has(u.id)?2:isPartner(u)?1:0;
  let congestion=null;
  const poly=(u,b=F.dims(u))=>{let c=Math.cos(u.a),n=Math.sin(u.a);return [[-b.d/2,-b.w/2],[b.d/2,-b.w/2],[b.d/2,b.w/2],[-b.d/2,b.w/2]].map(([x,y])=>P({x:u.x+x*c-y*n,y:u.y+x*n+y*c}))};
  const path=ps=>{g.beginPath();ps.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y))};
@@ -153,8 +157,8 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
  }
  // Real native route endpoint and order target. No invented path or target visibility.
  if(phase==='plan'&&!orderInk)for(const u of visible){if(u.side!==0||!selected.has(u.id))continue;const o=orders[u.id]||u.order,pts=[u,...(o?.path||[])];if(o?.target!==undefined&&sighting){const v=sighting(s,o.target);if(v)pts.push(v)}if(pts.length<2)continue;const a=P(pts.at(-2)),b=P(pts.at(-1)),ang=Math.atan2(b.y-a.y,b.x-a.x);g.save();g.translate(b.x,b.y);g.rotate(ang);path([{x:-12,y:-6},{x:0,y:0},{x:-12,y:6}]);g.strokeStyle='#252321';g.lineWidth=5;g.stroke();g.strokeStyle='#ffe5a5';g.lineWidth=2.5;g.stroke();g.restore();}
- for(const u of [...visible].sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||a.id-b.id)){
-  const p=P(u),chosen=selected.has(u.id);if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
+ for(const u of [...visible].sort((a,b)=>flagPriority(b)-flagPriority(a)||a.id-b.id)){
+  const p=P(u),chosen=selected.has(u.id),partner=isPartner(u);if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
   if(alder&&k>=7&&phase==='play'&&!chosen)continue;
   const dims=F.dims(u),z=chosen?30:23,off=Math.max(14,Math.min(50,dims.w*k*.35+9)),label=String(u.id%100+1),width=chosen?72:36;let x=p.x-width/2,y=p.y-off-z;
   const rearContact=alder&&!chosen&&!u.rout&&u.contact>0&&k>=1.8&&k<7&&(phase==='play'||phase==='replay');
@@ -168,17 +172,17 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
    x=anchor.x+nx*offset-width/2;y=anchor.y+ny*offset-z/2;
    stepX=nx*(z+4);stepY=ny*(z+4);
   }
-  const overlaps=()=>used.some(b=>x<b.x+b.w+3&&x+width+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y);
+  const occupiedWidth=width+(partner?10:0);
+  const overlaps=()=>used.some(b=>x<b.x+b.w+3&&x+occupiedWidth+3>b.x&&y<b.y+b.h+3&&y+z+3>b.y);
   for(let i=0;i<3&&overlaps();i++){x+=stepX;y+=stepY}
   if(rearContact){
    x=Math.max(3,Math.min(w-width-3,x));y=Math.max(3,Math.min(h-z-3,y));
   }else if(y<3)y=p.y+off;
   if(!chosen&&overlaps())continue;
-  const flag={x,y,w:width,h:z};used.push(flag);
+  const flag={x,y,w:width,h:z};used.push(partner?{...flag,w:occupiedWidth}:flag);
   const status=annotate?combatStateMark(u):null;
   if(status)statuses.push({flag,shield:z,status});
-  // Crowding identifies friendly physical contact, but snapshots do not preserve its pair.
-  if(annotate&&phase==='plan'&&chosen&&selected.size===1&&hasFriendlyCongestion(u)){
+  if(u===selectedUnit&&hasFriendlyCongestion(u)){
    congestion={flag,shield:z,status:'crowding'};
   }
   const mid=x+z/2,edge=chosen?'#f2d695':'#cfba95',cloth=u.side===0?'#355775':'#883e38';
@@ -189,6 +193,7 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
   // Heraldic shield outline with legible troop silhouette and numbered tail.
   path([{x,y},{x:x+z,y},{x:x+z,y:y+z*.62},{x:mid,y:y+z},{x,y:y+z*.62},{x,y}]);g.fillStyle=cloth;g.fill();g.strokeStyle=edge;g.lineWidth=chosen?2:1;g.stroke();mark(g,role(u),x+3,y+2,z-6,'#fff0d0');
   g.fillStyle='#262421';g.fillRect(x+z,y+1,width-z,z-4);g.fillStyle=chosen?'#f2d695':'#f2ead8';g.font=(chosen?'600 13':'600 10')+'px Georgia,serif';g.textBaseline='middle';g.textAlign='center';g.fillText(chosen?label+' · '+Math.round(u.n):label,x+z+(width-z)/2,y+z/2);
+  if(partner)drawFriendlyContact(g,flag);
  }
  if(congestion)statuses.push(congestion);
  if(statuses.length)drawCombatStates(g,statuses,used,w,h);

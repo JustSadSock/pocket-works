@@ -10,6 +10,19 @@ export function hasFriendlyCongestion(unit){
   ['move','run','advance','attack','charge','retreat','pursue','shoot'].includes(unit.order?.kind)&&!!unit.order.path?.length;
 }
 
+export function friendlyContactPartners(s,unit){
+ const partners=new Set();
+ if(!unit||!hasFriendlyCongestion(unit)||!Array.isArray(s.friendlyContactPairs))return partners;
+ for(const pair of s.friendlyContactPairs){
+  if(!Array.isArray(pair)||pair.length!==2)continue;
+  const [a,b]=pair;
+  if(a===b)continue;
+  if(a===unit.id)partners.add(b);
+  if(b===unit.id)partners.add(a);
+ }
+ return partners;
+}
+
 const appearance={
  crowding:{label:'Дружественный затор',ink:'#f3daaa',edge:'#b69761'},
  disrupted:{label:'Сбит строй',ink:'#ffcf91',edge:'#ce8d49'},
@@ -30,6 +43,13 @@ function symbol(g,status,x,y){
   g.moveTo(x+3,y+7);g.lineTo(x+6,y+7);
  }
  g.stroke();
+}
+
+export function drawFriendlyContact(g,flag){
+ const x=flag.x+flag.w,y=flag.y+(flag.h-12)/2;
+ g.fillStyle='#292421';g.fillRect(x,y,10,12);
+ g.strokeStyle=appearance.crowding.ink;g.lineWidth=1.35;
+ symbol(g,'crowding',x+3,y+1);
 }
 
 export function drawCombatStates(g,statuses,occupied,width,height){
