@@ -1,0 +1,156 @@
+[
+  {
+    "name": "MakeHuman v9",
+    "artifact": 15239386392,
+    "run": 46086149619,
+    "archive": "character-forge-morph-v9",
+    "entry": "makehuman-base.glb",
+    "sha256": "3c76a8fd4b825df50acbaae53c00d611e3507d0f1d395097ad531d45585260fd",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "MakeHuman-v9.glb"
+  },
+  {
+    "name": "Hybrid v9 Artisan",
+    "artifact": 15239386392,
+    "run": 46086149619,
+    "archive": "character-forge-morph-v9",
+    "entry": "v9-artisan.glb",
+    "sha256": "559d6a4b1dc33f10fd65de2cbf8177e76f2691669472cc1f45b2cb21ac6f247c",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "Hybrid-v9-Artisan.glb"
+  },
+  {
+    "name": "Hybrid v9 Merchant",
+    "artifact": 15239386392,
+    "run": 46086149619,
+    "archive": "character-forge-morph-v9",
+    "entry": "v9-merchant.glb",
+    "sha256": "40b237a7c82bf3cec1cb2207cdb2c8e957d7bf8b4fc11dd05f277e7e4bc4f458",
+    "idle": "idle",
+    "walk": null,
+    "file": "Hybrid-v9-Merchant.glb"
+  },
+  {
+    "name": "P0.2 Artisan",
+    "artifact": 15245424273,
+    "run": 46101700693,
+    "archive": "p0-qualification-artisan-base",
+    "entry": "character.glb",
+    "sha256": "109aaee7f030e68ce830b51d3a72670b5b0cff0376deee07d86016276f6efb7c",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "P0.2-Artisan.glb"
+  },
+  {
+    "name": "P0.2 Merchant",
+    "artifact": 15245427981,
+    "run": 46101700693,
+    "archive": "p0-qualification-merchant-base",
+    "entry": "character.glb",
+    "sha256": "53fd2418bc407c20de5dae548e9dc86dcf83b70c5f563cbdc74e7341b2821dfa",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "P0.2-Merchant.glb"
+  },
+  {
+    "name": "P0.5 Artisan",
+    "artifact": 15265514761,
+    "run": 46151695344,
+    "archive": "artisan-p05-composition-study",
+    "entry": "composed.glb",
+    "sha256": "4459a9c88da74792976db4968958366dbd07ff5411524a2eb26eaa91db6c269a",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "P0.5-Artisan.glb"
+  },
+  {
+    "name": "P0.6 Artisan",
+    "artifact": 15266677148,
+    "run": 46154121560,
+    "archive": "artisan-p06-recovery-study",
+    "entry": "rigid-surface-study.glb",
+    "sha256": "ac75f24ce5cc1184b006a04dcd4fd1f4d0a1d56b0ddf916d27dcd120bac60311",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "P0.6-Artisan.glb"
+  },
+  {
+    "name": "P0.7 Artisan",
+    "artifact": 15269210718,
+    "run": 46158292317,
+    "archive": "artisan-p07-lower-study",
+    "entry": "rigid-surface-study.glb",
+    "sha256": "45967c85711daf81e1d199b71da7c797b2c3eaf91315406ba9a0da3de4edcf5a",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "P0.7-Artisan.glb"
+  },
+  {
+    "name": "P0.8 Artisan",
+    "artifact": 15274826480,
+    "run": 46173240019,
+    "archive": "artisan-p08-external-pattern-study",
+    "entry": "rigid-surface-study.glb",
+    "sha256": "6d394d7ffee278329a1e14560d92642ed7cf3b09a3a208d70abf4020c0ac6f32",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "P0.8-Artisan.glb"
+  },
+  {
+    "name": "P0.9 Artisan",
+    "artifact": 15278975936,
+    "run": 46183046575,
+    "archive": "artisan-p09-costume-motion",
+    "entry": "artisan-motion-study.glb",
+    "sha256": "2283caee5b567ffbf7b5596637bd99f0acd4055dc98f587ffb7aa0954c2715e2",
+    "idle": "artisan-idle-sole-lift-v1",
+    "walk": "artisan-walk-sole-lift-v1",
+    "file": "P0.9-Artisan.glb"
+  },
+  {
+    "name": "P0.10 Artisan",
+    "artifact": 15285341184,
+    "run": 46198833595,
+    "archive": "artisan-p10-radial-beard-art-study",
+    "entry": "authored-motion.glb",
+    "sha256": "b71470f8b26c38c48de0d5bb514a0291589916029886f0982216051eaf9ce50b",
+    "idle": "artisan-idle-contact-ik-v2",
+    "walk": "artisan-walk-contact-ik-v2",
+    "file": "P0.10-Artisan.glb"
+  },
+  {
+    "name": "Finish II",
+    "artifact": 15330861346,
+    "run": 46312671941,
+    "archive": "agent-transfer-native",
+    "entry": "quality-artifacts/transfer/frozen/II/character.glb",
+    "sha256": "6df30ca7704423c520f52e9dc1fa8de6827af84b9825ccdecafa950a17c45878",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "Finish-II.glb"
+  },
+  {
+    "name": "Merchant I",
+    "artifact": 15330861346,
+    "run": 46312671941,
+    "archive": "agent-transfer-native",
+    "entry": "quality-artifacts/transfer/merchant/character.glb",
+    "sha256": "e99e34817989a34bc9f17983361b12eb7ea56e9ed26e46e616e367b396301277",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "Merchant-I.glb"
+  },
+  {
+    "name": "Merchant II rejected",
+    "artifact": 15331953044,
+    "run": 46315697543,
+    "archive": "merchant-II-native",
+    "entry": "II/character.glb",
+    "sha256": "7b174f483b5ba9ba6b01bfb71b51ab11cd8fe7398d2821cb25641d762bbca28d",
+    "idle": "idle",
+    "walk": "walk",
+    "file": "Merchant-II-rejected.glb"
+  }
+]

@@ -1,0 +1,118 @@
+name: Character Forge Agent Authored Transfer
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/agent-authored-transfer/**'
+      - '.github/workflows/character-forge-agent-transfer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+      PYTHONPATH: tools/character-forge/authored-mesh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/transfer/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/transfer/control
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-finish-native
+          path: quality-artifacts/transfer/frozen
+          run-id: '46309379935'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Author independent geometry and motion, measure actual build
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/transfer
+          script=tools/character-forge/agent-authored-transfer
+          echo "6df30ca7704423c520f52e9dc1fa8de6827af84b9825ccdecafa950a17c45878  $root/frozen/II/character.glb" | sha256sum -c
+          for v in merchant repeat; do
+            /usr/bin/time -v -o "$root/$v-time.txt" python "$script/author.py" "$root/source/morph/makehuman-base.json" "$root/control/beard-wrap-document.json" "$root/$v"
+            node "$script/export.mjs" "$root/$v" "$root/control/composed-model.json"
+          done
+          cmp "$root/merchant/model.json" "$root/repeat/model.json"
+          cmp "$root/merchant/face-regions.json" "$root/repeat/face-regions.json"
+          cmp "$root/merchant/character.glb" "$root/repeat/character.glb"
+          python tools/character-forge/independent-character/independent_glb.py "$root/merchant/character.glb" "$root/merchant/retained.glb" "$root/merchant/structure.json" '{"idle":"idle","walk":"walk"}'
+          cmp "$root/merchant/character.glb" "$root/merchant/retained.glb"
+      - name: Matched art, actual binary and strict contact and deformation gates
+        run: |
+          root=quality-artifacts/transfer
+          script=tools/character-forge/agent-authored-transfer
+          python "$script/evidence.py" "$root/evidence" "$root/frozen/II/character.glb" "$root/merchant/character.glb"
+          python "$script/audit.py" "$root/merchant" "$root/frozen/II/character.glb" full
+          python tools/character-forge/native-hybrid-study/runtime_samples.py "$root/merchant"
+          python "$script/audit_extended.py" "$root/merchant" || test -s "$root/merchant/extended-audit.json"
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('quality-artifacts/transfer/merchant')
+          a=json.loads((p/'audit.json').read_text());e=json.loads((p/'extended-audit.json').read_text());g=a['maxima']
+          assert a['states']==70 and e['states']>=434 and not any(g[k] for k in ['self','layer','collapsed']) and a['shortEdges']==0 and g['max']<=1.6 and a['contact']['gate'] and e['gate']
+          assert all(s['max']<=1.6 and s['p95']<=1.15 and not s['collapsed'] for r in a['rows'] for s in r['regionStretch'].values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-transfer-native
+          path: |
+            quality-artifacts/transfer/merchant
+            quality-artifacts/transfer/evidence
+            quality-artifacts/transfer/*-time.txt
+            quality-artifacts/transfer/frozen/II/character.glb
+            tools/character-forge/agent-authored-transfer
+          retention-days: 30
+  runtime-transfer:
+    needs: native-transfer
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-transfer-native
+          path: quality-artifacts/transfer
+      - name: New binary independent browser and Studio checks
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          root=quality-artifacts/transfer/quality-artifacts/transfer/merchant
+          node tools/character-forge/dressed-art/browser-runtime.mjs "$root"
+          node tools/character-forge/agent-authored-transfer/studio-check.mjs "$root" quality-artifacts/transfer/studio
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          PYTHONPATH=tools/character-forge/authored-mesh python tools/character-forge/dressed-art/stage-research.py "$root"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-transfer-runtime
+          path: quality-artifacts/transfer
+          retention-days: 30
