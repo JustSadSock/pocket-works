@@ -1,0 +1,20 @@
+{
+  "unitsPerSecond": 3000,
+  "durationMs": 3200,
+  "actor": "doorway",
+  "markers": [
+    {"id":"handle","atMs":370,"family":"gesture-knocker","durationSeconds":1.47,"binding":"logical proxy only: three knocks, not a handle sample"},
+    {"id":"open","atMs":1130,"family":"gesture-opening","durationSeconds":5.08,"binding":"whole recorded opening including handle creak"},
+    {"id":"close","atMs":2670,"family":"gesture-closing","durationSeconds":5.5,"binding":"whole recorded closing"}
+  ],
+  "cadences": {"30fps":[100],"60fps":[50],"irregular":[37,113,71,149,19,83,211,46]},
+  "profiles": {
+    "normal":[[0,1]],
+    "speed":[[0,1],[817,2]],
+    "pause":[[0,1],[677,0],[1193,1]],
+    "combined":[[0,1],[677,0],[1193,1],[1417,2]]
+  },
+  "interruptMs": 1450,
+  "replayOffsetMs": 10000,
+  "newActionOffsetMs": 20000
+}
