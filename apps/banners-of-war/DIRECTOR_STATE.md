@@ -504,6 +504,10 @@ The Alder Reach command field attaches a broken-formation or rout marker to exis
 
 On the Alder Reach command field, an explicit action may play up to two native rounds with the current orders. The second round starts only after a full quiet observation of the first round and a successful native save. The first observed significant event or uncertainty returns control to the player. See [Director Journal 050](./DIRECTOR_JOURNAL_050.md).
 
-### Decision #054 — Mobile Continuation Qualification
+### Decision #054 — Mobile Continuation Qualification (accepted in the verified scope)
 
 The two-round continuation is qualified and frozen for the verified Alder Reach Desktop and Chromium touch landscape scopes. At 844×390, two quiet rounds advance normally; contact, terrain delay or a touch stop prevent the second commit. A failed first-round save also prevents it and preserves the prior save. The compact landscape continuation pair shares one row, restoring the full confirmation touch target. Native history and saves match manual play. See [Director Journal 051](./DIRECTOR_JOURNAL_051.md).
+
+### Decision #055 — Short Battle Experience Validation (blocked before play)
+
+Exact base HEAD and original Candidate Artifact verified; the current runtime has no source checkout and direct Git access fails DNS resolution. No new battle or gameplay evidence exists. Resume only with the exact runnable source and persistent per-round native-save exports. The command interface and continuation remain frozen. See [Director Journal 052](./DIRECTOR_JOURNAL_052.md).

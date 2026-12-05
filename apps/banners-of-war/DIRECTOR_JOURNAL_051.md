@@ -21,3 +21,7 @@ On the base, after one round the continuation button pushed confirmation into th
 **Disposition:** Qualified and frozen in the verified Mobile Landscape Chromium touch-emulation scope, alongside the accepted Desktop scope of #053. The continuation rules and round mechanics remain as accepted. The archive includes original before-and-after captures, full native saves outside the temporary profile, touch and worker observations, and byte comparisons.
 
 Archive `decision-054-mobile-continuation-evidence.zip` contains 10 original PNGs and 27 native save exports, with receipts and checksums. SHA-256 `3009a5580ad0a94e97da4ec1424b80e5b83d62400102705745dc5898cafcce3e`.
+
+## Director acceptance
+
+Decision #054 is ACCEPTED in the verified Alder Reach Desktop Chromium and 844×390 Chromium touch-emulation scope. Decisions #051–054 and the command interface and quiet-round continuation are frozen. No claim is made for other devices or battle modes.
