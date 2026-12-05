@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "bayes-archive",
+  "direction": {
+    "premise": "A small museum accession desk in which judgement is a record to be sealed, not a quiz answer to be guessed.",
+    "composition": "An upright warm paper dossier on a dark mineral green desk with an asymmetric faceted specimen at the upper left.",
+    "shapeLanguage": "Rectangular paper edges, ruled observation tickets and an unbroken horizontal probability scale.",
+    "surfaceAndMaterial": "Uncoated ivory stock and matte deep green desk with a modest offset paper shadow, no glass or neon.",
+    "paletteLogic": "Green denotes source B probability and archival ink, rust marks the absence of a specimen feature.",
+    "typography": "Georgia headlines evoke archival accession typography; monospaced percentages and labels resemble numerical stamps.",
+    "signature": "A sealed probability exposes the next evidence ticket while the previous numerical prediction remains printed in its row.",
+    "distinction": "Unlike recent cartographic, optical alignment and atmospheric products, this is an irreversible sequential forecast ledger."
+  },
+  "architecture": {
+    "spatialLayout": "document-spread",
+    "controlLocation": "direct-on-object",
+    "navigation": "page-turn",
+    "chromeTopology": "diegetic-tools",
+    "dominantMotion": "sliding",
+    "primaryVerb": "Set the probability on the accession form and seal a forecast to expose the next observation.",
+    "physicalFeedback": "The active percentage follows the range immediately and a new evidence row slides into place while earlier values remain fixed.",
+    "spatialRationale": "A narrow readable page keeps current evidence and the probability ruler adjacent on both desktop and portrait devices.",
+    "comparisons": [
+      {
+        "slug": "ford-charter",
+        "spatialDifference": "A single cream document carries a stack of indexed observations, not an exposed map and adjacent transport ledger.",
+        "interactionDifference": "The player seals an epistemic estimate on a ruler rather than routes cargo through a transport network."
+      },
+      {
+        "slug": "reverie",
+        "spatialDifference": "An opaque archival file with inked evidence rows is the focal object, not an uninterrupted atmospheric horizon.",
+        "interactionDifference": "Three irreversible estimates precede a factual reveal rather than a timed contemplative session."
+      },
+      {
+        "slug": "sovmeshchenie",
+        "spatialDifference": "One upright accession form replaces a light table and paired transparent film samples.",
+        "interactionDifference": "Forecasts are committed and scored against an outcome rather than spatially aligning printed optical shares."
+      },
+      {
+        "slug": "shlyuz-flight",
+        "spatialDifference": "An accession sheet with a single probability ruler replaces the lateral stepped canal with separate locks.",
+        "interactionDifference": "Conditional rates drive numeric inference rather than movement of barges or control of water levels."
+      },
+      {
+        "slug": "litera-matrix",
+        "spatialDifference": "Ruled archival records and a continuous ruler replace the grid of editable glyph pixels.",
+        "interactionDifference": "Sealing a prediction appends an immutable observation instead of changing a reusable binary glyph."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Native DOM range and semantic evidence rows with authored CSS and a small original vector specimen illustration.",
+    "focalAsset": "Original faceted mineral cutaway and an accession-card icon constructed from hand-authored SVG paths."
+  },
+  "motion": {
+    "character": "Brief vertical movement of a newly revealed paper ticket gives the visual impression of inserting a record.",
+    "action": "Seal the current estimate to unlock the next row without changing the previous prediction.",
+    "anticipation": "Shared native press feedback depresses the seal control before its click is resolved.",
+    "response": "The printed estimate becomes fixed and the next observation is immediately visible.",
+    "followThrough": "A short opacity and vertical settling animation emphasizes the newly exposed row without delaying input.",
+    "interruption": "Every seal immediately updates model state, and no animation queues can delay the following estimate.",
+    "reducedMotion": "Static rows and numerals convey the full information without any animated paper movement."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#seal"
+    },
+    "expectedChange": "The first evidence row retains its sealed percentage and the second observed feature is revealed.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "bayes-archive",
+  "name": "ДОВОД",
+  "shortName": "ДОВОД",
+  "description": "Архив неизвестных образцов: оцени вероятности, обновляй прогнозы и сверяй себя с формулой Байеса.",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-05",
+  "releaseDateTime": "2026-12-05T11:35:00Z",
+  "changelog": [
+    "Восемь образцов за сессию, три последовательных прогноза на каждый, точный расчёт вероятностей и локальная история результатов."
+  ],
+  "status": "experimental",
+  "preset": "interactive",
+  "accent": "#165e58",
+  "backgroundColor": "#203a38",
+  "themeColor": "#203a38",
+  "orientation": "any",
+  "cacheName": "bayes-archive-v1.0.0",
+  "storageNamespace": "pocket-works:bayes-archive",
+  "tags": [
+    "game",
+    "logic",
+    "education",
+    "offline"
+  ],
+  "order": 192
+}
