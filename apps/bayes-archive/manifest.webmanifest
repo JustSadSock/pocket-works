@@ -1,0 +1,25 @@
+{
+  "id": "/apps/bayes-archive/",
+  "name": "ДОВОД",
+  "short_name": "ДОВОД",
+  "description": "Архив неизвестных образцов: оцени вероятности, обновляй прогнозы и сверяй себя с формулой Байеса.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#203a38",
+  "theme_color": "#203a38",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "product": "bayes-archive",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "ford-charter",
+      "evidence": "Inspected visual-direction.json; rendered memory catalog not accessible in current runtime.",
+      "lesson": "A single cream document carries a stack of indexed observations, not an exposed map and adjacent transport ledger."
+    },
+    {
+      "slug": "reverie",
+      "evidence": "Inspected visual-direction.json; rendered memory catalog not accessible in current runtime.",
+      "lesson": "An opaque archival file with inked evidence rows is the focal object, not an uninterrupted atmospheric horizon."
+    },
+    {
+      "slug": "sovmeshchenie",
+      "evidence": "Inspected visual-direction.json; rendered memory catalog not accessible in current runtime.",
+      "lesson": "One upright accession form replaces a light table and paired transparent film samples."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://www.loc.gov/programs/general-publishing/publications/all-publications/item/library-publications/the-card-catalog/",
+      "observation": "The publication documents actual historic catalog cards and original library archival records.",
+      "principle": "Use the individual accession form as the organizing unit, not an assortment of interchangeable panels.",
+      "application": "An off-white file has an identifying number, ruled evidence rows and permanently printed forecasts.",
+      "avoid": "Do not reproduce any particular historical catalog card or library identity.",
+      "inspectedAt": "2026-12-05"
+    },
+    {
+      "url": "https://naturalhistory.si.edu/research/botany/news/plant-press/guide-collecting-plant-specimens-us-national-herbarium",
+      "observation": "The guide includes a labeled specimen and explains the importance of collection and descriptive information.",
+      "principle": "Keep specimen identity and observed properties immediately adjacent to their associated record.",
+      "application": "A small original geometric mineral sits beside its origin prior on the accession form.",
+      "avoid": "Do not claim the fictional mineral properties are actual geological evidence.",
+      "inspectedAt": "2026-12-05"
+    },
+    {
+      "url": "https://www.weather.gov/media/owp/oh/rfcdev/docs/Glossary_Forecast_Verification_Metrics.pdf",
+      "observation": "The glossary defines the mean squared error score for two-category probability forecasts and binary observations.",
+      "principle": "Reveal the probability score only against actual resolved outcomes rather than counting correct guesses alone.",
+      "application": "Compare the forecast and exact model probabilities in a compact tabular report after three seals.",
+      "avoid": "Do not use a short sample score as a statistically reliable measurement of skill.",
+      "inspectedAt": "2026-12-05"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "archive",
+      "medium": "Archival paper, native DOM ruler and original geometric SVG specimen.",
+      "composition": "One upright file on a green desk with ordered evidence tickets.",
+      "interaction": "Set a probability and seal it to expose the next clue.",
+      "motion": "Brief vertical settling of one newly exposed record.",
+      "rationale": "An immutable record is visible beside each clue and is readable on a phone."
+    },
+    {
+      "id": "balance",
+      "medium": "Illustrated beam balance with two moving weighted hypothesis pans.",
+      "composition": "A horizontal mechanical instrument with evidence weights below.",
+      "interaction": "Place weights representing likelihood ratios on opposite pans.",
+      "motion": "Animated torque-driven rotation of the central balance beam.",
+      "rationale": "Makes competing hypotheses tangible but introduces misleading additive weights for multiplicative likelihoods."
+    },
+    {
+      "id": "terminal",
+      "medium": "Monospaced text terminal with a numerical console output.",
+      "composition": "Full-width dense instrument transcript and a narrow command row.",
+      "interaction": "Type a numerical forecast to append a line in a transcript.",
+      "motion": "Instant line insertion with cursor movement rather than paper animation.",
+      "rationale": "Efficient for desktop but keyboard entry on a phone obscures existing clues."
+    }
+  ],
+  "selection": {
+    "concept": "archive",
+    "reason": "One sequential sheet makes prior, evidence and the sealed estimates simultaneously readable without needing a complex metaphor.",
+    "rejected": [
+      {
+        "concept": "balance",
+        "reason": "A physical balance naturally suggests additive evidence, not independent likelihood multiplication."
+      },
+      {
+        "concept": "terminal",
+        "reason": "Typing numeric predictions requires a keyboard that obscures the phone viewport and removes the accession metaphor."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "dom-svg",
+      "availability": "available",
+      "reason": "HTML, CSS and original vector geometry are authored as app-owned source without external dependencies."
+    },
+    {
+      "id": "hosted-playwright",
+      "availability": "unverified",
+      "reason": "Local direct Git failed DNS; hosted browser results must be obtained from PR checks.",
+      "fallback": "Run app-owned Universal QA and inspect captured Chromium and WebKit evidence before merge."
+    }
+  ],
+  "assets": [
+    {
+      "id": "identity",
+      "tool": "dom-svg",
+      "source": "icons/source.svg",
+      "output": "icons/icon.svg",
+      "role": "A paper form and inked rising probability line identify the archival forecasting game.",
+      "acceptance": "The paper silhouette and plot remain legible at a small launcher icon scale.",
+      "integration": "Manifest and entry document use the local original vector icon with no remote assets.",
+      "provenance": "Hand-authored vector paths; no borrowed artwork or external generation.",
+      "maxBytes": 8192
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Verify long Russian evidence labels and the forecast control on a 320 pixel viewport.",
+      "Ensure prior values and sealed estimates remain readable at all stages."
+    ],
+    "comparisons": [
+      "Compare the paper silhouette to Ford Charter's map-first composition.",
+      "Compare the static numeric evidence against Reverie's unframed horizon."
+    ],
+    "review": "First hosted browser evidence: run 47515702008, artifact 15931295674, journey 8/8 and visual 4/4. Opened actual Chromium phone/desktop and WebKit short-phone captures. Largest issue: excessive vertical use on desktop and landscape, plus 320px forecast controls below fold. Reworked wide layout into two leaves and compacted short-screen spacing, clarified rate labels and chart legend. Final revision requires fresh browser verification."
+  }
+}
