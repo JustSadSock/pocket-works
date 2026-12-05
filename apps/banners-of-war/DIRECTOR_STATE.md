@@ -528,6 +528,10 @@ The Alder Reach map adds the congestion symbol to the banners of actual friendly
 
 In Alder Reach compact landscape planning, generic selection guidance yields the map to actionable warnings. The terrain caption uses the space between the existing panels, avoids occupied flags, and reserves its box so the existing state captions remain visible. The original #058 congested checkpoint was used to compare selection, route review and a live route draft on desktop and emulated landscape. See [Director Journal 056](./DIRECTOR_JOURNAL_056.md).
 
-### Decision #060 — Tactical Annotation Closure
+### Decision #060 — Tactical Annotation Closure (accepted and frozen)
 
-Desktop Alder Reach planning now shares the #059 caption placement. A readable caption stays at its original anchor. The verified Desktop draft clears the flag and route endpoint. Selection and route review are pixel-identical to #059 on Desktop, as are all three accepted Mobile Landscape states. Diagnostics, orders and battle state match the reference. This is the final interface iteration of the cycle. Freeze tactical annotations after director acceptance of #060 and move the next decision to product development. See [Director Journal 057](./DIRECTOR_JOURNAL_057.md).
+Desktop Alder Reach planning now shares the #059 caption placement. A readable caption stays at its original anchor. The verified Desktop draft clears the flag and route endpoint. Selection and route review are pixel-identical to #059 on Desktop, as are all three accepted Mobile Landscape states. Diagnostics, orders and battle state match the reference. The director accepted #060. Tactical annotations are frozen and the interface cycle is closed. See [Director Journal 057](./DIRECTOR_JOURNAL_057.md).
+
+### Decision #061 — The Ford Assault
+
+Custom Battle offers one fixed Alder Reach assault. The blue player must take the authored ford and hold it with an organised regiment on the eastern bank for 90 consecutive seconds after opposition is present. The battle limit is 480 seconds. The standard combat-readiness cutoff still ends the battle early. A complete native playtest and its balance limitations are recorded in [Director Journal 058](./DIRECTOR_JOURNAL_058.md).

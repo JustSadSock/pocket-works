@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {E} from './engine.js';
-import {createCustom,PRESETS,armyCost,validArmy,armyPopulation,campaignSummary,nextCampaign,regiment,regimentCost,campaignOptions,campaignLength,campaignOutcome,ARMY_RECIPES} from './custom-battle.js';
+import {createCustom,createFordAssault,PRESETS,armyCost,validArmy,armyPopulation,campaignSummary,nextCampaign,regiment,regimentCost,campaignOptions,campaignLength,campaignOutcome,ARMY_RECIPES} from './custom-battle.js';
 import {extent,project,unproject} from './research/integrated-agincourt/tactical-camera.js';
 const army=(preset,size=1,quality='regular')=>({roster:[...PRESETS[preset]],size,quality});
 const base={seed:'Custom causal test',armies:[army('compact'),army('levy',.75,'levy')],landscape:'valley',objective:'defend',seconds:360,difficulty:'commander',style:'adaptive',fog:false,campaign:true};
@@ -79,4 +79,45 @@ test('new five-operation qualification rejects passive rear deployment and empty
 test('withdrawal qualification recognizes a real rear crossing, not merely starting at rear',()=>{
  let s=createCustom({...base,front:'close',landscape:'dry-plain',objective:'withdrawal',campaignRules:'mission-v2',campaign:false}),F=E.forState(s);for(let u of s.units.filter(u=>u.side===1)){u.x=850;u.y=100+(u.id%100)*60}let own=s.units.filter(u=>u.side===0);
  F.prepare(s,Object.fromEntries(own.map(u=>[u.id,{kind:'retreat',path:[{x:180,y:u.y}]}])));while(!s.result&&s.time<360)F.step(s);assert.equal(s.result,'win');assert.equal(s.resultReason,'operation-withdrawal');assert(s.time>=120);assert(s.objectiveResult.safe>=.65)
+});
+
+
+test('Ford Assault requires east-bank control and keeps the readiness cutoff',()=>{
+ const fixture=x=>{
+  const s=createFordAssault(),F=E.forState(s),zone=s.objective.zones[0];
+  s.time=30;
+  for(const u of s.units){
+   u.x=u.side===0?350:880;
+   u.y=120+(u.id%100)*110;
+   u.ammo=0;
+  }
+  Object.assign(s.units[1],{x,y:zone.y});
+  Object.assign(s.units.find(u=>u.id===100),{x:zone.x+145,y:zone.y});
+  return {s,F,zone};
+ };
+ const east=fixture(638);
+ assert.equal(east.s.objective.seconds,480);
+ assert.equal(east.zone.x,east.F.riverX(east.s.terrain,east.s.terrain.ford));
+ assert.equal(east.zone.y,east.s.terrain.ford);
+ for(let i=0;!east.s.result&&i<361;i++)east.F.step(east.s);
+ assert.equal(east.s.resultReason,'operation-secured');
+ assert.equal(east.s.missionProgress.held,90);
+ const west=fixture(548),channel=fixture(608);
+ for(const {s,F} of [west,channel]){
+  for(let i=0;i<361;i++)F.step(s);
+  assert.equal(s.missionProgress.held,0);
+  assert.equal(s.result,null);
+ }
+ const expiry=fixture(350);
+ expiry.s.time=479.75;
+ expiry.s.units.find(u=>u.id===100).x=665;
+ expiry.F.step(expiry.s);
+ assert.equal(expiry.s.result,'loss');
+ assert.equal(expiry.s.resultReason,'time-limit');
+ const collapse=fixture(350);
+ for(const u of collapse.s.units.filter(u=>u.side===1))u.n=0;
+ collapse.F.step(collapse.s);
+ assert.equal(collapse.s.resultReason,'combat-readiness');
+ assert.equal(collapse.s.result,'draw');
+ assert.equal(createCustom({...base,seconds:480}).objective.seconds,360);
 });

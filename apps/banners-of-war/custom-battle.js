@@ -91,17 +91,41 @@ export function alderReach(){
 
 export function createCustom(config){
  const authored=config.landscape==='alder-reach';
+ const fordAssault=authored&&config.objective==='crossing'&&!config.observer&&config.scenario==='ford-assault';
  if(authored&&(config.front!=='field'||config.campaign||!['battle','time','territory','crossing'].includes(config.objective)))throw Error('Ольховый брод: поле 1200×900 м, отдельное сражение без кампании.');
  if(!config.armies?.every(validArmy)||config.armies.length!==2)throw Error('Состав армии вне лимитов');
  if((!authored&&!Object.hasOwn(E.landscapes,config.landscape))||!['battle','time','territory','defend','breakthrough','crossing','assault','withdrawal'].includes(config.objective))throw Error('Неизвестные условия боя');
- if(config.objective==='crossing'&&!authored&&!['plain','valley','ridge','marsh'].includes(config.landscape))throw Error('Для переправы необходима река');let seconds=[360,900,1800].includes(config.seconds)?config.seconds:360;
+ if(config.objective==='crossing'&&!authored&&!['plain','valley','ridge','marsh'].includes(config.landscape))throw Error('Для переправы необходима река');let seconds=fordAssault?480:[360,900,1800].includes(config.seconds)?config.seconds:360;
  let width=FIELD_WIDTHS[config.front]??1400;let s=E.forMap(width,900).create(config.seed.trim().slice(0,80)||'Greyford',config.armies[0].roster,config.armies[1].roster,config.style,authored?'plain':config.landscape),F=E.forState(s);
  if(authored)s.terrain=alderReach();
  for(let u of s.units){if(u.type==='guard')continue;equip(u,regiment(config.armies[u.side],u.id%100),F)}
  s.custom={version:2,rules:config.rules??'coordinated',config:JSON.parse(JSON.stringify({...config,seconds})),...(config.campaign?{campaign:{id:config.seed+'|campaign',stage:1,length:config.campaignLength===5?5:3,records:[],nextId:1000,resource:CAMPAIGN_POOL,route:null,baseEnemy:JSON.parse(JSON.stringify(config.armies[1]))}}:{})};
  s.aiVersion=4;s.difficulty=config.difficulty;s.fog=!!config.fog;s.objective=customObjective(config.objective,F,seconds,s.terrain);
  if(config.campaign)for(let u of s.units.filter(u=>u.side===0)){u.campaignId='R'+u.id;u.campaignCapacity=u.initial;u.campaignExperience=0}
- F.deployAI(s,1);if(config.observer)F.deployAI(s,0);F.refreshVisibility(s);return s;
+ F.deployAI(s,1);if(config.observer)F.deployAI(s,0);
+ if(fordAssault){
+  const deployment=[
+   [[470,405],[464,480],[397,488],[438,329],[422,562],[362,403]],
+   [[706,521],[694,438],[767,389],[770,493],[813,325],[834,535]]
+  ];
+  s.objective.requireFarBank=true;
+  for(const u of s.units){
+   const [x,y]=deployment[u.side][u.id%100];
+   Object.assign(u,{x,y,a:u.side?Math.PI:0});
+  }
+ }
+ F.refreshVisibility(s);return s;
+}
+export const FORD_ASSAULT_TITLE='Штурм переправы';
+export function createFordAssault(){
+ return createCustom({
+  scenario:'ford-assault',seed:'The Ford Assault',landscape:'alder-reach',front:'field',
+  style:'adaptive',difficulty:'commander',objective:'crossing',fog:false,campaign:false,observer:false,
+  armies:[
+   recipe(['spear','sword','sword','archer','crossbow']),
+   recipe(['spear','pike','sword','archer','lightHorse'])
+  ]
+ });
 }
 export function campaignSummary(s){
  if(!s.custom?.campaign||!s.result)throw Error('Нет завершённого кампанийного боя');

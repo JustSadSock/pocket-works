@@ -3,7 +3,7 @@
 **Decision #060**\
 **Base** `6e3dae5e424b69f34cff0fc32e87e47935c31c68`\
 **Research branch** `research/tactical-annotation-closure-20261205`\
-**Disposition** Implemented and locally verified. Director review pending.
+**Disposition** ACCEPTED / FROZEN — tactical annotation closure.
 
 Desktop uses the existing #059 planning caption placement on Alder Reach. The shared pass retains the usual coordinates when the caption is clear. On a Desktop overlap it chooses the nearest clear vertical position, reserving the draft endpoint alongside the existing flags and HUD. If the column offers no clear slot, the warning remains visible. The compact landscape guidance and lanes retain their accepted behavior.
 
@@ -18,7 +18,7 @@ All captures use the original `native-090-congested.json` from Decision #058, va
 
 Without the change, the Desktop draft caption intersected one flag by about 149 CSS px². The final placement has zero intersection with the flag and the endpoint. The caption text and both native warning rules stay the same. Camera states, order paths, undo, simulation state and save history matched #059. Local browser verification found no page errors. No broad CI was run.
 
-After director acceptance of #060, freeze the tactical annotation system and close this interface cycle. The next decision should develop the game product.
+The director accepted Decision #060. Tactical annotations are frozen and this interface cycle is closed. Decision #061 starts product development with a standalone Alder Reach battle.
 
 ## Evidence
 
