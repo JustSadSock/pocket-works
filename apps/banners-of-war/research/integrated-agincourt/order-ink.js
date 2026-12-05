@@ -1,8 +1,9 @@
 import {terrainSections} from './route-terrain.js';
 
 // One screen-space ink hierarchy for the map and the 60° view.
-export function createOrderInk({ctx,projected,dpr,s,selected,draftMarch}){
+export function createOrderInk({ctx,projected,dpr,s,selected,draftMarch,annotationSpace}){
  const routes=[];
+ let captionBox=null,pendingCaption=null;
  const unit=selected.size===1?s.units.find(u=>selected.has(u.id)&&u.side===0&&!u.rout&&u.n>=1):null;
  function add(points,selected,kind,order){
   if(points.length>1)routes.push({points,selected,kind,order});
@@ -19,15 +20,26 @@ export function createOrderInk({ctx,projected,dpr,s,selected,draftMarch}){
   }
   return strongest;
  }
- function caption(section){
+ function caption(section,occupied=[]){
   const {x,y}=projected(section.anchor);
   const width=ctx.canvas.width/dpr,height=ctx.canvas.height/dpr;
   if(x<0||y<0||x>width||y>height)return;
   ctx.font='600 12px system-ui, sans-serif';
   ctx.textAlign='left';ctx.textBaseline='middle';
   const w=ctx.measureText(section.label).width+14;
-  const left=Math.max(6,Math.min(width-w-6,x+12)),cy=y>height-64?y-22:y+22;
-  ctx.fillStyle='#302722';ctx.fillRect(left,cy-10,w,21);
+  let left=Math.max(6,Math.min(width-w-6,x+12)),cy=y>height-64?y-22:y+22;
+  if(annotationSpace){
+   const {left:laneLeft,right,obstacles}=annotationSpace;
+   if(right-laneLeft>=w)left=Math.max(laneLeft,Math.min(right-w,left));
+   const blockers=obstacles.concat(occupied).filter(b=>left<b.x+b.w+3&&left+w+3>b.x);
+   const edges=blockers.flatMap(b=>[b.y-14,b.y+b.h+13]);
+   const positions=[cy,y-22,...edges.sort((a,b)=>Math.abs(a-cy)-Math.abs(b-cy))];
+   const clear=positions.find(v=>v>=16&&v<=height-16&&!blockers.some(b=>v-13<b.y+b.h&&v+14>b.y));
+   if(clear===undefined)return;
+   cy=clear;
+  }
+  captionBox={x:left,y:cy-10,w,h:21};
+  ctx.fillStyle='#302722';ctx.fillRect(captionBox.x,captionBox.y,w,21);
   ctx.fillStyle='#ffc5a2';ctx.fillText(section.label,left+7,cy);
  }
  function traceProjected(points){
@@ -89,8 +101,12 @@ export function createOrderInk({ctx,projected,dpr,s,selected,draftMarch}){
    ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.stroke();
    endpoint(draft,true,true,ink);
   }
-  if(warning)caption(warning);
+  if(annotationSpace)pendingCaption=warning;
+  else if(warning)caption(warning);
   ctx.restore();
  }
- return {add,paint};
+ return {add,paint,annotationSpace,paintCaption(occupied){
+  if(pendingCaption)caption(pendingCaption,occupied);
+  return captionBox;
+ }};
 }

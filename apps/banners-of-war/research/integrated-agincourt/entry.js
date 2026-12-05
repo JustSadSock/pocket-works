@@ -4,7 +4,7 @@ import {renderHeight} from '../battlefield-identity/terrain-tiles.js';
 import {extent,project,unproject,overlay} from './tactical-camera.js';
 import {commandMarks} from './composition-marks.js';
 import {createOrderInk} from './order-ink.js';
-import {mountCommandHUD,updateCommandHUD,standardMarks} from './command-hud.js';
+import {mountCommandHUD,updateCommandHUD,standardMarks,mobilePlanningAnnotations} from './command-hud.js';
 // Loaded only by the loopback research server. No production registration.
 const supported=new Set(['spear','sword','archer','knight','lightHorse','guard']);
 const button=document.createElement('button');button.id='integrated-view';button.type='button';button.hidden=true;button.textContent='Диорама: загрузка';
@@ -51,7 +51,7 @@ globalThis.__bowIntegratedPreview={
  overlay(args){overlay({...args,composition:(composition||hud)&&!!args.s.custom,standard:hud});if(hud&&args.s.custom)standardMarks(args);else if(composition&&args.s.custom)commandMarks(args)},
  commandMarks:hud?standardMarks:commandMarks,
  orderInk(args){
-  if(this.fullViewport&&relief&&args.s.terrain.geography==='alder-reach-v1')return createOrderInk(args);
+  if(this.fullViewport&&relief&&args.s.terrain.geography==='alder-reach-v1')return createOrderInk({...args,annotationSpace:mobilePlanningAnnotations(args.ctx.canvas)});
  },
  needsPaint(ts,dirty){
   if(wake){wake=false;return true}

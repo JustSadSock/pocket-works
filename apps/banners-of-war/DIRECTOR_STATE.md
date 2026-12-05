@@ -520,6 +520,10 @@ The native round report distinguishes friendly firing, arrow losses and melee lo
 
 On the Alder Reach command field, a selected friendly regiment with a movement route and the native crowding delay has a map label. In #057, the collision pair was available only in the simulation tick, so the label identified the selected regiment. Original #055 checkpoints and a native diversion of the light cavalry verified free movement, congestion and release on Chromium Desktop and emulated Landscape. See [Director Journal 054](./DIRECTOR_JOURNAL_054.md).
 
-### Decision #058 — Friendly Contact Attribution
+### Decision #058 — Friendly Contact Attribution (accepted and frozen)
 
 The Alder Reach map adds the congestion symbol to the banners of actual friendly contact partners of the selected delayed regiment. New native saves retain only the player's unordered contact pairs from the latest completed step. Legacy saves retain the #057 label. The original free, contact and release scenarios match the baseline simulation and frame data apart from the new metadata. See [Director Journal 055](./DIRECTOR_JOURNAL_055.md).
+
+### Decision #059 — Mobile Tactical Annotation Readability
+
+In Alder Reach compact landscape planning, generic selection guidance yields the map to actionable warnings. The terrain caption uses the space between the existing panels, avoids occupied flags, and reserves its box so the existing state captions remain visible. The original #058 congested checkpoint was used to compare selection, route review and a live route draft on desktop and emulated landscape. See [Director Journal 056](./DIRECTOR_JOURNAL_056.md).

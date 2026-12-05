@@ -3,7 +3,7 @@
 **Decision #058**\
 **Base** `a680111272fc347e1c6cccefcab1906c90e51f39`\
 **Research branch** `research/friendly-contact-attribution-20261205`\
-**Disposition** Implemented and locally verified. Director review pending.
+**Disposition** ACCEPTED / FROZEN — friendly contact attribution.
 
 `engine.js` now records an unordered ID pair for each player-friendly contact in the existing same-side sector contact branch. `friendlyContactPairs` is rebuilt each completed tick. The supported native worker, snapshots and format-5 saves already transport state fields, so saved round states retain the last tick's pairs with no format migration. Other army pairs are omitted. The physics and its consumers read the same inputs as before.
 
@@ -29,3 +29,7 @@ Native Chromium reload and Resume preserved the pair in the contact case at 1440
 The free, released and legacy comparisons are pixel-identical to #057 at the same states.
 
 Archive SHA-256 \`6a5c388bb3ab3320cd20a300a219dff137be33d90a8609e9c691b9552388eb4f\`.
+
+## Director acceptance
+
+Decision #058 is accepted and frozen. Decision #059 addresses the mobile annotation overlap present in the original #058 screenshots. Contact metadata, qualification rules and partner marks remain as accepted.

@@ -131,6 +131,21 @@ function mark(g,key,x,y,size,color){
  g.save();g.translate(x,y);g.scale(size/24,size/24);g.strokeStyle=color;g.lineWidth=1.7;g.lineCap='round';g.lineJoin='round';
  for(const p of rolePaths(key))g.stroke(p);g.restore();
 }
+// Canvas labels share the clear map space between the existing landscape rails.
+export function mobilePlanningAnnotations(canvas){
+ if(!matchMedia('(orientation:landscape) and (max-width:1000px) and (max-height:520px)').matches)return null;
+ const map=canvas.getBoundingClientRect(),obstacles=[];
+ let left=6,right=map.width-6;
+ for(const box of document.querySelectorAll('#desk .unitline, #desk #planning, #desk .actionline, #battle .statusbar, #mapwrap .maptools, #hud-map-tools[open]>div, #maphint')){
+  const rect=box.getBoundingClientRect();
+  if(!rect.width||!rect.height)continue;
+  const x=rect.left-map.left,y=rect.top-map.top;
+  obstacles.push({x,y,w:rect.width,h:rect.height});
+  if(box.matches('.unitline, #planning'))left=Math.max(left,x+rect.width+8);
+  if(box.matches('.actionline'))right=Math.min(right,x-8);
+ }
+ return {left,right,obstacles};
+}
 export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors,orders={},phase,sighting,orderInk}){
  const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[],statuses=[];
  const alder=document.documentElement.dataset.alderPresentation&&s.terrain.geography==='alder-reach-v1';
@@ -196,6 +211,11 @@ export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors
   if(partner)drawFriendlyContact(g,flag);
  }
  if(congestion)statuses.push(congestion);
- if(statuses.length)drawCombatStates(g,statuses,used,w,h);
+ const captionBox=orderInk?.paintCaption(used);
+ if(statuses.length){
+  const annotations=orderInk?.annotationSpace;
+  const occupied=annotations?used.concat(annotations.obstacles,captionBox?[captionBox]:[]):used;
+  drawCombatStates(g,statuses,occupied,w,h);
+ }
  g.restore();
 }
