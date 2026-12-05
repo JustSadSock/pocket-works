@@ -15,12 +15,12 @@ function render(){
  $('file').classList.toggle('complete',s.finished);
  document.querySelector('.case-head').hidden=s.finished;
  $('evidence').hidden=s.finished;$('forecast').hidden=done||s.finished;$('reveal').hidden=!done||s.finished;$('finished').hidden=!s.finished;
- $('prior').textContent='Исходная доля: А '+(100-c.prior)+'% · Б '+c.prior+'%';
+ $('prior').textContent='До наблюдений: А '+(100-c.prior)+'% · Б '+c.prior+'%';
  const e=$('evidence');e.replaceChildren();
  for(let k=0;k<3;k++){
   if(k>f.length){e.append(el('div','ticket pending','Признак '+(k+1)+' · закрыт'));continue}
   const clue=c.clues[k],row=el('div','ticket'+(k===f.length?' new':'')),body=el('div','');
-  body.append(el('div','clue',clue.name),el('small','','А: '+clue.a+'% · Б: '+clue.b+'%'+(k<f.length?' · прогноз '+f[k]+'%':'')));
+  body.append(el('div','clue',clue.name),el('small','','Частота: А '+clue.a+'% · Б '+clue.b+'%'+(k<f.length?' · прогноз '+f[k]+'%':'')));
   row.append(body,el('span','flag'+(!clue.positive?' no':''),clue.positive?'ЕСТЬ':'НЕТ'));e.append(row)
  }
  $('probability').value=s.draft;updatePercent();

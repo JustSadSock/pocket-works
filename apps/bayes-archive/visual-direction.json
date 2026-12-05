@@ -4,7 +4,7 @@
   "product": "bayes-archive",
   "direction": {
     "premise": "A small museum accession desk in which judgement is a record to be sealed, not a quiz answer to be guessed.",
-    "composition": "An upright warm paper dossier on a dark mineral green desk with an asymmetric faceted specimen at the upper left.",
+    "composition": "A warm paper accession form on a dark green desk, a single upright leaf on portrait phones and paired evidence/forecast leaves on wider screens.",
     "shapeLanguage": "Rectangular paper edges, ruled observation tickets and an unbroken horizontal probability scale.",
     "surfaceAndMaterial": "Uncoated ivory stock and matte deep green desk with a modest offset paper shadow, no glass or neon.",
     "paletteLogic": "Green denotes source B probability and archival ink, rust marks the absence of a specimen feature.",
@@ -20,7 +20,7 @@
     "dominantMotion": "sliding",
     "primaryVerb": "Set the probability on the accession form and seal a forecast to expose the next observation.",
     "physicalFeedback": "The active percentage follows the range immediately and a new evidence row slides into place while earlier values remain fixed.",
-    "spatialRationale": "A narrow readable page keeps current evidence and the probability ruler adjacent on both desktop and portrait devices.",
+    "spatialRationale": "A narrow paper record on phones keeps current evidence and the probability ruler adjacent; two aligned leaves put evidence and decision side by side on desktop and landscape.",
     "comparisons": [
       {
         "slug": "ford-charter",
