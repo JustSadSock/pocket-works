@@ -3,7 +3,7 @@
 **Decision #056**\
 **Base** `f828a1895eb2dd13515ceade7fb09a863052aa6b`\
 **Research branch** `research/round-combat-feedback-20261205`\
-**Disposition** Implemented and locally verified. Director review pending.
+**Disposition** ACCEPTED — verified round combat feedback reviewed by the director.
 
 The existing round report now opens at its heading and lists firing and attributable physical losses for friendly regiments. It measures ammunition spent and the change in the cumulative `missiles` and `melee` counters from the last native history snapshot. It displays attributed damage to one decimal where the counters reconcile with physical headcount and the headcount was not clamped at zero. The original round total continues to measure physical headcount. The report does not assign a cause to changes in cohesion or readiness. The final round can be reviewed from the existing battle journal after the result.
 
@@ -24,3 +24,7 @@ Only the journal view and its scoped list styles changed. Local Chromium verific
 `decision-056-round-combat-evidence.zip` contains 12 original PNGs, the source save checkpoints, raw deltas and UI verification receipts, with SHA-256 for each entry.
 
 Archive SHA-256 \`1d31b5aa7e4c511dabeca9844626cf67cb867f6e563f058a363b39796ddce0c2\`.
+
+## Director acceptance
+
+Decision #056 is accepted in its verified scope. Decision #057 addresses the separate problem of friendly congestion on the Alder Reach field.

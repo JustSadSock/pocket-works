@@ -512,6 +512,10 @@ The two-round continuation is qualified and frozen for the verified Alder Reach 
 
 One agent completed a native 360-second Alder Reach Custom Battle in 12 rounds on desktop Chromium with 408 fighters per side, Adaptive AI and Commander. Red won at the time limit, with readiness 218 / 361. The channel warning changed the cavalry route, the field labels exposed disrupted formation and rout, and continuation correctly stopped on contact after one round with zero second-round confirmations saved. Contact consequences and coordination at the ford remain the largest readability gaps. Original PNGs, the final report and every native round save were retained. The command interface and continuation remain frozen. See [Director Journal 052](./DIRECTOR_JOURNAL_052.md).
 
-### Decision #056 — Round Combat Feedback
+### Decision #056 — Round Combat Feedback (accepted)
 
 The native round report distinguishes friendly firing, arrow losses and melee losses using each friendly regiment’s before/after ammunition and cause counters. Physical headcount, readiness and formation remain separate. Chromium comparison used the original #055 checkpoints for 60–90, 210–240 and 270–300 seconds on Desktop 1440×900 and emulated touch Landscape 844×390. See [Director Journal 053](./DIRECTOR_JOURNAL_053.md).
+
+### Decision #057 — Friendly Congestion Feedback
+
+On the Alder Reach command field, a selected friendly regiment with a movement route and the native crowding delay has a map label. The collision pair is available in the simulation tick and is absent from saves, so the label identifies only the selected regiment. Original #055 checkpoints and a native diversion of the light cavalry verified free movement, congestion and release on Chromium Desktop and emulated Landscape. See [Director Journal 054](./DIRECTOR_JOURNAL_054.md).
