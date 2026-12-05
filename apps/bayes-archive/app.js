@@ -37,5 +37,5 @@ $('probability').addEventListener('input',()=>{s.draft=Number($('probability').v
 $('seal').onclick=()=>{s=seal(s);render()};
 $('next').onclick=()=>{s=advance(s);render();if(s.finished)$('restart').focus({preventScroll:true});else $('probability').focus({preventScroll:true})};
 $('restart').onclick=()=>{s=fresh();render();$('probability').focus({preventScroll:true})};
-createWorkshopMode({appName:'ДОВОД',version:'1.0.0',cachePrefix:'bayes-archive-',storageNamespace:'pocket-works:bayes-archive',onReset(){best=null;s=fresh();render()}});
+createWorkshopMode({appName:'ДОВОД',version:'1.0.0',cachePrefix: 'bayes-archive-',storageNamespace: 'pocket-works:bayes-archive',onReset(){best=null;s=fresh();render()}});
 render();
