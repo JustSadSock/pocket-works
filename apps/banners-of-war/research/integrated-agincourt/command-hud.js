@@ -131,9 +131,10 @@ function mark(g,key,x,y,size,color){
  g.save();g.translate(x,y);g.scale(size/24,size/24);g.strokeStyle=color;g.lineWidth=1.7;g.lineCap='round';g.lineJoin='round';
  for(const p of rolePaths(key))g.stroke(p);g.restore();
 }
-// Canvas labels share the clear map space between the existing landscape rails.
-export function mobilePlanningAnnotations(canvas){
- if(!matchMedia('(orientation:landscape) and (max-width:1000px) and (max-height:520px)').matches)return null;
+// Landscape captions share the occupied HUD and flag space.
+export function planningAnnotations(canvas){
+ if(!matchMedia('(orientation:landscape)').matches)return null;
+ const compact=matchMedia('(max-width:1000px) and (max-height:520px)').matches;
  const map=canvas.getBoundingClientRect(),obstacles=[];
  let left=6,right=map.width-6;
  for(const box of document.querySelectorAll('#desk .unitline, #desk #planning, #desk .actionline, #battle .statusbar, #mapwrap .maptools, #hud-map-tools[open]>div, #maphint')){
@@ -141,10 +142,10 @@ export function mobilePlanningAnnotations(canvas){
   if(!rect.width||!rect.height)continue;
   const x=rect.left-map.left,y=rect.top-map.top;
   obstacles.push({x,y,w:rect.width,h:rect.height});
-  if(box.matches('.unitline, #planning'))left=Math.max(left,x+rect.width+8);
-  if(box.matches('.actionline'))right=Math.min(right,x-8);
+  if(compact&&box.matches('.unitline, #planning'))left=Math.max(left,x+rect.width+8);
+  if(compact&&box.matches('.actionline'))right=Math.min(right,x-8);
  }
- return {left,right,obstacles};
+ return {compact,left,right,obstacles};
 }
 export function standardMarks({ctx:g,s,visible,projected:P,selected,k,dpr,colors,orders={},phase,sighting,orderInk}){
  const F=E.forState(s),w=g.canvas.width/dpr,h=g.canvas.height/dpr,used=[],statuses=[];

@@ -524,6 +524,10 @@ On the Alder Reach command field, a selected friendly regiment with a movement r
 
 The Alder Reach map adds the congestion symbol to the banners of actual friendly contact partners of the selected delayed regiment. New native saves retain only the player's unordered contact pairs from the latest completed step. Legacy saves retain the #057 label. The original free, contact and release scenarios match the baseline simulation and frame data apart from the new metadata. See [Director Journal 055](./DIRECTOR_JOURNAL_055.md).
 
-### Decision #059 — Mobile Tactical Annotation Readability
+### Decision #059 — Mobile Tactical Annotation Readability (accepted)
 
 In Alder Reach compact landscape planning, generic selection guidance yields the map to actionable warnings. The terrain caption uses the space between the existing panels, avoids occupied flags, and reserves its box so the existing state captions remain visible. The original #058 congested checkpoint was used to compare selection, route review and a live route draft on desktop and emulated landscape. See [Director Journal 056](./DIRECTOR_JOURNAL_056.md).
+
+### Decision #060 — Tactical Annotation Closure
+
+Desktop Alder Reach planning now shares the #059 caption placement. A readable caption stays at its original anchor. The verified Desktop draft clears the flag and route endpoint. Selection and route review are pixel-identical to #059 on Desktop, as are all three accepted Mobile Landscape states. Diagnostics, orders and battle state match the reference. This is the final interface iteration of the cycle. Freeze tactical annotations after director acceptance of #060 and move the next decision to product development. See [Director Journal 057](./DIRECTOR_JOURNAL_057.md).

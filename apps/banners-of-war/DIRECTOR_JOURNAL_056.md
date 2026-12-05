@@ -3,7 +3,7 @@
 **Decision #059**\
 **Base** `11874861354430d65b30435e26e6c9a2c8384549`\
 **Research branch** `research/mobile-tactical-annotations-20261205`\
-**Disposition** Implemented and locally verified. Director review pending.
+**Disposition** ACCEPTED — Mobile Landscape annotation readability.
 
 The original #058 save at 90 seconds reproduced the mobile defect. With swords №2 selected, the existing selection hint covered the terrain caption and the right action panel hid its last words. At 844×390 the caption measured 245×21 CSS px. The intersections on initial selection were approximately 3,803 px² with the guide and 1,195 px² with the right panel.
 
@@ -26,3 +26,7 @@ Chromium 140, DPR 1, 844×390 touch emulation and 1440×900 desktop used the sam
 The Desktop draft retains the original overlap with one flag. The mobile placement rules are scoped to compact landscape.
 
 Archive SHA-256 \`94d4450ed5cf67aa078c4a467cf8f48d3fdca18f1aefa18508b37cb3c806cf13\`.
+
+## Director acceptance
+
+Decision #059 is accepted. Decision #060 addresses the remaining Desktop draft overlap recorded above. The verified Mobile Landscape presentation is the comparison reference.
