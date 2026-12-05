@@ -1,0 +1,18 @@
+{
+  "ticks": 22,
+  "tickMs": 100,
+  "distanceUnit": "decimeter",
+  "nearEnter": 100,
+  "nearExit": 120,
+  "midEnter": 260,
+  "midExit": 300,
+  "fadeTicks": 5,
+  "costs": [1, 2, 4],
+  "steadyBudget": 7,
+  "hardBudget": 9,
+  "groups": [
+    {"id":"A","present":[[0,6],[9,22]],"points":[[0,340],[1,240],[2,90],[3,310],[4,240],[5,310],[9,90],[14,90],[15,340],[21,340]]},
+    {"id":"B","present":[[0,22]],"points":[[0,340],[21,340]]},
+    {"id":"C","present":[[0,22]],"points":[[0,340],[21,340]]}
+  ]
+}
