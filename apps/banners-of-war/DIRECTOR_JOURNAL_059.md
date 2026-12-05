@@ -41,3 +41,7 @@ The modified plan materially improved preservation of the army and turned a loss
 `decision-062-coordinated-attack-evidence.zip` includes original PNGs, native deployment and round saves, the final report, the decision log and the save-derived comparison. No gameplay code, broad CI, production or merge changes were made.
 
 Archive SHA-256 \`8189b87830e1cab64b5fcad39b11aece9d04fdd390a526434545fe4c4793dbf0\`.
+
+## Director acceptance
+
+Decision #062 is ACCEPTED as a completed native tactical comparison. Victory difficulty remains unqualified. Decision #063 is the sole remaining recovery trial from the original 240-second checkpoint; the original first eight rounds are frozen and must not be replayed. See [Director Journal 060](./DIRECTOR_JOURNAL_060.md).

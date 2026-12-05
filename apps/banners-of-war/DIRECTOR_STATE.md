@@ -536,6 +536,10 @@ Desktop Alder Reach planning now shares the #059 caption placement. A readable c
 
 Custom Battle offers one fixed Alder Reach assault. The blue player must take the authored ford and hold it with an organised regiment on the eastern bank for 90 consecutive seconds after opposition is present. The battle limit is 480 seconds. The standard combat-readiness cutoff still ends the battle early. A complete native playtest and its balance limitations are recorded in [Director Journal 058](./DIRECTOR_JOURNAL_058.md).
 
-### Decision #062 — The Ford Assault — Coordinated Attack
+### Decision #062 — The Ford Assault — Coordinated Attack (accepted; victory difficulty unqualified)
 
 At the identical #061 start, one coordinated native attempt changed the 480-second result from a loss to a draw. Blue controlled the zone at the deadline and retained a fresh west-bank reserve. Friendly physical losses were 68.63 versus 80.12, with one routed regiment versus four. No organised blue regiment met the east-bank core criterion in #062, and both attempts recorded zero qualifying hold time. Keep the scenario parameters for now. The result confirms meaningful variation in the outcome and leaves victory difficulty unqualified. See [Director Journal 059](./DIRECTOR_JOURNAL_059.md).
+
+### Decision #063 — The Ford Assault — Passage Recovery (blocked before resume)
+
+The original #062 native round-9 checkpoint at 240 seconds and its 37-file evidence manifest were verified byte-for-byte. The fresh spear and reserve sword regiments have 100 cohesion and the first sword regiment is routed. The exact runnable source checkout is unavailable; no alternative attempt was consumed. Resume once from that checkpoint without replaying the first eight rounds. Scenario balance and final freeze decision remain open. See [Director Journal 060](./DIRECTOR_JOURNAL_060.md).
