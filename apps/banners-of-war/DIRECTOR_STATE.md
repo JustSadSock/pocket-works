@@ -508,6 +508,10 @@ On the Alder Reach command field, an explicit action may play up to two native r
 
 The two-round continuation is qualified and frozen for the verified Alder Reach Desktop and Chromium touch landscape scopes. At 844×390, two quiet rounds advance normally; contact, terrain delay or a touch stop prevent the second commit. A failed first-round save also prevents it and preserves the prior save. The compact landscape continuation pair shares one row, restoring the full confirmation touch target. Native history and saves match manual play. See [Director Journal 051](./DIRECTOR_JOURNAL_051.md).
 
-### Decision #055 — Short Battle Experience Validation (completed, director review pending)
+### Decision #055 — Short Battle Experience Validation (completed and accepted)
 
 One agent completed a native 360-second Alder Reach Custom Battle in 12 rounds on desktop Chromium with 408 fighters per side, Adaptive AI and Commander. Red won at the time limit, with readiness 218 / 361. The channel warning changed the cavalry route, the field labels exposed disrupted formation and rout, and continuation correctly stopped on contact after one round with zero second-round confirmations saved. Contact consequences and coordination at the ford remain the largest readability gaps. Original PNGs, the final report and every native round save were retained. The command interface and continuation remain frozen. See [Director Journal 052](./DIRECTOR_JOURNAL_052.md).
+
+### Decision #056 — Round Combat Feedback
+
+The native round report distinguishes friendly firing, arrow losses and melee losses using each friendly regiment’s before/after ammunition and cause counters. Physical headcount, readiness and formation remain separate. Chromium comparison used the original #055 checkpoints for 60–90, 210–240 and 270–300 seconds on Desktop 1440×900 and emulated touch Landscape 844×390. See [Director Journal 053](./DIRECTOR_JOURNAL_053.md).

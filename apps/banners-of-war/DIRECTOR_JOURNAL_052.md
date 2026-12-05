@@ -3,7 +3,7 @@
 **Decision #055**  
 **Base** `da3744c4824986311868531a78a8a42e876746f2`  
 **Research branch** `research/short-battle-experience-20261205`  
-**Disposition** COMPLETED — one agent playtest, evidence ready for director review.
+**Disposition** COMPLETED / ACCEPTED — one agent playtest reviewed by the director.
 
 ## Completed session
 
@@ -46,3 +46,7 @@ Restore an exact source checkout at the base SHA (or this documentation-only des
 Export the complete native save at every completed round, including the intermediate save of any automatic two-round sequence; retain original PNGs, a chronological decision/stop/confirmation log, and the native final report. If interrupted, retain the last resumable native save and verify its availability. Record route-warning usefulness, combat-state clarity, avoided manual confirmations, justified versus unjustified auto-stops, outcome-determining decisions and three observed experience defects.
 
 No game code, interface, mechanics, balance, renderer, CI configuration, merge or production activation was changed. Decisions #051–054 remain accepted in their verified scopes.
+
+## Director acceptance
+
+Decision #055 is accepted. Decision #056 addresses the difficulty of connecting fire and melee to losses in the existing round report. The original runtime blocker and recovery above are retained as session history.
