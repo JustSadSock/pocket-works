@@ -1,0 +1,6 @@
+{
+  "ticks": 70, "tickMs": 100, "distanceUnit": "decimeter",
+  "nearEnter": 100, "nearExit": 120, "midEnter": 260, "midExit": 300,
+  "fadeTicks": 5, "costs": [1, 2, 4], "steadyBudget": 7, "hardBudget": 9,
+  "groups": [{"id":"rain","present":[[0,70]],"points":[[0,340],[19,340],[20,240],[21,240],[22,310],[35,340],[40,240],[50,240],[55,340],[69,340]]}]
+}
