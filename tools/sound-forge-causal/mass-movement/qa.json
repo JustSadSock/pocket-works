@@ -1,0 +1,229 @@
+{
+  "actorBatching": [
+    "6+6",
+    "8+4",
+    "3+3+3+3 reversed",
+    "12 single actors reversed"
+  ],
+  "actors": 12,
+  "base": "6021b25c362d5a4e2e4b2402cdd76f5a2dce0a5c",
+  "contactIncludingReflectionConcurrency": {
+    "firstPeakFrame": 274464,
+    "peak": 12
+  },
+  "contacts": 150,
+  "dryConcurrency": {
+    "firstPeakFrame": 298032,
+    "peak": 11
+  },
+  "duplicateContacts": 0,
+  "eventsFileSha256": "e461adb1aa8bd04adf945f1d1db2ad8395dd6dfe08a24ba21aaeb844e064f3ac",
+  "graphCanonicalSha256": "7cba5cc7ed63ab0be269a92e6ec37c84285e7d996b43a06de6723e815b6cc394",
+  "limitations": [
+    "Native action_graph caps a call at eight actors; caller-side grouping, not native 12-actor API qualification.",
+    "Four distinct cuts from the existing wet-track recording, not four independent field recordings.",
+    "Concurrency is planned occupancy, not measured audible voices or runtime performance."
+  ],
+  "operationLedgerSha256": "563511bc8db4999b86ce8125ee7a5b7128cc21e7797a176bf0a9500fae7bfeb1",
+  "operationSizes": {
+    "0.5": [
+      11,
+      10,
+      8,
+      11,
+      11,
+      10,
+      8,
+      9,
+      10,
+      11,
+      8,
+      12,
+      9,
+      10,
+      10,
+      2
+    ],
+    "2.7": [
+      32,
+      23,
+      32,
+      19,
+      32,
+      12
+    ],
+    "4.0": [
+      32,
+      32,
+      14,
+      32,
+      32,
+      8
+    ]
+  },
+  "partitionIndependent": true,
+  "pause": {
+    "actor": "walker-06",
+    "endFrame": 230400,
+    "firstAfter": 235680,
+    "lastBefore": 130080,
+    "noTailDuringPause": true,
+    "startFrame": 153600,
+    "stationaryPosition": [
+      5.776,
+      4.288
+    ]
+  },
+  "perActor": {
+    "walker-01": {
+      "contacts": 15,
+      "intervalMs": 510,
+      "phaseMs": 70,
+      "takes": {
+        "terrain-track-0": 6,
+        "terrain-track-1": 2,
+        "terrain-track-2": 3,
+        "terrain-track-3": 4
+      }
+    },
+    "walker-02": {
+      "contacts": 15,
+      "intervalMs": 527,
+      "phaseMs": 143,
+      "takes": {
+        "terrain-track-0": 6,
+        "terrain-track-1": 2,
+        "terrain-track-2": 3,
+        "terrain-track-3": 4
+      }
+    },
+    "walker-03": {
+      "contacts": 14,
+      "intervalMs": 544,
+      "phaseMs": 219,
+      "takes": {
+        "terrain-track-0": 1,
+        "terrain-track-1": 4,
+        "terrain-track-2": 4,
+        "terrain-track-3": 5
+      }
+    },
+    "walker-04": {
+      "contacts": 13,
+      "intervalMs": 561,
+      "phaseMs": 287,
+      "takes": {
+        "terrain-track-0": 3,
+        "terrain-track-1": 5,
+        "terrain-track-2": 3,
+        "terrain-track-3": 2
+      }
+    },
+    "walker-05": {
+      "contacts": 13,
+      "intervalMs": 578,
+      "phaseMs": 359,
+      "takes": {
+        "terrain-track-0": 4,
+        "terrain-track-1": 2,
+        "terrain-track-2": 4,
+        "terrain-track-3": 3
+      }
+    },
+    "walker-06": {
+      "contacts": 10,
+      "intervalMs": 600,
+      "phaseMs": 310,
+      "takes": {
+        "terrain-track-0": 4,
+        "terrain-track-1": 1,
+        "terrain-track-2": 3,
+        "terrain-track-3": 2
+      }
+    },
+    "walker-07": {
+      "contacts": 12,
+      "intervalMs": 617,
+      "phaseMs": 431,
+      "takes": {
+        "terrain-track-0": 3,
+        "terrain-track-2": 4,
+        "terrain-track-3": 5
+      }
+    },
+    "walker-08": {
+      "contacts": 12,
+      "intervalMs": 634,
+      "phaseMs": 503,
+      "takes": {
+        "terrain-track-0": 4,
+        "terrain-track-1": 2,
+        "terrain-track-2": 4,
+        "terrain-track-3": 2
+      }
+    },
+    "walker-09": {
+      "contacts": 12,
+      "intervalMs": 651,
+      "phaseMs": 94,
+      "takes": {
+        "terrain-track-0": 3,
+        "terrain-track-1": 4,
+        "terrain-track-2": 3,
+        "terrain-track-3": 2
+      }
+    },
+    "walker-10": {
+      "contacts": 12,
+      "intervalMs": 668,
+      "phaseMs": 166,
+      "takes": {
+        "terrain-track-0": 4,
+        "terrain-track-1": 3,
+        "terrain-track-2": 4,
+        "terrain-track-3": 1
+      }
+    },
+    "walker-11": {
+      "contacts": 11,
+      "intervalMs": 685,
+      "phaseMs": 238,
+      "takes": {
+        "terrain-track-0": 2,
+        "terrain-track-1": 3,
+        "terrain-track-2": 1,
+        "terrain-track-3": 5
+      }
+    },
+    "walker-12": {
+      "contacts": 11,
+      "intervalMs": 702,
+      "phaseMs": 382,
+      "takes": {
+        "terrain-track-0": 3,
+        "terrain-track-1": 1,
+        "terrain-track-2": 3,
+        "terrain-track-3": 4
+      }
+    }
+  },
+  "plannerPins": {
+    "sound-forge-causal/global_author.py": "44d74bc81180a3d2f8d8a23975d2edd75d317108",
+    "sound-forge-composable/source-lock.json": "f93ddd7ab1ebff09d8257056ecee0e50b932d2d3",
+    "sound-forge-composable/source_pack.py": "e7e832d573822096c5ee4d477818300431ab47d1",
+    "sound-forge-reusable/author.py": "da7ab56f038bd7818653da61fb604bbddb650fbd"
+  },
+  "portableArtifactSha256": "ec6e702342d63655bc7d97b5cdd7fbf0201f221c2f09a58df1b103032bf0d664",
+  "practicalArchiveSha256": "bdbcd3aa1f3c02c206b8e7734b5bdc4faaea2f58f125c6c141150b3103cbebec",
+  "rendered": false,
+  "sameSeedRepeat": true,
+  "sourceLockSha256": "566159117654d254b90d1e7ddfae0786cb177cfd73bdef7f49c84f0c35785179",
+  "sourceUsage": {
+    "terrain-track-0": 43,
+    "terrain-track-1": 29,
+    "terrain-track-2": 39,
+    "terrain-track-3": 39
+  },
+  "status": "PASS_EVENT_SCHEDULING_ONLY",
+  "uniqueEventIds": 150
+}
