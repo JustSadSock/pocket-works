@@ -51,6 +51,12 @@
       "kind": "browser-node",
       "tier": "smoke",
       "entry": "qa/journey.mjs"
+    },
+    {
+      "id": "production",
+      "kind": "browser-node",
+      "tier": "deep",
+      "entry": "qa/production-verify.mjs"
     }
   ]
 }
