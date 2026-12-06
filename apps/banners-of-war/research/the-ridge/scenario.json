@@ -1,0 +1,322 @@
+{
+  "schema": "banners-of-war-authored-scenario-design-v1",
+  "status": "standalone-design-not-integrated",
+  "title": "The Ridge — Штурм хребта",
+  "referenceHead": "ec28b68a22c5312242359314a18801164bf3236c",
+  "terrain": {
+    "decision": 66,
+    "factory": "theRidge",
+    "module": "the-ridge.mjs",
+    "data": "terrain.json",
+    "sha256": "3a5e252f5db2d4dfe82e1653dfd50bfe6e6f8a5a7c90b25371f8023ee5b16e84",
+    "bounds": {
+      "width": 1200,
+      "height": 900
+    }
+  },
+  "config": {
+    "scenario": "the-ridge-assault",
+    "seed": "The Ridge — Ridge Assault",
+    "landscape": "the-ridge",
+    "front": "field",
+    "style": "defensive",
+    "difficulty": "commander",
+    "objective": "assault",
+    "seconds": 900,
+    "fog": true,
+    "campaign": false,
+    "observer": false,
+    "rules": "coordinated",
+    "armies": [
+      {
+        "roster": [
+          "spear",
+          "sword",
+          "sword",
+          "archer",
+          "crossbow",
+          "lightHorse"
+        ],
+        "size": 1,
+        "quality": "regular",
+        "overrides": [
+          {
+            "form": "spears"
+          },
+          {
+            "form": "line"
+          },
+          {
+            "form": "line"
+          },
+          {
+            "form": "loose"
+          },
+          {
+            "form": "loose"
+          },
+          {
+            "form": "wedge"
+          }
+        ]
+      },
+      {
+        "roster": [
+          "pike",
+          "pike",
+          "sword",
+          "archer",
+          "crossbow"
+        ],
+        "size": 1,
+        "quality": "regular",
+        "overrides": [
+          {
+            "form": "spears"
+          },
+          {
+            "form": "spears"
+          },
+          {
+            "form": "line"
+          },
+          {
+            "form": "loose"
+          },
+          {
+            "form": "loose"
+          }
+        ]
+      }
+    ]
+  },
+  "objective": {
+    "kind": "zones",
+    "mission": "assault",
+    "seconds": 900,
+    "weights": {
+      "zone": 0.8,
+      "power": 0.2
+    },
+    "zones": [
+      {
+        "x": 780,
+        "y": 450,
+        "r": 125,
+        "name": "Рубеж наступления",
+        "weight": 1
+      }
+    ]
+  },
+  "deployment": [
+    {
+      "id": 0,
+      "side": 0,
+      "type": "spear",
+      "x": 350,
+      "y": 445,
+      "a": 0
+    },
+    {
+      "id": 1,
+      "side": 0,
+      "type": "sword",
+      "x": 315,
+      "y": 520,
+      "a": 0
+    },
+    {
+      "id": 2,
+      "side": 0,
+      "type": "sword",
+      "x": 330,
+      "y": 590,
+      "a": 0
+    },
+    {
+      "id": 3,
+      "side": 0,
+      "type": "archer",
+      "x": 320,
+      "y": 360,
+      "a": 0
+    },
+    {
+      "id": 4,
+      "side": 0,
+      "type": "crossbow",
+      "x": 280,
+      "y": 435,
+      "a": 0
+    },
+    {
+      "id": 5,
+      "side": 0,
+      "type": "lightHorse",
+      "x": 260,
+      "y": 650,
+      "a": 0
+    },
+    {
+      "id": 6,
+      "side": 0,
+      "type": "guard",
+      "x": 220,
+      "y": 530,
+      "a": 0
+    },
+    {
+      "id": 100,
+      "side": 1,
+      "type": "pike",
+      "x": 785,
+      "y": 400,
+      "a": 3.141592653589793
+    },
+    {
+      "id": 101,
+      "side": 1,
+      "type": "pike",
+      "x": 770,
+      "y": 490,
+      "a": 3.141592653589793
+    },
+    {
+      "id": 102,
+      "side": 1,
+      "type": "sword",
+      "x": 840,
+      "y": 460,
+      "a": 3.141592653589793
+    },
+    {
+      "id": 103,
+      "side": 1,
+      "type": "archer",
+      "x": 735,
+      "y": 440,
+      "a": 3.141592653589793
+    },
+    {
+      "id": 104,
+      "side": 1,
+      "type": "crossbow",
+      "x": 740,
+      "y": 560,
+      "a": 3.141592653589793
+    },
+    {
+      "id": 105,
+      "side": 1,
+      "type": "guard",
+      "x": 910,
+      "y": 420,
+      "a": 3.141592653589793
+    }
+  ],
+  "analysisOnly": {
+    "commonProbeUnit": 2,
+    "central": [
+      [
+        330,
+        590
+      ],
+      [
+        405,
+        448
+      ],
+      [
+        520,
+        461
+      ],
+      [
+        630,
+        470
+      ],
+      [
+        710,
+        478
+      ],
+      [
+        780,
+        450
+      ]
+    ],
+    "southern": [
+      [
+        330,
+        590
+      ],
+      [
+        360,
+        740
+      ],
+      [
+        540,
+        760
+      ],
+      [
+        740,
+        750
+      ],
+      [
+        860,
+        650
+      ],
+      [
+        880,
+        550
+      ],
+      [
+        780,
+        450
+      ]
+    ],
+    "firePositions": [
+      {
+        "unit": 3,
+        "path": [
+          [
+            320,
+            360
+          ],
+          [
+            405,
+            410
+          ],
+          [
+            520,
+            461
+          ],
+          [
+            610,
+            470
+          ]
+        ],
+        "target": 103
+      },
+      {
+        "unit": 4,
+        "path": [
+          [
+            280,
+            435
+          ],
+          [
+            400,
+            500
+          ],
+          [
+            500,
+            545
+          ],
+          [
+            600,
+            560
+          ]
+        ],
+        "target": 104
+      }
+    ]
+  }
+}

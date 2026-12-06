@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "regression",
+      "kind": "node-test",
+      "files": [
+        "engine.test.mjs",
+        "doctrine.test.mjs",
+        "breaking.test.mjs",
+        "intent-command.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#start",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#start"
+        },
+        {
+          "action": "visible",
+          "selector": "#map"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#confirm"
+        },
+        {
+          "action": "click",
+          "selector": "#confirm"
+        },
+        {
+          "action": "click",
+          "selector": "#confirm"
+        },
+        {
+          "action": "visible",
+          "selector": "#playback"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#skip"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    },
+    {
+      "id": "journey",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/journey.spec.ts"
+      ]
+    },
+    {
+      "id": "living",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/living.spec.ts"
+      ]
+    },
+    {
+      "id": "performance",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/performance.spec.ts"
+      ]
+    },
+    {
+      "id": "commander",
+      "kind": "node-test",
+      "files": [
+        "commander.test.mjs",
+        "network-authority.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "minds",
+      "kind": "playwright",
+      "files": [
+        "qa/minds.spec.ts"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "chronicles",
+      "kind": "node-test",
+      "files": [
+        "chronicles.test.mjs",
+        "laboratory.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "chronicles-browser",
+      "kind": "playwright",
+      "files": [
+        "qa/chronicles.spec.ts",
+        "qa/laboratory.spec.ts"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "completion-lab",
+      "kind": "node",
+      "entry": "completion-runner.mjs",
+      "args": [
+        "{seed}",
+        "8",
+        "{output}"
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "authored-scenarios",
+      "kind": "node-test",
+      "files": [
+        "custom-battle.test.mjs",
+        "ridge-assault.test.mjs"
+      ],
+      "tier": "smoke"
+    }
+  ]
+}
