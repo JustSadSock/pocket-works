@@ -507,6 +507,12 @@
         11
       ],
       "tier": "smoke"
+    },
+    {
+      "id": "strategic-workspace",
+      "kind": "browser-node",
+      "entry": "strategic-workspace-qa.mjs",
+      "tier": "deep"
     }
   ]
 }
