@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "slug": "banners-of-war",
+  "name": "Banners of War",
+  "shortName": "Banners",
+  "description": "Историческая WEGO-тактика: сражения, кампании, исторический атлас и лаборатория. Локальная игра; сетевой режим пока недоступен.",
+  "version": "0.8.0",
+  "releaseDate": "2026-12-06",
+  "releaseDateTime": "2026-12-06T03:02:00+02:00",
+  "changelog": [
+    "Полная локальная игра: Custom Battle, Commander Campaign, Chronicles of War и Battle Laboratory.",
+    "Авторские сражения Alder Reach и The Ridge; сохранения и повтор раундов.",
+    "Сетевой режим War Against Men пока недоступен в каталоге Pocket Works."
+  ],
+  "status": "active",
+  "preset": "canvas",
+  "runtime": "quick",
+  "accent": "#a74831",
+  "backgroundColor": "#d8d5b8",
+  "themeColor": "#263b36",
+  "orientation": "any",
+  "cacheName": "banners-of-war-v0.8.0-local-rc1",
+  "storageNamespace": "pocket-works:banners-of-war",
+  "tags": [
+    "game",
+    "strategy",
+    "tactics",
+    "medieval",
+    "wego",
+    "offline"
+  ],
+  "order": 291
+}
