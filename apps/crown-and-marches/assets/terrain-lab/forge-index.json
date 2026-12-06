@@ -9,7 +9,7 @@
       "outputs": {
         "editable": {
           "bytes": 6168165,
-          "sha256": "aafd8a5433bccffcd778ad706e7f744941cc83c8676d0be800c260a07c278bcd",
+          "sha256": "a6724f3db3bb9a9a24ff0ea8e2edcce551591168aec1b91427e4aefb98482d84",
           "source": "asset-forge/generated/geological-forms.blend"
         },
         "model": {
@@ -36,13 +36,13 @@
       "adapter": "bake",
       "id": "geological-contact-sheet",
       "inputs": {
-        "asset-forge/generated/geological-forms.blend": "aafd8a5433bccffcd778ad706e7f744941cc83c8676d0be800c260a07c278bcd"
+        "asset-forge/generated/geological-forms.blend": "a6724f3db3bb9a9a24ff0ea8e2edcce551591168aec1b91427e4aefb98482d84"
       },
       "outputs": {
         "image": {
-          "bytes": 840367,
+          "bytes": 840515,
           "height": 900,
-          "sha256": "cd39bc1578076dfbf185c5bd83e965b162a1d3d7f07711e53b271f88268e9ca9",
+          "sha256": "781e9bfd338e0843d89c11df75f538717ea249a4924249560d3e230ae3c5f856",
           "url": "assets/terrain-lab/geological-contact-sheet.png",
           "width": 1600
         }
