@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
 import {E} from './engine.js';
 import {historicalScore} from './chronicles.js';
 import {createCustom,createFordAssault,armyCost,armyPopulation,validArmy} from './custom-battle.js';
@@ -110,9 +108,10 @@ test('Ridge: stock Assault, red control, fresh native fog after authored placeme
 });
 
 // A real regression comparison, not a comparison of the new implementation to itself.
-// Requires BASE's Git object in the later native checkout. No fallback or silent skip.
+// The exact BASE source is retained as a byte-authenticated fixture for shallow CI checkouts.
+// No fallback or silent skip; the reference blob identity and all assertions are unchanged.
 async function loadReference(){
- const bytes=execFileSync('git',['-C',fileURLToPath(new URL('.',import.meta.url)),'show',`${BASE}:apps/banners-of-war/custom-battle.js`],{maxBuffer:2*1024*1024});
+ const bytes=readFileSync(new URL(`./qa/fixtures/custom-battle.${BASE}.js.txt`,import.meta.url));
  const blob=createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
  assert.equal(blob,BASE_BLOB,'Reference source must be the exact read-only base blob');
  const source=bytes.toString('utf8');
