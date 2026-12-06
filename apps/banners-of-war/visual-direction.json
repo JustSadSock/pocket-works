@@ -91,6 +91,16 @@
         "slug": "reverie",
         "spatialDifference": "Reverie fixes a non-interactive atmospheric horizon canvas behind an asymmetric entry panel; its immersed session removes that panel and dims a small bottom control island. Banners keeps a pan-and-zoom tactical surface with persistent spatially anchored formation marks, a separate contextual inspector and command overlays.",
         "interactionDifference": "Reverie starts an 8/15/25-minute session, advances a clock with optional fading prompts, pauses for thought capture and stores optional journal entries. Banners manipulates actual oriented regiments and continuous routes, then resolves simultaneous thirty-second WEGO orders with authoritative changes to positions, casualties and cohesion."
+      },
+      {
+        "slug": "bayes-archive",
+        "spatialDifference": "Bayes Archive uses a warm paper accession form and paired evidence/forecast leaves on wide screens, with a fixed probability ruler. Banners places oriented regiments on a continuous camera-scaled battlefield and opens contextual order tools over that field, rather than turning a document page.",
+        "interactionDifference": "Bayes Archive seals a numerical probability to reveal the next evidence ticket; earlier forecasts remain immutable rows. Banners drafts paths for several physical regiments, confirms simultaneous 30-second orders and retains resulting position, cohesion and losses."
+      },
+      {
+        "slug": "ford-charter",
+        "spatialDifference": "Ford Charter uses one river map with a trade ledger beside it on desktop and below it on phones; routes connect authored settlement nodes. Banners uses a free-coordinate battlefield under a foldable command sheet, with oriented formations and height-dependent visibility instead of a fixed transport network.",
+        "interactionDifference": "Ford Charter stamps a shipment or crossing improvement, immediately spending a weekly order and changing silver and cargo. Banners draws continuous multi-stage regiment orders and executes both armies together, then inspects physical contact and replay."
       }
     ]
   },
