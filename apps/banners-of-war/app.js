@@ -3,6 +3,7 @@ import {marchGroup,groupArrivalIssue,GROUP_ARRIVAL_NOTICE,regimentReview,objecti
 import {compareTimelines,paintTimeline} from './branch-comparison.js';
 import {mountLaboratory} from './laboratory-ui.js';
 import {E} from './engine.js';
+import {createRadialOrders,radialChoices} from './radial-orders.js';
 import {createRidgeAssault} from './ridge-assault.mjs';
 import {PRESETS,QUALITIES,armyCost,armyPopulation,validArmy,createCustom,createFordAssault,FORD_ASSAULT_TITLE,campaignSummary,nextCampaign,regiment,regimentCost,allowedForms,campaignOptions,campaignLength,campaignOutcome,ARMY_RECIPES} from './custom-battle.js';
 import {organizations,groupUnits,centre,groupPlan,hqObserves,headquarters,knownGroup,knownPacket,commandNodes,editOrganization} from './historical-command.js';
@@ -102,7 +103,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function groupId(independent=false){return marchGroup(own().map(u=>u.id),independent,stageRule?.when)}
  function checkGroupArrival(rule=stageRule){if(!state?.custom||state.commandHierarchy||rule?.when!=="groupReady")return "";let us=own();return groupArrivalIssue(us.map(u=>orders[u.id]||{...u.order,stages:u.program||[]}),marchGroup(us.map(u=>u.id)),rule.editIndex)}
  function checkpoint(){undoStack.push(E.copy(orders));if(undoStack.length>40)undoStack.shift();redoStack=[]}function restorePlan(from,to){if(phase!=="plan"||!from.length)return;to.push(E.copy(orders));orders=from.pop();stageRule=null;mode=null;save();update()}function writeOrder(u,o,independent=false){const prior=orders[u.id]||{...u.order,stages:E.copy(u.program||[])};o.group=groupId(independent);if(stageRule?.when==="groupReady"&&o.group){prior.group=o.group;independentMarch=false}if(stageRule){const stage={...o,...stageRule};delete stage.stages;let steps=[...(prior.stages||[])];if(Number.isInteger(stageRule.editIndex)){delete stage.editIndex;if(stageRule.editIndex<steps.length)steps[stageRule.editIndex]=stage;else steps.push(stage)}else steps.push(stage);orders[u.id]={...prior,stages:steps.slice(0,12)}}else orders[u.id]={...o,stages:[]}}
- function update(){if(!state)return;const stable=research?.composition&&state.custom&&lastCompositionPhase!==null&&lastCompositionPhase!==phase&&paintedInput?{k:paintedInput.k,o:{...paintedInput.o},portrait:paintedInput.portrait,tactical:paintedInput.tactical}:null;lastCompositionPhase=phase;atlasBounds=null;let s=screen();if(phase==="deploy"&&s.fog)E.refreshVisibility(s);$("command-board").hidden=!state.commandHierarchy||!!studySession||observer;$("command-board").disabled=phase!=="plan"&&phase!=="deploy";$("round").textContent=studySession?"Фаза "+(s.study.phase+1):"Ход "+(play?s.round:state.round);if(research)research.update({state,phase,observer,study:!!studySession,audioPilotEligible,battleId,branchId,network:!!netUI?.isOpen()});$("mission-progress").hidden=!s.objective?.mission;$("mission-progress").textContent=s.objective?.mission==="withdrawal"?"Отход: "+Math.round((s.missionProgress?.safe||0)*100)+"% / 65% · "+Math.floor(s.missionProgress?.held||0)+"/60 с":s.objective?.mission?"Удержание: "+Math.floor(s.missionProgress?.held||0)+"/90 с · "+(s.missionProgress?.opposed?"противник подошёл":"ожидается противник"):"";$("phase").textContent={deploy:"Развёртывание",plan:observer?"ИИ · ожидание":"Планирование",play:"Исполнение",compute:"Расчёт раунда",result:"Сражение завершено",replay:"Просмотр повтора",study:"Историческая схема"}[phase];$("blue").textContent=(s.historical?.names[0]||"Синие")+(s.commandHierarchy&&!s.result?" · по донесениям "+fmt(s.commandHierarchy.groups.reduce((n,g)=>n+(g.lastReport?.power||0),0)):" "+fmt(E.power(s,0))+" / "+E.total(s,0)); $("red").textContent=s.fog&&!observer?(s.historical?.names[1]||"Красные")+" · в обзоре "+s.units.filter(u=>u.side===1&&E.alive(u)&&canSee(s,u)).length:(s.historical?.names[1]||"Красные")+" "+fmt(E.power(s,1))+" / "+E.total(s,1);let u=s.units.find(x=>selected.has(x.id)&&canSee(s,x));$("unitname").textContent=commandFocus&&state.commandHierarchy&&!u?(commandNodes(state).find(g=>g.id===commandFocus)?.name||"Армия"):u?(selected.size>1?selected.size+" полка":(u.historicalName||E.spec(u).name)+" №"+(u.id%100+1)):"Выберите знамя";$("unitstats").textContent=u?`${fmt(u.n)}/${u.initial} · мораль ${fmt(u.morale)} · строй ${fmt(u.cohesion)} · уст. ${fmt(u.fatigue)}${u.strain!==undefined?" · напряж. "+fmt(u.strain):""}${u.recovery==="rest"?" · ОТДЫХ":u.recovery==="lull"?" · ПЕРЕДЫШКА":""}${E.spec(u).range?" · стрелы "+u.ammo:""}${u.rout?" · БЕГСТВО":""}${u.contact?" · КОНТАКТ":""}${u.delay?" · "+(delayNames[u.delay]||u.delay):""}${u.order.group?" · ГРУППА":""}${u.frontState?" · "+(frontNames[u.frontState]||u.frontState):""}` :state.commandHierarchy&&commandFocus?"Групповой замысел · "+((orders.__historical||[]).filter(q=>q.group===commandFocus).length?"подготовлен":"выберите задачу"):"Синие — ваши войска. Красные — противник.";
+ function update(){if(!state)return;if(gesture?.kind==="context"&&!contextValid(gesture))clearRadial(gesture);const stable=research?.composition&&state.custom&&lastCompositionPhase!==null&&lastCompositionPhase!==phase&&paintedInput?{k:paintedInput.k,o:{...paintedInput.o},portrait:paintedInput.portrait,tactical:paintedInput.tactical}:null;lastCompositionPhase=phase;atlasBounds=null;let s=screen();if(phase==="deploy"&&s.fog)E.refreshVisibility(s);$("command-board").hidden=!state.commandHierarchy||!!studySession||observer;$("command-board").disabled=phase!=="plan"&&phase!=="deploy";$("round").textContent=studySession?"Фаза "+(s.study.phase+1):"Ход "+(play?s.round:state.round);if(research)research.update({state,phase,observer,study:!!studySession,audioPilotEligible,battleId,branchId,network:!!netUI?.isOpen()});$("mission-progress").hidden=!s.objective?.mission;$("mission-progress").textContent=s.objective?.mission==="withdrawal"?"Отход: "+Math.round((s.missionProgress?.safe||0)*100)+"% / 65% · "+Math.floor(s.missionProgress?.held||0)+"/60 с":s.objective?.mission?"Удержание: "+Math.floor(s.missionProgress?.held||0)+"/90 с · "+(s.missionProgress?.opposed?"противник подошёл":"ожидается противник"):"";$("phase").textContent={deploy:"Развёртывание",plan:observer?"ИИ · ожидание":"Планирование",play:"Исполнение",compute:"Расчёт раунда",result:"Сражение завершено",replay:"Просмотр повтора",study:"Историческая схема"}[phase];$("blue").textContent=(s.historical?.names[0]||"Синие")+(s.commandHierarchy&&!s.result?" · по донесениям "+fmt(s.commandHierarchy.groups.reduce((n,g)=>n+(g.lastReport?.power||0),0)):" "+fmt(E.power(s,0))+" / "+E.total(s,0)); $("red").textContent=s.fog&&!observer?(s.historical?.names[1]||"Красные")+" · в обзоре "+s.units.filter(u=>u.side===1&&E.alive(u)&&canSee(s,u)).length:(s.historical?.names[1]||"Красные")+" "+fmt(E.power(s,1))+" / "+E.total(s,1);let u=s.units.find(x=>selected.has(x.id)&&canSee(s,x));$("unitname").textContent=commandFocus&&state.commandHierarchy&&!u?(commandNodes(state).find(g=>g.id===commandFocus)?.name||"Армия"):u?(selected.size>1?selected.size+" полка":(u.historicalName||E.spec(u).name)+" №"+(u.id%100+1)):"Выберите знамя";$("unitstats").textContent=u?`${fmt(u.n)}/${u.initial} · мораль ${fmt(u.morale)} · строй ${fmt(u.cohesion)} · уст. ${fmt(u.fatigue)}${u.strain!==undefined?" · напряж. "+fmt(u.strain):""}${u.recovery==="rest"?" · ОТДЫХ":u.recovery==="lull"?" · ПЕРЕДЫШКА":""}${E.spec(u).range?" · стрелы "+u.ammo:""}${u.rout?" · БЕГСТВО":""}${u.contact?" · КОНТАКТ":""}${u.delay?" · "+(delayNames[u.delay]||u.delay):""}${u.order.group?" · ГРУППА":""}${u.frontState?" · "+(frontNames[u.frontState]||u.frontState):""}` :state.commandHierarchy&&commandFocus?"Групповой замысел · "+((orders.__historical||[]).filter(q=>q.group===commandFocus).length?"подготовлен":"выберите задачу"):"Синие — ваши войска. Красные — противник.";
  if(u&&s.fog&&!observer&&u.side===1)$("unitstats").textContent="Наблюдаемый полк · точное состояние неизвестно";if(u&&!own().length&&!studySession){let reason=observer?"Режим наблюдателя":u.side!==0?"Противник: приказы недоступны":u.rout?"Полк в бегстве: приказы недоступны до восстановления":!E.alive(u)?"Полк выбыл":"Полк недоступен для командования";$("unitstats").textContent+=" · "+reason}let editable=(phase==="plan"||phase==="deploy")&&!observer&&own().length>0;$("planning").hidden=!editable||!sheetOpen;$("desk").dataset.expanded=String(editable&&sheetOpen);$("sheet").hidden=!editable;$("sheet").textContent=sheetOpen?"Свернуть":"Приказы";$("sheet").setAttribute("aria-expanded",String(sheetOpen));$("undo").disabled=phase!=="plan"||!undoStack.length;$("redo").disabled=phase!=="plan"||!redoStack.length;$("program").disabled=!editable||phase!=="plan";$("staff").disabled=!editable||phase!=="plan";$("minds").hidden=!(observer||state.result);$("program").textContent=stageRule?"Запись этапа…":"Этапы приказа"+(u?" · "+(orders[u.id]?.stages?.length??u.program?.length??0):"");$("formation").disabled=!editable;$("width").disabled=!editable;$("rotate").disabled=!editable;$("multi").disabled=observer||!(phase==="plan"||phase==="deploy");$("multi").setAttribute("aria-pressed",String(multi));$("clear").disabled=!selected.size&&!mode;updateCommandExperience(s,u);
  if(u&&editable){$("formation").value=stageRule?.form||orders[u.id]?.form||u.form;$("width").value=stageRule?.cols||orders[u.id]?.cols||u.cols}
  $("playback").hidden=!play;$("replay").hidden=!history.length||!!play||phase==="deploy"||phase==="compute";$("branch").hidden=(!history.length&&!branches.length)||!!play||observer||phase==="deploy"||phase==="compute";$("continue-plan").hidden=!canContinue();syncQuietControl();$("plan-summary").hidden=!(state.custom&&phase==="plan"&&!observer);$("plan-summary").textContent=Object.keys(orders).length?Object.keys(orders).length+" новых приказов":state.units.filter(u=>u.side===0&&!u.rout&&E.alive(u)&&u.order.kind!=="hold").length+" полков сохраняют текущие приказы; остальные удерживают позицию";$("confirm").hidden=!!play||!!studySession;$("confirm").disabled=phase==="compute";$("log").disabled=phase==="compute"||!!studySession;$("menu").disabled=!!studySession;$("minds").hidden=!!studySession||!(observer||state.result);$("confirm").textContent=phase==="compute"?"Расчёт…":phase==="deploy"?"Начать сражение →":phase==="result"?"Итог сражения →":confirmAt>Date.now()?"Да, исполнить →":observer?"Следующий раунд →":"Подтвердить →";$("pause").textContent=playing?"Пауза":"Играть";$("scrub").max=play?play.frames.length-1:0;$("scrub").value=frame;for(const b of $("orders").children)b.classList.toggle("active",b.dataset.kind===mode);if(intentPanel)updateIntentPanel();research?.hudUpdate?.({state:s,unit:u,selected:[...selected],own:own(),phase,mode,observer,playback:play?{playing,startTime:play.frames[0].time,endTime:play.frames.at(-1).time,atEnd:frame===play.frames.length-1,result:!!play.state.result}:null});if(stable&&!research?.fullViewport)retainProjection(stable);dirty=true}
@@ -391,15 +392,61 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function select(u){const prior=research?.audioCue?[...selected].sort().join(','):null;independentMarch=false;sheetOpen=true;if(!multi||u.side!==0)selected.clear();if(selected.has(u.id)&&multi)selected.delete(u.id);else selected.add(u.id);mode=null;update();if(prior!==null&&u.side===0&&own().length&&prior!==[...selected].sort().join(','))audioCue('field-select','map')}
  function route(points,target){if(mode==="historical-command"&&commandDraft&&points.length){checkpoint();let request={...commandDraft,anchor:points.at(-1)};orders.__historical=[...(orders.__historical||[]).filter(q=>q.group!==request.group),request];commandDraft=null;mode=null;draft=null;save();update();hint("Замысел записан. Подтвердите раунд для отправки.");return}let units=own();if(!units.length)return;let anchor=units[0],kind=mode;if(!kind)return;let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}const independent=!!state.custom&&!state.commandHierarchy&&independentMarch&&units.length>1&&points.length>0&&!target&&(["move","run","advance","retreat","reserve"].includes(kind)||intentActive()&&intentMode==="attack"&&kind==="attack")&&stageRule?.when!=="groupReady";checkpoint();if(kind.startsWith("staff:")){Object.assign(orders,E.staff(state,units.map(u=>u.id),kind.slice(6),points.at(-1)||target||anchor));mode=null;stageRule=null;draft=null;save();update();hint("Штаб подготовил маршруты. Проверьте и подтвердите.");return}let origins=units.map(u=>{if(!stageRule)return u;let prior=orders[u.id]||{...u.order,stages:u.program||[]},stages=prior.stages||[],last=Number.isInteger(stageRule.editIndex)?(stageRule.editIndex===0?prior:stages[stageRule.editIndex-1]):(stages.at(-1)||prior),end=last.path?.at(-1);return end?{...u,x:end.x,y:end.y}:u}),paths=field().groupPaths(origins,points);for(const u of units){let path=paths[u.id]||[];let o={...u.order,...orders[u.id],kind,path,target:target?.id,nav:kind==="reserve"};if(kind==="reserve")o.kind="move";if(target&&["attack","shoot","charge","pursue"].includes(kind)){o.path=[];o.a=E.angle(u,target)}if(path.length>1)o.a=E.angle(path.at(-2),path.at(-1));if(intentActive()&&intentMode===kind&&primaryIntents.includes(kind))o=compileIntent({verb:kind,prior:intentPrior(u),unit:origins.find(v=>v.id===u.id)||u,spec:E.spec(u),path,target,options:intentOptions(),angle:E.angle});else if(intentActive())delete o.intentVersion;writeOrder(u,o,independent)}intentMode=null;stageRule=null;mode=null;draft=null;save();hint(independent?"Маршрут записан. Полки идут своим темпом; строй группы может растянуться.":"Приказ записан. Пунктир показывает маршрут.");update()}
  function tap(w){if(state.commandHierarchy&&!studySession&&!observer&&phase==="plan"&&!mode){let p=projected(w),marker=groupMarkers.find(v=>p.x>=v.x&&p.x<=v.x+v.w&&p.y>=v.y&&p.y<=v.y+v.h);if(marker){commandFocus=marker.id;$("command-board").click();return}}let hit=find(w);if(studySession){if(hit)select(hit);return}if(phase==="deploy"&&own().length&&!hit&&!observer){let anchor={...own()[0]};for(const u of own()){u.x=clamp(w.x+u.x-anchor.x,40,state.historical?Math.min(field().W*.48,Math.max(field().W*.40,...state.units.filter(v=>v.side===0).map(v=>v.x))):field().W*.40);u.y=clamp(w.y+u.y-anchor.y,25,field().H-25)}save();update();return}if(phase==="plan"&&mode==="historical-command"&&commandDraft){route([w]);return}if(phase==="plan"&&mode&&own().length){if(hit?.side===1&&["attack","shoot","charge","pursue"].includes(mode))route([],hit);else route([w]);return}if(hit)select(hit);else if(!multi){selected.clear();update()}}
+ // 3A3: a drag from an already selected regiment, in neutral planning mode.
+ // The stock route() is the sole writer/checkpoint/save path; no new engine orders.
+ const radial=createRadialOrders();
+ const radialEligible=()=>phase==='plan'&&!observer&&!studySession&&!state?.commandHierarchy&&!research&&!netUI?.isOpen()&&!mode&&own().length===1;
+ function clearRadial(g){if(g?.kind==='context'){clearTimeout(g.hold);g.cancelled=true;radial.hide();draft=null;dirty=true}}
+ function contextValid(g){return !g.cancelled&&state===g.battle&&state.round===g.round&&radialEligible()&&own()[0]?.id===g.unitId}
+ function contextAt(g,p,client){
+  const w=inputWorld(p,g.transform),F=field(),u=own()[0];if(!u||w.x<0||w.x>F.W||w.y<0||w.y>F.H)return null;
+  const hit=find(w),target=hit?.side===1?hit:null;
+  if(hit?.side===0&&hit.id!==u.id)return null;
+  return {at:client,w,targetId:target?.id,choices:radialChoices(!!target,!!E.spec(u).range,u.ammo>0)};
+ }
+ function contextCommit(g,choice){
+  if(!contextValid(g)||!g.context||!Number.isInteger(choice))return;
+  const data=g.context,u=own()[0],target=data.targetId===undefined?null:state.units.find(v=>v.id===data.targetId&&v.side===1&&E.alive(v)&&canSee(state,v));
+  if(data.targetId!==undefined&&!target)return;
+  const next=radialChoices(!!target,!!E.spec(u).range,u.ammo>0)[choice];
+  if(!next?.enabled||!next.kind||next.kind!==data.choices[choice]?.kind)return;
+  mode=next.kind;intentMode=null;
+  if(target&&['attack','charge','shoot'].includes(mode))route([],target);else route([data.w]);
+  // route() can refuse a stage/group condition; don't leave a surprise armed mode.
+  mode=null;dirty=true;
+ }
+ function contextMove(g,e,p){
+  if(!contextValid(g)){clearRadial(g);return}
+  const client={x:e.clientX,y:e.clientY};
+  if(g.open){radial.highlight(client);return}
+  g.last=p;g.lastClient=client;
+  if(E.dist(p,g.start)>6)g.moved=true;
+  if(!g.moved||g.context&&E.dist(client,g.context.at)<4)return;
+  clearTimeout(g.hold);g.context=contextAt(g,p,client);draft=g.context?[inputWorld(g.start,g.transform),g.context.w]:null;dirty=true;
+  if(!g.context)return;
+  g.hold=setTimeout(()=>{
+   if(gesture!==g||!contextValid(g)||!g.context)return;
+   // Freeze the last actual pointer coordinate, not the movement threshold anchor.
+   g.context=contextAt(g,g.last,g.lastClient);
+   if(!g.context){clearRadial(g);return}
+   draft=[inputWorld(g.start,g.transform),g.context.w];dirty=true;
+   g.open=radial.show(g.context.at,g.context.choices);if(!g.open)clearRadial(g);
+  },390);
+ }
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&gesture?.kind==='context')clearRadial(gesture)});
+ addEventListener('blur',()=>clearRadial(gesture));addEventListener('resize',()=>clearRadial(gesture));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearRadial(gesture)});
  function pointerDown(e,p){
   pointers.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);
   if(pointers.size===2){
+   clearRadial(gesture);
    const [a,b]=pointers.values();
    gesture={kind:"pinch",d:E.dist(a,b),mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
    draft=null;return
   }
   if(pointers.size>2)return false;
   const client={x:e.clientX,y:e.clientY};
+  if(e.button===0&&radialEligible()&&find(inputWorld(p,paintedInput))?.id===own()[0].id){gesture={kind:"context",start:p,last:p,transform:paintedInput,moved:false,open:false,cancelled:false,battle:state,round:state.round,unitId:own()[0].id};return}
   gesture={kind:phase==="plan"&&mode&&own().length?"route":"pan",start:p,last:p,panStart:client,panLast:client,moved:false,transform:paintedInput};
   if(gesture.kind==="route")draft=[inputWorld(p,gesture.transform)];
   dirty=true
@@ -415,6 +462,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function pointerMove(e,p){
   if(!pointers.has(e.pointerId)||!gesture)return false;
   pointers.set(e.pointerId,p);const g=gesture;
+  if(g.kind==="context"){contextMove(g,e,p);return}
   if(g.kind==="pinch"){
    if(pointers.size<2)return false;
    const [a,b]=pointers.values(),d=E.dist(a,b),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
@@ -439,6 +487,15 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    return
   }
   gesture=null;
+  if(g.kind==='context'){
+   clearTimeout(g.hold);
+   const wasOpen=g.open,valid=!cancel&&contextValid(g);
+   const choice=wasOpen?radial.pick({x:e.clientX,y:e.clientY}):1;
+   radial.hide();draft=null;dirty=true;
+   if(!valid)return;
+   if(!wasOpen){if(!g.moved&&E.dist(p,g.start)<=6){tap(inputWorld(p,g.transform));return}g.context=contextAt(g,p,{x:e.clientX,y:e.clientY})}
+   if(choice!==null)contextCommit(g,choice);return;
+  }
   if(cancel){draft=null;dirty=true;return}
   if(g.kind==="pan")panTo(g,e);
   if(g.kind==="route"&&g.moved){

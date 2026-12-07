@@ -8,7 +8,8 @@
         "engine.test.mjs",
         "doctrine.test.mjs",
         "breaking.test.mjs",
-        "intent-command.test.mjs"
+        "intent-command.test.mjs",
+        "radial-orders.test.mjs"
       ],
       "tier": "smoke"
     },
@@ -152,6 +153,14 @@
         "ridge-assault.test.mjs"
       ],
       "tier": "smoke"
+    },
+    {
+      "id": "radial-journey",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/radial-orders.spec.ts"
+      ]
     }
   ]
 }
