@@ -229,7 +229,10 @@ export class Atlas{
  const portrait=this.height>this.width,top=Math.max(0,(hud?.getBoundingClientRect().bottom||rect.top)-rect.top+4);
  const inset={top,left:0,right:0,bottom:0};
  if(!battle&&layers&&getComputedStyle(layers).display!=='none'){const q=layers.getBoundingClientRect();if(portrait)inset.top=Math.max(top,q.bottom-rect.top+4);else inset.left=Math.max(0,q.right-rect.left+5);}
- if(!battle&&dock&&getComputedStyle(dock).display!=='none')inset.bottom=Math.max(0,rect.bottom-dock.getBoundingClientRect().top+4);
+ if(!battle&&dock){const style=getComputedStyle(dock);if(style.display!=='none'){const q=dock.getBoundingClientRect();
+  if(style.getPropertyValue('--crown-dock-edge').trim()==='left')inset.left=Math.max(inset.left,q.right-rect.left+4);
+  else inset.bottom=Math.max(0,rect.bottom-q.top+4);
+ }}
  if(panel?.querySelector('.panelhead,.battle-quick')&&getComputedStyle(panel).display!=='none'){const q=panel.getBoundingClientRect();if(portrait)inset.bottom=Math.max(inset.bottom,rect.bottom-q.top+6);else inset.right=Math.max(0,rect.right-q.left+6);}
  cam.insets=inset;cam.cover=!!battle&&portrait;
  }

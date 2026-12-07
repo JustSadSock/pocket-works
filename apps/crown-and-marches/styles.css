@@ -389,31 +389,76 @@
 @media(prefers-reduced-motion:reduce){.market-ledger em{transition:none}}
 
 
+.market-scroll-status{display:contents}
+
 /* P0.1.4 — Landscape Living Markets: compact first-screen composition.
    Keep the original route and decision disclosure in the same scroll flow. */
 @media(max-height:500px) and (orientation:landscape){
- .app-shell.genesis-folio-v4:not(.experience-previous) #panel:has(.market-ledger){width:min(36vw,340px);right:max(4px,env(safe-area-inset-right))}
+ .app-shell.genesis-folio-v4:not(.experience-previous) #panel:has(.market-ledger){width:min(48vw,440px);right:max(4px,env(safe-area-inset-right))}
+ .app-shell.genesis-folio-v4:not(.experience-previous):has(#panel .market-ledger) #notice{left:calc((100% - min(48vw,440px))/2);max-width:calc(100% - min(48vw,440px) - 16px)}
  .app-shell.civic-ledger-current #panel:has(.market-ledger)>.panelhead{min-height:44px;padding-block:0;margin:0}
- .market-ledger>.realm-primary{gap:1px;padding:3px 8px}
- .market-ledger>.realm-primary small{font-size:9px;line-height:1.05}
- .market-ledger>.realm-scroll{display:grid;grid-template-columns:minmax(0,.42fr) minmax(0,.58fr);grid-auto-rows:max-content;align-content:start;column-gap:8px;row-gap:2px}
+ .market-ledger>.realm-primary{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:center;gap:6px;padding:3px 8px}
+ .market-ledger>.realm-primary small{min-width:0;overflow-wrap:anywhere;font-size:9px;line-height:1.05}
+ .market-ledger>.realm-scroll{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;row-gap:2px}
+ .market-ledger>.realm-scroll>.market-scroll-status{position:sticky;top:0;z-index:1;display:grid;grid-column:1/-1;gap:2px;min-width:0;background:#f3ecd9}
  .market-ledger>.realm-scroll>.city-tabs{grid-column:1/-1;margin:0 0 2px;padding-bottom:1px;gap:2px}
- .market-ledger>.realm-scroll>.market-heading{grid-column:1;align-self:start;min-width:0;align-items:flex-start;gap:4px;padding:0 4px 0 0;border-bottom:0;border-right:1px solid #b5a78a}
- .market-ledger>.realm-scroll>.market-heading>div{min-width:0}
- .market-ledger>.realm-scroll>.market-heading h3{font-size:14px;line-height:1.05}
- .market-ledger>.realm-scroll>.market-heading small,.market-ledger>.realm-scroll>.market-heading span{font-size:9px;line-height:1.1}
- .market-ledger>.realm-scroll>.market-art{width:26px;height:24px;flex:0 0 26px}
- .market-ledger>.realm-scroll>.market-summary{grid-column:2;align-self:start;min-width:0;display:grid;gap:2px;padding:0 0 2px;border-bottom:1px solid #b5a78a}
- .market-ledger>.realm-scroll>.market-summary-main{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:5px}
- .market-ledger>.realm-scroll>.market-summary small{font-size:8.5px;line-height:1.05}
- .market-ledger>.realm-scroll>.market-summary-shortage b,.market-ledger>.realm-scroll>.market-summary-source b{font-size:10.5px;line-height:1.1}
- .market-ledger>.realm-scroll>.market-summary-source span{font-size:8.5px;line-height:1.05}
- .market-ledger>.realm-scroll>.market-summary>.market-cargo-state{padding:3px 5px;gap:1px;font-size:9px;line-height:1.1}
- .market-ledger>.realm-scroll>.market-summary>.market-cargo-state .market-cargo-active,.market-ledger>.realm-scroll>.market-summary>.market-cargo-state .market-cargo-latest-delivery{font-size:9px;line-height:1.1}
- .market-ledger>.realm-scroll>.market-materials{grid-column:1/-1;gap:4px;margin:2px 0}
- .market-ledger>.realm-scroll>.market-materials>.market-material{padding:2px 3px}
- .market-ledger>.realm-scroll>.market-materials>.market-material>span{font-size:9px;line-height:1.05}
- .market-ledger>.realm-scroll>.market-materials>.market-material>b{font-size:13px;line-height:1.05}
- .market-ledger>.realm-scroll>.market-materials>.market-material small{font-size:8px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-heading{grid-column:1/-1;align-self:start;min-width:0;align-items:center;gap:4px;padding:0;border-bottom:1px solid #b5a78a;border-right:0}
+ .market-ledger>.realm-scroll>.market-heading>div{min-width:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px}
+ .market-ledger>.realm-scroll>.market-heading h3{grid-column:1;grid-row:1/3;font-size:14px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-heading small,.market-ledger>.realm-scroll>.market-heading span{grid-column:2;font-size:9px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-heading>.market-art{width:26px;height:24px;flex:0 0 26px}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary{grid-column:1/-1;align-self:start;min-width:0;display:grid;gap:2px;padding:0 0 2px;border-bottom:1px solid #b5a78a}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary>.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+ .market-ledger>.realm-scroll .market-summary-source{grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-items:baseline}
+ .market-ledger>.realm-scroll .market-summary-source span{grid-column:1/-1}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary small{font-size:8.5px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary-shortage b,.market-ledger>.realm-scroll>.market-scroll-status>.market-summary-source b{font-size:10.5px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary-source span{font-size:8.5px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary>.market-cargo-state{padding:3px 5px;gap:1px;font-size:9px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-summary>.market-cargo-state .market-cargo-active,.market-ledger>.realm-scroll>.market-scroll-status>.market-summary>.market-cargo-state .market-cargo-latest-delivery{font-size:9px;line-height:1.1}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-materials{grid-column:1/-1;gap:4px;margin:0}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-materials>.market-material{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;padding:2px 3px}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-materials>.market-material>small{flex:0 0 100%}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-materials>.market-material>span{font-size:9px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-materials>.market-material>b{font-size:13px;line-height:1.05}
+ .market-ledger>.realm-scroll>.market-scroll-status>.market-materials>.market-material small{font-size:8px;line-height:1.05}
  .market-ledger>.realm-scroll>.market-route,.market-ledger>.realm-scroll>details[data-market-decisions]{grid-column:1/-1}
+}
+
+/* R1.17 — the campaign's permanent administrative spine.
+   Keep the existing portrait dock and every original command. */
+@media(min-width:700px) and (orientation:landscape){
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud){
+  --crown-rail-left:max(4px,env(safe-area-inset-left));
+  --crown-rail-width:88px;
+  --crown-map-controls-left:calc(var(--crown-rail-left) + var(--crown-rail-width) + 6px);
+  --crown-zoom-bottom:calc(8px + env(safe-area-inset-bottom));
+ }
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock{
+  --crown-dock-edge:left;
+  left:var(--crown-rail-left);right:auto;top:calc(var(--realm-hud-bottom,56px) + 4px);
+  bottom:var(--crown-zoom-bottom);width:var(--crown-rail-width);max-width:none;transform:none;
+  flex-direction:column;justify-content:flex-start;align-items:stretch;gap:0;
+  padding:3px;border:1px solid #a38e68;border-radius:3px;
+  overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;
+ }
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button{
+  flex:0 0 auto;min-height:44px;min-width:44px;width:100%;
+  flex-direction:column;justify-content:center;gap:2px;padding:3px 1px;
+  border:0;border-bottom:1px solid #a38e6838;font:600 10px system-ui,sans-serif;
+ }
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button:last-child{border-bottom:0}
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button span{font-size:10px;white-space:nowrap}
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button:focus-visible{outline-offset:-2px}
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers{
+  left:var(--crown-map-controls-left);right:auto;
+  bottom:calc(var(--crown-zoom-bottom) + 144px);max-height:none;
+  overflow-y:auto;overflow-x:hidden;
+ }
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom{
+  left:var(--crown-map-controls-left);right:auto;top:auto;bottom:var(--crown-zoom-bottom);
+ }
+}
+@media(min-width:1000px) and (orientation:landscape) and (hover:hover) and (pointer:fine){
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers{bottom:calc(var(--crown-zoom-bottom) + 50px)}
 }
