@@ -161,6 +161,14 @@
       "files": [
         "qa/radial-orders.spec.ts"
       ]
+    },
+    {
+      "id": "radial-closure",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/radial-closure.spec.ts"
+      ]
     }
   ]
 }

@@ -395,7 +395,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  // 3A3: a drag from an already selected regiment, in neutral planning mode.
  // The stock route() is the sole writer/checkpoint/save path; no new engine orders.
  const radial=createRadialOrders();
- const radialEligible=()=>phase==='plan'&&!observer&&!studySession&&!state?.commandHierarchy&&!research&&!netUI?.isOpen()&&!mode&&own().length===1;
+ const radialEligible=()=>phase==='plan'&&state?.custom?.version===2&&!state.custom.campaign&&!state.custom.config?.campaign&&!state.custom.config?.observer&&!state.historical&&!state.lab&&!state.study&&!state.commandHierarchy&&!state.enemyHierarchy&&!observer&&!studySession&&!research&&!labUI?.isOpen()&&!netUI?.isOpen()&&!mode&&own().length===1;
  function clearRadial(g){if(g?.kind==='context'){clearTimeout(g.hold);g.cancelled=true;radial.hide();draft=null;dirty=true}}
  function contextValid(g){return !g.cancelled&&state===g.battle&&state.round===g.round&&radialEligible()&&own()[0]?.id===g.unitId}
  function contextAt(g,p,client){
