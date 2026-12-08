@@ -75,5 +75,5 @@ by('open-menu').onclick=()=>{by('seed').value=state.seed;menu.showModal()};
 by('close-menu').onclick=()=>menu.close();
 by('seed-form').onsubmit=event=>{event.preventDefault();if(!event.currentTarget.reportValidity())return;menu.close();restart(by('seed').valueAsNumber)};
 addEventListener('pagehide',persist);
-createWorkshopMode({appName:'Ночная оранжерея',version:'0.1.0',cachePrefix:'night-glasshouse-',storageNamespace:KEY,onReset:()=>restart(1)});
+createWorkshopMode({appName:'Ночная оранжерея',version:'0.1.0',cachePrefix: 'night-glasshouse-',storageNamespace: 'pocket-works:night-glasshouse',onReset:()=>restart(1)});
 render();
