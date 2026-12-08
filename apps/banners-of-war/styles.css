@@ -566,6 +566,9 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  right:var(--atlas-inset-right);
 }
 #battle.field-atlas .status > :is(.field-book-phase-group,#atlas-battle-menu) {margin-left:auto}
+/* Reserve the actual hit widths after WebKit rotates wide historical HUDs. */
+#battle.field-atlas .status > .field-book-phase-group {flex:none}
+
 #battle.field-atlas #atlas-phase {cursor:default;pointer-events:none}
 #battle.field-atlas .atlas-nav-trigger {min-width:44px;gap:5px;color:#f1dfb8}
 #battle.field-atlas .atlas-nav-trigger .glyph {width:16px;height:16px;flex:none}
@@ -645,5 +648,10 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  #battle.field-atlas .atlas-nav-trigger .glyph {display:none}
  #battle.field-atlas #atlas-phase {margin-left:auto;min-height:28px;height:28px}
  #battle.field-atlas .status-right #phase {max-width:114px;overflow:hidden;text-overflow:ellipsis}
+ #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
+}
+@media(min-width:541px) and (max-width:760px){
+ #battle.field-atlas .status {flex-wrap:wrap}
+ #battle.field-atlas .status > .status-left {flex-basis:100%}
  #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
 }
