@@ -4,13 +4,11 @@
   "name": "Banners of War",
   "shortName": "Banners",
   "description": "Историческая WEGO-тактика: сражения, кампании, исторический атлас и лаборатория. Локальная игра; сетевой режим пока недоступен.",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "releaseDate": "2026-12-08",
-  "releaseDateTime": "2026-12-08T08:32:31+02:00",
+  "releaseDateTime": "2026-12-08T19:01:29+02:00",
   "changelog": [
-    "Новый боевой интерфейс «Полевой атлас» и отдельный справочник поверх карты.",
-    "Карточка выбранного полка: новые знаки средневековых отрядов и наглядная схема строя.",
-    "Круговые приказы, режимы боя и существующие сохранения сохранены."
+    "Новая иконка игры: стальной шлем в рамке."
   ],
   "status": "active",
   "preset": "canvas",
@@ -19,7 +17,7 @@
   "backgroundColor": "#d8d5b8",
   "themeColor": "#263b36",
   "orientation": "any",
-  "cacheName": "banners-of-war-v0.8.1-field-atlas",
+  "cacheName": "banners-of-war-v0.8.2-shelf-icon",
   "storageNamespace": "pocket-works:banners-of-war",
   "tags": [
     "game",

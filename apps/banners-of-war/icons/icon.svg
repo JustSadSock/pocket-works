@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" fill="#c9c7a5"/><g fill="none" stroke="#999e78" stroke-width="2"><path d="M-10 50Q50 90 90 47T202 36M-10 64Q50 104 90 61T202 50M-10 78Q50 118 90 75T202 64M-10 152Q45 111 90 152T202 140"/></g><path d="M64 157V35M118 157V54" stroke="#293b36" stroke-width="7"/><path d="M68 39h57l-13 25 13 24H68Z" fill="#a74831"/><path d="M122 58h41l-10 19 10 19h-41Z" fill="#385d70"/><path d="M78 49h23m-12-9v35" stroke="#f4e5b7" stroke-width="4"/><g fill="#293b36"><circle cx="48" cy="127" r="4"/><circle cx="62" cy="127" r="4"/><circle cx="76" cy="127" r="4"/><circle cx="90" cy="127" r="4"/><circle cx="48" cy="139" r="4"/><circle cx="62" cy="139" r="4"/><circle cx="76" cy="139" r="4"/><circle cx="90" cy="139" r="4"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><title>Большой шлем — наружная пластина</title><rect width="128" height="128" fill="#242622"/>
+<path d="M10 26l7-9h9l6-6h64l6 6h9l7 9v77l-9 10H19l-9-10Z" fill="#2c2e27" stroke="#a58855" stroke-width="1.5"/>
+<path d="M14 28l5-7h9l5-5h62l5 5h9l5 7v73l-8 8H22l-8-8Z" fill="none" stroke="#746144" stroke-width="0.8" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 25l6-7h9l6-6h17m28 0h17l6 6h9l6 7M12 103l8 8h26m36 0h26l8-8" fill="none" stroke="#d2af74" stroke-width="1.1" opacity="0.88" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 44V30m96 14V30m-96 56v13m96-13v13" fill="none" stroke="#574832" stroke-width="0.75" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m13 64 3-4 3 4-3 4zm96 0 3-4 3 4-3 4Z" fill="#b18b57"/>
+<defs><clipPath id="a1-cut"><path d="M28 36Q32 26 45 22L64 19l19 3q13 4 17 14l-1 45q-3 10-10 18l-11 5H50l-11-5q-7-8-10-18Z"/></clipPath></defs>
+<path d="M28 36Q32 26 45 22L64 19l19 3q13 4 17 14l-1 45q-3 10-10 18l-11 5H50l-11-5q-7-8-10-18Z" fill="#7c827b" stroke="#252c29" stroke-width="3.2"/>
+<g clip-path="url(#a1-cut)">
+<path d="M64 16H104V106H64Z" fill="#596760"/>
+<path d="M28 37q15-8 36-8 19 0 36 8l-1 4q-18-7-35-7t-35 7Z" fill="#a7a38b"/>
+<path d="M30 39q15-7 32-7m7 0q16 1 29 7" fill="none" stroke="#c0b89a" stroke-width=".75" opacity=".63"/>
+<path d="M31 43q14-6 28-6m10 0q17 1 27 6" fill="none" stroke="#33453c" stroke-width=".7" opacity=".56"/>
+<path d="M29 52q15-6 33-6v7q-17 1-32 7Zm37-6q18 0 33 6l-1 8q-16-6-32-7Z" fill="#242b29"/>
+<path d="M29 48q16-6 34-6m3 0q17 0 33 6m-69 12q16-6 32-7m4 0q17 1 32 7" fill="none" stroke="#c9b994" stroke-width="1.25"/>
+<path d="M62.5 21v82" stroke="#615b49" stroke-width="1.2"/>
+<path d="M63.8 21v82" stroke="#a09375" stroke-width="1.5"/>
+<path d="M63.6 23v15m0 18v22m0 15v8" stroke="#d0bd95" stroke-width=".65" stroke-linecap="round"/>
+<path d="M65.1 23v80" stroke="#343e37" stroke-width=".85"/>
+<path d="M31 80q17 8 32 9m3 0q14-3 31-9" fill="none" stroke="#3c4945" stroke-width="3"/>
+<path d="M32 77q16 8 30 9m4 0q16-4 30-9" fill="none" stroke="#849187" stroke-width="1.4"/>
+<path d="M36 41l5-2m3-1 4-1m-15 32 5-1m2 8 4-1m1-32 6-1m1-14 5-1m24 54 7-3m-3 7 9-2m-42 16-4-2m38-4 6-4" fill="none" stroke="#d6c4a0" stroke-width=".63" opacity=".53" stroke-linecap="round"/>
+<path d="M30 85l12 13 14 4m12 0 19-5 10-12" fill="none" stroke="#424b47" stroke-width="2" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="34" cy="81" r="1.45" fill="#292d2a"/><path d="M33 80.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="42" cy="90" r="1.45" fill="#292d2a"/><path d="M41 89.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="52" cy="96" r="1.45" fill="#292d2a"/><path d="M51 95.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="76" cy="96" r="1.45" fill="#292d2a"/><path d="M75 95.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="86" cy="90" r="1.45" fill="#292d2a"/><path d="M85 89.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="94" cy="81" r="1.45" fill="#292d2a"/><path d="M93 80.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="44" cy="60" r="1.45" fill="#292d2a"/><path d="M43 59.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="50" cy="59" r="1.45" fill="#292d2a"/><path d="M49 58.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="56" cy="58" r="1.45" fill="#292d2a"/><path d="M55 57.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="47" cy="66" r="1.45" fill="#292d2a"/><path d="M46 65.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="53" cy="65" r="1.45" fill="#292d2a"/><path d="M52 64.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="72" cy="58" r="1.45" fill="#292d2a"/><path d="M71 57.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="78" cy="59" r="1.45" fill="#292d2a"/><path d="M77 58.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="84" cy="60" r="1.45" fill="#292d2a"/><path d="M83 59.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="76" cy="65" r="1.45" fill="#292d2a"/><path d="M75 64.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/><circle cx="82" cy="66" r="1.45" fill="#292d2a"/><path d="M81 65.75q.4-1.05 1.3-.95" stroke="#b7a889" stroke-width=".7" fill="none"/>
+</g>
+<path d="M28 36Q32 26 45 22L64 19l19 3q13 4 17 14l-1 45q-3 10-10 18l-11 5H50l-11-5q-7-8-10-18Z" fill="none" stroke="#a49d84" stroke-width="1.15"/>
+</svg>
