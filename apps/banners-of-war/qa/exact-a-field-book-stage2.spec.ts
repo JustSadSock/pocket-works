@@ -13,7 +13,7 @@ test('Field book: original two states, six chapters, native modal isolation and 
  const frames=()=>page.evaluate(()=>new Promise<void>(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
  const camera=()=>page.evaluate(()=>{const c=(document.querySelector('#map') as any).paintedCamera;return {o:c.o,k:c.k,H:c.H,W:c.W,portrait:c.portrait,tactical:c.tactical,area:c.area}});
  const opener=page.locator('#field-book-open'),book=page.locator('#field-book'),article=page.locator('#field-book-page');
- const title=page.locator('#field-book-title'),close=page.locator('#field-book-close'),phase=page.locator('#atlas-tools'),drawer=page.locator('#atlas-orders'),desk=page.locator('#desk');
+ const title=page.locator('#field-book-title'),close=page.locator('#field-book-close'),menu=page.locator('#atlas-battle-menu'),drawer=page.locator('#atlas-orders'),desk=page.locator('#desk');
  const nav=(id:string)=>book.locator(`.book-nav [data-book-page="${id}"]`);
  const hit=async(b:typeof opener)=>{await b.scrollIntoViewIfNeeded();const r=await b.boundingBox();expect(r).toBeTruthy();expect(r!.width).toBeGreaterThanOrEqual(44);expect(r!.height).toBeGreaterThanOrEqual(44);expect(await b.evaluate(n=>{const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})).toBeTruthy();return r};
  const keyOpenOrders=async()=>{await page.locator('#regimentToggle').focus();for(let i=0;i<12&&await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders';i++)await page.keyboard.press('Tab');await expect(drawer).toBeFocused();await page.keyboard.press('Enter');await expect(desk).toBeVisible();};
@@ -30,8 +30,8 @@ test('Field book: original two states, six chapters, native modal isolation and 
  await frames();
  const point=await page.evaluate(key=>{const s=JSON.parse(localStorage.getItem(key)!).state,m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();for(let y=40;y<c.H-40;y+=30)for(let x=40;x<c.W-40;x+=30){if(s.units.some((v:any)=>Math.hypot(x-v.x,y-v.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};if(document.elementFromPoint(p.x,p.y)===m)return p}return null},KEY);expect(point).toBeTruthy();await page.mouse.click(point!.x,point!.y);await expect.poll(async()=>(await get()).orders[u.id]?.kind).toBe('move');await frames();
  const before=await get(),cam=await camera();const bounds=await hit(opener);
- const phaseBounds=await phase.boundingBox();expect(phaseBounds).toBeTruthy();expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(phaseBounds!.x+.01);
- await phase.focus();await page.keyboard.press('Shift+Tab');await expect(opener).toBeFocused();await page.keyboard.press('Enter');await expect(book).toBeVisible();await expect(article).toHaveAttribute('data-chapter','contents');await expect(title).toBeFocused();
+ const menuBounds=await menu.boundingBox();expect(menuBounds).toBeTruthy();expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(menuBounds!.x+.01);
+ await menu.focus();await page.keyboard.press('Shift+Tab');await expect(opener).toBeFocused();await page.keyboard.press('Enter');await expect(book).toBeVisible();await expect(article).toHaveAttribute('data-chapter','contents');await expect(title).toBeFocused();
  expect(await book.evaluate(n=>n.matches(':modal'))).toBeTruthy();
  const geometry=await book.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.querySelector('.book-paper')!.getBoundingClientRect();return {frame:{x:r.x,y:r.y,w:r.width,h:r.height},paper:{x:p.x-r.x,y:p.y-r.y,w:p.width,h:p.height}}});
  expect(geometry.frame.w).toBeCloseTo(646,0);expect(geometry.frame.h).toBeCloseTo(346,0);expect(geometry.paper.x).toBeCloseTo(172,0);expect(geometry.paper.y).toBeCloseTo(46,0);expect(geometry.paper.w).toBeCloseTo(457,0);expect(geometry.paper.h).toBeCloseTo(279,0);

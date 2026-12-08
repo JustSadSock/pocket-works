@@ -45,7 +45,7 @@ export async function showWholeAtlas(page:Page){
  await setAtlasDisclosure(page,'tools',false);
 }
 
-// Native pointer navigation through the visible phase menu. The keyboard-only
+// Native pointer navigation through the visible battle menu. The keyboard-only
 // order-list fallback above is retained for its existing dedicated scenarios.
 type AtlasAction='program'|'staff'|'replay'|'branch'|'command-board'|'menu'|'minds';
 export async function openAtlasAction(page:Page,id:AtlasAction){
@@ -54,9 +54,9 @@ export async function openAtlasAction(page:Page,id:AtlasAction){
  const deskAction=['program','staff','replay','branch'].includes(id);
  if(deskAction){
   if(await page.locator('#atlas-orders').getAttribute('aria-expanded')!=='true'||await page.locator('#desk').getAttribute('data-page')!=='tools'){
-   if(await page.locator('#atlas-tools').getAttribute('aria-expanded')!=='true')await activate('#atlas-tools');
+   if(await page.locator('#atlas-battle-menu').getAttribute('aria-expanded')!=='true')await activate('#atlas-battle-menu');
    await activate('#atlas-management');
   }
- }else if(await page.locator('#atlas-tools').getAttribute('aria-expanded')!=='true')await activate('#atlas-tools');
- await activate('#'+id);
+ }else if(await page.locator('#atlas-battle-menu').getAttribute('aria-expanded')!=='true')await activate('#atlas-battle-menu');
+ if(id!=='menu')await activate('#'+id);
 }
