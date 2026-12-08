@@ -655,3 +655,139 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  #battle.field-atlas .status > .status-left {flex-basis:100%}
  #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
 }
+
+/* Setup folio. All styling stays outside the battle, editor and chronicles. */
+#shell:has(> #setup:not([hidden])) > header {
+ background:#25251e;
+ border-bottom:1px solid #a18452;
+ color:#ebd6aa;
+}
+#shell:has(> #setup:not([hidden])) > header :is(button,.back) {min-width:44px;border-color:#8e7449}
+#setup:not([hidden]) {
+ --setup-ink:#24241d;
+ --setup-edge:#96794a;
+ --setup-light:#f0dfbc;
+ display:block;
+ padding:0 clamp(16px,5vw,64px);
+ color:var(--setup-light);
+ background:radial-gradient(ellipse at 75% 0,#373329,#21231d 64%,#1d201b);
+ overflow:auto;
+ overscroll-behavior:contain;
+ touch-action:pan-y;
+ scroll-padding-block:12px;
+}
+#setup .setup-folio {width:min(100%,960px);margin:auto;padding:clamp(18px,5vh,48px) 0 36px}
+#setup .setup-opening {position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:28px;min-height:190px}
+#setup .setup-heading {position:relative;z-index:1}
+#setup h1 {margin:0 0 22px;font:500 clamp(37px,6vw,75px)/.98 Georgia,serif;letter-spacing:-.035em;color:#f4e3bf}
+#setup h2 {margin:0 0 7px;font:500 22px/1.2 Georgia,serif;color:#eacb92}
+#setup .setup-engraving {width:100%;max-height:250px;pointer-events:none}
+#setup .setup-actions,#setup .setup-links {display:flex;align-items:stretch;flex-wrap:wrap;gap:6px 12px}
+#setup :is(button,select,input:not([type=checkbox]),summary) {min-height:44px;min-width:44px}
+#setup :is(button, select, input:not([type=checkbox])) {
+ max-width:100%;
+ background:#302e24;
+ border:1px solid #8b754b;
+ color:#f0dfbc;
+ color-scheme:dark;
+}
+#setup button:not(:disabled):hover,#setup summary:hover {background-color:#be9b5621;color:#fff1ce}
+#setup .setup-actions button {padding-inline:18px;min-width:142px}
+#setup .setup-actions #start {
+ background:linear-gradient(#c6a674,#a18250);
+ border-color:#e4c48b;
+ color:#231d13;
+ font-weight:700;
+ box-shadow:inset 0 0 0 2px #8a6d434f;
+}
+#setup .setup-actions #start:not(:disabled):hover {background:#e1bf85}
+#setup #resume:not([hidden]) + .setup-no-save {display:none}
+#setup :is(.setup-scenarios,.setup-preparation,.setup-more) {border-top:1px solid #aa8a525e}
+#setup .setup-scenarios {padding:12px 0 10px}
+#setup .setup-links button {
+ background:none;
+ border:0;
+ border-bottom:1px solid #ac8e5555;
+ border-radius:0;
+ text-align:left;
+ padding:7px 10px;
+}
+#setup details {margin:0;color:inherit}
+#setup summary {
+ display:flex;
+ align-items:center;
+ gap:10px;
+ font-weight:650;
+ cursor:pointer;
+ list-style:none;
+}
+#setup summary::-webkit-details-marker {display:none}
+#setup summary::before {
+ content:"";
+ width:7px;height:7px;
+ flex:none;
+ margin-left:4px;
+ transform:rotate(-45deg);
+ border-right:1px solid #dfba79;
+ border-bottom:1px solid #dfba79;
+}
+#setup details[open] > summary::before {transform:rotate(45deg)}
+#setup .setup-preparation > summary {font:500 20px Georgia,serif;color:#f1d6a2}
+#setup .setup-more > div {padding-bottom:8px}
+#setup .setup-columns {
+ display:grid;
+ grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+ gap:clamp(16px,4vw,42px);
+ padding:12px 0 18px;
+}
+#setup .setup-fields,#setup .setup-group {display:grid;gap:8px;margin:4px 0 10px}
+#setup label {display:grid;gap:4px;margin:0;font-weight:500}
+#setup label:not(.campaign-option) :is(select,input) {width:100%;min-width:0}
+#setup .campaign-option {display:flex;align-items:center;min-height:44px}
+#setup .campaign-option input {width:44px;height:44px;margin:0;accent-color:#b99a62}
+#setup .muster {
+ padding:0;
+ margin:0;
+ background:transparent;
+ border:0;
+ box-shadow:none;
+ min-width:0;
+}
+#setup .muster .rosterrow {background:none;border:0;border-bottom:1px solid #a185514f}
+#setup .muster .rosterrow button {width:44px}
+#setup .muster :is(small,p,label,.rosterrow) {color:#dfcba2}
+#setup .muster .regiment-editor {background:#353023;border-color:#94794e80}
+#setup #budget {color:#eacb92}
+#setup #army-validation {margin:8px 0 0;color:#ffdc91;font-size:13px}
+#setup #army-validation[data-setup-ready] {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#setup :is(summary,button,select,input):focus-visible {outline:2px solid #f4d38e;outline-offset:2px}
+@media(max-height:520px) and (orientation:landscape) {
+ #setup .setup-folio {padding-top:10px}
+ #setup .setup-opening {min-height:110px}
+ #setup .setup-engraving {max-height:128px}
+ #setup h1 {margin-bottom:10px;font-size:clamp(32px,5.5vw,54px)}
+}
+@media(max-width:580px) {
+ #setup .setup-opening {grid-template-columns:1fr;min-height:135px}
+ #setup .setup-engraving {position:absolute;right:0;top:0;width:120px;opacity:.6}
+ #setup .setup-columns {grid-template-columns:minmax(0,1fr)}
+ #setup .setup-scenarios .setup-links button {flex:1 0 auto}
+ #setup .setup-actions button {min-width:0;flex:1;padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce) {
+ #setup *,#setup *::before,#setup *::after {animation:none;transition:none;scroll-behavior:auto}
+ #setup button:active {transform:none}
+}
+#setup .setup-links #chronicles {width:auto;margin:0;border-width:0 0 1px;font:inherit}
+#setup .setup-return {display:inline-flex;min-height:44px;min-width:44px;align-items:center;color:#f1d6a2;text-decoration:underline;text-underline-offset:4px}
+#setup .setup-return:focus-visible {outline:2px solid #f4d38e;outline-offset:2px}
+#setup .muster .presets {margin-block:8px 2px}
+#setup .muster .presets button {
+ flex:1 0 auto;
+ width:max-content;
+ min-width:44px;
+ max-width:100%;
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+#shell:has(> #setup:not([hidden])) > header .brand {margin-right:auto}

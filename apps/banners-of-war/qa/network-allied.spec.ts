@@ -1,3 +1,4 @@
+import {openSetupOptions} from './open-setup-options';
 import {test,expect,devices,type Page,type BrowserContext} from '@playwright/test';
 import {makeProject,flatTerrain,validateScenarioProject} from '../laboratory.js';
 
@@ -31,7 +32,7 @@ for(const [format,counts,historical] of [['2vAI',[2,0],false],['2v1',[2,1],true]
    const tag=Date.now().toString(36).slice(-7)+info.project.name.slice(-2);
    for(let i=0;i<count;i++){let c=await browser.newContext({...device,baseURL:origin,ignoreHTTPSErrors:true});contexts.push(c);const account=await register(c,'Ally'+i+tag);ids.push(account.id);recoveries.push(account.recoveryCode);let p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));pages.push(p)}
    expect(new Set(ids).size).toBe(count);
-   const host=pages[0];await host.goto('/apps/banners-of-war/');await host.locator('#network').click();await expect(host.locator('#net-status')).toContainText('Pocket ID');
+   const host=pages[0];await host.goto('/apps/banners-of-war/');await openSetupOptions(host,'more');await host.locator('#network').click();await expect(host.locator('#net-status')).toContainText('Pocket ID');
    await host.locator('#net-format').selectOption(format);await host.locator('#net-file').setInputFiles({name:'allied.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture(historical)))});
    await expect(host.locator('#net-scenario')).toHaveValue('file');await host.locator('#net-time').selectOption(format==='2vAI'?'30':'0');
    await host.locator('#net-historical').selectOption(historical?'1':'0');await host.locator('#net-create').click();const room=await code(host);

@@ -1,8 +1,9 @@
+import {openSetupOptions} from './open-setup-options';
 import {test,expect} from '@playwright/test';
 import {atlasPosition,atlasPoint,setAtlasDisclosure,showWholeAtlas,openAtlasAction} from './atlas-position';
 for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, replay and reload · '+field,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/banners-of-war/');await expect(page.locator('#start')).toBeEnabled();await page.locator('#front').selectOption(field);
+ await page.goto('/apps/banners-of-war/');await expect(page.locator('#start')).toBeEnabled();await openSetupOptions(page,'map');await page.locator('#front').selectOption(field);
  await page.locator('#start').click();await expect(page.locator('#phase')).toContainText('Развёртывание');
  await page.screenshot({path:test.info().outputPath('deployment.png')});
  await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');

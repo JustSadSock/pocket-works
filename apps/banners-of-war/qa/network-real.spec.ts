@@ -1,3 +1,4 @@
+import {openSetupOptions} from './open-setup-options';
 import {test,expect,devices,type Page} from '@playwright/test';
 import {makeProject,flatTerrain,validateScenarioProject} from '../laboratory.js';
 
@@ -77,7 +78,7 @@ test('two real Pocket ID clients complete and reconnect',async({browser},info)=>
   } finally {await page.close()}
  }
  expect(new Set(accounts).size).toBe(2);
- let a=await A.newPage(),b=await B.newPage(),errors:string[]=[];for(let p of [a,b])p.on('pageerror',e=>errors.push(e.message));await a.goto('/apps/banners-of-war/');await a.locator('#network').click();await expect(a.locator('#net-status')).toContainText('Pocket ID');await a.locator('#net-length').fill('60');await a.locator('#net-time').selectOption('0');await a.locator('#net-create').click();await expect(a.locator('#net-status')).toContainText('Комната');let code=(await a.locator('#net-status').textContent())!.match(/[0-9A-F]{16}/)![0];await a.screenshot({path:info.outputPath('room-host.png')});await b.goto('/apps/banners-of-war/?battle='+code);await expect(b.locator('#net-accept')).toBeEnabled();await expect(a.locator('#net-accept')).toBeEnabled({timeout:15000});await Promise.all([a.locator('#net-accept').click(),b.locator('#net-accept').click()]);
+ let a=await A.newPage(),b=await B.newPage(),errors:string[]=[];for(let p of [a,b])p.on('pageerror',e=>errors.push(e.message));await a.goto('/apps/banners-of-war/');await openSetupOptions(a,'more');await a.locator('#network').click();await expect(a.locator('#net-status')).toContainText('Pocket ID');await a.locator('#net-length').fill('60');await a.locator('#net-time').selectOption('0');await a.locator('#net-create').click();await expect(a.locator('#net-status')).toContainText('Комната');let code=(await a.locator('#net-status').textContent())!.match(/[0-9A-F]{16}/)![0];await a.screenshot({path:info.outputPath('room-host.png')});await b.goto('/apps/banners-of-war/?battle='+code);await expect(b.locator('#net-accept')).toBeEnabled();await expect(a.locator('#net-accept')).toBeEnabled({timeout:15000});await Promise.all([a.locator('#net-accept').click(),b.locator('#net-accept').click()]);
  for(let round=1;round<=2;round++){for(let p of [a,b]){await expect(p.locator('#net-ready')).toBeVisible({timeout:20000});await p.locator('#net-all').click();await p.locator('#net-hold').click();p.once('dialog',d=>d.accept());await p.locator('#net-ready').click()}if(round===1){await expect(a.locator('#net-replay-done')).toBeVisible({timeout:30000});await expect(b.locator('#net-replay-done')).toBeVisible({timeout:30000});await a.screenshot({path:info.outputPath('round-replay.png')});await B.setOffline(true);await b.reload().catch(()=>{});await B.setOffline(false);await b.goto('/apps/banners-of-war/?battle='+code);await expect(b.locator('#net-replay-done')).toBeVisible({timeout:20000});await Promise.all([a.locator('#net-replay-done').click(),b.locator('#net-replay-done').click()])}}
  await expect(a.locator('#net-desk h3')).toBeVisible({timeout:30000});await expect(b.locator('#net-desk h3')).toBeVisible({timeout:30000});await a.locator('#net-round-select').selectOption('1');await expect(a.locator('#net-export')).toBeVisible({timeout:10000});await a.screenshot({path:info.outputPath('finished-archive.png')});
 
@@ -251,7 +252,7 @@ test('two real Pocket ID clients complete and reconnect',async({browser},info)=>
   },recoveryCodes[0]);
   expect(identity).toEqual({status:200,id:accounts[0]});
   await recovered.goto('/apps/banners-of-war/');
-  await recovered.locator('#network').click();
+  await openSetupOptions(recovered,'more');await recovered.locator('#network').click();
   const journal=recovered.locator('[data-open-room="'+corr+'"]');
   await expect(journal).toBeVisible({timeout:20000});
   await recovered.screenshot({path:info.outputPath('correspondence-journal.png')});
