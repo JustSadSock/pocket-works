@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="100" viewBox="0 0 108 100"><defs>
+<linearGradient id="brass" x1="0" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f7d79a"/><stop offset=".27" stop-color="#c8934e"/><stop offset=".62" stop-color="#a66b36"/><stop offset="1" stop-color="#573c2b"/></linearGradient>
+<linearGradient id="bone" x1="0" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f7e9bc"/><stop offset="1" stop-color="#b98a54"/></linearGradient>
+<linearGradient id="field" x1="0" y1="0" x2=".15" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#30271f"/><stop offset="1" stop-color="#181717"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#633c2d"/><stop offset=".57" stop-color="#492c28"/><stop offset="1" stop-color="#281d1d"/></linearGradient>
+<pattern id="grain" width="5" height="7" patternUnits="userSpaceOnUse"><path d="M0 1h1m2 5h1" stroke="#ebc583" stroke-opacity=".14" stroke-width=".6"/></pattern>
+<linearGradient id="steel" x2=".9" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#eee3c5"/><stop offset=".42" stop-color="#9f9681"/><stop offset="1" stop-color="#5a5650"/></linearGradient><linearGradient id="horn" x2=".7" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#eed8a8"/><stop offset=".48" stop-color="#ab7950"/><stop offset="1" stop-color="#53392d"/></linearGradient>
+<linearGradient id="leather" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b17e53"/><stop offset=".47" stop-color="#704732"/><stop offset="1" stop-color="#382820"/></linearGradient>
+<linearGradient id="cloth" x2=".9" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9c6450"/><stop offset=".57" stop-color="#653e32"/><stop offset="1" stop-color="#382623"/></linearGradient><linearGradient id="yew" x2="1" y2=".7" gradientUnits="objectBoundingBox"><stop stop-color="#e9c289"/><stop offset=".45" stop-color="#a76638"/><stop offset="1" stop-color="#5e3a27"/></linearGradient><linearGradient id="feather" x2=".85" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2d69d"/><stop offset="1" stop-color="#a17448"/></linearGradient><linearGradient id="steel" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f0e0bc"/><stop offset=".46" stop-color="#a7957b"/><stop offset="1" stop-color="#57493e"/></linearGradient><linearGradient id="brown" x2=".9" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b98554"/><stop offset="1" stop-color="#4b3126"/></linearGradient></defs><g transform="rotate(-28 48 55)">
+<path d="M47 33h4v55h-4Z" fill="url(#brown)" stroke="#5e3b27" stroke-width="1"/>
+<path d="M48.2 43v43" stroke="#e4ac74" stroke-width=".75"/>
+<path d="M36 12q-1 17 3 23l5 6h10l5-6q5-8 3-23l-3-2q1 16-3 21l-5 5V10l-4-1v27l-5-5q-4-7-3-21Z" fill="url(#steel)" stroke="#614632" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="M38 13q0 16 5 22l4 3m4-2 5-5m4-18q0 11-2 16" fill="none" stroke="#efcf9f" stroke-width=".85"/>
+<path d="M45 38h8v10h-8Z" fill="url(#brass)" stroke="#68482f" stroke-width=".8"/>
+</g><g transform="rotate(22 52 54)"><path d="M45 19h5v65l-2.5 4-2.5-4Z" fill="url(#brown)" stroke="#583b29" stroke-width="1.03"/><path d="M46.5 27v55" stroke="#ca9a6a" stroke-width=".87"/>
+<path d="M43 18q15 2 27-8l5 4q5 13 1 28-8 4-15-1-6-6-18-8Z" fill="url(#steel)" stroke="#4b3528" stroke-width="1.2"/>
+<path d="M69 13q7 11 6 25l-4 2q1-15-6-23Z" fill="#e6c697"/><path d="M46 20q15 2 23-6m-19 16q10 2 16 7" stroke="#e2c49d" stroke-width=".87" fill="none"/>
+<path d="M42 22h10v7H42Z" fill="url(#brass)" stroke="#734a2e" stroke-width=".8"/></g></svg>

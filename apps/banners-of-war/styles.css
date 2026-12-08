@@ -151,3 +151,404 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 
 /* Commander guidance lives inside existing dialogs; no battlefield desk resizing. */
 .march-choice{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;min-height:44px;padding:8px 0;border-bottom:1px solid currentColor}.march-choice input{width:22px;height:22px;flex:none;accent-color:#607c65}.march-choice small,.command-attention{display:block}.command-attention{font-weight:600;text-decoration:underline;text-decoration-color:currentColor;text-underline-offset:2px}.role-shortcuts button,#review-attention,#first-command,#first-command-menu{min-height:44px}#army-continuity{margin:8px 0}#army-continuity td{overflow-wrap:anywhere}
+
+
+/* Approved A: source Banners-A-Original.html, SHA256 b08f4a23495ceade36ebb675494164917513213b5924b29b625c68c17312baf3. Original declarations, scoped to the real battle. */
+#battle.field-atlas button,#battle.field-atlas input,#battle.field-atlas select{font:inherit}
+#battle.field-atlas button{color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#battle.field-atlas button:focus-visible,#battle.field-atlas select:focus-visible,#battle.field-atlas input:focus-visible{outline:2px solid #f1d69c;outline-offset:-2px}
+#battle.field-atlas button:disabled{opacity:.4;cursor:default}
+#battle.field-atlas [hidden]{display:none!important}
+#battle.field-atlas{position:fixed;inset:0;overflow:hidden}
+#battle.field-atlas .map{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;user-select:none;pointer-events:none}
+#battle.field-atlas .status{position:absolute;top:10px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-size:13px;letter-spacing:.025em;text-shadow:0 1px 2px #23241e}
+#battle.field-atlas .status-left,#battle.field-atlas .status-right{display:flex;align-items:center;gap:12px;padding:7px 11px;background:linear-gradient(100deg,#25251fe8,#292a21bd);border-bottom:1px solid #bda6759c;box-shadow:0 2px 7px #161a1540}
+#battle.field-atlas .status-left b{font-size:16px}
+#battle.field-atlas .side{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#battle.field-atlas .pennant{width:9px;height:13px;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%);background:#6097b8;border:1px solid #d2bb8e}
+#battle.field-atlas .pennant.red{background:#b46b56}
+#battle.field-atlas .status-right{font-size:12px;color:#e1d4b5}
+#battle.field-atlas .status-right span+span{border-left:1px solid #a38d635e;padding-left:12px}
+#battle.field-atlas .dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(calc(100% - 26px),1120px);--text:#f2e4c5;--muted:#c6b391;--line:#b9a17755;--surface:#3c3227;color:var(--text);filter:drop-shadow(0 5px 7px #1a1a1370)}
+#battle.field-atlas .bar{height:66px;position:relative;display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(68px,.58fr) minmax(68px,.58fr) minmax(118px,.9fr) minmax(134px,1fr);align-items:center;padding:7px 24px;gap:0;isolation:isolate}
+#battle.field-atlas .plate{position:absolute;width:100%;height:100%;inset:0;z-index:-1;pointer-events:none;overflow:visible}
+#battle.field-atlas .plate:not(.main){display:none}
+#battle.field-atlas .identity{display:flex;align-items:center;gap:9px;min-width:0;padding-right:12px}
+#battle.field-atlas .identity .crest{width:35px;height:40px;flex:none;filter:drop-shadow(0 1px 1px #15130f)}
+#battle.field-atlas .identity strong{display:block;font-size:17px;font-weight:600;line-height:1.1;white-space:nowrap}
+#battle.field-atlas .identity small{font:11px/1.4 system-ui,sans-serif;color:var(--muted);white-space:nowrap;display:block;margin-top:4px}
+#battle.field-atlas .identity .draft-text{font-size:11px;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:var(--muted);margin-top:2px}
+#battle.field-atlas .bar button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:transparent;border:0;border-left:1px solid var(--line);font:600 14px Georgia,serif;padding:4px 8px;white-space:nowrap;transition:background .12s,color .12s}
+#battle.field-atlas .bar button:active,#battle.field-atlas .bar button[aria-pressed=true]{background:#d1b47c23;color:#fff1d0}
+#battle.field-atlas .glyph{width:23px;height:23px;flex:none;display:block;filter:drop-shadow(0 -1px .5px #20190f9a)}
+#battle.field-atlas .bar .quick .glyph{width:24px;height:24px}
+#battle.field-atlas .bar .all{color:#f6e7c6;background:linear-gradient(180deg,#c4a97914,#15120c11)}
+#battle.field-atlas .bar .all[aria-expanded=true]{background:#b99a5c30}
+#battle.field-atlas .bar .confirm{margin-left:8px;height:44px;border:1px solid #b58f647d;background:linear-gradient(#75453a,#5e342b);box-shadow:inset 0 1px #c49c713d,inset 0 -2px #20190f55;color:#fff0d2;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px)}
+#battle.field-atlas .bar .confirm:active{background:#90604d}
+#battle.field-atlas .bar .confirm .glyph{width:18px}
+#battle.field-atlas .drawer{position:absolute;bottom:61px;left:17px;right:17px;background:linear-gradient(180deg,#494033,#383026 75%);border:1px solid #ad936b;border-bottom:0;border-radius:9px 9px 0 0;padding:10px 12px 7px;box-shadow:inset 0 0 0 3px #30281f,inset 0 0 0 4px #88714c66;transform-origin:bottom;animation:unfold .16s ease-out}
+#battle.field-atlas .drawer:before{content:"";position:absolute;top:3px;left:16px;right:16px;border-top:1px solid #c2a77755;pointer-events:none}
+#battle.field-atlas .drawer-content{display:grid;grid-template-columns:1.45fr 1.06fr 1.04fr;gap:0}
+#battle.field-atlas .command-group{padding:0 9px;border-right:1px solid var(--line);min-width:0}
+#battle.field-atlas .command-group:first-child{padding-left:1px}
+#battle.field-atlas .command-group:last-child{border:0;padding-right:1px}
+#battle.field-atlas h2{margin:0 0 3px;font:500 11px system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+#battle.field-atlas .command-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+#battle.field-atlas .command-group:first-child .command-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#battle.field-atlas .command-grid button{min-height:39px;display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:3px 4px;background:none;border:0;border-bottom:1px solid #a28d6827;text-align:left;font:500 12px/1.08 system-ui,sans-serif;overflow-wrap:normal}
+#battle.field-atlas .command-grid .glyph{width:22px;height:22px}
+#battle.field-atlas .command-grid button:active,#battle.field-atlas .command-grid button[aria-pressed=true],#battle.field-atlas .tools button:active{background:#d1b47c24;color:#fff3d7}
+#battle.field-atlas .tools{display:grid;grid-template-columns:repeat(4,1fr);align-items:center;gap:0;min-height:80px}
+#battle.field-atlas .drawer-tab{position:absolute;top:6px;right:12px;min-height:25px;padding:3px 8px;background:#c5ab7620;color:var(--text);border:1px solid var(--line);font:12px system-ui,sans-serif;z-index:2}
+#battle.field-atlas .drawer-tab:active{background:#c5ab7640}
+#battle.field-atlas .drawer[data-page=commands] .command-group:last-child h2{padding-right:94px}
+#battle.field-atlas .drawer[data-page=tools] .drawer-content{display:none}
+#battle.field-atlas .drawer[data-page=commands] .tools,#battle.field-atlas .drawer[data-page=commands] .tools-title{display:none}
+#battle.field-atlas .tools-title{margin-bottom:6px}
+#battle.field-atlas .drawer[data-page=tools] .tools button{min-height:40px;border-bottom:1px solid var(--line)}
+#battle.field-atlas .tools button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:4px 7px;border:0;background:transparent;font:500 12px system-ui,sans-serif;white-space:nowrap}
+#battle.field-atlas .tools .glyph{width:19px;height:19px}
+#battle.field-atlas .tools button+button{border-left:1px solid var(--line)}
+#battle.field-atlas .tools button.icon-only{min-width:40px}
+#battle.field-atlas .drawer-note{color:var(--muted);font:11px system-ui,sans-serif}
+#battle.field-atlas .hint{position:absolute;bottom:79px;left:50%;transform:translateX(-50%);background:#27251fdf;border:1px solid #a38c5c77;color:#f2e1bd;padding:5px 12px;font:12px/1.3 system-ui,sans-serif;max-width:90%;text-align:center;pointer-events:none;white-space:normal}
+#battle.field-atlas .dock[data-open=true]~.hint{display:none}
+@keyframes  unfold{from{transform:scaleY(.97);opacity:.4}to{transform:scaleY(1);opacity:1}}
+@media (min-height:600px) and (min-width:950px){
+#battle.field-atlas .dock{bottom:20px}
+#battle.field-atlas .bar{height:76px;padding:10px 29px;grid-template-columns:minmax(250px,1.5fr) .6fr .6fr .94fr 1fr}
+#battle.field-atlas .identity strong{font-size:21px}
+#battle.field-atlas .identity small,#battle.field-atlas .identity .draft-text{font-size:13px}
+#battle.field-atlas .identity .crest{width:43px;height:48px}
+#battle.field-atlas .bar button{font-size:17px;height:51px}
+#battle.field-atlas .bar .confirm{height:50px}
+#battle.field-atlas .drawer{bottom:70px;padding:15px 18px 10px}
+#battle.field-atlas .command-grid button{font-size:15px;min-height:50px}
+#battle.field-atlas .tools button{font-size:14px;min-height:40px}
+#battle.field-atlas .hint{bottom:104px}
+#battle.field-atlas .status-left,#battle.field-atlas .status-right{padding:9px 15px;font-size:15px}
+#battle.field-atlas .status-left b{font-size:19px}
+}
+@media (max-width:650px){
+#battle.field-atlas .bar{grid-template-columns:1.3fr .55fr .55fr .75fr .8fr;padding:7px 13px;height:65px}
+#battle.field-atlas .identity{gap:4px;padding-right:3px}
+#battle.field-atlas .identity .crest{width:27px}
+#battle.field-atlas .identity strong{font-size:13px}
+#battle.field-atlas .identity small,#battle.field-atlas .identity .draft-text{font-size:9px}
+#battle.field-atlas .bar button{font-size:12px;padding:4px;gap:3px}
+#battle.field-atlas .bar .quick .glyph{width:19px}
+#battle.field-atlas .bar .all .glyph,#battle.field-atlas .bar .confirm .glyph{display:none}
+#battle.field-atlas .drawer{left:7px;right:7px;padding:9px 6px}
+#battle.field-atlas .drawer-content{grid-template-columns:1fr 1fr 1fr}
+#battle.field-atlas .command-group{padding:0 4px}
+#battle.field-atlas .command-group:first-child .command-grid{grid-template-columns:repeat(2,1fr)}
+#battle.field-atlas .command-grid button{font-size:10px;gap:2px;min-height:37px}
+#battle.field-atlas .command-grid .glyph{width:16px}
+#battle.field-atlas .tools{flex-wrap:wrap}
+#battle.field-atlas .tools button{font-size:10px;min-height:30px}
+#battle.field-atlas .status{left:7px;right:7px;font-size:11px;gap:4px}
+#battle.field-atlas .status-left,#battle.field-atlas .status-right{gap:6px;padding:6px}
+#battle.field-atlas .status-right span+span{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+
+}
+#battle.field-atlas .dock[data-finish=main]{--text:#f0dfba;--muted:#c9b792;--line:#99734652}
+#battle.field-atlas .dock[data-finish=main] .bar{padding-inline:26px;grid-template-columns:minmax(155px,1.55fr) minmax(55px,.62fr) minmax(55px,.62fr) minmax(95px,.91fr) minmax(78px,.7fr);gap:7px}
+#battle.field-atlas .dock[data-finish=main] .bar button{isolation:isolate;border:0;margin:0;background:none;clip-path:none;box-shadow:none;color:#f2dfb9;padding-inline:9px}
+#battle.field-atlas .dock[data-finish=main] .bar button::before{content:"";position:absolute;inset:1px 0;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20110%2042%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2357432b%22%2F%3E%3Cstop%20offset%3D%22.27%22%20stop-color%3D%22%23423420%22%2F%3E%3Cstop%20offset%3D%22.69%22%20stop-color%3D%22%23352a1c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234d3c27%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22b%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23be995b%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23725333%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a7864f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M7%201h96l6%206v28l-6%206H7l-6-6V7z%22%20fill%3D%22url%28%23p%29%22%20stroke%3D%22%23171810%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M7%202h96l5%205v28l-5%205H7l-5-5V7z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23b%29%22%2F%3E%3Cpath%20d%3D%22M6%2014V8l3-3h13l4%202%204-2h50l4%202%204-2h13l3%203v6M6%2028v6l3%203h13l4-2%204%202h50l4-2%204%202h13l3-3v-6%22%20fill%3D%22none%22%20stroke%3D%22%23a38452%22%20stroke-opacity%3D%22.64%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22m7%2019%201.5%202L7%2023l-1.5-2Zm96%200%201.5%202-1.5%202-1.5-2Z%22%20fill%3D%22%23ad8a52%22%2F%3E%3C%2Fsvg%3E");background-size:100% 100%;pointer-events:none}
+#battle.field-atlas .dock[data-finish=main] .bar button .glyph{filter:drop-shadow(0 1px 0 #1d160e);color:#e9cc90}
+#battle.field-atlas .dock[data-finish=main] .bar button:focus-visible{outline:2px solid #ead295;outline-offset:-3px}
+@media (hover:hover){
+#battle.field-atlas .dock[data-finish=main] .bar button:hover::before{filter:brightness(1.13)}
+}
+#battle.field-atlas .dock[data-finish=main] .bar button:is(:active,[aria-expanded=true],[aria-pressed=true])::before{filter:brightness(1.28)}
+#battle.field-atlas .dock[data-finish=main] .bar .confirm::before{filter:sepia(.18) hue-rotate(331deg) saturate(1.25) brightness(1.14)}
+#battle.field-atlas .dock[data-finish=main] .bar .confirm .glyph{color:#f1d59e}
+#battle.field-atlas .dock[data-finish=main] .drawer{background:#282b22;border-color:#967a4d;border-radius:8px 8px 0 0;box-shadow:inset 0 0 0 3px #1b1d16,inset 0 0 0 4px #967a4d55;animation:brass-open .18s ease-out}
+#battle.field-atlas .dock[data-finish=main] .command-grid button{min-height:44px}
+#battle.field-atlas .dock[data-finish=main] .drawer-tab{padding-inline:10px;background:#493820;border-color:#9b7b46;min-height:31px}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands] .command-group:last-child h2{padding-right:0}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands]{padding-top:13px}
+#battle.field-atlas .dock[data-finish=main] .drawer-tab{top:auto;right:12px;bottom:8px}
+#battle.field-atlas .dock[data-finish=main] .drawer{padding-bottom:40px}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands]{padding-bottom:12px}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands] .command-group:last-child .command-grid{padding-right:0}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands] .drawer-tab{top:7px;bottom:auto;right:12px;min-height:23px;padding:1px 7px;font-size:11px}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands] .command-group:last-child h2{padding-right:73px}
+@keyframes  brass-open{from{transform:translateY(3px);opacity:.72}to{transform:translateY(0);opacity:1}}
+@media (min-width:950px) and (min-height:600px){
+#battle.field-atlas .dock[data-finish=main] .bar{padding-inline:31px}
+#battle.field-atlas .dock[data-finish=main] .command-grid button{min-height:50px}
+}
+@media (max-width:650px){
+#battle.field-atlas .dock[data-finish=main] .bar{padding-inline:16px;gap:4px;grid-template-columns:minmax(75px,1.3fr) repeat(2,minmax(44px,.6fr)) minmax(62px,.85fr) minmax(46px,.65fr)}
+#battle.field-atlas .dock[data-finish=main] .bar button{padding-inline:4px}
+#battle.field-atlas .dock[data-finish=main] .identity small{font-size:9px}
+#battle.field-atlas .dock[data-finish=main] .identity .crest{width:20px}
+#battle.field-atlas .dock[data-finish=main] .bar .quick .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#battle.field-atlas .dock[data-finish=main] .bar .confirm .glyph{display:block}
+#battle.field-atlas .dock[data-finish=main] .bar .confirm .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands] .drawer-tab{top:auto;bottom:6px}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands]{padding-bottom:34px}
+#battle.field-atlas .dock[data-finish=main] .drawer[data-page=commands] .command-group:last-child h2{padding-right:0}
+}
+#battle.field-atlas .identity .unit-metrics{display:flex;align-items:center;gap:7px}
+#battle.field-atlas .unit-metrics span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+#battle.field-atlas .unit-metrics svg{width:12px;height:12px;fill:none;stroke:#bd9b61;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (max-width:650px){
+#battle.field-atlas .identity .unit-metrics{gap:4px}
+#battle.field-atlas .unit-metrics svg{width:8px;height:8px}
+#battle.field-atlas .unit-metrics span{gap:1px}
+}
+@media (max-width:360px){
+#battle.field-atlas .identity .unit-metrics span:last-child{display:none}
+}
+#battle.field-atlas .status{--cut:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);top:12px}
+#battle.field-atlas .status-left,#battle.field-atlas .status-right{position:relative;isolation:isolate;height:39px;gap:10px;padding:0 12px;background:none;border:0;color:#ecd9b1;filter:drop-shadow(0 3px 3px #15191180)}
+#battle.field-atlas .status-left::before,#battle.field-atlas .status-right::before,#battle.field-atlas .status-left::after,#battle.field-atlas .status-right::after{content:"";position:absolute;clip-path:var(--cut);z-index:-1;inset:0;background:linear-gradient(150deg,#caa971,#62462d 52%,#a38452)}
+#battle.field-atlas .status-left::after,#battle.field-atlas .status-right::after{inset:1px;background:linear-gradient(170deg,#3d392b,#21251d)}
+#battle.field-atlas .status .turn{display:flex;align-items:center;gap:5px;font-weight:normal;padding-right:8px;border-right:1px solid #8c7148;font-size:12px;white-space:nowrap}
+#battle.field-atlas .status .turn strong{font-size:16px;color:#f2d394}
+#battle.field-atlas .status svg{width:16px;height:16px;fill:none;stroke:#d7b577;stroke-width:1.3;flex:none}
+#battle.field-atlas .status .objective{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#battle.field-atlas .status .objective b{font-weight:500}
+#battle.field-atlas .status-right span+span{padding-left:9px;color:#cbb792}
+#battle.field-atlas .dock[data-finish=main] .bar{align-items:center;padding-block:0}
+#battle.field-atlas .dock[data-finish=main] .bar>button:not(.identity){height:44px;min-height:44px;align-self:center;margin-block:0;line-height:1}
+#battle.field-atlas .dock[data-finish=main] .bar>.identity{justify-content:flex-start;text-align:left;min-width:0;align-self:center;gap:8px;padding:0;margin:0;height:auto;background:none;border:0;box-shadow:none}
+#battle.field-atlas .dock[data-finish=main] .bar>.identity::before{display:none}
+#battle.field-atlas .identity .draft-text{display:none}
+#battle.field-atlas .status-left,#battle.field-atlas .status-right,#battle.field-atlas .regiment{font-variant-numeric:tabular-nums}
+#battle.field-atlas .regiment{position:absolute;z-index:2;top:61px;right:15px;width:165px;color:#ecdbb5;border:1px solid #ae8b52;background:linear-gradient(145deg,#35362b,#22271f);box-shadow:0 4px 10px #171b1390,inset 0 0 0 3px #1e221a,inset 0 0 0 4px #78603b80;padding:5px;}
+#battle.field-atlas .reghead{height:25px;margin:0 3px;display:flex;align-items:center;justify-content:space-between;font:10px system-ui,sans-serif;color:#c6ab7d}
+#battle.field-atlas .reghead button{width:23px;height:23px;background:none;border:0;color:#d8c29a;font:20px/1 Georgia}
+#battle.field-atlas .relief{height:76px;background:radial-gradient(ellipse at center,#504b37,#282a21 77%);border-block:1px solid #8a70475c;text-align:center}
+#battle.field-atlas .relief svg{height:100%;width:auto;max-width:100%}
+#battle.field-atlas .regbody{padding:6px 5px 5px}
+#battle.field-atlas .regbody h2{font:600 16px Georgia;text-transform:none;letter-spacing:0;color:#f1deba;margin:0}
+#battle.field-atlas .regbody p{font:11px system-ui,sans-serif;color:#c9b792;margin:2px 0 5px}
+#battle.field-atlas .regstats{display:flex;gap:0;justify-content:space-between;border-top:1px solid #86704c65;padding-top:5px;text-align:center}
+#battle.field-atlas .regstats div{flex:1;display:grid;gap:2px}
+#battle.field-atlas .regstats div+div{border-left:1px solid #86704c65}
+#battle.field-atlas .regstats span{font:9px system-ui,sans-serif;color:#c4ac82}
+#battle.field-atlas .regstats b{font-size:13px;font-weight:normal}
+#battle.field-atlas .specimens{display:flex;justify-content:center;gap:1px;border-top:1px solid #876c405e}
+#battle.field-atlas .specimens button{flex:1;background:none;border:0;border-bottom:1px solid transparent;padding:5px 2px;color:#c4b38c;font:10px system-ui,sans-serif;min-height:25px}
+#battle.field-atlas .specimens button[aria-pressed=true]{color:#f0d39a;border-color:#bd9757;background:#9f7d3330}
+#battle.field-atlas:has(.dock[data-open=true]) .regiment{visibility:hidden}
+@media (min-width:950px) and (min-height:600px){
+#battle.field-atlas .status{top:16px;left:20px;right:20px}
+#battle.field-atlas .status-left,#battle.field-atlas .status-right{height:47px;padding-inline:15px}
+#battle.field-atlas .dock[data-finish=main] .bar>button:not(.identity){height:49px}
+#battle.field-atlas .regiment{right:20px;width:202px;top:76px}
+#battle.field-atlas .relief{height:91px}
+}
+@media (max-width:650px){
+#battle.field-atlas .status-left,#battle.field-atlas .status-right{gap:6px;padding-inline:7px}
+#battle.field-atlas .regiment{right:10px;top:62px}
+}
+#battle.field-atlas .status{top:9px}
+@media (min-width:950px) and (min-height:600px){
+#battle.field-atlas .status{top:16px}
+}
+
+/* Native bindings and required touch adaptations; no map insets. */
+#shell:has(> #battle:not([hidden])) > header{display:none}
+#battle.field-atlas{position:fixed;inset:0;display:block;overflow:hidden;color:#f1e4c7;font:14px Georgia,'Times New Roman',serif}
+#battle.field-atlas #mapwrap{position:absolute;inset:0;z-index:0}
+#battle.field-atlas .status{z-index:3;background:none;border:0;padding:0;box-shadow:none;gap:8px;min-height:0}
+#battle.field-atlas .status-right{min-height:44px;pointer-events:auto;cursor:pointer;border:0;border-radius:0;box-shadow:none;transform:none;white-space:nowrap;font:inherit}
+#battle.field-atlas .status-left{min-width:0;white-space:nowrap}
+#battle.field-atlas .status-left #round{font:600 16px Georgia,serif;color:#f2d394}
+#battle.field-atlas .status-right #phase{font:12px Georgia,serif;color:#cbb792;padding-left:9px;border-left:1px solid #a38d635e}
+#battle.field-atlas .dock{z-index:4}
+#battle.field-atlas .bar>.identity{min-height:44px;transform:none}
+#battle.field-atlas #unitname{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#battle.field-atlas .identity>div{overflow:hidden}
+#battle.field-atlas .identity .unit-metrics>span>span{display:inline}
+#battle.field-atlas .bar>#undo{grid-column:2;grid-row:1}
+#battle.field-atlas .bar>#redo,#battle.field-atlas .bar>#continue-plan{grid-column:3;grid-row:1}
+#battle.field-atlas .bar>#atlas-orders{grid-column:4;grid-row:1}
+#battle.field-atlas .bar>#confirm{grid-column:5;grid-row:1}
+#battle.field-atlas .bar:has(#continue-plan:not([hidden]))>#redo:disabled{display:none}
+#battle.field-atlas #atlas-confirm-label{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#battle.field-atlas .bar button{min-width:44px;transform:none}
+#battle.field-atlas .reghead{position:relative;background:none;padding:0;min-height:0;gap:0}
+#battle.field-atlas .reghead button{min-height:44px;min-width:44px;position:absolute;right:-8px;top:-10px;padding:0;display:grid;place-items:center;z-index:1;transform:none}
+#battle.field-atlas .regbody h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#battle.field-atlas .specimens{height:25px;align-items:center;color:#c9b792;font:10px system-ui,sans-serif}
+#battle.field-atlas #atlas-card-draft{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#battle.field-atlas #desk{position:absolute;top:auto;bottom:61px;left:17px;right:17px;width:auto;max-width:none;max-height:min(65vh,420px);height:auto;overflow:auto;display:none;flex-direction:column;gap:5px;touch-action:pan-y;padding:10px 12px 12px;z-index:-1;color:#ecdbb5}
+#battle.field-atlas:has(#atlas-orders[aria-expanded=true]) #desk{display:flex}
+#battle.field-atlas:has(#atlas-orders[aria-expanded=true]) .regiment{visibility:hidden}
+#battle.field-atlas #desk #planning{overflow:visible;min-height:auto}
+#battle.field-atlas #desk .unitline{display:flex;flex-wrap:wrap;gap:4px}
+#battle.field-atlas #desk .unitline>div{flex:1;min-width:90px}
+#battle.field-atlas #desk .unitline small,#battle.field-atlas #desk small{color:#c9b792}
+#battle.field-atlas #desk .orders{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;overflow:visible}
+#battle.field-atlas #desk .orders button{display:flex;align-items:center;justify-content:flex-start;gap:5px;white-space:normal;text-align:left;font:500 12px/1.08 system-ui,sans-serif;border:0;border-bottom:1px solid #a28d6827;background:none;color:#f0dfba;padding:3px 4px;min-width:44px;min-height:44px}
+#battle.field-atlas #desk .orders button.active{background:#d1b47c24}
+#battle.field-atlas #desk .formline,#battle.field-atlas #desk .actionline{flex-wrap:wrap;justify-content:flex-start;margin:0}
+#battle.field-atlas #desk button,#battle.field-atlas #desk select,#battle.field-atlas .maptools button,#battle.field-atlas .maptools select,#battle.field-atlas .maptools a{min-width:44px;min-height:44px;background:#393327;color:#f0dfba;border:1px solid #95744380;font:12px system-ui,sans-serif;padding:4px 7px}
+#battle.field-atlas #desk .orders button{background:none;border:0;border-bottom:1px solid #a28d6827}
+#battle.field-atlas #desk .orders button.active{background:#d1b47c24}
+#battle.field-atlas #desk .order-state{color:#ecdbb5}
+#battle.field-atlas #desk #command-context{color:#ecdbb5;background:#26271f}
+#battle.field-atlas #desk .order-state b,#battle.field-atlas #desk .regiment-gauges label{color:#ecdbb5}
+#battle.field-atlas #desk .actionline{min-height:0}
+#battle.field-atlas #desk .actionline:empty{display:none}
+#battle.field-atlas #plan-summary{font:11px system-ui,sans-serif;color:#c9b792;flex:1}
+#battle.field-atlas #mapwrap .maptools{display:none;position:absolute;top:60px;right:14px;left:auto;bottom:auto;max-width:min(95%,620px);width:auto;flex-wrap:wrap;justify-content:flex-end;gap:4px;background:#282b22;border:1px solid #967a4d;padding:6px;overflow:visible;z-index:5}
+#battle.field-atlas:has(#atlas-tools[aria-expanded=true]) #mapwrap .maptools{display:flex}
+#battle.field-atlas:has(#atlas-tools[aria-expanded=true]) .regiment{visibility:hidden}
+#battle.field-atlas #mapwrap #maphint{bottom:82px;left:50%;transform:translateX(-50%);background:#27251fdf;border:1px solid #a38c5c77;color:#f2e1bd;max-width:90%;font:12px/1.3 system-ui,sans-serif;pointer-events:none;text-align:center}
+#battle.field-atlas #mapwrap .scale{bottom:82px;left:14px;right:auto;background:none;color:#e1d9ba;border-color:#c8ae78;text-shadow:0 1px 2px #1b1b14;pointer-events:none}
+#battle.field-atlas:has(#atlas-orders[aria-expanded=true]) #maphint{visibility:hidden}
+#battle.field-atlas .atlas-playback,#battle.field-atlas #study-controls{position:absolute;bottom:70px;left:17px;right:17px;background:#282b22;border:1px solid #967a4d;padding:4px;z-index:2;color:#ecdbb5}
+#battle.field-atlas .atlas-playback button,#battle.field-atlas .atlas-playback select{min-width:44px;min-height:44px;background:#393327;color:#f0dfba;border-color:#95744380}
+@media(min-width:950px) and (min-height:600px){#battle.field-atlas #desk{bottom:70px;padding:15px 18px 10px}#battle.field-atlas #mapwrap #maphint,#battle.field-atlas #mapwrap .scale{bottom:106px}#battle.field-atlas #mapwrap .maptools{top:76px;right:20px}}
+@media(max-width:650px){#battle.field-atlas .status-left{font-size:10px;gap:4px;padding:0 6px}#battle.field-atlas .status-right{font-size:10px;padding:0 6px;gap:4px}#battle.field-atlas .status-right #phase{font-size:10px;padding-left:3px}#battle.field-atlas .status .turn{padding-right:3px}#battle.field-atlas .status svg{width:12px;height:12px}#battle.field-atlas #desk{left:7px;right:7px;max-height:min(70vh,420px)}#battle.field-atlas #desk .orders{grid-template-columns:repeat(3,minmax(0,1fr))}#battle.field-atlas .bar .all .label{font-size:11px}#battle.field-atlas #unitname{font-size:12px}}
+
+/* Original A command groups; parameters keep the actual existing native controls. */
+#battle.field-atlas .status-left #round{font:normal 12px Georgia,serif;color:inherit}
+#battle.field-atlas .status-left #round strong{font-size:16px;color:#f2d394}
+#battle.field-atlas #desk[data-page=commands]{padding:13px 12px 12px;overflow:visible}
+#battle.field-atlas #desk[data-page=commands] .unitline,#battle.field-atlas #desk[data-page=commands] #command-context,#battle.field-atlas #desk[data-page=commands] .formline,#battle.field-atlas #desk[data-page=commands] .actionline{display:none}
+#battle.field-atlas #desk[data-page=commands] #planning{display:block;overflow:visible}
+#battle.field-atlas #desk .orders.drawer-content{display:grid;grid-template-columns:1.45fr 1.06fr 1.04fr;gap:0;padding:0}
+#battle.field-atlas #desk[data-page=tools] .orders.drawer-content{display:none}
+#battle.field-atlas #desk .command-group{min-width:0}
+#battle.field-atlas #desk .command-group h2{font:500 11px system-ui,sans-serif;letter-spacing:.11em;color:#c9b792;margin:0 0 3px}
+#battle.field-atlas #desk .command-grid button{min-height:44px;min-width:44px;font:500 12px/1.08 system-ui,sans-serif;padding:3px 4px;gap:5px;color:#f0dfba}
+#battle.field-atlas #desk .command-grid button[data-kind=reserve]{font-size:11px}
+#battle.field-atlas #desk[data-page=commands] .command-group:last-child h2{padding-right:73px}
+#battle.field-atlas #desk #atlas-parameters{position:absolute;right:12px;top:-15px;bottom:auto;height:44px;min-height:44px;padding:0 7px 1px;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;color:#f0dfba;font:11px/20px system-ui,sans-serif;isolation:isolate;z-index:3;transform:none}
+#battle.field-atlas #desk #atlas-parameters::before{content:"";position:absolute;inset:23px 0 0;z-index:-1;background:#493820;border:1px solid #9b7b46}
+#battle.field-atlas #desk[data-page=tools]{padding-bottom:58px}
+#battle.field-atlas #desk[data-page=tools] #atlas-parameters{top:auto;bottom:8px;align-items:center;font:12px system-ui,sans-serif;background:#493820;border:1px solid #9b7b46}
+#battle.field-atlas #desk[data-page=tools] #atlas-parameters::before{display:none}
+#battle.field-atlas #desk[data-page=tools]:has(#atlas-parameters[hidden]){padding-bottom:12px}
+@media(min-width:950px) and (min-height:600px){#battle.field-atlas #desk[data-page=commands]{padding:13px 18px 12px}#battle.field-atlas #desk .command-grid button{min-height:50px;font-size:15px}#battle.field-atlas #desk .command-grid button[data-kind=reserve]{font-size:14px}}
+@media(max-width:650px){#battle.field-atlas #desk[data-page=commands]{padding:9px 6px 50px;overflow:auto;max-height:70vh}#battle.field-atlas #desk .orders.drawer-content{grid-template-columns:repeat(3,minmax(0,1fr))}#battle.field-atlas #desk .command-grid button{font-size:10px;gap:2px}#battle.field-atlas #desk .command-grid button[data-kind=reserve]{font-size:10px}#battle.field-atlas #desk[data-page=commands] .command-group:last-child h2{padding:0}#battle.field-atlas #desk[data-page=commands] #atlas-parameters{top:auto;bottom:4px;align-items:center;background:#493820;border:1px solid #9b7b46}#battle.field-atlas #desk[data-page=commands] #atlas-parameters::before{display:none}}
+
+/* Exact A: approved transparent roster marks and keyboard-only native drawer. */
+#battle.field-atlas .relief{background:none;border:0}
+#battle.field-atlas .relief img{display:block;width:100%;height:100%;object-fit:contain}
+#battle.field-atlas .dock[data-finish=main] .bar{grid-template-columns:minmax(155px,2.46fr) minmax(55px,.62fr) minmax(55px,.62fr) minmax(78px,.7fr)}
+#battle.field-atlas .bar>#confirm{grid-column:4}
+#battle.field-atlas .dock[data-finish=main] .bar>#atlas-orders.keyboard-orders{position:absolute;left:50%;bottom:calc(100% + 4px);width:max-content;min-width:160px;transform:translateX(-50%);z-index:2;grid-column:auto;grid-row:auto}
+#battle.field-atlas .dock[data-finish=main] .bar>#atlas-orders.keyboard-orders:not(:focus-visible){clip-path:inset(50%);pointer-events:none}
+#battle.field-atlas .dock[data-finish=main] .bar>#atlas-orders.keyboard-orders:focus-visible{outline:2px solid #ead295;outline-offset:1px}
+#battle.field-atlas #mapwrap #maphint[data-quiet-order]{clip-path:inset(50%)}
+@media(max-width:650px){#battle.field-atlas .dock[data-finish=main] .bar{grid-template-columns:minmax(75px,2.15fr) repeat(2,minmax(44px,.6fr)) minmax(46px,.65fr)}}
+
+/* Owner B4, title variant A. Coordinates follow the supplied 210 × 178 artwork.
+   The only interactive portion of the plate is its existing 44px close button. */
+#battle.field-atlas .regiment{box-sizing:border-box;isolation:isolate;width:max-content;min-width:210px;max-width:min(300px,calc(100% - 30px));min-height:178px;padding:25px 22px 35px;border:0;background:none;box-shadow:none;pointer-events:none}
+#battle.field-atlas .regiment>.b4-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;filter:drop-shadow(1px 4px 4px #12110cb3)}
+#battle.field-atlas .reghead{position:absolute;inset:0;height:auto;margin:0;pointer-events:none}
+#battle.field-atlas .reghead button{position:absolute;right:8px;top:10px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;background:none;border:0;box-shadow:none;pointer-events:auto;transform:none}
+#battle.field-atlas .reghead button svg{width:24px;height:24px;pointer-events:none}
+#battle.field-atlas .reghead button:focus-visible{outline:2px solid #ead295;outline-offset:-5px}
+#battle.field-atlas .b4-heading{display:grid;grid-template-columns:53px minmax(0,1fr);align-items:start;gap:3px;min-height:62px}
+#battle.field-atlas .b4-heading .relief{position:relative;width:53px;height:55px;margin:0;background:none;border:0}
+/* B4 reference: fit the painted alpha bounds, not the padded SVG viewport, into 53 x 55 at (48,53). */
+#battle.field-atlas .b4-heading .relief img{position:absolute;left:var(--b4-mark-x,0px);top:var(--b4-mark-y,0px);width:var(--b4-mark-w,100%);height:var(--b4-mark-h,100%);max-width:none;object-fit:contain;pointer-events:none}
+#battle.field-atlas .b4-heading .relief[data-key="archer"]{--b4-mark-w:80.0px;--b4-mark-h:72.1429px;--b4-mark-x:-12.3036px;--b4-mark-y:-7.7143px}
+#battle.field-atlas .b4-heading .relief[data-key="crossbow"]{--b4-mark-w:79.3322px;--b4-mark-h:73.4558px;--b4-mark-x:-18.5785px;--b4-mark-y:-7.121px}
+#battle.field-atlas .b4-heading .relief[data-key="guard"]{--b4-mark-w:82.3886px;--b4-mark-h:72.3412px;--b4-mark-x:-16.0735px;--b4-mark-y:-9.6359px}
+#battle.field-atlas .b4-heading .relief[data-key="horseArcher"]{--b4-mark-w:66.0152px;--b4-mark-h:57.9646px;--b4-mark-x:-2.1772px;--b4-mark-y:0.2924px}
+#battle.field-atlas .b4-heading .relief[data-key="knight"]{--b4-mark-w:82.0px;--b4-mark-h:72.0px;--b4-mark-x:-15.5833px;--b4-mark-y:-6.7917px}
+#battle.field-atlas .b4-heading .relief[data-key="lightHorse"]{--b4-mark-w:82.3886px;--b4-mark-h:72.3412px;--b4-mark-x:-16.0735px;--b4-mark-y:-9.6359px}
+#battle.field-atlas .b4-heading .relief[data-key="militia"]{--b4-mark-w:78.2867px;--b4-mark-h:72.4876px;--b4-mark-x:-12.2825px;--b4-mark-y:-6.3863px}
+#battle.field-atlas .b4-heading .relief[data-key="pike"]{--b4-mark-w:63.6693px;--b4-mark-h:58.553px;--b4-mark-x:-4.0226px;--b4-mark-y:-3.053px}
+#battle.field-atlas .b4-heading .relief[data-key="spear"]{--b4-mark-w:80.4061px;--b4-mark-h:74.4501px;--b4-mark-x:-8.2936px;--b4-mark-y:-6.3866px}
+#battle.field-atlas .b4-heading .relief[data-key="sword"]{--b4-mark-w:109.3333px;--b4-mark-h:96.0px;--b4-mark-x:-27.2778px;--b4-mark-y:-22.0556px}
+#battle.field-atlas .regbody{padding:14px 0 6px;min-width:0}
+#battle.field-atlas .regbody h2{font:700 14.5px/18px Georgia,"Liberation Serif",serif;letter-spacing:0;color:#f1dcb5;margin:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#battle.field-atlas #regNumber{font:400 9.5px/18px "DejaVu Sans",system-ui,sans-serif;color:#cba978;white-space:nowrap;display:inline;overflow-wrap:normal}
+#battle.field-atlas #regType{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:400 10px/13px "DejaVu Sans",system-ui,sans-serif;color:#c4b295;margin:5px 0 0;overflow-wrap:anywhere}
+#battle.field-atlas .b4-formation{display:inline-flex;align-items:center;gap:4px;min-width:0}
+#battle.field-atlas #regFormation{width:14px;height:12px;flex:none;display:block}
+#battle.field-atlas #regFormation[hidden],#battle.field-atlas #regTypeName[hidden]{display:none}
+#battle.field-atlas .regiment .regstats{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;min-height:56px;margin:0;padding:10px 0 0;border-top:1px solid #685639;text-align:center;box-sizing:border-box}
+#battle.field-atlas .regiment .regstats::before,#battle.field-atlas .regiment .regstats::after{content:"";position:absolute;top:-1.5px;width:2.3px;height:2.3px;border-radius:50%;background:#9d7a4a}
+#battle.field-atlas .regiment .regstats::before{left:-1px}#battle.field-atlas .regiment .regstats::after{right:-1px}
+#battle.field-atlas .regiment .regstats div{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;min-width:0}
+#battle.field-atlas .regiment .regstats div+div::before{content:"";position:absolute;left:0;top:1px;width:1px;height:32px;background:#5e4d31}
+#battle.field-atlas .regiment .regstats div+div::after{content:"";position:absolute;left:-1px;top:32px;width:3.2px;height:3.2px;transform:rotate(45deg);background:#9b7746}
+#battle.field-atlas .regiment .regstats span{font:400 8.7px/12px "DejaVu Sans",system-ui,sans-serif;color:#c7b18b}
+#battle.field-atlas .regiment .regstats b{font:700 13px/17px Georgia,"Liberation Serif",serif;color:#f0dbaf;white-space:nowrap}
+#battle.field-atlas .regiment .live-specimens{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;padding:0}
+@media(max-width:950px),(max-height:599px){#battle.field-atlas .regiment{max-width:min(260px,calc(100% - 30px))}}
+
+/* Owner field-book.py: the independent modal uses the approved 646 × 346 atlas folio.
+   The artwork is live SVG; only the interactive row pitch grows to 44px. */
+#battle.field-atlas .field-book-phase-group{display:flex;align-items:center;gap:4px;min-width:0;pointer-events:none}
+#battle.field-atlas #field-book-open{position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:#d7b577;pointer-events:auto;transform:none;filter:drop-shadow(0 3px 3px #15191180)}
+#battle.field-atlas #field-book-open::before,#battle.field-atlas #field-book-open::after{content:"";position:absolute;clip-path:var(--cut);inset:0;z-index:-1;background:linear-gradient(150deg,#caa971,#62462d 52%,#a38452)}
+#battle.field-atlas #field-book-open::after{inset:1px;background:linear-gradient(170deg,#3d392b,#21251d)}
+#battle.field-atlas #field-book-open svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.25}
+#battle.field-atlas #field-book-open:active{color:#fff1d0}
+#field-book{position:fixed;inset:0 0 4px;margin:auto;padding:0;border:0;width:min(646px,calc(100vw - 24px));height:min(346px,calc(100dvh - 24px));max-width:none;max-height:none;background:none;color:#d1bb93;overflow:hidden;isolation:isolate;filter:drop-shadow(0 5px 10px #080806b0);font:400 11.3px/1.3 "DejaVu Sans",sans-serif;text-shadow:none;overscroll-behavior:contain;touch-action:pan-y}
+#field-book:not([open]){display:none}
+#field-book[open]{display:grid;grid-template-rows:46px minmax(0,1fr)}
+#field-book::backdrop{background:rgba(17,18,15,.624)}
+#field-book .book-frame,#field-book .book-folio{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#field-book .book-header{display:flex;align-items:center;justify-content:space-between;min-width:0;min-height:0;margin:0;padding:0 4px 0 20px;background:none;box-shadow:none;border:0;color:inherit}
+#field-book button{box-sizing:border-box;min-height:44px;min-width:44px;margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;box-shadow:none;transform:none;cursor:pointer;touch-action:manipulation;text-shadow:none}
+#field-book button:focus-visible{outline:2px solid #e4ba79;outline-offset:-2px}
+#field-book .book-page button:focus-visible{outline-color:#876137}
+#field-book #field-book-title{font:700 22px/1.15 "Liberation Serif",Georgia,serif;color:#e9d0a3;white-space:normal;min-width:0;overflow-wrap:anywhere}
+#field-book #field-book-close{display:grid;place-items:center;flex:none;width:44px;height:44px;align-self:start;margin-top:4px}
+#field-book #field-book-close svg{width:24px;height:24px;fill:none}
+#field-book .book-body{display:grid;grid-template-columns:172px minmax(0,1fr);min-width:0;min-height:0;padding:0 17px 21px 0}
+#field-book .book-nav{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6c5331 transparent;touch-action:pan-y;padding:4px 12px 0}
+#field-book .book-nav-label{padding:0 9px 0;color:#b29870;font-size:9px;line-height:11px}
+#field-book .book-chapter{position:relative;display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:0 9px;isolation:isolate;white-space:normal;line-height:1.15}
+#field-book .book-glyph{width:20px;height:20px;flex:none;color:#a9885a}
+#field-book .book-chapter:not(:last-of-type)::after{content:"";position:absolute;bottom:0;left:9px;right:8px;height:1px;background:#463c2a;pointer-events:none}
+#field-book .book-chapter[aria-current=page]{font-weight:700;color:#f0dcb2}
+#field-book .book-chapter[aria-current=page]::before{content:"";position:absolute;inset:3px 0 1px;background:#4a3a26;clip-path:polygon(0 5px,7px 0,calc(100% - 10px) 0,100% 8px,100% 100%,3px 100%,0 calc(100% - 3px));z-index:-1;border-bottom:1px solid #996f3c}
+#field-book .book-chapter[aria-current=page] .book-glyph{color:#d0a86e}
+#field-book #field-book-return{width:100%;padding:0 8px;font-size:10px;color:#a99472}
+#field-book .book-paper{position:relative;isolation:isolate;min-height:0;min-width:0;color:#382d20}
+#field-book .book-page{position:absolute;inset:0;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b38e57 transparent;touch-action:pan-y;padding:18px 27px 8px 32px;outline:none}
+#field-book .book-page h2{font:700 29px/35px "Liberation Serif",Georgia,serif;margin:0;color:#382d20;outline:none}
+#field-book .book-subtitle{font:400 12px/17px "DejaVu Sans",sans-serif;color:#705536;margin:2px 0 12px}
+#field-book .book-rule{height:1px;background:#b38e57;margin:0 0 12px}
+#field-book .book-contents{display:grid;grid-template-rows:repeat(3,minmax(52px,auto));grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+#field-book .book-tile{position:relative;display:flex;align-items:flex-start;gap:6px;min-width:44px;min-height:52px;padding:2px 0 5px;text-align:left}
+#field-book .book-tile:not(:nth-child(3n))::after{content:"";position:absolute;left:26px;right:2px;bottom:4px;height:1px;background:#caab78}
+#field-book .book-tile .book-glyph{color:#876137}
+#field-book .book-tile span{min-width:0;display:block}
+#field-book .book-tile strong{display:block;font:700 15px/20px "Liberation Serif",Georgia,serif;color:#382d20}
+#field-book .book-tile small{display:block;font:400 8.8px/12px "DejaVu Sans",sans-serif;color:#705536;margin-top:3px;overflow-wrap:anywhere}
+#field-book .book-terrain{display:grid;grid-template-columns:repeat(3,minmax(0,119px));gap:17px;justify-content:start}
+#field-book .book-mini{display:block;width:100%;height:auto;aspect-ratio:119/60}
+#field-book .book-terrain h3{font:700 16px/20px "Liberation Serif",Georgia,serif;margin:6px 0 2px}
+#field-book .book-terrain p{font:400 8.6px/15px "DejaVu Sans",sans-serif;color:#705536;margin:0}
+#field-book .book-next{display:block;width:100%;border-top:1px solid #b38e57;margin-top:13px;font-size:9.6px;color:#705536}
+#field-book .book-note{margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid #caab78}
+#field-book .book-note h3,#field-book .book-unit h3{font:700 16px/20px "Liberation Serif",Georgia,serif;margin:0 0 3px;color:#382d20}
+#field-book .book-note p,#field-book .book-unit p,#field-book .book-footnote{font:400 11px/1.5 "DejaVu Sans",sans-serif;color:#705536;margin:0 0 3px;overflow-wrap:anywhere}
+#field-book .book-unit{display:grid;grid-template-columns:53px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid #caab78}
+#field-book .book-unit img{width:53px;height:55px;object-fit:contain;background:none;pointer-events:none}
+#field-book .book-layer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media(max-width:650px){
+ #field-book[open]{height:min(630px,calc(100dvh - 24px));grid-template-rows:54px minmax(0,1fr)}
+ #field-book .book-header{padding-left:16px}
+ #field-book #field-book-title{font-size:clamp(16px,5vw,22px)}
+ #field-book .book-body{display:flex;flex-direction:column;overflow:auto;padding:0 12px 14px;gap:8px;touch-action:pan-y;overscroll-behavior:contain}
+ #field-book .book-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:none;overflow:visible;padding:0 2px}
+ #field-book .book-nav-label,#field-book #field-book-return{grid-column:1/-1}
+ #field-book .book-paper{flex:1 0 auto}
+ #field-book .book-page{position:relative;inset:auto;overflow:visible;padding:18px 19px 14px 26px}
+ #field-book .book-contents{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-flow:row}
+ #field-book .book-tile:not(:last-child)::after{content:"";position:absolute;left:26px;right:2px;bottom:4px;height:1px;background:#caab78}
+ #field-book .book-terrain{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #field-book .book-layer-list{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){#battle.field-atlas .field-book-phase-group{gap:2px}#battle.field-atlas .field-book-phase-group #atlas-tools{max-width:calc(100vw - 250px);min-width:44px;overflow:hidden}#battle.field-atlas .field-book-phase-group #atlas-tools .objective{min-width:0;overflow:hidden}#battle.field-atlas .field-book-phase-group #atlas-tools #phase{overflow:hidden;text-overflow:ellipsis}}

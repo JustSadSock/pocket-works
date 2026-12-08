@@ -169,6 +169,14 @@
       "files": [
         "qa/radial-closure.spec.ts"
       ]
+    },
+    {
+      "id": "field-book",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/exact-a-field-book-stage2.spec.ts"
+      ]
     }
   ]
 }

@@ -21,3 +21,42 @@ export async function atlasPoint(page:Page,wx:number,wy:number){
  },{wx,wy});
 }
 export async function atlasPosition(page:Page,wx:number,wy:number){return (await atlasPoint(page,wx,wy)).local}
+
+export async function setAtlasDisclosure(page:Page, id:'tools'|'orders', expanded=true){
+ const button=page.locator('#atlas-'+id);
+ if(await button.getAttribute('aria-expanded')===String(expanded))return;
+ if(id==='orders'&&await button.evaluate(b=>b.classList.contains('keyboard-orders'))){
+  if(expanded){
+   await page.locator('#regimentToggle').focus();
+   for(let i=0;i<8&&await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders';i++)await page.keyboard.press('Tab');
+   if(await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders')throw Error('Orders fallback was not reached by Tab');
+   await page.keyboard.press('Enter');
+  }else{
+   if(!await page.locator('#desk').evaluate(d=>d.contains(document.activeElement)))await page.locator('#atlas-parameters').focus();
+   await page.keyboard.press('Escape');
+  }
+  if(await button.getAttribute('aria-expanded')!==String(expanded))throw Error('Native keyboard drawer did not change state');
+ }else await button.click();
+}
+
+export async function showWholeAtlas(page:Page){
+ await setAtlasDisclosure(page,'tools');
+ await page.locator('#fit').click();
+ await setAtlasDisclosure(page,'tools',false);
+}
+
+// Native pointer navigation through the visible phase menu. The keyboard-only
+// order-list fallback above is retained for its existing dedicated scenarios.
+type AtlasAction='program'|'staff'|'replay'|'branch'|'command-board'|'menu'|'minds';
+export async function openAtlasAction(page:Page,id:AtlasAction){
+ const touch=await page.evaluate(()=>navigator.maxTouchPoints>0);
+ const activate=async(selector:string)=>{const control=page.locator(selector);if(touch)await control.tap();else await control.click()};
+ const deskAction=['program','staff','replay','branch'].includes(id);
+ if(deskAction){
+  if(await page.locator('#atlas-orders').getAttribute('aria-expanded')!=='true'||await page.locator('#desk').getAttribute('data-page')!=='tools'){
+   if(await page.locator('#atlas-tools').getAttribute('aria-expanded')!=='true')await activate('#atlas-tools');
+   await activate('#atlas-management');
+  }
+ }else if(await page.locator('#atlas-tools').getAttribute('aria-expanded')!=='true')await activate('#atlas-tools');
+ await activate('#'+id);
+}

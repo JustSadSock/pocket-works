@@ -1,0 +1,57 @@
+{
+  "scope": "Banners of War current medieval roster",
+  "approved_count": 10,
+  "backplates": false,
+  "assets": {
+    "archer": {
+      "file": "archer.svg",
+      "bytes": 3607,
+      "sha256": "58583168510157a6ec6ce006a45b8201fa9e22c51dcdecb1fd55e6c09af7f797"
+    },
+    "crossbow": {
+      "file": "crossbow.svg",
+      "bytes": 3757,
+      "sha256": "8b67d69147beb031a8c0ebd896193551d756df31aa780712c2c635166402c4c7"
+    },
+    "guard": {
+      "file": "guard.svg",
+      "bytes": 3981,
+      "sha256": "3d50485a0b9e6537881008c7ae0e9aa560b3995cdd771a83e25e668e6f63994c"
+    },
+    "horseArcher": {
+      "file": "horseArcher.svg",
+      "bytes": 4836,
+      "sha256": "9f156a936f333465fd45834f7a7981da047d561bbd8f840044578ca9dc5fd8b8"
+    },
+    "knight": {
+      "file": "knight.svg",
+      "bytes": 4583,
+      "sha256": "531dbc722ae1866e69b31470e38678136c9ce4bed8284a4d045cdeeb4f5a7795"
+    },
+    "lightHorse": {
+      "file": "lightHorse.svg",
+      "bytes": 3981,
+      "sha256": "3d50485a0b9e6537881008c7ae0e9aa560b3995cdd771a83e25e668e6f63994c"
+    },
+    "militia": {
+      "file": "militia.svg",
+      "bytes": 3704,
+      "sha256": "6143a2e0ee784edf6614a37fa21db550079f6da7d039a6c18b3ba7394402baf4"
+    },
+    "pike": {
+      "file": "pike.svg",
+      "bytes": 3893,
+      "sha256": "7972684475b177be798dd6ad5381434834f09e2f9838ace8ce394cd9edaf15c9"
+    },
+    "spear": {
+      "file": "spear.svg",
+      "bytes": 3924,
+      "sha256": "b7752d7ae02880bd2f4e7896ffd3c3f8e8fa22fe616f5743b3a1504263595d45"
+    },
+    "sword": {
+      "file": "sword.svg",
+      "bytes": 3750,
+      "sha256": "74a4f1d43c09e477fa85f42489b3b5e3d767c4b2b9284aef3d104f7835c13daa"
+    }
+  }
+}

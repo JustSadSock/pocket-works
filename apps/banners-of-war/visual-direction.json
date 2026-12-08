@@ -101,6 +101,11 @@
         "slug": "ford-charter",
         "spatialDifference": "Ford Charter uses one river map with a trade ledger beside it on desktop and below it on phones; routes connect authored settlement nodes. Banners uses a free-coordinate battlefield under a foldable command sheet, with oriented formations and height-dependent visibility instead of a fixed transport network.",
         "interactionDifference": "Ford Charter stamps a shipment or crossing improvement, immediately spending a weekly order and changing silver and cargo. Banners draws continuous multi-stage regiment orders and executes both armies together, then inspects physical contact and replay."
+      },
+      {
+        "slug": "night-glasshouse",
+        "spatialDifference": "Night Glasshouse places two mirrored greenhouse wings within one fixed SVG instrument, above a bottom deck of boiler valves and a forecast strip. Banners leaves geography full-bleed under floating status controls and a contextual regiment card; the battlefield itself pans and zooms.",
+        "interactionDifference": "Night Glasshouse selects one boiler setting to preview both wings, then spends one hour of a finite winter night; its copper heat path animates only the committed setting. Banners draws world-coordinate routes for selected regiments and confirms a simultaneous 30-second resolution, then replays the resulting motion on the map."
       }
     ]
   },
