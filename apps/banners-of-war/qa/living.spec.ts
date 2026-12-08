@@ -1,4 +1,4 @@
-import {setAtlasDisclosure} from './atlas-position';
+import {setAtlasDisclosure,openAtlasAction} from './atlas-position';
 import {test,expect} from '@playwright/test';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -21,7 +21,7 @@ test('Living Battlefield: four terrain choices, fog, sector overlays, three came
  await page.locator('#layer').selectOption('pressure');await page.locator('#layer').selectOption('contacts');await page.locator('#layer').selectOption('visibility');await page.waitForTimeout(150);await page.screenshot({path:info.outputPath('living-visibility.png')});
  await page.locator('#fit').click();await page.locator('#layer').selectOption('normal');await page.locator('#confirm').click();await page.locator('#confirm').click();await expect(page.locator('#playback')).toBeVisible({timeout:30000});await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('2');
  await page.reload();await expect(page.locator('#resume')).toBeVisible();await page.locator('#resume').click();await expect(page.locator('#round')).toContainText('2');
- await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:15000});if(origin){expect(await (await fetch(origin.base+'/__offline_probe')).text()).toBe('online');await origin.stop();await expect(fetch(origin.base+'/__offline_probe')).rejects.toThrow();}else await context.setOffline(true);await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await expect(page.locator('#resume')).toBeVisible();await page.locator('#resume').click();await expect(page.locator('#round')).toContainText('2');await page.locator('#replay').click();await expect(page.locator('#playback')).toBeVisible({timeout:30000});await page.locator('#skip').click();if(!origin)await context.setOffline(false);
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:15000});if(origin){expect(await (await fetch(origin.base+'/__offline_probe')).text()).toBe('online');await origin.stop();await expect(fetch(origin.base+'/__offline_probe')).rejects.toThrow();}else await context.setOffline(true);await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await expect(page.locator('#resume')).toBeVisible();await page.locator('#resume').click();await expect(page.locator('#round')).toContainText('2');await openAtlasAction(page,'replay');await expect(page.locator('#playback')).toBeVisible({timeout:30000});await page.locator('#skip').click();if(!origin)await context.setOffline(false);
  expect(errors).toEqual([]);
  }finally{await origin?.stop();if(!origin)await context.setOffline(false)}
 });

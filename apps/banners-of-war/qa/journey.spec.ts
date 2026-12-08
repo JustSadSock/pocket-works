@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {atlasPosition,atlasPoint,setAtlasDisclosure,showWholeAtlas} from './atlas-position';
+import {atlasPosition,atlasPoint,setAtlasDisclosure,showWholeAtlas,openAtlasAction} from './atlas-position';
 for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, replay and reload · '+field,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/apps/banners-of-war/');await expect(page.locator('#start')).toBeEnabled();await page.locator('#front').selectOption(field);
@@ -27,15 +27,15 @@ for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, re
  const error=Math.hypot(target.x-490,target.y-163),inputError=Math.hypot(actual.x-target.x,actual.y-target.y);
  await test.info().attach('native-route-projection',{body:JSON.stringify({requested:{x:490,y:163},point,input,actual,target,error,inputError},null,2),contentType:'application/json'});
  expect(inputError).toBeLessThan(.01);expect(error).toBeLessThan(5);
- await setAtlasDisclosure(page,'orders');await page.locator('#program').click();await page.locator('#condition').selectOption('time');await page.locator('#threshold').fill('12');await page.locator('#addStage').click();await page.locator('[data-kind=brace]').click();await expect(page.locator('#program')).toContainText('1');
- await setAtlasDisclosure(page,'orders');await page.locator('#program').click();await page.locator('[data-edit-stage="0"]').click();await page.locator('#threshold').fill('15');await page.locator('#addStage').click();await page.locator('[data-kind=hold]').click();
- await page.locator('#undo').click();await page.locator('#redo').click();await page.locator('#program').click();await expect(page.locator('#dialogbody')).toContainText('15');await page.locator('#close').click();
+ await openAtlasAction(page,'program');await page.locator('#condition').selectOption('time');await page.locator('#threshold').fill('12');await page.locator('#addStage').click();await page.locator('[data-kind=brace]').click();await expect(page.locator('#program')).toContainText('1');
+ await openAtlasAction(page,'program');await page.locator('[data-edit-stage="0"]').click();await page.locator('#threshold').fill('15');await page.locator('#addStage').click();await page.locator('[data-kind=hold]').click();
+ await page.locator('#undo').click();await page.locator('#redo').click();await openAtlasAction(page,'program');await expect(page.locator('#dialogbody')).toContainText('15');await page.locator('#close').click();
  await page.locator('#sheet').click();await expect(page.locator('#planning')).toBeHidden();await page.locator('#sheet').click();await expect(page.locator('#planning')).toBeVisible();
  await page.screenshot({path:test.info().outputPath('orders.png')});
  await page.locator('#confirm').click();await page.locator('#confirm').click();
  await expect(page.locator('#playback')).toBeVisible();await page.locator('#pause').click();
  await expect(page.locator('#pause')).toHaveText('Играть');await page.locator('#skip').click();
- await expect(page.locator('#round')).toContainText('2');await page.locator('#replay').click();
+ await expect(page.locator('#round')).toContainText('2');await openAtlasAction(page,'replay');
  await expect(page.locator('#phase')).toContainText('Просмотр повтора');await page.locator('#skip').click();
  await page.reload();await expect(page.locator('#resume')).toBeVisible();await page.locator('#resume').click();await expect(page.locator('#round')).toContainText('2');await expect(page.locator('#continue-plan')).toBeVisible();await page.locator('#continue-plan').click();await expect(page.locator('#playback')).toBeVisible();await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);

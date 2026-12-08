@@ -44,3 +44,19 @@ export async function showWholeAtlas(page:Page){
  await page.locator('#fit').click();
  await setAtlasDisclosure(page,'tools',false);
 }
+
+// Native pointer navigation through the visible phase menu. The keyboard-only
+// order-list fallback above is retained for its existing dedicated scenarios.
+type AtlasAction='program'|'staff'|'replay'|'branch'|'command-board'|'menu'|'minds';
+export async function openAtlasAction(page:Page,id:AtlasAction){
+ const touch=await page.evaluate(()=>navigator.maxTouchPoints>0);
+ const activate=async(selector:string)=>{const control=page.locator(selector);if(touch)await control.tap();else await control.click()};
+ const deskAction=['program','staff','replay','branch'].includes(id);
+ if(deskAction){
+  if(await page.locator('#atlas-orders').getAttribute('aria-expanded')!=='true'||await page.locator('#desk').getAttribute('data-page')!=='tools'){
+   if(await page.locator('#atlas-tools').getAttribute('aria-expanded')!=='true')await activate('#atlas-tools');
+   await activate('#atlas-management');
+  }
+ }else if(await page.locator('#atlas-tools').getAttribute('aria-expanded')!=='true')await activate('#atlas-tools');
+ await activate('#'+id);
+}
