@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#193139">
+<meta name="description" content="Сбереги две коллекции растений за восемь часов зимней ночи.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Оранжерея">
+<title>Ночная оранжерея</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/touch.png">
+<link rel="stylesheet" href="../../shared/mobile-runtime.css">
+<link rel="stylesheet" href="../../shared/update-manager.css">
+<link rel="stylesheet" href="../../shared/workshop-mode.css">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main class="app-shell" data-app-shell>
+ <header class="ledger" data-ui>
+  <a class="shelf" href="../../" data-app-control>Pocket Works</a>
+  <div class="folio">
+   <img src="./icons/icon.svg" alt="" width="46" height="46">
+   <div><h1>Ночная<br class="desktop"> оранжерея</h1><p>Сбереги цветы до рассвета.</p></div>
+  </div>
+  <div class="utility"><button id="open-menu" type="button" data-native-press>Меню</button></div>
+ </header>
+ <section class="station" aria-labelledby="night-heading">
+  <div class="roofline">
+   <div><h2 id="night-heading">Ночная смена</h2><span id="hour" role="status">22:00</span></div>
+   <div class="fuel" aria-label="Остаток угля"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="m2 13 7-6 5 2 4-5 5 8-4 8H6zM9 7l2 8 8 5m-8-5 7-3 5 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><strong id="coal"></strong><span>угля</span></div>
+  </div>
+  <div class="instrument">
+   <div class="hall" aria-label="Два крыла оранжереи">
+    <svg class="pipes" viewBox="0 0 880 400" preserveAspectRatio="none" aria-hidden="true">
+     <path d="M207 368v-25q0-10 12-10h208q13 0 13-15v-45m233 95v-25q0-10-12-10H453q-13 0-13-15v-45" fill="none" stroke="#14282a" stroke-width="11"/>
+     <path d="M440 273v45q0 15-13 15H219q-12 0-12 10v25" pathLength="100" class="trace west"/>
+     <path d="M440 273v45q0 15 13 15h208q12 0 12 10v25" pathLength="100" class="trace east"/>
+     <path d="M379 102q61-43 122 0M393 119q47-28 94 0" pathLength="100" class="trace vent"/>
+    </svg>
+    <div class="readings">
+     <div class="reading" id="bed-west"><span>Камелии</span><strong id="temp-west"></strong><small>13–20°</small></div>
+     <div class="dew"><svg viewBox="0 0 18 24" aria-hidden="true"><path d="M9 1C7 7 2 11 2 15a7 7 0 0 0 14 0C16 11 11 7 9 1Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><b id="dew"></b><small>сырость</small></div>
+     <div class="reading" id="bed-east"><span>Орхидеи</span><strong id="temp-east"></strong><small>16–24°</small></div>
+    </div>
+   </div>
+   <div class="console" id="console" aria-label="Клапаны">
+    <div class="valves" id="valves" role="group" aria-label="Выбери режим на час"></div>
+    <div class="decision">
+     <p id="projection" aria-live="polite"></p>
+     <button id="advance" type="button" data-native-press>Провести час <span aria-hidden="true">↗</span></button>
+    </div>
+   </div>
+   <section id="result" class="result" aria-labelledby="result-title" hidden>
+    <h3 id="result-title"></h3><p id="result-copy"></p>
+    <button id="replay" type="button" data-native-press>Повторить</button>
+    <button id="new-night" type="button" data-native-press>Другая ночь</button>
+   </section>
+  </div>
+  <section class="meteo" aria-labelledby="meteo-title"><h3 id="meteo-title">Прогноз</h3><ol id="forecast"></ol></section>
+  <p id="event" class="event" role="status" aria-atomic="true"></p>
+ </section>
+</main>
+<dialog id="menu" aria-labelledby="menu-title">
+ <h2 id="menu-title">Памятка смотрителя</h2>
+ <p>Удерживай оба крыла в их температурных пределах до 06:00. Перед каждым ходом клапаны показывают температуру и сырость, которые будут через час.</p>
+ <p>При сырости от 5 посадки страдают, особенно орхидеи. Фрамуги выпускают влагу вместе с теплом. Расход угля указан на клапанах, невостребованный запас даёт небольшую прибавку к результату.</p>
+ <p>Ветер быстрее охлаждает орхидеи, туман поднимает сырость. Нижняя лента показывает погоду всей ночи. Оценка не ниже 72 сохраняет коллекцию.</p>
+ <form id="seed-form" class="seed"><label for="seed">Номер ночи</label><input id="seed" min="0" max="4294967295" step="1" type="number" inputmode="numeric" required><button type="submit" data-native-press>Открыть</button></form>
+ <div class="menu-actions"><button id="close-menu" type="button" data-native-press>Продолжить</button><a href="../../" data-app-control>Вернуться в Pocket Works</a></div>
+ <button class="workshop" type="button" data-workshop-trigger>Диагностика</button>
+</dialog>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="Ночная оранжерея" data-app-version="0.1.0"></script>
+<script type="module" src="./app.js"></script>
+</body></html>

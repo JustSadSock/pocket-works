@@ -1,0 +1,31 @@
+{
+  "id": "/apps/night-glasshouse/",
+  "name": "Ночная оранжерея",
+  "short_name": "Оранжерея",
+  "description": "Сбереги две коллекции растений за восемь часов зимней ночи. Тепло, сырость и ограниченный запас угля.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#193139",
+  "theme_color": "#193139",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/touch.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
