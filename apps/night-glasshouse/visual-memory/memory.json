@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "product": "night-glasshouse",
+  "captures": [
+    {
+      "id": "712f9bd503dca521669d0e9b36e43afadc176d1df16bcb6569f7d340fd9ab1b4",
+      "recordedAt": "2026-12-08T08:21:27.715Z",
+      "commit": "dc946b7b26d03149eb9823ed03a3069008508412",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "22:00 before input; selected heat; response and settled 23:00; reduced-motion alternative",
+      "engine": "Chromium 140 touch",
+      "action": "Tap Оба, then Провести час",
+      "files": [
+        {
+          "path": "52ebd9d1d91fe4112187cf577b1f3b300a50b1d9c634fd87007051e2e03a9e10.webp",
+          "sha256": "52ebd9d1d91fe4112187cf577b1f3b300a50b1d9c634fd87007051e2e03a9e10"
+        },
+        {
+          "path": "b268e49ef9996beb88828645fbc69cc2f6fa374ea904efdb991a7ee440d10716.webp",
+          "sha256": "b268e49ef9996beb88828645fbc69cc2f6fa374ea904efdb991a7ee440d10716"
+        },
+        {
+          "path": "e35973a7521a67225768de4f3db8342d99a9ace8c0b44afc830a27079092cd08.webp",
+          "sha256": "e35973a7521a67225768de4f3db8342d99a9ace8c0b44afc830a27079092cd08"
+        },
+        {
+          "path": "77df93f0fa8926c5a9550a9e6daceb07a41db7da136595622f4cd224db6f52cc.webp",
+          "sha256": "77df93f0fa8926c5a9550a9e6daceb07a41db7da136595622f4cd224db6f52cc"
+        },
+        {
+          "path": "d81aafa43781136338d3ef7e6279203780763bc0ff65483f51355ffd2ceb2bef.webp",
+          "sha256": "d81aafa43781136338d3ef7e6279203780763bc0ff65483f51355ffd2ceb2bef"
+        },
+        {
+          "path": "cde85d8abe7315f16e199617c3ba90d9725715adfba486f5ed13aa76bc13eedb.webm",
+          "sha256": "cde85d8abe7315f16e199617c3ba90d9725715adfba486f5ed13aa76bc13eedb"
+        }
+      ]
+    },
+    {
+      "id": "800055a9b9c023b5ff268ff38d357493ece45f1205eec85949aa77a3cd8a777f",
+      "recordedAt": "2026-12-08T08:21:27.718Z",
+      "commit": "dc946b7b26d03149eb9823ed03a3069008508412",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "22:00 before input and settled 23:00",
+      "engine": "Chromium 140 desktop",
+      "action": "Click Оба, then Провести час",
+      "files": [
+        {
+          "path": "078ec9189f2dc70f78949311823ad2600f8a06bf0d56c6fe1eb07b7ef36f6cdd.webp",
+          "sha256": "078ec9189f2dc70f78949311823ad2600f8a06bf0d56c6fe1eb07b7ef36f6cdd"
+        },
+        {
+          "path": "d4eab98be21c4f1ccfbb9743788a9057f68530cb025bee53a71913c3a6fcfd19.webp",
+          "sha256": "d4eab98be21c4f1ccfbb9743788a9057f68530cb025bee53a71913c3a6fcfd19"
+        }
+      ]
+    },
+    {
+      "id": "eba403abe52bf6aa96bac7edde778a0e936b16d572727623c1ff4e495ea13847",
+      "recordedAt": "2026-12-08T08:21:27.721Z",
+      "commit": "dc946b7b26d03149eb9823ed03a3069008508412",
+      "viewport": [
+        844,
+        390
+      ],
+      "state": "22:00 after landscape resize checks",
+      "engine": "Playwright WebKit 26 touch",
+      "action": "Rotate the viewport to 844×390; first action remains visible",
+      "files": [
+        {
+          "path": "c2b06289b375167d7dee52dfe404bdc399030284fb6aa4409925e7e6316971ea.webp",
+          "sha256": "c2b06289b375167d7dee52dfe404bdc399030284fb6aa4409925e7e6316971ea"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

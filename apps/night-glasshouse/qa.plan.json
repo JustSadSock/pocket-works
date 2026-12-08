@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "suites": [
+    {"id":"rules","kind":"node-test","files":["model.test.mjs"],"tier":"smoke"},
+    {"id":"glasshouse","kind":"visual","tier":"smoke","viewports":["mobile","desktop"],"ready":"#advance","steps":[{"action":"screenshot"},{"action":"click","selector":"#valve-both"},{"action":"click","selector":"#advance"},{"action":"visible","selector":"#event"},{"action":"screenshot"}]},
+    {"id":"night-journey","kind":"playwright","tier":"smoke","files":["qa/night.spec.ts"]}
+  ]
+}

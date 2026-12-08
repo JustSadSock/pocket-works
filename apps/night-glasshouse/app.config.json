@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "night-glasshouse",
+  "name": "Ночная оранжерея",
+  "shortName": "Оранжерея",
+  "description": "Сбереги две коллекции растений за восемь часов зимней ночи. Тепло, сырость и ограниченный запас угля.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-08",
+  "releaseDateTime": "2026-12-08T08:15:25.384Z",
+  "changelog": [
+    "Первая версия: восемь часов, два крыла, прогноз и номера ночей."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#c77b45",
+  "backgroundColor": "#193139",
+  "themeColor": "#193139",
+  "orientation": "any",
+  "cacheName": "night-glasshouse-v0.1.0",
+  "storageNamespace": "pocket-works:night-glasshouse",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 105
+}
