@@ -21,3 +21,26 @@ export async function atlasPoint(page:Page,wx:number,wy:number){
  },{wx,wy});
 }
 export async function atlasPosition(page:Page,wx:number,wy:number){return (await atlasPoint(page,wx,wy)).local}
+
+export async function setAtlasDisclosure(page:Page, id:'tools'|'orders', expanded=true){
+ const button=page.locator('#atlas-'+id);
+ if(await button.getAttribute('aria-expanded')===String(expanded))return;
+ if(id==='orders'&&await button.evaluate(b=>b.classList.contains('keyboard-orders'))){
+  if(expanded){
+   await page.locator('#regimentToggle').focus();
+   for(let i=0;i<8&&await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders';i++)await page.keyboard.press('Tab');
+   if(await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders')throw Error('Orders fallback was not reached by Tab');
+   await page.keyboard.press('Enter');
+  }else{
+   if(!await page.locator('#desk').evaluate(d=>d.contains(document.activeElement)))await page.locator('#atlas-parameters').focus();
+   await page.keyboard.press('Escape');
+  }
+  if(await button.getAttribute('aria-expanded')!==String(expanded))throw Error('Native keyboard drawer did not change state');
+ }else await button.click();
+}
+
+export async function showWholeAtlas(page:Page){
+ await setAtlasDisclosure(page,'tools');
+ await page.locator('#fit').click();
+ await setAtlasDisclosure(page,'tools',false);
+}
