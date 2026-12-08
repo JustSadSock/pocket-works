@@ -14,7 +14,7 @@ import {createWorkshopMode} from '../../shared/workshop-mode.js';
 import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 (function main(E,installMobileRuntime){
  installMobileRuntime();
- createWorkshopMode({appName:"Banners of War",version:"0.8.1",cachePrefix: 'banners-of-war-',storageNamespace: "pocket-works:banners-of-war",onReset(){location.reload()}});
+ createWorkshopMode({appName:"Banners of War",version:"0.8.2",cachePrefix: 'banners-of-war-',storageNamespace: "pocket-works:banners-of-war",onReset(){location.reload()}});
  const $=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),key="pocket-works:banners-of-war:battle:1",budget=1500,defaultRoster=["spear","spear","sword","pike","archer","crossbow","knight","lightHorse"],types=E.types;
  const delayNames={group:"Синхронизация",reshape:"Перестроение",terrain:"Местность",crowding:"Дружественный затор",contact:"Боевой контакт",condition:"Ожидание условия",passage:"Ожидание прохода"},frontNames={rout:"Бегство",withdraw:"Отход",disordered:"Разрушение строя",yield:"Вытеснение",engaged:"Удержание фронта",push:"Давление вперёд",breakthrough:"Проход за линию",free:"Вне боя"};const fmt=n=>Math.round(n).toLocaleString("ru-RU"),clamp=E.clamp;
  if(location.pathname.includes("/research/integrated-agincourt/"))document.documentElement.dataset.commandStyle=new URLSearchParams(location.search).get("commandStyle")==="ledger"?"ledger":"field";
