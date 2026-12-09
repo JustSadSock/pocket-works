@@ -1,3 +1,4 @@
+import {openSetupOptions} from './open-setup-options';
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {showWholeAtlas} from './atlas-position';
@@ -19,7 +20,7 @@ test('Field book: original two states, six chapters, native modal isolation and 
  const keyOpenOrders=async()=>{await page.locator('#regimentToggle').focus();for(let i=0;i<12&&await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders';i++)await page.keyboard.press('Tab');await expect(drawer).toBeFocused();await page.keyboard.press('Enter');await expect(desk).toBeVisible();};
  const closeOrders=async()=>{await page.keyboard.press('Escape');await expect(desk).toBeHidden();await expect(drawer).toHaveAttribute('aria-expanded','false')};
  await page.goto('/apps/banners-of-war/');
- await page.locator('#visibility').selectOption('open');await page.locator('#start').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
+ await openSetupOptions(page,'map');await page.locator('#visibility').selectOption('open');await page.locator('#start').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
  await showWholeAtlas(page);await frames();
  const u=(await get()).state.units.find((v:any)=>v.side===0&&v.type==='crossbow');expect(u).toBeTruthy();
  await keyOpenOrders();if(await desk.getAttribute('data-page')==='commands')await page.locator('#atlas-parameters').click();await page.locator('#regiment-panel').click();await page.locator('[data-role-pick=none]').click();await page.locator(`#command-roster [data-unit="${u.id}"]`).check();await page.locator('#command-roster-apply').click();await page.locator('#regiment-panel').focus();await closeOrders();
