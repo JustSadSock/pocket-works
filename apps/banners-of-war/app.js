@@ -748,7 +748,11 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const next=radialChoices(!!target,!!E.spec(u).range,u.ammo>0)[choice];
   if(!next?.enabled||!next.kind||next.kind!==data.choices[choice]?.kind)return;
   mode=next.kind;intentMode=null;
-  if(target&&['attack','charge','shoot'].includes(mode))route([],target);else route([data.w]);
+  if(target&&['attack','charge','shoot'].includes(mode))route([],target);
+  else if(g.desktopRight&&g.moved&&g.routePoints.length>1){
+   const points=g.routePoints.slice();if(E.dist(points.at(-1),data.w)>.01)points.push(data.w);
+   route(points.filter((_,i)=>i%3===0||i===points.length-1));
+  }else route([data.w]);
   // route() can refuse a stage/group condition; don't leave a surprise armed mode.
   mode=null;dirty=true;
  }
@@ -759,14 +763,21 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   g.last=p;g.lastClient=client;
   if(E.dist(p,g.start)>6)g.moved=true;
   if(!g.moved||g.context&&E.dist(client,g.context.at)<4)return;
-  clearTimeout(g.hold);g.context=contextAt(g,p,client);draft=g.context?[inputWorld(g.start,g.transform),g.context.w]:null;dirty=true;
+  if(g.desktopRight&&(!g.lastRoutePoint||E.dist(p,g.lastRoutePoint)>=5)){
+   g.lastRoutePoint=p;g.routePoints.push(inputWorld(p,g.transform));if(g.routePoints.length>96)g.routePoints.splice(1,1);
+  }
+  armContextHold(g,p,client);
+ }
+ function armContextHold(g,p,client){
+  clearTimeout(g.hold);g.context=contextAt(g,p,client);
+  draft=g.context?(g.desktopRight?[...g.routePoints,g.context.w]:[inputWorld(g.start,g.transform),g.context.w]):null;dirty=true;
   if(!g.context)return;
   g.hold=setTimeout(()=>{
    if(gesture!==g||!contextValid(g)||!g.context)return;
    // Freeze the last actual pointer coordinate, not the movement threshold anchor.
    g.context=contextAt(g,g.last,g.lastClient);
    if(!g.context){clearRadial(g);return}
-   draft=[inputWorld(g.start,g.transform),g.context.w];dirty=true;
+   draft=g.desktopRight?[...g.routePoints,g.context.w]:[inputWorld(g.start,g.transform),g.context.w];dirty=true;
    g.open=radial.show(g.context.at,g.context.choices);if(!g.open)clearRadial(g);
   },390);
  }
@@ -774,6 +785,9 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  addEventListener('blur',()=>clearRadial(gesture));addEventListener('resize',()=>clearRadial(gesture));
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearRadial(gesture)});
  function pointerDown(e,p){
+  if(e.pointerType==="mouse"&&e.button!==0&&e.button!==2)return false;
+  if(pointers.has(e.pointerId))return false;
+  if(e.pointerType==="mouse"&&e.button===2&&!radialEligible())return false;
   pointers.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);
   if(pointers.size===2){
    clearRadial(gesture);
@@ -783,7 +797,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   }
   if(pointers.size>2)return false;
   const client={x:e.clientX,y:e.clientY};
-  if(e.button===0&&radialEligible()&&find(inputWorld(p,paintedInput))?.id===own()[0].id){gesture={kind:"context",start:p,last:p,transform:paintedInput,moved:false,open:false,cancelled:false,battle:state,round:state.round,unitId:own()[0].id};return}
+  const desktopRight=e.pointerType==="mouse"&&e.button===2;
+  if(radialEligible()&&(desktopRight||e.pointerType!=="mouse"&&e.button===0&&find(inputWorld(p,paintedInput))?.id===own()[0].id)){gesture={kind:"context",desktopRight,routePoints:[inputWorld(p,paintedInput)],lastRoutePoint:p,start:p,last:p,transform:paintedInput,moved:false,open:false,cancelled:false,battle:state,round:state.round,unitId:own()[0].id};if(desktopRight){gesture.lastClient=client;armContextHold(gesture,p,client)};return}
   gesture={kind:phase==="plan"&&mode&&own().length?"route":"pan",start:p,last:p,panStart:client,panLast:client,moved:false,transform:paintedInput};
   if(gesture.kind==="route")draft=[inputWorld(p,gesture.transform)];
   dirty=true
@@ -830,7 +845,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    const choice=wasOpen?radial.pick({x:e.clientX,y:e.clientY}):1;
    radial.hide();draft=null;dirty=true;
    if(!valid)return;
-   if(!wasOpen){if(!g.moved&&E.dist(p,g.start)<=6){tap(inputWorld(p,g.transform));return}g.context=contextAt(g,p,{x:e.clientX,y:e.clientY})}
+   if(!wasOpen){if(!g.desktopRight&&!g.moved&&E.dist(p,g.start)<=6){tap(inputWorld(p,g.transform));return}g.context=contextAt(g,p,{x:e.clientX,y:e.clientY})}
    if(choice!==null)contextCommit(g,choice);return;
   }
   if(cancel){draft=null;dirty=true;return}
@@ -840,6 +855,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   }else if(!g.moved)tap(inputWorld(p,g.transform));
   draft=null;dirty=true
  }
+ canvas.addEventListener("contextmenu",e=>e.preventDefault());
  cameraPointer("pointerdown",pointerDown);
  cameraPointer("pointermove",pointerMove);
  cameraPointer("pointerup",pointerEnd,true);
