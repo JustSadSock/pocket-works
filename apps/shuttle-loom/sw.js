@@ -3,7 +3,7 @@ const CACHE_NAME = 'shuttle-loom-v0.1.0';
 const APP_VERSION = '0.1.0';
 const RELEASE_DATE = '2026-12-09';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Первая версия: нити, подсказки и книга узоров."];
+const RELEASE_NOTES = ["Ткацкая головоломка, точные подсказки, бесконечная книга узоров и автономное сохранение."];
 const APP_SHELL = [
   './',
   './index.html',

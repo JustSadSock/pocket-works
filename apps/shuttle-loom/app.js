@@ -1,12 +1,14 @@
+import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 import {masks, distance, puzzle, fresh, recover, hint, step, solved, undo, next} from './model.mjs';
 import {createWorkshopMode} from '../../shared/workshop-mode.js';
+installMobileRuntime();
 const storageNamespace = 'pocket-works:shuttle-loom';
 const qs=s=>document.querySelector(s);
 let state=fresh(),hinted=null,last=null,volatile=false;
 try{state=recover(JSON.parse(localStorage.getItem(storageNamespace)||'null'));}catch{}
 const buttons=[];
 for(const [group,offset] of [['#rows',0],['#columns',5]]){
- for(let n=0;n<5;n++){const b=document.createElement('button');b.type='button';b.dataset.i=String(n+offset);b.id=offset?'warp-'+(n+1):'weft-'+(n+1);b.textContent=offset?'ABCDE'[n]:String(n+1);b.setAttribute('aria-label',offset?'Столбец '+b.textContent:'Строка '+b.textContent);qs(group).append(b);buttons.push(b);}
+ for(let n=0;n<5;n++){const b=document.createElement('button');b.type='button';b.setAttribute('data-native-press','');b.dataset.i=String(n+offset);b.id=offset?'warp-'+(n+1):'weft-'+(n+1);b.textContent=offset?'ABCDE'[n]:String(n+1);b.setAttribute('aria-label',offset?'Столбец '+b.textContent:'Строка '+b.textContent);qs(group).append(b);buttons.push(b);}
 }
 buttons.push(qs('#diag-a'),qs('#diag-b'));
 const cells=[],sample=[];
