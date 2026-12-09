@@ -100,7 +100,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   new MutationObserver(syncHeader).observe($("battle"),{attributes:true,attributeFilter:["hidden"]});syncHeader();
   $("regimentToggle").onclick=()=>{if(!selected.size){if(!$("regiment-panel").hidden)regimentPanel();return}atlasCardClosed=!atlasCardClosed;update()};
   $("atlas-parameters").onclick=()=>atlasPage($("desk").dataset.page==="commands"?"tools":"commands");
-  $("regClose").onclick=()=>{atlasCardClosed=true;update();$("regimentToggle").focus()};
+  $("regClose").onclick=()=>{atlasCardClosed=true;selected.clear();multi=false;independentMarch=false;mode=null;intentMode=null;stageRule=null;update();$("atlas-orders").focus({preventScroll:true})};
   $("atlas-card-show").onclick=()=>{atlasOrders.setAttribute("aria-expanded","false");atlasCardClosed=false;update()};
   const management=$("atlas-management");
   management.onclick=event=>{
@@ -122,8 +122,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 
  // The miniature depicts the existing formation, never a planned order or a unit-type default.
  const b4Patterns={wedge:[[0,-3.8],[-2.7,-.7],[2.7,-.7],[-5.4,2.4],[0,2.4],[5.4,2.4]],shield:[-5,-2.5,0,2.5,5].flatMap(x=>[[x,-1.7],[x,1.1]]),spears:[[-5,-.4],[-2.5,-.4],[0,-.4],[2.5,-.4],[5,-.4],[-4,2.4],[-1.3,2.4],[1.3,2.4],[4,2.4]],loose:[[-5,-2.8],[.8,-3.1],[5,-1.9],[-2.4,.55],[-4.5,3.3],[1.7,2.9],[4.6,3.7]],column:[-1.35,1.65].flatMap(x=>[-4.25,-1.5,1.25,4].map(y=>[x,y])),line:[[-5.4,0],[-2.7,0],[0,0],[2.7,0],[5.4,0],[-4.05,2.6],[-1.35,2.6],[1.35,2.6],[4.05,2.6]],block:[-3,0,3].flatMap(x=>[-3,0,3].map(y=>[x,y]))};
- function paintB4Formation(form){
-  const icon=$("regFormation"),points=Object.hasOwn(b4Patterns,form)?b4Patterns[form]:null,key=points?form:"";
+ function paintB4Formation(form,icon=$("regFormation")){
+  const points=Object.hasOwn(b4Patterns,form)?b4Patterns[form]:null,key=points?form:"";
   icon.toggleAttribute("hidden",!points);if(icon.dataset.form===key)return;icon.dataset.form=key;icon.replaceChildren();
   if(!points)return;
   for(const [x,y] of points){
@@ -131,6 +131,39 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    const dot=document.createElementNS("http://www.w3.org/2000/svg","circle");dot.setAttribute("cx",7+x);dot.setAttribute("cy",6+y);dot.setAttribute("r",(form==="shield"||form==="spears")?.9:1.03);dot.setAttribute("fill","#c19c60");icon.append(dot);
   }
  }
+ const cardFormToggle=$("reg-form-toggle"),cardFormOptions=$("reg-form-options");
+ let cardFormUnit=null;
+ function closeCardForm(restore=false){
+  cardFormOptions.hidden=true;cardFormToggle.setAttribute("aria-expanded","false");
+  if(restore&&!cardFormToggle.disabled)cardFormToggle.focus({preventScroll:true});
+ }
+ cardFormToggle.onclick=event=>{
+  if(!cardFormOptions.hidden){closeCardForm();return}
+  if(cardFormToggle.disabled)return;
+  cardFormOptions.hidden=false;cardFormToggle.setAttribute("aria-expanded","true");
+  const option=cardFormOptions.querySelector('[aria-pressed="true"]:not(:disabled)')||cardFormOptions.querySelector("button:not(:disabled)");
+  if(option&&event.detail===0)option.focus();
+ };
+ cardFormOptions.onclick=event=>{
+  const option=event.target.closest("button[data-form]"),source=$("formation");
+  if(!option||option.disabled||cardFormToggle.disabled||source.disabled||!Array.from(source.options).some(o=>o.value===option.dataset.form&&!o.disabled))return;
+  const next=option.dataset.form;
+  closeCardForm(true);
+  if(source.value!==next){source.value=next;source.dispatchEvent(new Event("change"))}
+ };
+ cardFormOptions.addEventListener("keydown",event=>{
+  if(!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
+  const options=[...cardFormOptions.querySelectorAll("button:not(:disabled)")],i=options.indexOf(document.activeElement);
+  if(!options.length)return;
+  event.preventDefault();
+  options[event.key==="Home"?0:event.key==="End"?options.length-1:(i+(event.key==="ArrowDown"?1:-1)+options.length)%options.length].focus();
+ });
+ document.addEventListener("pointerdown",event=>{
+  if(!cardFormOptions.hidden&&!event.target.closest(".b4-form-anchor"))closeCardForm();
+ },true);
+ document.addEventListener("keydown",event=>{
+  if(!cardFormOptions.hidden&&event.key==="Escape"){event.preventDefault();event.stopPropagation();closeCardForm(true)}
+ },true);
 
  function updateApprovedA(s,u){
   if(!approvedA)return;
@@ -153,6 +186,26 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   $("regTypeName").textContent=distinctType?typeName:"";$("regTypeName").hidden=!distinctType;
   $("regFormationName").textContent=u?(E.forms[u.form]?.name||u.form):"";
   paintB4Formation(u?.form);
+  const sourceForm=$("formation");
+  const editableCard=single&&u.side===0&&own().length===1&&!observer&&!studySession&&!play&&!atlasCardClosed&&["plan","deploy"].includes(phase)&&!sourceForm.disabled;
+  const formUnit=editableCard?u.id:null;
+  if(formUnit!==cardFormUnit||!editableCard)closeCardForm();
+  cardFormUnit=formUnit;cardFormToggle.disabled=!editableCard;
+  cardFormToggle.setAttribute("aria-label",editableCard?"Сменить строй: "+$("regFormationName").textContent:"Строй: "+$("regFormationName").textContent);
+  if(editableCard){
+   const catalog=intentActive()?new Set(allowedForms(u.type)):null;
+   const options=[...sourceForm.options].filter(o=>!catalog||catalog.has(o.value)),key=options.map(o=>o.value).join(",");
+   if(cardFormOptions.dataset.key!==key){
+    closeCardForm();
+    cardFormOptions.replaceChildren(...options.map(o=>{
+     const b=document.createElement("button"), svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+     b.type="button";b.dataset.form=o.value;svg.setAttribute("viewBox","0 0 14 12");svg.setAttribute("aria-hidden","true");
+     paintB4Formation(o.value,svg);b.append(svg,o.textContent);return b;
+    }));
+    cardFormOptions.dataset.key=key;
+   }
+   for(const b of cardFormOptions.children)b.setAttribute("aria-pressed",String(b.dataset.form===sourceForm.value));
+  }
   const queued=u&&orders[u.id];$("atlas-card-draft").textContent=queued?"Черновик · "+(commands[queued.kind]||queued.kind):u?"Текущий · "+(commands[u.order.kind]||u.order.kind):"";
   const objective=s.objective;$("atlas-objective").textContent=objective?.mission==="withdrawal"?Math.round((s.missionProgress?.safe||0)*100)+"% / 65% · "+Math.floor(s.missionProgress?.held||0)+" / 60 с":objective?.mission?Math.floor(s.missionProgress?.held||0)+" / 90 с":Math.floor(s.time||0)+" с";
   const round=$("round"), words=round.textContent.match(/^(Ход|Фаза) (.+)$/);if(words){const strong=document.createElement("strong");strong.textContent=words[2];round.replaceChildren(words[1]+" ",strong)}
@@ -416,7 +469,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   if(!$("intent-square").hidden){const sq=squareFrontage(F,u);$("intent-square").textContent=sq.exact?"Квадратный блок":"Блок с близкими сторонами"}
  }
  function formationChange(){if(phase==="plan"&&!stageRule)checkpoint();for(const u of own()){let form=$("formation").value,cols=+$("width").value;if(phase==="deploy"){u.form=form;u.cols=cols}else if(stageRule){stageRule={...stageRule,form,cols};hint("Строй будет изменён на следующем этапе. Выберите приказ.")}else orders[u.id]={...u.order,stages:E.copy(u.program||[]),...orders[u.id],form,cols};}save();update()}
- $("formation").onchange=()=>{$("width").value=E.forms[$("formation").value].cols;formationChange()};$("width").onchange=formationChange;$("rotate").onclick=()=>{if(phase==="plan"&&!stageRule)checkpoint();for(const u of own()){if(phase==="deploy")u.a+=Math.PI/4;else if(stageRule)stageRule={...stageRule,a:(stageRule.a??u.a)+Math.PI/4};else orders[u.id]={...u.order,stages:E.copy(u.program||[]),...orders[u.id],a:(orders[u.id]?.a??u.a)+Math.PI/4}}save();update()};$("multi").onclick=()=>{independentMarch=false;multi=!multi;mode=null;update()};$("clear").onclick=()=>{independentMarch=false;mode=null;stageRule=null;selected.clear();update()};
+ $("formation").onchange=()=>{$("width").value=E.forms[$("formation").value].cols;formationChange()};$("width").onchange=formationChange;
+ $("rotate").onclick=()=>{if(phase==="plan"&&!stageRule)checkpoint();for(const u of own()){if(phase==="deploy")u.a+=Math.PI/4;else if(stageRule)stageRule={...stageRule,a:(stageRule.a??u.a)+Math.PI/4};else orders[u.id]={...u.order,stages:E.copy(u.program||[]),...orders[u.id],a:(orders[u.id]?.a??u.a)+Math.PI/4}}save();update()};$("multi").onclick=()=>{independentMarch=false;multi=!multi;mode=null;update()};$("clear").onclick=()=>{independentMarch=false;mode=null;stageRule=null;selected.clear();update()};
  $("program").onclick=()=>{if(!own().length||phase!=="plan")return;let u=own()[0],o=orders[u.id]||{...u.order,stages:u.program||[]};
  let names={complete:"Маршрут завершён",time:"Прошло секунд",contact:"Контакт с врагом",clear:"Вышел из боя",morale:"Мораль ниже порога",enemyNear:"Враг ближе указанной дистанции",groupReady:"Группа достигла позиций (согласованный марш)",fatigue:"Усталость выше порога",allyWeak:"Соседний полк теряет строй",targetBroken:"Текущая цель сломлена",passage:"Проход свободен",gap:"В линии открылась брешь",isolated:"Связь с армией потеряна",formed:"Строй восстановлен"};
  let list=(o.stages||[]).map((s,i)=>"<li>"+(commands[s.kind]||s.kind)+" · "+names[s.when]+(["time","morale","enemyNear","fatigue","allyWeak","isolated","formed"].includes(s.when)?" "+s.seconds:"")+(s.form?" · "+E.forms[s.form]?.name:"")+" <button data-edit-stage="+i+">Изменить</button><button data-remove-stage="+i+">Удалить</button></li>").join("");
@@ -534,17 +588,16 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const record=latestReplay(),past=phase==="replay",available=!!play||!!record;
   const end=record?(cachedReplay?.record===record?cachedReplay.result.frames.length-1:Math.ceil(state.time-record.before.time)):0;
   panel.dataset.view=past?"past":play?"run":"live";
-  const elapsed=play?play.frames[frame].time-play.frames[0].time:0;
+  const elapsed=play?play.frames[frame].time-play.frames[0].time:record?state.time-record.before.time:0;
   const seconds=fmt(elapsed)+" с";
   inlinePlayback.textContent=available?seconds:"—";
   pause.querySelector(".replay-name").textContent=label;
   pause.setAttribute("aria-label",label);pause.title=label;pause.toggleAttribute("data-playing",playing);
   for(const control of [pause,scrub,$("speed")])control.disabled=!available;
-  scrub.max=play?playMax:replayReturn?.max??end;scrub.value=play?frame:replayReturn?.seek??0;
+  scrub.max=play?playMax:replayReturn?.max??end;scrub.value=play?frame:available?end:0;
   scrub.setAttribute("aria-valuetext",available?seconds:"Нет записи");
-  $("replay-end").hidden=!past;
-  const skip=$("skip"),skipLabel=past?"К живому ходу":"К концу";
-  skip.disabled=!available;skip.setAttribute("aria-label",skipLabel);skip.title=skipLabel;
+  const skip=$("skip"),skipLabel="К концу";
+  skip.disabled=!play;skip.setAttribute("aria-label",skipLabel);skip.title=skipLabel;
   $("atlas-orders").disabled=past||phase==="compute";
   $("atlas-management").disabled=past||phase==="compute";
  }
@@ -560,11 +613,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   playing=false;frame=seek;acc=0;update();
  };
  $("skip").onclick=()=>{
-  if(play){finish();return}
-  const record=latestReplay();
-  if(inlinePlayback&&record)startPlayback(record,true,{seek:+$("scrub").max,autoplay:false});
+  if(play)finish();
  };
- if(inlinePlayback)$("replay-end").onclick=()=>{if(phase!=="replay"||!play)return;playing=false;frame=play.frames.length-1;acc=0;update()};
  $("replay").onclick=()=>{if(history.length)startPlayback(history.at(-1),true)};$("branch").onclick=()=>{
  const active=()=>({name:branchName,id:branchId,parent:branchParent,fork:branchFork,note:branchNote,state,orders,history,observer,phase:state.result?"result":"plan"}),current=active(),all=[current,...branches];
  if(!history.length&&!branches.length)return;
@@ -726,9 +776,13 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  }
  $("plus").onclick=()=>zoom(view.z*1.3);$("minus").onclick=()=>zoom(view.z/1.3);$("fit").onclick=()=>{const before=view;view={z:1,x:0,y:0};cameraChange("fit",before,{...view});dirty=true};$("focus").onclick=()=>{let u=screen().units.find(v=>selected.has(v.id)&&canSee(screen(),v))||screen().units.find(v=>v.side===0&&E.alive(v));if(!u)return;const before=view;view={z:1,x:0,y:0};let b=atlasArea(),base=scale(),z=clamp((research?.focusScale??6.4)/base,2.5,40);view.z=z;let p=projected(u);view.x+=b.x+b.w/2-p.x;view.y+=b.y+b.h/2-p.y;cameraChange("focus",before,{...view});dirty=true};canvas.addEventListener("wheel",e=>{e.preventDefault();zoom(view.z*Math.exp(-e.deltaY*.001),local(e))},{passive:false});
  function find(w){let s=screen(),k=scale();if(play&&playing&&frame<play.frames.length-1){let next=play.frames[frame+1],fraction=clamp(acc/1000,0,1),byId=new Map(next.units.map(u=>[u.id,u]));s={...s,time:s.time+(next.time-s.time)*fraction,units:s.units.map(u=>{let v=byId.get(u.id);if(!v)return u;let da=Math.atan2(Math.sin(v.a-u.a),Math.cos(v.a-u.a));return {...u,x:u.x+(v.x-u.x)*fraction,y:u.y+(v.y-u.y)*fraction,a:u.a+da*fraction}})}}return s.units.filter(u=>E.alive(u)&&canSee(s,u)).map(u=>[u,E.dist(w,u)]).filter(([u,d])=>d<Math.max(22/k,Math.max(E.dims(u).w,E.dims(u).d)*.6)).sort((a,b)=>a[1]-b[1])[0]?.[0]}
- function select(u){const prior=research?.audioCue?[...selected].sort().join(','):null;independentMarch=false;sheetOpen=true;if(!multi||u.side!==0)selected.clear();if(selected.has(u.id)&&multi)selected.delete(u.id);else selected.add(u.id);mode=null;update();if(prior!==null&&u.side===0&&own().length&&prior!==[...selected].sort().join(','))audioCue('field-select','map')}
+ function select(u,additive=false){const prior=research?.audioCue?[...selected].sort().join(','):null;independentMarch=false;sheetOpen=true;
+  if(!additive||u.side!==0){selected.clear();selected.add(u.id)}
+  else{const allies=new Set(state.units.filter(v=>v.side===0).map(v=>v.id));for(const id of selected)if(!allies.has(id))selected.delete(id);if(selected.has(u.id))selected.delete(u.id);else selected.add(u.id)}
+  multi=selected.size>1;mode=null;update();if(prior!==null&&u.side===0&&own().length&&prior!==[...selected].sort().join(','))audioCue('field-select','map')}
+
  function route(points,target){if(mode==="historical-command"&&commandDraft&&points.length){checkpoint();let request={...commandDraft,anchor:points.at(-1)};orders.__historical=[...(orders.__historical||[]).filter(q=>q.group!==request.group),request];commandDraft=null;mode=null;draft=null;save();update();hint("Замысел записан. Подтвердите раунд для отправки.");return}let units=own();if(!units.length)return;let anchor=units[0],kind=mode;if(!kind)return;let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}const independent=!!state.custom&&!state.commandHierarchy&&independentMarch&&units.length>1&&points.length>0&&!target&&(["move","run","advance","retreat","reserve"].includes(kind)||intentActive()&&intentMode==="attack"&&kind==="attack")&&stageRule?.when!=="groupReady";checkpoint();if(kind.startsWith("staff:")){Object.assign(orders,E.staff(state,units.map(u=>u.id),kind.slice(6),points.at(-1)||target||anchor));mode=null;stageRule=null;draft=null;save();update();hint("Штаб подготовил маршруты. Проверьте и подтвердите.");return}let origins=units.map(u=>{if(!stageRule)return u;let prior=orders[u.id]||{...u.order,stages:u.program||[]},stages=prior.stages||[],last=Number.isInteger(stageRule.editIndex)?(stageRule.editIndex===0?prior:stages[stageRule.editIndex-1]):(stages.at(-1)||prior),end=last.path?.at(-1);return end?{...u,x:end.x,y:end.y}:u}),paths=field().groupPaths(origins,points);for(const u of units){let path=paths[u.id]||[];let o={...u.order,...orders[u.id],kind,path,target:target?.id,nav:kind==="reserve"};if(kind==="reserve")o.kind="move";if(target&&["attack","shoot","charge","pursue"].includes(kind)){o.path=[];o.a=E.angle(u,target)}if(path.length>1)o.a=E.angle(path.at(-2),path.at(-1));if(intentActive()&&intentMode===kind&&primaryIntents.includes(kind))o=compileIntent({verb:kind,prior:intentPrior(u),unit:origins.find(v=>v.id===u.id)||u,spec:E.spec(u),path,target,options:intentOptions(),angle:E.angle});else if(intentActive())delete o.intentVersion;writeOrder(u,o,independent)}intentMode=null;stageRule=null;mode=null;draft=null;save();hint(independent?"Маршрут записан. Полки идут своим темпом; строй группы может растянуться.":"Приказ записан. Пунктир показывает маршрут.");update()}
- function tap(w){if(replayReturn)return;if(state.commandHierarchy&&!studySession&&!observer&&phase==="plan"&&!mode){let p=projected(w),marker=groupMarkers.find(v=>p.x>=v.x&&p.x<=v.x+v.w&&p.y>=v.y&&p.y<=v.y+v.h);if(marker){commandFocus=marker.id;$("command-board").click();return}}let hit=find(w);if(studySession){if(hit)select(hit);return}if(phase==="deploy"&&own().length&&!hit&&!observer){let anchor={...own()[0]};for(const u of own()){u.x=clamp(w.x+u.x-anchor.x,40,state.historical?Math.min(field().W*.48,Math.max(field().W*.40,...state.units.filter(v=>v.side===0).map(v=>v.x))):field().W*.40);u.y=clamp(w.y+u.y-anchor.y,25,field().H-25)}save();update();return}if(phase==="plan"&&mode==="historical-command"&&commandDraft){route([w]);return}if(phase==="plan"&&mode&&own().length){if(hit?.side===1&&["attack","shoot","charge","pursue"].includes(mode))route([],hit);else route([w]);return}if(hit)select(hit);else if(!multi){selected.clear();update()}}
+ function tap(w,additive=false){if(replayReturn)return;if(state.commandHierarchy&&!studySession&&!observer&&phase==="plan"&&!mode){let p=projected(w),marker=groupMarkers.find(v=>p.x>=v.x&&p.x<=v.x+v.w&&p.y>=v.y&&p.y<=v.y+v.h);if(marker){commandFocus=marker.id;$("command-board").click();return}}let hit=find(w);if(studySession){if(hit)select(hit);return}if(phase==="deploy"&&own().length&&!hit&&!observer){let anchor={...own()[0]};for(const u of own()){u.x=clamp(w.x+u.x-anchor.x,40,state.historical?Math.min(field().W*.48,Math.max(field().W*.40,...state.units.filter(v=>v.side===0).map(v=>v.x))):field().W*.40);u.y=clamp(w.y+u.y-anchor.y,25,field().H-25)}save();update();return}if(phase==="plan"&&mode==="historical-command"&&commandDraft){route([w]);return}if(phase==="plan"&&mode&&own().length){if(hit?.side===1&&["attack","shoot","charge","pursue"].includes(mode))route([],hit);else route([w]);return}if(hit)select(hit,additive);else if(!additive){selected.clear();multi=false;independentMarch=false;update()}}
  // 3A3: a drag from an already selected regiment, in neutral planning mode.
  // The stock route() is the sole writer/checkpoint/save path; no new engine orders.
  const radial=createRadialOrders();
@@ -748,7 +802,11 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const next=radialChoices(!!target,!!E.spec(u).range,u.ammo>0)[choice];
   if(!next?.enabled||!next.kind||next.kind!==data.choices[choice]?.kind)return;
   mode=next.kind;intentMode=null;
-  if(target&&['attack','charge','shoot'].includes(mode))route([],target);else route([data.w]);
+  if(target&&['attack','charge','shoot'].includes(mode))route([],target);
+  else if(g.desktopRight&&g.moved&&g.routePoints.length>1){
+   const points=g.routePoints.slice();if(E.dist(points.at(-1),data.w)>.01)points.push(data.w);
+   route(points.filter((_,i)=>i%3===0||i===points.length-1));
+  }else route([data.w]);
   // route() can refuse a stage/group condition; don't leave a surprise armed mode.
   mode=null;dirty=true;
  }
@@ -759,14 +817,21 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   g.last=p;g.lastClient=client;
   if(E.dist(p,g.start)>6)g.moved=true;
   if(!g.moved||g.context&&E.dist(client,g.context.at)<4)return;
-  clearTimeout(g.hold);g.context=contextAt(g,p,client);draft=g.context?[inputWorld(g.start,g.transform),g.context.w]:null;dirty=true;
+  if(g.desktopRight&&(!g.lastRoutePoint||E.dist(p,g.lastRoutePoint)>=5)){
+   g.lastRoutePoint=p;g.routePoints.push(inputWorld(p,g.transform));if(g.routePoints.length>96)g.routePoints.splice(1,1);
+  }
+  armContextHold(g,p,client);
+ }
+ function armContextHold(g,p,client){
+  clearTimeout(g.hold);g.context=contextAt(g,p,client);
+  draft=g.context?(g.desktopRight?[...g.routePoints,g.context.w]:[inputWorld(g.start,g.transform),g.context.w]):null;dirty=true;
   if(!g.context)return;
   g.hold=setTimeout(()=>{
    if(gesture!==g||!contextValid(g)||!g.context)return;
    // Freeze the last actual pointer coordinate, not the movement threshold anchor.
    g.context=contextAt(g,g.last,g.lastClient);
    if(!g.context){clearRadial(g);return}
-   draft=[inputWorld(g.start,g.transform),g.context.w];dirty=true;
+   draft=g.desktopRight?[...g.routePoints,g.context.w]:[inputWorld(g.start,g.transform),g.context.w];dirty=true;
    g.open=radial.show(g.context.at,g.context.choices);if(!g.open)clearRadial(g);
   },390);
  }
@@ -774,6 +839,9 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  addEventListener('blur',()=>clearRadial(gesture));addEventListener('resize',()=>clearRadial(gesture));
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearRadial(gesture)});
  function pointerDown(e,p){
+  if(e.pointerType==="mouse"&&e.button!==0&&e.button!==2)return false;
+  if(pointers.has(e.pointerId))return false;
+  if(e.pointerType==="mouse"&&e.button===2&&!radialEligible())return false;
   pointers.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);
   if(pointers.size===2){
    clearRadial(gesture);
@@ -783,7 +851,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   }
   if(pointers.size>2)return false;
   const client={x:e.clientX,y:e.clientY};
-  if(e.button===0&&radialEligible()&&find(inputWorld(p,paintedInput))?.id===own()[0].id){gesture={kind:"context",start:p,last:p,transform:paintedInput,moved:false,open:false,cancelled:false,battle:state,round:state.round,unitId:own()[0].id};return}
+  const desktopRight=e.pointerType==="mouse"&&e.button===2;
+  if(radialEligible()&&(desktopRight||e.pointerType!=="mouse"&&e.button===0&&find(inputWorld(p,paintedInput))?.id===own()[0].id)){gesture={kind:"context",desktopRight,routePoints:[inputWorld(p,paintedInput)],lastRoutePoint:p,start:p,last:p,transform:paintedInput,moved:false,open:false,cancelled:false,battle:state,round:state.round,unitId:own()[0].id};if(desktopRight){gesture.lastClient=client;armContextHold(gesture,p,client)};return}
   gesture={kind:phase==="plan"&&mode&&own().length?"route":"pan",start:p,last:p,panStart:client,panLast:client,moved:false,transform:paintedInput};
   if(gesture.kind==="route")draft=[inputWorld(p,gesture.transform)];
   dirty=true
@@ -830,16 +899,17 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    const choice=wasOpen?radial.pick({x:e.clientX,y:e.clientY}):1;
    radial.hide();draft=null;dirty=true;
    if(!valid)return;
-   if(!wasOpen){if(!g.moved&&E.dist(p,g.start)<=6){tap(inputWorld(p,g.transform));return}g.context=contextAt(g,p,{x:e.clientX,y:e.clientY})}
+   if(!wasOpen){if(!g.desktopRight&&!g.moved&&E.dist(p,g.start)<=6){tap(inputWorld(p,g.transform));return}g.context=contextAt(g,p,{x:e.clientX,y:e.clientY})}
    if(choice!==null)contextCommit(g,choice);return;
   }
   if(cancel){draft=null;dirty=true;return}
   if(g.kind==="pan")panTo(g,e);
   if(g.kind==="route"&&g.moved){
    const pts=draft||[];pts.push(inputWorld(p,g.transform));route(pts.filter((_,i)=>i%3===0||i===pts.length-1))
-  }else if(!g.moved)tap(inputWorld(p,g.transform));
+  }else if(!g.moved)tap(inputWorld(p,g.transform),e.pointerType==="mouse"&&e.shiftKey);
   draft=null;dirty=true
  }
+ canvas.addEventListener("contextmenu",e=>e.preventDefault());
  cameraPointer("pointerdown",pointerDown);
  cameraPointer("pointermove",pointerMove);
  cameraPointer("pointerup",pointerEnd,true);
@@ -932,5 +1002,5 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   // Committed drafts, selection, camera and radial order logic remain untouched.
   if(gesture||pointers.size){clearRadial(gesture);gesture=null;draft=null;const active=[...pointers.keys()];pointers.clear();for(const id of active)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);dirty=true}
  }});
- function loop(ts){if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+ function loop(ts){if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){if(phase==="replay"&&replayReturn)finish();else{playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}requestAnimationFrame(loop)}requestAnimationFrame(loop);
 })(E,installMobileRuntime);

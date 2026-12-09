@@ -177,6 +177,14 @@
       "files": [
         "qa/exact-a-field-book-stage2.spec.ts"
       ]
+    },
+    {
+      "id": "player-hud",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/player-hud.spec.ts"
+      ]
     }
   ]
 }
