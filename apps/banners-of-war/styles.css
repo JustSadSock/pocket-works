@@ -1116,3 +1116,23 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 #dialog[data-folio]>#close {float:none;justify-self:end}
 #dialog[data-folio] details {border-top:1px solid #9b764a73}
 #dialog[data-folio] summary {min-height:44px;box-sizing:border-box;padding:11px 4px 8px;color:#efd19b;cursor:pointer}
+
+/* The battle chronicle belongs to the same field folio as its opening. */
+#dialog:is([data-folio="Хроника"],[data-folio="Сражение"],[data-folio="Донесение"]){width:min(800px,calc(100vw - 24px))}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-block:1px solid #aa855281;margin:12px 0 15px}
+#dialog[data-folio] .round-detail .result-brief{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief)>div{display:grid;gap:2px;padding:6px 9px 8px;background:transparent;border:0;color:#eedcbb}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief)>div+div{border-inline-start:1px solid #85673e9e}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief) small{font:600 10px/1.3 system-ui;color:#c8b18a}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief) b{font:500 clamp(18px,5vw,30px)/1 Georgia,serif;color:#f4ddb1;font-variant-numeric:tabular-nums}
+#dialog[data-folio] .round-detail{border-bottom:1px solid #98774782}
+#dialog[data-folio] :is(.round-table,.phase-table){overflow-x:auto}
+#dialog[data-folio] table{border-collapse:collapse;color:#eed9b4;font:13px/1.34 system-ui;margin-bottom:12px}
+#dialog[data-folio] th{color:#d4ad72;background:#302a2199;font-weight:600}
+#dialog[data-folio] :is(th,td){padding:6px 8px;border-color:#91724768}
+#dialog[data-folio] .folio-event-list{margin:0 0 12px;padding:0;list-style:none}
+#dialog[data-folio] .folio-event-list li{display:grid;grid-template-columns:3.3em 5.9em minmax(0,1fr);gap:5px;padding:5px 0;border-bottom:1px solid #93764e47;font:13px/1.38 system-ui;color:#e7d5b1}
+#dialog[data-folio] .folio-event-list li>span:first-child{font-variant-numeric:tabular-nums;color:#c7a875}
+#dialog[data-folio] .folio-event-list .blue{color:#b8cfdf}
+#dialog[data-folio] .folio-event-list .red{color:#e6ac96}
+#dialog[data-folio] .folio-report-actions{display:flex;justify-content:flex-end;margin-block:3px 10px}
