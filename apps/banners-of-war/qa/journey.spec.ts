@@ -35,7 +35,7 @@ for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, re
  await page.screenshot({path:test.info().outputPath('orders.png')});
  await page.locator('#confirm').click();await page.locator('#confirm').click();
  await expect(page.locator('#playback')).toBeVisible();await page.locator('#pause').click();
- await expect(page.locator('#pause')).toHaveText('Играть');await page.locator('#skip').click();
+ await expect(page.locator('#pause')).toHaveText('Пуск');await page.locator('#skip').click();
  await expect(page.locator('#round')).toContainText('2');await openAtlasAction(page,'replay');
  await expect(page.locator('#phase')).toContainText('Просмотр повтора');await page.locator('#skip').click();
  await page.reload();await expect(page.locator('#resume')).toBeVisible();await page.locator('#resume').click();await expect(page.locator('#round')).toContainText('2');await expect(page.locator('#continue-plan')).toBeVisible();await page.locator('#continue-plan').click();await expect(page.locator('#playback')).toBeVisible();await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('3');

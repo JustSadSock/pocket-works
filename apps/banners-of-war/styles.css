@@ -791,3 +791,90 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  overflow-wrap:anywhere;
 }
 #shell:has(> #setup:not([hidden])) > header .brand {margin-right:auto}
+
+/* The replay slides out of the same engraved action plate. */
+#battle.field-atlas .atlas-inline {
+ grid-column:1;grid-row:1;display:flex;align-items:center;min-width:0;gap:3px;
+}
+#battle.field-atlas .atlas-inline #regimentToggle {
+ flex:none;width:44px;min-width:44px;min-height:44px;justify-content:center;padding:0;margin:0;
+ background:none;color:#f1debc;border:0;box-shadow:none;
+}
+#battle.field-atlas .atlas-inline #regimentToggle .crest {width:26px;height:34px}
+#battle.field-atlas .atlas-inline #regimentToggle > div {
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+#battle.field-atlas .atlas-inline #regimentToggle .unit-metrics {display:none}
+#battle.field-atlas .atlas-inline #playback {
+ position:static;display:flex;align-items:center;flex:1;min-width:0;
+ gap:3px;padding:0;background:none;border:0;color:#f1debc;
+}
+#battle.field-atlas #playback :is(button,select,input) {min-height:44px;min-width:44px;margin:0}
+#battle.field-atlas #playback button {
+ display:grid;place-items:center;flex:none;width:44px;padding:0;background:#2c2b23;color:#f1debc;border-color:#92754b;
+}
+#battle.field-atlas #playback .replay-glyph {
+ display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;
+}
+#battle.field-atlas #playback .replay-name {
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+#battle.field-atlas #pause:not([data-playing]) .replay-pause,
+#battle.field-atlas #pause[data-playing] .replay-play,
+#battle.field-atlas #playback:not([data-view=past]) .replay-return,
+#battle.field-atlas #playback[data-view=past] .replay-skip {display:none}
+#battle.field-atlas #playback #scrub {flex:1;width:0;max-width:none;min-width:44px}
+#battle.field-atlas #playback #replay-time {
+ flex:none;min-width:34px;text-align:right;color:#e6c789;font:11px system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+#battle.field-atlas #playback[data-view=past] #skip {border-color:#e0b975;color:#ffe0a0}
+#battle.field-atlas #playback :is(button,select,input):focus-visible {outline:2px solid #ead295;outline-offset:-2px}
+#battle.field-atlas #mapwrap #maphint:empty {display:none}
+#battle.field-atlas #regimentToggle .identity-label {display:none}
+#battle.field-atlas #regimentToggle:not([data-unit]) .identity-label,
+#battle.field-atlas:has(#regiment:not([hidden])):not(:has(#atlas-orders[aria-expanded=true],#atlas-tools[aria-expanded=true])) #regimentToggle .identity-label {display:block}
+#battle.field-atlas #regimentToggle:not([data-unit]) :is(#unitname,.unit-metrics),
+#battle.field-atlas:has(#regiment:not([hidden])):not(:has(#atlas-orders[aria-expanded=true],#atlas-tools[aria-expanded=true])) #unitname {
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+#battle.field-atlas:has(#regiment:not([hidden])):not(:has(#atlas-orders[aria-expanded=true],#atlas-tools[aria-expanded=true])) #regimentToggle .unit-metrics {display:none}
+
+@media(min-width:1200px) and (min-height:720px){
+ #battle.field-atlas .regiment {transform:scale(1.5);transform-origin:top right}
+}
+@media(prefers-reduced-motion:reduce){
+ #battle.field-atlas #playback {transition:none}
+}
+#battle.field-atlas #playback select {
+ min-width:56px;
+ appearance:none;
+ color-scheme:dark;
+ color:#f1debc;
+ background:#2c2b23 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23d2ae72' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 7px center / 10px 7px;
+ padding-inline-end:22px;
+}
+#battle.field-atlas #scrub {appearance:none;background:transparent;cursor:pointer}
+#battle.field-atlas #scrub::-webkit-slider-runnable-track {
+ height:5px;border:1px solid #a48755;background:#1d1e18;
+}
+#battle.field-atlas #scrub::-webkit-slider-thumb {
+ appearance:none;width:15px;height:15px;margin-top:-6px;
+ border:1px solid #291f15;background:#d2ae72;box-shadow:0 0 0 1px #a48755;transform:rotate(45deg);
+}
+#battle.field-atlas #scrub::-moz-range-track {height:5px;border:1px solid #a48755;background:#1d1e18}
+#battle.field-atlas #scrub::-moz-range-thumb {
+ width:13px;height:13px;border:1px solid #291f15;border-radius:0;background:#d2ae72;transform:rotate(45deg);
+}
+
+@media(max-width:700px){
+ #battle.field-atlas .dock[data-finish=main] .bar {padding-inline:10px}
+ #battle.field-atlas .atlas-inline {gap:0}
+ #battle.field-atlas #playback {gap:1px}
+ #battle.field-atlas #playback #replay-time {display:none}
+ #battle.field-atlas .dock[data-finish=main] .bar:has(.atlas-inline) {grid-template-columns:minmax(0,1fr) repeat(3,minmax(44px,auto))}
+}
+@media(max-width:520px){
+ #battle.field-atlas .atlas-inline {overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ #battle.field-atlas .atlas-inline #playback {flex:1 0 auto}
+ #battle.field-atlas .atlas-inline #scrub {width:76px;flex:auto}
+}
