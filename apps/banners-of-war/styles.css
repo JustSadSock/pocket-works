@@ -1136,3 +1136,49 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 #dialog[data-folio] .folio-event-list .blue{color:#b8cfdf}
 #dialog[data-folio] .folio-event-list .red{color:#e6ac96}
 #dialog[data-folio] .folio-report-actions{display:flex;justify-content:flex-end;margin-block:3px 10px}
+
+/* Field Atlas workshop: one continuous header and field tools, not separate cards. */
+#lab-workspace {background:#252720;color:#e6d3ad;color-scheme:dark}
+#lab-workspace .lab-title {min-height:54px;padding:8px clamp(12px,2.5vw,24px);background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;border:0}
+#lab-workspace .lab-title h2 {color:#f3ddb2;line-height:1.02}
+#lab-workspace .lab-folio-index {margin-bottom:4px}
+#lab-workspace .lab-tabs {gap:0;background:#252720;border-bottom:1px solid #b9985a99;padding:0 clamp(5px,1.5vw,15px);scrollbar-width:thin}
+#lab-workspace .lab-tabs button {min-width:44px;min-height:44px;padding:5px clamp(9px,2vw,18px);border:0;border-radius:0;border-bottom:2px solid transparent;color:#d6c19b;background:transparent}
+#lab-workspace .lab-tabs button[aria-selected="true"] {color:#f6deb0;border-bottom-color:#ddb977;background:linear-gradient(0deg,#9b754a36,transparent 80%)}
+#lab-workspace .lab-map-wrap {background:#434937}
+#lab-workspace .lab-panel {background:#242720;color:#e6d3ad;border-color:#ab895979;padding:12px clamp(10px,1.5vw,18px)}
+#lab-workspace .lab-panel h3 {color:#f1dcaf;border-color:#ba945e8c}
+#lab-workspace .lab-panel h4 {color:#e1c38a}
+#lab-workspace .lab-panel label {color:#dac6a1}
+#lab-workspace .lab-panel :is(input:not([type=range],[type=checkbox]),select,textarea) {min-height:44px;background:#1b201c;border:1px solid #9b7c4d;border-radius:0;color:#f0ddb5;padding-inline:6px}
+#lab-workspace .lab-panel :is(details,.lab-entry,.lab-result) {border-color:#8a714d8c}
+#lab-workspace .lab-note {color:#c0ad88}
+#lab-workspace .lab-panel summary {min-height:44px;align-content:center;color:#ebca8e}
+#lab-workspace :is(.lab-map-controls,.lab-footer) {gap:3px}
+#lab-workspace :is(.lab-footer,.lab-map-controls,.lab-panel,.lab-title) button {min-width:44px;min-height:44px;color:#e8d3ab;background:#2d2a22;border:1px solid #957247;border-radius:0}
+#lab-workspace .lab-panel button {border-color:#7e6847}
+#lab-workspace :is(button,input,select,textarea,summary):focus-visible {outline:2px solid #f4d181;outline-offset:-2px}
+#lab-workspace :is(.lab-footer,.lab-map-controls,.lab-panel,.lab-title) button:disabled {opacity:.55}
+#lab-workspace .lab-footer {background:#27261f;border-color:#b796627f;padding:4px 6px;padding-bottom:max(4px,env(safe-area-inset-bottom))}
+#lab-workspace .lab-footer button.primary {background:linear-gradient(#ba995e,#7d5a32);color:#110f09;border-color:#d7b477;font-weight:700}
+#lab-workspace .lab-footer output {color:#c4b186}
+#lab-workspace .lab-legend {padding:5px 9px;background:#25251ce8;border-inline-start:2px solid #bd9c61}
+@media(orientation:landscape) and (max-height:520px) {
+ #lab-workspace .lab-title {min-height:46px;padding:3px 10px}
+ #lab-workspace .lab-folio-index {display:none}
+}
+@media(max-width:520px) and (orientation:portrait) {
+ #lab-workspace .lab-title {min-height:50px;padding:5px 8px 6px 11px}
+ #lab-workspace .lab-folio-index {font-size:9px}
+ #lab-workspace .lab-title h2 {max-width:65vw}
+ #lab-workspace .lab-panel {padding:8px 10px}
+ #lab-workspace .lab-footer button {font-size:11px;padding-inline:6px}
+}
+/* Do not compress the seven tab labels on touch screens: the rail scrolls. */
+#lab-workspace .lab-tabs button{flex:0 0 auto;white-space:nowrap}
+#lab-workspace :is(input[type=range],input[type=checkbox]){accent-color:#c39d62!important}
+#lab-workspace input[type=range]{appearance:none;background:transparent;min-height:32px;margin:0}
+#lab-workspace input[type=range]::-webkit-slider-runnable-track{height:4px;background:#5c523c;border-radius:3px}
+#lab-workspace input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-7px;border:1px solid #e8c888;background:#b88f52;border-radius:50%}
+#lab-workspace input[type=range]::-moz-range-track{height:4px;background:#5c523c;border-radius:3px}
+#lab-workspace input[type=range]::-moz-range-thumb{width:17px;height:17px;border:1px solid #e8c888;background:#b88f52;border-radius:50%}
