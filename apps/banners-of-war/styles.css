@@ -1080,3 +1080,6 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  .atlas-chronicle .chronicle-setup {border-top:0}
  .atlas-chronicle .chronicle-reading {border-top:1px solid #92734a77}
 }
+.atlas-chronicle .chronicle-objectives {padding-top:8px;margin-top:3px;border-top:1px solid #92734a77;scroll-margin-block:8px}
+.atlas-chronicle .chronicle-objectives>h3 {font-size:17px;margin:0 0 4px}
+.atlas-chronicle .chronicle-objectives>p {margin:0 0 6px;line-height:1.35}
