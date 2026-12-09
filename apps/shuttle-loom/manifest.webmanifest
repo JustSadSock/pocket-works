@@ -1,0 +1,26 @@
+{
+  "id": "/apps/shuttle-loom/",
+  "name": "Челнок",
+  "short_name": "Челнок",
+  "description": "Ткацкая головоломка: переворачивай ряды, столбцы и диагонали, чтобы повторить образец за минимум ходов.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eae0ca",
+  "theme_color": "#eae0ca",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/touch.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
