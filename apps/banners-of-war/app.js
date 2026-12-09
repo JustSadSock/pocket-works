@@ -59,6 +59,27 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const inlinePlayback=$("replay-time");
  let cachedReplay=null,replayReturn=null;
  const approvedA=!!$("regimentToggle");
+ // One battle-only preference; the effective factor is capped by the viewport in CSS.
+ const atlasSizeKey="pocket-works:banners-of-war:ui-size:1", atlasSizes=["auto","100","125","150"];
+ let atlasSize="auto", atlasSizeStored=true;
+ const atlasFactor=()=>Number(getComputedStyle($("battle")).getPropertyValue("--atlas-ui-factor"))||1;
+ // Some WebKit versions expose pre-zoom CSSOM rectangles even though input uses
+ // visual viewport coordinates. Calibrate against the untransformed book launcher.
+ const atlasRect=el=>{
+  const r=el.getBoundingClientRect(), book=$("field-book-open"), factor=atlasFactor();
+  if(factor===1||!book?.offsetWidth||!el.closest(".status,.dock,.regiment,#atlas-navigation,#atlas-maptools,#maphint,.scale"))return r;
+  if(Math.abs(book.getBoundingClientRect().width-book.offsetWidth)>.75)return r;
+  return new DOMRect(r.x*factor,r.y*factor,r.width*factor,r.height*factor);
+ };
+ const atlasSizeReadout=()=>{
+  const output=$("atlas-ui-effective");if(!output)return;
+  const actual=Math.round(atlasFactor()*100);
+  output.textContent=`Сейчас ${actual}%${atlasSize!=="auto"&&Number(atlasSize)>actual?" · ограничено размером экрана":""}${atlasSizeStored?"":" · не сохранено"}`;
+ };
+ if(approvedA&&!research){
+  try{const value=localStorage.getItem(atlasSizeKey);if(atlasSizes.includes(value))atlasSize=value}catch{atlasSizeStored=false}
+  $("battle").dataset.uiSize=atlasSize;
+ }
  function atlasPage(page){if(!approvedA)return;$("desk").dataset.page=page;const tab=$("atlas-parameters");tab.setAttribute("aria-pressed",String(page==="tools"));tab.querySelector("span").textContent=page==="tools"?"‹ Приказы":"Параметры ›";}
  function defaultAtlasPage(){atlasPage($("planning").hidden?"tools":"commands")}
  let atlasCardClosed=false,atlasLastSelection="";
@@ -150,17 +171,45 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   ];
   function placeAtlasPopover(button,panel){
    if(!panel.classList.contains("atlas-popover")||button.getAttribute("aria-expanded")!=="true")return;
-   const frame=panel.offsetParent.getBoundingClientRect(), anchor=button.getBoundingClientRect();
-   const status=button.closest(".statusbar").getBoundingClientRect();
-   const top=anchor.bottom-frame.top+6;
-   const left=Math.max(status.left,Math.min(anchor.right-panel.offsetWidth,status.right-panel.offsetWidth));
-   panel.style.setProperty("--popover-top",top+"px");
-   const dockTop=$("dock").getBoundingClientRect().top-frame.top;
-   panel.style.setProperty("--popover-limit",Math.max(64,dockTop-top-6)+"px");
-   panel.style.setProperty("--popover-left",left-frame.left+"px");
-   panel.style.setProperty("--popover-anchor",anchor.left+anchor.width/2-left+"px");
+   const frame=panel.offsetParent.getBoundingClientRect(), anchor=atlasRect(button);
+   const status=atlasRect(button.closest(".statusbar"));
+   // Rectangles are physical CSS pixels; the zoomed plate's offsets are local pixels.
+   const factor=atlasFactor(), width=atlasRect(panel).width;
+   const top=Math.max(anchor.bottom,status.bottom)-frame.top+6*factor;
+   const left=Math.max(status.left,Math.min(anchor.right-width,status.right-width));
+   panel.style.setProperty("--popover-top",top/factor+"px");
+   let dockTop=atlasRect($("dock")).top-frame.top;
+   if($("battle").hasAttribute("data-ui-size")){
+    const scaleRect=atlasRect($("scale"));
+    if(scaleRect.width&&left<scaleRect.right&&left+width>scaleRect.left)dockTop=Math.min(dockTop,scaleRect.top-frame.top);
+   }
+   panel.style.setProperty("--popover-limit",Math.max(0,dockTop-top-6*factor)/factor+"px");
+   panel.style.setProperty("--popover-left",(left-frame.left)/factor+"px");
+   panel.style.setProperty("--popover-anchor",(anchor.left+anchor.width/2-left)/factor+"px");
   }
-  addEventListener("resize",()=>{for(const {button,panel} of disclosures)placeAtlasPopover(button,panel)});
+  let atlasLayoutFrame=0;
+  const layoutAtlas=()=>{
+   atlasLayoutFrame=0;
+   const battle=$("battle");if(battle.hidden)return;
+   if(battle.hasAttribute("data-ui-size")){
+    const factor=atlasFactor(), frame=battle.getBoundingClientRect(), status=atlasRect(battle.querySelector(".statusbar")), dock=atlasRect($("dock"));
+    const set=(name,value)=>{const px=Math.ceil(value)+"px";if(battle.style.getPropertyValue(name)!==px)battle.style.setProperty(name,px)};
+    set("--atlas-card-top",(status.bottom-frame.top)/factor+6);
+    set("--atlas-drawer-limit",Math.max(0,(dock.top-status.bottom)/factor-18));
+    set("--atlas-float-bottom",(frame.bottom-dock.top)/factor+6);
+    set("--atlas-hint-bottom",(frame.bottom-atlasRect($("scale")).top)/factor+5);
+    atlasSizeReadout();
+   }
+   for(const {button,panel} of disclosures)placeAtlasPopover(button,panel);
+  };
+  const queueAtlasLayout=()=>{if(!atlasLayoutFrame)atlasLayoutFrame=requestAnimationFrame(layoutAtlas)};
+  addEventListener("resize",queueAtlasLayout);
+  if(approvedA&&!research){
+   const hudObserver=new ResizeObserver(queueAtlasLayout);
+   for(const el of [$("battle"),$("battle").querySelector(".statusbar"),$("dock"),$("scale")])hudObserver.observe(el);
+   // Settings change need not resize the viewport or touch the map projection.
+   $("battle").addEventListener("atlas-ui-size-change",queueAtlasLayout);
+  }
   for(const {button,panel,focus,controls} of disclosures){
    button.onclick=event=>{
     const open=button.getAttribute("aria-expanded")==="false";
@@ -582,6 +631,18 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const task=state?.custom&&!studySession&&inBattle?'<details><summary>Задача боя</summary><p>'+safeText(objectiveText(state.objective,state.custom.config?.campaignRules))+'</p>'+continuityHtml(state)+'</details>':"";
   if(inBattle)dialog(`<svg class="atlas-menu-plate" viewBox="0 0 340 240" preserveAspectRatio="none" aria-hidden="true"><use href="#atlas-menu-art"/></svg><h2>Настройки боя</h2><button id="palette">Цвета армий · ${paletteAlt?"альтернативные":"обычные"}</button><button id="first-command-menu">Помощь новичку</button>${task}${research?.audioHtml?.()||""}`);
   else dialog(`<h2>Полевое меню</h2><p>Сохранение происходит после каждого завершённого раунда.</p>${research?.audioHtml?.()||""}<button id="first-command-menu">Первое командование · помощь</button><button id="palette">Палитра: ${paletteAlt?"альтернативная":"обычная"}</button><button id="setup-home">Сбор нового войска</button><button id="setup-lab">Battle Laboratory · редактор</button><p>Касание знамени — выбор. Маршрут задаётся только после выбора приказа. Два пальца — масштаб. Пустая карта — камера.</p>`);
+  if(inBattle&&approvedA&&!research){
+   const label=document.createElement("label");label.className="atlas-ui-setting";
+   label.innerHTML='<span>Размер интерфейса боя</span><select id="atlas-ui-size" aria-describedby="atlas-ui-effective"><option value="auto">Авто</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select><output id="atlas-ui-effective" aria-live="polite"></output>';
+   $("palette").before(label);
+   const choice=$("atlas-ui-size");choice.value=atlasSize;atlasSizeReadout();
+   choice.onchange=()=>{
+    if(!atlasSizes.includes(choice.value))return;
+    atlasSize=choice.value;$("battle").dataset.uiSize=atlasSize;
+    try{localStorage.setItem(atlasSizeKey,atlasSize);atlasSizeStored=true}catch{atlasSizeStored=false}
+    atlasSizeReadout();$("battle").dispatchEvent(new Event("atlas-ui-size-change"));
+   };
+  }
   research?.audioBind?.();
   $("first-command-menu").onclick=firstCommand;
   $("palette").onclick=()=>{paletteAlt=!paletteAlt;colors=paletteAlt?["#214f86","#b37817"]:["#315f79","#a14331"];if(inBattle)save();$("dialog").close();dirty=true};
