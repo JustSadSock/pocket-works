@@ -576,71 +576,95 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 #battle.field-atlas .atlas-nav-trigger[aria-expanded=true]::after {
  background:linear-gradient(170deg,#514631,#28281f)
 }
+/* The menu is a tall use of A's engraved forge plate and its original glyphs. */
 #battle.field-atlas #atlas-navigation,
 #battle.field-atlas #mapwrap #atlas-maptools {
  display:none;
  position:absolute;
  z-index:6;
- top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 51px);
- right:var(--atlas-inset-right);
- left:auto;
+ isolation:isolate;
+ top:var(--popover-top,65px);
+ left:var(--popover-left,auto);
+ right:auto;
  bottom:auto;
- max-width:calc(100% - var(--atlas-inset-right) - max(12px, env(safe-area-inset-left)));
- max-height:calc(100% - max(var(--atlas-top), env(safe-area-inset-top)) - 58px - env(safe-area-inset-bottom));
- overflow:auto;
- overscroll-behavior:contain;
- touch-action:pan-y;
- padding:6px 9px;
- background:linear-gradient(150deg,#302d24,#1e211b);
- border:1px solid #ae8d54;
- box-shadow:inset 0 0 0 2px #23231c,inset 0 0 0 3px #a2834b45,0 4px 12px #11170f55;
- color:#f1dfb8;
- font:13px system-ui,sans-serif;
-}
-#battle.field-atlas:has(#atlas-battle-menu[aria-expanded=true]) #atlas-navigation {display:grid;width:294px}
-#battle.field-atlas:has(#atlas-tools[aria-expanded=true]) #mapwrap #atlas-maptools {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px}
-#battle.field-atlas .atlas-nav-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
-#battle.field-atlas .atlas-nav-grid + .atlas-nav-grid,
-#battle.field-atlas .atlas-exit {border-top:1px solid #ad8c5366;margin-top:4px;padding-top:4px}
-#battle.field-atlas #atlas-navigation :is(button,a) {
- display:flex;
- align-items:center;
- min-height:44px;
- min-width:44px;
- padding:5px 8px;
- border:0;
- border-radius:2px;
- color:#f1dfb8;
+ width:min(342px,calc(100% - 28px));
+ max-width:none;
+ max-height:min(var(--popover-limit,100vh),calc(100% - var(--popover-top,65px) - max(10px,env(safe-area-inset-bottom))));
+ padding:8px 13px;
  background:none;
- font:inherit;
- text-align:left;
- text-decoration:none;
- box-shadow:none;
- transform:none;
- touch-action:manipulation;
+ border:0;
+ overflow:visible;
+ color:#efdcba;
+ font:13px/1.2 system-ui,sans-serif;
 }
-#battle.field-atlas #atlas-navigation button[hidden] {display:none}
-#battle.field-atlas #atlas-navigation #log {display:grid;align-content:center}
-#battle.field-atlas #atlas-navigation #log[hidden] {display:none}
-#battle.field-atlas #atlas-navigation #round-brief {font-size:11px;color:#c8b691}
-#battle.field-atlas #atlas-navigation button:disabled {opacity:.52}
-#battle.field-atlas #atlas-navigation :is(button:not(:disabled),a):hover {background:#bc9c5720}
-#battle.field-atlas #atlas-navigation #home {font-weight:650;color:#ffe2a7}
-#battle.field-atlas #atlas-exit-note {display:block;padding:0 8px 6px;color:#d3c09c;font-size:11px}
+#battle.field-atlas #mapwrap #atlas-maptools {width:min(310px,calc(100% - 28px))}
+#battle.field-atlas:has(#atlas-battle-menu[aria-expanded=true]) #atlas-navigation,
+#battle.field-atlas:has(#atlas-tools[aria-expanded=true]) #mapwrap #atlas-maptools {display:grid}
+#battle.field-atlas .atlas-menu-plate,
+#dialog:has(#palette) > #dialogbody > .atlas-menu-plate {
+ position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;
+ filter:drop-shadow(0 4px 6px #10130e99);
+}
+#battle.field-atlas .atlas-popover::before {
+ content:"";position:absolute;top:-2px;left:clamp(17px,var(--popover-anchor,50%),calc(100% - 17px));
+ width:7px;height:7px;background:#4c3822;border:1px solid #c4a16b;transform:translateX(-50%) rotate(45deg);pointer-events:none;
+}
+#battle.field-atlas .atlas-panel-scroll {
+ min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+}
+#battle.field-atlas .atlas-panel-section {min-width:0;padding:2px 0 4px}
+#battle.field-atlas .atlas-panel-section + .atlas-panel-section {
+ margin-top:2px;border-top:1px solid #8b704747;padding-top:5px;
+}
+#battle.field-atlas .atlas-panel-section h2 {
+ display:flex;align-items:center;gap:7px;margin:0 0 1px;padding:0 4px;color:#ebcd99;
+ font:600 14px/1.2 Georgia,"Liberation Serif",serif;
+}
+#battle.field-atlas .atlas-panel-section h2::before {
+ content:"";width:4px;height:4px;border:1px solid #b48d51;transform:rotate(45deg);flex:none;
+}
+#battle.field-atlas :is(.atlas-nav-grid,.atlas-exit) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px}
+#battle.field-atlas .atlas-exit {grid-template-columns:repeat(3,minmax(0,1fr))}
+#battle.field-atlas .atlas-map-actions {display:grid;grid-template-columns:44px 44px minmax(0,1.25fr) minmax(0,1fr);gap:3px}
+#battle.field-atlas .atlas-popover :is(button,a,select) {
+ min-height:44px;min-width:44px;margin:0;padding:5px 6px;
+ background:#302c22;color:#f0dfbd;border:1px solid #806545;border-radius:0;
+ box-shadow:inset 0 0 0 2px #211e1780;
+ font:inherit;transform:none;touch-action:manipulation;
+}
+#battle.field-atlas #atlas-navigation :is(button,a) {
+ display:flex;align-items:center;gap:6px;text-align:left;text-decoration:none;
+}
+#battle.field-atlas #atlas-navigation #log {display:grid;grid-template-columns:16px 1fr;align-content:center}
+#battle.field-atlas #atlas-navigation #round-brief {grid-column:2;font:11px/1.2 system-ui,sans-serif;color:#d5bc93}
+#battle.field-atlas .atlas-panel-glyph {width:16px;height:16px;flex:none;color:#caa46a}
+#battle.field-atlas .atlas-popover :is(button:disabled,select:disabled) {
+ opacity:1;color:#a99a81;background:#27271f;border-color:#5f5543;cursor:default;
+}
+#battle.field-atlas .atlas-popover :is(button:not(:disabled),a,select:not(:disabled)):hover {
+ background-color:#4b3c29;border-color:#b48d56;
+}
+#battle.field-atlas #atlas-navigation #home {color:#ffe0a4;border-color:#a37d48}
+#battle.field-atlas #atlas-exit-note {margin:4px 5px 0;color:#dbbf94;font:11px system-ui,sans-serif}
 #battle.field-atlas .atlas-popover :focus-visible,
-#battle.field-atlas .atlas-nav-trigger:focus-visible {
- outline:2px solid #f5d797;
- outline-offset:-2px;
+#battle.field-atlas .atlas-nav-trigger:focus-visible {outline:2px solid #f5d797;outline-offset:-3px}
+#battle.field-atlas #atlas-maptools :is(#plus,#minus) {font:20px Georgia,serif}
+#battle.field-atlas #atlas-maptools #layer {
+ width:100%;max-width:none;appearance:none;color-scheme:dark;
+ background:#302c22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23d2ae72' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 7px;
+ padding-inline:10px 26px;
 }
-#battle.field-atlas #atlas-maptools label {display:flex;align-items:center;gap:6px;margin:0}
-#battle.field-atlas #atlas-maptools select {width:auto;max-width:150px}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) {
- color:#f1dfb8;background:#25261e;border-color:#ae8d54;
+ isolation:isolate;color:#f1dfb8;background:none;border:0;border-radius:0;
+ padding:18px 24px;
 }
+#shell:has(> #battle:not([hidden])) #dialog:has(#palette) h2 {font-family:Georgia,"Liberation Serif",serif}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) :is(button,summary) {min-height:44px}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) button {
- background:#393327;color:#f1dfb8;border-color:#957443;
+ background:#302c22;color:#f1dfb8;border:1px solid #957443;border-radius:0;
 }
+#shell:has(> #battle:not([hidden])) #dialog:has(#palette) button:hover {background:#4b3c29}
+#shell:has(> #battle:not([hidden])) #dialog:has(#palette) :focus-visible {outline:2px solid #f5d797;outline-offset:-3px}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) summary {display:flex;align-items:center;cursor:pointer}
 @media(max-width:540px){
  #battle.field-atlas {--atlas-side:7px}
@@ -648,12 +672,10 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  #battle.field-atlas .atlas-nav-trigger .glyph {display:none}
  #battle.field-atlas #atlas-phase {margin-left:auto;min-height:28px;height:28px}
  #battle.field-atlas .status-right #phase {max-width:114px;overflow:hidden;text-overflow:ellipsis}
- #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
 }
 @media(min-width:541px) and (max-width:760px){
  #battle.field-atlas .status {flex-wrap:wrap}
  #battle.field-atlas .status > .status-left {flex-basis:100%}
- #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
 }
 
 /* Setup folio. All styling stays outside the battle, editor and chronicles. */
