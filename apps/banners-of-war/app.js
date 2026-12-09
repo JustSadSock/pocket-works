@@ -122,8 +122,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 
  // The miniature depicts the existing formation, never a planned order or a unit-type default.
  const b4Patterns={wedge:[[0,-3.8],[-2.7,-.7],[2.7,-.7],[-5.4,2.4],[0,2.4],[5.4,2.4]],shield:[-5,-2.5,0,2.5,5].flatMap(x=>[[x,-1.7],[x,1.1]]),spears:[[-5,-.4],[-2.5,-.4],[0,-.4],[2.5,-.4],[5,-.4],[-4,2.4],[-1.3,2.4],[1.3,2.4],[4,2.4]],loose:[[-5,-2.8],[.8,-3.1],[5,-1.9],[-2.4,.55],[-4.5,3.3],[1.7,2.9],[4.6,3.7]],column:[-1.35,1.65].flatMap(x=>[-4.25,-1.5,1.25,4].map(y=>[x,y])),line:[[-5.4,0],[-2.7,0],[0,0],[2.7,0],[5.4,0],[-4.05,2.6],[-1.35,2.6],[1.35,2.6],[4.05,2.6]],block:[-3,0,3].flatMap(x=>[-3,0,3].map(y=>[x,y]))};
- function paintB4Formation(form){
-  const icon=$("regFormation"),points=Object.hasOwn(b4Patterns,form)?b4Patterns[form]:null,key=points?form:"";
+ function paintB4Formation(form,icon=$("regFormation")){
+  const points=Object.hasOwn(b4Patterns,form)?b4Patterns[form]:null,key=points?form:"";
   icon.toggleAttribute("hidden",!points);if(icon.dataset.form===key)return;icon.dataset.form=key;icon.replaceChildren();
   if(!points)return;
   for(const [x,y] of points){
@@ -131,6 +131,39 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    const dot=document.createElementNS("http://www.w3.org/2000/svg","circle");dot.setAttribute("cx",7+x);dot.setAttribute("cy",6+y);dot.setAttribute("r",(form==="shield"||form==="spears")?.9:1.03);dot.setAttribute("fill","#c19c60");icon.append(dot);
   }
  }
+ const cardFormToggle=$("reg-form-toggle"),cardFormOptions=$("reg-form-options");
+ let cardFormUnit=null;
+ function closeCardForm(restore=false){
+  cardFormOptions.hidden=true;cardFormToggle.setAttribute("aria-expanded","false");
+  if(restore&&!cardFormToggle.disabled)cardFormToggle.focus({preventScroll:true});
+ }
+ cardFormToggle.onclick=event=>{
+  if(!cardFormOptions.hidden){closeCardForm();return}
+  if(cardFormToggle.disabled)return;
+  cardFormOptions.hidden=false;cardFormToggle.setAttribute("aria-expanded","true");
+  const option=cardFormOptions.querySelector('[aria-pressed="true"]:not(:disabled)')||cardFormOptions.querySelector("button:not(:disabled)");
+  if(option&&event.detail===0)option.focus();
+ };
+ cardFormOptions.onclick=event=>{
+  const option=event.target.closest("button[data-form]"),source=$("formation");
+  if(!option||option.disabled||cardFormToggle.disabled||source.disabled||!Array.from(source.options).some(o=>o.value===option.dataset.form&&!o.disabled))return;
+  const next=option.dataset.form;
+  closeCardForm(true);
+  if(source.value!==next){source.value=next;source.dispatchEvent(new Event("change"))}
+ };
+ cardFormOptions.addEventListener("keydown",event=>{
+  if(!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
+  const options=[...cardFormOptions.querySelectorAll("button:not(:disabled)")],i=options.indexOf(document.activeElement);
+  if(!options.length)return;
+  event.preventDefault();
+  options[event.key==="Home"?0:event.key==="End"?options.length-1:(i+(event.key==="ArrowDown"?1:-1)+options.length)%options.length].focus();
+ });
+ document.addEventListener("pointerdown",event=>{
+  if(!cardFormOptions.hidden&&!event.target.closest(".b4-form-anchor"))closeCardForm();
+ },true);
+ document.addEventListener("keydown",event=>{
+  if(!cardFormOptions.hidden&&event.key==="Escape"){event.preventDefault();event.stopPropagation();closeCardForm(true)}
+ },true);
 
  function updateApprovedA(s,u){
   if(!approvedA)return;
@@ -153,17 +186,25 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   $("regTypeName").textContent=distinctType?typeName:"";$("regTypeName").hidden=!distinctType;
   $("regFormationName").textContent=u?(E.forms[u.form]?.name||u.form):"";
   paintB4Formation(u?.form);
-  const quickForm=$("reg-form"),sourceForm=$("formation");
-  const editableCard=single&&u.side===0&&own().length===1&&!observer&&!studySession&&!play&&["plan","deploy"].includes(phase);
-  $("reg-form-control").hidden=!editableCard;
-  if(editableCard&&quickForm){
-   const formKey=[u.type,Number(intentActive())].join(":");
-   if(quickForm.dataset.key!==formKey){
-    const catalog=intentActive()?new Set(allowedForms(u.type)):null;
-    quickForm.replaceChildren(...[...sourceForm.options].filter(o=>!catalog||catalog.has(o.value)).map(o=>new Option(o.textContent,o.value)));
-    quickForm.dataset.key=formKey;
+  const sourceForm=$("formation");
+  const editableCard=single&&u.side===0&&own().length===1&&!observer&&!studySession&&!play&&!atlasCardClosed&&["plan","deploy"].includes(phase)&&!sourceForm.disabled;
+  const formUnit=editableCard?u.id:null;
+  if(formUnit!==cardFormUnit||!editableCard)closeCardForm();
+  cardFormUnit=formUnit;cardFormToggle.disabled=!editableCard;
+  cardFormToggle.setAttribute("aria-label",editableCard?"Сменить строй: "+$("regFormationName").textContent:"Строй: "+$("regFormationName").textContent);
+  if(editableCard){
+   const catalog=intentActive()?new Set(allowedForms(u.type)):null;
+   const options=[...sourceForm.options].filter(o=>!catalog||catalog.has(o.value)),key=options.map(o=>o.value).join(",");
+   if(cardFormOptions.dataset.key!==key){
+    closeCardForm();
+    cardFormOptions.replaceChildren(...options.map(o=>{
+     const b=document.createElement("button"), svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+     b.type="button";b.dataset.form=o.value;svg.setAttribute("viewBox","0 0 14 12");svg.setAttribute("aria-hidden","true");
+     paintB4Formation(o.value,svg);b.append(svg,o.textContent);return b;
+    }));
+    cardFormOptions.dataset.key=key;
    }
-   quickForm.value=sourceForm.value;
+   for(const b of cardFormOptions.children)b.setAttribute("aria-pressed",String(b.dataset.form===sourceForm.value));
   }
   const queued=u&&orders[u.id];$("atlas-card-draft").textContent=queued?"Черновик · "+(commands[queued.kind]||queued.kind):u?"Текущий · "+(commands[u.order.kind]||u.order.kind):"";
   const objective=s.objective;$("atlas-objective").textContent=objective?.mission==="withdrawal"?Math.round((s.missionProgress?.safe||0)*100)+"% / 65% · "+Math.floor(s.missionProgress?.held||0)+" / 60 с":objective?.mission?Math.floor(s.missionProgress?.held||0)+" / 90 с":Math.floor(s.time||0)+" с";
@@ -429,11 +470,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  }
  function formationChange(){if(phase==="plan"&&!stageRule)checkpoint();for(const u of own()){let form=$("formation").value,cols=+$("width").value;if(phase==="deploy"){u.form=form;u.cols=cols}else if(stageRule){stageRule={...stageRule,form,cols};hint("Строй будет изменён на следующем этапе. Выберите приказ.")}else orders[u.id]={...u.order,stages:E.copy(u.program||[]),...orders[u.id],form,cols};}save();update()}
  $("formation").onchange=()=>{$("width").value=E.forms[$("formation").value].cols;formationChange()};$("width").onchange=formationChange;
- if($("reg-form"))$("reg-form").onchange=()=>{
-  const chosen=$("reg-form").value, source=$("formation");
-  if(own().length!==1||observer||play||!["deploy","plan"].includes(phase)||!E.forms[chosen])return;
-  source.value=chosen;source.dispatchEvent(new Event("change"));
- };$("rotate").onclick=()=>{if(phase==="plan"&&!stageRule)checkpoint();for(const u of own()){if(phase==="deploy")u.a+=Math.PI/4;else if(stageRule)stageRule={...stageRule,a:(stageRule.a??u.a)+Math.PI/4};else orders[u.id]={...u.order,stages:E.copy(u.program||[]),...orders[u.id],a:(orders[u.id]?.a??u.a)+Math.PI/4}}save();update()};$("multi").onclick=()=>{independentMarch=false;multi=!multi;mode=null;update()};$("clear").onclick=()=>{independentMarch=false;mode=null;stageRule=null;selected.clear();update()};
+ $("rotate").onclick=()=>{if(phase==="plan"&&!stageRule)checkpoint();for(const u of own()){if(phase==="deploy")u.a+=Math.PI/4;else if(stageRule)stageRule={...stageRule,a:(stageRule.a??u.a)+Math.PI/4};else orders[u.id]={...u.order,stages:E.copy(u.program||[]),...orders[u.id],a:(orders[u.id]?.a??u.a)+Math.PI/4}}save();update()};$("multi").onclick=()=>{independentMarch=false;multi=!multi;mode=null;update()};$("clear").onclick=()=>{independentMarch=false;mode=null;stageRule=null;selected.clear();update()};
  $("program").onclick=()=>{if(!own().length||phase!=="plan")return;let u=own()[0],o=orders[u.id]||{...u.order,stages:u.program||[]};
  let names={complete:"Маршрут завершён",time:"Прошло секунд",contact:"Контакт с врагом",clear:"Вышел из боя",morale:"Мораль ниже порога",enemyNear:"Враг ближе указанной дистанции",groupReady:"Группа достигла позиций (согласованный марш)",fatigue:"Усталость выше порога",allyWeak:"Соседний полк теряет строй",targetBroken:"Текущая цель сломлена",passage:"Проход свободен",gap:"В линии открылась брешь",isolated:"Связь с армией потеряна",formed:"Строй восстановлен"};
  let list=(o.stages||[]).map((s,i)=>"<li>"+(commands[s.kind]||s.kind)+" · "+names[s.when]+(["time","morale","enemyNear","fatigue","allyWeak","isolated","formed"].includes(s.when)?" "+s.seconds:"")+(s.form?" · "+E.forms[s.form]?.name:"")+" <button data-edit-stage="+i+">Изменить</button><button data-remove-stage="+i+">Удалить</button></li>").join("");

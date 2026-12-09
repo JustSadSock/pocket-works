@@ -25,22 +25,39 @@ test('battle HUD: exclusive selection, explicit Shift, editable formation, one-s
  const pick=async(side:number,skip?:number)=>{const u=(await units()).find((p:any)=>p.side===side&&p.id!==skip);expect(u).toBeTruthy();return u;};
  const aboard=async(u:any)=>{await page.mouse.click(u.x,u.y);await expect(page.locator('#regiment')).toBeVisible();};
  const hostile=await pick(1);await aboard(hostile);
+ await expect(page.locator('#regFormationName')).toHaveText(/\S/);
+ await expect(page.locator('#reg-form-toggle')).toBeDisabled();
+ await expect(page.locator('#reg-form-options')).toBeHidden();
  const a=await pick(0);await aboard(a);await expect(page.locator('#regNumber')).toHaveText('№'+(a.id%100+1));
  const b=await pick(0,a.id);await aboard(b);await expect(page.locator('#regNumber')).toHaveText('№'+(b.id%100+1));
- await expect(page.locator('#reg-form')).toBeVisible();
- const current=await page.locator('#reg-form').inputValue();
- const alternate=await page.locator('#reg-form option').evaluateAll((nodes,now)=>nodes.map(n=>(n as HTMLOptionElement).value).find(s=>s!==now),current);
- expect(alternate).toBeTruthy();
- await page.locator('#reg-form').selectOption(alternate!);
- const withForm=await get();expect(withForm.orders[b.id].form).toBe(alternate);
- await page.screenshot({path:info.outputPath('regiment-real.png')});
+ const toggle=page.locator('#reg-form-toggle'), menu=page.locator('#reg-form-options');
+ await expect(toggle).toBeEnabled();await expect(menu).toBeHidden();
+ await page.screenshot({path:info.outputPath('regiment-closed.png')});
+ await press('#reg-form-toggle');await expect(menu).toBeVisible();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ const dims=await menu.boundingBox(),dock=await page.locator('#dock').boundingBox();expect(dims&&dock&&dims.x>=0&&dims.y+dims.height<=dock.y).toBeTruthy();
+ if(!mobile){
+  await page.keyboard.press('Escape');await expect(menu).toBeHidden();await expect(toggle).toBeFocused();
+  await toggle.press('Enter');await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowDown');expect(await menu.evaluate(e=>e.contains(document.activeElement))).toBe(true);
+ }
+ const alternate=menu.locator('button[aria-pressed="false"]').first();
+ const alternative=await alternate.getAttribute('data-form');
+ expect(alternative).toBeTruthy();
+ await alternate.scrollIntoViewIfNeeded();
+ await page.screenshot({path:info.outputPath('formation-expanded.png')});
+ await press('#reg-form-options button[data-form="'+alternative+'"]');
+ await expect(menu).toBeHidden();await expect(toggle).toHaveAttribute('aria-expanded','false');
+ const withForm=await get();expect(withForm.orders[b.id].form).toBe(alternative);
+ await press('#reg-form-toggle');
+ await expect(menu.locator('button[data-form="'+alternative+'"]')).toHaveAttribute('aria-pressed','true');
  await press('#regClose');await expect(page.locator('#regiment')).toBeHidden();
  expect((await get()).orders).toEqual(withForm.orders);
  if(!mobile&&browserName==='chromium'){
   const p=await pick(0);await aboard(p);const q=await pick(0,p.id);
   await page.keyboard.down('Shift');await page.mouse.click(q.x,q.y);await page.keyboard.up('Shift');
   await expect(page.locator('#regNumber')).toHaveText('');
-  await expect(page.locator('#reg-form')).toBeHidden();
+  await expect(toggle).toBeDisabled();await expect(menu).toBeHidden();
   const r=await pick(0);await aboard(r);await expect(page.locator('#regNumber')).toHaveText('№'+(r.id%100+1));
   await press('#regClose');
  }
@@ -52,6 +69,18 @@ test('battle HUD: exclusive selection, explicit Shift, editable formation, one-s
  await press('#pause');
  await expect(page.locator('#playback')).toHaveAttribute('data-view','past',{timeout:60000});
  await expect(page.locator('#skip')).toHaveAccessibleName('К концу');await expect(page.locator('#replay-end')).toHaveCount(0);
+ await expect(menu).toBeHidden();await expect(toggle).toBeDisabled();
+ const keys=await page.evaluate(()=>Object.fromEntries(['undo','redo','pause','skip','confirm','speed'].map(id=>{
+  const el=document.getElementById(id)!;
+  const face=getComputedStyle(el,id==='speed'?null:'::before');
+  return [id,{image:face.backgroundImage,filter:face.filter}];
+ })));
+ for(const id of ['undo','redo','pause','skip','speed']){
+  expect(decodeURIComponent(keys[id].image)).toContain('viewBox="0 0 52 44"');
+  expect(keys[id].filter).toBe('none');
+ }
+ expect(decodeURIComponent(keys.confirm.image)).toContain('viewBox="0 0 110 42"');
+ expect(keys.confirm.filter).not.toContain('brightness');
  await page.screenshot({path:info.outputPath('replay-real.png')});
  await press('#skip');await expect(page.locator('#playback')).toHaveAttribute('data-view','live');
  expect(await get()).toEqual(saved);expect(await cam()).toEqual(savedCam);expect(errors).toEqual([]);
