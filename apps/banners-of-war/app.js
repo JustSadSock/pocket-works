@@ -56,8 +56,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const atlasOrders=$("atlas-orders"), atlasTools=$("atlas-tools"), atlasBattleMenu=$("atlas-battle-menu");
  const fieldAtlas=!!atlasOrders;
  let coverOnResize=false;
- let playbackExpanded=true;
- const playbackToggle=$("playback-toggle");
+ const inlinePlayback=$("replay-time");
+ let cachedReplay=null,replayReturn=null;
  const approvedA=!!$("regimentToggle");
  function atlasPage(page){if(!approvedA)return;$("desk").dataset.page=page;const tab=$("atlas-parameters");tab.setAttribute("aria-pressed",String(page==="tools"));tab.querySelector("span").textContent=page==="tools"?"‹ Приказы":"Параметры ›";}
  function defaultAtlasPage(){atlasPage($("planning").hidden?"tools":"commands")}
@@ -115,10 +115,11 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   if(!continueButton.hidden&&!redo.disabled){if(continueButton.parentElement===bar)$("desk").querySelector(".actionline").prepend(continueButton)}else if(continueButton.parentElement!==bar)bar.insertBefore(continueButton,$("atlas-orders"));
   const selection=[...selected].sort().join(",");if(selection!==atlasLastSelection){atlasLastSelection=selection;atlasCardClosed=false}
   $("regimentToggle").toggleAttribute("data-unit",!!u);
+  if(inlinePlayback)$("regimentToggle").setAttribute("aria-label",u?"Карточка полка":"Полки");
   const known=u&&!(s.fog&&!observer&&u.side===1), values=known?[fmt(u.n)+"/"+u.initial,fmt(u.morale),fmt(u.cohesion)]:["—","—","—"];
   values.forEach((v,i)=>{$("atlas-metric-"+i).textContent=v;$("atlas-stat-"+i).textContent=v});
   $("atlas-card-show").disabled=!u;
-  $("regimentToggle").disabled=!u&&$("regiment-panel").hidden;
+  $("regimentToggle").disabled=phase==="replay"||(!u&&$("regiment-panel").hidden);
   $("atlas-parameters").hidden=$("planning").hidden;
   if($("planning").hidden)atlasPage("tools");
   $("regiment").hidden=!u||atlasCardClosed;$("regimentToggle").setAttribute("aria-expanded",String(!!u&&!atlasCardClosed));
@@ -234,7 +235,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function update(){if(!state)return;if(gesture?.kind==="context"&&!contextValid(gesture))clearRadial(gesture);const stable=research?.composition&&state.custom&&lastCompositionPhase!==null&&lastCompositionPhase!==phase&&paintedInput?{k:paintedInput.k,o:{...paintedInput.o},portrait:paintedInput.portrait,tactical:paintedInput.tactical}:null;lastCompositionPhase=phase;atlasBounds=null;let s=screen();if(phase==="deploy"&&s.fog)E.refreshVisibility(s);$("command-board").hidden=!state.commandHierarchy||!!studySession||observer;$("command-board").disabled=phase!=="plan"&&phase!=="deploy";$("round").textContent=studySession?"Фаза "+(s.study.phase+1):"Ход "+(play?s.round:state.round);if(research)research.update({state,phase,observer,study:!!studySession,audioPilotEligible,battleId,branchId,network:!!netUI?.isOpen()});$("mission-progress").hidden=!s.objective?.mission;$("mission-progress").textContent=s.objective?.mission==="withdrawal"?"Отход: "+Math.round((s.missionProgress?.safe||0)*100)+"% / 65% · "+Math.floor(s.missionProgress?.held||0)+"/60 с":s.objective?.mission?"Удержание: "+Math.floor(s.missionProgress?.held||0)+"/90 с · "+(s.missionProgress?.opposed?"противник подошёл":"ожидается противник"):"";$("phase").textContent={deploy:"Развёртывание",plan:observer?"ИИ · ожидание":"Планирование",play:"Исполнение",compute:"Расчёт раунда",result:"Сражение завершено",replay:"Просмотр повтора",study:"Историческая схема"}[phase];$("blue").textContent=(s.historical?.names[0]||"Синие")+(s.commandHierarchy&&!s.result?" · по донесениям "+fmt(s.commandHierarchy.groups.reduce((n,g)=>n+(g.lastReport?.power||0),0)):" "+fmt(E.power(s,0))+" / "+E.total(s,0)); $("red").textContent=s.fog&&!observer?(s.historical?.names[1]||"Красные")+" · в обзоре "+s.units.filter(u=>u.side===1&&E.alive(u)&&canSee(s,u)).length:(s.historical?.names[1]||"Красные")+" "+fmt(E.power(s,1))+" / "+E.total(s,1);let u=s.units.find(x=>selected.has(x.id)&&canSee(s,x));$("unitname").textContent=commandFocus&&state.commandHierarchy&&!u?(commandNodes(state).find(g=>g.id===commandFocus)?.name||"Армия"):u?(selected.size>1?selected.size+" полка":(u.historicalName||E.spec(u).name)+" №"+(u.id%100+1)):"Выберите знамя";$("unitstats").textContent=u?`${fmt(u.n)}/${u.initial} · мораль ${fmt(u.morale)} · строй ${fmt(u.cohesion)} · уст. ${fmt(u.fatigue)}${u.strain!==undefined?" · напряж. "+fmt(u.strain):""}${u.recovery==="rest"?" · ОТДЫХ":u.recovery==="lull"?" · ПЕРЕДЫШКА":""}${E.spec(u).range?" · стрелы "+u.ammo:""}${u.rout?" · БЕГСТВО":""}${u.contact?" · КОНТАКТ":""}${u.delay?" · "+(delayNames[u.delay]||u.delay):""}${u.order.group?" · ГРУППА":""}${u.frontState?" · "+(frontNames[u.frontState]||u.frontState):""}` :state.commandHierarchy&&commandFocus?"Групповой замысел · "+((orders.__historical||[]).filter(q=>q.group===commandFocus).length?"подготовлен":"выберите задачу"):"Синие — ваши войска. Красные — противник.";
  if(u&&s.fog&&!observer&&u.side===1)$("unitstats").textContent="Наблюдаемый полк · точное состояние неизвестно";if(u&&!own().length&&!studySession){let reason=observer?"Режим наблюдателя":u.side!==0?"Противник: приказы недоступны":u.rout?"Полк в бегстве: приказы недоступны до восстановления":!E.alive(u)?"Полк выбыл":"Полк недоступен для командования";$("unitstats").textContent+=" · "+reason}let editable=(phase==="plan"||phase==="deploy")&&!observer&&own().length>0;$("planning").hidden=!editable||!sheetOpen;$("desk").dataset.expanded=String(editable&&sheetOpen);$("sheet").hidden=!editable;$("sheet").textContent=sheetOpen?"Свернуть":"Приказы";$("sheet").setAttribute("aria-expanded",String(sheetOpen));$("undo").disabled=phase!=="plan"||!undoStack.length;$("redo").disabled=phase!=="plan"||!redoStack.length;$("program").disabled=!editable||phase!=="plan";$("staff").disabled=!editable||phase!=="plan";$("minds").hidden=!(observer||state.result);$("program").textContent=stageRule?"Запись этапа…":"Этапы приказа"+(u?" · "+(orders[u.id]?.stages?.length??u.program?.length??0):"");$("formation").disabled=!editable;$("width").disabled=!editable;$("rotate").disabled=!editable;$("multi").disabled=observer||!(phase==="plan"||phase==="deploy");$("multi").setAttribute("aria-pressed",String(multi));$("clear").disabled=!selected.size&&!mode;updateCommandExperience(s,u);
  if(u&&editable){$("formation").value=stageRule?.form||orders[u.id]?.form||u.form;$("width").value=stageRule?.cols||orders[u.id]?.cols||u.cols}
- syncPlaybackDisclosure();$("replay").hidden=!history.length||!!play||phase==="deploy"||phase==="compute";$("branch").hidden=(!history.length&&!branches.length)||!!play||observer||phase==="deploy"||phase==="compute";$("continue-plan").hidden=!canContinue();syncQuietControl();$("plan-summary").hidden=!(state.custom&&phase==="plan"&&!observer);$("plan-summary").textContent=Object.keys(orders).length?Object.keys(orders).length+" новых приказов":state.units.filter(u=>u.side===0&&!u.rout&&E.alive(u)&&u.order.kind!=="hold").length+" полков сохраняют текущие приказы; остальные удерживают позицию";$("confirm").hidden=!!play||!!studySession;$("confirm").disabled=phase==="compute";$("log").disabled=phase==="compute"||!!studySession;$("menu").disabled=!!studySession;$("minds").hidden=!!studySession||!(observer||state.result);($("atlas-confirm-label")||$("confirm")).textContent=phase==="compute"?"Расчёт…":phase==="deploy"?"Начать сражение →":phase==="result"?"Итог сражения →":confirmAt>Date.now()?"Да, исполнить →":observer?"Раунд →":approvedA?"Готово":"Подтвердить →";if(approvedA){$("confirm").setAttribute("aria-label",$("atlas-confirm-label").textContent==="Готово"?"Подтвердить план":$("atlas-confirm-label").textContent);updateApprovedA(s,u)};$("pause").textContent=playing?"Пауза":approvedA?"Пуск":"Играть";$("scrub").max=play?play.frames.length-1:0;$("scrub").value=frame;if(play)$("scrub").setAttribute("aria-valuetext",fmt(play.frames[frame].time-play.frames[0].time)+" с");for(const b of $("orders").querySelectorAll("button[data-kind]"))b.classList.toggle("active",b.dataset.kind===mode);if(intentPanel)updateIntentPanel();research?.hudUpdate?.({state:s,unit:u,selected:[...selected],own:own(),phase,mode,observer,playback:play?{playing,startTime:play.frames[0].time,endTime:play.frames.at(-1).time,atEnd:frame===play.frames.length-1,result:!!play.state.result}:null});if(stable&&!research?.fullViewport)retainProjection(stable);dirty=true}
+ syncPlaybackControls();$("replay").hidden=!history.length||!!play||phase==="deploy"||phase==="compute";$("branch").hidden=(!history.length&&!branches.length)||!!play||observer||phase==="deploy"||phase==="compute";$("continue-plan").hidden=!canContinue();syncQuietControl();$("plan-summary").hidden=!(state.custom&&phase==="plan"&&!observer);$("plan-summary").textContent=Object.keys(orders).length?Object.keys(orders).length+" новых приказов":state.units.filter(u=>u.side===0&&!u.rout&&E.alive(u)&&u.order.kind!=="hold").length+" полков сохраняют текущие приказы; остальные удерживают позицию";$("confirm").hidden=!!studySession||!!play&&!inlinePlayback;$("confirm").disabled=phase==="compute"||!!play;$("log").disabled=phase==="compute"||!!replayReturn||!!studySession;$("menu").disabled=!!replayReturn||!!studySession;$("minds").hidden=!!studySession||!(observer||state.result);($("atlas-confirm-label")||$("confirm")).textContent=phase==="compute"?"Расчёт…":phase==="deploy"?"Начать сражение →":phase==="result"?"Итог сражения →":confirmAt>Date.now()?"Да, исполнить →":observer?"Раунд →":approvedA?"Готово":"Подтвердить →";if(approvedA){$("confirm").setAttribute("aria-label",$("atlas-confirm-label").textContent==="Готово"?"Подтвердить план":$("atlas-confirm-label").textContent);updateApprovedA(s,u)};for(const b of $("orders").querySelectorAll("button[data-kind]"))b.classList.toggle("active",b.dataset.kind===mode);if(intentPanel)updateIntentPanel();research?.hudUpdate?.({state:s,unit:u,selected:[...selected],own:own(),phase,mode,observer,playback:play?{playing,startTime:play.frames[0].time,endTime:play.frames.at(-1).time,atEnd:frame===play.frames.length-1,result:!!play.state.result}:null});if(stable&&!research?.fullViewport)retainProjection(stable);dirty=true}
  for(const [kind,name] of Object.entries(commands)){let b=document.createElement("button");b.textContent=name;if(approvedA){const icon=document.createElementNS("http://www.w3.org/2000/svg","svg"),use=document.createElementNS("http://www.w3.org/2000/svg","use");icon.setAttribute("class","glyph");icon.setAttribute("aria-hidden","true");use.setAttribute("href","#i-"+kind);icon.append(use);b.prepend(icon)}b.dataset.kind=kind;b.onclick=()=>{intentMode=intentActive()&&primaryIntents.includes(kind)?kind:null;if(intentMode)contextIntent=intentMode;if(!own().length||phase==="deploy"){hint("Приказы доступны после развёртывания.");return}if(["hold","brace","rally","cease"].includes(kind)){let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}checkpoint();for(const u of own()){let o={kind,path:[],a:u.a};if(intentMode==="hold")o=compileIntent({verb:"hold",prior:intentPrior(u),unit:u,spec:E.spec(u),options:intentOptions(),angle:E.angle});else if(intentActive()&&E.spec(u).range&&priorOrder(u).firePolicyVersion===1)o=changeFirePermission(o,fireAllowed(priorOrder(u)));writeOrder(u,o)}intentMode=null;stageRule=null;mode=null;hint(name+": приказ записан");save()}else{mode=kind;hint(["attack","shoot","pursue"].includes(kind)?"Коснитесь вражеского полка или проведите маршрут.":"Нарисуйте маршрут пальцем. Нажмите ещё раз для отмены.");}update()};if(approvedA&&!research?.intentCommand){const grid=[...$("orders").querySelectorAll("[data-kinds]")].find(n=>n.dataset.kinds.split(" ").includes(kind));(grid||$("orders")).append(b)}else $("orders").append(b)}
  if(approvedA&&!research?.intentCommand)for(const grid of $("orders").querySelectorAll("[data-kinds]")){for(const kind of grid.dataset.kinds.split(" ")){const button=grid.querySelector(`[data-kind="${kind}"]`);if(button)grid.append(button)}}
  if(research?.intentCommand)mountIntentPanel();
@@ -387,12 +388,35 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    finish(true);
   },300);
  }
- function startPlayback(record,replay=false){if(phase==="compute")return;const quiet=!replay&&quietRounds===2;let previous=phase,id=++jobId,started=performance.now(),finished=false;phase="compute";playing=false;hint("Приказы зафиксированы. Рассчитывается бой…");update();
+ function startPlayback(record,replay=false,options={}){
+ if(phase==="compute"||play)return;
+ const quiet=!replay&&quietRounds===2;
+ const previous=phase;
+ if(replay&&inlinePlayback){
+  replayReturn={phase,view:{...view},seek:options.seek??0,max:+$("scrub").max,focusScrub:document.activeElement===$("scrub")};
+  atlasOrders.setAttribute("aria-expanded","false");
+  if(cachedReplay?.record===record){
+   openPlayback(cachedReplay.result,true,options);
+   return;
+  }
+ }
+ let id=++jobId,started=performance.now(),finished=false;
+ phase="compute";playing=false;
+ hint(replay?"Открывается запись раунда…":"Приказы зафиксированы. Рассчитывается бой…");
+ update();
  const clean=()=>{if(roundWorker){roundWorker.terminate();roundWorker=null}};
- const ready=(result,computeMs,profile)=>{if(finished||id!==jobId)return;finished=true;clean();performance.measure("banners:round",{start:started,end:performance.now()});if(Number.isFinite(computeMs))performance.measure("banners:simulation",{start:Math.max(0,performance.now()-computeMs),end:performance.now()});if(profile)for(let [name,ms] of Object.entries(profile))if(Number.isFinite(ms))performance.measure("banners:"+name,{start:0,duration:ms});if(Number.isFinite(computeMs))performance.measure("banners:workerOverhead",{start:0,duration:Math.max(0,performance.now()-started-computeMs)});play=result;playbackExpanded=true;frame=0;playing=true;acc=0;phase=replay?"replay":"play";if(approvedA||research?.hudUpdate)hint("");update()};
- const fail=()=>{if(finished||id!==jobId)return;finished=true;clean();stopQuiet();if(!replay&&history.at(-1)===record)history.pop();phase=previous;if(!replay)audioCue('refusal','worker:'+jobId);hint("Не удалось рассчитать раунд. Приказы сохранены, попробуйте снова.");update()};
+ const ready=(result,computeMs,profile)=>{if(finished||id!==jobId)return;finished=true;clean();performance.measure("banners:round",{start:started,end:performance.now()});if(Number.isFinite(computeMs))performance.measure("banners:simulation",{start:Math.max(0,performance.now()-computeMs),end:performance.now()});if(profile)for(let [name,ms] of Object.entries(profile))if(Number.isFinite(ms))performance.measure("banners:"+name,{start:0,duration:ms});if(Number.isFinite(computeMs))performance.measure("banners:workerOverhead",{start:0,duration:Math.max(0,performance.now()-started-computeMs)});if(inlinePlayback)cachedReplay={record,result};openPlayback(result,replay,options)};
+ const fail=()=>{if(finished||id!==jobId)return;finished=true;clean();stopQuiet();if(!replay&&history.at(-1)===record)history.pop();phase=previous;replayReturn=null;if(!replay)audioCue('refusal','worker:'+jobId);hint("Не удалось рассчитать раунд. Приказы сохранены, попробуйте снова.");update()};
  const fallback=()=>{clean();setTimeout(()=>{if(finished||id!==jobId)return;try{let t=performance.now(),profile={clock:()=>performance.now()},result=E.resolve(record.before,record.orders,record.observer,profile,quiet);delete profile.clock;ready(result,performance.now()-t,profile)}catch{fail()}},0)};
  try{roundWorker=new Worker("./battle-worker.js",{type:"module"});roundWorker.onmessage=e=>{if(e.data?.id!==id)return;if(e.data.error)fallback();else ready(e.data.result,e.data.computeMs,e.data.profile)};roundWorker.onerror=e=>{e.preventDefault();fallback()};roundWorker.postMessage({id,before:record.before,orders:record.orders,observer:record.observer,quiet})}catch{fallback()}}
+
+ function openPlayback(result,replay,{seek=0,autoplay=true}={}){
+  play=result;frame=clamp(seek,0,result.frames.length-1);
+  playing=autoplay;acc=0;phase=replay?"replay":"play";
+  if(approvedA||research?.hudUpdate)hint("");
+  update();
+  if(replayReturn?.focusScrub&&document.activeElement===document.body)$("scrub").focus({preventScroll:true});
+ }
 
  function audioCue(id,key){
   if(!audioPilotEligible||!state?.custom||state.custom.campaign||state.commandHierarchy||observer||studySession||netUI?.isOpen())return;
@@ -407,6 +431,13 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  $("confirm").onclick=()=>{if(phase==="result"){report();return}if(phase==="deploy"){const ownUnits=state.units.filter(u=>u.side===0);if(ownUnits.some((u,i)=>ownUnits.slice(i+1).some(v=>E.overlap(u,v)))){audioCue('refusal','deploy:overlap');hint("Полки пересекаются. Разведите их перед началом.");return}phase="plan";hint("Полки → выберите войска. Приказ + маршрут → черновик. Подтвердите раунд: обе армии действуют 30 секунд.");save();update();return}if(phase!=="plan")return;if(confirmAt<Date.now()){confirmAt=Date.now()+3000;hint("Подтвердите ещё раз: приказы будут зафиксированы.");update();setTimeout(()=>{if(confirmAt<Date.now())update()},3100);return}commitRound()};
  function finish(automatic=false){
   if(!play)return;
+  if(phase==="replay"&&replayReturn){
+   phase=replayReturn.phase;view=replayReturn.view;replayReturn=null;
+   play=null;playing=false;frame=0;acc=0;
+   stopQuiet();update();
+   $("scrub").focus({preventScroll:true});
+   return;
+  }
   const first=automatic&&quietRounds===2&&phase==="play",assessment=play.quietRound;
   let resultCue=null,stored=false;
   if(phase==="play"){
@@ -423,27 +454,53 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   stopQuiet();
   if(first&&stored&&phase==="plan")hint("Продолжение остановлено · "+(quietReasons[assessment]||quietReasons.unknown)+".");
   update();if(resultCue)audioCue('operation-result',resultCue);if(state.result){archiveBattle();report()}}
- function syncPlaybackDisclosure(){
-  const panel=$("playback");
-  panel.hidden=!play;
-  if(!playbackToggle)return;
-  playbackToggle.hidden=!play;
-  panel.toggleAttribute("inert",!!play&&!playbackExpanded);
-  panel.toggleAttribute("data-folded",!!play&&!playbackExpanded);
-  playbackToggle.setAttribute("aria-expanded",String(!!play&&playbackExpanded));
-  playbackToggle.setAttribute("aria-label",playbackExpanded?"Свернуть повтор":"Раскрыть повтор");
+ function latestReplay(){
+  return !studySession&&(phase==="plan"||phase==="result")?history.at(-1):null;
  }
- if(playbackToggle){
-  playbackToggle.onclick=()=>{playbackExpanded=!playbackExpanded;syncPlaybackDisclosure()};
-  $("playback").addEventListener("keydown",event=>{
-   if(event.key!=="Escape"||!playbackExpanded)return;
-   event.preventDefault();
-   playbackExpanded=false;
-   syncPlaybackDisclosure();
-   playbackToggle.focus({preventScroll:true});
-  });
+ function syncPlaybackControls(){
+  const panel=$("playback"),pause=$("pause"),scrub=$("scrub");
+  const label=playing?"Пауза":approvedA?"Пуск":"Играть";
+  const playMax=play?play.frames.length-1:0;
+  if(!inlinePlayback){
+   panel.hidden=!play;pause.textContent=label;scrub.max=playMax;scrub.value=frame;
+   if(play)scrub.setAttribute("aria-valuetext",fmt(play.frames[frame].time-play.frames[0].time)+" с");
+   return;
+  }
+  const record=latestReplay(),past=phase==="replay",available=!!play||!!record;
+  const end=record?(cachedReplay?.record===record?cachedReplay.result.frames.length-1:Math.ceil(state.time-record.before.time)):0;
+  panel.dataset.view=past?"past":play?"run":"live";
+  const elapsed=play?play.frames[frame].time-play.frames[0].time:0;
+  const seconds=fmt(elapsed)+" с";
+  inlinePlayback.textContent=available?seconds:"—";
+  pause.querySelector(".replay-name").textContent=label;
+  pause.setAttribute("aria-label",label);pause.title=label;pause.toggleAttribute("data-playing",playing);
+  for(const control of [pause,scrub,$("speed")])control.disabled=!available;
+  scrub.max=play?playMax:replayReturn?.max??end;scrub.value=play?frame:replayReturn?.seek??0;
+  scrub.setAttribute("aria-valuetext",available?seconds:"Нет записи");
+  $("replay-end").hidden=!past;
+  const skip=$("skip"),skipLabel=past?"К живому ходу":"К концу";
+  skip.disabled=!available;skip.setAttribute("aria-label",skipLabel);skip.title=skipLabel;
+  $("atlas-orders").disabled=past||phase==="compute";
+  $("atlas-management").disabled=past||phase==="compute";
  }
- $("pause").onclick=()=>{stopQuiet();playing=!playing;update()};$("scrub").oninput=()=>{stopQuiet();playing=false;frame=+$("scrub").value;update()};$("skip").onclick=()=>finish();$("replay").onclick=()=>{if(history.length)startPlayback(history.at(-1),true)};$("branch").onclick=()=>{
+ $("pause").onclick=()=>{
+  stopQuiet();
+  if(!play){const record=latestReplay();if(inlinePlayback&&record)startPlayback(record,true);return}
+  if(!playing&&frame===play.frames.length-1){frame=0;acc=0}
+  playing=!playing;update();
+ };
+ $("scrub").oninput=()=>{
+  const seek=+$("scrub").value;stopQuiet();
+  if(!play){const record=latestReplay();if(inlinePlayback&&record)startPlayback(record,true,{seek,autoplay:false});return}
+  playing=false;frame=seek;acc=0;update();
+ };
+ $("skip").onclick=()=>{
+  if(play){finish();return}
+  const record=latestReplay();
+  if(inlinePlayback&&record)startPlayback(record,true,{seek:+$("scrub").max,autoplay:false});
+ };
+ if(inlinePlayback)$("replay-end").onclick=()=>{if(phase!=="replay"||!play)return;playing=false;frame=play.frames.length-1;acc=0;update()};
+ $("replay").onclick=()=>{if(history.length)startPlayback(history.at(-1),true)};$("branch").onclick=()=>{
  const active=()=>({name:branchName,id:branchId,parent:branchParent,fork:branchFork,note:branchNote,state,orders,history,observer,phase:state.result?"result":"plan"}),current=active(),all=[current,...branches];
  if(!history.length&&!branches.length)return;
  const lineage=all.map(t=>"<li>"+safeText(t.name)+(t.parent?" ← "+safeText(all.find(p=>p.id===t.parent)?.name||"Удалённая линия")+" · ход "+t.fork:" · корень")+(t.note?"<br><small>"+safeText(t.note)+"</small>":"")+"</li>").join("");const metric=all.map((t,i)=>{let m=timelineMetrics(E,t);return "<tr><td>"+(i===0?"● ":"")+safeText(m.name)+"</td><td>"+m.round+"</td><td>"+Math.round(m.time)+"</td><td>"+(state.commandHierarchy&&!t.state.result?"—":fmt(m.power[0]*100)+"%")+"</td><td>"+(state.fog&&!observer?"—":fmt(m.power[1]*100)+"%")+"</td><td>"+(state.commandHierarchy&&!t.state.result?"—":fmt(m.loss[0]))+"</td><td>"+({win:"Победа",loss:"Поражение",draw:"Ничья"}[m.result]||"В процессе")+"</td></tr>"}).join("");
@@ -578,7 +635,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function find(w){let s=screen(),k=scale();if(play&&playing&&frame<play.frames.length-1){let next=play.frames[frame+1],fraction=clamp(acc/1000,0,1),byId=new Map(next.units.map(u=>[u.id,u]));s={...s,time:s.time+(next.time-s.time)*fraction,units:s.units.map(u=>{let v=byId.get(u.id);if(!v)return u;let da=Math.atan2(Math.sin(v.a-u.a),Math.cos(v.a-u.a));return {...u,x:u.x+(v.x-u.x)*fraction,y:u.y+(v.y-u.y)*fraction,a:u.a+da*fraction}})}}return s.units.filter(u=>E.alive(u)&&canSee(s,u)).map(u=>[u,E.dist(w,u)]).filter(([u,d])=>d<Math.max(22/k,Math.max(E.dims(u).w,E.dims(u).d)*.6)).sort((a,b)=>a[1]-b[1])[0]?.[0]}
  function select(u){const prior=research?.audioCue?[...selected].sort().join(','):null;independentMarch=false;sheetOpen=true;if(!multi||u.side!==0)selected.clear();if(selected.has(u.id)&&multi)selected.delete(u.id);else selected.add(u.id);mode=null;update();if(prior!==null&&u.side===0&&own().length&&prior!==[...selected].sort().join(','))audioCue('field-select','map')}
  function route(points,target){if(mode==="historical-command"&&commandDraft&&points.length){checkpoint();let request={...commandDraft,anchor:points.at(-1)};orders.__historical=[...(orders.__historical||[]).filter(q=>q.group!==request.group),request];commandDraft=null;mode=null;draft=null;save();update();hint("Замысел записан. Подтвердите раунд для отправки.");return}let units=own();if(!units.length)return;let anchor=units[0],kind=mode;if(!kind)return;let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}const independent=!!state.custom&&!state.commandHierarchy&&independentMarch&&units.length>1&&points.length>0&&!target&&(["move","run","advance","retreat","reserve"].includes(kind)||intentActive()&&intentMode==="attack"&&kind==="attack")&&stageRule?.when!=="groupReady";checkpoint();if(kind.startsWith("staff:")){Object.assign(orders,E.staff(state,units.map(u=>u.id),kind.slice(6),points.at(-1)||target||anchor));mode=null;stageRule=null;draft=null;save();update();hint("Штаб подготовил маршруты. Проверьте и подтвердите.");return}let origins=units.map(u=>{if(!stageRule)return u;let prior=orders[u.id]||{...u.order,stages:u.program||[]},stages=prior.stages||[],last=Number.isInteger(stageRule.editIndex)?(stageRule.editIndex===0?prior:stages[stageRule.editIndex-1]):(stages.at(-1)||prior),end=last.path?.at(-1);return end?{...u,x:end.x,y:end.y}:u}),paths=field().groupPaths(origins,points);for(const u of units){let path=paths[u.id]||[];let o={...u.order,...orders[u.id],kind,path,target:target?.id,nav:kind==="reserve"};if(kind==="reserve")o.kind="move";if(target&&["attack","shoot","charge","pursue"].includes(kind)){o.path=[];o.a=E.angle(u,target)}if(path.length>1)o.a=E.angle(path.at(-2),path.at(-1));if(intentActive()&&intentMode===kind&&primaryIntents.includes(kind))o=compileIntent({verb:kind,prior:intentPrior(u),unit:origins.find(v=>v.id===u.id)||u,spec:E.spec(u),path,target,options:intentOptions(),angle:E.angle});else if(intentActive())delete o.intentVersion;writeOrder(u,o,independent)}intentMode=null;stageRule=null;mode=null;draft=null;save();hint(independent?"Маршрут записан. Полки идут своим темпом; строй группы может растянуться.":"Приказ записан. Пунктир показывает маршрут.");update()}
- function tap(w){if(state.commandHierarchy&&!studySession&&!observer&&phase==="plan"&&!mode){let p=projected(w),marker=groupMarkers.find(v=>p.x>=v.x&&p.x<=v.x+v.w&&p.y>=v.y&&p.y<=v.y+v.h);if(marker){commandFocus=marker.id;$("command-board").click();return}}let hit=find(w);if(studySession){if(hit)select(hit);return}if(phase==="deploy"&&own().length&&!hit&&!observer){let anchor={...own()[0]};for(const u of own()){u.x=clamp(w.x+u.x-anchor.x,40,state.historical?Math.min(field().W*.48,Math.max(field().W*.40,...state.units.filter(v=>v.side===0).map(v=>v.x))):field().W*.40);u.y=clamp(w.y+u.y-anchor.y,25,field().H-25)}save();update();return}if(phase==="plan"&&mode==="historical-command"&&commandDraft){route([w]);return}if(phase==="plan"&&mode&&own().length){if(hit?.side===1&&["attack","shoot","charge","pursue"].includes(mode))route([],hit);else route([w]);return}if(hit)select(hit);else if(!multi){selected.clear();update()}}
+ function tap(w){if(replayReturn)return;if(state.commandHierarchy&&!studySession&&!observer&&phase==="plan"&&!mode){let p=projected(w),marker=groupMarkers.find(v=>p.x>=v.x&&p.x<=v.x+v.w&&p.y>=v.y&&p.y<=v.y+v.h);if(marker){commandFocus=marker.id;$("command-board").click();return}}let hit=find(w);if(studySession){if(hit)select(hit);return}if(phase==="deploy"&&own().length&&!hit&&!observer){let anchor={...own()[0]};for(const u of own()){u.x=clamp(w.x+u.x-anchor.x,40,state.historical?Math.min(field().W*.48,Math.max(field().W*.40,...state.units.filter(v=>v.side===0).map(v=>v.x))):field().W*.40);u.y=clamp(w.y+u.y-anchor.y,25,field().H-25)}save();update();return}if(phase==="plan"&&mode==="historical-command"&&commandDraft){route([w]);return}if(phase==="plan"&&mode&&own().length){if(hit?.side===1&&["attack","shoot","charge","pursue"].includes(mode))route([],hit);else route([w]);return}if(hit)select(hit);else if(!multi){selected.clear();update()}}
  // 3A3: a drag from an already selected regiment, in neutral planning mode.
  // The stock route() is the sole writer/checkpoint/save path; no new engine orders.
  const radial=createRadialOrders();
