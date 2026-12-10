@@ -1190,30 +1190,44 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23dfbc80' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 8px center/11px 8px,var(--atlas-small-key) center/100% 100% no-repeat;
 }
 #battle.field-atlas #playback[data-view=past] #skip{color:#ffe0a0}
-#battle.field-atlas .b4-form-anchor{position:relative;display:inline-flex;max-width:100%}
+#battle.field-atlas .b4-form-anchor{position:relative;display:inline-flex;width:112px;max-width:100%;--form-seam:#967448}
 #battle.field-atlas #reg-form-toggle{
- position:relative;min-height:0;padding:0;margin:0;border:0;background:none;color:inherit;
- font:inherit;text-align:left;box-shadow:none;transform:none;pointer-events:auto;
+ position:relative;z-index:3;width:100%;min-height:0;padding:2px 6px;margin:0;border:0;background:none;color:inherit;
+ font:inherit;text-align:left;box-shadow:inset 0 -1px #96744852;transform:none;pointer-events:auto;
 }
 #battle.field-atlas #reg-form-toggle:not(:disabled)::before{content:"";position:absolute;inset:-12px 0 -10px;pointer-events:auto}
-#battle.field-atlas #reg-form-toggle:disabled{opacity:1;pointer-events:none}
+#battle.field-atlas #reg-form-toggle[aria-expanded=true]{
+ background:linear-gradient(#3b3324,#2d2c22);color:#ebd4a8;
+ box-shadow:inset 1px 0 var(--form-seam),inset -1px 0 var(--form-seam),inset 0 1px #bd965b8c;
+ border-radius:4px 4px 0 0
+}
+#battle.field-atlas #reg-form-toggle[aria-expanded=true]::before{bottom:0}
+#battle.field-atlas #reg-form-toggle:disabled{opacity:1;pointer-events:none;box-shadow:none}
 #battle.field-atlas #reg-form-toggle .b4-form-caret{width:8px;height:6px;margin-inline-start:1px;color:#c19c60}
 #battle.field-atlas #reg-form-toggle:disabled .b4-form-caret{display:none}
+#battle.field-atlas #reg-form-plate{
+ position:absolute;z-index:2;isolation:isolate;top:100%;left:0;right:0;padding:0 0 6px;pointer-events:auto;
+ filter:drop-shadow(0 3px 6px #141510aa)
+}
+#battle.field-atlas #reg-form-plate .b4-form-face{
+ position:absolute;left:0;top:-18px;width:100%;height:calc(100% + 18px);z-index:-1;
+ pointer-events:none;overflow:visible;clip-path:inset(18px -1px 0)
+}
 #battle.field-atlas #reg-form-options{
- position:absolute;z-index:2;top:calc(100% + 11px);right:-22px;display:grid;grid-auto-rows:minmax(44px,auto);
- min-width:154px;width:max-content;max-width:min(200px,calc(100vw - 24px));max-height:min(176px,37dvh);
- overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;
- padding:5px 7px;background:#29291f;border:1px solid #977748;border-radius:0;
- box-shadow:0 4px 12px #1517109e,inset 0 0 0 2px #211d15,inset 0 0 0 3px #705837;
+ display:grid;width:100%;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(44px,auto);max-height:min(188px,36dvh);
+ overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none
 }
 #battle.field-atlas #reg-form-options button{
- display:flex;align-items:center;gap:9px;padding:0 8px;border:0;border-top:1px solid #80683e77;
- border-radius:0;background:none;color:#e2cda7;text-align:left;font:13px/1.15 Georgia,"Liberation Serif","DejaVu Serif",serif;
+ display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:0 6px;border:0;border-top:1px solid #80683e66;
+ border-radius:0;background:transparent;color:#e2cda7;text-align:left;white-space:normal;
+ font:13px/1.15 Georgia,"Liberation Serif","DejaVu Serif",serif;
 }
 #battle.field-atlas #reg-form-options button:first-child{border-top-color:transparent}
-#battle.field-atlas #reg-form-options button[aria-pressed=true]{background:#93663836;color:#f0d49a}
-#battle.field-atlas #reg-form-options svg{width:14px;height:12px;flex:none}
-#battle.field-atlas :is(#reg-form-toggle,#reg-form-options button):focus-visible{outline:1px solid #dfbd83;outline-offset:1px}
+#battle.field-atlas #reg-form-options button[aria-pressed=true]{background:linear-gradient(90deg,#94673845,transparent) center/calc(100% - 6px) 100% no-repeat;color:#f0d49a}
+#battle.field-atlas #reg-form-options button:focus-visible{outline-offset:-3px}
+#battle.field-atlas #reg-form-options button svg{width:14px;height:12px;flex:none}
+#battle.field-atlas :is(#reg-form-toggle,#reg-form-options button):focus-visible{outline:1px solid #dfbd83}
+#battle.field-atlas #reg-form-toggle:focus-visible{outline-offset:1px}
 @media(max-width:520px){
  #battle.field-atlas .atlas-inline {overflow:visible}
  #battle.field-atlas .atlas-inline #playback {flex:1;min-width:0}
@@ -1225,3 +1239,339 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  #battle.field-atlas .dock .bar:has(.atlas-inline) :is(#undo,#redo,#confirm){grid-row:2}
 }
 #battle.field-atlas #multi{display:none}
+
+/* Fields · a small pull-out leaf, attached to the original B4 formation row. */
+#battle.field-atlas .b4-form-anchor {
+ --formation-leaf:linear-gradient(180deg,#29291e,#27271d 68%,#25251c);
+ --formation-edge:#9a8050;
+ --formation-rail:linear-gradient(180deg,#9a805000 0px,#9a805020 6px,#9a805057 17px,#9a805044 calc(100% - 12px),#9a805000 calc(100% - 1px));
+}
+#battle.field-atlas #reg-form-toggle {box-shadow:none;}
+#battle.field-atlas #reg-form-toggle[aria-expanded=true] {
+ background:none;color:inherit;border-radius:0;
+ box-shadow:none;
+}
+#battle.field-atlas #reg-form-toggle[aria-expanded=true] .b4-form-caret {
+ transform:rotate(180deg);
+}
+#battle.field-atlas #reg-form-plate {
+ overflow:visible;padding:0;background:none;filter:none;
+ clip-path:inset(0 -9px -11px -9px);
+}
+#battle.field-atlas #reg-form-plate .b4-form-face { display:none }
+#battle.field-atlas #reg-form-plate .b4-form-drawer{
+ position:relative;display:block;box-sizing:border-box;width:100%;
+ margin:0;padding:0 0 7px;transform-origin:top center;
+ border-radius:0 0 10px 10px;overflow:hidden;
+ background:var(--formation-rail) left/1px 100% no-repeat,
+            var(--formation-rail) right/1px 100% no-repeat,var(--formation-leaf);
+ box-shadow:inset 0 -1px #b4945aab,0 4px 7px #24241abc;
+}
+#battle.field-atlas #reg-form-plate:not([hidden]) .b4-form-drawer{
+ animation:bow-weighted-leaf 428ms both;
+}
+@keyframes bow-weighted-leaf {
+ 0%   {transform:translateY(-101%);animation-timing-function:cubic-bezier(.48,.05,.63,1)}
+ 64%  {transform:translateY(4px);animation-timing-function:cubic-bezier(.22,.61,.34,1)}
+ 81%  {transform:translateY(-1.6px);animation-timing-function:ease-out}
+ 93%  {transform:translateY(.45px);animation-timing-function:ease-out}
+ 100% {transform:translateY(0)}
+}
+#battle.field-atlas #reg-form-plate .b4-form-drawer::before{
+ content:"";position:absolute;left:0px;top:0;bottom:8px;width:5px;pointer-events:none;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='38' viewBox='0 0 5 38'%3E%3Cpath d='M2.5 0v11m0 16v11' fill='none' stroke='%23927d4f' stroke-width='.7'/%3E%3Cpath d='m2.5 15 1.7 4-1.7 4-1.7-4z' fill='%23be9d61'/%3E%3C/svg%3E") center/5px 38px no-repeat;
+ opacity:.76;
+}
+#battle.field-atlas #reg-form-plate .b4-form-drawer::after{
+ content:"";position:absolute;bottom:3px;right:8px;width:14px;height:5px;pointer-events:none;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 5'%3E%3Cpath d='M5 3h6l2-1' fill='none' stroke='%23b19461' stroke-width='.75'/%3E%3Cpath d='m2 1 2 2-2 2-2-2z' fill='%23b19461'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+}
+#battle.field-atlas #reg-form-options { max-height:176px; }
+#battle.field-atlas #reg-form-options button {
+ position:relative;padding-inline:6px;gap:4px;border:0;box-shadow:none;
+ color:#e5ce9f;background:none;font-size:13px;line-height:1.18;
+}
+#battle.field-atlas #reg-form-options button:is(:hover,[aria-pressed=true]) {
+ color:#ffe8b5;
+ background:linear-gradient(90deg,transparent,#85826b2c 15%,#85826b15 85%,transparent);
+}
+#battle.field-atlas #reg-form-options button:is(:hover,[aria-pressed=true]) span {
+ text-decoration:underline;text-decoration-color:#b39c67;text-underline-offset:3px;text-decoration-thickness:1px;
+}
+@media(max-height:480px){
+ #battle.field-atlas #reg-form-options{max-height:132px}
+}
+@media(prefers-reduced-motion:reduce){
+ #battle.field-atlas #reg-form-plate:not([hidden]) .b4-form-drawer{animation:none}
+}
+/* Slot remains continuous through the four-pixel settling travel. */
+#battle.field-atlas #reg-form-plate:not([hidden])::before {
+ content:"";position:absolute;top:0;left:0;right:0;height:5px;pointer-events:none;
+ background:var(--formation-leaf);
+ box-shadow:none;
+}
+/* Hide the moving lower lip while it crosses the entry seam, without moving the leaf. */
+#battle.field-atlas #reg-form-plate:not([hidden])::after {
+ content:"";position:absolute;z-index:1;top:0;left:1px;right:1px;height:2px;
+ pointer-events:none;background:#29291e;
+}
+
+/* Companion folios use the opening's native engraved frame and shared type hierarchy. */
+#dialog:is([data-folio="Армия"],[data-folio="Этапы"],[data-folio="Линии боя"],[data-folio="Штаб"],[data-folio="Командование"],[data-folio="Разведка"]) {
+ --dispatch-edge:#987747;
+}
+#dialog[data-folio] :is(#command-roster,.role-shortcuts,.march-choice) {max-width:100%}
+#dialog[data-folio] :is(.command-regiment,.march-choice) {
+ background:transparent;border:0;border-block-end:1px solid #9877476e;border-radius:0;
+ min-height:44px;padding:7px 4px;box-shadow:none;
+}
+#dialog[data-folio] .command-regiment:has(input:checked) {background:linear-gradient(90deg,#ac804e2c,#a7804802)}
+#dialog[data-folio] .command-regiment small {color:#d1b898}
+#dialog[data-folio] :is(.command-regiment,.march-choice) input {accent-color:#be9a60}
+#dialog:is([data-folio="Этапы"],[data-folio="Линии боя"],[data-folio="Штаб"],[data-folio="Командование"]) label {
+ display:grid;align-items:center;grid-template-columns:minmax(0,12rem) minmax(0,1fr);
+ column-gap:9px;row-gap:4px;padding-block:3px;margin:0 0 3px;
+}
+#dialog:is([data-folio="Этапы"],[data-folio="Линии боя"],[data-folio="Штаб"],[data-folio="Командование"]) label :is(input:not([type=checkbox]),select,textarea) {
+ min-width:0;width:100%;min-height:44px;color:#f0ddba;background:#29261d;border:0;border-bottom:1px solid var(--dispatch-edge);
+ padding:5px 8px;
+}
+#dialog:is([data-folio="Линии боя"],[data-folio="Командование"],[data-folio="Разведка"]) table{
+ border-collapse:collapse;width:100%;margin-block:8px 14px;font:13px/1.35 system-ui;
+}
+#dialog:is([data-folio="Линии боя"],[data-folio="Командование"],[data-folio="Разведка"]) :is(td,th){
+ padding:6px;border-color:#98774770;overflow-wrap:anywhere;color:#ead5b0
+}
+@media(max-width:520px){
+ #dialog:is([data-folio="Этапы"],[data-folio="Линии боя"],[data-folio="Штаб"],[data-folio="Командование"]) label {grid-template-columns:minmax(0,1fr)}
+}
+
+/* Battle menu: one engraved index, not several boxes competing with the outer plate. */
+#battle.field-atlas #atlas-navigation .atlas-panel-scroll {
+ min-width:0;max-height:max(0px,calc(var(--popover-limit,80vh) - 18px));overflow-x:hidden;overflow-y:auto;
+}
+#battle.field-atlas #atlas-navigation {grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#battle.field-atlas #atlas-navigation .atlas-panel-section + .atlas-panel-section {margin-block-start:5px;padding-block-start:6px}
+#battle.field-atlas #atlas-navigation :is(.atlas-nav-grid,.atlas-exit) {gap:0 6px}
+#battle.field-atlas #atlas-navigation :is(button,a) {
+ position:relative;min-width:0;border:0;border-block-end:1px solid #96744751;
+ box-shadow:none;background:transparent;line-height:1.15;overflow-wrap:normal;padding-inline:6px 8px;
+}
+#battle.field-atlas #atlas-navigation :is(button:not(:disabled),a):hover {
+ background:linear-gradient(90deg,#ac804e3b,transparent);
+}
+#battle.field-atlas #atlas-navigation #atlas-exit-links {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#battle.field-atlas #atlas-navigation #atlas-exit-links > a {grid-column:1/-1;color:#c7b28e}
+#battle.field-atlas #atlas-navigation #atlas-exit-links > a::before {
+ content:"";width:6px;height:6px;border:1px solid #9c7b4a;transform:rotate(45deg);margin-inline:5px;flex:none
+}
+#battle.field-atlas #atlas-navigation #atlas-management {font-weight:650;color:#f4d397}
+#battle.field-atlas #atlas-navigation #atlas-exit-note {color:#bba785;margin-block-start:5px}
+/* Common Atlas primitives. The B4 card, replay/dock and book are not reskinned. */
+:root {
+ --fa-body:linear-gradient(180deg,#3e3526,#302a20 55%,#2b281e 91%,#3d3222);
+ --fa-cut:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
+ --fa-line:#a6824e;
+ --fa-rim:#6d5638;
+ /* Original Field Atlas inner broken line: corner/end inlays stay fixed-width. */
+ --fa-etch-left:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='40' viewBox='0 0 28 40'%3E%3Cpath d='M2 12V8l4-4h9l4 2 4-2h5M2 28v4l4 4h9l4-2 4 2h5' fill='none' stroke='%23a38452' stroke-opacity='.72' stroke-width='.8'/%3E%3Cpath d='m3 18 1.3 2L3 22l-1.3-2z' fill='%23ae8f59'/%3E%3C/svg%3E");
+ --fa-etch-right:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='40' viewBox='0 0 28 40'%3E%3Cpath d='M26 12V8l-4-4h-9l-4 2-4-2H0M26 28v4l-4 4h-9l-4-2-4 2H0' fill='none' stroke='%23a38452' stroke-opacity='.72' stroke-width='.8'/%3E%3Cpath d='m25 18 1.3 2L25 22l-1.3-2z' fill='%23ae8f59'/%3E%3C/svg%3E");
+ --fa-caret:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23d7b17a' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+select.fa-source {position:absolute!important;inline-size:1px!important;block-size:1px!important;min-width:0!important;min-height:0!important;max-width:1px!important;padding:0!important;margin:0!important;overflow:hidden;clip-path:inset(50%);pointer-events:none;opacity:0}
+.fa-control {position:relative;display:block;min-inline-size:0;inline-size:100%;color:#eddfbf}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-control>.fa-trigger,
+#battle.field-atlas #atlas-maptools .atlas-map-actions button,
+#dialog:has(.atlas-ui-setting)>#close,
+#dialog[data-folio] #dialogbody button:not(.primary,.fa-trigger),
+#lab-workspace :is(.lab-footer,.lab-map-controls,.lab-panel,.lab-title) button:not(.primary,.fa-trigger) {
+ isolation:isolate;position:relative;border:0;border-radius:0;
+ background:none;box-shadow:none;color:#efdfbb;font-family:Georgia,"Liberation Serif",serif;
+ min-block-size:44px;touch-action:manipulation;
+}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-control>.fa-trigger {display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;margin:0;padding:6px 26px 6px 15px;text-align:left;font-size:14px;line-height:1.15}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-control>.fa-trigger::before,
+#battle.field-atlas #atlas-maptools .atlas-map-actions button::before,
+#dialog:has(.atlas-ui-setting)>#close::before,
+#dialog[data-folio] #dialogbody button:not(.primary,.fa-trigger)::before,
+#lab-workspace :is(.lab-footer,.lab-map-controls,.lab-panel,.lab-title) button:not(.primary,.fa-trigger)::before {
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;clip-path:var(--fa-cut);
+ background:var(--fa-etch-left) left 5px center/min(25%,28px) calc(100% - 4px) no-repeat,
+            var(--fa-etch-right) right 5px center/min(25%,28px) calc(100% - 4px) no-repeat,var(--fa-body);
+ box-shadow:inset 0 0 0 1px var(--fa-rim),inset 0 2px 0 #b1925f5d,inset 0 -3px 0 #16150f75;
+}
+#battle.field-atlas #atlas-maptools .atlas-map-actions :is(#plus,#minus)::before {background-size:17px calc(100% - 4px),17px calc(100% - 4px),100% 100%;background-position:left 3px center,right 3px center,center}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-control>.fa-trigger::after {content:"";position:absolute;right:10px;top:0;bottom:0;width:12px;background:var(--fa-caret) center/10px auto no-repeat;pointer-events:none}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-trigger[aria-expanded=true]::after {transform:rotate(180deg)}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-control[data-direction=down]>.fa-trigger::before {clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%,0 7px);box-shadow:inset 0 2px #a18354, inset 1px 0 #786342,inset -1px 0 #786342;background:var(--fa-body)}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-control[data-direction=up]>.fa-trigger::before {clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px));box-shadow:inset 0 -2px #a18354,inset 1px 0 #786342,inset -1px 0 #786342;background:var(--fa-body)}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-trigger:disabled {opacity:.57}
+:is(#setup,#dialog,#lab-workspace,#battle) .fa-trigger:not(:disabled):active::before {filter:brightness(.91)}
+@media(hover:hover) {
+ :is(#setup,#dialog,#lab-workspace,#battle) .fa-trigger:not(:disabled):not([aria-expanded=true]):hover::before,#battle.field-atlas #atlas-maptools .atlas-map-actions button:not(:disabled):hover::before {filter:brightness(1.15)}
+}
+.fa-value {overflow-wrap:anywhere;min-width:0}
+.fa-leaf[popover] {
+ position:fixed;inset:auto;left:var(--fa-pop-left);top:var(--fa-pop-top);margin:0;
+ inline-size:var(--fa-pop-width);max-inline-size:none;box-sizing:border-box;
+ max-block-size:var(--fa-pop-height);padding:2px 2px 5px;overflow:auto;overscroll-behavior:contain;
+ border:0;border-radius:0 0 9px 9px;color:#efddb9;
+ background:linear-gradient(180deg,#2b281e,#302b21 86%,#3b3121);
+ box-shadow:inset 1px 0 #826942,inset -1px 0 #826942,inset 0 -2px #a17d4b,0 5px 12px #10110ba8;
+ transform-origin:top;
+}
+.fa-leaf[popover]:popover-open {display:grid;grid-template-columns:minmax(0,1fr);animation:fa-slide-down 270ms both}
+.fa-leaf[popover][data-direction=up] {border-radius:9px 9px 0 0;transform:translateY(-100%);transform-origin:bottom;box-shadow:inset 1px 0 #826942,inset -1px 0 #826942,inset 0 2px #a17d4b,0 -5px 12px #10110ba8}
+.fa-leaf[popover][data-direction=up]:popover-open {animation:fa-slide-up 260ms both}
+@keyframes fa-slide-down{0%{clip-path:inset(0 0 100% 0);translate:0 -3px}73%{clip-path:inset(0);translate:0 1.6px}100%{clip-path:inset(0);translate:0 0}}
+@keyframes fa-slide-up{0%{clip-path:inset(100% 0 0 0);translate:0 3px}73%{clip-path:inset(0);translate:0 -1.6px}100%{clip-path:inset(0);translate:0 0}}
+@media(prefers-reduced-motion:reduce){.fa-leaf[popover]:popover-open{animation:none!important}}
+.fa-leaf[popover] button[role=option],#dialog[data-folio]>.fa-leaf button[role=option] {
+ display:block;width:100%;min-width:0;min-height:44px;padding:5px 6px 5px 22px;margin:0;color:#e4d0a9;text-align:left;
+ font:13px/1.2 Georgia,"Liberation Serif",serif;background:none;border:0;border-radius:0;
+ box-shadow:none;position:relative;overflow-wrap:anywhere;
+}
+.fa-leaf[popover] button[hidden]{display:none!important}
+.fa-leaf[popover] button[role=option]::before {display:none}
+.fa-leaf[popover] button[role=option][aria-selected=true]::before,#dialog .fa-leaf[popover] button[role=option][aria-selected=true]::before {display:block;content:"";position:absolute;left:9px;top:50%;width:5px;height:5px;background:#c5a16b;transform:translateY(-50%) rotate(45deg)}
+.fa-leaf[popover] button[role=option]:is(:hover,:focus-visible,[aria-selected=true]) {background:#9d85612a;color:#fff0c6}
+.fa-leaf[popover] button[role=option]:focus-visible {outline:1px solid #d2b37a;outline-offset:-3px}
+.fa-leaf[popover] button[role=option]:disabled {opacity:.55}
+#study-controls .fa-control {max-width:min(410px,100%)}
+#lab-workspace .lab-panel .fa-control {flex:1 1 180px;min-width:0}
+#dialog[open]:has(.atlas-ui-setting) {border:0;background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;color:#f1dfbe;padding:18px 22px;max-width:min(620px,calc(100vw - 20px));max-height:90dvh}
+#dialog[open]:has(.atlas-ui-setting) h2 {font:500 clamp(22px,4vw,34px)/1.1 Georgia,serif;margin:0 0 12px}
+#dialog[open]:has(.atlas-ui-setting)>#close {float:none;min-width:92px;padding-inline:16px}
+#dialog .atlas-ui-setting>.fa-control {max-width:340px}
+#dialog:has(.atlas-ui-setting) #atlas-ui-effective {color:#dccca8}
+
+#shell:has(> #battle:not([hidden])) #dialog[open]:has(#palette) #dialogbody>:is(#palette,#first-command-menu) {
+ position:relative;isolation:isolate;background:none;color:#f0dfba;border:0;box-shadow:none;margin:3px 4px 4px 0;padding:8px 13px;min-height:44px;
+ font:14px/1.16 Georgia,"Liberation Serif",serif
+}
+#shell:has(> #battle:not([hidden])) #dialog[open]:has(#palette) #dialogbody>:is(#palette,#first-command-menu)::before {
+ content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--fa-cut);background:var(--fa-body);box-shadow:inset 0 0 0 1px #9c7a4a,inset 0 -3px #1d1b14;
+}
+#setup .presets button,#setup #apply-doctrine {
+ position:relative;isolation:isolate;border:0;background:none;color:#edddba;box-shadow:none;min-height:44px;font:14px Georgia,serif;
+}
+#setup .presets button::before,#setup #apply-doctrine::before {
+ content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--fa-cut);background:var(--fa-body);
+ box-shadow:inset 0 0 0 1px #977448,inset 0 -3px #1d1b14;
+}
+
+
+#battle.field-atlas #atlas-maptools .atlas-panel-scroll,
+#battle.field-atlas #atlas-maptools .atlas-panel-section,
+#battle.field-atlas #atlas-maptools .atlas-map-actions,
+#battle.field-atlas #atlas-maptools .fa-control {width:100%;min-inline-size:0}
+#battle.field-atlas #atlas-maptools .atlas-map-actions>button {width:100%;min-inline-size:0}
+#shell:has(> #battle:not([hidden])) #dialog[open]:has(#palette) > .fa-leaf button[role=option] {
+ background:none;border:0;box-shadow:none;min-height:44px;width:100%;margin:0;padding:5px 6px 5px 22px;color:#e9d8b3;text-align:left;
+}
+#shell:has(> #battle:not([hidden])) #dialog[open]:has(#palette) > .fa-leaf button[role=option]:is(:hover,:focus-visible,[aria-selected=true]) {background:#9d85612a}
+#shell:has(> #battle:not([hidden])) #dialog[open]:has(#palette) .fa-control>.fa-trigger {background:none;border:0;box-shadow:none}
+.fa-leaf[popover]:popover-open {
+ background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 6'%3E%3Cpath d='m2 1 2 2-2 2-2-2zM6 3h7l2-2' fill='none' stroke='%23ad8b56' stroke-width='.7'/%3E%3C/svg%3E") no-repeat right 8px bottom 4px/15px 5px,
+ linear-gradient(180deg,#2b281e,#302b21 86%,#3b3121);
+}
+
+
+/* Override earlier compact wrap's justify-content so the only track uses the panel's whole width. */
+#battle.field-atlas #mapwrap #atlas-maptools {grid-template-columns:minmax(0,1fr)}
+
+/* Modal Atlas plates: menu on every viewport, map only when compact. */
+#battle .atlas-overlay-head{display:none}
+#battle .atlas-overlay-scrim{position:fixed;inset:0;z-index:24;background:#11171093;touch-action:none}
+#battle .atlas-overlay-scrim[hidden]{display:none}
+#battle[data-atlas-overlay=map] #mapwrap {z-index:24;overflow:visible}
+#battle[data-atlas-overlay=map] #mapwrap .atlas-overlay-scrim{z-index:7}
+#battle.field-atlas[data-atlas-overlay=menu] #atlas-navigation,
+#battle.field-atlas[data-atlas-overlay=map] #mapwrap #atlas-maptools {
+ --fa-overlay-factor:var(--atlas-ui-factor,1);
+ position:fixed;z-index:25;inset:0;margin:auto;height:max-content;
+ width:min(440px,calc((100vw - 24px)/var(--fa-overlay-factor)));
+ max-height:calc((100dvh - 30px)/var(--fa-overlay-factor));
+ padding:10px 15px 13px;pointer-events:auto;animation:atlas-plate-enter 160ms ease-out both;
+}
+#battle.field-atlas[data-atlas-overlay=map] #mapwrap #atlas-maptools{z-index:8}
+#battle.field-atlas[data-atlas-overlay=map] #mapwrap #atlas-maptools:has(.fa-trigger[aria-expanded=true]) {
+ height:min(398px,calc((100dvh - 30px)/var(--fa-overlay-factor)));
+}
+#battle.field-atlas[data-atlas-overlay=menu] #atlas-navigation::before,
+#battle.field-atlas[data-atlas-overlay=map] #atlas-maptools::before{display:none}
+#battle.field-atlas[data-atlas-overlay=menu] #atlas-navigation .atlas-overlay-head,
+#battle.field-atlas[data-atlas-overlay=map] #atlas-maptools .atlas-overlay-head{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;
+ color:#ecd8ad;margin:0 0 6px;padding:0 1px 2px 5px;border-bottom:1px solid #9273467c;
+}
+#battle .atlas-overlay-title{font:500 24px/1 Georgia,"Liberation Serif",serif;letter-spacing:.015em}
+#battle.field-atlas .atlas-popover .atlas-overlay-close,
+#battle.field-atlas #atlas-navigation button.atlas-overlay-close{
+ display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;margin:0;
+ position:relative;isolation:isolate;background:none;color:#efd5a1;border:0;box-shadow:none;
+}
+#battle.field-atlas .atlas-popover button.atlas-overlay-close::before{
+ content:"";position:absolute;inset:5px;z-index:-1;clip-path:var(--fa-cut);
+ background:var(--fa-body);box-shadow:inset 0 0 0 1px #9a7b48,inset 0 -3px #211d15;
+}
+#battle.field-atlas .atlas-popover button.atlas-overlay-close:hover{color:#fff1c2;background:none}
+#battle .atlas-overlay-close svg{width:18px;height:18px;pointer-events:none}
+@keyframes atlas-plate-enter{from{opacity:0;translate:0 3px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){
+ #battle.field-atlas[data-atlas-overlay=menu] #atlas-navigation,
+ #battle.field-atlas[data-atlas-overlay=map] #mapwrap #atlas-maptools{animation:none}
+}
+
+/* Map selector uses the map folio's etched face even while open, without a new seam. */
+#battle.field-atlas #atlas-maptools .fa-trigger{padding-left:38px;font:16px/1.15 Georgia,serif}
+#battle.field-atlas #atlas-maptools .fa-value::before{content:"";position:absolute;inset:0 auto 0 11px;width:18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18' fill='none' stroke='%23ccaa6e' stroke-width='1.15'%3E%3Cpath d='m1 5 9-4 9 4-9 4zM1 8l9 4 9-4M1 11l9 5 9-5'/%3E%3C/svg%3E") center/18px auto no-repeat;pointer-events:none}
+#battle.field-atlas #atlas-maptools .fa-control[data-direction=down]>.fa-trigger::before {
+ background:var(--fa-etch-left) left 5px top 3px/21px 28px no-repeat,
+            var(--fa-etch-right) right 5px top 3px/21px 28px no-repeat,var(--fa-body);
+ box-shadow:inset 0 1px #a18354,inset 1px 0 #786342,inset -1px 0 #786342;
+}
+.fa-map-leaf[popover]:popover-open {
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 6'%3E%3Cpath d='m3 1 2 2-2 2-2-2z m5 2h6l2-2' fill='none' stroke='%23ae8c56' stroke-width='.7'/%3E%3C/svg%3E") right 10px bottom 4px/18px 6px no-repeat,
+ linear-gradient(180deg,#2b281e,#2c281e 70%,#3a3021);
+ padding-inline:3px;
+}
+.fa-map-leaf[popover] button[role=option]{font-size:14px;padding-inline:25px 10px}
+.fa-map-leaf[popover] button[role=option][aria-selected=true]{
+ background:linear-gradient(90deg,#88704945,#88704917 70%,transparent);
+ text-decoration:underline;text-decoration-color:#ad8b586c;text-underline-offset:3px;
+}
+
+
+/* The close remains visible while an unusually short viewport scrolls the content. */
+#battle.field-atlas[data-atlas-overlay=menu] #atlas-navigation,
+#battle.field-atlas[data-atlas-overlay=map] #mapwrap #atlas-maptools {
+ grid-template: auto minmax(0,1fr)/minmax(0,1fr);align-content:stretch;align-items:stretch;justify-content:stretch;
+}
+#battle.field-atlas[data-atlas-overlay=menu] #atlas-navigation>.atlas-overlay-head,
+#battle.field-atlas[data-atlas-overlay=map] #atlas-maptools>.atlas-overlay-head {width:100%;margin-bottom:4px}
+/* Replay: compact joined leaf rises from the action plate. Only the control
+   chrome changes; the native speed, playback state, and timeline are retained. */
+#battle.field-atlas #playback .fa-control[data-field=speed] {
+ flex:0 0 56px;width:56px;height:44px;
+}
+#battle.field-atlas #playback .fa-control[data-field=speed] > .fa-trigger {
+ width:56px;height:44px;justify-content:flex-start;display:flex;align-items:center;
+ padding:0 17px 0 8px;background:none;border:0;color:#f2dfba;box-shadow:none;
+ font-size:13px;font-variant-numeric:tabular-nums;
+}
+#battle.field-atlas #playback .fa-control[data-field=speed] > .fa-trigger::after {
+ right:6px;width:10px;
+}
+#battle.field-atlas #playback .fa-control[data-field=speed][data-direction=up] > .fa-trigger::after {
+ transform:rotate(180deg);
+}
+.fa-leaf[popover][data-field=speed] button[role=option] {
+ min-width:0;justify-content:center;text-align:center;white-space:nowrap;
+ padding:4px 4px 4px 9px;font-size:13px;font-variant-numeric:tabular-nums;
+}
+.fa-leaf[popover][data-field=speed] button[role=option][aria-selected=true]::before {left:6px}
+@media(max-width:520px) {
+ #battle.field-atlas #playback .fa-control[data-field=speed] {flex-basis:52px;width:52px}
+ #battle.field-atlas #playback .fa-control[data-field=speed] > .fa-trigger {width:52px}
+}
