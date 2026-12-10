@@ -1,0 +1,542 @@
+{
+  "editableSourceRef": "4c37b7aa",
+  "sourceIndex": "Banners approved-source vault, sources.json",
+  "nativeEvents": {
+    "archerRelease": "single existing native regiment shot, frames after release only",
+    "noSyntheticGroups": true
+  },
+  "roles": {
+    "archer": {
+      "idle": {
+        "file": "archer-idle.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.8667,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.78,
+        "source": "archer-foot-canon",
+        "sourceAsset": "artifacts/idle.webp",
+        "sha256": "4eecd12bae09fb1366a0e7c92f832fd32726cdf1b8fc86747dc46b966911eeac",
+        "bytes": 15250,
+        "sourceSHA256": "1764777bc459f8f21acac97384b059d065393b48d68a13cd048153741d4e3474"
+      },
+      "walk": {
+        "file": "archer-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.8667,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.78,
+        "source": "archer-foot-canon",
+        "sourceAsset": "artifacts/walk.webp",
+        "sha256": "1ff909201337209f36d8a587349409359f58ea8d07c8efab7d44a471606645f6",
+        "bytes": 24162,
+        "sourceSHA256": "1764777bc459f8f21acac97384b059d065393b48d68a13cd048153741d4e3474"
+      },
+      "run": {
+        "file": "archer-run.webp",
+        "frames": 27,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.8667,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.78,
+        "source": "archer-foot-canon",
+        "sourceAsset": "artifacts/run.webp",
+        "sha256": "4e1ab95d4bd9f04774fbfc55810ba4f148cceffb22fc5268b973e004fb56bcab",
+        "bytes": 35528,
+        "sourceSHA256": "1764777bc459f8f21acac97384b059d065393b48d68a13cd048153741d4e3474"
+      },
+      "release": {
+        "file": "archer-release.webp",
+        "frames": 15,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.8667,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.78,
+        "source": "archer-foot-canon",
+        "sourceAsset": "artifacts/shoot-2-shots.webp frames 29–43",
+        "sha256": "0d6c4f6d5908f7e74cab483d0f7ad26720358138a9896066790acb71c765a083",
+        "bytes": 15796,
+        "sourceSHA256": "1764777bc459f8f21acac97384b059d065393b48d68a13cd048153741d4e3474"
+      }
+    },
+    "crossbow": {
+      "idle": {
+        "file": "crossbow-idle.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.0732,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.11,
+        "source": "crossbow-movement",
+        "sourceAsset": "atlases/idle.webp",
+        "sha256": "9dff61acee6628b169dc2d1c191b2b072eac7ef7eb0897eceef5c00a059b9b21",
+        "bytes": 16996,
+        "sourceSHA256": "ac1c537d11f57c7bb781fe339cdf992f55485d494d99e8b96f3007915cbf9c4f"
+      },
+      "walk": {
+        "file": "crossbow-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.0732,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.11,
+        "source": "crossbow-movement",
+        "sourceAsset": "atlases/walk.webp",
+        "sha256": "8e876b6e000c2c4a360448dc27a096263e8ce88fa001969f5a0e4809605eddfb",
+        "bytes": 31744,
+        "sourceSHA256": "ac1c537d11f57c7bb781fe339cdf992f55485d494d99e8b96f3007915cbf9c4f"
+      }
+    },
+    "militia-axe": {
+      "idle": {
+        "file": "militia-axe-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          45.6585,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.12,
+        "source": "militia-twohand",
+        "sourceAsset": "sample-sprites/axe/walk.webp frame 0",
+        "sha256": "917b509edce37ace0b9135b930a90182aa1e5dedd068eee91df6e6c2fa152afa",
+        "bytes": 1428,
+        "sourceSHA256": "f911ea40066a21e99c9cdca965badad8148c5de1e53816ffaf50bbee183672dd"
+      },
+      "walk": {
+        "file": "militia-axe-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.6585,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.12,
+        "source": "militia-twohand",
+        "sourceAsset": "sample-sprites/axe/walk.webp",
+        "sha256": "c9dcccade7c55d7c2f0116ddd55c28082d8335f79be7cf86b443337e4cde4650",
+        "bytes": 23218,
+        "sourceSHA256": "f911ea40066a21e99c9cdca965badad8148c5de1e53816ffaf50bbee183672dd"
+      }
+    },
+    "militia-fork": {
+      "idle": {
+        "file": "militia-fork-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          45.6585,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.12,
+        "source": "militia-twohand",
+        "sourceAsset": "sample-sprites/fork/walk.webp frame 0",
+        "sha256": "23be5a4a1a8ab001cd9447a2c52ba5dbea0e24ef85246a8ce392f218b7e350c7",
+        "bytes": 1592,
+        "sourceSHA256": "f911ea40066a21e99c9cdca965badad8148c5de1e53816ffaf50bbee183672dd"
+      },
+      "walk": {
+        "file": "militia-fork-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          45.6585,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.12,
+        "source": "militia-twohand",
+        "sourceAsset": "sample-sprites/fork/walk.webp",
+        "sha256": "64095f4418182f196a8e2954dfe57109d640963537172b513ea34053fc4e5e3a",
+        "bytes": 24664,
+        "sourceSHA256": "f911ea40066a21e99c9cdca965badad8148c5de1e53816ffaf50bbee183672dd"
+      }
+    },
+    "spear": {
+      "idle": {
+        "file": "spear-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          46.1594,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.66,
+        "source": "sword-pike-archer-field",
+        "sourceAsset": "baked/lt/ final ready pose",
+        "sha256": "7a0831f0a18a369eb4f6fdd4c48c19bc5fb399ee2039715d13b7d8c13f5275c1",
+        "bytes": 1674,
+        "sourceSHA256": "0bce628577f1314c1c84a86b5923bddf81be83db71e6abf6519e26e0128449f3"
+      },
+      "walk": {
+        "file": "spear-walk.webp",
+        "frames": 24,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          46.1594,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.66,
+        "source": "sword-pike-archer-field",
+        "sourceAsset": "baked/lw/ entire in-place cycle",
+        "sha256": "bf389e51b44c16dbf1e123477e9a82cbd451d058e3f04ead36d01aa08213b161",
+        "bytes": 29662,
+        "sourceSHA256": "0bce628577f1314c1c84a86b5923bddf81be83db71e6abf6519e26e0128449f3"
+      },
+      "brace": {
+        "file": "spear-brace.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          44.64,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.96,
+        "source": "spearman-fast-shield",
+        "sourceAsset": "shield-source/hold-00-top.png",
+        "sha256": "ab24d02c13ec9154de3e5203fea6230790fbeece75c496e7c5457d349a7456a8",
+        "bytes": 2742,
+        "sourceSHA256": "3c0652f4d062b03f5d1a430a432045a334c0a2786099da2726a13de97d8c9e13"
+      }
+    },
+    "pike": {
+      "idle": {
+        "file": "pike-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          46.6839,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.72,
+        "source": "sword-pike-archer-field",
+        "sourceAsset": "baked/pt/ final ready pose",
+        "sha256": "d2319eb491cc909c544252705d3d5bcc1b2d526afd3688925565e18c5e03001b",
+        "bytes": 1132,
+        "sourceSHA256": "0bce628577f1314c1c84a86b5923bddf81be83db71e6abf6519e26e0128449f3"
+      },
+      "walk": {
+        "file": "pike-walk.webp",
+        "frames": 24,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          46.6839,
+          48.0
+        ],
+        "fps": 24,
+        "span": 3.72,
+        "source": "sword-pike-archer-field",
+        "sourceAsset": "baked/pw/ entire in-place cycle",
+        "sha256": "6bc2f1d67f809f3348fe377b70b5b4473606f5d95735e0d2ed49fd559b8548cf",
+        "bytes": 20318,
+        "sourceSHA256": "0bce628577f1314c1c84a86b5923bddf81be83db71e6abf6519e26e0128449f3"
+      }
+    },
+    "sword": {
+      "idle": {
+        "file": "sword-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          46.1594,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.66,
+        "source": "sword-pike-archer-field",
+        "sourceAsset": "baked/st/ final ready pose",
+        "sha256": "ef35b75231590984834f880b704e8264a99fa1919f727b91e9499daa906a24bf",
+        "bytes": 1396,
+        "sourceSHA256": "0bce628577f1314c1c84a86b5923bddf81be83db71e6abf6519e26e0128449f3"
+      },
+      "walk": {
+        "file": "sword-walk.webp",
+        "frames": 21,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          46.1594,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.66,
+        "source": "sword-pike-archer-field",
+        "sourceAsset": "baked/sw/ entire in-place cycle",
+        "sha256": "b0884ea82c22754bda717a97b4d3cc4f506990fe812772eec065439c2fe1ced0",
+        "bytes": 13812,
+        "sourceSHA256": "0bce628577f1314c1c84a86b5923bddf81be83db71e6abf6519e26e0128449f3"
+      },
+      "brace": {
+        "file": "sword-brace.webp",
+        "frames": 17,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          46.125,
+          48.0
+        ],
+        "fps": 24,
+        "span": 2.66,
+        "source": "infantry-core",
+        "sourceAsset": "sprites/sword--guard-hold.webp",
+        "sha256": "2ab56acbf0ca916115b74896cdbb2ae1eb3258aa58dbdb1704bf29e384060fd9",
+        "bytes": 4406,
+        "sourceSHA256": "e2e75c0698def88ae0cda1266edc25dc9e3443d9c73b0cb83802a81467c5ecb0"
+      }
+    },
+    "knight": {
+      "idle": {
+        "file": "knight-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-1–1 (root removed from Blender path)",
+        "sha256": "699ab99484ad8f2af77c1e8bc17d5163435f7221834a0fcd67132b49ec96e933",
+        "bytes": 3524,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "walk": {
+        "file": "knight-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-31–50 (root removed from Blender path)",
+        "sha256": "34b4a4da3f5f281f4dda3ca13644d72e96e8d0f4f29e95705039e0f0c96313fc",
+        "bytes": 63060,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "run": {
+        "file": "knight-run.webp",
+        "frames": 16,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-86–101 (root removed from Blender path)",
+        "sha256": "a6c3296383169734dc8a120e2babc9aab7ca121536175d5059f99e7248fc7570",
+        "bytes": 50572,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      }
+    },
+    "lightHorse": {
+      "idle": {
+        "file": "lightHorse-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-1–1 (root removed from Blender path)",
+        "sha256": "7b0ff8f01f02f3ae2ff365a3aea20417121ec9021ae43a321fc1bb922b9ce2d9",
+        "bytes": 2950,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "walk": {
+        "file": "lightHorse-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-31–50 (root removed from Blender path)",
+        "sha256": "17e082bfad86030805be2ce024a76386c9c9d9b70c750f77f2dbca2dba1b2c75",
+        "bytes": 52274,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "run": {
+        "file": "lightHorse-run.webp",
+        "frames": 16,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-86–101 (root removed from Blender path)",
+        "sha256": "04f857163cbca2804f12268cd5912ee9ef2bd835f901d4cb90696b3aa011a7d5",
+        "bytes": 41196,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      }
+    },
+    "guard": {
+      "idle": {
+        "file": "guard-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-1–1 (root removed from Blender path)",
+        "sha256": "4d5ad77507ef9e2a4fd9dcda1b20e270bdf03fa105d97eed177f948a578374b0",
+        "bytes": 3150,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "walk": {
+        "file": "guard-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-31–50 (root removed from Blender path)",
+        "sha256": "fa8586e2662a2eda5affc6404018dbe51e9ce67a5092f295db7229e021462858",
+        "bytes": 57280,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "run": {
+        "file": "guard-run.webp",
+        "frames": 16,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-86–101 (root removed from Blender path)",
+        "sha256": "dda1480c7ee40bcda393335dfa564d2ff78befd0502f7d6d124349777e250652",
+        "bytes": 45634,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      }
+    },
+    "horseArcher": {
+      "idle": {
+        "file": "horseArcher-idle.webp",
+        "frames": 1,
+        "px": 96,
+        "columns": 1,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-1–1 (root removed from Blender path)",
+        "sha256": "9903493afec183da6a99bcbe1d93424c644c3baecf6d762be6ab30d56ac225b2",
+        "bytes": 2814,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "walk": {
+        "file": "horseArcher-walk.webp",
+        "frames": 20,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-31–50 (root removed from Blender path)",
+        "sha256": "4f9e4d1cc326086bff4960af74c3edafe821122f3debd827dd20ee90d0990c98",
+        "bytes": 50312,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      },
+      "run": {
+        "file": "horseArcher-run.webp",
+        "frames": 16,
+        "px": 96,
+        "columns": 8,
+        "pivot": [
+          48.0,
+          48.0
+        ],
+        "fps": 30,
+        "span": 3.63,
+        "source": "mounted-gallop",
+        "sourceAsset": "renders horse-86–101 (root removed from Blender path)",
+        "sha256": "724b5abd9ac31598ff6304475cb25aa9eddc1997b877a0fa920f43ff71eb5afc",
+        "bytes": 39594,
+        "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
+      }
+    }
+  }
+}
