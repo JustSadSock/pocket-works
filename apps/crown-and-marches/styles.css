@@ -384,7 +384,7 @@
 .market-ledger > .realm-primary{gap:2px;padding:4px 9px}
 .market-ledger > .realm-primary button{min-height:44px}
 .market-ledger > .realm-primary small{font-size:10px;line-height:1.2}
-@media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:48%}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+@media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:calc(48% + 10px)}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
 @media(max-height:500px) and (orientation:landscape){.market-art{width:30px;height:26px;flex-basis:30px}.market-heading{padding:1px 0}.market-heading h3{font-size:15px}.market-summary{gap:2px;padding:3px 0}.market-summary-shortage b,.market-summary-source b{font-size:11px}.market-summary-source span{font-size:9px}.market-materials{margin:2px 0}.market-material{padding:2px}.market-material>b{font-size:13px}.market-material small{font-size:8px}.market-route{grid-template-columns:minmax(0,1fr) 68px;gap:4px;padding:2px 0}.market-route svg{height:22px}.market-route button{min-height:44px}.market-ledger details summary{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.market-ledger em{transition:none}}
 
@@ -424,6 +424,10 @@
  .market-ledger>.realm-scroll>.market-scroll-status>.market-materials>.market-material small{font-size:8px;line-height:1.05}
  .market-ledger>.realm-scroll>.market-route,.market-ledger>.realm-scroll>details[data-market-decisions]{grid-column:1/-1}
 }
+/* Keep the live market status visible when desktop decisions are scrolled. */
+@media(min-height:501px){
+ .market-ledger>.realm-scroll>.market-scroll-status{position:sticky;top:0;z-index:1;display:grid;gap:2px;min-width:0;background:#f3ecd9}
+}
 
 /* R1.17 — the campaign's permanent administrative spine.
    Keep the existing portrait dock and every original command. */
@@ -458,6 +462,11 @@
  .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom{
   left:var(--crown-map-controls-left);right:auto;top:auto;bottom:var(--crown-zoom-bottom);
  }
+}
+/* Preserve map space on short landscape screens; the six commands stay >=44px. */
+@media(min-width:700px) and (max-height:500px) and (orientation:landscape){
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud){--crown-rail-width:82px;--crown-map-controls-left:calc(var(--crown-rail-left) + var(--crown-rail-width) + 4px)}
+ .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers button{padding-inline:2px;min-width:44px}
 }
 @media(min-width:1000px) and (orientation:landscape) and (hover:hover) and (pointer:fine){
  .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers{bottom:calc(var(--crown-zoom-bottom) + 50px)}

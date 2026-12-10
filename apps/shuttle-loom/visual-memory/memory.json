@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "product": "shuttle-loom",
+  "captures": [
+    {
+      "commit": "e7b9f18058a844a9976a0dd23f8b1e229ac5bf33",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "17/25 before pull; 20/25 on row 2; sustained settled cloth",
+      "action": "Activate second row handle",
+      "engine": "WebKit touch",
+      "recordedAt": "2026-12-09T08:16:27.400553+00:00",
+      "files": [
+        {
+          "path": "9a510791496b8b69333e6a3d58076f51842650e90eae0709e35be5b40b561797.webp",
+          "sha256": "9a510791496b8b69333e6a3d58076f51842650e90eae0709e35be5b40b561797"
+        },
+        {
+          "path": "e57b5c413ed28091b45f54e4881bd33e67d02b49e83de4207e0b649869ccf5cf.webp",
+          "sha256": "e57b5c413ed28091b45f54e4881bd33e67d02b49e83de4207e0b649869ccf5cf"
+        },
+        {
+          "path": "6897680bb988ffc094fe5f78a611cca1be0012fb4d4e0f4d149816c8c66f412a.webp",
+          "sha256": "6897680bb988ffc094fe5f78a611cca1be0012fb4d4e0f4d149816c8c66f412a"
+        },
+        {
+          "path": "ca2c7a38804ae76fd6bfc265d8cebcee26a2872c77e7798e04026b5f643b337c.webm",
+          "sha256": "ca2c7a38804ae76fd6bfc265d8cebcee26a2872c77e7798e04026b5f643b337c"
+        }
+      ],
+      "id": "6d5a4d288f8807eac65f90fa3f2da9066013a76c4782dde720966e86f349377a"
+    },
+    {
+      "commit": "e7b9f18058a844a9976a0dd23f8b1e229ac5bf33",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "17/25 before pull; 20/25 on row 2; sustained settled cloth",
+      "action": "Activate second row handle",
+      "engine": "Chromium",
+      "recordedAt": "2026-12-09T08:16:27.539280+00:00",
+      "files": [
+        {
+          "path": "81fd9a390acc2758ff1a74181a54f5a0df673939f88c1dc7ded70cabd6a972fe.webp",
+          "sha256": "81fd9a390acc2758ff1a74181a54f5a0df673939f88c1dc7ded70cabd6a972fe"
+        },
+        {
+          "path": "40b5e594593add4fad5a3e64187885ce34c02b3e7f964ffa3f36c2385bfd798f.webp",
+          "sha256": "40b5e594593add4fad5a3e64187885ce34c02b3e7f964ffa3f36c2385bfd798f"
+        }
+      ],
+      "id": "bbc53f2e72a214a5726550dff91a06342f79efe77ba56261132720f2ae53a42d"
+    }
+  ],
+  "feedback": []
+}

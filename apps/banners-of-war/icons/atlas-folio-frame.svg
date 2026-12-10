@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="240" viewBox="0 0 1000 240" preserveAspectRatio="none"><defs><linearGradient id="forgeSteel" x2="0" y2="1"><stop stop-color="#2e3029"></stop><stop offset=".19" stop-color="#242720"></stop><stop offset=".58" stop-color="#303028"></stop><stop offset="1" stop-color="#1c1e19"></stop></linearGradient>
+<linearGradient id="forgeRim" x2="0" y2="1"><stop stop-color="#e1bd77"></stop><stop offset=".26" stop-color="#806035"></stop><stop offset=".69" stop-color="#4c3822"></stop><stop offset="1" stop-color="#ae874f"></stop></linearGradient>
+<pattern height="13" id="forgeGrain" patternUnits="userSpaceOnUse" width="29"><path d="M2 2h3m6 1h5m7 3h3m-24 4h5m8 1h3m7-3h3" opacity=".09" stroke="#decb9e" stroke-width=".45"></path><path d="M0 6h4m3 2h3m10 3h4M8 0h4" opacity=".40" stroke="#0a0b08" stroke-width=".55"></path></pattern>
+</defs>
+ <path id="atlas-menu-outline" d="M17 2H983Q989 2 989 9L998 17V223L989 231Q989 238 983 238H17Q11 238 11 231L2 223V17L11 9Q11 2 17 2Z"/>
+ <use href="#atlas-menu-outline" fill="url(#forgeSteel)" stroke="#141710" stroke-width="3" vector-effect="non-scaling-stroke"/>
+ <use href="#atlas-menu-outline" fill="url(#forgeGrain)" stroke="url(#forgeRim)" stroke-width="1.45" vector-effect="non-scaling-stroke"/>
+ <path d="M19 6H981Q985 6 985 11L994 19V221L985 229Q985 234 981 234H19Q15 234 15 229L6 221V19L15 11Q15 6 19 6Z" fill="none" stroke="#826944" stroke-opacity=".8" stroke-width=".7" vector-effect="non-scaling-stroke"/>
+ <g fill="none" stroke="#b28b50" stroke-width=".8">
+ <path d="m9 120 2.5-4 2.5 4-2.5 4zm977 0 2.5-4 2.5 4-2.5 4z" opacity=".75"/>
+ <path d="M25 10h42m866 0h42M25 230h42m866 0h42" opacity=".42"/>
+ </g></svg>

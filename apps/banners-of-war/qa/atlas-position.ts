@@ -27,8 +27,8 @@ export async function setAtlasDisclosure(page:Page, id:'tools'|'orders', expande
  if(await button.getAttribute('aria-expanded')===String(expanded))return;
  if(id==='orders'&&await button.evaluate(b=>b.classList.contains('keyboard-orders'))){
   if(expanded){
-   await page.locator('#regimentToggle').focus();
-   for(let i=0;i<8&&await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders';i++)await page.keyboard.press('Tab');
+   await page.locator('#confirm').focus();
+   for(let i=0;i<8&&await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders';i++)await page.keyboard.press('Shift+Tab');
    if(await page.evaluate(()=>document.activeElement?.id)!=='atlas-orders')throw Error('Orders fallback was not reached by Tab');
    await page.keyboard.press('Enter');
   }else{

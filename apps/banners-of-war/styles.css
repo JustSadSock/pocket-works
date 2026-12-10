@@ -260,11 +260,7 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 #battle.field-atlas .dock[data-finish=main] .bar button::before{content:"";position:absolute;inset:1px 0;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20110%2042%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2357432b%22%2F%3E%3Cstop%20offset%3D%22.27%22%20stop-color%3D%22%23423420%22%2F%3E%3Cstop%20offset%3D%22.69%22%20stop-color%3D%22%23352a1c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234d3c27%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22b%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23be995b%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23725333%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a7864f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M7%201h96l6%206v28l-6%206H7l-6-6V7z%22%20fill%3D%22url%28%23p%29%22%20stroke%3D%22%23171810%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M7%202h96l5%205v28l-5%205H7l-5-5V7z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23b%29%22%2F%3E%3Cpath%20d%3D%22M6%2014V8l3-3h13l4%202%204-2h50l4%202%204-2h13l3%203v6M6%2028v6l3%203h13l4-2%204%202h50l4-2%204%202h13l3-3v-6%22%20fill%3D%22none%22%20stroke%3D%22%23a38452%22%20stroke-opacity%3D%22.64%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22m7%2019%201.5%202L7%2023l-1.5-2Zm96%200%201.5%202-1.5%202-1.5-2Z%22%20fill%3D%22%23ad8a52%22%2F%3E%3C%2Fsvg%3E");background-size:100% 100%;pointer-events:none}
 #battle.field-atlas .dock[data-finish=main] .bar button .glyph{filter:drop-shadow(0 1px 0 #1d160e);color:#e9cc90}
 #battle.field-atlas .dock[data-finish=main] .bar button:focus-visible{outline:2px solid #ead295;outline-offset:-3px}
-@media (hover:hover){
-#battle.field-atlas .dock[data-finish=main] .bar button:hover::before{filter:brightness(1.13)}
-}
-#battle.field-atlas .dock[data-finish=main] .bar button:is(:active,[aria-expanded=true],[aria-pressed=true])::before{filter:brightness(1.28)}
-#battle.field-atlas .dock[data-finish=main] .bar .confirm::before{filter:sepia(.18) hue-rotate(331deg) saturate(1.25) brightness(1.14)}
+#battle.field-atlas .dock[data-finish=main] .bar .confirm::before{filter:sepia(.18) hue-rotate(331deg) saturate(1.25)}
 #battle.field-atlas .dock[data-finish=main] .bar .confirm .glyph{color:#f1d59e}
 #battle.field-atlas .dock[data-finish=main] .drawer{background:#282b22;border-color:#967a4d;border-radius:8px 8px 0 0;box-shadow:inset 0 0 0 3px #1b1d16,inset 0 0 0 4px #967a4d55;animation:brass-open .18s ease-out}
 #battle.field-atlas .dock[data-finish=main] .command-grid button{min-height:44px}
@@ -576,71 +572,95 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 #battle.field-atlas .atlas-nav-trigger[aria-expanded=true]::after {
  background:linear-gradient(170deg,#514631,#28281f)
 }
+/* The menu is a tall use of A's engraved forge plate and its original glyphs. */
 #battle.field-atlas #atlas-navigation,
 #battle.field-atlas #mapwrap #atlas-maptools {
  display:none;
  position:absolute;
  z-index:6;
- top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 51px);
- right:var(--atlas-inset-right);
- left:auto;
+ isolation:isolate;
+ top:var(--popover-top,65px);
+ left:var(--popover-left,auto);
+ right:auto;
  bottom:auto;
- max-width:calc(100% - var(--atlas-inset-right) - max(12px, env(safe-area-inset-left)));
- max-height:calc(100% - max(var(--atlas-top), env(safe-area-inset-top)) - 58px - env(safe-area-inset-bottom));
- overflow:auto;
- overscroll-behavior:contain;
- touch-action:pan-y;
- padding:6px 9px;
- background:linear-gradient(150deg,#302d24,#1e211b);
- border:1px solid #ae8d54;
- box-shadow:inset 0 0 0 2px #23231c,inset 0 0 0 3px #a2834b45,0 4px 12px #11170f55;
- color:#f1dfb8;
- font:13px system-ui,sans-serif;
-}
-#battle.field-atlas:has(#atlas-battle-menu[aria-expanded=true]) #atlas-navigation {display:grid;width:294px}
-#battle.field-atlas:has(#atlas-tools[aria-expanded=true]) #mapwrap #atlas-maptools {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px}
-#battle.field-atlas .atlas-nav-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
-#battle.field-atlas .atlas-nav-grid + .atlas-nav-grid,
-#battle.field-atlas .atlas-exit {border-top:1px solid #ad8c5366;margin-top:4px;padding-top:4px}
-#battle.field-atlas #atlas-navigation :is(button,a) {
- display:flex;
- align-items:center;
- min-height:44px;
- min-width:44px;
- padding:5px 8px;
- border:0;
- border-radius:2px;
- color:#f1dfb8;
+ width:min(342px,calc(100% - 28px));
+ max-width:none;
+ max-height:min(var(--popover-limit,100vh),calc(100% - var(--popover-top,65px) - max(10px,env(safe-area-inset-bottom))));
+ padding:8px 13px;
  background:none;
- font:inherit;
- text-align:left;
- text-decoration:none;
- box-shadow:none;
- transform:none;
- touch-action:manipulation;
+ border:0;
+ overflow:visible;
+ color:#efdcba;
+ font:13px/1.2 system-ui,sans-serif;
 }
-#battle.field-atlas #atlas-navigation button[hidden] {display:none}
-#battle.field-atlas #atlas-navigation #log {display:grid;align-content:center}
-#battle.field-atlas #atlas-navigation #log[hidden] {display:none}
-#battle.field-atlas #atlas-navigation #round-brief {font-size:11px;color:#c8b691}
-#battle.field-atlas #atlas-navigation button:disabled {opacity:.52}
-#battle.field-atlas #atlas-navigation :is(button:not(:disabled),a):hover {background:#bc9c5720}
-#battle.field-atlas #atlas-navigation #home {font-weight:650;color:#ffe2a7}
-#battle.field-atlas #atlas-exit-note {display:block;padding:0 8px 6px;color:#d3c09c;font-size:11px}
+#battle.field-atlas #mapwrap #atlas-maptools {width:min(310px,calc(100% - 28px))}
+#battle.field-atlas:has(#atlas-battle-menu[aria-expanded=true]) #atlas-navigation,
+#battle.field-atlas:has(#atlas-tools[aria-expanded=true]) #mapwrap #atlas-maptools {display:grid}
+#battle.field-atlas .atlas-menu-plate,
+#dialog:has(#palette) > #dialogbody > .atlas-menu-plate {
+ position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;
+ filter:drop-shadow(0 4px 6px #10130e99);
+}
+#battle.field-atlas .atlas-popover::before {
+ content:"";position:absolute;top:-2px;left:clamp(17px,var(--popover-anchor,50%),calc(100% - 17px));
+ width:7px;height:7px;background:#4c3822;border:1px solid #c4a16b;transform:translateX(-50%) rotate(45deg);pointer-events:none;
+}
+#battle.field-atlas .atlas-panel-scroll {
+ min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+}
+#battle.field-atlas .atlas-panel-section {min-width:0;padding:2px 0 4px}
+#battle.field-atlas .atlas-panel-section + .atlas-panel-section {
+ margin-top:2px;border-top:1px solid #8b704747;padding-top:5px;
+}
+#battle.field-atlas .atlas-panel-section h2 {
+ display:flex;align-items:center;gap:7px;margin:0 0 1px;padding:0 4px;color:#ebcd99;
+ font:600 14px/1.2 Georgia,"Liberation Serif",serif;
+}
+#battle.field-atlas .atlas-panel-section h2::before {
+ content:"";width:4px;height:4px;border:1px solid #b48d51;transform:rotate(45deg);flex:none;
+}
+#battle.field-atlas :is(.atlas-nav-grid,.atlas-exit) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px}
+#battle.field-atlas .atlas-exit {grid-template-columns:repeat(3,minmax(0,1fr))}
+#battle.field-atlas .atlas-map-actions {display:grid;grid-template-columns:44px 44px minmax(0,1.25fr) minmax(0,1fr);gap:3px}
+#battle.field-atlas .atlas-popover :is(button,a,select) {
+ min-height:44px;min-width:44px;margin:0;padding:5px 6px;
+ background:#302c22;color:#f0dfbd;border:1px solid #806545;border-radius:0;
+ box-shadow:inset 0 0 0 2px #211e1780;
+ font:inherit;transform:none;touch-action:manipulation;
+}
+#battle.field-atlas #atlas-navigation :is(button,a) {
+ display:flex;align-items:center;gap:6px;text-align:left;text-decoration:none;
+}
+#battle.field-atlas #atlas-navigation #log {display:grid;grid-template-columns:16px 1fr;align-content:center}
+#battle.field-atlas #atlas-navigation #round-brief {grid-column:2;font:11px/1.2 system-ui,sans-serif;color:#d5bc93}
+#battle.field-atlas .atlas-panel-glyph {width:16px;height:16px;flex:none;color:#caa46a}
+#battle.field-atlas .atlas-popover :is(button:disabled,select:disabled) {
+ opacity:1;color:#a99a81;background:#27271f;border-color:#5f5543;cursor:default;
+}
+#battle.field-atlas .atlas-popover :is(button:not(:disabled),a,select:not(:disabled)):hover {
+ background-color:#4b3c29;border-color:#b48d56;
+}
+#battle.field-atlas #atlas-navigation #home {color:#ffe0a4;border-color:#a37d48}
+#battle.field-atlas #atlas-exit-note {margin:4px 5px 0;color:#dbbf94;font:11px system-ui,sans-serif}
 #battle.field-atlas .atlas-popover :focus-visible,
-#battle.field-atlas .atlas-nav-trigger:focus-visible {
- outline:2px solid #f5d797;
- outline-offset:-2px;
+#battle.field-atlas .atlas-nav-trigger:focus-visible {outline:2px solid #f5d797;outline-offset:-3px}
+#battle.field-atlas #atlas-maptools :is(#plus,#minus) {font:20px Georgia,serif}
+#battle.field-atlas #atlas-maptools #layer {
+ width:100%;max-width:none;appearance:none;color-scheme:dark;
+ background:#302c22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23d2ae72' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 7px;
+ padding-inline:10px 26px;
 }
-#battle.field-atlas #atlas-maptools label {display:flex;align-items:center;gap:6px;margin:0}
-#battle.field-atlas #atlas-maptools select {width:auto;max-width:150px}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) {
- color:#f1dfb8;background:#25261e;border-color:#ae8d54;
+ isolation:isolate;color:#f1dfb8;background:none;border:0;border-radius:0;
+ padding:18px 24px;
 }
+#shell:has(> #battle:not([hidden])) #dialog:has(#palette) h2 {font-family:Georgia,"Liberation Serif",serif}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) :is(button,summary) {min-height:44px}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) button {
- background:#393327;color:#f1dfb8;border-color:#957443;
+ background:#302c22;color:#f1dfb8;border:1px solid #957443;border-radius:0;
 }
+#shell:has(> #battle:not([hidden])) #dialog:has(#palette) button:hover {background:#4b3c29}
+#shell:has(> #battle:not([hidden])) #dialog:has(#palette) :focus-visible {outline:2px solid #f5d797;outline-offset:-3px}
 #shell:has(> #battle:not([hidden])) #dialog:has(#palette) summary {display:flex;align-items:center;cursor:pointer}
 @media(max-width:540px){
  #battle.field-atlas {--atlas-side:7px}
@@ -648,12 +668,10 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  #battle.field-atlas .atlas-nav-trigger .glyph {display:none}
  #battle.field-atlas #atlas-phase {margin-left:auto;min-height:28px;height:28px}
  #battle.field-atlas .status-right #phase {max-width:114px;overflow:hidden;text-overflow:ellipsis}
- #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
 }
 @media(min-width:541px) and (max-width:760px){
  #battle.field-atlas .status {flex-wrap:wrap}
  #battle.field-atlas .status > .status-left {flex-basis:100%}
- #battle.field-atlas #atlas-navigation,#battle.field-atlas #mapwrap #atlas-maptools {top:calc(max(var(--atlas-top), env(safe-area-inset-top)) + 91px)}
 }
 
 /* Setup folio. All styling stays outside the battle, editor and chronicles. */
@@ -820,9 +838,7 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
 }
 #battle.field-atlas #pause:not([data-playing]) .replay-pause,
-#battle.field-atlas #pause[data-playing] .replay-play,
-#battle.field-atlas #playback:not([data-view=past]) .replay-return,
-#battle.field-atlas #playback[data-view=past] .replay-skip {display:none}
+#battle.field-atlas #pause[data-playing] .replay-play {display:none}
 #battle.field-atlas #playback #scrub {flex:1;width:0;max-width:none;min-width:44px}
 #battle.field-atlas #playback #replay-time {
  flex:none;min-width:34px;text-align:right;color:#e6c789;font:11px system-ui,sans-serif;font-variant-numeric:tabular-nums;
@@ -840,7 +856,7 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
 #battle.field-atlas:has(#regiment:not([hidden])):not(:has(#atlas-orders[aria-expanded=true],#atlas-tools[aria-expanded=true])) #regimentToggle .unit-metrics {display:none}
 
 @media(min-width:1200px) and (min-height:720px){
- #battle.field-atlas .regiment {transform:scale(1.5);transform-origin:top right}
+ #battle.field-atlas:not([data-ui-size]) .regiment {transform:scale(1.5);transform-origin:top right}
 }
 @media(prefers-reduced-motion:reduce){
  #battle.field-atlas #playback {transition:none}
@@ -878,3 +894,334 @@ html[data-command-style] #desk .orders button.active{box-shadow:inset 0 -2px #c9
  #battle.field-atlas .atlas-inline #playback {flex:1 0 auto}
  #battle.field-atlas .atlas-inline #scrub {width:76px;flex:auto}
 }
+
+/* Battle UI only. Keep vector artwork and native layout/hit regions; never zoom the canvas,
+   radial orders, book pages, setup, or other Pocket Works surfaces. */
+#battle.field-atlas[data-ui-size] {--atlas-ui-factor:1;--atlas-card-min-top:61px;--atlas-base-bottom:82px}
+@media(min-width:950px) and (min-height:600px){
+ #battle.field-atlas[data-ui-size] {--atlas-card-min-top:76px;--atlas-base-bottom:106px}
+}
+@media(max-width:650px){#battle.field-atlas[data-ui-size] {--atlas-card-min-top:62px}}
+@supports(zoom:1.25){
+ @media(min-width:1100px) and (min-height:700px){
+  #battle.field-atlas[data-ui-size]:where(:not([data-ui-size="100"])) {--atlas-ui-factor:1.25}
+ }
+ @media(min-width:1440px) and (min-height:900px){
+  #battle.field-atlas:is([data-ui-size="auto"],[data-ui-size="150"]) {--atlas-ui-factor:1.5}
+ }
+ #battle.field-atlas[data-ui-size] :is(.status,.dock,.regiment,#atlas-navigation),
+ #battle.field-atlas[data-ui-size] #mapwrap :is(#atlas-maptools,#maphint,.scale) {zoom:var(--atlas-ui-factor)}
+}
+#battle.field-atlas[data-ui-size] .regiment {top:max(var(--atlas-card-min-top),var(--atlas-card-top,0px))}
+#battle.field-atlas[data-ui-size] .status-left {max-width:100%}
+#battle.field-atlas[data-ui-size] .status-left .side {min-width:0}
+#battle.field-atlas[data-ui-size] .status-left .side > span {overflow:hidden;text-overflow:ellipsis}
+#battle.field-atlas[data-ui-size] .status > :is(.atlas-nav-trigger,.field-book-phase-group) {flex-shrink:0}
+#battle.field-atlas[data-ui-size] #field-book-open {width:50px;height:50px;min-width:50px;min-height:50px;color:#edcf90}
+#battle.field-atlas[data-ui-size] #field-book-open svg {width:30px;height:30px;stroke-width:1.45}
+#battle.field-atlas[data-ui-size] #field-book-open:focus-visible {outline:2px solid #f5d797;outline-offset:-3px}
+#battle.field-atlas[data-ui-size]:has(#atlas-battle-menu[aria-expanded=true]) .regiment {visibility:hidden}
+#battle.field-atlas[data-ui-size] #desk[data-page=tools] {max-height:min(420px,var(--atlas-drawer-limit,65vh))}
+@media(max-width:650px){
+ #battle.field-atlas[data-ui-size] #desk[data-page=commands] {max-height:min(70vh,var(--atlas-drawer-limit,70vh))}
+}
+/* This is a textual map-distance readout (the engine still computes 80/k). */
+#battle.field-atlas[data-ui-size] #mapwrap .scale {
+ bottom:var(--atlas-float-bottom,var(--atlas-base-bottom));max-width:min(80%,300px);
+ font:12px/1.3 "DejaVu Sans",system-ui,sans-serif;color:#f4e6bf;
+ text-shadow:0 1px 2px #161710,0 0 3px #161710;
+}
+#battle.field-atlas[data-ui-size] #mapwrap #maphint {bottom:var(--atlas-hint-bottom,calc(var(--atlas-base-bottom) + 28px))}
+#battle.field-atlas[data-ui-size] #playback #replay-time {font:12px/1.2 "DejaVu Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#battle.field-atlas[data-ui-size] #scrub::-webkit-slider-runnable-track {height:6px}
+#battle.field-atlas[data-ui-size] #scrub::-webkit-slider-thumb {margin-top:-5px}
+#battle.field-atlas[data-ui-size] #scrub::-moz-range-track {height:6px}
+#dialog .atlas-ui-setting {display:grid;gap:5px;margin:0 0 8px;font:13px/1.3 "DejaVu Sans",system-ui,sans-serif;color:#f1dfb8}
+#dialog .atlas-ui-setting select {width:100%;min-width:44px;min-height:44px;background:#302c22;color:#f1dfb8;border:1px solid #957443;border-radius:0;color-scheme:dark}
+#dialog .atlas-ui-setting select:focus-visible {outline:2px solid #f5d797;outline-offset:-3px}
+#dialog #atlas-ui-effective {color:#d5bc93;font-size:12px}
+#battle.field-atlas[data-ui-size]:has(#atlas-orders[aria-expanded=true]) #mapwrap .scale {visibility:hidden}
+#battle.field-atlas[data-ui-size]:has(#atlas-battle-menu[aria-expanded=true],#atlas-tools[aria-expanded=true]) #mapwrap #maphint {visibility:hidden}
+
+/* Field Atlas folio: the opening and the history picker only. */
+.folio-index {display:flex;align-items:center;gap:9px;color:#c9a76e;font:600 10px/1.25 system-ui,sans-serif;letter-spacing:.17em;text-transform:uppercase}
+.folio-index i {width:6px;height:6px;box-sizing:border-box;border:1px solid currentColor;transform:rotate(45deg);flex:none}
+#setup .setup-folio {width:min(100%,1030px)}
+#setup .setup-opening {
+ isolation:isolate;grid-template-columns:minmax(0,1fr) minmax(0,280px);padding:clamp(21px,4vw,42px);gap:20px;min-height:240px;
+ background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;
+ filter:drop-shadow(0 11px 19px #10130e78);
+}
+#setup .setup-opening .folio-index {margin-bottom:16px}
+#setup .setup-opening h1 {margin:0 0 17px;font-size:clamp(33px,5.5vw,75px);text-wrap:balance}
+#setup .setup-engraving {position:relative;z-index:-1;max-height:182px;opacity:.9}
+#setup .setup-actions {gap:4px 13px}
+#setup .setup-actions #start,.atlas-chronicle #chronicle-launch {
+ min-width:145px;min-height:44px;padding:0 24px;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);
+ border:1px solid #e5c88d;border-radius:0;background:linear-gradient(180deg,#d4b27b,#a88653);color:#252017;box-shadow:inset 0 0 0 2px #775b33a0;font-weight:740;
+}
+#setup .setup-actions #resume {min-width:0;padding:0 12px;background:none;border:0;border-radius:0;box-shadow:inset 0 -1px #95764a6b;color:#f0dfbc}
+#setup #resume span {color:#bd995f;margin-left:6px}
+#setup .setup-scenarios {margin-top:20px;padding:0 0 10px;border-top:0}
+#setup #setup-scenarios-heading {margin:0 0 6px;font:600 10px/1.3 system-ui,sans-serif;color:#c9a76e}
+#setup #chronicles {
+ display:grid;grid-template-columns:25px minmax(0,1fr) 15px;align-items:center;gap:12px;
+ text-align:left;min-height:56px;margin:0;padding:0 14px;border:0;border-radius:0;
+ background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;color:#f1ddb4;font:600 20px/1.12 Georgia,serif;
+}
+#setup #chronicles svg {width:22px;color:#c6a16a}
+#setup #chronicles>span:last-child {color:#d5b17a;font-size:25px;justify-self:end}
+#setup :is(#chronicles,#resume):hover {color:#fff6df;filter:brightness(1.1)}
+#setup :is(#chronicles,#start,#resume):focus-visible,.atlas-chronicle :focus-visible {outline:2px solid #f4d181;outline-offset:-4px}
+#setup .setup-scenarios .setup-links {margin-top:4px}
+#setup .setup-scenarios .setup-links button {position:relative;padding-inline:15px;border:0}
+#setup .setup-scenarios .setup-links button::before {content:"";position:absolute;left:2px;top:50%;width:4px;height:4px;border:1px solid #a7824c;transform:translateY(-50%) rotate(45deg)}
+#dialog:has(> #dialogbody > .atlas-chronicle) {
+ position:fixed;inset:0;margin:auto;width:min(940px, calc(100vw - 24px));max-width:none;
+ max-height:min(92dvh,800px);padding:0;border:0;border-radius:0;overflow:visible;
+ background:none;color:#efdfbe;color-scheme:dark;filter:drop-shadow(0 12px 26px #080b08b2)
+}
+#dialog:has(> #dialogbody > .atlas-chronicle)::backdrop {background:#191b15bd}
+#dialog:has(> #dialogbody > .atlas-chronicle) > #close {
+ position:absolute;top:12px;right:15px;z-index:3;width:44px;height:44px;min-width:44px;margin:0;padding:0;
+ border:none;border-radius:0;background:transparent;color:#d6b37b;font-size:0;
+}
+#dialog:has(> #dialogbody > .atlas-chronicle) > #close::before {content:"×";font:28px/1 Georgia,serif}
+#dialog:has(> #dialogbody > .atlas-chronicle) > #close::after {
+ content:"";position:absolute;inset:8px;border:1px solid #99774a;clip-path:polygon(0 0,31% 0,31% 9%,69% 9%,69% 0,100% 0,100% 31%,91% 31%,91% 69%,100% 69%,100% 100%,69% 100%,69% 91%,31% 91%,31% 100%,0 100%,0 69%,9% 69%,9% 31%,0 31%);pointer-events:none;
+}
+#dialog:has(> #dialogbody > .atlas-chronicle) > #close:hover {color:#fff2cf}
+#dialog:has(> #dialogbody > .atlas-chronicle) > #close:focus-visible {outline:2px solid #f4d181;outline-offset:-5px}
+.atlas-chronicle {
+ position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:min(92dvh,800px);padding:15px 21px 14px;
+ background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;
+}
+.atlas-chronicle .chronicle-heading {padding:4px 42px 10px 5px;border-bottom:1px solid #92734a77}
+.atlas-chronicle .chronicle-heading h2 {margin:5px 0 0;color:#f4dfb6;font:500 clamp(23px,3.8vw,41px)/1.06 Georgia,serif;text-wrap:balance}
+.atlas-chronicle .chronicle-pages {
+ display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:9px;
+}
+.atlas-chronicle :is(.chronicle-reading,.chronicle-setup) {padding:12px 13px;min-width:0}
+.atlas-chronicle .chronicle-setup {border-left:1px solid #92734a77}
+.atlas-chronicle h3 {margin:.25rem 0 .65rem;color:#e2c394;font:600 20px/1.2 Georgia,serif}
+.atlas-chronicle label {margin:0 0 8px;align-items:stretch;gap:4px;color:#e4cfa8;font-weight:600}
+.atlas-chronicle :is(select,input[type=range]) {min-width:44px;width:100%;max-width:100%;min-height:44px}
+.atlas-chronicle select {border:1px solid #987747;border-radius:0;background:#302c22;color:#f4e4bc;padding:0 9px}
+.atlas-chronicle .chronicle-check {min-height:44px;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer}
+.atlas-chronicle input[type=checkbox] {accent-color:#b69864}
+.atlas-chronicle .chronicle-map {max-height:225px;width:100%;border-color:#9b7e51;border-radius:0;background:#272922}
+.atlas-chronicle #chronicle-detail>p:first-child {margin:7px 0 3px;color:#c8ab75;font-size:12px;font-variant-numeric:tabular-nums}
+.atlas-chronicle #chronicle-detail>p {margin:0 0 6px;line-height:1.35}
+.atlas-chronicle .chronicle-side-name {color:#f3d9a3;box-shadow:inset 2px 0 var(--chronicle-side);padding-inline-start:5px}
+.atlas-chronicle details {padding:0;border-top-color:#92734a77}
+.atlas-chronicle summary {min-height:44px;padding:10px 2px;line-height:1.35;box-sizing:border-box;color:#e5c582;cursor:pointer}
+.atlas-chronicle details a {color:#f0cd8c}
+.atlas-chronicle .geo-chapters button {min-height:44px;background:#302e24;color:#f0dfbc;border:1px solid #96794a;border-radius:0}
+.atlas-chronicle .chronicle-actions {
+ display:flex;align-items:center;justify-content:space-between;gap:5px 12px;padding:8px 4px 0;border-top:1px solid #92734a9a;
+}
+.atlas-chronicle .chronicle-actions>div {display:flex;gap:2px 9px;flex-wrap:wrap}
+.atlas-chronicle .chronicle-actions button {margin:0;min-height:44px;min-width:44px}
+.atlas-chronicle .chronicle-actions button:not(.primary) {border:0;border-radius:0;padding:0 6px;color:#efdbb1;background:none;text-decoration:underline;text-decoration-color:#a38455;text-underline-offset:5px;box-shadow:none}
+.atlas-chronicle .chronicle-actions button:hover {filter:brightness(1.18)}
+@media (max-width:580px){
+ #setup .setup-opening{grid-template-columns:1fr;padding:21px;min-height:154px;gap:0}
+ #setup .setup-engraving{position:absolute;top:50%;right:12px;transform:translateY(-50%);width:44%;max-height:140px;opacity:.38}
+ #setup .setup-opening .folio-index{margin-bottom:9px}
+ #setup .setup-opening h1{margin-bottom:12px}
+ #setup .setup-scenarios{margin-top:15px}
+ #setup #chronicles{min-height:52px;font-size:18px;gap:8px}
+ .atlas-chronicle{padding:12px 12px 10px}
+ .atlas-chronicle .chronicle-pages{grid-template-columns:1fr}
+ .atlas-chronicle :is(.chronicle-reading,.chronicle-setup){padding:9px 6px}
+ .atlas-chronicle .chronicle-setup{border-left:0;border-top:1px solid #92734a77}
+ .atlas-chronicle .chronicle-heading{padding-bottom:8px}
+ .atlas-chronicle .chronicle-actions{gap:3px}
+ .atlas-chronicle .chronicle-actions>div{gap:0}
+ .atlas-chronicle .chronicle-actions button:not(.primary){font-size:11px;padding:0 3px}
+ .atlas-chronicle #chronicle-launch{min-width:112px;padding-inline:10px;white-space:nowrap}
+ #dialog:has(> #dialogbody > .atlas-chronicle) > #close {top:7px;right:7px}
+}
+@media (max-height:500px) and (min-width:581px){
+ #setup .setup-opening{min-height:125px;padding:12px 22px;grid-template-columns:minmax(0,1fr) minmax(0,215px)}
+ #setup .setup-opening .folio-index{margin-bottom:6px}
+ #setup .setup-opening h1{margin-bottom:8px;font-size:clamp(34px,5.1vw,47px)}
+ #setup .setup-engraving{max-height:125px}
+ #setup .setup-scenarios{margin-top:10px}
+ #setup #chronicles{min-height:46px;font-size:18px}
+ .atlas-chronicle {padding-top:10px;padding-bottom:9px}
+ .atlas-chronicle .chronicle-heading h2{font-size:25px}
+ .atlas-chronicle .chronicle-heading{padding-bottom:7px}
+ .atlas-chronicle :is(.chronicle-reading,.chronicle-setup){padding-block:8px}
+ .atlas-chronicle .chronicle-actions{padding-top:4px}
+ .atlas-chronicle .chronicle-map{max-height:135px}
+}
+/* Keep the folio heading independent of the application-wide masthead. */
+.atlas-chronicle .chronicle-heading {
+ display:block;position:static;min-height:0;background:none;color:inherit;box-shadow:none;
+}
+.atlas-chronicle .chronicle-pages {
+ grid-template-areas:"choice prep" "reading prep";grid-template-rows:auto 1fr;align-content:start;
+}
+.atlas-chronicle .chronicle-choice {grid-area:choice;padding:12px 13px 0;margin:0}
+.atlas-chronicle .chronicle-reading {grid-area:reading;padding-top:4px}
+.atlas-chronicle .chronicle-setup {grid-area:prep}
+.atlas-chronicle .chronicle-actions>div {flex:0 1 auto;min-width:0}
+.atlas-chronicle #chronicle-launch {flex:0 0 auto;width:auto}
+@media(max-width:580px){
+ .atlas-chronicle .chronicle-pages {grid-template-areas:"choice" "prep" "reading";grid-template-rows:auto auto auto}
+ .atlas-chronicle .chronicle-choice {padding:9px 6px 2px}
+ .atlas-chronicle .chronicle-setup {border-top:0}
+ .atlas-chronicle .chronicle-reading {border-top:1px solid #92734a77}
+}
+.atlas-chronicle .chronicle-objectives {padding-top:8px;margin-top:3px;border-top:1px solid #92734a77;scroll-margin-block:8px}
+.atlas-chronicle .chronicle-objectives>h3 {font-size:17px;margin:0 0 4px}
+.atlas-chronicle .chronicle-objectives>p {margin:0 0 6px;line-height:1.35}
+
+/* Companion folios share the exact opening frame, rather than a new card family. */
+#dialog[data-folio] {
+ position:fixed;inset:0;margin:auto;width:min(720px,calc(100vw - 24px));max-width:none;max-height:90dvh;
+ border:0;border-radius:0;padding:18px 22px 13px;overflow:auto;overscroll-behavior:contain;
+ color:#eedcbb;color-scheme:dark;background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;
+ filter:drop-shadow(0 12px 26px #080b08a8)
+}
+#dialog[data-folio]::backdrop {background:#151712b8}
+#dialog[data-folio] .folio-dialog-index {margin:0 0 6px}
+#dialog[data-folio] h2 {font:500 clamp(25px,4.8vw,38px)/1.1 Georgia,serif;color:#f4dfb6;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #9b764a82}
+#dialog[data-folio] h3 {font:600 18px/1.2 Georgia,serif;color:#ebc98f;margin:15px 0 4px}
+#dialog[data-folio] p {font:14px/1.52 system-ui,sans-serif;color:#e6d6b7;margin:0 0 9px;max-width:65ch}
+#dialog[data-folio] label {color:#edce94}
+#dialog[data-folio] button,#dialog[data-folio] select {min-width:44px;min-height:44px;border-radius:0}
+#dialog[data-folio] button {
+ margin:4px 6px 3px 0;padding:0 12px;color:#f3dfb8;background:transparent;
+ border:1px solid #8e70496b;box-shadow:none;
+}
+#dialog[data-folio] button:hover {background:#b7985a26;color:#fff1ce}
+#dialog[data-folio] select {background:#302c22;border:1px solid #987747;color:#f4e4bc;padding:0 7px;max-width:100%}
+#dialog[data-folio] button.primary {
+ color:#252017;background:linear-gradient(#d4b27b,#a88653);border-color:#e1bb82;padding:0 18px;
+ clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
+}
+#dialog[data-folio]>#close {float:right;border:0;border-bottom:1px solid #8e70496b;margin:8px 0 0}
+#dialog[data-folio] :focus-visible {outline:2px solid #f4d181;outline-offset:-4px}
+@media(max-width:580px){#dialog[data-folio]{padding:14px 14px 10px}#dialog[data-folio] p{font-size:13px}}
+#dialog[data-folio][open] {display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#dialog[data-folio]>#dialogbody {min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:4px}
+#dialog[data-folio]>#close {float:none;justify-self:end}
+#dialog[data-folio] details {border-top:1px solid #9b764a73}
+#dialog[data-folio] summary {min-height:44px;box-sizing:border-box;padding:11px 4px 8px;color:#efd19b;cursor:pointer}
+
+/* The battle chronicle belongs to the same field folio as its opening. */
+#dialog:is([data-folio="Хроника"],[data-folio="Сражение"],[data-folio="Донесение"]){width:min(800px,calc(100vw - 24px))}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-block:1px solid #aa855281;margin:12px 0 15px}
+#dialog[data-folio] .round-detail .result-brief{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief)>div{display:grid;gap:2px;padding:6px 9px 8px;background:transparent;border:0;color:#eedcbb}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief)>div+div{border-inline-start:1px solid #85673e9e}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief) small{font:600 10px/1.3 system-ui;color:#c8b18a}
+#dialog[data-folio] :is(.folio-report-totals,.result-brief) b{font:500 clamp(18px,5vw,30px)/1 Georgia,serif;color:#f4ddb1;font-variant-numeric:tabular-nums}
+#dialog[data-folio] .round-detail{border-bottom:1px solid #98774782}
+#dialog[data-folio] :is(.round-table,.phase-table){overflow-x:auto}
+#dialog[data-folio] table{border-collapse:collapse;color:#eed9b4;font:13px/1.34 system-ui;margin-bottom:12px}
+#dialog[data-folio] th{color:#d4ad72;background:#302a2199;font-weight:600}
+#dialog[data-folio] :is(th,td){padding:6px 8px;border-color:#91724768}
+#dialog[data-folio] .folio-event-list{margin:0 0 12px;padding:0;list-style:none}
+#dialog[data-folio] .folio-event-list li{display:grid;grid-template-columns:3.3em 5.9em minmax(0,1fr);gap:5px;padding:5px 0;border-bottom:1px solid #93764e47;font:13px/1.38 system-ui;color:#e7d5b1}
+#dialog[data-folio] .folio-event-list li>span:first-child{font-variant-numeric:tabular-nums;color:#c7a875}
+#dialog[data-folio] .folio-event-list .blue{color:#b8cfdf}
+#dialog[data-folio] .folio-event-list .red{color:#e6ac96}
+#dialog[data-folio] .folio-report-actions{display:flex;justify-content:flex-end;margin-block:3px 10px}
+
+/* Field Atlas workshop: one continuous header and field tools, not separate cards. */
+#lab-workspace {background:#252720;color:#e6d3ad;color-scheme:dark}
+#lab-workspace .lab-title {min-height:54px;padding:8px clamp(12px,2.5vw,24px);background:url('./icons/atlas-folio-frame.svg') center/100% 100% no-repeat;border:0}
+#lab-workspace .lab-title h2 {color:#f3ddb2;line-height:1.02}
+#lab-workspace .lab-folio-index {margin-bottom:4px}
+#lab-workspace .lab-tabs {gap:0;background:#252720;border-bottom:1px solid #b9985a99;padding:0 clamp(5px,1.5vw,15px);scrollbar-width:thin}
+#lab-workspace .lab-tabs button {min-width:44px;min-height:44px;padding:5px clamp(9px,2vw,18px);border:0;border-radius:0;border-bottom:2px solid transparent;color:#d6c19b;background:transparent}
+#lab-workspace .lab-tabs button[aria-selected="true"] {color:#f6deb0;border-bottom-color:#ddb977;background:linear-gradient(0deg,#9b754a36,transparent 80%)}
+#lab-workspace .lab-map-wrap {background:#434937}
+#lab-workspace .lab-panel {background:#242720;color:#e6d3ad;border-color:#ab895979;padding:12px clamp(10px,1.5vw,18px)}
+#lab-workspace .lab-panel h3 {color:#f1dcaf;border-color:#ba945e8c}
+#lab-workspace .lab-panel h4 {color:#e1c38a}
+#lab-workspace .lab-panel label {color:#dac6a1}
+#lab-workspace .lab-panel :is(input:not([type=range],[type=checkbox]),select,textarea) {min-height:44px;background:#1b201c;border:1px solid #9b7c4d;border-radius:0;color:#f0ddb5;padding-inline:6px}
+#lab-workspace .lab-panel :is(details,.lab-entry,.lab-result) {border-color:#8a714d8c}
+#lab-workspace .lab-note {color:#c0ad88}
+#lab-workspace .lab-panel summary {min-height:44px;align-content:center;color:#ebca8e}
+#lab-workspace :is(.lab-map-controls,.lab-footer) {gap:3px}
+#lab-workspace :is(.lab-footer,.lab-map-controls,.lab-panel,.lab-title) button {min-width:44px;min-height:44px;color:#e8d3ab;background:#2d2a22;border:1px solid #957247;border-radius:0}
+#lab-workspace .lab-panel button {border-color:#7e6847}
+#lab-workspace :is(button,input,select,textarea,summary):focus-visible {outline:2px solid #f4d181;outline-offset:-2px}
+#lab-workspace :is(.lab-footer,.lab-map-controls,.lab-panel,.lab-title) button:disabled {opacity:.55}
+#lab-workspace .lab-footer {background:#27261f;border-color:#b796627f;padding:4px 6px;padding-bottom:max(4px,env(safe-area-inset-bottom))}
+#lab-workspace .lab-footer button.primary {background:linear-gradient(#ba995e,#7d5a32);color:#110f09;border-color:#d7b477;font-weight:700}
+#lab-workspace .lab-footer output {color:#c4b186}
+#lab-workspace .lab-legend {padding:5px 9px;background:#25251ce8;border-inline-start:2px solid #bd9c61}
+@media(orientation:landscape) and (max-height:520px) {
+ #lab-workspace .lab-title {min-height:46px;padding:3px 10px}
+ #lab-workspace .lab-folio-index {display:none}
+}
+@media(max-width:520px) and (orientation:portrait) {
+ #lab-workspace .lab-title {min-height:50px;padding:5px 8px 6px 11px}
+ #lab-workspace .lab-folio-index {font-size:9px}
+ #lab-workspace .lab-title h2 {max-width:65vw}
+ #lab-workspace .lab-panel {padding:8px 10px}
+ #lab-workspace .lab-footer button {font-size:11px;padding-inline:6px}
+}
+/* Do not compress the seven tab labels on touch screens: the rail scrolls. */
+#lab-workspace .lab-tabs button{flex:0 0 auto;white-space:nowrap}
+#lab-workspace :is(input[type=range],input[type=checkbox]){accent-color:#c39d62!important}
+#lab-workspace input[type=range]{appearance:none;background:transparent;min-height:32px;margin:0}
+#lab-workspace input[type=range]::-webkit-slider-runnable-track{height:4px;background:#5c523c;border-radius:3px}
+#lab-workspace input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-7px;border:1px solid #e8c888;background:#b88f52;border-radius:50%}
+#lab-workspace input[type=range]::-moz-range-track{height:4px;background:#5c523c;border-radius:3px}
+#lab-workspace input[type=range]::-moz-range-thumb{width:17px;height:17px;border:1px solid #e8c888;background:#b88f52;border-radius:50%}
+
+
+/* The compact keys are the original engraved path, redrawn for a 52 × 44 face. */
+#battle.field-atlas .atlas-inline #regimentToggle[hidden]{display:none}
+#battle.field-atlas .dock[data-finish=main] .bar{--atlas-small-key:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2052%2044%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2357432b%22%2F%3E%3Cstop%20offset%3D%22.27%22%20stop-color%3D%22%23423420%22%2F%3E%3Cstop%20offset%3D%22.69%22%20stop-color%3D%22%23352a1c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234d3c27%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22b%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23be995b%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23725333%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a7864f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M7%201h38l6%206v30l-6%206H7l-6-6V7z%22%20fill%3D%22url%28%23p%29%22%20stroke%3D%22%23171810%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M7%202h38l5%205v30l-5%205H7l-5-5V7z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23b%29%22%2F%3E%3Cpath%20d%3D%22M6%2014V8l3-3h8l3%202%203-2h6l3%202%203-2h8l3%203v6M6%2030v6l3%203h8l3-2%203%202h6l3-2%203%202h8l3-3v-6%22%20fill%3D%22none%22%20stroke%3D%22%23a38452%22%20stroke-opacity%3D%22.64%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22m6.5%2020%201.3%202-1.3%202-1.3-2Zm39%200%201.3%202-1.3%202-1.3-2Z%22%20fill%3D%22%23ad8a52%22%2F%3E%3C%2Fsvg%3E")}
+#battle.field-atlas .dock[data-finish=main] .bar :is(#undo,#redo,#pause,#skip)::before{background-image:var(--atlas-small-key)}
+#battle.field-atlas .dock[data-finish=main] .bar :is(#undo,#redo,#pause,#skip){border-image:none}
+#battle.field-atlas .dock[data-finish=main] .bar :is(button,select){font-family:Georgia,"Liberation Serif","DejaVu Serif",serif}
+#battle.field-atlas #playback #speed{
+ flex:none;order:-1;min-width:57px;appearance:none;color:#f1dab3;color-scheme:dark;
+ padding:0 21px 0 8px;border:0;border-image:none;box-shadow:none;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23dfbc80' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 8px center/11px 8px,var(--atlas-small-key) center/100% 100% no-repeat;
+}
+#battle.field-atlas #playback[data-view=past] #skip{color:#ffe0a0}
+#battle.field-atlas .b4-form-anchor{position:relative;display:inline-flex;max-width:100%}
+#battle.field-atlas #reg-form-toggle{
+ position:relative;min-height:0;padding:0;margin:0;border:0;background:none;color:inherit;
+ font:inherit;text-align:left;box-shadow:none;transform:none;pointer-events:auto;
+}
+#battle.field-atlas #reg-form-toggle:not(:disabled)::before{content:"";position:absolute;inset:-12px 0 -10px;pointer-events:auto}
+#battle.field-atlas #reg-form-toggle:disabled{opacity:1;pointer-events:none}
+#battle.field-atlas #reg-form-toggle .b4-form-caret{width:8px;height:6px;margin-inline-start:1px;color:#c19c60}
+#battle.field-atlas #reg-form-toggle:disabled .b4-form-caret{display:none}
+#battle.field-atlas #reg-form-options{
+ position:absolute;z-index:2;top:calc(100% + 11px);right:-22px;display:grid;grid-auto-rows:minmax(44px,auto);
+ min-width:154px;width:max-content;max-width:min(200px,calc(100vw - 24px));max-height:min(176px,37dvh);
+ overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;
+ padding:5px 7px;background:#29291f;border:1px solid #977748;border-radius:0;
+ box-shadow:0 4px 12px #1517109e,inset 0 0 0 2px #211d15,inset 0 0 0 3px #705837;
+}
+#battle.field-atlas #reg-form-options button{
+ display:flex;align-items:center;gap:9px;padding:0 8px;border:0;border-top:1px solid #80683e77;
+ border-radius:0;background:none;color:#e2cda7;text-align:left;font:13px/1.15 Georgia,"Liberation Serif","DejaVu Serif",serif;
+}
+#battle.field-atlas #reg-form-options button:first-child{border-top-color:transparent}
+#battle.field-atlas #reg-form-options button[aria-pressed=true]{background:#93663836;color:#f0d49a}
+#battle.field-atlas #reg-form-options svg{width:14px;height:12px;flex:none}
+#battle.field-atlas :is(#reg-form-toggle,#reg-form-options button):focus-visible{outline:1px solid #dfbd83;outline-offset:1px}
+@media(max-width:520px){
+ #battle.field-atlas .atlas-inline {overflow:visible}
+ #battle.field-atlas .atlas-inline #playback {flex:1;min-width:0}
+ #battle.field-atlas .atlas-inline #scrub {width:0;min-width:38px;flex:1 1 auto}
+}
+@media(max-width:359px) {
+ #battle.field-atlas .dock[data-finish=main] .bar:has(.atlas-inline){grid-template-columns:repeat(3,minmax(44px,1fr));gap:4px}
+ #battle.field-atlas .atlas-inline{grid-column:1/-1;grid-row:1}
+ #battle.field-atlas .dock .bar:has(.atlas-inline) :is(#undo,#redo,#confirm){grid-row:2}
+}
+#battle.field-atlas #multi{display:none}

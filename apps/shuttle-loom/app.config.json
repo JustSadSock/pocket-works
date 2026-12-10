@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "shuttle-loom",
+  "name": "Челнок",
+  "shortName": "Челнок",
+  "description": "Ткацкая головоломка: переворачивай ряды, столбцы и диагонали, чтобы повторить образец за минимум ходов.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-09",
+  "releaseDateTime": "2026-12-09T08:20:00Z",
+  "changelog": [
+    "Ткацкая головоломка, точные подсказки, бесконечная книга узоров и автономное сохранение."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#943d34",
+  "backgroundColor": "#eae0ca",
+  "themeColor": "#eae0ca",
+  "orientation": "any",
+  "cacheName": "shuttle-loom-v0.1.0",
+  "storageNamespace": "pocket-works:shuttle-loom",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 107
+}
