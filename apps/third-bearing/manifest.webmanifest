@@ -1,0 +1,31 @@
+{
+  "id": "/apps/third-bearing/",
+  "name": "Третий сигнал",
+  "short_name": "Сигнал",
+  "description": "По дальностям от радиостанций найди потерянный зонд на карте.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#e6dfc7",
+  "theme_color": "#e6dfc7",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/touch.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

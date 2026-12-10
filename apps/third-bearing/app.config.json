@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "third-bearing",
+  "name": "Третий сигнал",
+  "shortName": "Сигнал",
+  "description": "По дальностям от радиостанций найди потерянный зонд на карте.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-10",
+  "releaseDateTime": "2026-12-10T08:08:09.423Z",
+  "changelog": [
+    "Поиск зондов по кольцам дальности, новые карты и локальный журнал."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#aa552e",
+  "backgroundColor": "#e6dfc7",
+  "themeColor": "#e6dfc7",
+  "orientation": "any",
+  "cacheName": "third-bearing-v0.1.0",
+  "storageNamespace": "pocket-works:third-bearing",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 108
+}
