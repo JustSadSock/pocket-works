@@ -15,3 +15,4 @@ dialog{width:min(410px,calc(100% - 28px));border:2px solid #786c51;background:va
 @media(min-width:715px) and (min-height:481px){.station{grid-template-columns:minmax(0,min(67dvh + 55px,62vw)) minmax(220px,310px);justify-content:center;gap:25px}.nav{max-width:905px;margin-inline:auto}}
 @media(max-width:365px) and (max-height:620px){.chart{width:min(100%,268px);justify-self:center}.chart-head{margin:0 0 5px}.coords{padding-top:5px}.station{gap:6px}.log header .folio{display:none}.log{padding:6px 8px}.log header{padding-bottom:3px}.logbody{padding:4px 0;gap:4px}.log h2{font-size:19px}.logbody p{font-size:13px}.measure{min-height:24px}}
 .points button.beacon:active .mark{transform:rotate(45deg) scale(.87)}
+@media(max-height:480px) and (min-width:620px){.chart{width:min(100%,max(268px,calc(100dvh - 122px)))}.chart-head{margin-bottom:5px}.coords{padding-top:3px}}
