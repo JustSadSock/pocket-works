@@ -1,0 +1,1 @@
+Original vector drawn for Third Signal. Paired range rings and a crosshair only; the pale irregular curves recall contour lines without copying a particular survey. Raster touch icon exported from this file.

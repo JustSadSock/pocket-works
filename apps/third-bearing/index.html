@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e6dfc7"><meta name="description" content="Найди потерянный зонд по кольцам дальности."><title>Третий сигнал</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/touch.png"><link rel="stylesheet" href="../../shared/mobile-runtime.css"><link rel="stylesheet" href="../../shared/update-manager.css"><link rel="stylesheet" href="../../shared/workshop-mode.css"><link rel="stylesheet" href="./styles.css"></head><body>
+<main class="app-shell" data-app-shell>
+<header class="nav" data-ui><a href="../../" data-app-control>‹ Pocket Works</a><button aria-label="Как играть" id="help-open">Как играть</button></header>
+<div class="station">
+<section class="chart" aria-label="Карта поиска">
+<header class="chart-head"><div><span class="folio" id="case"></span><h1>Третий сигнал</h1></div><span class="north" aria-hidden="true"><svg viewBox="0 0 32 36"><path d="M16 3 26 29 16 24 6 29Z M16 3v21" fill="none" stroke="currentColor" stroke-width="2"/></svg>С</span></header>
+<div class="map"><svg id="terrain" viewBox="0 0 600 600" preserveAspectRatio="none" aria-hidden="true"></svg><div id="points" class="points"></div></div>
+<div class="coords"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+</section>
+<section class="log"><header><span class="folio">ПОЛЕВОЙ ЖУРНАЛ</span><h2 id="name"></h2></header>
+<div class="logbody"><div id="records" aria-label="Измерения"></div><p role="status" id="signal" aria-live="polite">Нажми радиостанцию на карте.</p></div>
+<div class="actions"><button id="check" data-native-press disabled>Проверить точку</button><button id="next" data-native-press hidden>Следующая карта</button><span id="ledger"></span></div>
+</section></div>
+</main>
+<dialog id="help"><h2>Найди потерянный зонд</h2><p>Цифры на карте — радиостанции. Нажми станцию, и на карте появится кольцо дальности. Зонд лежит в полосе каждого полученного кольца.</p><p>Выбери точку на пересечении и проверь её. Меньше измерений и ни одной ошибки — чистый поиск.</p><button id="help-close">К карте</button><button type="button" data-workshop-trigger>Диагностика</button></dialog>
+<script data-app-name="Третий сигнал" data-app-version="0.1.0" data-service-worker="./sw.js" data-update-manager="" src="../../shared/update-manager.js" type="module"></script><script src="./app.js" type="module"></script></body></html>
