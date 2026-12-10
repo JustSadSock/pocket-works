@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "product": "third-bearing",
+  "captures": [
+    {
+      "id": "6c25edc57ddab8ed5528c8e95a7aee7b9bfb92440fe25d252bc377225dfd5da0",
+      "recordedAt": "2026-12-10T08:14:12.467Z",
+      "commit": "47f8e1b62788e45ff6e41c28b55d1a93c39ce4b5",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "Initial sheet and first range settled",
+      "engine": "Chromium",
+      "action": "Activate radio station 1; range 4 appears as an arc",
+      "files": [
+        {
+          "path": "cad1dd1badea019578da05fb5b3ae0fcba04cdf438f1b7f46ed8caf418fc73f9.webp",
+          "sha256": "cad1dd1badea019578da05fb5b3ae0fcba04cdf438f1b7f46ed8caf418fc73f9"
+        },
+        {
+          "path": "61139890eaa9774f34b2a513ffc11b8847535dcdb54236bc5a45bdeb4bea0959.webp",
+          "sha256": "61139890eaa9774f34b2a513ffc11b8847535dcdb54236bc5a45bdeb4bea0959"
+        }
+      ]
+    },
+    {
+      "id": "b027fdcd0d4d098f2b70fe17e1c634a1ae5fc3e1d4b9558641d74027260e22c4",
+      "recordedAt": "2026-12-10T08:14:12.601Z",
+      "commit": "47f8e1b62788e45ff6e41c28b55d1a93c39ce4b5",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Initial, response, settled and longer browser interaction",
+      "engine": "Chromium",
+      "action": "Activate radio station 1; range 4 appears as an arc",
+      "files": [
+        {
+          "path": "6119b66dabd12dea2dcd57459c8f98bb71625f83da2be079d870d03418ef3b11.webp",
+          "sha256": "6119b66dabd12dea2dcd57459c8f98bb71625f83da2be079d870d03418ef3b11"
+        },
+        {
+          "path": "55b6a7da853151a060df9c84d223a0e709472691844b79906fce5e1cb004be6f.webp",
+          "sha256": "55b6a7da853151a060df9c84d223a0e709472691844b79906fce5e1cb004be6f"
+        },
+        {
+          "path": "6b7296a7f442f0cd1909e4334804b2a77b797dc7b2bea933d7eec4a451fd0468.webp",
+          "sha256": "6b7296a7f442f0cd1909e4334804b2a77b797dc7b2bea933d7eec4a451fd0468"
+        },
+        {
+          "path": "32d355a37ba539db0e4c66579538a7297f89c5dd0446b7844577ebd79104b820.webm",
+          "sha256": "32d355a37ba539db0e4c66579538a7297f89c5dd0446b7844577ebd79104b820"
+        }
+      ]
+    },
+    {
+      "id": "39e7c6dc49fcb730a18deee7818a7b2092ecaa2f746d5beea55cbbb462ac6180",
+      "recordedAt": "2026-12-10T08:14:12.722Z",
+      "commit": "47f8e1b62788e45ff6e41c28b55d1a93c39ce4b5",
+      "viewport": [
+        844,
+        390
+      ],
+      "state": "Initial sheet and all boundaries after adjusting height",
+      "engine": "WPE WebKit",
+      "action": "Open initial sheet",
+      "files": [
+        {
+          "path": "02329e68ef7537b5765aadd29772cc5ae550b5d5aa13e354241a35ac39e75a79.webp",
+          "sha256": "02329e68ef7537b5765aadd29772cc5ae550b5d5aa13e354241a35ac39e75a79"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
