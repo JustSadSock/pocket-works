@@ -1,0 +1,72 @@
+#approved-mobile-realm{display:none}
+@media(min-width:1000px) and (min-height:550px){
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud){--crown-rail-left:18px;--crown-rail-width:54px;--crown-map-controls-left:18px}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #hud{
+ min-height:73px;padding:8px 24px;gap:9px;border:0;background:#342118 url(desktop-header.svg) center/100% 100% no-repeat;color:#ede2c9;box-shadow:0 5px 14px #251c124b;
+}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud button{
+ color:#eddabb;background:#38251c;border:1px solid #8d6b4c;border-radius:2px;min-height:37px;
+}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud button.on{background:linear-gradient(#dfbd87,#b88d55);color:#32221b}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud .brand b{font:400 23px Georgia,serif;white-space:nowrap;letter-spacing:.02em}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud .brand .crest{width:42px;height:48px;background:#5a372b url(i-crown.svg) center/26px no-repeat;border-color:#ba9060;color:transparent}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud .brand .crest svg{visibility:hidden}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud #approved-mobile-realm{display:inline-block;width:142px}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud [data-act=menu]{background:#382319 url(i-menu.svg) center/20px no-repeat;color:transparent}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock{
+ --crown-dock-edge:bottom;left:50%;right:auto;top:auto;bottom:4px;width:598px;height:72px;max-width:90vw;
+ transform:translateX(-50%);border:0;padding:12px 19px;gap:4px;flex-flow:row nowrap;overflow:hidden;align-items:center;
+ background:transparent url(desktop-dock.svg) center/100% 100% no-repeat;box-shadow:none;
+}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button{
+ width:auto;flex:1;min-height:37px;height:37px;padding:0 6px;gap:6px;flex-flow:row nowrap;justify-content:center;
+ color:#ebd6b6;background:#36251c;border:1px solid #806244;border-radius:2px;
+}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button span{font-size:12px}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button[data-value=realm]{display:none}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button.on{color:#f1e2bd;background:#765438}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button svg{display:none}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button::before{content:'';width:18px;height:18px;background:center/contain no-repeat;flex:none}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button[data-value=war]::before{background-image:url(i-swords.svg)}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button[data-value=diplomacy]::before{background-image:url(i-diplomacy.svg)}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button[data-value=tech]::before{background-image:url(i-tech.svg)}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button[data-value=economy]::before{background-image:url(i-economy.svg)}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #dock button[data-value=news]::before{background-image:url(i-news.svg)}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers{
+ bottom:auto;top:95px;left:12px;width:70px;padding:13px;border:0;box-shadow:none;display:flex;flex-direction:column;gap:4px;overflow:visible;
+ background:transparent url(desktop-map-tools.svg) center/100% 100% no-repeat;
+}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers button,
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom button{
+ width:44px;height:44px;font-size:10px;line-height:1;min-width:44px;white-space:normal;
+ color:#e1c49a;border-color:#97734e;background:#402c20;
+}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #layers button.on{color:#35231a;background:#cba979}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom{
+ top:248px;left:25px;bottom:auto;
+}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #zoom button[data-act=zoom]{display:none}
+html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #zoom button[data-act=home]{background:#402c20 url(i-home.svg) center/21px no-repeat;color:transparent}
+html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.experience-previous) #panel:has(> .settlement-overview-desktop){
+ top:clamp(105px,20vh,186px);right:clamp(10px,1.65vw,24px);bottom:auto;width:min(388px,46vw);padding:0;overflow:visible;border:0;box-shadow:none;background:transparent;
+}
+.settlement-overview-desktop{font:14px system-ui,sans-serif;color:#e4cdb1}
+.settlement-overview-desktop .folio-desktop-card{
+ position:relative;min-height:375px;padding:24px 22px 20px;display:grid;grid-template-rows:auto auto auto auto 1fr auto;gap:10px;
+ background:url(desktop-settlement.svg) center/100% 100% no-repeat;
+}
+.settlement-overview-desktop .folio-cap{color:#dfb57a;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.settlement-overview-desktop h2{margin:0;color:#f0e0c5;font:27px Georgia,serif;line-height:1.07}
+.settlement-overview-desktop .folio-owner{font-size:13px;color:#cfc0a3;margin-top:-4px}
+.settlement-overview-desktop .folio-desktop-close{position:absolute;top:18px;right:20px;min-width:40px;height:36px}
+.settlement-overview-desktop button{
+ background:linear-gradient(145deg,#523528,#33231b);color:#f1dcc1;border:1px solid #926e4b;border-radius:2px;min-height:38px;
+}
+.settlement-overview-desktop button:focus-visible{outline:2px solid #e8b67c;outline-offset:2px}
+.settlement-overview-desktop .folio-metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #835d40;padding-top:12px}
+.settlement-overview-desktop .folio-metrics span{color:#cfbea2;font-size:12px}
+.settlement-overview-desktop .folio-metrics b{display:block;color:#f8e8c3;font-size:18px}
+.settlement-overview-desktop .folio-status{border:1px solid #936940;border-left:3px solid #d4a973;padding:10px;color:#f1dab7;background:#3c2a1f;align-self:start}
+.settlement-overview-desktop .folio-status small{display:block;color:#d7b38e;margin-top:4px}
+.settlement-overview-desktop .folio-market{width:calc(100% - 44px);margin:8px 22px 0;display:block}
+}

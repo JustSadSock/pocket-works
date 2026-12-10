@@ -1,0 +1,55 @@
+#approved-system{display:none}
+.approved-header-popover[hidden],.approved-layer-popover[hidden]{display:none!important}
+.approved-header-popover,.approved-layer-popover{
+ position:fixed;z-index:18;background:#402a1d url(corner-popup.svg) center/100% 100% no-repeat;
+ display:grid;gap:6px;padding:12px 16px;color:#eddac0;box-shadow:0 8px 16px #22160865;
+}
+.approved-header-popover strong,.approved-layer-popover strong{font:16px Georgia,serif}
+.approved-header-popover button,.approved-layer-popover button{color:#eedbc3;background:#493022;border:1px solid #94704b;border-radius:2px;min-height:40px;text-align:left;padding:4px 10px}
+.approved-header-popover button:focus-visible,.approved-layer-popover button:focus-visible{outline:2px solid #daae70;outline-offset:-2px}
+.approved-header-popover button:hover,.approved-layer-popover button:hover,.approved-layer-popover button.on{background:#694934;color:#fff1d4}
+.approved-header-popover{right:16px;top:60px;width:234px;grid-template-columns:1fr}
+.approved-layer-popover{background:#402a1d url(layers-popup.svg) center/100% 100% no-repeat;grid-template-columns:repeat(3,minmax(0,1fr));width:min(432px,calc(100vw - 95px));height:auto;max-height:calc(100vh - 86px);overflow:auto;left:74px;top:62px}
+.approved-layer-popover strong{grid-column:1/-1}
+body:has(.approved-header-popover:not([hidden])) .app-shell #hud{z-index:17}
+@media(orientation:landscape) and (min-width:700px) and (max-height:500px){
+ html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #approved-system{display:block;background:#382319 url(i-menu.svg) center/20px no-repeat;color:transparent}
+ html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud>button:is([data-act=menu],[data-workshop-trigger]){display:none}
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host{overflow:visible}
+ html[data-approved-mobile] #layers.approved-layer-host>button[data-act=layer]{display:none}
+}
+@media(min-width:1000px) and (min-height:550px){
+ html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #approved-system{display:block;background:#382319 url(i-menu.svg) center/20px no-repeat;color:transparent}
+ html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #hud>button:is([data-act=menu],[data-workshop-trigger]){display:none}
+ html[data-approved-desktop] .approved-header-popover{top:83px;right:24px}
+ html[data-approved-desktop] .approved-layer-popover{top:96px;left:81px}
+ html[data-approved-desktop] #layers.approved-layer-host .approved-layer-popover button{width:auto}
+ html[data-approved-desktop] #layers.approved-layer-host>button[data-act=layersmore]{order:10}
+}
+/* The accepted tools are icon-led. Actual map action labels remain accessible. */
+@media(min-width:1000px) and (min-height:550px){
+ html[data-approved-desktop] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button{
+  font-size:0;background-repeat:no-repeat;background-position:center;background-size:23px;
+ }
+ html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-value=political]{background-image:url(i-border.svg)}
+ html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-value=geography]{background-image:url(i-relief.svg)}
+ html[data-approved-desktop] .genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore]{background-image:url(i-layers.svg)}
+}
+@media(orientation:landscape) and (min-width:700px) and (max-height:500px){
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host{
+  left:11px;top:max(61px,calc(env(safe-area-inset-top) + 56px));width:60px;height:98px;padding:4px 7px;pointer-events:none;
+  background:transparent url(map-tools.svg) center/100% 100% no-repeat;
+ }
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore]{
+  width:46px;min-height:44px;pointer-events:auto;font-size:0;
+  background:#402c20 url(i-layers.svg) center/22px no-repeat;
+ }
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>.approved-layer-popover{pointer-events:auto}
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom{
+  left:18px;top:max(111px,calc(env(safe-area-inset-top) + 106px));bottom:auto;
+ }
+ html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #zoom button[data-act=home]{width:46px;min-height:44px}
+}
+@media(orientation:landscape) and (min-width:700px) and (max-height:500px),(min-width:1000px) and (min-height:550px){
+ html:is([data-approved-mobile],[data-approved-desktop]) .genesis-folio-v4:not(.battlehud) #hud #stats button[data-value=attention]{display:none}
+}
