@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "passwatch",
+  "name": "Перехват",
+  "shortName": "Перехват",
+  "description": "Перекрой гонцу путь через горные перевалы за минимум ходов.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-11",
+  "releaseDateTime": "2026-12-11T22:50:25.703Z",
+  "changelog": [
+    "Пять перевалов, подсказка маршрута и отмена хода."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#cf482c",
+  "backgroundColor": "#f7edd5",
+  "themeColor": "#f7edd5",
+  "orientation": "any",
+  "cacheName": "passwatch-v0.1.0",
+  "storageNamespace": "pocket-works:passwatch",
+  "tags": [
+    "interactive",
+    "gesture",
+    "offline"
+  ],
+  "order": 100
+}

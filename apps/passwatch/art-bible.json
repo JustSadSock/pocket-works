@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "product": "passwatch",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "counterweight",
+      "evidence": "apps/counterweight/visual-direction.json",
+      "lesson": "A tap closes a road without selecting or moving weights."
+    },
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json",
+      "lesson": "One tap advances the courier without drawing or confirming orders."
+    }
+  ],
+  "references": [
+    {
+      "observation": "Offset hex rows keep six edges aligned",
+      "principle": "Keep axial coordinates separate from projection",
+      "application": "Offset each row by half the column pitch",
+      "avoid": "Avoid rectangular diagonal movement",
+      "url": "https://www.redblobgames.com/grids/hexagons/",
+      "inspectedAt": "2026-12-11T22:59:52.362Z"
+    },
+    {
+      "observation": "Graph paths connect adjacent locations",
+      "principle": "Search by step count for equal cost moves",
+      "application": "Show the shortest open route after each blockade",
+      "avoid": "Avoid displaying obsolete predictions",
+      "url": "https://www.redblobgames.com/pathfinding/a-star/introduction.html",
+      "inspectedAt": "2026-12-11T22:59:52.363Z"
+    },
+    {
+      "observation": "Stroke gaps divide a path into distinct marks",
+      "principle": "Use space between marks to expose the base",
+      "application": "Round caps make a dotted vermilion trail",
+      "avoid": "Avoid covering the entire road with a solid stripe",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/stroke-dasharray",
+      "inspectedAt": "2026-12-11T22:59:52.363Z"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "seal",
+      "medium": "Flat vector paper and a red courier seal",
+      "composition": "A centered hex valley with exits on its rim",
+      "interaction": "Touch any free road to close it",
+      "motion": "A cross stamps down and the dotted path bends",
+      "rationale": "Every alternative escape fits simultaneously on a phone"
+    },
+    {
+      "id": "relief",
+      "medium": "Layered isometric wooden terrain blocks",
+      "composition": "Oblique pass cut into a hillside",
+      "interaction": "Drag timber across a narrow saddle",
+      "motion": "Timber slides into a carved slot",
+      "rationale": "Depth distinguishes mountains but obscures rear roads"
+    },
+    {
+      "id": "ledger",
+      "medium": "Engraved dispatches on loose paper slips",
+      "composition": "Vertical list of destinations and distances",
+      "interaction": "Strike through a named road in the ledger",
+      "motion": "Roll the ledger after each order",
+      "rationale": "Easy to read but neighboring routes lose spatial context"
+    }
+  ],
+  "selection": {
+    "concept": "seal",
+    "reason": "Every alternative escape fits simultaneously on a phone",
+    "rejected": [
+      {
+        "concept": "relief",
+        "reason": "Depth distinguishes mountains but obscures rear roads"
+      },
+      {
+        "concept": "ledger",
+        "reason": "Easy to read but neighboring routes lose spatial context"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg",
+      "availability": "available",
+      "reason": "Direct SVG paths preserve the knight profile at tile scale"
+    }
+  ],
+  "assets": [
+    {
+      "id": "courier",
+      "tool": "svg",
+      "source": "art/courier.svg",
+      "output": "icons/icon.svg",
+      "maxBytes": 1600,
+      "role": "Mark the mobile courier and launcher entry",
+      "acceptance": "Horse muzzle and neck separate at 38 pixels",
+      "integration": "Use the icon directly in the occupied hexagon",
+      "provenance": "Original path data drawn for this puzzle"
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Route obscures the horse eye",
+      "Landscape controls extend past bottom edge"
+    ],
+    "comparisons": [
+      "Compare northern road before and after closing tile 21",
+      "Compare portrait and landscape edges for clipped flags"
+    ]
+  }
+}

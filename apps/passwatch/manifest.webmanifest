@@ -1,0 +1,25 @@
+{
+  "id": "/apps/passwatch/",
+  "name": "Перехват",
+  "short_name": "Перехват",
+  "description": "Перекрой гонцу путь через горные перевалы за минимум ходов.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f7edd5",
+  "theme_color": "#f7edd5",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "passwatch",
+  "direction": {
+    "premise": "A paper pursuit puzzle played on a mountain pass",
+    "composition": "The horse sits at the center of a six-sided valley",
+    "shapeLanguage": "Triangular summits and small pennants surround open hexagons",
+    "surfaceAndMaterial": "Flat cut paper shadows split each mountain at the summit",
+    "paletteLogic": "Pine green signals stone and vermilion follows the courier",
+    "typography": "A serif masthead sits above short sans serif orders",
+    "signature": "The dotted trail changes its destination when a pass closes",
+    "distinction": "Unlike Banners of War every legal move is a single exposed hexagon"
+  },
+  "architecture": {
+    "spatialLayout": "map-table",
+    "controlLocation": "direct-on-object",
+    "navigation": "none",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "immediate",
+    "primaryVerb": "Close one free hexagon before the courier advances",
+    "physicalFeedback": "The crossed barricade drops in with a short pitched tick",
+    "spatialRationale": "Keeping all exits in view lets a thumb close a distant pass in one tap",
+    "comparisons": [
+      {
+        "slug": "counterweight",
+        "spatialDifference": "Six radial approaches surround the horse instead of a single beam.",
+        "interactionDifference": "A tap closes a road without selecting or moving weights."
+      },
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "The entire valley fits between two rules without a command sheet.",
+        "interactionDifference": "One tap advances the courier without drawing or confirming orders."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Inline SVG gives each tile an exact polygon hit area",
+    "focalAsset": "An original ivory horse cut into a vermilion seal"
+  },
+  "motion": {
+    "character": "A precise stamp marks the end of a single turn",
+    "action": "A new cross lands on the chosen road",
+    "anticipation": "Pressed tiles turn amber before release",
+    "response": "The dotted route instantly bends toward another flag",
+    "followThrough": "The cross shrinks into its permanent hexagonal footprint",
+    "interruption": "Each new tap uses the updated board without a queue",
+    "reducedMotion": "The trail and cross remain visible without scaling"
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "[data-i=\"21\"]"
+    },
+    "expectedChange": "The northern approach closes and the horse changes direction.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}
