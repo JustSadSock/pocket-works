@@ -1,0 +1,34 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e8e3d7"><title>Контргруз</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/touch.png">
+<link rel="stylesheet" href="../../shared/mobile-runtime.css"><link rel="stylesheet" href="../../shared/update-manager.css"><link rel="stylesheet" href="../../shared/workshop-mode.css"><link rel="stylesheet" href="./styles.css"></head><body>
+<main data-app-shell>
+<header><a href="../../" data-pocketworks-exit>‹ Полка</a><button id="guide" data-native-press>Как играть</button></header>
+<section class="title"><div class="edition" id="number"></div><h1>Контргруз</h1><p id="instruction"></p></section>
+<div class="fixture" id="fixture">
+<svg class="machine" viewBox="0 0 400 232" aria-hidden="true">
+<defs><linearGradient id="paint" x2="0" y2="1"><stop stop-color="#637e70"/><stop offset=".33" stop-color="#3e6052"/><stop offset="1" stop-color="#1b3933"/></linearGradient><linearGradient id="beam-paint" x2="0" y2="1"><stop stop-color="#91a59a"/><stop offset=".24" stop-color="#476456"/><stop offset="1" stop-color="#29443a"/></linearGradient><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#dbb267"/><stop offset=".5" stop-color="#ab7d36"/><stop offset="1" stop-color="#8a5d27"/></linearGradient><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4 4 0" stroke="#7e7462" stroke-opacity=".2" stroke-width=".5"/></pattern></defs>
+<path d="M6 216H395" stroke="#9b9381" stroke-width="1"/>
+<path d="M118 216h163v10H118z" fill="#d6cfc1"/><path d="M143 209h126v7H143z" fill="#283d33"/>
+<path d="M162 208c11-12 13-23 15-62l4-47h26l7 50c4 36 14 48 23 59Z" fill="url(#paint)" stroke="#1c372d" stroke-width="2"/>
+<path d="M171 205c10-14 13-49 15-79m16 20c4 27 10 49 22 59" fill="none" stroke="#a1b4a2" stroke-opacity=".65"/>
+<path d="M165 57h53v33h-53z" fill="url(#hatch)" stroke="#bdb4a4"/><path d="M190 60v18m11-16v17m-22-17v17" stroke="#857d6e" fill="none"/><path d="M187 60h6" stroke="#527952" stroke-width="3"/>
+<g id="lever">
+<path d="M39 91h335l-7 12H46Z" fill="url(#beam-paint)" stroke="#233e31" stroke-width="2"/><path d="M49 93h317" stroke="#bec9bb" stroke-opacity=".75"/>
+<path d="M190 88V64" stroke="#a1643e" stroke-width="2"/><circle cx="190" cy="64" r="2.4" fill="#a1643e"/>
+<path d="M61 102v16" stroke="#624a2d" stroke-width="2"/><path d="M48 117h26l-2 24H50Z" fill="url(#metal)" stroke="#735726" stroke-width="1.4"/><path d="M52 121h18" stroke="#ead19b"/>
+<g id="fitted"></g>
+<path d="M218 93v12m26-12v12m26-12v12m26-12v12m26-12v12m26-12v12" stroke="#cbceba" fill="none"/>
+</g><circle cx="190" cy="97" r="10" fill="url(#metal)" stroke="#4d4a33" stroke-width="2"/><path d="M186 99l8-4" stroke="#65482b" stroke-width="1.4"/>
+<path d="M53 173H76m-23 4H76" stroke="#af9f84"/>
+</svg>
+<div class="crate"><strong id="target"></strong><span>груз</span></div>
+<div class="pin-label">Насечки</div>
+<div id="pins" aria-label="Насечки на балке"></div>
+</div>
+<section class="stock" aria-label="Набор гирь"><div class="stock-caption">Набор гирь</div><div id="weights"></div><button id="remove" type="button">Снять</button></section>
+<div class="reading"><div><span id="meter-label">ПРОТИВОВЕС</span><div class="meter"><strong id="amount"></strong><span id="goal"></span></div></div><div class="messages"><p id="feedback" aria-live="polite"></p><button id="next" hidden>Следующий груз →</button></div></div>
+<details class="history"><summary>Журнал</summary><p id="history"></p></details>
+</main>
+<dialog id="help" aria-labelledby="guide-title"><form method="dialog"><h2 id="guide-title">Вес × расстояние</h2><p>Выбери гирю и нажми насечку. На второй насечке гиря «2» даёт четыре единицы противовеса.</p><p>Насечки не складываются: на каждой помещается одна гиря. Если насечка занята, гири меняются местами. Собери точный противовес нужным числом гирь.</p><button>К станку</button></form><button data-workshop-trigger>Диагностика</button></dialog>
+<script data-app-name="Контргруз" data-app-version="0.1.0" data-service-worker="./sw.js" data-update-manager="" src="../../shared/update-manager.js" type="module"></script><script src="./app.js" type="module"></script></body></html>
