@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openSetupOptions} from './open-setup-options';
-import {showWholeAtlas} from './atlas-position';
+import {showWholeAtlas,chooseAtlasOption} from './atlas-position';
 const KEY='pocket-works:banners-of-war:battle:1';
 test('battle HUD: exclusive selection, explicit Shift, editable formation, one-step replay end',async({page,browserName},info)=>{
  test.setTimeout(180000);
@@ -64,18 +64,25 @@ test('battle HUD: exclusive selection, explicit Shift, editable formation, one-s
  await press('#confirm');await press('#confirm');
  await expect(page.locator('#skip')).toBeEnabled({timeout:60000});await press('#skip');
  await expect(page.locator('#round')).toContainText('2');const saved=await get();const savedCam=await cam();
- const speed=await page.locator('#speed').boundingBox(),pause=await page.locator('#pause').boundingBox();expect(speed&&pause&&speed.x<pause.x).toBeTruthy();
- await page.locator('#speed').selectOption('4');
+ const speedTrigger=page.locator('#speed + .fa-control > .fa-trigger');
+ const speed=await speedTrigger.boundingBox(),pause=await page.locator('#pause').boundingBox();expect(speed&&pause&&speed.x<pause.x).toBeTruthy();
+ expect(speed?.height).toBeGreaterThanOrEqual(44);
+ await chooseAtlasOption(page,'speed','4');
+ await expect(speedTrigger).toHaveAccessibleName('Скорость повтора: 4×');
+ const speedArt=decodeURIComponent(await speedTrigger.evaluate(el=>getComputedStyle(el,'::before').backgroundImage));
+ expect(speedArt).toContain('viewBox="0 0 110 42"');
+ expect(speedArt).toContain('<linearGradient');
+ expect(speedArt).toContain('#a38452'); // engraved inner line on the compact action plate
  await press('#pause');
  await expect(page.locator('#playback')).toHaveAttribute('data-view','past',{timeout:60000});
  await expect(page.locator('#skip')).toHaveAccessibleName('К концу');await expect(page.locator('#replay-end')).toHaveCount(0);
  await expect(menu).toBeHidden();await expect(toggle).toBeDisabled();
- const keys=await page.evaluate(()=>Object.fromEntries(['undo','redo','pause','skip','confirm','speed'].map(id=>{
+ const keys=await page.evaluate(()=>Object.fromEntries(['undo','redo','pause','skip','confirm'].map(id=>{
   const el=document.getElementById(id)!;
-  const face=getComputedStyle(el,id==='speed'?null:'::before');
+  const face=getComputedStyle(el,'::before');
   return [id,{image:face.backgroundImage,filter:face.filter}];
  })));
- for(const id of ['undo','redo','pause','skip','speed']){
+ for(const id of ['undo','redo','pause','skip']){
   expect(decodeURIComponent(keys[id].image)).toContain('viewBox="0 0 52 44"');
   expect(keys[id].filter).toBe('none');
  }
