@@ -1,3 +1,4 @@
+import {applyApprovedAlder} from "./approved-alder.js";
 import {E} from './engine.js';
 export const BUDGET=1500;
 export const PRESETS=Object.freeze({
@@ -98,6 +99,7 @@ export function createCustom(config){
  if(config.objective==='crossing'&&!authored&&!['plain','valley','ridge','marsh'].includes(config.landscape))throw Error('Для переправы необходима река');let seconds=fordAssault?480:[360,900,1800].includes(config.seconds)?config.seconds:360;
  let width=FIELD_WIDTHS[config.front]??1400;let s=E.forMap(width,900).create(config.seed.trim().slice(0,80)||'Greyford',config.armies[0].roster,config.armies[1].roster,config.style,authored?'plain':config.landscape),F=E.forState(s);
  if(authored)s.terrain=alderReach();
+ else applyApprovedAlder(s,config);
  for(let u of s.units){if(u.type==='guard')continue;equip(u,regiment(config.armies[u.side],u.id%100),F)}
  s.custom={version:2,rules:config.rules??'coordinated',config:JSON.parse(JSON.stringify({...config,seconds})),...(config.campaign?{campaign:{id:config.seed+'|campaign',stage:1,length:config.campaignLength===5?5:3,records:[],nextId:1000,resource:CAMPAIGN_POOL,route:null,baseEnemy:JSON.parse(JSON.stringify(config.armies[1]))}}:{})};
  s.aiVersion=4;s.difficulty=config.difficulty;s.fog=!!config.fog;s.objective=customObjective(config.objective,F,seconds,s.terrain);
