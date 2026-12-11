@@ -39,8 +39,13 @@ function end(focus=false){
 }
 function sync(n){
  const {select,button,value}=n,x=select.options[select.selectedIndex];
- button.disabled=select.disabled;value.textContent=x?.label||'—';
- button.setAttribute('aria-label',nameOf(select)+': '+value.textContent);
+ button.disabled=select.disabled;
+ const label=x?.label||'—';
+ // Keep the same text node during focus on touch: replacing it can consume a
+ // WebKit tap before the enclosing button receives its synthesized click.
+ if(value.textContent!==label)value.textContent=label;
+ const accessible=nameOf(select)+': '+label;
+ if(button.getAttribute('aria-label')!==accessible)button.setAttribute('aria-label',accessible);
  if(select.hasAttribute('aria-describedby'))button.setAttribute('aria-describedby',select.getAttribute('aria-describedby'));
  if(open===n&&(!button.isConnected||button.disabled||!button.getClientRects().length))end();
 }
