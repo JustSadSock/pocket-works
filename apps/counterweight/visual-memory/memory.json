@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "product": "counterweight",
+  "captures": [
+    {
+      "id": "2ca46ba16ade10ccc0ee4165c0353637b3907bd7a699c21b4246f6898bf54258",
+      "recordedAt": "2026-12-11T08:29:50.225Z",
+      "commit": "ff7852d831147eb0c9591c4a223f7cdd42b5b85c",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "first action then completed first load",
+      "engine": "webkit",
+      "action": "tap pin 2 then pin 4, restoring balance",
+      "files": [
+        {
+          "path": "58663f2afef7f60b861cde4cfde0aa14655eca2bdebbbe96be9bc08207a1b890.webp",
+          "sha256": "58663f2afef7f60b861cde4cfde0aa14655eca2bdebbbe96be9bc08207a1b890"
+        },
+        {
+          "path": "6474361176db754e60a088d259352b281820c42075130beed8bf9b8469567dfe.webp",
+          "sha256": "6474361176db754e60a088d259352b281820c42075130beed8bf9b8469567dfe"
+        },
+        {
+          "path": "3077d4b8597f1dc342a01d7d93c4b1e96634538488a9ed1116d75e58bc77647c.webp",
+          "sha256": "3077d4b8597f1dc342a01d7d93c4b1e96634538488a9ed1116d75e58bc77647c"
+        },
+        {
+          "path": "106040a719dfac8c16bb2508ec505e6a17a865b07d9b1a79ae075eaec70c51e4.webm",
+          "sha256": "106040a719dfac8c16bb2508ec505e6a17a865b07d9b1a79ae075eaec70c51e4"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
