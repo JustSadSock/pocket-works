@@ -23,6 +23,11 @@
     "spatialRationale": "The canvas fills the battle workspace beneath controls. A fitted safe rectangle keeps orders visible; folding the inset command sheet restores additional battlefield space.",
     "comparisons": [
       {
+        "slug": "third-bearing",
+        "spatialDifference": "Third Bearing keeps one fixed paper survey map and a separate measurements journal, below the sheet on phones. Banners pans and zooms a continuous battlefield, with oriented regiments under a foldable order panel and a native replay strip.",
+        "interactionDifference": "Third Bearing presses a station directly on the sheet to draw its range band, then tests a map point without advancing time. Banners sets multi-regiment paths and formations, commits a simultaneous timed battle round, and scrubs the resulting replay."
+      },
+      {
         "slug": "shuttle-loom",
         "spatialDifference": "Shuttle Loom fixes a woven cell matrix between its template swatch and edge-mounted thread controls. Banners keeps a continuous, pannable tactical map behind an asymmetric selected-regiment card and a replay timeline.",
         "interactionDifference": "Shuttle Loom toggles an entire row, column or diagonal and checks a discrete pattern against the template. Banners selects regiment formations, draws coordinate routes and confirms a timed simultaneous turn; replay scrubs resolved battlefield state."

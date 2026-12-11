@@ -444,10 +444,10 @@
         ],
         "fps": 30,
         "span": 3.63,
-        "source": "mounted-gallop",
-        "sourceAsset": "renders horse-1–1 (root removed from Blender path)",
-        "sha256": "4d5ad77507ef9e2a4fd9dcda1b20e270bdf03fa105d97eed177f948a578374b0",
-        "bytes": 3150,
+        "source": "approved retinue shield-front frame 1 on unchanged gallop gait",
+        "sourceAsset": "idle: 1–1 · same root-motion removal as released",
+        "sha256": "d8c123637b5748a0f3add25e4a8d8cb276f0d567182e854bf04429882a49be48",
+        "bytes": 3076,
         "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
       },
       "walk": {
@@ -461,10 +461,10 @@
         ],
         "fps": 30,
         "span": 3.63,
-        "source": "mounted-gallop",
-        "sourceAsset": "renders horse-31–50 (root removed from Blender path)",
-        "sha256": "fa8586e2662a2eda5affc6404018dbe51e9ce67a5092f295db7229e021462858",
-        "bytes": 57280,
+        "source": "approved retinue shield-front frame 1 on unchanged gallop gait",
+        "sourceAsset": "walk: 31–50 · same root-motion removal as released",
+        "sha256": "6eaf98087c3bf363395873285b7eb92fb3f25d517a9474b9338e773f306e7544",
+        "bytes": 54938,
         "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
       },
       "run": {
@@ -478,10 +478,10 @@
         ],
         "fps": 30,
         "span": 3.63,
-        "source": "mounted-gallop",
-        "sourceAsset": "renders horse-86–101 (root removed from Blender path)",
-        "sha256": "dda1480c7ee40bcda393335dfa564d2ff78befd0502f7d6d124349777e250652",
-        "bytes": 45634,
+        "source": "approved retinue shield-front frame 1 on unchanged gallop gait",
+        "sourceAsset": "run: 86–101 · same root-motion removal as released",
+        "sha256": "0c229e81c3afba232b5f1a9724fa633c42a8b38398109312d969b5048662b2c1",
+        "bytes": 43672,
         "sourceSHA256": "d65182e2b5067fb06e186ac5a8746bbdb1266c1a4fb74c2f7c92ea405a973681"
       }
     },

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import {expect,type Page} from '@playwright/test';
 type Camera={o:{x:number;y:number};k:number;portrait:boolean;tactical:boolean;H:number;W:number;serial:number;area:{x:number;y:number;w:number;h:number}};
 type MapCanvas=HTMLCanvasElement&{readonly paintedCamera:Camera|null};
 export async function atlasPoint(page:Page,wx:number,wy:number){
@@ -36,7 +36,32 @@ export async function setAtlasDisclosure(page:Page, id:'tools'|'orders', expande
    await page.keyboard.press('Escape');
   }
   if(await button.getAttribute('aria-expanded')!==String(expanded))throw Error('Native keyboard drawer did not change state');
+ }else if(id==='tools'){
+  const close=page.locator('#atlas-map-close');
+  await activateAtlas(page,!expanded&&await close.isVisible()?close:button);
+  await expect(button).toHaveAttribute('aria-expanded',String(expanded));
  }else await button.click();
+}
+
+async function activateAtlas(page:Page,control:ReturnType<Page['locator']>){
+ if(await page.evaluate(()=>navigator.maxTouchPoints>0))await control.tap();
+ else await control.click();
+}
+
+export async function chooseAtlasOption(page:Page,id:'layer'|'speed',value:string){
+ const source=page.locator('#'+id);
+ const label=await source.locator('option').evaluateAll((options,wanted)=>
+  options.find(o=>(o as HTMLOptionElement).value===wanted)?.textContent,value);
+ if(!label)throw Error('Unknown Atlas option '+id+': '+value);
+ const trigger=page.locator('#'+id+' + .fa-control > .fa-trigger');
+ await activateAtlas(page,trigger);
+ const leaf=page.locator('.fa-leaf:popover-open');
+ if(id==='speed')await expect(leaf).toHaveAttribute('data-direction','up');
+ const option=leaf.getByRole('option',{name:label,exact:true});
+ await option.scrollIntoViewIfNeeded();
+ await activateAtlas(page,option);
+ await expect(source).toHaveValue(value);
+ await expect(trigger).toHaveAttribute('aria-expanded','false');
 }
 
 export async function showWholeAtlas(page:Page){
