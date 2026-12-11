@@ -109,7 +109,7 @@ test('Ridge: stock Assault, red control, fresh native fog after authored placeme
 
 // A real regression comparison, not a comparison of the new implementation to itself.
 // The exact BASE source is retained as a byte-authenticated fixture for shallow CI checkouts.
-// No fallback or silent skip; the reference blob identity and all assertions are unchanged.
+// No fallback or silent skip; the reference blob identity stays frozen.
 async function loadReference(){
  const bytes=readFileSync(new URL(`./qa/fixtures/custom-battle.${BASE}.js.txt`,import.meta.url));
  const blob=createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
@@ -123,8 +123,16 @@ async function loadReference(){
 }
 
 test('Regression: ordinary Custom Battle and Ford Assault equal the exact base states',async()=>{
- const local=readFileSync(new URL('./custom-battle.js',import.meta.url));
- assert.equal(createHash('sha1').update(`blob ${local.length}\0`).update(local).digest('hex'),BASE_BLOB,'Existing custom-battle.js must remain byte-identical');
+ const local=readFileSync(new URL('./custom-battle.js',import.meta.url),'utf8');
+ // The approved Alder Valley is the only extension to this module. Verify its
+ // exact two-line integration separately and require every other byte to match.
+ const alderImport='import {applyApprovedAlder} from "./approved-alder.js";\n';
+ const alderHook='\n else applyApprovedAlder(s,config);';
+ const afterAuthored='\n if(authored)s.terrain=alderReach();';
+ assert(local.startsWith(alderImport));
+ assert(local.includes(afterAuthored+alderHook));
+ const unchanged=Buffer.from(local.slice(alderImport.length).replace(afterAuthored+alderHook,afterAuthored));
+ assert.equal(createHash('sha1').update(`blob ${unchanged.length}\0`).update(unchanged).digest('hex'),BASE_BLOB,'Existing custom battle code outside the explicit Alder Valley extension must remain byte-identical');
  const ref=await loadReference();
  const {scenario,...ordinary}=fixture.config;
  const cases=[
@@ -133,6 +141,9 @@ test('Regression: ordinary Custom Battle and Ford Assault equal the exact base s
   {...ordinary,landscape:'dry-ridge',objective:'assault',fog:true,front:'wide',seconds:1800},
   {...ordinary,landscape:'dry-ridge',objective:'defend',campaign:true,campaignLength:5,campaignRules:'mission-v2'},
   {...ordinary,landscape:'plain',objective:'battle',observer:true,fog:false,seconds:480},
+  {...ordinary,seed:'alder-season-15',landscape:'valley',front:'wide'},
+  {...ordinary,seed:'alder-season-15',landscape:'valley',front:'field',campaign:true},
+  {...ordinary,seed:'alder-season-15',landscape:'plain',front:'field'},
   ...['battle','time','territory','crossing'].map(objective=>({...ordinary,landscape:'alder-reach',objective,fog:true}))
  ];
  for(const c of cases)assert.deepEqual(createCustom(c),ref.createCustom(c),`${c.landscape}/${c.objective}/${c.front}`);
@@ -140,4 +151,21 @@ test('Regression: ordinary Custom Battle and Ford Assault equal the exact base s
  // New scenario remains available only via its dedicated factory; generic rejection unchanged.
  assert.throws(()=>ref.createCustom(fixture.config),/Неизвестные условия боя/);
  assert.throws(()=>createCustom(fixture.config),/Неизвестные условия боя/);
+});
+
+test('Approved Alder Valley changes only the authored canopy and its version marker',async()=>{
+ const ref=await loadReference();
+ const {scenario,...ordinary}=fixture.config;
+ const config={...ordinary,seed:'alder-season-15',landscape:'valley',front:'field'};
+ const old=ref.createCustom(config),next=createCustom(config);
+ const {canopy,approvedAlder,...terrain}=next.terrain;
+ assert.equal(approvedAlder,1);
+ assert.equal(canopy.length,old.terrain.canopy.length);
+ assert.notDeepEqual(canopy,old.terrain.canopy);
+ assert(canopy.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+ // Compare the remaining state with fog disabled, since canopy can affect visibility.
+ const uncontrolled=createCustom({...config,fog:false});
+ const open=ref.createCustom({...config,fog:false});
+ assert.deepEqual({...uncontrolled,terrain:{...terrain,canopy:open.terrain.canopy}},open);
+ assert.deepEqual(next,createCustom(config));
 });
