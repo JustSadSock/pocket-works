@@ -42,6 +42,41 @@ const maps=[
 [1,2,3,4,5,11,17,18,24,34,35,36,40,41,42,43,44,45,46,49,55,57,58,60],
 [1,2,3,5,10,18,19,25,26,31,34,36,37,42,43,49,50,53,54,55,57,58,59,60]
 ];
+// A courier sprints on every fourth turn in the highlands.
+function advance(path,turn,sprint){
+ return path.slice(Math.min(path.length-1,sprint && turn%4===0?2:1));
+}
+function generate(seed,tier){
+ let state=seed;
+ function random(){
+   state=(Math.imul(state,1664525)+1013904223)>>>0;
+   return state/4294967296;
+ }
+ const sprint=tier>=2;
+ // Search only the current route. This proves a win, not global optimality.
+ function solve(path,blocks,depth,limit){
+   if(depth>=limit)return null;
+   for(const tile of path.slice(1,-1)){
+     const nextBlocks=[...blocks,tile];
+     const next=route(path[0],nextBlocks);
+     if(!next.length)return [tile];
+     const tail=solve(advance(next,depth+1,sprint),nextBlocks,depth+1,limit);
+     if(tail)return [tile,...tail];
+   }
+   return null;
+ }
+ for(let attempt=0;attempt<400;attempt++){
+   const walls=ids.filter(i=>i!==30 && random()<(cells[i].d===4?.68:.26));
+   const path=route(30,walls);
+   if(path.length!==5)continue;
+   const target=[6,8,6,8][tier]-(attempt>180?1:0);
+   if(solve(path,walls,0,target-1))continue;
+   const solution=solve(path,walls,0,11);
+   if(solution)return {walls,solution,sprint,attempt};
+ }
+ if(sprint)return {"walls":[2,3,4,5,6,8,10,11,17,18,19,22,25,26,27,42,48,49,50,55,57,58,60],"solution":[13,14,36,37,45,53,54,33,52],"sprint":true,"attempt":7};
+ return {walls:maps[4],solution:[6,12,9,16,24,28,51],sprint:false};
+}
 const $=id=>document.getElementById(id);
 let {level,moves,best}=storage.get('game',{level:0,moves:[],best:[]});
 let sound=storage.get('sound',true),audio;
@@ -55,37 +90,95 @@ function ping(freq){
  g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.2);
  o.start();o.stop(audio.currentTime+.21);
 }
+const ranges=['Предгорья','Медные скалы','Долина туманов','Белый хребет','Край ветров'];
+const names=['Седловина','Северный тракт','Три сосны','Волчий зуб','Врата зимы',
+ 'Красный камень','Крутой склон','Медный ключ','Сухое русло','Лисья тропа',
+ 'Облачный лес','Старая застава','Тихий брод','Чёрные ели','Теснина',
+ 'Первая метель','Ледник','Снежный карниз','Северный пик','Лавина',
+ 'Гнездо орла','Белый шторм','Пустая башня','Зубцы','Последний рубеж'];
+const saved=storage.get('routes',{});
+const endless=storage.get('endless',25);
+let frontier=Math.max(25,endless,level),loaded=-1,board;
+function select(index){
+ saved[level]=moves;
+ level=index;
+ moves=saved[level]||[];
+ $('atlas').close();
+ draw();
+}
+$('choose').onclick=()=>{
+ $('list').replaceChildren();
+ for(let n=0;n<=25;n++){
+   const i=n===25?frontier:n;
+   if(n%5===0){
+     const title=document.createElement('h3');
+     title.textContent=ranges[n/5]||'Свободная экспедиция';
+     $('list').append(title);
+   }
+   const b=document.createElement('button');
+   b.textContent=n===25?'∞  Перевал '+(i-24):(n+1)+'  '+names[n]+(best[i]?'   ★ '+best[i]:'');
+   b.classList.toggle('current',i===level);
+   b.onclick=()=>select(i);
+   $('list').append(b);
+ }
+ $('atlas').showModal();
+ $('list').querySelector('.current')?.scrollIntoView({block:'center'});
+};
+$('close').onclick=()=>$('atlas').close();
 function draw(){
- const walls=maps[level],blocks=[...walls];
+ if(loaded!==level){
+   board=level<5?{walls:maps[level],sprint:false}:generate(Math.imul(level+1,2654435761),Math.min(3,Math.floor(level/5)-1));
+   loaded=level;
+ }
+ const {walls,sprint}=board,blocks=[...walls];
  let pos=30,path=route(pos,blocks);
- for(const move of moves){
+ moves.forEach((move,k)=>{
    blocks.push(move);
    path=route(pos,blocks);
-   if(path.length){pos=path[1];path.shift()}
- }
+   if(path.length){path=advance(path,k+1,sprint);pos=path[0]}
+ });
  const win=!path.length,lost=path.length===1,done=win||lost;
  if(win)best[level]=Math.min(best[level]||Infinity,moves.length);
+ saved[level]=moves;
+ storage.set('routes',saved);
+ storage.set('endless',frontier);
  storage.set('game',{level,moves,best});
- $('level').textContent=['Седловина','Северный тракт','Три сосны','Волчий зуб','Врата зимы'][level]+' · '+(level+1)+'/5';
- $('note').textContent=win?(level===4?'Все пять перевалов под контролем!':'Гонец в ловушке. Перевал твой!'):lost?'Гонец ушёл через флаг. Отмени ход или начни заново.':'Ставь заслоны на светлых клетках. За ход конь делает шаг к любому флагу.';
- $('stats').textContent='Ходы · '+moves.length+(best[level]?' / ★ '+best[level]:'');
+ document.body.dataset.zone=Math.min(4,Math.floor(level/5));
+ $('level').textContent=level<25?ranges[Math.floor(level/5)]+'  /  '+(level+1)+' из 25':'Экспедиция  /  '+(level-24);
+ $('title').textContent=level===0?'Перехват':names[level]||'За облаками';
+ const rush=sprint&&moves.length%4===3;
+ $('note').classList.toggle('alert',!done&&rush);
+ $('note').textContent=win?(level===24?'Рубеж взят! Впереди бесконечная экспедиция.':'Гонец в ловушке. Перевал твой!'):lost?'Гонец ушёл. Отмени ход или начни заново.':rush?'Рывок! Сейчас гонец пройдёт две клетки.':sprint?'Каждый 4-й ход — рывок на две клетки. До рывка · '+(4-moves.length%4):'Закрой путь ко всем флагам. Один заслон на светлой клетке — один шаг гонца.';
+ $('stats').textContent='Ходы  '+moves.length+(best[level]?'  ★ '+best[level]:'');
  $('undo').disabled=!moves.length;
- $('action').textContent=win?(level===4?'Ещё круг':'Дальше →'):'Заново';
+ $('action').textContent=win?'Дальше →':'Заново';
  $('action').disabled=!moves.length;
  $('sound').textContent=sound?'Звук вкл':'Звук выкл';
  $('action').onclick=()=>{
    if(!done&&!confirm('Начать этот перевал заново?'))return;
-   if(win)level=(level+1)%5;
+   if(win){
+     if(level>=25){delete saved[level];delete best[level];frontier=level+1}
+     else saved[level]=[];
+     level++;
+     moves=saved[level]||[];draw();return;
+   }
    moves=[];draw();
  };
- $('map').innerHTML=cells.map(({x,y,d},i)=>{
+ const hex='0,-24 21,-12 21,12 0,24 -21,12 -21,-12';
+ const point=i=>cells[i].x+','+cells[i].y;
+ const routeLine=path.length>1?`<polyline points="${path.map(point).join(' ')}" fill="none" stroke="#b43920" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 8"/>`:'';
+ const ground=[],marks=[];
+ cells.forEach(({x,y,d},i)=>{
    const rock=walls.includes(i),bar=moves.includes(i),open=!done&&!rock&&!bar&&d<4&&i!==pos;
-   const art=rock?'<path fill="#28564d" d="M-18 10L-9-5L-5 0L3-15L18 10Z"/><path fill="#739285" d="M3-15L18 10H3Z"/><path fill="#fff6df" d="M-3-4L3-15L9-4L3-7L1-4Z"/>':
-    bar?'<path class="stamp" stroke="#fff1c7" stroke-width="5" d="M-9-9L9 9M9-9L-9 9"/>':
-    i===pos?'<image class="stamp" href="./icons/icon.svg" x="-19" y="-19" width="38" height="38"/>':
-    d===4?'<path stroke="#25493c" stroke-width="3" d="M-7 13V-13"/><path fill="#ad321f" d="M-6-13L13-6L-6 0Z"/>':'';
-   return `<g transform="translate(${x} ${y})" ${open?`role="button" tabindex="0" data-i="${i}" aria-label="Заслон ${i}"`:''}><polygon points="0,-24 21,-12 21,12 0,24 -21,12 -21,-12" stroke="#bcae8a" fill="${rock?'#a8bdab':bar?'#23483f':d===4?'#f4c572':'#fff8df'}"/>${art}</g>`;
- }).join('')+`<polyline points="${path.map(i=>cells[i].x+','+cells[i].y).join(' ')}" fill="none" pointer-events="none" stroke="#cf482c" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>`;
+   const translate='translate('+x+' '+y+')';
+   const fill=rock?'var(--rock)':bar?'#214940':d===4?'#fac66b':i%3?'#fff3cc':'#fae9bd';
+   ground.push(`<g transform="${translate}" ${open?`role="button" tabindex="0" data-i="${i}" aria-label="Заслон ${i}"`:''}><polygon points="${hex}" fill="${fill}" stroke="#6d654b" stroke-width=".65"/></g>`);
+   const mark=i===pos?'<circle r="19" fill="#fff2be" stroke="#8b301b" stroke-width="2"/><image href="./icons/icon.svg" x="-16" y="-16" width="32" height="32"/>':
+    rock?'<use href="#'+((i+level)%4?'peak':'wood')+'"/>':
+    bar?'<use href="#gate"/>':d===4?'<use href="#flag"/>':'';
+   if(mark)marks.push(`<g transform="${translate}"><g class="${i===moves.at(-1)||i===pos?'stamp':''}">${mark}</g></g>`);
+ });
+ $('tiles').innerHTML=ground.join('')+'<g pointer-events="none">'+routeLine+marks.join('')+'</g>';
 }
 function place(e){
  const target=e.target.closest('[data-i]');
@@ -100,7 +193,7 @@ $('sound').onclick=()=>{sound=!sound;storage.set('sound',sound);draw();ping(420)
 draw();
 createWorkshopMode({
   appName: 'Перехват',
-  version: '0.1.0',
+  version: '0.2.0',
   cachePrefix: 'passwatch-',
   storageNamespace: 'pocket-works:passwatch',
   onReset() {

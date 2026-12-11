@@ -1,14 +1,15 @@
 const CACHE_PREFIX = 'passwatch-';
-const CACHE_NAME = 'passwatch-v0.1.0';
-const APP_VERSION = '0.1.0';
+const CACHE_NAME = 'passwatch-v0.2.0';
+const APP_VERSION = '0.2.0';
 const RELEASE_DATE = '2026-12-11';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Пять перевалов, подсказка маршрута и отмена хода."];
+const RELEASE_NOTES = ["25 перевалов, бесконечная экспедиция, рывки гонца и новый горный атлас."];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
+  './ridge.svg',
   './app.js',
   './manifest.webmanifest',
   './icons/icon.svg',
