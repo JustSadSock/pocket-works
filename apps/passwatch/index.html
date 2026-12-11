@@ -18,13 +18,13 @@
 </head>
 <body data-app-preset="interactive">
   <main class="app-shell" data-app-shell data-keyboard-aware>
-<header data-ui><a href="../../" data-app-control>← Pocket Works</a><button id="sound"></button></header>
+<header data-ui><a href="../../" data-app-control>← Pocket Works</a><button data-workshop-trigger data-native-press aria-label="Мастерская">⚙</button><button data-native-press id="sound"></button></header>
 <section>
 <small id="level"></small><h1>Перехват</h1>
 <p id="note" aria-live="polite"></p>
 </section>
 <svg id="map" viewBox="-201 -181 402 362" aria-label="Карта перевала"></svg>
-<footer data-ui><div id="stats"></div><button id="undo">↶ Назад</button><button id="action"></button></footer>
+<footer data-ui><div id="stats"></div><button data-native-press id="undo">↶ Назад</button><button data-native-press id="action"></button></footer>
   </main>
 
   <script

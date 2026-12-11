@@ -17,3 +17,4 @@ svg{width:100%;height:100%;min-height:0}
 @media(hover:hover){[role=button]:hover polygon{fill:#eda84e}}
 @media(prefers-reduced-motion:no-preference){.stamp{animation:drop .22s ease-out}@keyframes drop{from{transform:scale(1.55);opacity:.5}}}
 @media(min-aspect-ratio:6/5){main{max-width:1100px;grid-template-columns:35% 65%;grid-template-rows:auto 1fr auto}svg{grid-area:1/2/4/3}footer{flex-wrap:wrap}#stats{width:100%}section{padding:0}p{font-size:15px}}
+@media(min-aspect-ratio:6/5){header{font-size:12px}header button,header a{padding-inline:2px}footer{padding-top:4px;row-gap:4px}section{padding-top:4px}}
