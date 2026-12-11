@@ -13,10 +13,10 @@
     "distinction": "Unlike the route tiles of Passwatch the surface is continuously reshaped by a held gesture"
   },
   "architecture": {
-    "spatialLayout": "single-instrument",
+    "spatialLayout": "header-stage-footer",
     "controlLocation": "direct-on-object",
     "navigation": "none",
-    "chromeTopology": "diegetic-tools",
+    "chromeTopology": "framed-stage",
     "dominantMotion": "spring-settle",
     "primaryVerb": "Time a blow and reshape the selected facet of glowing metal",
     "physicalFeedback": "Damped recoil accompanies a cluster of metallic partials",
