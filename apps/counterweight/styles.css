@@ -31,3 +31,4 @@ dialog{background:#eee6d6;max-width:calc(100vw - 32px);width:420px;border:1px so
  main{grid-template-columns:minmax(225px,.8fr) 1fr;grid-template-rows:44px auto auto auto;align-items:start}
  h1{font-size:clamp(35px,7vw,50px)}.title{grid-column:1;grid-row:2;margin-bottom:10px}.stock{grid-row:3;align-self:start;margin:0;gap:4px}.reading{grid-row:4;align-self:start;margin:0}.fixture{grid-column:2;grid-row:2/span 3;width:min(100%,398px);margin-top:3px}.history{grid-column:1/-1;grid-row:5;width:100%;max-width:none}
 }
+@media(max-height:515px) and (orientation:landscape){main{align-content:start}}
