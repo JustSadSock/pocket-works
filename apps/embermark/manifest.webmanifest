@@ -1,0 +1,26 @@
+{
+  "id": "/apps/embermark/",
+  "name": "Клеймо",
+  "short_name": "Клеймо",
+  "description": "Кузница лунной стали. Повтори силуэт клинка и поймай звон каждого удара.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#191516",
+  "theme_color": "#191516",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "embermark",
+  "direction": {
+    "premise": "A warm forge where every local impact leaves a visible facet",
+    "composition": "One long billet turns with the viewport above the recessed coal trough",
+    "shapeLanguage": "Cut corners of the anvil echo the sharp lozenge of the guild stamp",
+    "surfaceAndMaterial": "Facets along the glowing ridge meet scratched cold steel and charred planks",
+    "paletteLogic": "Bright apricot marks hot metal while mint only signals successful alignment",
+    "typography": "Serif commission names stand above compact tabular strike requirements",
+    "signature": "A rising hammer follows the exact station under the player's thumb",
+    "distinction": "Unlike the route tiles of Passwatch the surface is continuously reshaped by a held gesture"
+  },
+  "architecture": {
+    "spatialLayout": "single-instrument",
+    "controlLocation": "direct-on-object",
+    "navigation": "none",
+    "chromeTopology": "diegetic-tools",
+    "dominantMotion": "spring-settle",
+    "primaryVerb": "Time a blow and reshape the selected facet of glowing metal",
+    "physicalFeedback": "Damped recoil accompanies a cluster of metallic partials",
+    "spatialRationale": "The long axis of the screen gives nine contact positions room to breathe",
+    "comparisons": [
+      {
+        "slug": "passwatch",
+        "spatialDifference": "A continuous ridge replaces concentric routes around the horse",
+        "interactionDifference": "Release timing sets strength instead of a binary road closure"
+      },
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "One clamped workpiece occupies a stationary close-up",
+        "interactionDifference": "Holding a point lifts the hammer instead of opening a command menu"
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Canvas layers live facets above a cached wood and coal bench",
+    "focalAsset": "A brass-bound hammer with a recessed diamond maker mark"
+  },
+  "motion": {
+    "character": "Heavy vertical rebound with a quickly damped oscillation",
+    "action": "The hammer touches the selected cross section of the blade",
+    "anticipation": "A moving ivory needle tracks the lifted hammer head",
+    "response": "Gold sparks spray around a newly widened or narrowed facet",
+    "followThrough": "The steel rebounds briefly as the hammer recedes",
+    "interruption": "A new contact takes over the hammer while the previous sound decays",
+    "reducedMotion": "Keep the gauge and deformation but remove shake and drifting embers"
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "canvas"
+    },
+    "expectedChange": "A bright facet rises in the middle and the heat reading drops",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

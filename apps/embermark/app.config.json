@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "embermark",
+  "name": "Клеймо",
+  "shortName": "Клеймо",
+  "description": "Кузница лунной стали. Повтори силуэт клинка и поймай звон каждого удара.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-11",
+  "releaseDateTime": "2026-12-11T23:29:40.000Z",
+  "changelog": [
+    "Заказы гильдий, живая деформация металла и полифонический звон."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#ff9949",
+  "backgroundColor": "#191516",
+  "themeColor": "#191516",
+  "orientation": "any",
+  "cacheName": "embermark-v0.1.0",
+  "storageNamespace": "pocket-works:embermark",
+  "tags": [
+    "interactive",
+    "gesture",
+    "offline"
+  ],
+  "order": 100
+}
+
