@@ -1642,3 +1642,7 @@ select.fa-source {position:absolute!important;inline-size:1px!important;block-si
 #battle.field-atlas #atlas-navigation #atlas-settings-links > button::after {display:none}
 .fa-map-leaf[popover] button[role=option] {padding-inline:38px 12px}
 .fa-control > .fa-trigger > .fa-value {pointer-events:none}
+
+#setup .setup-preparation-actions {display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px}
+#setup #setup-preparation-validation {width:100%;margin:0;color:#f1d6a2;font-size:13px}
+#setup #setup-map-name {margin:6px 0 0;color:#f1d6a2;font-size:13px}
