@@ -4,13 +4,11 @@
   "name": "Banners of War",
   "shortName": "Banners",
   "description": "Историческая WEGO-тактика: сражения, кампании, исторический атлас и лаборатория. Локальная игра; сетевой режим пока недоступен.",
-  "version": "0.8.16",
+  "version": "0.8.17",
   "releaseDate": "2026-12-12",
-  "releaseDateTime": "2026-12-12T02:30:00+02:00",
+  "releaseDateTime": "2026-12-12T13:04:00+02:00",
   "changelog": [
-    "Быстрый бой открывает Ольховую долину. В подготовке доступны шесть готовых полей и случайная карта.",
-    "Общий стиль ландшафта применяется и к историческим полям без изменения их географии.",
-    "Прежние сохранения и правила боя сохранены."
+    "На ПК на этапе развёртывания левая кнопка выбирает полк, правая перемещает его в свою зону. Касания и приказы в бою работают как прежде."
   ],
   "status": "active",
   "preset": "canvas",
@@ -19,7 +17,7 @@
   "backgroundColor": "#d8d5b8",
   "themeColor": "#263b36",
   "orientation": "any",
-  "cacheName": "banners-of-war-v0.8.16-landscape-library",
+  "cacheName": "banners-of-war-v0.8.17-deployment-rmb",
   "storageNamespace": "pocket-works:banners-of-war",
   "tags": [
     "game",
