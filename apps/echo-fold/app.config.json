@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "echo-fold",
+  "name": "На просвет",
+  "shortName": "На просвет",
+  "description": "Складывай перфорированный лист, чтобы повторить световой рисунок.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-12",
+  "releaseDateTime": "2026-12-12T08:12:46.322Z",
+  "changelog": [
+    "Головоломка со сгибами, пять мастерских заказов и новые листы после прохождения."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#a63135",
+  "backgroundColor": "#e6d9c5",
+  "themeColor": "#e6d9c5",
+  "orientation": "any",
+  "cacheName": "echo-fold-v0.1.0",
+  "storageNamespace": "pocket-works:echo-fold",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 110
+}
