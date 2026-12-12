@@ -107,7 +107,12 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
   await ready();verify(await get());const u=await choose();const before=await get(),from=await at(u.id),p=await empty();
   expect(await visiblePoint(from)).toBeTruthy();await send('touchStart',cdp?from:p,true);if(cdp)await send('touchMove',p,true);
   if(allowed){await expect(page.locator('#bow-radial')).toBeVisible();await cancel(p,before)}
-  else{await page.waitForTimeout(650);await expect(page.locator('#bow-radial')).toBeHidden();await send('touchEnd',undefined,true);expect(await get()).toEqual(before)}
+  else{
+   // A click now places a regiment during desktop deployment. Move far
+   // enough to test the denied radial drag rather than activating placement.
+   if(!cdp&&before.phase==='deploy')await send('touchMove',{x:p.x+16,y:p.y},true);
+   await page.waitForTimeout(650);await expect(page.locator('#bow-radial')).toBeHidden();await send('touchEnd',undefined,true);expect(await get()).toEqual(before)
+  }
   outcomes.push({label,allowed,observed:allowed?'opened and cancelled':'stayed closed',phase:before.phase,custom:!!before.state.custom,campaign:!!before.state.custom?.campaign,historical:!!before.state.historical,lab:!!before.state.lab,observer:before.observer});
  };
  const custom=(v:any)=>{expect(v.state.custom.version).toBe(2);expect(v.state.custom.campaign).toBeUndefined();expect(v.observer).toBe(false)};

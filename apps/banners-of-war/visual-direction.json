@@ -23,6 +23,11 @@
     "spatialRationale": "The canvas fills the battle workspace beneath controls. A fitted safe rectangle keeps orders visible; folding the inset command sheet restores additional battlefield space.",
     "comparisons": [
       {
+        "slug": "echo-fold",
+        "spatialDifference": "Echo Fold keeps a single paper sheet and a small light pattern inside a stationary framed workbench. Banners uses a moving, full-screen world canvas that shows many formations and keeps placement controls on the field.",
+        "interactionDifference": "Echo Fold selects a sheet edge and confirms a fold against a fixed target pattern. Banners selects a regiment first and places it with the right mouse button in its legal zone; route orders and simultaneous turns follow deployment."
+      },
+      {
         "slug": "embermark",
         "spatialDifference": "Embermark centres a single billet and a 2.5D forge bench, with strike controls anchored around the workpiece. Banners fills the screen with a continuous, zoomable battlefield behind contextual command panels, using the same world scale across generated and historical maps.",
         "interactionDifference": "Embermark tracks a held strike gesture and reshapes the chosen contact point on a workpiece. Banners composes routes for several regiments and resolves simultaneous turns; terrain selection changes the field without changing those orders."
