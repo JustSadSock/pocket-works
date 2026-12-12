@@ -18,12 +18,27 @@
 </head>
 <body data-app-preset="interactive">
   <main class="app-shell" data-app-shell data-keyboard-aware>
-<header data-ui><a href="../../" data-app-control>← Pocket Works</a><button data-workshop-trigger data-native-press aria-label="Мастерская">⚙</button><button data-native-press id="sound"></button></header>
+<header data-ui><a href="../../" data-app-control>← Игры</a><button id="choose" data-native-press>☷ Атлас</button><button data-workshop-trigger data-native-press aria-label="Мастерская">⚙</button><button data-native-press id="sound"></button></header>
 <section>
-<small id="level"></small><h1>Перехват</h1>
+<small id="level"></small><h1 id="title">Перехват</h1>
 <p id="note" aria-live="polite"></p>
 </section>
-<svg id="map" viewBox="-201 -181 402 362" aria-label="Карта перевала"></svg>
+<svg id="map" viewBox="-201 -181 402 362" aria-label="Карта перевала">
+<defs>
+<g id="peak">
+<path fill="#234c48" d="M-20 11L-11-7 -7-2 2-18 20 11Z"/>
+<path fill="#729184" d="M2-18L20 11 8 7 5 12 0 6Z"/>
+<path fill="#fff9df" d="M-6-4L2-18 11-4 4-8 2-4 -1-9Z M-15 0L-11-7 -7 0 -11-3Z"/>
+<path stroke="#89a292" d="M-11 6L-6 1M-5 6L-2 1M-16 13H10"/>
+</g>
+<path id="pine" fill="#1d4840" d="M0-15L-6-4H-3L-9 5H-5L-10 12H10L5 5H9L3-4H6Z"/>
+<g id="wood"><use href="#pine" transform="translate(-11 3) scale(.74)"/><use href="#pine" transform="translate(10 3) scale(.8)"/><use href="#pine" transform="translate(0 -4)" stroke="#b6cab0"/></g>
+<g id="flag"><path fill="#764028" d="M-13 14L-9 10H1L6 14Z"/><path stroke="#473623" stroke-width="3" d="M-6 12V-14"/><path fill="#bd331e" d="M-5-13Q1-16 7-12L16-11 11-6 15-1Q8 0 4-2L-5-2Z"/><circle cx="-6" cy="-14" r="2" fill="#63381c"/></g>
+<g id="gate" stroke="#f6cf89" stroke-width="3"><path d="M-10 12V-10M0 12V-14M10 12V-10M-15-6H15M-15 6H15"/><path stroke="#fff3cc" d="M-12 8L12-8"/></g>
+</defs>
+<g id="tiles"></g>
+</svg>
+<dialog id="atlas"><div class="heading">Атлас перевалов<button id="close" aria-label="Закрыть">✕</button></div><div id="list"></div></dialog>
 <footer data-ui><div id="stats"></div><button data-native-press id="undo">↶ Назад</button><button data-native-press id="action"></button></footer>
   </main>
 
@@ -33,7 +48,7 @@
     data-update-manager
     data-service-worker="./sw.js"
     data-app-name="Перехват"
-    data-app-version="0.1.0"
+    data-app-version="0.2.0"
   ></script>
   <script src="./app.js" type="module"></script>
 </body>
