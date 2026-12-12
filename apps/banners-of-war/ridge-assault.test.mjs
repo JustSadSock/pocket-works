@@ -122,17 +122,19 @@ async function loadReference(){
  return import(`data:text/javascript;base64,${Buffer.from(resolved).toString('base64')}`);
 }
 
-test('Regression: ordinary Custom Battle and Ford Assault equal the exact base states',async()=>{
+test('Regression: authored/campaign geography is exact; fresh generated terrain remains deterministic',async()=>{
  const local=readFileSync(new URL('./custom-battle.js',import.meta.url),'utf8');
- // The approved Alder Valley is the only extension to this module. Verify its
- // exact two-line integration separately and require every other byte to match.
+ // Byte-lock all original custom battle logic outside these precise terrain
+ // installation hooks. Keep authored and excluded cases state-exact.
+ const naturalImport='import {prepareFreshTerrain} from "./fresh-terrain.js";\nimport {boardCheck} from "./map-library.js";\n';
  const alderImport='import {applyApprovedAlder} from "./approved-alder.js";\n';
- const alderHook='\n else applyApprovedAlder(s,config);';
  const afterAuthored='\n if(authored)s.terrain=alderReach();';
- assert(local.startsWith(alderImport));
- assert(local.includes(afterAuthored+alderHook));
- const unchanged=Buffer.from(local.slice(alderImport.length).replace(afterAuthored+alderHook,afterAuthored));
- assert.equal(createHash('sha1').update(`blob ${unchanged.length}\0`).update(unchanged).digest('hex'),BASE_BLOB,'Existing custom battle code outside the explicit Alder Valley extension must remain byte-identical');
+ const freshHook='\n else if(!applyApprovedAlder(s,config))prepareFreshTerrain(s,F,config,boardCheck);';
+ const added=naturalImport+alderImport;
+ assert(local.startsWith(added));
+ assert(local.includes(afterAuthored+freshHook));
+ const unchanged=Buffer.from(local.slice(added.length).replace(afterAuthored+freshHook,afterAuthored));
+ assert.equal(createHash('sha1').update(`blob ${unchanged.length}\0`).update(unchanged).digest('hex'),BASE_BLOB,'Existing custom battle code outside the explicit terrain hooks must remain byte-identical');
  const ref=await loadReference();
  const {scenario,...ordinary}=fixture.config;
  const cases=[
@@ -146,7 +148,18 @@ test('Regression: ordinary Custom Battle and Ford Assault equal the exact base s
   {...ordinary,seed:'alder-season-15',landscape:'plain',front:'field'},
   ...['battle','time','territory','crossing'].map(objective=>({...ordinary,landscape:'alder-reach',objective,fog:true}))
  ];
- for(const c of cases)assert.deepEqual(createCustom(c),ref.createCustom(c),`${c.landscape}/${c.objective}/${c.front}`);
+ for(const c of cases){
+  const label=`${c.landscape}/${c.objective}/${c.front}`,cur=createCustom(c),old=ref.createCustom(c);
+  if(c.campaign||c.landscape==='alder-reach'||c.seed==='alder-season-15'){
+   assert.deepEqual(cur,old,label);continue;
+  }
+  assert.equal(cur.terrain.alderFreshV1,1,label);
+  assert.deepEqual(cur,createCustom(c),label+' stable repeat');
+  for(const k of ['height','moisture','settlements','fields','channel','ford','kind'])
+   assert.deepEqual(cur.terrain[k],old.terrain[k],label+' '+k);
+  for(const k of ['objective','bounds','custom','seed'])
+   assert.deepEqual(cur[k],old[k],label+' '+k);
+ }
  assert.deepEqual(createFordAssault(),ref.createFordAssault());
  // New scenario remains available only via its dedicated factory; generic rejection unchanged.
  assert.throws(()=>ref.createCustom(fixture.config),/Неизвестные условия боя/);
