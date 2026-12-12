@@ -457,17 +457,25 @@ compactSettlementOverview.addEventListener('change',()=>{if(grandActive()&&!batt
 const approvedDesktopOverview=matchMedia('(min-width:1000px) and (min-height:550px)');
 approvedDesktopOverview.addEventListener('change',()=>{if(grandActive()&&!battle)renderUI()});
 function grandCityPanel(c){
- if(document.documentElement.dataset.approvedDesktop&&approvedDesktopOverview.matches&&cityPage==='overview'&&c.f===player()&&c.occupation<0&&state.mapVersion===3&&genesisFolioV4&&!experiencePrevious&&!previousCivicLedger){
+ const ownsCurrentGenesis=c.f===player()&&c.occupation<0&&state.mapVersion===3&&genesisFolioV4&&!experiencePrevious&&!previousCivicLedger;
+ const desktopCard=ownsCurrentGenesis&&document.documentElement.dataset.approvedDesktop&&approvedDesktopOverview.matches;
+ if(desktopCard&&cityPage==='overview'){
   const q=constructionReadiness(state,c,0),message=q.ok?'Можно начать строительство':'Проверьте запасы перед строительством';
   return '<section class="settlement-overview-desktop"><div class="folio-desktop-card"><span class="folio-cap">'+escape(cityType(c))+'</span><h2>'+escape(c.name)+'</h2><span class="folio-owner">'+escape(state.states[c.f].name)+'</span><button class="folio-desktop-close" data-act="close" aria-label="Закрыть обзор">×</button><div class="folio-metrics"><span>Жители<b>'+num(c.pop)+'</b></span><span>Еда на складе<b>'+num(c.stock[9])+'</b></span></div><div class="folio-status" data-ready="'+q.ok+'"><strong>'+message+'</strong><small>В стройке: '+num(c.orders?.length??0)+'</small></div><button data-act="citypage" data-value="economy">Развитие поселения →</button></div><button class="folio-market" data-act="citypage" data-value="market">Рынок →</button></section>';
  }
- if(cityPage==='overview'&&c.f===player()&&c.occupation<0&&state.mapVersion===3&&genesisFolioV4&&
-    !experiencePrevious&&!previousCivicLedger&&compactSettlementOverview.matches){
+ const compact=ownsCurrentGenesis&&compactSettlementOverview.matches;
+ if(compact&&cityPage==='overview'){
   return settlementOverview({
    name:escape(c.name),kind:escape(cityType(c)),population:num(c.pop),food:num(c.stock[9])
   });
  }
- const own=c.f===player(),allowed=own&&c.occupation<0,nav=[['overview','Обзор'],['economy','Хозяйство'],...(state.mapVersion===3&&genesisFolioV4&&!experiencePrevious&&!previousCivicLedger?[['market','Рынок']]:[]),['military','Войска'],['land','Земли'],...(coastal(state,c)?[['port','Порт']]:[])];let h=heading(c.name,cityType(c)+' · '+state.states[c.f].name)+'<div class="city-tabs">'+nav.map(([k,l])=>'<button data-act="citypage" data-value="'+k+'" class="'+(cityPage===k?'on':'')+'">'+l+'</button>').join('')+'</div>';
+ // Home and map selection keep the compact card. Development's Overview
+ // tab enters the full ledger instead of sending the player back to the card.
+ return grandCityDetails(c,cityPage==='ledger'?'overview':cityPage,compact||desktopCard);
+}
+function grandCityDetails(c,cityPage,overviewCard){
+ const overviewTarget=overviewCard&&cityPage==='economy'?'ledger':'overview';
+ const own=c.f===player(),allowed=own&&c.occupation<0,nav=[['overview','Обзор'],['economy','Хозяйство'],...(state.mapVersion===3&&genesisFolioV4&&!experiencePrevious&&!previousCivicLedger?[['market','Рынок']]:[]),['military','Войска'],['land','Земли'],...(coastal(state,c)?[['port','Порт']]:[])];let h=heading(c.name,cityType(c)+' · '+state.states[c.f].name)+'<div class="city-tabs">'+nav.map(([k,l])=>'<button data-act="citypage" data-value="'+(k==='overview'?overviewTarget:k)+'" class="'+(cityPage===k?'on':'')+'">'+l+'</button>').join('')+'</div>';
  if(!own)return h+'<p class="muted">Чужое поселение. Внутренние сведения недоступны.</p>';if(cityPage==='market'&&state.mapVersion===3)return h+livingMarketPanel(c,allowed);const mapActions='<div class="actions">'+button('citydetail','Рассмотреть поселение',c.id)+button('citydetailnormal','Поселение и окрестности',c.id)+button('strategicview','Стратегическая карта')+'</div>',livingOverview=cityPage==='overview'&&state.mapVersion===3&&genesisFolioV4&&!experiencePrevious;if(!livingOverview)h+=mapActions;
  if(cityPage==='overview'){const living=state.mapVersion===3&&genesisFolioV4&&!experiencePrevious;if(living)h+=realmSettlement(c,allowed)+mapActions;if(!living&&!experiencePrevious)h+='<div class="next-decision"><small>Следующее решение</small><strong>'+(c.lastFoodRatio<.85?'Восстановите питание жителей':'Развивайте хозяйство поселения')+'</strong><p>Производство, запасы и расходы определяют возможности короны.</p><div class="actions">'+button('citypage','К хозяйству','economy')+button('citypage','К войскам','military')+'</div></div>';if(c.colony)h+='<p class="muted">'+escape(cityType(c))+' · основано в день '+c.colony.founded+' · местная пища '+Math.round((c.colony.selfSufficiency||0)*100)+'% · запас '+num(c.colony.supply)+'</p>';if(!living)h+='<div class="city-summary">'+stat('Жители',num(c.pop))+stat('Достаток',num(c.wealth)+'%')+stat('Пища',Math.round(c.lastFoodRatio*100)+'%')+stat('Касса рынка',num(c.cash))+'</div><p class="muted">'+(c.occupation>=0?'Город оккупирован.':c.lastFoodRatio<.85?'Продовольственный дефицит сокращает рост населения.':'Продовольствие обеспечено. Выберите направление развития.')+'</p>';if(allowed)h+='<div class="actions">'+(living?'':button('build','Мельница · '+BUILD[0][5],0,cohesive()&&!constructionReadiness(state,c,0).ok))+button('recruit','Ополчение · 60',0,cohesive()&&!recruitmentReadiness(state,c,0).ok)+button('specialize','Добыча','mining')+button('connect','Проложить дорогу')+'</div>';return h+'<div class="actions">'+button('tab','Хозяйственная книга','economy')+button('tab','Сводка','attention')+(living?'':button('societyopen','Совет владений'))+'</div>';}
  if(cityPage==='economy'){if(!experiencePrevious)h+=foodBrief(c.f,c);if(cohesive())h+=needBrief(c)+'<div class="actions">'+button('folio','Торговые права','diplomacy')+button('folio','Исследования','tech')+'</div>';h+='<div class="rows">'+stat('Работники ремесла',num(c.work.craft*85))+stat('Оборот',c.lastTrade.toFixed(1))+stat('Добыча',num(c.resourceWorkers))+stat('Освоено',c.developed||0)+stat('Входящие грузы',state.shipments.filter(sh=>sh.to===c.id).length)+stat('Исходящие грузы',state.shipments.filter(sh=>sh.from===c.id).length)+'</div>';if(allowed)h+='<div class="actions">'+[['balanced','Баланс'],['farming','Земледелие'],['mining','Добыча'],['trade','Торговля']].map(([k,l])=>button('specialize',l,k,c.specialization===k)).join('')+button('priority',c.priority==='food'?'Приоритет пищи ✓':'Приоритет пищи')+'</div>';for(let k=0;k<BUILD.length;k++){const d=productionExplanation(state,c,k);h+='<article class="entry" data-build-kind="'+k+'"><div class="row"><b>'+BUILD[k][0]+' · '+c.build[k]+'</b><span>'+d.output.toFixed(1)+' / цикл</span></div><p class="muted">'+escape(d.cause)+'</p><p class="muted">Маржа по текущим ценам: '+d.margin.toFixed(2)+'</p>'+(cohesive()?constructionBrief(c,k)+'<div class="actions">'+button('econfocus','Рынок продукции',BUILD[k][1])+button('econfocus','Рынок сырья',BUILD[k][2])+'</div>':'')+(allowed?button('build','Строить · '+BUILD[k][5],k,cohesive()&&!constructionReadiness(state,c,k).ok):'')+'</article>';}const inventory='<div class="rows">'+LABELS.map((l,i)=>stat(l,c.stock[i].toFixed(1)+' / '+c.market[i].toFixed(2))).join('')+'</div>';return h+(experiencePrevious?'<div class="section">Запасы / цены</div>'+inventory:chapter('Запасы и цены всех товаров',inventory,'inventory'))+(cohesive()?'<div class="actions">'+button('folio','Торговля державы','economy')+button('folio','Исследования поселения','tech')+'</div>':'');}
@@ -583,3 +591,40 @@ if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(lo
 
 // Actual HUD height, not a guessed portrait offset.
 {const hud=document.querySelector('#hud'),shell=document.querySelector('.app-shell');let lastBottom=-1;const sync=()=>{const bottom=Math.ceil(hud.offsetTop+hud.offsetHeight);if(bottom!==lastBottom){lastBottom=bottom;shell.style.setProperty('--realm-hud-bottom',bottom+'px');if(matchMedia('(max-width:650px) and (orientation:portrait)').matches)dirty=true;}};sync();if(typeof ResizeObserver!=='undefined')new ResizeObserver(sync).observe(hud);window.addEventListener('resize',sync);}
+
+// #notice precedes #panel. Keep its normal CSS position unless the civic
+// sheet or a control occupies it. Translate only the status, never the map.
+{
+ const notice=$('notice'),shell=panel.closest('.app-shell');
+ function placeCivicNotice(){
+  notice.style.removeProperty('translate');
+  if(!notice.textContent||!shell.matches('.civic-ledger-current:not(.battlehud)')||
+     !panel.querySelector('[data-realm-ledger],.city-tabs,.settlement-overview,.settlement-overview-desktop')||
+     panel.querySelector('.market-ledger')||!panel.getClientRects().length)return;
+  const n=notice.getBoundingClientRect(),gap=6;
+  const boxes=[panel,$('hud'),$('dock'),...shell.querySelectorAll('button,input,select,textarea,summary,[role="button"]')]
+   .filter(el=>el===panel||(!panel.contains(el)&&el.getClientRects().length&&getComputedStyle(el).visibility==='visible'))
+   .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+  // The nearest free rectangle starts at the original position or an obstacle edge.
+  const xs=new Set([n.left]),ys=new Set([n.top]);
+  for(const r of boxes){
+   xs.add(r.left-gap-n.width);xs.add(r.right+gap);
+   ys.add(r.top-gap-n.height);ys.add(r.bottom+gap);
+  }
+  let distance=Infinity,shift;
+  for(const x of xs)for(const y of ys){
+   if(x<gap||y<gap||x+n.width>innerWidth-gap||y+n.height>innerHeight-gap)continue;
+   const dx=x-n.left,dy=y-n.top,d=dx*dx+dy*dy;
+   if(d>=distance||boxes.some(r=>x<r.right+gap&&x+n.width>r.left-gap&&y<r.bottom+gap&&y+n.height>r.top-gap))continue;
+   if(!d)return;
+   distance=d;shift=dx+'px '+dy+'px';
+  }
+  if(shift)notice.style.translate=shift;
+ }
+ const sizes=new ResizeObserver(placeCivicNotice);
+ for(const el of [notice,panel,$('hud'),$('dock'),$('layers'),$('zoom')])sizes.observe(el);
+ const changes=new MutationObserver(placeCivicNotice);
+ for(const el of [panel,notice,$('layers')])changes.observe(el,{childList:true});
+ for(const popup of shell.querySelectorAll('.approved-header-popover'))changes.observe(popup,{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('resize',placeCivicNotice);
+}

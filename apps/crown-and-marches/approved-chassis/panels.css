@@ -41,3 +41,15 @@ html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio
 html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #panel :is(.market-cargo-state,.market-delivery){background:#57402c;color:#e5c9a6;border-left-color:#c89c60}
 html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #panel :is(.market-cargo-active,.market-art,.market-places small){color:#e3c39d}
 html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #panel .market-cargo-latest-delivery{color:#d0ddbd;border-top-color:#8e7050}
+
+/* On short landscape screens the approved dock is left of the market.
+   Keep that separation at the minimum dock breakpoint while clearing all
+   three stock rows above the pinned action. */
+@media (orientation:landscape) and (min-width:700px) and (max-height:500px){
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud):has(#panel .market-ledger) #dock{
+  max-width:calc(52vw - max(11px,env(safe-area-inset-left)) - max(4px,env(safe-area-inset-right)) - 12px);
+ }
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #panel:has(.market-ledger){
+  max-height:calc(100% - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ }
+}

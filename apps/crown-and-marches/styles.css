@@ -305,6 +305,11 @@
 .realm-ledger-v2 .realm-receipt [data-act="realmnext"]{position:relative}
 .civic-ledger-current #panel .realm-ledger-v2 button:not(:disabled):active{transform:translateY(1px);filter:brightness(.93)}
 @media(max-width:650px) and (orientation:portrait){
+ /* Fit the entire cost target before the swipe, then the two reading blocks.
+    Only expand the portrait mill offer, leaving the pinned action in place. */
+ .app-shell.civic-ledger-current #panel:has(> .realm-ledger-v2:not(.market-ledger) [data-disclosure="realm-cost"]){
+  max-height:clamp(33%,380px,45%);
+ }
  .app-shell.civic-ledger-current #panel:has(> .realm-ledger-v2) > .panelhead{margin:0;padding:4px 10px}
  .civic-ledger-current #panel:has(.realm-ledger-v2) .panelhead h2{font-size:20px}
  .civic-ledger-current #panel:has(.realm-ledger-v2) .city-tabs{margin-bottom:0}
@@ -384,7 +389,7 @@
 .market-ledger > .realm-primary{gap:2px;padding:4px 9px}
 .market-ledger > .realm-primary button{min-height:44px}
 .market-ledger > .realm-primary small{font-size:10px;line-height:1.2}
-@media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:calc(48% + 10px)}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+@media(max-width:650px) and (orientation:portrait){.app-shell.civic-ledger-current #panel:has(.market-ledger){max-height:calc(55% + 10px);bottom:calc(60px + env(safe-area-inset-bottom))}.market-summary-main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
 @media(max-height:500px) and (orientation:landscape){.market-art{width:30px;height:26px;flex-basis:30px}.market-heading{padding:1px 0}.market-heading h3{font-size:15px}.market-summary{gap:2px;padding:3px 0}.market-summary-shortage b,.market-summary-source b{font-size:11px}.market-summary-source span{font-size:9px}.market-materials{margin:2px 0}.market-material{padding:2px}.market-material>b{font-size:13px}.market-material small{font-size:8px}.market-route{grid-template-columns:minmax(0,1fr) 68px;gap:4px;padding:2px 0}.market-route svg{height:22px}.market-route button{min-height:44px}.market-ledger details summary{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.market-ledger em{transition:none}}
 
