@@ -1,3 +1,5 @@
+import {cropPalette} from "./croft-layout.js";
+import {alderForestCrowns,crc32,noise as sourceNoise} from "./landscape-forest.js";
 // Cartographic painting only: does not own geometry, passability, units, effects, labels or saves.
 // Native world metres and an optional crop make the same renderer reusable for presets and seeds.
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -16,6 +18,23 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
  const gx0=Math.floor(ox/cell)*cell,gy0=Math.floor(oy/cell)*cell,offx=(ox-gx0)*ratio,offy=(oy-gy0)*ratio;
  const cols=Math.ceil((W+offx)/step)+1,rows=Math.ceil((H+offy)/step)+1,grid=new Float32Array(rows*cols*3);
  const fordWidth=t.fordWidth??42;
+ const plots=t.crofts?.plots.filter(p=>p.x+p.l+p.w>ox&&p.x-p.l-p.w<ox+bw&&p.y+p.l+p.w>oy&&p.y-p.l-p.w<oy+bh)??[];
+ const sourceSeed=plots.length?crc32(state.seed):0;
+ function crop(x,y,base){
+  for(const p of plots){
+   const dx=x-p.x,dy=y-p.y;if(Math.abs(dx)>p.l||Math.abs(dy)>p.l)continue;
+   const u=dx*p.c+dy*p.s,v=-dx*p.s+dy*p.c,m=Math.max(Math.abs(u)-p.l/2,Math.abs(v)-p.w/2);
+   if(m>1.8)continue;
+   const f2=sourceNoise(x,y,21,sourceSeed+4),margin=m+(sourceNoise(x,y,4.8,sourceSeed+144)-.5)*1.36;
+   const fill=1-ease(-1.1,1.1,margin),rim=(1-ease(.09,1.35,Math.abs(margin)))*3.3;
+   const line=(Math.cos(v*(2.3+p.crop*.32)+2*(f2-.5))+.4*Math.cos(v*1.12))*(ratio>1.1?2.7:1.9);
+   const streak=(sourceNoise(x,y,5.4,sourceSeed+8)-.5)*11+(sourceNoise(x,y,.66,sourceSeed+9)-.5)*Math.min(9,ratio*2.5)+(sourceNoise(x,y,2.6,sourceSeed+14)-.5)*8;
+   const dxh=sample(t,Math.min(x+.5,width),y).h-sample(t,Math.max(x-.5,0),y).h,dyh=sample(t,x,Math.min(y+.5,height)).h-sample(t,x,Math.max(y-.5,0)).h;
+   const tint=line+streak*.66+(f2-.5)*8+clamp((dxh*.68+dyh*.57)*97,-22,25)*.6;
+   return base.map((c,i)=>lerp(c,cropPalette[p.crop][i]+tint,fill*.94)+rim);
+  }
+  return base;
+ }
  for(let j=0;j<rows;j++){
   const y=clamp(gy0+j*cell,0,height),channel=hasRiver?riverX(t,y):Infinity;
   for(let i=0;i<cols;i++){
@@ -28,10 +47,10 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    v=v.map((c,k)=>c+lit*(k===2?.8:1));
    if(d<20){
     v=mix(v,palette.sand,(1-ease(10,18,d))*.55);
-    const ford=Number.isFinite(t.ford)?1-ease(fordWidth*.46,fordWidth+8,Math.abs(y-t.ford)):0;
+    const ford=t.roadCrossing?t.roadCrossing.kind==='ford'?1-ease(.5,t.roadCrossing.lateral,Math.abs(y-t.ford)):0:Number.isFinite(t.ford)?1-ease(fordWidth*.46,fordWidth+8,Math.abs(y-t.ford)):0;
     // A ford stops being impassable, not being a river. Keep shallow moving water
     // painted through the native crossing and retain the original collision mask.
-    if(q.water||ford>.01&&d<11){
+    if(q.water||((t.roadCrossing?Math.abs(y-t.roadCrossing.y)<t.roadCrossing.lateral:ford>.01)&&d<11)){
      const current=noise(x/8,y/27,seed),shore=ease(3,10,d),deep=mix(palette.water,palette.shallows,shore*.78);
      const shallow=mix(palette.shallows,palette.sand,.18+.24*shore+.10*current);
      v=mix(deep,shallow,ford*.82).map(c=>c+(current-.5)*11);
@@ -45,7 +64,10 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   for(let i=0;i<W;i++){
    const xx=Math.floor((i+offx)/step),u=(i+offx)/step-xx,a=(yy*cols+xx)*3,b=a+cols*3,k=(j*W+i)*4;
    const wx=Math.floor(ox+i/ratio),wy=Math.floor(oy+j/ratio),grain=(hash(wx,wy,seed)-.5)*12+(hash(Math.round(ox*ratio)+i,Math.round(oy*ratio)+j,seed^74821)-.5)*4;
-   for(let c=0;c<3;c++)r[k+c]=lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain;
+   if(plots.length){
+    const colors=crop(ox+i/ratio,oy+j/ratio,[0,1,2].map(c=>lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain));
+    for(let c=0;c<3;c++)r[k+c]=colors[c];
+   }else for(let c=0;c<3;c++)r[k+c]=lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain;
    r[k+3]=255;
   }
  }
@@ -60,21 +82,34 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   }
   g.lineTo(points.at(-1).x,points.at(-1).y);g.strokeStyle=style;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke();
  };
- for(const f of t.fields??[]){
+ for(const f of (t.crofts?[]:t.fields??[])){
   if(!Number.isFinite(f.w)||!Number.isFinite(f.h))continue;
   g.save();g.translate(f.x,f.y);g.rotate(.11);for(let j=0;j<3;j++){g.fillStyle=['#af9c61b0','#9d925cb0','#b09f67a8'][j];g.fillRect(-f.w/2,-f.h/2+j*f.h/3,f.w,f.h/3-1)}
   g.lineWidth=.46;g.strokeStyle='#786f4f47';for(let x=-f.w/2+3;x<f.w/2;x+=3){g.beginPath();g.moveTo(x,-f.h/2);g.lineTo(x,f.h/2);g.stroke()}g.restore();
  }
- if(t.road?.length){drawLine(t.road,'#76644c53',7);drawLine(t.road,'#a38b62',4);drawLine(t.road,'#b09b7138',1.25)}
+ if(t.road?.length&&!t.alderRoadV1){
+  const b=t.roadCrossing;
+  if(b?.kind==='ford'){
+   const left=t.road.filter(p=>p.x<b.x-25),right=t.road.filter(p=>p.x>b.x+25);
+   for(const pts of [left,right]){drawLine(pts,'#76644c53',7);drawLine(pts,'#a38b62',4);}
+   drawLine([{x:b.x-36,y:b.y},{x:b.x+36,y:b.y}],'#9983649f',1.25);
+  }else{drawLine(t.road,'#76644c53',7);drawLine(t.road,'#a38b62',4);drawLine(t.road,'#b09b7138',1.25);}
+ }
  const x0=Math.floor((ox-12)/5)*5,y0=Math.floor((oy-12)/5)*5;
- for(let y=y0;y<oy+bh+10;y+=5)for(let x=x0;x<ox+bw+10;x+=5){
+ const fresh=alderForestCrowns(state,{sample,riverX,W:width,H:height});
+ const trees=fresh?.filter(([x,y,r])=>x+r*2>ox&&x-r*2<ox+bw&&y+r*2>oy&&y-r*2<oy+bh+10)??[];
+ if(!fresh)for(let y=y0;y<oy+bh+10;y+=5)for(let x=x0;x<ox+bw+10;x+=5){
   const h=hash(x,y,seed^23562),xx=x+(h-.5)*6,yy=y+(hash(y,x,seed^1791)-.5)*6;
   if(xx<2||xx>width-2||yy<2||yy>height-2)continue;
   const q=sample(t,xx,yy),cover=q.canopy??(q.wood?.9:0);
   if(q.water||q.road||q.village||q.stakes||!q.wood||h>ease(.59,.93,cover)*(.43+.36*noise(xx/37,yy/37,seed+32)))continue;
   const radius=1.34+hash(x,y,seed^909)*2.53;
+  trees.push([xx,yy,radius,h,x,y]);
+ }
+ for(const tree of trees){
+  const [xx,yy,radius,h,x,y]=tree;
   g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill();
-  const kind=(hash(x,y,seed^813)*3)|0;
+  const kind=fresh?y:(hash(x,y,seed^813)*3)|0;
   const crown=()=>{g.beginPath();for(let j=0;j<=16;j++){
     const a=j/16*Math.PI*2,lobe=.53*Math.cos((4+kind)*a+h*5)+.31*Math.cos((6+kind)*a-h*5)+.16*Math.sin((3+kind)*a+h*3);
     const r=radius*(.91+(.16+kind*.016)*lobe+.073*Math.cos(a-h*5));const x=xx+r*Math.cos(a),y=yy+r*.875*Math.sin(a);
@@ -84,7 +119,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   light.addColorStop(0,['#879757','#82945c','#7d9350'][kind]);light.addColorStop(.52,['#546e3b','#547442','#4b6539'][kind]);light.addColorStop(1,['#2e4128','#2b4128','#2a3b23'][kind]);g.fillStyle=light;g.fill();
   g.save();g.clip();for(let j=0;j<3;j++){const a=hash(x+j,y,seed^2241)*Math.PI*2,rr=radius*(.19+hash(y+j,x,seed^6661)*.28);g.beginPath();g.ellipse(xx+Math.cos(a)*radius*.48,yy+Math.sin(a)*radius*.45,rr,rr*.62,a,0,Math.PI*2);g.fillStyle=j%2?'#b1bb751d':'#192d2922';g.fill()}g.restore();
  }
- for(const v of t.settlements??[])for(let i=0;i<4;i++){
+ for(const v of (t.crofts?[]:t.settlements??[]))for(let i=0;i<4;i++){
    const x=v.x+(i%2)*10-6,y=v.y+Math.floor(i/2)*9-4;g.fillStyle='#423e3357';g.fillRect(x+1.5,y+2,7,4);g.fillStyle='#a59a72';g.fillRect(x,y,7,4);g.fillStyle=i%2?'#89674d':'#776a50';g.fillRect(x-.6,y-.6,8.2,2.2);
  }
  g.resetTransform();return canvas;

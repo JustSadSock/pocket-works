@@ -1,3 +1,4 @@
+import {prepareFreshTerrain} from "./fresh-terrain.js";
 import {ALDER_SEED,applyApprovedAlder} from './approved-alder.js';
 import {E} from './engine.js';
 
@@ -45,7 +46,7 @@ export function boardCheck(F,terrain,{balanced=true}={}){
 export function checkMap(seed,kind,front='field',opts){
   const F=E.forMap(widths[front]??widths.field,900);
   const state=F.create(seed,['sword'],['sword'],'adaptive',kind);
-  if(seed===ALDER_SEED)applyApprovedAlder(state,{campaign:false});
+  if(!applyApprovedAlder(state,{campaign:false}))prepareFreshTerrain(state,F,{landscape:kind,seed},boardCheck);
   return boardCheck(F,state.terrain,opts);
 }
 
