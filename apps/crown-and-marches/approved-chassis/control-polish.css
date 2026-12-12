@@ -1,0 +1,194 @@
+/* Isolated local atlas polish, retaining the approved chassis and native controls. */
+html:is([data-approved-mobile],[data-approved-desktop]){
+ --forged-key:url(engraved-key.svg);--forged-on:url(engraved-active.svg);
+ --folio-serif:Georgia,"Liberation Serif","Times New Roman",serif;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) :is(#hud,#dock,#zoom,#layers) button,
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button:not(.settlement-overview button),
+html:is([data-approved-mobile],[data-approved-desktop]) :is(.approved-header-popover,.approved-layer-popover) button,
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody:has(.choose-house-list) button{
+ border-color:transparent!important;border-image:var(--forged-key) 12 fill stretch!important;
+ border-width:5px!important;border-style:solid!important;background-color:transparent!important;
+ box-shadow:none!important;text-shadow:0 1px 1px #1c110bad;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) :is(#hud,#dock,#zoom,#layers) button:is(.on,[aria-pressed=true],[aria-expanded=true],:active),
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button:not(.settlement-overview button):is(.on,[aria-pressed=true],:active),
+html:is([data-approved-mobile],[data-approved-desktop]) :is(.approved-header-popover,.approved-layer-popover) button:is(.on,[aria-pressed=true],:active),
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody:has(.choose-house-list) button:active{
+ border-image-source:var(--forged-on)!important;text-shadow:none;color:#2c1a0f;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #hud .speed{gap:2px;background:none;border:0;padding:0;}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #hud .speed button{
+ font:700 clamp(13px,1.2vw,18px)/1 var(--folio-serif);font-variant-numeric:tabular-nums;
+ padding-inline:5px;color:#eadaae;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #hud .speed button.on{color:#291b0f}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #hud .speed button[data-value="0"]{
+ color:transparent!important;position:relative;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #hud .speed button[data-value="0"]::after{
+ content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:8px;height:12px;
+ border-inline:2px solid #d8b88b;pointer-events:none;filter:drop-shadow(0 1px #21150f);
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4 #hud .speed button[data-value="0"].on::after{
+ border-color:#4a2d1a;filter:none;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button[data-act=close]:not(.settlement-overview button){
+ color:transparent!important;font-size:0!important;
+ background-image:url(engraved-close.svg)!important;background-repeat:no-repeat!important;
+ background-position:center!important;background-size:19px!important;text-shadow:none;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button[data-act=close]:not(.settlement-overview button),
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel .folio-desktop-close{min-width:44px;min-height:44px;}
+html:is([data-approved-mobile],[data-approved-desktop]) .settlement-overview-desktop .folio-status{
+ color:#efd7a5;border:0;border-radius:0;border-left:0;position:relative;padding:10px 12px 10px 43px;
+ background:linear-gradient(90deg,#765333,#533928 36%,#3b2a20);
+ box-shadow:inset 0 1px #b48a57,inset 0 -1px #775334;line-height:1.23;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .settlement-overview-desktop .folio-status::before{
+ content:"!";position:absolute;left:11px;top:50%;transform:translateY(-50%);width:21px;height:25px;
+ display:grid;place-items:center;background:#261b13;color:#edc184;border:1px solid #bf915d;
+ clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%);font:700 16px var(--folio-serif);
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .settlement-overview-desktop .folio-status[data-ready="true"]{
+ background:linear-gradient(90deg,#505339,#373725 36%,#30271b);color:#dce8b7;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .settlement-overview-desktop .folio-status[data-ready="true"]::before{
+ content:"✓";color:#dce8b7;border-color:#a0a875;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .settlement-overview-desktop .folio-status strong{font:700 16px/1.15 var(--folio-serif)}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody:has(.choose-house-list) h1{
+ font-family:var(--folio-serif);color:inherit;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-list .choose-house-name{
+ display:inline-block;font:700 clamp(17px,2.4vw,22px)/1.15 var(--folio-serif);letter-spacing:.025em;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-list button[data-act=grandchoose]{
+ font:700 16px/1.15 var(--folio-serif);min-height:44px;padding-inline:12px;
+ color:#efdbb7;background:none!important;flex:none;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-list .choose-house-row{gap:12px;}
+/* Paint the button under its glyphs. Border images paint above background images;
+   map/tool symbols therefore keep their own native nodes and art above the plate. */
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) :is(#hud,#zoom,#layers) button:is([data-act=home],[data-act=layersmore],[data-value=political],[data-value=geography],#approved-system):not(.approved-layer-popover button),
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button[data-act=close]:not(.settlement-overview button){
+ position:relative;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel .folio-desktop-close{position:absolute!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) :is(#hud,#zoom,#layers) button:is([data-act=home],[data-act=layersmore],[data-value=political],[data-value=geography],#approved-system):not(.approved-layer-popover button)::after,
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button[data-act=close]:not(.settlement-overview button)::after{
+ content:"";display:block;width:19px;height:19px;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+ background:center/contain no-repeat;pointer-events:none;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #panel button[data-act=close]:not(.settlement-overview button)::after{background-image:url(engraved-close.svg)!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #zoom button[data-act=home]::after{background-image:url(i-home.svg)!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers button[data-act=layersmore]::after{background-image:url(i-layers.svg)!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers.approved-layer-host>button[data-value=political]::after{background-image:url(i-border.svg)!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers.approved-layer-host>button[data-value=geography]::after{background-image:url(i-relief.svg)!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #hud #approved-system::after{background-image:url(i-menu.svg)!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers.approved-layer-host>button[data-value=political],
+html:is([data-approved-mobile],[data-approved-desktop]) #layers.approved-layer-host>button[data-value=geography],
+html:is([data-approved-mobile],[data-approved-desktop]) #layers button[data-act=layersmore],
+html:is([data-approved-mobile],[data-approved-desktop]) #hud #approved-system,
+html:is([data-approved-mobile],[data-approved-desktop]) #zoom button[data-act=home]{color:transparent!important;font-size:0!important;}
+/* In portrait, layer labels remain visible where there is no approved icon host. */
+@media(orientation:portrait){
+ html[data-approved-mobile] #layers button[data-act=layersmore]{font-size:11px!important;color:#ead4ae!important;}
+ html[data-approved-mobile] #layers button[data-act=layersmore]::after{display:none;}
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody :is(label[for=worldplayer],label:has(#genesisplayer),#worldplayer,#genesisplayer){
+ font-family:var(--folio-serif);font-weight:700;letter-spacing:.02em;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel .market-ledger button[data-act=build]:not([disabled]){
+ border-image-source:var(--forged-on)!important;color:#2c1a0f;text-shadow:none;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) :is(#hud,#zoom,#layers) button:is([data-act=home],[data-act=layersmore],[data-value=political],[data-value=geography],#approved-system):not(.approved-layer-popover button):is(.on,[aria-pressed=true],[aria-expanded=true],:active)::after{
+ filter:brightness(.30);
+}
+html:is([data-approved-mobile],[data-approved-desktop]) :is(.approved-header-popover,.approved-layer-popover) button:is(.on,[aria-pressed=true],[aria-expanded=true],:active){
+ color:#291a10!important;
+}
+
+/* Secondary dismiss action and continuous folio treatment. */
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button[data-act=close]:not(.settlement-overview button){
+ border-image:none!important;background:transparent!important;border:1px solid #a1815654!important;border-radius:5px;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #panel button[data-act=close]:not(.settlement-overview button)::after{width:16px;height:16px;}
+html:is([data-approved-mobile],[data-approved-desktop]) #panel button[data-act=close]:not(.settlement-overview button):is(:hover,:focus-visible){background:#b9997228!important;border-color:#b99972!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody:has(.choose-house-list){
+ background-color:#31231a;color:#efdbb8;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody:has(.choose-house-list) h1{color:#f0dab0;margin-bottom:5px;}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody .choose-house-meta{font:14px var(--folio-serif);color:#bda581;margin:0 0 12px;}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody #grandpreviewmap{border:5px solid transparent!important;border-image:var(--forged-key) 12 fill stretch!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-list{display:grid;gap:7px;margin-block:12px;}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-list .choose-house-row{
+ border:5px solid transparent;border-image:var(--forged-key) 12 fill stretch;border-radius:0;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px;padding:6px 8px;min-width:0;color:#f2deb6;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-row:has(>.review-crest-art){grid-template-columns:auto minmax(0,1fr) auto;}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-row>.review-crest-art{width:48px;margin:0;}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-row>.review-crest-art img{width:40px;height:40px;}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-row small{color:#d3ba93;font-family:var(--folio-serif);}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-name{overflow-wrap:anywhere;}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-row button[data-act=grandchoose]{padding-inline:8px;font-size:14px;}
+
+html:is([data-approved-mobile],[data-approved-desktop]) #layers .grouped-layers{grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;}
+html:is([data-approved-mobile],[data-approved-desktop]) .grouped-layers>strong{display:block;line-height:1.25;margin-bottom:3px;color:#f0d6a8;}
+html:is([data-approved-mobile],[data-approved-desktop]) .grouped-layers details{min-width:0;border-bottom:1px solid #b894645e;}
+html:is([data-approved-mobile],[data-approved-desktop]) .grouped-layers summary{cursor:pointer;min-height:36px;padding:7px 6px;font:700 15px/1.25 var(--folio-serif);color:#eed6ad;}
+html:is([data-approved-mobile],[data-approved-desktop]) .grouped-layers summary:focus-visible{outline:1px solid #dec08a;}
+html:is([data-approved-mobile],[data-approved-desktop]) .grouped-layers .mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:0 2px 5px;}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers .grouped-layers button{width:100%;min-width:0;min-height:36px;text-align:left;white-space:normal;}
+@media(orientation:portrait){
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host{overflow:visible;}
+ html[data-approved-mobile] #layers.approved-layer-host>button[data-act=layersmore]{width:auto;max-width:none;white-space:nowrap;padding-inline:8px;line-height:1.1;}
+ html[data-approved-mobile] #layers.approved-layer-host>.grouped-layers{inset:90px 12px auto;max-height:calc(100dvh - 158px);width:auto;pointer-events:auto;}
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-row>.review-crest-art small{max-width:100%;overflow-wrap:anywhere;font-size:9px;text-align:center;}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers .grouped-layers{background:#302117;border:7px solid transparent;border-image:var(--forged-key) 12 fill stretch;box-shadow:0 8px 16px #22160870;}
+@media(orientation:portrait){
+ html[data-approved-mobile] #layers.approved-layer-host>button[data-act=layersmore]{background-image:none!important;}
+ html[data-approved-mobile] #layers.approved-layer-host>.grouped-layers{top:var(--mode-popover-top,192px);max-height:calc(100dvh - var(--mode-popover-top,192px) - 65px);}
+}
+@media(orientation:portrait){
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore]::after{display:none!important;}
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore][aria-expanded=true]{color:#291a10!important;text-shadow:none;}
+}
+
+/* The card frames are unchanged; the chooser itself is a quiet backing. */
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody:has(.choose-house-list){
+ display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;padding:0;
+ border:1px solid #9d7b505f;border-radius:7px;background:#2b2018;
+ box-shadow:0 14px 70px #130d0ade;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-scroll{
+ min-height:0;overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3vw,23px);
+ scrollbar-color:#927449 #31231a;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #modalbody .choose-house-footer{
+ margin:0;padding:7px clamp(12px,3vw,23px) 9px;border-top:1px solid #9b7b4b50;
+ background:#2b2018;justify-content:flex-end;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .choose-house-footer button{min-height:44px;min-width:90px;margin:0;}
+/* A matching tab above the map folio uses its same dark shell and engraved edge. */
+@media(orientation:portrait){
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore]{
+  min-height:44px;padding:3px 19px;font:700 15px/1.15 var(--folio-serif)!important;
+  border-image-source:var(--forged-key)!important;color:#eed6ad!important;
+ }
+ html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore][aria-expanded=true]{
+  border-image-source:var(--forged-key)!important;color:#f2dab0!important;
+ }
+}
+html:is([data-approved-mobile],[data-approved-desktop]) #layers.approved-layer-host>button[data-act=layersmore][aria-expanded=true]{
+ border-image-source:var(--forged-key)!important;
+}
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #layers.approved-layer-host>button[data-act=layersmore][aria-expanded=true]::after{filter:none;}
+/* Open corners quote the Field Atlas without changing the click target. */
+html:is([data-approved-mobile],[data-approved-desktop]) .app-shell.genesis-folio-v4:not(.battlehud) #panel button[data-act=close]:not(.settlement-overview button){border-color:transparent!important;}
+html:is([data-approved-mobile],[data-approved-desktop]) #panel button[data-act=close]:not(.settlement-overview button)::before{
+ content:"";position:absolute;inset:9px;border:1px solid #b8955f82;
+ clip-path:polygon(0 0,29% 0,29% 9%,71% 9%,71% 0,100% 0,100% 29%,91% 29%,91% 71%,100% 71%,100% 100%,71% 100%,71% 91%,29% 91%,29% 100%,0 100%,0 71%,9% 71%,9% 29%,0 29%);
+ pointer-events:none;
+}
