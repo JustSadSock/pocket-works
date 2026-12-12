@@ -1,0 +1,1464 @@
+{
+  "version": 1,
+  "id": "copper-and-sunlight",
+  "title": "Copper and Sunlight",
+  "genre": "Rhythmic chamber folk",
+  "mood": "Тёплая, пружинистая, деятельная музыка; короткий танцевальный разговор",
+  "bpm": 112,
+  "meter": 4,
+  "bars": 14,
+  "duration": 32,
+  "design": {
+    "key": "C major / A minor",
+    "form": "A (1–4), contrasting response (5–8), A' (9–12), cadence (13–14)",
+    "motif": "E G A G | E D C; syncopated answer B G E",
+    "harmony": "C G Am F / Dm Am F G / C Em F G / C C6",
+    "roles": "Nylon guitar leads; piano bass and short chord replies share a lilt, never double every melody note."
+  },
+  "notes": [
+    {
+      "id": "n1",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 0,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n2",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 0.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n3",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 1.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n4",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 2,
+      "duration": 0.76,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n5",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 3.5,
+      "duration": 0.36,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n6",
+      "part": "piano",
+      "role": "bass",
+      "midi": 48,
+      "beat": 0,
+      "duration": 0.9
+    },
+    {
+      "id": "n7",
+      "part": "piano",
+      "role": "bass",
+      "midi": 55,
+      "beat": 2,
+      "duration": 0.8
+    },
+    {
+      "id": "n8",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 1,
+      "duration": 0.42
+    },
+    {
+      "id": "n9",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 1,
+      "duration": 0.42
+    },
+    {
+      "id": "n10",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 2.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n11",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 2.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n12",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 62,
+      "beat": 4,
+      "duration": 0.72,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n13",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n14",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 71,
+      "beat": 5.5,
+      "duration": 0.38,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n15",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 6.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n16",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 62,
+      "beat": 7,
+      "duration": 0.68,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n17",
+      "part": "piano",
+      "role": "bass",
+      "midi": 55,
+      "beat": 4,
+      "duration": 0.9
+    },
+    {
+      "id": "n18",
+      "part": "piano",
+      "role": "bass",
+      "midi": 62,
+      "beat": 6,
+      "duration": 0.8
+    },
+    {
+      "id": "n19",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 4.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n20",
+      "part": "piano",
+      "role": "reply",
+      "midi": 71,
+      "beat": 4.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n21",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 7.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n22",
+      "part": "piano",
+      "role": "reply",
+      "midi": 71,
+      "beat": 7.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n23",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 8,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n24",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 8.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n25",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 9.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n26",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 10,
+      "duration": 0.75,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n27",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 11.5,
+      "duration": 0.36,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n28",
+      "part": "piano",
+      "role": "bass",
+      "midi": 57,
+      "beat": 8,
+      "duration": 0.9
+    },
+    {
+      "id": "n29",
+      "part": "piano",
+      "role": "bass",
+      "midi": 64,
+      "beat": 10,
+      "duration": 0.8
+    },
+    {
+      "id": "n30",
+      "part": "piano",
+      "role": "reply",
+      "midi": 60,
+      "beat": 9,
+      "duration": 0.42
+    },
+    {
+      "id": "n31",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 9,
+      "duration": 0.42
+    },
+    {
+      "id": "n32",
+      "part": "piano",
+      "role": "reply",
+      "midi": 60,
+      "beat": 10.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n33",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 10.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n34",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 12,
+      "duration": 0.76,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n35",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 13.5,
+      "duration": 0.42,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n36",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 14,
+      "duration": 0.45,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n37",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 15,
+      "duration": 0.72,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n38",
+      "part": "piano",
+      "role": "bass",
+      "midi": 65,
+      "beat": 12,
+      "duration": 0.9
+    },
+    {
+      "id": "n39",
+      "part": "piano",
+      "role": "bass",
+      "midi": 60,
+      "beat": 14,
+      "duration": 0.8
+    },
+    {
+      "id": "n40",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 12.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n41",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 12.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n42",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 15.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n43",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 15.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n44",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 16.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n45",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 17,
+      "duration": 0.7,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n46",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 18,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n47",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 18.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n48",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 19.5,
+      "duration": 0.36,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n49",
+      "part": "piano",
+      "role": "bass",
+      "midi": 50,
+      "beat": 16,
+      "duration": 0.9
+    },
+    {
+      "id": "n50",
+      "part": "piano",
+      "role": "bass",
+      "midi": 57,
+      "beat": 18,
+      "duration": 0.8
+    },
+    {
+      "id": "n51",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 17,
+      "duration": 0.42
+    },
+    {
+      "id": "n52",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 17,
+      "duration": 0.42
+    },
+    {
+      "id": "n53",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 18.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n54",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 18.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n55",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 20,
+      "duration": 0.7,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n56",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 60,
+      "beat": 21,
+      "duration": 0.4,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n57",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 21.5,
+      "duration": 0.4,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n58",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 22.5,
+      "duration": 0.75,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n59",
+      "part": "piano",
+      "role": "bass",
+      "midi": 57,
+      "beat": 20,
+      "duration": 0.9
+    },
+    {
+      "id": "n60",
+      "part": "piano",
+      "role": "bass",
+      "midi": 64,
+      "beat": 22,
+      "duration": 0.8
+    },
+    {
+      "id": "n61",
+      "part": "piano",
+      "role": "reply",
+      "midi": 60,
+      "beat": 20.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n62",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 20.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n63",
+      "part": "piano",
+      "role": "reply",
+      "midi": 60,
+      "beat": 23.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n64",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 23.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n65",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 24,
+      "duration": 0.4,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n66",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 24.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n67",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 25.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n68",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 26,
+      "duration": 0.74,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n69",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 27.5,
+      "duration": 0.35,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n70",
+      "part": "piano",
+      "role": "bass",
+      "midi": 65,
+      "beat": 24,
+      "duration": 0.9
+    },
+    {
+      "id": "n71",
+      "part": "piano",
+      "role": "bass",
+      "midi": 60,
+      "beat": 26,
+      "duration": 0.8
+    },
+    {
+      "id": "n72",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 25,
+      "duration": 0.42
+    },
+    {
+      "id": "n73",
+      "part": "piano",
+      "role": "reply",
+      "midi": 72,
+      "beat": 25,
+      "duration": 0.42
+    },
+    {
+      "id": "n74",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 26.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n75",
+      "part": "piano",
+      "role": "reply",
+      "midi": 72,
+      "beat": 26.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n76",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 71,
+      "beat": 28,
+      "duration": 0.74,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n77",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 29.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n78",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 62,
+      "beat": 30,
+      "duration": 0.72,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n79",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 31,
+      "duration": 0.55,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n80",
+      "part": "piano",
+      "role": "bass",
+      "midi": 55,
+      "beat": 28,
+      "duration": 0.9
+    },
+    {
+      "id": "n81",
+      "part": "piano",
+      "role": "bass",
+      "midi": 62,
+      "beat": 30,
+      "duration": 0.8
+    },
+    {
+      "id": "n82",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 28.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n83",
+      "part": "piano",
+      "role": "reply",
+      "midi": 71,
+      "beat": 28.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n84",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 31.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n85",
+      "part": "piano",
+      "role": "reply",
+      "midi": 71,
+      "beat": 31.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n86",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 32,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n87",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 32.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n88",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 33.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n89",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 34,
+      "duration": 0.74,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n90",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 35.5,
+      "duration": 0.35,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n91",
+      "part": "piano",
+      "role": "bass",
+      "midi": 48,
+      "beat": 32,
+      "duration": 0.9
+    },
+    {
+      "id": "n92",
+      "part": "piano",
+      "role": "bass",
+      "midi": 55,
+      "beat": 34,
+      "duration": 0.8
+    },
+    {
+      "id": "n93",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 33,
+      "duration": 0.42
+    },
+    {
+      "id": "n94",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 33,
+      "duration": 0.42
+    },
+    {
+      "id": "n95",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 34.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n96",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 34.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n97",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 36,
+      "duration": 0.74,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n98",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 37.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n99",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 59,
+      "beat": 38,
+      "duration": 0.74,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n100",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 62,
+      "beat": 39.5,
+      "duration": 0.35,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n101",
+      "part": "piano",
+      "role": "bass",
+      "midi": 64,
+      "beat": 36,
+      "duration": 0.9
+    },
+    {
+      "id": "n102",
+      "part": "piano",
+      "role": "bass",
+      "midi": 59,
+      "beat": 38,
+      "duration": 0.8
+    },
+    {
+      "id": "n103",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 36.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n104",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 36.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n105",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 39.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n106",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 39.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n107",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 40,
+      "duration": 0.4,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n108",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 40.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n109",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 41.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n110",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 42,
+      "duration": 0.74,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n111",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 65,
+      "beat": 43.5,
+      "duration": 0.35,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n112",
+      "part": "piano",
+      "role": "bass",
+      "midi": 65,
+      "beat": 40,
+      "duration": 0.9
+    },
+    {
+      "id": "n113",
+      "part": "piano",
+      "role": "bass",
+      "midi": 60,
+      "beat": 42,
+      "duration": 0.8
+    },
+    {
+      "id": "n114",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 41,
+      "duration": 0.42
+    },
+    {
+      "id": "n115",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 41,
+      "duration": 0.42
+    },
+    {
+      "id": "n116",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 42.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n117",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 42.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n118",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 44,
+      "duration": 0.4,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n119",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 71,
+      "beat": 44.5,
+      "duration": 0.38,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n120",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 45.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n121",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 71,
+      "beat": 46,
+      "duration": 0.7,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n122",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 47,
+      "duration": 0.7,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n123",
+      "part": "piano",
+      "role": "bass",
+      "midi": 55,
+      "beat": 44,
+      "duration": 0.9
+    },
+    {
+      "id": "n124",
+      "part": "piano",
+      "role": "bass",
+      "midi": 62,
+      "beat": 46,
+      "duration": 0.8
+    },
+    {
+      "id": "n125",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 44.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n126",
+      "part": "piano",
+      "role": "reply",
+      "midi": 71,
+      "beat": 44.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n127",
+      "part": "piano",
+      "role": "reply",
+      "midi": 65,
+      "beat": 47.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n128",
+      "part": "piano",
+      "role": "reply",
+      "midi": 71,
+      "beat": 47.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n129",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 48,
+      "duration": 0.4,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n130",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 48.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n131",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 69,
+      "beat": 49.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n132",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 50,
+      "duration": 0.76,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n133",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 51.5,
+      "duration": 0.35,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": -4,
+      "accent": 1
+    },
+    {
+      "id": "n134",
+      "part": "piano",
+      "role": "bass",
+      "midi": 48,
+      "beat": 48,
+      "duration": 0.9
+    },
+    {
+      "id": "n135",
+      "part": "piano",
+      "role": "bass",
+      "midi": 55,
+      "beat": 50,
+      "duration": 0.8
+    },
+    {
+      "id": "n136",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 49,
+      "duration": 0.42
+    },
+    {
+      "id": "n137",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 49,
+      "duration": 0.42
+    },
+    {
+      "id": "n138",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 50.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n139",
+      "part": "piano",
+      "role": "reply",
+      "midi": 67,
+      "beat": 50.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n140",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 60,
+      "beat": 52,
+      "duration": 1.2,
+      "string": "StringB",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1.04
+    },
+    {
+      "id": "n141",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 64,
+      "beat": 53.5,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n142",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 67,
+      "beat": 54,
+      "duration": 0.38,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n143",
+      "part": "guitar",
+      "role": "lead",
+      "midi": 72,
+      "beat": 54.5,
+      "duration": 1.2,
+      "string": "StringHighE",
+      "technique": 1,
+      "expressionMs": 0,
+      "accent": 1
+    },
+    {
+      "id": "n144",
+      "part": "piano",
+      "role": "bass",
+      "midi": 48,
+      "beat": 52,
+      "duration": 2.8
+    },
+    {
+      "id": "n145",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 53,
+      "duration": 0.42
+    },
+    {
+      "id": "n146",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 53,
+      "duration": 0.42
+    },
+    {
+      "id": "n147",
+      "part": "piano",
+      "role": "reply",
+      "midi": 64,
+      "beat": 54.5,
+      "duration": 0.42
+    },
+    {
+      "id": "n148",
+      "part": "piano",
+      "role": "reply",
+      "midi": 69,
+      "beat": 54.5,
+      "duration": 0.42
+    }
+  ]
+}
