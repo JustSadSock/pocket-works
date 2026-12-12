@@ -1,0 +1,145 @@
+name: Character Forge Anatomy and Material Recovery
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/anatomy-material-recovery/**'
+      - '.github/workflows/character-forge-anatomy-material.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive-and-blockout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: character-forge-morph-v9
+          path: quality-artifacts/recovery/archives/15239386392
+          run-id: '46086149619'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-qualification-artisan-base
+          path: quality-artifacts/recovery/archives/15245424273
+          run-id: '46101700693'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-qualification-merchant-base
+          path: quality-artifacts/recovery/archives/15245427981
+          run-id: '46101700693'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p05-composition-study
+          path: quality-artifacts/recovery/archives/15265514761
+          run-id: '46151695344'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p06-recovery-study
+          path: quality-artifacts/recovery/archives/15266677148
+          run-id: '46154121560'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p07-lower-study
+          path: quality-artifacts/recovery/archives/15269210718
+          run-id: '46158292317'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p08-external-pattern-study
+          path: quality-artifacts/recovery/archives/15274826480
+          run-id: '46173240019'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p09-costume-motion
+          path: quality-artifacts/recovery/archives/15278975936
+          run-id: '46183046575'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/recovery/archives/15285341184
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-transfer-native
+          path: quality-artifacts/recovery/archives/15330861346
+          run-id: '46312671941'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: merchant-II-native
+          path: quality-artifacts/recovery/archives/15331953044
+          run-id: '46315697543'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Exact archive GLBs, matched views, pose-only blockout and video
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          PYTHONPATH=tools/character-forge/authored-mesh python tools/character-forge/anatomy-material-recovery/review.py quality-artifacts/recovery/archives quality-artifacts/recovery/history
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anatomy-recovery-original-evidence
+          path: quality-artifacts/recovery/history
+          retention-days: 30
+  material-native-runtime:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Native GLB material channels and actual two-engine PBR evidence
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          node tools/character-forge/anatomy-material-recovery/material-export.mjs quality-artifacts/recovery/materials
+          node tools/character-forge/anatomy-material-recovery/runtime.mjs quality-artifacts/recovery/materials
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anatomy-recovery-material-proof
+          path: quality-artifacts/recovery/materials
+          retention-days: 30
+  original-pbr:
+    needs: archive-and-blockout
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: anatomy-recovery-original-evidence
+          path: quality-artifacts/recovery/history
+      - name: Actual archived material rendering using existing eight-weight adapter
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          mkdir -p quality-artifacts/recovery/pbr
+          node tools/character-forge/anatomy-material-recovery/runtime.mjs quality-artifacts/recovery/pbr quality-artifacts/recovery/history
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anatomy-recovery-original-pbr
+          path: quality-artifacts/recovery/pbr
+          retention-days: 30

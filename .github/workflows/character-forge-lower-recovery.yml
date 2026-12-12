@@ -1,0 +1,175 @@
+name: Character Forge Lower Costume and External Authoring Study
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/lower_author.py'
+      - 'tools/character-forge/authored-mesh/pouch_author.py'
+      - 'tools/character-forge/authored-mesh/lower_depth.py'
+      - 'tools/character-forge/authored-mesh/rigid_geometry.py'
+      - 'tools/character-forge/authored-mesh/export-lower.mjs'
+      - 'tools/character-forge/authored-mesh/final-evidence.py'
+      - 'tools/character-forge/authored-mesh/runtime-samples.py'
+      - 'tools/character-forge/authored-mesh/rigid-browser-runtime.mjs'
+      - 'tools/character-forge/authored-mesh/rigid-blender-runtime.py'
+      - '.github/workflows/character-forge-lower-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  artisan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p06-recovery-study
+          path: quality-artifacts/p07/control
+          run-id: '46154121560'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p05-composition-study
+          path: quality-artifacts/p07/p05
+          run-id: '46151695344'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p07/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Three independent section authoring methods and repeat final composition
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+          export OPENBLAS_NUM_THREADS=1
+          root=quality-artifacts/p07
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for mode in 1 2 3; do
+            python "$script/lower_author.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result/attempt$mode" "$root/control/recovered-document.json" "$mode"
+          done
+          python "$script/pouch_author.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/attempt3/lower-document.json" "$root/result/attempt2/lower-document.json"
+          for mode in 2 3; do
+            python "$script/lower_author.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/repeat/attempt$mode" "$root/control/recovered-document.json" "$mode"
+          done
+          python "$script/pouch_author.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/repeat" "$root/repeat/attempt3/lower-document.json" "$root/repeat/attempt2/lower-document.json"
+          cmp "$root/result/composed-document.json" "$root/repeat/composed-document.json"
+          node --test "$script/import.test.mjs"
+      - name: Native Forge and deterministic standard rigid-node export
+        run: |
+          export OPENBLAS_NUM_THREADS=1
+          root=quality-artifacts/p07
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          node "$script/export-lower.mjs" "$root/control/composed-model.json" "$root/result/composed-document.json" "$root/result"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/composed-document.json" "$script/rigid-groups.json"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/repeat" "$root/result/composed-document.json" "$script/rigid-groups.json"
+          cmp "$root/result/rigid-surface-study.glb" "$root/repeat/rigid-surface-study.glb"
+          test "$(stat -c%s "$root/result/rigid-surface-study.glb")" -le 16000000
+      - name: Actual final binary 70-state collision, stretch, depth and rigid-patch diagnosis
+        run: |
+          export OPENBLAS_NUM_THREADS=1
+          root=quality-artifacts/p07
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/audit_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/composed-document.json" "$root/result/rigid-surface-study.glb"
+          python "$script/binary-composition-audit.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/composed-document.json"
+          python "$script/lower_depth.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/result/rigid-surface-study.glb" "$root/control/recovered-document.json" "$root/result/composed-document.json"
+          python "$script/rigid_geometry.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/rigid-surface-study.glb"
+          python "$script/runtime-samples.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/rigid-surface-study.glb"
+      - name: Final-node original comparisons and three-cycle video
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          export OPENBLAS_NUM_THREADS=1
+          root=quality-artifacts/p07
+          python tools/character-forge/authored-mesh/final-evidence.py "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/result/rigid-surface-study.glb" "$root/control/recovered-document.json" "$root/result/composed-document.json" "$root/p05/composed.glb" "$root/p05/composed-document.json"
+      - name: Strict research receipt (no production admission)
+        run: |
+          node -e 'const root="./quality-artifacts/p07/result/",r=require(root+"rigid-binary-audit.json"),f=require(root+"full-binary-audit.json"),p=require(root+"rigid-patch-orientation.json");if(r.states!==70||f.states!==70||Object.values(r.maxCrossings).some(x=>x!==0)||!Object.values(r.attachments).every(x=>x.distanceAndSizeGate)||!f.layeredStudyGate||!p.every(x=>x.maxima.maxRigidDisplacementBoundMm<=6)){console.error("Study remains rejected",r.maxCrossings,f.worstByPart);process.exit(1)}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p07-lower-study
+          path: quality-artifacts/p07/result
+          retention-days: 30
+  browser:
+    needs: artisan
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    env:
+      CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p07/result
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p07-lower-study
+          path: quality-artifacts/p07/result
+      - name: Chromium and WebKit actual final rigid and eight-weight playback
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0
+          node tools/character-forge/authored-mesh/rigid-browser-runtime.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p07-browser-runtime
+          path: |
+            quality-artifacts/p07/result/p07-browser-runtime.json
+            quality-artifacts/p07/result/p07-final-gpu-*.png
+          retention-days: 30
+  blender:
+    needs: artisan
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CHARACTER_EVIDENCE: ${{ github.workspace }}/quality-artifacts/p07/result
+      BLENDER_VERSION: '5.2.1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p07-lower-study
+          path: quality-artifacts/p07/result
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Actual final rigid GLB independent Blender import
+        run: '"$BLENDER" --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/character-forge/authored-mesh/rigid-blender-runtime.py'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p07-blender-runtime
+          path: quality-artifacts/p07/result/p07-blender-runtime.json
+          retention-days: 30

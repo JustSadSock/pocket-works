@@ -1,0 +1,160 @@
+name: Character Forge Artistic Finish Native and Runtime
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/dressed-finish/**'
+      - '.github/workflows/character-forge-artistic-finish.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-finish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-art-extended
+          path: quality-artifacts/finish/frozen
+          run-id: '46304467396'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-miniature-native-qualification
+          path: quality-artifacts/finish/f
+          run-id: '46258860987'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/finish/control
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Frozen original SHA, two bounded artistic derivatives and one motion study
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          root=quality-artifacts/finish
+          script=tools/character-forge/dressed-finish
+          echo "56fc579eaae89901422175dc9832bd7d7dd696809137845ec0d0ba713f34a74c  $root/frozen/result/character.glb" | sha256sum -c
+          for v in F F-rocker; do
+            python -c 'import json,hashlib,sys,pathlib;p=pathlib.Path(sys.argv[1]);assert hashlib.sha256((p/"character.glb").read_bytes()).hexdigest()==json.loads((p/"native-receipt.json").read_text())["candidate"]["sha256"]' "$root/f/$v"
+          done
+          python "$script/finish_author.py" "$root/frozen/result" "$root/I" I
+          python "$script/finish_panel.py" "$root/I" "$root/II"
+          python "$script/finish_motion.py" "$root/II" "$root/motion"
+          python "$script/finish_author.py" "$root/frozen/result" "$root/repeat-I" I
+          python "$script/finish_panel.py" "$root/repeat-I" "$root/repeat-II"
+          python "$script/finish_motion.py" "$root/repeat-II" "$root/repeat-motion"
+          for v in I II motion; do
+            cmp "$root/$v/model.json" "$root/repeat-$v/model.json"
+            cmp "$root/$v/face-regions.json" "$root/repeat-$v/face-regions.json"
+          done
+      - name: Actual native exporter and independent structural receipt, deterministic replay
+        run: |
+          root=quality-artifacts/finish
+          for v in I II motion repeat-I repeat-II repeat-motion; do
+            node tools/character-forge/native-hybrid-study/native-export.mjs "$root/$v" "$root/control/composed-model.json"
+          done
+          for v in I II motion; do
+            cmp "$root/$v/character.glb" "$root/repeat-$v/character.glb"
+            python tools/character-forge/independent-character/independent_glb.py "$root/$v/character.glb" "$root/$v/retained.glb" "$root/$v/structure.json" '{"idle":"idle","walk":"walk"}'
+          done
+      - name: Original images and 70 states for all three independent native resources
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/finish
+          for v in I II motion; do
+            python tools/character-forge/native-hybrid-study/audit.py "$root/$v" "$root/control/authored-motion.glb" full
+            python tools/character-forge/native-hybrid-study/runtime_samples.py "$root/$v"
+          done
+          python tools/character-forge/dressed-finish/evidence.py "$root/evidence" "$root/f/F-rocker/character.glb" "$root/frozen/result/character.glb" "$root/I/character.glb" "$root/II/character.glb" "$root/motion/character.glb"
+      - name: Expanded 434-state gates and preserve the bounded negative motion study
+        run: |
+          root=quality-artifacts/finish
+          for v in I II; do
+            python tools/character-forge/dressed-art/extra_audit.py "$root/$v" "$root/frozen/result" || test -s "$root/$v/extended-audit.json"
+          done
+          python tools/character-forge/dressed-finish/motion_audit.py "$root/motion" "$root/II" || test -s "$root/motion/extended-audit.json"
+          python - <<'PY'
+          import json,pathlib
+          root=pathlib.Path('quality-artifacts/finish')
+          results={}
+          for v in ['I','II','motion']:
+              p=root/v
+              a=json.loads((p/'audit.json').read_text());e=json.loads((p/'extended-audit.json').read_text())
+              assert a['states']==70 and e['states']==434
+              g=a['maxima'];strict=(not any(g[k] for k in ['self','layer','collapsed']) and a['shortEdges']==0 and g['max']<=1.6 and a['contact']['gate'] and all(s['max']<=1.6 and s['p95']<=1.15 and not s['collapsed'] for r in a['rows'] for s in r['regionStretch'].values()) and e['gate'])
+              results[v]={'strictGate':strict,'extendedMaxima':e['maxima'],'worstRegion':e['worstRegion'],'contact':{k:v for k,v in a['contact'].items() if k!='rows'},'selected':False}
+          selected='II' if results['II']['strictGate'] else 'I' if results['I']['strictGate'] else None
+          if selected:results[selected]['selected']=True
+          (root/'evidence/selection.json').write_text(json.dumps({'selected':selected,'results':results,'motionAdopted':False,'productionAccepted':False,'scope':'technical selection only; owner art/profile decision separate'},indent=2))
+          assert selected,'No art candidate qualified'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dressed-finish-native
+          path: |
+            quality-artifacts/finish/I
+            quality-artifacts/finish/II
+            quality-artifacts/finish/motion
+            quality-artifacts/finish/evidence
+          retention-days: 30
+  selected-runtime:
+    needs: native-finish
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-finish-native
+          path: quality-artifacts/finish
+      - name: Verify selected exact native resource in Khronos and both browsers
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          root=quality-artifacts/finish
+          v=$(node -e 'const v=require("./quality-artifacts/finish/evidence/selection.json").selected;if(!["I","II"].includes(v))throw Error("No qualified art");console.log(v)')
+          cp -r "$root/$v" "$root/selected"
+          node tools/character-forge/dressed-art/browser-runtime.mjs "$root/selected"
+      - name: Actual Studio and isolated Art Forge with selected derivative
+        run: |
+          root=quality-artifacts/finish
+          node tools/character-forge/dressed-art/studio-check.mjs "$root/selected" "$root/studio"
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          python tools/character-forge/dressed-art/stage-research.py "$root/selected"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dressed-finish-runtime
+          path: |
+            quality-artifacts/finish/selected/*receipt.json
+            quality-artifacts/finish/selected/khronos.json
+            quality-artifacts/finish/selected/browser-runtime.json
+            quality-artifacts/finish/selected/*-actual.png
+            quality-artifacts/finish/selected/studio-*.png
+            quality-artifacts/finish/selected/*atlas.png
+            quality-artifacts/finish/selected/art-forge-index.json
+            quality-artifacts/finish/selected/stage-manifest.json
+          retention-days: 30

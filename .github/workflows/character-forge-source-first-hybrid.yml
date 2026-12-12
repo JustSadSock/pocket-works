@@ -1,0 +1,82 @@
+name: Character Forge Source-first Hybrid Checkpoint
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/source-first-hybrid/**'
+      - '.github/workflows/character-forge-source-first-hybrid.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: character-forge-morph-v9
+          path: quality-artifacts/source-first/body
+          run-id: '46086149619'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Existing exact-rig contract on archived anatomy
+        run: |
+          mkdir -p quality-artifacts/source-first/evidence
+          node tools/character-forge/source-first-hybrid/contract.mjs quality-artifacts/source-first/body quality-artifacts/source-first/evidence
+      - name: Acquire one official source, no fallback candidates
+        run: |
+          root=quality-artifacts/source-first/evidence
+          found=false
+          for url in https://files.makehumancommunity.org/asset_packs/suits02/suits02_cc0.zip https://files2.makehumancommunity.org/asset_packs/suits02/suits02_cc0.zip; do
+            if curl -fLsS --connect-timeout 15 --max-time 120 --max-filesize 200000000 "$url" -o /tmp/source-first.zip && python -c 'import zipfile; assert zipfile.is_zipfile("/tmp/source-first.zip")'; then
+              printf '%s\n' "$url" > "$root/source-url.txt"
+              found=true
+              break
+            fi
+          done
+          if test "$found" != true; then printf '%s\n' 'Official source unavailable; no adaptation or alternative candidate.' > "$root/access-failure.txt"; exit 1; fi
+      - name: File-specific licenses, exact original mesh and compatibility inventory
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          root=quality-artifacts/source-first
+          python tools/character-forge/source-first-hybrid/inspect-source.py /tmp/source-first.zip "$root/body" "$root/evidence" "$(cat "$root/evidence/source-url.txt")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-first-original-checkpoint
+          path: quality-artifacts/source-first/evidence
+          retention-days: 90
+  original-static-preview:
+    needs: source-checkpoint
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-first-original-checkpoint
+          path: quality-artifacts/source-first/evidence
+      - name: Original static source, no adaptation or runtime qualification claim
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0
+          node tools/character-forge/source-first-hybrid/source-preview.mjs quality-artifacts/source-first/evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-first-original-previews
+          path: quality-artifacts/source-first/evidence
+          retention-days: 90

@@ -1,0 +1,101 @@
+name: Character Forge Anatomy-to-Rig Compatibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/character-forge/rig-compatibility/**'
+      - '.github/workflows/character-forge-rig-compatibility.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  diagnostic:
+    name: Original rig / archived Idle-Walk comparison (not production admission)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install diagnostic dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy numba pillow
+      - name: Download immutable original MakeHuman source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: character-forge-morph-v9
+          repository: ${{ github.repository }}
+          run-id: 46086149619
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/character-forge-source
+      - name: Download immutable Human Form II artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: artist-directed-human-form-ii
+          repository: ${{ github.repository }}
+          run-id: 46523222680
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/character-forge-form-ii
+      - name: Run source-first rig and motion diagnostics
+        env:
+          OUT: ${{ runner.temp }}/character-forge-rig-compatibility
+        run: |
+          mkdir -p "$OUT"
+          python tools/character-forge/rig-compatibility/diagnose.py \
+            --source-dir "${{ runner.temp }}/character-forge-source" \
+            --form-dir "${{ runner.temp }}/character-forge-form-ii" \
+            --out-dir "$OUT" \
+            --forge-root tools/character-forge
+          python tools/character-forge/rig-compatibility/export_pair.py \
+            --source-dir "${{ runner.temp }}/character-forge-source" \
+            --form-dir "${{ runner.temp }}/character-forge-form-ii" \
+            --out-dir "$OUT"
+          python tools/character-forge/rig-compatibility/export_pair.py \
+            --source-dir "${{ runner.temp }}/character-forge-source" \
+            --form-dir "${{ runner.temp }}/character-forge-form-ii" \
+            --out-dir "$OUT/repeat"
+          cmp "$OUT/human-form-ii-animated.glb" "$OUT/repeat/human-form-ii-animated.glb"
+          cmp "$OUT/source-original-animated.glb" "$OUT/repeat/source-original-animated.glb"
+          rm -r "$OUT/repeat"
+      - name: Render matched original and Form II Idle / Walk evidence
+        env:
+          OUT: ${{ runner.temp }}/character-forge-rig-compatibility
+        run: |
+          python tools/character-forge/rig-compatibility/render.py \
+            --source-dir "${{ runner.temp }}/character-forge-source" \
+            --form-dir "${{ runner.temp }}/character-forge-form-ii" \
+            --out-dir "$OUT"
+      - name: Khronos validation of paired animated GLBs
+        env:
+          OUT: ${{ runner.temp }}/character-forge-rig-compatibility
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+          node tools/character-forge/rig-compatibility/validate-glb.mjs \
+            "$OUT/source-original-animated.glb" \
+            "$OUT/human-form-ii-animated.glb" \
+            "$OUT"
+      - name: Enforce no-new-regression contract and retain inherited blockers
+        env:
+          OUT: ${{ runner.temp }}/character-forge-rig-compatibility
+        run: python tools/character-forge/rig-compatibility/test_contract.py "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: character-forge-rig-compatibility-${{ github.run_id }}
+          path: ${{ runner.temp }}/character-forge-rig-compatibility
+          if-no-files-found: error
+          retention-days: 90
