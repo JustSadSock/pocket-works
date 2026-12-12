@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "product": "embermark",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "passwatch",
+      "lesson": "Release timing sets strength instead of a binary road closure",
+      "evidence": "apps/passwatch/visual-direction.json"
+    },
+    {
+      "slug": "banners-of-war",
+      "lesson": "Holding a point lifts the hammer instead of opening a command menu",
+      "evidence": "apps/banners-of-war/visual-direction.json"
+    }
+  ],
+  "references": [
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/d746391e6af2f85089f26ea0d413555adec53b53/docs/agent-skills/CANVAS-2D.md",
+      "inspectedAt": "2026-12-11T23:29:40Z",
+      "observation": "Static textures can be separated from moving parts",
+      "principle": "Canvas layers live facets above a cached wood and coal bench",
+      "application": "Facets along the glowing ridge meet scratched cold steel and charred planks",
+      "avoid": "Rebuilding the wood grain every frame"
+    },
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/d746391e6af2f85089f26ea0d413555adec53b53/docs/agent-skills/GESTURES.md",
+      "inspectedAt": "2026-12-11T23:29:40Z",
+      "observation": "Capture keeps a moving pointer attached to the surface",
+      "principle": "Time a blow and reshape the selected facet of glowing metal",
+      "application": "A rising hammer follows the exact station under the player's thumb",
+      "avoid": "Losing an ongoing swing at the canvas boundary"
+    },
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/d746391e6af2f85089f26ea0d413555adec53b53/docs/agent-skills/MOTION-GAME-FEEL.md",
+      "inspectedAt": "2026-12-11T23:29:40Z",
+      "observation": "The contact frame combines several sensory cues",
+      "principle": "Heavy vertical rebound with a quickly damped oscillation",
+      "application": "Gold sparks spray around a newly widened or narrowed facet",
+      "avoid": "Moving the input plane with the recoil"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "anvil",
+      "medium": "Faceted metal on a textured Canvas bench",
+      "composition": "One long billet turns with the viewport above the recessed coal trough",
+      "interaction": "Time a blow and reshape the selected facet of glowing metal",
+      "motion": "Heavy vertical rebound with a quickly damped oscillation",
+      "rationale": "The long axis of the screen gives nine contact positions room to breathe"
+    },
+    {
+      "id": "roll",
+      "medium": "A printed book of stencil impressions",
+      "composition": "A bound ledger with two opposed leaves",
+      "interaction": "Trace a single outline with a freehand stroke",
+      "motion": "Turn the page and reveal the new seal",
+      "rationale": "A finger covers the traced path on small phones"
+    },
+    {
+      "id": "wheel",
+      "medium": "Copper dial with inset enamel marks",
+      "composition": "A circular timing ring around the commission",
+      "interaction": "Spin the dial to tune a pitched chord",
+      "motion": "The wheel coasts to the nearest notch",
+      "rationale": "Angular speed distracts from the changing silhouette"
+    }
+  ],
+  "selection": {
+    "concept": "anvil",
+    "reason": "The long axis of the screen gives nine contact positions room to breathe",
+    "rejected": [
+      {
+        "concept": "roll",
+        "reason": "A finger covers the traced path on small phones"
+      },
+      {
+        "concept": "wheel",
+        "reason": "Angular speed distracts from the changing silhouette"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg",
+      "availability": "available",
+      "reason": "Hand-drawn paths preserve a readable diagonal hammer"
+    }
+  ],
+  "assets": [
+    {
+      "id": "hammer",
+      "tool": "svg",
+      "source": "art/hammer.svg",
+      "output": "icons/icon.svg",
+      "maxBytes": 1600,
+      "role": "Identify the forge in the Pocket Works shelf",
+      "acceptance": "The head separates from the anvil at 36 pixels",
+      "integration": "Header and launcher share the hammer emblem",
+      "provenance": "Original geometry authored for this forge"
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Impact needle clips at narrow widths"
+    ],
+    "comparisons": [
+      "Compare hot silhouette with stamped cool steel",
+      "Compare gauge position before and after rotation"
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#191516">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Клеймо">
+  <title>Клеймо</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="../../shared/mobile-runtime.css">
+  <link rel="stylesheet" href="../../shared/update-manager.css">
+  <link rel="stylesheet" href="../../shared/workshop-mode.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-app-preset="interactive">
+  <main class="app-shell" data-app-shell data-keyboard-aware>
+<header data-ui><a href="../../" data-app-control aria-label="К приложениям">‹</a><img src="icons/icon.svg" alt=""><b>Клеймо</b><span id="gold"></span><button data-native-press id="sound"></button><button data-workshop-trigger data-native-press aria-label="Мастерская">⚙</button></header>
+<section><small id="client"></small><h1 id="title">Раздуваем горн…</h1>
+<div id="stats"></div></section>
+<div id="bench"><canvas tabindex="0" aria-label="Клинок. Стрелками выбери участок, держи и отпусти пробел для удара"></canvas></div>
+<footer data-ui><div role="status" id="hint"></div><div id="buttons">
+<button data-native-press id="undo">↶ Отмена</button><button data-native-press id="fire">Разогреть</button><button data-native-press id="seal">Клеймить</button></div></footer>
+  </main>
+  <script
+    type="module"
+    src="../../shared/update-manager.js"
+    data-update-manager
+    data-service-worker="./sw.js"
+    data-app-name="Клеймо"
+    data-app-version="0.1.0"
+  ></script>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
+
