@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "tsuru",
+  "direction": {
+    "premise": "A red-crowned crane pulls a strip of silk through the air. Its dives turn the surface of the sea into an instrument that can wake a whale.",
+    "composition": "In landscape the inscription and route sit to the left of the crane. In portrait the title moves above the solar disc and the route sits below the bird. Pull back for play, leaving the upper right open for the next bell and the lower fifth for reflections.",
+    "shapeLanguage": "Long horizontal strokes in the water set off the crooked pines. The arc of the neck continues into a tapered bill. The irregular spacing of the black flight feathers breaks up the cream wing.",
+    "surfaceAndMaterial": "Print pale washes behind sharp foreground ink. Use cut marks along rock faces, separated clumps of pine needles and horizontal interruptions in the mirror of the sea.",
+    "paletteLogic": "Warm paper holds the open sky. Distant hills lose contrast, ending in blue-black shores. Vermilion carries the eye from the sun to the crown and its trailing silk. The lightest plumage needs a dark boundary against the sky.",
+    "typography": "Set the title in tightly spaced serif capitals with a small red seal at the edge. Keep the Russian route and action labels in live serif text. A rough vermilion brushstroke carries the light flight command.",
+    "signature": "The crane narrows into a long nib on descent. The trailing red silk traces the arc back up from the reflected world to the wind bells.",
+    "distinction": "Banners of War sets a landscape beneath orders and unit markers. Echo Fold frames a physical sheet under a pattern. Here the bird and its reflection share one uninterrupted moving field, with a single hold controlling the flight path."
+  },
+  "architecture": {
+    "spatialLayout": "full-bleed-world",
+    "controlLocation": "gesture-only",
+    "navigation": "scene-zoom",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "other",
+    "primaryVerb": "Press anywhere on the flight surface to fold the wings and dive. Release in time to sweep through a suspended bell.",
+    "physicalFeedback": "Pitch and feather spread track the dive. Water contact produces spray and sound, then lift curves the flight path upward. Press again to cut the rise short.",
+    "spatialRationale": "A continuous flight arc determines movement. On a narrow phone the thumb can stay over the sea, leaving the crane, the next bell and the distance between them visible in the sky.",
+    "comparisons": [
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "The side view keeps an open strip of sky above the shore. The strategy map instead uses layers of tactical markers and an orders sheet.",
+        "interactionDifference": "The pilot continuously shapes one path with hold duration. The field commander draws and confirms orders for selected formations."
+      },
+      {
+        "slug": "echo-fold",
+        "spatialDifference": "A moving horizon spans the full width where Echo Fold separates a fixed paper square from the sample above it.",
+        "interactionDifference": "Letting go immediately changes lift. Echo Fold asks for a crease on an edge, then a separate confirmation."
+      },
+      {
+        "slug": "embermark",
+        "spatialDifference": "The crane has room to traverse the space between sky and sea. The metal billet sits in a fixed hearth framed by interface bands.",
+        "interactionDifference": "An uninterrupted dive sets the approach to a moving bell. Embermark reads individual timed blows at selected facets."
+      },
+      {
+        "slug": "passwatch",
+        "spatialDifference": "The route unfolds beyond the right edge instead of surrounding a central horse on a finite hexagonal board.",
+        "interactionDifference": "The same sustained press works throughout the sky. Passwatch requires choosing a specific hexagon for each turn."
+      },
+      {
+        "slug": "counterweight",
+        "spatialDifference": "Moving coastlines replace the centered balance and the fixed scale of numbered positions below its beam.",
+        "interactionDifference": "Timing governs the bird's ascent. Counterweight requires placing a selected mass at a chosen graduation."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Canvas 2D draws the coast on separate planes and the live silhouette over them. The foreground geometry and its reflection share coordinates. DOM controls sit outside this painting pass.",
+    "focalAsset": "Construct the crane from articulated curves, a red cap, a contrasting neck and overlapping feathers. Drive wing shape with flight phase and player input at both title and play scale."
+  },
+  "motion": {
+    "character": "A wingbeat pushes past the shoulder and reaches the outer feathers last. The silk carries the preceding arc as the body changes course.",
+    "action": "Hold into a skim, then release on approach to a bell above the water.",
+    "anticipation": "The narrowing gap to the reflection predicts contact. The folded silhouette prepares the eye for a sudden spread.",
+    "response": "On press the bird begins folding and pitching downward. On release the wing opens as lift takes over.",
+    "followThrough": "The wake fades behind the climbing bird. The ribbon continues moving while the body levels out.",
+    "interruption": "A second press changes the current trajectory without waiting for a wing cycle or for the previous arc to finish.",
+    "reducedMotion": "Cut to play scale and suppress the moving background flock and the drifting coastal planes. Preserve the flight arc, wing posture, contact position and bell state."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#start"
+    },
+    "expectedChange": "The inscription gives way to the flight scene. The crane recedes to play scale, leaving space ahead for the first approach.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}
