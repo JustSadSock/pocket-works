@@ -102,6 +102,7 @@ function appMain(){
  $('rotate').addEventListener('click',()=>{rotation=(rotation+30)%360;dirty=true});
  const scale=f=>{zoom=clamp(zoom*f,.75,6);$('zoomText').textContent=zoom.toFixed(1)+'×';dirty=true};
  $('zoomOut').addEventListener('click',()=>scale(1/1.3));$('zoomIn').addEventListener('click',()=>scale(1.3));$('resetView').addEventListener('click',resetView);
+ document.addEventListener('pointerdown',()=>audio.start(),{capture:true,passive:true});
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;audio.start();audio.setVolumes(s.vol);
   if(b.dataset.page)changePage(b.dataset.page);
@@ -130,7 +131,7 @@ function appMain(){
  let lastMeasured=0;
  function frame(t){const dt=Math.min(.12,Math.max(0,(t-last)/1000));last=t;
   if(!document.hidden){const m=M();let count=0;if(!paused&&page==='bench')count=advance(m,dt*speed);
-   if(count)audio.effect('tick',m.beats%2);
+   if(count){audio.effect('tick',m.beats%2);dirty=true}
    audio.update(page==='bench'&&health(m).running&&!paused);
    if(page==='bench'){if(Math.abs(exploded-explodedTarget)>.002){exploded+= (explodedTarget-exploded)*Math.min(1,dt*8);dirty=true}else if(exploded!==explodedTarget){exploded=explodedTarget;dirty=true}
     if(dirty||(!paused&&health(m).running)){animate(svg,m,exploded,rotation,zoom,pan,light);dirty=false}
