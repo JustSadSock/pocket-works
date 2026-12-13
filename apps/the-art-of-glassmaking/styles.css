@@ -11,3 +11,5 @@
 /* Landscape workbench: keep the full tool sequence within the short viewport. */
 @media(max-height:510px) and (orientation:landscape){#workshop{grid-template-columns:minmax(0,1fr) 282px}#tools{padding:5px 6px;gap:5px;justify-content:flex-start}#tool-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.tool{flex-direction:column;justify-content:center;gap:2px;min-height:44px;font-size:9px;padding:3px 1px}.tool svg{width:16px;height:16px}.sliders{gap:5px}.sliders input{height:22px}#act,.tool-actions button{min-height:44px}.stage-bottom button{min-height:44px}footer button{min-height:44px}}
 #main{--app-control-accent:#c19563;--app-control-track:#5e5849}
+
+#room-preview{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:1}#room-preview:not([src]){display:none}

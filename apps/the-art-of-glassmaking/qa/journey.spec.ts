@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('make, persist, anneal and sell a real piece',async({page},testInfo)=>{
  test.setTimeout(70000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/the-art-of-glassmaking/');await expect(page.locator('#gather')).toBeVisible();await page.locator('#gather').click();
+ await page.goto('/apps/the-art-of-glassmaking/');await expect(page.locator('#gather')).toBeVisible();await expect.poll(async()=>page.locator('#room-preview').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>100)).toBe(true);const colorCount=await page.locator('#room').evaluate((canvas:HTMLCanvasElement)=>{const ctx=canvas.getContext('2d')!;const colors=new Set<string>();for(let y=1;y<5;y++)for(let x=1;x<5;x++){const p=ctx.getImageData(Math.floor(canvas.width*x/5),Math.floor(canvas.height*y/5),1,1).data;colors.add(Array.from(p).join(','))}return colors.size});expect(colorCount).toBeGreaterThan(5);await page.locator('#gather').click();
  const state=()=>page.evaluate(()=> (window as any).__AI_TEST_STATE__);
  await expect.poll(async()=> (await state())?.material?.mass||0).toBeGreaterThan(0);
  const before=(await state()).material;await testInfo.attach('01-gather',{body:await page.screenshot(),contentType:'image/png'});

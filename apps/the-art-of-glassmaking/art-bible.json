@@ -143,8 +143,13 @@
       "observations": [
         "Inspected Chromium and WebKit entry and gathered-glass frames at desktop and mobile sizes.",
         "The first hot gather appeared yellow and overly opaque; range sliders inherited an unrelated lime accent; portrait scene was vertically stretched.",
-        "Final adjustment: warm temperature-dependent red-orange emission, retained window specular, brass sliders and constrained horizontal room scaling. Repeat captures required."
-      ]
+        "Final adjustment: warm temperature-dependent red-orange emission, retained window specular, brass sliders and constrained horizontal room scaling. Repeat captures required.",
+        "Reviewed the second capture set (70f636fe): Chromium material/slider improvements work; WebKit visual suite sometimes shows blank backdrop although its journey images include the room. Use independent decoded preview image and flipped pixel upload instead of uploading the visible Canvas; require decoded preview and nonuniform backdrop in journey test. Cold-glass edges strengthened."
+      ],
+      "second": {
+        "commit": "70f636fe507673f51ca1ac79af69fb77126f0c1f",
+        "artifact": 16702640220
+      }
     }
   }
 }
