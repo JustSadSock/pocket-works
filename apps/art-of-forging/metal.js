@@ -124,7 +124,8 @@ export function step(m, dt, { station = 'anvil', focus = 0.5, blast = false, upg
         r = S[i],
         short = Math.min(l.volume, r.volume);
       const contact = Math.min(r.w * r.h, l.w * l.h);
-      const q = Math.min(0.21 * short, (d * a.diff * 5 * contact) / (lengthOf(l) + lengthOf(r))) * (r.t - l.t);
+      const q =
+        Math.min(0.21 * short, (d * a.diff * 5 * contact) / (lengthOf(l) + lengthOf(r))) * (r.t - l.t);
       flux[i - 1] += q;
       flux[i] -= q;
     }
@@ -137,7 +138,11 @@ export function step(m, dt, { station = 'anvil', focus = 0.5, blast = false, upg
       const heat = fire ? (blast ? 0.72 : 0.41) * zone * Math.sqrt(surface) : 0;
       const hearth = (a === alloys.copper ? 947 : 1195) + (blast ? 160 : 0);
       const bath = water ? (1.65 + 0.52 * zone) * surface : 0;
-      s.t = clamp(old + flux[i] / s.volume + d * (heat * (hearth - old) - (air + bath) * (old - 22)), 22, 1450);
+      s.t = clamp(
+        old + flux[i] / s.volume + d * (heat * (hearth - old) - (air + bath) * (old - 22)),
+        22,
+        1450,
+      );
       s.peak = Math.max(s.peak, s.t);
       const soft = softAt(s, a),
         over = clamp((s.t - a.burn) / 100);
@@ -160,6 +165,16 @@ export function step(m, dt, { station = 'anvil', focus = 0.5, blast = false, upg
       s.rough = clamp(s.rough + d * over * 0.13);
     }
   }
+}
+// A time skip on the cooling rack. The air solver still evolves scale,
+// conductivity and stress, without imposing a water quench.
+export function coolOnRack(m) {
+  let seconds = 0;
+  while (m.sections.some((s) => s.t > 45) && seconds < 1800) {
+    step(m, 4, { station: 'inspect' });
+    seconds += 4;
+  }
+  return seconds;
 }
 const faces = {
   hammer: [0.086, 1, 0.57],
@@ -234,7 +249,10 @@ export function work(
       const polish = cut * (tool === 'file' ? 0.78 : 1.12) * (1 - 0.76 * s.scale);
       s.polish = clamp(s.polish + (limit - s.polish) * clamp(polish));
       s.rough = clamp(s.rough * (1 - clamp(cut * (tool === 'file' ? 0.75 : 0.42))));
-      const depth = Math.min(Math.max(0, s.h - m.initialHeight * 0.12), cut * (tool === 'file' ? 0.128 : 0.008));
+      const depth = Math.min(
+        Math.max(0, s.h - m.initialHeight * 0.12),
+        cut * (tool === 'file' ? 0.128 : 0.008),
+      );
       s.volume *= 1 - depth / s.h;
       s.skew = clamp(s.skew - (side * depth) / s.h, -0.55, 0.55);
       s.cup *= 1 - clamp(cut * (tool === 'file' ? 0.28 : 0.012));
@@ -303,13 +321,15 @@ export function work(
   let budget = 4.55,
     requested = 0;
   for (const [i, s] of S.entries()) {
-    const fixed = Math.sign(s.bend) === Math.sign(prior[i]) ? Math.min(Math.abs(prior[i]), Math.abs(s.bend)) : 0;
+    const fixed =
+      Math.sign(s.bend) === Math.sign(prior[i]) ? Math.min(Math.abs(prior[i]), Math.abs(s.bend)) : 0;
     prior[i] = Math.sign(s.bend) * fixed;
     budget -= fixed;
     requested += Math.abs(s.bend - prior[i]);
   }
   if (requested > budget && requested > 0) {
-    for (const [i, s] of S.entries()) s.bend = prior[i] + ((s.bend - prior[i]) * Math.max(0, budget)) / requested;
+    for (const [i, s] of S.entries())
+      s.bend = prior[i] + ((s.bend - prior[i]) * Math.max(0, budget)) / requested;
   }
   rebuild(m);
   out.bend = measure(m).bend - before;

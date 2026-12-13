@@ -9,7 +9,7 @@ const anchors = {
   anvil: [0, 0, 0],
   fire: [-3, 0.095, -2.85],
   bench: [3, 0.015, -2.8],
-  water: [3.26, -0.525, 0.35],
+  water: [3.83, -0.525, 0.35],
   inspect: [0, 1.08, 0],
   home: [0, 0, 0],
 };
@@ -33,7 +33,10 @@ export function createView(canvas) {
   renderer.shadowMap.autoUpdate = false;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(35, 1, 0.07, 48);
-  const shop = createWorkshop(scene, renderer),
+  const gl = renderer.getContext(),
+    ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+  const shop = createWorkshop(scene, renderer, software),
     smith = createSmith(scene);
   const ray = new T.Raycaster(),
     target = new V(),
@@ -54,20 +57,19 @@ export function createView(canvas) {
     rotation = 0,
     flip,
     swirl = 0;
-  const gl = renderer.getContext(),
-    ext = gl.getExtension('WEBGL_debug_renderer_info');
-  const software = ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
   let lastShadow = -1,
     samples = 0,
     spent = 0,
-    auto = software ? 0.73 : 1.4;
+    auto = software ? 0.78 : 1.4;
   function resize(q) {
     const width = canvas.clientWidth,
       height = canvas.clientHeight;
     const scale = Math.min(
       devicePixelRatio,
       q === 'high' ? 2 : q === 'low' ? 0.8 : auto,
-      Math.sqrt((q === 'high' ? 3000000 : q === 'low' ? 460000 : 1400000) / (width * height)),
+      Math.sqrt(
+        (q === 'high' ? 3000000 : q === 'low' ? 460000 : software ? 320000 : 1400000) / (width * height),
+      ),
     );
     if (quality === q && ratio === scale && w === width && h === height) return;
     quality = q;
@@ -111,7 +113,7 @@ export function createView(canvas) {
   }
   function draw(m, dt, time, o) {
     const { station: s, gear, fx, blast, focus } = o;
-    if (o.quality === 'auto' && dt < 0.5 && dt > 0 && s !== 'home' && !o.paused) {
+    if (!software && o.quality === 'auto' && dt < 0.5 && dt > 0 && s !== 'home' && !o.paused) {
       spent += dt;
       if (++samples >= 24) {
         if (spent > 0.7) auto = Math.max(0.66, auto - 0.23);
@@ -120,11 +122,12 @@ export function createView(canvas) {
       }
     }
     resize(o.quality);
-    const jump = lastStation === undefined || reduced;
+    const jump = lastStation === undefined || reduced || (s === 'inspect' && o.preview && lastStation !== s);
     if (lastStation !== s) {
       reset();
       start.copy(smith.group.position);
       elapsed = jump || s === 'home' ? 0.6 : 0;
+      if (jump) start.set(...anchors[s]);
       lastStation = s;
     }
     elapsed += dt;
@@ -142,7 +145,7 @@ export function createView(canvas) {
     const turn = reduced ? 0 : Math.sin(rotation * PI);
     smith.group.rotation.x = ((rotation > 0.5 ? 1 : -1) * turn * PI) / 2;
     smith.group.rotation.z = s === 'water' ? -0.052 : 0;
-    if (move < 1) smith.group.position.lerpVectors(start, destination, move);
+    if (move < 1 || elapsed - dt < 0.56 || jump) smith.group.position.lerpVectors(start, destination, move);
     else smith.group.position.lerp(destination, a);
     if (move < 1) smith.group.position.y += 0.75 * Math.sin(move * PI);
     if (turn) smith.group.position.y = destination.y + 0.49 * turn;
@@ -152,7 +155,7 @@ export function createView(canvas) {
       eye.x += reduced ? 0 : Math.sin(time * 0.19) * 0.26;
       target.set(portrait ? -1.55 : -2.52, portrait ? 0.4 : 0.28, -1.08);
     } else {
-      target.copy(destination);
+      target.copy(move < 1 ? smith.group.position : destination);
       target.y += s === 'water' ? 0.15 : 0.06;
       if (s === 'fire') target.x = -3 + (0.5 - focus) * 1.42;
       eye.set(...eyes[s]);
@@ -171,8 +174,9 @@ export function createView(canvas) {
     renderer.shadowMap.needsUpdate =
       renderer.shadowMap.enabled && (move < 1 || shock > 0.0001 || rotation > 0 || time - lastShadow > 0.28);
     if (renderer.shadowMap.needsUpdate) lastShadow = time;
-    camera.position.lerp(eye, a);
-    look.lerp(target, a);
+    const tracking = move < 1 && s !== 'home' ? Math.max(a, 0.5) : a;
+    camera.position.lerp(eye, tracking);
+    look.lerp(target, tracking);
     camera.lookAt(look.x, look.y + shock * Math.cos(time * 112), look.z);
     shock *= Math.exp(-dt * 20);
     const narrow = w / h < 0.9;
@@ -186,7 +190,7 @@ export function createView(canvas) {
       o.visible = swirl > 0.015;
       if (!o.visible) return;
       o.position.set(
-        3.26 + Math.sin(i * 8.64) * 1.02 + k * 0.28,
+        3.83 + Math.sin(i * 8.64) * 1.02 + k * 0.28,
         -0.41 + k * 1.95,
         0.36 + Math.sin(i * 3.28) * 0.32,
       );
@@ -196,7 +200,7 @@ export function createView(canvas) {
     rings.forEach((o, i) => {
       const k = (elapsed + i / 3) % 1;
       o.visible = s === 'water' && elapsed > 0.35;
-      o.position.set(3.26, -0.39, 0.35);
+      o.position.set(3.83, -0.39, 0.35);
       o.scale.setScalar(0.25 + k * 1.21);
       o.material.opacity = (1 - k) * 0.56 * fx * Math.min(1, steam + 0.17);
     });

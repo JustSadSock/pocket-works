@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMetal, step, work, measure } from '../metal.js';
+import { createMetal, step, work, measure, coolOnRack } from '../metal.js';
 
 const stock = (material = 'iron') => createMetal(material, 220, 30, 14);
 function ready(material = 'iron', seconds = 5) {
@@ -174,4 +174,17 @@ test('A saturated bend preserves a remote fold, but reversing releases curvature
   const before = measure(m).bend;
   work(m, { u: 0.5, support: 'reverse' });
   assert.ok(measure(m).bend < before - 10);
+});
+
+test('time on the rack preserves shape and differs from a water quench', () => {
+  const air = ready('steel', 7);
+  const bath = structuredClone(air);
+  const before = surface(air);
+  assert.ok(coolOnRack(air) > 0);
+  assert.ok(measure(air).maxTemp < 50);
+  assert.deepEqual(surface(air), before);
+  step(bath, 8, { station: 'water' });
+  assert.ok(measure(bath).hard > measure(air).hard);
+  assert.ok(measure(bath).stress > measure(air).stress);
+  assert.equal(coolOnRack(air), 0);
 });

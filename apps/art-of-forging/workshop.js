@@ -2,14 +2,22 @@ import * as T from './three.js';
 
 // The master works between warm raking coals at his left and a high north window.
 // All distances in shop units. Static solids are baked per material at load.
-export function createWorkshop(scene, renderer) {
+export function createWorkshop(scene, renderer, software) {
   let seed = 197838;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296,
     tau = Math.PI * 2,
     V = T.Vector3,
     C = T.Color,
     material = (color, roughness = 0.8, metalness = 0, map = null, extra = {}) =>
-      new T.MeshStandardMaterial({ color, roughness, metalness, map, ...extra });
+      software
+        ? new T.MeshPhongMaterial({
+            color,
+            map,
+            shininess: 5 + 58 * (1 - roughness),
+            specular: new C().setScalar(0.028 + 0.25 * metalness),
+            ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'roughnessMap')),
+          })
+        : new T.MeshStandardMaterial({ color, roughness, metalness, map, ...extra });
   function canvas(n) {
     const c = document.createElement('canvas');
     c.width = c.height = n;
@@ -54,7 +62,10 @@ export function createWorkshop(scene, renderer) {
           b = kind === 'iron' ? 190 + 36 * s + rand() * 23 : 145 + s * 74 + rand() * 42;
         if (kind === 'oak') {
           const h = y + 7 * Math.sin(x * 0.012) + 12 * Math.sin((x + 2 * y) * 0.01227) + 2 * s;
-          b += 24 * Math.sin(1.7 * h) + 24 * Math.sin(0.53 * h) - 45 * Math.pow(Math.abs(Math.sin(0.22 * h)), 14);
+          b +=
+            24 * Math.sin(1.7 * h) +
+            24 * Math.sin(0.53 * h) -
+            45 * Math.pow(Math.abs(Math.sin(0.22 * h)), 14);
         }
         let i = (x + n * y) * 4;
         a[i] = b + 8 * s;
@@ -86,7 +97,11 @@ export function createWorkshop(scene, renderer) {
     polished = material(0x83868a, 0.43, 0.66, iron, { bumpMap: iron, bumpScale: 0.009, roughnessMap: iron }),
     brass = material(0xdd9745, 0.38, 0.64, iron),
     coal = material(0x261b19, 0.96, 0, stone, { bumpMap: stone, bumpScale: 0.03 }),
-    heat = material(0x401812, 0.85, 0, stone, { emissive: 0xff3c04, emissiveMap: stone, emissiveIntensity: 2.2 });
+    heat = material(0x401812, 0.85, 0, stone, {
+      emissive: 0xff3c04,
+      emissiveMap: stone,
+      emissiveIntensity: 2.2,
+    });
   // Procedural window and reflected bed of coals for worn metals.
   const sky = canvas(256);
   sky.fillStyle = '#312423';
@@ -105,7 +120,7 @@ export function createWorkshop(scene, renderer) {
   const env = texture(sky);
   env.mapping = T.EquirectangularReflectionMapping;
   env.colorSpace = T.SRGBColorSpace;
-  scene.environment = env;
+  if (!software) scene.environment = env;
   scene.background = new C(0x221a18);
   scene.fog = new T.FogExp2(0x322c29, 0.047);
   const batches = new Map(),
@@ -373,7 +388,7 @@ export function createWorkshop(scene, renderer) {
   cylinder(steel, 5.61, 0.34, -2.03, 0.043, 0.79);
   layer = 'base';
   // Quench tub. Staves stay open in the center so the work can be submerged.
-  const bx = 3.26,
+  const bx = 3.83,
     bz = 0.35;
   for (let i = 0; i < 32; i++) {
     let a = (i * tau) / 32;
@@ -652,7 +667,8 @@ gl_FragColor=vec4(col,a*.93);
   scene.add(motes);
   return {
     update(t, station, gear = [], blast = false, fx = 1) {
-      for (const [name, objs] of Object.entries(gearSets)) for (const o of objs) o.visible = gear.includes(name);
+      for (const [name, objs] of Object.entries(gearSets))
+        for (const o of objs) o.visible = gear.includes(name);
       lantern.intensity = gear.includes('lamp') ? 6 : 0;
       lampGlow.visible = lantern.intensity > 0;
       lampGlow.material.opacity = 0.52;

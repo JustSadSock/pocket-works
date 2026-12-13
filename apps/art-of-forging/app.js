@@ -1,7 +1,7 @@
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createVersionedStore } from '../../shared/capabilities/storage.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
-import { createMetal, measure, step, work } from './metal.js';
+import { createMetal, measure, step, work, coolOnRack } from './metal.js';
 import { orders, grade } from './orders.js';
 import { Sound } from './audio.js';
 import { createView } from './view.js';
@@ -147,7 +147,15 @@ const paths = {
 };
 const icon = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>';
 const ib = (key, label) =>
-  '<button data-act="' + key + '" aria-label="' + label + '" title="' + label + '">' + icon(key) + '</button>';
+  '<button data-act="' +
+  key +
+  '" aria-label="' +
+  label +
+  '" title="' +
+  label +
+  '">' +
+  icon(key) +
+  '</button>';
 function toast(t) {
   clearTimeout(toastID);
   $('toast').textContent = t;
@@ -231,7 +239,9 @@ function sketch(order, m) {
   const box = [xs, ys]
     .map((a) => Math.min(...a) - 5)
     .concat([xs, ys].map((a) => Math.max(...a) - Math.min(...a) + 10));
-  return '<svg class="sketch" viewBox="' + box.join(' ') + '"><polygon points="' + pts.join(' ') + '"/></svg>';
+  return (
+    '<svg class="sketch" viewBox="' + box.join(' ') + '"><polygon points="' + pts.join(' ') + '"/></svg>'
+  );
 }
 function readBook(kind) {
   if (locked) return;
@@ -434,16 +444,25 @@ function readBook(kind) {
         summary(a.m) +
         '</p>' +
         (r
-          ? '<h3>Оценка ' + r.score + ' / 100　·　' + (r.accepted ? r.pay + ' кр.' : 'пока не примут') + '</h3>'
+          ? '<h3>Оценка ' +
+            r.score +
+            ' / 100　·　' +
+            (r.accepted ? r.pay + ' кр.' : 'пока не примут') +
+            '</h3>'
           : '') +
         '<div class="actions">' +
         btn('close', 'К работе') +
-        (r
-          ? r.accepted
-            ? btn('sell', 'Сдать за ' + r.pay + ' кр.', 'seal')
-            : ''
-          : btn('keep', 'В коллекцию', 'seal')) +
+        (q.maxTemp > 50
+          ? btn('rack', 'Остудить на воздухе', 'seal') + btn('dip', 'К воде')
+          : r
+            ? r.accepted
+              ? btn('sell', 'Сдать за ' + r.pay + ' кр.', 'seal')
+              : ''
+            : btn('keep', 'В коллекцию', 'seal')) +
         '</div>' +
+        (q.maxTemp > 50
+          ? '<p>Перед сдачей дайте металлу остыть. На воздухе время пройдёт быстрее. В воде изменятся твёрдость и напряжения.</p>'
+          : '') +
         (r
           ? r.rows
               .map((row) =>
@@ -553,7 +572,7 @@ function go() {
 function finish(sale) {
   const a = state.current,
     r = offer();
-  if (sale && !r?.accepted) return;
+  if ((sale && !r?.accepted) || measure(a.m).maxTemp > 50) return;
   const name = a.order?.name || 'Вольная работа';
   state.archive.unshift({
     name,
@@ -657,7 +676,8 @@ function render() {
       btn('support', supports[a.support], 'support') +
       flip,
     water: btn('flip', 'Перевернуть') + btn('station:bench', 'На верстак →'),
-    bench: choice('file') + choice('buff') + choice('stamp') + btn('fit', fittings[a.fitting] || 'Сборка') + flip,
+    bench:
+      choice('file') + choice('buff') + choice('stamp') + btn('fit', fittings[a.fitting] || 'Сборка') + flip,
     inspect:
       btn('reset', 'Сбросить вид') +
       flip +
@@ -799,6 +819,20 @@ function handle(action) {
     return readBook('job');
   }
   if (k === 'take') return start(v);
+  if (k === 'rack') {
+    const seconds = coolOnRack(a.m);
+    sound.cue('move');
+    save();
+    readBook('report');
+    toast('Остыло на воздухе · ' + Math.ceil(seconds / 60) + ' мин.');
+    return;
+  }
+  if (k === 'dip') {
+    close();
+    changeStation('water');
+    render();
+    return;
+  }
   if (k === 'sell' || k === 'keep') return finish(k === 'sell');
   if (k === 'scrap') {
     if (a.order) state.coins++;
@@ -912,7 +946,9 @@ function hit(p, power, angle) {
     m = a.m;
   const tool = a.tool,
     support = a.station === 'anvil' ? a.support : 'face';
-  const factor = (a.station === 'anvil' ? state.gear.includes('anvil') : state.gear.includes('vise')) ? 1.15 : 1;
+  const factor = (a.station === 'anvil' ? state.gear.includes('anvil') : state.gear.includes('vise'))
+    ? 1.15
+    : 1;
   const force = Math.min(1, power * factor);
   const contact = () => {
     locked = false;
@@ -962,7 +998,11 @@ canvas.onpointerdown = (e) => {
     s = a.station,
     p = view.pick(e.clientX, e.clientY);
   const kind =
-    s === 'fire' ? 'heat' : !locked && clock >= stamp && p && ['anvil', 'bench'].includes(s) ? 'strike' : 'orbit';
+    s === 'fire'
+      ? 'heat'
+      : !locked && clock >= stamp && p && ['anvil', 'bench'].includes(s)
+        ? 'strike'
+        : 'orbit';
   grab = {
     kind,
     ...coords(e),
@@ -1106,6 +1146,7 @@ function tick(ms) {
       aim,
       charge,
       paused,
+      preview: !!preview,
     });
   frameCount++;
   requestAnimationFrame(tick);
