@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "product": "art-of-forging",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "isobar-dial",
+      "evidence": "apps/isobar-dial/visual-direction.json, no recorded frames",
+      "lesson": "Keep the single obvious subject but replace the fixed dial with a mobile eye over a physical work surface."
+    },
+    {
+      "slug": "tsuru",
+      "evidence": "apps/tsuru/visual-direction.json, no recorded frames",
+      "lesson": "Leave space around the moving tool and reserve bright orange for the heated metal, unlike the silk line over ink."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://commons.wikimedia.org/wiki/File:A_blacksmith_making_artifacts.webm",
+      "inspectedAt": "2026-12-13",
+      "observation": "Small distinct rebounds and bright short contact ticks occur while the long stock shifts across the support.",
+      "principle": "Separate the first dull knock and higher resonant modes.",
+      "application": "Time changing section pressure with the face at contact and trigger an inharmonic sound.",
+      "avoid": "Never sample voices or copy the original recording."
+    },
+    {
+      "url": "https://www.forgingon.ca/en/forging-on/1890s-rapid-change-at-the-turn-of-the-century.aspx",
+      "inspectedAt": "2026-12-13",
+      "observation": "The museum descriptive transcript follows the same hot rod through tongs, bucket and horn.",
+      "principle": "Physical continuity gives scale to changes of station.",
+      "application": "Carry one mesh and pan the camera with the object in a continuous room.",
+      "avoid": "Omit industrial era power forging equipment."
+    },
+    {
+      "url": "https://www.tvokids.com/transcript/141151/school-age/trading-skills/videos/blacksmith",
+      "inspectedAt": "2026-12-13",
+      "observation": "The descriptive transcript names repeated returns to the fire as a visibly smaller section stretches.",
+      "principle": "Use the cooling color to guide timing during repeated heats.",
+      "application": "Map locally accumulated heat to emissive surface and to impact response.",
+      "avoid": "Avoid scripted training steps and a single uniform color."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "bench",
+      "medium": "Live procedural meshes and lit grain in WebGL",
+      "composition": "Work spans the center, commands rest on edges",
+      "interaction": "Choose contact directly and release a weighted blow",
+      "motion": "Carry the iron through the room as a camera tracks it",
+      "rationale": "Material state remains accessible to both hands and eyes."
+    },
+    {
+      "id": "cutaway",
+      "medium": "Orthographic layered engraving with cutaway plans",
+      "composition": "All stations occupy a persistent floor plan",
+      "interaction": "Pull tools from the shelves into a dedicated inset",
+      "motion": "Ink hatch lines expand to mark changing pressure",
+      "rationale": "Legible room but little surface for local heat detail."
+    },
+    {
+      "id": "journal",
+      "medium": "Live mesh with vellum cross-section drawings",
+      "composition": "Turning book leaves opposite a vertical metal specimen",
+      "interaction": "Trace section edits with a stylus down the stock",
+      "motion": "Curl each leaf to reveal the previous profile",
+      "rationale": "Distinctive trace record but too little working space."
+    }
+  ],
+  "selection": {
+    "concept": "bench",
+    "reason": "Direct spatial contact and tracking preserve surface detail on a phone.",
+    "rejected": [
+      { "concept": "cutaway", "reason": "No close view over the face of the anvil." },
+      { "concept": "journal", "reason": "Permanent notes compete with the heated billet." }
+    ]
+  },
+  "tools": [
+    {
+      "id": "inkscape",
+      "availability": "available",
+      "reason": "Generate the launcher enamel from an editable SVG."
+    },
+    {
+      "id": "three",
+      "availability": "available",
+      "reason": "Local r160 provides dynamic buffers and procedural shading."
+    },
+    {
+      "id": "blender",
+      "availability": "available",
+      "reason": "Probe confirms 4.3.2, continuous deformation favors live vertices."
+    },
+    {
+      "id": "krita",
+      "availability": "unavailable",
+      "reason": "Not installed in this environment.",
+      "fallback": "Generate material detail procedurally in the scene."
+    }
+  ],
+  "assets": [
+    {
+      "id": "hot-iron",
+      "tool": "inkscape",
+      "source": "asset-forge/mark.svg",
+      "output": "icons/icon.png",
+      "role": "Bright hot work face and dark cutaway waist.",
+      "acceptance": "Horn reads at navigation icon scale on charcoal.",
+      "integration": "Used in launcher and home screen touch icon.",
+      "provenance": "Original authored paths for this smithy.",
+      "maxBytes": 150000
+    }
+  ],
+  "constraints": { "viewport": [390, 844], "textureBytes": 33554432, "triangles": 280000, "targetFps": 60 },
+  "verification": {
+    "states": ["initial", "action", "settled"],
+    "risks": ["Hot edges can clip to white", "Occlusion of small parts by controls"],
+    "comparisons": ["Portrait and landscape at contact", "Cold and heated profile with matching camera"]
+  }
+}

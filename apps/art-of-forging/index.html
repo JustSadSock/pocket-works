@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#201916">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Кузница">
+  <title>The Art of Forging</title>
+  <link rel="modulepreload" href="./workshop.js">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.png">
+  <link rel="stylesheet" href="../../shared/mobile-runtime.css">
+  <link rel="stylesheet" href="../../shared/update-manager.css">
+  <link rel="stylesheet" href="../../shared/workshop-mode.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-app-preset="interactive">
+  <main data-app-shell id="room">
+    <canvas id="scene" data-gesture-surface aria-label="Кузница"></canvas>
+    <div id="shade"></div>
+    <div id="loading">Раздуваем угли…</div>
+    <section id="home" hidden>
+      <div class="insignia">КАРПАТЫ &nbsp; ✦ &nbsp; 1786</div>
+      <h1><em>The Art of</em>Forging</h1>
+      <button id="primary-action" data-act="begin" class="lacquer" data-native-press>Начать работу</button>
+      <button data-act="book" class="under">Книга заказов</button>
+      <button data-act="free" class="under">Вольная ковка</button>
+    </section>
+    <header id="bar" hidden></header>
+    <div id="hud" hidden>
+      <div id="top"></div>
+      <div id="context"></div>
+      <div id="meter"></div>
+      <div id="foot">
+        <div id="tip"></div>
+        <div id="tools"></div>
+        <nav id="stations"></nav>
+      </div>
+    </div>
+    <div id="curtain" hidden><article id="paper" role="dialog" aria-modal="true" aria-label="Книга мастера" tabindex="-1"></article></div>
+    <div id="utility" hidden><a href="../../">← Pocket Works</a><button data-workshop-trigger>Данные</button></div>
+    <output id="toast" role="status"></output>
+  </main>
+
+  <script
+    type="module"
+    src="../../shared/update-manager.js"
+    data-update-manager
+    data-service-worker="./sw.js"
+    data-app-name="The Art of Forging"
+    data-app-version="0.1.0"
+  ></script>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "materials",
+      "kind": "node-test",
+      "files": ["qa/metal.test.mjs", "qa/orders.test.mjs"],
+      "tier": "smoke"
+    },
+    {
+      "id": "workshop",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": ["mobile", "desktop"],
+      "ready": "#primary-action",
+      "steps": [
+        { "action": "screenshot" },
+        { "action": "click", "selector": "#primary-action" },
+        { "action": "visible", "selector": "#stations" },
+        { "action": "screenshot" },
+        { "action": "click", "selector": "[data-act='station:anvil']" },
+        { "action": "visible", "selector": "[data-act='tool:hammer']" },
+        { "action": "screenshot" }
+      ]
+    }
+  ]
+}

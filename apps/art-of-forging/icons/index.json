@@ -1,0 +1,37 @@
+{
+  "assets": [
+    {
+      "adapter": "vector",
+      "id": "mark",
+      "inputs": {
+        "asset-forge/mark.svg": "dc9bd88409a1c98200d8841c2d6d18fe12148ef9315931cf50e7f1298cdcee81"
+      },
+      "outputs": {
+        "image": {
+          "bytes": 25808,
+          "height": 512,
+          "sha256": "a70ce86a58293610f72f47c51e6e6bf80dd2e004f265e7c610827a837e061d17",
+          "url": "icons/icon.png",
+          "width": 512
+        },
+        "vector": {
+          "bytes": 1226,
+          "sha256": "dc9bd88409a1c98200d8841c2d6d18fe12148ef9315931cf50e7f1298cdcee81",
+          "url": "icons/icon.svg"
+        }
+      },
+      "parameters": {
+        "width": 512
+      },
+      "provenance": {
+        "author": "Pocket Works",
+        "license": "original",
+        "origin": "Hand-drawn anvil and charcoal flame for this application"
+      },
+      "seed": 18,
+      "tool": "Inkscape 1.4 (e7c3feb100, 2024-10-09)"
+    }
+  ],
+  "manifestSha256": "b1651b699a39f9efe88fadeb3f92728f835538d90ed1db51c3a056d767482136",
+  "version": 1
+}
