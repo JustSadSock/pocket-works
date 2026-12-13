@@ -57,6 +57,7 @@ function makeRenderer(){
  function render(m,selected,dial=false,tech=false){
   const p=m.parts, g=geometry(m), plate= `<g filter="url(#shadow)">${circle(214,230,230,'fill="#4c3926" stroke="#251b13" stroke-width="2"')}${circle(207,230,230,'fill="url(#brass)" stroke="#f6dd9b" stroke-width="1.2"')}${circle(199,230,230,'fill="#594e39" stroke="#594021" stroke-width="2"')}${circle(193,230,230,'fill="url(#plate)" stroke="#e9cf92" stroke-width="1"')}${circle(191,230,230,'fill="url(#damask)" opacity=".76"')}${circle(183,230,230,'fill="none" stroke="#f0d4a1" stroke-width=".8"')}${circle(177,230,230,'fill="none" stroke="#735f3e" stroke-width=".5" stroke-dasharray="1 2"')}</g>`;
   let s=defs+plate;
+  if(!dial&&!p.case.installed){
   // Fixed pivots and machined recesses.
   for(const {x,y,r} of g)s+=`<g transform="translate(${x} ${y})">${circle(r*.78,0,0,'fill="#8f7954" stroke="#d5b980" stroke-width="1.4"')}${circle(12,0,0,'fill="url(#steel)" stroke="#625b47" stroke-width=".9"')}${ruby(5)}</g>`;
   for(let i=0;i<12;i++){const v=polar(173,i*Math.PI/6);s+=`<g transform="translate(${230+v[0]} ${230+v[1]})">${screw(3.5)}</g>`}
@@ -65,17 +66,18 @@ function makeRenderer(){
   for(const a of g){if(!p[a.id].installed)continue;
    const f=p[a.id];let main=gear(a.z,a.r,a.id==='barrel'?'barrel':a.id==='escape'?'escape':'wheel',f.wear,f.dirt);
    if(a.pin)main+=gear(a.pin,a.pr,'pinion');
-   s+=group(a.id,a.x,a.y,PARTS[a.id].layer,`<g data-spin="${a.id}" data-offset="${a.phase*180/Math.PI}" filter="url(#shadow)">${main}</g>`,selected,f.dirt);
+   s+=group(a.id,a.x,a.y,PARTS[a.id].layer,`<g data-spin="${a.id}" data-offset="${a.phase*180/Math.PI}">${main}</g>`,selected,f.dirt);
   }
   if(p.jewel.installed)s+=group('jewel',319,299,1,ruby(6),selected);
-  if(p.fork.installed)s+=group('fork',217,353,3,`<g data-spin="fork" filter="url(#shadow)">${path('M-18 -7L-4 -4L16 -17L19 -13L6 0L19 13L16 17L-4 4L-18 7L-21 2L-21 -2Z','fill="url(#steel)" stroke="#46493e" stroke-width="1"')}${path('M15 -17L21 -16L23 -12L18 -10Z M15 17L21 16L23 12L18 10Z','fill="url(#ruby)" stroke="#7c2941" stroke-width=".6"')}${ruby(3)}</g>`,selected);
+  if(p.fork.installed)s+=group('fork',217,353,3,`<g data-spin="fork">${path('M-18 -7L-4 -4L16 -17L19 -13L6 0L19 13L16 17L-4 4L-18 7L-21 2L-21 -2Z','fill="url(#steel)" stroke="#46493e" stroke-width="1"')}${path('M15 -17L21 -16L23 -12L18 -10Z M15 17L21 16L23 12L18 10Z','fill="url(#ruby)" stroke="#7c2941" stroke-width=".6"')}${ruby(3)}</g>`,selected);
   if(p.balance.installed)s+=group('balance',146,333,4,oscillator(p.balance,m.spec.pendulum),selected);
   if(p.bridge.installed){const d='M96 220 Q100 199 120 196 L143 196 Q174 227 207 210 Q232 192 247 155 Q265 114 298 112 L344 114 Q370 123 364 148 L348 172 Q329 174 319 209 Q302 239 318 264 L335 288 Q345 306 328 320 Q305 335 291 310 L277 276 Q255 247 230 252 L167 252 Q142 259 129 244 L107 246 Q90 240 96 220Z';
    s+=group('bridge',0,0,5,`<g filter="url(#shadow)">${path(d,'fill="url(#steel)" stroke="#5b6259" stroke-width="2"')}${path(d,'fill="url(#grain)" opacity=".68" stroke="#e4e3cc" stroke-width=".8"')}${[ [247,155],[319,209],[319,299] ].map(([x,y])=>`<g transform="translate(${x} ${y})">${ruby(7)}</g>`).join('')}<text x="224" y="235" fill="#555b51" font-size="9" font-family="Georgia" text-anchor="middle" letter-spacing="1.5">ATELIER · 15 RUBIS</text></g>`,selected,p.bridge.dirt);
   }
   for(const k of ['screwA','screwB'])if(p[k].installed)s+=group(k,PARTS[k].x,PARTS[k].y,6,`<g transform="rotate(${p[k].loose?70:0})">${screw(8)}</g>`,selected);
-  if(p.rotor?.installed)s+=group('rotor',230,230,6,`<g data-spin="rotor" filter="url(#shadow)">${path('M-169 0 A169 169 0 0 0 169 0 L133 0 A133 133 0 0 1 -133 0Z','fill="url(#brass)" stroke="#775729" stroke-width="1.7"')}${path('M-150 0 A150 150 0 0 0 150 0','fill="none" stroke="#fce2aa" stroke-width="1"')}${path('M-20 0 L-11 144 L11 144 L20 0Z','fill="url(#steel)" stroke="#666b60" stroke-width="1"')}${ruby(9)}<text y="155" fill="#755321" font-size="8" text-anchor="middle" letter-spacing="3">AUTOMATIQUE</text></g>`,selected);
+  if(p.rotor?.installed)s+=group('rotor',230,230,6,`<g data-spin="rotor">${path('M-169 0 A169 169 0 0 0 169 0 L133 0 A133 133 0 0 1 -133 0Z','fill="url(#brass)" stroke="#775729" stroke-width="1.7"')}${path('M-150 0 A150 150 0 0 0 150 0','fill="none" stroke="#fce2aa" stroke-width="1"')}${path('M-20 0 L-11 144 L11 144 L20 0Z','fill="url(#steel)" stroke="#666b60" stroke-width="1"')}${ruby(9)}<text y="155" fill="#755321" font-size="8" text-anchor="middle" letter-spacing="3">AUTOMATIQUE</text></g>`,selected);
   if(tech){s+=`<g stroke="#f2e3b9" stroke-width="1.8" stroke-dasharray="4 4" fill="none" pointer-events="none">${graph(m).filter(e=>e.active).map(e=>{const a=PARTS[e.a],b=PARTS[e.b];return path(`M${a.x} ${a.y}L${b.x} ${b.y}`)}).join('')}</g>`}
+  }
   if(p.case.installed&&!dial){
    let lid=circle(192,230,230,'fill="url(#plate)" stroke="#6d4e2c" stroke-width="1.8"')+circle(182,230,230,'fill="url(#damask)" stroke="#f2d69c" stroke-width="1"');
    for(let i=0;i<48;i++){let a=i*Math.PI/24;let v=polar(173,a),w=polar(128,a+.24),u=polar(146,a+.08);lid+=path(`M${230+v[0]} ${230+v[1]} Q${230+u[0]} ${230+u[1]} ${230+w[0]} ${230+w[1]}`,'fill="none" stroke="#785e39" opacity=".52" stroke-width=".65"')}
@@ -93,23 +95,35 @@ function makeRenderer(){
   }
   return s;
  }
+ // Cache the live SVG structure and only write attributes that actually change.
+ const cache=new WeakMap();
  function animate(svg,m,exploded,rotation,zoom,pan,light){
   const viewport=svg.querySelector('#world');if(!viewport)return;
-  viewport.setAttribute('transform',`translate(${230+pan.x} ${230+pan.y}) scale(${zoom}) rotate(${rotation}) translate(-230 -230)`);
-  for(const el of svg.querySelectorAll('[data-part]')){
+  let c=cache.get(svg);
+  if(!c||c.root!==viewport.firstElementChild){
+   c={root:viewport.firstElementChild,parts:Array.from(viewport.querySelectorAll('[data-part]')),spins:Array.from(viewport.querySelectorAll('[data-spin]')),grads:[viewport.querySelector('#brass'),viewport.querySelector('#steel')],view:null,depth:null,light:null,angles:new WeakMap()};
+   cache.set(svg,c);
+  }
+  const view=[pan.x,pan.y,zoom,rotation].join('/');
+  if(c.view!==view){viewport.setAttribute('transform',`translate(${230+pan.x} ${230+pan.y}) scale(${zoom}) rotate(${rotation}) translate(-230 -230)`);c.view=view}
+  if(c.depth!==exploded){for(const el of c.parts){
    const x=+el.dataset.x,y=+el.dataset.y,l=+el.dataset.layer;
    el.setAttribute('transform',`translate(${x+(l-3)*exploded*8} ${y-(l-3)*exploded*23})`);
-  }
-  for(const el of svg.querySelectorAll('[data-spin]')){
-   const k=el.dataset.spin,phase=(m.beats%2+m.phase)*Math.PI;let a=0;
+  }c.depth=exploded}
+  const phase=(m.beats%2+m.phase)*Math.PI;
+  let h,sec;
+  for(const el of c.spins){
+   const k=el.dataset.spin;let a=0;
    if(k in m.angles)a=m.angles[k]*180/Math.PI+Number(el.dataset.offset||0);
-   else if(k==='balance')a=(m.spec.pendulum?5:Math.min(290,health(m).amplitude))*Math.sin(phase);
+   else if(k==='balance'){h??=health(m);a=h.running?(m.spec.pendulum?5:Math.min(290,h.amplitude))*Math.sin(phase):0}
    else if(k==='fork')a=9*Math.tanh(5*Math.cos(phase));
    else if(k==='rotor')a=m.rotor*180/Math.PI;
-   else if(k==='second')a=m.offset*6+m.angles.fourth*180/Math.PI;else{let sec=readings(m).seconds;a=sec*360/(k==='hour'?43200:3600)}
-   el.setAttribute('transform',`rotate(${((a%360)+360)%360})`);
+   else if(k==='second')a=m.offset*6+m.angles.fourth*180/Math.PI;
+   else{sec??=m.offset+m.angles.center/(Math.PI*2)*3600;a=sec*360/(k==='hour'?43200:3600)}
+   a=((a%360)+360)%360;
+   if(c.angles.get(el)!==a){el.setAttribute('transform',`rotate(${a})`);c.angles.set(el,a)}
   }
-  const brass=svg.querySelector('#brass'),steel=svg.querySelector('#steel');for(const grad of [brass,steel])if(grad){grad.setAttribute('x1',String(.5+.5*Math.cos(light)));grad.setAttribute('y1',String(.5+.5*Math.sin(light)));grad.setAttribute('x2',String(.5-.5*Math.cos(light)));grad.setAttribute('y2',String(.5-.5*Math.sin(light)))}
+  if(c.light!==light){for(const grad of c.grads)if(grad){grad.setAttribute('x1',String(.5+.5*Math.cos(light)));grad.setAttribute('y1',String(.5+.5*Math.sin(light)));grad.setAttribute('x2',String(.5-.5*Math.cos(light)));grad.setAttribute('y2',String(.5-.5*Math.sin(light)))}c.light=light}
  }
  return {render,animate,tooth};
 }

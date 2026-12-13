@@ -120,6 +120,9 @@ function appMain(){
  const pointers=new Map();let gesture=null;
  const distance=()=>{const a=[...pointers.values()];return a.length>1?Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y):0};
  const svg=$('watch');
+ const compact=matchMedia('(max-width:690px)');
+ const placePower=()=>{const block=$('powerBlock'),home=$(compact.matches?'powerMobile':'powerHome');if(block.parentElement!==home)home.append(block)};
+ placePower();if(compact.addEventListener)compact.addEventListener('change',placePower);else compact.addListener(placePower);
  svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;audio.start();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1)gesture={x:e.clientX,y:e.clientY,part:e.target.closest('[data-part]')?.dataset.part,moved:false};else{gesture.moved=true;gesture.distance=distance()}try{svg.setPointerCapture(e.pointerId)}catch{}});
  svg.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId)||!gesture)return;const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const box=svg.getBoundingClientRect(),unit=460/Math.min(box.width,box.height);
   if(pointers.size>1){const d=distance();if(gesture.distance>0)scale(d/gesture.distance);gesture.distance=d;gesture.moved=true}

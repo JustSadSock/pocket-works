@@ -143,7 +143,17 @@
         "Reviewed actual entry, opening, repair and exploded-view captures, desktop and mobile Chromium/WebKit.",
         "Initial mobile layout left tools and index in tall narrow columns; desktop viewport cropped lower work controls. Compact portrait index and independently scrollable desktop rails committed.",
         "Journey exposed duplicate dial ID after successful repair; renamed SVG gradient. Final runtime verification still pending, no release claim."
-      ]
+      ],
+      "second": {
+        "commit": "2bd4456b9a310515dd9453178fe8e2bbf0bd2530",
+        "run": 49181598375,
+        "artifact": 16704766000,
+        "observations": [
+          "Reviewed actual four-profile entry, opened, repair, exploded, dial and result screenshots; repair journeys and visual checks passed.",
+          "Measured Chromium 60/60.7 fps; WebKit portrait 24.7 and landscape 47.3 fps. Optimize changed-attribute writes and remove animated full-scene filters; retain all generated tooth contours.",
+          "Move spring controls above the work surface on portrait so diagnosis and winding are adjacent. Final repeat required."
+        ]
+      }
     }
   }
 }
