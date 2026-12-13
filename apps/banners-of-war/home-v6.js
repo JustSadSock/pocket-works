@@ -56,8 +56,9 @@ canvas.addEventListener('pointermove',e=>{
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>p.delete(e.pointerId));
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(k*Math.exp(-e.deltaY*.0014),...xy(e))},{passive:false});
 function reset(){const f=fields[fieldIndex];k=1;x=f.x;y=f.y;mark()}
-let selectedByArrows=false;
-function selectField(delta){selectedByArrows=true;fieldIndex=(fieldIndex+delta+fields.length)%fields.length;const f=fields[fieldIndex];$('menu-v6-field').textContent=f.name;canvas.setAttribute('aria-label','Карта: '+f.name);reset()}
+let selectedByArrows=false,fieldKnown=true;
+function showField(index){fieldKnown=true;canvas.style.visibility='';fieldIndex=index;const f=fields[fieldIndex];$('menu-v6-field').textContent=f.name;canvas.setAttribute('aria-label','Карта: '+f.name);reset()}
+function selectField(delta){selectedByArrows=true;showField((fieldIndex+delta+fields.length)%fields.length)}
 $('menu-v6-prev').onclick=()=>selectField(-1);
 $('menu-v6-next').onclick=()=>selectField(1);
 canvas.addEventListener('keydown',e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){x+=m[0]*36/scale;y+=m[1]*36/scale;mark()}else if(e.key==='+'||e.key==='=')zoom(k*1.32);else if(e.key==='-')zoom(k/1.32);else if(e.key==='Home')reset();else return;e.preventDefault()});
@@ -67,16 +68,25 @@ function loadAlderPatches(){if(patches.length)return;for(const b of src.slice(1)
 
 const preset=$('map-preset'),status=root.querySelector('.home-v6-status'),find=key=>root.querySelector('[data-page="'+key+'"]');
 const openNative=id=>$(id).click();
+function syncNativeField(){
+ if(selectedByArrows||!preset.options.length)return;
+ const index=fields.findIndex(f=>f.key===preset.value);
+ if(index===-1){fieldKnown=false;canvas.style.visibility='hidden';$('menu-v6-field').textContent=preset.selectedOptions[0]?.textContent||'Своё поле';}
+ else if(!fieldKnown||index!==fieldIndex)showField(index);
+}
+preset.addEventListener('input',syncNativeField);
+syncNativeField();
 function applyNavigationField(){
  if(!selectedByArrows)return true;
  const key=fields[fieldIndex].key,option=[...preset.options].find(o=>o.value===key);
  if(!option||option.disabled){status.textContent='Это поле недоступно с текущими условиями. Выберите другое поле или измените условия.';return false;}
+ selectedByArrows=false; // A carousel selection is a one-time instruction, not a preference over native prep.
  preset.value=key;preset.dispatchEvent(new Event('change',{bubbles:true}));status.textContent='';
  return true;
 }
 find('Быстрая битва').onclick=()=>{if(applyNavigationField())openNative('start');};
 find('Настроить битву').onclick=()=>{
- applyNavigationField();preparation.open=true;
+ applyNavigationField();selectedByArrows=false;syncNativeField();preparation.open=true;
  const heading=preparation.querySelector('h1');heading.tabIndex=-1;heading.focus({preventScroll:true});
 };
 for(const [key,id] of [['Исторические сражения','chronicles'],['Редактор','laboratory'],['Обучение','first-command'],['Настройки','menu'],['Продолжить','resume'],['Штурм переправы','ford-assault'],['Штурм хребта','ridge-assault']])

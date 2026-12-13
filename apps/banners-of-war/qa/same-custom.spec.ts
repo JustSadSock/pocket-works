@@ -24,7 +24,7 @@ test('Experimental uses the configured custom battle and keeps the Standard save
   });
   const id=(name:string)=>page.locator('#'+name);
   const readStock=()=>page.evaluate(key=>localStorage.getItem(key),SLOT);
-  const openPrep=()=>page.locator('#setup-preparation > summary').click();
+  const openPrep=()=>page.locator('#home-v6-native').getByRole('button',{name:'Настроить битву',exact:true}).click();
   const dialog=(name:string)=>page.locator('[data-prep-dialog="'+name+'"]');
   const close=(name:string)=>id(name).getByRole('button',{name:'Закрыть',exact:true}).press('Enter');
   const setup=async()=>{
@@ -97,8 +97,8 @@ test('Experimental uses the configured custom battle and keeps the Standard save
   await expect(id('phase')).toHaveText('Планирование');
   await id('atlas-battle-menu').press('Enter');
   await id('home').press('Enter');
-  await expect(id('resume')).toBeVisible();
-  await id('resume').press('Enter');
+  await expect(page.locator('#home-v6-native').getByRole('button',{name:'Продолжить',exact:true})).toBeVisible();
+  await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить',exact:true}).press('Enter');
   await expect(id('phase')).toHaveText('Планирование');
   expect(await readStock()).toBe(original);
   expect(errors).toEqual([]);

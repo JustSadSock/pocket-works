@@ -21,14 +21,14 @@
         "mobile",
         "desktop"
       ],
-      "ready": "#start",
+      "ready": "#home-v6-native button[data-page=\"Быстрая битва\"]",
       "steps": [
         {
           "action": "screenshot"
         },
         {
           "action": "click",
-          "selector": "#start"
+          "selector": "#home-v6-native button[data-page=\"Быстрая битва\"]"
         },
         {
           "action": "visible",
@@ -191,7 +191,8 @@
       "kind": "playwright",
       "tier": "smoke",
       "files": [
-        "qa/same-custom.spec.ts"
+        "qa/same-custom.spec.ts",
+        "qa/home-carousel-continuity.spec.ts"
       ]
     }
   ]
