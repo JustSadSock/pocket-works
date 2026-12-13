@@ -68,6 +68,11 @@
       "initial",
       "action",
       "settled"
-    ]
+    ],
+    "review": {
+      "commit": "b8fee24ce692d3f47b66aba8254d697c254ecf95",
+      "artifact": 16701103131,
+      "observation": "First and gathered frames inspected in both engines at desktop and mobile; warm material, slider accent and portrait projection corrected."
+    }
   }
 }

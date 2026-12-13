@@ -5,39 +5,39 @@
   "memoryReview": [
     {
       "slug": "art-of-forging",
-      "evidence": "visual-direction.json reviewed; no screenshot available locally",
+      "evidence": "visual-direction.json reviewed; no screenshot available locally; app visual review compared direction records, not neighbor frames",
       "lesson": "У кузницы локальные удары по горизонтальной полосе; стеклодув требует непрерывной осевой деформации объёма."
     },
     {
       "slug": "banners-of-war",
-      "evidence": "visual-direction.json reviewed; no screenshot available locally",
+      "evidence": "visual-direction.json reviewed; no screenshot available locally; app visual review compared direction records, not neighbor frames",
       "lesson": "Полноэкранная карта и контекстный лист не подходят для точного выбора инструмента у одной заготовки."
     }
   ],
   "references": [
     {
-      "url": "https://whatson.cmog.org/cmog-summer-vacation",
+      "url": "https://allaboutglass.cmog.org/definition/blowing",
       "inspectedAt": "2026-12-14",
-      "observation": "Горячий стеклянный шар выглядит ярко-оранжевым, но имеет светлые поверхностные отражения.",
-      "principle": "Свечение материала не исключает отражение источников света на поверхности.",
-      "application": "Смешивать температурное свечение с бликами и толщинным преломлением.",
-      "avoid": "Не использовать музейную фотографию или копировать конкретное изделие."
+      "observation": "Museum description identifies inflation of the gather followed by rolling, swinging and tool shaping.",
+      "principle": "Use continuous pressure and independent mechanical shaping rather than target mesh interpolation.",
+      "application": "One model carries internal cavity, sector volume and local deformation through the work sequence.",
+      "avoid": "Do not copy museum images or claim the simulation is a professional technique."
     },
     {
-      "url": "https://glassmaking.cmog.org/hot-glass-demos",
+      "url": "https://renvenetianstyle.cmog.org/file/298",
       "inspectedAt": "2026-12-14",
-      "observation": "Горячая масса и трубка расположены горизонтально над рабочей поверхностью и инструментами.",
-      "principle": "Стабильная опора и контакт с формой должны оставаться читаемыми.",
-      "application": "Ориентировать длинную ось заготовки в горизонтальной рабочей зоне.",
-      "avoid": "Не копировать фотографию мастера, одежду или фирменное оформление."
+      "observation": "Technique description distinguishes marvering for concentricity, blowing, jacks and gradual annealing.",
+      "principle": "Each tool needs a different material response, with symmetry and heat remaining measurable.",
+      "application": "Marver attenuates axis displacement, jacks compress a local cavity, and annealing decreases heat and stress.",
+      "avoid": "Do not reproduce the exact Venetian artifact or claim the game includes a fully modelled punty transfer."
     },
     {
-      "url": "https://visitmuranoglassfactory.com/blog/behind-the-scenes-of-the-furnace-the-glassmaster-tools-and-what-they-are-for.html",
+      "url": "https://libguides.cmog.org/venetian/introduction",
       "inspectedAt": "2026-12-14",
-      "observation": "Яркий центр арочного проёма контрастирует с тёмной каменной кладкой и металлической трубкой.",
-      "principle": "Материалы читаются через разницу температурных и холодных источников света.",
-      "application": "Слева тёплая арочная печь, справа оконный свет и полки готовых изделий.",
-      "avoid": "Не воспроизводить конкретный дизайн печи или фотографию фабрики."
+      "observation": "Venetian free-blowing uses heat, gravity, centrifugal force and simple tools to generate form.",
+      "principle": "Material state and operator manipulation should determine the shape together.",
+      "application": "Use a local thermal field, angular motion, gravity drift and pressure in the shared sector model.",
+      "avoid": "Do not equate illustrative temperatures and compressed game timing with actual craft parameters."
     }
   ],
   "concepts": [
@@ -94,8 +94,8 @@
     },
     {
       "id": "playwright",
-      "availability": "unverified",
-      "reason": "Локальный Chromium существует, но контейнер не может получить GitHub-репозиторий по сети.",
+      "availability": "available",
+      "reason": "Hosted Universal QA executed real desktop and mobile Chromium/WebKit and returned PNG captures.",
       "fallback": "GitHub-hosted Universal QA на отдельной ветке с артефактами."
     }
   ],
@@ -135,6 +135,16 @@
     "comparisons": [
       "art-of-forging",
       "banners-of-war"
-    ]
+    ],
+    "review": {
+      "commit": "b8fee24ce692d3f47b66aba8254d697c254ecf95",
+      "run": 49174677753,
+      "artifact": 16701103131,
+      "observations": [
+        "Inspected Chromium and WebKit entry and gathered-glass frames at desktop and mobile sizes.",
+        "The first hot gather appeared yellow and overly opaque; range sliders inherited an unrelated lime accent; portrait scene was vertically stretched.",
+        "Final adjustment: warm temperature-dependent red-orange emission, retained window specular, brass sliders and constrained horizontal room scaling. Repeat captures required."
+      ]
+    }
   }
 }
