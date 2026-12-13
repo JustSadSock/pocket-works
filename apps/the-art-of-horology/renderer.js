@@ -4,9 +4,10 @@ function makeRenderer(){
  const circle=(r,x=0,y=0,attrs='')=>`<circle cx="${x}" cy="${y}" r="${r}" ${attrs}/>`;
  const path=(d,a='')=>`<path d="${d}" ${a}/>`;
  function tooth(z,r,escape=false){
-  const mod=2*r/z,root=r-mod*.88,tip=r+mod*.70,step=2*Math.PI/z;
+  const mod=2*r/z,root=Math.max(r*.54,r-mod*1.1),tip=r+mod*.88,step=2*Math.PI/z,rb=r*Math.cos(Math.PI/9);
+  const inv=a=>Math.tan(a)-a,half=rr=>Math.max(step*.065,step*.25+inv(Math.PI/9)-inv(Math.acos(Math.min(1,rb/rr))));
   // Near-involute flanks using pitch thickness and sampled root/tip transitions.
-  let d='';for(let i=0;i<z;i++){const a=i*step;const profile=escape?[[-.5,root],[-.32,root],[-.12,r],[.27,tip],[.40,tip],[.43,root]]:[[-.5,root],[-.34,root],[-.25,r],[-.15,tip],[.15,tip],[.25,r],[.34,root]];
+  let d='';for(let i=0;i<z;i++){const a=i*step;const profile=escape?[[-.5,root],[-.32,root],[-.12,r],[.27,tip],[.40,tip],[.43,root]]:(() => {const flank=[Math.max(root,rb),r,(r+tip)/2,tip].map(rr=>[half(rr)/step,rr]);return [[-.5,root],[-half(Math.max(root,rb))/step,root],...flank.map(([a,rr])=>[-a,rr]),...flank.slice().reverse(),[half(Math.max(root,rb))/step,root]]})();
    for(const [f,rr] of profile)d+=(d?'L':'M')+pt(rr,a+step*f);
   }return d+'Z';
  }
@@ -64,11 +65,11 @@ function makeRenderer(){
   for(const a of g){if(!p[a.id].installed)continue;
    const f=p[a.id];let main=gear(a.z,a.r,a.id==='barrel'?'barrel':a.id==='escape'?'escape':'wheel',f.wear,f.dirt);
    if(a.pin)main+=gear(a.pin,a.pr,'pinion');
-   s+=group(a.id,a.x,a.y,PARTS[a.id].layer,`<g data-spin="${a.id}" filter="url(#shadow)">${main}</g>`,selected,f.dirt);
+   s+=group(a.id,a.x,a.y,PARTS[a.id].layer,`<g data-spin="${a.id}" data-offset="${a.phase*180/Math.PI}" filter="url(#shadow)">${main}</g>`,selected,f.dirt);
   }
   if(p.jewel.installed)s+=group('jewel',319,299,1,ruby(6),selected);
-  if(p.fork.installed)s+=group('fork',192,353,3,`<g data-spin="fork" filter="url(#shadow)">${path('M-18 -7L-4 -4L16 -17L19 -13L6 0L19 13L16 17L-4 4L-18 7L-21 2L-21 -2Z','fill="url(#steel)" stroke="#46493e" stroke-width="1"')}${path('M15 -17L21 -16L23 -12L18 -10Z M15 17L21 16L23 12L18 10Z','fill="url(#ruby)" stroke="#7c2941" stroke-width=".6"')}${ruby(3)}</g>`,selected);
-  if(p.balance.installed)s+=group('balance',130,333,4,oscillator(p.balance,m.spec.pendulum),selected);
+  if(p.fork.installed)s+=group('fork',217,353,3,`<g data-spin="fork" filter="url(#shadow)">${path('M-18 -7L-4 -4L16 -17L19 -13L6 0L19 13L16 17L-4 4L-18 7L-21 2L-21 -2Z','fill="url(#steel)" stroke="#46493e" stroke-width="1"')}${path('M15 -17L21 -16L23 -12L18 -10Z M15 17L21 16L23 12L18 10Z','fill="url(#ruby)" stroke="#7c2941" stroke-width=".6"')}${ruby(3)}</g>`,selected);
+  if(p.balance.installed)s+=group('balance',146,333,4,oscillator(p.balance,m.spec.pendulum),selected);
   if(p.bridge.installed){const d='M96 220 Q100 199 120 196 L143 196 Q174 227 207 210 Q232 192 247 155 Q265 114 298 112 L344 114 Q370 123 364 148 L348 172 Q329 174 319 209 Q302 239 318 264 L335 288 Q345 306 328 320 Q305 335 291 310 L277 276 Q255 247 230 252 L167 252 Q142 259 129 244 L107 246 Q90 240 96 220Z';
    s+=group('bridge',0,0,5,`<g filter="url(#shadow)">${path(d,'fill="url(#steel)" stroke="#5b6259" stroke-width="2"')}${path(d,'fill="url(#grain)" opacity=".68" stroke="#e4e3cc" stroke-width=".8"')}${[ [247,155],[319,209],[319,299] ].map(([x,y])=>`<g transform="translate(${x} ${y})">${ruby(7)}</g>`).join('')}<text x="224" y="235" fill="#555b51" font-size="9" font-family="Georgia" text-anchor="middle" letter-spacing="1.5">ATELIER · 15 RUBIS</text></g>`,selected,p.bridge.dirt);
   }
@@ -101,11 +102,11 @@ function makeRenderer(){
   }
   for(const el of svg.querySelectorAll('[data-spin]')){
    const k=el.dataset.spin,phase=(m.beats%2+m.phase)*Math.PI;let a=0;
-   if(k in m.angles)a=m.angles[k]*180/Math.PI;
+   if(k in m.angles)a=m.angles[k]*180/Math.PI+Number(el.dataset.offset||0);
    else if(k==='balance')a=(m.spec.pendulum?5:Math.min(290,health(m).amplitude))*Math.sin(phase);
    else if(k==='fork')a=9*Math.tanh(5*Math.cos(phase));
    else if(k==='rotor')a=m.rotor*180/Math.PI;
-   else{let sec=readings(m).seconds;a=sec*360/(k==='hour'?43200:k==='minute'?3600:60)}
+   else if(k==='second')a=m.offset*6+m.angles.fourth*180/Math.PI;else{let sec=readings(m).seconds;a=sec*360/(k==='hour'?43200:3600)}
    el.setAttribute('transform',`rotate(${((a%360)+360)%360})`);
   }
   const brass=svg.querySelector('#brass'),steel=svg.querySelector('#steel');for(const grad of [brass,steel])if(grad){grad.setAttribute('x1',String(.5+.5*Math.cos(light)));grad.setAttribute('y1',String(.5+.5*Math.sin(light)));grad.setAttribute('x2',String(.5-.5*Math.cos(light)));grad.setAttribute('y2',String(.5-.5*Math.sin(light)))}
