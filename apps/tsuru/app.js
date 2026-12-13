@@ -1,3 +1,4 @@
+import {createWorkshopMode} from '../../shared/workshop-mode.js';
 import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 import {Flight,chapters,clamp} from './flight.js';
 import {Print} from './print.js';
@@ -47,7 +48,7 @@ function screen(next,title='',text='',action=''){
   const home=next==='home',play=next==='flight',opts=next==='options';
   $('home').hidden=$('tune').hidden=!home;
   $('exit').hidden=play;$('hud').hidden=!play;$('sheet').hidden=home||play;
-  $('options').hidden= !opts;$('actions').hidden=opts;
+  $('options').hidden=$('diagnose').hidden=!opts;$('actions').hidden=opts;
   $('settings').hidden=next!=='pause';$('again').hidden=next==='loss';
   $('heading').textContent=title;$('copy').textContent=text;$('copy').hidden=!text;
   $('primary').textContent=action;
@@ -88,7 +89,7 @@ function event(name,b){
     sound.scene(won?'win':'loss');
     const title=won?['Кит услышал','За проливом','Путь пройден','Песня дня'][i]:'Море молчит';
     screen(won?'win':'loss',title,
-      'Звонки '+g.count+' / '+g.bells.filter(b=>!b.bonus).length+' · серия '+g.bestChain+'\n'+(record?'Новый рекорд · ':'Счёт · ')+g.points+
+      'Собрано '+g.count+' / '+g.bells.filter(b=>!b.bonus).length+' · серия '+g.bestChain+'\n'+(record?'Новый рекорд · ':'Счёт · ')+g.points+
       (won?'':'\nЗажми до воды и отпусти, чтобы взмыть.'),
       won&&i<3?(i===2?'Ветер дня':'Дальше'):'Ещё раз');
     $('again').hidden=!won||i===3;
@@ -155,7 +156,7 @@ field.onpointerup=field.onlostpointercapture=field.onpointercancel=e=>{
   if(heldId===e.pointerId){heldId=null;if(mode==='flight')game.press(false)}
 };
 window.addEventListener('keydown',e=>{
-  if(e.repeat)return;
+  if(e.repeat||document.querySelector('.workshop-mode.is-open'))return;
   if(e.code==='Escape'){
     if(mode==='flight')pause();else if(mode==='pause')resume();else if(mode==='options')leaveOptions();
     return;
@@ -194,5 +195,11 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
+createWorkshopMode({
+  appName: 'TSURU · Цуру', version: '1.0.0',
+  cachePrefix: 'tsuru-', storageNamespace: 'pocket-works:tsuru',
+  shortcut: false,
+  onReset(){ location.reload() }
+});
 try{home();$('loading').hidden=true;requestAnimationFrame(frame)}
 catch(e){$('loading').textContent='Не удалось открыть пейзаж. Перезагрузи игру.';$('exit').hidden=false;console.error(e)}

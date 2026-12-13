@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="../../shared/mobile-runtime.css">
 <link rel="stylesheet" href="../../shared/update-manager.css">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="../../shared/workshop-mode.css">
 </head>
 <body>
 <main data-app-shell>
@@ -21,6 +22,7 @@
 <p id="loading" role="status">Рассвет над морем…</p>
 <a id="exit" href="../../" hidden>‹　Pocket Works</a>
 <button id="tune" class="symbol" aria-label="Настройки" hidden><svg viewBox="0 0 32 32"><path d="M3 9H29M3 22H29"/><circle cx="11" cy="9" r="3.5"/><circle cx="21" cy="22" r="3.5"/></svg></button>
+<button id="diagnose" data-workshop-trigger data-native-press hidden>Диагностика</button>
 <section id="home" hidden>
 <h1>TSURU<svg viewBox="0 0 40 66" aria-hidden="true"><path fill="#bc321c" d="M2 1L39 0 38 65 0 64Z"/><g fill="none" stroke="#ffebbf" stroke-width="2.1"><path d="M5 5L35 4 34 60 4 59Z M9 17H31M19 9V29M10 27L19 18 30 27M10 36H29V43H10ZM11 48H29M8 54H32M19 32V55"/></g></svg></h1>
 <div id="route"><button id="prev" aria-label="Предыдущий перелёт">‹</button><span id="name"></span><button id="next" aria-label="Следующий перелёт">›</button></div>

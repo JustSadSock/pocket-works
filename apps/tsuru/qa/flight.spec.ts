@@ -9,7 +9,7 @@ test('Launch, skim, ring, rise and resume in landscape', async ({page})=>{
   await expect(page.locator('#pause')).toBeVisible();
   await page.mouse.move(105,195);
   await page.mouse.down();
-  await expect(page.locator('#count')).toHaveText('1 / 5',{timeout:16000});
+  await page.waitForFunction(()=>document.getElementById('count')?.textContent==='1 / 5',undefined,{timeout:16000});
   await page.mouse.up();
   await expect(page.locator('#count')).toHaveText('2 / 5',{timeout:8000});
   await page.locator('#pause').click();

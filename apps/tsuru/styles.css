@@ -60,3 +60,14 @@ input[type=range]{width:52%;height:30px}input[type=checkbox]{width:21px;height:2
  .brush{min-height:46px}#lesson{bottom:calc(var(--app-safe-bottom) + 8px)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#diagnose{position:absolute;top:var(--top);right:calc(var(--edge) + var(--app-safe-right));z-index:3;font-size:16px}
+@media(max-height:380px) and (orientation:landscape){
+ #sheet{top:55%;left:16%;width:53%}
+ #options{display:grid;grid-template-columns:1fr 1fr;gap:4px 15px;width:100%}
+ label{font-size:15px}#copy{font-size:15px}
+}
+@media(max-height:380px) and (orientation:landscape){
+ #options{gap:4px 26px}
+ #options label{flex-direction:column;min-height:52px}
+ #options input[type=range]{width:92%;margin:0}
+}

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "product": "tsuru",
+  "captures": [
+    {
+      "id": "3bc6876ed93482fd2144dead390c177f220b7822926fed6c46857bed7518f144",
+      "recordedAt": "2026-12-13T00:52:16.212Z",
+      "commit": "6286027c33448bbe336da49343d94f97777fb1e1",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Initial",
+      "engine": "Chromium",
+      "action": "Open the title on a 390 x 844 touch viewport",
+      "files": [
+        {
+          "path": "f18d15ba52ffd62464ccd402337f306b7e4f15308ed2d03d9e12be5108557f95.webp",
+          "sha256": "f18d15ba52ffd62464ccd402337f306b7e4f15308ed2d03d9e12be5108557f95"
+        }
+      ]
+    },
+    {
+      "id": "1c8b1d1be81116e06c762fd763bb71af028be2f63e0b9e1d9107d762ea7b11bc",
+      "recordedAt": "2026-12-13T00:52:16.269Z",
+      "commit": "6286027c33448bbe336da49343d94f97777fb1e1",
+      "viewport": [
+        1280,
+        720
+      ],
+      "state": "Breach and encore",
+      "engine": "Chromium",
+      "action": "Hold Space, skim and release along the first route. 12 regular bells called the whale. Captured gameplay, with a reduced silent motion excerpt.",
+      "files": [
+        {
+          "path": "bfd3866c6b3f0888bdc414394c9ff3f191bb49c6e039fc4c3040c7291b8477bb.webp",
+          "sha256": "bfd3866c6b3f0888bdc414394c9ff3f191bb49c6e039fc4c3040c7291b8477bb"
+        },
+        {
+          "path": "6505b24042596240fea6b31b06f44d338977745453272a72f2ecb51fd7134584.mp4",
+          "sha256": "6505b24042596240fea6b31b06f44d338977745453272a72f2ecb51fd7134584"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
