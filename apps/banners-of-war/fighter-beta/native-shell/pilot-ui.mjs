@@ -18,7 +18,7 @@ export function controlledPilot(createCustom,{crossbow=false}={}){
  return {...stock,units,localFirstTurnPilot:true,...(crossbow?{localCrossbowPilot:true}:{})};
 }
 export function toNativePlayback(before,round){
- if(!round.authority||round.scope!==(before.round===2?'local-second-turn-pilot':'local-first-turn-pilot')||round.snapshots.length!==31||
+ if(!round.authority||round.scope!==(before.round>1?'local-continuing-round':'local-first-turn-pilot')||round.snapshots.length!==31||
     ![151,301].includes(round.trace.frames.length)||round.report.time!==30)throw Error('Invalid local round');
  const frames=round.snapshots.map(({t,units})=>{
   const byId=new Map(units.map(u=>[u.id,u]));
@@ -27,7 +27,7 @@ export function toNativePlayback(before,round){
    return {...u,x:v.x,y:v.y,a:v.a,n:v.n,morale:v.morale?.mean??null,...((v.bolts??v.arrows)===null?{}:{ammo:v.bolts??v.arrows})};
   })};
  });
- return {frames,state:frames.at(-1),pilot:{trace:round.trace,report:round.report,continuation:round.continuation??null}};
+ return {frames,state:{...frames.at(-1),...(round.finish??{}),aiIntent:round.aiIntent??before.aiIntent,units:frames.at(-1).units.map(u=>({...u,order:round.orders?.[u.id]??u.order}))},pilot:{trace:round.trace,report:round.report,continuation:round.continuation??null}};
 }
 export function pilotPainter(wake){
  const bank=new Map(),shotCache=new WeakMap(),root=new URL('../../assets/regiment-sprites/',import.meta.url);
@@ -71,10 +71,12 @@ export function pilotPainter(wake){
 }
 
 export function chosenInfantryConfig(c,E,{allowCrossbow=false}={}){
+ if(c.retinue!==false)return {error:'Отключите конные свиты обеих армий: в экспериментальном движке конница ещё не поддерживается.'};
  if(c.observer||c.fog||c.campaign||c.objective!=='battle')
   return {error:'Опыт поддерживает открытый одиночный бой, без кампании или наблюдения.'};
  if(!['dry-plain','dry-ridge'].includes(c.landscape))
   return {error:'Выберите сухую равнину или холмистую сушу.'};
+ if(c.armies.some(a=>a.roster.some((_,i)=>(a.overrides?.[i]?.quality??a.quality)!=='regular')))return {error:'Пока поддерживаются только регулярные полки.'};
  const all=c.armies.flatMap(a=>a.roster.map((type,i)=>({type,size:a.overrides?.[i]?.size??a.size})));
  const rejected=[...new Set(all.filter(u=>!['archer','spear','pike','sword'].includes(u.type)&&!(allowCrossbow&&u.type==='crossbow')).map(u=>u.type))];
  if(rejected.length)return {error:'Неподдерживаемые полки: '+rejected.map(r=>E.types[r].name).join(', ')+'. Измените состав обеих армий.'};

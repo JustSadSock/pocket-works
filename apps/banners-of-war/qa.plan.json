@@ -187,11 +187,11 @@
       ]
     },
     {
-      "id": "foot-training",
+      "id": "same-custom",
       "kind": "playwright",
       "tier": "smoke",
       "files": [
-        "qa/foot-training.spec.ts"
+        "qa/same-custom.spec.ts"
       ]
     }
   ]

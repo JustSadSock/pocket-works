@@ -2,12 +2,13 @@
 const finite=(...values)=>values.every(Number.isFinite);
 const countMorale=u=>Number.isInteger(u.morale)&&u.morale>=0&&u.morale<=10000;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const model='native-pilot-checkpoint-v1';
+const model='native-game-checkpoint-v2';
 const supported=['archer','crossbow','spear','sword','pike'];
 const terrainIdentity=s=>JSON.stringify({bounds:s.bounds,terrain:s.terrain,custom:s.custom?.config});
 const rawSummary=u=>[u.id,u.team,u.regiment,u.role,u.x,u.y,u.face,u.hp,u.exit,u.stamina,u.ammo,u.morale,u.action,u.timeNext,u.think,u.target,u.readied,...(u.role==='crossbow'?[u.nextBoltAt]:[])];
 // The trusted local worker writes this engine-local seal. It detects accidental
 // state replacement/loss in the UI transfer, not malicious save edits.
+const joinTime=before=>before.round*30;
 function checkpointSeal(c){
  const index=new WeakMap();let id=0;
  return JSON.stringify(c,(_,v)=>{
@@ -20,23 +21,24 @@ function checkpointSeal(c){
  });
 }
 
-export function packPilotContinuation({before,checkpoint,frames,events,finalGroups,regiments,art}){
- const liveShots=events.filter(e=>(e.kind==='arrow-release'||e.kind==='bolt-release')&&(art||e.until+5>=30));
+export function packPilotContinuation({before,checkpoint,frames,events,finalGroups,regiments,art,carriedShots=[],carriedArrowMisses=[]}){
+ const end=joinTime(before);
+ const liveShots=[...carriedShots,...events.filter(e=>e.kind==='arrow-release'||e.kind==='bolt-release')].filter(e=>e.until+(art?22:5)>=end);
  return {kind:model,seed:before.seed,terrainIdentity:terrainIdentity(before),checkpoint,join:frames.at(-1),regiments,liveShots,
-  finalGroups,...(art?{artLead:frames.filter(f=>f.t>=29.45&&f.t<30),artArrowMisses:events.filter(e=>(e.kind==='arrow-miss'||e.kind==='bolt-miss')).map(e=>e.shot)}:{}),checkpointSeal:checkpointSeal(checkpoint),turn:1};
+  finalGroups,...(art?{artLead:frames.filter(f=>f.t>=end-.55&&f.t<end),artArrowMisses:[...new Set([...carriedArrowMisses,...events.filter(e=>(e.kind==='arrow-miss'||e.kind==='bolt-miss')).map(e=>e.shot)])].filter(id=>liveShots.some(q=>q.shot===id))}:{}),checkpointSeal:checkpointSeal(checkpoint),turn:before.round};
 }
 
 export function validatePilotContinuation(o,before,clips=null){
- if(!o||o.kind!==model||o.turn!==1||!before?.localFirstTurnPilot||before.round!==2||before.time!==30||
+ if(!o||o.kind!==model||o.turn+1!==before?.round||!before?.localFirstTurnPilot||before.time!==(before.round-1)*30||
     o.seed!==before.seed||o.terrainIdentity!==terrainIdentity(before))
   return 'checkpoint-battle-mismatch';
- const c=o.checkpoint;
- if(!c||c.kind!=='alder-fighter-state-v1'||c.moraleVersion!==1||c.tick!==600||c.dt!==.05||
+ const c=o.checkpoint,end=before.time;
+ if(!c||c.kind!=='alder-fighter-state-v1'||c.moraleVersion!==1||c.tick!==end/.05||c.dt!==.05||
     !Number.isInteger(c.rng)||!Array.isArray(c.units)||!Array.isArray(c.arrows)||!Array.isArray(c.commands)||
     !(c.openings instanceof Map)||!(c.sealedOpenings instanceof Set)||
     (c.previousPose!==null&&(!Array.isArray(c.previousPose)||c.previousPose.length!==c.units.length))||
     !Array.isArray(o.regiments)||!Array.isArray(o.finalGroups)||!Array.isArray(o.liveShots)||
-    !Array.isArray(o.join?.units)||o.join.t!==30||o.join.units.length!==c.units.length)
+    !Array.isArray(o.join?.units)||o.join.t!==end||o.join.units.length!==c.units.length)
   return 'checkpoint-shape';
  const actors=new Map(c.units.map(u=>[u.id,u])),groups=new Map(o.regiments.map(r=>[r.id,r])),headers=new Map(before.units.map(u=>[u.id,u]));
  if(actors.size!==c.units.length||groups.size!==o.regiments.length||headers.size!==groups.size||
@@ -54,14 +56,14 @@ export function validatePilotContinuation(o,before,clips=null){
   const r=groups.get(u.regiment),v=o.join.units[i];
   if(!r||u.index!==i||!u.id.startsWith(r.id+':')||u.team!==r.team||u.role!==r.role||
     !finite(u.x,u.y,u.face,u.hp,u.stamina,u.timeNext,u.think)||u.stamina<0||u.stamina>1||
-    !countMorale(u)||u.exit!==null&&(!Number.isFinite(u.exit)||u.exit>30)||
+    !countMorale(u)||u.exit!==null&&(!Number.isFinite(u.exit)||u.exit>end)||
     (u.role==='archer'||u.role==='crossbow')&&(!Number.isInteger(u.ammo)||u.ammo<0||u.ammo>(u.role==='archer'?4:18)||u.role==='crossbow'&&!Number.isFinite(u.nextBoltAt))||
     v.id!==u.id||!within(v.x,u.x+center[0])||!within(v.y,u.y+center[1])||
     !within(v.hp,u.hp)||!within(v.a,u.face)||v.alive!==(u.exit===null)||v.morale!==u.morale/100||v.ammo!==u.ammo)
     return 'checkpoint-actor';
   if(u.exit===null){
    count.set(r.id,(count.get(r.id)??0)+1);ammo.set(r.id,(ammo.get(r.id)??0)+(u.ammo??0));
-   if(u.action&&(!finite(u.action.from,u.action.until)||u.action.until<=30||u.action.from>30||
+   if(u.action&&(!finite(u.action.from,u.action.until)||u.action.until<=end||u.action.from>end||
        typeof u.action.used!=='boolean'||u.action.wind!==null&&!Number.isFinite(u.action.wind)||
        typeof u.action.key!=='string'||clips&&!clips[u.action.key]||
        u.action.target!==null&&!actors.has(u.action.target)))return 'checkpoint-action';
@@ -75,14 +77,14 @@ export function validatePilotContinuation(o,before,clips=null){
  for(const p of c.arrows){
   const cue=shots.get(p.id);
   if(!p.u||!p.v||actors.get(p.u.id)!==p.u||actors.get(p.v.id)!==p.v||
-    !finite(p.x,p.y,p.ox,p.oy,p.until)||p.until<=30||!cue||cue.until!==p.until||cue.actor!==p.u.id||(p.kind==='bolt')!==(cue.projectile==='bolt')||
+    !finite(p.x,p.y,p.ox,p.oy,p.until)||p.until<=end||!cue||cue.until!==p.until||cue.actor!==p.u.id||(p.kind==='bolt')!==(cue.projectile==='bolt')||
     !within(cue.x0,p.ox+center[0])||!within(cue.y0,p.oy+center[1])||
     !within(cue.x1,p.x+center[0])||!within(cue.y1,p.y+center[1]))return 'checkpoint-projectiles';
  }
- if(o.liveShots.some(s=>s.until>30&&!c.arrows.some(a=>a.id===s.shot)))return 'checkpoint-projectiles';
+ if(o.liveShots.some(s=>s.until>end&&!c.arrows.some(a=>a.id===s.shot)))return 'checkpoint-projectiles';
  try{
   const prior=JSON.parse(c.executed);
-  if(!Array.isArray(prior)||prior.length!==groups.size||prior.some((q,i)=>q.i!==i||q.t!==0||!groups.has(q.regiment)))
+  if(!Array.isArray(prior)||prior.length<groups.size||prior.some((q,i)=>q.i!==i||!Number.isFinite(q.t)||q.t<0||q.t>end||!groups.has(q.regiment)))
    return 'checkpoint-orders';
  }catch{return 'checkpoint-orders';}
  if(checkpointSeal(c)!==o.checkpointSeal)return 'checkpoint-changed';

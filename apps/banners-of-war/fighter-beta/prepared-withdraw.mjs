@@ -33,20 +33,20 @@ export function collectPreparedCourse(packet,E,initial,admission){
   const legal=path.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=f.W&&p.y<=f.H);
   let disposition;
   if(u.type==='guard')disposition='native-only-guard';
-  else if(!legal||normalized.program.length||o.group)disposition='native-only-order';
+  else if(!legal||normalized.program.length||(o.group&&!(source==='stock-ai'&&o.kind==='advance')))disposition='native-only-order';
   else if(o.kind==='attack'&&Number.isSafeInteger(normalized.target)&&!path.length&&o.nav!==true)disposition='contact-order';
   else if(o.kind==='shoot'&&Number.isSafeInteger(normalized.target)&&!path.length&&o.nav!==true)disposition='volley-order';
-  else if(o.kind==='retreat'&&u.type==='archer'&&path.length===1&&normalized.target===null&&Number.isFinite(normalized.orderFacing)&&o.nav!==true){
+  else if(o.kind==='retreat'&&['archer','crossbow','sword','spear','pike'].includes(u.type)&&path.length===1&&normalized.target===null&&Number.isFinite(normalized.orderFacing)&&o.nav!==true){
    const a=normalized.orderFacing, dx=path[0].x-u.x,dy=path[0].y-u.y;
    disposition=dx*Math.cos(a)+dy*Math.sin(a)<-Math.hypot(dx,dy)*.55?'native-withdraw':'native-only-order';
   }
-  else if(normalized.target!==null)disposition='native-only-order';
-  else if(o.kind==='move'&&path.length)disposition='route';
+  else if(normalized.target!==null&&!(source==='stock-ai'&&['hold','brace','advance','move','retreat'].includes(o.kind)))disposition='native-only-order';
+  else if(['move','advance'].includes(o.kind)&&path.length)disposition='route';
   else if(o.kind==='move')disposition='completed-route';
   else if(o.kind==='hold'&&!path.length)disposition='hold';
   else if(o.kind==='brace'&&!path.length)disposition='brace';
   else disposition='native-only-order';
   return {...normalized,disposition};
  });
- return {scope:fit,authority:false,round:input.round,groups:rows};
+ return {scope:fit,authority:false,round:input.round,orders:Object.fromEntries(shadow.units.map(u=>[u.id,structuredClone(u.order)])),aiIntent:shadow.aiIntent,groups:rows};
 }

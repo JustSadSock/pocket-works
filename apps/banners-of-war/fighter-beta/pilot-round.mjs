@@ -10,7 +10,7 @@ const rangedRole=role=>role==='archer'||role==='crossbow';
 const releaseEvent=e=>e.kind==='arrow-release'||e.kind==='bolt-release';
 
 export function runPilotRound(packet,E,timings,opt){
- const second=packet?.before?.round===2&&opt?.enableContinuation===true&&opt?.optIn===true;
+ const second=packet?.before?.round>1&&opt?.enableContinuation===true&&opt?.optIn===true;
  const incoming=second?opt.continuation:null,art=opt?.approvedArt===true;
  const clips={...timings,'archer-shot':{duration:44/24,release:29/24},'archer-ready':{duration:37/24},'archer-ready-hold':{duration:1},'archer-back':{duration:.76},'crossbow-cycle':{duration:82/24,release:58/24},remove:{duration:1.14}};
  if(second){
@@ -22,12 +22,12 @@ export function runPilotRound(packet,E,timings,opt){
  const before=packet.before,f=E.forState(before);
  const live=new Map(before.units.map(u=>[u.id,u]));
  const regiments=incoming?.regiments??gate.groups.map(g=>({id:g.id,team:g.side,role:g.role,n:live.get(g.id).n,
-   cols:g.formation.columns,x:g.origin.x,y:g.origin.y,form:g.formation.id,morale:live.get(g.id).morale,...(before.localChosenInfantry?{gap:f.dims(live.get(g.id)).gap}:{})}));
+   cols:g.formation.columns,x:g.origin.x,y:g.origin.y,form:g.formation.id,heading:g.formation.heading,morale:live.get(g.id).morale,...(before.localChosenInfantry?{gap:f.dims(live.get(g.id)).gap}:{})}));
  const crossbow={ammo:f.types.crossbow.ammo,range:f.types.crossbow.range,reload:f.types.crossbow.reload};
  const terrain=(x,y,r=.02)=>[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([dx,dy])=>
    x+dx>=0&&y+dy>=0&&x+dx<f.W&&y+dy<f.H&&!f.sample(before.terrain,x+dx,y+dy).water);
  const nextOrders=gate.groups.map(g=>{
-   const o={team:g.side,regiment:g.id,t:second?30.05:0,facing:g.orderFacing};
+   const o={team:g.side,regiment:g.id,t:second?before.time+.05:0,facing:g.orderFacing};
    if(['route','native-withdraw'].includes(g.disposition)) return {...o,mode:'native-route',...(g.disposition==='native-withdraw'?{withdrawing:true,recenter:g.origin}:{}),points:g.waypoints.map(p=>({dx:p.x-g.origin.x,dy:p.y-g.origin.y}))};
    if(g.disposition==='contact-order') return {...o,mode:'native-contact',targetRegiment:g.target};
    if(g.disposition==='volley-order') return {...o,mode:'hold',volley:true,targetRegiment:g.target};
@@ -35,15 +35,15 @@ export function runPilotRound(packet,E,timings,opt){
  });
  const prefix=second?JSON.parse(incoming.checkpoint.executed).map(({i,...q})=>q):[];
  const orders=[...prefix,...nextOrders];
- const endTime=second?60:30;
+ const endTime=before.time+30;
  const trace=simulate({seed:seedOf(before.seed),clips,center:[f.W/2,f.H/2],terrain,regiments,
    duration:endTime,orders,
    crossbow:before.localCrossbowPilot?{...crossbow,sight:(u,v)=>f.lineOfSight(before.terrain,{x:u.x+f.W/2,y:u.y+f.H/2},{x:v.x+f.W/2,y:v.y+f.H/2},crossbow.range)}:null,
    resume:incoming?.checkpoint??null,index:true,contactFix:true,readyFix:true,grounded:true,pikeStance:true,pikeYield:true,
-   volleyGuard:true,localNativeMarch:true,nativeCourse:true,retainStride:art?2:4,captureAmmo:true,individualMorale:true,booleanSpatial:opt?.booleanSpatial===true,captureCheckpoint:opt?.auditCheckpoint===true||!second&&opt?.enableContinuation===true});
+   volleyGuard:true,localNativeMarch:true,nativeCourse:true,retainStride:art?2:4,captureAmmo:true,individualMorale:true,booleanSpatial:opt?.booleanSpatial===true,captureCheckpoint:opt?.auditCheckpoint===true||opt?.enableContinuation===true});
  if(second){
   // 30.00 belongs to the previous interval. 30.05 is the first simulated tick.
-  trace.frames=[incoming.join,...trace.frames.filter(f=>f.t!==30.05)];
+  trace.frames=[incoming.join,...trace.frames.filter(f=>Math.abs(f.t-(before.time+.05))>1e-7)];
   trace.carriedDrawShots=incoming.liveShots;
   if(art){trace.artLead=incoming.artLead;trace.carriedArrowMisses=incoming.artArrowMisses;}
  }
@@ -78,11 +78,16 @@ export function runPilotRound(packet,E,timings,opt){
  const total=[0,1].map(side=>end.units.filter(r=>r.side===side).reduce((s,r)=>s+r.n,0));
  const outcome=total[0]&&total[1]?'unresolved':!total[0]&&!total[1]?'mutual-elimination':total[0]?'blue':'red';
  let continuation=null;
- if(!second&&opt?.enableContinuation===true&&outcome==='unresolved'){
-  continuation=packPilotContinuation({before,checkpoint:trace.checkpoint,frames:trace.frames,events:trace.events,finalGroups:end.units,regiments,art});
+ let finish=null;
+ const scoring={...before,time:endTime,units:before.units.map(u=>{const p=end.units.find(q=>q.id===u.id);return {...u,n:p.n,morale:p.morale?.mean??0};})};
+ const [a,b]=[0,1].map(side=>E.power(scoring,side)/Math.max(1,E.total(scoring,side)));
+ if(a<.15||b<.15)finish={result:a<.15&&b<.15?'draw':a>b?'win':'loss',resultReason:'combat-readiness'};
+ else if(endTime>=before.objective.seconds)finish={result:Math.abs(a-b)<.08?'draw':a>b?'win':'loss',resultReason:'time-limit'};
+ if(opt?.enableContinuation===true&&!finish&&outcome==='unresolved'){
+  continuation=packPilotContinuation({before,checkpoint:trace.checkpoint,frames:trace.frames,events:trace.events,finalGroups:end.units,regiments,art,carriedShots:trace.carriedDrawShots,carriedArrowMisses:trace.carriedArrowMisses});
   if(!opt.auditCheckpoint)delete trace.checkpoint;
  }
- return {eligible:true,authority:true,scope:second?'local-second-turn-pilot':'local-first-turn-pilot',trace,snapshots,
+ return {eligible:true,authority:true,scope:second?'local-continuing-round':'local-first-turn-pilot',trace,snapshots,finish,orders:gate.orders,aiIntent:gate.aiIntent,
    ...(continuation?{continuation}:{}),...(second?{joinProof:summarizePilotJoin(incoming)}:{}),
-   report:{time:seconds,...(second?{startTime:seconds}:{}),total,outcome,moraleModel:'individual-local-v1',groups:end.units,arrowsFired:trace.events.filter(e=>e.kind==='arrow-release').length,...(before.localCrossbowPilot?{boltsFired:trace.events.filter(e=>e.kind==='bolt-release').length}:{})}};
+   report:{time:seconds,...(second?{startTime:before.time}:{}),total,outcome,moraleModel:'individual-local-v1',groups:end.units,arrowsFired:trace.events.filter(e=>e.kind==='arrow-release').length,...(before.localCrossbowPilot?{boltsFired:trace.events.filter(e=>e.kind==='bolt-release').length}:{})}};
 }

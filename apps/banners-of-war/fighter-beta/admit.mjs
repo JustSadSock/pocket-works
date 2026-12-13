@@ -1,6 +1,6 @@
 // Local integration pilot. No simulation authority or save schema changes.
 const supportedRoles=new Set(['archer','spear','sword','pike']);
-const supportedOrders=new Set(['hold','advance','attack','move','shoot','brace']);
+const supportedOrders=new Set(['hold','advance','attack','move','shoot','brace','retreat']);
 const fallback=(code,ids=[])=>({mode:'regiments',code,ids});
 const point=(x,y,b)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&y>=0&&x<=b.width&&y<=b.height;
 export function admitNativeRound(packet,{allowCrossbow=false}={}){

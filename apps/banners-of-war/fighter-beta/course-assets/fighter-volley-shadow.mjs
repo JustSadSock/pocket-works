@@ -20,7 +20,7 @@ export function simulate({seed=917, clips, center, terrain, size=28, dt=.05, dur
  const acceptingMarch=c=>acceptsCourse(c)||c?.mode==='archer-walk'||c?.mode==='regiment-walk'||c?.mode==='regroup';
  if(!Number.isSafeInteger(retainStride)||retainStride<1)throw RangeError('retainStride');
  const queue=orders.map((o,i)=>{
-  if(!Number.isFinite(o.t)||o.t<0||o.t>duration||![0,1].includes(o.team)||groupIds&&!groupIds.has(o.regiment)||!['native-contact','native-route','hold','rally','advance','archer-walk','regiment-walk','regroup','withdraw'].includes(o.mode)||o.mode==='native-contact'&&(!nativeCourse||!groupIds?.has(o.targetRegiment)||o.targetRegiment===o.regiment)||o.mode==='native-route'&&(!nativeCourse||!groupIds||!Array.isArray(o.points)||!o.points.length||o.points.length>12||o.points.some(p=>!Number.isFinite(p.dx)||!Number.isFinite(p.dy)||Math.hypot(p.dx,p.dy)>240))||o.mode==='regiment-walk'&&(!groupIds||!Number.isFinite(o.dx)||!Number.isFinite(o.dy)||(localNativeMarch?Math.hypot(o.dx,o.dy)>65:Math.abs(o.dx)>8||Math.abs(o.dy)>12))||o.mode==='archer-walk'&&((regiments?!regiments.some(r=>r.id===o.regiment&&r.team===o.team&&r.role==='archer'):roles?.[o.team]!=='archer')||!Number.isFinite(o.dx)||!Number.isFinite(o.dy)||Math.abs(o.dx)>4||Math.abs(o.dy)>8)||['regroup','withdraw'].includes(o.mode)&&(!regiments?.some(r=>r.id===o.regiment&&r.team===o.team&&['sword','pike'].includes(r.role))||!Number.isFinite(o.x)||!Number.isFinite(o.y)||Math.hypot(o.x-center[0],o.y-center[1])>25)|| (o.mode==='rally'&&(!Number.isFinite(o.x)||Math.abs(o.x)>39||Math.sign(o.x)!==(o.team===0?-1:1))))throw new RangeError('Invalid team order '+i);
+  if(!Number.isFinite(o.t)||o.t<0||o.t>duration||![0,1].includes(o.team)||groupIds&&!groupIds.has(o.regiment)||!['native-contact','native-route','hold','rally','advance','archer-walk','regiment-walk','regroup','withdraw'].includes(o.mode)||o.mode==='native-contact'&&(!nativeCourse||!groupIds?.has(o.targetRegiment)||o.targetRegiment===o.regiment)||o.mode==='native-route'&&(!nativeCourse||!groupIds||!Array.isArray(o.points)||!o.points.length||o.points.length>64||o.points.some(p=>!Number.isFinite(p.dx)||!Number.isFinite(p.dy)))||o.mode==='regiment-walk'&&(!groupIds||!Number.isFinite(o.dx)||!Number.isFinite(o.dy)||(localNativeMarch?Math.hypot(o.dx,o.dy)>65:Math.abs(o.dx)>8||Math.abs(o.dy)>12))||o.mode==='archer-walk'&&((regiments?!regiments.some(r=>r.id===o.regiment&&r.team===o.team&&r.role==='archer'):roles?.[o.team]!=='archer')||!Number.isFinite(o.dx)||!Number.isFinite(o.dy)||Math.abs(o.dx)>4||Math.abs(o.dy)>8)||['regroup','withdraw'].includes(o.mode)&&(!regiments?.some(r=>r.id===o.regiment&&r.team===o.team&&['sword','pike'].includes(r.role))||!Number.isFinite(o.x)||!Number.isFinite(o.y)||Math.hypot(o.x-center[0],o.y-center[1])>25)|| (o.mode==='rally'&&(!Number.isFinite(o.x)||Math.abs(o.x)>39||Math.sign(o.x)!==(o.team===0?-1:1))))throw new RangeError('Invalid team order '+i);
   return {...o,i};
  }).sort((a,b)=>a.t-b.t||a.i-b.i);
  const cursor=resume===null?null:structuredClone(resume);
@@ -53,9 +53,11 @@ export function simulate({seed=917, clips, center, terrain, size=28, dt=.05, dur
  }
  if(!cursor&&regiments)for(const r of regiments)for(let n=0;n<r.n;n++){
   const dir=r.team?-1:1,row=Math.floor(n/r.cols),col=n%r.cols;
-  const x=r.x-cx-dir*(row-(Math.ceil(r.n/r.cols)-1)*.5)*(r.gap??1.49)+(rnd()-.5)*.18;
-  const y=r.y-cy+(col-(r.cols-1)*.5)*(r.gap??1.20)+(rnd()-.5)*.18;
-  units.push({id:r.id+':'+n,regiment:r.id,index:units.length,team:r.team,dir,role:r.role,x,y,face:r.team?Math.PI:0,vx:0,vy:0,
+  const heading=Number.isFinite(r.heading)?r.heading:(r.team?Math.PI:0);
+  const dx=-(row-(Math.ceil(r.n/r.cols)-1)*.5)*(r.gap??1.49),dy=(col-(r.cols-1)*.5)*(r.gap??1.20);
+  const x=r.x-cx+dx*Math.cos(heading)-dy*Math.sin(heading)+(rnd()-.5)*.18;
+  const y=r.y-cy+dx*Math.sin(heading)+dy*Math.cos(heading)+(rnd()-.5)*.18;
+  units.push({id:r.id+':'+n,regiment:r.id,index:units.length,team:r.team,dir,role:r.role,x,y,face:heading,vx:0,vy:0,
    rank:row,lane:col,pace:1.54+rnd()*.52,orderY:y*.98,bias:rnd()*2-1,hp:2+rnd()*.72,
    stamina:.81+rnd()*.19,timeNext:.15+rnd(),think:0,target:null,from:null,action:null,exit:null,since:0,
    clip:'idle',phase:rnd(),walking:false,waited:0,retreats:0,bodyPressure:0,...(r.role==='archer'?{ammo:4}:r.role==='crossbow'?{ammo:crossbow.ammo,nextBoltAt:0}:{})});
