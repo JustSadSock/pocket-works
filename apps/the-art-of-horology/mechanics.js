@@ -76,7 +76,7 @@ export function health(m){
  const rate=(frequency*centerPerBeat*3600-1)*86400;
  const auto=!s.automatic||installed(m,'rotor')&&p.rotor.wear<.65;
  const running=complete&&compatible&&r.escape!==0&&m.turns>1e-8&&torque>threshold;
- const unstable=clamp((p.escape.wear-.28)*1.5+p.fork.wear*.35+p.jewel.dirt*.32);
+ const unstable=clamp((p.escape.wear-.28)*1.5+Math.max(0,p.fork.wear-.18)*.35+Math.max(0,p.jewel.dirt-.18)*.32);
  const stopCharge=clamp((threshold/(Math.max(.0001,strength*efficiency))-.34)/.66)*capacity;
  const barrelPerBeat=r.escape?1/(Math.abs(r.escape)*2*s.escape):0;
  const reserve=barrelPerBeat?Math.max(0,capacity-stopCharge)/(barrelPerBeat*frequency*3600):0;
@@ -100,10 +100,10 @@ export function advance(m,dt){
  const available=Math.max(0,Math.floor((m.turns-h.stopCharge)/h.barrelPerBeat+1e-7));
  const count=Math.min(due,available);
  m.phase=due>available?0:Math.max(0,phase-due);
- if(!count)return 0;
+ if(!count){if(due&&available===0)m.turns=Math.min(m.turns,h.stopCharge);return 0;}
  const delta=count*h.barrelPerBeat;
  m.turns=Math.max(0,m.turns-delta);m.beats+=count;
- for(const id of TRAIN)m.angles[id]+=delta*TAU*h.ratios[id];
+ for(const id of TRAIN)m.angles[id]-=delta*TAU*h.ratios[id];
  return count;
 }
 export function readings(m){
@@ -152,7 +152,7 @@ export function action(m,id,tool,arg=0){
   if(p.installed&&id!=='case')return fail('Снимите деталь для обслуживания');
   if(tool==='clean'){p.dirt=clamp(p.dirt-.24);p.inspected=true;return ok('Загрязнение уменьшилось')}
   if(tool==='oil'){p.oil=.97;return ok('Опора смазана')}
-  if(tool==='restore'){p.wear=Math.max(.05,p.wear-.12);p.dirt=clamp(p.dirt-.12);return ok('Поверхность восстановлена')}
+  if(tool==='restore'){if(id==='spring'&&p.wear>.8)return fail('Пружина сломана: нужна замена');p.wear=Math.max(.05,p.wear-.12);p.dirt=clamp(p.dirt-.12);return ok('Поверхность восстановлена')}
   Object.assign(p,{dirt:.015,wear:.015,oil:.9,adjust:0,fit:tool==='mismatch'?0:1,original:false,inspected:true});
   return ok(tool==='mismatch'?'Установлен несовместимый размер':'Новая деталь подготовлена');
  }
