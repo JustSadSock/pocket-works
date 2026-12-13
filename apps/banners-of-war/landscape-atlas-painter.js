@@ -11,12 +11,17 @@ const seedFrom=s=>String(s).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),
 function noise(x,y,seed){const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j);return lerp(lerp(hash(i,j,seed),hash(i+1,j,seed),u),lerp(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v)}
 // Approved Alder material and lighting palette, adapted to native historic samples.
 const palette={hay:[164,151,98],grass:[124,133,83],moor:[85,112,74],forest:[66,87,58],sand:[128,113,82],shallows:[119,149,131],water:[58,104,109]};
-export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,createCanvas=()=>document.createElement('canvas')}){
+export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,createCanvas=()=>document.createElement('canvas')}){
  const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=t.hasRiver!==false&&typeof riverX==='function';
  const W=canvas.width=Math.round(bw*ratio),H=canvas.height=Math.round(bh*ratio);
  const g=canvas.getContext('2d'),step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
  const gx0=Math.floor(ox/cell)*cell,gy0=Math.floor(oy/cell)*cell,offx=(ox-gx0)*ratio,offy=(oy-gy0)*ratio;
  const cols=Math.ceil((W+offx)/step)+1,rows=Math.ceil((H+offy)/step)+1,grid=new Float32Array(rows*cols*3);
+ const labMask=(field,x,y)=>{
+  const q=t[field];if(!q?.length)return 0;
+  const fx=clamp(x/t.cell,0,t.cols-1),fy=clamp(y/t.cell,0,t.rows-1),i=Math.min(t.cols-2,Math.floor(fx)),j=Math.min(t.rows-2,Math.floor(fy));
+  const a=j*t.cols+i;return lerp(lerp(q[a],q[a+1],fx-i),lerp(q[a+t.cols],q[a+t.cols+1],fx-i),fy-j);
+ };
  const fordWidth=t.fordWidth??42;
  const plots=t.crofts?.plots.filter(p=>p.x+p.l+p.w>ox&&p.x-p.l-p.w<ox+bw&&p.y+p.l+p.w>oy&&p.y-p.l-p.w<oy+bh)??[];
  const sourceSeed=plots.length?crc32(state.seed):0;
@@ -55,6 +60,16 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
      const shallow=mix(palette.shallows,palette.sand,.18+.24*shore+.10*current);
      v=mix(deep,shallow,ford*.82).map(c=>c+(current-.5)*11);
     }
+   }
+   if(editorMasks&&t.lab){
+    const water=labMask("waterMask",x,y),cross=labMask("crossingMask",x,y),road=labMask("roadMask",x,y);
+    v=mix(v,palette.sand,ease(.13,.43,water)*.42);
+    const shallow=(1-ease(.45,.92,water))*.67+ease(.30,.72,cross)*.38;
+    const river=mix(palette.water,palette.shallows,clamp(shallow)).map(c=>c+(broad-.5)*7);
+    v=mix(v,river,ease(.31,.66,water));
+    v=mix(v,[163,139,99],ease(.32,.76,road)*.77*(1-ease(.25,.56,water)*.9));
+    if(q.village)v=mix(v,[152,123,87],.66);
+    if(q.stakes)v=mix(v,[117,92,64],.65);
    }
    grid.set(v,(j*cols+i)*3);
   }
