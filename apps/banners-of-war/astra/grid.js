@@ -1,0 +1,155 @@
+import {croftBlocked} from '../croft-layout.js';
+import {DT} from './state.js';
+
+// The padding lets the local solver inspect nine cells without branchy
+// edge cases. No grid arithmetic is tied to a viewport or screen scale.
+const size=4.8;
+export class Grid {
+ constructor(F,b,terrain){
+  this.F=F;
+  this.b=b;
+  this.terrain=terrain;
+  const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.count;
+  this.head=new Int32Array(w*h).fill(-1);
+  this.offsets=[-w-1,-w,-w+1,-1,0,1,w-1,w,w+1];
+  this.next=new Int32Array(n).fill(-1);
+  this.bins=new Int32Array(n);
+  this.live=new Int32Array(n);
+  this.n=0;
+  this.pairs=new Int32Array(Math.max(16,12*n));
+  this.radius=new Float32Array(n);
+  this.maxRadius=0;
+  this.mobility=new Float32Array(n);
+  this.weight=new Float32Array(n);
+  this.px=new Float32Array(n);
+  this.py=new Float32Array(n);
+  for(let i=0;i<n;i++){
+   const {t,r}=b.group[i];
+   this.radius[i]=r;
+   this.maxRadius=Math.max(r,this.maxRadius);
+   this.mobility[i]=t.horse?.21:t.range?1.22:1;
+  }
+  // Reject most house queries by cell. Keep the game's own oriented
+  // footprint check as the narrow phase, also for movement along walls.
+  if(terrain?.crofts?.homes?.length){
+   this.houses=new Uint8Array(w*h);
+   for(const r of terrain.crofts.homes){
+    const c=this.cell(r.x,r.y);
+    for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)this.houses[c+y*w+x]=1;
+   }
+   this.from={x:0,y:0};this.to={x:0,y:0};
+  }
+ }
+ cell(x,y){return ((y/size+1)|0)*this.width+((x/size+1)|0)}
+ build(){
+  const {b,head,next,bins,live}=this;
+  for(let q=0;q<this.n;q++)head[bins[live[q]]]=-1;
+  let n=0;
+  for(let i=0;i<b.count;i++){
+   if(!b.hp[i]||b.group[i].u.escaped){next[i]=-1;continue}
+   const c=this.cell(b.x[i],b.y[i]);
+   live[n++]=i;
+   bins[i]=c;
+   next[i]=head[c];
+   head[c]=i;
+  }
+  this.n=n;
+ }
+ // Visit each unordered pair once. Include a narrow margin so a soldier
+ // nudged into his neighbour can be separated on the second sweep.
+ neighbours(){
+  const {b,head,next,offsets,bins,live,radius,weight,mobility}=this;
+  let pairs=this.pairs,k=0;
+  for(let q=0;q<this.n;q++){
+   const i=live[q],x=b.x[i],y=b.y[i],c=bins[i];
+   weight[i]=b.braced[i]?mobility[i]*.22:mobility[i];
+   // Only the right and lower cells can contain unvisited pairs.
+   // Skip a whole chain if even the widest body cannot touch us.
+   const reach=radius[i]+this.maxRadius+.36;
+   const localX=x-Math.floor(x/size)*size;
+   const right=localX>=size-reach,bottom=y-Math.floor(y/size)*size>=size-reach;
+   const limit=bottom?(right?9:8):(right?6:5);
+   for(let a=4;a<limit;a++){
+    if((a===5&&!right)||(a===6&&localX>reach))continue;
+    for(let j=a===4?next[i]:head[c+offsets[a]];j!==-1;j=next[j]){
+     const dx=x-b.x[j],dy=y-b.y[j],r=radius[i]+radius[j]+.36;
+     if(dx*dx+dy*dy>=r*r)continue;
+     if(k===pairs.length){
+      this.pairs=new Int32Array(k*2);
+      this.pairs.set(pairs);
+      pairs=this.pairs;
+     }
+     pairs[k++]=i;pairs[k++]=j;
+    }
+   }
+  }
+  return k;
+ }
+ slide(i){
+  const {b,from,to,terrain}=this;
+  from.x=b.oldX[i];from.y=b.oldY[i];
+  to.x=b.x[i];to.y=b.y[i];
+  if(!croftBlocked(terrain,from,to))return;
+  // An initial deployment across a house must be able to walk out.
+  if(croftBlocked(terrain,from,from))return;
+  to.x=from.x;
+  if(!croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0;return}
+  to.x=b.x[i];to.y=from.y;
+  if(croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0}
+  b.y[i]=from.y;b.vy[i]=0;
+ }
+ project(){
+  this.build();
+  const end=this.neighbours();
+  const {b,F,live,radius,weight,pairs,px,py,houses}=this;
+  const {x,y,vx,vy}=b;
+  px.set(x);py.set(y);
+  // Alternating Gauss-Seidel sweeps limit file-order bias in a packed line.
+  for(let pass=0;pass<3;pass++){
+   let moved=false;
+   for(let q=0;q<end;q+=2){
+    const k=pass===1?end-q-2:q;
+    const i=pairs[k],j=pairs[k+1],gap=radius[i]+radius[j];
+    let dx=x[i]-x[j],dy=y[i]-y[j];
+    const d2=dx*dx+dy*dy;
+    if(d2>=gap*gap)continue;
+    let d=Math.sqrt(d2);
+    if(d<1e-5){
+     const a=i*2.39996+j*1.61803;
+     dx=Math.cos(a)*1e-5;dy=Math.sin(a)*1e-5;d=1e-5;
+    }
+    moved=true;
+    const displacement=Math.min(.30,gap-d)/(d*(weight[i]+weight[j]));
+    const l=weight[i]*displacement,r=weight[j]*displacement;
+    x[i]+=dx*l;y[i]+=dy*l;
+    x[j]-=dx*r;y[j]-=dy*r;
+   }
+   if(!moved)break;
+  }
+  for(let q=0;q<this.n;q++){
+   const i=live[q];
+   let dx=x[i]-px[i],dy=y[i]-py[i];
+   const d2=dx*dx+dy*dy;
+   if(d2>1e-9){
+    const d=Math.sqrt(d2);
+    // A solver correction is not momentum. Limit its travel and cancel
+    // only incoming normal velocity, retaining tangential motion.
+    if(d>.32){
+     x[i]=px[i]+dx*.32/d;
+     y[i]=py[i]+dy*.32/d;
+    }
+    const inward=-(vx[i]*dx+vy[i]*dy);
+    if(inward>0){
+     const damping=Math.min(inward/d2,.85/DT);
+     vx[i]+=dx*damping;vy[i]+=dy*damping;
+    }
+   }
+   const r=radius[i];
+   if(x[i]<r){x[i]=r;vx[i]=Math.max(vx[i],0)}
+   else if(x[i]>F.W-r){x[i]=F.W-r;vx[i]=Math.min(vx[i],0)}
+   if(y[i]<r){y[i]=r;vy[i]=Math.max(vy[i],0)}
+   else if(y[i]>F.H-r){y[i]=F.H-r;vy[i]=Math.min(vy[i],0)}
+   if(houses&&houses[this.cell(b.oldX[i],b.oldY[i])])this.slide(i);
+  }
+ }
+}

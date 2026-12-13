@@ -1,0 +1,221 @@
+// Projection of recorded actors only. No simulation or wall clock in the painter:
+// scrubbing backwards, playing and inspecting a plan use the same sample.
+import {regimentSpriteAtlas as atlas} from '../regiment-sprite-atlas.js';
+import {TAU,clamp} from './state.js';
+
+const art=new URL('../fighter-beta/art/',import.meta.url);
+const stock=new URL('../assets/regiment-sprites/',import.meta.url);
+const mounted=new Set(['knight','lightHorse','guard','horseArcher']);
+const colors=['#21527f','#953630'], cloth=['#69a2c6','#d76954'];
+const cycle=action=>action===0||action===1||action===7||action===8;
+const names=['idle','walk','attack-2','body-hit','guard-hold','archer-shot','remove','walk','walk','evade','archer-ready'];
+
+// Read the same source manifests as the infantry pilot but decode only the
+// clips actually used. Keep large master sheets out of the long-lived cache.
+function wardrobe(wake){
+ const files=new Map(),roles={};
+ const meta=name=>fetch(new URL(name+'.json',art)).then(r=>r.json());
+ function prepare(type){
+  if(type in roles)return;
+  roles[type]=null;
+  const load=async()=>{
+   if(type==='sword'){
+    const s=await meta('sprites');
+    const [blue,red]=await Promise.all([meta('mixed-blue-boards'),meta('foot-motion')]);
+    return [0,1].map(side=>{
+     const bank={...side?red:blue,remove:red['sword-exit']};
+     for(const [key,n,x,y] of s.clips)if(key!=='remove'){
+      bank[key]={file:'clip-'+key+'-'+side+'.webp',n,columns:s.cols,px:s.px,pivot:[x*s.px,y*s.px],width:3.12};
+     }
+     return bank;
+    });
+   }
+   if(type==='pike')return Promise.all([meta('pike'),meta('pike-alder-red')]);
+   const bank=await meta(type==='crossbow'?'crossbow-approved':type==='spear'?'spear-trial':type);
+   if(type==='archer'){
+    Object.assign(bank,await meta('archer-continuous'));
+    bank.idle=bank['archer-carry'];
+   }
+   return [bank,bank];
+  };
+  if(!mounted.has(type)&&type!=='militia')load().then(bank=>{roles[type]=bank;wake()}).catch(()=>{ /* stock atlas remains available offline */ });
+ }
+ function get(meta,redSpear=false){
+  if(!meta)return null;
+  const native=Array.isArray(meta),file=native?meta[0]:meta.file;
+  const url=(native?stock:art).href+file;
+  const id=redSpear?url+'#red':url;
+  if(files.has(id))return files.get(id);
+  files.set(id,null);
+  const [,n,cols,px,x,y,,span]=native?meta:[file,meta.n,meta.columns,meta.px,...meta.pivot,24,meta.width];
+  const image=new Image();
+  image.decoding='async';
+  image.onload=()=>{
+   const rows=Math.ceil(n/cols);
+   if(image.naturalWidth!==px*cols||image.naturalHeight!==px*rows)return;
+   let sheet=image;
+   const size=Math.min(span>3.5?144:112,px);
+   if(size<px||redSpear){
+    const canvas=document.createElement('canvas');
+    canvas.width=cols*size;canvas.height=rows*size;
+    const c=canvas.getContext('2d');
+    if(!c)return;
+    c.imageSmoothingQuality='high';c.drawImage(image,0,0,canvas.width,canvas.height);
+    // The spear trial has a single blue shield bank. Transfer its dyed
+    // pixels once to the opposing livery, leaving armour and wood alone.
+    if(redSpear){
+     const pixels=c.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
+     for(let i=0;i<d.length;i+=4){
+      if(d[i+2]-d[i]<21||d[i+1]-d[i]<8)continue;
+      const r=d[i],b=d[i+2];
+      d[i]=b+12;d[i+1]=r-10;d[i+2]=r-14;
+     }
+     c.putImageData(pixels,0,0);
+    }
+    sheet=canvas;
+   }
+   files.set(id,{sheet,n,cols,size,x:-x*span/px,y:-y*span/px,span,native});
+   wake();
+  };
+  image.src=url;
+  return null;
+ }
+ return {prepare,get,roles};
+}
+function sprite(ctx,c,p){
+ const i=clamp(Math.floor(c.n*p),0,c.n-1),size=c.size;
+ if(!c.native)ctx.rotate(Math.PI/2);
+ ctx.drawImage(c.sheet,(i%c.cols)*size,Math.floor(i/c.cols)*size,size,size,c.x,c.y,c.span,c.span);
+ if(!c.native)ctx.rotate(-Math.PI/2);
+}
+function projectiles(ctx,shots,t,box,scale,visible){
+ if(scale<2)return;
+ ctx.lineCap='round';
+ for(const q of shots){
+  if(t<q.t||t>=q.until||visible&&!visible.has(q.id))continue;
+  const a=(t-q.t)/(q.until-q.t),dx=q.x1-q.x0,dy=q.y1-q.y0;
+  const x=q.x0+dx*a,y=q.y0+dy*a;
+  if(x<box.sx-1||x>box.ex+1||y<box.sy-1||y>box.ey+1)continue;
+  const length=Math.max(q.bolt?.45:.67,2.6/scale)/Math.max(.01,Math.hypot(dx,dy));
+  ctx.strokeStyle='#30221b';ctx.lineWidth=Math.max(.95/scale,q.bolt?.047:.033);
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dx*length,y-dy*length);ctx.stroke();
+  if(scale>10){
+   ctx.strokeStyle='#e6d6a4';ctx.lineWidth=.06;
+   ctx.beginPath();ctx.moveTo(x-dx*length,y-dy*length);ctx.lineTo(x-dx*length*.8,y-dy*length*.8);ctx.stroke();
+  }
+ }
+}
+
+export function createPainter(wake=()=>{}){
+ const {prepare,get,roles}=wardrobe(wake);
+ const order=[];
+ return (ctx,trace,time,box,visibleIds)=>{
+  const {actors,hz,data,start}=trace,N=actors.length;
+  if(!N)return 0;
+  const stride=N*5,end=data.length/stride-1;
+  const tick=clamp((time-start)*hz,0,end),frame=Math.floor(tick),f=tick-frame;
+  const base=frame*stride,next=frame===end?0:stride;
+  const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b),detail=scale>=4;
+  order.length=0;
+  ctx.save();
+  // Below four device pixels per metre the sprites lose their contrast.
+  // Resolve each individual into a team mark, still from the same position.
+  for(let i=0,j=base;i<N;i++,j+=5){
+   const u=actors[i];
+   if(data[j+3]===11||visibleIds&&!visibleIds.has(u.id))continue;
+   const x=data[j]/20,y=data[j+1]/20;
+   if(x<box.sx-3||x>box.ex+3||y<box.sy-3||y>box.ey+3)continue;
+   if(detail)order.push(i);
+   else if(data[j+3]!==6){
+    const px=x+(data[j+next]/20-x)*f,py=y+(data[j+next+1]/20-y)*f;
+    const r=Math.max(.7/scale,mounted.has(u.type)?.66:.42);
+    ctx.fillStyle=colors[u.side];ctx.fillRect(px-r,py-r,r*2,r*2);
+    order.push(i);
+   }
+  }
+  if(detail){
+   const depth=m.b!==0?0:1;
+   // Ground debris first, then bodies in projected depth order.
+   order.sort((i,j)=>{
+    const a=base+i*5,b=base+j*5;
+    return (data[b+3]===6)-(data[a+3]===6)||data[a+depth]-data[b+depth];
+   });
+   ctx.imageSmoothingEnabled=true;
+   for(const i of order){
+    const u=actors[i],{type,side}=u,j=base+i*5,k=j+next;
+    const x=(data[j]+(data[k]-data[j])*f)/20,y=(data[j+1]+(data[k+1]-data[j+1])*f)/20;
+    const turn=((data[k+2]-data[j+2]+32768)&65535)-32768;
+    const a=(data[j+2]+turn*f)*TAU/65536;
+    const action=data[j+3],p0=data[j+4]/65535,p1=data[k+4]/65535;
+    const delta=action!==data[k+3]?0:p1-p0+(cycle(action)&&p1<p0?1:0);
+    let p=p0+f*delta;
+    if(p>1)p-=1;
+    const horse=mounted.has(type),dead=action===6;
+    const seed=Math.imul(i+1,0x9e3779b1)>>>0;
+    const key=type==='militia'?(seed%3?'militia-fork':'militia-axe'):type;
+    prepare(type);
+    const bank=roles[type]?.[side],stockArt=atlas[key];
+    ctx.save();ctx.translate(x,y);ctx.rotate(a);
+    if(dead){
+     const size=(horse?.43:.23)+(seed%11)*.005;
+     ctx.globalAlpha=clamp((p-.13)*1.7,0,.68);
+     ctx.fillStyle='#692c26';ctx.beginPath();
+     ctx.ellipse(-.06,.04,size,size*.68,(seed%83)*.05,0,TAU);ctx.fill();
+     ctx.fillRect(size*.8,-.13,.069,.055);
+     const board=type==='sword'?bank?.[(side?'board-':'blue-board-')+seed%10]:bank?.['spear-board'];
+     const lost=get(board,side&&type==='spear');
+     if(lost){ctx.globalAlpha=clamp(p*6,0,1);sprite(ctx,lost,Math.min(1,p*1.5))}
+     if(p>=1){ctx.restore();continue}
+     ctx.globalAlpha=clamp((1-p)*2.3,0,1);
+    }
+    let clip=names[action];
+    if(type==='sword'&&action===2)clip='attack-'+(1+seed%3);
+    if(type==='crossbow'&&action===5)clip='crossbow-cycle';
+    const moving=action===1||action===7||action===8;
+    const variant=moving?(action!==1&&stockArt?.run?'run':'walk'):action===4?'brace':action===5?'release':'idle';
+    const red=side&&type==='spear';
+    const c=get(bank?.[clip],red)||get(stockArt?.[variant],red)||get(stockArt?.idle,red);
+    if(!dead&&scale<11){
+     ctx.fillStyle=colors[side];ctx.beginPath();
+     ctx.ellipse(0,.04,horse?1:.41,horse?.48:.36,0,0,TAU);ctx.fill();
+    }
+    if(!c){
+     ctx.fillStyle=colors[side];ctx.fillRect(-.28,-.27,.56,.54);
+    }else{
+     if(horse)ctx.scale(.87,.94);
+     if(c.native){
+      // Mounted and levy banks have no discrete hit or fall sheets. Keep
+      // the actor anchored and use a short, event-driven shift of weight.
+      if(action===2){
+       const lunge=Math.sin(Math.PI*Math.min(1,p*1.32));
+       ctx.translate(.13*lunge,0);ctx.rotate((seed&1?1:-1)*.12*lunge);
+      }else if(action===3)ctx.translate(-.12*Math.sin(Math.PI*p),0);
+      else if(action===9)ctx.translate(0,(seed&1?1:-1)*.13*Math.sin(Math.PI*p));
+      else if(dead){ctx.rotate((seed&1?1:-1)*.3*p);ctx.scale(1-.14*p,1-.22*p)}
+      else if(action===5&&horse)ctx.translate(-.08*Math.sin(Math.PI*clamp((p-.7)/.3,0,1)),0);
+     }
+     if(!dead&&!horse){
+      // The cape sits beneath the torso so it does not cover turns or hits.
+      ctx.fillStyle=colors[side];
+      ctx.beginPath();ctx.moveTo(-.04,-.21);ctx.lineTo(-.29,-.15);
+      ctx.lineTo(-.36,0);ctx.lineTo(-.28,.17);ctx.lineTo(-.04,.2);ctx.fill();
+     }
+     sprite(ctx,c,p);
+     if(!dead&&horse){
+      // The drape follows the saddle rather than rotating separately.
+      ctx.fillStyle=colors[side];
+      ctx.beginPath();ctx.moveTo(-.4,-.34);ctx.lineTo(-.61,-.23);
+      ctx.lineTo(-.5,0);ctx.lineTo(-.61,.23);ctx.lineTo(-.4,.34);
+      ctx.lineTo(-.29,.31);ctx.lineTo(-.34,0);ctx.lineTo(-.29,-.31);ctx.fill();
+      ctx.strokeStyle=cloth[side];ctx.lineWidth=.033;
+      ctx.beginPath();ctx.moveTo(-.37,-.3);ctx.lineTo(-.43,0);ctx.lineTo(-.37,.3);ctx.stroke();
+     }
+    }
+    ctx.restore();
+   }
+  }
+  projectiles(ctx,trace.shots??[],time,box,scale,visibleIds);
+  ctx.restore();
+  return order.length;
+ };
+}

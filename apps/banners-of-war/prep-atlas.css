@@ -559,3 +559,5 @@
 #setup #foot-engine-info{font:inherit;font-size:12px;margin:6px 0 0}
 #setup .foot-cta-small{display:none}
 @media(max-width:670px),(max-height:510px){#setup .foot-cta-full{display:none}#setup .foot-cta-small{display:inline}}
+
+#setup #foot-engine-picker #astra-engine{grid-column:1/-1}
