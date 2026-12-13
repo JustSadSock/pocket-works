@@ -43,12 +43,14 @@ export function createView(canvas) {
     look = new V(),
     eye = new V(),
     destination = new V(),
+    follow = new V(),
     start = new V();
   let quality,
     ratio,
     w,
     h,
     lastStation,
+    lastSupport,
     elapsed = 0,
     zoom = 1,
     yaw = 0,
@@ -123,18 +125,22 @@ export function createView(canvas) {
     }
     resize(o.quality);
     const jump = lastStation === undefined || reduced || (s === 'inspect' && o.preview && lastStation !== s);
-    if (lastStation !== s) {
-      reset();
-      start.copy(smith.group.position);
+    const support = s === 'anvil' ? o.support : 'face';
+    const changing = lastSupport !== support;
+    if (lastStation !== s || changing) {
+      if (lastStation !== s) reset();
+      lastSupport = support;
+      start.copy(smith.group.position).add(smith.feed);
+
       elapsed = jump || s === 'home' ? 0.6 : 0;
       if (jump) start.set(...anchors[s]);
       lastStation = s;
     }
     elapsed += dt;
-    const move = T.MathUtils.smoothstep(elapsed, 0, 0.56),
+    const move = T.MathUtils.smoothstep(elapsed, 0, s === 'anvil' ? 0.35 : 0.56),
       a = jump ? 1 : 1 - Math.exp(-dt * 9);
     destination.set(...anchors[s]);
-    if (s === 'anvil' && o.support !== 'face') destination.set(-2.03, 0.025, 0);
+    if (s === 'anvil' && o.support !== 'face') destination.set(-2.1, 0, 0);
     if (s === 'fire') destination.x += (0.5 - focus) * 2.2;
     if (s === 'water') destination.y += 0.022 * Math.sin(time * 3);
     if (flip !== o.flip) {
@@ -147,7 +153,11 @@ export function createView(canvas) {
     smith.group.rotation.z = s === 'water' ? -0.052 : 0;
     if (move < 1 || elapsed - dt < 0.56 || jump) smith.group.position.lerpVectors(start, destination, move);
     else smith.group.position.lerp(destination, a);
-    if (move < 1) smith.group.position.y += 0.75 * Math.sin(move * PI);
+    if (move < 1) {
+      smith.group.position.y += (s === 'anvil' ? 0.31 : 0.75) * Math.sin(move * PI);
+      if (s === 'anvil')
+        smith.group.rotation.z = (support === 'reverse' ? 1 : -1) * 0.105 * Math.sin(move * PI);
+    }
     if (turn) smith.group.position.y = destination.y + 0.49 * turn;
     if (s === 'home') {
       const portrait = camera.aspect < 0.9;
@@ -159,6 +169,7 @@ export function createView(canvas) {
       target.y += s === 'water' ? 0.15 : 0.06;
       if (s === 'fire') target.x = -3 + (0.5 - focus) * 1.42;
       eye.set(...eyes[s]);
+      if (support !== 'face') eye.set(-1.07, 3.5, 4.07);
       const r = Math.min(5.95, (eye.length() * Math.max(0.89, 1.03 / camera.aspect)) / zoom);
       const el = clamp(Math.asin(eye.y / eye.length()) + pitch, 0.19, 1.54),
         az = Math.atan2(eye.x, eye.z) + yaw;
@@ -171,18 +182,30 @@ export function createView(canvas) {
         : Math.max(1, (new V(...eyes[s]).length() * Math.max(0.89, 1.03 / camera.aspect)) / zoom / 5.95);
     const fov = (2 * Math.atan(Math.tan((35 * PI) / 360) * framing) * 180) / PI;
     camera.fov += (fov - camera.fov) * a;
-    renderer.shadowMap.needsUpdate =
-      renderer.shadowMap.enabled && (move < 1 || shock > 0.0001 || rotation > 0 || time - lastShadow > 0.28);
-    if (renderer.shadowMap.needsUpdate) lastShadow = time;
     const tracking = move < 1 && s !== 'home' ? Math.max(a, 0.5) : a;
-    camera.position.lerp(eye, tracking);
-    look.lerp(target, tracking);
+    if (changing) follow.setScalar(0);
+    camera.position.sub(follow);
+    look.sub(follow);
+    smith.update(m, time, {
+      ...o,
+      flip: !reduced && rotation > 0.5 ? !o.flip : o.flip,
+      moving: move < 1 || turn > 0,
+      turning: turn > 0,
+      changing,
+    });
+    renderer.shadowMap.needsUpdate =
+      renderer.shadowMap.enabled &&
+      (smith.moving() || move < 1 || shock > 0.0001 || rotation > 0 || time - lastShadow > 0.28);
+    if (renderer.shadowMap.needsUpdate) lastShadow = time;
+    follow.copy(smith.feed);
+    camera.position.lerp(eye, tracking).add(follow);
+    look.lerp(target, tracking).add(follow);
     camera.lookAt(look.x, look.y + shock * Math.cos(time * 112), look.z);
     shock *= Math.exp(-dt * 20);
     const narrow = w / h < 0.9;
     camera.setViewOffset(w, h, 0, s === 'home' ? 0 : h * (narrow ? 0.035 : 0.025), w, h);
     shop.update(time, s, gear, blast, fx);
-    smith.update(m, time, o);
+
     const steam = s === 'water' ? clamp((o.temp - 65) / 640, 0, 1) * fx : 0;
     swirl += (steam - swirl) * a;
     mist.forEach((o, i) => {

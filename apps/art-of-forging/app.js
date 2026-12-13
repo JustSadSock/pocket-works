@@ -5,6 +5,7 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { createMetal, measure, step, work, coolOnRack } from './metal.js';
 import { orders, grade } from './orders.js';
 import { Sound } from './audio.js';
+import { Stroke } from './motion.js';
 import { createView } from './view.js';
 installMobileRuntime();
 // A first catalog visit may inherit only the launcher worker. In that case
@@ -120,7 +121,7 @@ const save = () => {
 };
 createWorkshopMode({
   appName: 'The Art of Forging',
-  version: '0.1.0',
+  version: '0.1.1',
   cachePrefix: 'art-of-forging-',
   storageNamespace: 'pocket-works:art-of-forging',
   onReset() {
@@ -138,6 +139,7 @@ let view,
   grab = null,
   charge = 0,
   blast = false,
+  stroke = null,
   locked = false,
   stats,
   clock = 0,
@@ -448,7 +450,7 @@ function readBook(kind) {
   } else if (kind === 'help') {
     sheet(
       'Приёмы работы',
-      '<p><b>Горн.</b> Сдвигайте полосу пальцем по огню. Мехи ускоряют нагрев. Слишком яркий жар портит поверхность. Новый нагрев расходует одну порцию угля.</p><p><b>Наковальня.</b> Коснитесь нужного места. Дольше держите для сильного удара, ведите в сторону для косого. Край становится тоньше центра. Узкий боёк вытягивает, рог загибает. Нажмите на название опоры для смены.</p><p><b>Вода и верстак.</b> Вода упрочняет горячую сталь, но резкий перепад оставляет напряжения. Проведите напильником по остывшей полосе. Лощило добавит блеск.</p><p><b>Осмотр.</b> Вращайте вещь пальцем. Два пальца или колесо меняют приближение. В других видах тяните за фон для движения камеры. Нажмите название заказа, чтобы сравнить результат и чертёж. В книге время останавливается.</p>' +
+      '<p><b>Горн.</b> Сдвигайте полосу пальцем по огню. Мехи ускоряют нагрев. Слишком яркий жар портит поверхность. Новый нагрев расходует одну порцию угля.</p><p><b>Наковальня.</b> Коснитесь нужного места. Дольше держите для сильного удара, ведите в сторону для косого. Край становится тоньше центра. Узкий боёк вытягивает, рог загибает. Нажмите на название опоры для смены.</p><p><b>Вода и верстак.</b> Вода упрочняет горячую сталь, но резкий перепад оставляет напряжения. Ведите напильник по остывшей полосе. Ход влево снимает больше металла. Лощилом растирайте поверхность до блеска. Касание даёт короткий проход.</p><p><b>Осмотр.</b> Вращайте вещь пальцем. Два пальца или колесо меняют приближение. В других видах тяните за фон для движения камеры. Нажмите название заказа, чтобы сравнить результат и чертёж. В книге время останавливается.</p>' +
         btn('close', 'К работе', 'seal'),
     );
   } else if (kind === 'report') {
@@ -775,7 +777,9 @@ function info(q) {
         ? 'Коснитесь места для оттиска'
         : q.temp > 420
           ? 'После охлаждения отделка эффективнее'
-          : 'Проведите по полосе · блеск ' + pct(q.polish);
+          : (a.tool === 'file' ? 'Ведите напильник влево' : 'Растирайте лощилом') +
+            ' · блеск ' +
+            pct(q.polish);
   else t = 'Вращайте изделие · ' + summary(m);
   if ($('tip').textContent !== t) $('tip').textContent = t;
 }
@@ -805,6 +809,10 @@ function changeStation(s) {
 }
 function handle(action) {
   if (locked) return;
+  if (stroke) {
+    if (stroke.ended) deferred = action;
+    return;
+  }
   const [k, v] = action.split(':'),
     a = state.current;
   if (k === 'begin' || k === 'resume') {
@@ -920,8 +928,9 @@ function handle(action) {
     blast = !blast;
     sound.cue('turn');
   } else if (k === 'support') {
+    aim = null;
     a.support = { face: 'horn', horn: 'reverse', reverse: 'face' }[a.support];
-    sound.cue('turn');
+    sound.cue('tongs');
     stamp = clock + 0.35;
   } else if (k === 'tool') {
     a.tool = v;
@@ -981,16 +990,22 @@ function hit(p, power, angle) {
     if (cfg.fx > 0.25 && navigator.vibrate) navigator.vibrate(round(5 + force * 17));
     save();
   };
-  locked = view.strike(p.u, p.v, force, contact);
+  locked = view.strike(p.u, p.v, force, contact, tool, support);
 }
 const fingers = new Map();
-let pinch = 0;
+let pinch = 0,
+  deferred = null;
 const coords = (e) => ({ x: e.clientX, y: e.clientY });
 const distance = () => {
   const [a, b] = [...fingers.values()];
   return Math.hypot(a.x - b.x, a.y - b.y);
 };
 function cancel() {
+  if (stroke) {
+    stroke.cancelled = true;
+    stroke = deferred = null;
+    save();
+  }
   grab = aim = null;
   charge = 0;
   fingers.clear();
@@ -1009,6 +1024,11 @@ canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, coords(e));
   if (fingers.size > 1) {
+    if (stroke) {
+      stroke.cancelled = true;
+      stroke = deferred = null;
+      save();
+    }
     grab = aim = null;
     charge = 0;
     $('meter').hidden = true;
@@ -1021,8 +1041,10 @@ canvas.onpointerdown = (e) => {
   const kind =
     s === 'fire'
       ? 'heat'
-      : !locked && clock >= stamp && p && ['anvil', 'bench'].includes(s)
-        ? 'strike'
+      : !locked && !stroke && clock >= stamp && p && ['anvil', 'bench'].includes(s)
+        ? s === 'bench' && a.tool !== 'stamp'
+          ? 'finish'
+          : 'strike'
         : 'orbit';
   grab = {
     kind,
@@ -1032,8 +1054,21 @@ canvas.onpointerdown = (e) => {
     p,
     px: e.clientX,
     py: e.clientY,
-    lastU: p?.u,
   };
+  if (kind === 'finish') {
+    aim = null;
+    stroke = new Stroke(p, a.tool, clock);
+    stroke.contact = (at, power, speed, dir) => {
+      const s = a.m.sections[round(at.u * (a.m.sections.length - 1))];
+      const force = power * (state.gear.includes('vise') ? 1.15 : 1);
+      sound.hit({ ...at, tool: a.tool, power: force, h: s.h, speed, dir });
+      work(a.m, { ...at, power: force, tool: a.tool, flip: a.flip });
+    };
+    stroke.release = () => {
+      stroke = null;
+      save();
+    };
+  }
   if (kind === 'strike') aim = p;
 };
 canvas.onpointermove = (e) => {
@@ -1058,13 +1093,10 @@ canvas.onpointermove = (e) => {
       a.station === 'inspect',
     );
   if (grab.kind === 'heat') focus(e);
+  if (grab.kind === 'finish') stroke?.feed(view.pick(e.clientX, e.clientY));
   if (grab.kind === 'strike') {
     const p = view.pick(e.clientX, e.clientY);
     if (p) aim = p;
-    if (p && a.station === 'bench' && a.tool !== 'stamp' && !locked && Math.abs(grab.lastU - p.u) > 0.045) {
-      hit(p, 0.68, 0);
-      grab.lastU = p.u;
-    }
   }
   grab.px = e.clientX;
   grab.py = e.clientY;
@@ -1072,7 +1104,10 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = (e) => {
   fingers.delete(e.pointerId);
   if (!grab) return;
-  if (grab.kind === 'strike' && !pause()) {
+  if (grab.kind === 'finish' && stroke) {
+    stroke.feed(view.pick(e.clientX, e.clientY));
+    stroke.ended = true;
+  } else if (grab.kind === 'strike' && !pause()) {
     const p = view.pick(e.clientX, e.clientY);
     if (p)
       hit(
@@ -1165,10 +1200,16 @@ function tick(ms) {
       blast,
       temp: stats?.maxTemp || 0,
       aim,
+      stroke,
       charge,
       paused,
       preview: !!preview,
     });
+  if (deferred && !stroke) {
+    const next = deferred;
+    deferred = null;
+    handle(next);
+  }
   frameCount++;
   requestAnimationFrame(tick);
 }

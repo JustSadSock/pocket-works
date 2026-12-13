@@ -4,7 +4,7 @@
     {
       "id": "materials",
       "kind": "node-test",
-      "files": ["qa/metal.test.mjs", "qa/orders.test.mjs"],
+      "files": ["qa/metal.test.mjs", "qa/orders.test.mjs", "qa/motion.test.mjs"],
       "tier": "smoke"
     },
     {
