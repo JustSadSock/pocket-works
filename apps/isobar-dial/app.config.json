@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "isobar-dial",
+  "name": "Изобара",
+  "shortName": "Изобара",
+  "description": "Настрой три кольца погодного прибора, чтобы соединить потоки и станции.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-13",
+  "releaseDateTime": "2026-12-13T08:00:00.000Z",
+  "changelog": [
+    "Три кольца, пять учебных листов и новые схемы после прохождения."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#17695f",
+  "backgroundColor": "#d8e0d0",
+  "themeColor": "#d8e0d0",
+  "orientation": "any",
+  "cacheName": "isobar-dial-v0.1.0",
+  "storageNamespace": "pocket-works:isobar-dial",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 110
+}

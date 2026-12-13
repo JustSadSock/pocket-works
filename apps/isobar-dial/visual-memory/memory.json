@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "product": "isobar-dial",
+  "captures": [
+    {
+      "id": "ad3be604e47190eacd6993733975bcedf1e0a1b161dbefdafee8cfd7476c2d72",
+      "recordedAt": "2026-12-13T08:28:04.678Z",
+      "commit": "882b3c9de0b9d02dc7c483c54f997b9707160834",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "first-to-solved",
+      "engine": "chromium",
+      "action": "Rotate inner ring left, undo and rotate right, reaching north station.",
+      "files": [
+        {
+          "path": "99acc76da25f024c775efef24c3e98922cbf4548a3f47dce527ee9c24a9f3262.webp",
+          "sha256": "99acc76da25f024c775efef24c3e98922cbf4548a3f47dce527ee9c24a9f3262"
+        },
+        {
+          "path": "77a185f4888ecdd5e88c50c58d9b7670a0b602cc3c22b381daaa6f46985ea301.webp",
+          "sha256": "77a185f4888ecdd5e88c50c58d9b7670a0b602cc3c22b381daaa6f46985ea301"
+        },
+        {
+          "path": "3b194f6b6d2d7944df3b40e84fd1348b6d28f53e1f624b684fa8640916f38d20.webp",
+          "sha256": "3b194f6b6d2d7944df3b40e84fd1348b6d28f53e1f624b684fa8640916f38d20"
+        },
+        {
+          "path": "d6e8ac2c29fc36fecbec5c0c02623c080dec0f42a6d62965bc52234c542db392.webm",
+          "sha256": "d6e8ac2c29fc36fecbec5c0c02623c080dec0f42a6d62965bc52234c542db392"
+        }
+      ]
+    }
+  ],
+  "feedback": [
+    {
+      "author": "reviewer",
+      "text": "Removed the collision between the move count and southern marker; kept three independent 44px pairs accessible at 320px. Annular segments now stay inside their own rings.",
+      "source": "Local review 2026-12-13, four final viewports.",
+      "capture": "ad3be604e47190eacd6993733975bcedf1e0a1b161dbefdafee8cfd7476c2d72"
+    }
+  ]
+}
