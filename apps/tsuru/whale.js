@@ -87,8 +87,8 @@ function body(c,k) {
   speckle(c,48,-63,220,128,67,6,'#869b9077');
   c.restore();
   c.save();c.translate(459,52+k);c.rotate(.23+k/272);
-  print(c,'M-103 -28 Q-19 -21 7 -49 L0 -27 L43 -47 Q18 -17 53 -5 L27 0 L47 33 L-8 13 L9 38 Q-64 3 -87 15 L-57 -4Z','#143347');
-  print(c,'M-92 -1 Q-4 -16 47 -9 L-23 -11 Q-44 -6 -92 -1','#3b5b67');
+  print(c,'M-59 -9 Q-19 -21 7 -26 L0 -20 L43 -47 Q18 -17 53 -5 L27 0 L47 33 L-8 13 L9 38 Q-64 3 -87 15 L-57 -4Z','#143347');
+  print(c,'M-63 -1 Q-4 -16 47 -9 L-23 -11 Q-44 -6 -63 -1','#3b5b67');
   c.restore();
   // Ventral pleats fan out below the hinge of the jaw.
   const belly=print(c,'M-393 -32 C-380 -12 -340 -14 -288 -4 Q-233 7 -188 34 C-71 104 82 108 218 92 C70 132 -41 173 -193 107 Q-392 30 -397 -12 Q-399 -24 -393 -32',wash(c,-25,164,'#6f9090','#dda667','#f5dda6','#fff3cd','#c4c6ac'),3);
@@ -127,8 +127,11 @@ function surge(c,x,u,factor,n) {
   if(u<=0 || u>=1)return;
   c.save(); c.translate(x,0);c.scale(factor,factor);
   c.globalAlpha*=ease(0,.065,u)*(1-ease(.62,1,u));
-  c.fillStyle='#12374b76'; c.beginPath();
-  c.ellipse(0,11+29*u,140+385*u,10+30*u,0,0,PI*2);c.fill();
+  const radius=140+385*u;
+  const shadow=c.createLinearGradient(-radius,0,radius,0);
+  shadow.addColorStop(0,'#12374b00');shadow.addColorStop(.5,'#12374b5c');shadow.addColorStop(1,'#12374b00');
+  c.fillStyle=shadow;c.beginPath();
+  c.ellipse(0,8+13*u,radius,8+14*u,0,0,PI*2);c.fill();
   c.fillStyle='#f5e4bcad'; c.beginPath();
   for(let i=0;i<52;i++){
     const [a,b,f,g]=flecks[i+100];
@@ -161,6 +164,25 @@ function surge(c,x,u,factor,n) {
   c.fillStyle='#fff6da';c.fill();
   c.restore();
 }
+// Rivulets leave the throat and fin edge with the animal's velocity.
+function runoff(c,t,dx,portrait) {
+  c.beginPath();
+  for(let i=0;i<134;i++){
+    const [a,b,f,g,r]=flecks[210+i];
+    const at=.15+.35*a;
+    const age=t-at;
+    if(age<0 || age>.265)continue;
+    const v=at-.426;
+    const pitch=.24-2.93*v+.24*portrait;
+    const x=-358+b*497, y=127-x*x*.00088;
+    const px=dx-(t-.426)*612+x*cos(pitch)-y*sin(pitch)+age*(72+290*f);
+    const py=(6560*v*v-349)*(1+portrait*1.14)+x*sin(pitch)+y*cos(pitch)+age*(200+710*g+age*7300);
+    if(py>0)continue;
+    const size=(.55+1.6*r)*(1-ease(.12,.265,age));
+    c.moveTo(px,py);c.ellipse(px,py,size,size*(1.6+age*4),.09,0,PI*2);
+  }
+  c.fillStyle='#fff3cbcc';c.fill();
+}
 export function drawWhale(c,{width,height,water,t,quality=1}) {
   if(t<=0||t>=1) return;
   const size=Math.min(width*.81,height*1.20)/1000;
@@ -175,13 +197,14 @@ export function drawWhale(c,{width,height,water,t,quality=1}) {
   surge(c,dx+180,t/.64,.94,n);
   c.save();
   c.beginPath();c.rect(0,-water/size,width/size,water/size);c.clip();
+  runoff(c,t,dx,portrait);
   c.translate(dx-v*612,y);c.rotate(pitch);
   fin(c,false,t);tail(c,k);body(c,k);fin(c,true,t);
   c.restore();
   surge(c,dx+60,(t-.08)/.52,.61,n);
-  surge(c,dx-385,(t-.501)/.499,1,n);
-  surge(c,dx-153,(t-.593)/.407,.8,n);
-  surge(c,dx+79,(t-.697)/.303,.56,n);
+  surge(c,dx-401,(t-.541-.078*portrait)/.38,1,n);
+  surge(c,dx-163,(t-.612-.036*portrait)/.35,.8,n);
+  surge(c,dx+101,(t-.697)/.303,.56,n);
   c.restore();
 }
 

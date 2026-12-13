@@ -118,6 +118,7 @@ export class Score {
     this.music=this.effects=.85;
     this.speed=this.depth=this.dive=this.progress=0;
     this.last={};
+    this.entry=0;
   }
   unlock() {
     const Context=window.AudioContext||window.webkitAudioContext;
@@ -163,8 +164,8 @@ export class Score {
     this.wind=this.breeze(-.42,285,.96);
     this.surf=this.breeze(.54,1180,.84);
     this.feathers=this.breeze(-.06,530,2.6);
-    this.next=ctx.currentTime+.052;
-    this.tick=0;
+    this.next=ctx.currentTime+.14;
+    this.tick=this.entry;
     this.setLevels();
   }
   breeze(pan,frequency,Q) {
@@ -189,20 +190,22 @@ export class Score {
   setLevels() {
     const t=this.ctx.currentTime,live=this.flying();
     follow(this.stage.gain,live?1:this.mode==='menu'?.48:0,t,.12);
-    follow(this.air.gain,live?1:this.mode==='pause'?0:.28,t,.15);
+    follow(this.air.gain,live?.71:this.mode==='pause'?0:.28,t,.15);
     this.lastMod=-1;
     this.update(this.speed,this.depth,this.dive,this.progress);
   }
   flying() { return this.mode==='flight' || this.mode==='breach'; }
-  scene(name) {
+  scene(name,chapter=0) {
     if (this.mode===name) return;
     const prev=this.mode;
     this.mode=name;
+    const fresh=this.flying() && ['menu','loss','win'].includes(prev);
+    if (fresh) this.entry=(chapter&3)*48;
     if (!this.ctx) return;
     this.setLevels();
     const t=this.ctx.currentTime;
-    if (this.flying() && ['menu','loss','win'].includes(prev)) {
-      this.tick=0; this.next=t+.05;
+    if (fresh) {
+      this.tick=this.entry; this.next=t+.05;
     }
     if (name==='loss') {
       this.string(62,t,.16,-.13,this.notes);
@@ -224,12 +227,12 @@ export class Score {
     if (t-this.lastMod<.03) return;
     this.lastMod=t;
     const s=this.speed,d=this.depth,v=this.dive;
-    follow(this.wind.gain,.105+.16*s+.025*Math.sin(t*1.63),t,.16);
+    follow(this.wind.gain,.083+.137*s+.025*Math.sin(t*1.63),t,.16);
     follow(this.wind.frequency,215+s*340,t,.12);
     follow(this.surf.gain,.016+d*d*d*(.12+.033*Math.cos(t*3)),t,.08);
     follow(this.feathers.gain,s*(.044+.18*v),t,.06);
     follow(this.feathers.frequency,410+530*s+915*v,t,.075);
-    follow(this.band.gain,(1-.22*v)*(this.mode==='breach'?.56:1),t,.14);
+    follow(this.band.gain,(1-.22*v)*(this.mode==='breach'?.38:1),t,.14);
   }
   schedule() {
     clearInterval(this.timer);
@@ -249,14 +252,14 @@ export class Score {
 
   playStep(t,tick) {
     const bar=Math.floor(tick/6)%song.length, beat=tick%6;
-    const [bass,strings,melody]=song[bar];
+    const [bass,strings,melody]=song[this.mode==='breach'?30:bar];
     this.chord=strings;
     const menu=this.mode==='menu', bright=this.mode==='breach';
     const lift=unit(.27*this.speed+.73*this.progress);
     const sway=(beat%3===2?.012:0)+.008*(vary(1)-1);
-    if (!beat && !menu) {
+    if (!beat && !menu && !bright) {
       this.sustain(bass,t,step*5.6,.19,-.28,true);
-      if (bright || lift>.52 || (bar>=8 && bar<16)) {
+      if (lift>.52 || (bar>=8 && bar<16)) {
         this.sustain(strings[1],t+.05,step*5,.074,.38,true);
       }
     }
@@ -273,7 +276,7 @@ export class Score {
       if (Math.floor(offset)!==beat || (menu && beat%2) || (bright && beat)) continue;
       const n=strings[index]+(menu || (index===3 && lift>.65 && beat===3)?12:0);
       const when=t+sway+.01+(offset-beat)*step;
-      this.string(n,when,weight*(menu?.143:.102)*vary(.08),-.48+.26*index,this.band);
+      this.string(n,when,weight*(menu?.143:.126)*vary(.08),-.48+.26*index,this.band);
     }
     if (!menu && !bright && bar%8!==7 && (beat===0 || (lift>.36 && beat===3))) {
       this.strike('wood',beat?53:44,t,.046+lift*.043,-.18,this.band,vary(.036));
@@ -347,7 +350,7 @@ export class Score {
     const ctx=this.ctx;
     if (!ctx) return;
     const t=ctx.currentTime+.004;
-    const cooldown={ui:.09,release:.13,skim:.19,wing:.23,bell:.14,storm:.34,
+    const cooldown={fold:.12,ui:.09,release:.13,skim:.19,wing:.23,bell:.14,storm:.34,
       miss:.2,breach:1.5,finish:1.5};
     if (!(name in cooldown) || t-this.last[name]<cooldown[name]) return;
     this.last[name]=t;
@@ -360,6 +363,10 @@ export class Score {
       case 'ui':
         noise(0,3500,1050,.004,.092,.088);
         wood(57,.102);
+        break;
+      case 'fold':
+        noise(0,3100,560,.014,.18,.088,pan-.14);
+        noise(.027,860,290,.033,.24,.157,pan);
         break;
       case 'release':
         noise(0,720,2200,.047,.43,.125,pan,1.42);
@@ -398,10 +405,17 @@ export class Score {
         noise(0,105,260,.064,1.85,.54);
         noise(.085,590,2100,.21,2.4,.225,pan-.27);
         noise(.17,3700,410,.32,2.6,.14,pan+.34);
-        bell(chord[0]+12,.16);
-        this.sustain(chord[0]-12,t,2.4,.23,-.28,true,this.notes);
-        this.sustain(chord[2]+12,t+.43,2.34,.113,.1,false,this.notes);
-        this.sustain(chord[3]+12,t+2.86,1.55,.08,.25,false,this.notes);
+        // Hold the sea on a D pedal for the entire arc. The ninth
+        // in the flute leaves the resolution to the player's last bell.
+        this.chord=song[30][1];
+        bell(62,.159);
+        this.sustain(38,t,3.53,.194,-.28,true,this.stage);
+        this.sustain(45,t+.33,2.41,.122,.37,true,this.stage);
+        this.sustain(69,t+.46,1.76,.102,.1,false,this.stage);
+        this.sustain(74,t+2.29,1.49,.098,.22,false,this.stage);
+        this.sustain(53,t+3.43,2.36,.119,.33,true,this.stage);
+        this.sustain(77,t+3.91,.49,.086,.09,false,this.stage);
+        this.sustain(76,t+4.44,1.56,.075,-.11,false,this.stage);
         break;
       case 'finish':
         bell(74,.137);

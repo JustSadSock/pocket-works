@@ -14,15 +14,16 @@ export function route(chapter,day){
   const notes=c.notes||Array.from({length:24},()=>[74,20,54,34,68,25,44][(rand()*7)|0]);
   let x=3.4;
   return notes.map((n,i)=>{
-    if(i) x+=c.gap*(i===1&&chapter===0?.83:1+Math.sin(i*3.47)*.13);
-    return {x,y:n/100,gold:n<=22,amp:chapter&&n>25&&n<68?.045+chapter*.013:0,phase:rand()*6,hit:0};
+    if(i) x+=c.gap*(i===1&&chapter===0?.57:1+Math.sin(i*3.47)*.13);
+    const fork=chapter>0&&n<=22;
+    return {x,y:n/100,fork,gold:n<=22,amp:chapter&&n>25&&n<68?.045+chapter*.013:0,phase:rand()*6,hit:0};
   });
 }
 export const bellHeight=(b,t)=>b.y+b.amp*Math.sin(b.phase+t*2.1);
 export class Flight{
   constructor(chapter,day,signal=()=>{}){
     this.chapter=chapter;this.day=day;this.level=chapters[chapter];
-    this.signal=signal;this.bells=route(chapter,day);
+    this.trail=[];this.signal=signal;this.bells=route(chapter,day);
     this.time=this.x=this.v=this.dive=this.flash=this.power=this.wind=0;
     this.speed=1;this.y=.448;this.pitch=0;this.phase=.1;
     this.count=this.chain=this.bestChain=this.points=this.skims=this.next=0;
@@ -46,6 +47,10 @@ export class Flight{
     if(this.done)return;
     const c=this.chapter;
     this.time+=dt;
+    if(this.power>0||this.trail.length){
+      if(this.power>.04)this.trail.push({x:this.x,y:this.y,t:this.time,p:this.power});
+      while(this.trail.length&&this.trail[0].t<this.time-.73)this.trail.shift();
+    }
     this.flash=Math.max(0,this.flash-dt*2.1);
     this.power=Math.max(0,this.power-dt*.54);
     this.wind=c>=2?.17*Math.sin(this.x*2.6)*Math.sin(this.x*.69):0;
@@ -74,10 +79,13 @@ export class Flight{
     const b=this.bells[this.next];if(!b)return;
     const dx=b.x-this.x,dy=bellHeight(b,this.time)-this.y;
     const radius=c===0?.115:.098;
-    if((dx/.205)**2+(dy/radius)**2<=1){
+    // The low gate saves the chain. The high one doubles the base award.
+    const low=b.fork&&this.y>.4;
+    if((dx/.205)**2+((low?this.y-.62:dy)/radius)**2<=1){
+      b.low=low;
       b.hit=1;b.at=this.time;this.next++;this.chain++;
       this.bestChain=Math.max(this.bestChain,this.chain);
-      this.points+=(b.gold?2:1)*100+25*Math.min(this.chain-1,8)+(this.power>0?50:0);
+      this.points+=(b.gold&&!low?2:1)*100+25*Math.min(this.chain-1,8)+(this.power>0?50:0);
       if(!b.bonus)this.count++;
       this.signal('bell',b);
     }else if(dx<-.21){

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "slug": "tsuru",
+  "name": "TSURU · Цуру",
+  "shortName": "Цуру",
+  "description": "Проведи журавля над морем, разбуди колокольчики ветра и позови кита.",
+  "runtime": "quick",
+  "preset": "game-2d",
+  "status": "active",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-13",
+  "releaseDateTime": "2026-12-13T00:41:07.554Z",
+  "changelog": [
+    "Три перелёта и ежедневный маршрут с живой партитурой."
+  ],
+  "backgroundColor": "#ffe6b9",
+  "themeColor": "#ffe6b9",
+  "accent": "#c53522",
+  "orientation": "any",
+  "tags": [
+    "Игра",
+    "Полёт",
+    "Музыка"
+  ],
+  "order": 100,
+  "cacheName": "tsuru-v1.0.0",
+  "storageNamespace": "pocket-works:tsuru"
+}

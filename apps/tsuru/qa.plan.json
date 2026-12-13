@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "suites": [
+    {"id":"flight","tier":"smoke","kind":"node-test","files":["flight.test.mjs"]},
+    {"id":"crossing","tier":"smoke","kind":"playwright","files":["qa/flight.spec.ts"]},
+    {"id":"landscape","tier":"smoke","kind":"visual","viewports":["mobile","desktop"],"ready":"#start",
+      "steps":[{"action":"screenshot"},{"action":"click","selector":"#start"},{"action":"visible","selector":"#pause"},{"action":"screenshot"}]}
+  ]
+}

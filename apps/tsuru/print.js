@@ -27,7 +27,7 @@ function paper(){
     d.data[i+3]=r()*21;
   }
   c.putImageData(d,0,0);
-  for(let i=0;i<740;i++)c.fillRect(r()*256,r()*256,r()*7,.42);
+  c.fillStyle='#71371720';for(let i=0;i<245;i++)c.fillRect(r()*256,r()*256,r()*7,.42);
   return c.canvas;
 }
 function sky(w,h,q,chapter){
@@ -84,10 +84,11 @@ function chime(c,b,x,y,size,t,focus){
     c.beginPath();c.arc(0,0,29+i+bob*2,-1.37+sin(t)*.23,4.15+sin(t)*.23);c.stroke();
   }
   c.rotate(.12*bob+.12);
+  c.lineWidth=6;c.strokeStyle='#fff7d5';c.stroke(bellBody);
   c.fillStyle='#643226';c.fillRect(-.75,-31,1.5,58);
   oval(c,0,-17,3.3,4,'#b43b20');oval(c,0,18,2,3,'#ffcf61');
   c.fillStyle=wash(c,-16,12,...(b.gold?['#fff4a7','#ffbd25','#cb5011']:['#fb7033','#c93219','#861824']));
-  c.strokeStyle='#602a20';c.lineWidth=1.5;c.fill(bellBody);c.stroke(bellBody);
+  c.strokeStyle='#452020';c.lineWidth=2;c.fill(bellBody);c.stroke(bellBody);
   oval(c,0,9,16,2,'#552328');oval(c,-4,8,11,1,'#ffc15e');
   c.fillStyle='#ffecaa';c.fill(crest);
   c.translate(0,22);c.rotate(.35+.24*sin(t*5+b.phase));
@@ -150,13 +151,46 @@ export class Print{
     }
     drawIslands(c,{width:w,height:h,horizon,x:distance,time:t,quality:q});
     sea(c,this.mirror,w,h,horizon,sky.sx,t,distance,q);
+    if(g&&g.breach>=0&&motion){
+      const b=g.breach, swell=Math.sin(PI*b/6.4)**2;
+      c.save();c.globalAlpha=.16*swell;c.fillStyle='#ffca6d';c.fillRect(0,0,w,h);
+      c.globalAlpha=.56*swell;
+      for(let i=0;i<37;i++){
+        const age=b-.36-(i%8)*.07;
+        if(age<0)continue;
+        const bx=w*(.68+age*.13*cos(i*6.7)),by=h*(.776-age*(.097+.11*sin(i*2.49)**2));
+        const s=min(w,h)*(.003+.004*sin(i)**2);
+        c.beginPath();c.moveTo(bx-s,by-s*sin(6*b+i));c.lineTo(bx,by);c.lineTo(bx+s,by-s*sin(6*b+i));
+        c.strokeStyle='#21323b';c.lineWidth=1.35;c.stroke();
+      }
+      c.restore();
+    }
     if(g&&g.breach>=0)drawWhale(c,{width:w,height:h,water,t:g.breach/6.4,time:t,quality:q});
     if(g){
       const space=w*(tall?.335:.29);
       for(const [i,b] of g.bells.entries()){
         const bx=x+(b.x-g.x)*space;
         if(bx<-90||bx>w+90)continue;
-        chime(c,b,bx,h*bellHeight(b,g.time),clamp(min(w,h)/505,.69,1.4),t,i===g.next);
+        const scale=clamp(min(w,h)/505,.71,1.4);
+        if(!b.low)chime(c,b,bx,h*bellHeight(b,g.time),scale,g.time,i===g.next);
+        if(b.fork&&(!b.hit||b.low))chime(c,{...b,gold:false},bx,.62*h,scale,g.time,i===g.next);
+      }
+      // The wake curves with the actual flight history, tapering back into the sea.
+      if(g.trail.length>1&&motion){
+        c.save();
+        const n=g.trail.length;
+        for(let k=0;k<3;k++){
+          c.beginPath();
+          for(let i=0;i<n;i++){
+            const pt=g.trail[i],age=g.time-pt.t;
+            const px=x-(g.x-pt.x)*space*.89;
+            const py=pt.y*h+age*age*h*.095+sin(pt.t*15+k)*age*length*.075;
+            c.lineTo(px,py+k*age*length*.045);
+          }
+          c.strokeStyle=['#fff6b7bf','#fdb65394','#fffce7cf'][k];
+          c.globalAlpha=clamp(n/63)*.82;c.lineWidth=[2.8,1.3,.88][k]*clamp(h/620,.7,1.4);c.stroke();
+        }
+        c.restore();
       }
       if(g.power>0){
         const r=rng(666);

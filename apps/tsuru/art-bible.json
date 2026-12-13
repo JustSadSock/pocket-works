@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "product": "tsuru",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json, no recorded memory at c8455604",
+      "lesson": "Keep the space of the world continuous while the subject changes size. A crane needs an unobstructed approach lane."
+    },
+    {
+      "slug": "echo-fold",
+      "evidence": "apps/echo-fold/visual-memory/memory.json, Chromium capture 74de65f8, frames and motion strip",
+      "lesson": "The hatched selection occupies exactly the region that folds away. The crane's posture should likewise show the action before the trajectory has changed much."
+    },
+    {
+      "slug": "embermark",
+      "evidence": "apps/embermark/visual-direction.json, no recorded memory at c8455604",
+      "lesson": "Make a physical change to the focal object readable at phone size. Folding wings can convey descent without an extra gauge."
+    },
+    {
+      "slug": "passwatch",
+      "evidence": "apps/passwatch/visual-direction.json, no recorded memory at c8455604",
+      "lesson": "Distinguish the moving figure from its surroundings, then move the figure off centre to give the next target enough lead time."
+    },
+    {
+      "slug": "counterweight",
+      "evidence": "apps/counterweight/visual-memory/memory.json, Chromium capture 2ca46ba1, frames and motion strip",
+      "lesson": "The angle of the beam tells the player how much remains. Give the gap between bird and mirror image the same practical role."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://egenolfgallery.com/products/hasui-matsushima-futagojima",
+      "inspectedAt": "2026-12-13",
+      "observation": "Kawase Hasui places densely branched pines over pale broken cliffs. Thin horizontal strokes stretch the island colours into the water.",
+      "principle": "Change edge direction and mark density where the material changes.",
+      "application": "Keep the darkest broken shapes on the nearer shore. Fracture the reflections into horizontal strips.",
+      "avoid": "Do not trace the paired islands, individual trees or the boat."
+    },
+    {
+      "url": "https://www.puzzle.fr/kiub-grues-puzzle-1000-pieces.p99271.html",
+      "inspectedAt": "2026-12-13",
+      "observation": "The crane reproduction sets a descending bird high above a second crane. Dark necks, long bills and separated feathers carry the silhouettes over the orange horizon.",
+      "principle": "A few landmarks identify the animal even when its wings overlap the sky.",
+      "application": "Keep the bill, crown and long neck legible as the wing changes shape during a dive.",
+      "avoid": "Do not copy the two poses, reed bed or vertical print composition."
+    },
+    {
+      "url": "https://mwm.ai/apps/gris/1445379072",
+      "inspectedAt": "2026-12-13",
+      "observation": "A GRIS still places a broad crimson bird against a much quieter field of pale broken columns. Its sweep joins separated vertical shapes.",
+      "principle": "Reserve a continuous saturated line for the motion the player should follow.",
+      "application": "Let a narrow vermilion streamer preserve the last turn against the blue coast.",
+      "avoid": "Omit the ruined architecture, bird design and watercolor character silhouettes."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "flight",
+      "medium": "Layered printmaking with articulated ink contours and reflected strips of colour.",
+      "composition": "A side view across low wooded islands and a mirror sea, with the next target rising into the sky ahead.",
+      "interaction": "Fold into a dive, skim the surface and release to climb through sounding bells.",
+      "motion": "An accelerating arc followed by feather spread and the delayed turn of trailing silk.",
+      "rationale": "One finger controls altitude and phrasing together. The bird needs to retain its anatomy throughout the change of scale."
+    },
+    {
+      "id": "eclipse",
+      "medium": "A sculpted bronze orrery with moving cast shadows on enamel.",
+      "composition": "An oblique view through nested circular tracks around a central lamp.",
+      "interaction": "Turn toothed rings independently to route a shadow through apertures.",
+      "motion": "Rotational inertia meets hard detents, then each gear takes up its slack.",
+      "rationale": "Strong spatial puzzles and metal acoustics, with costly occlusion and picking problems on small screens."
+    },
+    {
+      "id": "soundings",
+      "medium": "A volumetric abyss drawn with suspended sediment and acoustic contours.",
+      "composition": "A narrow vertical shaft seen through the forward window of a descending bathyscaphe.",
+      "interaction": "Balance ballast and spend limited pressure on echo pulses that reveal safe passages.",
+      "motion": "Slow buoyant drift punctuated by expanding shells and delayed reflections.",
+      "rationale": "Compelling spatial audio and exploration, but the player must learn two controls while the path is still invisible."
+    }
+  ],
+  "selection": {
+    "concept": "flight",
+    "reason": "One physical gesture changes silhouette, sound and altitude together. The same arc reads at both phone orientations and can introduce new bell sequences without another control.",
+    "rejected": [
+      {
+        "concept": "eclipse",
+        "reason": "Small overlapping tracks hide the depth cues the puzzle needs. A close inspection mode would interrupt the rhythm of turning the rings."
+      },
+      {
+        "concept": "soundings",
+        "reason": "The gaps between echo pulses leave little visual information for a first flight through the shaft. Continuous sound would also be difficult to read on a phone speaker."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "canvas",
+      "availability": "available",
+      "reason": "Chromium supports direct path drawing, clipping and reusable layers for live feather and shoreline geometry."
+    },
+    {
+      "id": "svg",
+      "availability": "available",
+      "reason": "The browser can render an independent silhouette for the launcher at several scales."
+    },
+    {
+      "id": "web-audio",
+      "availability": "available",
+      "reason": "Gesture-started sound can combine individual bell attacks with a longer changing phrase."
+    }
+  ],
+  "assets": [
+    {
+      "id": "crane",
+      "tool": "canvas",
+      "source": "crane.js",
+      "output": "index.html#world",
+      "role": "The flying animal carries the control state in the shape of its wings.",
+      "acceptance": "At play scale the neck and crown stay distinct in a dive, and the feathers separate at full span.",
+      "integration": "Draw directly into the world canvas each frame from the current flight pose. The output is a live surface.",
+      "provenance": "Original curves and procedural articulation authored for Tsuru.",
+      "maxBytes": 65536
+    },
+    {
+      "id": "coast",
+      "tool": "canvas",
+      "source": "islands.js",
+      "output": "index.html#world",
+      "role": "Layered ink shores establish depth, speed and the waterline.",
+      "acceptance": "A close pine moves past the distant ridge without a seam or a gap at the sea.",
+      "integration": "Composite the cached island planes into the scene before reflecting the shoreline.",
+      "provenance": "Original procedural shore contours, tree marks and building silhouettes.",
+      "maxBytes": 65536
+    },
+    {
+      "id": "whale",
+      "tool": "canvas",
+      "source": "whale.js",
+      "output": "index.html#world",
+      "role": "A great body rises through the same surface that supplied the crane with lift. Three bonus bells preserve control during the breach.",
+      "acceptance": "The fins and tail trail the turn. Spray should return to the sea while the next bell remains legible against the whale.",
+      "integration": "Draw on the live canvas above the waterline after the last regular bell if the route quota is met.",
+      "provenance": "Original ink contours, segmented caudal motion and timed fountains of spray composed for this scene.",
+      "maxBytes": 49152
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 67108864,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "The pale wing disappears across open sky.",
+      "An incoming bell overlaps the pause control on a narrow display.",
+      "The horizon breaks at a tile boundary during a skim.",
+      "The whale obscures the next approach."
+    ],
+    "comparisons": [
+      "Compare the first dive at 390 by 844 and 844 by 390, checking distance to the next bell.",
+      "Compare title, launch and settled flight against Echo Fold and Counterweight for silhouette and control placement.",
+      "Compare the wing at the crest and trough of an actual recorded stroke."
+    ]
+  }
+}
