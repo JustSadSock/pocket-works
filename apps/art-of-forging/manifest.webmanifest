@@ -1,0 +1,25 @@
+{
+  "id": "/apps/art-of-forging/",
+  "name": "The Art of Forging",
+  "short_name": "Кузница",
+  "description": "Куйте железо, сталь и медь, берите заказы и обустраивайте свою кузницу в Карпатах.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#201916",
+  "theme_color": "#201916",
+  "icons": [{"src":"./icons/icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

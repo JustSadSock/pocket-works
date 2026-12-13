@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "art-of-forging",
+  "name": "The Art of Forging",
+  "shortName": "Кузница",
+  "description": "Куйте железо, сталь и медь, берите заказы и обустраивайте свою кузницу в Карпатах.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-13",
+  "releaseDateTime": "2026-12-13T09:47:59.467Z",
+  "changelog": ["Трёхмерная мастерская, местная ковка и нагрев, заказы, торговля и коллекция."],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#e98649",
+  "backgroundColor": "#201916",
+  "themeColor": "#201916",
+  "orientation": "any",
+  "cacheName": "art-of-forging-v0.1.0",
+  "storageNamespace": "pocket-works:art-of-forging",
+  "tags": ["interactive", "gesture", "offline"],
+  "order": 100
+}

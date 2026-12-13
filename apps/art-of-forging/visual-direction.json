@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "art-of-forging",
+  "direction": {
+    "premise": "One heated piece of stock carries every mark between a Carpathian hearth, the anvil and the wooden bench.",
+    "composition": "The player sights over the near edge of a forge. The stock crosses the center horizontally with the hammer hovering above and the tongs entering from the left.",
+    "shapeLanguage": "The long narrow strip, rising claw of the horn and angular jaws counter the vaulted opening in the stonework.",
+    "surfaceAndMaterial": "Break the highlight of the forging face with pits, sharp bevels and loose flakes. Carry scale and firelight down the metal in section space.",
+    "paletteLogic": "Cool steel and the pale gridded window oppose a deep umber interior. The strongest orange lives on the work and at the hearth.",
+    "typography": "Italic entry over a serif title. Live measurements and condensed notes in legible sans sit inside shadowed edges.",
+    "signature": "One hammer face follows the exact chosen point. A held swing leaves a wider local section and scatters hot flakes on the anvil.",
+    "distinction": "Unlike the circular routing dial in Isobar or the horizon of Tsuru, the occupied band is a movable strip of forged iron resting on a physical tool."
+  },
+  "architecture": {
+    "spatialLayout": "open-workbench",
+    "controlLocation": "direct-on-object",
+    "navigation": "world-travel",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "spring-settle",
+    "primaryVerb": "Press a point on the metal, change the incidence with a slide and release the head of the hammer.",
+    "physicalFeedback": "The head accelerates down, the face lifts on contact as the skin flattens, and the modal ring decays. Cancelling a hold drops the aim.",
+    "spatialRationale": "Using the full short dimension of a portrait phone keeps the working strip broad enough for selecting edges and centers.",
+    "comparisons": [
+      {
+        "slug": "isobar-dial",
+        "spatialDifference": "A thick strip spans a work surface with a moving eye, in place of a centered circular instrument.",
+        "interactionDifference": "Dragging the point of contact affects the angle of a blow rather than turning a disk in discrete steps."
+      },
+      {
+        "slug": "tsuru",
+        "spatialDifference": "The near face and jaws occupy the middle, without the wide water horizon or sky path.",
+        "interactionDifference": "Releasing at a specific point sends a hammer down and changes thickness instead of controlling a flight arc."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Three.js locally renders a single continuous perspective workshop, with a lit mesh using section attributes and an emissive shader.",
+    "focalAsset": "smith.js builds ring contours along a bent centerline, using local heat, surface oxide, pressure asymmetry and roughness."
+  },
+  "motion": {
+    "character": "A short acceleration into the die followed by an elastic return, distinct from the longer damped station transitions.",
+    "action": "Choose a section and bring the hammer face down onto it.",
+    "anticipation": "The longer the press, the higher the heavy die rises above the surface.",
+    "response": "A thin contact ring and charging stroke appear on press.",
+    "followThrough": "Light and ringing die away quickly but the widened part remains as it cools.",
+    "interruption": "A new contact can interrupt rebound. An unfinished impact cannot be doubly booked.",
+    "reducedMotion": "Snap between stations, keep the impact short and preserve contact, color and the new contour without camera shake."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": { "type": "click", "selector": "#primary-action" },
+    "expectedChange": "Track the billet up to the fire with the chest order visible, while middle sections begin warming first.",
+    "capture": ["initial", "action", "settled"]
+  }
+}
