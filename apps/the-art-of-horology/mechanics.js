@@ -11,8 +11,8 @@ export const PARTS={
  screwA:{name:'Винт моста I',x:107,y:230,layer:6,kind:'screw'},
  screwB:{name:'Винт моста II',x:351,y:132,layer:6,kind:'screw'},
  bridge:{name:'Мост колёсной передачи',x:230,y:215,layer:5,kind:'bridge',blocked:['screwA','screwB']},
- balance:{name:'Регулятор',x:130,y:333,layer:4,kind:'balance',blocked:['bridge']},
- fork:{name:'Анкерная вилка',x:192,y:353,layer:3,kind:'fork',blocked:['bridge','balance']},
+ balance:{name:'Регулятор',x:146,y:333,layer:4,kind:'balance',blocked:['bridge']},
+ fork:{name:'Анкерная вилка',x:217,y:353,layer:3,kind:'fork',blocked:['bridge','balance']},
  barrel:{name:'Заводной барабан',x:157,y:155,layer:1,kind:'gear',index:0,blocked:['bridge']},
  center:{name:'Центральное колесо',x:247,y:155,layer:2,kind:'gear',index:1,blocked:['bridge']},
  third:{name:'Промежуточное колесо',x:319,y:209,layer:2,kind:'gear',index:2,blocked:['bridge']},
@@ -25,7 +25,7 @@ export const PARTS={
 export const TRAIN=['barrel','center','third','fourth','escape'];
 export const COST={spring:36,barrel:48,center:32,third:26,fourth:26,escape:38,jewel:22,balance:58,fork:32,bridge:40,screwA:5,screwB:5,rotor:50,case:45};
 export const ORDERS=[
- {id:'heritage',type:'pocket',client:'Элиза Вальтер',title:'Часы дедушки',story:'Стрелки остановились прошлой зимой. Сохраните семейный механизм.',pay:155,limit:30,original:.85,reserve:25,clean:.65,faults:{spring:{wear:.94},third:{dirt:.70}}},
+ {id:'heritage',type:'pocket',client:'Элиза Вальтер',title:'Часы дедушки',story:'Стрелки остановились прошлой зимой. Сохраните семейный механизм.',pay:155,limit:30,original:.85,reserve:25,clean:.90,faults:{spring:{wear:.94},third:{dirt:.70}}},
  {id:'station',type:'pocket',client:'Жюль Моро',title:'Последний поезд',story:'Часы спешат и иногда замирают. Мне нужна точность.',pay:190,limit:12,original:.65,reserve:30,clean:.6,faults:{balance:{adjust:92},escape:{wear:.75}}},
  {id:'vienna',type:'clock',client:'Клара Бек',title:'Венская гостиная',story:'Маятник качается, но ход постепенно прекращается.',pay:245,limit:20,original:.75,reserve:56,clean:.75,faults:{jewel:{dirt:.96},fourth:{dirt:.85},balance:{adjust:-82}}},
  {id:'automatic',type:'wrist',client:'Анри Леруа',title:'Движение города',story:'Автоподзавод не держит запас. Корпус тоже потускнел.',pay:280,limit:20,original:.65,reserve:35,clean:.8,faults:{rotor:{wear:.95},case:{dirt:.9},spring:{wear:.48}},auto:true},
@@ -44,12 +44,14 @@ export function createMovement(type='pocket',faults={},design={}){
 export const installed=(m,id)=>!!m.parts[id]?.installed;
 export function geometry(m){
  const s=m.spec;
+ let phase=0;
  return TRAIN.map((id,i)=>{
   const [x,y]=POS[i], z=i===4?s.escape:s.teeth[i], pin=i===0?0:s.pinions[i-1];
   const dist=i<4?Math.hypot(POS[i+1][0]-x,POS[i+1][1]-y):0;
   const mod=i<4?2*dist/(z+s.pinions[i]):2.05;
   const pmod=i?2*Math.hypot(x-POS[i-1][0],y-POS[i-1][1])/(s.teeth[i-1]+pin):0;
-  return {id,x,y,z,pin,r:mod*z/2,module:mod,pr:pmod*pin/2,pmod};
+  if(i){const [px,py]=POS[i-1],a=Math.atan2(y-py,x-px);phase=a+Math.PI-(Math.PI-s.teeth[i-1]*(a-phase))/pin;phase=((phase%(TAU/pin))+(TAU/pin))%(TAU/pin)}
+  return {id,x,y,z,pin,r:mod*z/2,module:mod,pr:pmod*pin/2,pmod,phase};
  });
 }
 // Each directed mesh couples the previous wheel to the next arbor pinion.
@@ -95,11 +97,14 @@ export function advance(m,dt){
  if(!h.running){m.phase=0;return 0}
  // Asymmetric beat phases; damaged pivots and escapement increase missed impulses.
  const effective=h.frequency*(1-h.unstable*.10);
- const phase=m.phase+dt*effective;
- const due=Math.floor(phase+1e-9);
+ const skew=h.unstable*.009,first=1+skew,second=1-skew,parity=m.beats%2;
+ const start=parity?first+m.phase*second:m.phase*first;
+ const t=start+dt*effective,cycles=Math.floor((t+1e-9)/2),rem=Math.max(0,t-cycles*2),nextParity=rem>=first?1:0;
+ const due=cycles*2+nextParity-parity;
+ const phase=nextParity?(rem-first)/second:rem/first;
  const available=Math.max(0,Math.floor((m.turns-h.stopCharge)/h.barrelPerBeat+1e-7));
  const count=Math.min(due,available);
- m.phase=due>available?0:Math.max(0,phase-due);
+ m.phase=due>available?0:clamp(phase);
  if(!count){if(due&&available===0)m.turns=Math.min(m.turns,h.stopCharge);return 0;}
  const delta=count*h.barrelPerBeat;
  m.turns=Math.max(0,m.turns-delta);m.beats+=count;
@@ -110,7 +115,7 @@ export function readings(m){
  const h=health(m),original=Object.values(m.parts).filter(p=>p.original).length/Object.keys(m.parts).length;
  const clean=Object.values(m.parts).reduce((s,p)=>s+1-p.dirt,0)/Object.keys(m.parts).length;
  return {...h,rate:(1+h.rate/86400)*(1-h.unstable*.10)*86400-86400,original,clean,
-  seconds:m.offset+m.angles.center/TAU*3600,beatError:h.unstable*3.5,allInstalled:Object.values(m.parts).every(p=>p.installed&&!p.loose)};
+  seconds:m.offset+m.angles.center/TAU*3600,beatError:2*h.unstable*.009/(h.frequency*(1-h.unstable*.10))*1000,allInstalled:Object.values(m.parts).every(p=>p.installed&&!p.loose)};
 }
 export function blockers(m,id){
  const p=PARTS[id];if(!m.parts[id]||!p)return ['Деталь отсутствует'];
