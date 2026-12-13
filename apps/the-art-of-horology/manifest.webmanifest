@@ -1,0 +1,21 @@
+{
+  "id": "/apps/the-art-of-horology/",
+  "name": "The Art of Horology",
+  "short_name": "Horology",
+  "description": "Мастерская часовщика: действующие механические калибры, диагностика, ремонт, заказы и инженерная лаборатория.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ded4b9",
+  "theme_color": "#384d46",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
