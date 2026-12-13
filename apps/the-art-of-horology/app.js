@@ -89,9 +89,9 @@ function appMain(){
  }
  $('caseBtn').addEventListener('click',()=>{selected='case';use('open')});
  $('wind').addEventListener('click',()=>{if(wind(M(),.8)){audio.effect('wind');stats();save();note(health(M()).running?'Анкерный механизм отпускает зубья.':'Пружина заведена. Если ход не начался, проверьте механизм.')}else note('Нет барабана или пружины.',true)});
- $('unwind').addEventListener('click',()=>{action(M(),'spring','unwind');audio.effect('screw');stats();inspect();save();note('Энергия пружины безопасно спущена.')});
+ $('unwind').addEventListener('click',()=>{action(M(),'spring','unwind');dirty=true;audio.effect('screw');stats();inspect();save();note('Энергия пружины безопасно спущена.')});
  $('shake').addEventListener('click',()=>{if(shake(M())){audio.effect('wind');stats();save();note('Ротор передал энергию барабану.')}else note('Ротор не передаёт энергию.',true)});
- $('testHour').addEventListener('click',()=>{const m=M(),before=readings(m).seconds;let hours=s.equipment||s.lab?12:1;for(let i=0;i<hours;i++)advance(m,3600);const error=readings(m).seconds-before-hours*3600;stats();save();note('Испытание '+hours+' ч: отклонение '+Math.round(error)+' с. '+(health(m).running?'Ход продолжается.':'Механизм остановился.'))});
+ $('testHour').addEventListener('click',()=>{const m=M(),before=readings(m).seconds;let hours=s.equipment||s.lab?12:1;for(let i=0;i<hours;i++)advance(m,3600);const error=readings(m).seconds-before-hours*3600;dirty=true;stats();save();note('Испытание '+hours+' ч: отклонение '+Math.round(error)+' с. '+(health(m).running?'Ход продолжается.':'Механизм остановился.'))});
  $('deliver').addEventListener('click',deliver);
  $('dial').addEventListener('click',()=>{dial=!dial;view()});
  $('exploded').addEventListener('click',()=>{if(dial)dial=false;explodedTarget=explodedTarget?0:1;view()});
@@ -133,7 +133,7 @@ function appMain(){
   if(!document.hidden){const m=M();let count=0;if(!paused&&page==='bench')count=advance(m,dt*speed);
    if(count){audio.effect('tick',m.beats%2);dirty=true}
    audio.update(page==='bench'&&health(m).running&&!paused);
-   if(page==='bench'){if(Math.abs(exploded-explodedTarget)>.002){exploded+= (explodedTarget-exploded)*Math.min(1,dt*8);dirty=true}else if(exploded!==explodedTarget){exploded=explodedTarget;dirty=true}
+   if(page==='bench'){if(Math.abs(exploded-explodedTarget)>.002){exploded+= (explodedTarget-exploded)*(matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,dt*8));dirty=true}else if(exploded!==explodedTarget){exploded=explodedTarget;dirty=true}
     if(dirty||(!paused&&health(m).running)){animate(svg,m,exploded,rotation,zoom,pan,light);dirty=false}
     if(t-lastUI>350){stats();lastUI=t}
    }

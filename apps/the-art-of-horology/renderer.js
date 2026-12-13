@@ -18,7 +18,7 @@ function makeRenderer(){
  <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7490a4"/><stop offset=".4" stop-color="#223b50"/><stop offset=".7" stop-color="#628ba5"/><stop offset="1" stop-color="#172c3b"/></linearGradient>
  <radialGradient id="plate" cx=".35" cy=".28"><stop stop-color="#e8d3a1"/><stop offset=".7" stop-color="#b69a69"/><stop offset="1" stop-color="#6b5435"/></radialGradient>
  <radialGradient id="ruby" cx=".3" cy=".25"><stop stop-color="#ffb1ba"/><stop offset=".28" stop-color="#b03552"/><stop offset=".7" stop-color="#65152d"/><stop offset="1" stop-color="#310a1a"/></radialGradient>
- <radialGradient id="dial" cx=".32" cy=".22"><stop stop-color="#fff9e8"/><stop offset=".85" stop-color="#e7dfc9"/><stop offset="1" stop-color="#b7aa8e"/></radialGradient>
+ <radialGradient id="ivoryDial" cx=".32" cy=".22"><stop stop-color="#fff9e8"/><stop offset=".85" stop-color="#e7dfc9"/><stop offset="1" stop-color="#b7aa8e"/></radialGradient>
  <pattern id="grain" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0H11 M0 3H11 M0 8H11" stroke="#f9f0d7" stroke-width=".45" opacity=".45"/><path d="M0 2H11 M0 7H11" stroke="#594c38" stroke-width=".25" opacity=".38"/></pattern>
  <pattern id="damask" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="8" fill="none" stroke="#725e3b" opacity=".28" stroke-width=".5"/><circle cx="0" cy="0" r="8" fill="none" stroke="#fff4cc" opacity=".4" stroke-width=".6"/></pattern>
  <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="1.6" dy="3" stdDeviation="2.3" flood-color="#1e180e" flood-opacity=".48"/></filter>
@@ -84,7 +84,7 @@ function makeRenderer(){
    s+=group('case',0,0,7,lid,selected);
   }
   if(dial){
-   let d=circle(192,230,230,'fill="url(#dial)" stroke="#af9d77" stroke-width="3"');
+   let d=circle(192,230,230,'fill="url(#ivoryDial)" stroke="#af9d77" stroke-width="3"');
    for(let i=0;i<60;i++){const a=i*Math.PI/30-Math.PI/2,v=polar(179,a),w=polar(i%5===0?164:174,a);d+=path(`M${230+v[0]} ${230+v[1]}L${230+w[0]} ${230+w[1]}`,`stroke="#403b30" stroke-width="${i%5===0?1.8:.6}"`)}
    const roman=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];for(let i=0;i<12;i++){let v=polar(146,i*Math.PI/6-Math.PI/2);d+=`<text x="${230+v[0]}" y="${236+v[1]}" text-anchor="middle" fill="#41392d" font-family="Georgia" font-size="21">${roman[i]}</text>`}
    d+=`<text x="230" y="150" text-anchor="middle" font-family="Georgia" font-size="13" letter-spacing="3" fill="#51442f">HOROLOGIE</text><text x="230" y="169" text-anchor="middle" font-size="8" letter-spacing="2" fill="#7d6b50">MANUFACTURE</text>`;
