@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import E from './physics.mjs';
+function run(g,tool,seconds=3,opts={}){for(let i=0;i<seconds*60;i++)E.step(g,1/60,{tool,force:.85,spin:.7,...opts});return E.metrics(g)}
+test('material volume is conserved; pressure creates a hollow thinner wall',()=>{const g=E.gather(),m=E.metrics(g),b=run(g,'blow');assert.ok(Math.abs(b.mass-m.mass)<1e-10);assert.ok(b.cavity>.3);assert.ok(b.wall<m.wall*.75)});
+test('different manipulation creates distinct geometry',()=>{const a=E.gather(),b=E.gather(),x=run(a,'blow'),y=run(b,'pull');assert.ok(y.length>x.length*1.2);assert.ok(x.diameter>y.diameter*1.1)});
+test('rotation mitigates sag',()=>{const a=E.gather(),b=E.gather();const x=run(a,'blow',3,{spin:0}),y=run(b,'blow',3,{spin:1});assert.ok(y.symmetry>x.symmetry)});
+test('cold glass resists pressure',()=>{const a=E.gather(),b=E.gather();b.rings.forEach(r=>r.t.fill(.12));const x=run(a,'blow'),y=run(b,'blow');assert.ok(x.cavity>y.cavity+.3)});
+test('color is local and survives geometry changes',()=>{const a=E.gather();run(a,'color',2,{pos:.3,color:2});const c=a.rings.map(r=>r.c.reduce((s,v)=>s+v,0));assert.ok(c[11]>c[29]*2);run(a,'pull');assert.deepEqual(a.rings.map(r=>r.c.reduce((s,v)=>s+v,0)),c)});
+test('opening a hollow piece preserves material and annealing cools it',()=>{const g=E.gather();run(g,'blow');const m=E.metrics(g);assert.equal(E.open(g),true);assert.ok(Math.abs(E.metrics(g).mass-m.mass)<1e-10);const x=run(g,'anneal',30);assert.ok(x.heat<.18);assert.equal(g.mouth,true)});
+test('saved geometry and evaluation round-trip',()=>{const g=E.gather();run(g,'blow');const s=JSON.parse(JSON.stringify(g));assert.deepEqual(E.metrics(g),E.metrics(s));const o={length:2,diameter:1.6,wall:.2,neck:.6,color:0,hollow:true};assert.deepEqual(E.score(g,o),E.score(s,o))});

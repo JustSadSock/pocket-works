@@ -1,0 +1,1 @@
+Original sound palette: filtered brown/white noise for furnace, breath and contact; frequency and damping vary with diameter and heat for six glass modes. Separate metallic modes. Four harmonic colors and a 16-note melodic contour generate an evolving score. Music and effects have independent gain. No sampled or external audio. Listening review pending.

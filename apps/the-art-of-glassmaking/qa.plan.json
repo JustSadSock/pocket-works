@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "physics",
+      "kind": "node-test",
+      "files": [
+        "physics.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#gather",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "#gather"
+        },
+        {
+          "action": "visible",
+          "selector": "#act"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    },
+    {
+      "id": "journey",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/journey.spec.ts"
+      ]
+    }
+  ]
+}
