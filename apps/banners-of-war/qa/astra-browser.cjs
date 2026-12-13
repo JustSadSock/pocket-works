@@ -93,8 +93,15 @@ async function run(browser, mode) {
   page.setDefaultTimeout(12000);
   const id = name=> page.locator('#'+name);
   const enter = name=> id(name).press('Enter');
-  const dialog = name=>page.locator('[data-prep-dialog="'+name+'"]').press('Enter');
-  const close = name=>id(name).getByRole('button',{name:'Закрыть',exact:true}).press('Enter');
+  const dialog = async name=>{
+    await page.locator('[data-prep-dialog="'+name+'"]').click();
+    await id(name).waitFor({state:'visible'});
+  };
+  const close = async name=>{
+    await id(name).getByRole('button',{name:'Закрыть',exact:true}).click();
+    await id(name).waitFor({state:'hidden'});
+    await page.waitForFunction(n=>document.activeElement?.dataset.prepDialog===n,name);
+  };
   const phase = (expected,timeout=12000)=> page.waitForFunction(v=>document.querySelector('#phase').textContent===v, expected, {timeout});
   const saved = ()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saveKey);
   const capture = label=>page.screenshot({path:prefix+'-'+label+'.png'});
@@ -147,6 +154,7 @@ async function run(browser, mode) {
         await phase('ИИ · ожидание');
         const before=await saved();
         assert(before.observer);
+        if(process.env.KEEP_SAVES)fs.writeFileSync(prefix+'-r'+i+'.save',JSON.stringify({...before,historyGraph:{active:[],records:[],branches:[]}}));
         assert.equal(before.state.round,i);
         await commit();
         const records=await page.evaluate(()=>window.qaRounds), r=records.at(-1);

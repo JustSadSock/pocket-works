@@ -22,7 +22,7 @@ function command(w){
    const v=h.u;
    if(!F.alive(v)||v.side===u.side||v.rout||!F.visible(s,u.side,v))continue;
    const d=F.dist(u,v);
-   if(d>=best)continue;
+   if(d>t.range+30||d>=best&&v.id!==g.intent.focus)continue;
    g.aim=h;best=d;
    if(v.id===g.intent.focus)break;
   }
@@ -38,7 +38,9 @@ function steer(w,i){
  const holding=intent.hold&&!u.rout;
  const brace=(u.order.kind==='brace'||u.form==='spears'||u.form==='shield')&&holding&&speed<.45;
  b.braced[i]=brace?1:0;
- const correction=error<.055?0:Math.min(holding?1.32:.89,t.speed*.85/error);
+ // Ranks release their spacing gradually near contact. A charging rider
+ // can carry through a hole even as a neighbour loses speed.
+ const correction=error<.055?0:Math.min(holding?1.32:intent.charge&&t.horse?.29:.89,t.speed*.85/error);
  let tx=intent.vx+dx*correction,ty=intent.vy+dy*correction;
  let look=u.a,close=false;
  const flee=u.rout||b.panic[i]>0;
@@ -55,7 +57,9 @@ function steer(w,i){
    const fightRange=g.pole?reach*.86:reach*.82;
    if(chase){
     look=Math.atan2(ey,ex);
-    const radial=clamp((d-fightRange)*2,g.pole?-.74:-.16,t.speed);
+    // Prevent rear files from sprinting into their own contact line.
+    const crowded=b.support[i]>=6&&d>reach+.35;
+    const radial=clamp((d-fightRange)*2,g.pole?-.74:-.16,crowded?t.speed*.43:t.speed);
     const pull=holding||g.pole?.42:.14;
     tx=ex/d*radial+clamp(dx,-1,1)*pull;
     ty=ey/d*radial+clamp(dy,-1,1)*pull;
@@ -82,11 +86,25 @@ function steer(w,i){
  if(t.horse&&speed>2.4&&!intent.withdraw)look=Math.atan2(vy,vx);
  let delta=look-b.a[i];
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
- const turn=t.horse?(speed>3?.115:.18):close?.36:.25;
- b.a[i]+=clamp(delta,-turn,turn);
+ // During a mounted withdrawal, react sooner to a nearby threat or a
+ // wound. Keep travelling along the turning arc instead of reversing
+ // velocity while the rider is still pointing at the enemy.
+ const phase=((i+1)*.381966011)%1;
+ const turn=t.horse?(speed>3?.115:.18)*(.83+.34*phase):close?.36:.25;
+ if(t.horse&&flee){
+  const delay=(.14+phase*.94)*(close?.2:b.hp[i]);
+  if(u.rout&&w.s.time-u.routedAt<delay){tx=vx*.6;ty=vy*.6}
+  else{
+   b.a[i]+=clamp(delta,-turn,turn);
+   const pace=Math.min(Math.hypot(tx,ty),t.speed*clamp(1.1-Math.abs(delta)*.45,.38,1.2));
+   tx=Math.cos(b.a[i])*pace;
+   ty=Math.sin(b.a[i])*pace;
+  }
+ }else b.a[i]+=clamp(delta,-turn,turn);
  const mag=Math.sqrt(tx*tx+ty*ty);
  const max=t.speed*(intent.charge?1.52:1.3);
- const factor=b.move[i]*(.966+.068*((i*.75487766)%1))*Math.min(1,max/Math.max(.001,mag));
+ const spread=t.horse&&intent.charge?.145:.034;
+ const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag));
  const ax=tx*factor-vx,ay=ty*factor-vy;
  const accel=t.horse?(b.impact[i]>0?1.35:3.5):4.7;
  const f=Math.min(t.horse?.36:.64,accel*DT/Math.max(.001,Math.sqrt(ax*ax+ay*ay)));
@@ -146,9 +164,9 @@ function reduce(w,tick){
   u.x=x/n;u.y=y/n;
   u.v=Math.min(t.speed*1.6,Math.hypot(u.motionX,u.motionY));
   if(t.range){u.ammo=Math.ceil(ammo/n);u.shot=cool/n}
-  if(tick%10===1)u.link=F.connectivity(u,s.units.filter(q=>F.visible(s,u.side,q)));
+  if(tick%10===1||!u.link)u.link=F.connectivity(u,s.units.filter(q=>F.visible(s,u.side,q)));
   const contact=g.contacts,load=Math.min(1,contact*3/n);
-  const distress=(lost*94+g.stress*15)/n;
+  const distress=(lost*79+g.stress*11)/n;
   const recovery=u.rout?.38:u.order.kind==='rally'?.45:.085;
   u.fatigue=clamp(u.fatigue+DT*(load*.28+(u.v>.2?.074*u.v/t.speed:-.092)),0,100);
   u.morale=clamp(u.morale-distress/t.discipline+DT*(contact?-.1*load-u.link.isolation*.15:recovery),0,Math.max(t.morale,u.morale));
@@ -199,7 +217,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   if(tick%2)command(w);
   s.time=before.time+tick/HZ;
   const a=clock();
-  grid.build();
+  grid.build(true);
   landShots(w);
   for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
   const c=clock();

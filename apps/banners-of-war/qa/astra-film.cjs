@@ -6,11 +6,11 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path');
 const name=process.argv[2]||'archers',dest=process.argv[3]||'/tmp/astra-take';
 const fps=24, takes={
- archers:[531,450,18,4,12],pikes:[531,450,18,4,12.8],swords:[500,450,23,4,15],
+ archers:[536,450,23,6,19],pikes:[532,450,23,6,19],swords:[500,450,49,4,16],close:[535,451,48,7,15],field:[500,450,3,0,28],
  combined:[501,480,10,1,21],mixed:[500,452,3,1,29],rout:[500,450,13,5,22]
 };
 (async()=>{
- const [x,y,k,start,end]=takes[name];
+ const [x,y,k,start,end]=process.env.CAMERA?JSON.parse(process.env.CAMERA):takes[name];
  fs.mkdirSync(dest,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-gpu']});
  try{
@@ -28,11 +28,20 @@ const fps=24, takes={
   });
   const key='pocket-works:banners-of-war:battle:1';
   await page.goto((process.env.URL_BASE||'http://127.0.0.1:8120')+'/apps/banners-of-war/');
-  await page.evaluate(async({name,key})=>{
+  await page.evaluate(async({name,key,save})=>{
+   if(save){localStorage.setItem(key,save);return}
    const {fixture}=await import('./astra/scenarios.mjs');
-   const {before,orders,observer}=fixture(name);
+   const {before,orders,observer}=fixture(name==='close'?'archers':name);
+   // A distant reserve on each side keeps the field open after the
+   // first rout, so the camera can observe pursuit without changing rules.
+   if(['archers','pikes','close'].includes(name)){
+    for(const u of fixture('swords').before.units){
+     u.x=u.side?850:150;u.y=200;u.id+=1;
+     before.units.push(u);orders[u.id]={kind:'hold',path:[]};
+    }
+   }
    localStorage.setItem(key,JSON.stringify({state:before,orders,observer,format:5,phase:'plan',paletteAlt:false,historyGraph:{active:[],records:[],branches:[]}}));
-  },{name,key});
+  },{name,key,save:process.env.SAVE?fs.readFileSync(process.env.SAVE,'utf8'):null});
   await page.reload();
   await page.locator('#home-v6-native [data-page="Продолжить"]').click();
   await page.waitForTimeout(350);
@@ -54,11 +63,11 @@ const fps=24, takes={
   await page.waitForTimeout(900);
   console.log(name,await page.evaluate(()=>[document.querySelector('#map').paintedCamera,document.querySelector('#scrub').value]));
   for(let i=0;i<Math.floor((end-start)*fps);i++){
-   const frame=await page.evaluate(ms=>{
+   const frame=await page.evaluate(({ms,hud})=>{
     advanceFrame(ms);
-    return document.querySelector('#map').toDataURL('image/jpeg',.93).split(',')[1];
-   },i?1000/fps:0);
-   fs.writeFileSync(path.join(dest,String(i).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+    return hud?null:document.querySelector('#map').toDataURL('image/jpeg',.93).split(',')[1];
+   },{ms:i?1000/fps:0,hud:!!process.env.HUD});
+   fs.writeFileSync(path.join(dest,String(i).padStart(4,'0')+'.jpg'),frame?Buffer.from(frame,'base64'):await page.screenshot({type:'jpeg',quality:93}));
    if(!i)await page.screenshot({path:path.join(dest,'interface.png')});
   }
   console.log('end',await page.locator('#scrub').inputValue());

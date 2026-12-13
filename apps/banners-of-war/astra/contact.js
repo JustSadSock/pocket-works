@@ -4,6 +4,18 @@ import {clamp,DT} from './state.js';
 // The formation heading, not the left or right side of the map, defines front.
 export function sense(b,grid,i){
  const g=b.group[i],u=g.u,cell=grid.cell(b.x[i],b.y[i]);
+ // A formation marching alone still integrates every body, including
+ // terrain and separation. Only the unnecessary tactical query is culled.
+ let isolated=true;
+ for(let k=0;k<9;k++){
+  const c=cell+grid.offsets[k];
+  if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
+ }
+ if(isolated){
+  b.target[i]=-1;b.avoidX[i]=b.avoidY[i]=0;
+  b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22),0,100);
+  return;
+ }
  const ca=Math.cos(b.a[i]),sa=Math.sin(b.a[i]);
  let friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
@@ -77,7 +89,7 @@ function aim(w,i,g){
 }
 function release(w,i,j,g){
  const {s,b}=w;
- if(!b.hp[j]||!b.ammo[i]||g.silent)return;
+ if(!b.hp[j]||!b.ammo[i]||g.silent||b.group[j].u.escaped)return;
  const x0=b.x[i],y0=b.y[i],d=Math.hypot(b.x[j]-x0,b.y[j]-y0);
  if(d>g.t.range)return;
  const bolt=g.u.type==='crossbow',flight=.18+d/(bolt?72:53);

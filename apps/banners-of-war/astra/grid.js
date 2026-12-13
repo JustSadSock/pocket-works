@@ -11,6 +11,7 @@ export class Grid {
   this.terrain=terrain;
   const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.count;
   this.head=new Int32Array(w*h).fill(-1);
+  this.occupant=new Int32Array(w*h);
   this.offsets=[-w-1,-w,-w+1,-1,0,1,w-1,w,w+1];
   this.next=new Int32Array(n).fill(-1);
   this.bins=new Int32Array(n);
@@ -41,7 +42,7 @@ export class Grid {
   }
  }
  cell(x,y){return ((y/size+1)|0)*this.width+((x/size+1)|0)}
- build(){
+ build(sensing=false){
   const {b,head,next,bins,live}=this;
   for(let q=0;q<this.n;q++)head[bins[live[q]]]=-1;
   let n=0;
@@ -50,6 +51,12 @@ export class Grid {
    const c=this.cell(b.x[i],b.y[i]);
    live[n++]=i;
    bins[i]=c;
+   if(sensing){
+    // A negative tag forces a full neighbour query for mixed cells and
+    // distressed allies, even when the opposing regiment has moved on.
+    const tag=b.group[i].start+1;
+    this.occupant[c]=b.panic[i]>0||b.group[i].u.rout||head[c]!==-1&&this.occupant[c]!==tag?-1:tag;
+   }
    next[i]=head[c];
    head[c]=i;
   }
@@ -134,9 +141,10 @@ export class Grid {
     const d=Math.sqrt(d2);
     // A solver correction is not momentum. Limit its travel and cancel
     // only incoming normal velocity, retaining tangential motion.
-    if(d>.32){
-     x[i]=px[i]+dx*.32/d;
-     y[i]=py[i]+dy*.32/d;
+    const limit=Math.min(.86,.31+Math.max(0,-(vx[i]*dx+vy[i]*dy)/d)*DT);
+    if(d>limit){
+     x[i]=px[i]+dx*limit/d;
+     y[i]=py[i]+dy*limit/d;
     }
     const inward=-(vx[i]*dx+vy[i]*dy);
     if(inward>0){

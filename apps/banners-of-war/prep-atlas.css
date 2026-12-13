@@ -560,4 +560,9 @@
 #setup .foot-cta-small{display:none}
 @media(max-width:670px),(max-height:510px){#setup .foot-cta-full{display:none}#setup .foot-cta-small{display:inline}}
 
-#setup #foot-engine-picker #astra-engine{grid-column:1/-1}
+#setup #foot-engine-picker .prep-side-grid{grid-template-columns:1fr}
+#setup #foot-engine-picker .prep-side-grid button{justify-content:center;text-align:center}
+#setup #foot-engine-picker label{display:flex;align-items:center;gap:10px;margin-top:8px}
+#setup #foot-engine-picker #mounted-retinues{width:23px;height:23px;min-height:23px;margin:0;flex:none;accent-color:#967540}
+#setup #foot-engine-picker [aria-pressed=true] strong{color:#ffe0a0}
+#setup #foot-engine-picker [aria-pressed=true] strong::before{content:"✓  "}

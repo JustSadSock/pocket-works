@@ -158,13 +158,17 @@ export function createPainter(wake=()=>{}){
     ctx.save();ctx.translate(x,y);ctx.rotate(a);
     if(dead){
      const size=(horse?.43:.23)+(seed%11)*.005;
-     ctx.globalAlpha=clamp((p-.13)*1.7,0,.68);
+     ctx.globalAlpha=clamp((p-.13)*1.7,0,.49);
      ctx.fillStyle='#692c26';ctx.beginPath();
-     ctx.ellipse(-.06,.04,size,size*.68,(seed%83)*.05,0,TAU);ctx.fill();
-     ctx.fillRect(size*.8,-.13,.069,.055);
+     const angle=(seed%83)*.05;
+     ctx.ellipse(-.06,.04,size,size*(.44+(seed%21)*.015),angle,0,TAU);ctx.fill();
+     for(let m=1;m<=3;m++){
+      const theta=(seed%119)*m*.08,r=size*(.65+(seed%17)*.03);
+      ctx.beginPath();ctx.arc(r*Math.cos(theta),r*Math.sin(theta),size*(.43-.093*m),0,TAU);ctx.fill();
+     }
      const board=type==='sword'?bank?.[(side?'board-':'blue-board-')+seed%10]:bank?.['spear-board'];
      const lost=get(board,side&&type==='spear');
-     if(lost){ctx.globalAlpha=clamp(p*6,0,1);sprite(ctx,lost,Math.min(1,p*1.5))}
+     if(lost){ctx.globalAlpha=clamp(p*6,0,1)*(1-.56*p);sprite(ctx,lost,Math.min(1,p*1.5))}
      if(p>=1){ctx.restore();continue}
      ctx.globalAlpha=clamp((1-p)*2.3,0,1);
     }
@@ -182,7 +186,7 @@ export function createPainter(wake=()=>{}){
     if(!c){
      ctx.fillStyle=colors[side];ctx.fillRect(-.28,-.27,.56,.54);
     }else{
-     if(horse)ctx.scale(.87,.94);
+     if(horse)ctx.scale(.8,.94);
      if(c.native){
       // Mounted and levy banks have no discrete hit or fall sheets. Keep
       // the actor anchored and use a short, event-driven shift of weight.
