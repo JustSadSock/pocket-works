@@ -1,0 +1,167 @@
+{
+  "idle": {
+    "file": "spear-trial-idle.webp",
+    "px": 168,
+    "n": 1,
+    "columns": 1,
+    "pivot": [
+      84.0,
+      87.22105263157894
+    ],
+    "width": 2.66,
+    "loop": false,
+    "source": "reference/sword-pike-archer-field.zip",
+    "asset": "baked/lt/\\d+\\.webp",
+    "sha256": "504182804ea2be454f5a6011f740260ac71ef789a71234d34e7cf2f0128f68da"
+  },
+  "walk": {
+    "file": "spear-trial-walk.webp",
+    "px": 168,
+    "n": 24,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      87.22105263157894
+    ],
+    "width": 2.66,
+    "loop": true,
+    "source": "reference/sword-pike-archer-field.zip",
+    "asset": "baked/lw/\\d+\\.webp",
+    "sha256": "c955b18e1b86c66ce4f9ffec3d115c5240fd62ba2049d95cbecc8da24aef46fb"
+  },
+  "attack-2": {
+    "file": "spear-trial-attack-2.webp",
+    "px": 168,
+    "n": 21,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      87.22105263157894
+    ],
+    "width": 2.66,
+    "loop": false,
+    "source": "reference/sword-pike-archer-field.zip",
+    "asset": "baked/la/\\d+\\.webp",
+    "sha256": "ff637de2252476b2ac9364bcfee7c5c553f93047c363b81af32943d568c2f110"
+  },
+  "body-hit": {
+    "file": "spear-trial-body-hit.webp",
+    "px": 168,
+    "n": 21,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      87.22105263157894
+    ],
+    "width": 2.66,
+    "loop": false,
+    "source": "reference/sword-pike-archer-field.zip",
+    "asset": "baked/lr/\\d+\\.webp",
+    "sha256": "e94226cd23f78ef72d9d2032d2ffb482b953ef35d7a8972d5f402b8b2183a923"
+  },
+  "guard-hold": {
+    "file": "spear-trial-guard-hold.webp",
+    "px": 168,
+    "n": 1,
+    "columns": 1,
+    "pivot": [
+      84.0,
+      88.78659217877095
+    ],
+    "width": 1.79,
+    "loop": false,
+    "source": "spearman-fast-shield.zip",
+    "asset": "shield-source/hold-\\d+-top\\.png",
+    "sha256": "aeade6c7e69c88b885157e499b5997538258eafb0906d76cce44513f1ca74e01"
+  },
+  "shield-hit": {
+    "file": "spear-trial-shield-hit.webp",
+    "px": 168,
+    "n": 11,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      88.78659217877095
+    ],
+    "width": 1.79,
+    "loop": false,
+    "source": "spearman-fast-shield.zip",
+    "asset": "shield-source/block-\\d+-top\\.png",
+    "sha256": "34e5490b058bb349086c731bf9bcb908adc04bbca6c04d46f792eaf8d6b8fd93"
+  },
+  "evade": {
+    "file": "spear-trial-evade.webp",
+    "px": 168,
+    "n": 15,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      86.8945945945946
+    ],
+    "width": 2.96,
+    "loop": false,
+    "source": "spearman-fast-shield.zip",
+    "asset": "frames/dodge-\\d+-top\\.png",
+    "sha256": "843ed3129f1ba3035f3210b5fb24709eff2d5f63a5f7e79563c130e9a241807f"
+  },
+  "body-heavy": {
+    "file": "spear-trial-body-heavy.webp",
+    "px": 168,
+    "n": 26,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      87.23320754716981
+    ],
+    "width": 2.65,
+    "loop": false,
+    "source": "spearman-impact.zip",
+    "asset": "frames/heavy-body-\\d+-top\\.png",
+    "sha256": "c332f2c7ed2f333395ed19f33772b534f581a1b513ee13848b1797e0b3a94fc9"
+  },
+  "remove": {
+    "file": "spear-trial-remove.webp",
+    "px": 168,
+    "n": 16,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      86.8945945945946
+    ],
+    "width": 2.96,
+    "loop": false,
+    "source": "spearman-combined-exit.zip",
+    "asset": "body-*-top.png",
+    "sha256": "cfa9ca1be7b033c6aced35791d0f1de01701b551cdde1b27acc9cf84a72c7bd2"
+  },
+  "spear-board": {
+    "file": "spear-trial-spear-board.webp",
+    "px": 168,
+    "n": 32,
+    "columns": 8,
+    "pivot": [
+      84.0,
+      86.8945945945946
+    ],
+    "width": 2.96,
+    "loop": false,
+    "source": "spearman-combined-exit.zip",
+    "asset": "shield-*-top.png",
+    "sha256": "fb32e681ecfdcac90cc9eaa11ef753eb740c63c3fb04713a8f2ade8174999c13"
+  },
+  "spear-rest": {
+    "file": "spear-trial-rest.webp",
+    "px": 168,
+    "n": 1,
+    "columns": 1,
+    "pivot": [
+      84.0,
+      88.78659217877095
+    ],
+    "width": 1.79,
+    "loop": false,
+    "source": "spearman-fast-shield rig with lowered carry",
+    "asset": "low-00-top.png",
+    "sha256": "9dd83d7c26c2e89c55e473c75904b15b09a77dba941462b9cc3c3803d813daea"
+  }
+}

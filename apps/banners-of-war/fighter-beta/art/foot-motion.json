@@ -1,0 +1,158 @@
+{
+  "archer-back": {
+    "file": "contact-archer-back.webp",
+    "n": 17,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "b075b5524b12a16d30dac35879679d263fc884988496c2b52bef8ffa50d76e95"
+  },
+  "archer-exit": {
+    "file": "contact-archer-exit.webp",
+    "n": 17,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "86b2307b6eaa6932d832198c88143c19ab6e1e5d28c6429af57bb2243aa0b9f8"
+  },
+  "sword-exit": {
+    "file": "contact-sword-exit.webp",
+    "n": 19,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "317929c295f5c9b888a951dd383d9d9a8dbed7179b18ef43205194d8ed07c24b"
+  },
+  "board-0": {
+    "file": "contact-board-0.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "331ac240d5dd973ce732a933cf84fbd00140508b9964335407f81edf76c87aa8"
+  },
+  "board-1": {
+    "file": "contact-board-1.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "d259a1f83d5f8c837ffd1db076cf29740ece0187cf6615a84482d0eb5f8e6605"
+  },
+  "board-2": {
+    "file": "contact-board-2.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "aafeef36f7bf38048f235eaeae860efe9feffa21b9b4bf545a3014f17ebf7a50"
+  },
+  "board-3": {
+    "file": "contact-board-3.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "2686f94a9a3caa682af06cb6b72900e113c94e40de818fe3b50c8f9b03e63ae7"
+  },
+  "board-4": {
+    "file": "contact-board-4.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "2489b4f1c6148e6c203d6cfe58f722419f878c15249dcd4a5a952ca5dd99c17e"
+  },
+  "board-5": {
+    "file": "contact-board-5.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "c376787e42830b0a38d797918d190b56c7914a76666487779bbf303c888c2a13"
+  },
+  "board-6": {
+    "file": "contact-board-6.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "a5535eed4433eb64113a324791464624d78ee3559fdd1a931a09692a80bf3629"
+  },
+  "board-7": {
+    "file": "contact-board-7.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "8aaeed7dca73bf5d365353fb4dfb4ab2179be43ef703c883783ca06e46a9414c"
+  },
+  "board-8": {
+    "file": "contact-board-8.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "46aefb08e7f8a0cc66b725ff15df2619da2158cc46dab2b6e4380080e5881b2c"
+  },
+  "board-9": {
+    "file": "contact-board-9.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "46cbbb557cb4abad204bcccbba15b171f94c8ecfa4d261b7a9bfc249f21cb596"
+  }
+}

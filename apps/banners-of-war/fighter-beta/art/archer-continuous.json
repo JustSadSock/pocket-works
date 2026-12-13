@@ -1,0 +1,134 @@
+{
+  "archer-stop-0": {
+    "file": "continuous-archer-stop-0.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "3d89877270fb46ee20dc655b529c70afd293c196f128f1965c9090d447f8c392"
+  },
+  "archer-stop-1": {
+    "file": "continuous-archer-stop-1.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "f53eebc3eeae47ece6594778bb8b81dc3ae6f2c93783e03e4b2d4e3aa1bc1416"
+  },
+  "archer-stop-2": {
+    "file": "continuous-archer-stop-2.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "f7f3d700198a0382d7967addc5c2776dba26bd4e7e456b7448485d6b1dab5d94"
+  },
+  "archer-stop-3": {
+    "file": "continuous-archer-stop-3.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "352018c12ebdb99ab8a062cf6bec56ca34bbde7651666455e56ee33675e2cec7"
+  },
+  "archer-stop-4": {
+    "file": "continuous-archer-stop-4.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "053609d301c9bc7788aa7339f882b1a7c89ed55a40064856f43de8d52389d254"
+  },
+  "archer-stop-5": {
+    "file": "continuous-archer-stop-5.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "4a9fe27261f819cba06659fab4679c1d7d07cbb252d12fc7e7143a3a77482c77"
+  },
+  "archer-stop-6": {
+    "file": "continuous-archer-stop-6.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "5d03890429d7b1d88b0774eb531f3b6d13af6b5b6a9cf6a6241be3b23b599f8f"
+  },
+  "archer-stop-7": {
+    "file": "continuous-archer-stop-7.webp",
+    "n": 9,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "1d92028fd17f1417a77991b5ab6c34fe652a2754974420b124678b3b15f0fc16"
+  },
+  "archer-carry": {
+    "file": "continuous-archer-carry.webp",
+    "n": 1,
+    "columns": 1,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "e89a0af9ecf413f72d012bf874c6f01b8b0e958ca2a859e5cd594ca3fd747a97"
+  },
+  "archer-ready": {
+    "file": "continuous-archer-ready.webp",
+    "n": 37,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "d31623ce3d03a53b88ecd4d740b6b0fd6d20fc2e12de07688dccb6460c717fa0"
+  },
+  "archer-shot": {
+    "file": "continuous-archer-shot.webp",
+    "n": 44,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "cfd2a21c3ddceeced8a429c65661be46eec83ed92bcdd912279920fce936e900"
+  }
+}

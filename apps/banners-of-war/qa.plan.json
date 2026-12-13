@@ -185,6 +185,14 @@
       "files": [
         "qa/player-hud.spec.ts"
       ]
+    },
+    {
+      "id": "foot-training",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/foot-training.spec.ts"
+      ]
     }
   ]
 }

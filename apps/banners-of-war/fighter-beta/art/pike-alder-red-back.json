@@ -1,0 +1,15 @@
+{
+  "pike-back": {
+    "file": "pike-alder-red-planted-back.webp",
+    "columns": 8,
+    "n": 24,
+    "px": 280,
+    "pivot": [
+      140.0,
+      143.83870967741933
+    ],
+    "width": 3.72,
+    "loop": true,
+    "source": "authoring/bake.py#pike/back"
+  }
+}

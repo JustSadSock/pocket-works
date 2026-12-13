@@ -1,0 +1,135 @@
+{
+  "evade": {
+    "file": "pike-field-body-hit.webp",
+    "columns": 8,
+    "n": 21,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pr"
+  },
+  "body-hit": {
+    "file": "pike-field-body-hit.webp",
+    "columns": 8,
+    "n": 21,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pr"
+  },
+  "body-heavy": {
+    "file": "pike-field-body-hit.webp",
+    "columns": 8,
+    "n": 21,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pr"
+  },
+  "remove": {
+    "file": "pike--remove.webp",
+    "columns": 8,
+    "n": 20,
+    "px": 256,
+    "pivot": [
+      128,
+      133
+    ],
+    "width": 3.72,
+    "source": "infantry-core.zip#sprites/pike--remove.webp"
+  },
+  "walk": {
+    "file": "pike-field-walk.webp",
+    "columns": 8,
+    "n": 24,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pw"
+  },
+  "idle": {
+    "file": "pike-field-idle.webp",
+    "columns": 1,
+    "n": 1,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pt"
+  },
+  "attack-1": {
+    "file": "pike-field-attack-1.webp",
+    "columns": 8,
+    "n": 21,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pa"
+  },
+  "attack-2": {
+    "file": "pike-field-attack-1.webp",
+    "columns": 8,
+    "n": 21,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pa"
+  },
+  "attack-3": {
+    "file": "pike-field-attack-1.webp",
+    "columns": 8,
+    "n": 21,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pa"
+  },
+  "guard-hold": {
+    "file": "pike-field-idle.webp",
+    "columns": 1,
+    "n": 1,
+    "px": 200,
+    "pivot": [
+      100.0,
+      102.74193548387096
+    ],
+    "width": 3.72,
+    "source": "sword-pike-archer-field.zip#baked/pt"
+  },
+  "pike-back": {
+    "file": "pike-planted-back.webp",
+    "columns": 8,
+    "n": 24,
+    "px": 280,
+    "pivot": [
+      140.0,
+      143.83870967741933
+    ],
+    "width": 3.72,
+    "loop": true,
+    "source": "authoring/bake.py#pike/back"
+  }
+}
