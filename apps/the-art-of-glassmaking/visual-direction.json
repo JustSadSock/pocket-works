@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "status": "draft",
+  "status": "ready",
   "product": "the-art-of-glassmaking",
   "direction": {
     "premise": "Небольшая муранская стекольная мастерская, где каждый поворот трубки и выдох остаются в силуэте сосуда.",
@@ -77,6 +77,19 @@
         "commit": "70f636fe507673f51ca1ac79af69fb77126f0c1f",
         "artifact": 16702640220,
         "observation": "Chromium warm glass and brass controls confirmed; intermittent WebKit backdrop compositor defect requires independent preview and pixel upload. Reviewed cooled and report frames; strengthened cold-glass silhouette."
+      },
+      "final": {
+        "reviewedRuntimeCommit": "4663adff3eb5910dd3e37417aceb35a514f7b553",
+        "run": 49176411459,
+        "browserArtifact": 16702472621,
+        "mobileRun": 49176411445,
+        "mobileArtifacts": [
+          16702760530,
+          16702481747,
+          16701893885,
+          16701859739
+        ],
+        "result": "Reviewed actual entry, gathered, blown, cooled, assessment and mobile landscape frames. WebKit room present in final mobile and desktop visual captures; brass controls and warm glass present; cold-glass rim distinct. All four mobile exploratory jobs passed; browser task passed all three real journeys and four visual profiles. Workshop is a stylized 2.5D scene, not a physically modeled 3D room. Final readiness applies to first playable release, not photorealism or unimplemented components."
       }
     }
   }
