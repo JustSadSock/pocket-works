@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "the-art-of-glassmaking",
+  "name": "The Art of Glassmaking",
+  "shortName": "Glassmaking",
+  "description": "Мастерская стеклодува: живая деформация стекла, заказы, цвет, отжиг и собственная коллекция.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-14",
+  "releaseDateTime": "2026-12-14T00:29:00+02:00",
+  "changelog": [
+    "Первый производственный цикл: объёмная заготовка, локальная термодеформация, выдувание и оценка."
+  ],
+  "status": "active",
+  "preset": "canvas",
+  "accent": "#bf7346",
+  "backgroundColor": "#29261f",
+  "themeColor": "#29261f",
+  "orientation": "any",
+  "cacheName": "the-art-of-glassmaking-v0.1.0",
+  "storageNamespace": "pocket-works:the-art-of-glassmaking",
+  "tags": [
+    "game",
+    "simulation",
+    "craft",
+    "offline",
+    "3D"
+  ],
+  "order": 160
+}

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "the-art-of-glassmaking",
+  "direction": {
+    "premise": "Небольшая муранская стекольная мастерская, где каждый поворот трубки и выдох остаются в силуэте сосуда.",
+    "composition": "Горизонтальная рабочая ось перед печью и оконным светом; справа рейка инструментов, на телефоне компактная сетка под сценой.",
+    "shapeLanguage": "Арочный проём, длинные металлические трубки, округлые прозрачные стенки и тонкие кромки.",
+    "surfaceAndMaterial": "Камень, следы на марвере и оптический шейдер с преломлением изображения мастерской и поглощением по толщине.",
+    "paletteLogic": "Дымчатые оливковые стены, охристое дерево и сильное оранжевое свечение только у печи и нагретого стекла.",
+    "typography": "Антиква для названия и книги заказов, компактный системный шрифт для измерений и действий.",
+    "signature": "Объёмная полость увеличивается внутри вращающейся формы, а прозрачность проявляет сохранённый рисунок цветной фритты.",
+    "distinction": "В кузнице доминирует ударный инструмент, здесь основная композиция строится вокруг свободно вращающегося светящегося объёма."
+  },
+  "architecture": {
+    "spatialLayout": "split-workspace",
+    "controlLocation": "side-rail",
+    "navigation": "overlay-list",
+    "chromeTopology": "framed-stage",
+    "dominantMotion": "rotational-inertia",
+    "primaryVerb": "Удерживать действие и выбирать продольную область, непрерывно изменяя форму стекла.",
+    "physicalFeedback": "Давление набирается постепенно, вращение имеет инерцию, тепло меняет скорость локальной деформации.",
+    "spatialRationale": "Боковая рейка оставляет рабочий объём крупным, а в портретной ориентации инструменты располагаются в короткой сетке под сценой.",
+    "comparisons": [
+      {
+        "slug": "art-of-forging",
+        "spatialDifference": "Вместо перемещения рабочей сцены между физическими станциями есть неподвижное окно мастерской и отдельная боковая инструментальная рейка.",
+        "interactionDifference": "Непрерывное давление и вращение распределяют объём полости и вязкость по секторам, а не наносят локальные удары молотком."
+      },
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "Один деформируемый предмет на длинной оси и боковые инструменты заменяют перемещаемую карту с командным листом.",
+        "interactionDifference": "Длительность контакта непосредственно меняет материал, а не планирует движение выбранных отрядов на следующий раунд."
+      },
+      {
+        "slug": "tsuru",
+        "spatialDifference": "Неподвижный интерьер и объёмное стекло находятся в отдельной рабочей зоне, а не над движущейся морской панорамой.",
+        "interactionDifference": "Рука выбирает инструмент, затем конкретное место на стекле; вращение и температура продолжают действовать после отпускания."
+      },
+      {
+        "slug": "isobar-dial",
+        "spatialDifference": "Продольная вращающаяся заготовка расположена перед печью, а не в центре радиального прибора с кольцами.",
+        "interactionDifference": "Давление меняет внутреннюю полость, а удержание инструмента формирует стенку вместо совмещения каналов диска."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Гибридная сцена: авторская Canvas-иллюстрация мастерской и настоящая динамическая сетка WebGL с оптическим материалом.",
+    "focalAsset": "Сетка наружной и внутренней стенки создаётся непосредственно из объёма материала в каждом угловом секторе."
+  },
+  "motion": {
+    "character": "Непрерывное осевое вращение с инерцией, медленное локальное изменение горячей поверхности.",
+    "action": "Набрать стекло и удерживать выдувную трубку для образования полости.",
+    "anticipation": "Вращение нарастает после появления заготовки, а давление воздуха набирается с задержкой.",
+    "response": "Сетка меняет радиус и толщину стенок уже при первых шагах численной симуляции.",
+    "followThrough": "Давление затухает, вращение продолжается, форма и неравномерность сохраняются.",
+    "interruption": "Отпускание или отмена касания немедленно прекращает управляющее воздействие.",
+    "reducedMotion": "Отключены декоративные переходы, физическое вращение остаётся частью игрового действия."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#gather"
+    },
+    "expectedChange": "В мастерской появляется новая объёмная заготовка на трубке, становятся доступны физические инструменты.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "review": {
+      "commit": "b8fee24ce692d3f47b66aba8254d697c254ecf95",
+      "artifact": 16701103131,
+      "observation": "First and gathered frames inspected in both engines at desktop and mobile; warm material, slider accent and portrait projection corrected.",
+      "second": {
+        "commit": "70f636fe507673f51ca1ac79af69fb77126f0c1f",
+        "artifact": 16702640220,
+        "observation": "Chromium warm glass and brass controls confirmed; intermittent WebKit backdrop compositor defect requires independent preview and pixel upload. Reviewed cooled and report frames; strengthened cold-glass silhouette."
+      },
+      "final": {
+        "reviewedRuntimeCommit": "4663adff3eb5910dd3e37417aceb35a514f7b553",
+        "run": 49176411459,
+        "browserArtifact": 16702472621,
+        "mobileRun": 49176411445,
+        "mobileArtifacts": [
+          16702760530,
+          16702481747,
+          16701893885,
+          16701859739
+        ],
+        "result": "Reviewed actual entry, gathered, blown, cooled, assessment and mobile landscape frames. WebKit room present in final mobile and desktop visual captures; brass controls and warm glass present; cold-glass rim distinct. All four mobile exploratory jobs passed; browser task passed all three real journeys and four visual profiles. Workshop is a stylized 2.5D scene, not a physically modeled 3D room. Final readiness applies to first playable release, not photorealism or unimplemented components."
+      }
+    }
+  }
+}

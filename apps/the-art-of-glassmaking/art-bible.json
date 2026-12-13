@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "product": "the-art-of-glassmaking",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "art-of-forging",
+      "evidence": "visual-direction.json reviewed; no screenshot available locally; app visual review compared direction records, not neighbor frames",
+      "lesson": "У кузницы локальные удары по горизонтальной полосе; стеклодув требует непрерывной осевой деформации объёма."
+    },
+    {
+      "slug": "banners-of-war",
+      "evidence": "visual-direction.json reviewed; no screenshot available locally; app visual review compared direction records, not neighbor frames",
+      "lesson": "Полноэкранная карта и контекстный лист не подходят для точного выбора инструмента у одной заготовки."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://allaboutglass.cmog.org/definition/blowing",
+      "inspectedAt": "2026-12-14",
+      "observation": "Museum description identifies inflation of the gather followed by rolling, swinging and tool shaping.",
+      "principle": "Use continuous pressure and independent mechanical shaping rather than target mesh interpolation.",
+      "application": "One model carries internal cavity, sector volume and local deformation through the work sequence.",
+      "avoid": "Do not copy museum images or claim the simulation is a professional technique."
+    },
+    {
+      "url": "https://renvenetianstyle.cmog.org/file/298",
+      "inspectedAt": "2026-12-14",
+      "observation": "Technique description distinguishes marvering for concentricity, blowing, jacks and gradual annealing.",
+      "principle": "Each tool needs a different material response, with symmetry and heat remaining measurable.",
+      "application": "Marver attenuates axis displacement, jacks compress a local cavity, and annealing decreases heat and stress.",
+      "avoid": "Do not reproduce the exact Venetian artifact or claim the game includes a fully modelled punty transfer."
+    },
+    {
+      "url": "https://libguides.cmog.org/venetian/introduction",
+      "inspectedAt": "2026-12-14",
+      "observation": "Venetian free-blowing uses heat, gravity, centrifugal force and simple tools to generate form.",
+      "principle": "Material state and operator manipulation should determine the shape together.",
+      "application": "Use a local thermal field, angular motion, gravity drift and pressure in the shared sector model.",
+      "avoid": "Do not equate illustrative temperatures and compressed game timing with actual craft parameters."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "hotshop",
+      "medium": "Canvas-иллюстрация пространства плюс динамическая WebGL-сетка материала",
+      "composition": "Продольная заготовка на трубке, большая рабочая зона с отдельными инструментами",
+      "interaction": "Продолжительное физическое воздействие на выбранную точку поверхности",
+      "motion": "Плавное вращение, постепенная пластическая деформация и изменение свечения",
+      "rationale": "Позволяет сосредоточиться на свойствах материала без огромных ресурсов на окружение."
+    },
+    {
+      "id": "drawing-table",
+      "medium": "Двухмерный интерактивный технический чертёж с профилем стенок",
+      "composition": "Разрез сосуда на бумаге с линиями размеров и полями каталога",
+      "interaction": "Редактирование поперечных профилей с дискретными подтверждениями",
+      "motion": "Механические движения измерительных циркулей и редактируемых контуров",
+      "rationale": "Удобно измерять, но не даёт нужного ощущения работы с раскалённым материалом."
+    },
+    {
+      "id": "first-person",
+      "medium": "Полностью трёхмерная сцена с персонажем и скелетной анимацией",
+      "composition": "Подвижная камера от первого лица среди пространственных станций",
+      "interaction": "Захваты инструментов руками и свободное перемещение в мастерской",
+      "motion": "Перенос предметов телом и естественная кинематика суставов",
+      "rationale": "Выразительно, но в текущем окружении нет локального Blender и канала выполнения полноценной сцены."
+    }
+  ],
+  "selection": {
+    "concept": "hotshop",
+    "reason": "Главный объект остаётся истинно трёхмерным, материал и инструмент можно быстро испытывать независимо от окружения.",
+    "rejected": [
+      {
+        "concept": "drawing-table",
+        "reason": "Редактирование профиля убирает важнейшее зрительное ощущение объёмного горячего стекла."
+      },
+      {
+        "concept": "first-person",
+        "reason": "Требует отдельной полноценной авторской модели мастерской, персонажа и проверяемой кинематики."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "webgl",
+      "availability": "available",
+      "reason": "Авторский код сетки и оптики доступен для записи через GitHub."
+    },
+    {
+      "id": "blender",
+      "availability": "unavailable",
+      "reason": "Локальный исполняемый файл Blender не обнаружен в текущем контейнере.",
+      "fallback": "Процедурно нарисованное окружение и сетка, рассчитанная из численной модели."
+    },
+    {
+      "id": "playwright",
+      "availability": "available",
+      "reason": "Hosted Universal QA executed real desktop and mobile Chromium/WebKit and returned PNG captures.",
+      "fallback": "GitHub-hosted Universal QA на отдельной ветке с артефактами."
+    }
+  ],
+  "assets": [
+    {
+      "id": "glass",
+      "tool": "webgl",
+      "source": "physics.mjs",
+      "output": "renderer.mjs",
+      "role": "Непрерывно деформируемая внутренняя и наружная поверхность изделия",
+      "acceptance": "Наблюдаемая форма меняется после выдувания, вытягивания и локального контакта",
+      "integration": "Вычисляемая сетка вершин и шейдер с динамической толщиной и температурой",
+      "provenance": "Оригинальный программный код; музейные фотографии использованы только для наблюдений.",
+      "maxBytes": 80000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 6000000,
+    "triangles": 7000,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Проверить различимость холодного стекла на каменной стене",
+      "Проверить контакт трубки при смене наклона",
+      "Проверить доступность инструментов на коротких экранах"
+    ],
+    "comparisons": [
+      "art-of-forging",
+      "banners-of-war"
+    ],
+    "review": {
+      "commit": "b8fee24ce692d3f47b66aba8254d697c254ecf95",
+      "run": 49174677753,
+      "artifact": 16701103131,
+      "observations": [
+        "Inspected Chromium and WebKit entry and gathered-glass frames at desktop and mobile sizes.",
+        "The first hot gather appeared yellow and overly opaque; range sliders inherited an unrelated lime accent; portrait scene was vertically stretched.",
+        "Final adjustment: warm temperature-dependent red-orange emission, retained window specular, brass sliders and constrained horizontal room scaling. Repeat captures required.",
+        "Reviewed the second capture set (70f636fe): Chromium material/slider improvements work; WebKit visual suite sometimes shows blank backdrop although its journey images include the room. Use independent decoded preview image and flipped pixel upload instead of uploading the visible Canvas; require decoded preview and nonuniform backdrop in journey test. Cold-glass edges strengthened."
+      ],
+      "second": {
+        "commit": "70f636fe507673f51ca1ac79af69fb77126f0c1f",
+        "artifact": 16702640220
+      },
+      "final": {
+        "reviewedRuntimeCommit": "4663adff3eb5910dd3e37417aceb35a514f7b553",
+        "run": 49176411459,
+        "browserArtifact": 16702472621,
+        "mobileRun": 49176411445,
+        "mobileArtifacts": [
+          16702760530,
+          16702481747,
+          16701893885,
+          16701859739
+        ],
+        "result": "Reviewed actual entry, gathered, blown, cooled, assessment and mobile landscape frames. WebKit room present in final mobile and desktop visual captures; brass controls and warm glass present; cold-glass rim distinct. All four mobile exploratory jobs passed; browser task passed all three real journeys and four visual profiles. Workshop is a stylized 2.5D scene, not a physically modeled 3D room. Final readiness applies to first playable release, not photorealism or unimplemented components."
+      }
+    }
+  }
+}
