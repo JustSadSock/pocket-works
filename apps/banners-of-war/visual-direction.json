@@ -23,6 +23,16 @@
     "spatialRationale": "The canvas fills the battle workspace beneath controls. A fitted safe rectangle keeps orders visible; folding the inset command sheet restores additional battlefield space.",
     "comparisons": [
       {
+        "slug": "art-of-forging",
+        "spatialDifference": "The Art of Forging arranges an anvil, hearth and workpiece in a fixed three-dimensional workshop. Banners puts a pannable topographic preview beside the main actions, then uses a continuous overhead battlefield with an inset order sheet.",
+        "interactionDifference": "The Art of Forging positions and shapes one item with workshop tools. Banners chooses a field and army mix, places regiments in their deployment areas, then resolves orders for both armies together."
+      },
+      {
+        "slug": "isobar-dial",
+        "spatialDifference": "Isobar Dial puts one concentric radial instrument in the foreground with its references held around the rim. Banners uses a split atlas on entry and opens a continuous geographic field or a structured scenario editor with joined tabs.",
+        "interactionDifference": "Isobar Dial twists rings to connect a warm or cold route to a station. Banners selects spatial regiments and draws independent routes for simultaneous execution, then opens orders or report sheets over the map."
+      },
+      {
         "slug": "echo-fold",
         "spatialDifference": "Echo Fold keeps a single paper sheet and a small light pattern inside a stationary framed workbench. Banners uses a moving, full-screen world canvas that shows many formations and keeps placement controls on the field.",
         "interactionDifference": "Echo Fold selects a sheet edge and confirms a fold against a fixed target pattern. Banners selects a regiment first and places it with the right mouse button in its legal zone; route orders and simultaneous turns follow deployment."

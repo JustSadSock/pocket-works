@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openSetupOptions} from './open-setup-options';
+import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
 import {showWholeAtlas,chooseAtlasOption} from './atlas-position';
 const KEY='pocket-works:banners-of-war:battle:1';
 test('battle HUD: exclusive selection, explicit Shift, editable formation, one-step replay end',async({page,browserName},info)=>{
@@ -18,7 +18,7 @@ test('battle HUD: exclusive selection, explicit Shift, editable formation, one-s
   await page.touchscreen.tap(x,y);
  };
  const cam=()=>page.locator('#map').evaluate((m:any)=>{const c=m.paintedCamera;return {o:c.o,k:c.k}});
- await page.goto('/apps/banners-of-war/');await openSetupOptions(page,'map');await page.locator('#visibility').selectOption('open');await page.locator('#start').click();await press('#confirm');
+ await page.goto('/apps/banners-of-war/');await openSetupOptions(page,'map');await choosePrepOption(page,'visibility','open');await startPreparedBattle(page);await press('#confirm');
  await expect(page.locator('#phase')).toContainText('Планирование');await showWholeAtlas(page);
  await expect(page.locator('#regimentToggle')).toBeHidden();
  const units=()=>page.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k)!).state,m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();return s.units.map((u:any)=>({id:u.id,side:u.side,x:Math.round(r.x+c.o.x+(c.portrait?c.H-u.y:u.x)*c.k),y:Math.round(r.y+c.o.y+(c.portrait?u.x:u.y)*c.k)})).filter((p:any)=>document.elementFromPoint(p.x,p.y)?.id==='map');},KEY);

@@ -17,7 +17,8 @@ function place(){
  const mapParent=button.closest('#atlas-maptools');
  const mapOverlay=mapParent&&document.getElementById('battle').dataset.atlasOverlay==='map';
  const dock=mapParent&&!mapOverlay?document.querySelector('#dock'):null;
- const dockTop=dock?.getBoundingClientRect().top;
+ const prepDock=button.closest('#setup-preparation[open]')?.querySelector('.prep-scroll ~ .setup-preparation-actions');
+ const dockTop=(dock||prepDock)?.getBoundingClientRect().top;
  const lo=Math.max(4,view?.top??(mapParent?.getBoundingClientRect().top||4));
  const hi=Math.min(innerHeight-5,view?.bottom??(mapOverlay?mapParent.getBoundingClientRect().bottom-10:innerHeight),Number.isFinite(dockTop)?dockTop-6:innerHeight);
  const next=hi-r.bottom,prev=r.top-lo;
@@ -78,6 +79,8 @@ function install(select){
  wrap.className='fa-control';if(select.id==='speed'){wrap.dataset.field='speed';menu.dataset.field='speed';}button.type='button';button.className='fa-trigger';value.className='fa-value';
  button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',id);
  menu.id=id;menu.className=select.id==='layer'?'fa-leaf fa-map-leaf':'fa-leaf';menu.setAttribute('role','listbox');menu.setAttribute('popover','manual');
+ if(select.closest('.prep-page,.prep-window'))menu.classList.add('fa-prep-leaf');
+ if(select.closest('.prep-top-options'))menu.classList.add('fa-prep-slot-leaf');
  button.append(value);
  select.after(wrap);wrap.append(button);select.classList.add('fa-source');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
  button.addEventListener('focus',()=>sync(n));
