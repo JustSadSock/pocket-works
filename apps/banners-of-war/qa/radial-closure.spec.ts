@@ -123,7 +123,7 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
  // Relaunch to restore the baseline camera after the denied deployment drag.
  await start();await check('custom planning',true,v=>{custom(v);expect(v.phase).toBe('plan')});
  for(const name of ['ford','ridge']){
-  await freshMenu();await page.locator('#'+name+'-assault').click();await page.locator('#'+name+'-assault-deploy').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
+  await freshMenu();await page.locator('#home-v6-native .home-v6-special > summary').click();await page.locator('#home-v6-native').getByRole('button',{name:name==='ford'?'Штурм переправы':'Штурм хребта',exact:true}).click();await page.locator('#'+name+'-assault-deploy').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
   await check(name+' authored planning',true,v=>{custom(v);expect(v.phase).toBe('plan');expect(v.state.custom.config.scenario).toBeTruthy()});
  }
  await fresh();await openSetupOptions(page,'command');await page.locator('#campaign').check();await startPreparedBattle(page);await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('campaign planning',false,v=>expect(v.state.custom.campaign).toBeTruthy());

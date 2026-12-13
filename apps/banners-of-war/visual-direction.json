@@ -161,7 +161,7 @@
     "entry": "./",
     "interaction": {
       "type": "click",
-      "selector": "#start"
+      "selector": "#home-v6-native button[data-page=\"Быстрая битва\"]"
     },
     "expectedChange": "The muster page is replaced by an interactive deployment map with separate blue and red armies, visible command tools and a deployment zone.",
     "capture": [
