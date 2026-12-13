@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "mechanical-invariants",
+      "kind": "node-test",
+      "files": [
+        "mechanics.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#watch",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#caseBtn"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#wind"
+        },
+        {
+          "action": "click",
+          "selector": "#exploded"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    },
+    {
+      "id": "journey",
+      "kind": "browser-node",
+      "entry": "qa/journey.mjs",
+      "tier": "smoke"
+    }
+  ]
+}
