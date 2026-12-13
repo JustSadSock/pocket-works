@@ -70,7 +70,7 @@ function engine(W=1400,H=900){
   if(t.mount==="elephant")surface*=land.wood||land.marsh?.48:1;
   return {land,slope,surface,grade:clamp(1-slope*.055,.5,1.15)}
  }
- function create(seed,roster,enemy,style="adaptive",arch="legacy",{includeGuard=true}={}){const t=arch==="legacy"?terrain(seed):landscape(seed,arch);function deploy(list,side){let arr=includeGuard?[...list,"guard"]:[...list];return arr.map((type,i)=>{let row=Math.floor(i/8),col=i%8,count=Math.min(8,arr.length-row*8);return unit(type,side,i,(side?W-380:380)+(side?1:-1)*row*90,450+(col-(count-1)/2)*82)})}return {seed,terrain:t,physicsVersion:2,...(W===1400&&H===900?{}:{bounds:{width:W,height:H}}),units:[...deploy(roster,0),...deploy(enemy,1)],round:1,time:0,events:[],shots:[],style,result:null,control:[0,0]}}
+ function create(seed,roster,enemy,style="adaptive",arch="legacy"){const t=arch==="legacy"?terrain(seed):landscape(seed,arch);function deploy(list,side){let arr=[...list,"guard"];return arr.map((type,i)=>{let row=Math.floor(i/8),col=i%8,count=Math.min(8,arr.length-row*8);return unit(type,side,i,(side?W-380:380)+(side?1:-1)*row*90,450+(col-(count-1)/2)*82)})}return {seed,terrain:t,physicsVersion:2,...(W===1400&&H===900?{}:{bounds:{width:W,height:H}}),units:[...deploy(roster,0),...deploy(enemy,1)],round:1,time:0,events:[],shots:[],style,result:null,control:[0,0]}}
  function alive(u){return u.n>=1&&!u.escaped}
  function power(s,side){return s.units.filter(u=>u.side===side&&alive(u)&&!u.rout).reduce((a,u)=>a+u.n*(.35+.65*u.morale/100)*(.45+.55*u.cohesion/100),0)}
  function total(s,side){return s.units.filter(u=>u.side===side&&!u.pendingArrival).reduce((a,u)=>a+u.initial,0)}

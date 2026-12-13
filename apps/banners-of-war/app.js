@@ -445,12 +445,20 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function begin(experimental=false){if($("start").disabled)return;try{
   const watch=$("mode").value==="observer",config={seed:$("seed").value.trim()||"Greyford",armies:[army(0),army(1)],style:$("style").value,landscape:$("landscape").value,front:$("front").value,campaignLength:+$("campaign-length").value,rules:location.pathname.includes("/research/integrated-agincourt/")&&new URLSearchParams(location.search).get("tactics")==="field-command"?"field-command":"coordinated",campaignRules:!watch&&$("campaign").checked&&+$("campaign-length").value===5?"mission-v2":undefined,difficulty:$("difficulty").value,fog:$("visibility").value==="fog",objective:$("objective").value,seconds:+$("duration").value,observer:watch,campaign:!watch&&$("campaign").checked};
   if(!$('mounted-retinues').checked)config.retinue=false;
-  if(!experimental&&config.campaign&&config.retinue===false)throw Error('Для кампании оставьте включёнными конные свиты.');
+  if(!experimental&&config.retinue===false&&(config.campaign||config.landscape==='alder-reach'))throw Error('Для кампании и авторской переправы оставьте включёнными конные свиты.');
   if(experimental){
    const fit=chosenInfantryConfig(config,E,{allowCrossbow:true});
    if(!fit.eligible)throw Error(fit.error);
   }
-  const next=createCustom(config,{pilotInfantry:config.retinue===false});
+  const next=createCustom(config);
+  // This is a deliberate setup choice, applied once before either engine
+  // launches. Keep the ordinary builder and every chosen regiment unchanged.
+  if(config.retinue===false){
+   next.units=next.units.filter(u=>u.type!=='guard');
+   // The stock builder has just initialized round one. Rebuild only derived
+   // fog state so no former guard can survive as an ID in sightings.
+   if(next.fog){delete next.known;E.forState(next).refreshVisibility(next);}
+  }
   if(experimental){
    next.bounds??={width:E.forState(next).W,height:E.forState(next).H};
    Object.assign(next,{localFootTraining:true,localFirstTurnPilot:true,localChosenInfantry:true,localCrossbowPilot:true});
@@ -957,7 +965,11 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   $("setup").hidden=toLab;
   phase="setup";
   if(toLab)labUI.open();
-  else ($("resume").hidden?$("start"):$("resume")).focus();
+  else {
+   $("setup-preparation").open=false;
+   $("resume").hidden=!load();
+   ($("resume").hidden?$("start"):$("resume")).focus();
+  }
  }
  $("home").onclick=()=>leaveBattle(false);
  $("return-lab").onclick=()=>leaveBattle(true);
