@@ -103,6 +103,7 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
  const ready=async()=>{await expect(page.locator('#map')).toBeVisible();await page.waitForFunction(()=>!!(document.querySelector('#map') as any).paintedCamera);await page.waitForTimeout(100)};
  const ownVisible=async()=>{const s=(await get()).state;for(const u of s.units.filter((u:any)=>u.side===0&&!u.rout&&u.n>=1)){const p=await at(u.id);if(await visiblePoint(p))return u}throw Error('No own visible map unit')};
  const choose=async()=>{const u=await ownVisible();if(await page.locator('#regiment-panel').isVisible())await select(u.id);else {const p=await at(u.id);await send('touchStart',p);await send('touchEnd');await expect(page.locator('#unitname')).not.toContainText('Выберите');await page.waitForTimeout(100)}return u};
+ const freshMenu=async()=>{await fresh();await page.locator('#setup-map-options').getByRole('button',{name:'Закрыть',exact:true}).click();await page.locator('#setup-preparation .setup-return').click();await expect(page.locator('#setup-preparation')).not.toHaveAttribute('open','');};
  const check=async(label:string,allowed:boolean,verify:(v:any)=>void)=>{
   await ready();verify(await get());const u=await choose();const before=await get(),from=await at(u.id),p=await empty();
   expect(await visiblePoint(from)).toBeTruthy();await send('touchStart',cdp?from:p,true);if(cdp)await send('touchMove',p,true);
@@ -122,11 +123,11 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
  // Relaunch to restore the baseline camera after the denied deployment drag.
  await start();await check('custom planning',true,v=>{custom(v);expect(v.phase).toBe('plan')});
  for(const name of ['ford','ridge']){
-  await fresh();await page.locator('#'+name+'-assault').click();await page.locator('#'+name+'-assault-deploy').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
+  await freshMenu();await page.locator('#'+name+'-assault').click();await page.locator('#'+name+'-assault-deploy').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
   await check(name+' authored planning',true,v=>{custom(v);expect(v.phase).toBe('plan');expect(v.state.custom.config.scenario).toBeTruthy()});
  }
  await fresh();await openSetupOptions(page,'command');await page.locator('#campaign').check();await startPreparedBattle(page);await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('campaign planning',false,v=>expect(v.state.custom.campaign).toBeTruthy());
- await fresh();await page.locator('#chronicles').click();await page.locator('#chronicle-id').selectOption('hastings');await page.locator('#chronicle-launch').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('chronicles planning',false,v=>expect(v.state.historical).toBeTruthy());
+ await freshMenu();await page.locator('#chronicles').click();await page.locator('#chronicle-id').selectOption('hastings');await page.locator('#chronicle-launch').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('chronicles planning',false,v=>expect(v.state.historical).toBeTruthy());
  await fresh();await openSetupOptions(page,'more');await page.locator('#laboratory').click();await page.locator('#lab-check').click();await expect(page.locator('#lab-status')).toContainText('физически допустим');await page.locator('#lab-launch').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('laboratory planning',false,v=>expect(v.state.lab).toBeTruthy());
  await fresh();await openSetupOptions(page,'command');await choosePrepOption(page,'mode','observer');await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('ИИ · ожидание');await check('observer planning',false,v=>{expect(v.observer).toBe(true);expect(v.phase).toBe('plan')});
  expect(errors).toEqual([]);await writeFile(info.outputPath('scope-receipt.json'),JSON.stringify({browser:browserName,viewport:page.viewportSize(),gesture:touch?'CDP touch':'right mouse',outcomes,errors},null,2));
