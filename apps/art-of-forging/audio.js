@@ -225,14 +225,18 @@ export class Sound {
 
   start() {
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return;
+    if (!Context || this.unavailable) return;
     if (!this.ctx) {
       try {
         this.ctx = new Context({ latencyHint: 'interactive' });
+        this.setup();
       } catch {
+        // An incomplete audio implementation must not block input or rendering.
+        this.unavailable = true;
+        this.ctx?.close?.().catch(() => {});
+        this.ctx = null;
         return;
       }
-      this.setup();
     }
     this.pause(false);
   }

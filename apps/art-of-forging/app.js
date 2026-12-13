@@ -1,3 +1,4 @@
+import { registerAppServiceWorker } from '../../shared/pwa-utils.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createVersionedStore } from '../../shared/capabilities/storage.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
@@ -6,6 +7,26 @@ import { orders, grade } from './orders.js';
 import { Sound } from './audio.js';
 import { createView } from './view.js';
 installMobileRuntime();
+// A first catalog visit may inherit only the launcher worker. In that case
+// the shared release guard finds the parent registration instead of creating
+// the initial app scope. Leave all subsequent updates to the managed runtime.
+window.addEventListener(
+  'load',
+  async () => {
+    if (!navigator.serviceWorker || !window.__POCKET_WORKS_RELEASE__?.verified) return;
+    try {
+      const scope = new URL('./', location.href);
+      const inherited = await navigator.serviceWorker.getRegistration(scope.href);
+      if (inherited && inherited.scope !== scope.href) {
+        const installed = await registerAppServiceWorker();
+        if (!installed) toast('Автономный режим недоступен');
+      }
+    } catch {
+      toast('Не удалось проверить автономный режим');
+    }
+  },
+  { once: true },
+);
 const $ = (id) => document.getElementById(id),
   canvas = $('scene');
 const materials = { iron: 'Железо', steel: 'Сталь', copper: 'Медь' },
