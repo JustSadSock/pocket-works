@@ -185,6 +185,14 @@
       "files": [
         "qa/player-hud.spec.ts"
       ]
+    },
+    {
+      "id": "same-custom",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/same-custom.spec.ts"
+      ]
     }
   ]
 }

@@ -1,0 +1,90 @@
+{
+  "idle": {
+    "file": "crossbow-idle.webp",
+    "n": 20,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "walk": {
+    "file": "crossbow-walk.webp",
+    "n": 20,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "body-hit": {
+    "file": "crossbow-body-hit.webp",
+    "n": 15,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "body-heavy": {
+    "file": "crossbow-body-heavy.webp",
+    "n": 20,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "evade": {
+    "file": "crossbow-evade.webp",
+    "n": 14,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "remove": {
+    "file": "crossbow-remove.webp",
+    "n": 20,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "crossbow-cycle": {
+    "file": "crossbow-cycle.webp",
+    "n": 82,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  },
+  "guard-hold": {
+    "file": "crossbow-idle.webp",
+    "n": 20,
+    "columns": 8,
+    "px": 164,
+    "pivot": [
+      82,
+      82
+    ],
+    "width": 3.11
+  }
+}

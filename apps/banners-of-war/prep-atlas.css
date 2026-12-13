@@ -33,15 +33,15 @@
 #setup .prep-page .setup-fields p{margin:0;align-content:center}
 #setup .prep-armies h2{margin-bottom:10px}
 #setup .prep-side-grid{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
-#setup .prep-side-grid button,#setup .prep-page #start-prepared {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;box-shadow:none;color:#e9d8b1;min-width:0;padding:7px 12px}
+#setup .prep-side-grid button,#setup .prep-page :is(#start-prepared,#start-foot-training) {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;box-shadow:none;color:#e9d8b1;min-width:0;padding:7px 12px}
 #setup .prep-side-grid button{min-height:60px;text-align:left;justify-content:flex-start}
 #setup .prep-side-grid small{color:#d0bd91;font-size:11px;margin:3px 0 0;line-height:1.24}
 #setup .prep-side-grid strong{font:500 17px/1.12 Georgia,serif}
 #setup .prep-side-grid button .prep-frame{filter:brightness(.78)}
-#setup .prep-side-grid button[aria-pressed=true] .prep-frame,#setup .prep-page #start-prepared>.prep-frame{filter:brightness(1.25)}
+#setup .prep-side-grid button[aria-pressed=true] .prep-frame,#setup .prep-page :is(#start-prepared,#start-foot-training)>.prep-frame{filter:brightness(1.25)}
 #setup .prep-side-grid button[data-prep-side="0"] .prep-icon{color:#a0c3d6}
 #setup .prep-side-grid button[data-prep-side="1"] .prep-icon{color:#d99983}
-#setup .prep-side-grid button:hover .prep-frame,#setup .prep-page #start-prepared:not(:disabled):hover .prep-frame{filter:brightness(1.35)}
+#setup .prep-side-grid button:hover .prep-frame,#setup .prep-page :is(#start-prepared,#start-foot-training):not(:disabled):hover .prep-frame{filter:brightness(1.35)}
 #setup .prep-page .muster{color:#eddbb7;background:none;border:0;padding:8px 2px 0;min-width:0;box-shadow:none}
 #setup .prep-page .muster-head{border-bottom:0;padding-bottom:0}
 #setup .prep-page .muster-head h3{font:500 17px/1.15 Georgia,serif;margin:0}
@@ -50,7 +50,7 @@
 #setup .prep-page .presets button{padding-inline:8px;flex:1 0 auto;font-size:12px}
 #setup .prep-page .setup-preparation-actions{position:relative;isolation:isolate;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;margin:0}
 #setup .prep-page #setup-preparation-validation{min-width:0;width:auto;font-size:13px;margin:0 2px 0 6px;line-height:1.25}
-#setup .prep-page #start-prepared{min-height:46px;flex:0 0 auto;min-width:188px;font:600 17px/1.1 Georgia,serif;color:#f1dfb7;margin:0}
+#setup .prep-page :is(#start-prepared,#start-foot-training){min-height:46px;flex:0 0 auto;min-width:188px;font:600 17px/1.1 Georgia,serif;color:#f1dfb7;margin:0}
 #setup .prep-sr{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)}
 #setup .prep-scroll summary:hover{background:#a0875320}
 @media(max-width:670px) and (orientation:portrait){
@@ -63,7 +63,7 @@
  #setup .prep-top-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
  #setup .prep-top-options label:first-child{grid-column:1/-1}
  #setup .prep-top-options .fa-control>.fa-trigger{font-size:14px}
- #setup .prep-page #start-prepared{min-width:154px;font-size:15px}
+ #setup .prep-page :is(#start-prepared,#start-foot-training){min-width:154px;font-size:15px}
  #setup .prep-page #setup-preparation-validation{font-size:11px}
 }
 @media(max-height:510px) and (orientation:landscape){
@@ -159,7 +159,7 @@
 #setup .prep-header .prep-status:not(:has(>p:not([hidden],[data-ready=true],:empty))){display:none}
 #setup .prep-header #setup-preparation-validation[data-ready=true]{display:none}
 #setup .prep-header .prep-status p{color:#f1c28b}
-#setup .prep-header #start-prepared{min-width:176px}
+#setup .prep-header :is(#start-prepared,#start-foot-training){min-width:176px}
 #setup .prep-map-title{display:flex;position:relative;justify-content:center;align-items:center;min-height:38px;margin:0 0 9px;}
 #setup .prep-map-title::before{content:"";position:absolute;inset:auto 0 1px;height:1px;background:linear-gradient(90deg,transparent,#9c7b4c 23%,#c3a56e 49%,#9c7b4c 77%,transparent)}
 #setup .prep-map-title h2{font:500 clamp(23px,2.5vw,36px)/1.12 Georgia,serif;letter-spacing:.005em;padding:0 0 7px;text-align:center}
@@ -198,10 +198,10 @@
 #setup #map-random{margin-top:5px;border-top:1px solid #9b78476b;display:flex;align-items:center;gap:7px;width:100%}
 @media(max-width:740px){
  #setup .prep-header{grid-template-columns:32px minmax(0,1fr) auto;column-gap:5px}
- #setup .prep-header .setup-return span,.prep-header #start-prepared>.prep-icon{display:none}
+ #setup .prep-header .setup-return span,.prep-header :is(#start-prepared,#start-foot-training)>.prep-icon{display:none}
  #setup .prep-header .setup-return{width:32px}
  #setup .prep-header h1{font-size:clamp(21px,4.2vw,27px);text-align:left}
- #setup .prep-header #start-prepared{min-width:0;min-height:44px;padding-inline:10px;font-size:14px}
+ #setup .prep-header :is(#start-prepared,#start-foot-training){min-width:0;min-height:44px;padding-inline:10px;font-size:14px}
  #setup .prep-map-title small{position:static;font-size:11px}
  #setup .prep-map-title{flex-direction:column;gap:3px;padding:3px 0 6px}
  #setup .prep-map-title h2{padding:0;font-size:26px}
@@ -289,15 +289,15 @@
  #setup .prep-top-options{gap:5px}
  #setup .prep-top-options .fa-control>.fa-trigger{font-size:14px}
  #setup .prep-armies .setup-preparation-actions{position:fixed;top:max(7px,env(safe-area-inset-top));right:12px;z-index:10;border:0;padding:0;margin:0}
- #setup .prep-armies #start-prepared{min-width:0;min-height:44px;font-size:14px;padding-inline:10px}
- #setup .prep-armies #start-prepared>.prep-icon{display:none}
+ #setup .prep-armies :is(#start-prepared,#start-foot-training){min-width:0;min-height:44px;font-size:14px;padding-inline:10px}
+ #setup .prep-armies :is(#start-prepared,#start-foot-training)>.prep-icon{display:none}
  #setup .prep-header{padding-right:116px;grid-template-columns:32px minmax(0,1fr)}
  #setup .prep-window .prep-window-inner{padding:12px}
 }
 @media(max-width:430px){#setup .prep-window .setup-fields{grid-template-columns:1fr}}
 @media(max-height:510px) and (orientation:landscape){
  #setup .prep-armies .setup-preparation-actions{position:fixed;top:max(5px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:10;border:0;padding:0;margin:0}
- #setup .prep-armies #start-prepared{min-height:44px;min-width:146px;font-size:14px}
+ #setup .prep-armies :is(#start-prepared,#start-foot-training){min-height:44px;min-width:146px;font-size:14px}
 }
 #setup .prep-window-button::before,#setup .prep-window-button::after,#setup #prep-landscape-toggle::before,#setup #prep-landscape-toggle::after{content:none}
 #setup .prep-window-button{padding-inline:16px}
@@ -320,7 +320,7 @@
 #setup .prep-map-label-v4 h2{overflow-wrap:anywhere}
 #setup .prep-field-fly-title strong,#setup .prep-window-inner h2{min-width:0;overflow-wrap:anywhere}
 #setup :is(.prep-window-button,#prep-landscape-toggle){padding-inline:18px;column-gap:10px}
-#setup :is(.prep-window-button,#prep-landscape-toggle,#start-prepared)>span,
+#setup :is(.prep-window-button,#prep-landscape-toggle,:is(#start-prepared,#start-foot-training))>span,
 #setup .prep-side-grid button>span,#setup .prep-page .presets button>span{min-width:0;overflow-wrap:anywhere}
 #setup .prep-side-grid small{margin-bottom:3px}
 #setup .prep-side-grid button{padding-block:10px}
@@ -343,7 +343,7 @@
 @media(max-width:365px){
  #setup .prep-header h1{font-size:18px;line-height:1.1;overflow-wrap:normal}
  #setup .prep-header{padding-right:102px}
- #setup .prep-armies #start-prepared{font-size:13px;padding-inline:8px}
+ #setup .prep-armies :is(#start-prepared,#start-foot-training){font-size:13px;padding-inline:8px}
  #setup .prep-map-label-v4 h2{font-size:24px}
  #setup .prep-top-options .fa-value{overflow-wrap:anywhere}
  #setup .prep-window-links .prep-window-button{padding-inline:12px;gap:5px}
@@ -552,3 +552,10 @@
  #shell #setup .prep-map-console .prep-top-options label:first-child{grid-column:1/-1}
  #shell #setup .prep-map-console .prep-top-options label:nth-child(2)::before{display:none}
 }
+
+#setup .prep-page :is(#start-prepared,#start-foot-training)[hidden]{display:none}
+#setup #foot-engine-picker{margin-block:8px;min-width:0}
+#setup #foot-engine-picker strong{white-space:normal;overflow-wrap:anywhere;font-size:14px}
+#setup #foot-engine-info{font:inherit;font-size:12px;margin:6px 0 0}
+#setup .foot-cta-small{display:none}
+@media(max-width:670px),(max-height:510px){#setup .foot-cta-full{display:none}#setup .foot-cta-small{display:inline}}

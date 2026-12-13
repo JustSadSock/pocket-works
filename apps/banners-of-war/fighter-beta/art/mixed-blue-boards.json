@@ -1,0 +1,122 @@
+{
+  "blue-board-0": {
+    "file": "mixed-blue-board-0.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "f2ebfb481ce2fbde2cc988f277e59d4549f4d212e180da3f5a3fc1b6ff186c52"
+  },
+  "blue-board-1": {
+    "file": "mixed-blue-board-1.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "abe4561364245ee37e223d926f0a3540afa302c1cba8f064183fc49d5f072aa4"
+  },
+  "blue-board-2": {
+    "file": "mixed-blue-board-2.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "87e928bf5d5bb9d03a136f86c9c523c8d4dd5a664e4a863b2af5854211b951d5"
+  },
+  "blue-board-3": {
+    "file": "mixed-blue-board-3.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "f33f4531705f0f9967ec2316a94d1fa393babab587f80101cf9b99446f8b4d91"
+  },
+  "blue-board-4": {
+    "file": "mixed-blue-board-4.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "85d0d1518a49ed48bea3aed3b5992dc97bdff5cbb27f63f4534cf437461e7f13"
+  },
+  "blue-board-5": {
+    "file": "mixed-blue-board-5.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "25ed7261ac2091bbf2de0a61e29ceb69eb1dc7988ee0b64e6a61f16f0eda6afa"
+  },
+  "blue-board-6": {
+    "file": "mixed-blue-board-6.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "28449dbd047617bf693dea8cae99c1e9d0e04ac0e0a8c638561ebf82668748d1"
+  },
+  "blue-board-7": {
+    "file": "mixed-blue-board-7.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "60df250bccb3ee322ea182e87fa0db97194e0b99c904a83a8d481ffa50e3aa71"
+  },
+  "blue-board-8": {
+    "file": "mixed-blue-board-8.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "205cbebdc18eeb42f6eef7360357e0351448e5b3306e7b54a11db497ae266fdf"
+  },
+  "blue-board-9": {
+    "file": "mixed-blue-board-9.webp",
+    "n": 11,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 3.12,
+    "sha256": "56ee8c5f08f79b6b4aef28a5acd4ca91d4f358823448dc143511fb96a972b6e4"
+  }
+}

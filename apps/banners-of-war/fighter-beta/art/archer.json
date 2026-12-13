@@ -1,0 +1,110 @@
+{
+  "idle": {
+    "file": "archer-idle.webp",
+    "n": 20,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "b1c6f4ecdfdecae5339a6675a444e34605a2392e5f6a623d150d317187ce99d5"
+  },
+  "guard-hold": {
+    "file": "archer-guard-hold.webp",
+    "n": 20,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "b1c6f4ecdfdecae5339a6675a444e34605a2392e5f6a623d150d317187ce99d5"
+  },
+  "walk": {
+    "file": "archer-walk.webp",
+    "n": 20,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "d90de2ca77e41d1716e22e4eed39da896bf89479baa913847a5cb887bd32086e"
+  },
+  "body-hit": {
+    "file": "archer-body-hit.webp",
+    "n": 15,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "96a9b64ac5ee2aa56711e7f6f18ad9b9b8b85448282f0d15cbd558c5e7a9a3c8"
+  },
+  "body-heavy": {
+    "file": "archer-body-heavy.webp",
+    "n": 21,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "d2f6e598525411a8e6d4b25ae52e6d30b2c065745ce95505514ae5e54537cd28"
+  },
+  "remove": {
+    "file": "archer-remove.webp",
+    "n": 20,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "0bcf77dfd4d68a7eb93a620d92ad73041c5415a2fabdf4fcf153a04a15ba189f"
+  },
+  "evade": {
+    "file": "archer-evade.webp",
+    "n": 15,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "fdb45dd39db7712e7d476da62d51be45bde13133ecbda17eb393ff8de961849e"
+  },
+  "archer-shot": {
+    "file": "archer-archer-shot.webp",
+    "n": 44,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "3ac135bead6ea2144520f35f76b46d791baa70339cfc2ea61d0b287539ad4d44"
+  },
+  "archer-ready": {
+    "file": "archer-archer-ready.webp",
+    "n": 37,
+    "columns": 9,
+    "px": 180,
+    "pivot": [
+      90,
+      94
+    ],
+    "width": 2.78,
+    "sha256": "be89e57c20cf01046e328df07f528c77aa3ca62b50daede8179ecce54f7c369f"
+  }
+}
