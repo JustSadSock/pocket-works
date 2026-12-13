@@ -17,7 +17,7 @@ export async function openSetupOptions(page:Page, section:'map'|'command'|'more'
  }
  if(await panel.isVisible())return;
  await closePrepPrompt(page);
- if(!open)await prep.locator(':scope > summary').click();
+ if(!open)await page.locator('#home-v6-native').getByRole('button',{name:'Настроить битву',exact:true}).click();
  await prep.locator('[data-prep-dialog="setup-'+section+'-options"]').click();
  await expect(panel).toBeVisible();
 }

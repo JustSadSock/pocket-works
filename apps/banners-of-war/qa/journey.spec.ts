@@ -3,7 +3,7 @@ import {test,expect} from '@playwright/test';
 import {atlasPosition,atlasPoint,setAtlasDisclosure,showWholeAtlas,openAtlasAction} from './atlas-position';
 for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, replay and reload · '+field,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/banners-of-war/');await expect(page.locator('#start')).toBeEnabled();await openSetupOptions(page,'map');await choosePrepOption(page,'front',field);
+ await page.goto('/apps/banners-of-war/');await expect(page.locator('#home-v6-native').getByRole('button',{name:'Быстрая битва',exact:true})).toBeEnabled();await openSetupOptions(page,'map');await choosePrepOption(page,'front',field);
  await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');
  await page.screenshot({path:test.info().outputPath('deployment.png')});
  await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
@@ -38,6 +38,6 @@ for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, re
  await expect(page.locator('#pause')).toHaveText('Пуск');await page.locator('#skip').click();
  await expect(page.locator('#round')).toContainText('2');await openAtlasAction(page,'replay');
  await expect(page.locator('#phase')).toContainText('Просмотр повтора');await page.locator('#skip').click();
- await page.reload();await expect(page.locator('#resume')).toBeVisible();await page.locator('#resume').click();await expect(page.locator('#round')).toContainText('2');await expect(page.locator('#continue-plan')).toBeVisible();await page.locator('#continue-plan').click();await expect(page.locator('#playback')).toBeVisible();await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('3');
+ await page.reload();await expect(page.locator('#home-v6-native').getByRole('button',{name:'Продолжить',exact:true})).toBeVisible();await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить',exact:true}).click();await expect(page.locator('#round')).toContainText('2');await expect(page.locator('#continue-plan')).toBeVisible();await page.locator('#continue-plan').click();await expect(page.locator('#playback')).toBeVisible();await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);
 });
