@@ -142,7 +142,7 @@ function appMain(){
   requestAnimationFrame(frame)
  }
  window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden){save();audio.suspend()}else last=performance.now()});
- createWorkshopMode({appName:'The Art of Horology',version:'0.1.0',cachePrefix:'the-art-of-horology-',storageNamespace:'pocket-works:the-art-of-horology',onReset(){s=initial();report=null;selected='case';save();changePage('bench')}});
+ createWorkshopMode({appName:'The Art of Horology',version:'0.1.0',cachePrefix: 'the-art-of-horology-',storageNamespace: 'pocket-works:the-art-of-horology',onReset(){s=initial();report=null;selected='case';save();changePage('bench')}});
  audio.setVolumes(s.vol);refresh();requestAnimationFrame(frame);
 }
 appMain();
