@@ -42,7 +42,7 @@ export class ResidentWorldSurface{
  }
  report(){return {instance:this.instance,policy:this.policy,eviction:this.eviction,pad:this.pad,rasterPolicy:this.pad===0?'same-size-exact':'fresh-fallback',maxEntries:this.maxEntries,bytes:this.bytes,limit:this.limit,entries:this.entries.length,free:this.free.length,hits:this.hits,misses:this.misses,evictions:this.evictions,fallbacks:this.fallbacks,allocations:this.allocations,recycles:this.recycles,poolTakes:this.poolTakes,phaseRejects:this.phaseRejects,coverageRejects:this.coverageRejects,last:this.last};}
  draw({view,viewport,tilt,region,range,allow,motion,render}){
-  const g=this.gl,start=performance.now(),pad=this.pad,width=g.drawingBufferWidth,height=g.drawingBufferHeight,key=JSON.stringify([view.s,view.datum,tilt,width,height,viewport.x,viewport.y,viewport.width,viewport.height,viewport.pixelRatio,region]);let entry=null,crop=null;
+  const g=this.gl,start=performance.now(),pad=this.pad,width=g.drawingBufferWidth,height=g.drawingBufferHeight,key=JSON.stringify([view.s,view.datum,view.terrainMicro??1,tilt,width,height,viewport.x,viewport.y,viewport.width,viewport.height,viewport.pixelRatio,region]);let entry=null,crop=null;
   const fallback=reason=>{this.fallbacks++;g.bindFramebuffer(g.FRAMEBUFFER,null);const result=render(null);this.last={kind:'fresh-fallback',reason,submitMs:performance.now()-start};return result;};
   if(!allow||motion||g.isContextLost()||!depthSafe(region,range,view,tilt)){if(!allow)this.clear();return fallback(!allow?'restricted-knowledge':motion?'adaptive-lod':'depth-or-context');}
   // Padded viewports change raster phase on WebKit even when their geometry is
