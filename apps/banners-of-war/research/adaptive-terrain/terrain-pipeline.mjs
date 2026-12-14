@@ -1,0 +1,42 @@
+// Opt-in pilot: V8B art remains unchanged. Route terrain sources through one cache.
+import {selectsApprovedTerrain} from "../../approved-terrain.js";
+import {AdaptiveTiles} from "./adaptive-tiles.mjs";
+import {TerrainQuality} from "./terrain-quality.mjs";
+import {TerrainPreparation} from "./terrain-preparation.mjs";
+import {paintAtlasLandscape as grainPaint} from "./painter-grain.mjs";
+export const ALDER_MANIFEST=new URL("../../assets/alder-adaptive-v1/manifest.json",import.meta.url).href;
+export function selectTerrainSource(s,width,height,mode){
+ const t=s?.terrain;
+ if(!t||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||mode==="height"||mode==="pass"||t.lab||t.historical)return "stock";
+ if(t.approvedAlder)return selectsApprovedTerrain(s,width,height,mode)?"approved":"stock";
+ return t.height?.length?"native":"stock";
+}
+export class TerrainPipeline{
+ constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint,clock=()=>performance.now(),deviceBlit=false}={}){
+  this.clock=clock;this.deviceBlit=deviceBlit;this.preparation=null;this.lastDraw=null;this.wake=wake;this.approvedOnly=quality==="alder";this.quality=new TerrainQuality(this.approvedOnly?"medium":quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
+ }
+ sync(s,{width,height,mode="normal",scope=null,startedAt=null}={}){
+  const selected=selectTerrainSource(s,width,height,mode),source=this.approvedOnly&&selected!=="approved"?"stock":selected,t=s?.terrain,seed=s?.seed;
+  if(source==="stock"){this.dispose();return source}
+  const l=this.last,stable=l&&l.scope===scope&&l.source===source&&l.width===width&&l.height===height&&l.seed===seed;
+  if(stable&&l.terrain===t)return source;
+  const serial=JSON.stringify(t);
+  this.last={scope,source,width,height,seed,terrain:t};
+  if(stable&&this.serial===serial)return source;
+  this.tile?.dispose();this.serial=serial;this.source=source;this.revision++;
+  const now=this.clock(),entry=(!l||l.scope!==scope)&&Number.isFinite(startedAt)&&startedAt<=now?startedAt:now;
+  this.preparation=new TerrainPreparation(entry);this.lastDraw=null;
+  const q=this.quality.profile;
+  this.tile=this.makeTiles({wake:this.wake,budget:q.budget,limit:q.limit,variant:"grain",deviceBlit:this.deviceBlit&&source==="native",manifestUrl:source==="approved"?this.manifestUrl:null});
+  this.tile.reset({seed,terrain:t,bounds:{...s.bounds,width,height}});
+  return source;
+ }
+ paintBase(s,profile){const t=this.clock(),base=this.paint(s,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX,grainMode:"grain"});this.preparation?.basePaint(this.clock()-t);return base}
+ draw(ctx,rect,density,now=performance.now()){
+  const m=this.tile?.draw(ctx,rect,density,now)??null;if(m){this.lastDraw=m;this.preparation?.observe(m,this.clock());if(m.fading)this.wake()}return m
+ }
+ setQuality(mode){this.approvedOnly=mode==="alder";if(this.approvedOnly&&this.source==="native")this.dispose();this.quality.select(this.approvedOnly?"medium":mode);this.tile?.setQuality(this.quality.profile);this.wake();return this.quality.profile}
+ observe(dt,active){if(!this.quality.observe(dt,active&&!!this.tile&&!this.tile.failed))return false;this.tile?.setQuality(this.quality.profile);this.wake();return true}
+ get status(){return {source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:this.tile?.failed??null,bytes:this.tile?.cache.bytes??0,deviceFrames:this.tile?.metrics?.deviceFrames??0,preparation:this.preparation?.snapshot(this.clock())??null,authored:this.lastDraw?.authored??null,targetLevel:this.lastDraw?.level??null}}
+ dispose(){if(this.tile){this.tile.dispose();this.tile=null;this.revision++}this.source="stock";this.last=null;this.serial=null;this.preparation=null;this.lastDraw=null;this.quality.resetSamples()}
+}
