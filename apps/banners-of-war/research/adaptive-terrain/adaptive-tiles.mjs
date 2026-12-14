@@ -55,8 +55,8 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16}={}){
-  this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide'}={}){
+  this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
  }
  reset(state){
   this.dispose();this.failed=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
@@ -90,7 +90,7 @@ export class AdaptiveTiles {
   const wanted=new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
   const t=this.queue.find(t=>!this.cache.items.has(t.id)&&this.cache.room(t.bytes,this.pinned)&&(this.pinned.has(t.id)||this.cache.room(t.bytes,wanted)));
   if(!t)return;
-  this.active=t;this.worker.postMessage({type:"tile",tile:t});
+  this.active=t;this.worker.postMessage({type:"tile",tile:t,variant:this.variant});
  }
  draw(ctx,rect,density,now=performance.now()){
   if(!this.state||this.failed)return {level:1,ready:0,total:0,fading:false};

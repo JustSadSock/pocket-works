@@ -1,0 +1,151 @@
+{
+  "scope": "V8 on fetched source; actual native map generation incl fresh-terrain, mock Canvas captures material stage; vector draw no-op; one timing per case; not browser FPS. TextEncoder polyfill. Exact height-only candidate tested before micro option.",
+  "halo": [
+    {
+      "map": "alder",
+      "site": "ordinary",
+      "lod": 8,
+      "wideMs": 643,
+      "tightMs": 349,
+      "changedRGB": 0
+    },
+    {
+      "map": "alder",
+      "site": "ordinary",
+      "lod": 16,
+      "wideMs": 1069,
+      "tightMs": 350,
+      "changedRGB": 0
+    },
+    {
+      "map": "meadow",
+      "site": "ordinary",
+      "lod": 8,
+      "wideMs": 1551,
+      "tightMs": 622,
+      "changedRGB": 0
+    },
+    {
+      "map": "meadow",
+      "site": "croft",
+      "lod": 8,
+      "wideMs": 10602,
+      "tightMs": 6491,
+      "changedRGB": 0
+    },
+    {
+      "map": "meadow",
+      "site": "ordinary",
+      "lod": 16,
+      "wideMs": 1970,
+      "tightMs": 601,
+      "changedRGB": 0
+    },
+    {
+      "map": "meadow",
+      "site": "croft",
+      "lod": 16,
+      "wideMs": 18090,
+      "tightMs": 6515,
+      "changedRGB": 0
+    },
+    {
+      "map": "forest",
+      "site": "ordinary",
+      "lod": 8,
+      "wideMs": 1477,
+      "tightMs": 498,
+      "changedRGB": 0
+    },
+    {
+      "map": "forest",
+      "site": "croft",
+      "lod": 8,
+      "wideMs": 12700,
+      "tightMs": 6518,
+      "changedRGB": 0
+    },
+    {
+      "map": "forest",
+      "site": "ordinary",
+      "lod": 16,
+      "wideMs": 1464,
+      "tightMs": 477,
+      "changedRGB": 0
+    },
+    {
+      "map": "forest",
+      "site": "croft",
+      "lod": 16,
+      "wideMs": 19435,
+      "tightMs": 6582,
+      "changedRGB": 0
+    },
+    {
+      "map": "marsh",
+      "site": "ordinary",
+      "lod": 8,
+      "wideMs": 1462,
+      "tightMs": 606,
+      "changedRGB": 0
+    },
+    {
+      "map": "marsh",
+      "site": "croft",
+      "lod": 8,
+      "wideMs": 5827,
+      "tightMs": 2636,
+      "changedRGB": 0
+    },
+    {
+      "map": "marsh",
+      "site": "ordinary",
+      "lod": 16,
+      "wideMs": 1856,
+      "tightMs": 571,
+      "changedRGB": 0
+    },
+    {
+      "map": "marsh",
+      "site": "croft",
+      "lod": 16,
+      "wideMs": 12656,
+      "tightMs": 4727,
+      "changedRGB": 0
+    }
+  ],
+  "crop": [
+    {
+      "kind": "dry-plain",
+      "lod": 8,
+      "beforeMs": 7161,
+      "afterMs": 3398,
+      "comparedRGBA": 1081600,
+      "changed": 0
+    },
+    {
+      "kind": "dry-plain",
+      "lod": 16,
+      "beforeMs": 6267,
+      "afterMs": 3347,
+      "comparedRGBA": 1081600,
+      "changed": 0
+    },
+    {
+      "kind": "marsh",
+      "lod": 8,
+      "beforeMs": 3102,
+      "afterMs": 1724,
+      "comparedRGBA": 1081600,
+      "changed": 0
+    },
+    {
+      "kind": "marsh",
+      "lod": 16,
+      "beforeMs": 4746,
+      "afterMs": 2643,
+      "comparedRGBA": 1081600,
+      "changed": 0
+    }
+  ]
+}
