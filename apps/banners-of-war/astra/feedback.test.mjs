@@ -26,6 +26,9 @@ for(const variant of [0,1])test('forward travel and renewed contact after a pass
  for(let t=80;t<=300;t++)for(let i=0;i<riders.initial;i++){
   const k=t*stride+i*5;
   if(data[k+3]===6)continue;
+  // A dismounted knight uses a foot gait, not a horse's heading.
+  const mounted=!(trace.horses.data[(t*trace.horses.count+actors[i].seat)*5+3]&8);
+  if(!mounted)continue;
   const dx=data[k]-data[k-stride],dy=data[k+1]-data[k-stride+1],a=data[k+2]*Math.PI/32768;
   if(dx*dx+dy*dy>=16){
    steps++;

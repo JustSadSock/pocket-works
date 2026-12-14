@@ -6,8 +6,8 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path');
 const name=process.argv[2]||'archers',dest=process.argv[3]||'/tmp/astra-take';
 const fps=24, takes={
- archers:[542,450,17,6,28],pikes:[532,450,25,6,24],swords:[500,450,49,5,20],close:[537,451,45,7,16],field:[500,450,3,0,28],
- shields:[459,450,51,1,15],combined:[501,480,10,1,21],mixed:[500,452,3,1,29],rout:[500,450,13,5,22]
+ archers:[538,450,18,3,21],pikes:[533,450,27,3,30],swords:[500,450,49,5,20],close:[534,451,50,4,13],field:[500,450,3,0,28],
+ remount:[529.5,445,52,11,23],foot:[533,440,44,7,30],shields:[459,450,51,1,15],combined:[501,480,10,1,21],mixed:[500,452,3,1,29],rout:[500,450,13,5,22]
 };
 (async()=>{
  const [x,y,k,start,end]=process.env.CAMERA?JSON.parse(process.env.CAMERA):takes[name];
@@ -31,10 +31,10 @@ const fps=24, takes={
   await page.evaluate(async({name,key,save})=>{
    if(save){localStorage.setItem(key,save);return}
    const {fixture}=await import('./astra/scenarios.mjs');
-   const {before,orders,observer}=fixture(name==='close'?'archers':name);
+   const {before,orders,observer}=fixture(['close','remount'].includes(name)?'archers':name==='foot'?'infantry':name,name==='remount'?2:0);
    // A distant reserve on each side keeps the field open after the
    // first rout, so the camera can observe pursuit without changing rules.
-   if(['archers','pikes','close'].includes(name)){
+   if(['archers','pikes','close','remount','foot'].includes(name)){
     for(const u of fixture('swords').before.units){
      u.x=u.side?850:150;u.y=200;u.id+=1;
      before.units.push(u);orders[u.id]={kind:'hold',path:[]};

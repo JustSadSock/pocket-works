@@ -38,7 +38,7 @@ function instrument() {
         const trace = result?.astra ?? result?.trace;
         Object.assign(r,{wallMs:performance.now()-t, computeMs:data.computeMs,
           error:data.error ?? data.round?.code, actors:trace?.actors?.length,
-          traceBytes:trace?.data?.byteLength, profile:data.profile,outgoing:signature(result?.state),
+          stats:result?.stats,traceBytes:(trace?.data?.byteLength??0)+(trace?.horses?.data?.byteLength??0), profile:data.profile,outgoing:signature(result?.state),
           end:result?.state?.time ?? result?.snapshots?.at(-1)?.t,
           last:result?.state?.units?.map(({id,x,y,type,n})=>({id,x,y,type,n}))});
       }, {once:true});

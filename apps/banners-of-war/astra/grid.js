@@ -9,7 +9,7 @@ export class Grid {
   this.F=F;
   this.b=b;
   this.terrain=terrain;
-  const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.count;
+  const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.capacity;
   this.head=new Int32Array(w*h).fill(-1);
   this.occupant=new Int32Array(w*h);
   this.offsets=[-w-1,-w,-w+1,-1,0,1,w-1,w,w+1];
@@ -27,9 +27,9 @@ export class Grid {
   this.py=new Float32Array(n);
   for(let i=0;i<n;i++){
    const {t,r}=b.group[i];
-   this.radius[i]=r;
+   this.radius[i]=t.horse&&i<b.count&&!b.mount[i]?.47:r;
    this.maxRadius=Math.max(r+(t.horse?.23:0),this.maxRadius);
-   this.mobility[i]=t.horse?.21:t.range?1.22:1;
+   this.mobility[i]=this.radius[i]>1?.21:t.range?1.22:1;
   }
   // Reject most house queries by cell. Keep the game's own oriented
   // footprint check as the narrow phase, also for movement along walls.
@@ -47,8 +47,9 @@ export class Grid {
   const {b,head,next,bins,live}=this;
   for(let q=0;q<this.n;q++)head[bins[live[q]]]=-1;
   let n=0;
-  for(let i=0;i<b.count;i++){
-   if(!b.hp[i]||b.group[i].u.escaped){next[i]=-1;continue}
+  for(let i=0;i<b.capacity;i++){
+   const extra=i>=b.count;
+   if(extra?b.mode[i-b.count]!==1&&b.mode[i-b.count]!==2:!b.hp[i]||b.group[i].u.escaped){next[i]=-1;continue}
    const c=this.cell(b.x[i],b.y[i]);
    live[n++]=i;
    bins[i]=c;
@@ -56,7 +57,7 @@ export class Grid {
     // A negative tag forces a full neighbour query for mixed cells and
     // distressed allies, even when the opposing regiment has moved on.
     const tag=b.group[i].start+1;
-    this.occupant[c]=b.panic[i]>0||b.group[i].u.rout||head[c]!==-1&&this.occupant[c]!==tag?-1:tag;
+    this.occupant[c]=extra||b.seat[i]>=0&&!b.mount[i]||b.panic[i]>0||b.group[i].u.rout||head[c]!==-1&&this.occupant[c]!==tag?-1:tag;
    }
    next[i]=head[c];
    head[c]=i;
@@ -110,7 +111,7 @@ export class Grid {
   if(croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0}
   b.y[i]=from.y;b.vy[i]=0;
  }
- project(){
+ project(dt=DT){
   this.build();
   const end=this.neighbours();
   const {b,F,live,radius,weight,pairs,px,py,houses}=this;
@@ -152,7 +153,7 @@ export class Grid {
     const d=Math.sqrt(d2);
     // A solver correction is not momentum. Limit its travel and cancel
     // only incoming normal velocity, retaining tangential motion.
-    const limit=Math.min(.86,.31+Math.max(0,-(vx[i]*dx+vy[i]*dy)/d)*DT);
+    const limit=Math.min(.86,.31+Math.max(0,-(vx[i]*dx+vy[i]*dy)/d)*dt);
     if(d>limit){
      x[i]=px[i]+dx*limit/d;
      y[i]=py[i]+dy*limit/d;
@@ -160,7 +161,7 @@ export class Grid {
     const inward=-(vx[i]*dx+vy[i]*dy);
     if(inward>0){
      const share=b.impact[i]>0?.36:1;
-     const damping=share*Math.min(inward/d2,.85/DT);
+     const damping=share*Math.min(inward/d2,.85/dt);
      vx[i]+=dx*damping;vy[i]+=dy*damping;
     }
    }

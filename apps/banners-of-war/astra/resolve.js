@@ -3,6 +3,7 @@ import {watchQuietRound} from '../quiet-round.js';
 import {guide} from './orders.js';
 import {Grid} from './grid.js';
 import {fight,sense,landShots,wounds} from './contact.js';
+import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
 import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,drawSample,checkpoint} from './state.js';
 
@@ -33,6 +34,7 @@ function command(w){
 
 function steer(w,i){
  const {b}=w,g=b.group[i],{intent,t,u,ca,sa}=g;
+ const mounted=b.mount[i],foot=t.horse&&!mounted;
  const j=b.target[i],x=b.x[i],y=b.y[i],vx=b.vx[i],vy=b.vy[i],speed=Math.sqrt(vx*vx+vy*vy);
  const dx=u.x+b.forward[i]*ca-b.lateral[i]*sa-x,dy=u.y+b.forward[i]*sa+b.lateral[i]*ca-y;
  const error=Math.sqrt(dx*dx+dy*dy);
@@ -50,10 +52,10 @@ function steer(w,i){
  if(j>=0){
   const ex=b.x[j]-x,ey=b.y[j]-y;
   d=Math.max(.001,Math.sqrt(ex*ex+ey*ey));
-  const reach=g.reach+b.group[j].r;
+  const reach=(foot?(t.range?.91:1.08):g.reach)+w.grid.radius[j];
   front=(ex*Math.cos(b.a[i])+ey*Math.sin(b.a[i]))/d;
   close=d<reach+.55;
-  const carry=t.horse&&speed>3.1&&intent.charge;
+  const carry=mounted&&speed>3.1&&intent.charge;
   if(!flee&&!carry&&!intent.withdraw){
    const chase=!holding||d<reach+(brace?.06:1);
    const fightRange=g.pole?reach*.86:reach*.82;
@@ -66,7 +68,7 @@ function steer(w,i){
     tx=ex/d*radial+clamp(dx,-1,1)*pull;
     ty=ey/d*radial+clamp(dy,-1,1)*pull;
     if(brace){tx=dx*.42;ty=dy*.42}
-    if(t.range&&!t.horse&&b.group[j].t.horse&&d<4&&!brace){
+    if(t.range&&!mounted&&b.mount[j]&&d<4&&!brace){
      const sign=(i%2?1:-1);
      tx=-ex/d+ey/d*sign;ty=-ey/d-ex/d*sign;
     }
@@ -75,6 +77,7 @@ function steer(w,i){
  }else if(b.act[i]===5&&b.mark[i]>=0){
   look=Math.atan2(b.y[b.mark[i]]-y,b.x[b.mark[i]]-x);
  }
+ if(foot&&recover(w,i,b.free[i],flee||intent.withdraw||b.lock[i],d))return;
  fight(w,i,j,d,front);
  if(flee){
   const side=u.side?1:-1;
@@ -85,14 +88,14 @@ function steer(w,i){
  }else if(b.act[i]===3){tx*=.22;ty*=.22}
  else if(b.act[i]===2||b.act[i]===14||b.act[i]===15){tx*=.48;ty*=.48}
  tx+=b.avoidX[i];ty+=b.avoidY[i];
- if(t.horse)return ride(w,i,tx,ty,d,flee);
+ if(mounted)return ride(w,i,tx,ty,d,flee);
  if(b.guard[i]>0&&!flee&&j<0){tx*=.57;ty*=.57}
  let delta=look-b.a[i];
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
  const turn=close?.36:.25;
  b.a[i]+=clamp(delta,-turn,turn);
  const mag=Math.sqrt(tx*tx+ty*ty);
- const max=t.speed*(intent.charge?1.52:1.3);
+ const max=foot?1.91:t.speed*(intent.charge?1.52:1.3);
  const spread=.034;
  const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag));
  const ax=tx*factor-vx,ay=ty*factor-vy;
@@ -116,13 +119,29 @@ function advance(w,tick){
   steer(w,i);
  }
  wounds(b);
+ unseat(w);
+ // At gallop, one tick can cover more than a pedestrian diameter.
+ // Split only the motion/contact solve, never the decision or damage clock.
+ let fast=false;
  for(let i=0;i<b.count;i++){
   if(!b.hp[i]||b.group[i].u.escaped)continue;
   b.vx[i]+=b.ax[i]+b.kx[i];b.vy[i]+=b.ay[i]+b.ky[i];
   b.kx[i]=b.ky[i]=0;
-  b.x[i]+=b.vx[i]*DT;b.y[i]+=b.vy[i]*DT;
+  if(b.mount[i]&&b.vx[i]*b.vx[i]+b.vy[i]*b.vy[i]>54&&b.target[i]>=0)fast=true;
  }
- grid.project();
+ const steps=fast?2:1,dt=DT/steps;
+ looseMotion(w);
+ for(let j=0;j<steps;j++){
+  for(let i=0;i<b.count;i++){
+   if(!b.hp[i]||b.group[i].u.escaped)continue;
+   b.x[i]+=b.vx[i]*dt;b.y[i]+=b.vy[i]*dt;
+  }
+  grid.project(dt);
+ }
+ for(let k=0;k<b.seats;k++)if(b.mode[k]===1){
+  const h=b.count+k;
+  b.stride[h]=(b.stride[h]+Math.hypot(b.x[h]-b.oldX[h],b.y[h]-b.oldY[h])/3.65)%1;
+ }
 }
 
 function pose(b,i,g){
@@ -131,7 +150,7 @@ function pose(b,i,g){
   b.pose[i]=6;b.progress[i]=Math.min(1,b.age[i]++/11.4);return;
  }
  const dx=b.x[i]-b.oldX[i],dy=b.y[i]-b.oldY[i],step=Math.sqrt(dx*dx+dy*dy);
- b.stride[i]=(b.stride[i]+step/(g.t.horse?3.65:1.36))%1;
+ b.stride[i]=(b.stride[i]+step/(b.mount[i]?3.65:1.36))%1;
  const k=b.act[i];
  const guard=b.guard[i]>0&&!g.u.rout&&b.panic[i]<=0&&b.target[i]<0;
  // Record the transition, rather than detecting it in playback. This
@@ -146,9 +165,9 @@ function pose(b,i,g){
    b.pose[i]=10;return;
   }
  }
- b.pose[i]=k||(guard?12:0)||(g.u.rout||b.panic[i]>0?7:step>.016?(g.t.horse&&step>.37?8:1):b.braced[i]?4:0);
+ b.pose[i]=k||(guard?12:0)||(g.u.rout||b.panic[i]>0?7:step>.016?(b.mount[i]&&step>.37?8:1):b.braced[i]?4:0);
  const p=k?b.age[i]/(b.age[i]+b.lock[i]):b.stride[i];
- b.progress[i]=g.t.horse&&(k===2||k===3||k===5||k===9)?mountedPhase(b.stride[i],p):p;
+ b.progress[i]=b.mount[i]&&(k===2||k===3||k===5||k===9)?mountedPhase(b.stride[i],p):p;
 }
 
 function reduce(w,tick){
@@ -205,11 +224,12 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  let random=s.astra?.random??2166136261;
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
- for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer'])b[name]=new Float32Array(b.count);
+ for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer'])b[name]=new Float32Array(b.capacity);
+ b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
  for(const g of b.groups)g.contacts=g.stress=g.disorder=0;
  const trace={actors:b.actors,hz:HZ,start:s.time,shots:[...air],data:new Uint16Array(b.count*301*5)};
- const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,impacts:0,braced:0};
+ const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,animalHits:0,horsesLost:0,dismounts:0,runaways:0,remounts:0,footAttacks:0,impacts:0,braced:0};
  const w={stats,s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
  const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,F):null;
  watch?.observe(s);
@@ -224,6 +244,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   if(tick%2)command(w);
   s.time=before.time+tick/HZ;
   const a=clock();
+  b.tick=Math.round(s.time*HZ);
   grid.build(true);
   landShots(w);
   for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
@@ -237,6 +258,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   const e=clock();
   drawSample(b,trace,tick);
   if(tick%10===0||s.result)frames.push(F.snapshot(s));
+  if(s.result&&trace.horses)trace.horses.data=trace.horses.data.subarray(0,b.seats*(tick+1)*5);
   if(s.result)trace.data=trace.data.subarray(0,b.count*(tick+1)*5);
   navigation+=a-mark;perception+=c-a;motion+=d-c;summary+=e-d;samples+=clock()-e;
  }

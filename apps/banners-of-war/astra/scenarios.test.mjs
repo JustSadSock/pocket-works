@@ -18,7 +18,7 @@ const byId = (s,id)=>s.units.find(u=>u.id===id);
 // Read only the replay stream for motion checks. Soldier ids are stable
 // indices; neither the centroid nor an approximate footprint is a body.
 function inspect({frames,state,trace}) {
-  const {data,actors,start,hz} = trace, n = actors.length, stride = n*5;
+  const {data,actors,start,hz,horses} = trace, n = actors.length, stride = n*5;
   const ticks = Math.round((state.time-start)*hz);
   assert.equal(hz,10);
   assert.equal(data.length,(ticks+1)*stride);
@@ -36,6 +36,10 @@ function inspect({frames,state,trace}) {
     bins.clear(); counts.clear();
     for(let i=0,p=base;i<n;i++,p+=5) {
       const x=data[p],y=data[p+1],a=data[p+2],code=data[p+3],id=actors[i].id;
+      if(actors[i].seat!=null){
+        const h=(t*horses.count+actors[i].seat)*5;
+        radii[i]=(horses.data[h+3]&8)?.47:1.04;
+      }
       if(x>F.W*20||y>F.H*20||code>16) assert.fail('Invalid playback actor '+i+' at tick '+t);
       actions.add(code);
       if(code===6) {dead.add(i);continue}
@@ -244,7 +248,7 @@ test('cost per first round (no postMessage, UI or rendering)',{skip:!process.env
         const ms=performance.now()-start, after=process.memoryUsage();
         if(engine==='pilot') assert.equal(result.authority,true,result.code);
         assert.equal(result.state?.time??result.report.time,30);
-        emit({name,n,trial,engine,ms:round(ms),profile,traceBytes:result.trace?.data?.byteLength,
+        emit({name,n,trial,engine,ms:round(ms),profile,traceBytes:(result.trace?.data?.byteLength??0)+(result.trace?.horses?.data?.byteLength??0),
           heapDelta:after.heapUsed-mem.heapUsed,arrayBuffersDelta:after.arrayBuffers-mem.arrayBuffers,rss:after.rss});
       }
     }

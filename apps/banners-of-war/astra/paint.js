@@ -2,6 +2,7 @@
 // scrubbing backwards, playing and inspecting a plan use the same sample.
 import {regimentSpriteAtlas as atlas} from '../regiment-sprite-atlas.js';
 import {TAU,clamp} from './state.js';
+import {looseHorse} from './loose-art.js';
 
 const art=new URL('../fighter-beta/art/',import.meta.url);
 const stock=new URL('../assets/regiment-sprites/',import.meta.url);
@@ -119,20 +120,27 @@ export function createPainter(wake=()=>{}){
   const stride=N*5,end=data.length/stride-1;
   const tick=clamp((time-start)*hz,0,end),frame=Math.floor(tick),f=tick-frame;
   const base=frame*stride,next=frame===end?0:stride;
+  const seats=trace.horses,animals=seats?.data,hStride=(seats?.count??0)*5;
+  const hBase=frame*hStride,hNext=next?hStride:0;
   const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b),detail=scale>=4;
   order.length=0;
   ctx.save();
+  if(detail)ctx.imageSmoothingEnabled=true;
   // Below four device pixels per metre the sprites lose their contrast.
   // Resolve each individual into a team mark, still from the same position.
   for(let i=0,j=base;i<N;i++,j+=5){
    const u=actors[i];
-   if(data[j+3]===11||visibleIds&&!visibleIds.has(u.id))continue;
+   if(visibleIds&&!visibleIds.has(u.id))continue;
+   const slot=animals&&u.seat>=0?hBase+u.seat*5:-1;
+   if(slot>=0&&(animals[slot+3]&7))looseHorse(ctx,get,atlas[u.type],animals,slot,hNext,f,box,scale,u.seat);
+   if(data[j+3]===11)continue;
    const x=data[j]/20,y=data[j+1]/20;
    if(x<box.sx-3||x>box.ex+3||y<box.sy-3||y>box.ey+3)continue;
    if(detail)order.push(i);
    else if(data[j+3]!==6){
     const px=x+(data[j+next]/20-x)*f,py=y+(data[j+next+1]/20-y)*f;
-    const r=Math.max(.7/scale,mounted.has(u.type)?.66:.42);
+    const riding=mounted.has(u.type)&&!(slot>=0&&(animals[slot+3]&8));
+    const r=Math.max(.7/scale,riding?.66:.42);
     ctx.fillStyle=colors[u.side];ctx.fillRect(px-r,py-r,r*2,r*2);
     order.push(i);
    }
@@ -144,9 +152,12 @@ export function createPainter(wake=()=>{}){
     const a=base+i*5,b=base+j*5;
     return (data[b+3]===6)-(data[a+3]===6)||data[a+depth]-data[b+depth];
    });
-   ctx.imageSmoothingEnabled=true;
    for(const i of order){
-    const u=actors[i],{type,side}=u,j=base+i*5,k=j+next;
+    const u=actors[i],{side}=u,j=base+i*5,k=j+next;
+    const slot=animals&&u.seat>=0?hBase+u.seat*5:-1;
+    const status=slot>=0?animals[slot+3]:0;
+    const type=status&8?(u.type==='horseArcher'?'archer':'sword'):u.type;
+    const changing=slot>=0&&((status^animals[slot+hNext+3])&8);
     const x=(data[j]+(data[k]-data[j])*f)/20,y=(data[j+1]+(data[k+1]-data[j+1])*f)/20;
     const turn=((data[k+2]-data[j+2]+32768)&65535)-32768;
     const a=(data[j+2]+turn*f)*TAU/65536;
@@ -154,7 +165,7 @@ export function createPainter(wake=()=>{}){
     const event=horse&&mountedAction(action);
     const p0=event?(data[j+4]&255)/255:data[j+4]/65535;
     const p1=event?(data[k+4]&255)/255:data[k+4]/65535;
-    const delta=action!==after?0:p1-p0+(cycle(action)&&p1<p0?1:0);
+    const delta=changing||action!==after?0:p1-p0+(cycle(action)&&p1<p0?1:0);
     let p=p0+f*delta;
     if(p>1)p-=1;
     const seed=Math.imul(i+1,0x9e3779b1)>>>0;
@@ -189,12 +200,23 @@ export function createPainter(wake=()=>{}){
      // A mixed 16/8-bit boundary can round a stationary stride down
      // slightly. Only a large drop indicates a real cycle wrap.
      const step=to-from<-.5?to-from+1:Math.max(0,to-from);
-     phase=after===6||after===11?from:(from+f*step)%1;
+     phase=changing||after===6||after===11?from:(from+f*step)%1;
      if(event||action===7){
       const h=frame?j-stride:k;
       const step2=(data[j]-data[h])**2+(data[j+1]-data[h+1])**2;
       variant=step2>(.37*20)**2?'run':step2?'walk':'idle';
      }
+    }else if(!dead&&(status&16)){
+     // A short weight transfer while climbing into the saddle. Both the
+     // loose horse and the foot clip remain visible until occupancy changes.
+     clip='walk';
+     const angle=(status>>9)*TAU/128;
+     const next=animals[slot+hNext+3];
+     const up=((status>>5)&15)/9,end=changing?1:((next>>5)&15)/9;
+     const reach=.77*(up+(end-up)*f)*(changing?1-f:1);
+     phase=.22+up*.52;
+     ctx.translate(Math.cos(angle)*reach,Math.sin(angle)*reach);
+     ctx.scale(1-.12*up,1+.09*up);
     }else if(action===10||action===16){
      const up=action===10?Math.min(1,after===12?p+(1-p)*f:p):1-p;
      if(type==='sword')clip='shield-hit';
@@ -224,7 +246,10 @@ export function createPainter(wake=()=>{}){
       // the actor anchored and use a short, event-driven shift of weight.
       if(action===2){
        const lunge=Math.sin(Math.PI*Math.min(1,p*1.32));
-       ctx.translate(.13*lunge,0);ctx.rotate((seed&1?1:-1)*.12*lunge);
+       // The baked rider shares a sprite with the horse. Rotating the
+       // entire animal for each swing made its heading flicker mid-pass.
+       if(horse)ctx.translate(.04*lunge,0);
+       else{ctx.translate(.13*lunge,0);ctx.rotate((seed&1?1:-1)*.12*lunge)}
       }else if(action===3)ctx.translate(-.12*Math.sin(Math.PI*p),0);
       else if(action===9)ctx.translate(0,(seed&1?1:-1)*.13*Math.sin(Math.PI*p));
       else if(dead){ctx.rotate((seed&1?1:-1)*.3*p);ctx.scale(1-.14*p,1-.22*p)}

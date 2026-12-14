@@ -11,6 +11,7 @@ export function sense(b,grid,i){
   const c=cell+grid.offsets[k];
   if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
  }
+ b.free[i]=-1;
  b.traffic[i]=b.veer[i]=0;
  if(isolated&&!b.duel[i]){
   b.target[i]=-1;b.support[i]=0;b.avoidX[i]=b.avoidY[i]=0;
@@ -18,15 +19,21 @@ export function sense(b,grid,i){
   return;
  }
  const ca=Math.cos(b.a[i]),sa=Math.sin(b.a[i]);
- let friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
+ let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
   if(i===j||!b.hp[j])continue;
   const dx=b.x[j]-b.x[i],dy=b.y[j]-b.y[i],dd=dx*dx+dy*dy;
   if(dd>23.04)continue;
   const h=b.group[j];
+  if(j>=b.count){
+   if(u.side===h.u.side&&b.seat[i]>=0&&!b.mount[i]&&b.mode[j-b.count]===2&&dd<nearest){
+    nearest=dd;b.free[i]=j;
+   }
+   continue;
+  }
   if(h.u.side===u.side){
    if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
-   if(g.t.horse&&h.t.horse){
+   if(b.mount[i]&&b.mount[j]){
     const along=dx*ca+dy*sa,lateral=dx*sa-dy*ca;
     if(along>1&&Math.abs(lateral)<1.95){
      const lead=Math.max(0,ca*b.vx[j]+sa*b.vy[j]);
@@ -37,11 +44,21 @@ export function sense(b,grid,i){
      }
      b.traffic[i]=Math.min(b.traffic[i]||Infinity,cap);
     }
+   }else if(b.mount[i]){
+    // A slower ally on foot must not ride on the next horse's nose.
+    // Start yielding before contact, even within the rider's own file.
+    const along=dx*ca+dy*sa,lateral=dx*sa-dy*ca;
+    if(along>.35&&Math.abs(lateral)<1.56){
+     const lead=Math.max(0,ca*b.vx[j]+sa*b.vy[j]);
+     b.traffic[i]=Math.min(b.traffic[i]||Infinity,Math.max(.01,lead+(along-2.05)*1.9));
+     const side=Math.abs(lateral)<.07?(i%2?1:-1):Math.sign(lateral);
+     b.veer[i]+=side*(1.6-Math.abs(lateral))*.85;
+    }
    }
    // Small anticipatory veer between converging streams of friendly troops.
    if(h!==g&&dd<12){
     const px=dx+(b.vx[j]-b.vx[i])*.45,py=dy+(b.vy[j]-b.vy[i])*.45;
-    if(px*px+py*py<(g.r+h.r+.22)**2){
+    if(px*px+py*py<(grid.radius[i]+grid.radius[j]+.22)**2){
      const f=.75/(.5+dd);ax-=(dx+dy)*f;ay-=(dy-dx)*f;
     }
    }
@@ -62,6 +79,15 @@ function action(b,i,k,ticks){
  b.act[i]=k;b.lock[i]=ticks;b.age[i]=0;
 }
 function injure(b,i,amount,kind){
+ // One impact, one struck body. Use a separate deterministic draw so
+ // classifying hits never consumes the order/shot random sequence.
+ const h=b.mount[i];
+ if(h){
+  const draw=Math.imul((b.tick*65537+i*173+Math.floor(amount*100000))|0,0x9e3779b1)>>>0;
+  if(draw/4294967296<(kind==='missiles'?.47:.42)){
+   b.damage[h]+=amount*1.36;return;
+  }
+ }
  b.damage[i]+=amount;
  if(amount>b.peak[i]){b.peak[i]=amount;b.cause[i]=kind}
 }
@@ -151,13 +177,16 @@ export function landShots(w){
   for(let m=0;m<9;m++)for(let k=grid.head[cell+grid.offsets[m]];k!==-1;k=grid.next[k]){
    const d=(b.x[k]-q.x1)**2+(b.y[k]-q.y1)**2;
    if(airborne){
-    if(d<10&&canGuard(b,k)&&facing(b,k,q)>.32){
+    if(k<b.count&&d<10&&canGuard(b,k)&&facing(b,k,q)>.32){
      b.guard[k]=Math.max(b.guard[k],1.5+.7*((k*.618034)%1));
     }
-   }else if(d<best&&d<b.group[k].r**2){best=d;j=k}
+   }else if(d<best&&d<grid.radius[k]**2){best=d;j=k}
   }
   if(airborne)continue;
   if(j<0){stats.misses++;continue}
+  if(j>=b.count){
+   stats.animalHits++;b.damage[j]+=q.bolt?.95:.68;continue;
+  }
   const g=b.group[j],wall=g.u.form==='shield';
   const cover=(wall||b.guard[j]>0)&&canGuard(b,j)?clamp((facing(b,j,q)-.2)*1.25,0,1):0;
   if(cover&&w.rand()<cover*(wall?.76:.46)*(q.bolt?.74:1)){
@@ -171,6 +200,8 @@ export function landShots(w){
 }
 export function fight(w,i,j,d,front){
  const {b}=w,g=b.group[i],{t,u,intent}=g;
+ const mounted=b.mount[i],foot=t.horse&&!mounted;
+ const arm=foot?(t.range?.91:1.08):g.reach;
  if(b.lock[i]>0){
   b.age[i]++;
   const v=b.mark[i];
@@ -178,13 +209,13 @@ export function fight(w,i,j,d,front){
   const k=b.act[i],hit=k===15?5:3;
   if((k===2||k===14||k===15)&&b.age[i]===hit&&b.hp[v]&&!b.group[v].u.escaped){
    const h=b.group[v],dx=b.x[v]-b.x[i],dy=b.y[v]-b.y[i],r=Math.sqrt(dx*dx+dy*dy);
-   if(r<=g.reach+h.r+.26&&dx*Math.cos(b.a[i])+dy*Math.sin(b.a[i])>.15*r){
+   if(r<=arm+w.grid.radius[v]+.26&&dx*Math.cos(b.a[i])+dy*Math.sin(b.a[i])>.15*r){
     const rear=dx*Math.cos(b.a[v])+dy*Math.sin(b.a[v])>.1*r;
     const wall=!rear&&h.u.form==='shield'&&b.support[v]>=2;
     const crowded=g.pole&&r<1.42;
     const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-u.fatigue*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1);
     if(w.rand()<chance){
-     const harm=t.attack*(.26+w.rand()*.32)*(1-h.t.armor*.81)*(crowded?.45:g.pole&&h.t.horse?.84:1)*(rear?1.26:1);
+     const harm=t.attack*(.26+w.rand()*.32)*(1-h.t.armor*.81)*(crowded?.45:g.pole&&b.mount[v]?.84:foot?.76:1)*(rear?1.26:1);
      injure(b,v,harm,'melee');
     }else if(!b.lock[v]&&!b.braced[v]&&w.rand()<.42)action(b,v,9,4);
    }
@@ -193,11 +224,11 @@ export function fight(w,i,j,d,front){
  }
  if(u.rout||b.panic[i]>0)return;
  if(j>=0){
-  const h=b.group[j],reach=g.reach+h.r;
+  const h=b.group[j],reach=arm+w.grid.radius[j];
   if(d<=reach+.32)g.contacts++;
   // Momentum is split into displacement, lost pace and local shock.
   // A supported rank absorbs more, but stopping a rider still costs it.
-  if(t.horse&&!h.t.horse&&front>.55&&d<g.r+h.r+.44&&b.impact[i]<=0){
+  if(mounted&&!b.mount[j]&&front>.55&&d<1.04+w.grid.radius[j]+.44&&b.impact[i]<=0){
    const speed=Math.hypot(b.vx[i],b.vy[i]);
    const dx=(b.x[j]-b.x[i])/d,dy=(b.y[j]-b.y[i])/d;
    const closing=dx*(b.vx[i]-b.vx[j])+dy*(b.vy[i]-b.vy[j]);
@@ -205,29 +236,30 @@ export function fight(w,i,j,d,front){
     const facing=clamp(-dx*Math.cos(b.a[j])-dy*Math.sin(b.a[j]),0,1);
     const density=clamp(b.support[j]/8,0,1);
     const set=h.pole&&b.braced[j]?facing*density*clamp(h.u.cohesion*.01*h.t.discipline,0,1):0;
-    const resist=clamp(.09+.13*density+facing*h.t.armor*.35+.215*set,.1,.76);
+    const resist=clamp(.09+.13*density+facing*h.t.armor*.35+.34*set,.1,.76);
     const force=Math.min(speed,closing)*(.68+.32*front);
-    const impulse=force*(1-.34*resist);
+    const impulse=Math.min(7.2,force*(1-.34*resist));
     const side=dx*b.vy[i]-dy*b.vx[i]>0?1:-1;
     b.kx[j]+=(dx*.75+dy*side*.48)*impulse;b.ky[j]+=(dy*.75-dx*side*.48)*impulse;
     b.vx[i]*=1-resist;b.vy[i]*=1-resist;
     b.impact[i]=.48+resist*.52;
     w.stats.impacts++;
-    injure(b,j,force*.18*(.7+w.rand()*.7)*(1-.22*resist),'charge');
+    injure(b,j,Math.sqrt(force*6.4)*.155*(.7+w.rand()*.7)*(1-.22*resist),'charge');
     if(set>.12){
      w.stats.braced++;
-     injure(b,i,force*.068*set,'melee');
+     injure(b,i,Math.min(8,force)*.068*set,'melee');
     }
    }
   }
   if(d<=reach+.35&&b.reaction[i]===0){
    // Reaction starts on entering range, even after a long approach.
    b.reaction[i]=1;
-   b.cool[i]=Math.max(b.cool[i],(.08+w.rand()*.92)*(t.horse?.4:1)/t.skill);
+   b.cool[i]=Math.max(b.cool[i],(.08+w.rand()*.92)*(mounted?.4:1)/t.skill);
   }
   if(d<=reach&&front>.48&&b.lock[i]===0&&b.cool[i]<=0){
    const roll=u.type==='sword'?w.rand():.5;
    const k=roll<.33?14:roll>.66?15:2;
+   if(foot)w.stats.footAttacks++;
    b.mark[i]=j;action(b,i,k,k===15?12:k===14?9:8);
    b.cool[i]=(1.48+w.rand()*1.42)*(1+u.fatigue*.004)/t.skill;
   }
