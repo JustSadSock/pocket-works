@@ -191,8 +191,8 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false,coverageFirst=false,retainStale=false,deviceBlit=false}={}){
-  this.deviceBlit=deviceBlit;this.coverageFirst=coverageFirst;this.retainStale=retainStale;this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false,coverageFirst=false,retainStale=false,deviceBlit=false,opaqueDownshift=false}={}){
+  this.deviceBlit=deviceBlit;this.opaqueDownshift=opaqueDownshift;this.coverageFirst=coverageFirst;this.retainStale=retainStale;this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
  }
  reset(state){
   this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
@@ -282,7 +282,9 @@ export class AdaptiveTiles {
   if(device){ctx.save();ctx.setTransform(1,0,0,1,0,0)}
   try{
   for(const t of p.visible){
-   const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160),down?Math.max(0,(now-this.downAt)/160):1):0;
+   const v=this.cache.get(t.id),opaque=!!(this.opaqueDownshift&&this.available&&down&&v&&now-v.now>=160&&density<=t.level);
+   if(opaque)this.metrics.opaqueDownshifts=(this.metrics.opaqueDownshifts??0)+1;
+   const alpha=v?Math.min(1,Math.max(0,(now-v.now)/160),down&&!opaque?Math.max(0,(now-this.downAt)/160):1):0;
    let parent=null;
    if(alpha<1)for(let l=t.level/2;l>=2;l/=2){parent=this.cache.get(ancestorTile(t,l,this.width,this.height).id);if(parent){if(batch){let group=groups.get(parent.tile.id);if(!group){group={parent,cores:[]};groups.set(parent.tile.id,group)}group.cores.push(t)}else blit(parent,t,1);break}}
    const keep=alpha<1?children.get(t.id):null;
