@@ -4,11 +4,12 @@
   "name": "Banners of War",
   "shortName": "Banners",
   "description": "Историческая WEGO-тактика: сражения, кампании, исторический атлас и лаборатория. Локальная игра; сетевой режим пока недоступен.",
-  "version": "0.8.22",
+  "version": "0.8.23",
   "releaseDate": "2026-12-14",
-  "releaseDateTime": "2026-12-14T13:35:52+02:00",
+  "releaseDateTime": "2026-12-14T21:25:00+02:00",
   "changelog": [
-    "Главное меню крупнее: на компьютере высота основных кнопок увеличена в полтора раза, на телефоне масштаб адаптируется к экрану."
+    "Astra IV — основной расчёт быстрых и настроенных одиночных боёв. Классический движок остаётся доступен в настройках боя.",
+    "Раздельные сохранения Astra и классических боёв. Кампании, обучение, редактор и исторические сценарии сохраняют классический расчёт."
   ],
   "status": "active",
   "preset": "canvas",
@@ -17,7 +18,7 @@
   "backgroundColor": "#d8d5b8",
   "themeColor": "#263b36",
   "orientation": "any",
-  "cacheName": "banners-of-war-v0.8.22-home-scale",
+  "cacheName": "banners-of-war-v0.8.23-astra-iv",
   "storageNamespace": "pocket-works:banners-of-war",
   "tags": [
     "game",

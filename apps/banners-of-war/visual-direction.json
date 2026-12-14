@@ -151,6 +151,11 @@
         "slug": "night-glasshouse",
         "spatialDifference": "Night Glasshouse places two mirrored greenhouse wings within one fixed SVG instrument, above a bottom deck of boiler valves and a forecast strip. Banners leaves geography full-bleed under floating status controls and a contextual regiment card; the battlefield itself pans and zooms.",
         "interactionDifference": "Night Glasshouse selects one boiler setting to preview both wings, then spends one hour of a finite winter night; its copper heat path animates only the committed setting. Banners draws world-coordinate routes for selected regiments and confirms a simultaneous 30-second resolution, then replays the resulting motion on the map."
+      },
+      {
+        "slug": "the-art-of-glassmaking",
+        "spatialDifference": "The glass workshop keeps a single vessel in view along the axis of the pipe. The overhead atlas shows many independent actors, with the order sheet leaving the active part of the battlefield visible.",
+        "interactionDifference": "The glassmaker holds a continuous action over one section of the vessel. The commander queues orders for a timed round, then watches local movement and shield reactions play out without further input."
       }
     ]
   },
