@@ -51,8 +51,10 @@ test('Experimental uses the configured custom battle and keeps the Standard save
       await close('prep-force-settings');
     }
   };
-  await page.goto('/apps/banners-of-war/');
+  await page.goto('/apps/banners-of-war/?merlinPilot=1');
   await setup();
+  await expect(id('astra-engine')).toHaveAttribute('aria-pressed','true');
+  await id('foot-engine-standard').press('Enter');
   await expect(id('foot-engine-standard')).toHaveAttribute('aria-pressed','true');
   await expect(id('mounted-retinues')).toBeChecked();
   await id('mounted-retinues').uncheck();

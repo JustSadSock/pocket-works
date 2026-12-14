@@ -1,7 +1,7 @@
+import {readAstra} from './astra-save';
 import {test,expect} from '@playwright/test';
 
 test('native preparation supersedes the last carousel choice',async({page})=>{
- const s='pocket-works:banners-of-war:battle:1';
  const h=page.locator('#home-v6-native'), prep=page.locator('#setup-preparation');
  const btn=(name:string)=>h.getByRole('button',{name,exact:true});
  const preset=page.locator('#map-preset');
@@ -25,5 +25,5 @@ test('native preparation supersedes the last carousel choice',async({page})=>{
  await returnHome();
  await btn('Быстрая битва').click();
  await expect(page.locator('#phase')).toHaveText('Развёртывание');
- expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).state.seed,s)).toBe('atlas1-ajw485jrx');
+ expect((await readAstra(page)).state.seed).toBe('atlas1-ajw485jrx');
 });

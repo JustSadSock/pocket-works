@@ -1,8 +1,8 @@
+import {readAstra,writeAstra} from './astra-save';
 import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {setAtlasDisclosure,showWholeAtlas} from './atlas-position';
-const KEY='pocket-works:banners-of-war:battle:1';
 const URL='/apps/banners-of-war/';
 
 test('3A3 native planning, cancellation and WEGO',async({page,context,browserName},info)=>{
@@ -13,7 +13,7 @@ test('3A3 native planning, cancellation and WEGO',async({page,context,browserNam
  const cdp=touch?await context.newCDPSession(page):null;
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const log:any[]=[];
- const get=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),KEY);
+ const get=()=>readAstra(page);
  const camera=()=>page.evaluate(()=>{const c=(document.querySelector('#map') as any).paintedCamera;return {o:c.o,k:c.k,H:c.H,W:c.W,portrait:c.portrait,tactical:c.tactical,area:c.area}});
  const project=async(u:{x:number,y:number})=>page.evaluate(u=>{const m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();return {x:r.left+c.o.x+(c.portrait?c.H-u.y:u.x)*c.k,y:r.top+c.o.y+(c.portrait?u.x:u.y)*c.k}},u);
  const visiblePoint=async(p:{x:number,y:number})=>page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id==='map',p);
@@ -21,7 +21,7 @@ test('3A3 native planning, cancellation and WEGO',async({page,context,browserNam
  const start=async()=>{await page.goto(URL);await openSetupOptions(page,'map');await choosePrepOption(page,'visibility','open');await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await showWholeAtlas(page);await page.waitForFunction(()=>!!(document.querySelector('#map') as any).paintedCamera)};
  const select=async(id:number)=>{await setAtlasDisclosure(page,'orders');if(await page.locator('#desk').getAttribute('data-page')==='commands')await page.locator('#atlas-parameters').click();await page.locator('#regiment-panel').click();await page.locator('[data-role-pick=none]').click();await page.locator(`#command-roster [data-unit="${id}"]`).check();await page.locator('#command-roster-apply').click();await setAtlasDisclosure(page,'orders',false);await page.waitForTimeout(100);await expect(page.locator('#unitname')).not.toContainText('Выберите');};
  const at=async(id:number)=>project((await get()).state.units.find((u:any)=>u.id===id));
- const empty=async(edge=false)=>{const candidate=await page.evaluate(({key,edge})=>{const s=JSON.parse(localStorage.getItem(key)!).state,m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect(),candidates:any[]=[];for(let y=30;y<c.H-20;y+=35)for(let x=30;x<c.W-20;x+=35){if(s.units.some((u:any)=>Math.hypot(x-u.x,y-u.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};const d=Math.min(p.x,p.y,innerWidth-p.x,innerHeight-p.y);if((edge?d<85:d>=94)&&document.elementFromPoint(p.x,p.y)?.id==='map')candidates.push({p,d})}candidates.sort((a,b)=>edge?a.d-b.d:b.d-a.d);return candidates[0]?.p},{key:KEY,edge});expect(candidate).toBeTruthy();return candidate!};
+ const empty=async(edge=false)=>{const candidate=await page.evaluate(({s,edge})=>{const m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect(),candidates:any[]=[];for(let y=30;y<c.H-20;y+=35)for(let x=30;x<c.W-20;x+=35){if(s.units.some((u:any)=>Math.hypot(x-u.x,y-u.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};const d=Math.min(p.x,p.y,innerWidth-p.x,innerHeight-p.y);if((edge?d<85:d>=94)&&document.elementFromPoint(p.x,p.y)?.id==='map')candidates.push({p,d})}candidates.sort((a,b)=>edge?a.d-b.d:b.d-a.d);return candidates[0]?.p},{s:(await get()).state,edge});expect(candidate).toBeTruthy();return candidate!};
  const boxes=()=>page.locator('#bow-radial .qualification-hit').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height}}));
  const center=async(i:number)=>{const b=(await boxes())[i];return{x:b.x+b.w/2,y:b.y+b.h/2}};
  const open=async(id:number,p:{x:number,y:number},sign:string,label:string)=>{
@@ -46,6 +46,6 @@ test('3A3 native planning, cancellation and WEGO',async({page,context,browserNam
  // Native round is actually started via the existing two-step confirmation.
  await page.locator('#confirm').click();await page.locator('#confirm').click();await expect(page.locator('#playback')).toBeVisible({timeout:60000});await page.screenshot({path:info.outputPath('native-round.png')});await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('2');expect((await get()).state.time).toBeGreaterThanOrEqual(30);
  // Separate fixture: take a genuine game save and exhaust one ranged unit's ammunition, then resume normally.
- await page.evaluate(key=>{const v=JSON.parse(localStorage.getItem(key)!);const u=v.state.units.find((u:any)=>u.side===0&&u.type==='archer');u.ammo=0;localStorage.setItem(key,JSON.stringify(v))},KEY);await page.reload();await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить',exact:true}).click();await expect(page.locator('#phase')).toContainText('Планирование');await select(bow.id);const noammo=await open(bow.id,await at(enemy.id),'review-shoot-recurve','bow-unavailable');await expect(noammo.group).toHaveAttribute('aria-disabled','true');await cancel(await center(1),noammo.before);
+ const v=await get(),u=v.state.units.find((u:any)=>u.side===0&&u.type==='archer');u.ammo=0;await writeAstra(page,v);await page.reload();await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true}).click();await expect(page.locator('#phase')).toContainText('Планирование');await select(bow.id);const noammo=await open(bow.id,await at(enemy.id),'review-shoot-recurve','bow-unavailable');await expect(noammo.group).toHaveAttribute('aria-disabled','true');await cancel(await center(1),noammo.before);
  expect(errors).toEqual([]);await writeFile(info.outputPath('radial-receipt.json'),JSON.stringify({browser:browserName,viewport:page.viewportSize(),gesture:touch?'CDP touch':'right mouse',log,errors},null,2));
 });

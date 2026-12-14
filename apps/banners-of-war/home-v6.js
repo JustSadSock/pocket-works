@@ -89,10 +89,10 @@ find('Настроить битву').onclick=()=>{
  applyNavigationField();selectedByArrows=false;syncNativeField();preparation.open=true;
  const heading=preparation.querySelector('h1');heading.tabIndex=-1;heading.focus({preventScroll:true});
 };
-for(const [key,id] of [['Исторические сражения','chronicles'],['Редактор','laboratory'],['Обучение','first-command'],['Настройки','menu'],['Продолжить','resume'],['Штурм переправы','ford-assault'],['Штурм хребта','ridge-assault']])
+for(const [key,id] of [['Исторические сражения','chronicles'],['Редактор','laboratory'],['Обучение','first-command'],['Настройки','menu'],['Продолжить','resume'],['Классическое сохранение','resume-classic'],['Штурм переправы','ford-assault'],['Штурм хребта','ridge-assault']])
  find(key).onclick=()=>openNative(id);
-const syncResume=()=>{find('Продолжить').hidden=$('resume').hidden;find('Быстрая битва').disabled=$('start').disabled};
-new MutationObserver(syncResume).observe($('resume'),{attributes:true,attributeFilter:['hidden']});
+const syncResume=()=>{find('Продолжить').hidden=$('resume').hidden;find('Продолжить').querySelector('.home-v6-resume-label').textContent=$('resume-label').textContent;find('Классическое сохранение').hidden=$('resume-classic').hidden;find('Быстрая битва').disabled=$('start').disabled};
+const resumeObserver=new MutationObserver(syncResume);resumeObserver.observe($('resume'),{attributes:true,attributeFilter:['hidden','data-engine']});resumeObserver.observe($('resume-classic'),{attributes:true,attributeFilter:['hidden']});
 new MutationObserver(syncResume).observe($('start'),{attributes:true,attributeFilter:['disabled']});syncResume();
 find('Диагностика').onclick=()=>document.querySelector('#shell > header [data-workshop-trigger]').click();
 preparation.querySelector('.setup-return').addEventListener('click',()=>queueMicrotask(()=>find('Настроить битву').focus({preventScroll:true})));

@@ -1,4 +1,5 @@
-import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+import {readAstra} from './astra-save';
+import {openSetupOptions,choosePrepOption,startPreparedBattle as startPreparedAstraBattle,startPreparedClassicBattle as startPreparedBattle} from './open-setup-options';
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -78,15 +79,15 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
  const cdp=touch?await context.newCDPSession(page):null;
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const log:any[]=[];
- const get=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),KEY);
+ const get=()=>readAstra(page);
  const camera=()=>page.evaluate(()=>{const c=(document.querySelector('#map') as any).paintedCamera;return {o:c.o,k:c.k,H:c.H,W:c.W,portrait:c.portrait,tactical:c.tactical,area:c.area}});
  const project=async(u:{x:number,y:number})=>page.evaluate(u=>{const m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();return {x:r.left+c.o.x+(c.portrait?c.H-u.y:u.x)*c.k,y:r.top+c.o.y+(c.portrait?u.x:u.y)*c.k}},u);
  const visiblePoint=async(p:{x:number,y:number})=>page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id==='map',p);
  const send=async(type:string,p?:{x:number,y:number},radial=false)=>{const button=radial?'right':'left';if(cdp){await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{x:p.x,y:p.y,id:1}]:[]})}else if(type==='touchStart'){await page.mouse.move(p!.x,p!.y);await page.mouse.down({button})}else if(type==='touchMove'){await page.mouse.move(p!.x,p!.y)}else{await page.mouse.up({button})}};
- const start=async()=>{await page.goto(URL);await openSetupOptions(page,'map');await choosePrepOption(page,'visibility','open');await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await page.waitForFunction(()=>!!(document.querySelector('#map') as any).paintedCamera)};
+ const start=async()=>{await page.goto(URL);await openSetupOptions(page,'map');await choosePrepOption(page,'visibility','open');await startPreparedAstraBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await page.waitForFunction(()=>!!(document.querySelector('#map') as any).paintedCamera)};
  const select=async(id:number)=>{await setAtlasDisclosure(page,'orders');if(await page.locator('#desk').getAttribute('data-page')==='commands')await page.locator('#atlas-parameters').click();await page.locator('#regiment-panel').click();await page.locator('[data-role-pick=none]').click();await page.locator(`#command-roster [data-unit="${id}"]`).check();await page.locator('#command-roster-apply').click();await setAtlasDisclosure(page,'orders',false);await page.waitForTimeout(100);await expect(page.locator('#unitname')).not.toContainText('Выберите');};
  const at=async(id:number)=>project((await get()).state.units.find((u:any)=>u.id===id));
- const empty=async(edge=false)=>{const candidate=await page.evaluate(({key,edge})=>{const s=JSON.parse(localStorage.getItem(key)!).state,m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect(),candidates:any[]=[];for(let y=30;y<c.H-20;y+=35)for(let x=30;x<c.W-20;x+=35){if(s.units.some((u:any)=>Math.hypot(x-u.x,y-u.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};const d=Math.min(p.x,p.y,innerWidth-p.x,innerHeight-p.y);if((edge?d<85:d>=94)&&document.elementFromPoint(p.x,p.y)?.id==='map')candidates.push({p,d})}candidates.sort((a,b)=>edge?a.d-b.d:b.d-a.d);return candidates[0]?.p},{key:KEY,edge});expect(candidate).toBeTruthy();return candidate!};
+ const empty=async(edge=false)=>{const candidate=await page.evaluate(({s,edge})=>{const m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect(),candidates:any[]=[];for(let y=30;y<c.H-20;y+=35)for(let x=30;x<c.W-20;x+=35){if(s.units.some((u:any)=>Math.hypot(x-u.x,y-u.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};const d=Math.min(p.x,p.y,innerWidth-p.x,innerHeight-p.y);if((edge?d<85:d>=94)&&document.elementFromPoint(p.x,p.y)?.id==='map')candidates.push({p,d})}candidates.sort((a,b)=>edge?a.d-b.d:b.d-a.d);return candidates[0]?.p},{s:(await get()).state,edge});expect(candidate).toBeTruthy();return candidate!};
  const boxes=()=>page.locator('#bow-radial .qualification-hit').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height}}));
  const center=async(i:number)=>{const b=(await boxes())[i];return{x:b.x+b.w/2,y:b.y+b.h/2}};
  const open=async(id:number,p:{x:number,y:number},sign:string,label:string)=>{
@@ -117,7 +118,7 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
   outcomes.push({label,allowed,observed:allowed?'opened and cancelled':'stayed closed',phase:before.phase,custom:!!before.state.custom,campaign:!!before.state.custom?.campaign,historical:!!before.state.historical,lab:!!before.state.lab,observer:before.observer});
  };
  const custom=(v:any)=>{expect(v.state.custom.version).toBe(2);expect(v.state.custom.campaign).toBeUndefined();expect(v.observer).toBe(false)};
- await fresh();await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');
+ await fresh();await startPreparedAstraBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');
  await check('custom deployment',false,v=>{custom(v);expect(v.phase).toBe('deploy')});
  await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
  // Relaunch to restore the baseline camera after the denied deployment drag.
@@ -126,9 +127,9 @@ test('3A3 scope: local custom and authored battles only, actual mode launches',a
   await freshMenu();await page.locator('#home-v6-native .home-v6-special > summary').click();await page.locator('#home-v6-native').getByRole('button',{name:name==='ford'?'Штурм переправы':'Штурм хребта',exact:true}).click();await page.locator('#'+name+'-assault-deploy').click();await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');
   await check(name+' authored planning',true,v=>{custom(v);expect(v.phase).toBe('plan');expect(v.state.custom.config.scenario).toBeTruthy()});
  }
- await fresh();await openSetupOptions(page,'command');await page.locator('#campaign').check();await startPreparedBattle(page);await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('campaign planning',false,v=>expect(v.state.custom.campaign).toBeTruthy());
+ await fresh();await openSetupOptions(page,'command');await page.locator('#campaign').check();await startPreparedAstraBattle(page);await page.locator('#confirm').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('campaign planning',false,v=>expect(v.state.custom.campaign).toBeTruthy());
  await freshMenu();await page.locator('#home-v6-native').getByRole('button',{name:'Исторические сражения',exact:true}).click();await page.locator('#chronicle-id').selectOption('hastings');await page.locator('#chronicle-launch').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('chronicles planning',false,v=>expect(v.state.historical).toBeTruthy());
  await freshMenu();await page.locator('#home-v6-native').getByRole('button',{name:'Редактор',exact:true}).click();await page.locator('#lab-check').click();await expect(page.locator('#lab-status')).toContainText('физически допустим');await page.locator('#lab-launch').click();await expect(page.locator('#phase')).toContainText('Планирование');await check('laboratory planning',false,v=>expect(v.state.lab).toBeTruthy());
- await fresh();await openSetupOptions(page,'command');await choosePrepOption(page,'mode','observer');await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('ИИ · ожидание');await check('observer planning',false,v=>{expect(v.observer).toBe(true);expect(v.phase).toBe('plan')});
+ await fresh();await openSetupOptions(page,'command');await choosePrepOption(page,'mode','observer');await startPreparedAstraBattle(page);await expect(page.locator('#phase')).toContainText('ИИ · ожидание');await check('observer planning',false,v=>{expect(v.observer).toBe(true);expect(v.phase).toBe('plan')});
  expect(errors).toEqual([]);await writeFile(info.outputPath('scope-receipt.json'),JSON.stringify({browser:browserName,viewport:page.viewportSize(),gesture:touch?'CDP touch':'right mouse',outcomes,errors},null,2));
 });
