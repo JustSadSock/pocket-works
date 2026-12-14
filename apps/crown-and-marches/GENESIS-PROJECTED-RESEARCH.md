@@ -233,3 +233,21 @@ CI 49327649833 passed both native jobs, artifacts 16776175683 Chromium and 16774
 All exact revisit hashes and scope invalidation assertions pass; warm returns had no coarse frames. Stage J settle measurement included expensive sample extraction, so is an upper bound, not pure presentation latency; Stage K measures exact receipt before sampling. No claim that global motion with overlays or active simulation is qualified.
 
 Stage K optional local `globalTransition('begin',{hybrid:true})`: retain the validated global root layer and idle-arm the existing regional zoom preview, with fixed source/knowledge admission, idle refinement and parent pruning. Camera pose gate is driven from actual RAF loop. No new synchronous regional priming during motion; after 180ms quiet restore exact original receipt and rearm only if necessary. Reuse bank if it still admits current region; keep root bank on distant jump; destroy both on incompatible state. Nominal combined root+regional tile budget 24MiB, not total GPU or process memory. Global coarse frames still suppress overlays and picking; this is not a finished global detailed renderer. Tests use same fixture, full/restricted, 60 local pan and 60 continuously varying zoom inputs each for original and hybrid, distant cold jump and return, exact original image hashes, automatic rearm/handoff, scope invalidation. Three pure gate tests and native QA pending. No main/release/approved art changes.
+
+## Iteration 13: Stage K receipts and coarse live overlay continuity
+
+CI 49329146589 passed both engines; artifacts 16777456011 Chromium and 16777765075 WebKit, JSON inspected. One paired 60-input run per local route and scope (not ABBA):
+| Engine / scope / route | Original FPS | Hybrid FPS | Original / hybrid p95 ms |
+| --- | ---: | ---: | ---: |
+| Chromium full pan | 9.16 | 59.39 | 126.3 / 22.4 |
+| Chromium full zoom | 9.00 | 58.66 | 146.6 / 22 |
+| Chromium restricted pan | 12.91 | 59.47 | 87.7 / 22.5 |
+| Chromium restricted zoom | 10.07 | 58.67 | 119.7 / 21.6 |
+| WebKit full pan | 35.80 | 45.87 | 37 / 28 |
+| WebKit full zoom | 33.26 | 37.48 | 37 / 31 |
+| WebKit restricted pan | 41.18 | 47.73 | 29 / 25 |
+| WebKit restricted zoom | 38.22 | 42.46 | 30 / 26 |
+
+All 480 hybrid local inputs produced regional preview frames; zero >=100ms gaps, no coarse frames in local routes, exact capital restoration and scope invalidation passed. All eight local cases meet original FPS and p95 thresholds on these hosted configurations only. Exact handoff 181–199ms including intentional 180ms quiet gate. Cold global first frame 7.3/16.2ms Chromium full/restricted; 21/20ms WebKit; exact receipt 1003.8/219.5ms Chromium, 682/200ms WebKit; warm return 45.4–100.8ms Chromium, 38–83ms WebKit. No native iPhone, simulation or actual grand campaign certification.
+
+Stage L optional `globalTransition('begin',{hybrid:true,overlays:true})`: retains copied LOD0 mesh vertex grids only from actual authorized root sources, bounded to 4MiB nominal vertex bytes (separate from 24MiB texture budget); exact-coordinate height cache capped at 32768 entries. Coarse projection chooses the source whose projected coordinate belongs to its own raster tile, records seam/absent-source fallbacks; water height and folds are not qualified. Uses original political frontier, marker/label and ordinary route/road pipeline; suppresses detailed architecture and district blocks during coarse transitions, retains disabled pointer picking and no exact receipts. Existing terrain-only transition default remains unchanged. Existing overlay visibility rules are reused; hidden-data metamorphic test still required. Test real distant city for full map and authorized remote if available for restricted; validates actual city marker records, finite projected positions, authorization, nonempty ink when markers present, source memory limit, PNG of actual composed frame, unchanged exact revisit and scope invalidation. Projection tests synthetic; native test pending. This is a coarse overlay continuity candidate, not exact alignment approval, not final full campaign rendering. No approved artwork or release branch edits.
