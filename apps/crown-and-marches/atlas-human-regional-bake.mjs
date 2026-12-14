@@ -18,7 +18,8 @@ export function createPermissionTracker(opts){
 export function regionalVisualSnapshot(s,opts,cells,width,dependencies=null){
  const count=s.map.land.length;
  const permission=i=>opts.known(i)?(opts.fresh(i)?3|(opts.infrastructureFresh(i)?4:0):1):0;
- const mask=dependencies===null?Uint8Array.from({length:count},(_,i)=>permission(i)):null;
+ const mask=dependencies===null?new Uint8Array(count):null;
+ if(mask)for(let i=0;i<count;i++)if(opts.known(i)){mask[i]=1;if(opts.fresh(i)){mask[i]|=2;if(opts.infrastructureFresh(i))mask[i]|=4;}}
  const at=i=>mask?mask[i]:permission(i);
  const set=new Set(cells),data=[],fieldBands=[],towns=[],neighborhood=new Set(cells);
  for(const i of cells){const x=i%width;if(x>0)neighborhood.add(i-1);if(x<width-1)neighborhood.add(i+1);if(i>=width)neighborhood.add(i-width);if(i+width<count)neighborhood.add(i+width);}

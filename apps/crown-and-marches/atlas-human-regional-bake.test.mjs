@@ -38,3 +38,10 @@ test('local permission snapshots ignore remote permission changes but never igno
  for(const [mask,i] of [[known,21],[fresh,22],[infra,23],[known,18],[fresh,17]]){mask[i]=0;const d=classifyVisualSnapshot(a,snap(a.scopeCells),w);assert.equal(d.kind,'scope');assert.equal(fieldBakeDecision(d,{at:1,preview:true,coalesce:true}).rebuild,true);mask[i]=1;}
  s.road[17]=1;assert.equal(classifyVisualSnapshot(a,snap(a.scopeCells),w).kind,'structural');
 });
+
+test('local snapshot does not query unrelated permissions and detects newly authorized candidate cells',()=>{
+ const n=64,w=8,s={map:{land:new Uint8Array(n),resource:new Uint8Array(n)},road:new Uint8Array(n),bridge:new Uint8Array(n),district:new Uint8Array(n),development:new Float64Array(n)};
+ const known=new Uint8Array(n).fill(1),calls=new Set(),opts={known:i=>{calls.add(i);return known[i];},fresh:()=>true,infrastructureFresh:()=>true,cities:[],fog:true};
+ known[9]=0;const a=regionalVisualSnapshot(s,opts,[9],w,new Set([27]));assert.equal(calls.has(63),false);assert.deepEqual([...calls].sort((a,b)=>a-b),a.scopeCells);
+ calls.clear();known[9]=1;const b=regionalVisualSnapshot(s,opts,[9],w,a.scopeCells);assert.equal(classifyVisualSnapshot(a,b,w).kind,'scope');assert.equal(calls.has(63),false);
+});
