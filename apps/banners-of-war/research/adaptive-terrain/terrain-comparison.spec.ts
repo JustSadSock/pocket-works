@@ -38,12 +38,12 @@ function summarize(data:any){
  canvasStart:data.sizes[0],canvasEnd:data.sizes.at(-1),
  cpu:Object.fromEntries([...new Set<string>(data.measure.map((m:any)=>m.name))].map(name=>{const v=data.measure.filter((x:any)=>x.name===name).map((x:any)=>x.duration);return [name,{count:v.length,mean:mean(v),p95:p95(v)}]}))};
 }
-for(const mode of ['original','low','high'])test('V20 matched generated battle · '+mode,async({page},info)=>{
+for(const mode of ['original','low','high','high-viewport'])test('V20 matched generated battle · '+mode,async({page},info)=>{
  test.setTimeout(230000);const errors:string[]=[],rows:any[]=[];page.on('pageerror',e=>errors.push(e.message));
  const receipt:any={mode,browser:info.project.name,rows,errors};
  const persist=async()=>{await writeFile(info.outputPath('matched-terrain.json'),JSON.stringify(receipt,null,2))};
  try{
- await page.goto(root+'?terrainLOD='+mode);
+ await page.goto(root+'?terrainLOD='+(mode==='high-viewport'?'high&terrainViewport=1':mode));
  await openSetupOptions(page,'map');await choosePrepOption(page,'front','field');await choosePrepOption(page,'landscape','dry-plain');await openSetupOptions(page,'map');
  await page.locator('#seed').fill('atlas1-92ye9ygzfed2s');await startPreparedBattle(page);
  await expect(page.locator('#phase')).toContainText('Развёртывание');
@@ -70,8 +70,34 @@ for(const mode of ['original','low','high'])test('V20 matched generated battle �
  await activate(page,'#confirm');await expect(page.locator('#phase')).toContainText('Планирование');
  await activate(page,'#confirm');await activate(page,'#confirm');await expect(page.locator('#playback')).toBeVisible({timeout:60000});
  const playback=await capture(page,async()=>{},90);
- rows.push({phase:'playback',summary:summarize(playback),raw:playback,pilot:await status(page)});await persist();
+ const viewport=await page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainViewport||'null'));
+ rows.push({phase:'playback',summary:summarize(playback),raw:playback,pilot:await status(page),viewport});await persist();
+ if(mode==='high-viewport'){expect(viewport?.hits).toBeGreaterThan(0);expect(viewport.bytes).toBeLessThanOrEqual(8*1048576)}
  await page.screenshot({path:info.outputPath('playback.png')});
  await activate(page,'#skip');await expect(page.locator('#round')).toContainText('2');expect(errors).toEqual([]);
- }finally{await persist();console.log('TERRAIN_MATCHED '+JSON.stringify({mode,browser:info.project.name,fixture:receipt.fixture?.seed,rows:rows.map(x=>({phase:x.phase,...x.summary})),errors}))}
+ }finally{await persist();console.log('TERRAIN_MATCHED '+JSON.stringify({mode,browser:info.project.name,fixture:receipt.fixture?.seed,rows:rows.map(x=>({phase:x.phase,...x.summary,viewport:x.viewport})),errors}))}
+});
+
+test('V21 viewport raster parity on actual Canvas',async({page},info)=>{
+ await page.goto(root);
+ const result=await page.evaluate(async()=>{
+  const {TerrainViewport}=await import('/apps/banners-of-war/research/adaptive-terrain/terrain-viewport.mjs');
+  const canvas=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+  const base=canvas(96,64),g=base.getContext('2d')!;const gradient=g.createLinearGradient(0,0,96,64);gradient.addColorStop(0,'#52653b');gradient.addColorStop(1,'#d1bf8b');g.fillStyle=gradient;g.fillRect(0,0,96,64);
+  g.fillStyle='#294842';for(let i=0;i<12;i++)g.fillRect(i*7,10+i,3,20);
+  const detail=canvas(128,128),d=detail.getContext('2d')!;d.fillStyle='#88966a';d.fillRect(0,0,128,128);d.strokeStyle='#a99e6d';for(let i=0;i<128;i+=9){d.beginPath();d.moveTo(i,0);d.lineTo(0,i);d.stroke()}
+  const results:any[]=[];
+  for(const matrix of [[2,0,0,2,7,9],[2.35,0,0,2.35,-12.7,8.2],[0,1.85,-1.85,0,136.3,2.6]]){
+   const A=canvas(220,160),B=canvas(220,160),a=A.getContext('2d')!,b=B.getContext('2d')!,V=new TerrainViewport();
+   const paint=(x:CanvasRenderingContext2D)=>{x.drawImage(base,0,0);x.save();x.beginPath();x.rect(16,16,32,32);x.clip();x.drawImage(detail,16,16,32,32);x.restore();return true};
+   const prep=(x:CanvasRenderingContext2D)=>{x.setTransform(1,0,0,1,0,0);x.fillStyle='#8d9872';x.fillRect(0,0,220,160);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='medium';x.setTransform(...matrix as [number,number,number,number,number,number])};
+   prep(a);paint(a);const x=a.getImageData(0,0,220,160).data;
+   for(let i=0;i<3;i++){prep(b);V.draw(b,{width:220,height:160,base,key:[1]},paint)}
+   const y=b.getImageData(0,0,220,160).data;let max=0,sum=0,changed=0;for(let i=0;i<x.length;i++){const delta=Math.abs(x[i]-y[i]);max=Math.max(max,delta);sum+=delta;if(delta)changed++}
+   results.push({matrix,channels:x.length,max,mae:sum/x.length,changed,hits:V.status.hits});V.dispose();
+  }return results;
+ });
+ await writeFile(info.outputPath('viewport-parity.json'),JSON.stringify(result,null,2));
+ console.log('TERRAIN_VIEWPORT_PARITY '+JSON.stringify(result));
+ for(const r of result){expect(r.hits).toBe(1);expect(r.mae).toBeLessThanOrEqual(.05);expect(r.max).toBeLessThanOrEqual(3)}
 });

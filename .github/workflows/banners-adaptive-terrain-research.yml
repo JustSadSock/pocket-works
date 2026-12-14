@@ -42,6 +42,7 @@ jobs:
           node terrain-settings.test.mjs
           node terrain-preparation.test.mjs
           node coverage-policy.test.mjs
+          node terrain-viewport.test.mjs
       - name: Real browser qualification
         run: npx playwright test --config=apps/banners-of-war/research/adaptive-terrain/terrain-integration.config.ts --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4

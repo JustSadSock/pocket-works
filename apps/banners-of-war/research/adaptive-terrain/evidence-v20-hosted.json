@@ -1,0 +1,60 @@
+{
+  "sourceCommit": "4f36a71859f4d4fd9c4e1906fc3caeed94d44a20",
+  "runId": 49348522092,
+  "jobs": {
+    "chromium": {
+      "id": 151863004698,
+      "tests": 5,
+      "conclusion": "success",
+      "modes": {
+        "original": {
+          "panHz": 60.00240009600387,
+          "playbackHz": 45.38120209761999,
+          "playbackGeoMeanMs": 0.2220779220776197
+        },
+        "low": {
+          "panHz": 57.69341718109963,
+          "playbackHz": 33.75210950684418,
+          "playbackGeoMeanMs": 0.4871794871798603
+        },
+        "high": {
+          "panHz": 54.05697605275962,
+          "playbackHz": 32.14400514304083,
+          "playbackGeoMeanMs": 0.5392405063280824
+        }
+      }
+    },
+    "webkit": {
+      "id": 151882990066,
+      "tests": 5,
+      "conclusion": "success",
+      "modes": {
+        "original": {
+          "panHz": 11.085245538188671,
+          "playbackHz": 5.5724103770664355,
+          "playbackGeoMeanMs": 6.9367088607593095
+        },
+        "low": {
+          "panHz": 10.72271070126528,
+          "playbackHz": 5.629221916437328,
+          "playbackGeoMeanMs": 7.389610389610437
+        },
+        "high": {
+          "panHz": 9.185266832001469,
+          "playbackHz": 5.516734093416697,
+          "playbackGeoMeanMs": 7.269230769230862
+        }
+      }
+    },
+    "assets": {
+      "conclusion": "failure",
+      "reason": "pack absent"
+    }
+  },
+  "scope": "Hosted job log TERRAIN_MATCHED receipts. Single run per mode; RAF includes idle intervals during pan and is not GPU-presented frame rate. WebKit original playback slow as well; high pan adds cost. CPU geography measures do not establish cause of compositor/RAF delay.",
+  "candidate": {
+    "checks": 15,
+    "enabledByDefault": false,
+    "budgetBytes": 8388608
+  }
+}
