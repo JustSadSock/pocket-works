@@ -23,6 +23,16 @@
     "spatialRationale": "The canvas fills the battle workspace beneath controls. A fitted safe rectangle keeps orders visible; folding the inset command sheet restores additional battlefield space.",
     "comparisons": [
       {
+        "slug": "the-art-of-horology",
+        "spatialDifference": "The watchmaker centres one mechanism on a cloth, with an index for its parts. The Banners camera traverses a whole field and can follow an individual rider through a dispersed formation.",
+        "interactionDifference": "The watchmaker selects a component for direct servicing. In Astra the player gives one regiment an order and can scrub the resulting turns, contacts and pursuit of its individual members."
+      },
+      {
+        "slug": "the-art-of-glassmaking",
+        "spatialDifference": "The glass workshop keeps a single vessel in view along the axis of the pipe. The overhead atlas shows many independent actors, with the order sheet leaving the active part of the battlefield visible.",
+        "interactionDifference": "The glassmaker holds a continuous action over one section of the vessel. The commander queues orders for a timed round, then watches local movement and shield reactions play out without further input."
+      },
+      {
         "slug": "art-of-forging",
         "spatialDifference": "The Art of Forging arranges an anvil, hearth and workpiece in a fixed three-dimensional workshop. Banners puts a pannable topographic preview beside the main actions, then uses a continuous overhead battlefield with an inset order sheet.",
         "interactionDifference": "The Art of Forging positions and shapes one item with workshop tools. Banners chooses a field and army mix, places regiments in their deployment areas, then resolves orders for both armies together."
