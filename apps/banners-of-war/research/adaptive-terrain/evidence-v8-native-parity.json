@@ -1,0 +1,41 @@
+{
+  "scope": "Executed full original native geography and both original and V8 research painter source from bd9f42c9 in V8 with mocked Canvas, capturing actual ImageData and vector drawing commands (not composited vector pixels). Same 64x16m crossing crop at 8px/m. Native fresh terrain for ridge/marsh, approved Alder fixed canopy. No gameplay changes. Disabled correction matches original and protected river matches in land mode. Approved Alder bypasses all grain changes.",
+  "results": [
+    {
+      "seed": "atlas1-ridge-2",
+      "ratio": 8,
+      "protectedPixels": 40960,
+      "protectedDiff": 0,
+      "disabledDiff": 0,
+      "landDiff": 14382,
+      "grainDiff": 181740,
+      "vectorsIdentical": true,
+      "stateSame": true,
+      "vectorCommands": 2
+    },
+    {
+      "seed": "atlas1-marsh-2",
+      "ratio": 8,
+      "protectedPixels": 40960,
+      "protectedDiff": 0,
+      "disabledDiff": 0,
+      "landDiff": 14228,
+      "grainDiff": 182132,
+      "vectorsIdentical": true,
+      "stateSame": true,
+      "vectorCommands": 2
+    },
+    {
+      "seed": "alder-season-15",
+      "ratio": 8,
+      "protectedPixels": 40960,
+      "protectedDiff": 0,
+      "disabledDiff": 0,
+      "landDiff": 0,
+      "grainDiff": 0,
+      "vectorsIdentical": true,
+      "stateSame": true,
+      "vectorCommands": 748
+    }
+  ]
+}
