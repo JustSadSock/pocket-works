@@ -138,3 +138,61 @@ test('V23 device-coordinate tile blits preserve gutters and transition pixels',a
  await writeFile(info.outputPath('device-blit-parity.json'),JSON.stringify(result,null,2));console.log('TERRAIN_DEVICE_PARITY '+JSON.stringify(result));
  for(const r of result.rows){expect(r.receiptMatch).toBe(true);expect(r.deviceFrames).toBe(r.matrix[1]===0?1:0);expect(r.mae).toBeLessThanOrEqual(.05);expect(r.max).toBeLessThanOrEqual(3)}
 });
+
+
+ // V25: real approved Alder art, not the generated dry-plain fixture.
+for(const mode of ['original','high'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
+ test.setTimeout(240000);
+ const errors:string[]=[],workers:string[]=[],rows:any[]=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('worker',w=>workers.push(w.url()));
+ const receipt:any={mode,browser:info.project.name,rows,errors,workers};
+ const persist=async()=>{await writeFile(info.outputPath('alder-v25.json'),JSON.stringify(receipt,null,2))};
+ const map=page.locator('#map');
+ const approved=async()=>{await expect(map).toHaveAttribute('data-approved-terrain',/^alder-balanced-v1 alder-season-15/,{timeout:35000})};
+ const camera=()=>map.evaluate((el:any)=>{const c=el.paintedCamera;return {k:c.k,serial:c.serial,o:c.o,area:c.area}});
+ const ready=async()=>{
+  await approved();
+  if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
+  await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&!s.error&&s.bytes>0&&s.preparation?.requested>0&&s.preparation.covered/s.preparation.requested>=.9},{timeout:45000}).toBe(true);
+  const s=await status(page);expect(s.bytes).toBeLessThanOrEqual(48*1048576);
+ };
+ const record=async(phase:string,raw?:any)=>{rows.push({phase,camera:await camera(),pilot:await status(page),approved:await map.getAttribute('data-approved-terrain'),...(raw?{summary:summarize(raw),raw}:{})});await persist()};
+ const point=()=>map.evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
+ const focus=async()=>{await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false)};
+ try{
+  await page.goto(root+'?terrainLOD='+mode);
+  await openSetupOptions(page,'map');await activate(page,'#select-alder');
+  await expect(page.locator('#seed')).toHaveValue('alder-season-15');
+  await expect(page.locator('#front')).toHaveValue('field');
+  await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');
+  const initialSave=await page.evaluate(k=>localStorage.getItem(k),slot);
+  const s=JSON.parse(initialSave!).state;
+  expect(s.seed).toBe('alder-season-15');expect(s.terrain.approvedAlder).toBe(1);
+  receipt.fixture={seed:s.seed,bounds:s.bounds,units:s.units.map((u:any)=>({id:u.id,type:u.type,n:u.n,x:u.x,y:u.y,side:u.side}))};
+  await approved();await record('overview');await page.screenshot({path:info.outputPath('alder-overview.png')});
+  await focus();await ready();await record('focus');await page.screenshot({path:info.outputPath('alder-focus.png')});
+  const pt=await point();
+  const pan=await capture(page,async()=>{
+   await page.mouse.move(pt.x,pt.y);await page.mouse.down();
+   try{for(let i=1;i<=36;i++){await page.mouse.move(pt.x+Math.sin(i*Math.PI/18)*100,pt.y+Math.sin(i*Math.PI/36)*40);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}
+  },100);
+  expect(summarize(pan).paintedSerialChanges).toBeGreaterThan(5);await record('pan',pan);await ready();await record('pan-settled');
+  const before=await camera(),zpt=await point();
+  const zoom=await capture(page,async()=>{
+   await page.mouse.move(zpt.x,zpt.y);
+   for(let i=0;i<12;i++){await page.mouse.wheel(0,55);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}
+  },90);
+  expect((await camera()).k).toBeLessThan(before.k);await record('zoom-out',zoom);
+  await focus();await ready();await record('refocus');await page.screenshot({path:info.outputPath('alder-refocus.png')});
+  expect(await page.evaluate(k=>localStorage.getItem(k),slot)).toBe(initialSave);
+  if(mode==='high')expect(workers.some(w=>w.includes('/approved-tile-worker.mjs'))).toBe(true);
+  await activate(page,'#confirm');await expect(page.locator('#phase')).toContainText('Планирование');
+  await activate(page,'#confirm');await activate(page,'#confirm');await expect(page.locator('#playback')).toBeVisible({timeout:60000});
+  await record('playback',await capture(page,async()=>{},90));await page.screenshot({path:info.outputPath('alder-playback.png')});
+  await activate(page,'#skip');await expect(page.locator('#round')).toContainText('2');
+  expect(errors).toEqual([]);await record('round-2');
+ }finally{
+  await persist();console.log('ALDER_V25 '+JSON.stringify({mode,browser:info.project.name,fixture:receipt.fixture?.seed,workers,errors,rows:rows.map(x=>({phase:x.phase,summary:x.summary,pilot:x.pilot,approved:x.approved}))}));
+ }
+});
