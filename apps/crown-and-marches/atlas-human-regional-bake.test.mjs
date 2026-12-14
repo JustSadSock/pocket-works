@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {signalHumanVisualMutation,humanVisualEpoch,createPermissionTracker,regionalVisualSnapshot,sameVisualSnapshot,classifyVisualSnapshot,fieldBakeDecision,FIELD_BAKE_MAX_AGE_MS,rasterPlacement,paddedVisible} from './atlas-human-regional-bake.mjs';
+import {signalHumanVisualMutation,humanVisualEpoch,createPermissionTracker,regionalVisualSnapshot,sameVisualSnapshot,classifyVisualSnapshot,fieldBakeDecision,FIELD_BAKE_MAX_AGE_MS,rasterPlacement,paddedVisible,retainedBakeAnchor,regionalRasterDimensions} from './atlas-human-regional-bake.mjs';
 const state={map:{land:new Uint8Array(16),resource:new Uint8Array(16)},road:new Uint8Array(16),bridge:new Uint8Array(16),district:new Uint8Array(16),development:new Float32Array(16),playerFaction:0,discovery:{chartRevision:[1]}};
 test('camera alone has no epoch; changes compare visual parameters and permission',()=>{const known=new Uint8Array(16).fill(1),fresh=new Uint8Array(16).fill(1),opts={known:i=>known[i],fresh:i=>fresh[i],infrastructureFresh:()=>true,cities:[],fog:true};const snap=()=>regionalVisualSnapshot(state,opts,[5],4);const a=snap();assert.equal(humanVisualEpoch(state),0);signalHumanVisualMutation(state);assert.equal(humanVisualEpoch(state),1);assert.ok(sameVisualSnapshot(a,snap()));state.road[5]=1;const b=snap();assert.ok(!sameVisualSnapshot(a,b));fresh[5]=0;assert.ok(!sameVisualSnapshot(b,snap()));known[5]=0;assert.ok(!sameVisualSnapshot(b,snap()));});
 test('placement translates and zooms projected pixels; rejects uncovered image',()=>{const s={a:2,d:2,e:0,f:0,origin:[0,0],pad:20,width:140,height:140};assert.deepEqual(rasterPlacement(s,{a:2,d:2,e:0,f:0,origin:[0,0]},100,100),{x:-20,y:-20,w:140,h:140,scale:1});assert.deepEqual(rasterPlacement(s,{a:3,d:3,e:-25,f:-25,origin:[0,1]},100,100),{x:-55,y:-52,w:210,h:210,scale:1.5});assert.equal(rasterPlacement(s,{a:2,d:2,e:30,f:0,origin:[0,0]},100,100),null);assert.deepEqual(paddedVisible([5],4,4,[1,1,3,3],2),[5,6,9,10]);});
@@ -44,4 +44,16 @@ test('local snapshot does not query unrelated permissions and detects newly auth
  const known=new Uint8Array(n).fill(1),calls=new Set(),opts={known:i=>{calls.add(i);return known[i];},fresh:()=>true,infrastructureFresh:()=>true,cities:[],fog:true};
  known[9]=0;const a=regionalVisualSnapshot(s,opts,[9],w,new Set([27]));assert.equal(calls.has(63),false);assert.deepEqual([...calls].sort((a,b)=>a-b),a.scopeCells);
  calls.clear();known[9]=1;const b=regionalVisualSnapshot(s,opts,[9],w,a.scopeCells);assert.equal(classifyVisualSnapshot(a,b,w).kind,'scope');assert.equal(calls.has(63),false);
+});
+
+test('retained anchor never crosses coverage or detail boundaries; scaled backing preserves virtual placement',()=>{
+ const a={a:2,d:2,e:0,f:0,origin:[0,0],pad:20,width:140,height:140,cells:new Set([1,2]),project:(x,y)=>[x,y],camScale:25};
+ const cur={a:2,d:2,e:3,f:-4,origin:[0,0]};
+ assert.equal(retainedBakeAnchor(a,cur,100,100,[1],26),a);
+ assert.equal(retainedBakeAnchor(a,cur,100,100,[3],26),null);
+ assert.equal(retainedBakeAnchor(a,cur,100,100,[1],33),null);
+ assert.equal(retainedBakeAnchor(a,{...cur,e:80},100,100,[1],26),null);
+ const d=regionalRasterDimensions(140,140,.75);assert.deepEqual(d,{width:105,height:105,xRatio:.75,yRatio:.75,bytes:44100});
+ assert.deepEqual(rasterPlacement(a,cur,100,100),{x:-17,y:-24,w:140,h:140,scale:1});
+ assert.throws(()=>regionalRasterDimensions(140,140,.5),/Unsupported/);
 });

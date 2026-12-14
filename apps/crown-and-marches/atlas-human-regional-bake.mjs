@@ -45,3 +45,20 @@ export function rasterPlacement(source,current,width,height){
  return {x,y,w,h,scale:k};
 }
 export function paddedVisible(visible,width,height,bounds,margin){const cells=new Set();for(const i of visible){const x=i%width,y=Math.floor(i/width);for(let Y=Math.max(0,Math.floor(bounds[1]),y-margin);Y<Math.min(height,Math.ceil(bounds[3]),y+margin+1);Y++)for(let X=Math.max(0,Math.floor(bounds[0]),x-margin);X<Math.min(width,Math.ceil(bounds[2]),x+margin+1);X++)cells.add(Y*width+X);}return [...cells].sort((a,b)=>a-b);}
+
+// Reuse an old raster's coordinate system, never its pixels, on an actual
+// mutation. Scope/terrain validation is the caller's responsibility.
+// No change in the detail bucket used by drawHumanGeography is allowed.
+export function regionalDetailBucket(scale){
+ return [10,18,22,30,32,40,45,65].map(n=>+(scale>n)).join('');
+}
+export function retainedBakeAnchor(previous,current,canvasWidth,canvasHeight,visible,scale){
+ if(!previous||typeof previous.project!=='function'||regionalDetailBucket(previous.camScale)!==regionalDetailBucket(scale))return null;
+ if(!rasterPlacement(previous,current,canvasWidth,canvasHeight)||!visible.every(i=>previous.cells.has(i)))return null;
+ return previous;
+}
+export function regionalRasterDimensions(width,height,ratio){
+ if(![1,.85,.75].includes(ratio))throw Error('Unsupported raster ratio');
+ const W=Math.max(1,Math.ceil(width*ratio)),H=Math.max(1,Math.ceil(height*ratio));
+ return {width:W,height:H,xRatio:W/width,yRatio:H/height,bytes:W*H*4};
+}
