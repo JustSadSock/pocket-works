@@ -6,9 +6,10 @@ import {ProjectedTileBank,projectedRect} from './atlas-projected-tiles.mjs';
 import {depthSafe} from './atlas-resident-math.mjs';
 import {BakedTerrainGL,prepareGeographicCandidate} from './world-rendering-baked.mjs';
 import {vertical} from './world-rendering-gl.mjs';
+import {runGlobalDemand,verifyPublicHeight} from './atlas-projected-global-demand-probe.mjs';
 const mib=1024*1024,raf=()=>new Promise(ok=>requestAnimationFrame(ok));
 const stat=a=>{const s=a.slice().sort((x,y)=>x-y),p=q=>s.length?s[Math.ceil(q*s.length)-1]:null;return {n:s.length,p50:p(.5),p95:p(.95),p99:p(.99),max:s.at(-1)??null};};
-export async function runProjectedGlobalProbe({current,view,world,viewport,minScale,publicRange,core=128,budget=24*mib,maxSamples=180000}){
+export async function runProjectedGlobalProbe({current,view,world,viewport,minScale,publicRange,core=128,budget=24*mib,maxSamples=180000,refine=false}){
  if(!['localhost','127.0.0.1'].includes(location.hostname)||new URLSearchParams(location.search).get('atlas-review')!=='1'||!(budget>0&&budget<=48*mib)||!Number.isSafeInteger(maxSamples)||maxSamples<1000||maxSamples>500000)throw Error('Bounded local Atlas review only');
  const initial=current(),style=initial.style,scope=new ProjectedSourceScope(current,prepareGeographicCandidate),full=scope.identity.full,detail=full?2:4,contourDetail=4;
  const plan=planGlobalRootSources({world,viewport,minScale,publicRange,tilt:style.tilt,datum:style.datum,core,budget,detail,maxSamples});
@@ -26,14 +27,14 @@ export async function runProjectedGlobalProbe({current,view,world,viewport,minSc
    if(!scope.accepts(result))throw Error('Global source scope lost');
    const t=result.terrain,s=t.stats;
    if(!full&&!s.chartedFine)throw Error('Restricted root source not charted');
-   if((Number.isFinite(s.minZ)&&s.minZ<publicRange.minZ)||(Number.isFinite(s.maxZ)&&s.maxZ>publicRange.maxZ))throw Error('Public projection bound exceeded');
+   const heights=verifyPublicHeight(t,publicRange);
    if(!Number.isFinite(s.bytes)||s.bytes>64*mib)throw Error('Source byte cap exceeded');
    const prepMs=performance.now()-at,drawAt=performance.now();
    try{
     renderer=new BakedTerrainGL(canvas,t,{chunked:true,adaptive:true,sharedPrograms:true,preserveDrawingBuffer:true});if(renderer.gl!==gl)throw Error('Context changed');device=renderer.device;
     bank.renderer=renderer;bank.prepare([[entry.tile]],{...view,fullRaster:false});gl.finish();guard();
     if(gl.getError()!==gl.NO_ERROR||renderer.lastDraw?.lod!==0)throw Error('Root raster error');
-    sources.push({key:entry.tile.key,bounds:t.bounds,samples:entry.samples,prepMs,uploadMs:renderer.uploadMs,rasterMs:performance.now()-drawAt,bytes:s.bytes,peakSourceBytes:s.peakSourceBytes??null,chartedFine:!!s.chartedFine,minZ:s.minZ??null,maxZ:s.maxZ??null});
+    sources.push({key:entry.tile.key,bounds:t.bounds,samples:entry.samples,prepMs,uploadMs:renderer.uploadMs,rasterMs:performance.now()-drawAt,bytes:s.bytes,peakSourceBytes:s.peakSourceBytes??null,chartedFine:!!s.chartedFine,minZ:heights.min,maxZ:heights.max});
    }finally{bank.renderer={gl};renderer?.dispose();renderer=null;}
    await raf();guard();
   }
@@ -54,7 +55,8 @@ export async function runProjectedGlobalProbe({current,view,world,viewport,minSc
    samples.push({pose:{x:p.x,y:p.y,s:p.s},tiles,nonPaper,alphaBad,png:canvas.toDataURL('image/png').split(',')[1]});
   }
   if(!samples.some(s=>s.nonPaper>0))throw Error('All root samples are blank');
-  guard();
-  return {scope:'isolated global coarse terrain only, no live overlays or exact receipt',full,detail,contourDetail,world,domain:plan.domain,extent:plan.extent,baseScale:plan.baseScale,core,rootCount:plan.roots.length,sourceCount:plan.sources.length,implicitPaperRoots:plan.roots.length-plan.sources.length,rootBytes:plan.rootBytes,textureCount:bank.tiles.size,budget,sourceSampleCap:maxSamples,totalSamples:plan.totalSamples,peakSourceBytes:Math.max(...sources.map(s=>s.bytes)),buildMs,sources,device,route:{frames:route.length,fps:route.length*1000/elapsed,raf:stat(gaps),submit:stat(submits),minDraws:Math.min(...counts),maxDraws:Math.max(...counts)},samples};
+  const demand=refine?await runGlobalDemand({scope,plan,view,canvas,gl,fb,guard,drawBase:draw}):null;
+  guard();if(bank.tiles.size!==plan.sources.length)throw Error('Pinned global root inventory changed');
+  return {scope:'isolated global coarse terrain only, no live overlays or exact receipt',full,detail,contourDetail,world,domain:plan.domain,extent:plan.extent,baseScale:plan.baseScale,core,rootCount:plan.roots.length,sourceCount:plan.sources.length,implicitPaperRoots:plan.roots.length-plan.sources.length,rootBytes:plan.rootBytes,textureCount:bank.tiles.size,budget,sourceSampleCap:maxSamples,totalSamples:plan.totalSamples,peakSourceBytes:Math.max(...sources.map(s=>s.bytes)),buildMs,sources,device,route:{frames:route.length,fps:route.length*1000/elapsed,raf:stat(gaps),submit:stat(submits),minDraws:Math.min(...counts),maxDraws:Math.max(...counts)},samples,demand};
  }finally{scope.close();renderer?.dispose();bank?.dispose();canvas.remove();gl?.getExtension('WEBGL_lose_context')?.loseContext();}
 }
