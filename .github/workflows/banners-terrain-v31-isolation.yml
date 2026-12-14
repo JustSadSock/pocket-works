@@ -1,0 +1,209 @@
+name: Banners V31.2 historical default round and layer isolation
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-terrain-v31-isolation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: banners-terrain-v31-isolation
+  cancel-in-progress: true
+jobs:
+  historical:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop, webkit-landscape]
+        chapter: [hastings, bannockburn, agincourt, lechfeld, bouvines, grunwald, gaugamela, cannae, leuctra, issus, zama, pydna]
+    env:
+      V31_CHAPTER: ${{ matrix.chapter }}
+      V31_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 96a7a6acd3ea0d44aac73d1b910dcd944a6afc0e
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Apply candidate historical default policy in isolated checkout
+        shell: bash
+        run: |
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = 96a7a6acd3ea0d44aac73d1b910dcd944a6afc0e
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('apps/banners-of-war/research/adaptive-terrain/terrain-pipeline.mjs')
+          s=p.read_text()
+          assert s.count('||t.lab||t.historical)return "stock";')==1
+          s=s.replace('||t.lab||t.historical)return "stock";','||t.lab)return "stock";')
+          anchor='if(scope==="standard"&&selected==="native"&&'
+          assert s.count(anchor)==1
+          ids='["hastings","bannockburn","agincourt","lechfeld","bouvines","grunwald","gaugamela","cannae","leuctra","issus","zama","pydna"]'
+          s=s.replace(anchor,'if(scope==="standard"&&selected==="native"&&s.terrain.historical&&s.historical?.id===s.terrain.kind&&'+ids+'.includes(s.historical.id)&&["compact","historical","expanded"].includes(s.historical.scale))return "native";'+anchor)
+          p.write_text(s)
+          p=Path('apps/banners-of-war/research/adaptive-terrain/terrain-settings.mjs')
+          s=p.read_text()
+          assert s.count('Готовые и случайные карты:')==1
+          p.write_text(s.replace('Готовые и случайные карты:','Готовые, случайные и исторические карты:'))
+          PY
+          node --check apps/banners-of-war/research/adaptive-terrain/terrain-pipeline.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {E} from './apps/banners-of-war/engine.js';
+          import {chronicles,createHistorical} from './apps/banners-of-war/chronicles.js';
+          import {scopedTerrainSource} from './apps/banners-of-war/research/adaptive-terrain/terrain-pipeline.mjs';
+          assert.equal(chronicles.length,12);
+          for(const d of chronicles)for(const scale of ['compact','historical','expanded'])for(const side of [0,1]){
+           const s=createHistorical(E,d.id,{scale,side}),{width,height}=s.bounds;
+           assert.equal(scopedTerrainSource(s,width,height,'normal','standard'),'native');
+           assert.equal(scopedTerrainSource(s,width,height,'height','standard'),'stock');
+           assert.equal(scopedTerrainSource(s,width,height,'pass','standard'),'stock');
+           assert.equal(scopedTerrainSource(s,width,height,'normal','alder'),'stock');
+           assert.equal(scopedTerrainSource({...s,historical:{...s.historical,id:'unknown'}},width,height,'normal','standard'),'stock');
+          }
+          console.log('PASS all 72 historical state combinations and layer fallback');
+          JS
+      - name: Install historical comparison harness
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v31-history.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({
+            testDir:'.',testMatch:'v31-history.spec.ts',workers:1,retries:0,timeout:300000,
+            expect:{timeout:10000},reporter:'line',outputDir:'../../../terrain-v31-results',
+            use:{baseURL:'http://127.0.0.1:4173',trace:'off',video:'off',screenshot:'only-on-failure'},
+            webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},
+            projects:[
+              {name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},
+              {name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}
+            ]
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v31-history.spec.ts <<'EOF'
+          import {test,expect,type Page} from '@playwright/test';
+          import {writeFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {readAstra} from './astra-save';
+          import {setAtlasDisclosure} from './atlas-position';
+          const root='/apps/banners-of-war/',slot='pocket-works:banners-of-war:battle:1';
+          const status=(page:Page)=>page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainPilot||'null'));
+          async function activate(page:Page,selector:string){const e=page.locator(selector);if(await page.evaluate(()=>navigator.maxTouchPoints>0))await e.tap();else await e.click()}
+          async function settle(page:Page,mode:string){
+           if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
+           await expect.poll(async()=>{const s=await status(page);return s?.source==='native'&&!s.error&&s?.preparation?.requested>0&&s.preparation.ready===s.preparation.requested},{timeout:45000}).toBe(true);
+          }
+          async function capture(page:Page,action:()=>Promise<void>,duration=90){
+           // Keep actual RAF intervals, painted serial changes and CPU phase measures
+           // separately. RAF callbacks alone do not certify presented GPU frames.
+           await page.evaluate(n=>{
+            const w=window as any,m=document.querySelector<HTMLCanvasElement>('#map')!;
+            const result:any={raf:[],paintSerial:[],measure:[],sizes:[],start:performance.now(),done:false};
+            w.__terrainComparison=result;
+            const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.name.startsWith('banners:'))result.measure.push({name:e.name,duration:e.duration,startTime:e.startTime})});
+            observer.observe({entryTypes:['measure']});
+            let last:number|null=null;const tick=(t:number)=>{
+             const camera=(m as any).paintedCamera;
+             if(last!==null){result.raf.push(t-last);result.paintSerial.push(camera?.serial??null);result.sizes.push([m.width,m.height])}
+             last=t;
+             if(result.raf.length<n)requestAnimationFrame(tick);else{result.end=performance.now();result.endCamera=camera;result.endCamera={k:camera?.k,o:camera?.o,serial:camera?.serial};result.done=true;observer.disconnect()}
+            };requestAnimationFrame(tick);
+           },duration);
+           await action();
+           await page.waitForFunction(()=> (window as any).__terrainComparison?.done,{},{timeout:60000});
+           return page.evaluate(()=> (window as any).__terrainComparison);
+          }
+          function summarize(data:any){
+           const mean=(a:number[])=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+           const p95=(a:number[])=>a.length?a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]:null;
+           const m=mean(data.raf);
+           return {rafMeanMs:m,rafP95Ms:p95(data.raf),rafMaxMs:Math.max(...data.raf),rafHz:m?1000/m:null,
+           paintedSerialChanges:data.paintSerial.slice(1).filter((x:number,i:number)=>x!==data.paintSerial[i]).length,
+           canvasStart:data.sizes[0],canvasEnd:data.sizes.at(-1),
+           cpu:Object.fromEntries([...new Set<string>(data.measure.map((m:any)=>m.name))].map(name=>{const v=data.measure.filter((x:any)=>x.name===name).map((x:any)=>x.duration);return [name,{count:v.length,mean:mean(v),p95:p95(v)}]}))};
+          }
+          const id=process.env.V31_CHAPTER!;
+          const hash=(v:any)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+          const camera=(page:Page)=>page.locator('#map').evaluate((el:any)=>el.paintedCamera);
+          const focus=async(page:Page)=>{await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false)};
+          const cases=[...['0','1'].map(side=>({scale:'compact',mode:'standard',side})),...(['grunwald','hastings','gaugamela'].includes(id)&&process.env.V31_BROWSER==='webkit-landscape'?[{scale:'compact',mode:'original',side:'1'}]:[])];
+          for(const {scale,mode,side} of cases)test(id+' '+scale+' '+mode+' side '+side,async({page},info)=>{
+           const errors:string[]=[],rows:any[]=[];page.on('pageerror',e=>errors.push(e.message));
+           const receipt:any={id,scale,mode,side,browser:info.project.name,rows,errors};
+           const persist=async()=>writeFile(info.outputPath('historical-receipt.json'),JSON.stringify(receipt,null,2));
+           const record=async(phase:string,raw?:any)=>{rows.push({phase,pilot:await status(page),camera:await camera(page),...(raw?{summary:summarize(raw)}:{})});await persist()};
+           try{
+            await page.goto(root+(mode==='original'?'?terrainLOD=original':''));
+            await page.locator('#home-v6-native').getByRole('button',{name:'Исторические сражения',exact:true}).click();
+            await page.locator('#chronicle-id').selectOption(id);await page.locator('#chronicle-scale').selectOption(scale);await page.locator('#chronicle-side').selectOption(side);
+            const start=Date.now();await page.locator('#chronicle-launch').click();await expect(page.locator('#map')).toBeVisible();
+            await expect.poll(async()=> (await readAstra(page))?.state?.historical?.id,{timeout:45000}).toBe(id);
+            const original=await readAstra(page),s=original.state;expect(s.astra).toBe(true);expect(s.historical.scale).toBe(scale);expect(s.historical.indices[0]).toBe(Number(side));
+            receipt.fixture={terrain:hash(s.terrain),units:hash(s.units),objective:hash(s.objective),historical:hash(s.historical),bounds:s.bounds};
+            await expect.poll(async()=>!!(await camera(page))?.k).toBe(true);
+            expect((await camera(page)).W).toBe(s.bounds.width);expect((await camera(page)).H).toBe(s.bounds.height);
+            await record('overview');await page.screenshot({path:info.outputPath('overview.png')});
+            await focus(page);await settle(page,mode);
+            if(mode==='standard'){const p=await status(page);expect(p.targetLevel).toBeGreaterThanOrEqual(2);expect(p.bytes).toBeGreaterThan(0);expect(p.bytes).toBeLessThanOrEqual(32*1048576);expect(p.profile).toBe('medium');}
+            receipt.focusReadyWallMs=Date.now()-start;await record('focus');await page.screenshot({path:info.outputPath('focus.png')});
+            const pt=await page.locator('#map').evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
+            const pan=await capture(page,async()=>{await page.mouse.move(pt.x,pt.y);await page.mouse.down();try{for(let i=1;i<=24;i++){await page.mouse.move(pt.x+Math.sin(i*Math.PI/12)*90,pt.y+Math.sin(i*Math.PI/24)*32);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}},60);
+            expect(summarize(pan).paintedSerialChanges).toBeGreaterThan(5);await record('pan',pan);await settle(page,mode);
+            await setAtlasDisclosure(page,'tools');const before=await camera(page);
+            const zoom=await capture(page,async()=>{for(let i=0;i<3;i++){await activate(page,'#minus');await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r()))) }},60);
+            expect((await camera(page)).k).toBeLessThan(before.k);await record('zoom-out',zoom);await setAtlasDisclosure(page,'tools',false);
+            expect(hash((await readAstra(page)).state)).toBe(hash(original.state));
+            if(scale==='compact'){
+             await expect(page.locator('#phase')).toContainText('Планирование');
+             await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+             await record('playback',await capture(page,async()=>{},45));await page.locator('#skip').press('Enter');
+             await expect.poll(async()=> (await readAstra(page))?.state?.round,{timeout:60000}).toBe(2);
+             await record('round-2');
+            }
+            if(mode==='standard'&&side==='1'){
+             await page.reload();
+             await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true}).click();
+             await expect(page.locator('#map')).toBeVisible();await focus(page);await settle(page,mode);
+             expect((await readAstra(page)).state.round).toBe(2);
+             expect(hash((await readAstra(page)).state.terrain)).toBe(receipt.fixture.terrain);
+             await record('resumed');
+             for(const value of ['height','pass','normal']){
+              await page.locator('#layer').evaluate((el:any,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))},value);
+              if(value==='normal')await settle(page,mode);else await expect.poll(async()=> (await status(page))?.source).toBe('stock');
+              await record('layer-'+value);
+             }
+            }
+            expect(errors).toEqual([]);receipt.completed=true;
+           }finally{await persist();console.log('V31_HISTORY '+JSON.stringify(receipt))}
+          });
+          EOF
+      - name: Compare historical geography and camera across all scales
+        run: npx playwright test --config=apps/banners-of-war/qa/v31-history.config.ts --project=${{ matrix.browser }}
+      - name: Check matching geography, armies and objectives
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readdirSync,readFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import assert from 'node:assert/strict';
+          const dir='terrain-v31-results',files=readdirSync(dir,{recursive:true}).filter(x=>x.endsWith('historical-receipt.json'));
+          const receipts=files.map(x=>JSON.parse(readFileSync(join(dir,x),'utf8')));
+          assert.equal(receipts.length,process.env.V31_BROWSER==='webkit-landscape'&&['grunwald','hastings','gaugamela'].includes(process.env.V31_CHAPTER)?3:2);
+          for(const r of receipts)assert(r.completed,r.id+' '+r.scale+' '+r.mode+' '+r.side+' incomplete');
+          const a=receipts.find(r=>r.mode==='original'),b=receipts.find(r=>r.mode==='standard'&&r.side==='1');
+          if(a)assert.deepEqual(a.fixture,b.fixture,'historical geometry changed');
+          for(const r of receipts)console.log('V31_ISOLATION '+JSON.stringify({id:r.id,side:r.side,mode:r.mode,browser:r.browser,focusReadyWallMs:r.focusReadyWallMs,rows:r.rows.map(x=>({phase:x.phase,pilot:x.pilot,summary:x.summary}))}));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v31-isolation-${{ matrix.browser }}-${{ matrix.chapter }}
+          path: terrain-v31-results/
+          retention-days: 7
+          if-no-files-found: warn
