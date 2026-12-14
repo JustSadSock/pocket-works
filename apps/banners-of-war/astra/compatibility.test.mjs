@@ -45,7 +45,8 @@ test('rally after a rout requires surviving, escaping pressure and time',()=>{
 });
 
 import {makeProject,flatTerrain,buildState} from '../laboratory.js';
-import {createCustom,nextCampaign,PRESETS} from '../custom-battle.js';
+import {createCustom,PRESETS} from '../custom-battle.js';
+import {nextBattleCampaign} from './campaign.js';
 
 test('Astra advances both courier networks on the existing quarter-second scenario clock',()=>{
  const project=makeProject();
@@ -93,13 +94,13 @@ test('Campaign carries Astra forward without replaying old actor checkpoints; cl
  before.objective.seconds=30;const initial=E.snapshot(before);initial.astra=true;
  const first=resolveAstra(initial,{},true).state;
  assert.ok(first.astra.packed);
- const t=nextCampaign(first,'rest','secure');
+ const t=nextBattleCampaign(first,'rest','secure');
  assert.equal(t.custom.campaign.stage,2);
  assert.equal(t.astra,true);
  assert.equal(t.time,0);
  assert.ok(resolveAstra(t,{},true).state.astra.packed);
  const classic=E.resolveHeadless(before,{},true).state;
- assert.equal(nextCampaign(classic,'rest','secure').astra,undefined);
+ assert.equal(nextBattleCampaign(classic,'rest','secure').astra,undefined);
 });
 
 import {simulate} from '../laboratory.js';
