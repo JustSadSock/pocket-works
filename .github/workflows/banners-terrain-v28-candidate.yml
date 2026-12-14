@@ -1,0 +1,150 @@
+name: Banners V28 prepare scoped release candidate
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-terrain-v28-candidate.yml']
+permissions:
+  contents: write
+concurrency:
+  group: banners-terrain-v28-candidate
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construct clean candidate from current main and accepted V25.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=3fc8fc6effdb2d9f162a4cab2899cd4fc6aa522f
+          SOURCE=ca556749e67dee94d483a94e70028cb7f0279d4a
+          BRANCH=release/banners-terrain-v28-20261214
+          APP=apps/banners-of-war
+          R=$APP/research/adaptive-terrain
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE"
+          test "$(git rev-parse "$BASE:$APP/app.js")" = 5fd9a5c09512e8640009f210e00c707f9252a5ff
+          test -z "$(git ls-remote --heads origin "refs/heads/$BRANCH")"
+          git worktree add --detach "$RUNNER_TEMP/banners-v28" "$BASE"
+          cd "$RUNNER_TEMP/banners-v28"
+          git checkout "$SOURCE" -- "$APP/app.js" "$APP/approved-terrain.js" "$APP/assets/alder-adaptive-v1" \
+            "$R/adaptive-tiles.mjs" "$R/approved-tile-worker.mjs" "$R/terrain-pipeline.mjs" \
+            "$R/terrain-quality.mjs" "$R/terrain-preparation.mjs" "$R/terrain-settings.mjs" \
+            "$R/terrain-viewport.mjs" "$R/tile-worker.mjs" "$R/painter-grain.mjs" \
+            "$R/painter-candidate.mjs" "$R/paint-window.mjs" "$R/paint-height.mjs" \
+            "$R/grain-correction.mjs" "$R/surface-material.mjs" \
+            "$R/coverage-policy.test.mjs" "$R/terrain-settings.test.mjs" \
+            "$R/terrain-preparation.test.mjs" "$R/terrain-viewport.test.mjs"
+          python3 - <<'PY'
+          import json, hashlib, re
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          r=app/'research/adaptive-terrain'
+          def edit(p, pairs):
+              s=p.read_text()
+              for old,new in pairs:
+                  assert s.count(old)==1,(str(p),old,s.count(old))
+                  s=s.replace(old,new)
+              p.write_text(s)
+          edit(r/'terrain-settings.mjs',[
+              ('["original","auto","low","medium","high","ultra","maximum"]','["alder","original","auto","low","medium","high","ultra","maximum"]'),
+              ('{original:"Исходная"', '{alder:"Ольховая долина · HD",original:"Исходная"'),
+              (' return "original";\n}', ' return "alder";\n}'),
+              ('  const id=s?.profile??(this.mode==="auto"?"high":this.mode),q=QUALITY[id];','  if(this.mode==="alder")return "Ольховая долина: до 8× · кэш до 32 МиБ · другие карты без изменений"+unsaved;\n  const id=s?.profile??(this.mode==="auto"?"high":this.mode),q=QUALITY[id];')
+          ])
+          edit(r/'terrain-pipeline.mjs',[
+              ('this.quality=new TerrainQuality(quality);','this.approvedOnly=quality==="alder";this.quality=new TerrainQuality(this.approvedOnly?"medium":quality);'),
+              ('const source=selectTerrainSource(s,width,height,mode),t=s?.terrain,seed=s?.seed;', 'const selected=selectTerrainSource(s,width,height,mode),source=this.approvedOnly&&selected!=="approved"?"stock":selected,t=s?.terrain,seed=s?.seed;'),
+              ('setQuality(mode){this.quality.select(mode);','setQuality(mode){this.approvedOnly=mode==="alder";if(this.approvedOnly&&this.source==="native")this.dispose();this.quality.select(this.approvedOnly?"medium":mode);')
+          ])
+          edit(r/'terrain-settings.test.mjs',[
+              ('==="original","default stock"','==="alder","default approved-only HD"'),
+              ('==="original","storage guard"','==="alder","storage guard"'),
+              ('select.children.length===7','select.children.length===8')
+          ])
+          # Preserve the shipped 0.8.22 UI; only advance the version marker.
+          edit(app/'index.html',[('data-app-version="0.8.22"','data-app-version="0.8.23"')])
+          note='Ольховая долина: адаптивная детализация до 8× по всей карте; качество ландшафта настраивается. Другие карты по умолчанию без изменений.'
+          cache='banners-of-war-v0.8.23-alder-hd'
+          p=app/'app.config.json'
+          c=json.loads(p.read_text())
+          c.update(version='0.8.23',cacheName=cache,changelog=[note,*c['changelog']])
+          p.write_text(json.dumps(c,ensure_ascii=False,indent=2)+'\n')
+          p=app/'sw.js'
+          s=p.read_text()
+          s=s.replace("banners-of-war-v0.8.22-home-scale",cache).replace("APP_VERSION='0.8.22'","APP_VERSION='0.8.23'")
+          s=s.replace('const RELEASE_NOTES=[','const RELEASE_NOTES=['+json.dumps(note,ensure_ascii=False)+',',1)
+          mods=sorted('./research/adaptive-terrain/'+p.name for p in r.glob('*.mjs') if not p.name.endswith('.test.mjs'))
+          extra=mods+['./assets/alder-adaptive-v1/manifest.json']
+          anchor="const APP_SHELL=["
+          assert s.count(anchor)==1
+          s=s.replace(anchor,anchor+','.join(json.dumps(x) for x in extra)+',')
+          # Modules and manifest are atomic app shell. Texture files are cached
+          # only on demand; the approved original provides offline fallback.
+          anchor='let key=ownNavigation?'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,"const alderRoot=new URL('./assets/alder-adaptive-v1/',SCOPE_URL);const isAlder=u.pathname.startsWith(alderRoot.pathname)&&/^(?:2|4|8|16|32)-[0-9]+-[0-9]+\\.webp$/.test(u.pathname.slice(alderRoot.pathname.length));"+anchor)
+          assert s.count('(isSprite||isFighter)')==1
+          s=s.replace('(isSprite||isFighter)','(isSprite||isFighter||isAlder)')
+          p.write_text(s)
+          # Verify exact approved payload independently, without regeneration.
+          root=app/'assets/alder-adaptive-v1'
+          raw=(root/'manifest.json').read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='81bee7c30d9b1d0e0cc9ce6314e8eacea63f2020ca50e077112b6d654f16aaed'
+          m=json.loads(raw)
+          assert len(m['tiles'])==391
+          for t in m['tiles'].values():
+              data=(root/t['file']).read_bytes()
+              assert len(data)==t['bytes'] and hashlib.sha256(data).hexdigest()==t['sha256']
+          assert {p.name for p in root.glob('*.webp')}=={t['file'] for t in m['tiles'].values()}
+          # Ensure shell modules and their local static imports exist.
+          for p in r.glob('*.mjs'):
+              for name in re.findall(r'from\s+["\'](\.[^"\']+)["\']',p.read_text()):
+                  assert (p.parent/name).is_file(),(p,name)
+          print('PASS exact approved texture payload and module imports')
+          PY
+          node --check "$APP/app.js"
+          node --check "$APP/sw.js"
+          node "$R/terrain-settings.test.mjs"
+          node "$R/terrain-preparation.test.mjs"
+          node "$R/coverage-policy.test.mjs"
+          node "$R/terrain-viewport.test.mjs"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {TerrainPipeline} from './apps/banners-of-war/research/adaptive-terrain/terrain-pipeline.mjs';
+          const fake=()=>({reset(){},dispose(){},setQuality(){},cache:{bytes:0}});
+          const p=new TerrainPipeline({quality:'alder',makeTiles:fake});
+          const opts={width:1200,height:900,scope:'battle'};
+          const native={seed:'native',terrain:{kind:'valley',height:[1]}};
+          const alder={seed:'alder-season-15',terrain:{kind:'valley',approvedAlder:1}};
+          assert.equal(p.sync(native,opts),'stock');
+          assert.equal(p.sync(alder,opts),'approved');
+          assert.equal(p.status.profile,'medium');
+          p.setQuality('high');assert.equal(p.sync(native,opts),'native');
+          p.setQuality('alder');assert.equal(p.sync(native,opts),'stock');
+          assert.equal(p.sync(alder,opts),'approved');
+          p.dispose();
+          console.log('PASS default scope, explicit override and restore');
+          JS
+          git add "$APP"
+          git diff --cached --check
+          python3 - <<'PY'
+          import subprocess
+          files=subprocess.check_output(['git','diff','--cached','--name-only'],text=True).splitlines()
+          assert files and all(p.startswith('apps/banners-of-war/') for p in files)
+          assert len([p for p in files if p.endswith('.webp')])==391
+          for p in ['home-v6.css','visual-direction.json','engine.js','battle-worker.js','home-v6.js']:
+              assert 'apps/banners-of-war/'+p not in files,p
+          print('PASS scope:',len(files),'files; 391 unchanged authored WebP assets')
+          PY
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners of War 0.8.23 candidate: approved Alder adaptive HD terrain"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "Candidate: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Base: $BASE; exact art source: $SOURCE; main unchanged" >> "$GITHUB_STEP_SUMMARY"
