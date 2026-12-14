@@ -1,4 +1,5 @@
 import {createBattleSaves} from './astra/battle-save.js';
+import {createHistoryJournal} from './astra/history-journal.js';
 import {standing as astraStanding} from './astra/state.js';
 import {createPainter as createAstraPainter} from './astra/paint.js';
 import {prepareReview,organizeReview} from "./review-folio.js";
@@ -30,7 +31,7 @@ import {createWorkshopMode} from '../../shared/workshop-mode.js';
 import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 (function main(E,installMobileRuntime){
  installMobileRuntime();
- createWorkshopMode({appName:"Banners of War",version:"0.8.3",cachePrefix: 'banners-of-war-',storageNamespace: "pocket-works:banners-of-war",onReset(){location.reload()}});
+ createWorkshopMode({appName:"Banners of War",version:"0.8.3",cachePrefix: 'banners-of-war-',storageNamespace: "pocket-works:banners-of-war",async onReset(){await astraJournal.clear().catch(()=>{});location.reload()}});
  decorateWorkshop();
  function decorateWorkshop(){
   const root=document.querySelector(".workshop-mode");if(!root)return;
@@ -83,6 +84,9 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const safeText=v=>String(v??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[c]));
  const research=location.pathname.includes("/research/integrated-agincourt/")?globalThis.__bowIntegratedPreview:null;
  const battleSaves=createBattleSaves(localStorage,key);
+ const astraJournal=createHistoryJournal(globalThis.indexedDB);
+ let astraSaved=null;
+ const loadAstraSaved=astraJournal.readActive().then(saved=>{astraSaved=saved}).catch(()=>{});
  const archiveKey=key+":chronicle",readArchive=()=>{try{return JSON.parse(localStorage.getItem(archiveKey)||"[]")}catch{return []}};
  let lastCompositionPhase=null;let independentMarch=false;let intentMode=null,intentPanel=null,contextIntent=null,contextSelection="";
  const intentActive=()=>!!research?.intentCommand&&!!state?.custom&&!state.commandHierarchy&&!observer&&!studySession;
@@ -115,23 +119,30 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   },5000)
  }
  function setupRoster(){let list=editRoster(),a=army(armySide),cost=money(),valid=[0,1].every(i=>validArmy(army(i)));for(const [id,recipe] of Object.entries(PRESETS)){const matches=a.roster.length===recipe.length&&a.roster.every((unit,i)=>unit===recipe[i])&&!a.overrides?.some(Boolean);$(id).setAttribute("aria-pressed",String(matches));}$("budget").textContent=cost+" / "+budget;$("budget-meter").value=Math.min(cost,budget);$("budget-meter").classList.toggle("over",cost>budget);$("budget-note").textContent=cost>budget?"Превышение на "+(cost-budget):"Свободно "+(budget-cost)+" очков";$("start").disabled=!valid;$("start-prepared").disabled=!valid;$("setup-preparation-validation").textContent=valid?"Обе армии готовы.":[0,1].flatMap(i=>{const a=army(i),n=a.roster.length,c=armyCost(a),why=[];if(n<4||n>12)why.push(n+" полков, нужно 4–12");if(c>budget)why.push("превышен бюджет на "+(c-budget)+" оч.");return why.length?[(i?"Противник":"Свои войска")+": "+why.join(", ")]:[]}).join(". ")||"Проверь состав обеих армий.";$("army-side").value=String(armySide);$("army-size").value=String(a.size);$("army-quality").value=a.quality;$("army-summary").textContent=[0,1].map(i=>(i?"Противник":"Свои")+": "+army(i).roster.length+" полков, "+(armyPopulation(army(i))-($('mounted-retinues').checked?0:types.guard.n))+" бойцов, "+armyCost(army(i))+" оч.").join(" · ");$("army-validation").toggleAttribute("data-setup-ready",valid);$("army-validation").textContent=valid?"Обе армии готовы. "+($('mounted-retinues').checked?"Свиты включены.":"Без свит."):"Каждой армии нужно 4–12 полков в пределах 1500 очков."; $("roster").replaceChildren();for(const [id,t] of Object.entries(types)){if(id==="guard")continue;let row=document.createElement("div");row.className="rosterrow";let d=document.createElement("div"),price=Math.round(t.cost*a.size*QUALITIES[a.quality].cost);d.innerHTML="<b>"+t.name+"</b><small>"+Math.round(t.n*a.size)+" бойцов · "+price+" очков</small><small class=\"troop-role\">"+roles[id]+"</small><small>Мораль "+t.morale+" · "+(t.range?"дальность "+t.range+" м":t.horse?"конный полк":"пехота")+"</small>";let minus=document.createElement("button"),plus=document.createElement("button"),n=document.createElement("output");minus.textContent="−";plus.textContent="+";n.textContent=list.filter(x=>x===id).length;minus.setAttribute("aria-label","Убрать "+t.name);plus.setAttribute("aria-label","Добавить "+t.name);minus.disabled=!list.includes(id);plus.disabled=list.length>=12||cost+price>budget;minus.onclick=()=>{let i=list.indexOf(id);list.splice(i,1);armyOverrides[armySide].splice(i,1);setupRoster()};plus.onclick=()=>{list.push(id);setupRoster()};row.append(d,minus,n,plus);$("roster").append(row)}let editor=$("regiment-list");editor.replaceChildren();list.forEach((type,i)=>{let r=regiment(a,i),row=document.createElement("div");row.className="regiment-editor";let title=document.createElement("b");title.textContent=(i+1)+". "+types[type].name+" · "+Math.round(types[type].n*r.size)+" чел. · "+regimentCost(r)+" оч.";row.append(title);let role=document.createElement("small");role.className="regiment-role";role.textContent=roles[type]+" · подготовка: "+(r.quality==="veteran"?"ветераны":r.quality==="levy"?"ополчение":"регулярные");row.append(role);for(let [field,label,choices] of [["size","Размер",[[.75,"75%"],[1,"100%"],[1.25,"125%"]]],["quality","Подготовка",[["levy","Ополчение"],["regular","Регулярные"],["veteran","Ветераны"]]],["form","Строй",allowedForms(type).map(f=>[f,E.forms[f].name])]]){let l=document.createElement("label"),sel=document.createElement("select");l.textContent=label;sel.id="regiment-"+i+"-"+field;for(let [value,name] of choices){let o=document.createElement("option");o.value=value;o.textContent=name;sel.append(o)}sel.value=String(r[field]);sel.onchange=()=>{armyOverrides[armySide][i]={...armyOverrides[armySide][i],[field]:field==="size"?+sel.value:sel.value};setupRoster()};l.append(sel);row.append(l)}let reset=document.createElement("button");reset.textContent="По умолчанию";reset.onclick=()=>{armyOverrides[armySide][i]=null;setupRoster()};row.append(reset);editor.append(row)})}
- function save(){if(!state||studySession||inFootTraining())return false;try{
- const stored={format:5,state,orders,historyGraph:packHistoryGraph(state.astra?history.slice(-12):history,branches),battleId,branchName,branchId,branchParent,branchFork,branchNote,phase:phase==="deploy"?"deploy":state.result?"result":"plan",observer,paletteAlt,audioPilotVersion:audioPilotEligible?1:0};
- for(;;){
-  try{battleSaves.write(JSON.stringify(stored));break}
-  catch(error){
-   const n=stored.historyGraph.records.length;
-   if(!state.astra||n<=1||error.name!=='QuotaExceededError')throw error;
-   stored.historyGraph=packHistoryGraph(history.slice(-Math.floor(n/2)),[]);
-  }
+ function makeSave(current=null,archive=branches){
+  const s=current?.state||state;
+  return {format:5,state:s,orders:current?.orders||orders,historyGraph:packHistoryGraph(current?.history||history,archive),battleId,
+   branchName:current?.name??branchName,branchId:current?.id??branchId,branchParent:current?current.parent??null:branchParent,
+   branchFork:current?current.fork??null:branchFork,branchNote:current?.note??branchNote,
+   phase:(current?.phase??phase)==="deploy"?"deploy":s.result?"result":"plan",observer:current?.observer??observer,paletteAlt,audioPilotVersion:audioPilotEligible?1:0};
  }
- syncResumeButtons();return true}catch(e){hint("Не удалось сохранить бой: хранилище заполнено.");return false}}
- function load(slot){try{let v=battleSaves.read(slot);if(!v?.state?.units?.length||!v.state.terrain)return null;if(v.format===5){Object.assign(v,unpackHistoryGraph(v.historyGraph,v.state.terrain))}else if(v.format===3||v.format===4){v.branches=(v.branches||[]).map(t=>unpackTimeline(t,v.state.terrain));v.history=(v.history||[]).map(r=>({...r,before:{...r.before,terrain:v.state.terrain}}))}else{v.history=[];v.migrated=true}return v}catch{return null}}
+ function persistBattle(stored){
+  const failed=()=>{hint("Не удалось сохранить бой. Последнее сохранение не изменено.");return false};
+  try{
+   const raw=JSON.stringify(stored);
+   if(stored.state.astra)return astraJournal.writeActive(raw).then(()=>{
+    astraSaved=raw;syncResumeButtons();return true;
+   }).catch(failed);
+   battleSaves.write(raw);syncResumeButtons();return true;
+  }catch{return failed()}
+ }
+ function save(){if(!state||studySession||inFootTraining())return false;return persistBattle(makeSave())}
+ function load(slot){try{let v=slot==="astra"&&astraSaved?JSON.parse(astraSaved):battleSaves.read(slot);if(!v?.state?.units?.length||!v.state.terrain)return null;if(v.format===5){Object.assign(v,unpackHistoryGraph(v.historyGraph,v.state.terrain))}else if(v.format===3||v.format===4){v.branches=(v.branches||[]).map(t=>unpackTimeline(t,v.state.terrain));v.history=(v.history||[]).map(r=>({...r,before:{...r.before,terrain:v.state.terrain}}))}else{v.history=[];v.migrated=true}return v}catch{return null}}
  const atlasOrders=$("atlas-orders"), atlasTools=$("atlas-tools"), atlasBattleMenu=$("atlas-battle-menu");
  const fieldAtlas=!!atlasOrders;
  let coverOnResize=false;
  const inlinePlayback=$("replay-time");
- let cachedReplay=null,replayReturn=null;
+ let cachedReplay=null,replayReturn=null,savingRound=false;
  const approvedA=!!$("regimentToggle");
  // One saved battle HUD preference, available from either settings menu; CSS caps it by viewport.
  const atlasSizeKey="pocket-works:banners-of-war:ui-size:1", atlasSizes=["auto","100","125","150"];
@@ -433,6 +444,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const footReplays=new Map();
  const footStandard=$('foot-engine-standard'),footExperimental=$('foot-engine-experimental');
  let footMode="astra";
+ footExperimental.hidden=!new URLSearchParams(location.search).has("merlinPilot");
  const paintAstra=createAstraPainter(()=>{dirty=true});
  let still=null,stillKey=null;
  function formationTrace(s){
@@ -447,10 +459,10 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   $('astra-engine').setAttribute('aria-pressed',String(experimental==='astra'));
   footStandard.setAttribute('aria-pressed',String(!experimental));footExperimental.setAttribute('aria-pressed',String(experimental===true));
   $('foot-engine-info').textContent=experimental==='astra'
-   ?'Astra · индивидуальный расчёт. Пехота, стрелки, конница и свиты. Одиночное сражение или наблюдение, без кампании. Отдельное сохранение и до 12 раундов повтора.'
+   ?'Astra · основной движок. Отдельный боец, включая пехоту, стрелков, конницу и свиты. Поддерживаются кампания, обычный бой и наблюдение.'
    :experimental
    ?'Те же настройки вашей битвы. Сейчас доступны сухая равнина и холмистая суша, открытый бой без кампании, регулярная пехота и пешие стрелки, до 950 бойцов. Конница, свиты и карты с водой недоступны. Обычный расчёт не подставляется. Сессия не сохраняется.'
-   :'Обычный движок. Состав и условия выбираются ниже.';
+   :'Устаревший движок с расчётом по полкам. Тот же состав, карта и условия боя.';
  }
  $('mounted-retinues').onchange=()=>setupRoster();
  footStandard.onclick=()=>pickFootEngine(false);
@@ -477,7 +489,6 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    const fit=chosenInfantryConfig(config,E,{allowCrossbow:true});
    if(!fit.eligible)throw Error(fit.error);
   }
-  const classicCampaign=astra&&config.campaign;if(classicCampaign)astra=false;
   const next=createCustom(config);
   if(astra)next.astra=true;
   // This is a deliberate setup choice, applied once before either engine
@@ -495,7 +506,6 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    footBank=import('./fighter-beta/native-shell/pilot-art.mjs').then(async renderer=>({renderer,banks:await renderer.loadPilotArt(true)})).catch(error=>({error}));
   }
   launchCustom(next,watch);
-  if(classicCampaign)hint("Кампания использует классический расчёт. Astra доступна в одиночных боях.");
   if(astra)hint(watch?"Astra · наблюдение. Запустите раунд.":"Astra · расставьте полки и подтвердите развёртывание.");
   if(experimental){
    audioPilotEligible=false;
@@ -534,7 +544,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  for(const button of $("chronicle-geography").querySelectorAll("[data-chronicle-geo]"))button.onclick=()=>{$("chronicle-id").value=button.dataset.chronicleGeo;render()};
  $("chronicle-id").onchange=render;$("chronicle-scale").onchange=render;$("chronicle-side").onchange=render;render();$("chronicle-mode").onchange=()=>{$("chronicle-alternate").hidden=$("chronicle-mode").value!=="alternative";$("chronicle-side").disabled=$("chronicle-mode").value==="observer"};
  $("chronicle-study").onclick=()=>openStudy($("chronicle-id").value);$("chronicle-library").onclick=library;
- $("chronicle-launch").onclick=()=>{audioPilotEligible=false;let m=$("chronicle-mode").value;observer=m==="observer";state=createHistorical(E,$("chronicle-id").value,{side:observer?0:+$("chronicle-side").value,mode:m,historicalCommand:!observer&&$("chronicle-command").checked,mutualCommand:!observer&&$("chronicle-command").checked,commandNetworkVersion:3,scale:$("chronicle-scale").value,alternative:m==="alternative",reserve:$("chronicle-reserve").checked,fatigue:+$("chronicle-fatigue").value,ground:+$("chronicle-ground").value/100,difficulty:$("difficulty").value,fog:$("visibility").value==="fog"});history=[];branches=[];battleId=globalThis.crypto?.randomUUID?.()||"battle-"+Date.now();branchName="Исходная линия";branchId="root";branchParent=null;branchFork=null;branchNote="";orders={};undoStack=[];redoStack=[];phase=m==="free"||m==="alternative"?"deploy":"plan";$("dialog").close();enter();save();hint(state.historical.names.join(" против ")+" · цели отмечены на карте.")};
+ $("chronicle-launch").onclick=()=>{audioPilotEligible=false;let m=$("chronicle-mode").value;observer=m==="observer";state=createHistorical(E,$("chronicle-id").value,{side:observer?0:+$("chronicle-side").value,mode:m,historicalCommand:!observer&&$("chronicle-command").checked,mutualCommand:!observer&&$("chronicle-command").checked,commandNetworkVersion:3,scale:$("chronicle-scale").value,alternative:m==="alternative",reserve:$("chronicle-reserve").checked,fatigue:+$("chronicle-fatigue").value,ground:+$("chronicle-ground").value/100,difficulty:$("difficulty").value,fog:$("visibility").value==="fog"});state.astra=true;history=[];branches=[];battleId=globalThis.crypto?.randomUUID?.()||"battle-"+Date.now();branchName="Исходная линия";branchId="root";branchParent=null;branchFork=null;branchNote="";orders={};undoStack=[];redoStack=[];phase=m==="free"||m==="alternative"?"deploy":"plan";$("dialog").close();enter();save();hint(state.historical.names.join(" против ")+" · цели отмечены на карте.")};
  }
  $("chronicles").onclick=()=>chroniclePicker();
  function openStudy(id){if(studySession||play||phase==="compute")return;studySession={state,orders,phase,observer,history,branches,fromSetup:!$("setup").hidden};state=studyFrame(E,id,0);orders={};history=[];branches=[];observer=true;phase="study";$("dialog").close();enter();$("study-controls").hidden=false;$("study-interpretation").replaceChildren(...studyInterpretations(id).map(v=>{let o=document.createElement("option");o.value=v.id;o.textContent=v.label;return o}));$("study-choices").hidden=studyInterpretations(id).length===1;$("study-slider").max=state.study.total-1;$("study-slider").value=0;updateStudy()}
@@ -542,7 +552,17 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  $("study-slider").oninput=updateStudy;$("study-interpretation").onchange=updateStudy;$("study-prev").onclick=()=>{$("study-slider").value=Math.max(0,+$("study-slider").value-1);updateStudy()};$("study-next").onclick=()=>{$("study-slider").value=Math.min(+$("study-slider").max,+$("study-slider").value+1);updateStudy()};
  function closeStudy(){if(!studySession)return;let t=studySession,id=state.historical.id;studySession=null;({state,orders,phase,observer,history,branches}=t);$("study-controls").hidden=true;$("menu").disabled=false;$("log").disabled=false;selected.clear();if(t.fromSetup){$("battle").hidden=true;$("setup").hidden=false;phase="setup";chroniclePicker(id)}else{enter();if(state.result){archiveBattle();report()}}}
  $("study-exit").onclick=closeStudy;
- function archiveBattle(){if(!state?.historical||!state.result||studySession)return;let list=readArchive(),id=(battleId||state.historical.id+":"+state.seed)+":"+branchId;if(!save())return;let saved=battleSaves.raw(state.astra?"astra":"classic");if(!saved)return;let entry={id,date:new Date().toISOString(),title:scenario(state.historical.id).title,side:state.historical.names[0],opponent:state.historical.names[1],result:state.result,seconds:state.time,loss:timelineMetrics(E,{name:branchName,state}).loss,goals:state.objectiveResult?.zones||[],save:saved};try{localStorage.setItem(archiveKey,JSON.stringify([entry,...list.filter(x=>x.id!==id)]));}catch{hint("Личная хроника заполнена. Экспортируйте или удалите старые записи.")}}
+ async function archiveBattle(){
+  if(!state?.historical||!state.result||studySession)return;
+  const id=(battleId||state.historical.id+":"+state.seed)+":"+branchId;
+  const stored=makeSave(),s=stored.state,entry={id,date:new Date().toISOString(),title:scenario(s.historical.id).title,side:s.historical.names[0],opponent:s.historical.names[1],result:s.result,seconds:s.time,loss:timelineMetrics(E,{name:stored.branchName,state:s}).loss,goals:s.objectiveResult?.zones||[]};
+  try{
+   const saved=JSON.stringify(stored);
+   if(s.astra){await astraJournal.writeArchive(id,saved);entry.journal=true}
+   else entry.save=saved;
+   localStorage.setItem(archiveKey,JSON.stringify([entry,...readArchive().filter(x=>x.id!==id)]));
+  }catch{hint("Личная хроника заполнена. Экспортируйте или удалите старые записи.")}
+ }
  function historyDialog(title,kicker,content,actions){
   dialog(`<article class="chronicle atlas-chronicle history-folio history-sheet"><header class="chronicle-heading"><span class="history-kicker">${safeText(kicker)}</span><h2 id="history-sheet-title">${safeText(title)}</h2></header><div class="history-sheet-body">${content}</div><footer class="chronicle-actions history-sheet-actions">${actions}</footer></article>`);
   $("dialog").setAttribute("aria-labelledby","history-sheet-title");
@@ -569,9 +589,21 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    show();
   };
   pick.onchange=show;if(searchInput)searchInput.oninput=filter;filter();
-  $("archive-open").onclick=()=>{const v=selected();if(!v||!window.confirm("Открыть запись вместо текущего активного сохранения?"))return;try{const slot=battleSaves.write(v.save);$("dialog").close();resumeBattle(slot)}catch{hint("Недостаточно места для открытия записи.")}};
-  $("archive-export").onclick=()=>{const v=selected();if(!v)return;const url=URL.createObjectURL(new Blob([v.save],{type:"application/json"})),el=document.createElement("a");el.href=url;el.download="banners-chronicle.json";el.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-  $("archive-delete").onclick=()=>{const v=selected();if(v&&window.confirm("Удалить выбранную запись?")){localStorage.setItem(archiveKey,JSON.stringify(list.filter(entry=>entry!==v)));library()}};
+  const archivedRaw=v=>v.journal?astraJournal.readArchive(v.id):Promise.resolve(v.save);
+  $("archive-open").onclick=async()=>{const v=selected();if(!v||!window.confirm("Открыть запись вместо текущего активного сохранения?"))return;try{
+   const raw=await archivedRaw(v),stored=JSON.parse(raw);
+   if(!stored?.state?.units?.length||!await persistBattle(stored))return;
+   $("dialog").close();resumeBattle(stored.state.astra?"astra":"classic");
+  }catch{hint("Не удалось открыть запись.")}};
+  $("archive-export").onclick=async()=>{const v=selected();if(!v)return;try{
+   const raw=await archivedRaw(v);if(!raw)throw Error("Missing battle");
+   const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),el=document.createElement("a");el.href=url;el.download="banners-chronicle.json";el.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch{hint("Не удалось экспортировать запись.")}};
+  $("archive-delete").onclick=async()=>{const v=selected();if(v&&window.confirm("Удалить выбранную запись?")){try{
+   localStorage.setItem(archiveKey,JSON.stringify(readArchive().filter(entry=>entry.id!==v.id)));
+   if(v.journal)await astraJournal.deleteArchive(v.id);
+   library();
+  }catch{hint("Не удалось удалить запись.")}}};
  }
  $("ford-assault").onclick=()=>{
   const next=createFordAssault(),config=next.custom.config;
@@ -579,7 +611,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    '<p>Синие атакуют, красные удерживают восточный берег.</p><h3>Условие победы</h3><p>'+safeText(objectiveText(next.objective))+'</p>'+
    '<details><summary>Подробности сценария</summary><p>Если срок истечёт и переправа останется за красными, вы проиграете. Разгром красных до закрепления даёт ничью.</p><p>Синие '+armyPopulation(config.armies[0])+' · красные '+armyPopulation(config.armies[1])+' · ИИ «Полководец».</p></details>',
    '<button class="primary" type="button" id="ford-assault-deploy">Развернуть войска <span aria-hidden="true">›</span></button>');
-  $("ford-assault-deploy").onclick=()=>{$("dialog").close();launchCustom(next)};
+  $("ford-assault-deploy").onclick=()=>{$("dialog").close();next.astra=true;launchCustom(next)};
  };
  $("ridge-assault").onclick=()=>{
   historyDialog("Штурм хребта","Брифинг",'<p>Синие начинают на западной стороне поля. Задача — овладеть восточным хребтом. Ограниченный обзор включён.</p>'+
@@ -587,11 +619,11 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    '<details><summary>Состав армии и лимит времени</summary><p>588 бойцов: копейщики, два полка мечников, лучники, арбалетчики, лёгкая конница и генеральская свита. 900 игровых секунд (30 раундов); для удержания нужна сплочённость полка не ниже 40%. Победа по боеспособности сохраняется. Если время истечёт, контроль цели противником означает поражение, иначе — ничья.</p></details>'+
    '<details><summary>Местность и обзор</summary><p>Сухое холмистое поле. Центральная дорога открыта наблюдению с высот; южный отрог и лес замедляют движение и ограничивают обзор.</p></details>',
    '<button class="primary" type="button" id="ridge-assault-deploy">Развернуть войска <span aria-hidden="true">›</span></button>');
-  $("ridge-assault-deploy").onclick=()=>{$("dialog").close();launchCustom(createRidgeAssault())};
+  $("ridge-assault-deploy").onclick=()=>{$("dialog").close();const next=createRidgeAssault();next.astra=true;launchCustom(next)};
  };
  $("start").onclick=()=>begin(footMode);
- function syncResumeButtons(){const astra=!!battleSaves.raw("astra"),classic=!!battleSaves.raw("classic"),primary=$("resume");primary.hidden=!astra&&!classic;primary.dataset.engine=astra?"astra":classic?"classic":"";$("resume-label").textContent=astra?"Продолжить · Astra":"Продолжить";$("resume-classic").hidden=!astra||!classic;}
- function resumeBattle(slot){let v=load(slot);if(!v)return;audioPilotEligible=v.audioPilotVersion===1;({state,orders,phase,observer,history,paletteAlt}=v);history=history||[];branches=v.branches||[];battleId=v.battleId||globalThis.crypto?.randomUUID?.()||"battle-"+Date.now();branchName=v.branchName||"Исходная линия";branchId=v.branchId||"root";branchParent=v.branchParent??null;branchFork=v.branchFork??null;branchNote=v.branchNote||"";colors=paletteAlt?["#214f86","#b37817"]:["#315f79","#a14331"];enter();if(v.migrated)hint("Состояние старой битвы сохранено; повторы прежнего движка сброшены.");else if(eligibleFreshTerrain(state.terrain,state.custom?.config))hint("В этом сохранении сохранена прежняя карта. Обновлённая местность появится в новой битве.")}
+ function syncResumeButtons(){const astra=!!(astraSaved||battleSaves.raw("astra")),classic=!!battleSaves.raw("classic"),primary=$("resume");primary.hidden=!astra&&!classic;primary.dataset.engine=astra?"astra":classic?"classic":"";$("resume-label").textContent=astra?"Продолжить · Astra":"Продолжить";$("resume-classic").hidden=!astra||!classic;}
+ async function resumeBattle(slot){if(slot==="astra")await loadAstraSaved;let v=load(slot);if(!v)return;audioPilotEligible=v.audioPilotVersion===1;({state,orders,phase,observer,history,paletteAlt}=v);history=history||[];branches=v.branches||[];battleId=v.battleId||globalThis.crypto?.randomUUID?.()||"battle-"+Date.now();branchName=v.branchName||"Исходная линия";branchId=v.branchId||"root";branchParent=v.branchParent??null;branchFork=v.branchFork??null;branchNote=v.branchNote||"";colors=paletteAlt?["#214f86","#b37817"]:["#315f79","#a14331"];enter();if(v.migrated)hint("Состояние старой битвы сохранено; повторы прежнего движка сброшены.");else if(eligibleFreshTerrain(state.terrain,state.custom?.config))hint("В этом сохранении сохранена прежняя карта. Обновлённая местность появится в новой битве.")}
  $("resume").onclick=()=>resumeBattle($("resume").dataset.engine);$("resume-classic").onclick=()=>resumeBattle("classic");syncResumeButtons();
  labUI=mountLaboratory({launch:(next,watch,initialOrders={},records=[])=>{audioPilotEligible=false;if(play||phase==="compute")return false;state=next;observer=watch;history=records;branches=[];battleId=globalThis.crypto?.randomUUID?.()||"lab-"+Date.now();branchName="Исходная линия";branchId="root";branchParent=null;branchFork=null;branchNote="";orders=initialOrders;phase=state.result?"result":"plan";enter();save();hint("Battle Laboratory · "+state.lab.title);return true},back:()=>{$("battle").hidden=true;$("setup").hidden=false;phase="setup"}});$("laboratory").onclick=()=>{if(play||phase==="compute")return;$("setup").hidden=true;labUI.open()};netUI=mountNetwork({back:()=>{$("battle").hidden=true;$("setup").hidden=false;phase="setup"},getProject:()=>labUI.getProject(),localFork:(next,initialOrders)=>{audioPilotEligible=false;state=next;observer=false;history=[];branches=[];battleId=globalThis.crypto?.randomUUID?.()||"network-fork-"+Date.now();branchName="Локальная альтернатива";branchId="root";branchParent=null;branchFork=null;branchNote="Из завершённого сетевого матча";orders=Object.fromEntries(Object.entries(initialOrders||{}).filter(([k])=>k==="__historical"||/^([0-9]|[1-9][0-9])$/.test(k)));phase="plan";enter();save();hint("Локальная ветвь · официальный матч не изменён")}});$("network").onclick=()=>{if(play||phase==="compute")return;$("setup").hidden=true;netUI.open()};let inviteCode=new URLSearchParams(location.search).get("battle");if(!$("network").disabled&&inviteCode&&/^[0-9a-f]{16}$/i.test(inviteCode)){$("setup").hidden=true;netUI.open(inviteCode)}for(let id of ["balanced","infantry","mounted","levy","compact"])$(id).onclick=()=>replaceRoster(PRESETS[id]);let doctrine=$("army-doctrine");for(let [id,recipe] of Object.entries(ARMY_RECIPES)){let option=document.createElement("option");option.value=id;option.textContent=recipe.label+" · "+armyCost(recipe)+" оч. · "+armyPopulation(recipe)+" бойцов";doctrine.append(option)}const doctrineInfo=()=>{$("doctrine-info").textContent=ARMY_RECIPES[doctrine.value].role};doctrine.onchange=doctrineInfo;doctrineInfo();$("apply-doctrine").onclick=()=>{let recipe=ARMY_RECIPES[doctrine.value];armySizes[armySide]=recipe.size;armyQualities[armySide]=recipe.quality;if(armySide)enemyRoster=[...recipe.roster];else roster=[...recipe.roster];armyOverrides[armySide]=E.copy(recipe.overrides);setupRoster()};$("army-side").onchange=()=>{armySide=+$("army-side").value;setupRoster()};$("army-size").onchange=()=>{armySizes[armySide]=+$("army-size").value;setupRoster()};$("army-quality").onchange=()=>{armyQualities[armySide]=$("army-quality").value;setupRoster()};$("objective").onchange=()=>{$("duration").value=$("objective").value==="battle"?"1800":"360"};$("mode").onchange=()=>{$("campaign").disabled=$("mode").value==="observer"};setupRoster();
  function groupId(independent=false){return marchGroup(own().map(u=>u.id),independent,stageRule?.when)}
@@ -601,7 +633,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  if(u&&s.fog&&!observer&&u.side===1)$("unitstats").textContent="Наблюдаемый полк · точное состояние неизвестно";if(u&&!own().length&&!studySession){let reason=observer?"Режим наблюдателя":u.side!==0?"Противник: приказы недоступны":u.rout?"Полк в бегстве: приказы недоступны до восстановления":!E.alive(u)?"Полк выбыл":"Полк недоступен для командования";$("unitstats").textContent+=" · "+reason}let editable=(phase==="plan"||phase==="deploy")&&!observer&&own().length>0&&!(inFootTraining()&&state.result);$("planning").hidden=!editable||!sheetOpen;$("desk").dataset.expanded=String(editable&&sheetOpen);$("sheet").hidden=!editable;$("sheet").textContent=sheetOpen?"Свернуть":"Приказы";$("sheet").setAttribute("aria-expanded",String(sheetOpen));$("undo").disabled=phase!=="plan"||!undoStack.length;$("redo").disabled=phase!=="plan"||!redoStack.length;$("program").disabled=!editable||phase!=="plan";$("staff").disabled=!editable||phase!=="plan";$("minds").hidden=!(observer||state.result);$("program").textContent=stageRule?"Запись этапа…":"Этапы приказа"+(u?" · "+(orders[u.id]?.stages?.length??u.program?.length??0):"");$("formation").disabled=!editable;$("width").disabled=!editable;$("rotate").disabled=!editable;$("multi").disabled=observer||!(phase==="plan"||phase==="deploy");$("multi").setAttribute("aria-pressed",String(multi));$("clear").disabled=!selected.size&&!mode;updateCommandExperience(s,u);
  const formationMembers=own().map(allowedForms);for(const opt of $("formation").options)opt.disabled=formationMembers.some(forms=>!forms.includes(opt.value));
  if(u&&editable){$("formation").value=stageRule?.form||orders[u.id]?.form||u.form;$("width").value=stageRule?.cols||orders[u.id]?.cols||u.cols}
- syncPlaybackControls();$("replay").hidden=!history.length||!!play||phase==="deploy"||phase==="compute";$("branch").hidden=!!state.astra||inFootTraining()||(!history.length&&!branches.length)||!!play||observer||phase==="deploy"||phase==="compute";$("continue-plan").hidden=!canContinue();syncQuietControl();$("plan-summary").hidden=!(state.custom&&phase==="plan"&&!observer);$("plan-summary").textContent=Object.keys(orders).length?Object.keys(orders).length+" новых приказов":state.units.filter(u=>u.side===0&&!u.rout&&E.alive(u)&&u.order.kind!=="hold").length+" полков сохраняют текущие приказы; остальные удерживают позицию";$("confirm").hidden=!!studySession||!!play&&!inlinePlayback;$("confirm").disabled=phase==="compute"||!!play;$("log").disabled=phase==="compute"||!!replayReturn||!!studySession;$("menu").disabled=!!replayReturn||!!studySession;$("minds").hidden=!!studySession||!(observer||state.result);($("atlas-confirm-label")||$("confirm")).textContent=inFootTraining()&&state.result&&!play?"Итог сражения":phase==="compute"?"Расчёт…":phase==="deploy"?"Начать сражение →":phase==="result"?"Итог сражения →":confirmAt>Date.now()?"Да, исполнить →":observer?"Раунд →":approvedA?"Готово":"Подтвердить →";if(approvedA){$("confirm").setAttribute("aria-label",$("atlas-confirm-label").textContent==="Готово"?"Подтвердить план":$("atlas-confirm-label").textContent);updateApprovedA(s,u)};for(const b of $("orders").querySelectorAll("button[data-kind]"))b.classList.toggle("active",b.dataset.kind===mode);if(intentPanel)updateIntentPanel();research?.hudUpdate?.({state:s,unit:u,selected:[...selected],own:own(),phase,mode,observer,playback:play?{playing,startTime:play.frames[0].time,endTime:play.frames.at(-1).time,atEnd:frame===play.frames.length-1,result:!!play.state.result}:null});if(stable&&!research?.fullViewport)retainProjection(stable);dirty=true}
+ syncPlaybackControls();$("replay").hidden=!history.length||!!play||phase==="deploy"||phase==="compute";$("branch").hidden=inFootTraining()||(!history.length&&!branches.length)||!!play||observer||phase==="deploy"||phase==="compute";$("continue-plan").hidden=!canContinue();syncQuietControl();$("plan-summary").hidden=!(state.custom&&phase==="plan"&&!observer);$("plan-summary").textContent=Object.keys(orders).length?Object.keys(orders).length+" новых приказов":state.units.filter(u=>u.side===0&&!u.rout&&E.alive(u)&&u.order.kind!=="hold").length+" полков сохраняют текущие приказы; остальные удерживают позицию";$("confirm").hidden=!!studySession||!!play&&!inlinePlayback;$("confirm").disabled=phase==="compute"||!!play||savingRound;$("log").disabled=phase==="compute"||!!replayReturn||!!studySession;$("menu").disabled=!!replayReturn||!!studySession;$("minds").hidden=!!studySession||!(observer||state.result);($("atlas-confirm-label")||$("confirm")).textContent=inFootTraining()&&state.result&&!play?"Итог сражения":phase==="compute"?"Расчёт…":phase==="deploy"?"Начать сражение →":phase==="result"?"Итог сражения →":confirmAt>Date.now()?"Да, исполнить →":observer?"Раунд →":approvedA?"Готово":"Подтвердить →";if(approvedA){$("confirm").setAttribute("aria-label",$("atlas-confirm-label").textContent==="Готово"?"Подтвердить план":$("atlas-confirm-label").textContent);updateApprovedA(s,u)};for(const b of $("orders").querySelectorAll("button[data-kind]"))b.classList.toggle("active",b.dataset.kind===mode);if(intentPanel)updateIntentPanel();research?.hudUpdate?.({state:s,unit:u,selected:[...selected],own:own(),phase,mode,observer,playback:play?{playing,startTime:play.frames[0].time,endTime:play.frames.at(-1).time,atEnd:frame===play.frames.length-1,result:!!play.state.result}:null});if(stable&&!research?.fullViewport)retainProjection(stable);dirty=true}
  for(const [kind,name] of Object.entries(commands)){let b=document.createElement("button");b.textContent=name;if(approvedA){const icon=document.createElementNS("http://www.w3.org/2000/svg","svg"),use=document.createElementNS("http://www.w3.org/2000/svg","use");icon.setAttribute("class","glyph");icon.setAttribute("aria-hidden","true");use.setAttribute("href","#i-"+kind);icon.append(use);b.prepend(icon)}b.dataset.kind=kind;b.onclick=()=>{intentMode=intentActive()&&primaryIntents.includes(kind)?kind:null;if(intentMode)contextIntent=intentMode;if(!own().length||phase==="deploy"){hint("Приказы доступны после развёртывания.");return}if(["hold","brace","rally","cease"].includes(kind)){let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}checkpoint();for(const u of own()){let o={kind,path:[],a:u.a};if(intentMode==="hold")o=compileIntent({verb:"hold",prior:intentPrior(u),unit:u,spec:E.spec(u),options:intentOptions(),angle:E.angle});else if(intentActive()&&E.spec(u).range&&priorOrder(u).firePolicyVersion===1)o=changeFirePermission(o,fireAllowed(priorOrder(u)));writeOrder(u,o)}intentMode=null;stageRule=null;mode=null;hint(approvedA?"":name+": приказ записан");save()}else{mode=kind;hint(["attack","shoot","pursue"].includes(kind)?"Коснитесь вражеского полка или проведите маршрут.":"Нарисуйте маршрут пальцем. Нажмите ещё раз для отмены.");}update()};if(approvedA&&!research?.intentCommand){const grid=[...$("orders").querySelectorAll("[data-kinds]")].find(n=>n.dataset.kinds.split(" ").includes(kind));(grid||$("orders")).append(b)}else $("orders").append(b)}
  if(approvedA&&!research?.intentCommand)for(const grid of $("orders").querySelectorAll("[data-kinds]")){for(const kind of grid.dataset.kinds.split(" ")){const button=grid.querySelector(`[data-kind="${kind}"]`);if(button)grid.append(button)}}
  if(research?.intentCommand)mountIntentPanel();
@@ -840,10 +872,10 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   $('foot-training-replay').onclick=()=>{$('dialog').close();startPlayback(history.at(-1),true);};
   $('foot-training-exit').onclick=()=>{$('dialog').close();leaveBattle(false);};
  }
- function commitRound(){if(inFootTraining()&&state.result){showFootReport();return;}independentMarch=false;confirmAt=0;let rec={before:E.snapshot(state),orders:E.copy(orders),observer};history.push(rec);startPlayback(rec);if(phase==='compute')audioCue('field-order',battleId+':'+branchId+':'+state.round+':'+jobId);mode=null;stageRule=null;selected.clear()}
+ function commitRound(){if(savingRound)return;if(inFootTraining()&&state.result){showFootReport();return;}independentMarch=false;confirmAt=0;let rec={before:E.snapshot(state),orders:E.copy(orders),observer};history.push(rec);startPlayback(rec);if(phase==='compute')audioCue('field-order',battleId+':'+branchId+':'+state.round+':'+jobId);mode=null;stageRule=null;selected.clear()}
  $("continue-plan").onclick=()=>{if(canContinue())commitRound()};
  $("confirm").onclick=()=>{if(inFootTraining()&&state.result){showFootReport();return;}if(phase==="result"){report();return}if(phase==="deploy"){const ownUnits=state.units.filter(u=>u.side===0);if(ownUnits.some((u,i)=>ownUnits.slice(i+1).some(v=>E.overlap(u,v)))){audioCue('refusal','deploy:overlap');hint("Полки пересекаются. Разведите их перед началом.");return}phase="plan";hint(approvedA?"":"Полки → выберите войска. Приказ + маршрут → черновик. Подтвердите раунд: обе армии действуют 30 секунд.");save();update();return}if(phase!=="plan")return;if(confirmAt<Date.now()){confirmAt=Date.now()+3000;hint("Подтвердите ещё раз: приказы будут зафиксированы.");update();setTimeout(()=>{if(confirmAt<Date.now())update()},3100);return}commitRound()};
- function finish(automatic=false){
+ async function finish(automatic=false){
   if(!play)return;
   if(phase==="replay"&&replayReturn){
    phase=replayReturn.phase;view=replayReturn.view;replayReturn=null;
@@ -864,7 +896,10 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    state=play.state;orders={};undoStack=[];redoStack=[];phase=state.result?"result":"plan";
    if(state.result)hint("Сражение завершено. Откройте отчёт.");
    else hint("Раунд завершён. Итог раунда → причины и полки. Приказы сохраняются; изменяйте только то, что требует решения.");
-   stored=save();
+   const capturedBattle=battleId,pendingSave=save();
+   if(pendingSave instanceof Promise){savingRound=true;play=null;playing=false;frame=0;update()}
+   stored=await pendingSave;savingRound=false;
+   if(battleId!==capturedBattle)return;
    if(state.result&&stored)resultCue=battleId+':'+branchId+':'+state.round;
   }else phase=state.result?"result":"plan";
   play=null;playing=false;frame=0;
@@ -921,9 +956,23 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  if(!history.length&&!branches.length)return;
  const lineage=all.map(t=>"<li>"+safeText(t.name)+(t.parent?" ← "+safeText(all.find(p=>p.id===t.parent)?.name||"Удалённая линия")+" · ход "+t.fork:" · корень")+(t.note?"<br><small>"+safeText(t.note)+"</small>":"")+"</li>").join("");const metric=all.map((t,i)=>{let m=timelineMetrics(E,t);return "<tr><td>"+(i===0?"● ":"")+safeText(m.name)+"</td><td>"+m.round+"</td><td>"+Math.round(m.time)+"</td><td>"+(state.commandHierarchy&&!t.state.result?"—":fmt(m.power[0]*100)+"%")+"</td><td>"+(state.fog&&!observer?"—":fmt(m.power[1]*100)+"%")+"</td><td>"+(state.commandHierarchy&&!t.state.result?"—":fmt(m.loss[0]))+"</td><td>"+({win:"Победа",loss:"Поражение",draw:"Ничья"}[m.result]||"В процессе")+"</td></tr>"}).join("");
  folioDialog('Линии боя', "<h2>Альтернативные линии</h2><p>Сравнение сохранённых состояний. Исходная линия остаётся доступна.</p><ul>"+lineage+"</ul><button id='branch-active-export'>Экспорт активной линии</button><table><thead><tr><th>Линия</th><th>Ход</th><th>Сек.</th><th>Свои</th><th>Враг</th><th>Потери</th><th>Исход</th></tr></thead><tbody>"+metric+"</tbody></table>"+(history.length?"<label>Название <input id='branch-label' maxlength='60' placeholder='Новый замысел'></label><label>Описание <input id='branch-note' maxlength='160' placeholder='Что изменено?'></label><label>Начало раунда <select id='branch-round'>"+history.map((r,i)=>"<option value='"+i+"' "+(i===history.length-1?"selected":"")+">"+r.before.round+"</option>").join("")+"</select></label><button id='yesBranch'>Создать ветвь</button>":"")+(branches.length?"<label>Сохранённая линия <select id='branch-saved'>"+branches.map((t,i)=>"<option value='"+i+"'>"+safeText(t.name)+"</option>").join("")+"</select></label><button id='branch-compare'>Сопоставить карты</button><button id='branch-switch'>Переключиться</button><button id='branch-export'>Экспорт линии</button><button id='branch-delete'>Удалить линию</button>":""));
- function apply(next,archive){let old=active(),oldBranches=branches;const assign=t=>{state=t.state;orders=t.orders;history=t.history;observer=t.observer;phase=t.phase;branchName=t.name;branchId=t.id||"root";branchParent=t.parent??null;branchFork=t.fork??null;branchNote=t.note||""};assign(next);branches=archive;if(!save()){assign(old);branches=oldBranches;hint("Недостаточно места для сохранения обеих линий. Ветка не изменена.");return}undoStack=[];redoStack=[];selected.clear();mode=null;stageRule=null;confirmAt=0;$("dialog").close();hint("Активная линия: "+branchName);update();if(state.result)archiveBattle()}
+ let branchSaving=false;
+ async function apply(next,archive){
+  if(branchSaving)return;
+  branchSaving=true;const capturedBattle=battleId;
+  try{
+   if(!await persistBattle(makeSave(next,archive))){hint("Недостаточно места для сохранения обеих линий. Ветка не изменена.");return}
+   if(battleId!==capturedBattle)return;
+   state=next.state;orders=next.orders;history=next.history;observer=next.observer;phase=next.phase;
+   branchName=next.name;branchId=next.id||"root";branchParent=next.parent??null;branchFork=next.fork??null;branchNote=next.note||"";branches=archive;
+   undoStack=[];redoStack=[];selected.clear();mode=null;stageRule=null;confirmAt=0;$("dialog").close();hint("Активная линия: "+branchName);update();if(state.result)archiveBattle();
+  }finally{branchSaving=false}
+ }
  $("branch-active-export").onclick=()=>downloadLine(current);if($("yesBranch"))$("yesBranch").onclick=()=>{let i=+$("branch-round").value,next=forkTimeline(E,current,i,$("branch-label").value.trim()||"Ветка "+(branches.length+2));Object.assign(next,{id:globalThis.crypto?.randomUUID?.()||"branch-"+Date.now(),parent:branchId,fork:history[i].before.round,note:$("branch-note").value.trim()});apply(next,[...branches,current])};
- if($("branch-delete"))$("branch-delete").onclick=()=>{let i=+$("branch-saved").value;if(!window.confirm("Удалить выбранную сохранённую линию?"))return;let prior=branches;branches=branches.filter((_,j)=>j!==i);if(!save())branches=prior;$("branch").click()};
+ if($("branch-delete"))$("branch-delete").onclick=async()=>{let i=+$("branch-saved").value;if(branchSaving||!window.confirm("Удалить выбранную сохранённую линию?"))return;
+  branchSaving=true;const remaining=branches.filter((_,j)=>j!==i);
+  try{if(await persistBattle(makeSave(null,remaining)))branches=remaining;$("branch").click()}finally{branchSaving=false}
+ };
  if($("branch-export"))$("branch-export").onclick=()=>{let t=branches[+$("branch-saved").value];if(t)downloadLine(t)}
  if($("branch-compare"))$("branch-compare").onclick=()=>{let target=branches[+$("branch-saved").value];if(!target)return;if(!observer&&((current.state.fog||target.state.fog||current.state.commandHierarchy||target.state.commandHierarchy)&&!(current.state.result&&target.state.result))){hint("Скрытые данные доступны только после завершения обеих линий.");return}let comparison=compareTimelines(current,target);if(!comparison.rows.length){hint("Нет общих сохранённых моментов.");return}folioDialog("Развилка","<h2>Синхронные карты</h2><p>Первое различие приказов: "+(comparison.firstOrder??"—")+" с · первое различие состояния: "+(comparison.firstState??"—")+" с.</p><p>Показаны сохранённые границы раундов. Между ними интерполяции нет.</p><div class='branch-compare-grid'><section><h3>"+safeText(current.name)+"</h3><canvas id='branch-map-a' width='560' height='360'></canvas><p id='branch-metric-a'></p></section><section><h3>"+safeText(target.name)+"</h3><canvas id='branch-map-b' width='560' height='360'></canvas><p id='branch-metric-b'></p></section></div><label>Общий момент <input id='branch-time' type='range' min='0' max='"+(comparison.rows.length-1)+"' value='"+(comparison.rows.length-1)+"'></label><p id='branch-difference'></p><button id='branch-back'>К дереву линий</button>");let redraw=()=>{let r=comparison.rows[+$("branch-time").value];for(let [key,s] of [["a",r.a],["b",r.b]]){paintTimeline(E,$("branch-map-"+key),s,colors);let m=timelineMetrics(E,{state:s});$("branch-metric-"+key).textContent="Боеспособность "+fmt(m.power[0]*100)+" / "+fmt(m.power[1]*100)+"% · потери "+fmt(m.loss[0])+" / "+fmt(m.loss[1])}$("branch-difference").textContent=r.time+" с · изменённых полков "+r.changed+" · макс. расхождение позиции "+fmt(r.displacement)+" м · различий приказов "+r.orders.length};$("branch-time").oninput=redraw;$("branch-back").onclick=()=>$("branch").click();redraw()};
  if($("branch-switch"))$("branch-switch").onclick=()=>{let i=+$("branch-saved").value;apply(branches[i],[...branches.filter((_,j)=>j!==i),current])};
@@ -988,17 +1037,17 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const logEvents=events.length?'<ol class="folio-event-list">'+events.map(e=>'<li><span>'+e.round+'.'+e.time%30+'</span><small class="'+(e.side?'red':'blue')+'">'+(e.side?'Красные':'Синие')+'</small><span>'+safeText(e.text)+'</span></li>').join('')+'</ol>':'<p>Пока нет записей в журнале.</p>';
   const archive=b?'<details><summary>Журнал сражения</summary>'+logEvents+'</details>':'<h2>Журнал сражения</h2>'+logEvents;
   folioDialog('Хроника',brief+archive+'<div class="folio-report-actions"><button id="stats">Отчёт и повторы</button></div>');$("dialogbody").scrollTop=0;$("stats").onclick=report;if($("review-attention"))$("review-attention").onclick=()=>{$("dialog").close();regimentPanel("attention")}};
- function leaveBattle(toLab){
+ async function leaveBattle(toLab){
   const inBattle=!$("battle").hidden;
   const note=$("atlas-exit-note");
   if(inBattle&&inFootTraining()&&toLab){note.textContent="Выйдите из экспериментального боя, чтобы открыть редактор.";return;}
-  if(inBattle&&(play||phase==="compute")){
+  if(inBattle&&(play||phase==="compute"||savingRound)){
    note.textContent="Завершите или пропустите воспроизведение.";
    if(toLab)hint(note.textContent);
    return;
   }
   if(inBattle&&studySession){atlasBattleMenu.setAttribute("aria-expanded","false");closeStudy();return}
-  if(inBattle&&!inFootTraining()&&!save()){
+  if(inBattle&&!inFootTraining()&&!await save()){
    note.textContent="Бой не сохранён. Освободите место и повторите.";
    if(toLab)hint(note.textContent);
    return;
@@ -1371,4 +1420,5 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   if(gesture||pointers.size){clearRadial(gesture);gesture=null;draft=null;const active=[...pointers.keys()];pointers.clear();for(const id of active)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);dirty=true}
  }});
  function loop(ts){if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){if(phase==="replay"&&replayReturn)finish();else{playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+loadAstraSaved.then(syncResumeButtons);
 })(E,installMobileRuntime);

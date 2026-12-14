@@ -1,4 +1,4 @@
-const {chromium,webkit}=require('playwright');
+const {chromium,webkit}=require(process.env.ASTRA_PLAYWRIGHT||'playwright');
 const assert=require('node:assert/strict');
 const key='pocket-works:banners-of-war:battle:1';
 const mode=(process.argv[2]||'chromium');
@@ -10,7 +10,18 @@ async function verify(browser,first) {
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
   page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url());});
-  let modeSlots=()=>page.evaluate(k=>[localStorage.getItem(k),localStorage.getItem(k+':astra')],key);
+  let modeSlots=()=>page.evaluate(async k=>{
+    const {createHistoryJournal}=await import('./astra/history-journal.js');
+    return [localStorage.getItem(k),await createHistoryJournal(indexedDB).readActive()]
+  },key);
+  async function saved(idx,round){
+    for(let i=0;i<80;i++){
+      const raw=(await modeSlots())[idx],value=raw&&JSON.parse(raw);
+      if(value&&value.state.round===round)return value;
+      await page.waitForTimeout(100);
+    }
+    throw Error('Save did not commit: '+idx+'/'+round);
+  }
   let path=tag=>page.locator('#home-v6-native [data-page="'+tag+'"]');
   let phase=v=>page.waitForFunction(a=>document.querySelector('#phase').textContent===a,v,{timeout:45000});
   async function newBattle(engine) {
@@ -24,8 +35,7 @@ async function verify(browser,first) {
     await phase('Развёртывание');
     const astra=engine!=='classic';
     const idx=astra?1:0;
-    const read=()=>modeSlots().then(v=>JSON.parse(v[idx]));
-    assert.equal(Boolean((await read()).state.astra),astra);
+    assert.equal(Boolean((await saved(idx,1)).state.astra),astra);
     await page.locator('#confirm').press('Enter');
     await phase('Планирование');
     await page.locator('#confirm').press('Enter');
@@ -33,7 +43,7 @@ async function verify(browser,first) {
     await phase('Исполнение');
     await page.locator('#skip').press('Enter');
     await phase('Планирование');
-    const resumed=await read();
+    const resumed=await saved(idx,2);
     assert.equal(resumed.state.round,2);
     assert.equal(resumed.state.time,30);
     assert(resumed.historyGraph.records.length>0);

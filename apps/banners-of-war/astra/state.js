@@ -2,6 +2,15 @@
 // not a transcript of the 300 movement samples that led to it.
 export const HZ=10, DT=1/HZ, TAU=2*Math.PI;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+// Replay presentation, not physics. Keep the normal 10 Hz trail at typical
+// army sizes; exceptionally large editor rosters must not allocate hundreds
+// of MiB just to draw the same trajectories.
+export const TRACE_BUDGET=32*1024*1024;
+export function traceCadence(count,seats,steps=300){
+ const bytesPerFrame=(count+seats)*5*Uint16Array.BYTES_PER_ELEMENT;
+ const every=[1,2,5,10,20,30,50,100,150,300].find(n=>(Math.ceil(steps/n)+1)*bytesPerFrame<=TRACE_BUDGET)??steps;
+ return {every,frames:Math.ceil(steps/every)+1};
+}
 const fields=['x','y','a','vx','vy','hp','nerve','ammo','cool','target','act','age','lock','stride','panic','shock','impact','mark','pose','progress','duel','quarry','runout','guard','reaction'];
 export const mountedPhase=(stride,progress)=>(Math.floor(stride*256)*256+Math.round(progress*255))/65535;
 export function drawSample(b,trace,tick){
@@ -17,7 +26,7 @@ export function drawSample(b,trace,tick){
    h[j++]=Math.round(b.a[src]*65536/TAU);
    // Higher bits encode the reaching direction and progress for the
    // ORIGINAL rider, regardless of which animal is being approached.
-   let flags=b.mode[k]+(!b.mount[i]?8:0);
+   let flags=b.group[i].u.pendingArrival?4:b.mode[k]+(!b.mount[i]?8:0);
    if(b.climb[k]>0&&b.claim[k]>=b.count&&b.hp[i]){
     const target=b.claim[k];
     const angle=Math.atan2(b.y[target]-b.y[i],b.x[target]-b.x[i])-b.a[i];
@@ -60,6 +69,13 @@ export function layout(g,b){
   b.lateral[i]-=sy/Math.max(1,u.n);
  }
  g.form=u.form;g.cols=u.cols;g.number=u.n;
+}
+export function placeGroup(g,b){
+ const {u,F,start,end}=g, c=Math.cos(u.a), si=Math.sin(u.a);
+ for(let i=start;i<end;i++){
+  b.x[i]=clamp(u.x+b.forward[i]*c-b.lateral[i]*si,1,F.W-1);
+  b.y[i]=clamp(u.y+b.forward[i]*si+b.lateral[i]*c,1,F.H-1);
+ }
 }
 export function muster(s,F){
  const count=s.units.reduce((a,u)=>a+u.initial,0);
@@ -112,13 +128,10 @@ export function muster(s,F){
    b.hp[i]=i-start<u.n?1:0;b.nerve[i]=u.morale;
    b.target[i]=b.mark[i]=-1;b.a[i]=u.a;b.ammo[i]=u.ammo;
    b.cool[i]=u.shot+f*1.8;b.stride[i]=b.progress[i]=f;
-   b.pose[i]=!b.hp[i]?6:u.rout?7:0;
+   b.pose[i]=!b.hp[i]?6:u.pendingArrival?11:u.rout?7:0;
   }
   layout(g,b);
-  if(!saved)for(let i=start;i<end;i++){
-   b.x[i]=clamp(u.x+b.forward[i]*Math.cos(u.a)-b.lateral[i]*Math.sin(u.a),1,F.W-1);
-   b.y[i]=clamp(u.y+b.forward[i]*Math.sin(u.a)+b.lateral[i]*Math.cos(u.a),1,F.H-1);
-  }
+  if(!saved)placeGroup(g,b);
  }
  for(let k=0;k<seats;k++){
   const i=b.owner[k],h=count+k,mode=b.mode[k];

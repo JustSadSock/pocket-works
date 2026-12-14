@@ -47,3 +47,9 @@ export async function startPreparedBattle(page:Page){
  await closePrepPrompt(page);
  await page.locator('#start-prepared').click();
 }
+
+export async function startPreparedClassicBattle(page:Page){
+ await closePrepPrompt(page);
+ await page.locator("#foot-engine-standard").click();
+ await page.locator("#start-prepared").click();
+}

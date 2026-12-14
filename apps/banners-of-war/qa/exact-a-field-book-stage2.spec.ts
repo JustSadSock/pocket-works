@@ -1,8 +1,8 @@
+import {readAstra} from './astra-save';
 import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {showWholeAtlas} from './atlas-position';
-const KEY='pocket-works:banners-of-war:battle:1';
 const chapters=['first','orders','regiments','terrain','morale','layers'];
 
 test('Field book: original two states, six chapters, native modal isolation and focus',async({page,context,browserName},info)=>{
@@ -10,7 +10,7 @@ test('Field book: original two states, six chapters, native modal isolation and 
  const desktop=info.project.name==='desktop-chromium';
  await page.setViewportSize(desktop?{width:1440,height:900}:{width:844,height:390});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- const get=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),KEY);
+ const get=()=>readAstra(page);
  const frames=()=>page.evaluate(()=>new Promise<void>(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
  const camera=()=>page.evaluate(()=>{const c=(document.querySelector('#map') as any).paintedCamera;return {o:c.o,k:c.k,H:c.H,W:c.W,portrait:c.portrait,tactical:c.tactical,area:c.area}});
  const opener=page.locator('#field-book-open'),book=page.locator('#field-book'),article=page.locator('#field-book-page');
@@ -29,7 +29,7 @@ test('Field book: original two states, six chapters, native modal isolation and 
  // Use the existing keyboard-only order list to prepare a real draft before opening the handbook.
  await keyOpenOrders();const move=page.locator('#orders button[data-kind=move]');await expect(move).toBeEnabled();await move.focus();await page.keyboard.press('Enter');await expect(desk).toBeHidden();
  await frames();
- const point=await page.evaluate(key=>{const s=JSON.parse(localStorage.getItem(key)!).state,m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();for(let y=40;y<c.H-40;y+=30)for(let x=40;x<c.W-40;x+=30){if(s.units.some((v:any)=>Math.hypot(x-v.x,y-v.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};if(document.elementFromPoint(p.x,p.y)===m)return p}return null},KEY);expect(point).toBeTruthy();await page.mouse.click(point!.x,point!.y);await expect.poll(async()=>(await get()).orders[u.id]?.kind).toBe('move');await frames();
+ const point=await page.evaluate(s=>{const m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();for(let y=40;y<c.H-40;y+=30)for(let x=40;x<c.W-40;x+=30){if(s.units.some((v:any)=>Math.hypot(x-v.x,y-v.y)<Math.max(22/c.k,110)))continue;const p={x:r.left+c.o.x+(c.portrait?c.H-y:x)*c.k,y:r.top+c.o.y+(c.portrait?x:y)*c.k};if(document.elementFromPoint(p.x,p.y)===m)return p}return null},(await get()).state);expect(point).toBeTruthy();await page.mouse.click(point!.x,point!.y);await expect.poll(async()=>(await get()).orders[u.id]?.kind).toBe('move');await frames();
  const before=await get(),cam=await camera();const bounds=await hit(opener);
  const menuBounds=await menu.boundingBox();expect(menuBounds).toBeTruthy();expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(menuBounds!.x+.01);
  await menu.focus();await page.keyboard.press('Shift+Tab');await expect(opener).toBeFocused();await page.keyboard.press('Enter');await expect(book).toBeVisible();await expect(article).toHaveAttribute('data-chapter','contents');await expect(title).toBeFocused();

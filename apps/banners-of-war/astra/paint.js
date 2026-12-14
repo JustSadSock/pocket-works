@@ -118,7 +118,9 @@ export function createPainter(wake=()=>{}){
   const {actors,hz,data,start}=trace,N=actors.length;
   if(!N)return 0;
   const stride=N*5,end=data.length/stride-1;
-  const tick=clamp((time-start)*hz,0,end),frame=Math.floor(tick),f=tick-frame;
+  const elapsed=time-start,tail=(end-1)/hz;
+  const sample=trace.lastOffset!==undefined&&elapsed>tail?end-1+(elapsed-tail)/(trace.lastOffset-tail):elapsed*hz;
+  const tick=clamp(sample,0,end),frame=Math.floor(tick),f=tick-frame;
   const base=frame*stride,next=frame===end?0:stride;
   const seats=trace.horses,animals=seats?.data,hStride=(seats?.count??0)*5;
   const hBase=frame*hStride,hNext=next?hStride:0;

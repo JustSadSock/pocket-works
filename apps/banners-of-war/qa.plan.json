@@ -111,7 +111,9 @@
       "kind": "node-test",
       "files": [
         "chronicles.test.mjs",
-        "laboratory.test.mjs"
+        "laboratory.test.mjs",
+        "astra/battle-save.test.mjs",
+        "astra/compatibility.test.mjs"
       ],
       "tier": "smoke"
     },
@@ -120,7 +122,8 @@
       "kind": "playwright",
       "files": [
         "qa/chronicles.spec.ts",
-        "qa/laboratory.spec.ts"
+        "qa/laboratory.spec.ts",
+        "qa/astra-journal.spec.ts"
       ],
       "tier": "smoke"
     },

@@ -162,7 +162,7 @@ function release(w,i,j,g){
  const x1=b.x[j]+b.vx[j]*flight*.69+Math.cos(angle)*r;
  const y1=b.y[j]+b.vy[j]*flight*.69+Math.sin(angle)*r;
  const q={id:g.u.id,t:s.time,until:s.time+flight,x0,y0,x1,y1,bolt};
- w.trace.shots.push(q);w.air.push(q);b.ammo[i]--;
+ w.trace?.shots.push(q);w.air.push(q);b.ammo[i]--;
  b.cool[i]=g.t.reload*(1.04+w.rand()*.52)*(1+g.u.fatigue*.003);
 }
 

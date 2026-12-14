@@ -5,11 +5,11 @@ import {Grid} from './grid.js';
 import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
-import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,drawSample,checkpoint} from './state.js';
+import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
-function command(w){
+function command(w,groups=w.b.groups){
  const {F,s,b}=w;
- for(const g of b.groups){
+ for(const g of groups){
   const {u,t}=g;
   if(!F.alive(u))continue;
   g.intent=guide(s,F,u,2*DT);
@@ -204,6 +204,7 @@ function reduce(w,tick){
   if(contact){
    if(!u.contact&&s.time-(u.lastContactEvent??-100)>10){F.emit(s,u,'Вступил в рукопашную');u.lastContactEvent=s.time}
    u.combatSeconds=(u.combatSeconds||0)+DT;u.stageHadContact=true;
+   if(s.custom?.campaign)(u.causes??={}).activeCombat=(u.causes.activeCombat||0)+DT;
   }
   u.contact=contact;
   if(!u.rout&&(u.morale<16||n<u.initial*.16||flee>n*.57)){
@@ -221,7 +222,7 @@ function reduce(w,tick){
  }
 }
 
-export function resolveAstra(before,orders={},observer=false,profile={},quiet=false){
+export function resolveAstra(before,orders={},observer=false,profile={},quiet=false,headless=false){
  const clock=profile?.clock||(()=>performance.now()),start=clock(),F=E.forState(before);
  const s=F.snapshot(before),b=muster(s,F),grid=new Grid(F,b,s.terrain);
  const air=s.astra?.air??[];
@@ -232,20 +233,32 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
  for(const g of b.groups)g.contacts=g.stress=g.disorder=0;
- const trace={actors:b.actors,hz:HZ,start:s.time,shots:[...air],data:new Uint16Array(b.count*301*5)};
+ const sample=headless?null:traceCadence(b.count,b.seats);
+ const trace=headless?null:{actors:b.actors,hz:HZ/sample.every,start:s.time,shots:[...air],data:new Uint16Array(b.count*sample.frames*5)};
  const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,animalHits:0,horsesLost:0,dismounts:0,runaways:0,remounts:0,footAttacks:0,impacts:0,braced:0};
  const w={stats,s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
  const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,F):null;
  watch?.observe(s);
  const op=F.planRound(s,orders,observer,profile);
  F.prepare(s,op);watch?.observe(s);
- const frames=[F.snapshot(s)];
- drawSample(b,trace,0);
- const planned=clock();
+ const frames=headless?null:[F.snapshot(s)];
+ if(trace)drawSample(b,trace,0);
+ const planned=clock(), scripted=!!(s.lab?.events?.length||s.commandHierarchy||s.enemyHierarchy);
  let navigation=0,perception=0,motion=0,summary=0,samples=0;
  for(let tick=1;tick<=300&&!s.result;tick++){
   const mark=clock();
+  const arrivals=[];
+  // Courier motion advances by the classic quarter-second DT. Run the same
+  // scenario clock at .25/.5/.75/1, independent of the 10 Hz actor step.
+  if(scripted&&(tick%5===0||tick%5===3)){
+   s.time=before.time+Math.floor(tick*2/5)*F.DT;
+   F.advanceScenarioEvents(s,u=>{
+    const g=b.groups.find(v=>v.u===u);
+    layout(g,b);placeGroup(g,b);arrivals.push(g);
+   });
+  }
   if(tick%2)command(w);
+  else if(arrivals.length)command(w,arrivals);
   s.time=before.time+tick/HZ;
   const a=clock();
   b.tick=Math.round(s.time*HZ);
@@ -260,10 +273,16 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   if(tick%5===0||tick%5===3)F.checkVictory(s);
   watch?.observe(s,DT);
   const e=clock();
-  drawSample(b,trace,tick);
-  if(tick%10===0||s.result)frames.push(F.snapshot(s));
-  if(s.result&&trace.horses)trace.horses.data=trace.horses.data.subarray(0,b.seats*(tick+1)*5);
-  if(s.result)trace.data=trace.data.subarray(0,b.count*(tick+1)*5);
+  if(trace){
+   const final=!!s.result,sampled=tick%sample.every===0,i=Math.ceil(tick/sample.every);
+   if(final||sampled)drawSample(b,trace,i);
+   if(tick%10===0||final)frames.push(F.snapshot(s));
+   if(final){
+    if(!sampled)trace.lastOffset=tick/HZ;
+    if(trace.horses)trace.horses.data=trace.horses.data.subarray(0,b.seats*(i+1)*5);
+    trace.data=trace.data.subarray(0,b.count*(i+1)*5);
+   }
+  }
   navigation+=a-mark;perception+=c-a;motion+=d-c;summary+=e-d;samples+=clock()-e;
  }
  s.astra=checkpoint(b,random,air);s.round++;

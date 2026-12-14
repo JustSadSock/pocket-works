@@ -1,13 +1,13 @@
+import {readAstra} from './astra-save';
 import {test,expect} from '@playwright/test';
 import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
 import {showWholeAtlas,chooseAtlasOption} from './atlas-position';
-const KEY='pocket-works:banners-of-war:battle:1';
 test('battle HUD: exclusive selection, explicit Shift, editable formation, one-step replay end',async({page,browserName},info)=>{
  test.setTimeout(180000);
  const mobile=info.project.name.includes('mobile');
  await page.setViewportSize(mobile?{width:844,height:390}:{width:1440,height:900});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- const get=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),KEY);
+ const get=()=>readAstra(page);
  const press=async(sel:string)=>{
   const button=page.locator(sel);
   if(!mobile){await button.click();return;}
@@ -21,7 +21,7 @@ test('battle HUD: exclusive selection, explicit Shift, editable formation, one-s
  await page.goto('/apps/banners-of-war/');await openSetupOptions(page,'map');await choosePrepOption(page,'visibility','open');await startPreparedBattle(page);await press('#confirm');
  await expect(page.locator('#phase')).toContainText('Планирование');await showWholeAtlas(page);
  await expect(page.locator('#regimentToggle')).toBeHidden();
- const units=()=>page.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k)!).state,m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();return s.units.map((u:any)=>({id:u.id,side:u.side,x:Math.round(r.x+c.o.x+(c.portrait?c.H-u.y:u.x)*c.k),y:Math.round(r.y+c.o.y+(c.portrait?u.x:u.y)*c.k)})).filter((p:any)=>document.elementFromPoint(p.x,p.y)?.id==='map');},KEY);
+ const units=async()=>page.evaluate(s=>{const m=document.querySelector<HTMLCanvasElement>('#map')!,c=(m as any).paintedCamera,r=m.getBoundingClientRect();return s.units.map((u:any)=>({id:u.id,side:u.side,x:Math.round(r.x+c.o.x+(c.portrait?c.H-u.y:u.x)*c.k),y:Math.round(r.y+c.o.y+(c.portrait?u.x:u.y)*c.k)})).filter((p:any)=>document.elementFromPoint(p.x,p.y)?.id==='map');},(await get()).state);
  const pick=async(side:number,skip?:number)=>{const u=(await units()).find((p:any)=>p.side===side&&p.id!==skip);expect(u).toBeTruthy();return u;};
  const aboard=async(u:any)=>{await page.mouse.click(u.x,u.y);await expect(page.locator('#regiment')).toBeVisible();};
  const hostile=await pick(1);await aboard(hostile);
