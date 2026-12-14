@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "status": "ready",
+  "product": "pneumatic-post",
+  "memoryReview": [
+    {
+      "slug": "isobar-dial",
+      "evidence": "Просмотрен кадр из app-owned visual-memory.",
+      "lesson": "Прямой щит с четырьмя горизонтально разнесёнными приёмниками, нет колец или бокового пульта."
+    },
+    {
+      "slug": "echo-fold",
+      "evidence": "Просмотрен кадр из app-owned visual-memory.",
+      "lesson": "Вместо пары листов по вертикали расположен один высококонтрастный щит."
+    },
+    {
+      "slug": "counterweight",
+      "evidence": "Просмотрен кадр из app-owned visual-memory.",
+      "lesson": "Вся машинная схема в плоскости; нет качающейся балки или списка грузов."
+    },
+    {
+      "slug": "shuttle-loom",
+      "evidence": "Просмотрен кадр из app-owned visual-memory.",
+      "lesson": "Вертикальные свободные трубки и стрелки на стыках, нет клеток ткани."
+    },
+    {
+      "slug": "third-bearing",
+      "evidence": "Просмотрен кадр из app-owned visual-memory.",
+      "lesson": "Неподвижный прибор с терминалами вместо ландшафта и отдельного журнала."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://collection.sciencemuseumgroup.org.uk/objects/co8411350/document-carrier-for-pneumatic-tube-system",
+      "observation": "Документ лежит в коротком цилиндрическом носителе, а не едет россыпью.",
+      "principle": "Отличать транспортный предмет от содержимого.",
+      "application": "Каждая капсула показана цельным цветным контейнером с меткой.",
+      "avoid": "Не копировать промышленный чертёж.",
+      "inspectedAt": "2026-12-14"
+    },
+    {
+      "url": "https://collection.sciencemuseumgroup.org.uk/objects/co8625998/signal-box-panel-british-rail-southern-region",
+      "observation": "Стальная панель управления 780 мм шириной предназначена для совместной индикации маршрутов и дорожек.",
+      "principle": "Показывать маршрут и точку решения на одном щите.",
+      "application": "Кнопки стоят между контролируемыми трубками, не в отдельном меню.",
+      "avoid": "Не копировать железнодорожные условные обозначения.",
+      "inspectedAt": "2026-12-14"
+    },
+    {
+      "url": "https://postalmuseum.si.edu/exhibition/customers-and-communities-serving-the-cities-city-free-delivery/pneumatic-tube-mail",
+      "observation": "Музейная карточка показывает разделение на отдельные городские линии пневмопочты.",
+      "principle": "Читаемая схема важнее реалистичной перспективы.",
+      "application": "Четыре параллельных пути разводятся на плоском щите.",
+      "avoid": "Не воспроизводить карту Нью-Йорка.",
+      "inspectedAt": "2026-12-14"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "switch-wall",
+      "medium": "Нативный SVG и матовый окрашенный металл",
+      "composition": "Цельный вертикальный щит",
+      "interaction": "Касания локальных стрелок и общий пуск",
+      "motion": "Скольжение капсул по кривым",
+      "rationale": "Сравнимы четыре траектории в одном кадре."
+    },
+    {
+      "id": "envelope-ledger",
+      "medium": "Типографский лист с вырезанными марками",
+      "composition": "Открытый альбом карточек адресов с отдельной стопкой в правой половине",
+      "interaction": "Переложить марки между конвертами",
+      "motion": "Страницы перелистываются",
+      "rationale": "Адреса заметны, но собственно машины не видно."
+    },
+    {
+      "id": "compressor-room",
+      "medium": "Авторская изометрическая сборка из объёмных деталей",
+      "composition": "Тёмный цех в перспективе с машиной и трубами вдоль стены",
+      "interaction": "Повернуть вентиль и держать давление",
+      "motion": "Нарастание давления и вибрация труб",
+      "rationale": "Впечатляющая масса, но сложно читать путевые ветви."
+    }
+  ],
+  "selection": {
+    "concept": "switch-wall",
+    "reason": "Схема остаётся ясной на телефоне и показывает настоящее следствие выбора.",
+    "rejected": [
+      {
+        "concept": "envelope-ledger",
+        "reason": "Не объясняет, как капсула меняет маршрут."
+      },
+      {
+        "concept": "compressor-room",
+        "reason": "Перспектива перекрывает нижние ветви на узком экране."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg",
+      "availability": "available",
+      "reason": "Трубки, портовые знаки и иконка оригинальные."
+    },
+    {
+      "id": "inkscape",
+      "availability": "available",
+      "reason": "Получены растровые иконки для установки."
+    },
+    {
+      "id": "playwright",
+      "availability": "available",
+      "reason": "Кадры из реального headless Chromium."
+    }
+  ],
+  "assets": [
+    {
+      "id": "post-icon",
+      "tool": "inkscape",
+      "source": "icons/icon.svg",
+      "output": "icons/icon-192.png",
+      "role": "Две пересекающиеся трубки и капсула.",
+      "integration": "Иконки сайта и установки.",
+      "provenance": "Оригинальные кривые, внешних изображений нет.",
+      "maxBytes": 45000,
+      "acceptance": "В малом размере виден крест дорог и оранжевая капсула."
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 60000,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Не путать знак адреса и цвет.",
+      "Все стрелки видны и доступны на телефоне.",
+      "Подпись результата не прячет запуск."
+    ],
+    "comparisons": [
+      "isobar-dial",
+      "echo-fold",
+      "counterweight",
+      "shuttle-loom",
+      "third-bearing"
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {trace,verdict,job,code,count} from './model.mjs';
+test('eight switches reach every permutation without dropping any capsule',()=>{const seen=new Set();for(let m=0;m<256;m++){const t=trace(m);assert(t.every(r=>new Set(r).size===4));seen.add(code(t.at(-1)));}assert.equal(seen.size,24);});
+test('all shipments have a verifiably minimal switch setting and no trivial target',()=>{for(let n=0;n<80;n++){const by=[];for(let m=0;m<256;m++)if(verdict(n,m).ok)by.push(count(m));assert(by.length);assert.equal(Math.min(...by),job(n).minimum);assert(job(n).minimum>0);}assert(verdict(0,1).ok);});

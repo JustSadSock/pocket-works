@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "pneumatic-post",
+  "name": "Пневмопочта",
+  "shortName": "Пневмопочта",
+  "description": "Переключай стрелки пневмопочты и отправляй четыре капсулы в нужные окна.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-14",
+  "releaseDateTime": "2026-12-14T08:00:00.000Z",
+  "changelog": [
+    "Восемь стрелок, учебные партии и 23 перестановки четырёх капсул."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#89d5bf",
+  "backgroundColor": "#203438",
+  "themeColor": "#203438",
+  "orientation": "any",
+  "cacheName": "pneumatic-post-v0.1.0",
+  "storageNamespace": "pocket-works:pneumatic-post",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 110
+}
