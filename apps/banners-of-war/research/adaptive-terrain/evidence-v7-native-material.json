@@ -1,0 +1,58 @@
+{
+  "scope": "Actual full native geography generation and painter-candidate at 98a30cd8, V8 execution with mock Canvas capturing ImageData only, actual fresh terrain including croft/forest layout. Two adjacent 8x8m cores at river near bridge, 4m halo versus combined 16x8m core. No browser vector pixels, WebP or FPS. State terrain serialized before and after identical.",
+  "results": [
+    {
+      "seed": "atlas1-ridge-2",
+      "lod": 8,
+      "channels": 24576,
+      "changed": 0,
+      "maxDelta": 0,
+      "ms": 1066
+    },
+    {
+      "seed": "atlas1-ridge-2",
+      "lod": 16,
+      "channels": 98304,
+      "changed": 0,
+      "maxDelta": 0,
+      "ms": 2165
+    },
+    {
+      "seed": "atlas1-ridge-2",
+      "lod": 32,
+      "channels": 393216,
+      "changed": 0,
+      "maxDelta": 0,
+      "ms": 8609
+    },
+    {
+      "seed": "atlas1-marsh-2",
+      "lod": 8,
+      "channels": 24576,
+      "changed": 0,
+      "maxDelta": 0,
+      "ms": 985
+    },
+    {
+      "seed": "atlas1-marsh-2",
+      "lod": 16,
+      "channels": 98304,
+      "changed": 0,
+      "maxDelta": 0,
+      "ms": 2030
+    },
+    {
+      "seed": "atlas1-marsh-2",
+      "lod": 32,
+      "channels": 393216,
+      "changed": 0,
+      "maxDelta": 0,
+      "ms": 8073
+    }
+  ],
+  "terrainUnchanged": true,
+  "totalChannels": 1032192,
+  "optimization": {
+    "disposition": "Do not apply skip inactive bands / fully covered land yet; isolated browser 8 image comparisons bit-identical, timings inconsistent, no stable improvement"
+  }
+}
