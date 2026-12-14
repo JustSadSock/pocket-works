@@ -37,14 +37,24 @@ try{
    await page.waitForFunction(async()=>{const s=await window.__atlasReview.globalTransition();return s.exact&&s.hybrid?.grand&&s.hybrid?.armed&&s.hybrid.live&&s.cache?.ready;},null,{timeout:90000});save();
   }
   if(mode==='baked'){
-   await page.waitForFunction(async()=>{const sim=await window.__atlasReview.globalTransition('simulation');return sim.regionalHumanBake?.builds>0&&!sim.regionalHumanBake.preview;},null,{timeout:90000});
    row.pausedPan=await page.evaluate(async origin=>{
-    const r=window.__atlasReview,raf=()=>new Promise(ok=>requestAnimationFrame(ok)),before=(await r.globalTransition('simulation')).regionalHumanBake;
-    let reused=0,last=before;
-    for(let k=0;k<32;k++){const f=(k+1)/32;r.restoreCamera({x:origin.x+Math.sin(f*Math.PI*2)*.06,y:origin.y+Math.sin(f*Math.PI*2)*.04,zoom:origin.zoom*(1+.08*Math.sin(f*Math.PI))});await raf();const sim=await r.globalTransition('simulation');if(sim.regionalHumanBake?.preview)reused++;last=sim.regionalHumanBake??last;}
-    return {before,last,reused};
+    const r=window.__atlasReview,raf=()=>new Promise(ok=>requestAnimationFrame(ok));
+    const read=async()=>{const sim=await r.globalTransition('simulation'),s=await r.globalTransition();return {frame:sim.presentedCampaignFrame,bake:sim.regionalHumanBake,settlementError:sim.settlementError,regional:sim.regional?{requestId:sim.regional.requestId,sequence:sim.regional.sequence}:null,exact:s.exact,armed:!!s.hybrid?.armed,moving:!!s.hybrid?.moving,cache:!!s.cache,end:s.end,request:sim.request};};
+    let initial=null,trace=[],deadline=performance.now()+15000;
+    r.restoreCamera(origin);
+    while(performance.now()<deadline){await raf();const q=await read();if(trace.length<60)trace.push(q);if(q.settlementError||!q.cache)break;if(q.exact&&q.armed&&!q.moving&&q.bake?.builds>0&&q.bake.bytes>0&&!q.bake.preview){initial=q;break;}}
+    if(!initial)return {before:null,last:trace.at(-1)?.bake??null,reused:0,trace,reason:'No jointly ready architecture/terrain frame'};
+    const before=initial.bake;let reused=0,last=before,prior=initial.frame,steps=[];
+    for(let k=0;k<32;k++){
+     const f=(k+1)/32;r.restoreCamera({x:origin.x+Math.sin(f*Math.PI*2)*.06,y:origin.y+Math.sin(f*Math.PI*2)*.04,zoom:origin.zoom*(1+.08*Math.sin(f*Math.PI))});
+     let q=null;const until=performance.now()+5000;
+     while(performance.now()<until){await raf();q=await read();if(q.settlementError||!q.cache||q.frame>prior)break;}
+     steps.push(q);if(!q||q.frame<=prior||q.settlementError||!q.cache)break;
+     prior=q.frame;if(q.bake?.preview)reused++;last=q.bake??last;
+    }
+    return {before,last,reused,trace,steps};
    },origin);save();
-   assert.ok(row.pausedPan.reused>=20,'Paused motion did not reuse baked architecture');
+   assert.ok(row.pausedPan.before&&row.pausedPan.steps?.length===32&&row.pausedPan.reused>=20,'Paused motion did not reuse baked architecture on actual presented frames');
    assert.equal(row.pausedPan.last.epoch,row.pausedPan.before.epoch,'Camera changed mutation epoch');
    assert.equal(row.pausedPan.last.builds,row.pausedPan.before.builds,'Camera triggered a regional rebake');
    await page.evaluate(p=>window.__atlasReview.restoreCamera(p),origin);await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));await ready();
