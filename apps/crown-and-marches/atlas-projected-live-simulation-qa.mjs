@@ -21,7 +21,7 @@ try{
   await page.evaluate(()=>window.__atlasReview.composition('direct',true));await ready();
   const scene=await page.evaluate(full=>window.__atlasReview.scene('capital',{zoom:12,full,tilt:true,surfaceScale:true,identity:true,human:true,urban:true,culture:'organic',keepCache:false}),full);
   await page.waitForFunction(i=>{const d=document.querySelector('#atlas')?.dataset;return d?.atlasSurface==='ready'&&d.atlasReadyId===d.atlasRequestId&&Number(d.atlasIntent)===i;},scene.intent,{timeout:90000});
-  const row={full,speed,mode,initial:await page.evaluate(()=>({meta:window.__atlasReview.meta(),sim:window.__atlasReview.globalTransition('simulation')}))};result.rows.push(row);save();
+  const row={full,speed,mode,initial:await page.evaluate(async()=>({meta:window.__atlasReview.meta(),sim:await window.__atlasReview.globalTransition('simulation')}))};result.rows.push(row);save();
   if(mode==='hybrid'){
    row.prime=await page.evaluate(()=>window.__atlasReview.globalTransition('begin',{hybrid:true,overlays:true,live:true}));
    await page.waitForFunction(async()=>{const s=await window.__atlasReview.globalTransition();return s.exact&&s.hybrid?.armed&&s.hybrid.live&&s.cache?.ready;},null,{timeout:90000});save();
@@ -55,7 +55,7 @@ try{
    if(mode==='hybrid'&&full&&speed===1)check(regional>0,'Hybrid live preview never exercised');
    return {initialDay:initial.day,endDay:end.day,days:end.day-initial.day,elapsed,daysPerSecond:(end.day-initial.day)*1000/elapsed,inputs,advanced,regional,coarse,original,rafFps:inputs*1000/elapsed,mapFps:advanced*1000/elapsed,raf:stat(rafGaps),map:stat(mapGaps),stepMsSample:stat(stepTimes),over100:rafGaps.filter(v=>v>=100).length,chartChanges,chartEvents,cacheLost,final:await r.globalTransition()};
   },{full,speed,mode});save();
-  await page.locator('#hud .speed button[data-value="0"]').click();await ready();
+  await page.locator('#hud .speed button[data-value="0"]').click();await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));await ready();
   const settled=await page.evaluate(async()=>({sim:await window.__atlasReview.globalTransition('simulation'),s:await window.__atlasReview.globalTransition(),sample:window.__atlasReview.projectedPanSample()}));
   assert.equal(settled.sim.speed,0);assert.ok(settled.s.exact&&!settled.s.frame&&settled.sample.exact&&settled.sample.receipt);row.settled={day:settled.sim.day,receipt:settled.sample.receipt,roundtrip:settled.sample.roundtrip,cache:settled.s.cache};save();await context.close();
  }
