@@ -134,6 +134,25 @@ export function clipCores(ctx,tiles,m=ctx.getTransform()){
  ctx.clip();ctx.setTransform(m);
 }
 
+// V23 candidate: for ordinary positive axis-aligned landscape cameras,
+// perform the same guttered draw in device coordinates. One transform per
+// batch rather than two transform changes and a matrix read per bitmap.
+// Portrait, arbitrary rotation and nonstandard compositing keep old code.
+export function canDeviceBlit(ctx,m){
+ return m.b===0&&m.c===0&&m.a>0&&m.d>0&&[m.a,m.d,m.e,m.f].every(Number.isFinite)&&ctx.globalCompositeOperation==="source-over"&&(!ctx.filter||ctx.filter==="none")&&(!ctx.shadowBlur&&!ctx.shadowOffsetX&&!ctx.shadowOffsetY);
+}
+export function clipDeviceCores(ctx,tiles,m){
+ ctx.beginPath();
+ for(const {x,y,w,h} of tiles){
+  const l=Math.round(m.a*x+m.e),r=Math.round(m.a*(x+w)+m.e),top=Math.round(m.d*y+m.f),bottom=Math.round(m.d*(y+h)+m.f);
+  ctx.rect(l,top,r-l,bottom-top);
+ }
+ ctx.clip();
+}
+export function drawDeviceBitmap(ctx,v,m){
+ const u=v.tile,g=GUTTER/u.level;
+ ctx.drawImage(v.bitmap,m.a*(u.x-g)+m.e,m.d*(u.y-g)+m.f,m.a*(u.w+2*g),m.d*(u.h+2*g));
+}
 export function residentChildren(plan,resident,width,height){
  const ids=new Set(plan.visible.map(t=>t.id)),groups=new Map();
  for(const v of resident.values()){
@@ -172,8 +191,8 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false,coverageFirst=false,retainStale=false}={}){
-  this.coverageFirst=coverageFirst;this.retainStale=retainStale;this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false,coverageFirst=false,retainStale=false,deviceBlit=false}={}){
+  this.deviceBlit=deviceBlit;this.coverageFirst=coverageFirst;this.retainStale=retainStale;this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
  }
  reset(state){
   this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
@@ -249,15 +268,19 @@ export class AdaptiveTiles {
     }
    }
   }
-  let ready=0,fading=down;
+  let ready=0,fading=down,covered=0;
+  const matrix=ctx.getTransform(),device=this.deviceBlit&&canDeviceBlit(ctx,matrix),batch=this.batchParents&&axisAligned(matrix),groups=new Map(),layers=[];
   const blit=(v,t,alpha)=>{
-   const u=v.tile,l=u.level;ctx.save();ctx.globalAlpha*=alpha;
-   const guard=GUTTER/l;clipCore(ctx,t);ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
+   const u=v.tile,l=u.level;ctx.save();
+   try{
+    ctx.globalAlpha*=alpha;
+    if(device){clipDeviceCores(ctx,[t],matrix);drawDeviceBitmap(ctx,v,matrix)}
+    else{const guard=GUTTER/l;clipCore(ctx,t);ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard)}
+   }finally{ctx.restore()}
   };
-  // Draw disjoint parent regions in groups, then retain the exact child/fade
-  // order. Integer clips ensure that other target cores cannot be affected.
-  const matrix=ctx.getTransform(),batch=this.batchParents&&axisAligned(matrix),groups=new Map(),layers=[];
-  let covered=0;
+  // Preserve the original parent/child order and exact integer core clips.
+  if(device){ctx.save();ctx.setTransform(1,0,0,1,0,0)}
+  try{
   for(const t of p.visible){
    const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160),down?Math.max(0,(now-this.downAt)/160):1):0;
    let parent=null;
@@ -270,9 +293,14 @@ export class AdaptiveTiles {
   }
   if(batch){for(const {parent,cores} of groups.values()){
    if(cores.length===1){blit(parent,cores[0],1);continue}
-   const u=parent.tile,guard=GUTTER/u.level;ctx.save();clipCores(ctx,cores,matrix);
-   ctx.drawImage(parent.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
+   const u=parent.tile,guard=GUTTER/u.level;ctx.save();
+   try{
+    if(device){clipDeviceCores(ctx,cores,matrix);drawDeviceBitmap(ctx,parent,matrix)}
+    else{clipCores(ctx,cores,matrix);ctx.drawImage(parent.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard)}
+   }finally{ctx.restore()}
   }for(const detail of layers)detail()}
+  }finally{if(device)ctx.restore()}
+  if(device)this.metrics.deviceFrames=(this.metrics.deviceFrames??0)+1;
   this.pump();return {level:p.level,ready,covered,total:p.visible.length,fading,bytes:this.cache.bytes,active:this.active?.id??null};
  }
 }

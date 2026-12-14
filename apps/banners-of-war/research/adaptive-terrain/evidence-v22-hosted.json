@@ -1,0 +1,39 @@
+{
+  "sourceCommit": "5a39eb9930b4084d96a229657b99de53a3d7759d",
+  "run": 49358643219,
+  "job": 151899300920,
+  "passed": 7,
+  "failed": 0,
+  "artifact": 16795195603,
+  "artifactSHA256": "67e10acb09047a9588d6bda23f3bc344bba1d4c478bcd87323da321b6f48f45f",
+  "modes": {
+    "original": {
+      "panHz": 12.150668286755772,
+      "playbackHz": 5.49282880683552
+    },
+    "low": {
+      "panHz": 11.568718186024988,
+      "playbackHz": 5.473120895159329
+    },
+    "high": {
+      "panHz": 10.148163182463973,
+      "playbackHz": 5.35459305092813
+    },
+    "viewport": {
+      "panHz": 10.507512871703268,
+      "playbackHz": 5.552813425468904,
+      "bytes": 4035164,
+      "hits": 87
+    }
+  },
+  "parity": {
+    "channels": 422400,
+    "changed": 0
+  },
+  "scope": "Hosted V22 unrecorded logs, 7/7 same tests. No proof of capture overhead causality or physical iPhone performance. Asset transfer remains blocked.",
+  "candidate": {
+    "checks": 17,
+    "enabledByDefault": false,
+    "extraBitmapCacheBytes": 0
+  }
+}

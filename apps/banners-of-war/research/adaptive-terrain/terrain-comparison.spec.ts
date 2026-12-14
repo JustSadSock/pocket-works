@@ -38,12 +38,14 @@ function summarize(data:any){
  canvasStart:data.sizes[0],canvasEnd:data.sizes.at(-1),
  cpu:Object.fromEntries([...new Set<string>(data.measure.map((m:any)=>m.name))].map(name=>{const v=data.measure.filter((x:any)=>x.name===name).map((x:any)=>x.duration);return [name,{count:v.length,mean:mean(v),p95:p95(v)}]}))};
 }
-for(const mode of ['original','low','high','high-viewport'])test('V20 matched generated battle · '+mode,async({page},info)=>{
+// Performance sampling must not compete with automated video/trace capture. Screenshots and raw receipts remain.
+test.use({trace:'off',video:'off'});
+for(const mode of ['original','low','high','high-viewport','high-device'])test('V20 matched generated battle · '+mode,async({page},info)=>{
  test.setTimeout(230000);const errors:string[]=[],rows:any[]=[];page.on('pageerror',e=>errors.push(e.message));
  const receipt:any={mode,browser:info.project.name,rows,errors};
  const persist=async()=>{await writeFile(info.outputPath('matched-terrain.json'),JSON.stringify(receipt,null,2))};
  try{
- await page.goto(root+'?terrainLOD='+(mode==='high-viewport'?'high&terrainViewport=1':mode));
+ await page.goto(root+'?terrainLOD='+(mode==='high-viewport'?'high&terrainViewport=1':mode==='high-device'?'high&terrainDeviceBlit=1':mode));
  await openSetupOptions(page,'map');await choosePrepOption(page,'front','field');await choosePrepOption(page,'landscape','dry-plain');await openSetupOptions(page,'map');
  await page.locator('#seed').fill('atlas1-92ye9ygzfed2s');await startPreparedBattle(page);
  await expect(page.locator('#phase')).toContainText('Развёртывание');
@@ -72,6 +74,7 @@ for(const mode of ['original','low','high','high-viewport'])test('V20 matched ge
  const playback=await capture(page,async()=>{},90);
  const viewport=await page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainViewport||'null'));
  rows.push({phase:'playback',summary:summarize(playback),raw:playback,pilot:await status(page),viewport});await persist();
+ if(mode==='high-device'){expect((await status(page))?.deviceFrames).toBeGreaterThan(0)}
  if(mode==='high-viewport'){expect(viewport?.hits).toBeGreaterThan(0);expect(viewport.bytes).toBeLessThanOrEqual(8*1048576)}
  await page.screenshot({path:info.outputPath('playback.png')});
  await activate(page,'#skip');await expect(page.locator('#round')).toContainText('2');expect(errors).toEqual([]);
@@ -100,4 +103,38 @@ test('V21 viewport raster parity on actual Canvas',async({page},info)=>{
  await writeFile(info.outputPath('viewport-parity.json'),JSON.stringify(result,null,2));
  console.log('TERRAIN_VIEWPORT_PARITY '+JSON.stringify(result));
  for(const r of result){expect(r.hits).toBe(1);expect(r.mae).toBeLessThanOrEqual(.05);expect(r.max).toBeLessThanOrEqual(3)}
+});
+
+test('V23 device-coordinate tile blits preserve gutters and transition pixels',async({page},info)=>{
+ await page.goto(root);
+ const result=await page.evaluate(async()=>{
+  const {AdaptiveTiles,tilesFor}=await import('/apps/banners-of-war/research/adaptive-terrain/adaptive-tiles.mjs');
+  const {checkDeviceBlit}=await import('/apps/banners-of-war/research/adaptive-terrain/device-blit.test.mjs');
+  const width=160,height=128,full={sx:0,sy:0,ex:width,ey:height},rect={sx:0,sy:0,ex:120,ey:100};
+  const bank:any[]=[];
+  for(const l of [2,4,8])for(const t of tilesFor(full,width,height,l)){
+   const c=document.createElement('canvas');c.width=t.w*l+8;c.height=t.h*l+8;const g=c.getContext('2d')!,data=g.createImageData(c.width,c.height);
+   for(let y=0,i=0;y<c.height;y++)for(let x=0;x<c.width;x++,i+=4){
+    const wx=t.x+(x-3.5)/l,wy=t.y+(y-3.5)/l;
+    data.data[i]=Math.round(118+36*Math.sin(wx*.19+wy*.05));data.data[i+1]=Math.round(140+28*Math.cos(wy*.17-wx*.07));data.data[i+2]=Math.round(76+22*Math.sin(wx*.34)*Math.cos(wy*.13));data.data[i+3]=255;
+   }
+   g.putImageData(data,0,0);bank.push({t,bitmap:await createImageBitmap(c)});
+  }
+  const rows:any[]=[];
+  for(const phase of ['resident','parent-fade','downsample'])for(const matrix of [[3,0,0,3,5,7],[3.47,0,0,3.47,-11.23,8.91],[1.83,0,0,2.14,2.5,-3.5],[0,2.5,-2.5,0,270.2,3.8]]){
+   const make=(device:boolean)=>{
+    const a=new AdaptiveTiles({deviceBlit:device,budget:48*1048576,limit:8});a.state={};a.width=width;a.height=height;a.level=8;
+    for(const {t,bitmap} of bank){if(phase==='resident'&&t.level!==8||phase==='parent-fade'&&t.level===8&&(t.i+t.j)%2===1)continue;
+     const proxy=bitmap;const bytes=bitmap.width*bitmap.height*4;a.cache.items.set(t.id,{tile:t,bitmap:proxy,bytes,now:phase==='parent-fade'&&t.level===8?940:0});a.cache.bytes+=bytes;
+    }return a;
+   };
+   const frame=(a:any)=>{const c=document.createElement('canvas');c.width=480;c.height=360;const g=c.getContext('2d')!;g.fillStyle='#8d9872';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='medium';g.setTransform(...matrix as [number,number,number,number,number,number]);const receipt=a.draw(g,rect,phase==='downsample'?3:8,1000);return {pixels:g.getImageData(0,0,c.width,c.height).data,receipt}};
+   const A=make(false),B=make(true),a=frame(A),b=frame(B);let max=0,sum=0,changed=0;
+   for(let i=0;i<a.pixels.length;i++){const delta=Math.abs(a.pixels[i]-b.pixels[i]);max=Math.max(max,delta);sum+=delta;if(delta)changed++}
+   rows.push({phase,matrix,channels:a.pixels.length,max,mae:sum/a.pixels.length,changed,deviceFrames:B.metrics.deviceFrames??0,receiptMatch:JSON.stringify(a.receipt)===JSON.stringify(b.receipt)});
+  }
+  for(const {bitmap} of bank)bitmap.close();return {logic:checkDeviceBlit(),rows};
+ });
+ await writeFile(info.outputPath('device-blit-parity.json'),JSON.stringify(result,null,2));console.log('TERRAIN_DEVICE_PARITY '+JSON.stringify(result));
+ for(const r of result.rows){expect(r.receiptMatch).toBe(true);expect(r.deviceFrames).toBe(r.matrix[1]===0?1:0);expect(r.mae).toBeLessThanOrEqual(.05);expect(r.max).toBeLessThanOrEqual(3)}
 });
