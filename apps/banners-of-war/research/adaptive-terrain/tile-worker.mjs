@@ -11,10 +11,10 @@ self.onmessage=({data:m})=>{
   }
   if(m.type!=="tile"||!state)throw Error("invalid job");
   const t=m.tile,l=t.level,start=performance.now();
-  const halo=(m.variant==="tight"||m.variant==="hybrid"?0:12)+GUTTER/l,x=Math.max(0,t.x-halo),y=Math.max(0,t.y-halo);
+  const halo=(m.variant==="tight"||m.variant==="hybrid"||m.variant==="atlas"?0:12)+GUTTER/l,x=Math.max(0,t.x-halo),y=Math.max(0,t.y-halo);
   const ex=Math.min(F.W,t.x+t.w+halo),ey=Math.min(F.H,t.y+t.h+halo);
-  const painter=m.variant==="tight"||m.variant==="hybrid"?candidatePaint:paintAtlasLandscape;
-  const c=painter(state,{micro:m.variant==="hybrid",width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x,y,ex-x,ey-y],ratio:l,createCanvas:()=>new OffscreenCanvas(1,1)});
+  const painter=m.variant==="tight"||m.variant==="hybrid"||m.variant==="atlas"?candidatePaint:paintAtlasLandscape;
+  const c=painter(state,{micro:m.variant==="hybrid"||m.variant==="atlas",atlas:m.variant==="atlas",width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x,y,ex-x,ey-y],ratio:l,createCanvas:()=>new OffscreenCanvas(1,1)});
   const w=Math.round(t.w*l),h=Math.round(t.h*l),out=new OffscreenCanvas(w+2*GUTTER,h+2*GUTTER),g=out.getContext("2d");
   const sx=Math.round((t.x-x)*l),sy=Math.round((t.y-y)*l);
   const left=Math.min(GUTTER,sx),top=Math.min(GUTTER,sy),right=Math.min(GUTTER,c.width-sx-w),bottom=Math.min(GUTTER,c.height-sy-h);

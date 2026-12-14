@@ -11,7 +11,7 @@ const seedFrom=s=>String(s).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),
 function noise(x,y,seed){const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j);return lerp(lerp(hash(i,j,seed),hash(i+1,j,seed),u),lerp(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v)}
 // Approved Alder material and lighting palette, adapted to native historic samples.
 const palette={hay:[164,151,98],grass:[124,133,83],moor:[85,112,74],forest:[66,87,58],sand:[128,113,82],shallows:[119,149,131],water:[58,104,109]};
-export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,micro=false,createCanvas=()=>document.createElement('canvas')}){
+export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,micro=false,atlas=false,createCanvas=()=>document.createElement('canvas')}){
  const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=t.hasRiver!==false&&typeof riverX==='function';
  const W=canvas.width=Math.round(bw*ratio),H=canvas.height=Math.round(bh*ratio);
  const g=canvas.getContext('2d'),step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
@@ -76,11 +76,13 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   }
  }
  const pixels=g.createImageData(W,H),r=pixels.data;
+ const microAtlas=micro&&atlas?makeMicroAtlas(seed):null;
  for(let j=0;j<H;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=plots.filter(p=>Math.abs(y-p.y)<=p.l),channel=micro&&hasRiver?riverX(t,y):Infinity;
   for(let i=0;i<W;i++){
    const xx=Math.floor((i+offx)/step),u=(i+offx)/step-xx,a=(yy*cols+xx)*3,b=a+cols*3,k=(j*W+i)*4;
    const x=ox+i/ratio,wx=Math.floor(x),wy=Math.floor(y);let grain=(hash(wx,wy,seed)-.5)*12+(hash(Math.round(ox*ratio)+i,Math.round(oy*ratio)+j,seed^74821)-.5)*4;
-   if(micro){const land=(noise(x/2.2,y/2.2,seed+54)-.5)*13+(noise(x/.65,y/.65,seed+55)-.5)*7+(noise(x/.23,y/.23,seed+56)-.5)*3;const water=(noise(x/.8,y/5.2,seed+58)-.5)*7+Math.sin(y*5.3+x*.24+noise(x/3,y/6,seed+59)*7)*1.7;grain=lerp(water,land,ease(9,14,Math.abs(x-channel)));}
+   if(microAtlas){grain=microAtlas.sample(x,y,Math.abs(x-channel));}
+   else if(micro){const land=(noise(x/2.2,y/2.2,seed+54)-.5)*13+(noise(x/.65,y/.65,seed+55)-.5)*7+(noise(x/.23,y/.23,seed+56)-.5)*3;const water=(noise(x/.8,y/5.2,seed+58)-.5)*7+Math.sin(y*5.3+x*.24+noise(x/3,y/6,seed+59)*7)*1.7;grain=lerp(water,land,ease(9,14,Math.abs(x-channel)));}
    if(rowPlots.length&&rowPlots.some(p=>Math.abs(x-p.x)<=p.l)){
     const colors=crop(x,y,[0,1,2].map(c=>lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain),rowPlots);
     for(let c=0;c<3;c++)r[k+c]=colors[c];
@@ -163,4 +165,16 @@ function microFeatures(g,state,{width,height,sample,riverX,box,ratio,seed,hasRiv
    g.strokeStyle=`rgba(179,177,99,${.4*strength})`;g.beginPath();g.moveTo(x-.015,y-.04);g.lineTo(x+.04,y-.19);g.stroke();
   }
  }
+}
+
+let lastAtlas=null,lastAtlasSeed=null;
+// Experimental material only: two coprime world periods, ~1.45 MiB.
+function makeMicroAtlas(seed){
+ if(lastAtlas&&lastAtlasSeed===seed)return lastAtlas;
+ const mod=(x,m)=>((x%m)+m)%m;
+ const tileNoise=(x,y,n,s)=>{const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j),h=(a,b)=>hash(mod(a,n),mod(b,n),s);return lerp(lerp(h(i,j),h(i+1,j),u),lerp(h(i,j+1),h(i+1,j+1),u),v)};
+ function layer(period,terms){const size=period*8,data=new Float32Array(size*size);for(let j=0;j<size;j++)for(let i=0;i<size;i++){let sum=0;for(const [cells,amp,s] of terms)sum+=(tileNoise(i/size*cells,j/size*cells,cells,seed+s)-.5)*amp;data[j*size+i]=sum}return {size,data}}
+ const a=layer(61,[[28,13,54]]),b=layer(47,[[72,7,55],[204,3,56]]);
+ const sample=(t,x,y)=>{const u=mod(x*8,t.size),v=mod(y*8,t.size),i=Math.floor(u),j=Math.floor(v),k=(i+1)%t.size,l=(j+1)%t.size;return lerp(lerp(t.data[j*t.size+i],t.data[j*t.size+k],u-i),lerp(t.data[l*t.size+i],t.data[l*t.size+k],u-i),v-j)};
+ const out={sample:(x,y,d)=>{const m=ease(9,14,d);let land=0,water=0;if(m>0)land=sample(a,x,y)+sample(b,x,y);if(m<1)water=sample(a,x*2.75,y*.42)*.48+sample(b,x*1.3,y*.2)*.3;return lerp(water,land,m)},bytes:a.data.byteLength+b.data.byteLength};lastAtlasSeed=seed;lastAtlas=out;return out;
 }

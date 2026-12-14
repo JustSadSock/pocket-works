@@ -1,0 +1,93 @@
+{
+  "scope": "Local offline headless Chromium 144, procedural valley excerpt copied from main. Not full repo app, no approved canopy, no fresh croft features, no soldiers. Cold pan 844x390 DPR1, k=8, 180 frames, two repeats. Wide/tight LOD16, tight8/direct LOD8. Separate warmed bake experiment, 9 interleaved tiles per density per variant.",
+  "cold": [
+    {
+      "variant": "base",
+      "fps": 59.3465,
+      "p95": 16.8,
+      "meanTileMs": null,
+      "meanCoverage": null,
+      "peakMiB": 0
+    },
+    {
+      "variant": "wide16",
+      "fps": 59.3475,
+      "p95": 16.8,
+      "meanTileMs": 80.2875,
+      "meanCoverage": 0.83125,
+      "peakMiB": 12
+    },
+    {
+      "variant": "tight16",
+      "fps": 59.8357,
+      "p95": 16.8,
+      "meanTileMs": 52.125,
+      "meanCoverage": 0.8991,
+      "peakMiB": 14
+    },
+    {
+      "variant": "tight8",
+      "fps": 59.5072,
+      "p95": 16.75,
+      "meanTileMs": 38.8875,
+      "meanCoverage": 0.96018,
+      "peakMiB": 4
+    },
+    {
+      "variant": "direct8",
+      "fps": 58.6924,
+      "p95": 16.8,
+      "meanTileMs": 149.2,
+      "meanCoverage": 0.88056,
+      "peakMiB": 4
+    }
+  ],
+  "warm": [
+    {
+      "lod": 8,
+      "tight": 60.8333,
+      "direct": 159.0444,
+      "atlas": 113.9333
+    },
+    {
+      "lod": 16,
+      "tight": 22.0111,
+      "direct": 99.9222,
+      "atlas": 94.3444
+    }
+  ],
+  "fastHashCache": {
+    "comparedRGBA": 6291456,
+    "differing": 0,
+    "meanTileMsDirect": 169.6167,
+    "meanTileMsFast": 193.9083,
+    "disposition": "not admitted"
+  },
+  "atlasExtraBytes": 1518080,
+  "seams": [
+    {
+      "site": "ford",
+      "lod": 8,
+      "differing": 0,
+      "max": 0
+    },
+    {
+      "site": "ford",
+      "lod": 16,
+      "differing": 0,
+      "max": 0
+    },
+    {
+      "site": "field",
+      "lod": 8,
+      "differing": 1303,
+      "max": 2
+    },
+    {
+      "site": "field",
+      "lod": 16,
+      "differing": 4471,
+      "max": 5
+    }
+  ]
+}

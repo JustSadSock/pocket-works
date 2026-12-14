@@ -10,7 +10,7 @@ import {drawCroftHouses} from "../../croft-paint.js";
 import {AdaptiveTiles} from "./adaptive-tiles.mjs";
 const $=id=>document.getElementById(id),canvas=$("surface"),ctx=canvas.getContext("2d",{alpha:false});
 const budget=32*1048576,tile=new AdaptiveTiles({budget,limit:16}),approved=createApprovedTerrain(()=>{});
-const adaptiveMode=m=>["adaptive","tight","hybrid"].includes(m);
+const adaptiveMode=m=>["adaptive","tight","hybrid","atlas"].includes(m);
 function selectVariant(which){tile.variant=which==="adaptive"?"wide":which;tile.reset(s)}
 let s,F,base,mode="base",cam={x:600,y:450,k:1},dpr=1,fit=1,report=null,bench=false,drag=null,metrics=null,baseMs=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -76,10 +76,10 @@ $("bench").onclick=async()=>{
  if(bench)return;bench=true;drag=null;const controls=[...document.querySelectorAll("header button,header select")];controls.forEach(x=>x.disabled=true);
  const saved={...cam};try{
   const results=[];
-  for(const kind of ["zoom","pan"])for(const which of ["native","adaptive","tight","hybrid"]){$("status").textContent="Benchmark: "+kind+" / "+which;results.push(await pass(which,kind))}
+  for(const kind of ["zoom","pan"])for(const which of ["native","adaptive","tight","hybrid","atlas"]){$("status").textContent="Benchmark: "+kind+" / "+which;results.push(await pass(which,kind))}
   report={seed:s.seed,viewport:[canvas.width,canvas.height],dpr,userAgent:navigator.userAgent,baselineBakeMs:baseMs,scope:"terrain only; cold cache each pass; RAF and CPU submission, not GPU timers",results};
  }catch(e){report={error:String(e)}}finally{
-  cam=saved;bench=false;controls.forEach(x=>x.disabled=false);$("download").disabled=!report;if(mode==="adaptive")tile.reset(s);else tile.dispose();show();
+  cam=saved;bench=false;controls.forEach(x=>x.disabled=false);$("download").disabled=!report;if(adaptiveMode(mode))selectVariant(mode);else tile.dispose();show();
  }
 };
 $("download").onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="terrain-lab.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
