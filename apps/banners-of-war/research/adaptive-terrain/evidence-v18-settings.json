@@ -1,0 +1,9 @@
+{
+  "base": "a039d037c8817c897561a752aace5707832b1527",
+  "checks": 18,
+  "scope": "V8 isolate tests with fake storage, loader, pipeline and minimal DOM adapter; app syntax only",
+  "defaultMode": "original",
+  "binaryAssetsImported": false,
+  "gameBrowserVerified": false,
+  "mainPublished": false
+}
