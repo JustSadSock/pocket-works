@@ -1,0 +1,169 @@
+name: Banners V29 five preset maps qualification
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-terrain-v29-presets.yml']
+permissions:
+  contents: read
+concurrency:
+  group: banners-terrain-v29-presets
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop, webkit-landscape]
+        map: [marsh, meadow, gate, forest, river]
+    env:
+      V29_MAP: ${{ matrix.map }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0141a7503b425051ab549af9c111fdec61416e14
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify exact released source
+        run: |
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = 0141a7503b425051ab549af9c111fdec61416e14
+          node -e "if(require('@playwright/test/package.json').version!=='1.55.0')process.exit(1)"
+      - name: Install independent comparison harness
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v29-presets.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({
+            testDir:'.',testMatch:'v29-presets.spec.ts',workers:1,retries:0,timeout:300000,
+            expect:{timeout:10000},reporter:'line',outputDir:'../../../terrain-v29-results',
+            use:{baseURL:'http://127.0.0.1:4173',trace:'off',video:'off',screenshot:'only-on-failure'},
+            webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},
+            projects:[
+              {name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},
+              {name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}
+            ]
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v29-presets.spec.ts <<'EOF'
+          import {test,expect,type Page} from '@playwright/test';
+          import {writeFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {setAtlasDisclosure} from './atlas-position';
+          const root='/apps/banners-of-war/',slot='pocket-works:banners-of-war:battle:1';
+          const status=(page:Page)=>page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainPilot||'null'));
+          async function activate(page:Page,selector:string){const e=page.locator(selector);if(await page.evaluate(()=>navigator.maxTouchPoints>0))await e.tap();else await e.click()}
+          async function settle(page:Page,mode:string){
+           if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
+           await expect.poll(async()=>{const s=await status(page);return s?.source==='native'&&!s.error&&s?.preparation?.requested>0&&s.preparation.ready===s.preparation.requested},{timeout:45000}).toBe(true);
+          }
+          async function capture(page:Page,action:()=>Promise<void>,duration=90){
+           // Keep actual RAF intervals, painted serial changes and CPU phase measures
+           // separately. RAF callbacks alone do not certify presented GPU frames.
+           await page.evaluate(n=>{
+            const w=window as any,m=document.querySelector<HTMLCanvasElement>('#map')!;
+            const result:any={raf:[],paintSerial:[],measure:[],sizes:[],start:performance.now(),done:false};
+            w.__terrainComparison=result;
+            const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.name.startsWith('banners:'))result.measure.push({name:e.name,duration:e.duration,startTime:e.startTime})});
+            observer.observe({entryTypes:['measure']});
+            let last:number|null=null;const tick=(t:number)=>{
+             const camera=(m as any).paintedCamera;
+             if(last!==null){result.raf.push(t-last);result.paintSerial.push(camera?.serial??null);result.sizes.push([m.width,m.height])}
+             last=t;
+             if(result.raf.length<n)requestAnimationFrame(tick);else{result.end=performance.now();result.endCamera=camera;result.endCamera={k:camera?.k,o:camera?.o,serial:camera?.serial};result.done=true;observer.disconnect()}
+            };requestAnimationFrame(tick);
+           },duration);
+           await action();
+           await page.waitForFunction(()=> (window as any).__terrainComparison?.done,{},{timeout:60000});
+           return page.evaluate(()=> (window as any).__terrainComparison);
+          }
+          function summarize(data:any){
+           const mean=(a:number[])=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+           const p95=(a:number[])=>a.length?a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]:null;
+           const m=mean(data.raf);
+           return {rafMeanMs:m,rafP95Ms:p95(data.raf),rafMaxMs:Math.max(...data.raf),rafHz:m?1000/m:null,
+           paintedSerialChanges:data.paintSerial.slice(1).filter((x:number,i:number)=>x!==data.paintSerial[i]).length,
+           canvasStart:data.sizes[0],canvasEnd:data.sizes.at(-1),
+           cpu:Object.fromEntries([...new Set<string>(data.measure.map((m:any)=>m.name))].map(name=>{const v=data.measure.filter((x:any)=>x.name===name).map((x:any)=>x.duration);return [name,{count:v.length,mean:mean(v),p95:p95(v)}]}))};
+          }
+          
+          const mapKey=process.env.V29_MAP!;
+          const fixtures:Record<string,[string,string]>={marsh:['atlas1-marsh-2','marsh'],meadow:['atlas1-ajw485jrx','dry-plain'],gate:['atlas1-k6z3ae6zf','dry-ridge'],forest:['atlas1-forest-18','forest'],river:['atlas1-ridge-2','ridge']};
+          const [seed,kind]=fixtures[mapKey];
+          const hash=(v:any)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+          const camera=(page:Page)=>page.locator('#map').evaluate((el:any)=>el.paintedCamera);
+          async function focus(page:Page){await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false)}
+          async function ready(page:Page,mode:string){
+           if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return null}
+           await settle(page,mode);
+           const s=await status(page);expect(s.targetLevel).toBeGreaterThanOrEqual(2);expect(s.bytes).toBeGreaterThan(0);expect(s.bytes).toBeLessThanOrEqual(32*1048576);expect(s.profile).toBe('medium');return s;
+          }
+          for(const mode of ['original','medium'])test('V29 '+mapKey+' '+mode,async({page},info)=>{
+           const rows:any[]=[],errors:string[]=[],workers:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('worker',w=>workers.push(w.url()));
+           const receipt:any={map:mapKey,seed,kind,mode,browser:info.project.name,rows,errors,workers};
+           const persist=async()=>writeFile(info.outputPath('preset-receipt.json'),JSON.stringify(receipt,null,2));
+           const record=async(phase:string,raw?:any)=>{rows.push({phase,pilot:await status(page),camera:await camera(page),...(raw?{summary:summarize(raw),raw}:{})});await persist()};
+           try{
+            await page.goto(root+'?terrainLOD='+mode);
+            await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset',mapKey);
+            await expect(page.locator('#seed')).toHaveValue(seed);await expect(page.locator('#landscape')).toHaveValue(kind);await expect(page.locator('#front')).toHaveValue('field');
+            const start=Date.now();await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');
+            const original=await page.evaluate(k=>localStorage.getItem(k),slot);expect(original).toBeTruthy();
+            const saved=JSON.parse(original!).state;expect(saved.seed).toBe(seed);expect(saved.terrain.kind).toBe(kind);
+            receipt.fixture={terrain:hash(saved.terrain),units:hash(saved.units),bounds:saved.bounds,seed:saved.seed};
+            await expect.poll(async()=>!!(await camera(page))?.k).toBe(true);
+            await record('overview');await page.screenshot({path:info.outputPath('overview.png')});
+            await focus(page);await ready(page,mode);receipt.focusReadyWallMs=Date.now()-start;
+            await record('focus');await page.screenshot({path:info.outputPath('focus.png')});
+            const pt=await page.locator('#map').evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
+            const pan=await capture(page,async()=>{await page.mouse.move(pt.x,pt.y);await page.mouse.down();try{for(let i=1;i<=24;i++){await page.mouse.move(pt.x+Math.sin(i*Math.PI/12)*90,pt.y+Math.sin(i*Math.PI/24)*32);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}},90);
+            expect(summarize(pan).paintedSerialChanges).toBeGreaterThan(5);await record('pan',pan);await ready(page,mode);
+            await page.screenshot({path:info.outputPath('pan.png')});
+            await setAtlasDisclosure(page,'tools');const before=await camera(page);
+            const zoom=await capture(page,async()=>{for(let i=0;i<3;i++){await activate(page,'#minus');await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r()))) }},90);
+            expect((await camera(page)).k).toBeLessThan(before.k);await record('zoom-out',zoom);await setAtlasDisclosure(page,'tools',false);
+            await focus(page);await ready(page,mode);await record('refocus');
+            expect(await page.evaluate(k=>localStorage.getItem(k),slot)).toBe(original);
+            if(mode==='medium')expect(workers.some(w=>w.includes('/tile-worker.mjs'))).toBe(true);
+            await activate(page,'#confirm');await expect(page.locator('#phase')).toContainText('Планирование');
+            await activate(page,'#confirm');await activate(page,'#confirm');await expect(page.locator('#playback')).toBeVisible({timeout:60000});
+            const playback=await capture(page,async()=>{},60);await record('playback',playback);
+            await activate(page,'#skip');await expect(page.locator('#round')).toContainText('2');await record('round-2');expect(errors).toEqual([]);
+            receipt.completed=true;
+           }finally{await persist();console.log('V29_PRESET '+JSON.stringify({...receipt,rows:rows.map(({raw,...r})=>r)}))}
+          });
+          EOF
+      - name: Compare original and adaptive Medium on the same preset
+        run: npx playwright test --config=apps/banners-of-war/qa/v29-presets.config.ts --project=${{ matrix.browser }}
+      - name: Confirm identical battle data and report performance
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readdirSync,readFileSync,appendFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import assert from 'node:assert/strict';
+          const dir='terrain-v29-results';
+          const files=readdirSync(dir,{recursive:true}).filter(x=>x.endsWith('preset-receipt.json'));
+          const rows=files.map(x=>JSON.parse(readFileSync(join(dir,x),'utf8')));
+          const a=rows.find(x=>x.mode==='original'),b=rows.find(x=>x.mode==='medium');
+          assert(a?.completed&&b?.completed,'both complete scenarios required');
+          assert.deepEqual(a.fixture,b.fixture,'rendering must not change battle data');
+          const report={map:a.map,browser:a.browser,fixture:a.fixture,focusReadyWallMs:b.focusReadyWallMs,comparison:['pan','zoom-out','playback'].map(phase=>({phase,original:a.rows.find(r=>r.phase===phase)?.summary,medium:b.rows.find(r=>r.phase===phase)?.summary})),focus:b.rows.find(r=>r.phase==='focus')?.pilot};
+          console.log('V29_COMPARISON '+JSON.stringify(report));
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## '+a.map+' / '+a.browser+'\n\nIdentical terrain and army hashes. Both modes reached round 2.\n\n| Phase | Original RAF Hz | Medium RAF Hz |\n|---|---:|---:|\n'+report.comparison.map(x=>'| '+x.phase+' | '+x.original.rafHz.toFixed(2)+' | '+x.medium.rafHz.toFixed(2)+' |').join('\n')+'\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v29-${{ matrix.browser }}-${{ matrix.map }}
+          path: terrain-v29-results/
+          if-no-files-found: warn
+          retention-days: 7
