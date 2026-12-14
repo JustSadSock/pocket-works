@@ -1,0 +1,58 @@
+{
+  "scope": "Local offline bake and decoded WebP checks; binary pack is not in GitHub. Source artist and micro coverage profile unchanged.",
+  "originalTiles": 119,
+  "newTiles": 20,
+  "tiles": 139,
+  "totalBytes": 5066222,
+  "coverageByLevel": {
+    "2": {
+      "tiles": 20,
+      "total": 20,
+      "worldArea": 1080000
+    },
+    "4": {
+      "tiles": 80,
+      "total": 80,
+      "worldArea": 1080000
+    },
+    "8": {
+      "tiles": 33,
+      "total": 285,
+      "worldArea": 135168
+    },
+    "16": {
+      "tiles": 4,
+      "total": 1102,
+      "worldArea": 4096
+    },
+    "32": {
+      "tiles": 2,
+      "total": 4275,
+      "worldArea": 512
+    }
+  },
+  "oldUnchanged": true,
+  "remaining8Jobs": 75,
+  "remaining8Tiles": 252,
+  "seams": {
+    "pairs": 32,
+    "channels": 399360,
+    "weightedMAE": 1.004677483974359,
+    "max": 10
+  },
+  "corruptRejected": true,
+  "resumeNoWork": true,
+  "batch": {
+    "jobs": 2,
+    "newTiles": 8,
+    "elapsedSec": 14.26,
+    "peakRssKiB": 1043460
+  },
+  "rejectedConcurrency": "4 processes: SIGKILL under local 4 GiB limit; retry with 2 completed. High LOD single-process setting conservative, not yet qualified.",
+  "scriptSha256": "fd2ed8413523e17cc967bdb97937c3a1374dc4391c01c874507453fbcc0972a7",
+  "blockers": [
+    "Local binary upload unavailable",
+    "WebKit executable absent",
+    "Full game and native browser parity not qualified"
+  ]
+}
