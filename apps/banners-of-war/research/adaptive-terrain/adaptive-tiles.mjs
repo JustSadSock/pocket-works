@@ -55,17 +55,17 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide'}={}){
-  this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null}={}){
+  this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
  }
  reset(state){
-  this.dispose();this.failed=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
+  this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
   this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
   try{
-   const w=this.worker=new Worker(new URL("./tile-worker.mjs",import.meta.url),{type:"module"}),epoch=this.epoch;
+   const w=this.worker=new Worker(new URL(this.manifestUrl?"./approved-tile-worker.mjs":"./tile-worker.mjs",import.meta.url),{type:"module"}),epoch=this.epoch;
    w.onmessage=({data:m})=>{
     if(epoch!==this.epoch||w!==this.worker){m.bitmap?.close();return}
-    if(m.type==="ready"){this.ready=true;this.pump();return}
+    if(m.type==="ready"){this.available=m.available?new Set(m.available):null;this.ready=true;this.wake();this.pump();return}
     if(m.type==="error"){this.fail(m.message);return}
     if(m.type!=="tile"){m.bitmap?.close();return}
     const job=this.active;this.active=null;
@@ -80,7 +80,7 @@ export class AdaptiveTiles {
    };
    w.onerror=e=>{if(w===this.worker)this.fail(e.message||"worker failed")};
    w.onmessageerror=()=>{if(w===this.worker)this.fail("worker message failed")};
-   w.postMessage({type:"init",state:{seed:state.seed,terrain:state.terrain,bounds:state.bounds}});
+   w.postMessage({type:"init",state:{seed:state.seed,terrain:state.terrain,bounds:state.bounds},manifestUrl:this.manifestUrl?new URL(this.manifestUrl,import.meta.url).href:null});
   }catch(e){this.fail(String(e))}
  }
  fail(message){this.failed=message;this.metrics.errors++;this.worker?.terminate();this.worker=null;this.active=null;this.ready=false;this.wake()}
@@ -88,7 +88,7 @@ export class AdaptiveTiles {
  pump(){
   if(!this.ready||!this.worker||this.active||this.failed)return;
   const wanted=new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
-  const t=this.queue.find(t=>!this.cache.items.has(t.id)&&this.cache.room(t.bytes,this.pinned)&&(this.pinned.has(t.id)||this.cache.room(t.bytes,wanted)));
+  const t=this.queue.find(t=>(!this.available||this.available.has(t.id))&&!this.cache.items.has(t.id)&&this.cache.room(t.bytes,this.pinned)&&(this.pinned.has(t.id)||this.cache.room(t.bytes,wanted)));
   if(!t)return;
   this.active=t;this.worker.postMessage({type:"tile",tile:t,variant:this.variant});
  }
@@ -102,7 +102,7 @@ export class AdaptiveTiles {
   let ready=0,fading=false;
   const blit=(v,t,alpha)=>{
    const u=v.tile,l=u.level;ctx.save();ctx.globalAlpha*=alpha;
-   ctx.drawImage(v.bitmap,GUTTER+(t.x-u.x)*l,GUTTER+(t.y-u.y)*l,t.w*l,t.h*l,t.x,t.y,t.w,t.h);ctx.restore();
+   const guard=GUTTER/l;ctx.beginPath();ctx.rect(t.x,t.y,t.w,t.h);ctx.clip();ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
   };
   for(const t of p.visible){
    const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160)):0;
