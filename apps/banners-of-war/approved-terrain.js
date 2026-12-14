@@ -38,7 +38,7 @@ export function createApprovedTerrain(wake){
   image.src=new URL('./assets/alder-procedural/'+asset.file,import.meta.url);
   return slot;
  }
- return function render(ctx,state,{width,height,mode,scale,clip,afterRaster=null}){
+ return function render(ctx,state,{width,height,mode,scale,clip,afterRaster=null,raster=null}){
   if(!selectsApprovedTerrain(state,width,height,mode))return null;
   const alder=registry[state.seed];
   const t=state.terrain;
@@ -52,14 +52,20 @@ export function createApprovedTerrain(wake){
   if(!base)return null;
   const {sx,sy,ex,ey}=clip;
   const rx=base.naturalWidth/width,ry=base.naturalHeight/height;
-  ctx.drawImage(base,sx*rx,sy*ry,(ex-sx)*rx,(ey-sy)*ry,sx,sy,ex-sx,ey-sy);
-  const dense=[];
+  const dense=[],patches=[];let settled=true;
   if(scale>=1.25)for(const a of alder.images.slice(1)){
    if(!intersects(a.box,clip))continue;
-   const p=load(a).pixel;
-   if(p){ctx.drawImage(p,...a.box);dense.push(a.view);}
+   const slot=load(a),p=slot.pixel;
+   if(p){patches.push([p,a.box]);dense.push(a.view);}
+   else if(!slot.error)settled=false;
   }
-  if(afterRaster)afterRaster(ctx);
+  const paint=g=>{
+   g.drawImage(base,sx*rx,sy*ry,(ex-sx)*rx,(ey-sy)*ry,sx,sy,ex-sx,ey-sy);
+   for(const [p,box] of patches)g.drawImage(p,...box);
+   const detail=afterRaster?afterRaster(g):null;
+   return settled&&(!afterRaster||!!detail&&!detail.fading);
+  };
+  if(raster)raster(base,paint);else paint(ctx);
   // Gameplay objectives are still positioned by the native world, not baked.
   ctx.save();ctx.font='italic 12px Georgia';
   for(const q of state.objective?.zones||[]){
