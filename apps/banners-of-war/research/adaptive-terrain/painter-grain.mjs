@@ -15,9 +15,13 @@ const seedFrom=s=>String(s).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),
 function noise(x,y,seed){const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j);return lerp(lerp(hash(i,j,seed),hash(i+1,j,seed),u),lerp(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v)}
 // Approved Alder material and lighting palette, adapted to native historic samples.
 const palette={hay:[164,151,98],grass:[124,133,83],moor:[85,112,74],forest:[66,87,58],sand:[128,113,82],shallows:[119,149,131],water:[58,104,109]};
-export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,grainMode='land',reference=false,createCanvas=()=>document.createElement('canvas')}){
+export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,grainMode='land',reference=false,pixelWindow=null,createCanvas=()=>document.createElement('canvas')}){
  const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=t.hasRiver!==false&&typeof riverX==='function';
  const W=canvas.width=Math.round(bw*ratio),H=canvas.height=Math.round(bh*ratio);
+ // Keep the full vector canvas and original global grid coordinates. Only
+ // compute ImageData needed by the eventual tile crop (including gutter).
+ const [px,py,pw,ph]=pixelWindow??[0,0,W,H];
+ if(![px,py,pw,ph].every(Number.isInteger)||px<0||py<0||pw<1||ph<1||px+pw>W||py+ph>H)throw Error('Invalid paint window');
  const g=canvas.getContext('2d'),step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
  const gx0=Math.floor(ox/cell)*cell,gy0=Math.floor(oy/cell)*cell,offx=(ox-gx0)*ratio,offy=(oy-gy0)*ratio;
  const cols=Math.ceil((W+offx)/step)+1,rows=Math.ceil((H+offy)/step)+1,grid=new Float32Array(rows*cols*3);
@@ -79,12 +83,12 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    grid.set(v,(j*cols+i)*3);
   }
  }
- const pixels=g.createImageData(W,H),r=pixels.data;
+ const pixels=g.createImageData(pw,ph),r=pixels.data;
  const enabled=['land','grain'].includes(grainMode)&&!!t.height&&!t.historical&&!t.lab&&!t.approvedAlder;
  const correction=enabled?createGrainCorrection({terrain:t,riverX,roadPoints:grainMode==='land'&&t.alderRoadV1&&t.road?.length>1?roadSites(t.road,t.roadCrossing):t.road,box,ratio,seed,mode:grainMode}):null;
- for(let j=0;j<H;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=reference?plots:plots.filter(p=>Math.abs(y-p.y)<=p.l);correction?.row(y);
-  for(let i=0;i<W;i++){
-   const xx=Math.floor((i+offx)/step),u=(i+offx)/step-xx,a=(yy*cols+xx)*3,b=a+cols*3,k=(j*W+i)*4;
+ for(let j=py;j<py+ph;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=reference?plots:plots.filter(p=>Math.abs(y-p.y)<=p.l);correction?.row(y);
+  for(let i=px;i<px+pw;i++){
+   const xx=Math.floor((i+offx)/step),u=(i+offx)/step-xx,a=(yy*cols+xx)*3,b=a+cols*3,k=((j-py)*pw+i-px)*4;
    const wx=Math.floor(ox+i/ratio),wy=Math.floor(oy+j/ratio),block=(hash(wx,wy,seed)-.5)*12,grain=(correction?correction.grain(ox+i/ratio,block):block)+(hash(Math.round(ox*ratio)+i,Math.round(oy*ratio)+j,seed^74821)-.5)*4;
    if(rowPlots.length&&(reference||rowPlots.some(p=>Math.abs(ox+i/ratio-p.x)<=p.l))){
     const colors=crop(ox+i/ratio,y,[0,1,2].map(c=>lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain),rowPlots);
@@ -93,7 +97,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    r[k+3]=255;
   }
  }
- g.putImageData(pixels,0,0);g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
+ g.putImageData(pixels,px,py);g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
  const drawLine=(points,style,w)=>{
   if(points.length<2)return;g.beginPath();g.moveTo(points[0].x,points[0].y);
   for(let i=1;i<points.length-1;i++){

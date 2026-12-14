@@ -1,0 +1,69 @@
+{
+  "scope": "Exact native V12 painter in V8 isolate, mock Canvas ImageData and world commands. First cropped-canvas candidate tested on six full tile windows with identical raw material but real Chromium old painter excerpt found vector AA deltas (max 6). Rejected cropped canvas. Final approach retains full canvas transform and computes only retained ImageData. Actual Chromium Blob Worker + OffscreenCanvas on six old procedural painter excerpt windows, not full native V8B painter or game. Final native browser test provided but not yet run.",
+  "nativeMaterial": {
+    "rows": [
+      {
+        "key": "river",
+        "l": 32,
+        "oldPixels": 1658944,
+        "newPixels": 270400,
+        "oldMs": 12866,
+        "newMs": 2325
+      },
+      {
+        "key": "forest",
+        "l": 16,
+        "oldPixels": 817216,
+        "newPixels": 270400,
+        "oldMs": 4686,
+        "newMs": 1514
+      },
+      {
+        "key": "meadow",
+        "l": 8,
+        "oldPixels": 506944,
+        "newPixels": 270400,
+        "oldMs": 8352,
+        "newMs": 4631
+      },
+      {
+        "key": "marsh",
+        "l": 32,
+        "oldPixels": 1658944,
+        "newPixels": 270400,
+        "oldMs": 12925,
+        "newMs": 2612
+      },
+      {
+        "key": "gate",
+        "l": 16,
+        "oldPixels": 117520,
+        "newPixels": 17680,
+        "oldMs": 1049,
+        "newMs": 94
+      },
+      {
+        "key": "alder",
+        "l": 8,
+        "oldPixels": 63888,
+        "newPixels": 13968,
+        "oldMs": 111,
+        "newMs": 27
+      }
+    ],
+    "channels": 4452992,
+    "changed": 0,
+    "oldMs": 39989,
+    "newMs": 11203
+  },
+  "browserExcerpt": {
+    "channels": 5647296,
+    "changed": 0,
+    "maxDelta": 0,
+    "oldMs": 660.7,
+    "newMs": 241.5,
+    "windows": 6
+  },
+  "geometryChecks": 104010,
+  "memory": "Smaller ImageData; full canvas backing allocation intentionally unchanged."
+}
