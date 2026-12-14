@@ -1,0 +1,182 @@
+name: Banners V32 Performance Lab prototype
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-performance-v32.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: af1c22ba6af222d55ee6a81ab76879453d90623d
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build isolated diagnostics prototype
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH=research/banners-performance-lab-20261215
+          test -z "$(git ls-remote --heads origin "refs/heads/$BRANCH")"
+          cat > apps/banners-of-war/performance-lab.mjs <<'EOF'
+          // Opt-in local performance recording. No network, storage or independent RAF.
+          const LIMIT=1800, BIN=2, BINS=1001;
+          const PHASES=new Set(['render','geography','soldiers','round','simulation','workerOverhead','perception','analysis','alternatives','orderGeneration','planning','physics','snapshots']);
+          const rounded=n=>Math.round(n*100)/100;
+          export class FrameStats {
+           constructor(){this.hist=new Uint32Array(BINS);this.count=0;this.ms=0;this.max=0;this.draws=0;this.slow=0;this.stalls=0}
+           add(dt,painted){if(!Number.isFinite(dt)||dt<=0)return;this.count++;this.ms+=dt;this.max=Math.max(this.max,dt);this.draws+=painted?1:0;this.slow+=dt>33.34?1:0;this.stalls+=dt>100?1:0;this.hist[Math.min(BINS-1,Math.floor(dt/BIN))]++}
+           quantile(q){if(!this.count)return null;let n=0,rank=Math.ceil(q*this.count);for(let i=0;i<BINS;i++){n+=this.hist[i];if(n>=rank)return i===BINS-1?2000:(i+1)*BIN}return null}
+           summary(){return {frames:this.count,visibleMs:rounded(this.ms),rafHz:this.ms?rounded(this.count*1000/this.ms):null,drawHz:this.ms?rounded(this.draws*1000/this.ms):null,p95Ms:this.quantile(.95),p99Ms:this.quantile(.99),maxMs:rounded(this.max),slowFrames:this.slow,stalls:this.stalls,draws:this.draws}}
+          }
+          function addMeasure(target,name,ms){const m=target[name]??=( {count:0,sumMs:0,maxMs:0});m.count++;m.sumMs+=ms;m.maxMs=Math.max(m.maxMs,ms)}
+          const measureSummary=target=>Object.fromEntries(Object.entries(target).map(([k,v])=>[k,{count:v.count,totalMs:rounded(v.sumMs),meanMs:rounded(v.sumMs/v.count),maxMs:rounded(v.maxMs)}]));
+          export class LabRecorder{
+           constructor({capacity=LIMIT,context=()=>({}),clock=()=>performance.now()}={}){this.capacity=Math.max(1,Math.min(LIMIT,capacity|0));this.context=context;this.clock=clock;this.active=false;this.hasReport=false}
+           start(device={}){this.device={...device};this.startedAt=new Date().toISOString();this.started=this.clock();this.ended=null;this.active=true;this.hasReport=true;this.last=null;this.total=new FrameStats();this.window=new FrameStats();this.measures={};this.windowMeasures={};this.actions={pointer:0,wheel:0,keyboard:0};this.errors=[];this.samples=[];this.cursor=0;this.dropped=0;this.lastSample=null}
+           pause(){this.last=null}
+           measure(name,ms){if(!this.active||!PHASES.has(name)||!Number.isFinite(ms)||ms<0)return;addMeasure(this.measures,name,ms);addMeasure(this.windowMeasures,name,ms)}
+           action(kind){if(this.active&&Object.hasOwn(this.actions,kind))this.actions[kind]++}
+           error(kind,message){if(!this.active)return;const safe=String(message??'').replace(/https?:\/\/[^\s]+/g,'[url]').slice(0,180);if(this.errors.length===64)this.errors.shift();this.errors.push({atMs:rounded(this.clock()-this.started),kind,message:safe})}
+           sample(){let context={};try{context=this.context()??{}}catch{}return {atMs:rounded(this.clock()-this.started),...this.window.summary(),context,measures:measureSummary(this.windowMeasures)}}
+           flush(){if(!this.window.count)return null;const s=this.sample();if(this.samples.length<this.capacity)this.samples.push(s);else{this.samples[this.cursor]=s;this.cursor=(this.cursor+1)%this.capacity;this.dropped++}this.lastSample=s;this.window=new FrameStats();this.windowMeasures={};return s}
+           frame(ts,visible,painted){if(!this.active)return null;if(!visible){this.pause();return null}const prev=this.last;this.last=ts;if(prev===null)return null;const dt=ts-prev;this.total.add(dt,painted);this.window.add(dt,painted);return this.window.ms>=1000?this.flush():null}
+           stop(){if(!this.active)return;this.flush();this.active=false;this.ended=this.clock();this.pause()}
+           report(model=''){if(!this.hasReport)return null;const samples=this.samples.length===this.capacity?[...this.samples.slice(this.cursor),...this.samples.slice(0,this.cursor)]:this.samples.slice();if(this.window.count)samples.push(this.sample());return {schema:1,startedAt:this.startedAt,elapsedMs:rounded((this.ended??this.clock())-this.started),recording:this.active,device:{...this.device,model:String(model).slice(0,100)},scope:'Foreground battle RAF cadence and draw submissions, not GPU presented frames. Percentiles are 2 ms bins, >=2000 ms saturated. Measures are CPU/worker timings, not GPU timings.',summary:this.total.summary(),measures:measureSummary(this.measures),actions:{...this.actions},errors:this.errors.slice(),droppedSamples:this.dropped,samples}}
+          }
+          function deviceInfo(doc,win){const n=win.navigator;return {appVersion:doc.querySelector('[data-app-version]')?.dataset.appVersion??null,userAgent:n.userAgent,platform:n.userAgentData?.platform??n.platform??null,logicalCores:n.hardwareConcurrency??null,memoryGiB:n.deviceMemory??null,screen:{width:win.screen.width,height:win.screen.height},viewport:{width:win.innerWidth,height:win.innerHeight},dpr:win.devicePixelRatio,touchPoints:n.maxTouchPoints??0,standalone:win.matchMedia?.('(display-mode: standalone)').matches??false}}
+          export function createPerformanceLab({context,document:doc=document,window:win=window}={}){
+           const recorder=new LabRecorder({context}),overlay=doc.createElement('div');overlay.id='performance-lab-overlay';overlay.hidden=true;
+           overlay.style.cssText='position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:1000;pointer-events:none;background:#23372fdd;color:#f2e8c8;padding:4px 7px;border:1px solid #9f976b;font:600 11px ui-monospace,monospace;font-variant-numeric:tabular-nums';
+           doc.body.append(overlay);let controls=null,observer=null,show=false,model='',visible=false,notice='';
+           const actions=e=>{if(!visible||!e.target?.closest?.('#battle'))return;recorder.action(e.type==='pointerdown'?'pointer':e.type==='wheel'?'wheel':'keyboard')};
+           const onError=e=>recorder.error('error',e.message||'Resource error');
+           const onRejection=e=>recorder.error('rejection',e.reason?.message??'Unhandled rejection');
+           const onVisibility=()=>{recorder.pause();visible=false;overlay.hidden=true};
+           function attach(){try{observer=new win.PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.entryType==='longtask')recorder.measure('longtask',e.duration);else if(e.name.startsWith('banners:'))recorder.measure(e.name.slice(8),e.duration)}});observer.observe({entryTypes:['measure']})}catch{observer=null}
+            for(const t of ['pointerdown','wheel','keydown'])doc.addEventListener(t,actions,{passive:true,capture:true});win.addEventListener('error',onError);win.addEventListener('unhandledrejection',onRejection);doc.addEventListener('visibilitychange',onVisibility)}
+           function detach(){observer?.disconnect();observer=null;for(const t of ['pointerdown','wheel','keydown'])doc.removeEventListener(t,actions,true);win.removeEventListener('error',onError);win.removeEventListener('unhandledrejection',onRejection);doc.removeEventListener('visibilitychange',onVisibility)}
+           function update(){const s=recorder.lastSample,fmt=s?.rafHz==null?'—':s.rafHz.toFixed(1),draw=s?.drawHz==null?'—':s.drawHz.toFixed(1);overlay.hidden=!recorder.active||!show||!visible;overlay.textContent='RAF '+fmt+' · DRAW '+draw+(s?' · p95 '+s.p95Ms+' ms':'');
+            if(!controls?.isConnected)return;const q=id=>controls.querySelector('#performance-lab-'+id);
+            q('start').disabled=recorder.active;q('stop').disabled=!recorder.active;q('export').disabled=!recorder.hasReport;q('overlay').checked=show;
+            q('status').textContent=notice||(recorder.active?(visible?'Запись · RAF '+fmt+' · отрисовка '+draw:'Запись включена · ожидание поля боя'):recorder.hasReport?'Запись завершена · отчёт готов':'Выключено · данные не собираются');
+           }
+           function start(){if(recorder.active)return;if(recorder.hasReport&&!win.confirm('Начать новую запись? Предыдущий отчёт будет заменён.'))return;notice='';recorder.start(deviceInfo(doc,win));attach();update()}
+           function stop(){if(!recorder.active)return;detach();recorder.stop();notice='';update()}
+           function exportJson(){const report=recorder.report(model);if(!report)return;try{const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=doc.createElement('a');a.href=url;a.download='banners-performance-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';doc.body.append(a);a.click();a.remove();win.setTimeout(()=>URL.revokeObjectURL(url),30000);notice='Отчёт подготовлен. Отправьте его вручную при необходимости.';update()}catch{notice='Не удалось экспортировать отчёт.';update()}}
+           function mount(before){controls=doc.createElement('section');controls.className='atlas-ui-setting';controls.innerHTML='<strong>Performance Lab</strong><small>Локальная диагностика кадров и расчётов. Отчёт включает браузер, настройки и название поля; отправляется только вручную.</small><label>Модель устройства (необязательно)<input id="performance-lab-model" type="text" maxlength="100" placeholder="Например, iPhone 16 Pro Max"></label><label><input id="performance-lab-overlay" type="checkbox"> Показывать компактный счётчик</label><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="performance-lab-start">Начать запись</button><button type="button" id="performance-lab-stop">Остановить</button><button type="button" id="performance-lab-export">Экспорт JSON</button></div><output id="performance-lab-status" aria-live="polite"></output>';
+            // The checkbox ID is distinct from the overlay surface.
+            overlay.id='performance-lab-hud';before.before(controls);const q=id=>controls.querySelector('#performance-lab-'+id);
+            q('model').value=model;q('model').oninput=e=>{model=e.target.value};q('overlay').onchange=e=>{show=e.target.checked;update()};q('start').onclick=start;q('stop').onclick=stop;q('export').onclick=exportJson;update()
+           }
+           return {get active(){return recorder.active},mount,frame(ts,active,painted){const changed=visible!==active;visible=active;const result=recorder.frame(ts,active,painted);if(result||changed){notice='';update()}}}
+          }
+          EOF
+          cat > apps/banners-of-war/performance-lab.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {FrameStats,LabRecorder} from './performance-lab.mjs';
+          let now=0,calls=0;const rec=new LabRecorder({capacity:3,clock:()=>now,context:()=>({phase:'plan',map:'test',index:++calls})});
+          assert.equal(rec.report(),null);assert.equal(rec.frame(0,true,true),null);rec.start({platform:'test'});
+          for(let i=0;i<=260;i++){now=i*20;rec.frame(now,true,i%2===0);if(i%10===0)rec.measure('render',5);}
+          rec.measure('unknown',42);rec.action('wheel');rec.action('unknown');rec.error('error','https://private.example/path');
+          const before=rec.total.count;rec.frame(now,false,false);now+=10000;rec.frame(now,true,true);assert.equal(rec.total.count,before);
+          now+=40;rec.frame(now,true,true);rec.stop();const r=rec.report('test device');
+          assert.equal(r.recording,false);assert.equal(r.device.model,'test device');assert.equal(r.samples.length,3);assert(r.droppedSamples>=2);assert.equal(r.summary.frames,261);assert.equal(r.summary.visibleMs,5240);assert.equal(r.summary.p95Ms,22);assert.equal(r.actions.wheel,1);assert.equal(r.measures.render.count,27);assert(!r.measures.unknown);assert.equal(r.errors[0].message,'[url]');assert(r.samples.every((s,i,a)=>i===0||s.atMs>=a[i-1].atMs));assert(calls<10);
+          const f=new FrameStats();for(let i=0;i<98;i++)f.add(16,true);f.add(250,false);f.add(4000,false);assert.equal(f.summary().p95Ms,18);assert.equal(f.summary().p99Ms,252);assert.equal(f.summary().maxMs,4000);assert.equal(f.summary().stalls,2);
+          rec.start({});assert.equal(rec.report().summary.frames,0);assert.equal(rec.report().errors.length,0);console.log('PASS performance lab bounded buffer, quantiles, hidden pause, opt-in and report schema');
+          EOF
+          cat > apps/banners-of-war/qa/performance-lab.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          import {readFile} from 'node:fs/promises';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {openAtlasAction,setAtlasDisclosure} from './atlas-position';
+          test('Performance Lab opt-in, unobtrusive HUD and local JSON',async({page})=>{
+           const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+           await page.goto('/apps/banners-of-war/');
+           const settings=()=>page.locator('#home-v6-native').getByRole('button',{name:'Настройки',exact:true}).click();
+           await settings();
+           await expect(page.locator('#performance-lab-status')).toContainText('Выключено');
+           await expect(page.locator('#performance-lab-export')).toBeDisabled();
+           await page.locator('#performance-lab-model').fill('QA device');
+           await page.locator('#performance-lab-overlay').check();
+           await page.locator('#performance-lab-start').click();await expect(page.locator('#performance-lab-status')).toContainText('Запись включена');
+           await page.locator('#close').click();
+           await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','meadow');await startPreparedBattle(page);
+           await expect(page.locator('#phase')).toContainText('Развёртывание');
+           const hud=page.locator('#performance-lab-hud');await expect(hud).toBeVisible();
+           expect(await hud.evaluate(e=>getComputedStyle(e).pointerEvents)).toBe('none');
+           await setAtlasDisclosure(page,'tools');await page.locator('#focus').press('Enter');await setAtlasDisclosure(page,'tools',false);
+           await expect.poll(async()=>await hud.textContent(),{timeout:25000}).toMatch(/RAF \d/);
+           await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');
+           await expect(page.locator('#performance-lab-stop')).toBeVisible();await page.locator('#performance-lab-stop').click();
+           await expect(hud).toBeHidden();await expect(page.locator('#performance-lab-status')).toContainText('Отчёт');
+           const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#performance-lab-export').click()]);
+           const file=await download.path();expect(file).toBeTruthy();const r=JSON.parse(await readFile(file!,'utf8'));
+           expect(r.schema).toBe(1);expect(r.recording).toBe(false);expect(r.device.model).toBe('QA device');expect(r.summary.frames).toBeGreaterThan(0);expect(r.samples.length).toBeGreaterThan(0);expect(r.samples.some((s:any)=>s.context.map==='dry-plain')).toBe(true);expect(r.samples.some((s:any)=>s.context.engine==='astra')).toBe(true);expect(errors).toEqual([]);
+           console.log('V32_REPORT '+JSON.stringify({device:r.device,summary:r.summary,samples:r.samples.length,measures:Object.keys(r.measures)}));
+          });
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          p=app/'app.js';s=p.read_text()
+          def edit(a,b):
+              global s
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          edit('import {createWorkshopMode}', 'import {createPerformanceLab} from "./performance-lab.mjs";\nimport {createWorkshopMode}')
+          edit('  mountTerrainSettings($("palette"),terrainSettings);','  mountTerrainSettings($("palette"),terrainSettings);\n  performanceLab.mount($("palette"));')
+          edit(' const layer=$("layer");layer.onchange=()=>{dirty=true};', ''' const layer=$("layer");layer.onchange=()=>{dirty=true};
+           const performanceLab=createPerformanceLab({context:()=>({phase,round:state?.round??null,map:state?.terrain?.kind??null,seed:state?.seed??null,engine:state?.astra?"astra":inFootTraining()?"experimental":"classic",bounds:state?{width:field().W,height:field().H}:null,zoom:canvas.paintedCamera?.k??null,renderDpr,canvas:{width:canvas.width,height:canvas.height},actors:Number(canvas.dataset.astraActors??canvas.dataset.footTrainingActors??0),quality:terrainSettings.mode,terrain:terrainPipeline?.status??null})});''')
+          edit(' function loop(ts){if(terrainPipeline)', ' function loop(ts){let labPainted=false;if(terrainPipeline)')
+          edit('let started=performance.now();draw();let end=performance.now();','let started=performance.now();draw();labPainted=true;let end=performance.now();')
+          edit('performance.measure("banners:render",{start:started,end})}requestAnimationFrame(loop)}','performance.measure("banners:render",{start:started,end})}if(performanceLab.active)performanceLab.frame(ts,!$("battle").hidden&&!!state&&!document.hidden,labPainted);requestAnimationFrame(loop)}')
+          p.write_text(s)
+          p=app/'sw.js';s=p.read_text();assert s.count('const APP_SHELL=[')==1
+          p.write_text(s.replace('const APP_SHELL=[','const APP_SHELL=["./performance-lab.mjs",'))
+          PY
+          node apps/banners-of-war/performance-lab.test.mjs
+          node --check apps/banners-of-war/app.js
+          node --check apps/banners-of-war/sw.js
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V32: local opt-in performance recorder and settings"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Test real settings, recording and JSON export
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/performance-lab.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'performance-lab.spec.ts',workers:1,retries:0,timeout:180000,expect:{timeout:15000},reporter:'line',use:{baseURL:'http://127.0.0.1:4173',acceptDownloads:true},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/performance-lab.config.ts --project=${{ matrix.browser }}
