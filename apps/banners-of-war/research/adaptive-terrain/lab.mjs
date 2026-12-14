@@ -4,9 +4,7 @@ import {createApprovedTerrain} from "../../approved-terrain.js";
 import {paintAtlasLandscape} from "../../landscape-atlas-painter.js";
 import {prepareFreshTerrain} from "../../fresh-terrain.js";
 import {boardCheck,mapPresets} from "../../map-library.js";
-import {drawAlderRoad} from "../../alder-road.js";
-import {drawBridge} from "../../bridge-art.js";
-import {drawCroftHouses} from "../../croft-paint.js";
+import {drawNativeTerrainOverlays} from "./native-overlays.mjs";
 import {AdaptiveTiles} from "./adaptive-tiles.mjs";
 import {TerrainQuality} from "./terrain-quality.mjs";
 const $=id=>document.getElementById(id),canvas=$("surface"),ctx=canvas.getContext("2d",{alpha:false});
@@ -47,7 +45,7 @@ function render(now,which=mode){
   if(!a){
    ctx.drawImage(base,rect.sx,rect.sy,rect.ex-rect.sx,rect.ey-rect.sy,rect.sx,rect.sy,rect.ex-rect.sx,rect.ey-rect.sy);
    if(adaptiveMode(which))m=tile.draw(ctx,rect,k*dpr,now);
-   drawAlderRoad(ctx,s,k,E.riverX);drawBridge(ctx,s.terrain.roadCrossing,k,rect);drawCroftHouses(ctx,s.terrain.crofts,k,rect);
+   drawNativeTerrainOverlays(ctx,s,k,rect,E.riverX);
   }
  }
  return {submitMs:performance.now()-t0,approved:a,level:m?.level??1,ready:m?.ready??0,total:m?.total??0,bytes:tile.cache.bytes};

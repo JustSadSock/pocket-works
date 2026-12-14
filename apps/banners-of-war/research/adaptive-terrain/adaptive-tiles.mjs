@@ -36,6 +36,23 @@ export function planTiles(rect,width,height,level,budget){
  return {level,visible,queue:[...visible,...tilesFor(rect,width,height,level,1).filter(t=>!keys.has(t.id)).sort(order)]};
 }
 
+// Experimental look-ahead, disabled by default. No visible request may be delayed.
+export function motionTiles(previous,rect,now,width,height,level,max=12){
+ const w=rect.ex-rect.sx,h=rect.ey-rect.sy,cx=(rect.ex+rect.sx)/2,cy=(rect.ey+rect.sy)/2;
+ const next={w,h,cx,cy,now};
+ if(!previous||level<2||w<=0||h<=0)return {next,tiles:[]};
+ const dt=now-previous.now;
+ if(dt<4||dt>100||Math.abs(w-previous.w)>w*.12||Math.abs(h-previous.h)>h*.12)return {next,tiles:[]};
+ const vx=(cx-previous.cx)/dt,vy=(cy-previous.cy)/dt;
+ if(Math.hypot(vx,vy)<.035)return {next,tiles:[]};
+ const distance=Math.hypot(vx,vy)*220,cap=Math.min(256,Math.max(w,h)*1.75),f=Math.min(1,cap/distance),dx=vx*220*f,dy=vy*220*f;
+ const future={sx:Math.max(0,rect.sx+dx),sy:Math.max(0,rect.sy+dy),ex:Math.min(width,rect.ex+dx),ey:Math.min(height,rect.ey+dy)};
+ const visible=new Set(tilesFor(rect,width,height,level).map(t=>t.id));
+ const a=tilesFor(future,width,height,level).filter(t=>!visible.has(t.id));
+ a.sort((a,b)=>Math.hypot(a.x+a.w/2-(cx+dx),a.y+a.h/2-(cy+dy))-Math.hypot(b.x+b.w/2-(cx+dx),b.y+b.h/2-(cy+dy)));
+ return {next,tiles:a.slice(0,max)};
+}
+
 export function ancestorTile(t,l,width,height){
  const span=TILE/l,i=Math.floor(t.x/span),j=Math.floor(t.y/span),x=i*span,y=j*span,w=Math.min(span,width-x),h=Math.min(span,height-y);
  return {id:l+"/"+i+"/"+j,level:l,i,j,x,y,w,h,bytes:(Math.round(w*l)+2*GUTTER)*(Math.round(h*l)+2*GUTTER)*4};
@@ -107,8 +124,8 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null}={}){
-  this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false}={}){
+  this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
  }
  reset(state){
   this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
@@ -140,7 +157,7 @@ export class AdaptiveTiles {
   this.queue=[];this.pinned.clear();this.wake();
  }
  fail(message){this.failed=message;this.metrics.errors++;this.worker?.terminate();this.worker=null;this.active=null;this.ready=false;this.wake()}
- dispose(){this.epoch++;this.worker?.terminate();this.worker=null;this.cache.clear();this.queue=[];this.pinned.clear();this.ready=false;this.active=null;this.state=null;this.downAt=null}
+ dispose(){this.epoch++;this.worker?.terminate();this.worker=null;this.cache.clear();this.queue=[];this.pinned.clear();this.ready=false;this.active=null;this.state=null;this.downAt=null;this.lastCamera=null}
  pump(){
   if(!this.ready||!this.worker||this.active||this.failed)return;
   const wanted=new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
@@ -156,6 +173,7 @@ export class AdaptiveTiles {
   this.level=p.level;
   const down=this.downAt!==null&&this.downAt!==undefined&&now-this.downAt<160;
   const children=residentChildren(p,this.cache.items,this.width,this.height);
+  if(this.predictMotion&&this.manifestUrl){const m=motionTiles(this.lastCamera,rect,now,this.width,this.height,p.level);this.lastCamera=m.next;p.queue=[...p.visible,...m.tiles,...p.queue]}
   const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget);
   this.queue=resolved.queue;this.pinned=new Set(resolved.wanted.keys());
   // Preserve resident lower LODs during promotion, within the budget reserve.

@@ -1,0 +1,118 @@
+{
+  "scope": "Local actual bridge artwork 181 shapes/640 points, transferred quantized coordinates with FNV f596c08d, native crossing builder and non-fresh procedural painter excerpt. Native full map geometry independently verified in V8 with actual engine/fresh-terrain. Full game/real worker/Safari not run. Assets only in standalone package.",
+  "geometry": [
+    {
+      "seed": "atlas1-ridge-2",
+      "x": 574.2891413368632,
+      "y": 520,
+      "half": 14.65,
+      "lateral": 2.45,
+      "valid": true,
+      "move": 1.08
+    },
+    {
+      "seed": "atlas1-marsh-2",
+      "x": 724.0789521079255,
+      "y": 200,
+      "half": 14.65,
+      "lateral": 2.45,
+      "valid": true,
+      "move": 1.08
+    }
+  ],
+  "bridgePixels": [
+    {
+      "lod": 1,
+      "opaquePixels": 41476,
+      "differingChannels": 2,
+      "maxDelta": 1
+    },
+    {
+      "lod": 2,
+      "opaquePixels": 41476,
+      "differingChannels": 2,
+      "maxDelta": 1
+    },
+    {
+      "lod": 4,
+      "opaquePixels": 41476,
+      "differingChannels": 2,
+      "maxDelta": 1
+    },
+    {
+      "lod": 8,
+      "opaquePixels": 41476,
+      "differingChannels": 2,
+      "maxDelta": 1
+    },
+    {
+      "lod": 16,
+      "opaquePixels": 41476,
+      "differingChannels": 2,
+      "maxDelta": 1
+    },
+    {
+      "lod": 32,
+      "opaquePixels": 41476,
+      "differingChannels": 2,
+      "maxDelta": 1
+    }
+  ],
+  "culled": true,
+  "assets": {
+    "total": 119,
+    "byLod": {
+      "2": 20,
+      "4": 80,
+      "8": 13,
+      "16": 4,
+      "32": 2
+    },
+    "bytes": 4125006,
+    "verifiedHashesAndDimensions": 119
+  },
+  "localPan": {
+    "fps": 60.004,
+    "p95": 16.7,
+    "max": 16.8,
+    "coverage": 0.9635854,
+    "frames": 119,
+    "peakBytes": 49753600
+  },
+  "motionABBA": [
+    {
+      "enabled": false,
+      "fps": 60.0032,
+      "fullFrames": 149,
+      "coverage": 1,
+      "max": 16.8,
+      "discarded": 0
+    },
+    {
+      "enabled": true,
+      "fps": 60.0032,
+      "fullFrames": 149,
+      "coverage": 1,
+      "max": 16.8,
+      "discarded": 1
+    },
+    {
+      "enabled": true,
+      "fps": 59.6,
+      "fullFrames": 149,
+      "coverage": 1,
+      "max": 33.3,
+      "discarded": 1
+    },
+    {
+      "enabled": false,
+      "fps": 60.0032,
+      "fullFrames": 149,
+      "coverage": 1,
+      "max": 16.8,
+      "discarded": 0
+    }
+  ],
+  "motionChecks": 5,
+  "motionDisposition": "disabled by default, no observed advantage on tested path"
+}
