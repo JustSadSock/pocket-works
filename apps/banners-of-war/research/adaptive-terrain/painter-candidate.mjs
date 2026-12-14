@@ -1,3 +1,4 @@
+import {materialSampler,supportsSurface} from "./surface-material.mjs";
 import {cropPalette} from "../../croft-layout.js";
 import {alderForestCrowns,crc32,noise as sourceNoise} from "../../landscape-forest.js";
 // Cartographic painting only: does not own geometry, passability, units, effects, labels or saves.
@@ -11,8 +12,9 @@ const seedFrom=s=>String(s).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),
 function noise(x,y,seed){const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j);return lerp(lerp(hash(i,j,seed),hash(i+1,j,seed),u),lerp(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v)}
 // Approved Alder material and lighting palette, adapted to native historic samples.
 const palette={hay:[164,151,98],grass:[124,133,83],moor:[85,112,74],forest:[66,87,58],sand:[128,113,82],shallows:[119,149,131],water:[58,104,109]};
-export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,micro=false,atlas=false,createCanvas=()=>document.createElement('canvas')}){
+export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,micro=false,atlas=false,surface=false,createCanvas=()=>document.createElement('canvas')}){
  const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=t.hasRiver!==false&&typeof riverX==='function';
+ const useSurface=surface&&supportsSurface(t);
  const W=canvas.width=Math.round(bw*ratio),H=canvas.height=Math.round(bh*ratio);
  const g=canvas.getContext('2d'),step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
  const gx0=Math.floor(ox/cell)*cell,gy0=Math.floor(oy/cell)*cell,offx=(ox-gx0)*ratio,offy=(oy-gy0)*ratio;
@@ -56,7 +58,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
     const ford=t.roadCrossing?t.roadCrossing.kind==='ford'?1-ease(.5,t.roadCrossing.lateral,Math.abs(y-t.ford)):0:Number.isFinite(t.ford)?1-ease(fordWidth*.46,fordWidth+8,Math.abs(y-t.ford)):0;
     // A ford stops being impassable, not being a river. Keep shallow moving water
     // painted through the native crossing and retain the original collision mask.
-    if(q.water||((t.roadCrossing?Math.abs(y-t.roadCrossing.y)<t.roadCrossing.lateral:ford>.01)&&d<11)){
+    if(!useSurface&&(q.water||((t.roadCrossing?Math.abs(y-t.roadCrossing.y)<t.roadCrossing.lateral:ford>.01)&&d<11))){
      const current=noise(x/8,y/27,seed),shore=ease(3,10,d),deep=mix(palette.water,palette.shallows,shore*.78);
      const shallow=mix(palette.shallows,palette.sand,.18+.24*shore+.10*current);
      v=mix(deep,shallow,ford*.82).map(c=>c+(current-.5)*11);
@@ -76,18 +78,20 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   }
  }
  const pixels=g.createImageData(W,H),r=pixels.data;
- const microAtlas=micro&&atlas?makeMicroAtlas(seed):null;
- for(let j=0;j<H;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=plots.filter(p=>Math.abs(y-p.y)<=p.l),channel=micro&&hasRiver?riverX(t,y):Infinity;
+ const mat=useSurface?materialSampler(seed,ratio,t,riverX):null;
+ const microAtlas=!mat&&micro&&atlas?makeMicroAtlas(seed):null;
+ for(let j=0;j<H;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=plots.filter(p=>Math.abs(y-p.y)<=p.l),channel=micro&&hasRiver?riverX(t,y):Infinity;mat?.row(y);
   for(let i=0;i<W;i++){
    const xx=Math.floor((i+offx)/step),u=(i+offx)/step-xx,a=(yy*cols+xx)*3,b=a+cols*3,k=(j*W+i)*4;
    const x=ox+i/ratio,wx=Math.floor(x),wy=Math.floor(y);let grain=(hash(wx,wy,seed)-.5)*12+(hash(Math.round(ox*ratio)+i,Math.round(oy*ratio)+j,seed^74821)-.5)*4;
-   if(microAtlas){grain=microAtlas.sample(x,y,Math.abs(x-channel));}
+   if(mat){grain=mat.grain(x);}
+   else if(microAtlas){grain=microAtlas.sample(x,y,Math.abs(x-channel));}
    else if(micro){const land=(noise(x/2.2,y/2.2,seed+54)-.5)*13+(noise(x/.65,y/.65,seed+55)-.5)*7+(noise(x/.23,y/.23,seed+56)-.5)*3;const water=(noise(x/.8,y/5.2,seed+58)-.5)*7+Math.sin(y*5.3+x*.24+noise(x/3,y/6,seed+59)*7)*1.7;grain=lerp(water,land,ease(9,14,Math.abs(x-channel)));}
    if(rowPlots.length&&rowPlots.some(p=>Math.abs(x-p.x)<=p.l)){
     const colors=crop(x,y,[0,1,2].map(c=>lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain),rowPlots);
     for(let c=0;c<3;c++)r[k+c]=colors[c];
    }else for(let c=0;c<3;c++)r[k+c]=lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain;
-   r[k+3]=255;
+   mat?.water(x,r,k);r[k+3]=255;
   }
  }
  g.putImageData(pixels,0,0);g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);

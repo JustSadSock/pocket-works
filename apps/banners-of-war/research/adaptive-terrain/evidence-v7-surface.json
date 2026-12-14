@@ -1,0 +1,67 @@
+{
+  "scope": "Local Chromium, actual bridge vector and native non-fresh procedural painter excerpt (same geometry as V6); not full fresh terrain, game, real worker or WebKit. 54x27m crop drawn at fixed screen scale 16. Surface candidate enables existing sparse grass/stone features, continuous world-space material with band fade, analytic 11m river edge for normal native terrain only. Original approved Alder unchanged.",
+  "rows": [
+    {
+      "lod": 2,
+      "oldMs": 12,
+      "newMs": 18.8
+    },
+    {
+      "lod": 8,
+      "oldMs": 31.6,
+      "newMs": 86.2
+    },
+    {
+      "lod": 16,
+      "oldMs": 49.9,
+      "newMs": 125.3
+    },
+    {
+      "lod": 32,
+      "oldMs": 65.5,
+      "newMs": 232.8
+    }
+  ],
+  "bridgeOpaque": 41476,
+  "bridgeMaxDelta": 1,
+  "grain": [
+    {
+      "lod": 8,
+      "oldBoundary": 4.02929506178147,
+      "newBoundary": 0.4326314815632008,
+      "newInterior": 0.44695913262720977
+    },
+    {
+      "lod": 16,
+      "oldBoundary": 4.02929506178147,
+      "newBoundary": 0.3356828387856524,
+      "newInterior": 0.3490851770354867
+    },
+    {
+      "lod": 32,
+      "oldBoundary": 4.02929506178147,
+      "newBoundary": 0.16920990155396792,
+      "newInterior": 0.17775923690857878
+    }
+  ],
+  "seams": [
+    {
+      "lod": 8,
+      "channels": 24576,
+      "differing": 0
+    },
+    {
+      "lod": 16,
+      "channels": 98304,
+      "differing": 0
+    },
+    {
+      "lod": 32,
+      "channels": 393216,
+      "differing": 0
+    }
+  ],
+  "errors": [],
+  "surfaceAssertions": 8679,
+  "limits": "Timing is one render per variant, CPU bake not frame time. Seam test only one 16x8m bank crop with 4m halo; actual worker keeps existing wide halo for surface; fresh crofts and forest need more tests."
+}
