@@ -301,6 +301,18 @@ export class AdaptiveTiles {
   }for(const detail of layers)detail()}
   }finally{if(device)ctx.restore()}
   if(device)this.metrics.deviceFrames=(this.metrics.deviceFrames??0)+1;
-  this.pump();return {level:p.level,ready,covered,total:p.visible.length,fading,bytes:this.cache.bytes,active:this.active?.id??null};
+  // Distinguish unavailable experimental 16x/32x cores from actual misses.
+  // A resolved 8x fallback can be the best authored asset for this location.
+  let authored=null;
+  if(this.available){
+   const levels={};let resident=0;
+   for(const t of resolved.visible.values()){
+    const v=this.cache.items.get(t.id),key=String(t.level);
+    const row=levels[key]??(levels[key]={requested:0,resident:0});
+    row.requested++;if(v){row.resident++;resident++}
+   }
+   authored={requested:resolved.visible.size,resident,levels};
+  }
+  this.pump();return {level:p.level,ready,covered,total:p.visible.length,fading,bytes:this.cache.bytes,active:this.active?.id??null,...(authored?{authored}:{})};
  }
 }
