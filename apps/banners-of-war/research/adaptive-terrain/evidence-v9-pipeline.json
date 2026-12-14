@@ -1,0 +1,6 @@
+{
+  "scope": "Source syntax parsed in V8; actual approved predicate and quality controller with mock tile manager and URL stub; not browser game",
+  "checks": 16,
+  "defaultOptIn": true,
+  "artChanges": false
+}
