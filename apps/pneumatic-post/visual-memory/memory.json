@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "product": "pneumatic-post",
+  "captures": [
+    {
+      "id": "da724082713706b3b9d65d71311708d43c48b7ea76d64655e3f050f1222c39ac",
+      "recordedAt": "2026-12-14T08:32:00.796Z",
+      "commit": "b6ee46e6c161733324aa5e952974a38fe1ae2fae",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "dispatch",
+      "engine": "Chromium",
+      "action": "Toggle arrow 1, dispatch, and receive four matching capsules",
+      "files": [
+        {
+          "path": "c9c41f0fbcb33783611a99f23c82d557e7798cf1986c6ae41be69d34303ce810.webp",
+          "sha256": "c9c41f0fbcb33783611a99f23c82d557e7798cf1986c6ae41be69d34303ce810"
+        },
+        {
+          "path": "5c526fee814f2cdcd98f1266ebb108767c1ba22fa37d4ec7f8fdd2d9896a5588.webp",
+          "sha256": "5c526fee814f2cdcd98f1266ebb108767c1ba22fa37d4ec7f8fdd2d9896a5588"
+        },
+        {
+          "path": "cff7505c5b4ddac85d3109cf267a47cd59e6c0c3100a5d75ce54373eefe44b53.webp",
+          "sha256": "cff7505c5b4ddac85d3109cf267a47cd59e6c0c3100a5d75ce54373eefe44b53"
+        },
+        {
+          "path": "a0e81246987699c3734a5d12e3bd3528c7c3c11d51ceb9fa3942547d8e62d379.webm",
+          "sha256": "a0e81246987699c3734a5d12e3bd3528c7c3c11d51ceb9fa3942547d8e62d379"
+        }
+      ]
+    },
+    {
+      "id": "61e60363c371504c1fedc078af7397c8adeb4f48ad53e5b6002cb4367dfec783",
+      "recordedAt": "2026-12-14T08:32:06.488Z",
+      "commit": "b6ee46e6c161733324aa5e952974a38fe1ae2fae",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "received",
+      "engine": "Chromium",
+      "action": "Send a correctly routed shipment",
+      "files": [
+        {
+          "path": "c7d9463aa7842a91de9578e9c1a298adf8b061b9f361bb8612eb7b00380ea8a9.webp",
+          "sha256": "c7d9463aa7842a91de9578e9c1a298adf8b061b9f361bb8612eb7b00380ea8a9"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
