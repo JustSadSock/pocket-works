@@ -38,3 +38,33 @@ Each probe uses a separate GL context, fixed scale, 60 small fractional pan pose
 ## Evidence and next admission
 
 Local Node tests: six test cases passed, including 3,000 projected viewport coverage poses. Earlier independent model: 15,000 projection checks and 3,200 tile resolution requests. Local native run blocked: repository checkout DNS unavailable; Chromium WebGL2 initialization unavailable. GPU paths and original app integration have not been run here. Run Stage A and B on an actual GPU before selecting a policy; then add coarse coverage, revision-isolated hierarchy, asynchronous tile admission and paired overlays only if the fixed-scale proof is favorable.
+
+## Iteration 2 (2026-12-14): manual quality and hierarchical streaming
+
+Genesis has two independently persisted selectors in the existing campaign menu. Image resolution: Original (unchanged legacy behavior), Economy (DPR cap 0.75), Balanced (1), High (1.5), Ultra (2), limited by native DPR. The old general graphics selector still controls the other canvases. Terrain detail: Full (original micro uniform 1), Balanced (0.5, skips near-field extra noise block), Economy (0, retains baked color). Water shader, contours, source material and terrain geometry are not removed or replaced. Surface and resident raster identity include the material setting; restoring Full restores the original shader path. No auto-device classification or automatic quality degradation yet. Defaults remain Original/Full. The menu is implemented on the research branch; native full campaign UI validation is pending.
+
+ProjectedHierarchy pins a coarse covering set for a *finite, primed domain*. Higher levels overlay ready textures; they never clear the fallback. Resource accounting includes all color slots and per-level shared depth attachments, but not driver overhead or the original renderer. At most one unconfirmed tile is scheduled; its fence is polled with zero timeout. The real-terrain probe skips background submissions after frame intervals >=34 ms. All GPU work still shares a graphics queue; the bound does not guarantee latency. Visible tiles and roots are protected from eviction. Exhausted budgets, missing coverage and rejected identity fail safely. This is not yet global campaign coverage: only paused full-map Atlas review with the original active region is admitted. No partial-knowledge rendering, overlay integration, persistent cross-region texture pool, or camera production switch has been qualified.
+
+### Reproduction and receipts
+
+From repository root:
+```sh
+node --test apps/crown-and-marches/atlas-camera-research.test.mjs apps/crown-and-marches/atlas-projected-tiles.test.mjs apps/crown-and-marches/atlas-projected-hierarchy.test.mjs apps/crown-and-marches/atlas-genesis-quality.test.mjs
+GENESIS_ENGINE=chromium node apps/crown-and-marches/atlas-projected-streaming-smoke-qa.mjs
+GENESIS_ENGINE=chromium node apps/crown-and-marches/atlas-genesis-material-smoke-qa.mjs
+# For a software-only diagnostic on Linux with a virtual display:
+xvfb-run -a env GENESIS_HEADFUL=1 GENESIS_SWIFTSHADER=1 GENESIS_CHROMIUM_EXECUTABLE=/usr/bin/chromium node apps/crown-and-marches/atlas-projected-streaming-smoke-qa.mjs
+```
+
+Actual local receipt: 13/13 Node cases, including 3,000 original projection poses and 3,000 new hierarchical movement/zoom cases. Local test sources matched Git blob SHA. Headful Chromium under Xvfb + SwiftShader made a real WebGL2 context available after headless creation had failed. The isolated actual-WebGL streaming test used a synthetic linear surface: 4 x 98,304 pixels, no magenta holes, max color delta 0 at the anchor and 1/255 at the other poses. 16 root and 12 refined tiles, 25 nonblocking fence polls, 28 actual textures, 2,021,184 nominal bytes against 3,554,496 budget, no pending tile/failure and identity refusal passed. This is functional GPU API evidence, not a timing or Genesis visual qualification.
+
+Actual material smoke used the real changed fragment shader (2,693 characters; SHA256 788ea165bcd0caa524f73eb90859fa68617de8728781ea74cc5096fb6153a56f); the previous shader differs only by the near-detail guard. 16 combinations of scale 8/16/64/125 and landscape 0/1/2/3 using synthetic textures, 262,144 compared pixels: Full versus prior shader 0 differing pixels; Balanced versus Full 96,416 differing pixels; Economy versus Full 191,717 differing pixels. Software raster only, no claim of settled Genesis visual parity across real devices.
+
+Full-repo checkout is still DNS-blocked here; local browser HTTP navigation was blocked, so GPU smoke used in-memory modules on a blank page. Run the original local server and frozen DEM before the actual game qualification:
+```sh
+GENESIS_TASK=quality GENESIS_ENGINE=chromium node apps/crown-and-marches/atlas-genesis-stage-b-qa.mjs
+GENESIS_TASK=quality GENESIS_ENGINE=webkit node apps/crown-and-marches/atlas-genesis-stage-b-qa.mjs
+GENESIS_TASK=streaming GENESIS_ENGINE=chromium node apps/crown-and-marches/atlas-genesis-stage-b-qa.mjs
+GENESIS_TASK=streaming GENESIS_ENGINE=webkit node apps/crown-and-marches/atlas-genesis-stage-b-qa.mjs
+```
+Quality runner changes real menu controls and inspects actual shader uniforms, framebuffer dimensions, camera/day/terrain identity, settings persistence and exact restored canvas hash. Streaming runner attempts three tile sizes and records each coverage refusal, real terrain timing and resource inventory. These runners are prepared but have not been executed against the actual game. Original strict camera/Geography QA remains unchanged and no native performance winner or release approval is claimed. Next admission: real frozen-fixture quality and streaming results, then global fog-safe root coverage, async source generation, coordinated overlay projection and final settled image.
