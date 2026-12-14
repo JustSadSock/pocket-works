@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {ParcelBank} from './atlas-human-parcel-bank.mjs';
+import {ParcelBank,resolvedParcelAdjacency} from './atlas-human-parcel-bank.mjs';
 import {createPermissionTracker} from './atlas-human-regional-bake.mjs';
 import {culturalParcels,organicGround} from './atlas-cultural-landscape.mjs';
 test('separate parcel plans: development changes strips, not ground; actual plan identity and permissions invalidate',()=>{
@@ -18,4 +18,36 @@ test('separate parcel plans: development changes strips, not ground; actual plan
  assert.equal(b.get({...k,part:'fields',occupancy:b.occupancy([{}])},field,t).hit,false);
  assert.equal(b.get({...k,part:'ground',adjacent:[true,false,false,false]},ground,t).hit,false);
  assert.ok(b.report().entries<=8);
+});
+
+test('effective neighbor membership is the complete input: raw infrastructure changes alone cannot invalidate',()=>{
+ const n=64,known=new Uint8Array(n).fill(1),fresh=known.slice(),infra=known.slice(),district=new Uint8Array(n),resource=new Uint8Array(n),dev=new Float64Array(n).fill(.5);
+ const opts={known:i=>known[i],fresh:i=>fresh[i],infrastructureFresh:i=>infra[i]},map={},geography={},bank=new ParcelBank();
+ const scope=()=>bank.scope({map,geography,identity:'faction',count:n,...opts});
+ const x=3,y=3,cell=y*8+x;district[cell+1]=2;
+ function check(part,expectedHit){
+  scope();const t=createPermissionTracker(opts);
+  const adjacent=(X,Y)=>{const i=Y*8+X;return !!(t.known(i)&&t.fresh(i)&&t.infrastructureFresh(i)&&district[i]===2&&dev[i]>.15&&resource[i]===0);};
+  const {flags,read}=resolvedParcelAdjacency(x,y,adjacent);
+  const env={width:8,eligible:(X,Y)=>t.known(Math.floor(Y)*8+Math.floor(X)),dry:()=>true,grade:()=>0,occupied:()=>false};
+  const input={part,candidate:'organic',cell,dev:.425,resource:0,adjacent:flags,occupancy:[]};
+  const compute=adj=>part==='fields'?culturalParcels(cell,env,input.dev,0,{adjacent:adj}):organicGround(cell,env,{adjacent:adj});
+  const actual=bank.get(input,()=>compute(read),t);
+  assert.equal(actual.hit,expectedHit);
+  assert.deepEqual(actual.plan,compute(adjacent),'Cached plan must match uncached original adjacency');
+  assert.ok(t.cells.has(cell-1)&&t.cells.has(cell+1)&&t.cells.has(cell+8)&&t.cells.has(cell-8));
+ }
+ for(const p of ['fields','ground'])check(p,false);
+ // The west cell is not cultivated; changes of raw permissions cannot alter the answer.
+ infra[cell-1]=0;fresh[cell-8]=0;
+ for(const p of ['fields','ground'])check(p,true);
+ // An actual loss of authorization changes the east membership immediately.
+ infra[cell+1]=0;
+ for(const p of ['fields','ground'])check(p,false);
+ infra[cell+1]=1;
+ for(const p of ['fields','ground'])check(p,true);
+ // A real permission change in the physical planner still invalidates geometry.
+ known[cell]=0;
+ for(const p of ['fields','ground'])check(p,false);
+ assert.throws(()=>resolvedParcelAdjacency(x,y,()=>false).read(x+2,y),/Unexpected/);
 });
