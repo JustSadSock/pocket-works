@@ -1,4 +1,5 @@
 // Opt-in pilot: V8B art remains unchanged. Route terrain sources through one cache.
+import {mapPresets} from "../../map-library.js";
 import {selectsApprovedTerrain} from "../../approved-terrain.js";
 import {AdaptiveTiles} from "./adaptive-tiles.mjs";
 import {TerrainQuality} from "./terrain-quality.mjs";
@@ -11,12 +12,14 @@ export function selectTerrainSource(s,width,height,mode){
  if(t.approvedAlder)return selectsApprovedTerrain(s,width,height,mode)?"approved":"stock";
  return t.height?.length?"native":"stock";
 }
+export function presetTerrain(s,width,height){return width===1200&&height===900&&mapPresets.some(p=>p.seed===s?.seed&&p.kind===s?.terrain?.kind)}
+export function scopedTerrainSource(s,width,height,mode,scope){const selected=selectTerrainSource(s,width,height,mode);if(scope==="alder"&&selected!=="approved")return "stock";if(scope==="presets"&&selected!=="approved"&&!presetTerrain(s,width,height))return "stock";return selected}
 export class TerrainPipeline{
  constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint,clock=()=>performance.now(),deviceBlit=false}={}){
-  this.clock=clock;this.deviceBlit=deviceBlit;this.preparation=null;this.lastDraw=null;this.wake=wake;this.approvedOnly=quality==="alder";this.quality=new TerrainQuality(this.approvedOnly?"medium":quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
+  this.clock=clock;this.deviceBlit=deviceBlit;this.preparation=null;this.lastDraw=null;this.wake=wake;this.scopeMode=quality;this.quality=new TerrainQuality(quality==="alder"||quality==="presets"?"medium":quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
  }
  sync(s,{width,height,mode="normal",scope=null,startedAt=null}={}){
-  const selected=selectTerrainSource(s,width,height,mode),source=this.approvedOnly&&selected!=="approved"?"stock":selected,t=s?.terrain,seed=s?.seed;
+  const source=scopedTerrainSource(s,width,height,mode,this.scopeMode),t=s?.terrain,seed=s?.seed;
   if(source==="stock"){this.dispose();return source}
   const l=this.last,stable=l&&l.scope===scope&&l.source===source&&l.width===width&&l.height===height&&l.seed===seed;
   if(stable&&l.terrain===t)return source;
@@ -35,7 +38,7 @@ export class TerrainPipeline{
  draw(ctx,rect,density,now=performance.now()){
   const m=this.tile?.draw(ctx,rect,density,now)??null;if(m){this.lastDraw=m;this.preparation?.observe(m,this.clock());if(m.fading)this.wake()}return m
  }
- setQuality(mode){this.approvedOnly=mode==="alder";if(this.approvedOnly&&this.source==="native")this.dispose();this.quality.select(this.approvedOnly?"medium":mode);this.tile?.setQuality(this.quality.profile);this.wake();return this.quality.profile}
+ setQuality(mode){this.scopeMode=mode;if(this.last&&scopedTerrainSource({seed:this.last.seed,terrain:this.last.terrain},this.last.width,this.last.height,"normal",mode)==="stock")this.dispose();this.quality.select(mode==="alder"||mode==="presets"?"medium":mode);this.tile?.setQuality(this.quality.profile);this.wake();return this.quality.profile}
  observe(dt,active){if(!this.quality.observe(dt,active&&!!this.tile&&!this.tile.failed))return false;this.tile?.setQuality(this.quality.profile);this.wake();return true}
  get status(){return {source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:this.tile?.failed??null,bytes:this.tile?.cache.bytes??0,deviceFrames:this.tile?.metrics?.deviceFrames??0,preparation:this.preparation?.snapshot(this.clock())??null,authored:this.lastDraw?.authored??null,targetLevel:this.lastDraw?.level??null}}
  dispose(){if(this.tile){this.tile.dispose();this.tile=null;this.revision++}this.source="stock";this.last=null;this.serial=null;this.preparation=null;this.lastDraw=null;this.quality.resetSamples()}
