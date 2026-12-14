@@ -1,0 +1,128 @@
+{
+  "scope": "Offline full 8x bake, Pillow decode, SHA-256, exact geometry coverage and overlap audit; actual approved-tile-worker.mjs with import path adaptation in Node worker_threads over local HTTP and WebP dimension adapter; real Chromium comparative Canvas/Blob Worker decode, no full game or browser FPS qualification.",
+  "base": "ffc98a44ecd342c865b9fce587e1a774deb42628",
+  "manifestSHA256": "81bee7c30d9b1d0e0cc9ce6314e8eacea63f2020ca50e077112b6d654f16aaed",
+  "tiles": 391,
+  "bytes": 17376456,
+  "newTiles": 252,
+  "oldTilesUnchanged": 139,
+  "coverage": {
+    "2": {
+      "tiles": 20,
+      "total": 20,
+      "worldArea": 1080000,
+      "complete": true,
+      "bytes": 763088
+    },
+    "4": {
+      "tiles": 80,
+      "total": 80,
+      "worldArea": 1080000,
+      "complete": true,
+      "bytes": 2566090
+    },
+    "8": {
+      "tiles": 285,
+      "total": 285,
+      "worldArea": 1080000,
+      "complete": true,
+      "bytes": 13950004
+    },
+    "16": {
+      "tiles": 4,
+      "total": 1102,
+      "worldArea": 4096,
+      "complete": false,
+      "bytes": 81190
+    },
+    "32": {
+      "tiles": 2,
+      "total": 4275,
+      "worldArea": 512,
+      "complete": false,
+      "bytes": 16084
+    }
+  },
+  "seams": {
+    "2": {
+      "pairs": 31,
+      "channels": 345600,
+      "mae": 0.9556365740740741,
+      "max": 21
+    },
+    "4": {
+      "pairs": 142,
+      "channels": 1584000,
+      "mae": 0.8882986111111111,
+      "max": 15
+    },
+    "8": {
+      "pairs": 536,
+      "channels": 6336000,
+      "mae": 0.989363952020202,
+      "max": 14,
+      "fractionAbove3": 0.0301947601010101,
+      "fractionAbove10": 0.0000033143939393939395,
+      "worstMean": 1.5559895833333333,
+      "worstPair": [
+        "8/2/12",
+        "8/3/12"
+      ]
+    },
+    "16": {
+      "pairs": 4,
+      "channels": 49152,
+      "mae": 0.6270345052083334,
+      "max": 7
+    },
+    "32": {
+      "pairs": 1,
+      "channels": 12288,
+      "mae": 0.14485677083333334,
+      "max": 2
+    }
+  },
+  "http": {
+    "passed": 391,
+    "negative": [
+      "digest mismatch",
+      "404",
+      "invalid geometry",
+      "terrain signature",
+      "cross-origin",
+      "incompatible manifest"
+    ]
+  },
+  "resume": {
+    "metatiles": 0,
+    "missingTiles": 0
+  },
+  "video": {
+    "scope": "12s same northern-field camera route, both use 8x max, warm start; V15 vs V16 asset sets with V14 manager and Blob Worker WebP decoder; cache residency area, not fully composited quality nor FPS",
+    "frames": 709,
+    "mean8xResidentArea": {
+      "v15": 0.20492540629772274,
+      "v16": 1
+    },
+    "peakDecodedBytes": {
+      "v15": 18387200,
+      "v16": 49753600
+    },
+    "sha256": "f6b9734cef8e60387485b926a6b0c089c3a7dedc9a635dab0ac68c45102c235f"
+  },
+  "assetPack": {
+    "filename": "Banners-Alder-Assets-V16.zip",
+    "bytes": 17478127,
+    "entries": 392,
+    "sha256": "a9d28291034d9b8fe2328439d9f35fc2fa7b8ee95443f83c0678dd283654fc19",
+    "zipIntegrityVerified": true,
+    "patchSHA256": "cdc6ffd118abee17a6b66019cc3c26b56586976023d461f0f26edfcaaffe68d1",
+    "patchAppliedAndReaudited": true,
+    "binariesInGit": false
+  },
+  "blockers": [
+    "Asset transfer to repository still pending",
+    "16x/32x partial",
+    "Real battle Chromium/WebKit qualification pending"
+  ]
+}
