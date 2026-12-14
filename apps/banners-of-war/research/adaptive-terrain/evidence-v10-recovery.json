@@ -1,0 +1,5 @@
+{
+  "scope": "V8 actual manager, mock Worker transport and Canvas calls, deterministic time; not browser FPS",
+  "checks": 11,
+  "isolatedFailure": true
+}

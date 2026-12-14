@@ -125,17 +125,25 @@ export class TileCache{
 
 export class AdaptiveTiles {
  constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false}={}){
-  this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
+  this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
  }
  reset(state){
   this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
-  this.metrics={produced:0,discarded:0,bakeMs:[],errors:0};
+  this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
   try{
    const w=this.worker=new Worker(new URL(this.manifestUrl?"./approved-tile-worker.mjs":"./tile-worker.mjs",import.meta.url),{type:"module"}),epoch=this.epoch;
    w.onmessage=({data:m})=>{
     if(epoch!==this.epoch||w!==this.worker){m.bitmap?.close();return}
     if(m.type==="ready"){this.available=m.available?new Set(m.available):null;this.ready=true;this.wake();this.pump();return}
     if(m.type==="error"){this.fail(m.message);return}
+    // A missing or corrupt pre-baked asset is a local failure, not a failed
+    // map. Remove just that key from the available pyramid and replan to its
+    // nearest surviving ancestor on the next frame. Do not loop on bad bytes.
+    if(m.type==="tile-error"){
+     if(!this.manifestUrl||!this.available||!this.active||this.active.id!==m.id){this.fail("unexpected tile error");return}
+     this.active=null;this.available.delete(m.id);this.metrics.tileErrors++;this.metrics.lastTileError={id:m.id,message:m.message};
+     this.queue=this.queue.filter(t=>t.id!==m.id);this.pinned.delete(m.id);this.wake();return;
+    }
     if(m.type!=="tile"){m.bitmap?.close();return}
     const job=this.active;this.active=null;
     if(!job||job.id!==m.id){m.bitmap?.close();this.fail("unexpected tile response");return}

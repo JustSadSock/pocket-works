@@ -26,5 +26,5 @@ self.onmessage=async({data:m})=>{
   if(bytes.byteLength!==a.bytes||await digest(bytes)!==a.sha256)throw Error("Tile digest mismatch");
   const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/webp"}));if(bitmap.width!==Math.round(t.w*t.level)+2*GUTTER||bitmap.height!==Math.round(t.h*t.level)+2*GUTTER){bitmap.close();throw Error("Tile dimensions mismatch")}
   self.postMessage({type:"tile",id:t.id,bitmap,ms:performance.now()-start},[bitmap]);
- }catch(e){self.postMessage({type:"error",message:String(e)})}
+ }catch(e){self.postMessage(m.type==="tile"&&manifest?{type:"tile-error",id:m.tile?.id,message:String(e)}:{type:"error",message:String(e)})}
 };
