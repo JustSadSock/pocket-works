@@ -28,9 +28,9 @@ const FS=`#version 300 es
 precision highp float;uniform sampler2D tile;in vec2 uv;out vec4 color;void main(){color=vec4(texture(tile,uv).rgb,1.);}`;
 function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}return s;}
 export class ProjectedTileBank{
- constructor(renderer,{core=256,gutter=2,scale,tilt,datum=0,budget=48*1024*1024,world,range,depthSafe}){
+ constructor(renderer,{core=256,gutter=2,scale,tilt,datum=0,budget=48*1024*1024,world,range,depthSafe,fixedLod=null}){
   if(!Number.isInteger(core)||core<=0||!Number.isInteger(gutter)||gutter<1||!(scale>0)||tilt<0||tilt>=1||!world?.every(Number.isFinite)||!range||!Number.isFinite(range.minZ)||!Number.isFinite(range.maxZ)||typeof depthSafe!=='function')throw Error('Invalid tile bank');
-  Object.assign(this,{renderer,gl:renderer.gl,core,gutter,scale,tilt,datum,budget,world,range,depthSafe,tiles:new Map(),side:core+2*gutter});
+  Object.assign(this,{renderer,gl:renderer.gl,core,gutter,scale,tilt,datum,budget,world,range,depthSafe,fixedLod,tiles:new Map(),side:core+2*gutter});
   const g=this.gl;this.fbo=null;this.depth=null;this.vao=null;this.program=null;
   try{
    if(this.side>g.getParameter(g.MAX_TEXTURE_SIZE))throw Error('Tile too large');
@@ -47,7 +47,7 @@ export class ProjectedTileBank{
    const footprint=tileFootprint(t,this.scale,this.gutter,this.tilt,this.datum,this.range,this.world),cs=Math.sqrt(1-this.tilt*this.tilt),pose={...view,fullRaster:false,x:(t.rect[0]+t.rect[2])/2,y:(t.rect[1]+t.rect[3])/(2*cs),s:this.scale,datum:this.datum};
    if(!covers(this.renderer.terrain.bounds,footprint)||!this.depthSafe(this.renderer.terrain.bounds,this.range,pose,this.tilt))throw Error('Source region or depth coverage incomplete: '+t.key);
    const tex=g.createTexture();try{g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,tex);g.texStorage2D(g.TEXTURE_2D,1,g.RGBA8,this.side,this.side);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.bindFramebuffer(g.FRAMEBUFFER,this.fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Incomplete tile framebuffer');
-    this.renderer.draw(pose,{tilt:this.tilt,motion:false,framebufferViewport:{x:0,y:0,width:this.side,height:this.side,pixelRatio:1}});this.tiles.set(t.key,tex);
+    this.renderer.draw(pose,{tilt:this.tilt,motion:false,framebufferViewport:{x:0,y:0,width:this.side,height:this.side,pixelRatio:1},...(this.fixedLod!==null?{researchLod:this.fixedLod}:{})});this.tiles.set(t.key,tex);
    }catch(e){g.deleteTexture(tex);throw e;}finally{g.bindFramebuffer(g.FRAMEBUFFER,this.fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,null,0);g.bindFramebuffer(g.FRAMEBUFFER,null);}
   }
   return {tiles:this.tiles.size,bytes:nominalBytes(this.tiles.size,this.core,this.gutter)};
