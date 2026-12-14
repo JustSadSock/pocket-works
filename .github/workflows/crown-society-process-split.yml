@@ -1,0 +1,87 @@
+name: Crown Society Process Split
+on:
+  pull_request:
+    paths:
+      - 'scripts/ci-overhaul/crown-society-process-split*'
+      - '.github/workflows/crown-society-process-split.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/ci-overhaul/crown-society-process-split.test.mjs
+  execute:
+    needs: contract
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/crown-society-process-split'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [serial, society-300-4, society-300-4-legacy, society-100-16, society-100-15, society-100-14, society-100-13]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2eea1630020077a5014c3e94947f7edc4426b50c
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run original Society process with fresh metrics
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          src="$(git -C source rev-parse HEAD)"
+          test "$src" = 2eea1630020077a5014c3e94947f7edc4426b50c
+          out="$RUNNER_TEMP/society-evidence"
+          mkdir "$out"
+          jq -n --arg source "$src" --arg controller "$GITHUB_SHA" --arg seed "$SEED" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" '{source:$source,controller:$controller,seed:$seed,run:$run,attempt:$attempt}' > "$out/identity.json"
+          args=(3)
+          case "$SEED" in
+            serial) ;;
+            society-300-4) node scripts/ci-overhaul/crown-society-process-split-prepare.mjs source/apps/crown-and-marches/society-experiment.mjs modern; args+=("$SEED");;
+            society-300-4-legacy) node scripts/ci-overhaul/crown-society-process-split-prepare.mjs source/apps/crown-and-marches/society-experiment.mjs legacy; args+=(society-300-4);;
+            *) args+=("$SEED");;
+          esac
+          cd source
+          PW_QA_OUTPUT_DIR="$out" /usr/bin/time -f '%e %U %S' -o "$out/time.txt" node --expose-gc apps/crown-and-marches/society-experiment.mjs "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: society-${{ github.run_attempt }}-${{ matrix.seed }}
+          path: ${{ runner.temp }}/society-evidence
+          if-no-files-found: error
+  independent_gate:
+    needs: [contract, execute]
+    if: always() && needs.execute.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: society-${{ github.run_attempt }}-*
+          path: evidence
+      - env:
+          MATRIX_RESULT: ${{ needs.execute.result }}
+        run: node scripts/ci-overhaul/crown-society-process-split.mjs evidence society-qualification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: society-qualification-${{ github.run_attempt }}
+          path: society-qualification.json
+          if-no-files-found: error
