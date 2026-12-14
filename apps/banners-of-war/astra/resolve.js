@@ -1,0 +1,268 @@
+import {E} from '../engine.js';
+import {watchQuietRound} from '../quiet-round.js';
+import {guide} from './orders.js';
+import {Grid} from './grid.js';
+import {fight,sense,landShots,wounds} from './contact.js';
+import {recover,unseat,looseMotion} from './herd.js';
+import {ride} from './mounted.js';
+import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,drawSample,checkpoint} from './state.js';
+
+function command(w){
+ const {F,s,b}=w;
+ for(const g of b.groups){
+  const {u,t}=g;
+  if(!F.alive(u))continue;
+  g.intent=guide(s,F,u,2*DT);
+  g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
+  if(g.form!==u.form||g.cols!==u.cols||g.number!==u.n)layout(g,b);
+  g.ca=Math.cos(u.a);g.sa=Math.sin(u.a);
+  g.reach=Math.max(.88,t.reach*.88);
+  g.silent=u.order.kind==='cease'||u.order.fireAllowed===false||g.intent.withdraw;
+  if(!t.range||g.silent)continue;
+  let best=t.range+30;
+  g.aim=null;
+  for(const h of b.groups){
+   const v=h.u;
+   if(!F.alive(v)||v.side===u.side||v.rout||!F.visible(s,u.side,v))continue;
+   const d=F.dist(u,v);
+   if(d>t.range+30||d>=best&&v.id!==g.intent.focus)continue;
+   g.aim=h;best=d;
+   if(v.id===g.intent.focus)break;
+  }
+ }
+}
+
+function steer(w,i){
+ const {b}=w,g=b.group[i],{intent,t,u,ca,sa}=g;
+ const mounted=b.mount[i],foot=t.horse&&!mounted;
+ const j=b.target[i],x=b.x[i],y=b.y[i],vx=b.vx[i],vy=b.vy[i],speed=Math.sqrt(vx*vx+vy*vy);
+ const dx=u.x+b.forward[i]*ca-b.lateral[i]*sa-x,dy=u.y+b.forward[i]*sa+b.lateral[i]*ca-y;
+ const error=Math.sqrt(dx*dx+dy*dy);
+ g.disorder+=Math.min(1,error/(t.horse?9:4));
+ const holding=intent.hold&&!u.rout;
+ const brace=b.shock[i]<=0&&(u.order.kind==='brace'||u.form==='spears'||u.form==='shield')&&holding&&speed<.45;
+ b.braced[i]=brace?1:0;
+ // Ranks release their spacing gradually near contact. A charging rider
+ // can carry through a hole even as a neighbour loses speed.
+ const correction=error<.055?0:Math.min(holding?1.32:intent.charge&&t.horse?.29:.89,t.speed*.85/error);
+ let tx=intent.vx+dx*correction,ty=intent.vy+dy*correction;
+ let look=u.a,close=false;
+ const flee=u.rout||b.panic[i]>0;
+ let d=Infinity,front=0;
+ if(j>=0){
+  const ex=b.x[j]-x,ey=b.y[j]-y;
+  d=Math.max(.001,Math.sqrt(ex*ex+ey*ey));
+  const reach=(foot?(t.range?.91:1.08):g.reach)+w.grid.radius[j];
+  front=(ex*Math.cos(b.a[i])+ey*Math.sin(b.a[i]))/d;
+  close=d<reach+.55;
+  const carry=mounted&&speed>3.1&&intent.charge;
+  if(!flee&&!carry&&!intent.withdraw){
+   const chase=!holding||d<reach+(brace?.06:1);
+   const fightRange=g.pole?reach*.86:reach*.82;
+   if(chase){
+    look=Math.atan2(ey,ex);
+    // Prevent rear files from sprinting into their own contact line.
+    const crowded=b.support[i]>=6&&d>reach+.35;
+    const radial=clamp((d-fightRange)*2,g.pole?-.74:-.16,crowded?t.speed*.43:t.speed);
+    const pull=holding||g.pole?.42:.14;
+    tx=ex/d*radial+clamp(dx,-1,1)*pull;
+    ty=ey/d*radial+clamp(dy,-1,1)*pull;
+    if(brace){tx=dx*.42;ty=dy*.42}
+    if(t.range&&!mounted&&b.mount[j]&&d<4&&!brace){
+     const sign=(i%2?1:-1);
+     tx=-ex/d+ey/d*sign;ty=-ey/d-ex/d*sign;
+    }
+   }
+  }
+ }else if(b.act[i]===5&&b.mark[i]>=0){
+  look=Math.atan2(b.y[b.mark[i]]-y,b.x[b.mark[i]]-x);
+ }
+ if(foot&&recover(w,i,b.free[i],flee||intent.withdraw||b.lock[i],d))return;
+ fight(w,i,j,d,front);
+ if(flee){
+  const side=u.side?1:-1;
+  tx=side*t.speed*1.15+clamp(dx*.2,-.6,.6);
+  ty=clamp(dy*.24,-1,1)+(i%7-3)*.085;
+  if(j>=0){tx+=(x-b.x[j])/d;ty+=(y-b.y[j])/d}
+  look=Math.atan2(ty,tx);
+ }else if(b.act[i]===3){tx*=.22;ty*=.22}
+ else if(b.act[i]===2||b.act[i]===14||b.act[i]===15){tx*=.48;ty*=.48}
+ tx+=b.avoidX[i];ty+=b.avoidY[i];
+ if(mounted)return ride(w,i,tx,ty,d,flee);
+ if(b.guard[i]>0&&!flee&&j<0){tx*=.57;ty*=.57}
+ let delta=look-b.a[i];
+ delta-=TAU*Math.floor((delta+Math.PI)/TAU);
+ const turn=close?.36:.25;
+ b.a[i]+=clamp(delta,-turn,turn);
+ const mag=Math.sqrt(tx*tx+ty*ty);
+ const max=foot?1.91:t.speed*(intent.charge?1.52:1.3);
+ const spread=.034;
+ const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag));
+ const ax=tx*factor-vx,ay=ty*factor-vy;
+ const accel=4.7;
+ const f=Math.min(.64,accel*DT/Math.max(.001,Math.sqrt(ax*ax+ay*ay)));
+ // Store accelerations separately until all contact impulses are known.
+ b.ax[i]=ax*f;b.ay[i]=ay*f;
+}
+
+function advance(w,tick){
+ const {b,grid,F,s}=w;
+ b.oldX.set(b.x);b.oldY.set(b.y);
+ for(let i=0;i<b.count;i++){
+  const g=b.group[i];
+  if(!b.hp[i]||g.u.escaped)continue;
+  if((tick+i)%5===0||tick===1){
+   b.move[i]=F.sample(s.terrain,b.x[i],b.y[i]).move;
+  }
+  if(b.guard[i]>0)b.guard[i]-=DT;
+  b.cool[i]-=DT;b.shock[i]-=DT;b.impact[i]-=DT;b.panic[i]-=DT;
+  steer(w,i);
+ }
+ wounds(b);
+ unseat(w);
+ // At gallop, one tick can cover more than a pedestrian diameter.
+ // Split only the motion/contact solve, never the decision or damage clock.
+ let fast=false;
+ for(let i=0;i<b.count;i++){
+  if(!b.hp[i]||b.group[i].u.escaped)continue;
+  b.vx[i]+=b.ax[i]+b.kx[i];b.vy[i]+=b.ay[i]+b.ky[i];
+  b.kx[i]=b.ky[i]=0;
+  if(b.mount[i]&&b.vx[i]*b.vx[i]+b.vy[i]*b.vy[i]>54&&b.target[i]>=0)fast=true;
+ }
+ const steps=fast?2:1,dt=DT/steps;
+ looseMotion(w);
+ for(let j=0;j<steps;j++){
+  for(let i=0;i<b.count;i++){
+   if(!b.hp[i]||b.group[i].u.escaped)continue;
+   b.x[i]+=b.vx[i]*dt;b.y[i]+=b.vy[i]*dt;
+  }
+  grid.project(dt);
+ }
+ for(let k=0;k<b.seats;k++)if(b.mode[k]===1){
+  const h=b.count+k;
+  b.stride[h]=(b.stride[h]+Math.hypot(b.x[h]-b.oldX[h],b.y[h]-b.oldY[h])/3.65)%1;
+ }
+}
+
+function pose(b,i,g){
+ if(g.u.escaped&&b.hp[i]){b.pose[i]=11;return}
+ if(!b.hp[i]){
+  b.pose[i]=6;b.progress[i]=Math.min(1,b.age[i]++/11.4);return;
+ }
+ const dx=b.x[i]-b.oldX[i],dy=b.y[i]-b.oldY[i],step=Math.sqrt(dx*dx+dy*dy);
+ b.stride[i]=(b.stride[i]+step/(b.mount[i]?3.65:1.36))%1;
+ const k=b.act[i];
+ const guard=b.guard[i]>0&&!g.u.rout&&b.panic[i]<=0&&b.target[i]<0;
+ // Record the transition, rather than detecting it in playback. This
+ // keeps a raised shield continuous on a seek or at a round boundary.
+ if(guard&&!k){
+  if(b.guard[i]<.31){
+   b.pose[i]=16;b.progress[i]=clamp(1-b.guard[i]/.31,0,1);return;
+  }
+  const last=b.pose[i];
+  if(last!==12&&last!==13&&(last!==10||b.progress[i]<.66)){
+   b.progress[i]=last===10?b.progress[i]+1/3:last===16?1-b.progress[i]:0;
+   b.pose[i]=10;return;
+  }
+ }
+ b.pose[i]=k||(guard?12:0)||(g.u.rout||b.panic[i]>0?7:step>.016?(b.mount[i]&&step>.37?8:1):b.braced[i]?4:0);
+ const p=k?b.age[i]/(b.age[i]+b.lock[i]):b.stride[i];
+ b.progress[i]=b.mount[i]&&(k===2||k===3||k===5||k===9)?mountedPhase(b.stride[i],p):p;
+}
+
+function reduce(w,tick){
+ const {s,F,b}=w;
+ for(const g of b.groups){
+  const {u,start,end,t}=g;
+  let x=0,y=0,n=0,ammo=0,cool=0,flee=0;
+  for(let i=start;i<end;i++){
+   pose(b,i,g);
+   if(!b.hp[i])continue;
+   if(!n)g.survivor=i;
+   x+=b.x[i];y+=b.y[i];n++;ammo+=b.ammo[i];cool+=Math.max(0,b.cool[i]);
+   if(b.panic[i]>0)flee++;
+  }
+  if(u.escaped||!n){u.n=n;continue}
+  const lost=u.n-n;
+  u.n=n;
+  u.motionX=(x/n-u.x)*HZ;u.motionY=(y/n-u.y)*HZ;
+  u.x=x/n;u.y=y/n;
+  u.v=Math.min(t.speed*1.6,Math.hypot(u.motionX,u.motionY));
+  if(t.range){u.ammo=Math.ceil(ammo/n);u.shot=cool/n}
+  if(tick%10===1||!u.link)u.link=F.connectivity(u,s.units.filter(q=>F.visible(s,u.side,q)));
+  const contact=g.contacts,load=Math.min(1,contact*3/n);
+  const distress=(lost*79+g.stress*11)/n;
+  const recovery=u.rout?.38:u.order.kind==='rally'?.45:.085;
+  u.fatigue=clamp(u.fatigue+DT*(load*.28+(u.v>.2?.074*u.v/t.speed:-.092)),0,100);
+  u.morale=clamp(u.morale-distress/t.discipline+DT*(contact?-.1*load-u.link.isolation*.15:recovery),0,Math.max(t.morale,u.morale));
+  u.cohesion=clamp(u.cohesion-distress*.52+DT*((100-78*g.disorder/n-u.cohesion)*.16-load*.96),0,100);
+  u.intensity=load;u.localPressure=contact;
+  if(contact){
+   if(!u.contact&&s.time-(u.lastContactEvent??-100)>10){F.emit(s,u,'Вступил в рукопашную');u.lastContactEvent=s.time}
+   u.combatSeconds=(u.combatSeconds||0)+DT;u.stageHadContact=true;
+  }
+  u.contact=contact;
+  if(!u.rout&&(u.morale<16||n<u.initial*.16||flee>n*.57)){
+   u.rout=true;u.routedAt=s.time;u.routCount=(u.routCount||0)+1;u.program=[];
+   F.emit(s,u,'Паническое бегство');
+  }else if(u.rout){
+   if(u.side?u.x>F.W-5:u.x<5){u.escaped=true;for(let i=start;i<end;i++)if(b.hp[i])b.pose[i]=11}
+   else if(!contact&&s.time-u.routedAt>60&&n>=u.initial*.16&&u.morale>39&&u.cohesion>38&&
+    !s.units.some(v=>v.side!==u.side&&F.alive(v)&&!v.rout&&F.dist(u,v)<65)){
+    u.rout=false;u.recovered+=n;u.order={kind:'rally',path:[]};F.emit(s,u,'Восстановил порядок');
+   }
+  }
+  u.frontState=u.rout?'rout':g.intent.withdraw?'withdraw':u.cohesion<35?'disordered':contact?'engaged':'free';
+  g.contacts=g.stress=g.disorder=0;
+ }
+}
+
+export function resolveAstra(before,orders={},observer=false,profile={},quiet=false){
+ const clock=profile?.clock||(()=>performance.now()),start=clock(),F=E.forState(before);
+ const s=F.snapshot(before),b=muster(s,F),grid=new Grid(F,b,s.terrain);
+ const air=s.astra?.air??[];
+ let random=s.astra?.random??2166136261;
+ if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
+ delete s.astra;
+ for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer'])b[name]=new Float32Array(b.capacity);
+ b.free=new Int32Array(b.count);
+ b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
+ for(const g of b.groups)g.contacts=g.stress=g.disorder=0;
+ const trace={actors:b.actors,hz:HZ,start:s.time,shots:[...air],data:new Uint16Array(b.count*301*5)};
+ const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,animalHits:0,horsesLost:0,dismounts:0,runaways:0,remounts:0,footAttacks:0,impacts:0,braced:0};
+ const w={stats,s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
+ const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,F):null;
+ watch?.observe(s);
+ const op=F.planRound(s,orders,observer,profile);
+ F.prepare(s,op);watch?.observe(s);
+ const frames=[F.snapshot(s)];
+ drawSample(b,trace,0);
+ const planned=clock();
+ let navigation=0,perception=0,motion=0,summary=0,samples=0;
+ for(let tick=1;tick<=300&&!s.result;tick++){
+  const mark=clock();
+  if(tick%2)command(w);
+  s.time=before.time+tick/HZ;
+  const a=clock();
+  b.tick=Math.round(s.time*HZ);
+  grid.build(true);
+  landShots(w);
+  for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
+  const c=clock();
+  advance(w,tick);
+  const d=clock();
+  reduce(w,tick);
+  if(tick%10===0&&s.fog)F.refreshVisibility(s);
+  if(tick%5===0||tick%5===3)F.checkVictory(s);
+  watch?.observe(s,DT);
+  const e=clock();
+  drawSample(b,trace,tick);
+  if(tick%10===0||s.result)frames.push(F.snapshot(s));
+  if(s.result&&trace.horses)trace.horses.data=trace.horses.data.subarray(0,b.seats*(tick+1)*5);
+  if(s.result)trace.data=trace.data.subarray(0,b.count*(tick+1)*5);
+  navigation+=a-mark;perception+=c-a;motion+=d-c;summary+=e-d;samples+=clock()-e;
+ }
+ s.astra=checkpoint(b,random,air);s.round++;
+ Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
+ return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
+}
