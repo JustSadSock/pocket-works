@@ -26,7 +26,7 @@ function make(){
  const start=performance.now();
  if(base)base.width=base.height=1;
  base=paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX});
- baseMs=performance.now()-start;tile.reset(s);reset();report=null;$("download").disabled=true;
+ baseMs=performance.now()-start;$("ford").textContent=s.terrain.roadCrossing?.kind==='bridge'?'Мост':'Брод';$("ford").disabled=s.terrain.hasRiver===false;tile.reset(s);reset();report=null;$("download").disabled=true;
 }
 function resize(){
  dpr=Math.min(quality.profile.dpr,devicePixelRatio||1);const w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
@@ -59,7 +59,7 @@ let lastStatus=0,lastFrame=0;
 function loop(now){const dt=lastFrame?now-lastFrame:0;lastFrame=now;if(!bench){if(quality.observe(dt,!document.hidden&&adaptiveMode(mode)&&!tile.failed)){applyQuality()}metrics=render(now);if(now-lastStatus>300){show();lastStatus=now}}requestAnimationFrame(loop)}
 function zoom(f){cam.k=clamp(cam.k*f,fit*.8,fit*40)}
 $("plus").onclick=()=>zoom(1.4);$("minus").onclick=()=>zoom(1/1.4);
-$("ford").onclick=()=>{const y=s.terrain.ford;cam={x:Number.isFinite(y)&&s.terrain.hasRiver!==false?F.riverX(s.terrain,y):F.W/2,y:Number.isFinite(y)?y:F.H/2,k:Math.min(8,fit*40)}};
+$("ford").onclick=()=>{const b=s.terrain.roadCrossing,y=b?.y??s.terrain.ford;cam={x:b?.x??(Number.isFinite(y)&&s.terrain.hasRiver!==false?F.riverX(s.terrain,y):F.W/2),y:Number.isFinite(y)?y:F.H/2,k:Math.min(8,fit*40)}};
 $("quality").onchange=()=>{quality.select($("quality").value);try{localStorage.setItem("banners.research.terrainQuality",quality.mode)}catch{}applyQuality()};
 $("fit").onclick=reset;$("map").onchange=make;$("mode").onchange=()=>{mode=$("mode").value;if(adaptiveMode(mode))selectVariant(mode);else tile.dispose()};
 canvas.addEventListener("wheel",e=>{e.preventDefault();if(!bench)zoom(Math.exp(-e.deltaY*.001))},{passive:false});
