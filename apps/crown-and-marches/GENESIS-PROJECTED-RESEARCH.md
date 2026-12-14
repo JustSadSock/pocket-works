@@ -117,3 +117,23 @@ All runs advanced 60/60 frames; anchor and picking deltas zero; exact terrain, o
 Next experimental option: `projectedPan('begin',{core:256,zoom:true})` reuses an authorized regional source with two texture scales and one in-flight fenced refinement. It admits only 1.0–1.85x of base scale within original projected domain and unchanged source/knowledge/style/revision. Geometry LOD is pinned to original start LOD across texture scales, using a local-baseline-only explicit framebuffer draw option. Native exact LOD may differ during zoom; report those visual and picking deltas rather than mislabel preview as exact. Refinement runs in same GPU queue, so its cost is measured, not assumed free. Base priming still synchronous and excluded from motion metrics. Original renderer resumes on exit. Prior fixed-pan behavior remains default.
 
 Stage D runner: `GENESIS_ENGINE=webkit node apps/crown-and-marches/atlas-projected-zoom-qa.mjs` (also chromium), existing original fixture/server. Measures paired ABBA pan and bounded zoom with all live layers for both knowledge states; phase profiles and cache hits, GPU refinement coverage, budget and exact restoration, lower-scale fallback. No artistic changes. This is an experimental path, not global camera integration, running simulation or physical device certification. Overlay optimization should follow measured warm phase profiles.
+
+## Iteration 6: Stage D receipts and refinement pacing experiment
+
+Native CI 49317642491 completed 2/2; artifacts 16767273039 (Chromium), 16769486901 (WebKit). Actual Stage D pan/zoom, full and restricted, 144 frames per variant / route, 844x390, paused local organic capital:
+| Engine / knowledge / route | Reference FPS | Preview FPS | Worst repeat p95 ms, ref / preview | >=100ms gaps, ref / preview |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium full pan | 10.13 | 56.07 | 130.2 / 26.7 | 79 / 1 |
+| Chromium full zoom | 13.31 | 46.98 | 127 / 39.7 | 72 / 0 |
+| Chromium restricted pan | 12.99 | 59.94 | 87.2 / 23.1 | 1 / 0 |
+| Chromium restricted zoom | 13.90 | 47.22 | 129 / 40.7 | 59 / 0 |
+| WebKit full pan | 24.60 | 30.96 | 54 / 41 | 0 / 1 |
+| WebKit full zoom | 24.52 | 27.59 | 72 / 66 | 1 / 1 |
+| WebKit restricted pan | 27.82 | 30.91 | 46 / 50 | 0 / 1 |
+| WebKit restricted zoom | 25.42 | 30.03 | 70 / 47 | 2 / 0 |
+
+All 12/12 fine tiles admitted for all four scene/engine pairs, 21 textures, 5,948,800 nominal bytes. All 144/144 motion frames advanced per route/variant. No page errors. Zero sampled capital anchor/pick error and zero final restoration differences. At 1.5x, preview-vs-exact overlays differed at 1829 pixels Chromium and 1931/1921 WebKit of 1,316,640; max per-channel 191/204, so visual approval is not established. During zoom, worst preview architecture phase p95 Chromium 14.3/16.5 ms, WebKit 6/4 ms; GPU submit 4.4/4.2 and 6/7 ms. These phases measure CPU submission, not actual GPU completion; large RAF-versus-map-time gap is not itself causal proof of compositor delay. WebKit remains below required smoothness and zoom fails 33.3 ms p95 on both engines.
+
+New Stage E options are local and opt-in, independent: `policy:'idle'` starts no new refinement submission until camera pose is stable for 100 ms; pending fences still poll. This trades moving-image sharpness for potentially lower queue contention, so measure post-gesture refinement latency as well. `prune:true` drops a parent draw only when all four immediate child tiles are available in visible layers. The cache/protected inventory is unchanged; admission and exact fallback remain unchanged. The first nonempty layer clears the framebuffer, including if root draws were all removed. Original behavior remains default. Five pure policy tests passed locally on Git-hash-matched source and test, including 16 child-coverage subsets; real pixel parity and FPS are not yet known.
+
+Stage E native runner `atlas-projected-pacing-qa.mjs` compares immediate control, idle and pruning, twice each in mirrored order, including all game layers and both knowledge states. Reports warm phase times, motion p95, submissions during motion, mean fine coverage, settle-to-full-resolution latency, fully refined pan, parent draws saved and same-pose pruning pixel deltas. No change to the original release gate, production renderer or artistic content.
