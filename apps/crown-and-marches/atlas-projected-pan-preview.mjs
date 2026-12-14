@@ -10,8 +10,8 @@ export function samePanScope(a,b){return a.state===b.state&&a.geography===b.geog
 function raster(view,tilt,width,height){const v=rasterView({...view,s:view.s*view.viewport.pixelRatio},tilt);return {view:{...v,fullRaster:false},viewport:viewportFramebufferRect(width,height,v.viewport)};}
 const style=(r,zoom)=>JSON.stringify([r.tilt,zoom?null:r.view.s,r.view.viewport,r.view.fullRaster??false,r.view.landscape??0,r.view.terrainMicro??1,r.view.datum??0,r.width,r.height]);
 export class ProjectedPanPreview{
- constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024,zoom=false,policy='immediate',prune=false,allowMotion=false}){
-  if(![128,256].includes(core)||!Number.isInteger(margin)||margin<8||margin>64||state.sandboxKind!=='atlas'||(!allowMotion&&request.motion)||!active?.renderer||active.revision!==request.revision||active.knowledge!==request.knowledge||!covers(active.bounds,request.visible))throw Error('Invalid preview source');
+ constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024,zoom=false,policy='immediate',prune=false,allowMotion=false,allowGrand=false}){
+  if(![128,256].includes(core)||!Number.isInteger(margin)||margin<8||margin>64||(state.sandboxKind!=='atlas'&&!(allowGrand&&state.grand&&!state.sandbox&&state.mapVersion===3))||(!allowMotion&&request.motion)||!active?.renderer||active.revision!==request.revision||active.knowledge!==request.knowledge||!covers(active.bounds,request.visible))throw Error('Invalid preview source');
   if(!scope(state,request).full&&!active.terrain.stats.chartedFine)throw Error('Restricted preview requires charted terrain');
   const pacer=new RefinementPacer(policy);if(typeof prune!=='boolean'||(!zoom&&(policy!=='immediate'||prune)))throw Error('Invalid preview experiment');
   const renderer=active.renderer,expectedLod=renderer.lastDraw?.lod;if(!Number.isInteger(expectedLod))throw Error('Missing exact source LOD');
