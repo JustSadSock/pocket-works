@@ -35,6 +35,7 @@ test('Astra defaults through campaign, direct operations and editor entry',async
 });
 
 test('Astra fighters and published adaptive Alder tiles coexist through a real round',async({page})=>{
+ if((page.viewportSize()?.width||0)<700)await page.setViewportSize({width:844,height:390});
  test.setTimeout(120000);
  await page.goto('/apps/banners-of-war/');
  await page.locator('#home-v6-native').getByRole('button',{name:'Быстрая битва',exact:true}).click();
@@ -42,6 +43,16 @@ test('Astra fighters and published adaptive Alder tiles coexist through a real r
   const surface=map as HTMLCanvasElement;
   const stats=JSON.parse(surface.dataset.terrainPilot||'null');
   return stats?.source==='approved'&&stats.bytes>0&&!stats.error&&Number(surface.dataset.astraActors)>0;
+ });
+ const map=page.locator('#map');
+ await expect.poll(async()=>await map.evaluate(el=>Number((el as HTMLCanvasElement).dataset.astraActors||0)),{timeout:20000}).toBeGreaterThan(0);
+ // The fit-to-map view deliberately draws the authored 1× image without HD tiles.
+ // Zoom over the blue deployment flank, leaving real soldiers in the viewport.
+ await map.evaluate(el=>{
+  const r=el.getBoundingClientRect();
+  for(let i=0;i<6;i++)el.dispatchEvent(new WheelEvent('wheel',{
+   bubbles:true,cancelable:true,deltaY:-120,clientX:r.left+r.width*.36,clientY:r.top+r.height*.50
+  }));
  });
  await expect.poll(check,{timeout:35000}).toBe(true);
  await page.locator('#confirm').press('Enter');
