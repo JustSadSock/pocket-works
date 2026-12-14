@@ -1,0 +1,48 @@
+name: Banners Alder V24 exact asset import
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths:
+      - '.github/qa/banners-alder-transfer/**'
+      - '.github/workflows/banners-alder-v24-import.yml'
+permissions:
+  contents: read
+concurrency:
+  group: banners-alder-v24-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/research/banners-adaptive-terrain-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 Pillow==11.3.0
+      - name: Verify and unpack the approved archive
+        run: python .github/qa/banners-alder-import.py
+      - name: Commit only verified assets and remove transfer parts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/research/banners-adaptive-terrain-20261214 | cut -f1)" = "$GITHUB_SHA"
+          git add -- apps/banners-of-war/assets/alder-adaptive-v1/
+          git rm -- .github/qa/banners-alder-transfer/part-*.bin
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          paths = subprocess.check_output(["git", "diff", "--cached", "--name-only"], text=True).splitlines()
+          assert len(paths) == 409, len(paths)
+          assert all(p.startswith(("apps/banners-of-war/assets/alder-adaptive-v1/", ".github/qa/banners-alder-transfer/")) for p in paths)
+          assert len(list(Path("apps/banners-of-war/assets/alder-adaptive-v1").glob("*.webp"))) == 391
+          PY
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Banners V24: install verified approved Alder V16 texture pyramid"
+          git push origin HEAD:refs/heads/research/banners-adaptive-terrain-20261214
+          echo "Imported commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
