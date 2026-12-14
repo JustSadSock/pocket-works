@@ -2,7 +2,8 @@
 // not a transcript of the 300 movement samples that led to it.
 export const HZ=10, DT=1/HZ, TAU=2*Math.PI;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
-const fields=['x','y','a','vx','vy','hp','nerve','ammo','cool','target','act','age','lock','stride','panic','shock','impact','mark','pose','progress'];
+const fields=['x','y','a','vx','vy','hp','nerve','ammo','cool','target','act','age','lock','stride','panic','shock','impact','mark','pose','progress','duel','quarry','runout','guard','reaction'];
+export const mountedPhase=(stride,progress)=>(Math.floor(stride*256)*256+Math.round(progress*255))/65535;
 export function drawSample(b,trace,tick){
  const data=trace.data;
  for(let i=0,j=tick*b.count*5;i<b.count;i++){
@@ -17,7 +18,7 @@ export function checkpoint(b,random,air){
  let value='';
  const bytes=new Uint8Array(b.buffer);
  for(let i=0;i<bytes.length;i+=8192)value+=String.fromCharCode(...bytes.subarray(i,i+8192));
- return {version:1,random,air,packed:btoa(value)};
+ return {version:2,random,air,packed:btoa(value)};
 }
 export function layout(g,b){
  const {u,start,end,t}=g, cols=Math.max(1,Math.min(u.cols,u.n)),gap=g.F.forms[u.form].gap*(t.horse?1.75:1);
@@ -47,9 +48,10 @@ export function muster(s,F){
  const saved=s.astra?.packed;
  if(saved){
   const str=atob(saved);
-  if(s.astra.version!==1||str.length!==buffer.byteLength)throw Error('Несовместимый раунд Astra');
+  const expected=s.astra.version===1?count*20*4:s.astra.version===2?buffer.byteLength:-1;
+  if(str.length!==expected)throw Error('Несовместимый раунд Astra');
   const a=new Uint8Array(buffer);
-  for(let i=0;i<a.length;i++)a[i]=str.charCodeAt(i);
+  for(let i=0;i<str.length;i++)a[i]=str.charCodeAt(i);
  }
  for(const u of s.units){
   const t=F.spec(u), start=actors.length,end=start+u.initial;
@@ -57,7 +59,10 @@ export function muster(s,F){
   groups.push(g);
   for(let i=start;i<end;i++){
    b.group[i]=g;actors.push({id:u.id,side:u.side,type:u.type});
-   if(saved)continue;
+   if(saved){
+    if(s.astra.version===1&&t.horse&&[2,3,5,9].includes(b.pose[i]))b.progress[i]=mountedPhase(b.stride[i],b.progress[i]);
+    continue;
+   }
    const f=((i+1)*.61803398875)%1;
    b.hp[i]=i-start<u.n?1:0;b.nerve[i]=u.morale;
    b.target[i]=b.mark[i]=-1;b.a[i]=u.a;b.ammo[i]=u.ammo;

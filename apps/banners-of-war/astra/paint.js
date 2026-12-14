@@ -7,8 +7,12 @@ const art=new URL('../fighter-beta/art/',import.meta.url);
 const stock=new URL('../assets/regiment-sprites/',import.meta.url);
 const mounted=new Set(['knight','lightHorse','guard','horseArcher']);
 const colors=['#21527f','#953630'], cloth=['#69a2c6','#d76954'];
-const cycle=action=>action===0||action===1||action===7||action===8;
-const names=['idle','walk','attack-2','body-hit','guard-hold','archer-shot','remove','walk','walk','evade','archer-ready'];
+const cycle=action=>action===0||action===1||action===7||action===8||action===12;
+const names=['idle','walk','attack-2','body-hit','guard-hold','archer-shot','remove','walk','walk','evade','guard-hold',null,'guard-hold','shield-hit','attack-1','attack-3','guard-hold'];
+// In a mounted action the upper byte still tracks the horse's gait. The
+// rider's action clock lives in the lower byte and can restart independently.
+const mountedAction=k=>k===2||k===3||k===5||k===9;
+const gait=(action,word)=>mountedAction(action)?(word>>>8)/256:word/65535;
 
 // Read the same source manifests as the infantry pilot but decode only the
 // clips actually used. Keep large master sheets out of the long-lived cache.
@@ -146,11 +150,13 @@ export function createPainter(wake=()=>{}){
     const x=(data[j]+(data[k]-data[j])*f)/20,y=(data[j+1]+(data[k+1]-data[j+1])*f)/20;
     const turn=((data[k+2]-data[j+2]+32768)&65535)-32768;
     const a=(data[j+2]+turn*f)*TAU/65536;
-    const action=data[j+3],p0=data[j+4]/65535,p1=data[k+4]/65535;
-    const delta=action!==data[k+3]?0:p1-p0+(cycle(action)&&p1<p0?1:0);
+    const action=data[j+3],after=data[k+3],horse=mounted.has(type),dead=action===6;
+    const event=horse&&mountedAction(action);
+    const p0=event?(data[j+4]&255)/255:data[j+4]/65535;
+    const p1=event?(data[k+4]&255)/255:data[k+4]/65535;
+    const delta=action!==after?0:p1-p0+(cycle(action)&&p1<p0?1:0);
     let p=p0+f*delta;
     if(p>1)p-=1;
-    const horse=mounted.has(type),dead=action===6;
     const seed=Math.imul(i+1,0x9e3779b1)>>>0;
     const key=type==='militia'?(seed%3?'militia-fork':'militia-axe'):type;
     prepare(type);
@@ -173,10 +179,36 @@ export function createPainter(wake=()=>{}){
      ctx.globalAlpha=clamp((1-p)*2.3,0,1);
     }
     let clip=names[action];
-    if(type==='sword'&&action===2)clip='attack-'+(1+seed%3);
     if(type==='crossbow'&&action===5)clip='crossbow-cycle';
     const moving=action===1||action===7||action===8;
-    const variant=moving?(action!==1&&stockArt?.run?'run':'walk'):action===4?'brace':action===5?'release':'idle';
+    let variant=moving?(action!==1&&stockArt?.run?'run':'walk'):action===4||action===12||action===13?'brace':action===5?'release':'idle';
+    let phase=p;
+    if(horse&&!dead){
+     // Continue the same stride through walk ↔ run and interruptions.
+     const from=gait(action,data[j+4]),to=gait(after,data[k+4]);
+     // A mixed 16/8-bit boundary can round a stationary stride down
+     // slightly. Only a large drop indicates a real cycle wrap.
+     const step=to-from<-.5?to-from+1:Math.max(0,to-from);
+     phase=after===6||after===11?from:(from+f*step)%1;
+     if(event||action===7){
+      const h=frame?j-stride:k;
+      const step2=(data[j]-data[h])**2+(data[j+1]-data[h+1])**2;
+      variant=step2>(.37*20)**2?'run':step2?'walk':'idle';
+     }
+    }else if(action===10||action===16){
+     const up=action===10?Math.min(1,after===12?p+(1-p)*f:p):1-p;
+     if(type==='sword')clip='shield-hit';
+     phase=up*.36;
+    }else if(action===12){
+     // The sword guard-hold sheet is edge-on. Hold the raised part of
+     // shield-hit instead. Keep weight shift tied to distance, even on pause.
+     const sway=Math.sin(TAU*p);
+     if(type==='sword'){clip='shield-hit';phase=.36+.075*sway}
+     ctx.rotate(.048*sway);
+    }else if(action===13){
+     if(type==='sword')phase=.27+.32*p;
+     ctx.translate(-.065*Math.sin(Math.PI*p),0);
+    }
     const red=side&&type==='spear';
     const c=get(bank?.[clip],red)||get(stockArt?.[variant],red)||get(stockArt?.idle,red);
     if(!dead&&scale<11){
@@ -204,7 +236,7 @@ export function createPainter(wake=()=>{}){
       ctx.beginPath();ctx.moveTo(-.04,-.21);ctx.lineTo(-.29,-.15);
       ctx.lineTo(-.36,0);ctx.lineTo(-.28,.17);ctx.lineTo(-.04,.2);ctx.fill();
      }
-     sprite(ctx,c,p);
+     sprite(ctx,c,phase);
      if(!dead&&horse){
       // The drape follows the saddle rather than rotating separately.
       ctx.fillStyle=colors[side];

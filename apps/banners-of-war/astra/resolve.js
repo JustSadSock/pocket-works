@@ -3,7 +3,8 @@ import {watchQuietRound} from '../quiet-round.js';
 import {guide} from './orders.js';
 import {Grid} from './grid.js';
 import {fight,sense,landShots,wounds} from './contact.js';
-import {DT,HZ,TAU,clamp,muster,layout,drawSample,checkpoint} from './state.js';
+import {ride} from './mounted.js';
+import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,drawSample,checkpoint} from './state.js';
 
 function command(w){
  const {F,s,b}=w;
@@ -11,6 +12,7 @@ function command(w){
   const {u,t}=g;
   if(!F.alive(u))continue;
   g.intent=guide(s,F,u,2*DT);
+  g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
   if(g.form!==u.form||g.cols!==u.cols||g.number!==u.n)layout(g,b);
   g.ca=Math.cos(u.a);g.sa=Math.sin(u.a);
   g.reach=Math.max(.88,t.reach*.88);
@@ -36,7 +38,7 @@ function steer(w,i){
  const error=Math.sqrt(dx*dx+dy*dy);
  g.disorder+=Math.min(1,error/(t.horse?9:4));
  const holding=intent.hold&&!u.rout;
- const brace=(u.order.kind==='brace'||u.form==='spears'||u.form==='shield')&&holding&&speed<.45;
+ const brace=b.shock[i]<=0&&(u.order.kind==='brace'||u.form==='spears'||u.form==='shield')&&holding&&speed<.45;
  b.braced[i]=brace?1:0;
  // Ranks release their spacing gradually near contact. A charging rider
  // can carry through a hole even as a neighbour loses speed.
@@ -81,33 +83,21 @@ function steer(w,i){
   if(j>=0){tx+=(x-b.x[j])/d;ty+=(y-b.y[j])/d}
   look=Math.atan2(ty,tx);
  }else if(b.act[i]===3){tx*=.22;ty*=.22}
- else if(b.act[i]===2&&!t.horse){tx*=.48;ty*=.48}
+ else if(b.act[i]===2||b.act[i]===14||b.act[i]===15){tx*=.48;ty*=.48}
  tx+=b.avoidX[i];ty+=b.avoidY[i];
- if(t.horse&&speed>2.4&&!intent.withdraw)look=Math.atan2(vy,vx);
+ if(t.horse)return ride(w,i,tx,ty,d,flee);
+ if(b.guard[i]>0&&!flee&&j<0){tx*=.57;ty*=.57}
  let delta=look-b.a[i];
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
- // During a mounted withdrawal, react sooner to a nearby threat or a
- // wound. Keep travelling along the turning arc instead of reversing
- // velocity while the rider is still pointing at the enemy.
- const phase=((i+1)*.381966011)%1;
- const turn=t.horse?(speed>3?.115:.18)*(.83+.34*phase):close?.36:.25;
- if(t.horse&&flee){
-  const delay=(.14+phase*.94)*(close?.2:b.hp[i]);
-  if(u.rout&&w.s.time-u.routedAt<delay){tx=vx*.6;ty=vy*.6}
-  else{
-   b.a[i]+=clamp(delta,-turn,turn);
-   const pace=Math.min(Math.hypot(tx,ty),t.speed*clamp(1.1-Math.abs(delta)*.45,.38,1.2));
-   tx=Math.cos(b.a[i])*pace;
-   ty=Math.sin(b.a[i])*pace;
-  }
- }else b.a[i]+=clamp(delta,-turn,turn);
+ const turn=close?.36:.25;
+ b.a[i]+=clamp(delta,-turn,turn);
  const mag=Math.sqrt(tx*tx+ty*ty);
  const max=t.speed*(intent.charge?1.52:1.3);
- const spread=t.horse&&intent.charge?.145:.034;
+ const spread=.034;
  const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag));
  const ax=tx*factor-vx,ay=ty*factor-vy;
- const accel=t.horse?(b.impact[i]>0?1.35:3.5):4.7;
- const f=Math.min(t.horse?.36:.64,accel*DT/Math.max(.001,Math.sqrt(ax*ax+ay*ay)));
+ const accel=4.7;
+ const f=Math.min(.64,accel*DT/Math.max(.001,Math.sqrt(ax*ax+ay*ay)));
  // Store accelerations separately until all contact impulses are known.
  b.ax[i]=ax*f;b.ay[i]=ay*f;
 }
@@ -121,6 +111,7 @@ function advance(w,tick){
   if((tick+i)%5===0||tick===1){
    b.move[i]=F.sample(s.terrain,b.x[i],b.y[i]).move;
   }
+  if(b.guard[i]>0)b.guard[i]-=DT;
   b.cool[i]-=DT;b.shock[i]-=DT;b.impact[i]-=DT;b.panic[i]-=DT;
   steer(w,i);
  }
@@ -142,8 +133,22 @@ function pose(b,i,g){
  const dx=b.x[i]-b.oldX[i],dy=b.y[i]-b.oldY[i],step=Math.sqrt(dx*dx+dy*dy);
  b.stride[i]=(b.stride[i]+step/(g.t.horse?3.65:1.36))%1;
  const k=b.act[i];
- b.pose[i]=k||(g.u.rout||b.panic[i]>0?7:step>.016?(g.t.horse&&step>.37?8:1):b.braced[i]?4:0);
- b.progress[i]=k?b.age[i]/(b.age[i]+b.lock[i]):b.stride[i];
+ const guard=b.guard[i]>0&&!g.u.rout&&b.panic[i]<=0&&b.target[i]<0;
+ // Record the transition, rather than detecting it in playback. This
+ // keeps a raised shield continuous on a seek or at a round boundary.
+ if(guard&&!k){
+  if(b.guard[i]<.31){
+   b.pose[i]=16;b.progress[i]=clamp(1-b.guard[i]/.31,0,1);return;
+  }
+  const last=b.pose[i];
+  if(last!==12&&last!==13&&(last!==10||b.progress[i]<.66)){
+   b.progress[i]=last===10?b.progress[i]+1/3:last===16?1-b.progress[i]:0;
+   b.pose[i]=10;return;
+  }
+ }
+ b.pose[i]=k||(guard?12:0)||(g.u.rout||b.panic[i]>0?7:step>.016?(g.t.horse&&step>.37?8:1):b.braced[i]?4:0);
+ const p=k?b.age[i]/(b.age[i]+b.lock[i]):b.stride[i];
+ b.progress[i]=g.t.horse&&(k===2||k===3||k===5||k===9)?mountedPhase(b.stride[i],p):p;
 }
 
 function reduce(w,tick){
@@ -154,6 +159,7 @@ function reduce(w,tick){
   for(let i=start;i<end;i++){
    pose(b,i,g);
    if(!b.hp[i])continue;
+   if(!n)g.survivor=i;
    x+=b.x[i];y+=b.y[i];n++;ammo+=b.ammo[i];cool+=Math.max(0,b.cool[i]);
    if(b.panic[i]>0)flee++;
   }
@@ -199,11 +205,12 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  let random=s.astra?.random??2166136261;
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
- for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak'])b[name]=new Float32Array(b.count);
+ for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer'])b[name]=new Float32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
  for(const g of b.groups)g.contacts=g.stress=g.disorder=0;
  const trace={actors:b.actors,hz:HZ,start:s.time,shots:[...air],data:new Uint16Array(b.count*301*5)};
- const w={s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
+ const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,impacts:0,braced:0};
+ const w={stats,s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
  const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,F):null;
  watch?.observe(s);
  const op=F.planRound(s,orders,observer,profile);
@@ -235,5 +242,5 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  }
  s.astra=checkpoint(b,random,air);s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
- return {state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
+ return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }

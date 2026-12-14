@@ -126,7 +126,7 @@ export function guide(s,F,u,dt){
  formation(F,u,dt);
  const o=u.order,k=o.kind,t=F.spec(u),back=!u.rout&&k==='retreat';
  const seen=!u.rout&&o.target!=null?live.find(v=>v.id===o.target&&v.side!==u.side&&F.visible(s,u.side,v)):null;
- const target=seen&&(!seen.rout||(k!=='shoot'&&(o.allowPursuit===true||k==='pursue')))?seen:null;
+ const target=seen&&(!seen.rout||(k!=='shoot'&&(o.allowPursuit===true||k==='pursue'||t.horse&&o.allowPursuit!==false&&(k==='charge'||k==='attack'))))?seen:null;
  let p=route(s,F,u,destination(F,u,t,target),live);
  const bearing=chargeBearing(s,F,u,p===target?target:null,t);
  const direct=p&&p===target,d=p?F.dist(u,p):0;
@@ -135,7 +135,7 @@ export function guide(s,F,u,dt){
  const error=Number.isFinite(face)?wrap(face-u.a):0;
  const turn=(t.turnRate??(t.horse?.44:.65))*(.4+.006*u.cohesion)*dt;
  u.a+=F.clamp(error,-turn,turn);
- const result={vx:0,vy:0,charge:!!(p&&k==='charge'&&!u.rout),withdraw:u.rout||back,hold:!p,focus:target?.id??null};
+ const result={engage:direct&&engaging.has(k),vx:0,vy:0,charge:!!(p&&k==='charge'&&!u.rout),withdraw:u.rout||back,hold:!p,focus:target?.id??null};
  if(!p){
   u.delay=['wait','blocked'].includes(u.navStatus)?'passage':u.program?.length?'condition':'';
   return result;

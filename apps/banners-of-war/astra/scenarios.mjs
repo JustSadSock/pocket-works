@@ -10,7 +10,7 @@ const allTypes = [...infantry,'knight','lightHorse','horseArcher','crossbow','mi
 const mass = Array(12).fill('militia');
 const fields = {foot:infantry,mixed:allTypes,mass};
 const pairs = {
-  volley:['archer','crossbow'], swords:['sword','sword'], spears:['sword','spear'],
+  shields:['sword','archer'], volley:['archer','crossbow'], swords:['sword','sword'], spears:['sword','spear'],
   archers:['knight','archer'], infantry:['knight','sword'], pikes:['knight','pike'],
   rout:['militia','sword'], redirect:['sword','militia'], dense:['sword','militia']
 };
@@ -54,7 +54,7 @@ export function fixture(name,variant=0) {
     const i = u.id%100, red = !!u.side, target = red?i:100+i;
     const row = (i-(count-1)/2);
     const distance = name==='dense'||name==='redirect'?110:
-      name==='volley'?54:name==='combined'?[27,27,52,39][i]:E.types[pairs[name][0]].horse?36:14;
+      name==='shields'?50:name==='volley'?54:name==='combined'?[27,27,52,39][i]:E.types[pairs[name][0]].horse?36:14;
     u.x = 500+(red?1:-1)*distance;
     u.y = 450+row*(name==='dense'?21:38)+(red?shift:0);
     u.a = red?Math.PI:0;
@@ -62,6 +62,7 @@ export function fixture(name,variant=0) {
     orders[u.id] = at(spec.range?'shoot':spec.horse?'charge':'attack',target);
     if(red&&['pikes','spears','infantry'].includes(name)) orders[u.id] = {kind:'brace',path:[]};
     if(name==='rout'&&!red) Object.assign(u,{morale:19,cohesion:42,fatigue:63});
+    if(name==='shields')u.initial=u.n=100;
     if(name==='dense') {
       u.form = red?'block':'shield';
       u.cols = E.forms[u.form].cols;

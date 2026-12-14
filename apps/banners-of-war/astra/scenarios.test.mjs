@@ -36,11 +36,11 @@ function inspect({frames,state,trace}) {
     bins.clear(); counts.clear();
     for(let i=0,p=base;i<n;i++,p+=5) {
       const x=data[p],y=data[p+1],a=data[p+2],code=data[p+3],id=actors[i].id;
-      if(x>F.W*20||y>F.H*20||code>11) assert.fail('Invalid playback actor '+i+' at tick '+t);
+      if(x>F.W*20||y>F.H*20||code>16) assert.fail('Invalid playback actor '+i+' at tick '+t);
       actions.add(code);
       if(code===6) {dead.add(i);continue}
       if(dead.has(i)) assert.fail('Resurrection at '+t+' actor '+i);
-      if(code===2) attacked.add(id);
+      if(code===2||code===14||code===15) attacked.add(id);
       if(code===11) {
         if(frame) assert.equal(byId(frame,id).escaped,true);
         if(frame) counts.set(id,(counts.get(id)||0)+1);

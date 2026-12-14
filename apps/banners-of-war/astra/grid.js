@@ -20,6 +20,7 @@ export class Grid {
   this.pairs=new Int32Array(Math.max(16,12*n));
   this.radius=new Float32Array(n);
   this.maxRadius=0;
+  this.axisX=new Float32Array(n);this.axisY=new Float32Array(n);
   this.mobility=new Float32Array(n);
   this.weight=new Float32Array(n);
   this.px=new Float32Array(n);
@@ -27,7 +28,7 @@ export class Grid {
   for(let i=0;i<n;i++){
    const {t,r}=b.group[i];
    this.radius[i]=r;
-   this.maxRadius=Math.max(r,this.maxRadius);
+   this.maxRadius=Math.max(r+(t.horse?.23:0),this.maxRadius);
    this.mobility[i]=t.horse?.21:t.range?1.22:1;
   }
   // Reject most house queries by cell. Keep the game's own oriented
@@ -69,17 +70,21 @@ export class Grid {
   let pairs=this.pairs,k=0;
   for(let q=0;q<this.n;q++){
    const i=live[q],x=b.x[i],y=b.y[i],c=bins[i];
-   weight[i]=b.braced[i]?mobility[i]*.22:mobility[i];
+   weight[i]=b.braced[i]?mobility[i]*.60:mobility[i];
+   if(radius[i]>1){
+    this.axisX[i]=Math.cos(b.a[i]);this.axisY[i]=Math.sin(b.a[i]);
+    if(b.impact[i]>0)weight[i]*=.7;
+   }
    // Only the right and lower cells can contain unvisited pairs.
    // Skip a whole chain if even the widest body cannot touch us.
-   const reach=radius[i]+this.maxRadius+.36;
+   const reach=radius[i]+this.maxRadius+(radius[i]>1?.59:.36);
    const localX=x-Math.floor(x/size)*size;
    const right=localX>=size-reach,bottom=y-Math.floor(y/size)*size>=size-reach;
    const limit=bottom?(right?9:8):(right?6:5);
    for(let a=4;a<limit;a++){
     if((a===5&&!right)||(a===6&&localX>reach))continue;
     for(let j=a===4?next[i]:head[c+offsets[a]];j!==-1;j=next[j]){
-     const dx=x-b.x[j],dy=y-b.y[j],r=radius[i]+radius[j]+.36;
+     const dx=x-b.x[j],dy=y-b.y[j],r=radius[i]+radius[j]+(radius[i]>1&&radius[j]>1?.82:.36);
      if(dx*dx+dy*dy>=r*r)continue;
      if(k===pairs.length){
       this.pairs=new Int32Array(k*2);
@@ -116,9 +121,15 @@ export class Grid {
    let moved=false;
    for(let q=0;q<end;q+=2){
     const k=pass===1?end-q-2:q;
-    const i=pairs[k],j=pairs[k+1],gap=radius[i]+radius[j];
+    const i=pairs[k],j=pairs[k+1];
+    let gap=radius[i]+radius[j];
     let dx=x[i]-x[j],dy=y[i]-y[j];
     const d2=dx*dx+dy*dy;
+    // A mounted pair needs more clearance nose-to-tail than abreast.
+    if(radius[i]>1&&radius[j]>1&&d2>1e-8){
+     const a=dx*this.axisX[i]+dy*this.axisY[i],c=dx*this.axisX[j]+dy*this.axisY[j];
+     gap+=.23*(a*a+c*c)/d2;
+    }
     if(d2>=gap*gap)continue;
     let d=Math.sqrt(d2);
     if(d<1e-5){
@@ -148,7 +159,8 @@ export class Grid {
     }
     const inward=-(vx[i]*dx+vy[i]*dy);
     if(inward>0){
-     const damping=Math.min(inward/d2,.85/DT);
+     const share=b.impact[i]>0?.36:1;
+     const damping=share*Math.min(inward/d2,.85/DT);
      vx[i]+=dx*damping;vy[i]+=dy*damping;
     }
    }

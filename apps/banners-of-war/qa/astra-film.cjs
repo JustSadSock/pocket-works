@@ -6,8 +6,8 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path');
 const name=process.argv[2]||'archers',dest=process.argv[3]||'/tmp/astra-take';
 const fps=24, takes={
- archers:[536,450,23,6,19],pikes:[532,450,23,6,19],swords:[500,450,49,4,16],close:[535,451,48,7,15],field:[500,450,3,0,28],
- combined:[501,480,10,1,21],mixed:[500,452,3,1,29],rout:[500,450,13,5,22]
+ archers:[542,450,17,6,28],pikes:[532,450,25,6,24],swords:[500,450,49,5,20],close:[537,451,45,7,16],field:[500,450,3,0,28],
+ shields:[459,450,51,1,15],combined:[501,480,10,1,21],mixed:[500,452,3,1,29],rout:[500,450,13,5,22]
 };
 (async()=>{
  const [x,y,k,start,end]=process.env.CAMERA?JSON.parse(process.env.CAMERA):takes[name];
