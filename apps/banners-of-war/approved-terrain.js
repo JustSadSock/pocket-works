@@ -38,7 +38,7 @@ export function createApprovedTerrain(wake){
   image.src=new URL('./assets/alder-procedural/'+asset.file,import.meta.url);
   return slot;
  }
- return function render(ctx,state,{width,height,mode,scale,clip}){
+ return function render(ctx,state,{width,height,mode,scale,clip,afterRaster=null}){
   if(!selectsApprovedTerrain(state,width,height,mode))return null;
   const alder=registry[state.seed];
   const t=state.terrain;
@@ -59,6 +59,7 @@ export function createApprovedTerrain(wake){
    const p=load(a).pixel;
    if(p){ctx.drawImage(p,...a.box);dense.push(a.view);}
   }
+  if(afterRaster)afterRaster(ctx);
   // Gameplay objectives are still positioned by the native world, not baked.
   ctx.save();ctx.font='italic 12px Georgia';
   for(const q of state.objective?.zones||[]){
