@@ -7,12 +7,12 @@ import {paintAtlasLandscape as grainPaint} from "./painter-grain.mjs";
 export const ALDER_MANIFEST=new URL("../../assets/alder-adaptive-v1/manifest.json",import.meta.url).href;
 export function selectTerrainSource(s,width,height,mode){
  const t=s?.terrain;
- if(!t||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||mode==="height"||mode==="pass"||t.lab||t.historical)return "stock";
+ if(!t||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||mode==="height"||mode==="pass"||t.lab)return "stock";
  if(t.approvedAlder)return selectsApprovedTerrain(s,width,height,mode)?"approved":"stock";
  return t.height?.length?"native":"stock";
 }
 const PROCEDURAL=new Set(["plain","valley","ridge","marsh","dry-plain","dry-ridge","forest"]);
-export function scopedTerrainSource(s,width,height,mode,scope){const selected=selectTerrainSource(s,width,height,mode);if(scope==="alder"&&selected!=="approved")return "stock";if(scope==="standard"&&selected==="native"&&(![1000,1200,1400].includes(width)||height!==900||!PROCEDURAL.has(s.terrain.kind)||s.custom?.campaign||s.custom?.config?.scenario||s.historical||s.lab))return "stock";return selected}
+export function scopedTerrainSource(s,width,height,mode,scope){const selected=selectTerrainSource(s,width,height,mode);if(scope==="alder"&&selected!=="approved")return "stock";if(scope==="standard"&&selected==="native"&&s.terrain.historical&&s.historical?.id===s.terrain.kind&&["hastings","bannockburn","agincourt","lechfeld","bouvines","grunwald","gaugamela","cannae","leuctra","issus","zama","pydna"].includes(s.historical.id)&&["compact","historical","expanded"].includes(s.historical.scale))return "native";if(scope==="standard"&&selected==="native"&&(![1000,1200,1400].includes(width)||height!==900||!PROCEDURAL.has(s.terrain.kind)||s.custom?.campaign||s.custom?.config?.scenario||s.historical||s.lab))return "stock";return selected}
 export class TerrainPipeline{
  constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint,clock=()=>performance.now(),deviceBlit=false}={}){
   this.clock=clock;this.deviceBlit=deviceBlit;this.preparation=null;this.lastDraw=null;this.wake=wake;this.scopeMode=quality;this.quality=new TerrainQuality(quality==="alder"||quality==="standard"?"medium":quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
