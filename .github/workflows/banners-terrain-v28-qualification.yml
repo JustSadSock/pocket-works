@@ -1,0 +1,148 @@
+name: Banners V28 exact release qualification
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-terrain-v28-qualification.yml']
+permissions:
+  contents: read
+concurrency:
+  group: banners-terrain-v28-qualification
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop, webkit-landscape]
+        scenario: [default-hd, native-scope, offline-shell]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cf0f7cc6fb0023e501d0eb734060ebd0d453a3d5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify exact release checkout and logic
+        run: |
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = cf0f7cc6fb0023e501d0eb734060ebd0d453a3d5
+          node -e "if(require('@playwright/test/package.json').version!=='1.55.0')process.exit(1)"
+          R=apps/banners-of-war/research/adaptive-terrain
+          node "$R/terrain-settings.test.mjs"
+          node "$R/terrain-preparation.test.mjs"
+          node "$R/coverage-policy.test.mjs"
+          node "$R/terrain-viewport.test.mjs"
+      - name: Install independent release qualification harness
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v28-release.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({
+            testDir:'.',testMatch:'v28-release.spec.ts',workers:1,retries:0,timeout:240000,
+            expect:{timeout:10000},reporter:'line',outputDir:'../../../terrain-release-results',
+            use:{baseURL:'http://127.0.0.1:4173',trace:'off',video:'off',screenshot:'only-on-failure'},
+            webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},
+            projects:[
+              {name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},
+              {name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}
+            ]
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v28-release.spec.ts <<'EOF'
+          import {test,expect,type Page} from '@playwright/test';
+          import {writeFile} from 'node:fs/promises';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {setAtlasDisclosure,openAtlasAction} from './atlas-position';
+          const root='/apps/banners-of-war/',slot='pocket-works:banners-of-war:battle:1';
+          const preference='pocket-works:banners-of-war:terrain-quality:1';
+          const status=(page:Page)=>page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainPilot||'null'));
+          const save=(page:Page)=>page.evaluate(k=>localStorage.getItem(k),slot);
+          async function activate(page:Page,selector:string){const e=page.locator(selector);if(await page.evaluate(()=>navigator.maxTouchPoints>0))await e.tap();else await e.click()}
+          async function menu(page:Page,inBattle=false){
+            if(inBattle){await openAtlasAction(page,'menu');await activate(page,'#menu')}
+            else await page.locator('#home-v6-native').getByRole('button',{name:'Настройки',exact:true}).click();
+            await expect(page.locator('#terrain-quality-choice')).toBeVisible();
+          }
+          async function focus(page:Page){await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false)}
+          async function startAlder(page:Page){await openSetupOptions(page,'map');await activate(page,'#select-alder');await expect(page.locator('#seed')).toHaveValue('alder-season-15');await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание')}
+          async function ready(page:Page){
+            await expect(page.locator('#map')).toHaveAttribute('data-approved-terrain',/^alder-balanced-v1 alder-season-15/,{timeout:35000});
+            await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&s.quality==='medium'&&s.profile==='medium'&&!s.error&&s.targetLevel>=2&&s.authored?.requested>0&&s.authored.resident===s.authored.requested&&s.bytes>0},{timeout:45000}).toBe(true);
+            const s=await status(page);expect(s.bytes).toBeLessThanOrEqual(32*1048576);return s;
+          }
+          test('default-hd',async({page},info)=>{
+            const errors:string[]=[],workers:string[]=[],rows:any[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('worker',w=>workers.push(w.url()));
+            const record=async(label:string)=>{rows.push({label,pilot:await status(page)});await writeFile(info.outputPath('release.json'),JSON.stringify({rows,errors,workers},null,2))};
+            try{
+              await page.goto(root);
+              await menu(page);await expect(page.locator('#terrain-quality-choice')).toHaveValue('alder');await activate(page,'#close');
+              await startAlder(page);const original=await save(page);expect(JSON.parse(original!).state.seed).toBe('alder-season-15');
+              await focus(page);await ready(page);await record('default focus');await page.screenshot({path:info.outputPath('hd-focus.png')});
+              const point=await page.locator('#map').evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const x of [.45,.55,.35,.65])for(const y of [.45,.55,.35,.65]){const p={x:r.left+a.x+a.w*x,y:r.top+a.y+a.h*y};if(document.elementFromPoint(p.x,p.y)===el)return p}throw Error('No camera input point')});
+              const before=await page.locator('#map').evaluate((el:any)=>el.paintedCamera.serial);
+              await page.mouse.move(point.x,point.y);await page.mouse.down();try{for(let i=1;i<=12;i++){await page.mouse.move(point.x+Math.sin(i*Math.PI/12)*65,point.y+Math.sin(i*Math.PI/12)*22);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}
+              await expect.poll(()=>page.locator('#map').evaluate((el:any)=>el.paintedCamera.serial)).toBeGreaterThan(before);
+              await setAtlasDisclosure(page,'tools');const k=await page.locator('#map').evaluate((el:any)=>el.paintedCamera.k);await activate(page,'#minus');await expect.poll(()=>page.locator('#map').evaluate((el:any)=>el.paintedCamera.k)).toBeLessThan(k);await setAtlasDisclosure(page,'tools',false);
+              await focus(page);await ready(page);await record('camera');
+              expect(await save(page)).toBe(original);
+              await menu(page,true);await page.locator('#terrain-quality-choice').selectOption('original');await activate(page,'#close');await expect.poll(()=>status(page)).toBeNull();expect(await save(page)).toBe(original);
+              await menu(page,true);await page.locator('#terrain-quality-choice').selectOption('alder');await activate(page,'#close');await ready(page);await record('restore hd');
+              expect(await page.evaluate(k=>localStorage.getItem(k),preference)).toBe('alder');expect(await save(page)).toBe(original);
+              await activate(page,'#confirm');await expect(page.locator('#phase')).toContainText('Планирование');
+              await activate(page,'#confirm');await activate(page,'#confirm');await expect(page.locator('#playback')).toBeVisible({timeout:60000});
+              await record('playback entered');await activate(page,'#skip');await expect(page.locator('#round')).toContainText('2');
+              expect(workers.some(w=>w.includes('/approved-tile-worker.mjs'))).toBe(true);expect(errors).toEqual([]);await record('round 2');
+            }finally{console.log('V28_RELEASE '+JSON.stringify({scenario:'default-hd',rows,errors,workers}))}
+          });
+          test('native-scope',async({page},info)=>{
+            const errors:string[]=[],workers:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('worker',w=>workers.push(w.url()));
+            await page.goto(root);await menu(page);await expect(page.locator('#terrain-quality-choice')).toHaveValue('alder');await activate(page,'#close');
+            await openSetupOptions(page,'map');await choosePrepOption(page,'front','field');await choosePrepOption(page,'landscape','dry-plain');await openSetupOptions(page,'map');await page.locator('#seed').fill('atlas1-92ye9ygzfed2s');
+            await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');await focus(page);
+            await expect.poll(async()=>(await status(page))?.source).toBe('stock');
+            expect((await status(page)).bytes).toBe(0);expect(workers.some(w=>w.includes('/tile-worker.mjs'))).toBe(false);
+            const original=await save(page);expect(JSON.parse(original!).state.seed).toBe('atlas1-92ye9ygzfed2s');
+            await menu(page,true);await page.locator('#terrain-quality-choice').selectOption('medium');await activate(page,'#close');
+            await expect.poll(async()=>(await status(page))?.source).toBe('native');await expect.poll(async()=>(await status(page))?.bytes??0,{timeout:45000}).toBeGreaterThan(0);
+            expect(await save(page)).toBe(original);
+            await menu(page,true);await page.locator('#terrain-quality-choice').selectOption('alder');await activate(page,'#close');await expect.poll(async()=>(await status(page))?.source).toBe('stock');
+            expect((await status(page)).bytes).toBe(0);expect(await save(page)).toBe(original);expect(errors).toEqual([]);
+            await writeFile(info.outputPath('scope.json'),JSON.stringify({workers,errors,pilot:await status(page)},null,2));
+          });
+          test('offline-shell',async({page,context},info)=>{
+            const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(root);await expect(page.locator('#home-v6-native')).toBeVisible();
+            // Require the real versioned worker to finish installing, then a controlled page.
+            await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+            await page.reload();await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:30000}).toBe(true);
+            const shell=await page.evaluate(async()=>{const names=await caches.keys();const name='banners-of-war-v0.8.23-alder-hd';const c=await caches.open(name);return {names,modules:await Promise.all(['research/adaptive-terrain/terrain-settings.mjs','research/adaptive-terrain/terrain-pipeline.mjs','research/adaptive-terrain/approved-tile-worker.mjs','assets/alder-adaptive-v1/manifest.json'].map(async x=>!!(await c.match(new URL(x,location.href).href))))}});
+            expect(shell.names).toContain('banners-of-war-v0.8.23-alder-hd');expect(shell.modules).toEqual([true,true,true,true]);
+            await startAlder(page);await focus(page);await ready(page);await page.screenshot({path:info.outputPath('online-hd.png')});
+            const cached=await page.evaluate(async()=>{const c=await caches.open('banners-of-war-v0.8.23-alder-hd');return (await c.keys()).filter(r=>/alder-adaptive-v1\/.*\.webp$/.test(r.url)).length});expect(cached).toBeGreaterThan(0);
+            await context.setOffline(true);
+            try{
+              await page.goto(root);await expect(page.locator('#home-v6-native')).toBeVisible();
+              await menu(page);await expect(page.locator('#terrain-quality-choice')).toHaveValue('alder');await activate(page,'#close');
+              // Explicit original mode remains playable even where no HD tiles were cached.
+              await menu(page);await page.locator('#terrain-quality-choice').selectOption('original');await activate(page,'#close');
+              await startAlder(page);await expect(page.locator('#map')).toHaveAttribute('data-approved-terrain',/^alder-balanced-v1 alder-season-15/,{timeout:35000});await expect.poll(()=>status(page)).toBeNull();
+              await page.screenshot({path:info.outputPath('offline-original.png')});
+            }finally{await context.setOffline(false)}
+            expect(errors).toEqual([]);await writeFile(info.outputPath('offline.json'),JSON.stringify({shell,cached,errors},null,2));
+          });
+          EOF
+      - name: Real release browser scenario
+        run: npx playwright test --config=apps/banners-of-war/qa/v28-release.config.ts --project=${{ matrix.browser }} --grep '^.*${{ matrix.scenario }}$'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v28-${{ matrix.browser }}-${{ matrix.scenario }}
+          path: terrain-release-results/
+          if-no-files-found: warn
+          retention-days: 7
