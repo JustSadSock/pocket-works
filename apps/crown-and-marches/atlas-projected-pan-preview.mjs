@@ -10,13 +10,13 @@ export function samePanScope(a,b){return a.state===b.state&&a.geography===b.geog
 function raster(view,tilt,width,height){const v=rasterView({...view,s:view.s*view.viewport.pixelRatio},tilt);return {view:{...v,fullRaster:false},viewport:viewportFramebufferRect(width,height,v.viewport)};}
 const style=(r,zoom)=>JSON.stringify([r.tilt,zoom?null:r.view.s,r.view.viewport,r.view.fullRaster??false,r.view.landscape??0,r.view.terrainMicro??1,r.view.datum??0,r.width,r.height]);
 export class ProjectedPanPreview{
- constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024,zoom=false,policy='immediate',prune=false}){
-  if(![128,256].includes(core)||!Number.isInteger(margin)||margin<8||margin>64||state.sandboxKind!=='atlas'||request.motion||!active?.renderer||active.revision!==request.revision||active.knowledge!==request.knowledge||!covers(active.bounds,request.visible))throw Error('Invalid preview source');
+ constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024,zoom=false,policy='immediate',prune=false,allowMotion=false}){
+  if(![128,256].includes(core)||!Number.isInteger(margin)||margin<8||margin>64||state.sandboxKind!=='atlas'||(!allowMotion&&request.motion)||!active?.renderer||active.revision!==request.revision||active.knowledge!==request.knowledge||!covers(active.bounds,request.visible))throw Error('Invalid preview source');
   if(!scope(state,request).full&&!active.terrain.stats.chartedFine)throw Error('Restricted preview requires charted terrain');
   const pacer=new RefinementPacer(policy);if(typeof prune!=='boolean'||(!zoom&&(policy!=='immediate'||prune)))throw Error('Invalid preview experiment');
   const renderer=active.renderer,expectedLod=renderer.lastDraw?.lod;if(!Number.isInteger(expectedLod))throw Error('Missing exact source LOD');
   const {view,viewport}=raster(request.view,request.tilt,request.width,request.height),r=projectedRect(view,request.tilt,viewport),pad=margin/view.s,domain=[r[0]-pad,r[1]-pad,r[2]+pad,r[3]+pad];
-  Object.assign(this,{scope:scope(state,request),active,style:style(request,zoom),domain,lod:expectedLod,range,core,margin,frames:0,bank:null,stream:null,zoom:!!zoom,pacer,prune,baseScale:view.s,streamId:'local-preview:'+request.intent+':'+request.revision});
+  Object.assign(this,{scope:scope(state,request),active,style:style(request,zoom),domain,lod:expectedLod,range,core,margin,frames:0,bank:null,stream:null,zoom:!!zoom,pacer,prune,allowMotion:!!allowMotion,baseScale:view.s,streamId:'local-preview:'+request.intent+':'+request.revision});
   const start=performance.now();
   try{
    if(this.zoom){this.stream=new StreamingProjectedSurface(renderer,{domain,baseScale:view.s,core,levels:2,budget,identity:this.streamId,world,range,tilt:request.tilt,datum:view.datum??0,fixedLod:expectedLod});this.stream.prime(view);this.resources=this.stream.report();}
@@ -25,7 +25,7 @@ export class ProjectedPanPreview{
   }catch(e){this.dispose();throw e;}
  }
  admit(state,active,r){
-  if((!this.bank&&!this.stream)||this.active!==active||!samePanScope(this.scope,scope(state,r))||this.style!==style(r,this.zoom)||r.motion||active.renderer.gl.isContextLost()||!covers(active.bounds,r.visible))return null;
+  if((!this.bank&&!this.stream)||this.active!==active||!samePanScope(this.scope,scope(state,r))||this.style!==style(r,this.zoom)||(!this.allowMotion&&r.motion)||active.renderer.gl.isContextLost()||!covers(active.bounds,r.visible))return null;
   const {view,viewport}=raster(r.view,r.tilt,r.width,r.height),rect=projectedRect(view,r.tilt,viewport);
   if(this.zoom&&(view.s<this.baseScale*(1-1e-8)||view.s>this.baseScale*1.85))return null;
   if(!covers(this.domain,rect)||!depthSafe(active.bounds,this.range,view,r.tilt))return null;
