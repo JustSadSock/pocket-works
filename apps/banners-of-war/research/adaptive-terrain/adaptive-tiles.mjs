@@ -36,6 +36,28 @@ export function planTiles(rect,width,height,level,budget){
  return {level,visible,queue:[...visible,...tilesFor(rect,width,height,level,1).filter(t=>!keys.has(t.id)).sort(order)]};
 }
 
+export function ancestorTile(t,l,width,height){
+ const span=TILE/l,i=Math.floor(t.x/span),j=Math.floor(t.y/span),x=i*span,y=j*span,w=Math.min(span,width-x),h=Math.min(span,height-y);
+ return {id:l+"/"+i+"/"+j,level:l,i,j,x,y,w,h,bytes:(Math.round(w*l)+2*GUTTER)*(Math.round(h*l)+2*GUTTER)*4};
+}
+// Each target core can resolve to a lower-density asset in a partial manifest.
+// Visible requests always beat the prefetch ring; parents are deduplicated.
+export function resolveTiles(plan,width,height,available,resident,budget){
+ const visible=new Map(),under=new Map(),wanted=new Map(),prefetch=new Map();
+ const permitted=t=>!available||available.has(t.id);
+ const chain=t=>{const out=[];for(let l=t.level;l>=2;l/=2){const v=ancestorTile(t,l,width,height);if(permitted(v))out.push(v)}return out};
+ for(const t of plan.visible){
+  const a=chain(t);if(!a.length)continue;const top=a[0];visible.set(top.id,top);
+  if(!resident.has(top.id)){const parent=a.slice(1).find(v=>resident.has(v.id))??a[1];if(parent)under.set(parent.id,parent)}
+ }
+ let bytes=[...visible.values()].reduce((s,t)=>s+t.bytes,0);
+ // Parent budget may never starve the target working set.
+ for(const t of under.values())if(!visible.has(t.id)&&bytes+t.bytes<=budget*.88){wanted.set(t.id,t);bytes+=t.bytes}
+ for(const t of visible.values())wanted.set(t.id,t);
+ for(const t of plan.queue){const top=chain(t)[0];if(top&&!wanted.has(top.id))prefetch.set(top.id,top)}
+ return {visible,under,wanted,queue:[...wanted.values(),...prefetch.values()]};
+}
+
 export class TileCache{
  constructor(budget){this.budget=budget;this.bytes=0;this.items=new Map()}
  get(id){const v=this.items.get(id);if(v){this.items.delete(id);this.items.set(id,v)}return v}
@@ -50,6 +72,13 @@ export class TileCache{
   if(this.items.has(tile.id)||!this.room(bytes,pinned)){bitmap.close();return false}
   for(const [id,v] of this.items){if(this.bytes+bytes<=this.budget)break;if(pinned.has(id))continue;v.bitmap.close();this.items.delete(id);this.bytes-=v.bytes}
   this.items.set(tile.id,{tile,bitmap,bytes,now});this.bytes+=bytes;return true;
+ }
+ resize(budget,preferred=new Set()){
+  this.budget=budget;
+  for(const protect of [true,false])for(const [id,v] of this.items){
+   if(this.bytes<=budget)break;if(protect&&preferred.has(id))continue;
+   v.bitmap.close();this.items.delete(id);this.bytes-=v.bytes;
+  }
  }
  clear(){for(const v of this.items.values())v.bitmap.close();this.items.clear();this.bytes=0}
 }
@@ -83,6 +112,10 @@ export class AdaptiveTiles {
    w.postMessage({type:"init",state:{seed:state.seed,terrain:state.terrain,bounds:state.bounds},manifestUrl:this.manifestUrl?new URL(this.manifestUrl,import.meta.url).href:null});
   }catch(e){this.fail(String(e))}
  }
+ setQuality({limit,budget}){
+  this.limit=limit;this.cache.resize(budget,this.pinned);
+  this.queue=[];this.pinned.clear();this.wake();
+ }
  fail(message){this.failed=message;this.metrics.errors++;this.worker?.terminate();this.worker=null;this.active=null;this.ready=false;this.wake()}
  dispose(){this.epoch++;this.worker?.terminate();this.worker=null;this.cache.clear();this.queue=[];this.pinned.clear();this.ready=false;this.active=null;this.state=null}
  pump(){
@@ -93,22 +126,35 @@ export class AdaptiveTiles {
   this.active=t;this.worker.postMessage({type:"tile",tile:t,variant:this.variant});
  }
  draw(ctx,rect,density,now=performance.now()){
-  if(!this.state||this.failed)return {level:1,ready:0,total:0,fading:false};
+  if(!this.state)return {level:1,ready:0,total:0,fading:false};
   const target=pickLevel(density,this.level,this.limit),p=planTiles(rect,this.width,this.height,target,this.cache.budget);
-  this.level=p.level;this.queue=p.queue;this.pinned=new Set(p.visible.map(t=>t.id));
-  for(const t of p.visible){const v=this.cache.items.get(t.id);if(v&&now-v.now>=160)continue;
-   for(let l=t.level/2;l>=2;l/=2){const size=TILE/l,id=l+"/"+Math.floor(t.x/size)+"/"+Math.floor(t.y/size);if(this.cache.items.has(id)){this.pinned.add(id);break}}
+  this.level=p.level;
+  const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget);
+  this.queue=resolved.queue;this.pinned=new Set(resolved.wanted.keys());
+  // Preserve resident lower LODs during promotion, within the budget reserve.
+  let pinnedBytes=[...resolved.wanted.values()].reduce((sum,t)=>sum+t.bytes,0);
+  for(const t of p.visible){
+   const v=this.cache.items.get(t.id);if(v&&now-v.now>=160)continue;
+   for(let l=t.level/2;l>=2;l/=2){const a=ancestorTile(t,l,this.width,this.height);
+    if(this.cache.items.has(a.id)){
+     if(!this.pinned.has(a.id)&&pinnedBytes+a.bytes<=this.cache.budget*.95){this.pinned.add(a.id);pinnedBytes+=a.bytes}
+     break
+    }
+   }
   }
   let ready=0,fading=false;
   const blit=(v,t,alpha)=>{
    const u=v.tile,l=u.level;ctx.save();ctx.globalAlpha*=alpha;
    const guard=GUTTER/l;ctx.beginPath();ctx.rect(t.x,t.y,t.w,t.h);ctx.clip();ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
   };
+  let covered=0;
   for(const t of p.visible){
    const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160)):0;
-   if(alpha<1)for(let l=t.level/2;l>=2;l/=2){const size=TILE/l,id=l+"/"+Math.floor(t.x/size)+"/"+Math.floor(t.y/size),parent=this.cache.get(id);if(parent){blit(parent,t,1);break}}
+   let parent=null;
+   if(alpha<1)for(let l=t.level/2;l>=2;l/=2){parent=this.cache.get(ancestorTile(t,l,this.width,this.height).id);if(parent){blit(parent,t,1);break}}
    if(v){ready++;blit(v,t,alpha);if(alpha<1)fading=true}
+   if(v||parent)covered++;
   }
-  this.pump();return {level:p.level,ready,total:p.visible.length,fading,bytes:this.cache.bytes,active:this.active?.id??null};
+  this.pump();return {level:p.level,ready,covered,total:p.visible.length,fading,bytes:this.cache.bytes,active:this.active?.id??null};
  }
 }

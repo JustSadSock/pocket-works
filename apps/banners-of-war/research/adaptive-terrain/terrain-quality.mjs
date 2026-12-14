@@ -11,7 +11,7 @@ export class TerrainQuality {
  get profile(){return QUALITY[this.mode==="auto"?AUTO_STEPS[this.tier]:this.mode]}
  resetSamples(){this.elapsed=0;this.frames=0;this.slow=0;this.bad=0;this.good=0}
  observe(dt,active=true){
-  if(this.mode!=="auto"||!active||!Number.isFinite(dt)||dt<=0||dt>250){this.resetSamples();return false}
+  if(this.mode!=="auto"||!active||!Number.isFinite(dt)||dt<=0||dt>1000){this.resetSamples();return false}
   this.elapsed+=dt;this.frames++;this.slow+=dt>24?1:0;
   if(this.elapsed<2000)return false;
   const average=this.elapsed/this.frames,slow=this.slow/this.frames;

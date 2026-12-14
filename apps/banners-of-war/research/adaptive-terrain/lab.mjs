@@ -14,7 +14,7 @@ const quality=new TerrainQuality();
 try{quality.select(localStorage.getItem("banners.research.terrainQuality")??"auto")}catch{}
 $("quality").value=quality.mode;
 const tile=new AdaptiveTiles({budget:quality.profile.budget,limit:quality.profile.limit}),approved=createApprovedTerrain(()=>{});
-function applyQuality(){const q=quality.profile;tile.cache.budget=q.budget;tile.limit=q.limit;if(adaptiveMode(mode)&&s)selectVariant(mode);else tile.dispose();}
+function applyQuality(){tile.setQuality(quality.profile)}
 const adaptiveMode=m=>["adaptive","tight","hybrid","atlas"].includes(m);
 function selectVariant(which){tile.variant=which==="adaptive"?"wide":which;tile.reset(s)}
 let s,F,base,mode="base",cam={x:600,y:450,k:1},dpr=1,fit=1,report=null,bench=false,drag=null,metrics=null,baseMs=0;
