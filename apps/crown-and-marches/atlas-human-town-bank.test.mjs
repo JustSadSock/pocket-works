@@ -24,3 +24,20 @@ test('local town entries validate their own dependencies, replay hits and fail c
  scope({identity:'another faction'});assert.equal(b.report().entries,0);
  assert.throws(()=>b.get('C',()=>3),/tracking required/);
 });
+
+test('unread permission flags cannot invalidate a plan; observed flags still invalidate immediately',()=>{
+ const bank=new SemanticTownBank(),map={},geography={},k=new Uint8Array(64).fill(1),f=k.slice(),infra=k.slice(),opts={known:i=>k[i],fresh:i=>f[i],infrastructureFresh:i=>infra[i]};
+ const scope=()=>bank.scope({map,geography,identity:'exact',count:64,...opts,local:true});
+ let t=createPermissionTracker(opts);scope();
+ const build=()=>{t.known(1);t.known(1);t.fresh(2);t.infrastructureFresh(3);t.known(4);t.fresh(4);return 'plan';};
+ assert.equal(bank.get('A',build,t).hit,false);
+ f[1]=0;infra[1]=0;k[2]=0;infra[2]=0;k[3]=0;f[3]=0;infra[4]=0;scope();t=createPermissionTracker(opts);
+ assert.equal(bank.get('A',()=>{throw Error('unread flags caused miss');},t).hit,true);
+ assert.deepEqual([...t.cells],[1,2,3,4]);
+ const nested=t.capture(()=>bank.get('A',()=>{throw Error('nested miss');},t).plan);
+ assert.deepEqual([...nested.readFlags],[1,2,4,3]);
+ f[4]=0;scope();assert.equal(bank.get('A',build,t).hit,false);
+ assert.deepEqual(bank.report().permissionMissFlags,[0,1,0]);
+ infra[3]=0;scope();assert.equal(bank.get('A',build,t).hit,false);
+ assert.deepEqual(bank.report().permissionMissFlags,[0,1,1]);
+});

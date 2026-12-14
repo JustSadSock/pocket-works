@@ -8,11 +8,11 @@ export function humanVisualEpoch(s){return epochs.get(s)??0;}
 // Record permission queries, including dependencies of reused semantic town plans.
 export function createPermissionTracker(opts){
  const cells=new Set();let capture=null;
- const record=i=>{cells.add(i);capture?.add(i);};
- const wrap=fn=>i=>{record(i);return fn(i);};
- return {cells,known:wrap(opts.known),fresh:wrap(opts.fresh),infrastructureFresh:wrap(opts.infrastructureFresh),
-  capture(build){const previous=capture,local=new Set();capture=local;try{return {plan:build(),dependencies:[...local]};}finally{capture=previous;if(previous)for(const i of local)previous.add(i);}},
-  replay(dependencies){for(const i of dependencies)record(i);}
+ const record=(i,flags=0)=>{cells.add(i);if(capture)capture.set(i,(capture.get(i)??0)|flags);};
+ const wrap=(fn,flag)=>i=>{record(i,flag);return fn(i);};
+ return {cells,known:wrap(opts.known,1),fresh:wrap(opts.fresh,2),infrastructureFresh:wrap(opts.infrastructureFresh,4),
+  capture(build){const previous=capture,local=new Map();capture=local;try{const plan=build();return {plan,dependencies:[...local.keys()],readFlags:Uint8Array.from(local.values())};}finally{capture=previous;if(previous)for(const [i,flags] of local)previous.set(i,(previous.get(i)??0)|flags);}},
+  replay(dependencies,readFlags=null){for(let k=0;k<dependencies.length;k++)record(dependencies[k],readFlags?.[k]??7);}
  };
 }
 export function regionalVisualSnapshot(s,opts,cells,width,dependencies=null){
