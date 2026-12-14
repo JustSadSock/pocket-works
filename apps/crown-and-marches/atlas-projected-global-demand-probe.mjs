@@ -1,17 +1,12 @@
 // Real global root + on-demand fine textures, one authorized source at a time.
 // Diagnostic only: no live overlays, camera changes or exact game receipts.
+import {canonicalFineBatches} from './atlas-projected-fine-batches.mjs';
 import {planFineRegion,ScopedFineInventory} from './atlas-projected-global-demand.mjs';
-import {ProjectedTileBank,projectedRect,tileFootprint,nominalBytes,covers} from './atlas-projected-tiles.mjs';
+import {ProjectedTileBank,projectedRect,nominalBytes} from './atlas-projected-tiles.mjs';
 import {depthSafe} from './atlas-resident-math.mjs';
 import {BakedTerrainGL} from './world-rendering-baked.mjs';
 import {vertical} from './world-rendering-gl.mjs';
 const mib=1024*1024,raf=()=>new Promise(ok=>requestAnimationFrame(ok));
-function tileSource(tile,{world,scale,tilt,datum,range,core,gutter=2,halo=2,detail=8}){
- const f=tileFootprint(tile,scale,gutter,tilt,datum,range,world),bounds=[Math.max(world[0],Math.floor(f[0])-halo),Math.max(world[1],Math.floor(f[1])-halo),Math.min(world[2],Math.ceil(f[2])+halo),Math.min(world[3],Math.ceil(f[3])+halo)];
- const samples=((bounds[2]-bounds[0])*detail+1)*((bounds[3]-bounds[1])*detail+1);
- if(!covers(bounds,f)||samples>180000)throw Error('Canonical fine tile source exceeds cap');
- return {bounds,samples};
-}
 export function verifyPublicHeight(terrain,range){
  let min=Infinity,max=-Infinity;
  const scan=(a,stride)=>{for(let i=2;i<a.length;i+=stride){const z=a[i];if(!Number.isFinite(z))throw Error('Non-finite terrain height');min=Math.min(min,z);max=Math.max(max,z);}};
@@ -20,7 +15,7 @@ export function verifyPublicHeight(terrain,range){
  if(!Number.isFinite(min)||min<range.minZ-1e-5||max>range.maxZ+1e-5)throw Error('Public height bound exceeded by actual geometry');
  return {min,max};
 }
-export async function runGlobalDemand({scope,plan,view,canvas,gl,fb,guard,drawBase}){
+export async function runGlobalDemand({scope,plan,view,canvas,gl,fb,guard,drawBase,groupSize=1}){
  const {world,tilt,datum,publicRange:range,budget}=plan,ratio=view.pixelRatio??view.viewport?.pixelRatio??1,scale=view.s*ratio,core=256,detail=8,contourDetail=8,lod=view.lod??2;
  const [x0,y0,x1,y1]=world,remoteX=view.x<(x0+x1)/2?x0+(x1-x0)*.8:x0+(x1-x0)*.2,remoteY=view.y<(y0+y1)/2?y0+(y1-y0)*.8:y0+(y1-y0)*.2;
  const pose=(x,y)=>({...view,x,y,s:scale,fullRaster:false,datum});
@@ -38,9 +33,9 @@ export async function runGlobalDemand({scope,plan,view,canvas,gl,fb,guard,drawBa
    guard();const p=destinations[i],req=requests[i],q=inv.plan(req.tiles,scope.id);drawBase(p);await raf();guard();const coarse=sample(),at=performance.now();
    for(const t of q.evict){if(!bank.evict(t))throw Error('GPU fine eviction diverged');inv.remove(t,scope.id);}
    for(const t of q.resident)inv.touch(t,scope.id);
-   const builds=[],coverage=[draw(p)];await raf();
-   for(const t of q.missing){
-    guard();const src=tileSource(t,options),started=performance.now(),sourceView={...p,s:p.s/ratio};
+   const builds=[],coverage=[draw(p)],batches=canonicalFineBatches(q.missing,{...options,groupSize});await raf();
+   for(const src of batches){
+    guard();const started=performance.now(),sourceView={...p,s:p.s/ratio};
     const result=await scope.build(sourceView,src.bounds,{vertical,detail,contourDetail});guard();
     if(!scope.accepts(result))throw Error('Fine source scope lost');
     const terrain=result.terrain,stats=terrain.stats,heights=verifyPublicHeight(terrain,range);
@@ -50,8 +45,8 @@ export async function runGlobalDemand({scope,plan,view,canvas,gl,fb,guard,drawBa
     try{
      renderer=new BakedTerrainGL(canvas,terrain,{chunked:true,adaptive:true,sharedPrograms:true,preserveDrawingBuffer:true});
      if(renderer.gl!==gl)throw Error('Fine context changed');bank.renderer=renderer;
-     bank.prepare([[t]],p);gl.finish();guard();if(gl.getError()!==gl.NO_ERROR||renderer.lastDraw.lod!==lod)throw Error('Fine tile raster failed');
-     inv.commit(t,scope.id);builds.push({key:t.key,bounds:src.bounds,samples:src.samples,bytes:stats.bytes,chartedFine:!!stats.chartedFine,heights,ms:performance.now()-started});
+     bank.prepare([src.tiles],p);gl.finish();guard();if(gl.getError()!==gl.NO_ERROR||renderer.lastDraw.lod!==lod)throw Error('Fine tile raster failed');
+     for(const t of src.tiles)inv.commit(t,scope.id);builds.push({key:src.key,tiles:src.tiles.map(t=>t.key),size:src.size,bounds:src.bounds,samples:src.samples,bytes:stats.bytes,chartedFine:!!stats.chartedFine,heights,ms:performance.now()-started});
     }finally{bank.renderer={gl};renderer?.dispose();}
     if(bank.tiles.size!==inv.tiles.size)throw Error('Fine inventory diverged');
     peakBytes=Math.max(peakBytes,plan.rootBytes+nominalBytes(bank.tiles.size,core));
@@ -66,6 +61,6 @@ export async function runGlobalDemand({scope,plan,view,canvas,gl,fb,guard,drawBa
    visits.push({index:i,pose:{x:p.x,y:p.y,s:p.s},tiles:req.tiles.length,reused:q.resident.length,built:q.missing.length,evicted:q.evict.length,refineMs,coverage,inventory:inv.report(),builds,coarseVsFine:delta(coarse.a,fine.a),revisit,coarsePng:coarse.png,finePng:fine.png});
   }
   if(!inv.evictions||visits.at(-1).built!==0||visits.at(-1).reused!==visits.at(-1).tiles)throw Error('Cross-region eviction or warm-cache reuse was not exercised');
-  return {scope:'isolated global base plus canonical fine tiles; no live overlays',scale,core,lod,detail,contourDetail,rootBytes:plan.rootBytes,peakNominalBytes:peakBytes,peakSourceBytes:peakSource,maxSlots,inventory:inv.report(),visits};
+  return {scope:'isolated global base plus canonical fine tiles; no live overlays',groupSize,scale,core,lod,detail,contourDetail,rootBytes:plan.rootBytes,peakNominalBytes:peakBytes,peakSourceBytes:peakSource,maxSlots,inventory:inv.report(),visits};
  }finally{bank.dispose();}
 }
