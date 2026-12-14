@@ -1,0 +1,49 @@
+{
+  "scope": "Local Chromium synthetic opaque continuous texture with 4px gutters, original world-space clip vs integer device-space clip, 18 combinations of scales .53/.81/1.37, fractional offsets .13/.49/.78, landscape/90-degree portrait; compare only seam stripe against one monolithic texture. Not production game or lossy asset seam test.",
+  "cases": 18,
+  "originalTotalAbsChannelError": 345124,
+  "snappedTotalAbsChannelError": 5,
+  "originalMaxChannelError": 62,
+  "snappedMaxChannelError": 1,
+  "snappedExactCases": 13,
+  "fastNoise": {
+    "scope": "Original Python artist, scalar specialization only; same uncorrected RGB art, four crops; concurrent full4 bake; timings exploratory",
+    "scalarSamples": 10000,
+    "scalarDifferences": 0,
+    "rows": [
+      {
+        "site": "field",
+        "lod": 8,
+        "oldSeconds": 1.8676605949999612,
+        "fastSeconds": 1.1890519260000474,
+        "changedPixels": 0
+      },
+      {
+        "site": "forest",
+        "lod": 16,
+        "oldSeconds": 5.495146000999739,
+        "fastSeconds": 5.057750934000069,
+        "changedPixels": 0
+      },
+      {
+        "site": "ford",
+        "lod": 8,
+        "oldSeconds": 1.7263173070000448,
+        "fastSeconds": 0.7965293080001175,
+        "changedPixels": 0
+      },
+      {
+        "site": "bank",
+        "lod": 32,
+        "oldSeconds": 10.31664038200006,
+        "fastSeconds": 8.963084374999653,
+        "changedPixels": 0
+      }
+    ]
+  },
+  "checks": {
+    "old": 216,
+    "h": 11,
+    "clips": 37
+  }
+}

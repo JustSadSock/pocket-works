@@ -58,6 +58,29 @@ export function resolveTiles(plan,width,height,available,resident,budget){
  return {visible,under,wanted,queue:[...wanted.values(),...prefetch.values()]};
 }
 
+// Adjacent cores must share the exact device-pixel boundary. Preserve the
+// gutter as a sampling margin, without antialiased clip cracks.
+export function clipCore(ctx,t){
+ const m=ctx.getTransform(),{x,y,w,h}=t;
+ if((Math.abs(m.b)<1e-8&&Math.abs(m.c)<1e-8)||(Math.abs(m.a)<1e-8&&Math.abs(m.d)<1e-8)){
+  const x0=m.a*x+m.c*y+m.e,x1=m.a*(x+w)+m.c*(y+h)+m.e;
+  const y0=m.b*x+m.d*y+m.f,y1=m.b*(x+w)+m.d*(y+h)+m.f;
+  const l=Math.round(Math.min(x0,x1)),r=Math.round(Math.max(x0,x1)),top=Math.round(Math.min(y0,y1)),bottom=Math.round(Math.max(y0,y1));
+  ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(l,top,r-l,bottom-top);ctx.clip();ctx.setTransform(m);
+ }else{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()}
+}
+export function residentChildren(plan,resident,width,height){
+ const ids=new Set(plan.visible.map(t=>t.id)),groups=new Map();
+ for(const v of resident.values()){
+  if(v.tile.level<=plan.level)continue;
+  const p=ancestorTile(v.tile,plan.level,width,height);
+  if(!ids.has(p.id))continue;
+  if(!groups.has(p.id))groups.set(p.id,[]);groups.get(p.id).push(v);
+ }
+ for(const values of groups.values())values.sort((a,b)=>a.tile.level-b.tile.level);
+ return groups;
+}
+
 export class TileCache{
  constructor(budget){this.budget=budget;this.bytes=0;this.items=new Map()}
  get(id){const v=this.items.get(id);if(v){this.items.delete(id);this.items.set(id,v)}return v}
@@ -117,7 +140,7 @@ export class AdaptiveTiles {
   this.queue=[];this.pinned.clear();this.wake();
  }
  fail(message){this.failed=message;this.metrics.errors++;this.worker?.terminate();this.worker=null;this.active=null;this.ready=false;this.wake()}
- dispose(){this.epoch++;this.worker?.terminate();this.worker=null;this.cache.clear();this.queue=[];this.pinned.clear();this.ready=false;this.active=null;this.state=null}
+ dispose(){this.epoch++;this.worker?.terminate();this.worker=null;this.cache.clear();this.queue=[];this.pinned.clear();this.ready=false;this.active=null;this.state=null;this.downAt=null}
  pump(){
   if(!this.ready||!this.worker||this.active||this.failed)return;
   const wanted=new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
@@ -128,7 +151,11 @@ export class AdaptiveTiles {
  draw(ctx,rect,density,now=performance.now()){
   if(!this.state)return {level:1,ready:0,total:0,fading:false};
   const target=pickLevel(density,this.level,this.limit),p=planTiles(rect,this.width,this.height,target,this.cache.budget);
+  if(p.level<this.level)this.downAt=now;
+  else if(p.level>this.level)this.downAt=null;
   this.level=p.level;
+  const down=this.downAt!==null&&this.downAt!==undefined&&now-this.downAt<160;
+  const children=residentChildren(p,this.cache.items,this.width,this.height);
   const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget);
   this.queue=resolved.queue;this.pinned=new Set(resolved.wanted.keys());
   // Preserve resident lower LODs during promotion, within the budget reserve.
@@ -142,16 +169,18 @@ export class AdaptiveTiles {
     }
    }
   }
-  let ready=0,fading=false;
+  let ready=0,fading=down;
   const blit=(v,t,alpha)=>{
    const u=v.tile,l=u.level;ctx.save();ctx.globalAlpha*=alpha;
-   const guard=GUTTER/l;ctx.beginPath();ctx.rect(t.x,t.y,t.w,t.h);ctx.clip();ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
+   const guard=GUTTER/l;clipCore(ctx,t);ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
   };
   let covered=0;
   for(const t of p.visible){
-   const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160)):0;
+   const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160),down?Math.max(0,(now-this.downAt)/160):1):0;
    let parent=null;
    if(alpha<1)for(let l=t.level/2;l>=2;l/=2){parent=this.cache.get(ancestorTile(t,l,this.width,this.height).id);if(parent){blit(parent,t,1);break}}
+   const keep=alpha<1?children.get(t.id):null;
+   if(keep)for(const child of keep){const cached=this.cache.get(child.tile.id);if(cached)blit(cached,child.tile,1)}
    if(v){ready++;blit(v,t,alpha);if(alpha<1)fading=true}
    if(v||parent)covered++;
   }
