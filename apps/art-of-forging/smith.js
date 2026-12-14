@@ -1,5 +1,6 @@
 import * as T from './three.js';
 
+import { ease, feedOffset } from './motion.js';
 const V = T.Vector3,
   mix = T.MathUtils.lerp,
   clamp = T.MathUtils.clamp,
@@ -126,21 +127,81 @@ function tools(group, iron, wood, brass, edge, leather) {
       );
       continue;
     }
-    if (id === 'file' || id === 'buff') {
-      const file = id === 'file';
-      const b = loft(o, file ? edge : leather, [
-        [0, 0.28, 0.02],
-        [0.03, 0.36, 0.078],
-        [0.08, 0.36, 0.078],
-        [0.1, 0.32, 0.04],
+    if (id === 'buff') {
+      // Stitched leather pad, backing plate and turned palm grip.
+      loft(
+        o,
+        leather,
+        [
+          [0, 0.196, 0.104],
+          [0.018, 0.217, 0.125],
+          [0.064, 0.217, 0.125],
+          [0.079, 0.205, 0.115],
+        ],
+        0.53,
+      );
+      loft(
+        o,
+        brass,
+        [
+          [0.072, 0.21, 0.119],
+          [0.087, 0.214, 0.122],
+          [0.106, 0.197, 0.105],
+        ],
+        0.53,
+      );
+      loft(
+        o,
+        wood,
+        [
+          [0.101, 0.195, 0.106],
+          [0.132, 0.178, 0.098],
+          [0.158, 0.092, 0.072],
+          [0.205, 0.082, 0.069],
+          [0.266, 0.158, 0.104],
+          [0.298, 0.16, 0.104],
+          [0.34, 0.13, 0.09],
+          [0.356, 0.075, 0.046],
+        ],
+        0.88,
+      );
+      loft(
+        o,
+        brass,
+        [
+          [0.172, 0.091, 0.073],
+          [0.194, 0.089, 0.073],
+        ],
+        0.88,
+      );
+      part(o, new T.SphereGeometry(0.032, 16, 10), brass, 0, 0.354, 0).scale.y = 0.3;
+      continue;
+    }
+    if (id === 'file') {
+      loft(o, edge, [
+        [0, 0.318, 0.062],
+        [0.013, 0.357, 0.082],
+        [0.061, 0.36, 0.082],
+        [0.073, 0.34, 0.072],
       ]);
-      if (!file) b.scale.set(0.55, 1.36, 2.1);
-      if (file) {
-        for (let i = 0; i < 15; i++) {
-          const tooth = part(o, new T.BoxGeometry(0.01, 0.004, 0.147), iron, (i - 7) * 0.04, 0.1, 0);
-          tooth.rotation.y = -0.33;
-        }
+      for (let i = 0; i < 23; i++) {
+        const tooth = part(o, new T.BoxGeometry(0.009, 0.004, 0.145), iron, (i - 11) * 0.026, 0.073, 0);
+        tooth.rotation.y = -0.4;
       }
+      const ferrule = loft(
+        o,
+        brass,
+        [
+          [0, 0.055],
+          [0.014, 0.062],
+          [0.11, 0.059],
+          [0.123, 0.068],
+          [0.142, 0.066],
+        ],
+        0.92,
+      );
+      ferrule.rotation.z = -1.35;
+      ferrule.position.set(0.31, 0.06, 0);
       const handle = loft(
         o,
         wood,
@@ -156,8 +217,7 @@ function tools(group, iron, wood, brass, edge, leather) {
         0.82,
       );
       handle.rotation.z = -1.35;
-      handle.position.set(file ? 0.31 : 0.13, 0.069, 0);
-      o.rotation.y = -0.74;
+      handle.position.copy(ferrule.position);
       continue;
     }
     const peen = id === 'peen',
@@ -442,6 +502,8 @@ function impactPool(scene) {
       limit,
     ),
   );
+  const silver = new T.Color(5, 5, 5),
+    oxide = new T.Color(1, 1, 1);
   chip.frustumCulled = false;
   chip.count = 0;
   const probe = new T.Object3D(),
@@ -450,21 +512,22 @@ function impactPool(scene) {
   function emit(point, time, temp, power, tool, fx) {
     if (tool === 'buff') return;
     const file = tool === 'file',
-      heat = file ? 0.21 : clamp((temp - 470) / 610, 0, 1);
+      heat = file ? 0 : clamp((temp - 470) / 610, 0, 1);
     flash.position.copy(point);
     flash.position.y += 0.15;
     flash.intensity = fx * power * heat * 1.2;
-    for (let i = 0; i < fx * (4 + power * (7 + heat * 39)); i++) {
+    for (let i = 0; i < fx * (file ? 3 : 4 + power * (7 + heat * 39)); i++) {
       const azimuth = Math.random() * tau,
-        speed = 0.48 + Math.random() * (1.3 + power * 4.1);
+        speed = file ? 0.4 + Math.random() * 0.57 : 0.48 + Math.random() * (1.3 + power * 4.1);
       particles.push({
         t: time - 0.017,
         p: point.clone(),
         hot: Math.random() < heat * 0.85,
         vx: speed * Math.cos(azimuth),
         vz: speed * Math.sin(azimuth),
-        vy: 0.4 + Math.random() * 3.18 * power,
-        life: 0.24 + Math.random() * 0.67,
+        file,
+        vy: file ? 0.24 + Math.random() * 0.32 : 0.4 + Math.random() * 3.18 * power,
+        life: file ? 0.21 : 0.24 + Math.random() * 0.67,
         r: 0.004 + 0.009 * Math.random(),
       });
     }
@@ -494,21 +557,24 @@ function impactPool(scene) {
       } else {
         probe.position.set(x, y, z);
         probe.rotation.set(50 * t + x, 28 * t, 14 * t + x);
-        probe.scale.set(1.8, 0.48, 1).multiplyScalar(b.r * f);
+        probe.scale.set(b.file ? 3 : 1.8, 0.48, 1).multiplyScalar(b.r * f);
         probe.updateMatrix();
+        chip.setColorAt(k, b.file ? silver : oxide);
         chip.setMatrixAt(k++, probe.matrix);
       }
     }
     g.setDrawRange(0, j);
     pos.needsUpdate = rgb.needsUpdate = true;
     chip.count = k;
+    if (chip.instanceColor) chip.instanceColor.needsUpdate = true;
     chip.instanceMatrix.needsUpdate = true;
   }
   return { tick, emit };
 }
 
 export function createSmith(scene) {
-  const group = add(scene, new T.Group()),
+  const carriage = add(scene, new T.Group()),
+    group = add(carriage, new T.Group()),
     pits = surface(),
     grain = surface(true);
   const mat = (color, roughness, metalness, map = pits) =>
@@ -691,7 +757,34 @@ export function createSmith(scene) {
   let frames = [],
     last = 0,
     action = null,
-    settings = {};
+    rub = null,
+    bearing = 0.5,
+    previousTool,
+    swap = 0,
+    lastMotion = -1;
+  const ptOnAnvil = new V();
+  const contactShade = part(
+    group,
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ color: 0x211008, map: glow, transparent: true, depthWrite: false }),
+  );
+  contactShade.castShadow = contactShade.receiveShadow = false;
+  const gleam = add(
+    group,
+    new T.Sprite(
+      new T.SpriteMaterial({
+        map: glow,
+        color: 0xffedc8,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    ),
+  );
+  const feedStart = new V(),
+    hover = new V(),
+    from = new V();
+
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function pick(raycaster) {
@@ -723,53 +816,120 @@ export function createSmith(scene) {
     }
     return answer;
   }
-  function strike(u, v, power, callback) {
+  function strike(u, v, power, callback, id, support) {
     if (action && !action.done) return false;
-    const id = settings.tool || 'hammer';
-    const rub = id === 'file' || id === 'buff';
+    const horn = support !== 'face';
+    const reach = horn ? Math.abs(u - bearing) : 0;
+    feedStart.copy(group.position);
+    from.copy(equipment.position);
     action = {
       u,
       v,
       power,
       callback,
       id,
+      horn,
       done: false,
       start: last,
-      rub,
-      duration: reduced ? 0.052 : rub ? 0.067 : id === 'sledge' ? 0.17 : 0.112,
+      duration: reduced
+        ? 0.052
+        : (id === 'stamp' ? 0.135 : id === 'sledge' ? 0.17 : 0.112) + (horn ? 0.072 + reach * 0.16 : 0),
     };
     return true;
   }
   function update(m, time, opts) {
     const dt = clamp(time - last, 0, 0.25);
     last = time;
-    settings = opts;
+
     pool.tick(time, dt);
     group.visible = !!m;
     if (!m) {
-      action = null;
+      action = rub = null;
+      group.position.set(0, 0, 0);
       light.intensity = 0;
       return;
     }
     const { station, flip = false, fx = 1, charge = 0, fitting } = opts;
-    if (action && time - action.start >= action.duration && !action.done) {
+    const horn = station === 'anvil' && opts.support !== 'face';
+    if (
+      action?.done &&
+      (time - action.hit > 0.35 || action.id !== opts.tool || horn !== action.horn || opts.moving)
+    )
+      action = null;
+    if (!horn || opts.changing) bearing = 0.5;
+    if (opts.stroke) {
+      if (rub !== opts.stroke) {
+        opts.stroke.origin = equipment.position.clone();
+        opts.stroke.startAngle = equipment.rotation.y;
+      }
+      rub = opts.stroke;
+      const samples = [];
+      rub.advance(time, (p, power) => samples.push({ p, power }), reduced);
+      for (const { p, power } of samples) {
+        const pt = surfacePoint(interpolate(frames, p.u), p.v);
+        pool.emit(group.localToWorld(pt), time, 20, power, rub.id, fx);
+        rub.contact(p, power, rub.tap ? 1 : rub.speed, rub.direction);
+      }
+      if (rub.done) rub.release();
+    }
+    if (
+      rub &&
+      (rub.cancelled ||
+        rub.id !== opts.tool ||
+        time - rub.hit > 0.48 ||
+        station !== 'bench' ||
+        (opts.moving && rub.done))
+    )
+      rub = null;
+    const makeFrames = () => m.sections.map((s) => frame(s, 2.55 / m.initialLength, flip));
+    frames = makeFrames();
+    const progress = action ? clamp((time - action.start) / action.duration, 0, 1) : 0;
+    const align = () => {
+      if (!horn) {
+        group.position.set(0, 0, 0);
+        return;
+      }
+      const feeding = action?.horn && !action.done;
+      const f = interpolate(frames, feeding ? action.u : bearing);
+      const off = feedOffset(f, feedStart, feeding ? progress : 1);
+      group.position.set(off.x, feeding && !reduced ? 0.057 * Math.sin(Math.PI * progress) : 0, off.z);
+    };
+    align();
+    if (action && progress >= 1 && !action.done) {
       action.done = true;
       action.hit = time;
       const { u, v, power, id, callback } = action;
       const s = m.sections[Math.round(u * (m.sections.length - 1))];
       const pt = surfacePoint(interpolate(frames, u), v);
       pool.emit(group.localToWorld(pt), time, s.t, power, id, fx);
+      if (horn) {
+        bearing = u;
+        action.before = frames;
+      }
       callback();
+      frames = makeFrames();
     }
-    if (action?.done && time - action.hit > 0.25) action = null;
-    frames = m.sections.map((s) => frame(s, 2.55 / m.initialLength, flip));
+    if (action?.before && !reduced && time - action.hit < 0.145) {
+      // Keep some flex in the free ends after the hammer has seated.
+      const phase = (time - action.hit) / 0.145;
+      const amount = 1 - 0.62 * (1 - phase) ** 2 * Math.cos(phase * 5.6);
+      frames.forEach((f, i) => {
+        for (const key of ['x', 'z', 'c', 'd']) f[key] = mix(action.before[i][key], f[key], amount);
+      });
+    }
+    align();
     sculpt(geo, m, frames);
-    mesh.material.color.set(m.material === 'copper' ? 0xeb894f : m.material === 'steel' ? 0xd1d8dd : 0xa8a5a2);
-    footprint.visible = station === 'anvil' || station === 'bench';
+    mesh.material.color.set(
+      m.material === 'copper' ? 0xeb894f : m.material === 'steel' ? 0xd1d8dd : 0xa8a5a2,
+    );
+    footprint.visible = !opts.moving && (station === 'anvil' || station === 'bench');
     if (footprint.visible) {
       footprint.count = 0;
       for (const f of frames) {
-        if (station === 'anvil' && (Math.abs(f.z) > 0.61 || f.x < -1.64 || f.x > 1.98)) continue;
+        const world = ptOnAnvil.set(f.x, 0, f.z).add(group.position).add(carriage.position);
+        const crown = horn && Math.abs(world.x + 2.1) < 0.19 && Math.abs(world.z) < 0.065;
+        if (station === 'anvil' && !crown && (Math.abs(world.z) > 0.61 || world.x < -1.64 || world.x > 1.98))
+          continue;
         probe.rotation.set(-Math.PI / 2, -Math.atan2(f.d, f.c), 0, 'YXZ');
         probe.position.set(f.x, 0.001, f.z);
         probe.scale.set(0.36, f.w * 2.6 + 0.14, 1);
@@ -818,47 +978,80 @@ export function createSmith(scene) {
       brands.setMatrixAt(brands.count++, probe.matrix);
     }
     brands.instanceMatrix.needsUpdate = true;
-    const id = action?.id || opts.tool || 'hammer';
-    equipment.visible = ['anvil', 'bench'].includes(station);
+    const id = action?.id || opts.tool || 'hammer',
+      file = id === 'file',
+      finish = file || id === 'buff',
+      seal = id === 'stamp';
+    if (id !== previousTool) {
+      swap = time;
+      previousTool = id;
+    }
+    equipment.visible = ['anvil', 'bench'].includes(station) && !opts.turning;
     for (const [name, obj] of Object.entries(models)) obj.visible = name === id;
-    const target = action || opts.aim;
-    const f = interpolate(frames, target?.u ?? 0.79);
-    const contact = surfacePoint(f, target?.v ?? 0);
-    aim.visible = !!(equipment.visible && opts.aim && !action);
+    const target = action || rub?.point || opts.aim;
+    const retreat = rub?.done ? ease((time - rub.hit - (rub.tap ? 0.21 : 0.105)) / 0.33) : 0;
+    const f = interpolate(frames, mix(target?.u ?? 0.79, opts.aim?.u ?? 0.79, retreat));
+    const contact = surfacePoint(f, mix(target?.v ?? 0, opts.aim?.v ?? 0, retreat));
+    aim.visible = !!(equipment.visible && opts.aim && !action && !rub);
     aim.position.copy(contact);
     aim.rotation.x = -Math.PI / 2;
-    let lift = 0.58 + charge * 0.39,
-      tilt = 0.32 + charge * 0.21,
-      offset = target?.u != null ? 0.24 : 0.21,
-      rub = 0;
-    if (action) {
-      if (action.done) {
-        const t = time - action.hit;
-        const rebound = clamp(t / 0.21, 0, 1);
-        const rise = 1 - (1 - rebound) ** 2;
-        lift = (0.58 + 0.072 * Math.sin(rebound * tau)) * rise;
-        offset *= rise;
-        tilt *= rise;
-        if (action.rub) {
-          rub = Math.sin(Math.PI * rebound) * 0.19;
-          lift *= rebound ** 2;
-          tilt *= rebound ** 2;
-          offset *= rebound ** 2;
+    const arriving = reduced || action || rub ? 0 : 1 - ease((time - swap) / 0.23);
+    const rest = finish ? 0.31 : seal ? 0.39 : 0.58;
+    let lift = rest + charge * (seal ? 0.14 : 0.39),
+      tilt = seal ? 0 : 0.32 + charge * 0.21,
+      offset = finish ? 0.18 : 0.24;
+    let slide = 0,
+      across = 0,
+      angle = 0,
+      pressure = 0;
+    if (finish) {
+      const release = rub?.done ? time - rub.hit : 0;
+      const out = rub?.done ? ease((release - (rub.tap ? 0.105 : 0.018)) / 0.19) : 0;
+      pressure = (rub?.down || 0) * (1 - out);
+      lift = rest * (1 - pressure);
+      offset *= 1 - pressure;
+      if (!reduced) lift += 0.115 * Math.sin(Math.PI * retreat);
+      tilt = 0.19 * (1 - pressure);
+      angle = -Math.atan2(f.d, f.c) - (file ? 0.21 : 0.31) * (1 - pressure) - 0.12;
+      if (rub && !reduced) {
+        const cycle = (rub.travel * tau) / 0.22 + (rub.tap ? ease(release / 0.22) * tau : 0);
+        if (file) {
+          slide = (rub.tap ? 0.148 * Math.cos(cycle * 0.5) : -0.031 * rub.direction * rub.speed) * pressure;
+          tilt += pressure * (rub.direction > 0 ? 0.044 : 0.008);
+        } else {
+          slide = 0.069 * Math.cos(cycle) * pressure;
+          across = 0.042 * Math.sin(cycle) * pressure;
+          angle += 0.21 * Math.sin(cycle) * pressure;
         }
-      } else {
-        const f = clamp((time - action.start) / action.duration, 0, 1);
-        const fall = 1 - f * f;
-        lift = fall * (0.58 + action.power * 0.39);
-        tilt *= fall;
-        offset *= fall;
-        if (action.rub) rub = -0.13 * fall;
       }
+    } else if (action) {
+      const t = time - action.hit;
+      const rise = seal ? ease((t - 0.091) / 0.2) : 1 - (1 - clamp(t / 0.212, 0, 1)) ** 2;
+      const fall = 1 - progress * progress;
+      const amt = action.done ? rise : fall;
+      lift = amt * (action.done ? rest : rest + action.power * (seal ? 0.14 : 0.39));
+      if (action.done && !seal && !reduced) lift += 0.084 * Math.sin(tau * clamp(t / 0.212, 0, 1));
+      tilt *= amt;
+      offset *= seal ? (action.done ? ease((t - 0.15) / 0.16) : 1 - ease(progress * 2.3)) : amt;
+      if (seal) angle = (action.done ? -0.15 : 0.15) * amt;
+      if (horn && !reduced) angle = (opts.support === 'horn' ? -1 : 1) * 0.23 * amt;
     }
     // A broad die must touch the proudest point beneath it rather than
     // punching through a thicker neighbour on a previous asymmetric blow.
-    if (action && lift < 0.28) {
-      const r =
-        id === 'sledge' ? 0.172 : id === 'round' ? 0.047 : id === 'stamp' ? 0.059 : id === 'peen' ? 0.07 : 0.116;
+    if ((action || rub) && lift < 0.28) {
+      const r = finish
+        ? file
+          ? 0.3
+          : 0.17
+        : id === 'sledge'
+          ? 0.172
+          : id === 'round'
+            ? 0.047
+            : id === 'stamp'
+              ? 0.059
+              : id === 'peen'
+                ? 0.07
+                : 0.116;
       for (const section of frames) {
         const x = contact.x - section.x,
           z = contact.z - section.z;
@@ -871,11 +1064,45 @@ export function createSmith(scene) {
         }
       }
     }
+    contactShade.visible = equipment.visible && lift < 0.26;
+    contactShade.position.copy(contact);
+    contactShade.position.y += 0.002;
+    contactShade.scale.set(finish ? (file ? 1.16 : 0.84) : 0.36, finish ? 0.51 : 0.3, 1);
+    contactShade.rotation.set(-Math.PI / 2, angle, 0, 'YXZ');
+    contactShade.material.opacity = 0.92 * clamp(1 - lift / 0.26, 0, 1);
+    gleam.visible = equipment.visible && id === 'buff' && pressure > 0 && !reduced;
+    gleam.position.copy(contact).addScaledVector(hover.set(f.c, 0, f.d), -0.21);
+    gleam.scale.set(0.28, 0.085, 1);
+    gleam.material.opacity = pressure * fx * 0.63 * (rub?.speed || 0);
     equipment.position.copy(contact);
-    equipment.position.x += offset + rub;
-    equipment.position.y += lift;
-    equipment.position.z += offset * 0.36 + rub;
-    equipment.rotation.set(tilt * 0.65, 0, -tilt * 0.72, 'YXZ');
+    equipment.position.x += offset + slide * f.c - across * f.d + arriving * 0.25;
+    equipment.position.y += lift + arriving * 0.45;
+    equipment.position.z += offset * 0.36 + slide * f.d + across * f.c;
+    if (rub && rub.intro < 1) {
+      equipment.position.lerp(rub.origin, 1 - rub.intro);
+      equipment.position.y += 0.15 * Math.sin(Math.PI * rub.intro);
+      angle = mix(rub.startAngle, angle, rub.intro);
+    }
+    if (action && !action.done && !reduced) {
+      const delta = 1 - ease(progress * (seal ? 2.4 : 1.32));
+      equipment.position.x = mix(equipment.position.x, from.x, delta);
+      equipment.position.z = mix(equipment.position.z, from.z, delta);
+    }
+    if (!action && !rub && !reduced && equipment.visible && !opts.moving) {
+      hover.copy(equipment.position);
+      equipment.position.lerpVectors(from, hover, 1 - Math.exp(-dt * 19));
+    }
+    if (action || rub || arriving || equipment.position.distanceToSquared(from) > 0.00005) lastMotion = time;
+    if (!action || action.done) from.copy(equipment.position);
+    equipment.rotation.set(tilt * 0.65, angle, (finish ? 0.36 : -0.72) * tilt, 'YXZ');
   }
-  return { group, mesh, update, strike, pick };
+  return {
+    group: carriage,
+    feed: group.position,
+    moving: () => last - lastMotion < 0.06,
+    mesh,
+    update,
+    strike,
+    pick,
+  };
 }

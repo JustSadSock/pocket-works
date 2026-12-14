@@ -1,16 +1,16 @@
 const CACHE_PREFIX = 'art-of-forging-';
-const CACHE_NAME = 'art-of-forging-v0.1.0';
-const APP_VERSION = '0.1.0';
+const CACHE_NAME = 'art-of-forging-v0.1.1';
+const APP_VERSION = '0.1.1';
 const RELEASE_DATE = '2026-12-13';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Трёхмерная мастерская, местная ковка и нагрев, заказы, торговля и коллекция."];
+const RELEASE_NOTES = ["Напильник и лощило следуют за движением руки. Клещи подводят место сгиба к рогу. У клейма появился отдельный прижим."];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
   './app.js',
-  './metal.js', './orders.js', './audio.js', './workshop.js', './smith.js', './three.js', './view.js', './icons/index.json', './icons/icon.png',
+  './motion.js', './metal.js', './orders.js', './audio.js', './workshop.js', './smith.js', './three.js', './view.js', './icons/index.json', './icons/icon.png',
   './manifest.webmanifest',
   './icons/icon.svg',
   '../../shared/release-guard.js',
