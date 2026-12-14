@@ -8,13 +8,18 @@ export function humanVisualEpoch(s){return epochs.get(s)??0;}
 export function regionalVisualSnapshot(s,opts,cells,width){
  const mask=new Uint8Array(s.map.land.length);
  for(let i=0;i<mask.length;i++)if(opts.known(i)){mask[i]=1;if(opts.fresh(i)){mask[i]|=2;if(opts.infrastructureFresh(i))mask[i]|=4;}}
- const set=new Set(cells),data=[],towns=[],neighborhood=new Set(cells);
+ const set=new Set(cells),data=[],fieldBands=[],towns=[],neighborhood=new Set(cells);
  for(const i of cells){const x=i%width;if(x>0)neighborhood.add(i-1);if(x<width-1)neighborhood.add(i+1);if(i>=width)neighborhood.add(i-width);if(i+width<mask.length)neighborhood.add(i+width);}
  for(const city of opts.cities){if(!set.has(city.i)||(mask[city.i]&3)!==3)continue;const x=city.i%width,y=Math.floor(city.i/width),approaches=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{const X=x+dx,Y=y+dy,j=Y*width+X;if(X<0||X>=width||Y<0||j>=mask.length)return false;neighborhood.add(j);return (mask[j]&3)===3&&!!s.road[j];});towns.push(urbanPlanKey({...city,pop:populationBand(city.pop)*25+12},{candidate:'organic',refinedLandscape:true,approaches}));}
- for(const i of [...neighborhood].sort((a,b)=>a-b)){if((mask[i]&3)!==3)continue;const district=s.district?.[i]||0,road=s.road?.[i]||0,bridge=s.bridge?.[i]||0,dev=s.development?.[i]||0;data.push(i,road,bridge,district,district===2&&dev>.15?Math.floor(dev*20)+1:0,district===2?s.map.resource[i]:0);}
- return {mask,key:JSON.stringify([s.playerFaction??0,!!opts.fog,s.discovery?.chartRevision?.[s.playerFaction??0]??0,data,towns])};
+ for(const i of [...neighborhood].sort((a,b)=>a-b)){if((mask[i]&3)!==3)continue;const district=s.district?.[i]||0,road=s.road?.[i]||0,bridge=s.bridge?.[i]||0,dev=s.development?.[i]||0;const active=district===2&&dev>.15;data.push(i,road,bridge,district,+active,district===2?s.map.resource[i]:0);if(active)fieldBands.push([i,Math.floor(dev*20)+1]);}
+ const structuralKey=JSON.stringify([s.playerFaction??0,!!opts.fog,s.discovery?.chartRevision?.[s.playerFaction??0]??0,data,towns]);return {mask,structuralKey,fieldBands,key:JSON.stringify([structuralKey,fieldBands])};
 }
+export function classifyVisualSnapshot(a,b,width,tileSize=4){if(!a||a.mask.length!==b.mask.length||!b.mask.every((v,i)=>v===a.mask[i]))return {kind:'scope',cells:[],tiles:[]};if(a.structuralKey!==b.structuralKey)return {kind:'structural',cells:[],tiles:[]};if(a.key===b.key)return {kind:'unchanged',cells:[],tiles:[]};const previous=new Map(a.fieldBands),cells=[];for(const [i,v] of b.fieldBands){if(previous.get(i)!==v)cells.push(i);previous.delete(i);}for(const i of previous.keys())cells.push(i);cells.sort((x,y)=>x-y);const tiles=[...new Set(cells.map(i=>Math.floor((i%width)/tileSize)+':'+Math.floor(Math.floor(i/width)/tileSize)))].sort();return {kind:'fields',cells,tiles};}
 export function sameVisualSnapshot(a,b){return !!a&&a.key===b.key&&a.mask.length===b.mask.length&&b.mask.every((v,i)=>v===a.mask[i]);}
+export const FIELD_BAKE_MAX_AGE_MS=750;
+// Only already authorized field styling may wait; all structural and scope
+// changes fail closed. The caller must still validate terrain/coverage.
+export function fieldBakeDecision(delta,{at,pendingSince=null,preview,coalesce}){if(delta.kind==='unchanged')return {rebuild:false,pendingSince:null,age:0};if(delta.kind!=='fields'||!coalesce||!preview)return {rebuild:true,pendingSince:null,age:0};const since=pendingSince??at,age=Math.max(0,at-since);return {rebuild:age>=FIELD_BAKE_MAX_AGE_MS,pendingSince:since,age};}
 export function rasterPlacement(source,current,width,height){
  const k=current.a/source.a;if(!(k>=.70&&k<=1.6)||source.d/source.a!==current.d/current.a)return null;
  const x=current.e+current.a*(current.origin[0]-source.origin[0])-k*(source.e+source.pad),y=current.f+current.d*(current.origin[1]-source.origin[1])-k*(source.f+source.pad);
