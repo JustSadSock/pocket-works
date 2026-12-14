@@ -1,3 +1,4 @@
+import {cameraResearchMode,researchEnabled,cameraResearchEvent} from './atlas-camera-research.mjs';
 // Experimental, review-only. GPU-resident color/depth tiles; no readback in draw.
 // A crop is eligible only for a matching raster phase, scale, region and tilt.
 // Geometric equivalence is not proof of driver raster equivalence: QA compares
@@ -57,7 +58,7 @@ export class ResidentWorldSurface{
   // Clear the complete destination (including the HUD gutters) exactly as
   // the original renderer does, then copy unscaled pixels in GPU memory.
   const blitAt=performance.now();g.bindFramebuffer(g.DRAW_FRAMEBUFFER,null);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.bindFramebuffer(g.READ_FRAMEBUFFER,entry.fb);g.blitFramebuffer(crop.x,crop.y,crop.x+crop.width,crop.y+crop.height,viewport.x,viewport.y,viewport.x+viewport.width,viewport.y+viewport.height,g.COLOR_BUFFER_BIT,g.NEAREST);g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(viewport.x,viewport.y,viewport.width,viewport.height);
-  const actual=g.getParameter(g.VIEWPORT),draw={...entry.draw,triangles:hit?0:entry.draw.triangles,calls:hit?0:entry.draw.calls,waterTriangles:hit?0:entry.draw.waterTriangles,waterCalls:hit?0:entry.draw.waterCalls,viewport:{x:actual[0],y:actual[1],width:actual[2],height:actual[3],coordinateSpace:'framebuffer-bottom-left'},viewportPixels:viewport,resident:{hit,crop,sourceViewport:entry.draw.viewport,bytes:this.bytes}};
+  const queryAt=cameraResearchMode?performance.now():0,skipQuery=researchEnabled('no-viewport-query'),actual=skipQuery?[viewport.x,viewport.y,viewport.width,viewport.height]:g.getParameter(g.VIEWPORT);if(cameraResearchMode)cameraResearchEvent('viewport',{source:'resident',evidence:skipQuery?'commanded':'queried',ms:performance.now()-queryAt});const draw={...entry.draw,triangles:hit?0:entry.draw.triangles,calls:hit?0:entry.draw.calls,waterTriangles:hit?0:entry.draw.waterTriangles,waterCalls:hit?0:entry.draw.waterCalls,viewport:{x:actual[0],y:actual[1],width:actual[2],height:actual[3],coordinateSpace:'framebuffer-bottom-left'},viewportPixels:viewport,resident:{hit,crop,sourceViewport:entry.draw.viewport,bytes:this.bytes}};
   this.last={kind:hit?'resident-hit':'resident-build',crop,allocationSubmitMs:allocationMs,sourceSubmitMs:sourceMs,blitSubmitMs:performance.now()-blitAt,submitMs:performance.now()-start};return {draw,ms:this.last.submitMs};
  }
 }
