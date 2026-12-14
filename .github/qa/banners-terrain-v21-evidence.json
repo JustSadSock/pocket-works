@@ -1,0 +1,80 @@
+{
+  "sourceCommit": "dca8f8534dfa4e50d2ebdf7aa639ae1e8175a30b",
+  "runId": 49356124236,
+  "chromium": {
+    "job": 151890289986,
+    "passed": 7,
+    "failed": 0,
+    "artifact": 16792224277,
+    "sha256": "ea9300ab5f02a535a1961bb3d05bc0dbe18f2a2bed122cae3d103e6ff9e6d3fb",
+    "rafPlaybackHz": {
+      "original": 59.34718100890207,
+      "low": 48.64864864864867,
+      "high": 45,
+      "viewport": 60
+    },
+    "geoMeanMs": {
+      "high": 0.4433734939740101,
+      "viewport": 0.21234567901608248
+    },
+    "parity": {
+      "channels": 422400,
+      "changed": 1,
+      "max": 1
+    },
+    "viewport": {
+      "hits": 95,
+      "builds": 5,
+      "bytes": 5184000
+    }
+  },
+  "webkit": {
+    "job": 151890290042,
+    "passed": 4,
+    "failed": 3,
+    "artifact": 16793186198,
+    "sha256": "60caad0dfe92072fca6ba1210954b63b8aa03203fa95ed26f7636c40a8c517cb",
+    "panRafHz": {
+      "original": 17.38828029907842,
+      "low": 15.782828282828284,
+      "high": 14.42585112521639,
+      "viewport": 13.37613697164259
+    },
+    "originalPlaybackRafHz": 8.8261253309797,
+    "parity": {
+      "channels": 422400,
+      "changed": 0,
+      "max": 0
+    },
+    "failure": [
+      {
+        "mode": "low",
+        "phase": "playback capture",
+        "error": "Target page, context or browser has been closed",
+        "traceLastEvent": "pageClosed",
+        "pageErrors": []
+      },
+      {
+        "mode": "high",
+        "phase": "playback capture",
+        "error": "Target page, context or browser has been closed",
+        "traceLastEvent": "pageClosed",
+        "pageErrors": []
+      },
+      {
+        "mode": "high-viewport",
+        "phase": "playback capture",
+        "error": "Target page, context or browser has been closed",
+        "traceLastEvent": "pageClosed",
+        "pageErrors": []
+      }
+    ]
+  },
+  "assets": {
+    "job": 151890289322,
+    "conclusion": "failure",
+    "reason": "pack absent"
+  },
+  "scope": "Exact hosted logs and both downloaded ZIP SHA-256 verified. All three failure traces terminate with pageClosed during capture. No proof of OOM or capture causality; no valid WebKit adaptive playback timing. V20 earlier all passed. Single-run RAF is not GPU presentation rate.",
+  "decision": "Keep V21 opt-in. Separate workflow reuses all seven same tests, same source, same WebKit device; disables automatic trace/video only, monitors browser processes and cgroup memory; original qualification and asset gates remain untouched."
+}

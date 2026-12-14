@@ -1,0 +1,65 @@
+name: Banners terrain WebKit diagnostic
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths:
+      - '.github/qa/banners-terrain-webkit-diagnostic.config.ts'
+      - '.github/workflows/banners-terrain-webkit-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: banners-terrain-webkit-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unrecorded:
+    if: github.ref == 'refs/heads/research/banners-adaptive-terrain-20261214'
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify exact code and test inventory
+        run: |
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          node -e "if(require('@playwright/test/package.json').version!=='1.55.0')process.exit(1)"
+          npx playwright test --config=.github/qa/banners-terrain-webkit-diagnostic.config.ts --list | tee /tmp/banners-test-list.txt
+          grep -q 'Total: 7 tests in 2 files' /tmp/banners-test-list.txt
+      - name: Same seven WebKit tests without automatic capture
+        env:
+          DEBUG: pw:browser
+        shell: bash
+        run: |
+          mkdir -p terrain-webkit-diagnostic-host
+          sample() {
+            while true; do
+              printf '\n--- %s ---\n' "$(date -u +%FT%TZ)"
+              for f in memory.current memory.peak memory.max memory.events memory.swap.current; do
+                if [ -r "/sys/fs/cgroup/$f" ]; then printf '%s: ' "$f"; cat "/sys/fs/cgroup/$f"; fi
+              done
+              ps -eo pid,ppid,rss,comm | awk 'NR==1 || /WebKit|MiniBrowser|ffmpeg|WPE|node/'
+              sleep 2
+            done
+          }
+          sample >terrain-webkit-diagnostic-host/memory.log 2>&1 &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true' EXIT
+          set -o pipefail
+          npx playwright test --config=.github/qa/banners-terrain-webkit-diagnostic.config.ts --project=webkit-landscape 2>&1 | tee terrain-webkit-diagnostic-host/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: banners-webkit-unrecorded-diagnostic
+          path: |
+            terrain-webkit-diagnostic-results/
+            terrain-webkit-diagnostic-host/
+          if-no-files-found: warn
+          retention-days: 7
