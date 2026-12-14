@@ -2,6 +2,7 @@
 import {selectsApprovedTerrain} from "../../approved-terrain.js";
 import {AdaptiveTiles} from "./adaptive-tiles.mjs";
 import {TerrainQuality} from "./terrain-quality.mjs";
+import {TerrainPreparation} from "./terrain-preparation.mjs";
 import {paintAtlasLandscape as grainPaint} from "./painter-grain.mjs";
 export const ALDER_MANIFEST=new URL("../../assets/alder-adaptive-v1/manifest.json",import.meta.url).href;
 export function selectTerrainSource(s,width,height,mode){
@@ -11,10 +12,10 @@ export function selectTerrainSource(s,width,height,mode){
  return t.height?.length?"native":"stock";
 }
 export class TerrainPipeline{
- constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint}={}){
-  this.wake=wake;this.quality=new TerrainQuality(quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
+ constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint,clock=()=>performance.now()}={}){
+  this.clock=clock;this.preparation=null;this.wake=wake;this.quality=new TerrainQuality(quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
  }
- sync(s,{width,height,mode="normal",scope=null}={}){
+ sync(s,{width,height,mode="normal",scope=null,startedAt=null}={}){
   const source=selectTerrainSource(s,width,height,mode),t=s?.terrain,seed=s?.seed;
   if(source==="stock"){this.dispose();return source}
   const l=this.last,stable=l&&l.scope===scope&&l.source===source&&l.width===width&&l.height===height&&l.seed===seed;
@@ -23,17 +24,19 @@ export class TerrainPipeline{
   this.last={scope,source,width,height,seed,terrain:t};
   if(stable&&this.serial===serial)return source;
   this.tile?.dispose();this.serial=serial;this.source=source;this.revision++;
+  const now=this.clock(),entry=(!l||l.scope!==scope)&&Number.isFinite(startedAt)&&startedAt<=now?startedAt:now;
+  this.preparation=new TerrainPreparation(entry);
   const q=this.quality.profile;
   this.tile=this.makeTiles({wake:this.wake,budget:q.budget,limit:q.limit,variant:"grain",manifestUrl:source==="approved"?this.manifestUrl:null});
   this.tile.reset({seed,terrain:t,bounds:{...s.bounds,width,height}});
   return source;
  }
- paintBase(s,profile){return this.paint(s,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX,grainMode:"grain"})}
+ paintBase(s,profile){const t=this.clock(),base=this.paint(s,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX,grainMode:"grain"});this.preparation?.basePaint(this.clock()-t);return base}
  draw(ctx,rect,density,now=performance.now()){
-  const m=this.tile?.draw(ctx,rect,density,now)??null;if(m?.fading)this.wake();return m
+  const m=this.tile?.draw(ctx,rect,density,now)??null;if(m){this.preparation?.observe(m,this.clock());if(m.fading)this.wake()}return m
  }
  setQuality(mode){this.quality.select(mode);this.tile?.setQuality(this.quality.profile);this.wake();return this.quality.profile}
  observe(dt,active){if(!this.quality.observe(dt,active&&!!this.tile&&!this.tile.failed))return false;this.tile?.setQuality(this.quality.profile);this.wake();return true}
- get status(){return {source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:this.tile?.failed??null,bytes:this.tile?.cache.bytes??0}}
- dispose(){if(this.tile){this.tile.dispose();this.tile=null;this.revision++}this.source="stock";this.last=null;this.serial=null;this.quality.resetSamples()}
+ get status(){return {source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:this.tile?.failed??null,bytes:this.tile?.cache.bytes??0,preparation:this.preparation?.snapshot(this.clock())??null}}
+ dispose(){if(this.tile){this.tile.dispose();this.tile=null;this.revision++}this.source="stock";this.last=null;this.serial=null;this.preparation=null;this.quality.resetSamples()}
 }

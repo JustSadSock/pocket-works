@@ -1,0 +1,59 @@
+{
+  "scope": "V17 actual approved offline sample extension and decoded 24px/m comparison; preparation probe deterministic unit tests with fake tile manager; full game browser latency not measured.",
+  "base": "2fa465dc9ffd28c679dc2d1caf4bdbd7abd7c111",
+  "assetSample": {
+    "tiles": 395,
+    "oldTilesUnchanged": 391,
+    "bytes": 17493898,
+    "manifestSHA256": "e2a32ff6ca56dacf12453cf34d40fdd95771e20e5c4c67286f7bc5ff3772a36d",
+    "new": [
+      {
+        "key": "16/12/12",
+        "bytes": 39894,
+        "seconds": 10.712818
+      },
+      {
+        "key": "32/25/25",
+        "bytes": 28798,
+        "seconds": 11.584751
+      },
+      {
+        "key": "16/5/16",
+        "bytes": 25454,
+        "seconds": 9.195468
+      },
+      {
+        "key": "32/11/33",
+        "bytes": 23296,
+        "seconds": 10.94
+      }
+    ],
+    "note": "One bounded process per sample; first command timed out during fourth sample, resumed after confirming no process and clearing abandoned lock. No client latency inference.",
+    "comparison": {
+      "forest": {
+        "mae8vs32": 1.9139969437210649,
+        "mae16vs32": 1.2161503544560186
+      },
+      "field": {
+        "mae8vs32": 1.4726246021412037,
+        "mae16vs32": 0.9404138635706019
+      }
+    }
+  },
+  "checks": {
+    "preparation": 12,
+    "pipeline": 16
+  },
+  "zoom": {
+    "maxViewZ": 40,
+    "devicePixelRatioCap": 2,
+    "actualDemand": "atlas scale × effective DPR"
+  },
+  "decision": "Full 8x baseline, selective higher approved LOD; native demand-only. No full bake at startup. Probe measures CPU terrain submission, not visible frame or 20s guarantee; no loading gate.",
+  "blockers": [
+    "binary transfer",
+    "native browser QA",
+    "WebKit",
+    "startup duration on devices"
+  ]
+}
