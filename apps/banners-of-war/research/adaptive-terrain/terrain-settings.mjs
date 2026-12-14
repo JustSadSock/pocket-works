@@ -1,12 +1,12 @@
 // Research opt-in. Preferences are independent of saved battles.
 import {QUALITY} from "./terrain-quality.mjs";
 export const TERRAIN_KEY="pocket-works:banners-of-war:terrain-quality:1";
-export const MODES=Object.freeze(["alder","original","auto","low","medium","high","ultra","maximum"]);
-export const LABELS=Object.freeze({alder:"Ольховая долина · HD",original:"Исходная",auto:"Авто",low:"Низкая",medium:"Средняя",high:"Высокая",ultra:"Ультра",maximum:"Максимальная"});
+export const MODES=Object.freeze(["standard","alder","original","auto","low","medium","high","ultra","maximum"]);
+export const LABELS=Object.freeze({standard:"Обычные карты · HD",alder:"Ольховая долина · HD",original:"Исходная",auto:"Авто",low:"Низкая",medium:"Средняя",high:"Высокая",ultra:"Ультра",maximum:"Максимальная"});
 export function readTerrainMode(query,storage){
  if(MODES.includes(query))return query;
  try{const stored=storage?.getItem(TERRAIN_KEY);if(MODES.includes(stored))return stored}catch{}
- return "alder";
+ return "standard";
 }
 export function terrainDensity(scale,dpr,profile){return scale*Math.min(dpr,profile?.dpr??Infinity)}
 export class TerrainSettings{
@@ -34,6 +34,7 @@ export class TerrainSettings{
   if(this.pending)return "Подключение адаптивного ландшафта…"+unsaved;
   const s=this.pipeline?.status;
   if(this.error||s?.error)return "Используются доступные текстуры · адаптивный слой недоступен"+unsaved;
+  if(this.mode==="standard")return "Готовые и случайные карты: до 8× · кэш до 32 МиБ · специальные сценарии без изменений"+unsaved;
   if(this.mode==="alder")return "Ольховая долина: до 8× · кэш до 32 МиБ · другие карты без изменений"+unsaved;
   const id=s?.profile??(this.mode==="auto"?"high":this.mode),q=QUALITY[id];
   const prefix=this.mode==="auto"?"Авто: "+LABELS[id]+" · ":"";
