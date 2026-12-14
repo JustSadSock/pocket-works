@@ -8,10 +8,23 @@ export function segmentDistance(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=C(((p[0
 export function sampleLine(a,b,fn,step=.045){const n=Math.max(1,Math.ceil(D(a,b)/step));for(let i=0;i<=n;i++)if(!fn(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false;return true;}
 export function settlementFeatures(c){const industry=(c.build||[]).reduce((a,b)=>a+b,0)-(c.orders?.length||0),roles=[];if(c.colony?.purpose==='factor')roles.push('factor');if(c.colony?.purpose==='outpost')roles.push('outpost');if(c.capital)roles.push('capital');if(c.port>0)roles.push('port');if(c.fort>0)roles.push('fortified');if(c.specialization==='trade'||c.pop>900)roles.push('trade');if(c.specialization==='farming'||c.developed>=3)roles.push('farm');if(industry>=3)roles.push('craft');if(!roles.length)roles.push('village');return roles;}
 export function settlementClass(c){const roles=settlementFeatures(c);return c.colony?.purpose==='factor'&&c.pop<900?'factor':c.colony?.purpose==='outpost'&&c.pop<900?'outpost':c.fort>=1?'fortified':c.port>0?'port':c.capital?'capital':roles.includes('trade')?'trade':roles.includes('craft')?'craft':roles.includes('farm')?'farm':'village';}
+// Derived planner inputs. The signature and planner share these formulas.
+export function urbanPlanParameters(city,coarse=false){
+ const pop=city.pop||0,kind=settlementClass(city),roles=settlementFeatures(city),cultureId=cultureSignature(city)[0]?.[0]??'',styleCode=[...cultureId].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%3;
+ const small=coarse?!!city.colony&&['factor','outpost'].includes(city.colony.purpose):pop<400&&!city.capital;
+ const radius=coarse?(city.capital?1.95:small?1.18:1.48):C(.58+Math.sqrt(pop)/46+(city.capital?.30:0),.62,1.95),target=C(Math.round(pop/(coarse?(small?25:60):37))+(city.capital?9:0),coarse&&small?3:5,64);
+ const industry=coarse?Math.max(0,(city.build||[]).reduce((a,b)=>a+b,0)-(city.orders?.length||0)):(city.build||[]).slice(2).reduce((a,b)=>a+b,0);
+ const housingCapacity=coarse?Math.min(64,Math.max(target,Math.ceil(pop/(small?25:60))+(city.capital?7:1))):target,capacity=coarse?Math.min(64,housingCapacity+industry):target;
+ return {kind,roles,styleCode,small,radius,target,industry,housingCapacity,capacity,church:!!(city.capital&&(coarse||pop>1600))};
+}
+export function urbanPlanKey(city,{coarse=false,candidate='urban',refinedLandscape=false,approaches=[]}={}){
+ const p=urbanPlanParameters(city,coarse);
+ return JSON.stringify([city.id,city.i,!!city.capital,city.fort||0,city.port||0,candidate,!!refinedLandscape,!!coarse,p.kind,p.roles,p.small,p.radius,p.target,p.industry,p.housingCapacity,p.capacity,p.church,coarse&&['historical','organic'].includes(candidate)?p.styleCode:null,approaches]);
+}
 export function planUrbanTown(city,env,{candidate='urban',refinedLandscape=false}={}){
- const {width,dry,water,road,eligible}=env,origin=[city.i%width+.5,Math.floor(city.i/width)+.5],kind=settlementClass(city),pop=city.pop||0,seed=city.i+city.id*7919,buildings=[],streets=[],walls=[],piers=[],plazas=[],missing=[];
- const historical=['historical','organic'].includes(candidate),cultural=candidate!=='urban',compact=candidate==='compact',small=env.coarse?!!city.colony&&['factor','outpost'].includes(city.colony.purpose):pop<400&&!city.capital;
- const roles=settlementFeatures(city),culture=cultureSignature(city),cultureId=culture[0]?.[0]??'',styleCode=[...cultureId].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%3;const radius=env.coarse?(city.capital?1.95:small?1.18:1.48):C(.58+Math.sqrt(pop)/46+(city.capital?.30:0),.62,1.95),target=C(Math.round(pop/(env.coarse?(small?25:60):37))+(city.capital?9:0),env.coarse&&small?3:5,64),factor=.76;
+ const {width,dry,water,road,eligible}=env,origin=[city.i%width+.5,Math.floor(city.i/width)+.5],parameters=urbanPlanParameters(city,!!env.coarse),seed=city.i+city.id*7919,buildings=[],streets=[],walls=[],piers=[],plazas=[],missing=[];
+ const historical=['historical','organic'].includes(candidate),cultural=candidate!=='urban',compact=candidate==='compact';
+ const {kind,roles,styleCode,small,radius,target,industry,housingCapacity,capacity,church}=parameters,factor=.76;
  const footprint=(x,y,r)=>[-1,0,1].every(a=>[-1,0,1].every(b=>dry(x+a*r,y+b*r,.016)&&eligible(x+a*r,y+b*r)));
  const safe=(a,b)=>sampleLine(a,b,(x,y)=>dry(x,y,.018)&&eligible(x,y));
  const candidates=[];for(let y=-16;y<=16;y++)for(let x=-16;x<=16;x++){const p=[origin[0]+x*.12,origin[1]+y*.12];if(D(p,origin)<=radius+.35&&footprint(...p,.07)&&(env.grade?.(...p)??0)<.27)candidates.push(p);}candidates.sort((a,b)=>D(a,origin)-D(b,origin));
@@ -62,12 +75,12 @@ export function planUrbanTown(city,env,{candidate='urban',refinedLandscape=false
  if(city.fort>=2)desired('keep',at(-.24,-.2));
  // Ecclesiastical architecture is a representative civic family, not an
  // invented economic building. Avoid monumental cathedrals in small towns.
- if(!env.coarse||!small)desired(city.capital&&(env.coarse||pop>1600)?'church':'chapel',at(-.18,.22));
+ if(!env.coarse||!small)desired(church?'church':'chapel',at(-.18,.22));
  if(city.capital||roles.includes('trade')||city.port>0)desired('market',at(.20,-.20));
  if(city.port>0){const coast=[];for(let k=0;k<24;k++){const a=k*Math.PI/12,dx=Math.cos(a),dy=Math.sin(a);for(let t=.05;t<radius+1;t+=.05){const p=[center[0]+dx*t,center[1]+dy*t];if(!water(...p))continue;const inset=env.coarse?.48:.12,land=[p[0]-dx*inset,p[1]-dy*inset],end=[p[0]+dx*.20,p[1]+dy*.20];if(dry(...land,.025)&&water(...end)&&safe(center,land)&&sampleLine(p,end,water)){coast.push({land,shore:p,end});}break;}}
  coast.sort((a,b)=>D(a.land,center)-D(b.land,center));for(const p of coast){if(piers.some(q=>D(q.land,p.land)<.32))continue;addStreet(center,p.land);piers.push(p);if(piers.length>=Math.min(3,city.port))break;}for(const p of piers)desired('warehouse',p.land);if(!piers.length)missing.push('no connected waterfront');}
- let shops=0,industry=env.coarse?Math.max(0,(city.build||[]).reduce((a,b)=>a+b,0)-(city.orders?.length||0)): (city.build||[]).slice(2).reduce((a,b)=>a+b,0);
- const housingCapacity=env.coarse?Math.min(64,Math.max(target,Math.ceil(pop/(small?25:60))+(city.capital?7:1))):target,capacity=env.coarse?Math.min(64,housingCapacity+industry):target;
+ let shops=0;
+
  // Stable peripheral industrial plots are assigned before housing, independently of population.
  if(env.coarse)for(const q of slots.slice().sort((a,b)=>D(b.p,center)-D(a.p,center))){if(shops>=industry||buildings.length>=64)break;if(place('shop',q.p,q.ang))shops++;}
  for(const q of slots){if(buildings.length>=(env.coarse?Math.min(64,housingCapacity+shops):capacity))break;const i=buildings.length-(env.coarse?shops:0),type=!env.coarse&&shops<industry?'shop':(roles.includes('farm')||kind==='village')&&i%5===0?'barn':cultural?(hash(seed,i+321)<(city.port?.24:kind==='farm'?.66:.42)?'timber':'house'):i%3===0?'timber':'house';if(place(type,q.p,q.ang)&&type==='shop')shops++;}
