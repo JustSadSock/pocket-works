@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {urbanPlanKey,planUrbanTown} from './atlas-urban-layout.mjs';
+import {SemanticTownBank} from './atlas-human-town-bank.mjs';
+const city={id:2,i:155,capital:true,pop:3012,fort:1,port:0,build:[0,0,1,1],orders:[],communities:[{culture:'a',pop:3012}],developed:3,infra:1,f:0,name:'A'};
+const env={width:16,dry:()=>true,water:()=>false,road:()=>false,eligible:()=>true,grade:()=>0};
+const opts={candidate:'organic',refinedLandscape:true};
+test('unchanged actual planner inputs share plan even as economic metadata changes',()=>{const b={...city,pop:3037,name:'B',f:1,infra:8,developed:3.2,communities:[{culture:'b',pop:3037}],orders:[{kind:'foo'}]};assert.equal(urbanPlanKey(city,opts),urbanPlanKey(b,opts));assert.deepEqual(planUrbanTown(city,env,opts),planUrbanTown(b,env,opts));});
+test('changes in planner inputs separate plans',()=>{for(const b of [{...city,pop:800},{...city,port:1},{...city,fort:2},{...city,capital:false},{...city,build:[0,0,3,1]},{...city,developed:2}])assert.notEqual(urbanPlanKey(city,opts),urbanPlanKey(b,opts));assert.notEqual(urbanPlanKey(city,opts),urbanPlanKey(city,{...opts,approaches:[true,false,false,false]}));});
+test('scope invalidates on authorized freshness and chart changes even if key matches',()=>{const b=new SemanticTownBank(2),g={},m={},k=[true,true,false],f=[true,false,false],o={map:m,geography:g,identity:'a',count:3,known:i=>k[i],fresh:i=>f[i]};b.scope(o);assert.equal(b.get('p',()=>1).hit,false);b.scope(o);assert.deepEqual(b.get('p',()=>2),{plan:1,hit:true});f[1]=true;b.scope(o);assert.equal(b.get('p',()=>2).plan,2);k[1]=false;b.scope(o);assert.equal(b.report().entries,0);b.get('p',()=>3);b.scope({...o,identity:'b'});assert.equal(b.report().entries,0);b.get('p',()=>3);b.scope({...o,geography:{}});assert.equal(b.report().entries,0);b.get('a',()=>1);b.get('b',()=>2);b.get('c',()=>3);assert.equal(b.report().entries,2);});
