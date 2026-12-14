@@ -4,6 +4,7 @@ on:
     branches: [research/banners-adaptive-terrain-20261214]
     paths:
       - '.github/qa/banners-alder-transfer/**'
+      - '.github/qa/banners-alder-import.py'
       - '.github/workflows/banners-alder-v24-import.yml'
 permissions:
   contents: read
