@@ -8,8 +8,13 @@ import {drawAlderRoad} from "../../alder-road.js";
 import {drawBridge} from "../../bridge-art.js";
 import {drawCroftHouses} from "../../croft-paint.js";
 import {AdaptiveTiles} from "./adaptive-tiles.mjs";
+import {TerrainQuality} from "./terrain-quality.mjs";
 const $=id=>document.getElementById(id),canvas=$("surface"),ctx=canvas.getContext("2d",{alpha:false});
-const budget=32*1048576,tile=new AdaptiveTiles({budget,limit:16}),approved=createApprovedTerrain(()=>{});
+const quality=new TerrainQuality();
+try{quality.select(localStorage.getItem("banners.research.terrainQuality")??"auto")}catch{}
+$("quality").value=quality.mode;
+const tile=new AdaptiveTiles({budget:quality.profile.budget,limit:quality.profile.limit}),approved=createApprovedTerrain(()=>{});
+function applyQuality(){const q=quality.profile;tile.cache.budget=q.budget;tile.limit=q.limit;if(adaptiveMode(mode)&&s)selectVariant(mode);else tile.dispose();}
 const adaptiveMode=m=>["adaptive","tight","hybrid","atlas"].includes(m);
 function selectVariant(which){tile.variant=which==="adaptive"?"wide":which;tile.reset(s)}
 let s,F,base,mode="base",cam={x:600,y:450,k:1},dpr=1,fit=1,report=null,bench=false,drag=null,metrics=null,baseMs=0;
@@ -24,7 +29,7 @@ function make(){
  baseMs=performance.now()-start;tile.reset(s);reset();report=null;$("download").disabled=true;
 }
 function resize(){
- dpr=Math.min(2,devicePixelRatio||1);const w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
+ dpr=Math.min(quality.profile.dpr,devicePixelRatio||1);const w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  fit=Math.min(canvas.clientWidth/F.W,canvas.clientHeight/F.H);
 }
@@ -48,13 +53,14 @@ function render(now,which=mode){
  return {submitMs:performance.now()-t0,approved:a,level:m?.level??1,ready:m?.ready??0,total:m?.total??0,bytes:tile.cache.bytes};
 }
 function show(){
- $("status").textContent=JSON.stringify({seed:s.seed,mode,scale:cam.k,dpr,baseBakeMs:baseMs,frame:metrics,workerError:tile.failed??null,worker:tile.metrics,report},null,2);
+ $("status").textContent=JSON.stringify({seed:s.seed,mode,quality:quality.mode,profile:quality.profile.id,scale:cam.k,dpr,baseBakeMs:baseMs,frame:metrics,workerError:tile.failed??null,worker:tile.metrics,report},null,2);
 }
-let lastStatus=0;
-function loop(now){if(!bench){metrics=render(now);if(now-lastStatus>300){show();lastStatus=now}}requestAnimationFrame(loop)}
+let lastStatus=0,lastFrame=0;
+function loop(now){const dt=lastFrame?now-lastFrame:0;lastFrame=now;if(!bench){if(quality.observe(dt,!document.hidden&&adaptiveMode(mode)&&!tile.failed)){applyQuality()}metrics=render(now);if(now-lastStatus>300){show();lastStatus=now}}requestAnimationFrame(loop)}
 function zoom(f){cam.k=clamp(cam.k*f,fit*.8,fit*40)}
 $("plus").onclick=()=>zoom(1.4);$("minus").onclick=()=>zoom(1/1.4);
 $("ford").onclick=()=>{const y=s.terrain.ford;cam={x:Number.isFinite(y)&&s.terrain.hasRiver!==false?F.riverX(s.terrain,y):F.W/2,y:Number.isFinite(y)?y:F.H/2,k:Math.min(8,fit*40)}};
+$("quality").onchange=()=>{quality.select($("quality").value);try{localStorage.setItem("banners.research.terrainQuality",quality.mode)}catch{}applyQuality()};
 $("fit").onclick=reset;$("map").onchange=make;$("mode").onchange=()=>{mode=$("mode").value;if(adaptiveMode(mode))selectVariant(mode);else tile.dispose()};
 canvas.addEventListener("wheel",e=>{e.preventDefault();if(!bench)zoom(Math.exp(-e.deltaY*.001))},{passive:false});
 canvas.onpointerdown=e=>{if(bench)return;drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};canvas.setPointerCapture(e.pointerId)};
@@ -77,9 +83,9 @@ $("bench").onclick=async()=>{
  const saved={...cam};try{
   const results=[];
   for(const kind of ["zoom","pan"])for(const which of ["native","adaptive","tight","hybrid","atlas"]){$("status").textContent="Benchmark: "+kind+" / "+which;results.push(await pass(which,kind))}
-  report={seed:s.seed,viewport:[canvas.width,canvas.height],dpr,userAgent:navigator.userAgent,baselineBakeMs:baseMs,scope:"terrain only; cold cache each pass; RAF and CPU submission, not GPU timers",results};
+  report={seed:s.seed,quality:quality.mode,profile:quality.profile.id,viewport:[canvas.width,canvas.height],dpr,userAgent:navigator.userAgent,baselineBakeMs:baseMs,scope:"terrain only; cold cache each pass; RAF and CPU submission, not GPU timers",results};
  }catch(e){report={error:String(e)}}finally{
-  cam=saved;bench=false;controls.forEach(x=>x.disabled=false);$("download").disabled=!report;if(adaptiveMode(mode))selectVariant(mode);else tile.dispose();show();
+  cam=saved;bench=false;quality.resetSamples();controls.forEach(x=>x.disabled=false);$("download").disabled=!report;if(adaptiveMode(mode))selectVariant(mode);else tile.dispose();show();
  }
 };
 $("download").onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="terrain-lab.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};

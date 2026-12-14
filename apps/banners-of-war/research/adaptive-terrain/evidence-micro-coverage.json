@@ -1,0 +1,16 @@
+{
+  "scope": "Recovered original Python artist, RGB before WebP, one field crop [778,112,24,18], 8m halo. Original at 32 px/m area-downsampled as visual consistency reference, not ground truth. Correction RGB alpha blending only below 32. No runtime benchmark or full-map validation.",
+  "rows": [
+    {
+      "lod": 8,
+      "originalMAE": 2.6509692668914795,
+      "correctedMAE": 0.5705657005310059
+    },
+    {
+      "lod": 16,
+      "originalMAE": 1.0162338018417358,
+      "correctedMAE": 0.4181435704231262
+    }
+  ],
+  "qualityPolicyChecks": 13
+}
