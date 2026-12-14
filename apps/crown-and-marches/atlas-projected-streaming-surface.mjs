@@ -1,6 +1,7 @@
 // GPU streaming core; independent of the application and probe driver.
 import {depthSafe} from './atlas-resident-math.mjs';
 import {ProjectedTileBank,projectedRect,tileFootprint,covers} from './atlas-projected-tiles.mjs';
+import {pruneCoveredParents} from './atlas-projected-pacing.mjs';
 import {ProjectedHierarchy} from './atlas-projected-hierarchy.mjs';
 const mib=1024*1024;
 export class StreamingProjectedSurface{
@@ -27,10 +28,11 @@ export class StreamingProjectedSurface{
   if(status!==g.ALREADY_SIGNALED&&status!==g.CONDITION_SATISFIED){this.banks[tile.level].evict(tile);this.h.abort(tile);throw Error('Tile completion wait failed');}
   this.h.complete(tile,identity);this.builds++;this.pendingAt=null;return true;
  }
- draw(view,viewport,identity){
-  const p=this.h.plan(projectedRect(view,this.tilt,viewport),view.s,identity);
-  let draws=0;for(let i=0;i<p.layers.length;i++)if(p.layers[i].length)draws+=this.banks[i].draw(view,viewport,p.layers[i],{clear:i===0});
-  return {plan:p,draws,refined:p.refined,total:p.total,target:p.target};
+ draw(view,viewport,identity,{prune=false}={}){
+  const p=this.h.plan(projectedRect(view,this.tilt,viewport),view.s,identity),layers=prune?pruneCoveredParents(p.layers):p.layers;
+  let draws=0,clear=true;for(let i=0;i<layers.length;i++)if(layers[i].length){draws+=this.banks[i].draw(view,viewport,layers[i],{clear});clear=false;}
+  if(clear)throw Error('No projected coverage');
+  return {plan:p,draws,skippedParents:p.layers.reduce((n,l)=>n+l.length,0)-draws,refined:p.refined,total:p.total,target:p.target};
  }
  schedule(plan,view,identity){
   this.h.assertIdentity(identity);if(this.fence||this.h.pending||this.gl.isContextLost())return null;
