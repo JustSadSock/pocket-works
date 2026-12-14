@@ -85,22 +85,22 @@ export function historicalModelSheet(type){if(!['house','timber','shop','warehou
 const regionalLayers=new WeakMap(),REGIONAL_BYTES=24*1024*1024;
 function regionalHumanLayer(c,s,cam,opts,receipt){
  const cfg=opts.regionalBake;
- if(!cfg||opts.candidate!=='living-landscape-unified'||!opts.terrain||!s.map.geography){regionalLayers.delete(s);return null;}
+ if(!cfg||opts.candidate!=='living-landscape-unified'||!s.map.geography){regionalLayers.delete(s);return null;}
  const started=performance.now(),t=c.getTransform(),width=(s.map.geography.width-1)/s.map.geography.detail,height=s.map.land.length/width,origin=opts.project(0,0);
  let bank=regionalLayers.get(s);
- if(!bank){bank={entry:null,builds:0,hits:0,checks:0,changes:0,scopeDrops:0,coverageDrops:0,buildMs:0};regionalLayers.set(s,bank);}
- const report=(preview=false,extra={})=>({preview,builds:bank.builds,hits:bank.hits,checks:bank.checks,changes:bank.changes,scopeDrops:bank.scopeDrops,coverageDrops:bank.coverageDrops,buildMs:bank.buildMs,bytes:bank.entry?bank.entry.canvas.width*bank.entry.canvas.height*4:0,epoch:humanVisualEpoch(s),...extra});
- if(t.b!==0||t.c!==0||!cfg.scope||!cfg.bounds||(!cfg.preview&&!receipt))return {report:report(false,{reason:'ineligible'})};
+ if(!bank||bank.session!==cfg.session){bank={session:cfg.session,entry:null,builds:0,hits:0,checks:0,changes:0,scopeDrops:0,coverageDrops:0,buildMs:0};regionalLayers.set(s,bank);}
+ const report=(preview=false,extra={})=>({preview,builds:bank.builds,hits:bank.hits,checks:bank.checks,changes:bank.changes,scopeDrops:bank.scopeDrops,coverageDrops:bank.coverageDrops,buildMs:bank.buildMs,bytes:bank.entry?bank.entry.canvas.width*bank.entry.canvas.height*4:0,epoch:humanVisualEpoch(s),lastScopeDrop:bank.lastScopeDrop??null,lastCoverageDrop:bank.lastCoverageDrop??null,...extra});
+ if(t.b!==0||t.c!==0||!opts.terrain||!cfg.scope||!cfg.bounds||(!cfg.preview&&!receipt))return {report:report(false,{reason:'ineligible',flags:{terrain:!!opts.terrain,scope:!!cfg.scope,bounds:!!cfg.bounds,preview:!!cfg.preview,receipt:!!receipt,prime:!!cfg.prime}})};
  const scope=JSON.stringify([cfg.scope,opts.candidate,!!opts.fog,s.playerFaction??0,!!opts.semanticTownCache,!!opts.obstacleIndex,!!opts.physicalMemo]),epoch=humanVisualEpoch(s);
  let e=bank.entry;
- if(e&&(e.scope!==scope||e.terrain!==opts.terrain||e.geography!==s.map.geography)){bank.scopeDrops++;bank.entry=e=null;}
+ if(e&&(e.scope!==scope||e.terrain!==opts.terrain||e.geography!==s.map.geography)){bank.scopeDrops++;bank.lastScopeDrop={scope:e.scope!==scope,terrain:e.terrain!==opts.terrain,geography:e.geography!==s.map.geography};bank.entry=e=null;}
  if(e&&(e.epoch!==epoch||e.day!==s.day)){
   bank.checks++;const snapshot=regionalVisualSnapshot(s,opts,e.visible,width);
   if(!sameVisualSnapshot(e.snapshot,snapshot)){bank.changes++;bank.entry=e=null;}else{e.epoch=epoch;e.day=s.day;}
  }
  const current={a:t.a,d:t.d,e:t.e,f:t.f,origin};
  let placement=e?rasterPlacement(e,current,c.canvas.width,c.canvas.height):null;
- if(e&&(!placement||!opts.visible.every(i=>e.cells.has(i)))){bank.coverageDrops++;bank.entry=e=null;}
+ if(e&&(!placement||!opts.visible.every(i=>e.cells.has(i)))){bank.coverageDrops++;bank.lastCoverageDrop={placement:!!placement,cells:opts.visible.filter(i=>!e.cells.has(i)).length};bank.entry=e=null;}
  // A synchronous regional prototype. Never sample the previous raster if a
  // visual event changed its content or its authorization/terrain scope.
  if(!e&&(cfg.preview||cfg.prime)){
@@ -110,7 +110,7 @@ function regionalHumanLayer(c,s,cam,opts,receipt){
   const snapshot=regionalVisualSnapshot(s,opts,visible,width),canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const q=canvas.getContext('2d');q.setTransform(t.a,0,0,t.d,t.e+pad,t.f+pad);
   const at=performance.now(),stats=drawHumanGeography(q,s,cam,{...opts,visible:authorized});
   bank.builds++;bank.buildMs+=performance.now()-at;
-  bank.entry=e={...current,width:W,height:H,pad,scope,epoch,day:s.day,terrain:opts.terrain,geography:s.map.geography,visible,cells:new Set(visible),snapshot,canvas,counts:{towns:stats.towns,buildings:stats.buildings,fields:stats.fields,continuousTrees:stats.continuousTrees??0}};
+  bank.entry=e={...current,width:W,height:H,pad,scope,epoch,day:s.day,terrain:opts.terrain,geography:s.map.geography,visible,cells:new Set(visible),snapshot,canvas,counts:{towns:stats.towns,buildings:stats.buildings,fields:stats.fields,continuousTrees:stats.continuousTrees??0,plans:(stats.plans??[]).map(q=>({city:q.city,buildings:q.buildings}))}};
   placement=rasterPlacement(e,current,c.canvas.width,c.canvas.height);
  }
  if(!cfg.preview||!e||!placement)return {report:report(false,{reason:e?'exact-frame':'not-primed'})};
