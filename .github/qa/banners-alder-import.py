@@ -17,7 +17,7 @@ PARTS = ROOT / ".github/qa/banners-alder-transfer"
 DEST = ROOT / "apps/banners-of-war/assets/alder-adaptive-v1"
 PREFIX = "apps/banners-of-war/assets/alder-adaptive-v1/"
 ARCHIVE_HASH = "a9d28291034d9b8fe2328439d9f35fc2fa7b8ee95443f83c0678dd283654fc19"
-MANIFEST_HASH = "81bee7c30d9b1d0e0cc9ce6314e8aeca63f2020ca50e077112b6d654f16aaed"
+MANIFEST_HASH = "81bee7c30d9b1d0e0cc9ce6314e8eacea63f2020ca50e077112b6d654f16aaed"
 EXPECTED = {"2": 20, "4": 80, "8": 285, "16": 4, "32": 2}
 
 def require(ok, why):
@@ -48,7 +48,7 @@ def main():
             require(not x.is_dir() and not stat.S_ISLNK(x.external_attr >> 16), "Non-regular asset")
             (pack / name).write_bytes(z.read(x))
         raw = (pack / "manifest.json").read_bytes()
-        require(digest(raw) == MANIFEST_HASH, "Manifest SHA-256 mismatch")
+        require(digest(raw) == MANIFEST_HASH, f"Manifest SHA-256 mismatch: {digest(raw)}")
         m = json.loads(raw)
         require(collections.Counter(k.split("/")[0] for k in m["tiles"]) == EXPECTED, "Wrong LOD counts")
         require(len({t["file"] for t in m["tiles"].values()}) == 391, "Duplicate tile")
