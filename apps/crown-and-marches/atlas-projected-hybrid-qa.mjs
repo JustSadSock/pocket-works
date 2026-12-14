@@ -38,7 +38,7 @@ try{
     const gaps=[];
     for(let i=0;i<60;i++){
      if(route==='pan')r.motion(Math.floor(i/5)%2===0?1.6:-1.6,Math.floor(i/10)%2===0?.8:-.8,1);
-     else {const desired=origin.zoom*(1+.5*Math.min(1,(i+1)/24,(60-i)/24)),current=r.cameraPresentation().camera.zoom;r.motion(0,0,desired/current);}
+     else {const desired=origin.zoom*(1+.5*(1-Math.abs((i+1)/30-1))),current=r.cameraPresentation().camera.zoom;r.motion(0,0,desired/current);}
      const now=await raf(),s=await r.globalTransition(),p=r.projectedPan();gaps.push(now-prev);prev=now;
      if(s.frame){coarse++;check(!s.exact&&s.readyId==='','Coarse frame certified');}
      if(p.frame){check(mode==='hybrid'&&!s.exact&&s.readyId===''&&p.frame.full===full&&p.frame.requestId===s.requestId,'Regional preview scope/receipt mismatch');if(p.frame.sequence!==lastPreview){preview++;advanced++;lastPreview=p.frame.sequence;}}
