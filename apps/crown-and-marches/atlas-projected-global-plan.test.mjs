@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {planGlobalRootSources,globalRootView} from './atlas-projected-global-plan.mjs';
+import {projectedRect,covers} from './atlas-projected-tiles.mjs';
+const args={world:[0,0,192,128],viewport:{width:1266,height:585},minScale:1.2,tilt:.28,publicRange:{minZ:-1,maxZ:32}};
+test('global root sources are bounded and all legal poses have an admitted inventory',()=>{let n=0;for(const detail of [2,4])for(const world of [[0,0,192,128],[0,0,256,192],[0,0,320,320]]){const p=planGlobalRootSources({...args,world,detail});assert.ok(p.rootBytes<=p.budget/2);assert.ok(p.sources.length<=64);assert.ok(p.sources.every(s=>s.samples<=p.maxSamples&&covers(world,s.bounds)));for(let i=0;i<500;i++){const r=projectedRect({x:world[2]*(i*17%499)/498,y:world[3]*(i*19%499)/498,s:args.minScale*(1+i%30)},args.tilt,args.viewport);const t=globalRootView(p,r);assert.ok(t.every(a=>p.sources.some(b=>a.key===b.tile.key)));n++;}}assert.equal(n,3000);});
+test('off-world paper requires no tile allocation and outside domain is refused',()=>{const p=planGlobalRootSources(args);assert.deepEqual(globalRootView(p,[p.domain[0],p.domain[1],p.domain[0]+.01,p.domain[1]+.01]),[]);assert.throws(()=>globalRootView(p,[p.domain[0]-1,0,1,1]));});
+test('impossible source caps fail closed',()=>{assert.throws(()=>planGlobalRootSources({...args,maxSamples:1000,maxSources:1}));});
