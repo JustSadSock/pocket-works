@@ -1,0 +1,72 @@
+{
+  "scope": "Actual Chromium 144 Canvas/WebP pixels on archived V6 manager updated to V10 local error recovery and V11 batching. All 119 assets decoded locally. Same candidate code integrated into exact current repository manager. 48 deterministic poses; mixed partial residency, fresh fine tiles, landscape/portrait and arbitrary-rotation fallback. No actual battle, RAF or GPU timing.",
+  "checked": 48,
+  "channels": 68060160,
+  "changed": 0,
+  "maxDelta": 0,
+  "oldDraws": 435,
+  "newDraws": 196,
+  "improved": 43,
+  "worst": 0,
+  "checks": {
+    "batch": 5,
+    "hierarchy": 11,
+    "recovery": 11
+  },
+  "coarseFirst": {
+    "enabledByDefault": false,
+    "scope": "Deterministic simulation, assumed latency by LOD 2/4/8/16/32=25/45/90/180/420ms, not measured browser jobs. Three latency factors and three camera paths. Coverage counts resident parent or target, not full quality.",
+    "nominal": [
+      {
+        "kind": "cold",
+        "coverage": [
+          0.9337962963,
+          0.9916666667
+        ],
+        "target": [
+          0.625,
+          0.7388888889
+        ],
+        "first90ms": [
+          733.348,
+          50.001
+        ],
+        "meanDensity": [
+          24.94074,
+          24.65556
+        ]
+      },
+      {
+        "kind": "pan",
+        "coverage": [
+          0.3731481481,
+          0.7990740741
+        ],
+        "target": [
+          0.0351851852,
+          0.0662037037
+        ],
+        "first90ms": [
+          3300.066,
+          50.001
+        ],
+        "meanDensity": [
+          6.533333,
+          5.05
+        ]
+      },
+      {
+        "kind": "zoom",
+        "coverage": [
+          0.9916666667,
+          0.9916666667
+        ],
+        "target": [
+          0.6462962963,
+          0.6462962963
+        ]
+      }
+    ],
+    "decision": "Coarse-first off by default: greater coverage but lower average resolution in moving camera; at 2x latency zoom target coverage 37.08% ->34.31%. Needs real worker benchmarks."
+  }
+}

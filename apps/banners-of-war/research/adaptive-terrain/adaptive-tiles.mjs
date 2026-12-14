@@ -59,13 +59,13 @@ export function ancestorTile(t,l,width,height){
 }
 // Each target core can resolve to a lower-density asset in a partial manifest.
 // Visible requests always beat the prefetch ring; parents are deduplicated.
-export function resolveTiles(plan,width,height,available,resident,budget){
+export function resolveTiles(plan,width,height,available,resident,budget,coarseFirst=false){
  const visible=new Map(),under=new Map(),wanted=new Map(),prefetch=new Map();
  const permitted=t=>!available||available.has(t.id);
  const chain=t=>{const out=[];for(let l=t.level;l>=2;l/=2){const v=ancestorTile(t,l,width,height);if(permitted(v))out.push(v)}return out};
  for(const t of plan.visible){
   const a=chain(t);if(!a.length)continue;const top=a[0];visible.set(top.id,top);
-  if(!resident.has(top.id)){const parent=a.slice(1).find(v=>resident.has(v.id))??a[1];if(parent)under.set(parent.id,parent)}
+  if(!resident.has(top.id)){const parent=a.slice(1).find(v=>resident.has(v.id))??(coarseFirst?(a.slice(1).find(v=>v.level<=4)??a[1]):a[1]);if(parent)under.set(parent.id,parent)}
  }
  let bytes=[...visible.values()].reduce((s,t)=>s+t.bytes,0);
  // Parent budget may never starve the target working set.
@@ -86,6 +86,20 @@ export function clipCore(ctx,t){
   ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(l,top,r-l,bottom-top);ctx.clip();ctx.setTransform(m);
  }else{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()}
 }
+// Batch only disjoint core clips of a single opaque ancestor. Integer device
+// boundaries are identical to clipCore; arbitrary rotations retain old draws.
+export function axisAligned(m){return (Math.abs(m.b)<1e-8&&Math.abs(m.c)<1e-8)||(Math.abs(m.a)<1e-8&&Math.abs(m.d)<1e-8)}
+export function clipCores(ctx,tiles,m=ctx.getTransform()){
+ ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();
+ for(const {x,y,w,h} of tiles){
+  const x0=m.a*x+m.c*y+m.e,x1=m.a*(x+w)+m.c*(y+h)+m.e;
+  const y0=m.b*x+m.d*y+m.f,y1=m.b*(x+w)+m.d*(y+h)+m.f;
+  const l=Math.round(Math.min(x0,x1)),r=Math.round(Math.max(x0,x1)),top=Math.round(Math.min(y0,y1)),bottom=Math.round(Math.max(y0,y1));
+  ctx.rect(l,top,r-l,bottom-top);
+ }
+ ctx.clip();ctx.setTransform(m);
+}
+
 export function residentChildren(plan,resident,width,height){
  const ids=new Set(plan.visible.map(t=>t.id)),groups=new Map();
  for(const v of resident.values()){
@@ -124,8 +138,8 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false}={}){
-  this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false}={}){
+  this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
  }
  reset(state){
   this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
@@ -182,7 +196,7 @@ export class AdaptiveTiles {
   const down=this.downAt!==null&&this.downAt!==undefined&&now-this.downAt<160;
   const children=residentChildren(p,this.cache.items,this.width,this.height);
   if(this.predictMotion&&this.manifestUrl){const m=motionTiles(this.lastCamera,rect,now,this.width,this.height,p.level);this.lastCamera=m.next;p.queue=[...p.visible,...m.tiles,...p.queue]}
-  const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget);
+  const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget,this.coarseFirst&&!this.manifestUrl);
   this.queue=resolved.queue;this.pinned=new Set(resolved.wanted.keys());
   // Preserve resident lower LODs during promotion, within the budget reserve.
   let pinnedBytes=[...resolved.wanted.values()].reduce((sum,t)=>sum+t.bytes,0);
@@ -200,16 +214,25 @@ export class AdaptiveTiles {
    const u=v.tile,l=u.level;ctx.save();ctx.globalAlpha*=alpha;
    const guard=GUTTER/l;clipCore(ctx,t);ctx.drawImage(v.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
   };
+  // Draw disjoint parent regions in groups, then retain the exact child/fade
+  // order. Integer clips ensure that other target cores cannot be affected.
+  const matrix=ctx.getTransform(),batch=this.batchParents&&axisAligned(matrix),groups=new Map(),layers=[];
   let covered=0;
   for(const t of p.visible){
    const v=this.cache.get(t.id),alpha=v?Math.min(1,Math.max(0,(now-v.now)/160),down?Math.max(0,(now-this.downAt)/160):1):0;
    let parent=null;
-   if(alpha<1)for(let l=t.level/2;l>=2;l/=2){parent=this.cache.get(ancestorTile(t,l,this.width,this.height).id);if(parent){blit(parent,t,1);break}}
+   if(alpha<1)for(let l=t.level/2;l>=2;l/=2){parent=this.cache.get(ancestorTile(t,l,this.width,this.height).id);if(parent){if(batch){let group=groups.get(parent.tile.id);if(!group){group={parent,cores:[]};groups.set(parent.tile.id,group)}group.cores.push(t)}else blit(parent,t,1);break}}
    const keep=alpha<1?children.get(t.id):null;
-   if(keep)for(const child of keep){const cached=this.cache.get(child.tile.id);if(cached)blit(cached,child.tile,1)}
-   if(v){ready++;blit(v,t,alpha);if(alpha<1)fading=true}
+   const detail=()=>{if(keep)for(const child of keep){const cached=this.cache.get(child.tile.id);if(cached)blit(cached,child.tile,1)}if(v)blit(v,t,alpha)};
+   if(batch)layers.push(detail);else detail();
+   if(v){ready++;if(alpha<1)fading=true}
    if(v||parent)covered++;
   }
+  if(batch){for(const {parent,cores} of groups.values()){
+   if(cores.length===1){blit(parent,cores[0],1);continue}
+   const u=parent.tile,guard=GUTTER/u.level;ctx.save();clipCores(ctx,cores,matrix);
+   ctx.drawImage(parent.bitmap,u.x-guard,u.y-guard,u.w+2*guard,u.h+2*guard);ctx.restore();
+  }for(const detail of layers)detail()}
   this.pump();return {level:p.level,ready,covered,total:p.visible.length,fading,bytes:this.cache.bytes,active:this.active?.id??null};
  }
 }
