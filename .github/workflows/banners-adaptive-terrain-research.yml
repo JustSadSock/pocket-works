@@ -1,0 +1,67 @@
+name: Banners terrain research qualification
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths:
+      - 'apps/banners-of-war/**'
+      - '.github/workflows/banners-adaptive-terrain-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: banners-adaptive-terrain-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    if: github.ref == 'refs/heads/research/banners-adaptive-terrain-20261214'
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop, webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Check exact checkout
+        run: |
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          node -e "if(require('@playwright/test/package.json').version!=='1.55.0')process.exit(1)"
+      - name: Native terrain logic
+        run: |
+          cd apps/banners-of-war/research/adaptive-terrain
+          node terrain-settings.test.mjs
+          node terrain-preparation.test.mjs
+          node coverage-policy.test.mjs
+      - name: Real browser qualification
+        run: npx playwright test --config=apps/banners-of-war/research/adaptive-terrain/terrain-integration.config.ts --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: banners-terrain-${{ matrix.browser }}
+          path: terrain-research-results/
+          if-no-files-found: warn
+          retention-days: 7
+  alder-assets:
+    if: github.ref == 'refs/heads/research/banners-adaptive-terrain-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 Pillow==11.3.0
+      - name: Require full baked pack (not optional for release)
+        run: python apps/banners-of-war/research/adaptive-terrain/verify-pack.py apps/banners-of-war/assets/alder-adaptive-v1 --require 2 4 8
