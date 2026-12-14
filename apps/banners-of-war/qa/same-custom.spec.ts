@@ -8,10 +8,17 @@ test('Experimental uses the configured custom battle and keeps the Standard save
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{
     const original=Worker.prototype.postMessage;
-    (window as any).__bannersQa={posts:[],rounds:[],workers:[]};
+    const urls=new WeakMap<Worker,string>();
+    const NativeWorker=Worker;
+    window.Worker=new Proxy(NativeWorker,{construct(target,args){const worker=Reflect.construct(target,args) as Worker;urls.set(worker,new URL(String(args[0]),location.href).pathname);return worker;}});
+    (window as any).__bannersQa={posts:[],rounds:[],workers:[],terrain:[]};
     Worker.prototype.postMessage=function(message,...args:any[]){
       const qa=(window as any).__bannersQa;
-      if(message?.packet?.before){
+      const path=urls.get(this);
+      const terrainWorker=path==='/apps/banners-of-war/research/adaptive-terrain/tile-worker.mjs'||path==='/apps/banners-of-war/research/adaptive-terrain/approved-tile-worker.mjs';
+      if(terrainWorker&&((message?.type==='init'&&message.state?.terrain&&message.state?.bounds)|| (message?.type==='tile'&&message.tile?.id))&&!message?.before&&!message?.packet){
+        qa.terrain.push({path,type:message.type});
+      }else if(path==='/apps/banners-of-war/fighter-beta/pilot-round-worker.mjs'&&message?.packet?.before){
         const s=message.packet.before;
         qa.posts.push({seed:s.seed,custom:s.custom,terrain:s.terrain,units:s.units,objective:s.objective,difficulty:s.difficulty});
         this.addEventListener('message',event=>{
@@ -88,6 +95,8 @@ test('Experimental uses the configured custom battle and keeps the Standard save
   const readInputs=()=>page.evaluate(()=>(window as any).__bannersQa.posts[0]);
   expect(await readInputs()).toEqual({seed,custom,terrain,units,objective,difficulty});
   expect(await page.evaluate(()=>(window as any).__bannersQa.workers)).toEqual([]);
+  expect(await page.evaluate(()=>(window as any).__bannersQa.terrain.some((m:any)=>m.path.endsWith('/tile-worker.mjs')&&m.type==='init'))).toBe(true);
+  expect(await page.evaluate(()=>(window as any).__bannersQa.posts.length)).toBe(1);
   await expect(id('map')).toHaveAttribute('data-foot-training-actors',/^[1-9][0-9]*$/,{timeout:25000});
   await id('skip').press('Enter');
   await expect(id('phase')).toHaveText('Планирование');
