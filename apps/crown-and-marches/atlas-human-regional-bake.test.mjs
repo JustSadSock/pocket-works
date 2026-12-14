@@ -45,3 +45,22 @@ test('local snapshot does not query unrelated permissions and detects newly auth
  known[9]=0;const a=regionalVisualSnapshot(s,opts,[9],w,new Set([27]));assert.equal(calls.has(63),false);assert.deepEqual([...calls].sort((a,b)=>a-b),a.scopeCells);
  calls.clear();known[9]=1;const b=regionalVisualSnapshot(s,opts,[9],w,a.scopeCells);assert.equal(classifyVisualSnapshot(a,b,w).kind,'scope');assert.equal(calls.has(63),false);
 });
+
+test('precise raster mask retains candidate eligibility and exact cached predicate dependencies',()=>{
+ const n=64,w=8,s={map:{land:new Uint8Array(n),resource:new Uint8Array(n)},road:new Uint8Array(n),bridge:new Uint8Array(n),district:new Uint8Array(n),development:new Float64Array(n)};
+ const known=new Uint8Array(n).fill(1),fresh=known.slice(),infra=known.slice(),opts={known:i=>known[i],fresh:i=>fresh[i],infrastructureFresh:i=>infra[i],cities:[],fog:true};
+ const bank=new SemanticTownBank(),a=createPermissionTracker(opts);
+ bank.get('p',()=>{a.known(27);a.infrastructureFresh(28);a.fresh(29);return 1;},a);
+ const b=createPermissionTracker(opts);bank.get('p',()=>{throw Error('miss');},b);
+ assert.deepEqual([...b.reads],[[27,1],[28,4],[29,2]]);
+ known[9]=0;
+ const before=regionalVisualSnapshot(s,opts,[9],w,b.cells,b.reads);
+ const snap=()=>regionalVisualSnapshot(s,opts,[9],w,before.scopeCells,new Map(before.scopeCells.map((i,k)=>[i,before.scopeFlags[k]])));
+ infra[8]=0;infra[27]=0;fresh[27]=0;known[28]=0;infra[29]=0;
+ assert.equal(classifyVisualSnapshot(before,snap(),w).kind,'unchanged');
+ known[9]=1;assert.equal(classifyVisualSnapshot(before,snap(),w).kind,'scope');known[9]=0;
+ infra[28]=0;assert.equal(classifyVisualSnapshot(before,snap(),w).kind,'scope');infra[28]=1;
+ fresh[29]=0;assert.equal(classifyVisualSnapshot(before,snap(),w).kind,'scope');fresh[29]=1;
+ known[27]=0;assert.equal(classifyVisualSnapshot(before,snap(),w).kind,'scope');known[27]=1;
+ s.road[8]=1;assert.equal(classifyVisualSnapshot(before,snap(),w).kind,'structural');
+});

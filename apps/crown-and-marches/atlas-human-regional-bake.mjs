@@ -7,15 +7,15 @@ export function signalHumanVisualMutation(s){if(s)epochs.set(s,(epochs.get(s)??0
 export function humanVisualEpoch(s){return epochs.get(s)??0;}
 // Record permission queries, including dependencies of reused semantic town plans.
 export function createPermissionTracker(opts){
- const cells=new Set();let capture=null;
- const record=(i,flags=0)=>{cells.add(i);if(capture)capture.set(i,(capture.get(i)??0)|flags);};
+ const cells=new Set(),reads=new Map();let capture=null;
+ const record=(i,flags=0)=>{cells.add(i);reads.set(i,(reads.get(i)??0)|flags);if(capture)capture.set(i,(capture.get(i)??0)|flags);};
  const wrap=(fn,flag)=>i=>{record(i,flag);return fn(i);};
- return {cells,known:wrap(opts.known,1),fresh:wrap(opts.fresh,2),infrastructureFresh:wrap(opts.infrastructureFresh,4),
+ return {cells,reads,known:wrap(opts.known,1),fresh:wrap(opts.fresh,2),infrastructureFresh:wrap(opts.infrastructureFresh,4),
   capture(build){const previous=capture,local=new Map();capture=local;try{const plan=build();return {plan,dependencies:[...local.keys()],readFlags:Uint8Array.from(local.values())};}finally{capture=previous;if(previous)for(const [i,flags] of local)previous.set(i,(previous.get(i)??0)|flags);}},
   replay(dependencies,readFlags=null){for(let k=0;k<dependencies.length;k++)record(dependencies[k],readFlags?.[k]??7);}
  };
 }
-export function regionalVisualSnapshot(s,opts,cells,width,dependencies=null){
+export function regionalVisualSnapshot(s,opts,cells,width,dependencies=null,preciseReads=null){
  const count=s.map.land.length;
  const permission=i=>opts.known(i)?(opts.fresh(i)?3|(opts.infrastructureFresh(i)?4:0):1):0;
  const mask=dependencies===null?new Uint8Array(count):null;
@@ -26,11 +26,23 @@ export function regionalVisualSnapshot(s,opts,cells,width,dependencies=null){
  for(const city of opts.cities){if(!set.has(city.i)||(at(city.i)&3)!==3)continue;const x=city.i%width,y=Math.floor(city.i/width),approaches=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{const X=x+dx,Y=y+dy,j=Y*width+X;if(X<0||X>=width||Y<0||j>=count)return false;neighborhood.add(j);return (at(j)&3)===3&&!!s.road[j];});towns.push(urbanPlanKey({...city,pop:populationBand(city.pop)*25+12},{candidate:'organic',refinedLandscape:true,approaches}));}
  for(const i of [...neighborhood].sort((a,b)=>a-b)){if((at(i)&3)!==3)continue;const district=s.district?.[i]||0,road=s.road?.[i]||0,bridge=s.bridge?.[i]||0,dev=s.development?.[i]||0;const active=district===2&&dev>.15;data.push(i,road,bridge,district,+active,district===2?s.map.resource[i]:0);if(active)fieldBands.push([i,Math.floor(dev*20)+1]);}
  const scopeCells=dependencies===null?null:[...new Set([...neighborhood,...dependencies])].filter(i=>Number.isInteger(i)&&i>=0&&i<count).sort((a,b)=>a-b);
- const scopeMask=mask??Uint8Array.from(scopeCells,permission);
+ // Candidate/neighborhood eligibility is always checked, even when nothing
+ // was drawn there. Other predicates are exactly the ones actually used.
+ let scopeFlags=null;
+ if(preciseReads!==null&&scopeCells){
+  scopeFlags=Uint8Array.from(scopeCells,i=>(neighborhood.has(i)?3:0)|(preciseReads.get(i)??0));
+ }
+ const scopeMask=mask??(scopeFlags?Uint8Array.from(scopeCells,(i,k)=>{
+  const flags=scopeFlags[k];let value=0;
+  if(flags&1&&opts.known(i))value|=1;
+  if(flags&2&&opts.fresh(i))value|=2;
+  if(flags&4&&opts.infrastructureFresh(i))value|=4;
+  return value;
+ }):Uint8Array.from(scopeCells,permission));
  // Keep chart revision in the global control; local permissions are compared directly.
- const structuralKey=JSON.stringify([s.playerFaction??0,!!opts.fog,dependencies===null?s.discovery?.chartRevision?.[s.playerFaction??0]??0:null,data,towns]);return {mask:scopeMask,scopeCells,structuralKey,fieldBands,key:JSON.stringify([structuralKey,fieldBands])};
+ const structuralKey=JSON.stringify([s.playerFaction??0,!!opts.fog,dependencies===null?s.discovery?.chartRevision?.[s.playerFaction??0]??0:null,data,towns]);return {mask:scopeMask,scopeCells,scopeFlags,structuralKey,fieldBands,key:JSON.stringify([structuralKey,fieldBands])};
 }
-function samePermissionScope(a,b){return !!a&&a.mask.length===b.mask.length&&(a.scopeCells===null?b.scopeCells===null:!!b.scopeCells&&a.scopeCells.length===b.scopeCells.length&&a.scopeCells.every((v,i)=>v===b.scopeCells[i]))&&b.mask.every((v,i)=>v===a.mask[i]);}
+function samePermissionScope(a,b){return !!a&&a.mask.length===b.mask.length&&(a.scopeCells===null?b.scopeCells===null:!!b.scopeCells&&a.scopeCells.length===b.scopeCells.length&&a.scopeCells.every((v,i)=>v===b.scopeCells[i]))&&(!a.scopeFlags&&!b.scopeFlags||!!a.scopeFlags&&!!b.scopeFlags&&a.scopeFlags.length===b.scopeFlags.length&&b.scopeFlags.every((v,i)=>v===a.scopeFlags[i]))&&b.mask.every((v,i)=>v===a.mask[i]);}
 export function classifyVisualSnapshot(a,b,width,tileSize=4){if(!samePermissionScope(a,b))return {kind:'scope',cells:[],tiles:[]};if(a.structuralKey!==b.structuralKey)return {kind:'structural',cells:[],tiles:[]};if(a.key===b.key)return {kind:'unchanged',cells:[],tiles:[]};const previous=new Map(a.fieldBands),cells=[];for(const [i,v] of b.fieldBands){if(previous.get(i)!==v)cells.push(i);previous.delete(i);}for(const i of previous.keys())cells.push(i);cells.sort((x,y)=>x-y);const tiles=[...new Set(cells.map(i=>Math.floor((i%width)/tileSize)+':'+Math.floor(Math.floor(i/width)/tileSize)))].sort();return {kind:'fields',cells,tiles};}
 export function sameVisualSnapshot(a,b){return !!a&&a.key===b.key&&samePermissionScope(a,b);}
 export const FIELD_BAKE_MAX_AGE_MS=750;
