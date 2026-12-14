@@ -1,0 +1,106 @@
+name: Genesis Grand Campaign ground spatial index and phase cost research QA
+on:
+  push:
+    branches:
+      - research/crown-genesis-grand-ground-index-qa-20261214
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      GENESIS_ENGINE: ${{ matrix.engine }}
+      GENESIS_WIDTH: '844'
+      GENESIS_HEIGHT: '390'
+      PW_QA_OUTPUT_DIR: qa-artifacts/atlas-integration
+      GENESIS_DEM_FIXTURE: qa-artifacts/atlas-integration/frozen-exemplars.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Check global root research syntax
+        run: |
+          node --check apps/crown-and-marches/app.js
+          node --check apps/crown-and-marches/atlas-campaign-surface.mjs
+          node --check apps/crown-and-marches/atlas-projected-grand-ground-index-qa.mjs
+      - name: Check global transition modules
+        run: |
+          node --check apps/crown-and-marches/atlas-projected-global-transition.mjs
+          node --check apps/crown-and-marches/render.mjs
+          node --test apps/crown-and-marches/atlas-projected-fine-batches.test.mjs
+      - name: Check live camera research syntax
+        run: |
+          node --check apps/crown-and-marches/app.js
+          node --check apps/crown-and-marches/atlas-campaign-surface.mjs
+          node --check apps/crown-and-marches/atlas-projected-grand-ground-index-qa.mjs
+      - name: Verify authorized physical memo
+        run: |
+          node --check apps/crown-and-marches/atlas-human-geography.mjs
+          node --test apps/crown-and-marches/atlas-human-physical-memo.test.mjs
+      - name: Verify regional visual mutation and placement
+        run: |
+          node --check apps/crown-and-marches/atlas-human-regional-bake.mjs
+          node --test apps/crown-and-marches/atlas-human-regional-bake.test.mjs
+      - name: Verify exact semantic town plan cache
+        run: |
+          node --check apps/crown-and-marches/atlas-urban-layout.mjs
+          node --test apps/crown-and-marches/atlas-human-town-bank.test.mjs
+      - name: Verify exact obstacle broad phase
+        run: node --test apps/crown-and-marches/atlas-human-obstacle-index.test.mjs
+      - name: Verify root mesh projection
+        run: |
+          node --check apps/crown-and-marches/atlas-projected-global-transition.mjs
+          node --test apps/crown-and-marches/atlas-root-mesh-projection.test.mjs
+      - name: Verify hybrid motion gate
+        run: node --test apps/crown-and-marches/atlas-hybrid-camera.test.mjs
+      - name: Verify global demand inventory
+        run: node --test apps/crown-and-marches/atlas-projected-global-demand.test.mjs
+      - name: Verify global source coverage
+        run: node --test apps/crown-and-marches/atlas-projected-global-plan.test.mjs apps/crown-and-marches/atlas-projected-root-plan.test.mjs
+      - name: Verify refinement policy
+        run: node --test apps/crown-and-marches/atlas-projected-pacing.test.mjs
+      - run: npx playwright install --with-deps "${GENESIS_ENGINE}"
+      - name: Prepare original DEM fixture
+        run: |
+          mkdir -p "$PW_QA_OUTPUT_DIR"
+          node --input-type=module <<'JS'
+          import {loadLibrary} from './apps/crown-and-marches/geographic-dem-library.mjs';
+          import {packExemplars} from './apps/crown-and-marches/genesis-natural.mjs';
+          import {writeFileSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          const library=await loadLibrary(join(tmpdir(),'crown-dem-library'));
+          writeFileSync(process.env.GENESIS_DEM_FIXTURE,JSON.stringify(packExemplars(library)));
+          writeFileSync(join(process.env.PW_QA_OUTPUT_DIR,'dem-source-metadata.json'),JSON.stringify(library.map(x=>x.metadata),null,2));
+          JS
+          sha256sum "$GENESIS_DEM_FIXTURE"
+      - name: Run selected native scenario
+        run: |
+          PORT=4210 POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs >"$PW_QA_OUTPUT_DIR/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for n in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4210/apps/crown-and-marches/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4210/apps/crown-and-marches/ >/dev/null
+          node apps/crown-and-marches/atlas-projected-grand-ground-index-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: genesis-grand-ground-index-${{ matrix.engine }}
+          path: |
+            qa-artifacts/atlas-integration/genesis-stage-v/
+            qa-artifacts/atlas-integration/dem-source-metadata.json
+            qa-artifacts/atlas-integration/server.log
+          if-no-files-found: warn
