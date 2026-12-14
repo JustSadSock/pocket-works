@@ -141,7 +141,7 @@ test('V23 device-coordinate tile blits preserve gutters and transition pixels',a
 
 
  // V25: real approved Alder art, not the generated dry-plain fixture.
-for(const mode of ['original','high'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
+for(const mode of ['original','medium','high'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
  test.setTimeout(240000);
  const errors:string[]=[],workers:string[]=[],rows:any[]=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -154,8 +154,8 @@ for(const mode of ['original','high'])test('V25 exact approved Alder battle · '
  const ready=async()=>{
   await approved();
   if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
-  await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&!s.error&&s.bytes>0&&s.preparation?.requested>0&&s.preparation.covered/s.preparation.requested>=.9},{timeout:45000}).toBe(true);
-  const s=await status(page);expect(s.bytes).toBeLessThanOrEqual(48*1048576);
+  await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&!s.error&&s.bytes>0&&s.preparation?.requested>0&&s.preparation.covered/s.preparation.requested>=.9&&s.authored?.requested>0&&s.authored.resident/s.authored.requested>=.9},{timeout:45000}).toBe(true);
+  const s=await status(page);expect(s.bytes).toBeLessThanOrEqual((mode==='medium'?32:48)*1048576);
  };
  const record=async(phase:string,raw?:any)=>{rows.push({phase,camera:await camera(),pilot:await status(page),approved:await map.getAttribute('data-approved-terrain'),...(raw?{summary:summarize(raw),raw}:{})});await persist()};
  const point=()=>map.evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
@@ -178,15 +178,16 @@ for(const mode of ['original','high'])test('V25 exact approved Alder battle · '
    try{for(let i=1;i<=36;i++){await page.mouse.move(pt.x+Math.sin(i*Math.PI/18)*100,pt.y+Math.sin(i*Math.PI/36)*40);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}
   },100);
   expect(summarize(pan).paintedSerialChanges).toBeGreaterThan(5);await record('pan',pan);await ready();await record('pan-settled');
-  const before=await camera(),zpt=await point();
+  await setAtlasDisclosure(page,'tools');
+  const before=await camera();
   const zoom=await capture(page,async()=>{
-   await page.mouse.move(zpt.x,zpt.y);
-   for(let i=0;i<12;i++){await page.mouse.wheel(0,55);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}
+   for(let i=0;i<3;i++){await activate(page,'#minus');await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}
   },90);
   expect((await camera()).k).toBeLessThan(before.k);await record('zoom-out',zoom);
+  await setAtlasDisclosure(page,'tools',false);
   await focus();await ready();await record('refocus');await page.screenshot({path:info.outputPath('alder-refocus.png')});
   expect(await page.evaluate(k=>localStorage.getItem(k),slot)).toBe(initialSave);
-  if(mode==='high')expect(workers.some(w=>w.includes('/approved-tile-worker.mjs'))).toBe(true);
+  if(mode!=='original')expect(workers.some(w=>w.includes('/approved-tile-worker.mjs'))).toBe(true);
   await activate(page,'#confirm');await expect(page.locator('#phase')).toContainText('Планирование');
   await activate(page,'#confirm');await activate(page,'#confirm');await expect(page.locator('#playback')).toBeVisible({timeout:60000});
   await record('playback',await capture(page,async()=>{},90));await page.screenshot({path:info.outputPath('alder-playback.png')});
