@@ -23,6 +23,8 @@ export function tilesFor(rect,width,height,level,pad=0){
 export function planTiles(rect,width,height,level,budget){
  let visible=[];
  while(level>1){
+  const span=TILE/level,cols=Math.max(0,Math.ceil(Math.min(rect.ex,width)/span)-Math.floor(Math.max(0,rect.sx)/span)),rows=Math.max(0,Math.ceil(Math.min(rect.ey,height)/span)-Math.floor(Math.max(0,rect.sy)/span));
+  if(cols*rows>Math.max(16,Math.ceil(budget/(TILE*TILE*4))*4)){level/=2;continue}
   visible=tilesFor(rect,width,height,level);
   if(visible.reduce((s,t)=>s+t.bytes,0)<=budget*.65)break;
   level/=2;
@@ -69,7 +71,8 @@ export class AdaptiveTiles {
     const job=this.active;this.active=null;
     if(!job||job.id!==m.id){m.bitmap?.close();this.fail("unexpected tile response");return}
     if(this.queue.some(t=>t.id===job.id)){
-     if(this.cache.insert(job,m.bitmap,this.pinned,performance.now())){
+     const protectedIds=this.pinned.has(job.id)?this.pinned:new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
+     if(this.cache.insert(job,m.bitmap,protectedIds,performance.now())){
       this.metrics.produced++;this.metrics.bakeMs.push(m.ms);if(this.metrics.bakeMs.length>256)this.metrics.bakeMs.shift();this.wake();
      }else this.metrics.discarded++;
     }else{m.bitmap.close();this.metrics.discarded++}
@@ -84,7 +87,8 @@ export class AdaptiveTiles {
  dispose(){this.epoch++;this.worker?.terminate();this.worker=null;this.cache.clear();this.queue=[];this.pinned.clear();this.ready=false;this.active=null;this.state=null}
  pump(){
   if(!this.ready||!this.worker||this.active||this.failed)return;
-  const t=this.queue.find(t=>!this.cache.items.has(t.id)&&this.cache.room(t.bytes,this.pinned));
+  const wanted=new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
+  const t=this.queue.find(t=>!this.cache.items.has(t.id)&&this.cache.room(t.bytes,this.pinned)&&(this.pinned.has(t.id)||this.cache.room(t.bytes,wanted)));
   if(!t)return;
   this.active=t;this.worker.postMessage({type:"tile",tile:t});
  }
