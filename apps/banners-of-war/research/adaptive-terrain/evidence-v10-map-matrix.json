@@ -1,0 +1,141 @@
+{
+  "scope": "Actual repository native engine/map library/V8B CPU material and routing, V8 isolate with mock Canvas and Worker, real deterministic drawRandomMap across three map sizes and battle/crossing. Not browser vector rendering, actual worker, FPS or full battle.",
+  "testedHead": "147d9793405920a9bc44077292ad82c27ed5c0b3",
+  "assertions": 204,
+  "rows": [
+    {
+      "seed": "alder-season-15",
+      "kind": "valley",
+      "width": 1200,
+      "random": false,
+      "objective": null,
+      "source": "approved",
+      "hasRiver": true,
+      "crossing": null,
+      "materialChannels": 0
+    },
+    {
+      "seed": "atlas1-marsh-2",
+      "kind": "marsh",
+      "width": 1200,
+      "random": false,
+      "objective": null,
+      "source": "native",
+      "hasRiver": true,
+      "crossing": "bridge",
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-ajw485jrx",
+      "kind": "dry-plain",
+      "width": 1200,
+      "random": false,
+      "objective": null,
+      "source": "native",
+      "hasRiver": false,
+      "crossing": null,
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-k6z3ae6zf",
+      "kind": "dry-ridge",
+      "width": 1200,
+      "random": false,
+      "objective": null,
+      "source": "native",
+      "hasRiver": false,
+      "crossing": null,
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-forest-18",
+      "kind": "forest",
+      "width": 1200,
+      "random": false,
+      "objective": null,
+      "source": "native",
+      "hasRiver": false,
+      "crossing": null,
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-ridge-2",
+      "kind": "ridge",
+      "width": 1200,
+      "random": false,
+      "objective": null,
+      "source": "native",
+      "hasRiver": true,
+      "crossing": "bridge",
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-5hr3xbm3hfn3v",
+      "kind": "dry-ridge",
+      "width": 1000,
+      "random": true,
+      "objective": "battle",
+      "source": "native",
+      "hasRiver": false,
+      "crossing": null,
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-gksqmx88b6twc",
+      "kind": "valley",
+      "width": 1000,
+      "random": true,
+      "objective": "crossing",
+      "source": "native",
+      "hasRiver": true,
+      "crossing": "bridge",
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-92ye9ygzfed2s",
+      "kind": "dry-plain",
+      "width": 1200,
+      "random": true,
+      "objective": "battle",
+      "source": "native",
+      "hasRiver": false,
+      "crossing": null,
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-k6z3xk3795hw9",
+      "kind": "valley",
+      "width": 1200,
+      "random": true,
+      "objective": "crossing",
+      "source": "native",
+      "hasRiver": true,
+      "crossing": "bridge",
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-dj7rkmbxcd32q",
+      "kind": "marsh",
+      "width": 1400,
+      "random": true,
+      "objective": "battle",
+      "source": "native",
+      "hasRiver": true,
+      "crossing": "bridge",
+      "materialChannels": 517632
+    },
+    {
+      "seed": "atlas1-qp8ea9w5637v6",
+      "kind": "valley",
+      "width": 1400,
+      "random": true,
+      "objective": "crossing",
+      "source": "native",
+      "hasRiver": true,
+      "crossing": "bridge",
+      "materialChannels": 517632
+    }
+  ],
+  "totalMaps": 12,
+  "materialChannels": 5693952
+}

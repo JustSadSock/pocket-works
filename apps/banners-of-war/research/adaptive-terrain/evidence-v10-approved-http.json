@@ -1,0 +1,22 @@
+{
+  "scope": "Local Node worker_threads with V6 archived approved worker, loopback HTTP, SHA256, WebP dimension adapter; full Pillow decode separately. This validates pre-V10 worker protocol; V10 isolated error recovery tested separately.",
+  "signature": "dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b",
+  "assets": 119,
+  "bytes": 4125006,
+  "byLevel": {
+    "2": 20,
+    "4": 80,
+    "8": 13,
+    "16": 4,
+    "32": 2
+  },
+  "negative": [
+    "Tile digest mismatch",
+    "Tile 404",
+    "Tile not in manifest",
+    "Approved terrain signature mismatch",
+    "Cross-origin manifest not permitted",
+    "Incompatible approved-art manifest"
+  ],
+  "staging": "Prepared Git binary patch, verified git apply and all 119 SHA256s. Asset files not yet committed; local binary transfer unavailable via connector."
+}
