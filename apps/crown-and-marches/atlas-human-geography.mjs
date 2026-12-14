@@ -1,5 +1,5 @@
 // Existing 3D architectural families, projected on actual Baked Terrain.
-import {humanVisualEpoch,regionalVisualSnapshot,sameVisualSnapshot,rasterPlacement,paddedVisible} from './atlas-human-regional-bake.mjs';
+import {humanVisualEpoch,regionalVisualSnapshot,classifyVisualSnapshot,fieldBakeDecision,rasterPlacement,paddedVisible} from './atlas-human-regional-bake.mjs';
 import {SemanticTownBank} from './atlas-human-town-bank.mjs';
 import {urbanPlanKey} from './atlas-urban-layout.mjs';
 import {townObstacleIndex} from './atlas-human-obstacle-index.mjs';
@@ -88,21 +88,28 @@ function regionalHumanLayer(c,s,cam,opts,receipt){
  if(!cfg||opts.candidate!=='living-landscape-unified'||!s.map.geography){regionalLayers.delete(s);return null;}
  const started=performance.now(),t=c.getTransform(),width=(s.map.geography.width-1)/s.map.geography.detail,height=s.map.land.length/width,origin=opts.project(0,0);
  let bank=regionalLayers.get(s);
- if(!bank||bank.session!==cfg.session){bank={session:cfg.session,entry:null,builds:0,hits:0,checks:0,changes:0,scopeDrops:0,coverageDrops:0,buildMs:0};regionalLayers.set(s,bank);}
- const report=(preview=false,extra={})=>({preview,builds:bank.builds,hits:bank.hits,checks:bank.checks,changes:bank.changes,scopeDrops:bank.scopeDrops,coverageDrops:bank.coverageDrops,buildMs:bank.buildMs,bytes:bank.entry?bank.entry.canvas.width*bank.entry.canvas.height*4:0,epoch:humanVisualEpoch(s),lastScopeDrop:bank.lastScopeDrop??null,lastCoverageDrop:bank.lastCoverageDrop??null,...extra});
+ if(!bank||bank.session!==cfg.session){bank={session:cfg.session,entry:null,builds:0,hits:0,checks:0,changes:0,scopeDrops:0,coverageDrops:0,buildMs:0,fieldSignals:0,fieldRebuilds:0,structuralRebuilds:0,permissionRebuilds:0,deferredFrames:0,maxDeferredAge:0};regionalLayers.set(s,bank);}
+ const report=(preview=false,extra={})=>({preview,builds:bank.builds,hits:bank.hits,checks:bank.checks,changes:bank.changes,scopeDrops:bank.scopeDrops,coverageDrops:bank.coverageDrops,buildMs:bank.buildMs,bytes:bank.entry?bank.entry.canvas.width*bank.entry.canvas.height*4:0,epoch:humanVisualEpoch(s),lastScopeDrop:bank.lastScopeDrop??null,lastCoverageDrop:bank.lastCoverageDrop??null,fieldSignals:bank.fieldSignals,fieldRebuilds:bank.fieldRebuilds,structuralRebuilds:bank.structuralRebuilds,permissionRebuilds:bank.permissionRebuilds,deferredFrames:bank.deferredFrames,maxDeferredAge:bank.maxDeferredAge,pending:bank.entry?.pendingDelta??null,lastChange:bank.lastChange??null,...extra});
  if(t.b!==0||t.c!==0||!opts.terrain||!cfg.scope||!cfg.bounds||(!cfg.preview&&!receipt))return {report:report(false,{reason:'ineligible',flags:{terrain:!!opts.terrain,scope:!!cfg.scope,bounds:!!cfg.bounds,preview:!!cfg.preview,receipt:!!receipt,prime:!!cfg.prime}})};
- const scope=JSON.stringify([cfg.scope,opts.candidate,!!opts.fog,s.playerFaction??0,!!opts.semanticTownCache,!!opts.obstacleIndex,!!opts.physicalMemo]),epoch=humanVisualEpoch(s);
+ const scope=JSON.stringify([cfg.scope,opts.candidate,!!opts.fog,s.playerFaction??0,!!opts.semanticTownCache,!!opts.obstacleIndex,!!opts.physicalMemo,!!cfg.coalesceFields]),epoch=humanVisualEpoch(s);
  let e=bank.entry;
  if(e&&(e.scope!==scope||e.terrain!==opts.terrain||e.geography!==s.map.geography)){bank.scopeDrops++;bank.lastScopeDrop={scope:e.scope!==scope,terrain:e.terrain!==opts.terrain,geography:e.geography!==s.map.geography};bank.entry=e=null;}
  if(e&&(e.epoch!==epoch||e.day!==s.day)){
-  bank.checks++;const snapshot=regionalVisualSnapshot(s,opts,e.visible,width);
-  if(!sameVisualSnapshot(e.snapshot,snapshot)){bank.changes++;bank.entry=e=null;}else{e.epoch=epoch;e.day=s.day;}
+  bank.checks++;const snapshot=regionalVisualSnapshot(s,opts,e.visible,width),delta=classifyVisualSnapshot(e.snapshot,snapshot,width);
+  e.epoch=epoch;e.day=s.day;e.pendingDelta=delta.kind==='unchanged'?null:delta;
+  if(delta.kind==='unchanged')e.pendingSince=null;
+  else {bank.changes++;bank.lastChange=delta;if(delta.kind==='fields')bank.fieldSignals++;}
+ }
+ if(e?.pendingDelta){
+  const delta=e.pendingDelta,decision=fieldBakeDecision(delta,{at:performance.now(),pendingSince:e.pendingSince,preview:cfg.preview,coalesce:cfg.coalesceFields===true});
+  if(decision.rebuild){if(delta.kind==='fields')bank.fieldRebuilds++;else if(delta.kind==='scope')bank.permissionRebuilds++;else bank.structuralRebuilds++;bank.entry=e=null;}
+  else e.pendingSince=decision.pendingSince;
  }
  const current={a:t.a,d:t.d,e:t.e,f:t.f,origin};
  let placement=e?rasterPlacement(e,current,c.canvas.width,c.canvas.height):null;
  if(e&&(!placement||!opts.visible.every(i=>e.cells.has(i)))){bank.coverageDrops++;bank.lastCoverageDrop={placement:!!placement,cells:opts.visible.filter(i=>!e.cells.has(i)).length};bank.entry=e=null;}
- // A synchronous regional prototype. Never sample the previous raster if a
- // visual event changed its content or its authorization/terrain scope.
+ // A synchronous regional prototype. Only already-authorized active field
+ // appearance changes may be coalesced. Scope/structural changes never wait.
  if(!e&&(cfg.preview||cfg.prime)){
   const pad=192,W=c.canvas.width+2*pad,H=c.canvas.height+2*pad;
   if(W*H*4>REGIONAL_BYTES)return {report:report(false,{reason:'budget'})};
@@ -110,11 +117,11 @@ function regionalHumanLayer(c,s,cam,opts,receipt){
   const snapshot=regionalVisualSnapshot(s,opts,visible,width),canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const q=canvas.getContext('2d');q.setTransform(t.a,0,0,t.d,t.e+pad,t.f+pad);
   const at=performance.now(),stats=drawHumanGeography(q,s,cam,{...opts,visible:authorized,cacheOwner:bank});
   bank.builds++;bank.buildMs+=performance.now()-at;
-  bank.entry=e={...current,width:W,height:H,pad,scope,epoch,day:s.day,terrain:opts.terrain,geography:s.map.geography,visible,cells:new Set(visible),snapshot,canvas,counts:{towns:stats.towns,buildings:stats.buildings,fields:stats.fields,continuousTrees:stats.continuousTrees??0,plans:(stats.plans??[]).map(q=>({city:q.city,buildings:q.buildings}))}};
+  bank.entry=e={...current,width:W,height:H,pad,scope,epoch,day:s.day,terrain:opts.terrain,geography:s.map.geography,visible,cells:new Set(visible),snapshot,canvas,pendingSince:null,pendingDelta:null,counts:{towns:stats.towns,buildings:stats.buildings,fields:stats.fields,continuousTrees:stats.continuousTrees??0,plans:(stats.plans??[]).map(q=>({city:q.city,buildings:q.buildings}))}};
   placement=rasterPlacement(e,current,c.canvas.width,c.canvas.height);
  }
  if(!cfg.preview||!e||!placement)return {report:report(false,{reason:e?'exact-frame':'not-primed'})};
- const blend=performance.now();c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(e.canvas,placement.x,placement.y,placement.w,placement.h);c.restore();bank.hits++;
+ const blend=performance.now();if(e.pendingDelta){bank.deferredFrames++;bank.maxDeferredAge=Math.max(bank.maxDeferredAge,Math.max(0,blend-e.pendingSince));}c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(e.canvas,placement.x,placement.y,placement.w,placement.h);c.restore();bank.hits++;
  return {report:report(true,{scale:placement.scale,offset:[placement.x,placement.y]}),stats:{...e.counts,candidate:opts.candidate,cacheMode:'regional-bake-preview',reused:true,spatialReuse:true,layoutMs:0,groundMs:0,drawMs:0,searchMs:0,lookupMs:0,blendMs:performance.now()-blend,compositeMs:performance.now()-started,rasterExtent:{left:0,top:0,width:cam.viewport.canvasWidth,height:cam.viewport.canvasHeight}}};
 }
 
