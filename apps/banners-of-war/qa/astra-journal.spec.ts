@@ -33,3 +33,23 @@ test('Astra defaults through campaign, direct operations and editor entry',async
  await page.locator('#lab-launch').click();
  await expectCurrent(save=>!!save.state.lab);
 });
+
+test('Astra fighters and published adaptive Alder tiles coexist through a real round',async({page})=>{
+ test.setTimeout(120000);
+ await page.goto('/apps/banners-of-war/');
+ await page.locator('#home-v6-native').getByRole('button',{name:'Быстрая битва',exact:true}).click();
+ const check=async()=>await page.locator('#map').evaluate(map=>{
+  const surface=map as HTMLCanvasElement;
+  const stats=JSON.parse(surface.dataset.terrainPilot||'null');
+  return stats?.source==='approved'&&stats.bytes>0&&!stats.error&&Number(surface.dataset.astraActors)>0;
+ });
+ await expect.poll(check,{timeout:35000}).toBe(true);
+ await page.locator('#confirm').press('Enter');
+ await page.locator('#confirm').press('Enter');
+ await page.locator('#confirm').press('Enter');
+ await expect(page.locator('#skip')).toBeEnabled({timeout:30000});
+ await expect.poll(check,{timeout:35000}).toBe(true);
+ await page.locator('#skip').press('Enter');
+ await expect.poll(async()=>(await readAstra(page))?.state.round).toBe(2);
+ await expect.poll(check,{timeout:35000}).toBe(true);
+});
