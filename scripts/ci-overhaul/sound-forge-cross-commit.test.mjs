@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {projectManifest,verifyWav} from './sound-forge-cross-commit.mjs';
+const manifest=()=>({approval:'research-only',generatorVersion:1,seconds:42,wallMs:1,peakRssKiB:1,files:[{file:'contact-audition.wav',sha256:'a'.repeat(64)},...Array.from({length:33},(_,i)=>({file:'variants/v-'+i+'.wav',sha256:'b'.repeat(64)})),...Array.from({length:33},(_,i)=>({file:'stems/s-'+i+'.wav',sha256:'c'.repeat(64)}))]});
+test('projection retains all hashes, drops only runtime fields',()=>{const m=manifest(),a=projectManifest(m);assert.equal(a.semantic.files.length,67);assert.equal(Object.hasOwn(a.semantic,'wallMs'),false);assert.deepEqual(a.semantic,projectManifest({...m,wallMs:3}).semantic);m.files[1].sha256='d'.repeat(64);assert.notDeepEqual(projectManifest(m).semantic,a.semantic);});
+test('reject duplicate, missing, escaped and unapproved files',()=>{for(const change of [m=>m.files.pop(),m=>m.files[1].file=m.files[0].file,m=>m.files[1].file='../bad.wav',m=>m.approval='production']){const m=manifest();change(m);assert.throws(()=>projectManifest(m));}});
+test('PCM header and shape are required',()=>{const b=Buffer.alloc(48);b.write('RIFF');b.writeUInt32LE(40,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(48000,24);b.writeUInt32LE(192000,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(4,40);verifyWav(b);b.writeUInt32LE(44100,24);assert.throws(()=>verifyWav(b));});
