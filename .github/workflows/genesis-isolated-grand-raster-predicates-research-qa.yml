@@ -2,7 +2,7 @@ name: Genesis Grand Campaign exact regional raster permission predicates researc
 on:
   push:
     branches:
-      - research/crown-genesis-grand-raster-predicates-qa-20261214
+      - research/crown-genesis-grand-raster-predicates-qa-20261215
 permissions:
   contents: read
 jobs:
