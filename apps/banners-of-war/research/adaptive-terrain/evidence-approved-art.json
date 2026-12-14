@@ -1,0 +1,101 @@
+{
+  "sourceReproduction": {
+    "overview": true,
+    "village": true,
+    "ford": true,
+    "waterline": true,
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "Pillow": "12.3.0",
+    "libwebp": "1.6.0"
+  },
+  "materialSeams": {
+    "scope": "Original approved Python artist, same-level independent adjacent RGB tiles compared against one combined render before WebP",
+    "cases": 8,
+    "rawIdentical": 7,
+    "bank32": {
+      "halo4": {
+        "differingPixels": 225,
+        "maxChannelDelta": 3
+      },
+      "halo8": {
+        "differingPixels": 0,
+        "maxChannelDelta": 0
+      },
+      "halo12": {
+        "differingPixels": 0,
+        "maxChannelDelta": 0
+      }
+    }
+  },
+  "codecs": {
+    "scope": "Eight pairs, 512px core tiles; channel MAE against monolithic raw RGB, edge 8px stripe; arithmetic averages",
+    "webp94": {
+      "meanPairBytes": 66977,
+      "meanAbsError": 1.001,
+      "edgeMeanAbsError": 1.045
+    },
+    "webp85": {
+      "meanPairBytes": 34581,
+      "meanAbsError": 1.332,
+      "edgeMeanAbsError": 1.435
+    },
+    "lossless": {
+      "meanPairBytes": 278943,
+      "meanAbsError": 0.00004
+    }
+  },
+  "localBrowser": {
+    "scope": "Data URL inputs, actual pre-baked art, local Chromium, no units, not production game/worker, concurrent offline baking, 100 RAF frames, 2 opposite-order passes, 844x390 DPR1 k24",
+    "rows": [
+      {
+        "variant": "stock",
+        "fps1": 57.6688,
+        "fps2": 58.813,
+        "firstHD1": null,
+        "firstHD2": null,
+        "peakBytes": 0
+      },
+      {
+        "variant": "8/512",
+        "fps1": 41.25,
+        "fps2": 59.4024,
+        "firstHD1": 200,
+        "firstHD2": 66.7,
+        "peakBytes": 2163200
+      },
+      {
+        "variant": "16/512",
+        "fps1": 49.0925,
+        "fps2": 59.4024,
+        "firstHD1": 133.4,
+        "firstHD2": 50,
+        "peakBytes": 4326400
+      },
+      {
+        "variant": "16/1024",
+        "fps1": 57.6688,
+        "fps2": 54.0039,
+        "firstHD1": 100.1,
+        "firstHD2": 116.7,
+        "peakBytes": 4260096
+      }
+    ],
+    "errors": []
+  },
+  "estimate": {
+    "scope": "Seven nonrandom 24x18m crops extrapolated to 1200x900; no guarantee; excludes gutter, manifest and other levels",
+    "meanMiB": {
+      "4": 2.6,
+      "8": 19.1,
+      "16": 41.8,
+      "32": 86.2
+    }
+  },
+  "js": {
+    "plannerChecks": 216,
+    "validManifest": true,
+    "malformedRejected": 6
+  }
+}
