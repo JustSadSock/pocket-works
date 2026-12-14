@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "product": "the-art-of-horology",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "the-art-of-glassmaking",
+      "evidence": "apps/the-art-of-glassmaking/visual-direction.json reviewed; adjacent runtime screenshots not retrieved",
+      "lesson": "Сохранять визуальное доминирование материала, но заменить непрерывное формование конкретными деталями и креплениями."
+    },
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json reviewed; adjacent runtime screenshots not retrieved",
+      "lesson": "Не повторять полноэкранную карту и накладываемые панели: часы требуют постоянной рабочей поверхности и журнала."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://ciechanow.ski/mechanical-watch/",
+      "inspectedAt": "2026-12-14",
+      "observation": "Наглядное устройство колёс и трибов, анкерной вилки, баланса и барабана.",
+      "principle": "Согласовать движение с передаточными отношениями и дискретными шагами спуска.",
+      "application": "Четыре пары зацеплений и единая временная фаза регулятора управляют геометрией деталей.",
+      "avoid": "Не копировать изображения, код иллюстраций или идентичную композицию источника."
+    },
+    {
+      "url": "https://www.hautehorlogerie.org/en/watches-and-culture/library/how-does-a-mechanical-watch-work",
+      "inspectedAt": "2026-12-14",
+      "observation": "Энергия запасается в пружине, передаётся колёсами и дозируется спуском.",
+      "principle": "Источник энергии должен быть отдельным от регулятора и расходоваться при ходе.",
+      "application": "Модель рассчитывает момент, запас энергии, порог сопротивления и остановку.",
+      "avoid": "Не представлять нормированные игровые параметры как измерения реального калибра."
+    },
+    {
+      "url": "https://horologyatlas.com/academy/gear-trains",
+      "inspectedAt": "2026-12-14",
+      "observation": "Частота вращения определяется числом зубьев колёс и малых трибов.",
+      "principle": "Параметры зубчатого зацепления должны определять геометрию и передачу движения.",
+      "application": "Количество зубьев и межосевые расстояния определяют размеры и знаки скоростей.",
+      "avoid": "Не утверждать производственную точность приближённого профиля зуба."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "engraved-bench",
+      "medium": "Интерактивный многослойный SVG с процедурной геометрией",
+      "composition": "Круглая платина на сукне, контекстные инструменты и лоток",
+      "interaction": "Выбирать компоненты и освобождать реальные зависимости креплений",
+      "motion": "Шаги спуска, независимые углы осей и разведение уровней",
+      "rationale": "Мелкие детали остаются резкими при масштабировании, а механическая модель независима от представления."
+    },
+    {
+      "id": "museum-cabinet",
+      "medium": "Трёхмерная сцена с физическим светом и моделью корпуса",
+      "composition": "Камера вокруг музейной витрины с отдельным рабочим столом",
+      "interaction": "Поворачивать предмет в пространстве и переносить инструменты",
+      "motion": "Свободная камера и инерция объёмных деталей",
+      "rationale": "Более реалистичный свет, но сложнее обеспечить резкость мелких зубьев на мобильном устройстве."
+    },
+    {
+      "id": "drafting-folio",
+      "medium": "Печатный чертёж с графом связей и техническими таблицами",
+      "composition": "Разворот альбома с калибром и схемой передачи",
+      "interaction": "Редактировать параметры связей и сравнивать расчётные показатели",
+      "motion": "Линейные указатели и дискретное переключение чертежей",
+      "rationale": "Точность инженерной информации выше, но слабее непосредственное ощущение часов как предмета."
+    }
+  ],
+  "selection": {
+    "concept": "engraved-bench",
+    "reason": "Масштабируемая векторная геометрия и отдельные детали поддерживают диагностику и самостоятельную сборку.",
+    "rejected": [
+      {
+        "concept": "museum-cabinet",
+        "reason": "В текущей версии важнее полнота механического ядра, чем моделирование всей комнаты."
+      },
+      {
+        "concept": "drafting-folio",
+        "reason": "Граф сам по себе не передаёт внешний вид и пространственные зависимости часовых деталей."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "svg",
+      "availability": "available",
+      "reason": "Авторский генератор SVG и DOM-анимация работают в реальных браузерных тестах."
+    },
+    {
+      "id": "playwright",
+      "availability": "available",
+      "reason": "Hosted Universal QA предоставил реальные кадры Chromium и WebKit."
+    },
+    {
+      "id": "blender",
+      "availability": "unverified",
+      "reason": "Не использовался и не требовался для выбранного векторного направления.",
+      "fallback": "Генерация векторных контуров, материалов и соединений из параметров модели."
+    }
+  ],
+  "assets": [
+    {
+      "id": "movement",
+      "tool": "svg",
+      "source": "mechanics.js",
+      "output": "renderer.js",
+      "role": "Разбираемый механизм с зубьями, винтами, балансом и мостом.",
+      "acceptance": "Крышка открывает механизм, снятые детали исчезают из сборки, колесо вращается при ходе.",
+      "integration": "SVG-группы получают положения и углы из механического состояния.",
+      "provenance": "Оригинальные программные контуры и материалы; изображения источников не копировались.",
+      "maxBytes": 80000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Контекстные инструменты могут уходить ниже экрана на портрете.",
+      "При сильном увеличении часть механизма выходит за пределы рабочей области.",
+      "Слишком близкие зубья могут зрительно перекрываться при разведении слоёв."
+    ],
+    "comparisons": [
+      "Крышка закрыта и открыта в одинаковом масштабе.",
+      "Собранный и разобранный механизм на рабочей поверхности."
+    ],
+    "review": {
+      "commit": "b5102e7769350ae7545922bccbe23156cd2066df",
+      "run": 49180743615,
+      "artifact": 16703159176,
+      "observations": [
+        "Reviewed actual entry, opening, repair and exploded-view captures, desktop and mobile Chromium/WebKit.",
+        "Initial mobile layout left tools and index in tall narrow columns; desktop viewport cropped lower work controls. Compact portrait index and independently scrollable desktop rails committed.",
+        "Journey exposed duplicate dial ID after successful repair; renamed SVG gradient. Final runtime verification still pending, no release claim."
+      ],
+      "second": {
+        "commit": "2bd4456b9a310515dd9453178fe8e2bbf0bd2530",
+        "run": 49181598375,
+        "artifact": 16704766000,
+        "observations": [
+          "Reviewed actual four-profile entry, opened, repair, exploded, dial and result screenshots; repair journeys and visual checks passed.",
+          "Measured Chromium 60/60.7 fps; WebKit portrait 24.7 and landscape 47.3 fps. Optimize changed-attribute writes and remove animated full-scene filters; retain all generated tooth contours.",
+          "Move spring controls above the work surface on portrait so diagnosis and winding are adjacent. Final repeat required."
+        ]
+      }
+    }
+  }
+}

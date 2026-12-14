@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "slug": "the-art-of-horology",
+  "name": "The Art of Horology",
+  "shortName": "Horology",
+  "description": "Мастерская часовщика: действующие механические калибры, диагностика, ремонт, заказы и инженерная лаборатория.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-14",
+  "releaseDateTime": "2026-12-14T01:29:00+02:00",
+  "changelog": [
+    "Три механических калибра, разборка и ремонт, шесть заказов, инженерная лаборатория, оригинальный звук и коллекция."
+  ],
+  "status": "experimental",
+  "preset": "interactive",
+  "runtime": "quick",
+  "accent": "#58715f",
+  "backgroundColor": "#ded4b9",
+  "themeColor": "#384d46",
+  "orientation": "any",
+  "cacheName": "the-art-of-horology-v0.1.0",
+  "storageNamespace": "pocket-works:the-art-of-horology",
+  "tags": [
+    "game",
+    "simulation",
+    "craft",
+    "offline"
+  ],
+  "order": 320
+}
