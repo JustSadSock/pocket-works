@@ -1,4 +1,4 @@
-name: Banners V28.2 real disconnected server qualification
+name: Banners V28.3 real disconnected server qualification
 on:
   push:
     branches: [research/banners-adaptive-terrain-20261214]
@@ -41,13 +41,18 @@ jobs:
       - name: Install independent release qualification harness
         shell: bash
         run: |
+          cat > scripts/v28-offline-server.mjs <<'EOF'
+          import {writeFileSync} from 'node:fs';
+          writeFileSync('/tmp/banners-v28-server.pid',String(process.pid));
+          await import('./serve-site.mjs');
+          EOF
           cat > apps/banners-of-war/qa/v28-release.config.ts <<'EOF'
           import {defineConfig,devices} from '@playwright/test';
           export default defineConfig({
             testDir:'.',testMatch:'v28-release.spec.ts',workers:1,retries:0,timeout:240000,
             expect:{timeout:10000},reporter:'line',outputDir:'../../../terrain-release-results',
             use:{baseURL:'http://127.0.0.1:4173',trace:'off',video:'off',screenshot:'only-on-failure'},
-            webServer:{command:'echo $ > /tmp/banners-v28-server.pid; exec env POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},
+            webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/v28-offline-server.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},
             projects:[
               {name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},
               {name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}
