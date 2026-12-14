@@ -23,6 +23,16 @@
     "spatialRationale": "The canvas fills the battle workspace beneath controls. A fitted safe rectangle keeps orders visible; folding the inset command sheet restores additional battlefield space.",
     "comparisons": [
       {
+        "slug": "pneumatic-post",
+        "spatialDifference": "Pneumatic Post embeds switches in a fixed vertical routing diagram. Banners gives most of the enlarged home folio to a draggable geographic preview and arranges entry actions on a separate brass panel.",
+        "interactionDifference": "Pneumatic Post toggles discrete junctions before sending a batch of capsules. Banners changes the battlefield through arrows or map pan and zoom, then issues continuous movement orders to multiple regiments."
+      },
+      {
+        "slug": "the-art-of-horology",
+        "spatialDifference": "The Art of Horology centres a circular mechanism on a stationary bench flanked by tools and a ledger. Banners enlarges two atlas folios to fit the viewport and reserves the right-hand surface for a navigable map.",
+        "interactionDifference": "The Art of Horology inspects or removes individual dependent parts using the tool rail. Banners selects a field and enters a match, deploying regiments and resolving simultaneous orders across the terrain."
+      },
+      {
         "slug": "art-of-forging",
         "spatialDifference": "The Art of Forging arranges an anvil, hearth and workpiece in a fixed three-dimensional workshop. Banners puts a pannable topographic preview beside the main actions, then uses a continuous overhead battlefield with an inset order sheet.",
         "interactionDifference": "The Art of Forging positions and shapes one item with workshop tools. Banners chooses a field and army mix, places regiments in their deployment areas, then resolves orders for both armies together."
