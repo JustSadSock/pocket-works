@@ -77,3 +77,61 @@
 #setup .home-v6 .home-v6-special button{margin:3px 5px 0 0}
 #setup .home-v6 .home-v6-shelf{display:inline-flex;min-height:44px;align-items:center;padding-inline:8px;color:#d1bd97}
 @media(max-width:690px) and (orientation:portrait){#setup .home-v6 .home-v6-resume{min-height:44px}}
+
+/* Larger home folio: resize the layout, not the document or map coordinates. */
+#setup .home-v6 {
+  --home-gutter: clamp(12px, 2vw, 38px);
+  --home-width: min(calc(100% - 2 * var(--home-gutter)), 1935px);
+}
+#setup .home-v6 .main {
+  width: var(--home-width);
+  margin: clamp(10px, 3.6dvh, 42px) auto clamp(8px, 1.4dvh, 15px);
+}
+#setup .home-v6 .home-v6-special { width: var(--home-width); }
+#setup .home-v6 .nav .row > span:not(.arrow),
+#setup .home-v6 .field-plate h2 { min-width: 0; overflow-wrap: anywhere; }
+
+@media (min-width: 911px) {
+  #setup .home-v6 .main {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: clamp(14px, 1.6vw, 30px);
+  }
+  #setup .home-v6 .nav {
+    min-height: clamp(500px, 82dvh, 818px);
+    padding: clamp(22px, 4.6dvh, 52px) clamp(22px, 2.4vw, 46px) 24px;
+  }
+  #setup .home-v6 .nav h1 {
+    font-size: clamp(42px, 4.65vw, 90px);
+    margin: clamp(10px, 1.8dvh, 20px) 0 clamp(20px, 4.1dvh, 45px);
+  }
+  #setup .home-v6 .nav .row {
+    min-height: 81px;
+    font-size: clamp(19px, 1.69vw, 30px);
+    grid-template-columns: 32px 1fr 18px;
+    gap: 14px;
+  }
+  #setup .home-v6 .nav .row + .row { margin-top: 12px; }
+  #setup .home-v6 .nav .row .lead { width: 30px; height: 30px; }
+  #setup .home-v6 .utils .text-btn { min-height: 60px; font-size: clamp(16px, 1.2vw, 20px); }
+  #setup .home-v6 .map { padding: 20px clamp(18px, 2.15vw, 41px) 18px; gap: 14px; }
+  #setup .home-v6 .field-plate {
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    min-height: 76px;
+  }
+  #setup .home-v6 .map .field-plate h2 { font-size: clamp(24px, 2.3vw, 43px); }
+  #setup .home-v6 .field-turn { min-height: 54px; }
+}
+@media (max-width: 910px) and (orientation: landscape) {
+  #setup .home-v6 .main { margin-top: 8px; }
+  #setup .home-v6 .nav h1 { font-size: clamp(25px, 4.05vw, 38px); margin: 5px 0 12px; }
+  #setup .home-v6 .nav .row { min-height: clamp(44px, 12.8dvh, 54px); font-size: clamp(15px, 2.08vw, 19px); }
+  #setup .home-v6 .surface { min-height: clamp(190px, 57dvh, 246px); }
+}
+@media (max-width: 910px) and (orientation: portrait) {
+  #setup .home-v6 .main { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+  #setup .home-v6 .nav { min-height: 0; padding: 14px 14px 8px; }
+  #setup .home-v6 .nav h1 { font-size: clamp(35px, 11vw, 66px); margin: 5px 0 16px; }
+  #setup .home-v6 .nav .row { min-height: 55px; font-size: clamp(17px, 4.65vw, 23px); }
+  #setup .home-v6 .map { padding: 10px 14px; }
+  #setup .home-v6 .surface { min-height: clamp(200px, 41dvh, 520px); }
+}
