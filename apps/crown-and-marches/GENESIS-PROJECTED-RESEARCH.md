@@ -68,3 +68,28 @@ GENESIS_TASK=streaming GENESIS_ENGINE=chromium node apps/crown-and-marches/atlas
 GENESIS_TASK=streaming GENESIS_ENGINE=webkit node apps/crown-and-marches/atlas-genesis-stage-b-qa.mjs
 ```
 Quality runner changes real menu controls and inspects actual shader uniforms, framebuffer dimensions, camera/day/terrain identity, settings persistence and exact restored canvas hash. Streaming runner attempts three tile sizes and records each coverage refusal, real terrain timing and resource inventory. These runners are prepared but have not been executed against the actual game. Original strict camera/Geography QA remains unchanged and no native performance winner or release approval is claimed. Next admission: real frozen-fixture quality and streaming results, then global fog-safe root coverage, async source generation, coordinated overlay projection and final settled image.
+
+## Iteration 3: opt-in measured quality and root coverage planning
+
+The third selector (manual / automatic) is persisted separately. Manual remains the default, and its two preferences are preserved when Auto is enabled. Auto starts at original full detail with legacy high terrain DPR. Its five steps are original/full, high/balanced, balanced/balanced, balanced/economy and economy/economy. Ultra remains manual. No device identifiers, user-agent heuristics or remote analytics.
+
+Samples are consecutive RAF intervals while the camera moves on a paused, foreground, settled Genesis map. Loading, battle, running simulation, open menus, renderer/region or knowledge changes, background tabs and experimental workloads interrupt the measurement. The 48-interval window is slow at p95 >36 ms, mean >34 ms or at least three >50 ms gaps. Two slow windows schedule one lower tier; four fast windows (p95 <20 ms, mean <18 ms, no stalls) schedule one higher tier. Commit only after 300 ms without a changed camera pose and a 5 s cooldown. These thresholds are experimental policy parameters, NOT modifications to original release gates. Short gestures may yield no adjustment. Actual render and full campaign timing are not yet qualified. Stable 30 Hz alone does not cause a downshift. Auto intentionally excludes simulation because of the existing 75 ms map-update cap and simulation CPU work.
+
+New pure root planning calculates a bounded projected domain from public world bounds, viewport, minimum scale and an explicit conservative public elevation range. It reserves at most half of the nominal texture budget for coarse coverage by default. Roots outside the world are paper only. Source requests are scoped to the campaign, geography object, player faction, full-map flags, chart array and revision, art and projection/material settings. Late async jobs are rejected, at most one build at a time; restricted preparation must retain original masked source state and cannot use the revealed material cache. These are planning and identity guarantees, not a proof of hidden-terrain pixel equivalence or a deployed global GPU cache.
+
+Local Node verification: 25/25 tests (13 previous + 7 auto + 5 root/scope), 3,000 new legal camera coverage cases across three world sizes and four viewport sizes. All four new test/module blobs verified against the local Git hashes. Native automatic UI runner and root preflight are prepared, not run against actual Genesis. Full checkout remains DNS-blocked.
+
+Reproduce:
+```sh
+node --test apps/crown-and-marches/atlas-camera-research.test.mjs apps/crown-and-marches/atlas-projected-tiles.test.mjs apps/crown-and-marches/atlas-projected-hierarchy.test.mjs apps/crown-and-marches/atlas-genesis-quality.test.mjs apps/crown-and-marches/atlas-genesis-auto.test.mjs apps/crown-and-marches/atlas-projected-root-plan.test.mjs
+GENESIS_ENGINE=chromium node apps/crown-and-marches/atlas-genesis-auto-qa.mjs
+GENESIS_ENGINE=webkit node apps/crown-and-marches/atlas-genesis-auto-qa.mjs
+```
+The auto QA uses original frozen fixture and real controls, records motion and idle separately, verifies manual settings restoration, actual shader uniform and persistence. It does not demand a tier change on sufficiently fast hardware.
+
+In paused localhost Atlas review (atlas-review=1&camera-research=baseline), after a settled restricted or full-map scene:
+```js
+await window.__atlasReview.projectedRootPreflight({core:256,maxBuilds:0})
+await window.__atlasReview.projectedRootPreflight({core:128,maxBuilds:2})
+```
+First call plans only; second attempts up to two unique source footprints, capped at 400,000 samples by default, without installing any surface or modifying receipts. Over-cap footprints are reported, not generated. Restricted requests must return chartedFine. The fixed [-1,32] public Z bound is a conservative research assumption that must be validated against all supported world generators before production. This preflight is not a pixel-privacy test, does not prove complete GPU root coverage, and does not implement cross-region texture reuse. Next gate: native original fixture quality, streaming and restricted source receipts; then masked pixel metamorphic tests, source-chunk assembly and overlay/picking alignment before any production renderer switch.
