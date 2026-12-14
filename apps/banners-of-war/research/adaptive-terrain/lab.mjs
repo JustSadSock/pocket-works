@@ -2,6 +2,7 @@ import {E} from "../../engine.js";
 import {ALDER_SEED,applyApprovedAlder} from "../../approved-alder.js";
 import {createApprovedTerrain} from "../../approved-terrain.js";
 import {paintAtlasLandscape} from "../../landscape-atlas-painter.js";
+import {paintAtlasLandscape as grainPaint} from "./painter-grain.mjs";
 import {paintAtlasLandscape as candidatePaint} from "./painter-candidate.mjs";
 import {prepareFreshTerrain} from "../../fresh-terrain.js";
 import {boardCheck,mapPresets} from "../../map-library.js";
@@ -14,16 +15,16 @@ try{quality.select(localStorage.getItem("banners.research.terrainQuality")??"aut
 $("quality").value=quality.mode;
 const tile=new AdaptiveTiles({budget:quality.profile.budget,limit:quality.profile.limit}),approved=createApprovedTerrain(()=>{});
 function applyQuality(){tile.setQuality(quality.profile)}
-const adaptiveMode=m=>["adaptive","tight","hybrid","atlas","surface"].includes(m);
-function selectVariant(which){if(which==="surface"&&!surfaceBase)surfaceBase=candidatePaint(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,surface:true});tile.variant=which==="adaptive"?"wide":which;tile.reset(s)}
-let s,F,base,surfaceBase,mode="base",cam={x:600,y:450,k:1},dpr=1,fit=1,report=null,bench=false,drag=null,metrics=null,baseMs=0;
+const adaptiveMode=m=>["adaptive","tight","hybrid","atlas","surface","grain-land","grain"].includes(m);
+function selectVariant(which){if(which==="surface"&&!surfaceBase)surfaceBase=candidatePaint(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,surface:true});if(["grain-land","grain"].includes(which)&&grainKey!==which){if(grainBase)grainBase.width=grainBase.height=1;grainBase=grainPaint(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,grainMode:which==="grain"?"grain":"land"});grainKey=which;}tile.variant=which==="adaptive"?"wide":which;tile.reset(s)}
+let s,F,base,surfaceBase,grainBase,grainKey,mode="base",cam={x:600,y:450,k:1},dpr=1,fit=1,report=null,bench=false,drag=null,metrics=null,baseMs=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function make(){
  tile.dispose();const key=$("map").value,preset=mapPresets.find(p=>p.key===key)??{kind:"valley",seed:"research-adaptive-20261214"};
  F=E.forMap(1200,900);s=F.create(preset.seed,["sword"],["sword"],"adaptive",preset.kind);
  if(!applyApprovedAlder(s,{campaign:false}))prepareFreshTerrain(s,F,{landscape:preset.kind,seed:preset.seed},boardCheck);
  const start=performance.now();
- if(base)base.width=base.height=1;if(surfaceBase){surfaceBase.width=surfaceBase.height=1;surfaceBase=null;}
+ if(base)base.width=base.height=1;if(surfaceBase){surfaceBase.width=surfaceBase.height=1;surfaceBase=null;}if(grainBase){grainBase.width=grainBase.height=1;grainBase=null;grainKey=null;}
  base=paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX});
  baseMs=performance.now()-start;$("ford").textContent=s.terrain.roadCrossing?.kind==='bridge'?'Мост':'Брод';$("ford").disabled=s.terrain.hasRiver===false;if(adaptiveMode(mode))selectVariant(mode);else tile.reset(s);reset();report=null;$("download").disabled=true;
 }
@@ -44,7 +45,7 @@ function render(now,which=mode){
  if(rect.ex>rect.sx&&rect.ey>rect.sy){
   if(which==="base")a=approved(ctx,s,{width:F.W,height:F.H,mode:"normal",scale:k,clip:rect});
   if(!a){
-   ctx.drawImage(which==="surface"&&surfaceBase?surfaceBase:base,rect.sx,rect.sy,rect.ex-rect.sx,rect.ey-rect.sy,rect.sx,rect.sy,rect.ex-rect.sx,rect.ey-rect.sy);
+   ctx.drawImage(which==="surface"&&surfaceBase?surfaceBase:which===grainKey&&grainBase?grainBase:base,rect.sx,rect.sy,rect.ex-rect.sx,rect.ey-rect.sy,rect.sx,rect.sy,rect.ex-rect.sx,rect.ey-rect.sy);
    if(adaptiveMode(which))m=tile.draw(ctx,rect,k*dpr,now);
    drawNativeTerrainOverlays(ctx,s,k,rect,E.riverX);
   }
@@ -81,7 +82,7 @@ $("bench").onclick=async()=>{
  if(bench)return;bench=true;drag=null;const controls=[...document.querySelectorAll("header button,header select")];controls.forEach(x=>x.disabled=true);
  const saved={...cam};try{
   const results=[];
-  for(const kind of ["zoom","pan"])for(const which of ["native","adaptive","tight","hybrid","atlas","surface"]){$("status").textContent="Benchmark: "+kind+" / "+which;results.push(await pass(which,kind))}
+  for(const kind of ["zoom","pan"])for(const which of ["native","adaptive","grain-land","grain"]){$("status").textContent="Benchmark: "+kind+" / "+which;results.push(await pass(which,kind))}
   report={seed:s.seed,quality:quality.mode,profile:quality.profile.id,viewport:[canvas.width,canvas.height],dpr,userAgent:navigator.userAgent,baselineBakeMs:baseMs,scope:"terrain only; cold cache each pass; RAF and CPU submission, not GPU timers",results};
  }catch(e){report={error:String(e)}}finally{
   cam=saved;bench=false;quality.resetSamples();controls.forEach(x=>x.disabled=false);$("download").disabled=!report;if(adaptiveMode(mode))selectVariant(mode);else tile.dispose();show();

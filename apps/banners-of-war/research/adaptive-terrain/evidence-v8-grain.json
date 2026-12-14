@@ -1,0 +1,63 @@
+{
+  "scope": "Local Chromium fixed screen 1280x640, 80x40m native non-fresh excerpt, real road-crossing geometry at x574.2891413368632/y520, native alder-road.js drawing code transcribed and original vector bridge. Old material vs grain-only replacement. Not full game or native worker; source road flag deliberately enabled for controlled same-overlay comparison.",
+  "rows": [
+    {
+      "lod": 8,
+      "originalMs": 50.8,
+      "landMs": 107,
+      "grainMs": 87.3,
+      "landRiverChanged": 0,
+      "landRoadChanged": 0,
+      "grainRiverChanged": 310496,
+      "grainRoadChanged": 22296
+    },
+    {
+      "lod": 16,
+      "originalMs": 96.4,
+      "landMs": 174.7,
+      "grainMs": 142.1,
+      "landRiverChanged": 0,
+      "landRoadChanged": 0,
+      "grainRiverChanged": 310718,
+      "grainRoadChanged": 22826
+    },
+    {
+      "lod": 32,
+      "originalMs": 130.6,
+      "landMs": 1078.5,
+      "grainMs": 543.5,
+      "landRiverChanged": 0,
+      "landRoadChanged": 0,
+      "grainRiverChanged": 310628,
+      "grainRoadChanged": 22680
+    }
+  ],
+  "riverPixels": 368640,
+  "roadPixels": 64512,
+  "grain": [
+    {
+      "lod": 8,
+      "oldBoundary": 4.05694,
+      "newBoundary": 1.04327,
+      "oldStd": 3.42204,
+      "newStd": 4.10227
+    },
+    {
+      "lod": 16,
+      "oldBoundary": 4.05694,
+      "newBoundary": 0.79064,
+      "oldStd": 3.42055,
+      "newStd": 4.2048
+    },
+    {
+      "lod": 32,
+      "oldBoundary": 4.05694,
+      "newBoundary": 0.40778,
+      "oldStd": 3.41981,
+      "newStd": 4.20577
+    }
+  ],
+  "checks": 386898,
+  "disposition": "V7 art rejected; two research-only V8 modes. Land-only retains squares in protected zones. Full grain replacement retains original base color grid and road/bridge geometry, changes grain under water and translucent road. Still visibly simpler than archived artist. No production approval.",
+  "archiveReference": "Recovered exact archived Python artist rendered existing historical timber bridge option at alder world [623.2121922626026,220]. Not the live Alder map or native ridge bridge; separate artistic reference only. No geometry change."
+}
