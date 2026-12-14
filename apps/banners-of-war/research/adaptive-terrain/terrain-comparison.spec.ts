@@ -141,7 +141,7 @@ test('V23 device-coordinate tile blits preserve gutters and transition pixels',a
 
 
  // V25: real approved Alder art, not the generated dry-plain fixture.
-for(const mode of ['original','medium','high'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
+for(const mode of ['original','medium','high','medium-viewport'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
  test.setTimeout(240000);
  const errors:string[]=[],workers:string[]=[],rows:any[]=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -155,13 +155,13 @@ for(const mode of ['original','medium','high'])test('V25 exact approved Alder ba
   await approved();
   if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
   await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&!s.error&&s.bytes>0&&s.preparation?.requested>0&&s.preparation.covered/s.preparation.requested>=.9&&s.authored?.requested>0&&s.authored.resident/s.authored.requested>=.9},{timeout:45000}).toBe(true);
-  const s=await status(page);expect(s.bytes).toBeLessThanOrEqual((mode==='medium'?32:48)*1048576);
+  const s=await status(page);expect(s.bytes).toBeLessThanOrEqual((mode.startsWith('medium')?32:48)*1048576);
  };
- const record=async(phase:string,raw?:any)=>{rows.push({phase,camera:await camera(),pilot:await status(page),approved:await map.getAttribute('data-approved-terrain'),...(raw?{summary:summarize(raw),raw}:{})});await persist()};
+ const record=async(phase:string,raw?:any)=>{rows.push({phase,camera:await camera(),pilot:await status(page),viewport:await map.evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainViewport||'null')),approved:await map.getAttribute('data-approved-terrain'),...(raw?{summary:summarize(raw),raw}:{})});await persist()};
  const point=()=>map.evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
  const focus=async()=>{await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false)};
  try{
-  await page.goto(root+'?terrainLOD='+mode);
+  await page.goto(root+'?terrainLOD='+(mode==='medium-viewport'?'medium&terrainViewport=1':mode));
   await openSetupOptions(page,'map');await activate(page,'#select-alder');
   await expect(page.locator('#seed')).toHaveValue('alder-season-15');
   await expect(page.locator('#front')).toHaveValue('field');
@@ -190,10 +190,11 @@ for(const mode of ['original','medium','high'])test('V25 exact approved Alder ba
   if(mode!=='original')expect(workers.some(w=>w.includes('/approved-tile-worker.mjs'))).toBe(true);
   await activate(page,'#confirm');await expect(page.locator('#phase')).toContainText('Планирование');
   await activate(page,'#confirm');await activate(page,'#confirm');await expect(page.locator('#playback')).toBeVisible({timeout:60000});
-  await record('playback',await capture(page,async()=>{},90));await page.screenshot({path:info.outputPath('alder-playback.png')});
+  await record('playback',await capture(page,async()=>{},90));
+  if(mode==='medium-viewport'){const v=rows.at(-1).viewport;expect(v?.hits).toBeGreaterThan(0);expect(v.bytes).toBeLessThanOrEqual(8*1048576);}await page.screenshot({path:info.outputPath('alder-playback.png')});
   await activate(page,'#skip');await expect(page.locator('#round')).toContainText('2');
   expect(errors).toEqual([]);await record('round-2');
  }finally{
-  await persist();console.log('ALDER_V25 '+JSON.stringify({mode,browser:info.project.name,fixture:receipt.fixture?.seed,workers,errors,rows:rows.map(x=>({phase:x.phase,summary:x.summary,pilot:x.pilot,approved:x.approved}))}));
+  await persist();console.log('ALDER_V25 '+JSON.stringify({mode,browser:info.project.name,fixture:receipt.fixture?.seed,workers,errors,rows:rows.map(x=>({phase:x.phase,summary:x.summary,pilot:x.pilot,viewport:x.viewport,approved:x.approved}))}));
  }
 });
