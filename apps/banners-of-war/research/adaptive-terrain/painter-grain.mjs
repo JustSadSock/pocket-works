@@ -1,4 +1,5 @@
 // Research fork of the original painter; only the metre-cell grain term differs.
+import {heightSampler} from "./paint-height.mjs";
 import {createGrainCorrection} from "./grain-correction.mjs";
 import {roadSites} from "../../alder-road.js";
 import {cropPalette} from "../../croft-layout.js";
@@ -14,7 +15,7 @@ const seedFrom=s=>String(s).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),
 function noise(x,y,seed){const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j);return lerp(lerp(hash(i,j,seed),hash(i+1,j,seed),u),lerp(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v)}
 // Approved Alder material and lighting palette, adapted to native historic samples.
 const palette={hay:[164,151,98],grass:[124,133,83],moor:[85,112,74],forest:[66,87,58],sand:[128,113,82],shallows:[119,149,131],water:[58,104,109]};
-export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,grainMode='land',createCanvas=()=>document.createElement('canvas')}){
+export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,grainMode='land',reference=false,createCanvas=()=>document.createElement('canvas')}){
  const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=t.hasRiver!==false&&typeof riverX==='function';
  const W=canvas.width=Math.round(bw*ratio),H=canvas.height=Math.round(bh*ratio);
  const g=canvas.getContext('2d'),step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
@@ -25,11 +26,12 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   const fx=clamp(x/t.cell,0,t.cols-1),fy=clamp(y/t.cell,0,t.rows-1),i=Math.min(t.cols-2,Math.floor(fx)),j=Math.min(t.rows-2,Math.floor(fy));
   const a=j*t.cols+i;return lerp(lerp(q[a],q[a+1],fx-i),lerp(q[a+t.cols],q[a+t.cols+1],fx-i),fy-j);
  };
+ const heightAt=reference?(x,y)=>sample(t,x,y).h:heightSampler(t,height,sample,riverX);
  const fordWidth=t.fordWidth??42;
  const plots=t.crofts?.plots.filter(p=>p.x+p.l+p.w>ox&&p.x-p.l-p.w<ox+bw&&p.y+p.l+p.w>oy&&p.y-p.l-p.w<oy+bh)??[];
  const sourceSeed=plots.length?crc32(state.seed):0;
- function crop(x,y,base){
-  for(const p of plots){
+ function crop(x,y,base,rowPlots){
+  for(const p of rowPlots){
    const dx=x-p.x,dy=y-p.y;if(Math.abs(dx)>p.l||Math.abs(dy)>p.l)continue;
    const u=dx*p.c+dy*p.s,v=-dx*p.s+dy*p.c,m=Math.max(Math.abs(u)-p.l/2,Math.abs(v)-p.w/2);
    if(m>1.8)continue;
@@ -37,7 +39,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    const fill=1-ease(-1.1,1.1,margin),rim=(1-ease(.09,1.35,Math.abs(margin)))*3.3;
    const line=(Math.cos(v*(2.3+p.crop*.32)+2*(f2-.5))+.4*Math.cos(v*1.12))*(ratio>1.1?2.7:1.9);
    const streak=(sourceNoise(x,y,5.4,sourceSeed+8)-.5)*11+(sourceNoise(x,y,.66,sourceSeed+9)-.5)*Math.min(9,ratio*2.5)+(sourceNoise(x,y,2.6,sourceSeed+14)-.5)*8;
-   const dxh=sample(t,Math.min(x+.5,width),y).h-sample(t,Math.max(x-.5,0),y).h,dyh=sample(t,x,Math.min(y+.5,height)).h-sample(t,x,Math.max(y-.5,0)).h;
+   const dxh=heightAt(Math.min(x+.5,width),y)-heightAt(Math.max(x-.5,0),y),dyh=heightAt(x,Math.min(y+.5,height))-heightAt(x,Math.max(y-.5,0));
    const tint=line+streak*.66+(f2-.5)*8+clamp((dxh*.68+dyh*.57)*97,-22,25)*.6;
    return base.map((c,i)=>lerp(c,cropPalette[p.crop][i]+tint,fill*.94)+rim);
   }
@@ -50,7 +52,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    const broad=noise(x/63,y/63,seed+1),fine=noise(x/21,y/21,seed+4),patch=ease(.22,.73,.5*broad+.25*fine+.31-wet*.49);
    let v=mix(palette.grass,palette.hay,patch);v=mix(v,palette.moor,ease(.31,.81,wet)*.62);
    v=mix(v,palette.forest,ease(.35,.94,forest)*.48);
-   const dx=sample(t,Math.min(width,x+7),y).h-q.h,dy=sample(t,x,Math.min(height,y+7)).h-q.h;
+   const dx=heightAt(Math.min(width,x+7),y)-q.h,dy=heightAt(x,Math.min(height,y+7))-q.h;
    const lit=clamp((dx*.68+dy*.57)*97/7,-22,25)+(broad-.5)*11+(fine-.5)*5;
    v=v.map((c,k)=>c+lit*(k===2?.8:1));
    if(d<20){
@@ -80,12 +82,12 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
  const pixels=g.createImageData(W,H),r=pixels.data;
  const enabled=['land','grain'].includes(grainMode)&&!!t.height&&!t.historical&&!t.lab&&!t.approvedAlder;
  const correction=enabled?createGrainCorrection({terrain:t,riverX,roadPoints:grainMode==='land'&&t.alderRoadV1&&t.road?.length>1?roadSites(t.road,t.roadCrossing):t.road,box,ratio,seed,mode:grainMode}):null;
- for(let j=0;j<H;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy;correction?.row(oy+j/ratio);
+ for(let j=0;j<H;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=reference?plots:plots.filter(p=>Math.abs(y-p.y)<=p.l);correction?.row(y);
   for(let i=0;i<W;i++){
    const xx=Math.floor((i+offx)/step),u=(i+offx)/step-xx,a=(yy*cols+xx)*3,b=a+cols*3,k=(j*W+i)*4;
    const wx=Math.floor(ox+i/ratio),wy=Math.floor(oy+j/ratio),block=(hash(wx,wy,seed)-.5)*12,grain=(correction?correction.grain(ox+i/ratio,block):block)+(hash(Math.round(ox*ratio)+i,Math.round(oy*ratio)+j,seed^74821)-.5)*4;
-   if(plots.length){
-    const colors=crop(ox+i/ratio,oy+j/ratio,[0,1,2].map(c=>lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain));
+   if(rowPlots.length&&(reference||rowPlots.some(p=>Math.abs(ox+i/ratio-p.x)<=p.l))){
+    const colors=crop(ox+i/ratio,y,[0,1,2].map(c=>lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain),rowPlots);
     for(let c=0;c<3;c++)r[k+c]=colors[c];
    }else for(let c=0;c<3;c++)r[k+c]=lerp(lerp(grid[a+c],grid[a+c+3],u),lerp(grid[b+c],grid[b+c+3],u),v)+grain;
    r[k+3]=255;

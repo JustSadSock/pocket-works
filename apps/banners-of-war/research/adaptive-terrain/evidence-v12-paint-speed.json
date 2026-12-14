@@ -1,0 +1,173 @@
+{
+  "scope": "Actual repo native map generation and original V8B painter vs candidate transformations, V8 isolate, mock Canvas ImageData and command recording. One sequential timed pair per case; order fixed, warmup/JIT effects possible. Exact equality across 18 crops, not full maps or actual raster compositing. In committed code reference flag added for reproducibility; its integrated regression not yet rerun.",
+  "base": "a6bdc763f92abee8816aaae814b5e49ffc20c8f9",
+  "heightChecks": 3000,
+  "channels": 4128768,
+  "changed": 0,
+  "rows": [
+    {
+      "map": "alder",
+      "ratio": 8,
+      "plot": false,
+      "oldMs": 18,
+      "newMs": 17,
+      "channels": 32768,
+      "vectorCommands": 748
+    },
+    {
+      "map": "alder",
+      "ratio": 16,
+      "plot": false,
+      "oldMs": 59,
+      "newMs": 59,
+      "channels": 131072,
+      "vectorCommands": 748
+    },
+    {
+      "map": "alder",
+      "ratio": 32,
+      "plot": false,
+      "oldMs": 225,
+      "newMs": 230,
+      "channels": 524288,
+      "vectorCommands": 748
+    },
+    {
+      "map": "marsh",
+      "ratio": 8,
+      "plot": true,
+      "oldMs": 701,
+      "newMs": 151,
+      "channels": 32768,
+      "vectorCommands": 2
+    },
+    {
+      "map": "marsh",
+      "ratio": 16,
+      "plot": true,
+      "oldMs": 1041,
+      "newMs": 596,
+      "channels": 131072,
+      "vectorCommands": 2
+    },
+    {
+      "map": "marsh",
+      "ratio": 32,
+      "plot": true,
+      "oldMs": 4139,
+      "newMs": 2383,
+      "channels": 524288,
+      "vectorCommands": 2
+    },
+    {
+      "map": "meadow",
+      "ratio": 8,
+      "plot": true,
+      "oldMs": 671,
+      "newMs": 147,
+      "channels": 32768,
+      "vectorCommands": 2
+    },
+    {
+      "map": "meadow",
+      "ratio": 16,
+      "plot": true,
+      "oldMs": 986,
+      "newMs": 551,
+      "channels": 131072,
+      "vectorCommands": 2
+    },
+    {
+      "map": "meadow",
+      "ratio": 32,
+      "plot": true,
+      "oldMs": 3919,
+      "newMs": 2198,
+      "channels": 524288,
+      "vectorCommands": 2
+    },
+    {
+      "map": "gate",
+      "ratio": 8,
+      "plot": true,
+      "oldMs": 653,
+      "newMs": 139,
+      "channels": 32768,
+      "vectorCommands": 2
+    },
+    {
+      "map": "gate",
+      "ratio": 16,
+      "plot": true,
+      "oldMs": 961,
+      "newMs": 550,
+      "channels": 131072,
+      "vectorCommands": 2
+    },
+    {
+      "map": "gate",
+      "ratio": 32,
+      "plot": true,
+      "oldMs": 3837,
+      "newMs": 2192,
+      "channels": 524288,
+      "vectorCommands": 2
+    },
+    {
+      "map": "forest",
+      "ratio": 8,
+      "plot": true,
+      "oldMs": 670,
+      "newMs": 139,
+      "channels": 32768,
+      "vectorCommands": 2
+    },
+    {
+      "map": "forest",
+      "ratio": 16,
+      "plot": true,
+      "oldMs": 989,
+      "newMs": 549,
+      "channels": 131072,
+      "vectorCommands": 2
+    },
+    {
+      "map": "forest",
+      "ratio": 32,
+      "plot": true,
+      "oldMs": 3952,
+      "newMs": 2188,
+      "channels": 524288,
+      "vectorCommands": 2
+    },
+    {
+      "map": "river",
+      "ratio": 8,
+      "plot": true,
+      "oldMs": 713,
+      "newMs": 151,
+      "channels": 32768,
+      "vectorCommands": 2
+    },
+    {
+      "map": "river",
+      "ratio": 16,
+      "plot": true,
+      "oldMs": 1064,
+      "newMs": 601,
+      "channels": 131072,
+      "vectorCommands": 2
+    },
+    {
+      "map": "river",
+      "ratio": 32,
+      "plot": true,
+      "oldMs": 4261,
+      "newMs": 2384,
+      "channels": 524288,
+      "vectorCommands": 2
+    }
+  ],
+  "oldMs": 28859,
+  "newMs": 15225
+}
