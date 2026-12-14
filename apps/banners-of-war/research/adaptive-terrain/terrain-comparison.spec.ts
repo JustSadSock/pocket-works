@@ -141,7 +141,7 @@ test('V23 device-coordinate tile blits preserve gutters and transition pixels',a
 
 
  // V25: real approved Alder art, not the generated dry-plain fixture.
-for(const mode of ['original','medium','high','medium-viewport'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
+for(const mode of ['original','medium','high','medium-viewport','medium-downshift'])test('V25 exact approved Alder battle · '+mode,async({page},info)=>{
  test.setTimeout(240000);
  const errors:string[]=[],workers:string[]=[],rows:any[]=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -161,7 +161,7 @@ for(const mode of ['original','medium','high','medium-viewport'])test('V25 exact
  const point=()=>map.evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
  const focus=async()=>{await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false)};
  try{
-  await page.goto(root+'?terrainLOD='+(mode==='medium-viewport'?'medium&terrainViewport=1':mode));
+  await page.goto(root+'?terrainLOD='+(mode==='medium-viewport'?'medium&terrainViewport=1':mode==='medium-downshift'?'medium&terrainOpaqueDownshift=1':mode));
   await openSetupOptions(page,'map');await activate(page,'#select-alder');
   await expect(page.locator('#seed')).toHaveValue('alder-season-15');
   await expect(page.locator('#front')).toHaveValue('field');
@@ -197,4 +197,33 @@ for(const mode of ['original','medium','high','medium-viewport'])test('V25 exact
  }finally{
   await persist();console.log('ALDER_V25 '+JSON.stringify({mode,browser:info.project.name,fixture:receipt.fixture?.seed,workers,errors,rows:rows.map(x=>({phase:x.phase,summary:x.summary,pilot:x.pilot,viewport:x.viewport,approved:x.approved}))}));
  }
+});
+
+
+test('V27 only bypasses redundant zoom-out blending for sufficiently dense resident approved cores',async({page},info)=>{
+ await page.goto(root);
+ const rows=await page.evaluate(async()=>{
+  const {AdaptiveTiles,tilesFor}=await import('/apps/banners-of-war/research/adaptive-terrain/adaptive-tiles.mjs');
+  const rect={sx:0,sy:0,ex:128,ey:128};
+  const tiles=[...tilesFor(rect,128,128,4),...tilesFor(rect,128,128,8)];
+  const bitmap=(t:any)=>{const c=document.createElement('canvas');c.width=t.w*t.level+8;c.height=t.h*t.level+8;const g=c.getContext('2d')!;g.fillStyle=t.level===4?'#6b8653':'#708957';g.fillRect(0,0,c.width,c.height);return c};
+  const run=(opt:boolean,approved:boolean,resident:boolean,fresh:boolean,density:number)=>{
+   const a=new AdaptiveTiles({opaqueDownshift:opt,budget:32*1048576,limit:8});
+   a.state={};a.width=128;a.height=128;a.level=8;a.available=approved?new Set(tiles.map((t:any)=>t.id)):null;
+   for(const t of tiles){if(t.level===4&&!resident)continue;const c=bitmap(t);const bytes=c.width*c.height*4;a.cache.items.set(t.id,{tile:t,bitmap:c,bytes,now:t.level===4&&fresh?950:0});a.cache.bytes+=bytes}
+   const c=document.createElement('canvas');c.width=384;c.height=384;const g=c.getContext('2d')!;g.scale(3,3);g.fillStyle='#8d9872';g.fillRect(0,0,128,128);
+   a.draw(g,rect,density,1000);const count=a.metrics.opaqueDownshifts??0;
+   a.draw(g,rect,density,1200);return {count,pixel:Array.from(g.getImageData(192,192,1,1).data)};
+  };
+  return [{case:'resident approved',old:run(false,true,true,false,3),next:run(true,true,true,false,3)},
+   {case:'missing target',next:run(true,true,false,false,3)},
+   {case:'fresh target',next:run(true,true,true,true,3)},
+   {case:'native',next:run(true,false,true,false,3)},
+   {case:'no downshift',next:run(true,true,true,false,5)}];
+ });
+ await writeFile(info.outputPath('v27-downshift.json'),JSON.stringify(rows,null,2));
+ console.log('ALDER_V27_POLICY '+JSON.stringify(rows));
+ expect(rows[0].old?.count).toBe(0);expect(rows[0].next.count).toBeGreaterThan(0);
+ expect(rows[0].next.pixel).toEqual(rows[0].old?.pixel);
+ for(const row of rows.slice(1))expect(row.next.count,row.case).toBe(0);
 });
