@@ -48,14 +48,15 @@ export class ProjectedTileBank{
    if(!covers(this.renderer.terrain.bounds,footprint)||!this.depthSafe(this.renderer.terrain.bounds,this.range,pose,this.tilt))throw Error('Source region or depth coverage incomplete: '+t.key);
    const tex=g.createTexture();try{g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,tex);g.texStorage2D(g.TEXTURE_2D,1,g.RGBA8,this.side,this.side);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.bindFramebuffer(g.FRAMEBUFFER,this.fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Incomplete tile framebuffer');
     this.renderer.draw(pose,{tilt:this.tilt,motion:false,framebufferViewport:{x:0,y:0,width:this.side,height:this.side,pixelRatio:1}});this.tiles.set(t.key,tex);
-   }catch(e){g.deleteTexture(tex);throw e;}finally{g.bindFramebuffer(g.FRAMEBUFFER,null);}
+   }catch(e){g.deleteTexture(tex);throw e;}finally{g.bindFramebuffer(g.FRAMEBUFFER,this.fbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,null,0);g.bindFramebuffer(g.FRAMEBUFFER,null);}
   }
   return {tiles:this.tiles.size,bytes:nominalBytes(this.tiles.size,this.core,this.gutter)};
  }
- draw(view,viewport,plan){
+ evict(tile){const tex=this.tiles.get(tile.key);if(!tex)return false;this.gl.deleteTexture(tex);this.tiles.delete(tile.key);return true;}
+ draw(view,viewport,plan,{clear=true}={}){
   const g=this.gl,rect=projectedRect(view,this.tilt,viewport);
   if(plan.some(t=>!this.tiles.has(t.key)))throw Error('Unprepared tile; prototype must not claim coverage');
-  g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(viewport.x,viewport.y,viewport.width,viewport.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.disable(g.DEPTH_TEST);g.useProgram(this.program);g.bindVertexArray(this.vao);g.activeTexture(g.TEXTURE0);g.uniform1i(this.u.tile,0);g.uniform2f(this.u.viewport,viewport.width,viewport.height);g.uniform2f(this.u.uvRange,this.gutter/this.side,(this.gutter+this.core)/this.side);
+  g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(viewport.x,viewport.y,viewport.width,viewport.height);if(clear)g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.disable(g.DEPTH_TEST);g.useProgram(this.program);g.bindVertexArray(this.vao);g.activeTexture(g.TEXTURE0);g.uniform1i(this.u.tile,0);g.uniform2f(this.u.viewport,viewport.width,viewport.height);g.uniform2f(this.u.uvRange,this.gutter/this.side,(this.gutter+this.core)/this.side);
   try{for(const t of plan){g.bindTexture(g.TEXTURE_2D,this.tiles.get(t.key));g.uniform4f(this.u.rect,...destination(t,rect,view.s));g.drawArrays(g.TRIANGLE_STRIP,0,4);}}finally{g.enable(g.DEPTH_TEST);}
   return plan.length;
  }
