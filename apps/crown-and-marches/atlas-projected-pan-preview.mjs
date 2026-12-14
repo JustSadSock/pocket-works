@@ -10,6 +10,7 @@ const style=(r)=>JSON.stringify([r.tilt,r.view.s,r.view.viewport,r.view.fullRast
 export class ProjectedPanPreview{
  constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024}){
   if(![128,256].includes(core)||!Number.isInteger(margin)||margin<8||margin>64||state.sandboxKind!=='atlas'||request.motion||!active?.renderer||active.revision!==request.revision||active.knowledge!==request.knowledge||!covers(active.bounds,request.visible))throw Error('Invalid preview source');
+  if(!scope(state,request).full&&!active.terrain.stats.chartedFine)throw Error('Restricted preview requires charted terrain');
   const renderer=active.renderer,expectedLod=renderer.lastDraw?.lod;if(!Number.isInteger(expectedLod))throw Error('Missing exact source LOD');
   const {view,viewport}=raster(request.view,request.tilt,request.width,request.height),r=projectedRect(view,request.tilt,viewport),pad=margin/view.s,domain=[r[0]-pad,r[1]-pad,r[2]+pad,r[3]+pad];
   Object.assign(this,{scope:scope(state,request),active,style:style(request),domain,lod:expectedLod,range,core,margin,frames:0,bank:null});
