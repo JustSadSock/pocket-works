@@ -59,13 +59,47 @@ export function ancestorTile(t,l,width,height){
 }
 // Each target core can resolve to a lower-density asset in a partial manifest.
 // Visible requests always beat the prefetch ring; parents are deduplicated.
-export function resolveTiles(plan,width,height,available,resident,budget,coarseFirst=false){
+// Choose shared parents for uncovered native cores. Do not generate another
+// parent when a resident ancestor already provides a fallback.
+export function coverageParents(plan,width,height,resident){
+ const missing=new Set(),parents=new Map(),result=[];
+ for(const t of plan.visible){
+  if(resident.has(t.id))continue;
+  let covered=false;
+  for(let l=t.level/2;l>=2;l/=2)if(resident.has(ancestorTile(t,l,width,height).id)){covered=true;break}
+  if(covered)continue;
+  missing.add(t.id);
+  for(let l=t.level/2;l>=2;l/=2){
+   const p=ancestorTile(t,l,width,height);let v=parents.get(p.id);
+   if(!v){v={tile:p,cores:[]};parents.set(p.id,v)}v.cores.push(t.id);
+  }
+ }
+ // Reward multiple covered cores, but prefer a higher-resolution fallback
+ // when coverage is comparable. This is a heuristic, not a timing estimate.
+ while(missing.size){
+  let best=null,score=0;
+  for(const p of parents.values()){
+   const n=p.cores.reduce((sum,id)=>sum+Number(missing.has(id)),0);
+   const value=n*Math.sqrt(p.tile.level/plan.level);
+   if(value>score||(value===score&&best&&p.tile.level>best.tile.level)){score=value;best=p}
+  }
+  if(!best)break;
+  result.push(best.tile);parents.delete(best.tile.id);
+  for(const id of best.cores)missing.delete(id);
+ }
+ return result;
+}
+
+export function resolveTiles(plan,width,height,available,resident,budget,coarseFirst=false,coverageFirst=false){
  const visible=new Map(),under=new Map(),wanted=new Map(),prefetch=new Map();
  const permitted=t=>!available||available.has(t.id);
  const chain=t=>{const out=[];for(let l=t.level;l>=2;l/=2){const v=ancestorTile(t,l,width,height);if(permitted(v))out.push(v)}return out};
  for(const t of plan.visible){
   const a=chain(t);if(!a.length)continue;const top=a[0];visible.set(top.id,top);
   if(!resident.has(top.id)){const parent=a.slice(1).find(v=>resident.has(v.id))??(coarseFirst?(a.slice(1).find(v=>v.level<=4)??a[1]):a[1]);if(parent)under.set(parent.id,parent)}
+ }
+ if(coverageFirst&&!available){
+  under.clear();for(const t of coverageParents(plan,width,height,resident))under.set(t.id,t);
  }
  let bytes=[...visible.values()].reduce((s,t)=>s+t.bytes,0);
  // Parent budget may never starve the target working set.
@@ -138,8 +172,8 @@ export class TileCache{
 }
 
 export class AdaptiveTiles {
- constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false}={}){
-  this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
+ constructor({wake=()=>{},budget=32*1048576,limit=16,variant='wide',manifestUrl=null,predictMotion=false,batchParents=true,coarseFirst=false,coverageFirst=false,retainStale=false}={}){
+  this.coverageFirst=coverageFirst;this.retainStale=retainStale;this.batchParents=batchParents;this.coarseFirst=coarseFirst;this.predictMotion=predictMotion;this.lastCamera=null;this.manifestUrl=manifestUrl;this.available=null;this.variant=variant;this.wake=wake;this.cache=new TileCache(budget);this.limit=limit;this.level=1;this.epoch=0;this.pinned=new Set();this.queue=[];this.metrics={produced:0,discarded:0,bakeMs:[],errors:0,tileErrors:0,lastTileError:null};
  }
  reset(state){
   this.dispose();this.failed=null;this.available=null;this.level=1;this.state=state;this.width=state.bounds?.width??1400;this.height=state.bounds?.height??900;
@@ -165,6 +199,12 @@ export class AdaptiveTiles {
      const protectedIds=this.pinned.has(job.id)?this.pinned:new Set([...this.pinned,...this.queue.filter(t=>this.cache.items.has(t.id)).map(t=>t.id)]);
      if(this.cache.insert(job,m.bitmap,protectedIds,performance.now())){
       this.metrics.produced++;this.metrics.bakeMs.push(m.ms);if(this.metrics.bakeMs.length>256)this.metrics.bakeMs.shift();this.wake();
+     }else this.metrics.discarded++;
+    }else if(this.retainStale&&job.level<=this.limit&&!this.cache.items.has(job.id)&&this.cache.bytes+m.bitmap.width*m.bitmap.height*4<=this.cache.budget*.9){
+     // Same map epoch, unused cache space only. Never evict a useful tile for
+     // a stale completion; quality reductions and map changes still win.
+     if(this.cache.insert(job,m.bitmap,this.pinned,performance.now())){
+      this.metrics.produced++;this.metrics.retained=(this.metrics.retained??0)+1;this.wake();
      }else this.metrics.discarded++;
     }else{m.bitmap.close();this.metrics.discarded++}
     this.pump();
@@ -196,7 +236,7 @@ export class AdaptiveTiles {
   const down=this.downAt!==null&&this.downAt!==undefined&&now-this.downAt<160;
   const children=residentChildren(p,this.cache.items,this.width,this.height);
   if(this.predictMotion&&this.manifestUrl){const m=motionTiles(this.lastCamera,rect,now,this.width,this.height,p.level);this.lastCamera=m.next;p.queue=[...p.visible,...m.tiles,...p.queue]}
-  const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget,this.coarseFirst&&!this.manifestUrl);
+  const resolved=resolveTiles(p,this.width,this.height,this.available,this.cache.items,this.cache.budget,this.coarseFirst&&!this.manifestUrl,this.coverageFirst&&!this.manifestUrl);
   this.queue=resolved.queue;this.pinned=new Set(resolved.wanted.keys());
   // Preserve resident lower LODs during promotion, within the budget reserve.
   let pinnedBytes=[...resolved.wanted.values()].reduce((sum,t)=>sum+t.bytes,0);
