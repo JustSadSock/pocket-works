@@ -8,9 +8,12 @@ export class SemanticTownBank{
    this.entries.clear();this.map=map;this.geography=geography;this.identity=identity;this.mask=mask;this.resets++;
   }
  }
- get(key,build){
-  if(this.entries.has(key)){this.hits++;const v=this.entries.get(key);this.entries.delete(key);this.entries.set(key,v);return {plan:v,hit:true};}
-  this.misses++;const plan=build();if(this.entries.size>=this.limit){this.entries.delete(this.entries.keys().next().value);this.evictions++;}this.entries.set(key,plan);return {plan,hit:false};
+ get(key,build,tracker=null){
+  const v=this.entries.get(key);
+  if(v&&(!tracker||v.dependencies)){this.hits++;this.entries.delete(key);this.entries.set(key,v);if(tracker)tracker.replay(v.dependencies);return {plan:v.plan,hit:true};}
+  this.misses++;const entry=tracker?tracker.capture(build):{plan:build(),dependencies:null};
+  if(v)this.entries.delete(key);
+  if(this.entries.size>=this.limit){this.entries.delete(this.entries.keys().next().value);this.evictions++;}this.entries.set(key,entry);return {plan:entry.plan,hit:false};
  }
  report(){return {hits:this.hits,misses:this.misses,resets:this.resets,evictions:this.evictions,entries:this.entries.size,limit:this.limit,maskBytes:this.mask?.byteLength??0};}
 }

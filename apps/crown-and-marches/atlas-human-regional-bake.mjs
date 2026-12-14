@@ -5,17 +5,33 @@ import {populationBand} from './atlas-human-content.mjs';
 const epochs=new WeakMap();
 export function signalHumanVisualMutation(s){if(s)epochs.set(s,(epochs.get(s)??0)+1);}
 export function humanVisualEpoch(s){return epochs.get(s)??0;}
-export function regionalVisualSnapshot(s,opts,cells,width){
- const mask=new Uint8Array(s.map.land.length);
- for(let i=0;i<mask.length;i++)if(opts.known(i)){mask[i]=1;if(opts.fresh(i)){mask[i]|=2;if(opts.infrastructureFresh(i))mask[i]|=4;}}
- const set=new Set(cells),data=[],fieldBands=[],towns=[],neighborhood=new Set(cells);
- for(const i of cells){const x=i%width;if(x>0)neighborhood.add(i-1);if(x<width-1)neighborhood.add(i+1);if(i>=width)neighborhood.add(i-width);if(i+width<mask.length)neighborhood.add(i+width);}
- for(const city of opts.cities){if(!set.has(city.i)||(mask[city.i]&3)!==3)continue;const x=city.i%width,y=Math.floor(city.i/width),approaches=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{const X=x+dx,Y=y+dy,j=Y*width+X;if(X<0||X>=width||Y<0||j>=mask.length)return false;neighborhood.add(j);return (mask[j]&3)===3&&!!s.road[j];});towns.push(urbanPlanKey({...city,pop:populationBand(city.pop)*25+12},{candidate:'organic',refinedLandscape:true,approaches}));}
- for(const i of [...neighborhood].sort((a,b)=>a-b)){if((mask[i]&3)!==3)continue;const district=s.district?.[i]||0,road=s.road?.[i]||0,bridge=s.bridge?.[i]||0,dev=s.development?.[i]||0;const active=district===2&&dev>.15;data.push(i,road,bridge,district,+active,district===2?s.map.resource[i]:0);if(active)fieldBands.push([i,Math.floor(dev*20)+1]);}
- const structuralKey=JSON.stringify([s.playerFaction??0,!!opts.fog,s.discovery?.chartRevision?.[s.playerFaction??0]??0,data,towns]);return {mask,structuralKey,fieldBands,key:JSON.stringify([structuralKey,fieldBands])};
+// Record permission queries, including dependencies of reused semantic town plans.
+export function createPermissionTracker(opts){
+ const cells=new Set();let capture=null;
+ const record=i=>{cells.add(i);capture?.add(i);};
+ const wrap=fn=>i=>{record(i);return fn(i);};
+ return {cells,known:wrap(opts.known),fresh:wrap(opts.fresh),infrastructureFresh:wrap(opts.infrastructureFresh),
+  capture(build){const previous=capture,local=new Set();capture=local;try{return {plan:build(),dependencies:[...local]};}finally{capture=previous;if(previous)for(const i of local)previous.add(i);}},
+  replay(dependencies){for(const i of dependencies)record(i);}
+ };
 }
-export function classifyVisualSnapshot(a,b,width,tileSize=4){if(!a||a.mask.length!==b.mask.length||!b.mask.every((v,i)=>v===a.mask[i]))return {kind:'scope',cells:[],tiles:[]};if(a.structuralKey!==b.structuralKey)return {kind:'structural',cells:[],tiles:[]};if(a.key===b.key)return {kind:'unchanged',cells:[],tiles:[]};const previous=new Map(a.fieldBands),cells=[];for(const [i,v] of b.fieldBands){if(previous.get(i)!==v)cells.push(i);previous.delete(i);}for(const i of previous.keys())cells.push(i);cells.sort((x,y)=>x-y);const tiles=[...new Set(cells.map(i=>Math.floor((i%width)/tileSize)+':'+Math.floor(Math.floor(i/width)/tileSize)))].sort();return {kind:'fields',cells,tiles};}
-export function sameVisualSnapshot(a,b){return !!a&&a.key===b.key&&a.mask.length===b.mask.length&&b.mask.every((v,i)=>v===a.mask[i]);}
+export function regionalVisualSnapshot(s,opts,cells,width,dependencies=null){
+ const count=s.map.land.length;
+ const permission=i=>opts.known(i)?(opts.fresh(i)?3|(opts.infrastructureFresh(i)?4:0):1):0;
+ const mask=dependencies===null?Uint8Array.from({length:count},(_,i)=>permission(i)):null;
+ const at=i=>mask?mask[i]:permission(i);
+ const set=new Set(cells),data=[],fieldBands=[],towns=[],neighborhood=new Set(cells);
+ for(const i of cells){const x=i%width;if(x>0)neighborhood.add(i-1);if(x<width-1)neighborhood.add(i+1);if(i>=width)neighborhood.add(i-width);if(i+width<count)neighborhood.add(i+width);}
+ for(const city of opts.cities){if(!set.has(city.i)||(at(city.i)&3)!==3)continue;const x=city.i%width,y=Math.floor(city.i/width),approaches=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{const X=x+dx,Y=y+dy,j=Y*width+X;if(X<0||X>=width||Y<0||j>=count)return false;neighborhood.add(j);return (at(j)&3)===3&&!!s.road[j];});towns.push(urbanPlanKey({...city,pop:populationBand(city.pop)*25+12},{candidate:'organic',refinedLandscape:true,approaches}));}
+ for(const i of [...neighborhood].sort((a,b)=>a-b)){if((at(i)&3)!==3)continue;const district=s.district?.[i]||0,road=s.road?.[i]||0,bridge=s.bridge?.[i]||0,dev=s.development?.[i]||0;const active=district===2&&dev>.15;data.push(i,road,bridge,district,+active,district===2?s.map.resource[i]:0);if(active)fieldBands.push([i,Math.floor(dev*20)+1]);}
+ const scopeCells=dependencies===null?null:[...new Set([...neighborhood,...dependencies])].filter(i=>Number.isInteger(i)&&i>=0&&i<count).sort((a,b)=>a-b);
+ const scopeMask=mask??Uint8Array.from(scopeCells,permission);
+ // Keep chart revision in the global control; local permissions are compared directly.
+ const structuralKey=JSON.stringify([s.playerFaction??0,!!opts.fog,dependencies===null?s.discovery?.chartRevision?.[s.playerFaction??0]??0:null,data,towns]);return {mask:scopeMask,scopeCells,structuralKey,fieldBands,key:JSON.stringify([structuralKey,fieldBands])};
+}
+function samePermissionScope(a,b){return !!a&&a.mask.length===b.mask.length&&(a.scopeCells===null?b.scopeCells===null:!!b.scopeCells&&a.scopeCells.length===b.scopeCells.length&&a.scopeCells.every((v,i)=>v===b.scopeCells[i]))&&b.mask.every((v,i)=>v===a.mask[i]);}
+export function classifyVisualSnapshot(a,b,width,tileSize=4){if(!samePermissionScope(a,b))return {kind:'scope',cells:[],tiles:[]};if(a.structuralKey!==b.structuralKey)return {kind:'structural',cells:[],tiles:[]};if(a.key===b.key)return {kind:'unchanged',cells:[],tiles:[]};const previous=new Map(a.fieldBands),cells=[];for(const [i,v] of b.fieldBands){if(previous.get(i)!==v)cells.push(i);previous.delete(i);}for(const i of previous.keys())cells.push(i);cells.sort((x,y)=>x-y);const tiles=[...new Set(cells.map(i=>Math.floor((i%width)/tileSize)+':'+Math.floor(Math.floor(i/width)/tileSize)))].sort();return {kind:'fields',cells,tiles};}
+export function sameVisualSnapshot(a,b){return !!a&&a.key===b.key&&samePermissionScope(a,b);}
 export const FIELD_BAKE_MAX_AGE_MS=750;
 // Only already authorized field styling may wait; all structural and scope
 // changes fail closed. The caller must still validate terrain/coverage.
