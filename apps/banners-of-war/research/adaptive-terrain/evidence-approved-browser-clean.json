@@ -1,0 +1,127 @@
+{
+  "scope": "Second local Chromium stand run with original baked Alder art; no concurrent Python baking; assets inline data URLs, not network performance; 844x390 DPR1 camera k24; identical 100 frame pan; two decoded-cache-empty passes reverse order and initial-pose-warmed third pass; no soldiers, no exact repo worker or production integration.",
+  "rows": [
+    {
+      "variant": "stock",
+      "pass": 0,
+      "warm": false,
+      "fps": 60.0036,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "firstHDMs": null,
+      "peakBytes": 0
+    },
+    {
+      "variant": "8/512",
+      "pass": 0,
+      "warm": false,
+      "fps": 60,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": 66.7,
+      "peakBytes": 2163200
+    },
+    {
+      "variant": "16/512",
+      "pass": 0,
+      "warm": false,
+      "fps": 60.0036,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": 33.3,
+      "peakBytes": 4326400
+    },
+    {
+      "variant": "16/1024",
+      "pass": 0,
+      "warm": false,
+      "fps": 60.0036,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": 66.6,
+      "peakBytes": 4260096
+    },
+    {
+      "variant": "16/1024",
+      "pass": 1,
+      "warm": false,
+      "fps": 58.813,
+      "p95Ms": 16.8,
+      "maxMs": 33.4,
+      "firstHDMs": 150.1,
+      "peakBytes": 4260096
+    },
+    {
+      "variant": "16/512",
+      "pass": 1,
+      "warm": false,
+      "fps": 58.2387,
+      "p95Ms": 16.7,
+      "maxMs": 66.7,
+      "firstHDMs": 49.9,
+      "peakBytes": 4326400
+    },
+    {
+      "variant": "8/512",
+      "pass": 1,
+      "warm": false,
+      "fps": 60.0036,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": 49.9,
+      "peakBytes": 2163200
+    },
+    {
+      "variant": "stock",
+      "pass": 1,
+      "warm": false,
+      "fps": 60.0073,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": null,
+      "peakBytes": 0
+    },
+    {
+      "variant": "stock",
+      "pass": 2,
+      "warm": true,
+      "fps": 60,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": null,
+      "peakBytes": 0
+    },
+    {
+      "variant": "8/512",
+      "pass": 2,
+      "warm": true,
+      "fps": 57.1132,
+      "p95Ms": 16.8,
+      "maxMs": 66.6,
+      "firstHDMs": 0,
+      "peakBytes": 2163200
+    },
+    {
+      "variant": "16/512",
+      "pass": 2,
+      "warm": true,
+      "fps": 60.0036,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "firstHDMs": 0,
+      "peakBytes": 4326400
+    },
+    {
+      "variant": "16/1024",
+      "pass": 2,
+      "warm": true,
+      "fps": 58.8165,
+      "p95Ms": 16.8,
+      "maxMs": 33.4,
+      "firstHDMs": 0,
+      "peakBytes": 4260096
+    }
+  ],
+  "errors": [],
+  "disposition": "512 preferred provisional; 1024 not consistently faster. Full map, network, WebKit, gameplay and actual worker still unqualified."
+}
