@@ -43,6 +43,79 @@ function emptySaddle(c){
  return canvas;
 }
 
+// A look-behind must remain valid on seeks and one-sample planning frames.
+export function bendAt(data,j,stride,turn,f){
+ const k=j+stride;
+ const before=j<stride?turn:((data[j+2]-data[j-stride+2]+32768)&65535)-32768;
+ const after=k+stride>=data.length?turn:((data[k+stride+2]-data[k+2]+32768)&65535)-32768;
+ return clamp((turn+before+(after-before)*f)*TAU/(2*65536*.125),-1,1);
+}
+
+// Short tapered pastern and hoof, drawn under the body at the same texel
+// density as the stock gait. Cache once, shared by all horses and clips.
+let hoof;
+function hoofStamp(){
+ if(hoof)return hoof;
+ const tile=document.createElement('canvas');
+ tile.width=14;tile.height=7;
+ const g=tile.getContext('2d');
+ if(!g)return null;
+ const shade=g.createLinearGradient(0,0,0,7);
+ shade.addColorStop(0,'#251b17');shade.addColorStop(.35,'#6c4933');
+ shade.addColorStop(.72,'#483327');shade.addColorStop(1,'#231a18');
+ g.fillStyle=shade;g.beginPath();g.moveTo(0,0);g.lineTo(12,2);
+ g.lineTo(12,5);g.lineTo(0,7);g.closePath();g.fill();
+ g.fillStyle='#231b18';g.beginPath();g.ellipse(11.5,3.5,2.5,2.2,0,0,TAU);g.fill();
+ g.fillStyle='#796858';g.fillRect(11,2,2,1);
+ hoof=tile;return tile;
+}
+
+// The projection of each planted hoof moves against the angular travel
+// of its shoulder or hip. Recover it in the shorter swing part of the step.
+// Four different phases give the inside and outside legs separate contacts.
+function stepping(ctx,phase,bend){
+ const amount=Math.abs(bend),stamp=hoofStamp();
+ if(!stamp)return;
+ for(let leg=0;leg<4;leg++){
+  const side=leg<2?-1:1,front=leg%2;
+  const hip=front?.51:-.64,root=side*.16;
+  const t=(phase+leg*.25)%1,swing=Math.max(0,(t-.62)/.38);
+  const sweep=(t<.62?.31-t:-.31*Math.cos(Math.PI*swing))*bend;
+  const lift=Math.sin(Math.PI*swing);
+  const dx=-root*sweep+(front?.08:-.08)*amount+.095*lift;
+  const dy=hip*sweep+side*amount*(.12+.032*lift);
+  const span=Math.sqrt(dx*dx+dy*dy);
+  if(span<.075)continue;
+  ctx.save();ctx.translate(hip,root);
+  ctx.transform(dx/span,dy/span,-dy/span,dx/span,0,0);
+  ctx.drawImage(stamp,0,-.12,span*1.18,.24);
+  ctx.restore();
+ }
+}
+
+// 96 px stock sheets face right. Isolate the neck above the lower strip
+// carrying the rider's equipment. Only the neck turns towards the inside
+// shoulder. A two-pixel overlap keeps the joint closed at any angle.
+export function horseSprite(ctx,c,phase,bend,loose=false,fold=0){
+ const sheet=loose?emptySaddle(c):c.sheet;
+ if(!sheet)return;
+ const {size,n,cols,span}=c,i=clamp(Math.floor(n*phase),0,n-1);
+ const h=loose?height:size,x=i%cols*size,y=Math.floor(i/cols)*h,s=span/size;
+ if(!bend&&!fold){
+  ctx.drawImage(sheet,x,y,size,h,-span/2,-h*s/2,span,h*s);
+  return;
+ }
+ if(bend&&Math.abs(bend)>.09)stepping(ctx,phase,bend);
+ const joint=19,cut=size/2+joint,neckHeight=h/2+7;
+ ctx.drawImage(sheet,x,y,cut+1,h,-span/2,-h*s/2,(cut+1)*s,h*s);
+ if(!loose)ctx.drawImage(sheet,x+cut+1,y+neckHeight,size-cut-1,h-neckHeight,(joint+1)*s,7*s,(size-cut-1)*s,(h-neckHeight)*s);
+ ctx.save();ctx.translate(joint*s,0);
+ ctx.rotate(bend*.19+fold*.45);
+ ctx.scale(1-.24*Math.abs(fold),1);
+ ctx.drawImage(sheet,x+cut-1,y,size-cut+1,neckHeight,-s,-h*s/2,(size-cut+1)*s,neckHeight*s);
+ ctx.restore();
+}
+
 // Occupancy of this horse and the state of its original rider are independent.
 // In particular, a dead or off-camera rider must not hide a fleeing animal.
 export function looseHorse(ctx,get,art,data,j,next,f,box,scale,seat){
@@ -66,32 +139,30 @@ export function looseHorse(ctx,get,art,data,j,next,f,box,scale,seat){
  const moving=state===1;
  const fast=moving&&((data[k]-data[j])**2+(data[k+1]-data[j+1])**2>(.37*20)**2);
  const c=(moving&&get(fast?art.run:art.walk))||get(art.idle);
- const sheet=c&&emptySaddle(c);
  const turn=((data[k+2]-data[j+2]+32768)&65535)-32768;
+ const bend=moving&&scale>=12?bendAt(data,j,next,turn,f):0;
  ctx.save();ctx.translate(x,y);ctx.rotate((data[j+2]+turn*blend)*TAU/65536);
+ let fold=0;
  if(dead){
-  const fall=Math.sin(Math.min(1,phase*2)*Math.PI/2),side=seat%2?1:-1;
-  ctx.globalAlpha*=clamp((1-phase)*2.6,0,1);
-  ctx.translate(0,side*.16*fall);ctx.rotate(side*.27*fall);
-  // As the barrel rolls onto one side the folded legs come into view.
-  ctx.lineCap='round';ctx.lineJoin='round';
-  for(let leg=0;leg<4;leg++){
-   const hip=(leg<2?-.48:.36)+(leg%2?.07:-.07);
-   const knee=hip+(leg<2?.13:-.07)*fall;
-   const y=side*fall*(leg%2?.45:.57),hoof=knee+(leg<2?-.24:.16)*fall;
-   ctx.strokeStyle=leg%2?'#51392a':'#37281f';ctx.lineWidth=.11;
-   ctx.beginPath();ctx.moveTo(hip,0);ctx.lineTo(knee,y*.63);ctx.stroke();
-   ctx.lineWidth=.066;ctx.beginPath();ctx.moveTo(knee,y*.63);ctx.lineTo(hoof,y);ctx.stroke();
-   ctx.fillStyle='#291e18';ctx.beginPath();ctx.arc(hoof,y,.045,0,TAU);ctx.fill();
+  // Seen from directly above, the legs fold beneath the animal. Let the
+  // forequarters buckle first, the croup settle a beat later and the
+  // head tuck towards the shoulder. Keep the same camera and projection.
+  const side=seat%2?1:-1;
+  const drop=Math.sin(Math.min(1,phase*2.8)*Math.PI/2);
+  const settle=Math.sin(clamp((phase-.15)*2.5,0,1)*Math.PI/2);
+  fold=side*drop;
+  ctx.globalAlpha*=clamp((1-phase)*2.45,0,1);
+  ctx.fillStyle='rgba(69,35,24,.13)';
+  for(let i=0;i<3;i++){
+   ctx.beginPath();ctx.ellipse(.34*(i-1),side*(i===1?.1:-.03),.48*settle,.31*settle,side*.29*i,0,0,TAU);ctx.fill();
   }
-  ctx.scale(1-.07*fall,1-.29*fall);
+  ctx.translate(.09*drop,side*.09*settle);
+  ctx.rotate(side*.14*settle);
+  ctx.scale(1-.10*drop,1-.12*settle);
  }
  ctx.scale(.8,.94);
- ctx.fillStyle=sheet?'rgba(39,25,16,.14)':'#594130';
+ ctx.fillStyle=c?'rgba(39,25,16,.14)':'#594130';
  ctx.beginPath();ctx.ellipse(.01,.04,1.04,.38,0,0,TAU);ctx.fill();
- if(sheet){
-  const i=moving?Math.floor(c.n*phase)%c.n:0,h=c.span*height/c.size;
-  ctx.drawImage(sheet,i%c.cols*c.size,Math.floor(i/c.cols)*height,c.size,height,c.x,-h/2,c.span,h);
- }
+ if(c)horseSprite(ctx,c,moving?phase%1:0,bend,true,fold);
  ctx.restore();
 }

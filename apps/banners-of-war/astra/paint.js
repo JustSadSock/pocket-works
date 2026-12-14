@@ -2,7 +2,7 @@
 // scrubbing backwards, playing and inspecting a plan use the same sample.
 import {regimentSpriteAtlas as atlas} from '../regiment-sprite-atlas.js';
 import {TAU,clamp} from './state.js';
-import {looseHorse} from './loose-art.js';
+import {looseHorse,bendAt,horseSprite} from './loose-art.js';
 
 const art=new URL('../fighter-beta/art/',import.meta.url);
 const stock=new URL('../assets/regiment-sprites/',import.meta.url);
@@ -193,7 +193,7 @@ export function createPainter(wake=()=>{}){
     if(type==='crossbow'&&action===5)clip='crossbow-cycle';
     const moving=action===1||action===7||action===8;
     let variant=moving?(action!==1&&stockArt?.run?'run':'walk'):action===4||action===12||action===13?'brace':action===5?'release':'idle';
-    let phase=p;
+    let phase=p,bend=0;
     if(horse&&!dead){
      // Continue the same stride through walk ↔ run and interruptions.
      const from=gait(action,data[j+4]),to=gait(after,data[k+4]);
@@ -205,6 +205,17 @@ export function createPainter(wake=()=>{}){
       const h=frame?j-stride:k;
       const step2=(data[j]-data[h])**2+(data[j+1]-data[h+1])**2;
       variant=step2>(.37*20)**2?'run':step2?'walk':'idle';
+     }
+     if(scale>=12&&!changing&&after!==6&&after!==11){
+      bend=bendAt(data,j,stride,turn,f);
+      if(Math.abs(bend)<.02)bend=0;
+      if(bend){
+       const travel2=(data[k]-data[j])**2+(data[k+1]-data[j+1])**2;
+       if(travel2<55){
+        // Even a rotation below the translation threshold needs a walk.
+        variant='walk';
+       }else bend=0;
+      }
      }
     }else if(!dead&&(status&16)){
      // A short weight transfer while climbing into the saddle. Both the
@@ -261,7 +272,8 @@ export function createPainter(wake=()=>{}){
       ctx.beginPath();ctx.moveTo(-.04,-.21);ctx.lineTo(-.29,-.15);
       ctx.lineTo(-.36,0);ctx.lineTo(-.28,.17);ctx.lineTo(-.04,.2);ctx.fill();
      }
-     sprite(ctx,c,phase);
+     if(bend)horseSprite(ctx,c,phase,bend);
+     else sprite(ctx,c,phase);
      if(!dead&&horse){
       // The drape follows the saddle rather than rotating separately.
       ctx.fillStyle=colors[side];

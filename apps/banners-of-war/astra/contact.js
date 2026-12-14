@@ -12,19 +12,41 @@ export function sense(b,grid,i){
   if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
  }
  b.free[i]=-1;
- b.traffic[i]=b.veer[i]=0;
+ b.traffic[i]=b.veer[i]=b.bypass[i]=0;
  if(isolated&&!b.duel[i]){
   b.target[i]=-1;b.support[i]=0;b.avoidX[i]=b.avoidY[i]=0;
   b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22),0,100);
   return;
  }
  const ca=Math.cos(b.a[i]),sa=Math.sin(b.a[i]);
+ let obstruction=0,shoulder=0,crowd=0;
  let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
   if(i===j||!b.hp[j])continue;
   const dx=b.x[j]-b.x[i],dy=b.y[j]-b.y[i],dd=dx*dx+dy*dy;
   if(dd>23.04)continue;
   const h=b.group[j];
+  if(b.mount[i]&&(j>=b.count||h.u.side===u.side&&b.mount[j])){
+   // Project both bodies onto the local path. A stationary loose horse
+   // is also traffic. Do not brake for a clear parallel lane.
+   const along=dx*ca+dy*sa,lateral=dx*sa-dy*ca;
+   if(along>-.8){
+    const facing=Math.abs(Math.cos(b.a[j]-b.a[i]));
+    const width=1.62+.43*(1-facing);
+    crowd+=lateral/Math.max(1,dd);
+    if(along>.38&&Math.abs(lateral)<width){
+     const lead=Math.max(0,ca*b.vx[j]+sa*b.vy[j]);
+     const fraction=Math.abs(lateral)/width;
+     const clearance=along-(2.42-.37*(1-facing))*Math.sqrt(1-fraction*fraction);
+     const cap=Math.max(.01,lead+clearance*3.25);
+     b.traffic[i]=Math.min(b.traffic[i]||Infinity,cap);
+     if(lead<3.2&&clearance<2.2){
+      const severity=(2.2-clearance)*(1-fraction*.6);
+      if(severity>obstruction){obstruction=severity;shoulder=lateral}
+     }
+    }
+   }
+  }
   if(j>=b.count){
    if(u.side===h.u.side&&b.seat[i]>=0&&!b.mount[i]&&b.mode[j-b.count]===2&&dd<nearest){
     nearest=dd;b.free[i]=j;
@@ -33,18 +55,7 @@ export function sense(b,grid,i){
   }
   if(h.u.side===u.side){
    if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
-   if(b.mount[i]&&b.mount[j]){
-    const along=dx*ca+dy*sa,lateral=dx*sa-dy*ca;
-    if(along>1&&Math.abs(lateral)<1.95){
-     const lead=Math.max(0,ca*b.vx[j]+sa*b.vy[j]);
-     const cap=Math.max(.01,lead+(along-2.72)*2.1);
-     if(b.duel[i]&&along<4.2&&lead<4){
-      const sign=Math.abs(lateral)<.06?(i%2?1:-1):Math.sign(lateral);
-      b.veer[i]+=sign*(4.2-along)*.45;
-     }
-     b.traffic[i]=Math.min(b.traffic[i]||Infinity,cap);
-    }
-   }else if(b.mount[i]){
+   if(b.mount[i]&&!b.mount[j]){
     // A slower ally on foot must not ride on the next horse's nose.
     // Start yielding before contact, even within the rider's own file.
     const along=dx*ca+dy*sa,lateral=dx*sa-dy*ca;
@@ -68,6 +79,14 @@ export function sense(b,grid,i){
   const front=dx*ca+dy*sa;
   const score=dd+(front<0?2.1:0)+(b.target[i]===j?-1.1:0)+(h.u.id===g.intent.focus?-.35:0);
   if(score<best){best=score;target=j}
+ }
+ if(obstruction>0){
+  // Prefer the open shoulder, then the outside of the file. Preserve
+  // an established turn against small fluctuations in crowd position.
+  const bias=shoulder*.68+crowd*1.3+clamp(b.lateral[i]*.055,-.42,.42);
+  const helm=b.helm[b.seat[i]];
+  const side=Math.abs(bias)>.32?Math.sign(bias):Math.abs(helm)>.03?Math.sign(helm):b.lateral[i]<0?-1:1;
+  b.bypass[i]=side*Math.min(1.16,obstruction*.62);
  }
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;

@@ -57,7 +57,7 @@ export class Grid {
     // A negative tag forces a full neighbour query for mixed cells and
     // distressed allies, even when the opposing regiment has moved on.
     const tag=b.group[i].start+1;
-    this.occupant[c]=extra||b.seat[i]>=0&&!b.mount[i]||b.panic[i]>0||b.group[i].u.rout||head[c]!==-1&&this.occupant[c]!==tag?-1:tag;
+    this.occupant[c]=extra||b.seat[i]>=0&&(!b.mount[i]||b.duel[i]||b.impact[i]>0)||b.panic[i]>0||b.group[i].u.rout||head[c]!==-1&&this.occupant[c]!==tag?-1:tag;
    }
    next[i]=head[c];
    head[c]=i;
@@ -129,7 +129,9 @@ export class Grid {
     // A mounted pair needs more clearance nose-to-tail than abreast.
     if(radius[i]>1&&radius[j]>1&&d2>1e-8){
      const a=dx*this.axisX[i]+dy*this.axisY[i],c=dx*this.axisX[j]+dy*this.axisY[j];
-     gap+=.23*(a*a+c*c)/d2;
+     // Round the shoulders in plan view. A side-by-side pair needs
+     // less room than two full lengths, including in a crossing turn.
+     gap=1.68+.385*(a*a+c*c)/d2;
     }
     if(d2>=gap*gap)continue;
     let d=Math.sqrt(d2);

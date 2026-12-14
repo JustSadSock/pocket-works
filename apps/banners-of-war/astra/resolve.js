@@ -107,7 +107,7 @@ function steer(w,i){
 
 function advance(w,tick){
  const {b,grid,F,s}=w;
- b.oldX.set(b.x);b.oldY.set(b.y);
+ b.oldA.set(b.a);b.oldX.set(b.x);b.oldY.set(b.y);
  for(let i=0;i<b.count;i++){
   const g=b.group[i];
   if(!b.hp[i]||g.u.escaped)continue;
@@ -140,7 +140,8 @@ function advance(w,tick){
  }
  for(let k=0;k<b.seats;k++)if(b.mode[k]===1){
   const h=b.count+k;
-  b.stride[h]=(b.stride[h]+Math.hypot(b.x[h]-b.oldX[h],b.y[h]-b.oldY[h])/3.65)%1;
+  const travel=Math.hypot(b.x[h]-b.oldX[h],b.y[h]-b.oldY[h])/3.65;
+  b.stride[h]=(b.stride[h]+Math.max(travel,Math.min(.18,Math.abs(b.a[h]-b.oldA[h]))))%1;
  }
 }
 
@@ -150,7 +151,10 @@ function pose(b,i,g){
   b.pose[i]=6;b.progress[i]=Math.min(1,b.age[i]++/11.4);return;
  }
  const dx=b.x[i]-b.oldX[i],dy=b.y[i]-b.oldY[i],step=Math.sqrt(dx*dx+dy*dy);
- b.stride[i]=(b.stride[i]+step/(b.mount[i]?3.65:1.36))%1;
+ // Turning in place still travels an arc at the hooves. Use the
+ // larger measure, so a galloping turn cannot double the cadence.
+ const gait=b.mount[i]?Math.max(step/3.65,Math.min(.18,Math.abs(b.a[i]-b.oldA[i]))):step/1.36;
+ b.stride[i]=(b.stride[i]+gait)%1;
  const k=b.act[i];
  const guard=b.guard[i]>0&&!g.u.rout&&b.panic[i]<=0&&b.target[i]<0;
  // Record the transition, rather than detecting it in playback. This
@@ -224,7 +228,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  let random=s.astra?.random??2166136261;
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
- for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer'])b[name]=new Float32Array(b.capacity);
+ for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
  for(const g of b.groups)g.contacts=g.stress=g.disorder=0;

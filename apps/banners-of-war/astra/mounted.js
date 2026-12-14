@@ -94,8 +94,15 @@ export function ride(w,i,tx,ty,d,flee){
  }else if(intent.hold&&goal<.32){
   goal=0;heading=u.a;
  }
+ // Riders in a blocked second file can split before acquiring a
+ // personal target. A stationary order must not trigger this manoeuvre.
+ const passing=b.bypass[i]&&(!intent.hold||b.duel[i]||flee);
+ if(passing){
+  heading=a+b.bypass[i];
+  goal=Math.max(goal,Math.min(pace,3.45));
+ }
  if(Math.abs(b.veer[i])>.02)heading+=clamp(b.veer[i],-.8,.8);
- if(b.duel[i]&&speed<2.5&&(d<2.55||b.traffic[i]&&b.traffic[i]<1.6)){
+ if(!passing&&b.duel[i]&&speed<2.5&&(d<2.55||b.traffic[i]&&b.traffic[i]<1.6)){
   // If the file ahead has stalled, peel towards open space, keeping
   // the turn direction until there is space to move again.
   if(!b.commitTurn[slot])b.commitTurn[slot]=Math.abs(b.veer[i])>.25?Math.sign(b.veer[i]):phase<.5?-1:1;
@@ -120,7 +127,7 @@ export function ride(w,i,tx,ty,d,flee){
  const scale=b.move[i]*(1+(intent.charge?.12:.034)*(2*drive-1));
  goal=Math.min(pace,goal)*scale;
  if(Math.abs(delta)>.37)goal=Math.min(goal,Math.max(2.25,pace*clamp(1.27-.72*Math.abs(delta),.16,1)));
- if(b.traffic[i]>0)goal=Math.min(goal,Math.max(b.duel[i]?1.15:0,b.traffic[i]-.01));
+ if(b.traffic[i]>0)goal=Math.min(goal,Math.max(passing?1.32:b.duel[i]?1.15:0,b.traffic[i]-.01));
  const nextSpeed=Math.max(0,speed+clamp(goal-speed,-DT*4.7,DT*(b.impact[i]>0?1.5:intent.charge?4.15:3.25)));
  b.ax[i]=Math.cos(next)*nextSpeed-b.vx[i];
  b.ay[i]=Math.sin(next)*nextSpeed-b.vy[i];
