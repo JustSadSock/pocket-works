@@ -1,0 +1,99 @@
+{
+  "base": "8f7d810fda3d86a30816b37524f14c301109a541",
+  "date": "2026-12-14",
+  "pureJSAssertions": 216,
+  "scope": "V8 isolate: exact fetched native engine, historical profiles, road crossing, forest, croft sample functions and painter; unrelated simulation imports stubbed to throw if called, mock canvas captures actual ImageData, vector methods no-op. No browser, no fresh croft preparation. Node reproduction script added but not run in this environment. No FPS or GPU data.",
+  "comparedRGBPerCase": 1572864,
+  "rows": [
+    {
+      "map": "alder",
+      "ratio": 2,
+      "leftMs": 548,
+      "rightMs": 544,
+      "fullMs": 1111,
+      "workPixels": 322624,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "alder",
+      "ratio": 8,
+      "leftMs": 670,
+      "rightMs": 709,
+      "fullMs": 1174,
+      "workPixels": 506944,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "alder",
+      "ratio": 16,
+      "leftMs": 1170,
+      "rightMs": 1184,
+      "fullMs": 1821,
+      "workPixels": 817216,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "meadow",
+      "ratio": 2,
+      "leftMs": 507,
+      "rightMs": 547,
+      "fullMs": 991,
+      "workPixels": 322624,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "meadow",
+      "ratio": 8,
+      "leftMs": 698,
+      "rightMs": 655,
+      "fullMs": 1216,
+      "workPixels": 506944,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "meadow",
+      "ratio": 16,
+      "leftMs": 1251,
+      "rightMs": 1141,
+      "fullMs": 1672,
+      "workPixels": 817216,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "marsh",
+      "ratio": 2,
+      "leftMs": 502,
+      "rightMs": 512,
+      "fullMs": 924,
+      "workPixels": 322624,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "marsh",
+      "ratio": 8,
+      "leftMs": 664,
+      "rightMs": 694,
+      "fullMs": 1138,
+      "workPixels": 506944,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "map": "marsh",
+      "ratio": 16,
+      "leftMs": 1109,
+      "rightMs": 1207,
+      "fullMs": 1963,
+      "workPixels": 817216,
+      "differingRGB": 0,
+      "maxChannelDelta": 0
+    }
+  ]
+}

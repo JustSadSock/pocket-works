@@ -68,7 +68,7 @@ async function pass(which,kind){
   const m=render(now,which);submits.push(m.submitMs);if(prev)frames.push(now-prev);prev=now;
   if(m.total)coverage.push(m.ready/m.total);peakBytes=Math.max(peakBytes,m.bytes);resolve();
  }));
- const f=stats(frames);return {which,kind,fps:1000/f.mean,frameMs:f,submitMs:stats(submits),tileCoverage:coverage.length?stats(coverage):null,peakBitmapBytes:peakBytes,bakeMs:tile.metrics.bakeMs.length?stats(tile.metrics.bakeMs):null,workerError:tile.failed??null};
+ const f=stats(frames);return {which,kind,fps:1000/f.mean,frameMs:f,submitMs:stats(submits),tileCoverage:coverage.length?stats(coverage):null,peakBitmapBytes:peakBytes,bakeMs:which==="adaptive"&&tile.metrics.bakeMs.length?stats(tile.metrics.bakeMs):null,workerError:which==="adaptive"?(tile.failed??null):null};
 }
 $("bench").onclick=async()=>{
  if(bench)return;bench=true;drag=null;const controls=[...document.querySelectorAll("header button,header select")];controls.forEach(x=>x.disabled=true);
@@ -77,7 +77,7 @@ $("bench").onclick=async()=>{
   for(const kind of ["zoom","pan"])for(const which of ["native","adaptive"]){$("status").textContent="Benchmark: "+kind+" / "+which;results.push(await pass(which,kind))}
   report={seed:s.seed,viewport:[canvas.width,canvas.height],dpr,userAgent:navigator.userAgent,baselineBakeMs:baseMs,scope:"terrain only; cold cache each pass; RAF and CPU submission, not GPU timers",results};
  }catch(e){report={error:String(e)}}finally{
-  cam=saved;bench=false;controls.forEach(x=>x.disabled=false);$("download").disabled=!report;tile.reset(s);show();
+  cam=saved;bench=false;controls.forEach(x=>x.disabled=false);$("download").disabled=!report;if(mode==="adaptive")tile.reset(s);else tile.dispose();show();
  }
 };
 $("download").onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="terrain-lab.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
