@@ -36,15 +36,27 @@ function steer(w,i){
  const {b}=w,g=b.group[i],{intent,t,u,ca,sa}=g;
  const mounted=b.mount[i],foot=t.horse&&!mounted;
  const j=b.target[i],x=b.x[i],y=b.y[i],vx=b.vx[i],vy=b.vy[i],speed=Math.sqrt(vx*vx+vy*vy);
- const dx=u.x+b.forward[i]*ca-b.lateral[i]*sa-x,dy=u.y+b.forward[i]*sa+b.lateral[i]*ca-y;
+ let dx=u.x+b.forward[i]*ca-b.lateral[i]*sa-x,dy=u.y+b.forward[i]*sa+b.lateral[i]*ca-y;
  const error=Math.sqrt(dx*dx+dy*dy);
  g.disorder+=Math.min(1,error/(t.horse?9:4));
  const holding=intent.hold&&!u.rout;
  const brace=b.shock[i]<=0&&(u.order.kind==='brace'||u.form==='spears'||u.form==='shield')&&holding&&speed<.45;
  b.braced[i]=brace?1:0;
+ // V1 deliberately leaves braced ranks, mounts, marches, routing and
+ // the old global disorder diagnostic alone. Release only the local
+ // contact anchor; do not move actors, change collision or edit saves.
+ const local=b.localFormation;
+ if(local&&!t.horse&&j>=0&&!brace&&!u.rout&&b.panic[i]<=0&&!intent.withdraw){
+  const weight=local.weight[i],blend=.75;
+  dx=dx*(1-blend)+(weight>0?local.x[i]/weight*blend:0);
+  dy=dy*(1-blend)+(weight>0?local.y[i]/weight*blend:0);
+  local.active++;
+  if(weight>0)local.supported++;
+ }
+ const anchorError=local?Math.sqrt(dx*dx+dy*dy):error;
  // Ranks release their spacing gradually near contact. A charging rider
  // can carry through a hole even as a neighbour loses speed.
- const correction=error<.055?0:Math.min(holding?1.32:intent.charge&&t.horse?.29:.89,t.speed*.85/error);
+ const correction=anchorError<.055?0:Math.min(holding?1.32:intent.charge&&t.horse?.29:.89,t.speed*.85/anchorError);
  let tx=intent.vx+dx*correction,ty=intent.vy+dy*correction;
  let look=u.a,close=false;
  const flee=u.rout||b.panic[i]>0;
@@ -230,6 +242,10 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
+ if(profile.livingFormations===true){
+  b.localFormation={x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0};
+ }
+ const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
  for(const g of b.groups)g.contacts=g.stress=g.disorder=0;
@@ -283,9 +299,13 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
     trace.data=trace.data.subarray(0,b.count*(i+1)*5);
    }
   }
-  navigation+=a-mark;perception+=c-a;motion+=d-c;summary+=e-d;samples+=clock()-e;
+  const end=clock();
+  navigation+=a-mark;perception+=c-a;motion+=d-c;summary+=e-d;samples+=end-e;
+  if(tickMs)tickMs.push(end-mark);
  }
  s.astra=checkpoint(b,random,air);s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
+ if(tickMs)profile.tickMs=tickMs;
+ if(b.localFormation)profile.formation={active:b.localFormation.active,supported:b.localFormation.supported,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }

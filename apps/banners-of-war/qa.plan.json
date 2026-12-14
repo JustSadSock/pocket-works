@@ -113,7 +113,8 @@
         "chronicles.test.mjs",
         "laboratory.test.mjs",
         "astra/battle-save.test.mjs",
-        "astra/compatibility.test.mjs"
+        "astra/compatibility.test.mjs",
+        "astra/living-formations.test.mjs"
       ],
       "tier": "smoke"
     },

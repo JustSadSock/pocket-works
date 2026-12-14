@@ -11,6 +11,8 @@ export function sense(b,grid,i){
   const c=cell+grid.offsets[k];
   if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
  }
+ const local=b.localFormation;
+ if(local){local.x[i]=0;local.y[i]=0;local.weight[i]=0}
  b.free[i]=-1;
  b.traffic[i]=b.veer[i]=b.bypass[i]=0;
  if(isolated&&!b.duel[i]){
@@ -55,6 +57,19 @@ export function sense(b,grid,i){
   }
   if(h.u.side===u.side){
    if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
+   // V1: infer a bounded local anchor from nearby members of the
+   // same formation. Read only positions and nominal offsets, never
+   // a neighbour's newly computed steering decision.
+   if(local&&h===g&&!g.t.horse&&!u.rout&&dd<10&&b.panic[j]<=0){
+    const f=b.forward[i]-b.forward[j],l=b.lateral[i]-b.lateral[j];
+    if(f*f+l*l<16){
+     const ex=dx+f*g.ca-l*g.sa,ey=dy+f*g.sa+l*g.ca;
+     const cap=Math.min(1,2/Math.max(.001,Math.hypot(ex,ey)));
+     const weight=1-dd/10;
+     local.x[i]+=ex*cap*weight;local.y[i]+=ey*cap*weight;
+     local.weight[i]+=weight;
+    }
+   }
    if(b.mount[i]&&!b.mount[j]){
     // A slower ally on foot must not ride on the next horse's nose.
     // Start yielding before contact, even within the rider's own file.
