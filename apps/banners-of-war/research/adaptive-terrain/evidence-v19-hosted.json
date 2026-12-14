@@ -1,0 +1,45 @@
+{
+  "sourceCommit": "4efda3396ace1cb4ce09d406e9a0976758e5e206",
+  "runId": 49341014173,
+  "jobs": {
+    "chromium": {
+      "id": 151835967786,
+      "conclusion": "success",
+      "tests": 2,
+      "seconds": 17.5,
+      "artifact": 16783401790,
+      "sha256": "066dd3cf1f8feafca029a4fe3a05e3f675a6f42a4013e89ec1e14e1efb9cf110",
+      "firstTerrainDrawMs": 633.3,
+      "basePaintMs": 533.4,
+      "paintWindowOldMs": 1131.9,
+      "paintWindowNewMs": 353.2,
+      "rgbaMatched": 4452992,
+      "playbackRafMeanMs": 29.259,
+      "playbackRafHz": 34.18,
+      "playbackRafP95Ms": 33.5
+    },
+    "webkit": {
+      "id": 151835967549,
+      "conclusion": "success",
+      "tests": 2,
+      "seconds": 41,
+      "artifact": 16783232079,
+      "sha256": "394fbd5d65e33bf93f5e89901c60e720eed86b4f551b3a18a5a8b9452cc1c488",
+      "firstTerrainDrawMs": 499,
+      "basePaintMs": 386,
+      "paintWindowOldMs": 1363,
+      "paintWindowNewMs": 693,
+      "rgbaMatched": 4452992,
+      "playbackRafMeanMs": 144.144,
+      "playbackRafHz": 6.94,
+      "playbackRafP95Ms": 208
+    },
+    "assets": {
+      "id": 151835967110,
+      "conclusion": "failure",
+      "reason": "FileNotFoundError: apps/banners-of-war/assets/alder-adaptive-v1/manifest.json"
+    }
+  },
+  "scope": "Real hosted logs plus downloaded ZIP artifacts verified against metadata SHA256. RAF not GPU presented frames; playback comparison has no original-mode control. V19 firstHD90 may reflect changed target after quality switch, not initial high target. Re-enabling the pipeline carries old battle start time: do not interpret subsequent firstTerrainDrawMs as initial startup. WebKit host not physical iPhone.",
+  "decision": "No release; isolate stock versus low versus high on same battle before performance changes."
+}
