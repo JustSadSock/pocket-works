@@ -1,0 +1,41 @@
+name: Banners V75 physical handoff and composition
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v75-handoff.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v75-*'
+      - 'apps/banners-of-war/battlefield-alder-physical*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Authored geometry, independent physical queries and old schema
+        run: |
+          node apps/banners-of-war/battlefield-alder-physical.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v74-plan.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-bridge.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+      - name: Exact batched composition in both browsers
+        run: node apps/banners-of-war/research/adaptive-terrain/v75-batch.test.mjs
+      - name: Real Worker occlusion and moving battle
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v72-browser.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v74-moving.test.mjs
+      - name: Static base, HD zoom and legacy game regression
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v73-app-smoke.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-app-smoke.mjs
