@@ -110,3 +110,29 @@ march parity and existing dry-field house passage. Mass probe now records
 actual successful melee hits and combat seconds in baseline and variants,
 with optional diagnostic counter (no RNG/physics change). Require both
 actual hits and contact. Targeted QA only; no release. No visual claim.
+
+V4 measured in run 49432643297, job 152161676949: 36/36 passed.
+Four split fixtures: mean reunion 3.525 s IV/V3 versus 6.425 s V4.
+Obstacle advance 30.069 -> 33.217 m, cohesion 73.211 -> 68.387,
+end largest component 0.53 in both. V4 not promoted.
+Active mass probe 4200 actors: IV/V2/V3 successful melee hits
+1434/1390/1390, contact seconds summed over regiments 593.8/592.1/592.1.
+Physics total 6912.51/7292.572/7364.283 ms per 30 s round; V3 +6.5%.
+P50/P95/P99 IV 26.594/29.094/33.720, V3 29.065/30.393/30.896 ms.
+Zero >50ms ticks. V3 local active 532474 soldier-ticks. CPU headless only.
+
+## V5 — Obstruction-conditioned fragments (2026-12-15)
+Parent: `d4ebcfca4ff43d4235538bf3c91d52fab99331f0`. Test-only selector `adaptive`.
+V4 weakened reunion even without any obstacle; preserve it for comparison,
+do not promote. V5 skips component scans for groups outside native house
+proximity cells. For substantial fragments near houses, relax the common
+slot error only when >=8% (at least one) of the component's actors have
+actual native wall intersections along their bounded slot restoration
+direction. Clear components keep normal reunion force. 21 bytes/actor
+topology scratch, including optional uint16 blocked count; no save changes.
+New four exact no-wall parity checks, two-round obstacle recovery,
+fresh healthy march parity and adaptive variant in active mass probe.
+Separate diagnostic records minimum connected fraction, first split and
+stable reunion after split (rather than counting initial connection as
+successful recovery). No collision thresholds relaxed. Main untouched.
+CI pending; no visual or performance qualification.

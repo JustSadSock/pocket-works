@@ -273,7 +273,7 @@ test('V3 mass contact: compare IV and dynamic rows with active melee',()=>{
   p.orders[u.id]={kind:'attack',target:opponent.id,path:[]};
  }
  const n=p.before.units.reduce((s,u)=>s+u.initial,0),runs=[];
- for(const mode of [false,'dynamic','reform']){
+ for(const mode of [false,'dynamic','reform','adaptive']){
   const q=runPacket(p,mode,true),v=q.profile;
   const hits=v.meleeHits;
   const combatSeconds=q.result.state.units.reduce((s,u)=>s+(u.combatSeconds||0),0);
@@ -281,7 +281,7 @@ test('V3 mass contact: compare IV and dynamic rows with active melee',()=>{
    lost:n-q.result.state.units.reduce((s,u)=>s+u.n,0),
    physics:round(v.physics),perception:round(v.perception),tickP50:round(pct(v.tickMs,.5)),
    tickP95:round(pct(v.tickMs,.95)),tickP99:round(pct(v.tickMs,.99)),
-   longTicks:v.tickMs.filter(t=>t>50).length,formation:v.formation});
+   longTicks:v.tickMs.filter(t=>t>50).length,formation:v.formation,topology:v.topology});
   assert.ok(hits>0&&combatSeconds>0,'Mass probe did not produce melee');
   if(mode)assert.ok(v.formation.active>n,'Insufficient active contact');
   assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
@@ -307,7 +307,7 @@ function splitFixture(seed){
 function reunion(result){
  const {trace}=result,{actors,data,hz}=trace,n=actors.length,stride=n*5;
  const ids=actors.map((a,i)=>a.id===0?i:-1).filter(i=>i>=0);
- let first=null,last=0,initial=0,mean=0,frames=0,stable=0;
+ let first=null,last=0,initial=0,mean=0,frames=0,stable=0,minimum=1,splitAt=null,rejoinedAfterSplit=null,afterStable=0;
  for(let base=0;base<data.length;base+=stride){
   const own=ids.filter(i=>data[base+i*5+3]!==6&&data[base+i*5+3]!==11),seen=new Set();
   let largest=0;
@@ -327,9 +327,13 @@ function reunion(result){
   if(base===0)initial=last;
   if(last>=.95){stable++;if(stable>=10&&first===null)first=round((base/stride-9)/hz)}
   else stable=0;
+  minimum=Math.min(minimum,last);
+  if(last<.8){if(splitAt===null)splitAt=base/stride/hz;afterStable=0}
+  else if(splitAt!==null&&last>=.95){afterStable++;if(afterStable>=10&&rejoinedAfterSplit===null)rejoinedAfterSplit=round((base/stride-9)/hz)}
+  else afterStable=0;
   mean+=last;frames++;
  }
- return {initial:round(initial),last:round(last),mean:round(mean/frames),reunionSeconds:first};
+ return {initial:round(initial),last:round(last),mean:round(mean/frames),reunionSeconds:first,minimum:round(minimum),splitAt,rejoinedAfterSplit};
 }
 for(const seed of [0,1,2,3]){
  test('V4 detached fragment re-union '+seed,()=>{
@@ -368,4 +372,57 @@ test('V4 passage around native dry-field house',()=>{
   runs[String(mode)]={...m,advance:round(end.x-u.x),reunion:reunion(q.result),topology:q.profile.topology};
  }
  console.log(JSON.stringify({experiment:'V4-obstacle',runs}));
+});
+
+// V5: unobstructed fragments must not lose the native reunion force.
+// Removing the optional croft overlay here is a controlled no-wall input,
+// not a modification of any renderer or production map.
+for(const seed of [0,1,2,3]){
+ test('V5 unobstructed fragment exact parity '+seed,()=>{
+  const p=splitFixture(seed);delete p.before.terrain.crofts;
+  const a=runPacket(p,'reform'),b=runPacket(p,'adaptive');
+  const baseline=reunion(a.result),candidate=reunion(b.result);
+  assert.ok(baseline.initial<.8&&baseline.last>=.95);
+  assert.equal(b.profile.topology.active,0);
+  assert.ok(b.profile.topology.skippedGroups>0);
+  assert.deepEqual(a.result.trace,b.result.trace);
+  assert.deepEqual(a.result.state,b.result.state);
+  console.log(JSON.stringify({experiment:'V5-open',seed,baseline,candidate,topology:b.profile.topology}));
+ });
+}
+test('V5 actual obstruction and subsequent round recovery',()=>{
+ const p=fixture('redirect'),home=p.before.terrain.crofts.homes[0],u=p.before.units.find(u=>u.id===0);
+ u.x=home.x-19;u.y=home.y;p.orders[0]={kind:'move',path:[{x:home.x+20,y:home.y}]};
+ const runs={};
+ for(const mode of [false,'topology','adaptive']){
+  let packet=structuredClone(p);const rounds=[];
+  for(let roundIndex=0;roundIndex<2;roundIndex++){
+   const q=runPacket(packet,mode),{trace,state}=q.result,{actors,data}=trace,stride=actors.length*5;
+   let inside=0;
+   for(let base=0;base<data.length;base+=stride)for(let i=0;i<actors.length;i++)if(actors[i].id===0){
+    const j=base+i*5;if(distanceRect({x:data[j]/20,y:data[j+1]/20},home)<=0)inside++;
+   }
+   assert.equal(inside,0,'Body inside house');
+   const end=state.units.find(u=>u.id===0),m=measure(q);
+   safety(m);
+   if(roundIndex===0)assert.ok(end.x>home.x+5,'Formation did not pass obstacle');
+   if(mode==='adaptive'&&roundIndex===0){
+    assert.ok(q.profile.topology.blockedSamples>0,'Actual obstruction gate not exercised');
+    assert.ok(q.profile.topology.active>0,'No component correction applied');
+   }
+   rounds.push({advance:round(end.x-u.x),cohesion:round(end.cohesion),reunion:reunion(q.result),topology:q.profile.topology,
+    physics:round(q.profile.physics),tickP95:m.tickP95,tickP99:m.tickP99,deep:m.deep});
+   // Continue toward the same waypoint on the next native checkpoint.
+   // Keep the opponent on hold so the test measures reformation.
+   packet={before:state,orders:structuredClone(p.orders),observer:false};
+  }
+  runs[String(mode)]=rounds;
+ }
+ console.log(JSON.stringify({experiment:'V5-obstacle-recovery',runs}));
+});
+test('V5 unobstructed healthy march exact parity',()=>{
+ const p=fixture('redirect',0);delete p.before.terrain.crofts;
+ const a=runPacket(p,false),b=runPacket(p,'adaptive');
+ assert.equal(b.profile.topology.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
