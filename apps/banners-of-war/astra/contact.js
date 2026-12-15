@@ -46,7 +46,7 @@ export function sense(b,grid,i){
  const intent=g.intent,walk=flow&&!g.t.horse&&!u.rout&&b.panic[i]<=0&&!intent.withdraw&&!intent.hold;
  const pace=walk?Math.hypot(intent.vx,intent.vy):0;
  const ux=pace>.1?intent.vx/pace:0,uy=pace>.1?intent.vy/pace:0;
- let severity=0,steerSide=0;
+ let severity=0,steerSide=0,mixed=false;
  let obstruction=0,shoulder=0,crowd=0;
  let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
@@ -82,6 +82,7 @@ export function sense(b,grid,i){
    continue;
   }
   if(h.u.side===u.side){
+   if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56)mixed=true;
    if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
    // V1: infer a bounded local anchor from nearby members of the
    // same formation. Read only positions and nominal offsets, never
@@ -188,6 +189,7 @@ export function sense(b,grid,i){
   if(flow.near[i])flow.foreignTicks++;
   if(severity>0)flow.lateral[i]=steerSide*Math.min(flow.priority?1.4:.8,severity*.42);
  }
+ if(b.reorganization){if(mixed)g.mixActors++;if(target>=0)g.enemyActors++}
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;
  const pressure=Math.max(0,foes-friends*.65);

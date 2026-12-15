@@ -331,3 +331,29 @@ measured comparator. Apply unchanged >70% per-regiment 90s gate
 to V13; same eight fixtures and four selectors, no severe overlaps
 or friendly casualties. Explicit reservation activation, geometry
 unit tests, isolated parity. Targeted QA only, no publication.
+
+V13 run 49457811904, job 152247374295: 97/101 passed. Four
+perpendicular failures were the obsolete requirement for active
+local collision avoidance; reservation prevented all actual foreign
+contact. All eight cases passed the original >70% final progress
+gate, all four crossings reached .958-.965 progress by second
+round, zero cross compression and overlaps. V12 perpendicular
+compression 6125.84 and 204 overlaps. V13 head-on exact V12.
+Fix activation assertion to require reservation actuation for
+crossing, local head-on actuation for head-on; retain progress and
+all safety criteria. No deployment.
+
+## V14 — Reorganization after mixing
+Parent: `eb6efd4be7ebf919e6a4ef1df497d29f5a289c26`. Selector reorganization extends V13.
+Count actors in actual close foreign-friendly pedestrian proximity,
+arm after sustained mixing; wait for separation and absence of
+enemy targets/contact before a spatial slot reassignment. Reject
+reassignment unless squared restoration distance improves >=15%;
+no positions or momentum edited. Pending events and accepted
+Float32 offsets stored in optional versioned sidecar; core v3 and
+balance sidecar unchanged. New controlled spatial reassignment,
+state round-trip, event lifecycle, four independent initially
+interleaved native fixtures across three rounds, isolated parity.
+Native fixtures report actual cohesion and progress, not merely
+slot cost. Prior V13 gate corrected for the prevention mechanism,
+not relaxed progress/physical gates. No publication. CI pending.

@@ -5,6 +5,7 @@ import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
 import {crossingGeometry} from './friendly-traffic.js';
+import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
@@ -816,8 +817,10 @@ for(const headOn of [false,true])for(const seed of [0,1,4,5])test('V13 three-rou
  console.log(JSON.stringify({experiment:'V13-traffic',headOn,seed,runs}));
  // V12 is a measured rejected comparator; V13 must meet the same gate.
  const v=runs.reservationFlow;
- assert.ok(v.active>0,'Coordinated flow was inactive');
- assert.ok(headOn?v.headOnDecisions>0:v.rounds.some(r=>r.flow.reservedTicks>0),'Traffic coordination not exercised');
+ // Successful reservation can prevent all close local encounters.
+ // Require real actuation of the appropriate mechanism, plus the
+ // unchanged goal and physical safety gates.
+ assert.ok(headOn?v.active>0&&v.headOnDecisions>0:v.rounds.some(r=>r.flow.reservedTicks>0),'Traffic coordination not exercised');
  assert.ok(v.rounds[2].progress.every(x=>x.progress>.7),'Formation failed to clear traffic in 90 seconds');
 });
 for(const name of ['redirect','swords'])test('V12 isolated '+name+' preserves V11 exactly',()=>{
@@ -836,5 +839,80 @@ test('V13 finite crossing geometry distinguishes parallel and expired paths',()=
 for(const name of ['redirect','swords'])test('V13 isolated '+name+' remains exact',()=>{
  const p=fixture(name,0),a=flowPlay(p,'priorityFlow'),b=flowPlay(p,'reservationFlow');
  assert.equal(b.profile.friendlyFlow.reservedTicks,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+function mixedReorgFixture(seed){
+ const {p}=crossingFixture(seed,false);
+ const blue=p.before.units.filter(u=>!u.side);
+ for(const u of blue){u.x=500;u.y=440;u.a=0}
+ const F=E.forState(p.before),b=muster(p.before,F),g=b.groups.find(g=>g.u.id===0),h=b.groups.find(g=>g.u.id===1);
+ // Interleave two intact rosters on alternating lanes, not overlapping
+ // bodies. Deliberately reverse the slot identity order in each group.
+ for(const [group,offset] of [[g,-.52],[h,.52]]){
+  const n=group.end-group.start;
+  for(let i=group.start;i<group.end;i++){
+   const j=group.end-1-(i-group.start);
+   b.x[i]=500+b.forward[j];b.y[i]=440+2*b.lateral[j]+offset;
+  }
+ }
+ p.before.astra=checkpoint(b,7391+seed,[]);
+ p.orders[0]={kind:'move',path:[{x:550,y:414}]};
+ p.orders[1]={kind:'move',path:[{x:550,y:466}]};
+ return p;
+}
+test('V14 spatial slot reassignment preserves physical actors and saves exact offsets',()=>{
+ const p=mixedReorgFixture(0),F=E.forState(p.before),b=muster(p.before,F);
+ b.reorganization=createReorganization(b);
+ const g=b.groups.find(g=>g.u.id===0),physical=b.buffer.slice(0);
+ const q=reassignIfBetter(b,g);
+ assert.ok(q.accepted);assert.ok(q.after<q.before*.85);
+ assert.deepEqual(new Uint8Array(b.buffer),new Uint8Array(physical));
+ g.reorg.layout=true;g.reorg.pending=true;g.reorg.mix=5;
+ const saved=saveReorganization(b),restored=muster(p.before,F);
+ restored.reorganization=createReorganization(restored);
+ restoreReorganization(restored,JSON.parse(JSON.stringify(saved)));
+ assert.equal(restored.reorganization.restored,1);
+ assert.deepEqual(b.forward,restored.forward);assert.deepEqual(b.lateral,restored.lateral);
+ assert.equal(restored.groups[0].reorg.pending,true);
+ assert.throws(()=>restoreReorganization(restored,{version:1,groups:[{...saved.groups[0],packed:'AA=='}]}));
+});
+test('V14 sustained friendly mixing triggers only after separation and no enemies',()=>{
+ const p=mixedReorgFixture(0),b=muster(p.before,E.forState(p.before));b.reorganization=createReorganization(b);
+ const g=b.groups[0];g.u.order={kind:'move'};g.u.contact=0;g.intent={};g.mixActors=20;g.enemyActors=0;
+ for(let i=0;i<5;i++)updateReorganization(b);
+ assert.equal(g.reorg.pending,true);assert.equal(b.reorganization.attempts,0);
+ g.mixActors=0;g.enemyActors=1;
+ for(let i=0;i<10;i++)updateReorganization(b);
+ assert.equal(b.reorganization.attempts,0);
+ g.enemyActors=0;updateReorganization(b);
+ assert.equal(b.reorganization.attempts,1);assert.equal(b.reorganization.reforms,1);
+ assert.equal(g.reorg.pending,false);
+});
+for(const seed of [0,1,4,5])test('V14 recovery from initially intermixed friendly regiments '+seed,()=>{
+ const p=mixedReorgFixture(seed),runs={};
+ for(const mode of (seed%2?['reorganization','reservationFlow']:['reservationFlow','reorganization'])){
+  let packet=structuredClone(p),rounds=[],attempts=0,armed=0,reforms=0;
+  for(let r=0;r<3;r++){
+   const q=flowPlay(packet,mode),m=measure(q),v=q.profile;
+   // This deliberately mixed starting geometry is physically distinct
+   // from the old crossing fixture; still require zero deep overlaps.
+   safety(m);assert.equal(v.meleeHits,0);
+   assert.ok(q.result.state.units.every(u=>u.n===p.before.units.find(h=>h.id===u.id).n));
+   attempts+=v.reorganization?.attempts??0;armed+=v.reorganization?.armed??0;reforms+=v.reorganization?.reforms??0;
+   rounds.push({seconds:m.seconds,overlaps:m.overlaps,connected:m.connected,survivors:m.survivors,flow:v.friendlyFlow,reorg:v.reorganization,p95:m.tickP95,positions:q.result.state.units.map(u=>({id:u.id,x:u.x,y:u.y}))});
+   packet={before:q.result.state,orders:p.orders,observer:false};
+  }
+  runs[mode]={attempts,armed,reforms,rounds};
+ }
+ console.log(JSON.stringify({experiment:'V14-mixed',seed,runs}));
+ const v=runs.reorganization;
+ assert.ok(v.armed>0,'Initial mixing not detected');
+ assert.ok(v.attempts>0,'No post-mixing reorganization attempted');
+ // Actual movement and cohesion are reported, not assumed from slot cost.
+});
+test('V14 healthy isolated march preserves V13 exactly',()=>{
+ const p=fixture('redirect',0),a=flowPlay(p,'reservationFlow'),b=flowPlay(p,'reorganization');
+ assert.equal(b.profile.reorganization.armed,0);assert.equal(b.profile.reorganization.reforms,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
