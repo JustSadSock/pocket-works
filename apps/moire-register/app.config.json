@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "moire-register",
+  "name": "Муар",
+  "shortName": "Муар",
+  "description": "Совмещай слои краски и отпечатай серию из шести плакатов.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-15",
+  "releaseDateTime": "2026-12-15T08:00:00.000Z",
+  "changelog": [
+    "Шесть плакатов, две печатные пластины и совмещение по меткам."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#16477c",
+  "backgroundColor": "#e9dfc7",
+  "themeColor": "#e9dfc7",
+  "orientation": "any",
+  "cacheName": "moire-register-v0.1.0",
+  "storageNamespace": "pocket-works:moire-register",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 110
+}
