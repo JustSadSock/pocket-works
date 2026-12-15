@@ -731,3 +731,22 @@ simulation. Keep original physical and rally gates unchanged.
 Log per-round diagnostics before each gate so subsequent
 failures are attributable to the correct phase. No solver
 changes in this correction; actual rally still unqualified.
+
+VI.12 corrected run 49538318720 job 152520713013: 208/208.
+All four dispersed fixtures started assembly at tick 107;
+rallied tick 620 with zero deep overlaps or ordinary overlap
+in all rounds. VI11 baseline remained routed at 120s despite
+69.6 morale and ~24 cohesion. Candidate cohesion ~94–95
+at 30s, ~99 at 60s; rally follows existing 60s restriction
+plus 2s readiness, not immediate cohesion alone. Threat
+interruption and checkpoint replay confirmed.
+
+## VI qualification
+Separate targeted suite astra-vi-qualification (12 tests),
+no rerun of the full 208-test historical suite on each
+iteration. Full VI profile against qualified V: ABBA/BAAB
+2100 and 4200 actor benchmarks, long physical replay 90s/60s,
+six mixed/native cases with independent seeds, two independent
+rally fixtures, deterministic checkpoint replays. Record
+physics p50/p95/p99, memory deltas, checkpoint bytes, actual
+contacts, safety and panic gates. No release authorization.

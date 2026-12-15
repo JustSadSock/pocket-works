@@ -206,6 +206,14 @@
         "astra/living-formations.test.mjs"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "astra-vi-qualification",
+      "kind": "node-test",
+      "files": [
+        "astra/human-qualification.test.mjs"
+      ],
+      "tier": "deep"
     }
   ]
 }
