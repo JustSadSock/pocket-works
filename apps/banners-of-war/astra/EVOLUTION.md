@@ -695,3 +695,24 @@ Keep prior qualification tests. No publication.
 VI.11 run 49532132701: test module failed to parse because
 updateHumanNerve was imported twice. No simulation executed.
 Remove duplicate binding only; all assertions remain unchanged.
+
+VI.11 corrected run 49533113147 job 152502652129: 202/202.
+Controlled exhausted onset 24->12 ticks, calm exact.
+Four native exhaustion cases group rout 127/108/130/107
+->105/83/102/85 ticks. No overlap; survivors increase because
+earlier flight ends melee. Shield modifier not separately exercised.
+VI10 initial routed 30s: forward 33.53->53.14m, lateral 9.01->0.
+
+## VI.12 — Regrouping
+Opt-in regrouping over VI11. Routed foot unit must accumulate
+8s of uninterrupted safety, morale >=25, <=3% panic before
+starting assembly. Threat uses live envelope plus 65m; abort
+on enemy proximity or >10% panic. Freeze actual centroid,
+assign slots from real locations, retain bodies, momentum,
+collision, native fatigue/morale; no new attacks while routed.
+Rally requires >=85% settled, >=90% nerve >=25 without panic,
+RMS slot error <1.2m, max <4m, zero panic, legacy 60s,
+morale >39/cohesion >38 for 2s. Sidecar per regiment, existing
+reorganization slots persisted. No change to horse regrouping.
+Test four dispersed cases up to 120s, exact calm parity,
+checkpoint determinism, threat interruption. No publication.

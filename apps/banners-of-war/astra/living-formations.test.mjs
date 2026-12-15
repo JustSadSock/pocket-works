@@ -1619,3 +1619,65 @@ for(const seed of [0,1,4,5])test('VI11 native tired line stress and defense '+se
  }
  console.log(JSON.stringify({experiment:'VI11-native',seed,runs}));
 });
+
+function regroupPlay(p,enabled){
+ const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:'reserveRelief',adaptiveTurn:true,exhaustion:true,regrouping:enabled,measureTicks:true,measureMelee:true,measureHumanTimeline:true};
+ return {result:resolveAstra(packet.before,packet.orders,packet.observer,profile),profile};
+}
+function regroupFixture(seed){
+ const p=turnFixture(seed,Math.PI,true);
+ const u=p.before.units.find(q=>q.id===0);
+ u.morale=24;u.cohesion=28;u.fatigue=50;
+ const b=muster(p.before,E.forState(p.before)),g=b.groups.find(q=>q.u.id===0);
+ // Actual spatial dispersion rather than starting in a perfect rank.
+ for(let i=g.start;i<g.end;i++){
+  b.x[i]+=2.4*Math.sin(i*2.39996323);b.y[i]+=1.3*Math.cos(i*1.61803399);
+  b.nerve[i]=24;b.panic[i]=i%5===0?2.6:0;
+ }
+ p.before.astra=checkpoint(b,93212+seed,[]);
+ return p;
+}
+test('VI12 quiet march exact parity',()=>{
+ const p=turnFixture(0,Math.PI/6),a=regroupPlay(p,false),b=regroupPlay(p,true);
+ assert.equal(b.profile.regroupingSummary.starts,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+for(const seed of [0,1,4,5])test('VI12 dispersed routed unit must gather before rally '+seed,()=>{
+ const p=regroupFixture(seed),runs={};
+ for(const enabled of [false,true]){
+  let packet=structuredClone(p),rounds=[],rally=null,assembly=null;
+  for(let k=0;k<4;k++){
+   const q=regroupPlay(packet,enabled),m=measure(q),u=q.result.state.units.find(u=>u.id===0);
+   const rows=q.profile.humanTimeline.filter(r=>r.id===0);
+   const started=rows.find(r=>r.assembly);if(started&&assembly===null)assembly=started.tick;
+   const recovered=rows.find(r=>!r.rout);if(recovered&&rally===null)rally=recovered.tick;
+   rounds.push({time:q.result.state.time,x:u.x,y:u.y,morale:u.morale,cohesion:u.cohesion,n:u.n,rout:u.rout,overlaps:m.overlaps,deep:m.deep,peak:m.peak,p95:m.tickP95,regroup:q.profile.regroupingSummary});
+   if(enabled){
+    safety(m);fatigueAudit(q);
+    if(k===1){const again=regroupPlay(packet,true);assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state)}
+   }
+   if(q.result.state.result||!u.rout)break;
+   packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
+  }
+  runs[enabled?'candidate':'baseline']={rounds,assembly,rally};
+ }
+ console.log(JSON.stringify({experiment:'VI12-regroup',seed,runs}));
+ assert.ok(runs.candidate.assembly!==null,'No assembly');
+ assert.ok(runs.candidate.rally!==null&&runs.candidate.rally>runs.candidate.assembly&&runs.candidate.rally>600,'No qualified rally');
+});
+test('VI12 pursuing enemy interrupts assembly across checkpoints',()=>{
+ const p=regroupFixture(0),a=regroupPlay(p,true);
+ assert.ok(a.result.state.astra.regroupingV1?.groups.some(r=>r.phase===1),'No saved assembly');
+ const packet={before:structuredClone(a.result.state),orders:structuredClone(p.orders),observer:false};
+ const b=muster(packet.before,E.forState(packet.before)),u=packet.before.units.find(u=>u.id===0),g=b.groups.find(q=>q.u.side===1);
+ const dx=u.x+25-g.u.x,dy=u.y-g.u.y;
+ for(let i=g.start;i<g.end;i++){b.x[i]+=dx;b.y[i]+=dy}
+ g.u.x+=dx;g.u.y+=dy;
+ packet.before.astra.packed=checkpoint(b,packet.before.astra.random,packet.before.astra.air).packed;
+ const q=regroupPlay(packet,true);
+ assert.ok(q.profile.regroupingSummary.restored>0);
+ assert.ok(q.profile.regroupingSummary.interruptions>0);
+ assert.equal(q.profile.regroupingSummary.completed,0);
+ const m=measure(q);safety(m);
+ console.log(JSON.stringify({experiment:'VI12-interrupted',regroup:q.profile.regroupingSummary,survivors:m.survivors,overlaps:m.overlaps,deep:m.deep}));
+});

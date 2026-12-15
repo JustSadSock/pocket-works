@@ -1,6 +1,7 @@
 import {E} from '../engine.js';
 import {watchQuietRound} from '../quiet-round.js';
 import {guide} from './orders.js';
+import {createRegrouping,updateRegrouping,assemblyIntent,saveRegrouping,restoreRegrouping} from './regrouping.js';
 import {Grid} from './grid.js';
 import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
@@ -19,11 +20,14 @@ function command(w,groups=w.b.groups){
  for(const g of groups){
   const {u,t}=g;
   if(!F.alive(u))continue;
-  g.intent=guide(s,F,u,2*DT,!!b.adaptiveTurn);
+  g.intent=assemblyIntent(g,b)??guide(s,F,u,2*DT,!!b.adaptiveTurn);
   g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
   const changed=g.form!==u.form||g.cols!==u.cols||g.number!==u.n;
   const reform=b.localFormation?.reform&&!t.horse&&u.form!=='wedge';
-  if(changed){layout(g,b);if(g.reorg)g.reorg.layout=false;if(reform)g.reformPending=true}
+  if(changed){
+   layout(g,b);if(g.reorg)g.reorg.layout=false;if(reform)g.reformPending=true;
+   if(g.regroup?.phase){reformLayout(g,b);if(g.reorg)g.reorg.layout=true;g.reformPending=false}
+  }
   if(b.adaptiveTurn&&g.intent.aboutFace){
    if(changed||g.reformPending)reformLayout(g,b);
    else reverseSlots(g,b);
@@ -66,7 +70,9 @@ function steer(w,i){
  const j=b.target[i],x=b.x[i],y=b.y[i],vx=b.vx[i],vy=b.vy[i],speed=Math.sqrt(vx*vx+vy*vy);
  let dx=u.x+b.forward[i]*ca-b.lateral[i]*sa-x,dy=u.y+b.forward[i]*sa+b.lateral[i]*ca-y;
  const flee=isFleeing(b,i);
- const freeRetreat=!!b.adaptiveTurn&&!t.horse&&(u.rout||flee);
+ const assembling=!!g.regroup?.phase&&u.rout&&!flee;
+ if(assembling){dx+=g.regroup.anchorX-u.x;dy+=g.regroup.anchorY-u.y}
+ const freeRetreat=!!b.adaptiveTurn&&!t.horse&&((u.rout&&!assembling)||flee);
  const error=Math.sqrt(dx*dx+dy*dy);
  // A broken rank has no individual slot to obey. Preserve its
  // existing disorder accounting for now; only movement is released.
@@ -370,12 +376,14 @@ function reduce(w,tick){
    F.emit(s,u,'Паническое бегство');
   }else if(u.rout){
    if(u.side?u.x>F.W-5:u.x<5){u.escaped=true;for(let i=start;i<end;i++)if(b.hp[i])b.pose[i]=11}
-   else if(!contact&&s.time-u.routedAt>60&&n>=u.initial*.16&&u.morale>39&&u.cohesion>38&&
+   else if(b.regrouping&&!t.horse&&u.form!=='wedge'?updateRegrouping(s,F,b,g,n,flee):
+    !contact&&s.time-u.routedAt>60&&n>=u.initial*.16&&u.morale>39&&u.cohesion>38&&
     !s.units.some(v=>v.side!==u.side&&F.alive(v)&&!v.rout&&F.dist(u,v)<65)){
     u.rout=false;u.recovered+=n;u.order={kind:'rally',path:[]};F.emit(s,u,'Восстановил порядок');
+    if(b.regrouping&&!t.horse&&u.form!=='wedge'){g.reformPending=false;if(g.reorg)g.reorg.layout=true}
    }
   }
-  if(w.humanTimeline)w.humanTimeline.push({tick:b.tick,id:u.id,n,personal:flee,effective:b.human?flee:u.rout?n:flee,rout:!!u.rout,morale:u.morale});
+  if(w.humanTimeline)w.humanTimeline.push({tick:b.tick,id:u.id,n,personal:flee,effective:b.human?flee:u.rout?n:flee,rout:!!u.rout,morale:u.morale,...(b.regrouping?{assembly:!!g.regroup.phase}:{})});
   u.frontState=u.rout?'rout':g.intent.withdraw?'withdraw':u.cohesion<35?'disordered':contact?'engaged':'free';
   g.contacts=g.stress=g.disorder=0;
  }
@@ -409,6 +417,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  }
  if(profile.adaptiveTurn===true){b.adaptiveTurn={aboutFaces:0,freeTicks:0,panicTicks:0,routTicks:0,facingBrakes:0};}
  if(profile.exhaustion===true&&b.physiology)b.exhaustion={threatSamples:0,peakStrain:0,defenseSamples:0,shieldSamples:0};
+ if(profile.regrouping===true&&b.adaptiveTurn&&b.human&&b.reorganization){b.regrouping=createRegrouping(b);restoreRegrouping(b,before.astra?.regroupingV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -482,6 +491,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const physState=savePhysiology(b);if(physState)s.astra.physiologyV1=physState;
  const rotationState=saveRotation(b);if(rotationState)s.astra.rotationV1=rotationState;
  const reserveState=saveReserve(b);if(reserveState)s.astra.reserveV1=reserveState;
+ const regroupState=saveRegrouping(b);if(regroupState)s.astra.regroupingV1=regroupState;
  s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
@@ -496,6 +506,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.rotation)profile.rotation=rotationSummary(b);
  if(b.adaptiveTurn)profile.turning={...b.adaptiveTurn};
  if(b.exhaustion)profile.exhaustionSummary={...b.exhaustion};
+ if(b.regrouping)profile.regroupingSummary={...b.regrouping};
  if(b.human){const {previous,exposure,danger,previousDanger,fallback,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.defensive?17:b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
