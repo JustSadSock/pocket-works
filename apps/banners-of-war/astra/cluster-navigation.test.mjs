@@ -70,13 +70,13 @@ function run(p,mode){
  const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:'reserveRelief',adaptiveTurn:true,exhaustion:true,regrouping:true,measureTicks:true,terrainPhysics:mode};
  return {result:resolveAstra(packet.before,packet.orders,packet.observer,profile),profile};
 }
-function metrics(q,homes,hasPassed=(x,y)=>x>520){
+function metrics(q,homes,hasPassed=(x,y)=>x>520,id=0){
  const {actors,data}=q.result.trace,n=actors.length,stride=n*5;
  let inside=0,deep=0,peak=0,passed=0,maxStep=0,min=Infinity;
  for(let base=0;base<data.length;base+=stride){
   const buckets=new Map();let frame=0;
   for(let i=0;i<n;i++){
-   const p=base+i*5;if(actors[i].id!==0||[6,11].includes(data[p+3]))continue;
+   const p=base+i*5;if(actors[i].id!==id||[6,11].includes(data[p+3]))continue;
    const x=data[p]/20,y=data[p+1]/20,d=Math.min(...homes.map(h=>distanceRect({x,y},h)));
    min=Math.min(min,d);if(d===0)inside++;
    if(base===data.length-stride&&hasPassed(x,y))passed++;
@@ -89,7 +89,7 @@ function metrics(q,homes,hasPassed=(x,y)=>x>520){
   }
   peak=Math.max(peak,frame);
  }
- const u=q.result.state.units.find(u=>u.id===0);
+ const u=q.result.state.units.find(u=>u.id===id);
  return {inside,deep,peak,passed,maxStep,min,x:u.x,y:u.y,a:u.a,remainingWaypoints:u.order.path.length,parked:u.order.astraPassageAnchor??null,n:u.n,physics:q.profile.physics,stats:q.profile.terrainPhysicsSummary};
 }
 for(const [seed,mounted] of [[0,false],[1,false],[0,true]])test('VII2.4 native clustered buildings '+seed+' '+mounted,()=>{
@@ -195,4 +195,82 @@ test('VII2.9 fixed exit behind a contour outside the origin neighbourhood',()=>{
  }
  console.log(JSON.stringify({experiment:'VII29-corridor',a,goal,stats:q.stats}));
  assert.ok(Math.hypot(goal.x-a.x,goal.y-a.y)<.35,'Fixed exit not reached');
+});
+
+
+// VII.3.1: simultaneous friendly regiments on the actual native solver.
+// Keep the single-regiment gates; measure cross-regiment contacts separately.
+function sharedContacts(q,ids){
+ const {actors,data}=q.result.trace,n=actors.length,stride=n*5;
+ let deep=0,peak=0;
+ for(let base=0;base<data.length;base+=stride){
+  const buckets=new Map();let contacts=0;
+  for(let i=0;i<n;i++){
+   const id=actors[i].id,p=base+i*5;
+   if(!ids.includes(id)||[6,11].includes(data[p+3]))continue;
+   const x=data[p]/20,y=data[p+1]/20,cx=Math.floor(x/2.5),cy=Math.floor(y/2.5);
+   for(let a=-1;a<=1;a++)for(let z=-1;z<=1;z++)for(const j of buckets.get(cx+a+16384*(cy+z))??[]){
+    if(j.id===id)continue;
+    const dd=(x-j.x)**2+(y-j.y)**2;
+    if(dd<.16)deep++;if(dd<.705**2)contacts++;
+   }
+   const key=cx+16384*cy;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push({id,x,y});
+  }
+  peak=Math.max(peak,contacts);
+ }
+ return {deep,peak};
+}
+for(const v of [
+ {name:'parallel infantry columns',ids:[0,1],reverse:false},
+ {name:'infantry and mounted column',ids:[0,3],reverse:false},
+ {name:'opposing friendly infantry columns',ids:[0,1],reverse:true}
+])test('VII3.1 '+v.name,()=>{
+ const p=fixture('combined',0),F=E.forState(p.before),ids=v.ids;
+ p.before.units=p.before.units.filter(u=>ids.includes(u.id)||u.id===100);
+ p.orders={};
+ const homes=[house(497,448,8,7,.12),house(509,453,9,7,-.18),house(514,442,7,5,.28)];
+ p.before.terrain.crofts={homes,plots:[]};
+ for(const [i,id] of ids.entries()){
+  const u=p.before.units.find(u=>u.id===id),back=v.reverse&&i===1;
+  const x=back?554:462,y=i===0?443:457;
+  Object.assign(u,{x,y,a:back?Math.PI:0,form:'column',cols:6,morale:100,cohesion:100,fatigue:0});
+  p.orders[id]={kind:'move',path:[{x:back?456:550,y}]};
+ }
+ const enemy=p.before.units.find(u=>u.id===100);
+ Object.assign(enemy,{x:800,y:750,a:Math.PI});
+ p.orders[enemy.id]={kind:'hold',path:[]};
+ const b=muster(p.before,F),initial=[];
+ for(const g of b.groups.filter(g=>ids.includes(g.u.id)))for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+  const r=g.t.horse?1.04:.47;
+  for(const h of homes)assert.ok(distanceRect({x:b.x[i],y:b.y[i]},h)>=r,'Invalid starting contour clearance');
+  for(const other of initial)if(other.id!==g.u.id)assert.ok(Math.hypot(other.x-b.x[i],other.y-b.y[i])>=r+other.r,'Invalid starting cross-group clearance');
+  initial.push({id:g.u.id,x:b.x[i],y:b.y[i],r});
+ }
+ const runs={};
+ for(const mode of ['individualCoupled','individualPassage']){
+  let packet=structuredClone(p),rounds=[];
+  for(let k=0;k<3;k++){
+   const q=run(packet,mode);
+   const groups=ids.map((id,i)=>metrics(q,homes,(x,y)=>v.reverse&&i===1?x<488:x>520,id));
+   const cross=sharedContacts(q,ids);
+   console.log(JSON.stringify({experiment:'VII31-shared',name:v.name,mode,round:k,groups,cross}));
+   rounds.push({groups,cross});
+   packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
+  }
+  runs[mode]=rounds;
+ }
+ const candidate=runs.individualPassage,baseline=runs.individualCoupled;
+ for(const round of candidate){
+  assert.equal(round.cross.deep,0,'Cross-regiment deep overlap');
+  assert.ok(round.cross.peak<round.groups.reduce((n,g)=>n+g.n,0)*.01,'Cross-regiment residual overlap');
+  for(const [i,m] of round.groups.entries()){
+   assert.equal(m.inside,0);assert.equal(m.deep,0);assert.ok(m.peak<m.n*.01);
+   assert.ok(m.maxStep<1.6);assert.equal(m.n,p.before.units.find(u=>u.id===ids[i]).n);
+  }
+ }
+ for(const [i,m] of candidate.at(-1).groups.entries()){
+  assert.ok(m.passed>=Math.ceil(m.n*.75),'Insufficient shared passage for '+ids[i]);
+  assert.ok(m.passed>=baseline.at(-1).groups[i].passed-2,'Shared throughput regression');
+ }
+ assert.ok(candidate.some(r=>r.groups[0].stats.clusterRoutes>0&&r.groups[0].stats.passageTicks>0));
 });

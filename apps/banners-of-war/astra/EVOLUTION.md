@@ -902,3 +902,9 @@ VII.2.10 still 12/13: baseline horse 58 then 42 across threshold, heading zero b
 
 ## VII.2.12 — Fixed post-arrival anchor
 VII.2.11 passed all original throughput and safety gates, but the new mounted retention gate failed: 58 then 54 across the threshold. After waypoint consumption, native hold chases the current centroid instead of the intended destination. Preserve the final individual passage anchor on the completed mounted move order; use the same fixed-slot braking during hold until a replacement order, tactical contact, rout or reshape. No persistent global actor state or changes to legacy modes. Keep all 13 tests and report the anchor in diagnostics. Candidate not qualified.
+
+
+VII.2.12 run 49597214360: 13/13. Final throughput 100/100, 75/75, 60/60, 100/100, 75/75, 52/60, 45/45. No graph misses, inside samples, or severe contacts in candidate. Mounted original retained 58 then 60 across threshold. Accept for single-regiment research qualification only.
+
+## VII.3.1 — Shared passage qualification
+Add three paired 90s native scenarios: two parallel friendly infantry regiments, mixed mounted and infantry, and opposing friendly infantry regiments. Audit initial placement, unchanged individual wall/body/displacement and >=75% throughput gates, separate cross-group overlap telemetry and gates. Keep previous 13 tests. No solver changes or publication. Diagnose before changing cross-regiment navigation.
