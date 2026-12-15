@@ -716,3 +716,18 @@ morale >39/cohesion >38 for 2s. Sidecar per regiment, existing
 reorganization slots persisted. No change to horse regrouping.
 Test four dispersed cases up to 120s, exact calm parity,
 checkpoint determinism, threat interruption. No publication.
+
+VI.12 run 49535212568 job 152509996456: 204/208.
+Interruption on renewed threat across checkpoint passed,
+one interruption, zero completion and zero overlap.
+All four dispersed fixtures failed deep overlap checks:
+10/8/10/8. Independent reproduction of the first quantized
+sample with the original block layout and sinusoidal
+displacement gives exactly 10/8, minimum spacing .10/.15m.
+Invalid initial geometry, not proof of a new solver defect.
+Replace with expanded, sheared, perturbed nonpenetrating
+layout and explicitly assert minimum spacing >=.94m before
+simulation. Keep original physical and rally gates unchanged.
+Log per-round diagnostics before each gate so subsequent
+failures are attributable to the correct phase. No solver
+changes in this correction; actual rally still unqualified.

@@ -1629,11 +1629,21 @@ function regroupFixture(seed){
  const u=p.before.units.find(q=>q.id===0);
  u.morale=24;u.cohesion=28;u.fatigue=50;
  const b=muster(p.before,E.forState(p.before)),g=b.groups.find(q=>q.u.id===0);
- // Actual spatial dispersion rather than starting in a perfect rank.
+ // Preserve initial nonpenetration. Expand both axes before perturbing
+ // positions; an unconstrained sinusoidal displacement had seeded
+ // exactly 10/8 deep overlaps into the first replay sample.
  for(let i=g.start;i<g.end;i++){
-  b.x[i]+=2.4*Math.sin(i*2.39996323);b.y[i]+=1.3*Math.cos(i*1.61803399);
+  const x=b.x[i]-u.x,y=b.y[i]-u.y;
+  b.x[i]=u.x+1.65*x+.25*y+.20*Math.sin(i*2.39996323);
+  b.y[i]=u.y+1.55*y+.20*Math.cos(i*1.61803399);
   b.nerve[i]=24;b.panic[i]=i%5===0?2.6:0;
  }
+ // Independently assert the geometry of every live actor in the initial
+ // checkpoint, including both reserves. Do not skip the first frame.
+ let min=Infinity;
+ for(let i=0;i<b.count;i++)if(b.hp[i])for(let k=0;k<i;k++)if(b.hp[k])
+  min=Math.min(min,Math.hypot(b.x[i]-b.x[k],b.y[i]-b.y[k]));
+ assert.ok(min>=.94,'Fixture begins with intersecting actors: '+min);
  p.before.astra=checkpoint(b,93212+seed,[]);
  return p;
 }
@@ -1652,6 +1662,7 @@ for(const seed of [0,1,4,5])test('VI12 dispersed routed unit must gather before 
    const started=rows.find(r=>r.assembly);if(started&&assembly===null)assembly=started.tick;
    const recovered=rows.find(r=>!r.rout);if(recovered&&rally===null)rally=recovered.tick;
    rounds.push({time:q.result.state.time,x:u.x,y:u.y,morale:u.morale,cohesion:u.cohesion,n:u.n,rout:u.rout,overlaps:m.overlaps,deep:m.deep,peak:m.peak,p95:m.tickP95,regroup:q.profile.regroupingSummary});
+   console.log(JSON.stringify({experiment:'VI12-round',seed,enabled,round:k,...rounds.at(-1),assembly,rally}));
    if(enabled){
     safety(m);fatigueAudit(q);
     if(k===1){const again=regroupPlay(packet,true);assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state)}
