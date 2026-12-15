@@ -17,14 +17,16 @@ let browser,page;try{
   await page.mouse.move(center.x,center.y);await page.mouse.wheel(0,-1200);await ready();
   if(variant==='release')await page.waitForFunction(()=>{const d=document.querySelector('#atlas')?.dataset;return d?.genesisRelease==='ready'&&JSON.parse(d.genesisReleaseAdmission||'{}').armed;},null,{timeout:60000});
   row.initial=await page.locator('#atlas').evaluate(c=>({release:c.dataset.genesisRelease??null,composition:c.dataset.atlasCompositionActive,request:c.dataset.atlasRequestId,admission:JSON.parse(c.dataset.genesisReleaseAdmission||'null')}));save();
+  // Disable only user-configurable auto-pause preferences via visible UI.
+  let attention=page.locator('button[data-act="tab"][data-value="attention"]:visible').first();if(!await attention.count()&&await page.locator('#approved-mobile-realm:visible').count()){await page.locator('#approved-mobile-realm:visible').click();attention=page.locator('button[data-act="tab"][data-value="attention"]:visible').first();}if(await attention.count()){await attention.click();const enabled=page.locator('#panel [data-act="pausekind"].on:visible');while(await enabled.count())await enabled.first().click();}const close=page.locator('#panel [data-act="close"]:visible').first();if(await close.count())await close.click();await ready();
   for(const speed of [0,1,8]){
-   await page.locator('#hud .speed button[data-value="'+speed+'"]:visible').click();
+   const dayBefore=Number(await page.locator('.app-shell').getAttribute('data-day'));await page.locator('#hud .speed button[data-value="'+speed+'"]:visible').click();
    await page.evaluate(()=>{const c=document.querySelector('#atlas'),a={gaps:[],map:[],preview:0,errors:[],last:performance.now(),previous:Number(c.dataset.atlasFrame)||0,previousPreview:''};window.__nativePerf=a;const tick=now=>{if(window.__nativePerf!==a||a.stop)return;a.gaps.push(now-a.last);a.last=now;const d=c.dataset,f=Number(d.atlasFrame)||0;const p=d.atlasProjectedPan||'',changed=p&&p!==a.previousPreview;if(f!==a.previous||changed){a.map.push(now);a.previous=f;if(changed)a.preview++;if(d.settlementError)a.errors.push(d.settlementError);}a.previousPreview=p;requestAnimationFrame(tick);};requestAnimationFrame(tick);});
-   await page.mouse.move(center.x,center.y);await page.mouse.down();const start=Date.now();
+   await page.mouse.move(center.x,center.y);await page.mouse.down();await page.mouse.move(center.x+5,center.y);const start=Date.now();
    for(let k=0;k<100&&Date.now()-start<6500;k++){const t=k/100;await page.mouse.move(center.x+Math.sin(t*Math.PI*4)*9,center.y+Math.sin(t*Math.PI*2)*6);await page.waitForTimeout(35);}
    await page.mouse.up();await page.mouse.wheel(0,-100);await page.mouse.wheel(0,100);
    const perf=await page.evaluate(()=>{const a=window.__nativePerf;a.stop=true;const stat=v=>{const q=v.slice().sort((x,y)=>x-y);return q[Math.ceil(q.length*.95)-1]??null;};const elapsed=a.gaps.reduce((n,x)=>n+x,0);return {elapsed,rafFps:a.gaps.length*1000/elapsed,mapFps:a.map.length*1000/elapsed,p95:stat(a.gaps),over100:a.gaps.filter(x=>x>=100).length,preview:a.preview,errors:a.errors};});
-   assert.ok(perf.mapFps>0,'Map did not advance');assert.equal(perf.errors.length,0);row['speed'+speed]=perf;save();
+   perf.days=Number(await page.locator('.app-shell').getAttribute('data-day'))-dayBefore;assert.ok(perf.mapFps>0,'Map did not advance');if(speed>0)assert.ok(perf.days>0,'Live simulation did not advance');assert.equal(perf.errors.length,0);row['speed'+speed]=perf;save();
    await page.locator('#hud .speed button[data-value="0"]:visible').click();await ready();
   }
   if(variant==='release')assert.ok([0,1,8].some(n=>row['speed'+n].preview>0),'Automatic production preview never exercised');

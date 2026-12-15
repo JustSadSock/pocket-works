@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'crown-and-marches-';
-const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc1';
+const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc2';
 const APP_VERSION = '0.8.0';
 const RELEASE_DATE = '2026-11-25';
 const CACHE_PROTOCOL = 2;
@@ -23,6 +23,7 @@ const APP_SHELL = [
   './atlas-projected-root-plan.mjs',
   './atlas-projected-global-plan.mjs',
   './atlas-projected-pan-preview.mjs',
+  './atlas-projected-streaming-surface.mjs',
   './atlas-projected-global-transition.mjs',
   './atlas-hybrid-camera.mjs',
   './atlas-human-physical-memo.mjs',

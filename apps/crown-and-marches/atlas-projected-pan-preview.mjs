@@ -10,8 +10,9 @@ export function samePanScope(a,b){return a.state===b.state&&a.geography===b.geog
 function raster(view,tilt,width,height){const v=rasterView({...view,s:view.s*view.viewport.pixelRatio},tilt);return {view:{...v,fullRaster:false},viewport:viewportFramebufferRect(width,height,v.viewport)};}
 const style=(r,zoom)=>JSON.stringify([r.tilt,zoom?null:r.view.s,r.view.viewport,r.view.fullRaster??false,r.view.landscape??0,r.view.terrainMicro??1,r.view.datum??0,r.width,r.height]);
 export class ProjectedPanPreview{
- constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024,zoom=false,policy='immediate',prune=false,allowMotion=false,allowGrand=false}){
+ constructor({state,active,request,world,range,core=256,margin=32,budget=24*1024*1024,zoom=false,policy='immediate',prune=false,allowMotion=false,allowGrand=false,productionTile=false}){
   if(![128,256].includes(core)||!Number.isInteger(margin)||margin<8||margin>64||(state.sandboxKind!=='atlas'&&!(allowGrand&&state.grand&&!state.sandbox&&state.mapVersion===3))||(!allowMotion&&request.motion)||!active?.renderer||active.revision!==request.revision||active.knowledge!==request.knowledge||!covers(active.bounds,request.visible))throw Error('Invalid preview source');
+  if(productionTile&&(!allowGrand||!zoom||!state.grand||state.sandbox||state.mapVersion!==3))throw Error('Invalid production tile admission');
   if(!scope(state,request).full&&!active.terrain.stats.chartedFine)throw Error('Restricted preview requires charted terrain');
   const pacer=new RefinementPacer(policy);if(typeof prune!=='boolean'||(!zoom&&(policy!=='immediate'||prune)))throw Error('Invalid preview experiment');
   const renderer=active.renderer,expectedLod=renderer.lastDraw?.lod;if(!Number.isInteger(expectedLod))throw Error('Missing exact source LOD');
@@ -19,7 +20,7 @@ export class ProjectedPanPreview{
   Object.assign(this,{scope:scope(state,request),active,style:style(request,zoom),domain,lod:expectedLod,range,core,margin,frames:0,bank:null,stream:null,zoom:!!zoom,pacer,prune,allowMotion:!!allowMotion,baseScale:view.s,streamId:'local-preview:'+request.intent+':'+request.revision});
   const start=performance.now();
   try{
-   if(this.zoom){this.stream=new StreamingProjectedSurface(renderer,{domain,baseScale:view.s,core,levels:2,budget,identity:this.streamId,world,range,tilt:request.tilt,datum:view.datum??0,fixedLod:expectedLod});this.stream.prime(view);this.resources=this.stream.report();}
+   if(this.zoom){this.stream=new StreamingProjectedSurface(renderer,{domain,baseScale:view.s,core,levels:2,budget,identity:this.streamId,world,range,tilt:request.tilt,datum:view.datum??0,fixedLod:expectedLod,productionTile});this.stream.prime(view);this.resources=this.stream.report();}
    else{this.bank=new ProjectedTileBank(renderer,{core,scale:view.s,tilt:request.tilt,datum:view.datum??0,budget,world,range,depthSafe});this.resources=this.bank.prepare([tilePlan(domain,view.s,core)],view);renderer.gl.finish();}if(renderer.gl.isContextLost()||renderer.gl.getError()!==renderer.gl.NO_ERROR||renderer.lastDraw.lod!==expectedLod)throw Error('Preview priming or fixed LOD check failed');
    this.primeMs=performance.now()-start;
   }catch(e){this.dispose();throw e;}

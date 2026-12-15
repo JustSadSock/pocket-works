@@ -5,9 +5,9 @@ import {pruneCoveredParents} from './atlas-projected-pacing.mjs';
 import {ProjectedHierarchy} from './atlas-projected-hierarchy.mjs';
 const mib=1024*1024;
 export class StreamingProjectedSurface{
- constructor(renderer,{domain,baseScale,core=128,levels=3,budget=24*mib,identity,world,range,tilt,datum=0,fixedLod=null}){
+ constructor(renderer,{domain,baseScale,core=128,levels=3,budget=24*mib,identity,world,range,tilt,datum=0,fixedLod=null,productionTile=false}){
   this.renderer=renderer;this.gl=renderer.gl;this.h=new ProjectedHierarchy({domain,baseScale,core,levels,budget,identity});this.world=world;this.range=range;this.tilt=tilt;this.datum=datum;this.banks=[];this.fence=null;this.rejected=new Set();this.builds=0;this.polls=0;this.failures=[];this.pendingAt=null;
-  try{for(let i=0;i<levels;i++)this.banks.push(new ProjectedTileBank(renderer,{core,scale:this.h.scale(i),tilt,datum,budget,world,range,depthSafe,fixedLod}));}catch(e){this.dispose();throw e;}
+  try{for(let i=0;i<levels;i++)this.banks.push(new ProjectedTileBank(renderer,{core,scale:this.h.scale(i),tilt,datum,budget,world,range,depthSafe,fixedLod,productionTile}));}catch(e){this.dispose();throw e;}
  }
  canBuild(t,view){
   const bank=this.banks[t.level],cs=Math.sqrt(1-this.tilt*this.tilt),pose={...view,x:(t.rect[0]+t.rect[2])/2,y:(t.rect[1]+t.rect[3])/(2*cs),s:bank.scale,datum:this.datum},f=tileFootprint(t,bank.scale,bank.gutter,this.tilt,this.datum,this.range,this.world);
