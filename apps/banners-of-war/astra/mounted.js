@@ -111,6 +111,13 @@ export function ride(w,i,tx,ty,d,flee){
   // cannot turn it back on the first clear tick.
   b.runout[i]=5+phase*4;
  }
+ // Apply contour avoidance after combat steering but before the
+ // existing yaw/inertia integration. Never rotate a horse instantly.
+ const detour=w.grid.navigate(i,Math.cos(heading)*goal,Math.sin(heading)*goal,true);
+ if(detour){
+  goal=Math.hypot(detour.x,detour.y);
+  heading=goal>.12?Math.atan2(detour.y,detour.x):a;
+ }
  let delta=heading-a;
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
  // Steering has both a yaw-rate and a yaw-acceleration limit. Latch

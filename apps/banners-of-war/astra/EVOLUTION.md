@@ -775,3 +775,24 @@ and AI navigation. Dedicated 8-test suite: schema parity,
 four paired native motion cases. New authorities, body
 radius, routing and independent forest avoidance deferred
 until VII.2 and map team contract qualification.
+
+VII.1 run 49543112178 job 152537511969: 8/8. 4096
+random segment queries plus 102582 native decisions exact
+parity, four native traces and states identical. Qualified
+registry bridge; no new physical authorities.
+
+## VII.2.1 — anticipatory local body navigation
+Opt-in individual mode. Use authoritative shared contour
+index, radius-expanded swept barrier and short speed/braking
+lookahead; evaluate four visible clearance corners and
+select deterministic shortest local detour. Existing
+formation guide, tactical steering, actor collision and
+horse yaw/inertia remain intact. Starting inside clearance
+only outward movement allowed. Conservative bounding box
+clearance, not exact circular sweep; no new tree authority
+or global multi-obstacle route planner. Broadphase marked
+from actual contour extents, not fixed house cell radius.
+Nine targeted tests: different body widths, outward escape,
+exact empty-map parity, four infantry and two horse native
+cases, collision and progress gates, determinism. Unqualified
+until QA; no public changes.

@@ -38,8 +38,17 @@ export class Grid {
   if(contours?.length){
    this.houses=new Uint8Array(w*h);
    for(const r of contours){
-    const c=this.cell(r.x,r.y);
-    for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)this.houses[c+y*w+x]=1;
+    if(physics?.individual){
+     // Mark a conservative neighbourhood for both long look-ahead
+     // steering and the swept body constraint, clipped to the grid.
+     const extent=Math.hypot(r.length,r.width)/2+16;
+     const x0=Math.max(0,Math.floor((r.x-extent)/size)+1),x1=Math.min(w-1,Math.floor((r.x+extent)/size)+1);
+     const y0=Math.max(0,Math.floor((r.y-extent)/size)+1),y1=Math.min(h-1,Math.floor((r.y+extent)/size)+1);
+     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)this.houses[y*w+x]=1;
+    }else{
+     const c=this.cell(r.x,r.y);
+     for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)this.houses[c+y*w+x]=1;
+    }
    }
    this.from={x:0,y:0};this.to={x:0,y:0};
   }
@@ -100,14 +109,19 @@ export class Grid {
   }
   return k;
  }
+ navigate(i,tx,ty,mounted=false){
+  if(!this.physics?.individual||!this.houses||!this.houses[this.cell(this.b.x[i],this.b.y[i])])return null;
+  const b=this.b;
+  return this.physics.steer(b.x[i],b.y[i],tx,ty,this.radius[i],Math.hypot(b.vx[i],b.vy[i]),mounted);
+ }
  slide(i){
   const {b,from,to,terrain,physics}=this;
-  const blocked=physics?(a,z)=>physics.blocked(a,z):(a,z)=>croftBlocked(terrain,a,z);
+  const blocked=physics?.individual?(a,z)=>physics.bodyBlocked(a,z,this.radius[i]):physics?(a,z)=>physics.blocked(a,z):(a,z)=>croftBlocked(terrain,a,z);
   from.x=b.oldX[i];from.y=b.oldY[i];
   to.x=b.x[i];to.y=b.y[i];
   if(!blocked(from,to))return;
   // An initial deployment across a house must be able to walk out.
-  if(blocked(from,from))return;
+  if(!physics?.individual&&blocked(from,from))return;
   to.x=from.x;
   if(!blocked(from,to)){b.x[i]=from.x;b.vx[i]=0;return}
   to.x=b.x[i];to.y=from.y;

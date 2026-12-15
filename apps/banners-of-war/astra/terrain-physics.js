@@ -13,7 +13,7 @@ export function snapshotFromTerrain(state,F){
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
 export function createTerrainPhysics(state,F,mode,supplied){
- if(!['audit','registry'].includes(mode))throw Error('Unknown terrain physics mode');
+ if(!['audit','registry','individual'].includes(mode))throw Error('Unknown terrain physics mode');
  const expected=snapshotFromTerrain(state,F),snapshot=supplied??expected;
  // Until the shared map contract qualifies new authorities, enforce
  // identity with the live authoritative croft geometry. A renderer's
@@ -29,8 +29,69 @@ export function createTerrainPhysics(state,F,mode,supplied){
    throw Error('Physical snapshot contour mismatch: '+e.id);
  }
  const query=createPhysicalQuery(snapshot);
- const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied};
- return {snapshot,stats,blocked(from,to){
+ const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0};
+ const individual=mode==='individual';
+ const contours=snapshot.objects.map(o=>({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
+ const localById=new Map(contours.map(o=>[o.id,o]));
+ function depth(o,x,y,pad){
+  const dx=x-o.x,dy=y-o.y;
+  return Math.min(o.length/2+pad-Math.abs(dx*o.c+dy*o.s),o.width/2+pad-Math.abs(-dx*o.s+dy*o.c));
+ }
+ // Conservative oriented-box clearance. If a body starts within the
+ // expanded contour, only motion towards its exterior is permitted.
+ function bodyBlocked(from,to,radius){
+  const hits=query.segment(from,to,radius);
+  for(const hit of hits){
+   const o=localById.get(hit.id),a=depth(o,from.x,from.y,radius),b=depth(o,to.x,to.y,radius);
+   if(a>=0&&b<a-1e-6){stats.escapeMoves++;continue}
+   stats.bodyBlocks++;return true;
+  }
+  return false;
+ }
+ function steer(x,y,tx,ty,radius,speed,mounted=false){
+  const pace=Math.hypot(tx,ty);
+  if(!individual||!contours.length||pace<.12)return null;
+  const ux=tx/pace,uy=ty/pace;
+  const look=Math.min(13,Math.max(2.5,pace*1.35,speed*speed/(mounted?6:9)+1.5));
+  const a={x,y},goal={x:x+ux*look,y:y+uy*look};
+  stats.navQueries++;
+  const hits=query.segment(a,goal,radius+.12);
+  if(!hits.length)return null;
+  stats.navHits++;
+  const o=localById.get(hits[0].id),pad=radius+.62;
+  // Short deterministic visibility graph around the blocking contour.
+  // Compare all four corners, including clearance to other contours.
+  // No global path search per actor and no new persistent actor state.
+  let best=null,bestScore=Infinity;
+  for(const u of [-1,1])for(const v of [-1,1]){
+   const lx=u*(o.length/2+pad),ly=v*(o.width/2+pad);
+   const c={x:o.x+lx*o.c-ly*o.s,y:o.y+lx*o.s+ly*o.c};
+   if(c.x<radius||c.y<radius||c.x>F.W-radius||c.y>F.H-radius)continue;
+   const dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);
+   if(d<.15||query.segment(a,c,radius+.04).length)continue;
+   const forward=(dx*ux+dy*uy)/d;
+   const score=d+Math.hypot(c.x-goal.x,c.y-goal.y)+Math.max(0,-forward)*2;
+   if(score<bestScore-1e-8){bestScore=score;best={x:dx/d,y:dy/d,pace:Math.min(pace,Math.max(.45,d*1.7))}}
+  }
+  if(!best){
+   // An actor already inside the clearance band may move outwards,
+   // not through the underlying house. Prefer the least deep sample.
+   const initial=depth(o,x,y,radius+.12);
+   if(initial>=0){
+    let bestDepth=initial;
+    for(let k=0;k<16;k++){
+     const angle=k*Math.PI/8,dx=Math.cos(angle),dy=Math.sin(angle);
+     const end={x:x+dx*.65,y:y+dy*.65};
+     const d=depth(o,end.x,end.y,radius+.12);
+     if(d<bestDepth-1e-6&&!bodyBlocked(a,end,radius)){bestDepth=d;best={x:dx,y:dy,pace:Math.min(pace,1.1)}}
+    }
+   }
+  }
+  if(!best){stats.stops++;return {x:0,y:0}}
+  stats.detours++;if(mounted)stats.mountedDetours++;else stats.footDetours++;
+  return {x:best.x*best.pace,y:best.y*best.pace};
+ }
+ return {snapshot,stats,individual,bodyBlocked,steer,blocked(from,to){
   // Preserve the old local 14m gate and .20m footprint padding.
   // A later phase introduces independent body-radius navigation.
   const hit=query.segment(from,to,.20).some(({id})=>{

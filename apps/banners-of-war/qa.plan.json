@@ -222,6 +222,14 @@
         "astra/terrain-physics.test.mjs"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "astra-individual-navigation",
+      "kind": "node-test",
+      "files": [
+        "astra/individual-navigation.test.mjs"
+      ],
+      "tier": "deep"
     }
   ]
 }

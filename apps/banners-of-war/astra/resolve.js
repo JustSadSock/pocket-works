@@ -216,6 +216,8 @@ function steer(w,i){
   }
  }
  if(mounted)return ride(w,i,tx,ty,d,flee);
+ const detour=w.grid.navigate(i,tx,ty);
+ if(detour){tx=detour.x;ty=detour.y;if(j<0||flee)look=Math.hypot(tx,ty)>.12?Math.atan2(ty,tx):b.a[i]}
  const balance=b.balance;
  const recovering=balance?.enabled&&!t.horse&&!flee&&!brace&&balance.remaining[i]>0;
  if(recovering){tx*=.58;ty*=.58;balance.active++}
