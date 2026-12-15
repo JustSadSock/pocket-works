@@ -1,0 +1,214 @@
+name: Banners V48 authored crown mask tiles and worker cache
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v48-mask-cache.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a198a851cc6209fc2f4fb565005ec4ec8529b444
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Qualify integer-grid tiles and bounded worker cache
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-authored-mask-tiles.mjs <<'EOF'
+          // Integer world-grid alpha tiles. Geometry and LOD independent of camera.
+          // Pure module shared by the worker and qualification tests.
+          import {rasterAuthoredCrowns} from './battlefield-authored-crown-mask.mjs';
+          export const TILE=64,LEVELS=Object.freeze([1,2,4,8,16]),BUDGET=16*1048576;
+          export function maskTile(registry,level,i,j){
+           if(!LEVELS.includes(level)||!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0)throw Error('Invalid tile key');
+           const {width,height}=registry.bounds,x=i*TILE,y=j*TILE,w=Math.min(TILE,width-x),h=Math.min(TILE,height-y);
+           if(w<=0||h<=0)throw Error('Tile outside field');
+           return {key:level+':'+i+':'+j,level,i,j,x,y,w,h,bytes:w*h*level*level};
+          }
+          export function maskCoverage(registry,box,level){
+           const {width,height}=registry.bounds;
+           if(!LEVELS.includes(level)||![box.sx,box.sy,box.ex,box.ey].every(Number.isFinite)||box.sx>=box.ex||box.sy>=box.ey)throw Error('Invalid coverage');
+           const sx=Math.max(0,box.sx),sy=Math.max(0,box.sy),ex=Math.min(width,box.ex),ey=Math.min(height,box.ey),out=[];
+           if(ex<=sx||ey<=sy)return out;
+           for(let j=Math.floor(sy/TILE);j<Math.ceil(ey/TILE);j++)for(let i=Math.floor(sx/TILE);i<Math.ceil(ex/TILE);i++)out.push(maskTile(registry,level,i,j));
+           const cx=(sx+ex)/2,cy=(sy+ey)/2;
+           return out.sort((a,b)=>Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy)-Math.hypot(b.x+b.w/2-cx,b.y+b.h/2-cy)||a.j-b.j||a.i-b.i);
+          }
+          export function renderMaskTile(registry,tile){
+           const t=maskTile(registry,tile.level,tile.i,tile.j),r=rasterAuthoredCrowns(registry,{x:t.x,y:t.y,w:t.w,h:t.h,scale:t.level});
+           let visible=0;for(const a of r.data)if(a)visible++;
+           return {...t,width:r.width,height:r.height,visible,data:visible?r.data:null};
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-authored-mask-worker.mjs <<'EOF'
+          import {renderMaskTile} from './battlefield-authored-mask-tiles.mjs';
+          let registry=null;
+          self.onmessage=e=>{
+           const m=e.data;
+           try{
+            if(m.type==='init'){
+             if(m.registry.source!=='approved-alder-authored')throw Error('Wrong geometry source');
+             registry=m.registry;self.postMessage({type:'ready'});return;
+            }
+            if(m.type!=='tile'||!registry)throw Error('Worker not initialized');
+            const t=performance.now(),tile=renderMaskTile(registry,m.tile);
+            self.postMessage({type:'tile',id:m.id,tile,ms:performance.now()-t},tile.data?[tile.data.buffer]:[]);
+           }catch(e){self.postMessage({type:'error',id:m.id,message:String(e?.message??e)})}
+          };
+          EOF
+          cat > apps/banners-of-war/battlefield-authored-mask-cache.mjs <<'EOF'
+          // One bounded worker queue, no alpha generation on the UI thread.
+          // A coverage is published atomically, only once all matching tiles are ready.
+          import {maskCoverage,LEVELS,BUDGET} from './battlefield-authored-mask-tiles.mjs';
+          export class AuthoredMaskCache{
+           constructor(registry,{budget=BUDGET,wake=()=>{},makeWorker=()=>new Worker(new URL('./battlefield-authored-mask-worker.mjs',import.meta.url),{type:'module'})}={}){
+            if(registry.source!=='approved-alder-authored'||!Number.isSafeInteger(budget)||budget<4096||budget>BUDGET)throw Error('Invalid mask cache');
+            this.registry=registry;this.budget=budget;this.wake=wake;this.cache=new Map();this.wanted=[];this.keys=new Set();this.bytes=0;this.generation=0;this.serial=0;this.inflight=null;this.ready=false;this.closed=false;this.error=null;this.level=null;
+            this.builds=0;this.hits=0;this.evictions=0;this.stale=0;this.workerMs=0;this.empty=0;this.requests=0;
+            this.worker=makeWorker();this.worker.onmessage=e=>this.receive(e.data);this.worker.onerror=e=>this.fail(e.message||'Mask worker failure');
+            this.worker.postMessage({type:'init',registry});
+           }
+           fail(message){if(this.closed)return;this.error=String(message);this.inflight=null;this.ready=false;this.worker.terminate();this.wake()}
+           request(box,level){
+            if(this.closed||this.error)return false;
+            // Worst-case bytes, not guessed forest occupancy, determine usable LOD.
+            const index=LEVELS.indexOf(level);if(index<0)throw Error('Invalid mask LOD');
+            let tiles=null;
+            for(let l=index;l>=0;l--){
+             const next=maskCoverage(this.registry,box,LEVELS[l]);
+             if(next.reduce((sum,t)=>sum+t.bytes,0)<=this.budget){tiles=next;level=LEVELS[l];break}
+            }
+            if(!tiles){this.wanted=[];this.keys.clear();this.level=null;return false}
+            const nextKeys=new Set(tiles.map(t=>t.key));
+            const same=this.level===level&&nextKeys.size===this.keys.size&&tiles.every(t=>this.keys.has(t.key));
+            if(same){this.hits++;return this.snapshot()!==null}
+            this.generation++;this.requests++;this.level=level;this.wanted=tiles;this.keys=nextKeys;
+            for(const t of tiles){const old=this.cache.get(t.key);if(old){this.cache.delete(t.key);this.cache.set(t.key,old)}}
+            this.pump();return this.snapshot()!==null;
+           }
+           receive(m){
+            if(this.closed||this.error)return;
+            if(m.type==='ready'){this.ready=true;this.pump();this.wake();return}
+            if(m.type==='error'){this.fail(m.message);return}
+            const job=this.inflight;if(m.type!=='tile'||!job||job.id!==m.id)return;
+            this.inflight=null;const t=m.tile;
+            if(t.key!==job.tile.key||t.width!==job.tile.w*job.tile.level||t.height!==job.tile.h*job.tile.level||t.data&&t.data.byteLength!==job.tile.bytes){this.fail('Invalid worker result');return}
+            this.builds++;this.workerMs+=m.ms;
+            if(!this.keys.has(t.key)){this.stale++;this.pump();this.wake();return}
+            const bytes=t.data?.byteLength??0;
+            if(!bytes)this.empty++;
+            // Evict off-view tiles first. Desired set fits by construction even
+            // assuming every alpha pixel is nonempty.
+            while(this.bytes+bytes>this.budget||this.cache.size>=2048){
+             const victim=[...this.cache.keys()].find(k=>!this.keys.has(k));
+             if(victim===undefined){this.fail('Pinned mask budget exceeded');return}
+             this.bytes-=this.cache.get(victim).data?.byteLength??0;this.cache.delete(victim);this.evictions++;
+            }
+            this.cache.set(t.key,t);this.bytes+=bytes;this.pump();this.wake();
+           }
+           pump(){
+            if(this.closed||this.error||!this.ready||this.inflight)return;
+            const tile=this.wanted.find(t=>!this.cache.has(t.key));if(!tile)return;
+            const id=++this.serial;this.inflight={id,tile};this.worker.postMessage({type:'tile',id,tile});
+           }
+           snapshot(){
+            if(this.closed||this.error||this.level===null||this.wanted.some(t=>!this.cache.has(t.key)))return null;
+            return {generation:this.generation,level:this.level,tiles:this.wanted.map(t=>this.cache.get(t.key))};
+           }
+           get status(){return {level:this.level,generation:this.generation,bytes:this.bytes,budget:this.budget,requested:this.wanted.length,resident:this.wanted.filter(t=>this.cache.has(t.key)).length,queued:this.wanted.filter(t=>!this.cache.has(t.key)).length-(this.inflight&&this.keys.has(this.inflight.tile.key)?1:0),inflight:!!this.inflight,builds:this.builds,hits:this.hits,evictions:this.evictions,stale:this.stale,empty:this.empty,workerMs:this.workerMs,requests:this.requests,error:this.error}}
+           dispose(){if(this.closed)return;this.closed=true;this.worker.terminate();this.cache.clear();this.keys.clear();this.wanted=[];this.bytes=0;this.inflight=null}
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-authored-mask-tiles.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {webcrypto} from 'node:crypto';
+          import {decodeAuthoredAlder} from './battlefield-authored-alder.mjs';
+          import {rasterAuthoredCrowns} from './battlefield-authored-crown-mask.mjs';
+          import {maskCoverage,renderMaskTile} from './battlefield-authored-mask-tiles.mjs';
+          const root=new URL('./assets/alder-object-registry-v1/',import.meta.url),read=async u=>JSON.parse(await readFile(u,'utf8'));
+          const m=await read(new URL('manifest.json',root)),rows=(await Promise.all(m.files.map(f=>read(new URL(f,root))))).flat(),r=await decodeAuthoredAlder(m,rows,webcrypto.subtle);
+          let cases=0,pixels=0,changed=0,max=0;
+          for(const [x,y,w,h] of [[960,320,128,128],[192,256,128,128],[512,128,128,128],[0,0,128,128],[1088,832,112,68]])for(const level of [1,2,4,8,16]){
+           const ref=rasterAuthoredCrowns(r,{x,y,w,h,scale:level}),out=new Uint8Array(ref.data.length);
+           for(const t of maskCoverage(r,{sx:x,sy:y,ex:x+w,ey:y+h},level)){
+            const a=renderMaskTile(r,t);
+            if(a.data)for(let j=0;j<a.height;j++)out.set(a.data.subarray(j*a.width,(j+1)*a.width),((a.y-y)*level+j)*ref.width+(a.x-x)*level);
+           }
+           let d=0,peak=0;for(let i=0;i<out.length;i++){const a=Math.abs(out[i]-ref.data[i]);if(a)d++;peak=Math.max(peak,a)}
+           cases++;pixels+=out.length;changed+=d;max=Math.max(max,peak);console.log('V48_SEAM '+JSON.stringify({x,y,w,h,level,pixels:out.length,changed:d,max:peak}));
+          }
+          console.log('V48_TILES '+JSON.stringify({cases,pixels,changed,max}));assert.equal(changed,0);
+          EOF
+          cat > apps/banners-of-war/qa/v48-mask-worker.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          test('Real module worker, bounded cache and atomic alpha tile coverage',async({page})=>{
+           test.setTimeout(180000);await page.goto('/apps/banners-of-war/');
+           const receipt=await page.evaluate(async()=>{
+            const root='/apps/banners-of-war/',{E}=await import(root+'engine.js'),{ALDER_SEED,applyApprovedAlder}=await import(root+'approved-alder.js'),{createAuthoredAlderProvider}=await import(root+'battlefield-authored-alder.mjs'),{AuthoredMaskCache}=await import(root+'battlefield-authored-mask-cache.mjs');
+            const F=E.forMap(1200,900),s=F.create(ALDER_SEED,['sword'],['sword'],'adaptive','valley');applyApprovedAlder(s,{campaign:false});
+            const r=await createAuthoredAlderProvider()(s,F);if(!r)throw Error('Missing exact authored registry');
+            const c=new AuthoredMaskCache(r,{budget:2*1048576});
+            const check=async()=>{const end=performance.now()+45000;while(!c.snapshot()){if(c.status.error)throw Error(c.status.error);if(performance.now()>end)throw Error('mask timeout '+JSON.stringify(c.status));await new Promise(r=>setTimeout(r,10))}return c.snapshot()};
+            try{
+             const box={sx:960,sy:320,ex:1088,ey:448},start=performance.now();c.request(box,8);const cold=await check(),coldMs=performance.now()-start,before=c.status;
+             let checks=0;for(let i=0;i<100;i++){if(!c.request({sx:960+i%3,sy:320,ex:1088,ey:448},8))throw Error('stationary tile coverage missed');checks++}
+             const stable=c.status;
+             c.request({sx:192,sy:256,ex:320,ey:384},16);
+             c.request({sx:512,sy:128,ex:640,ey:256},8);const moved=await check();
+             if(moved.tiles.some(t=>t.x<512||t.x>=640||t.y<128||t.y>=256))throw Error('stale coverage');
+             const afterMove=c.status;
+             c.request({sx:0,sy:0,ex:1200,ey:900},16);const overview=await check(),afterOverview=c.status;
+             if(overview.level!==1)throw Error('unexpected overview budget policy');
+             return {coldMs,checks,initial:before,stable,afterMove,afterOverview,coldTiles:cold.tiles.length,overviewLevel:overview.level};
+            }finally{c.dispose()}
+           });
+           console.log('V48_WORKER '+JSON.stringify(receipt));
+           expect(receipt.initial.resident).toBe(4);expect(receipt.stable.builds).toBe(receipt.initial.builds);expect(receipt.stable.hits).toBe(100);
+           expect(receipt.afterMove.resident).toBe(4);expect(receipt.afterOverview.bytes).toBeLessThanOrEqual(2*1048576);expect(receipt.afterOverview.evictions).toBeGreaterThan(0);expect(receipt.overviewLevel).toBe(1);
+          });
+          EOF
+          node apps/banners-of-war/battlefield-authored-mask-tiles.test.mjs
+          git add apps/banners-of-war/battlefield-authored-mask-* apps/banners-of-war/qa/v48-mask-worker.spec.ts
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V48: exact authored mask tiles and bounded background worker"
+          git push origin HEAD:refs/heads/research/banners-authored-mask-cache-v48-20261215
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Real worker cache qualification
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v48-mask-worker.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v48-mask-worker.spec.ts',workers:1,retries:0,timeout:180000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900}}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v48-mask-worker.config.ts --project=${{ matrix.browser }}
