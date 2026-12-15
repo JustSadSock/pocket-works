@@ -1,0 +1,78 @@
+name: Banners V32.1 Performance Lab round and export
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-performance-v32-round.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+        display: [hidden,visible]
+    env:
+      V32_DISPLAY: ${{ matrix.display }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e64623ba2b95f8abd6f8d0581079aad4e0f823af
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Correct recorder details and exercise real round/export
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          p=app/'performance-lab.mjs';s=p.read_text()
+          def edit(a,b):
+              global s
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          edit("overlay.id='performance-lab-overlay'","overlay.id='performance-lab-hud'")
+          edit("overlay.id='performance-lab-hud';before.before(controls)","before.before(controls)")
+          edit("function attach(){try{observer=new win.PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.entryType==='longtask')recorder.measure('longtask',e.duration);else if(e.name.startsWith('banners:'))recorder.measure(e.name.slice(8),e.duration)}});observer.observe({entryTypes:['measure']})}catch{observer=null}","function collect(entries){for(const e of entries)if(e.name.startsWith('banners:'))recorder.measure(e.name.slice(8),e.duration)}\n function attach(){try{observer=new win.PerformanceObserver(list=>collect(list.getEntries()));observer.observe({entryTypes:['measure']})}catch{observer=null}")
+          edit("function detach(){observer?.disconnect();observer=null;","function detach(){if(observer){collect(observer.takeRecords());observer.disconnect();observer=null;}")
+          edit("Отчёт включает браузер, настройки и название поля; отправляется только вручную.","Отчёт включает браузер, настройки и seed поля; отправляется только вручную. Запись хранится до перезагрузки страницы.")
+          p.write_text(s)
+          p=app/'qa/performance-lab.spec.ts';s=p.read_text()
+          edit("toContainText('Отчёт')","toContainText(/отчёт/i)")
+          edit("import {readFile} from 'node:fs/promises';","import {readFile,writeFile} from 'node:fs/promises';\nimport {readAstra} from './astra-save';")
+          edit("async({page})=>{","async({page},info)=>{")
+          edit("await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');",'''await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');
+           if(process.env.V32_DISPLAY==='hidden')await page.locator('#performance-lab-overlay').uncheck();
+           await page.locator('#close').press('Enter');
+           if(process.env.V32_DISPLAY==='hidden')await expect(hud).toBeHidden();else await expect(hud).toBeVisible();
+           await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+           await expect(page.locator('#skip')).toBeEnabled({timeout:90000});await page.locator('#skip').press('Enter');
+           await expect.poll(async()=> (await readAstra(page))?.state.round,{timeout:60000}).toBe(2);
+           await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');''')
+          edit("expect(errors).toEqual([]);","expect(r.measures.round?.count).toBeGreaterThan(0);expect(r.measures.simulation?.count).toBeGreaterThan(0);expect(r.summary.draws).toBeGreaterThan(0);expect(errors).toEqual([]);await writeFile(info.outputPath('diagnostic.json'),JSON.stringify(r,null,2));")
+          p.write_text(s)
+          PY
+          node apps/banners-of-war/performance-lab.test.mjs
+      - name: Test real settings, recording and JSON export
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/performance-lab.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'performance-lab.spec.ts',workers:1,retries:0,timeout:180000,expect:{timeout:15000},reporter:'line',outputDir:'../../../terrain-v32-results',use:{baseURL:'http://127.0.0.1:4173',acceptDownloads:true},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/performance-lab.config.ts --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v32-${{ matrix.browser }}-${{ matrix.display }}
+          path: terrain-v32-results/
+          if-no-files-found: warn
+          retention-days: 7
