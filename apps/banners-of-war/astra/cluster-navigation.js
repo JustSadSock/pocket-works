@@ -26,14 +26,25 @@ export function createClusterRouter(contours,query,F,stats){
   cache.set(key,value);stats.clusterBuilds++;
   return value;
  }
- return function route(a,ux,uy,look,pace,r,first,destination=null){
+ return function route(a,ux,uy,look,pace,r,first,destination=null,expanded=false){
   if(contours.length<2)return null;
   // Keep a bounded graph: at most eight nearby authoritative obstacles
   // and 32 corners. Never silently ignore other obstacles in clearance.
-  const objects=contours.filter(o=>o===first||Math.hypot(o.x-a.x,o.y-a.y)-bound(o)<=26)
-   .sort((o,p)=>(o===first?-1:p===first?1:Math.hypot(o.x-a.x,o.y-a.y)-Math.hypot(p.x-a.x,p.y-a.y)||o.id.localeCompare(p.id)))
+  const distance=o=>Math.hypot(o.x-a.x,o.y-a.y)-bound(o);
+  const corridor=o=>{
+   if(!expanded||!destination)return Infinity;
+   const dx=destination.x-a.x,dy=destination.y-a.y;
+   const t=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+   return Math.hypot(o.x-a.x-t*dx,o.y-a.y-t*dy)-bound(o);
+  };
+  const priority=o=>expanded?Math.min(distance(o),corridor(o)):distance(o);
+  const objects=contours.filter(o=>o===first||distance(o)<=26||corridor(o)<=26)
+   .sort((o,p)=>(o===first?-1:p===first?1:priority(o)-priority(p)||o.id.localeCompare(p.id)))
    .slice(0,8).sort((o,p)=>o.id.localeCompare(p.id));
-  if(objects.length<2)return null;
+  if(objects.length<2){
+   if(destination&&!expanded)return route(a,ux,uy,look,pace,r,first,destination,true);
+   return null;
+  }
   stats.clusterQueries++;
   const {points,edges,exits:exitCache}=graph(objects,r),n=points.length,check=r+.04;
   // Project a reference goal beyond the local cluster in the requested
@@ -67,7 +78,10 @@ export function createClusterRouter(contours,query,F,stats){
    const p={x:a.x+ux*reach-uy*lateral,y:a.y+uy*reach+ux*lateral};
    if(inside(p,r)&&clear(p,p,check))exits.push({...p,cost:Math.abs(lateral)*.5});
   }
-  if(!exits.length||!n){count('clusterNoExit');stats.clusterMisses++;return null}
+  if(!exits.length||!n){
+   if(fixed&&!expanded){count('clusterExpansionAttempts');return route(a,ux,uy,look,pace,r,first,destination,true)}
+   count('clusterNoExit');stats.clusterMisses++;return null
+  }
   const key=fixed?destination.x+':'+destination.y:null;
   let d=key===null?null:exitCache.get(key);
   if(d)stats.exitCacheHits++;
@@ -93,8 +107,12 @@ export function createClusterRouter(contours,query,F,stats){
    const cost=len+d[i]+Math.max(0,-(dx*ux+dy*uy)/len)*1.5;
    if(cost<score-1e-8){score=cost;best={x:dx/len,y:dy/len,pace:Math.min(pace,Math.max(.85,len*2.3))}}
   }
-  if(best)stats.clusterRoutes++;
+  if(best){stats.clusterRoutes++;if(expanded)count('clusterExpandedRoutes')}
   else{
+   // A distant omitted contour may occlude every edge into a valid
+   // destination. Retry once with an origin-to-goal corridor graph;
+   // the same eight-contour cap and full-map edge checks still apply.
+   if(fixed&&!expanded){count('clusterExpansionAttempts');return route(a,ux,uy,look,pace,r,first,destination,true)}
    // Diagnose no-route failures without weakening the physical gate.
    count(reachable===0?'clusterDisconnected':'clusterNoVisibleSource');
    stats.clusterMisses++;
