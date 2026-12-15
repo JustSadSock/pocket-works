@@ -1,0 +1,46 @@
+name: Banners V56 lossless layered codec
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v56-codec.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v56-*'
+      - 'apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.mjs'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Create exact lossless RGBA fixture
+        run: |
+          python3 -m venv /tmp/v56-venv
+          /tmp/v56-venv/bin/pip install numpy pillow
+          mkdir -p /tmp/v56-fixture
+          /tmp/v56-venv/bin/python - <<'PY'
+          from PIL import Image
+          import numpy as np
+          y,x=np.indices((520,520))
+          a=np.stack([(x*3+y)%256,(x+y*5)%256,(x*7+y*3)%256,(x//4*17+y//3)%256],axis=-1).astype(np.uint8)
+          im=Image.fromarray(a)
+          im.save('/tmp/v56-fixture/rgba.png')
+          im.save('/tmp/v56-fixture/rgba.webp',lossless=True,exact=True,method=4)
+          assert np.array_equal(np.asarray(Image.open('/tmp/v56-fixture/rgba.webp').convert('RGBA')),a)
+          PY
+      - name: Verify mixed formats and actual Astra
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v56-codec-browser.mjs /tmp/v56-fixture
+          node apps/banners-of-war/research/adaptive-terrain/v53-browser.mjs
