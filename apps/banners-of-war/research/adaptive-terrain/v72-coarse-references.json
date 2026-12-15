@@ -1,0 +1,327 @@
+[
+  {
+    "key": "2/0/0",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "d9fda76fe238a43d30eaaef48b2c0f0ee2b7c03daf268f6e4bead89503f8018c",
+    "foliage": "562554bfe2885bc93a23ba98a0030db4681ded38330f0d782c49ad855a5950da",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/0/1",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": true
+    },
+    "ground": "a8414e9732890d7c403206d56c97035a4bba5b5ff49bc5c44ae7b6c40e616880",
+    "foliage": "f6e7e33bc73738205bea62ef1926a97fe4662a6da8387ee0aeab80b4c706767b",
+    "buildings": "9b3517f50f7634131b206e62685b30ba7d1f598c05e5dde85b83f631eff31092"
+  },
+  {
+    "key": "2/0/2",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "07028404d2a60ab88a7890a83c84d35933f028d7b930fce181ed552e81f69254",
+    "foliage": "77a8ac4f5d4b14c3bb5076123db1ca96ed64d71915ea6a84809e0dad1d0550de",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/0/3",
+    "width": 520,
+    "height": 272,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "759aec37f848e238367f6de8d2b6b03e0147d84a0e862921d9559fca98b187ca",
+    "foliage": "8ee803bcf597e63d7b3e8672d686a05210033c6cc811a520254d81683285c8b9",
+    "buildings": "41e7a3a58c535afeec817a08908e4b621c453e74c0f2a8ee1db8559571f4edee"
+  },
+  {
+    "key": "2/1/0",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "7f9d7cfd85479edfbea6626bdf20df8045ae59fea878b76803e6989dd616ee00",
+    "foliage": "628493eb77b26eab32670b46a87cd8cfe5c852f9229d99da179522db659f375b",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/1/1",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": true
+    },
+    "ground": "d050afd6a5d6f8c61f1daeb71c391c8415b487d50cf11d1663e734fb6711ce01",
+    "foliage": "77cc89bf46d07931799372a70d41f4eff14b9335356542ca6e9c8f401a9c5f0c",
+    "buildings": "024fb5717eb24d01df6d23f3b941cbd51e318fde910c3c3fdedb67cb93fc5710"
+  },
+  {
+    "key": "2/1/2",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "9fcd280ef7e80d7a9f86fdf05ba78326404d8e92f5707ce6c036b21e8b359116",
+    "foliage": "9c775bb5d53867a7fb8c1f68af936b38e1a963f5ac7902ee6404563ab104d68b",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/1/3",
+    "width": 520,
+    "height": 272,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "981fae31f9fb7010ac4f43ea16f5917234a759747c0506ebde36110e1b008d00",
+    "foliage": "363b462bee94edbcb81f3512d1eb09a18fbb55dd5b6a4408d337b101a656b816",
+    "buildings": "41e7a3a58c535afeec817a08908e4b621c453e74c0f2a8ee1db8559571f4edee"
+  },
+  {
+    "key": "2/2/0",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "5676a1a6f51182b206eabdb6a3f3290d9dda4c479406165a68c20ed424b0dfbb",
+    "foliage": "0630205decf30438da6db44749ef8821e7de47c3706e4146a3eed6405aed50b4",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/2/1",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "1383e19b1ac7abd136ad55df410686dde935680f31cdbae040092cce97415295",
+    "foliage": "a54d268066e40273234de3c122c3b03fb8d46b3dfb6f260e3ddfec6f23536d54",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/2/2",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "45fe82ded8e2041189d1af6c75fed1a00919db749259366cbf84d70bc6493ae8",
+    "foliage": "8ae513e3e45dba4d9bce47374ef5f0b0b2121765f1b0a55bf7eefa4ed92f27ac",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/2/3",
+    "width": 520,
+    "height": 272,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "9bc0534d20cb4cd7c744fd7e131806df9b502363d030803ea44ca9c6c5a20d58",
+    "foliage": "aca774667ffd0fbbb4b574d32eaa2fde92d2e30176e51cfc73a814139f068885",
+    "buildings": "41e7a3a58c535afeec817a08908e4b621c453e74c0f2a8ee1db8559571f4edee"
+  },
+  {
+    "key": "2/3/0",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": true
+    },
+    "ground": "5531bae29430748ff645c76604345b6a0e9e7dda842663f171e6635f146b5b58",
+    "foliage": "eae234a982de72b21ffb30bd7bea0b865061d85c1e305780eabff6fa0d8139f5",
+    "buildings": "4c3159cb8063a71976979234ded1fbba24eebc8f7206f27ae108bae93c00a38a"
+  },
+  {
+    "key": "2/3/1",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "b2302daa0f4685c1cb50758e90520c86e5149c5cf7031183dfd1915211f01f23",
+    "foliage": "e5a69b378b05853e146180d80c2acdfb1932b449cc37fd3a74c2b89b4977b981",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/3/2",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "4f46fc0ecfb13c339ed5754a80eebea8c4a95f1f225c9ece03a3fb5d05bbad5d",
+    "foliage": "c2a24f1c4a64737e992816d90a10008f95cbdf0b735eca48808c6d29bc6f7115",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "2/3/3",
+    "width": 520,
+    "height": 272,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "2e7320eedb302c888b28bdc1f8780845019924af2364cf9ab8fc8834922f7dd2",
+    "foliage": "c5eb118c7b6e8cf8c5d8493060a99741417ca86fd5fee3b9ab123b0296149ad9",
+    "buildings": "41e7a3a58c535afeec817a08908e4b621c453e74c0f2a8ee1db8559571f4edee"
+  },
+  {
+    "key": "2/4/0",
+    "width": 360,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "b7e5d67fd4f36ae45a096503897fa98dbfe36e20c968234df7ab8fcbd16bddbe",
+    "foliage": "56c9541d20aa69ad779fb6b551401b51db471dc3e7265faa71085edaa51d343d",
+    "buildings": "18bde802103b518a325ef049a843a1a11f4d1c5ce6be61b0fb37b91865cc90e2"
+  },
+  {
+    "key": "2/4/1",
+    "width": 360,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "fb817bfb964bf9e34d176a34e9002154390963409df16b3a9dc189dd026790ed",
+    "foliage": "a2a5f004cd3f3a37f09ca03522f61849c96e895949c46eaba783119a2a13b642",
+    "buildings": "18bde802103b518a325ef049a843a1a11f4d1c5ce6be61b0fb37b91865cc90e2"
+  },
+  {
+    "key": "2/4/2",
+    "width": 360,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "ef3e334a0be1663752b55e9d5404771055c6563ffc10e57d3ff8409b8b0b979d",
+    "foliage": "c23656229fddb13601f3964b46c4c97f18a170e2f50fb65b2523c2f2b0658e2e",
+    "buildings": "18bde802103b518a325ef049a843a1a11f4d1c5ce6be61b0fb37b91865cc90e2"
+  },
+  {
+    "key": "2/4/3",
+    "width": 360,
+    "height": 272,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "cdc113bbb14513e2e3cb396b10f3549da8a3fa6601529d791ee941556b971ed2",
+    "foliage": "f57891e76cd927e69ae885761918e249bb8a3613ca07a191b89b5ecb37119c0e",
+    "buildings": "3e8106a6e51de0b94d80ad24ca02e8abff9a427cc040c3a5ea347141cf80d43f"
+  },
+  {
+    "key": "4/0/0",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "c22b913b6d44837a8f523f65ce98b7fce7f31959567f2be312f32766959e3582",
+    "foliage": "525ad253b7beadccdef4ceb740fbf4f0667070f33e8dada052aac2639fd3e7ce",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "4/4/2",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "584ce23ac5b515910776f57ac5e6db31ac9ea2d5cceb52f987303bcea049138c",
+    "foliage": "bbbea4970f5f576327d362226892b735e590136f47a2a5454c37ee2da2fd9405",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "8/0/0",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "269cd776b6da9af6e9be7438a11ea85f40fd436efcd69ff75890afe91efc31dd",
+    "foliage": "6f82cd89a5f86b2591733e02ab9c010b1a6b4c0a63ce4741034d63784be69088",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "8/14/5",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "30ded49fe5e2a4f6a4538e5ae12c676962c9a3c1dc7ca8ff6c306ec2827cf814",
+    "foliage": "c97a2f2468f56474fe19ef9c93ffaf2b38ed46f9176248665d7cdf85c7402e40",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  },
+  {
+    "key": "8/15/5",
+    "width": 520,
+    "height": 520,
+    "presence": {
+      "ground": true,
+      "foliage": true,
+      "buildings": false
+    },
+    "ground": "76385d198d616125f90cbe19bd84079f75017dcf21d487b97131f9dbd4f0cb66",
+    "foliage": "6ce0f8a185833536b405affdae6fbeac2d570df5d9f60d20229c3b543086ad82",
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016"
+  }
+]
