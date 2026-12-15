@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
+import {crossingGeometry} from './friendly-traffic.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
@@ -793,9 +794,9 @@ test('V12 pairwise crossing priority is asymmetric and opposing lanes consistent
  assert.equal(friendlyPriority(h,g,-1,0),2);
  h.intent.hold=true;assert.equal(friendlyPriority(g,h,1,0),0);
 });
-for(const headOn of [false,true])for(const seed of [0,1,4,5])test('V12 three-round friendly '+(headOn?'head-on':'crossing')+' '+seed,()=>{
+for(const headOn of [false,true])for(const seed of [0,1,4,5])test('V13 three-round friendly '+(headOn?'head-on':'crossing')+' '+seed,()=>{
  const {p,goals}=crossingFixture(seed,headOn),runs={};
- for(const mode of (seed%2?['priorityFlow','friendlyFlow','impactBalance']:['impactBalance','friendlyFlow','priorityFlow'])){
+ for(const mode of (seed%2?['reservationFlow','priorityFlow','friendlyFlow','impactBalance']:['impactBalance','friendlyFlow','priorityFlow','reservationFlow'])){
   let packet=structuredClone(p),crossCompression=0,overlaps=0,active=0,priorityPasses=0,yieldDecisions=0,headOnDecisions=0,rounds=[];
   for(let r=0;r<3;r++){
    const q=flowPlay(packet,mode),m=measure(q),v=q.profile,progress=flowProgress(p,q,goals);
@@ -812,14 +813,28 @@ for(const headOn of [false,true])for(const seed of [0,1,4,5])test('V12 three-rou
   }
   runs[mode]={crossCompression,overlaps,active,priorityPasses,yieldDecisions,headOnDecisions,rounds};
  }
- console.log(JSON.stringify({experiment:'V12-traffic',headOn,seed,runs}));
- const v=runs.priorityFlow;
+ console.log(JSON.stringify({experiment:'V13-traffic',headOn,seed,runs}));
+ // V12 is a measured rejected comparator; V13 must meet the same gate.
+ const v=runs.reservationFlow;
  assert.ok(v.active>0,'Coordinated flow was inactive');
- assert.ok(headOn?v.headOnDecisions>0:v.priorityPasses>0&&v.yieldDecisions>0,'Pairwise convention not exercised');
+ assert.ok(headOn?v.headOnDecisions>0:v.rounds.some(r=>r.flow.reservedTicks>0),'Traffic coordination not exercised');
  assert.ok(v.rounds[2].progress.every(x=>x.progress>.7),'Formation failed to clear traffic in 90 seconds');
 });
 for(const name of ['redirect','swords'])test('V12 isolated '+name+' preserves V11 exactly',()=>{
  const p=fixture(name,0),a=flowPlay(p,'friendlyFlow'),b=flowPlay(p,'priorityFlow');
  assert.equal(b.profile.friendlyFlow.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('V13 finite crossing geometry distinguishes parallel and expired paths',()=>{
+ const a={x:0,y:0,dx:1,dy:0,length:50,front:5,rear:5},b={x:20,y:-20,dx:0,dy:1,length:50,front:5,rear:5};
+ assert.deepEqual(crossingGeometry(a,b),{ta:20,tb:20});
+ assert.equal(crossingGeometry(a,{...b,dx:1,dy:0}),null);
+ assert.equal(crossingGeometry(a,{...b,length:10}),null);
+ assert.equal(crossingGeometry({...a,x:40},b),null);
+});
+for(const name of ['redirect','swords'])test('V13 isolated '+name+' remains exact',()=>{
+ const p=fixture(name,0),a=flowPlay(p,'priorityFlow'),b=flowPlay(p,'reservationFlow');
+ assert.equal(b.profile.friendlyFlow.reservedTicks,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });

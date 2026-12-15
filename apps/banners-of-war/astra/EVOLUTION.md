@@ -308,3 +308,26 @@ compression, overlaps, progress, cohesion, and native order
 completion. Require both regiments >70% progress, no casualties or
 severe overlaps; report actual completion separately. Pair policy
 unit check, isolated march/melee exact parity. Targeted CI pending.
+
+V12 run 49453767658, job 152233773361: 96/98 passed. Both
+failed dense perpendicular fixtures (seeds 0,4), final progress
+.614/.541 and .598/.656. V10 passed 8/8 at >70% goal progress;
+V11 0/8, V12 6/8. Head-on cross compression summed V10 6183.33,
+V11 8258.03, V12 2934.88 (-52.5% vs V10). V12 not promoted.
+Need earlier coordination before dense perpendicular mixing.
+
+## V13 — Formation crossing reservations
+Parent: `dae094f4ef83e353d41083a8aa76baf2aa3dc92a`. Selector reservationFlow extends V12.
+For nearby friendly marching regiments with intersecting finite
+path segments, determine intersection and actual live-body extents.
+Lower native regiment id has priority (prototype convention).
+Limit only the yielding stream's commanded forward velocity before
+the shared crossing, leaving native per-actor slot correction,
+contact/terrain projection and collision avoidance intact.
+Release based on rear and crossing-width clearance, no reverse
+movement, no command edits, no persistent new state. Do not reserve
+if winner cannot clear its goal. V12 remains an unqualified
+measured comparator. Apply unchanged >70% per-regiment 90s gate
+to V13; same eight fixtures and four selectors, no severe overlaps
+or friendly casualties. Explicit reservation activation, geometry
+unit tests, isolated parity. Targeted QA only, no publication.
