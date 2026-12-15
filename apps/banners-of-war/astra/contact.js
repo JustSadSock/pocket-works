@@ -1,4 +1,5 @@
 import {clamp,DT} from './state.js';
+import {updateHumanNerve} from './human-factor.js';
 
 // A stable pairwise traffic convention. Priority applies only to a
 // crossing of moving infantry formations, not to static obstacles.
@@ -30,9 +31,10 @@ export function sense(b,grid,i){
  if(local){local.x[i]=0;local.y[i]=0;local.weight[i]=0}
  b.free[i]=-1;
  b.traffic[i]=b.veer[i]=b.bypass[i]=0;
- if(isolated&&!b.duel[i]){
+ if(isolated&&!b.duel[i]&&(!b.human||!g.humanPanic)){
   b.target[i]=-1;b.support[i]=0;b.avoidX[i]=b.avoidY[i]=0;
-  b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22),0,100);
+  if(b.human)updateHumanNerve(b,i,0,0,0,0);
+  else b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22),0,100);
   return;
  }
  const ca=Math.cos(b.a[i]),sa=Math.sin(b.a[i]);
@@ -83,11 +85,11 @@ export function sense(b,grid,i){
   }
   if(h.u.side===u.side){
    if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56){mixed=true;g.reorg.peers?.add(h)}
-   if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
+   if(dd<10){friends++;if(b.human?b.human.previous[j]:b.panic[j]>0||h.u.rout)fear++}
    // V1: infer a bounded local anchor from nearby members of the
    // same formation. Read only positions and nominal offsets, never
    // a neighbour's newly computed steering decision.
-   if(dynamic&&h===g&&dd<10&&b.panic[j]<=0){
+   if(dynamic&&h===g&&dd<10&&(b.human?!b.human.previous[j]:b.panic[j]<=0)){
     const f=dx*g.ca+dy*g.sa,l=-dx*g.sa+dy*g.ca;
     const lateral=Math.abs(l);
     if(f>.25*gap&&f<1.8*gap&&lateral<.55*gap)blocked=true;
@@ -204,8 +206,11 @@ export function sense(b,grid,i){
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;
  const pressure=Math.max(0,foes-friends*.65);
- b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22-pressure*2.3-fear*1.35),0,100);
- if(!u.rout&&b.nerve[i]<17&&foes)b.panic[i]=Math.max(b.panic[i],2.6);
+ if(b.human)updateHumanNerve(b,i,pressure,fear,foes,friends);
+ else{
+  b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22-pressure*2.3-fear*1.35),0,100);
+  if(!u.rout&&b.nerve[i]<17&&foes)b.panic[i]=Math.max(b.panic[i],2.6);
+ }
 }
 function action(b,i,k,ticks){
  b.act[i]=k;b.lock[i]=ticks;b.age[i]=0;

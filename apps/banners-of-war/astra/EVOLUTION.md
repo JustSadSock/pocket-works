@@ -427,3 +427,30 @@ and reunion with unchanged constraints. Tick budget 100ms,
 not rendering FPS. All previous tests retained. No main or
 worker default change, no full-project regression/publish.
 Targeted QA pending.
+
+V17 run 49473953681 job 152301087020: 127/127 passed.
+2100 mass ABBA mean physics IV 6086.415 -> V 6824.674ms (+12.1%),
+p95 26.0775 -> 28.281; 4200 BAAB physics 13196.4085 ->
+15039.7985ms (+14.0%), p95 50.8065 -> 57.812. No >100ms
+ticks, deterministic repeat states. 90s 2100 replay overlaps
+712 -> 37, deep zero, balance restored rounds 2/3. Independent
+traffic, cavalry, combined arms, obstacle passed. V16 extraction
+selector is qualified for research continuation. Browser and
+integration performance qualification still outstanding.
+Rejected adaptive topology is not included.
+
+## VI.1 — Individual fear and local propagation
+Parent: `bb5849e8028555ad17f7332ef1f843e1cf51171a`. Opt-in humanFactor localPanic alongside V
+extraction. Previous-tick panic snapshot for local fear sensing,
+deterministic heterogeneous susceptibility and sustained exposure,
+no instantaneous group-morale-to-panic conversion. Aggregate
+rout still follows actual panic majority or catastrophic loss;
+remaining actors withdraw without being forced into panic pose.
+Existing group command and victory semantics remain. Personal
+nerve and panic use core v3, exposure optional humanV1 sidecar
+4B/actor, snapshot 1B/actor. No extra RNG draws. Preserve V
+selection and production default. Controlled chain (reverse
+iteration), calm/routed individual, sidecar tests, six native
+vulnerable-regiment seeds with per-tick timelines, deterministic
+round continuation, exact quiet march. This is first psychological
+experiment, not qualified or complete human factor. No publication.

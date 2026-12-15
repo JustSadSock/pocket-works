@@ -8,6 +8,7 @@ import {ride} from './mounted.js';
 import {createTopology,updateTopology} from './topology.js';
 import {createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 import {updateTraffic} from './friendly-traffic.js';
+import {createHuman,beginHumanTick,isFleeing,saveHuman,restoreHuman} from './human-factor.js';
 import {createReorganization,resetMix,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
 import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
@@ -91,7 +92,7 @@ function steer(w,i){
      ty=(extracting?g.reorg.extractY:intent.vy*trafficScale)+dy*correction*slotScale;
  if(extracting)b.reorganization.extractTicks++;
  let look=extracting?Math.atan2(ty,tx):u.a,close=false;
- const flee=u.rout||b.panic[i]>0;
+ const flee=isFleeing(b,i);
  let d=Infinity,front=0;
  if(j>=0){
   const ex=b.x[j]-x,ey=b.y[j]-y;
@@ -256,7 +257,7 @@ function pose(b,i,g){
    b.pose[i]=10;return;
   }
  }
- b.pose[i]=k||(guard?12:0)||(g.u.rout||b.panic[i]>0?7:step>.016?(b.mount[i]&&step>.37?8:1):b.braced[i]?4:0);
+ b.pose[i]=k||(guard?12:0)||(isFleeing(b,i)?7:step>.016?(b.mount[i]&&step>.37?8:1):b.braced[i]?4:0);
  const p=k?b.age[i]/(b.age[i]+b.lock[i]):b.stride[i];
  b.progress[i]=b.mount[i]&&(k===2||k===3||k===5||k===9)?mountedPhase(b.stride[i],p):p;
 }
@@ -294,7 +295,10 @@ function reduce(w,tick){
    if(s.custom?.campaign)(u.causes??={}).activeCombat=(u.causes.activeCombat||0)+DT;
   }
   u.contact=contact;
-  if(!u.rout&&(u.morale<16||n<u.initial*.16||flee>n*.57)){
+  // In VI a low aggregate morale is not an instantaneous individual
+  // flight command. Collective collapse follows actual panic or severe
+  // depletion; remaining soldiers withdraw without being marked panicked.
+  if(!u.rout&&((!b.human&&u.morale<16)||n<u.initial*.16||flee>n*.57)){
    u.rout=true;u.routedAt=s.time;u.routCount=(u.routCount||0)+1;u.program=[];
    F.emit(s,u,'Паническое бегство');
   }else if(u.rout){
@@ -304,6 +308,7 @@ function reduce(w,tick){
     u.rout=false;u.recovered+=n;u.order={kind:'rally',path:[]};F.emit(s,u,'Восстановил порядок');
    }
   }
+  if(w.humanTimeline)w.humanTimeline.push({tick:b.tick,id:u.id,n,personal:flee,effective:b.human?flee:u.rout?n:flee,rout:!!u.rout,morale:u.morale});
   u.frontState=u.rout?'rout':g.intent.withdraw?'withdraw':u.cohesion<35?'disordered':contact?'engaged':'free';
   g.contacts=g.stress=g.disorder=0;
  }
@@ -327,6 +332,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.balance?.enabled)profile.restoredBalance=restoreBalance(b,before.astra?.balanceV1);
  if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
+ if(profile.humanFactor==='localPanic'){b.human=createHuman(b);profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -336,6 +342,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,animalHits:0,horsesLost:0,dismounts:0,runaways:0,remounts:0,footAttacks:0,impacts:0,braced:0};
  const w={stats,s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
  if(profile.measureMelee===true)w.meleeTelemetry={hits:0};
+ if(profile.measureHumanTimeline===true)w.humanTimeline=[];
  const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,F):null;
  watch?.observe(s);
  const op=F.planRound(s,orders,observer,profile);
@@ -364,6 +371,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   grid.build(true);
   if(b.topology&&tick%10===1){const start=clock();updateTopology(w);b.topology.ms+=clock()-start}
   landShots(w);
+  if(b.human)beginHumanTick(b);
   if(b.reorganization)resetMix(b);
   for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
   if(b.reorganization)updateReorganization(b);
@@ -392,6 +400,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  s.astra=checkpoint(b,random,air);
  const balanceState=saveBalance(b);if(balanceState)s.astra.balanceV1=balanceState;
  const reorgState=saveReorganization(b);if(reorgState)s.astra.reorganizationV1=reorgState;
+ const humanState=saveHuman(b);if(humanState)s.astra.humanV1=humanState;
  s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
@@ -401,6 +410,8 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,rearmed:z.rearmed,qualifiedExposure:z.qualifiedExposure,quietExposure:z.quietExposure,impactEpisodes:z.impactEpisodes,impactContacts:z.impactContacts,visibleTicks:z.visibleTicks,heldStarts:z.heldStarts,scratchBytes:b.count*(z.impactAware?21:17)};}
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.reorganization)profile.reorganization={...b.reorganization};
+ if(w.humanTimeline)profile.humanTimeline=w.humanTimeline;
+ if(b.human){const {previous,exposure,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*5};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }
