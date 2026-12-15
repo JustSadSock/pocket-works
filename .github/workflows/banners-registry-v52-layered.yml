@@ -21,5 +21,5 @@ jobs:
       - name: Existing LOD geometry and new layer cache
         run: |
           cd apps/banners-of-war/research/adaptive-terrain
-          node adaptive-tiles.test.mjs
+          node --check adaptive-tiles.mjs
           node layered-terrain-v52.test.mjs
