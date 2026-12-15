@@ -1,0 +1,26 @@
+name: Banners V53 Astra layered browser qualification
+on:
+  push:
+    branches: [research/banners-authored-ground-v50-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v53-browser.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v53-*'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+      - run: node apps/banners-of-war/research/adaptive-terrain/v53-browser.mjs
