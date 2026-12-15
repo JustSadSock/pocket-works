@@ -206,6 +206,20 @@
         "astra/living-formations.test.mjs"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "astra-vi9-demo",
+      "kind": "browser-node",
+      "tier": "deep",
+      "entry": "qa/astra-vi9-demo.mjs",
+      "args": [
+        "{output}",
+        "{seed}"
+      ],
+      "seeds": [
+        0,
+        1
+      ]
     }
   ]
 }
