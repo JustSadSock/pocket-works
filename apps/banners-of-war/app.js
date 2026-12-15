@@ -11,6 +11,7 @@ import {drawBridge} from "./bridge-art.js";
 import {eligibleFreshTerrain} from "./fresh-terrain.js";
 import {chosenInfantryConfig,toNativePlayback} from './fighter-beta/native-shell/pilot-ui.mjs';
 import {paintAtlasLandscape} from "./landscape-atlas-painter.js";
+import {CachedCrownOcclusion} from "./battlefield-cached-occlusion.mjs";
 import {BatchCrownOcclusion} from "./battlefield-batch-occlusion.mjs";
 import {CrownOcclusion} from "./battlefield-crown-occlusion.mjs";
 import {ObjectOverlay,SparseObjectOverlay} from "./battlefield-object-overlay.mjs";
@@ -1326,7 +1327,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 
  const splitLayers=new URLSearchParams(location.search).get("terrainLayers")==="1",overlayMode=new URLSearchParams(location.search).get("terrainOverlay"),objectOverlay=splitLayers?(overlayMode==="sparse"?new SparseObjectOverlay():new ObjectOverlay(overlayMode==="compact"?2:4)):null;
  const crownOcclusion=new URLSearchParams(location.search).get("terrainOcclusion")==="1"&&!splitLayers?new CrownOcclusion():null;
- const batchOcclusion=new URLSearchParams(location.search).get("terrainOcclusion")==="batch"&&!splitLayers?new BatchCrownOcclusion():null;
+ const batchMode=new URLSearchParams(location.search).get("terrainOcclusion"),batchOcclusion=splitLayers?null:batchMode==="batch"?new BatchCrownOcclusion():["cached","cropped"].includes(batchMode)?new CachedCrownOcclusion(batchMode==="cropped"):null;
  const renderApprovedTerrain=createApprovedTerrain(()=>{dirty=true});
  let terrainPipeline=null,terrainStorage=null;
  const terrainViewport=new URLSearchParams(location.search).get("terrainViewport")==="1"?new TerrainViewport():null;
@@ -1409,7 +1410,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const occlude=crownOcclusion&&nativePilot&&layer.value!=="height"&&layer.value!=="pass"&&crownOcclusion.begin(s,field())?crownOcclusion:null;
  const batch=batchOcclusion&&nativePilot&&layer.value!=="height"&&layer.value!=="pass"?batchOcclusion:null;
  const trace=formationTrace(s),paintBox={sx,sy,ex,ey};
- canvas.dataset.astraActors=String(batch?batch.paint(ctx,s,field(),paintBox,g=>paintAstra(g,trace,s.time,paintBox,ids)):paintAstra(ctx,trace,s.time,paintBox,ids,occlude));
+ canvas.dataset.astraActors=String(batch?batch.paint(ctx,s,field(),paintBox,g=>paintAstra(g,trace,s.time,paintBox,ids),trace,s.time,ids):paintAstra(ctx,trace,s.time,paintBox,ids,occlude));
  if(batch||occlude)canvas.dataset.crownOcclusion=JSON.stringify((batch||occlude).status);else{crownOcclusion?.dispose();batchOcclusion?.dispose();delete canvas.dataset.crownOcclusion}
  }else delete canvas.dataset.astraActors;
  if(splitLayers&&nativePilot&&state.astra){objectOverlay.draw(ctx,s,field(),rect,terrainDensity(k,dpr,terrainPipeline.quality.profile));drawCroftHouses(ctx,s.terrain.crofts,k,rect);canvas.dataset.objectOverlay=JSON.stringify(objectOverlay.status)}else if(splitLayers&&nativePilot){objectOverlay.draw(ctx,s,field(),rect,terrainDensity(k,dpr,terrainPipeline.quality.profile));drawCroftHouses(ctx,s.terrain.crofts,k,rect);canvas.dataset.objectOverlay=JSON.stringify(objectOverlay.status)}else{objectOverlay?.dispose();delete canvas.dataset.objectOverlay}
