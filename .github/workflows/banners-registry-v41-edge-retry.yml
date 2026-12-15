@@ -1,0 +1,77 @@
+name: Banners V41.1 exact-candidate mask edge qualification
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v41-edge-retry.yml']
+permissions:
+  contents: read
+jobs:
+  mask:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7b42a3ad93f09092c0b993a0b51d169dd2f1cf93
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify masks against opaque canopy pixels
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v41-edge.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          test('Local crop preserves opaque/clear pixels, including real rotation and moving actors',async({page})=>{
+           test.setTimeout(180000);await page.goto('/apps/banners-of-war/');
+           const results=await page.evaluate(async()=>{
+            const root='/apps/banners-of-war/',{E}=await import(root+'engine.js'),{mapPresets,boardCheck}=await import(root+'map-library.js'),{prepareFreshTerrain}=await import(root+'fresh-terrain.js'),{getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs'),{BatchCrownOcclusion}=await import(root+'battlefield-batch-occlusion.mjs'),{LocalCrownOcclusion}=await import(root+'battlefield-local-occlusion.mjs');
+            let samples=0,channels=0,changed=0,max=0,interior=0,clear=0,edges=0,mean=0,masked=0,bypasses=0;
+            for(const p of mapPresets.filter(p=>p.key!=='alder')){
+             const F=E.forMap(1200,900),s=F.create(p.seed,['sword'],['sword'],'adaptive',p.kind);prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);
+             const r=getBattlefieldRegistry(s,F),tree=r.trees.find(t=>t.canopyRadius>2&&t.x>80&&t.x<1120&&t.y>80&&t.y<820)!;
+             const x=Math.round(tree.x),y=Math.round(tree.y),W=480,H=360,ref=new BatchCrownOcclusion(),candidate=new LocalCrownOcclusion();
+             for(const scale of [3,8,16])for(const rotated of [false,true])for(let step=0;step<3;step++){
+              const ax=x+step,ay=y,box={sx:x-W/scale,sy:y-H/scale,ex:x+W/scale,ey:y+H/scale};
+              const trace={actors:[{id:1},{id:2}],data:new Int32Array([ax*20,ay*20,0,1,0,(ax+6)*20,(ay+2)*20,0,1,0]),hz:1,start:0};
+              const a=document.createElement('canvas'),b=document.createElement('canvas'),c=document.createElement('canvas');
+              for(const canvas of [a,b,c]){canvas.width=W;canvas.height=H;const g=canvas.getContext('2d')!;if(canvas!==c){g.fillStyle='#7b9b60';g.fillRect(0,0,W,H)}if(!rotated)g.setTransform(scale,0,0,scale,W/2-scale*x,H/2-scale*y);else g.setTransform(0,scale,-scale,0,W/2+scale*y,H/2-scale*x)}
+              const draw=(g:CanvasRenderingContext2D)=>{g.fillStyle='#ff0000';g.fillRect(ax-2,ay-2,4,4);g.fillStyle='#264f89';g.beginPath();g.ellipse(ax+6,ay+2,2.5,1.2,.4,0,Math.PI*2);g.fill();return 2};
+              const ag=a.getContext('2d')!,bg=b.getContext('2d')!,cg=c.getContext('2d')!;
+              ref.paint(ag,s,F,box,draw);candidate.paint(bg,s,F,box,draw,trace,0,new Set([1,2]));
+              // Obtain independently the reference union alpha in device space.
+              cg.fillStyle='#000';cg.fill(ref.path,'nonzero');
+              const aa=ag.getImageData(0,0,W,H).data,bb=bg.getImageData(0,0,W,H).data,alpha=cg.getImageData(0,0,W,H).data;
+              for(let i=0;i<W*H;i++){
+               let d=0;for(let k=0;k<4;k++){const delta=Math.abs(aa[i*4+k]-bb[i*4+k]);d=Math.max(d,delta);mean+=delta;channels++}
+               max=Math.max(max,d);if(d<=2)continue;changed++;
+               // A one-pixel neighbourhood is a conservative AA boundary, not a
+               // licence to lose actors or introduce holes in opaque canopy interiors.
+               let lo=255,hi=0,px=i%W,py=Math.floor(i/W);
+               for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=px+dx,Y=py+dy;if(X>=0&&Y>=0&&X<W&&Y<H){const v=alpha[(Y*W+X)*4+3];lo=Math.min(lo,v);hi=Math.max(hi,v)}}
+               if(lo===255)interior++;else if(hi===0)clear++;else edges++;
+              }
+              samples++;a.width=a.height=b.width=b.height=c.width=c.height=1;
+             }
+             masked+=candidate.status.masked;bypasses+=candidate.status.bypasses;
+             if(candidate.status.bytes>16777216)throw Error('Local mask exceeds budget');ref.dispose();candidate.dispose();
+            }
+            return {samples,channels,changed,max,interior,clear,edges,mean:mean/channels,masked,bypasses};
+           });
+           console.log('V41_EDGE '+JSON.stringify(results));
+           expect(results.samples).toBe(90);expect(results.interior).toBe(0);expect(results.clear).toBe(0);
+           expect(results.max).toBeLessThanOrEqual(12);expect(results.mean).toBeLessThan(.002);expect(results.masked).toBeGreaterThan(0);
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v41-edge.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v41-edge.spec.ts',workers:1,retries:0,timeout:120000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900}}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v41-edge.config.ts --project=${{ matrix.browser }}
