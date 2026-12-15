@@ -186,3 +186,28 @@ per actor beyond V6. Diagnostic-only measurement for V6 comparisons.
 Unit checks for cancellation, sustained load and recovery, six paired
 native encounters, deterministic replay, quiet march, cavalry smoke
 and independent mass ABBA. CI pending, no release.
+
+V7 run 49435529454, job 152171593788: 58/62 pass. Controlled
+directional and recovery tests passed, ordinary march passed.
+Three native infantry fixtures had 1,3,1 episodes; three other
+fixtures and mass probe failed the active response requirement.
+Cavalry had 10 episodes and 50 vs 51 impacts. V7 not promoted.
+V7 double-attenuated coherent load (vector cancellation then ratio)
+and had a very short debt decay. Missing results logged before
+assertions in next experiment.
+
+## V8 — Accumulated directional load and checkpoint continuity
+Parent: `4eb95bb9cc49c28567af2d5e965c366aaea6386e`. Revise experimental balance selector, V7 commit
+retained as comparison point. Use vector magnitude (already cancelled
+opposing contacts), bounded by total compression, with .025 noise floor;
+decay .90 rather than .72, unchanged .62 instability threshold.
+Recovery duration scales with accumulated debt .55-.83s. No new poses.
+Serialize three Float32 channels (pressure, debt, remaining) in optional
+balanceV1 sidecar, 12 raw bytes/actor, length/count/range validation.
+Base checkpoint v3 actor buffer unchanged. Default IV and V6 unchanged;
+experimental balance state is consumed only by balance mode.
+Retain all six active-response assertions and mass assertion; add
+small sustained load, strict checkpoint round trip, native second
+round deterministic restore. Longer decay test uses a 6s recovery
+window appropriate to longer memory; still requires debt <.01.
+No topology promotion, no main changes, no release. CI pending.

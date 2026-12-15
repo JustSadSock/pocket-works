@@ -6,7 +6,7 @@ import {resolveAstra} from './resolve.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
-import {balanceDose,createBalance,updateBalance} from './balance.js';
+import {balanceDose,createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 
 const pct=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*(a.length-1)))]??0};
 const round=x=>Math.round(x*1000)/1000;
@@ -524,7 +524,7 @@ test('V7 sustained one-sided compression produces bounded recovery, then clears'
  assert.ok(b.balance.episodes>0);assert.ok(b.balance.remaining[0]>0);
  assert.equal(b.balance.remaining[1],0);
  b.balance.x.fill(0);b.pressure.next.fill(0);
- for(let i=0;i<20;i++)updateBalance(b);
+ for(let i=0;i<60;i++)updateBalance(b);
  assert.equal(b.balance.remaining[0],0);assert.ok(b.balance.recovered>0);
  assert.ok(b.balance.debt[0]<.01);
 });
@@ -535,6 +535,7 @@ for(const seed of [0,1,2,3,4,5]){
    const q=balancePlay(p,mode),m=measure(q),v=q.profile;
    safety(m);assert.ok(v.meleeHits>0&&v.pressure.contacts>0);
    assert.ok(v.balance.exposure>0,'No directional loading');
+   console.log(JSON.stringify({experiment:'V8-case-detail',seed,mode,pressure:v.pressure,balance:v.balance,meleeHits:v.meleeHits}));
    if(mode==='balance'){
     assert.ok(v.balance.episodes>0&&v.balance.active>0,'No recovery response');
     if(seed===0){
@@ -549,7 +550,11 @@ for(const seed of [0,1,2,3,4,5]){
 test('V7 healthy march preserves exact V6 replay',()=>{
  const p=fixture('redirect',0),a=balancePlay(p,'pressure'),b=balancePlay(p,'balance');
  assert.equal(b.profile.balance.episodes,0);
- assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+ assert.deepEqual(a.result.trace,b.result.trace);
+ // The opt-in physical sidecar is intentionally new; all other state
+ // including the original packed buffer must remain identical.
+ const physical=structuredClone(b.result.state);delete physical.astra.balanceV1;
+ assert.deepEqual(a.result.state,physical);
 });
 test('V7 cavalry remains physically active',()=>{
  const p=fixture('archers',0),a=balancePlay(p,'pressure'),b=balancePlay(p,'balance');
@@ -571,6 +576,7 @@ test('V7 independent mass-contact pair with matched diagnostic cost',()=>{
  for(const mode of ['balance','pressure','pressure','balance']){
   const q=balancePlay(p,mode,true),v=q.profile;
   assert.ok(v.meleeHits>0&&v.pressure.contacts>0);
+  console.log(JSON.stringify({experiment:'V8-mass-detail',mode,balance:v.balance,pressure:v.pressure,meleeHits:v.meleeHits}));
   if(mode==='balance')assert.ok(v.balance.episodes>0&&v.balance.active>0);
   runs.push({mode,n,seconds:q.result.state.time-p.before.time,meleeHits:v.meleeHits,
    lost:n-q.result.state.units.reduce((s,u)=>s+u.n,0),pressure:v.pressure,balance:v.balance,
@@ -578,4 +584,38 @@ test('V7 independent mass-contact pair with matched diagnostic cost',()=>{
    tickP99:round(pct(v.tickMs,.99)),longTicks:v.tickMs.filter(t=>t>50).length});
  }
  console.log(JSON.stringify({experiment:'V7-mass-abba',runs}));
+});
+
+test('V8 small sustained directional loading accumulates without opposed load false positive',()=>{
+ const n=2,b={count:n,hp:new Float32Array([1,1]),group:[{u:{},t:{}},{u:{},t:{}}],braced:new Uint8Array(n),panic:new Float32Array(n),pressure:{next:new Float32Array([.12,.12]),load:new Float32Array(n)},balance:createBalance(n,true)};
+ b.balance.x[0]=.09;
+ for(let i=0;i<12;i++)updateBalance(b);
+ assert.ok(b.balance.episodes>0&&b.balance.remaining[0]>0);
+ assert.equal(b.balance.remaining[1],0);
+});
+test('V8 experimental physical checkpoint exact round trip and strict validation',()=>{
+ const n=3,a={count:n,pressure:{load:new Float32Array([.25,.75,0])},balance:createBalance(n,true)};
+ a.balance.debt.set([.23,.8,0]);a.balance.remaining.set([.55,.14,0]);
+ const record=saveBalance(a),b={count:n,pressure:{load:new Float32Array(n)},balance:createBalance(n,true)};
+ assert.ok(restoreBalance(b,JSON.parse(JSON.stringify(record))));
+ for(const key of ['debt','remaining'])assert.deepEqual(a.balance[key],b.balance[key]);
+ assert.deepEqual(a.pressure.load,b.pressure.load);
+ assert.deepEqual(saveBalance(b),record);
+ assert.throws(()=>restoreBalance(b,{...record,count:n+1}));
+ assert.throws(()=>restoreBalance(b,{...record,packed:'AA=='}));
+ assert.equal(saveBalance({count:n,balance:createBalance(n,false)}),null);
+});
+test('V8 native next round restores experimental physical state deterministically',()=>{
+ const p=pressureFixture(0),first=balancePlay(p,'balance');
+ assert.ok(first.result.state.astra.balanceV1,'No experimental state saved');
+ const packet={before:JSON.parse(JSON.stringify(first.result.state)),orders:p.orders,observer:false};
+ const a=balancePlay(packet,'balance'),b=balancePlay(packet,'balance');
+ assert.equal(a.profile.restoredBalance,true);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+ safety(measure(a));
+ const legacy=structuredClone(packet);delete legacy.before.astra.balanceV1;
+ const c=balancePlay(legacy,'balance');
+ assert.equal(c.profile.restoredBalance,false);
+ safety(measure(c));
+ console.log(JSON.stringify({experiment:'V8-round-boundary',restored:a.profile.balance,cold:c.profile.balance,restoredPressure:a.profile.pressure,coldPressure:c.profile.pressure}));
 });

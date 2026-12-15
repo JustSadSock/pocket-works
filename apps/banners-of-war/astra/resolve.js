@@ -6,7 +6,7 @@ import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
 import {createTopology,updateTopology} from './topology.js';
-import {createBalance,updateBalance} from './balance.js';
+import {createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
 function command(w,groups=w.b.groups){
@@ -291,6 +291,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(profile.livingFormations==='topology'||profile.livingFormations==='adaptive')b.topology=createTopology(b.count,profile.livingFormations==='adaptive');
  if(['pressure','balance'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance'].includes(profile.livingFormations)};
  if(profile.livingFormations==='balance'||profile.measureBalance===true)b.balance=createBalance(b.count,profile.livingFormations==='balance');
+ if(b.balance?.enabled)profile.restoredBalance=restoreBalance(b,before.astra?.balanceV1);
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -351,7 +352,9 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   navigation+=a-mark;perception+=c-a;motion+=d-c;summary+=e-d;samples+=end-e;
   if(tickMs)tickMs.push(end-mark);
  }
- s.astra=checkpoint(b,random,air);s.round++;
+ s.astra=checkpoint(b,random,air);
+ const balanceState=saveBalance(b);if(balanceState)s.astra.balanceV1=balanceState;
+ s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
