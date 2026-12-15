@@ -1,0 +1,196 @@
+[
+  {
+    "key": "16/30/11",
+    "width": 520,
+    "height": 520,
+    "foliage": "d49a39bbbb94a225836fb790a3b345fa3dd7fde4c87fc0eb3698219cd439db67",
+    "foliageVisible": 80664,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "bd7a3057477d6698089d2c90842f33693c091a1d73608259ef33d46d700e9f2f"
+  },
+  {
+    "key": "16/31/11",
+    "width": 520,
+    "height": 520,
+    "foliage": "0ea8de9af25059c0bf877d9de39e0772c1397f6c3d8c4c8fa41f031c789f48a3",
+    "foliageVisible": 101327,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "102f40355d00dd6c315a013d0543ebe4c9397e6d9fe9011dcd89dae3fb440fee"
+  },
+  {
+    "key": "32/38/13",
+    "width": 520,
+    "height": 520,
+    "foliage": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "foliageVisible": 0,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "6d6f393273416bf7bf713c0e8de774f2c199901247ea42358e2f2090fba027ad"
+  },
+  {
+    "key": "32/39/13",
+    "width": 520,
+    "height": 520,
+    "foliage": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "foliageVisible": 0,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "27b0b233ccffda2dfadaee3d86ca7aca7bdc6e1635c158fe805739080005e5ef"
+  },
+  {
+    "key": "16/6/8",
+    "width": 520,
+    "height": 520,
+    "foliage": "3758b35eab8694c3073846328b612a07606d9d3e06480ccb96ab8693de5fc838",
+    "foliageVisible": 21479,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "98e34960e641ad61e17b213f1c03ed32433112c899a149f37f588a12349be2ef"
+  },
+  {
+    "key": "16/6/9",
+    "width": 520,
+    "height": 520,
+    "foliage": "cccf5aa625b9848e16da212f884eacfd4774a7898b06bb9166db3c2b92372eac",
+    "foliageVisible": 17757,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "b0fa56b8e7cb058e92e9eb2a0ab0c640a3f50eb8b04dc9e8fd98265bc0b36369"
+  },
+  {
+    "key": "16/7/8",
+    "width": 520,
+    "height": 520,
+    "foliage": "51223751d45fc416d94573cc495a807abd87d49c9d25476661982bd8b764ab66",
+    "foliageVisible": 4619,
+    "buildings": "e9978bc206b1916f0084a617bea8cc6ac08168e20a68d9d354b1e57f48a143fe",
+    "buildingsVisible": 362,
+    "ground": "f3402a5aef7f130f61034c6fbb285f3f8bd93b1d94aecd075dc2d74b5e53ed51"
+  },
+  {
+    "key": "16/7/9",
+    "width": 520,
+    "height": 520,
+    "foliage": "f78822364abdfcdefcf14edb1d2de8c8df3a324e2dee3bf998d6bc8a45c16296",
+    "foliageVisible": 633,
+    "buildings": "be6a12cf3eb52d3f4f03cda4195d9e445d9282357d7222b06d2bbe68a357be51",
+    "buildingsVisible": 20709,
+    "ground": "411fd9f3765eb766a0dd49ef79a61e9b5893a41942a258be1b4aa0a8c0cd4b97"
+  },
+  {
+    "key": "32/60/23",
+    "width": 520,
+    "height": 520,
+    "foliage": "a4b0d3a178cb297064ec7fe6e67a0bb27bfeeea5c069eaf629af2827ff859af6",
+    "foliageVisible": 36616,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "fecd573320b2c0f0481d9465b04ae6e3cc58b973a89425bea73f663df9472e5f"
+  },
+  {
+    "key": "32/60/24",
+    "width": 520,
+    "height": 520,
+    "foliage": "c847604c264eb5b67ed286dcc61a30bcc0d88f3e546b59df82f920871dff8d1c",
+    "foliageVisible": 70663,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "736631d820a167d964c9874938402f474247a21eedb2b981e3a8cfa210c64f4b"
+  },
+  {
+    "key": "32/61/23",
+    "width": 520,
+    "height": 520,
+    "foliage": "f4529e528aea6411208de8ebb56da26ff46df37fe777a706572fa946c669ee70",
+    "foliageVisible": 69461,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "4a1df0a08ceb02d2a7ebf7db4816b978b356851d1e93ac648292297f6a0b82b7"
+  },
+  {
+    "key": "32/61/24",
+    "width": 520,
+    "height": 520,
+    "foliage": "b144990c1d54c9d0c2d2bc4373821f893530f4c33ca871505e38f714bc8c5ff4",
+    "foliageVisible": 20091,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "fb2e6559faba14220dd42c4ce2797a386b8ff4137baeac90d8a79606d03e4b73"
+  },
+  {
+    "key": "32/62/23",
+    "width": 520,
+    "height": 520,
+    "foliage": "c159a61371f99bbdc43a5786f1011586a57a996f43aa223f7832846db14d0f5a",
+    "foliageVisible": 143132,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "818413a79f376339b6388cbaf99099f39fbfdfd6253141452a05fd075c9d8cab"
+  },
+  {
+    "key": "128/242/92",
+    "width": 520,
+    "height": 520,
+    "foliage": "6cabba28c1a4ccf9d8eaba3a7774866141aee329f54d8f38f0250f405cecca3d",
+    "foliageVisible": 107697,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0,
+    "ground": "c9de5d74f804448120b559d7625da4abcb98760920f36f9eb82e9d507c2cf5e7"
+  },
+  {
+    "key": "128/0/0",
+    "width": 520,
+    "height": 520,
+    "foliage": "c3403d9d3d1dcf75c3be43860d35a7c6f418623c80374aebf64ecfc5583cda1f",
+    "foliageVisible": 137407,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0
+  },
+  {
+    "key": "64/121/46",
+    "width": 520,
+    "height": 520,
+    "foliage": "f7a6140fc6b3ff69a484486c86268fd277b9e57061be5c784406deb560a401a5",
+    "foliageVisible": 27128,
+    "buildings": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "buildingsVisible": 0
+  },
+  {
+    "key": "64/30/38",
+    "width": 520,
+    "height": 520,
+    "foliage": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "foliageVisible": 0,
+    "buildings": "9d4d7fdb5cc691f0e81feddaf8da7ccc9a8360126ede1e3190c6c5e4be771e3a",
+    "buildingsVisible": 152517
+  },
+  {
+    "key": "128/61/77",
+    "width": 520,
+    "height": 520,
+    "foliage": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "foliageVisible": 0,
+    "buildings": "f80d6f1376ab9a32259e203e959b7f6586ba6e934c4aecab47120762d77dc173",
+    "buildingsVisible": 270400
+  },
+  {
+    "key": "128/66/72",
+    "width": 520,
+    "height": 520,
+    "foliage": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "foliageVisible": 0,
+    "buildings": "a22939db872344eab8dabf0c8206ed64339fcc32ee9ddbc5b93ba74c14ca50ac",
+    "buildingsVisible": 178100
+  },
+  {
+    "key": "64/114/29",
+    "width": 520,
+    "height": 520,
+    "foliage": "cd581b95f6e76baf4ea1fa1ef1d45cc703a7c3a769f98f4a08bc008549997016",
+    "foliageVisible": 0,
+    "buildings": "ed36cc7176e4667287af780109665f47205aab399e1844974b3daddeaacc9a5a",
+    "buildingsVisible": 86213
+  }
+]
