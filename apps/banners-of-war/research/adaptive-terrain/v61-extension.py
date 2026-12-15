@@ -35,7 +35,10 @@ def build(base,request,out,source,archive,rendered=None):
   if rendered is None:
    exporter=here/'v55-export.py'
    if not exporter.exists():exporter=here/'v53-export.py'
-   subprocess.run([sys.executable,str(exporter),str(source),str(archive),str(raw),'--keys',*keys],check=True,env={**os.environ,'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1'})
+   env={**os.environ,'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1'}
+   if os.environ.get('BANNERS_DETAIL_ACCELERATED')=='1':
+    exporter=here/'v63-export.py';env['BANNERS_WINDOWED_MATERIAL']='1'
+   subprocess.run([sys.executable,str(exporter),str(source),str(archive),str(raw),'--keys',*keys],check=True,env=env)
   else:raw=Path(rendered)
   generated=manifest(raw);assert all(generated[f]==m[f] for f in identity);assert set(generated['tiles'])==set(keys)
   bake=time.perf_counter()-start;work=stage/'work';work.mkdir();rows={};neighbors=set()
