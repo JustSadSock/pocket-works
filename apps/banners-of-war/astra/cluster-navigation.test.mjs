@@ -202,39 +202,44 @@ test('VII2.9 fixed exit behind a contour outside the origin neighbourhood',()=>{
 // Keep the single-regiment gates; measure cross-regiment contacts separately.
 function sharedContacts(q,ids){
  const {actors,data}=q.result.trace,n=actors.length,stride=n*5;
- let deep=0,peak=0;
+ let deep=0,peak=0,nearPeak=0,sharedStreetFrames=0;
  for(let base=0;base<data.length;base+=stride){
-  const buckets=new Map();let contacts=0;
+  const buckets=new Map(),streetGroups=new Set();let contacts=0,near=0;
   for(let i=0;i<n;i++){
    const id=actors[i].id,p=base+i*5;
    if(!ids.includes(id)||[6,11].includes(data[p+3]))continue;
    const x=data[p]/20,y=data[p+1]/20,cx=Math.floor(x/2.5),cy=Math.floor(y/2.5);
+   if(x>=490&&x<=538&&Math.abs(y-450)<4)streetGroups.add(id);
    for(let a=-1;a<=1;a++)for(let z=-1;z<=1;z++)for(const j of buckets.get(cx+a+16384*(cy+z))??[]){
     if(j.id===id)continue;
     const dd=(x-j.x)**2+(y-j.y)**2;
-    if(dd<.16)deep++;if(dd<.705**2)contacts++;
+    if(dd<.16)deep++;if(dd<.705**2)contacts++;if(dd<4)near++;
    }
    const key=cx+16384*cy;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push({id,x,y});
   }
-  peak=Math.max(peak,contacts);
+  peak=Math.max(peak,contacts);nearPeak=Math.max(nearPeak,near);
+  if(streetGroups.size>1)sharedStreetFrames++;
  }
- return {deep,peak};
+ return {deep,peak,nearPeak,sharedStreetFrames};
 }
 for(const v of [
  {name:'parallel infantry columns',ids:[0,1],reverse:false},
  {name:'infantry and mounted column',ids:[0,3],reverse:false},
- {name:'opposing friendly infantry columns',ids:[0,1],reverse:true}
-])test('VII3.1 '+v.name,()=>{
+ {name:'opposing friendly infantry columns',ids:[0,1],reverse:true},
+ {name:'head-on infantry on one narrow street',ids:[0,1],tight:true,positions:[[460,450,550,false,6],[565,450,455,true,6]],rounds:4},
+ {name:'mounted overtaking infantry on one narrow street',ids:[0,3],tight:true,positions:[[466,450,550,false,6],[429,450,580,false,4]],rounds:4},
+ {name:'four regiments converging on one narrow street',ids:[0,1,2,3],tight:true,positions:[[464,450,556,false,6],[427,450,590,false,6],[558,450,451,true,6],[598,450,414,true,4]],rounds:4}
+])test((v.tight?'VII3.2 ':'VII3.1 ')+v.name,()=>{
  const p=fixture('combined',0),F=E.forState(p.before),ids=v.ids;
  p.before.units=p.before.units.filter(u=>ids.includes(u.id)||u.id===100);
  p.orders={};
- const homes=[house(497,448,8,7,.12),house(509,453,9,7,-.18),house(514,442,7,5,.28)];
+ const homes=v.tight?[house(505,431,26,30),house(505,469,26,30),house(530,431,20,30),house(530,469,20,30)]:[house(497,448,8,7,.12),house(509,453,9,7,-.18),house(514,442,7,5,.28)];
  p.before.terrain.crofts={homes,plots:[]};
  for(const [i,id] of ids.entries()){
-  const u=p.before.units.find(u=>u.id===id),back=v.reverse&&i===1;
-  const x=back?554:462,y=i===0?443:457;
-  Object.assign(u,{x,y,a:back?Math.PI:0,form:'column',cols:6,morale:100,cohesion:100,fatigue:0});
-  p.orders[id]={kind:'move',path:[{x:back?456:550,y}]};
+  const u=p.before.units.find(u=>u.id===id),reverse=v.reverse&&i===1;
+  const [x,y,to,back,cols]=v.positions?.[i]??[reverse?554:462,i===0?443:457,reverse?456:550,reverse,6];
+  Object.assign(u,{x,y,a:back?Math.PI:0,form:'column',cols,morale:100,cohesion:100,fatigue:0});
+  p.orders[id]={kind:'move',path:[{x:to,y}]};
  }
  const enemy=p.before.units.find(u=>u.id===100);
  Object.assign(enemy,{x:800,y:750,a:Math.PI});
@@ -249,11 +254,11 @@ for(const v of [
  const runs={};
  for(const mode of ['individualCoupled','individualPassage']){
   let packet=structuredClone(p),rounds=[];
-  for(let k=0;k<3;k++){
+  for(let k=0;k<(v.rounds??3);k++){
    const q=run(packet,mode);
-   const groups=ids.map((id,i)=>metrics(q,homes,(x,y)=>v.reverse&&i===1?x<488:x>520,id));
+   const groups=ids.map((id,i)=>metrics(q,homes,(x,y)=>(v.positions?.[i]?.[3]??(v.reverse&&i===1))?x<488:x>(v.tight?540:520),id));
    const cross=sharedContacts(q,ids);
-   console.log(JSON.stringify({experiment:'VII31-shared',name:v.name,mode,round:k,groups,cross}));
+   console.log(JSON.stringify({experiment:v.tight?'VII32-congested':'VII31-shared',name:v.name,mode,round:k,groups,cross}));
    rounds.push({groups,cross});
    packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
   }
@@ -266,6 +271,8 @@ for(const v of [
   for(const [i,m] of round.groups.entries()){
    assert.equal(m.inside,0);assert.equal(m.deep,0);assert.ok(m.peak<m.n*.01);
    assert.ok(m.maxStep<1.6);assert.equal(m.n,p.before.units.find(u=>u.id===ids[i]).n);
+   if(v.tight){const radius=F.spec(p.before.units.find(u=>u.id===ids[i])).horse?1.04:.47;
+    assert.ok(m.min>=radius-Math.SQRT2*.025-1e-6,'Insufficient body clearance');}
   }
  }
  for(const [i,m] of candidate.at(-1).groups.entries()){

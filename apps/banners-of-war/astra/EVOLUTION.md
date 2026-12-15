@@ -908,3 +908,9 @@ VII.2.12 run 49597214360: 13/13. Final throughput 100/100, 75/75, 60/60, 100/100
 
 ## VII.3.1 — Shared passage qualification
 Add three paired 90s native scenarios: two parallel friendly infantry regiments, mixed mounted and infantry, and opposing friendly infantry regiments. Audit initial placement, unchanged individual wall/body/displacement and >=75% throughput gates, separate cross-group overlap telemetry and gates. Keep previous 13 tests. No solver changes or publication. Diagnose before changing cross-regiment navigation.
+
+
+VII.3.1 run 49602082179: 16/16. All 600 friendly actors passed across the three paired 90s scenarios by 60s and remained beyond threshold at 90s. Zero candidate severe same/cross-group overlaps, wall penetrations or cluster misses. Total physics costs 1.52x/1.37x/1.60x against coupled comparator in these runs (not a general frame-rate claim).
+
+## VII.3.2 — Congested street qualification
+Three additional native 120s fixtures: head-on infantry along the same 8m street, mounted overtaking infantry on the same street, and four opposing/converging friendly regiments. Separate initial formation bounds and nonintersecting start geometry, all prior safety and throughput gates unchanged, plus quantized radius clearance. Record near-contact pair peaks and frames with multiple groups occupying the same street. Shared physics time is counted once per round. This is qualification, not a new traffic algorithm; no public changes.
