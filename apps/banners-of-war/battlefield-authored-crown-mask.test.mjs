@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash,webcrypto} from 'node:crypto';
+import {performance} from 'node:perf_hooks';
+import {decodeAuthoredAlder} from './battlefield-authored-alder.mjs';
+import {rasterAuthoredCrowns} from './battlefield-authored-crown-mask.mjs';
+const root=new URL('./assets/alder-object-registry-v1/',import.meta.url),read=async u=>JSON.parse(await readFile(u,'utf8'));
+const manifest=await read(new URL('manifest.json',root)),rows=(await Promise.all(manifest.files.map(f=>read(new URL(f,root))))).flat();
+const registry=await decodeAuthoredAlder(manifest,rows,webcrypto.subtle);
+const fixtures=[["forest",966.9067396290122,372.54612759235215,1,76,"acf641aa51fd4682001c1f35e24623c383b9deece0ba30d5fe8c4b893e4f8909",968,348],["forest",966.9067396290122,372.54612759235215,2,76,"8f49a84192373001572f78d8a72e9fc16ff0eb523ef21620673452d1a448bc5f",3252,1939],["forest",966.9067396290122,372.54612759235215,4,76,"7af90ecbdcbe81455467065b5efa22181c0f613e822143d0b9dd3410d5c82c27",11642,9021],["forest",966.9067396290122,372.54612759235215,8,76,"e6535b72daa2fe1f2f6119ee7e83caf8e5adc94ab8500e225c025a0ab92976ea",44013,38491],["forest",966.9067396290122,372.54612759235215,16,76,"d6c6e03c2e996ac4556dbbff0557bc0dd51e9bc25ffdc9e060ebd6275de11d4f",171192,159157],["village",212.22197801100629,277.7737314724924,1,45,"2ebf1e170fad31e3587edfa70b6ebf215c047dda251e7cb4223423e245d7eeab",510,167],["village",212.22197801100629,277.7737314724924,2,45,"3af5e2d799839cdf2234f0c5c54e7463efc39442ac566148bdbab672c268b678",1680,917],["village",212.22197801100629,277.7737314724924,4,45,"c62f992656f656e8e0d8fac1e5d47bd0d8d295c6256e48d5fe96edbdebe19bb0",6064,4130],["village",212.22197801100629,277.7737314724924,8,45,"e0174bd169f4c4bb3a42c7895d2751ad5aea35ce1d5b1cadcad7617eba1f5a9f",22961,17704],["village",212.22197801100629,277.7737314724924,16,45,"4ae38b75059f72e6a0599a907ab27ed9096289c6220f7c869c2d42d814dda462",89483,73385],["ford",591.2121922626026,188.00000000000003,1,9,"959dde1e8c040e9010fe500b03940347fee03a934dd89a7dd342d835de5ac96f",108,30],["ford",591.2121922626026,188.00000000000003,2,9,"70601184bb882932aae6091f0fd0477e8650f2ac99d9e1ea173e1b4ebffa95d0",352,182],["ford",591.2121922626026,188.00000000000003,4,9,"859f17f43235e9c3414af9dd55ec44ca6f6c35a61908e3d1e6dd9f58763786e2",1298,851],["ford",591.2121922626026,188.00000000000003,8,9,"a0177cc9b03df9e14f1fe981a3e2c4930080254fc2cc0d9edc695ac7117c3ca0",4945,3534],["ford",591.2121922626026,188.00000000000003,16,9,"bf2cbb2c8e4dd8f62f0ea4a63967e8a326be3a6fac9adbb9a996aa7b27bb7052",19239,14599],["edge",0,0,1,13,"adb2e6a0a8ab552e154d1396a91f79768781485ef83da6e9fb6e836d5e4e5d20",258,77],["edge",0,0,2,13,"cc6e707d6fe7ff8f63548b20410012ca50a28fb7934809c95ce8f9981500a193",813,462],["edge",0,0,4,13,"3bfaa6330d08fad7bc22c3cdc0aa3f1a6f607fc6f126fefd0912959e5f19a53b",2876,2168],["edge",0,0,8,13,"bb6c6cc060d84fea97c25167adc32c913447fc3cf766f3ab15d61c1defb0498f",10851,9379],["edge",0,0,16,13,"f4d5e058a5664c74f148eaf4b38febcfd844b0bcac494b3e89a757230b797e8d",41966,38954]];
+const out=[];
+for(const [name,x,y,scale,trees,hash,visible,opaque] of fixtures){
+ const t=performance.now(),r=rasterAuthoredCrowns(registry,{x,y,w:64,h:64,scale}),ms=performance.now()-t;
+ const sha=createHash('sha256').update(r.data).digest('hex');let v=0,o=0;for(const a of r.data){if(a)v++;if(a===255)o++}
+ out.push({name,scale,trees:r.trees,sha,expected:hash,visible:v,expectedVisible:visible,opaque:o,expectedOpaque:opaque,ms,exact:sha===hash&&v===visible&&o===opaque&&r.trees===trees});
+}
+console.log('V47_ALPHA '+JSON.stringify(out));
+assert(out.every(x=>x.exact),'authored mask differs from independent Python oracle');

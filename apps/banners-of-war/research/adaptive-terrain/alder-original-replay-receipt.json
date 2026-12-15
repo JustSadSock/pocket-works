@@ -1,0 +1,64 @@
+{
+  "source": "Local replay from four original user project source archives; coordinates from V43 registry",
+  "images": [
+    {
+      "view": "overview",
+      "sha256": "8d5f065634cfec005308597232131928d8f5750ddb808a467d704085dedd337e",
+      "exactBytes": true
+    },
+    {
+      "view": "village",
+      "sha256": "4f7da066d1a2027e78513fb96dcb9421da06c65cc18f507578ac86d17e518129",
+      "exactBytes": true
+    },
+    {
+      "view": "ford",
+      "sha256": "be86d15fe3ba7506386539db57a9c86a08b0ac14880b56af005a9656278ee06c",
+      "exactBytes": true
+    },
+    {
+      "view": "waterline",
+      "sha256": "e921d743b70455701580924347074201e21ef1388a3cf1a02ad9cd632c642d71",
+      "exactBytes": true
+    }
+  ],
+  "layerProof": [
+    {
+      "name": "forest",
+      "scale": 1,
+      "pixels": 4096,
+      "changed": 21,
+      "max": 1,
+      "clearChanges": 0,
+      "opaqueChanges": 0
+    },
+    {
+      "name": "forest",
+      "scale": 8,
+      "pixels": 262144,
+      "changed": 31,
+      "max": 1,
+      "clearChanges": 0,
+      "opaqueChanges": 0
+    },
+    {
+      "name": "village",
+      "scale": 8,
+      "pixels": 262144,
+      "changed": 22,
+      "max": 1,
+      "clearChanges": 0,
+      "opaqueChanges": 0
+    },
+    {
+      "name": "ford",
+      "scale": 8,
+      "pixels": 262144,
+      "changed": 4,
+      "max": 1,
+      "clearChanges": 0,
+      "opaqueChanges": 0
+    }
+  ],
+  "qualification": "Local Python source replay only. Alpha oracle generated directly from original canopy.tree on transparent RGBA; no physical contours inferred; no in-game integration."
+}
