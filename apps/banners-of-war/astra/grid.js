@@ -119,8 +119,13 @@ export class Grid {
      !u.order.path?.length)return null;
   let active=false;
   for(let i=g.start;i<g.end;i++)if(b.hp[i]&&houses[this.cell(b.x[i],b.y[i])]){active=true;break}
-  if(!active)return null;
   const goal=u.order.path[0],start=u.legStart??u.stageStart??u;
+  // The last rider may leave the broadphase before the regiment has
+  // settled. Finish nearby mounted destinations in the same slot
+  // frame, including a repeated order across a round checkpoint.
+  const finishing=g.t.horse&&!u.order.nav&&F.dist(u,goal)<28&&physics.snapshot.objects.some(o=>Math.hypot(o.x-goal.x,o.y-goal.y)-Math.hypot(o.length,o.width)/2<26);
+  if(!active&&!finishing)return null;
+  if(finishing)physics.stats.passageFinishing=(physics.stats.passageFinishing??0)+1;
   // Reissued near-identical mounted destinations retain the established
   // formation heading rather than rotating to a tiny centroid error.
   const a=g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
@@ -130,9 +135,9 @@ export class Grid {
    for(let i=g.start;i<g.end;i++)if(b.hp[i]){
     live++;
     const dx=goal.x+b.forward[i]*ca-b.lateral[i]*sa-b.x[i],dy=goal.y+b.forward[i]*sa+b.lateral[i]*ca-b.y[i];
-    if(dx*dx+dy*dy>9)unsettled++;
+    if(dx*dx+dy*dy>4||b.vx[i]*b.vx[i]+b.vy[i]*b.vy[i]>1)unsettled++;
    }
-   pending=unsettled>live*.15;
+   pending=unsettled>live*.1;
   }
   const {surface,grade}=F.movementTerrain(this.terrain,u,a,g.t);
   const pace=g.t.speed*surface*grade*(u.order.kind==='run'?1.22:u.order.kind==='advance'?.78:1)*(1-u.fatigue/150);
