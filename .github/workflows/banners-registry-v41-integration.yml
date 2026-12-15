@@ -199,7 +199,7 @@ jobs:
               samples++;a.width=a.height=b.width=b.height=c.width=c.height=1;
              }
              masked+=candidate.status.masked;bypasses+=candidate.status.bypasses;
-             expect(candidate.status.bytes).toBeLessThanOrEqual(16777216);ref.dispose();candidate.dispose();
+             if(candidate.status.bytes>16777216)throw Error('Local mask exceeds budget');ref.dispose();candidate.dispose();
             }
             return {samples,channels,changed,max,interior,clear,edges,mean:mean/channels,masked,bypasses};
            });
