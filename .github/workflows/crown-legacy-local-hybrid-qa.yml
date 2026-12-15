@@ -13,9 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        suite: [comparison, native]
     env:
       PW_QA_OUTPUT_DIR: qa-artifacts/atlas-integration
       GENESIS_ENGINE: ${{ matrix.engine }}
+      LEGACY_SUITE: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,11 +50,15 @@ jobs:
             if curl -fsS http://127.0.0.1:4210/apps/crown-and-marches/ >/dev/null; then break; fi
             sleep 1
           done
-          node apps/crown-and-marches/atlas-legacy-local-hybrid-qa.mjs
+          if [ "$LEGACY_SUITE" = native ]; then
+            node apps/crown-and-marches/atlas-legacy-native-qa.mjs
+          else
+            node apps/crown-and-marches/atlas-legacy-local-hybrid-qa.mjs
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: legacy-local-hybrid-${{ matrix.engine }}
+          name: legacy-local-hybrid-${{ matrix.engine }}-${{ matrix.suite }}
           path: |
             qa-artifacts/atlas-integration/legacy-local-hybrid/
             qa-artifacts/atlas-integration/server.log
