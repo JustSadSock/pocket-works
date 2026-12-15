@@ -45,13 +45,29 @@ export function createClusterRouter(contours,query,F,stats){
    reach=Math.max(reach,along+extent+2);
   }
   const exits=[];
+  const count=k=>stats[k]=(stats[k]??0)+1;
   const fixed=destination&&inside(destination,r)&&clear(destination,destination,check);
+  // The anticipatory probe uses r+.12 while graph edges use r+.04.
+  // A direct edge can already be navigable at graph clearance. Do not
+  // force a needless corner or stop in this intermediate clearance band.
+  if(fixed&&clear(a,destination,check)){
+   const dx=destination.x-a.x,dy=destination.y-a.y,len=Math.hypot(dx,dy);
+   if(len>.1){count('clusterDirect');stats.clusterRoutes++;return {x:dx/len,y:dy/len,pace:Math.min(pace,Math.max(.85,len*2.3))}}
+  }
+  // Only the edge originating at the actual body may use the exact
+  // collision radius when it already occupies the extra safety band.
+  // Static edges, destination clearance and the swept physical solver
+  // remain unchanged. Never permit starting inside a physical contour.
+  const sourceInBand=!clear(a,a,check)&&clear(a,a,r);
+  if(sourceInBand)count('clusterSourceBand');
+  const sourceCheck=sourceInBand?r:check;
+  if(destination&&!fixed)count('clusterBlockedGoal');
   if(fixed)exits.push({...destination,cost:0});
   else for(const lateral of [0,-2,2,-5,5,-9,9]){
    const p={x:a.x+ux*reach-uy*lateral,y:a.y+uy*reach+ux*lateral};
    if(inside(p,r)&&clear(p,p,check))exits.push({...p,cost:Math.abs(lateral)*.5});
   }
-  if(!exits.length||!n){stats.clusterMisses++;return null}
+  if(!exits.length||!n){count('clusterNoExit');stats.clusterMisses++;return null}
   const key=fixed?destination.x+':'+destination.y:null;
   let d=key===null?null:exitCache.get(key);
   if(d)stats.exitCacheHits++;
@@ -68,14 +84,21 @@ export function createClusterRouter(contours,query,F,stats){
   }
   if(key!==null){if(exitCache.size>=128)exitCache.delete(exitCache.keys().next().value);exitCache.set(key,d);stats.exitBuilds++}
   }
-  let best=null,score=Infinity;
+  let best=null,score=Infinity,reachable=0;
   for(let i=0;i<n;i++){
    const p=points[i],dx=p.x-a.x,dy=p.y-a.y,len=Math.hypot(dx,dy);
-   if(len<.10||!Number.isFinite(d[i])||!clear(a,p,check))continue;
+   if(!Number.isFinite(d[i]))continue;
+   reachable++;
+   if(len<.10||!clear(a,p,sourceCheck))continue;
    const cost=len+d[i]+Math.max(0,-(dx*ux+dy*uy)/len)*1.5;
    if(cost<score-1e-8){score=cost;best={x:dx/len,y:dy/len,pace:Math.min(pace,Math.max(.85,len*2.3))}}
   }
-  if(best)stats.clusterRoutes++;else stats.clusterMisses++;
+  if(best)stats.clusterRoutes++;
+  else{
+   // Diagnose no-route failures without weakening the physical gate.
+   count(reachable===0?'clusterDisconnected':'clusterNoVisibleSource');
+   stats.clusterMisses++;
+  }
   return best;
  };
 }
