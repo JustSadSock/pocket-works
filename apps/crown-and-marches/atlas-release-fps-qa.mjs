@@ -16,3 +16,13 @@ export function continuousMotionPass(engine, m) {
   return !m.errors.length && m.frames.length===60 && m.restored && m.advanced===60 &&
     Number.isFinite(m.p95) && cameraTimingPass(engine,m);
 }
+
+// Owner-approved, version- and scenario-specific release exception (PR #1575).
+// Keep the original target visible; this is not a new WebKit-wide threshold.
+export function legacyHybridLatencyReceipt({version,engine,full,route,p95}) {
+  const target=33.3;
+  const exception=version==='0.8.1' && engine==='webkit' && full===false && route==='zoom-stop';
+  const ceiling=exception?34:target;
+  const passed=Number.isFinite(p95) && p95<=ceiling+1e-9;
+  return {target,ceiling,p95,passed,approvedDeviation:passed&&p95>target&&exception};
+}
