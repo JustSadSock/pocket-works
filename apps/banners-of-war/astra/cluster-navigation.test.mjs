@@ -175,3 +175,23 @@ for(const v of variants)test('VII2.7 independent '+v.name,()=>{
  assert.ok(b2.passed>=a.passed-2,'Independent throughput regression');
  assert.ok(runs.individualPassage.some(m=>m.stats.clusterRoutes>0&&m.stats.passageTicks>0));
 });
+
+
+test('VII2.9 fixed exit behind a contour outside the origin neighbourhood',()=>{
+ const {p,F}=field();
+ p.before.terrain.crofts.homes=[house(490,450,6,6),house(504,450,6,8),house(535,450,6,30)];
+ const q=createTerrainPhysics(p.before,F,'individualPassage'),goal={x:541,y:450},r=.47;
+ let a={x:480,y:450};
+ const first=q.steer(a.x,a.y,2,0,r,2,false,goal);
+ assert.ok(first&&Math.hypot(first.x,first.y)>0);
+ assert.ok(q.stats.clusterExpansionAttempts>0&&q.stats.clusterExpandedRoutes>0,'Missing corridor expansion');
+ for(let k=0;k<600&&Math.hypot(goal.x-a.x,goal.y-a.y)>.35;k++){
+  const dx=goal.x-a.x,dy=goal.y-a.y,d=Math.hypot(dx,dy);
+  const tx=dx/d*2,ty=dy/d*2,v=q.steer(a.x,a.y,tx,ty,r,2,false,goal)??{x:tx,y:ty};
+  const b={x:a.x+v.x*.1,y:a.y+v.y*.1};
+  if(!q.bodyBlocked(a,b,r))a=b;
+  for(const h of p.before.terrain.crofts.homes)assert.ok(distanceRect(a,h)>=r-1e-6);
+ }
+ console.log(JSON.stringify({experiment:'VII29-corridor',a,goal,stats:q.stats}));
+ assert.ok(Math.hypot(goal.x-a.x,goal.y-a.y)<.35,'Fixed exit not reached');
+});
