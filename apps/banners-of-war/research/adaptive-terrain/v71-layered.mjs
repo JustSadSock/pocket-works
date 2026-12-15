@@ -1,0 +1,5 @@
+import {prepareGroundTiles,tileGrid} from './v71-tile.mjs';
+import {prepareFoliage} from './v71-foliage.mjs';
+import {prepareBuildings} from './v71-buildings.mjs';
+export function padPlane(tile,plane){const {width,height,offsetX,offsetY}=tile;const out=new Uint8Array(width*height*4);for(let y=0;y<height;y++){const sy=Math.max(0,Math.min(plane.height-1,y-offsetY));for(let x=0;x<width;x++){const sx=Math.max(0,Math.min(plane.width-1,x-offsetX));const i=(sy*plane.width+sx)*4;out.set(plane.rgba.subarray(i,i+4),(y*width+x)*4);}}return out;}
+export function prepareLayeredTiles(scene,objects,visual){const ground=prepareGroundTiles(scene,objects),foliage=prepareFoliage(visual.trees),buildings=prepareBuildings(visual.houses,scene.seed);return {render(key){const tile=tileGrid(key),start=performance.now(),g=ground.render(key),a=performance.now(),f=foliage.render(tile.grid),b=performance.now(),h=buildings.render(tile.grid),c=performance.now();return {key,width:tile.width,height:tile.height,ground:g.rgba,foliage:padPlane(tile,f),buildings:padPlane(tile,h),metrics:{groundMs:a-start,foliageMs:b-a,buildingsMs:c-b,trees:f.trees,houses:h.houses}};}};}
