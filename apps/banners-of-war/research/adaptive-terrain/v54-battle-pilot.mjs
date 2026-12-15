@@ -51,5 +51,5 @@ export class LayeredBattlePilot{
   paintLayer(ctx,frame,'ground');this.active=true;return frame;
  }
  finish(ctx,frame){if(!frame)return;paintLayer(ctx,frame,'foliage');paintLayer(ctx,frame,'buildings')}
- get status(){return {state:this.state,active:this.active,error:this.error,detailRequest:this.detailRequest,runtime:this.runtime?{...this.runtime.stats}:null,...this.terrain.status()}}
+ get status(){const t=this.terrain.status();return {...t,state:this.state,activeJob:t.active,active:this.active,error:this.error,detailRequest:this.detailRequest,runtime:this.runtime?{...this.runtime.stats}:null}}
 }
