@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';import {createHash} from 'node:crypto';import {resolve} from 'node:path';import {prepareRuntimeTiles} from './v72-layered.mjs';
+const out=resolve(process.argv[2]),read=n=>readFileSync(new URL(n,import.meta.url),'utf8'),decode=n=>JSON.parse(gunzipSync(Buffer.from(read(n).trim(),'base64'))),f=decode('v70-authored-fixture.txt'),visual=decode('v71-visual-fixture.txt'),refs=JSON.parse(read('v72-coarse-references.json')).filter(r=>r.key.startsWith('2/')),sha=b=>createHash('sha256').update(b).digest('hex');
+assert.equal(refs.length,20);mkdirSync(out,{recursive:true});const engine=prepareRuntimeTiles(f.scene,f.objects,visual);
+for(const c of refs){const r=engine.render(c.key);assert.equal(r.width,c.width);assert.equal(r.height,c.height);for(const p of ['ground','foliage','buildings']){assert.equal(sha(r[p]),c[p],c.key+' '+p);writeFileSync(resolve(out,c.key.replaceAll('/','-')+'-'+p+'.rgba'),r[p]);}console.log('V72 BAKE '+c.key);}
+writeFileSync(resolve(out,'references.json'),JSON.stringify(refs));
