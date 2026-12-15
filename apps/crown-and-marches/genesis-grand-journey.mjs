@@ -1,3 +1,4 @@
+import {openCampaignNavigation} from './qa-native-campaign-nav.mjs';
 // Additional Genesis Grand Campaign qualification. Original Geography Review and six balance paths are unchanged.
 import {chromium,webkit} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -32,7 +33,7 @@ export async function runGenesisGrandJourney(base,engine,output,scenario='core')
  const type=engine==='chromium'?chromium:webkit,browser=await type.launch(engine==='chromium'?{args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{});
  if(scenario==='developed'||scenario==='living-markets-portrait'||scenario==='living-markets-landscape'){const orientation=scenario==='living-markets-portrait'?'portrait':scenario==='living-markets-landscape'?'landscape':null;try{await runDevelopedLandscape(browser,url,output,exemplars,orientation?{onlyStage:'living-markets',orientation}:{});}finally{await browser.close();}return;}
  const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1,acceptDownloads:true,serviceWorkers:'block',recordVideo:{dir:join(output,'genesis-grand-motion'),size:{width:960,height:600}}});let page=await context.newPage();const original=page,video=page.video(),errors=[],evidence={engine,scenario,passed:false,scenes:[],matchedAtlas:[],errors},watch=p=>{p.on('pageerror',e=>errors.push(String(e.stack||e)));p.on('dialog',d=>d.accept());};records.push(evidence);save();watch(page);
- const btn=(a,v)=>page.locator('[data-act="'+a+'"]'+(v==null?'':'[data-value="'+v+'"]')).first(),tap=(a,v)=>btn(a,v).click({timeout:15000}),raw=async()=> (await page.evaluate(()=>window.__grandJourneyReview.snapshot())).raw,read=async()=>JSON.parse(await raw()),stateHash=async()=>hash(await raw()).toString(16).padStart(8,'0'),shot=label=>page.screenshot({path:join(output,engine+'-'+label+'.png'),timeout:15000});
+ const btn=(a,v)=>page.locator('[data-act="'+a+'"]'+(v==null?'':'[data-value="'+v+'"]')).first(),tap=(a,v)=>a==='menu'||(a==='tab'&&v==='realm')?openCampaignNavigation(page,a==='menu'?'menu':'realm',b=>b.click({timeout:15000})):btn(a,v).click({timeout:15000}),raw=async()=> (await page.evaluate(()=>window.__grandJourneyReview.snapshot())).raw,read=async()=>JSON.parse(await raw()),stateHash=async()=>hash(await raw()).toString(16).padStart(8,'0'),shot=label=>page.screenshot({path:join(output,engine+'-'+label+'.png'),timeout:15000});
  let identity=null,priorIdentity=null;
  const snapshot=()=>page.evaluate(()=>{const s=window.__grandJourneyReview.snapshot(),v=window.__grandJourneyReview.settlements();return {raw:s.raw,speed:s.speed,frame:v.presented?.frame??0};});
  const audit=async(label)=>{

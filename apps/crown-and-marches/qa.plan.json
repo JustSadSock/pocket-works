@@ -223,7 +223,7 @@
         },
         {
           "action": "click",
-          "selector": "[data-act=\"tab\"][data-value=\"realm\"]"
+          "selector": "#dock [data-act=\"tab\"][data-value=\"realm\"]"
         },
         {
           "action": "click",
