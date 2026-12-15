@@ -1,0 +1,53 @@
+{
+  "version": "V59",
+  "pack": "Banners-Alder-Layered-V59.zip",
+  "archiveBytes": 88709088,
+  "archiveSha256": "45ff59af504ed18ac80c8080295c7e821bc127098b2285d147e168fb2111be98",
+  "revision": "08f7e7c48a126e7e9bbf4b335eb13b31667c28dbc7930546a12435dbb9acdabb",
+  "seed": "alder-season-15",
+  "signature": "dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b",
+  "tiles": 389,
+  "files": 660,
+  "textureBytes": 88656958,
+  "originalBytes": 136793592,
+  "rgbaPixelsVerified": 161919360,
+  "reused": 443,
+  "newEncoded": 217,
+  "neighborPairs": 711,
+  "overlapPixels": 8426688,
+  "overlapChanged": 0,
+  "gutterCoreChanges": 0,
+  "levels": {
+    "2": {
+      "tiles": 20,
+      "full": true,
+      "pairs": 31,
+      "pixels": 351552
+    },
+    "4": {
+      "tiles": 80,
+      "full": true,
+      "pairs": 142,
+      "pixels": 1611264
+    },
+    "8": {
+      "tiles": 285,
+      "full": true,
+      "pairs": 536,
+      "pixels": 6438912
+    },
+    "16": {
+      "tiles": 2,
+      "full": false,
+      "pairs": 1,
+      "pixels": 12480
+    },
+    "32": {
+      "tiles": 2,
+      "full": false,
+      "pairs": 1,
+      "pixels": 12480
+    }
+  },
+  "verification": "Local exact RGBA, sha256, coverage, overlap and ZIP integrity; no full-pack app benchmark yet. Binary assets stored separately in user library."
+}
