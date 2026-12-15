@@ -156,8 +156,8 @@ export class Grid {
   if(blocked(from,to)){b.x[i]=from.x;b.vx[i]=0}
   b.y[i]=from.y;b.vy[i]=0;
  }
- // VII.2.3: the final wall clamp can undo the separation of two
- // pedestrians. Reconcile those constraints locally, without moving
+ // VII.2.3 / VII.2.6: the final wall clamp can undo body separation.
+ // Passage riders also need a bounded residual contact solve. Reconcile those constraints locally, without moving
  // through the wall, expanding radii, or changing the original solver.
  // Reuse the pair grid and px/py scratch only after the native solve.
  reconcileWalls(dt){
@@ -190,10 +190,20 @@ export class Grid {
    let changed=false;z.coupledPasses++;
    for(let q=0;q<end;q+=2){
     const k=pass%2?end-q-2:q,i=pairs[k],j=pairs[k+1];
-    if(i>=b.count||j>=b.count||b.group[i].t.horse||b.group[j].t.horse||!near(i)&&!near(j))continue;
+    if(i>=b.count||j>=b.count||!near(i)&&!near(j))continue;
+    const mounted=radius[i]>1&&radius[j]>1;
+    const passagePair=physics.passage&&mounted&&(b.group[i].passage||b.group[j].passage);
+    if(!passagePair&&(b.group[i].t.horse||b.group[j].t.horse))continue;
     let dx=x[i]-x[j],dy=y[i]-y[j],d=Math.hypot(dx,dy);
-    const gap=radius[i]+radius[j];
-    if(d>=gap-.08)continue;
+    let gap=radius[i]+radius[j];
+    if(passagePair){
+     // Same oriented shoulder clearance as the native contact solver.
+     // Resolve only severe residual compression: ordinary horse contact
+     // remains under the existing inertia and projection rules.
+     if(d>1e-6){const a=dx*this.axisX[i]+dy*this.axisY[i],c=dx*this.axisX[j]+dy*this.axisY[j];gap=1.68+.385*(a*a+c*c)/(d*d)}
+     else gap=1.68;
+     if(d>=gap*.65)continue;
+    }else if(d>=gap-.08)continue;
     if(d<1e-6){const angle=i*2.39996+j*1.61803;dx=Math.cos(angle);dy=Math.sin(angle);d=1}else{dx/=d;dy/=d}
     const actual=Math.hypot(x[i]-x[j],y[i]-y[j]);
     const amount=Math.min(.29,gap-actual),l=amount*weight[i]/(weight[i]+weight[j]),r=amount-l;
@@ -294,7 +304,7 @@ export class Grid {
    else if(y[i]>F.H-r){y[i]=F.H-r;vy[i]=Math.min(vy[i],0)}
    if(houses&&houses[this.cell(b.oldX[i],b.oldY[i])]){
     this.slide(i);
-    if(this.physics?.coupled&&i<b.count&&!b.group[i].t.horse)nearWall=true;
+    if(this.physics?.coupled&&i<b.count&&(!b.group[i].t.horse||this.physics.passage&&radius[i]>1&&b.group[i].passage))nearWall=true;
    }
   }
   if(nearWall)this.reconcileWalls(dt);
