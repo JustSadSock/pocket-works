@@ -14,7 +14,7 @@ export function snapshotFromTerrain(state,F){
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
 export function createTerrainPhysics(state,F,mode,supplied){
- if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster'].includes(mode))throw Error('Unknown terrain physics mode');
+ if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Unknown terrain physics mode');
  const expected=snapshotFromTerrain(state,F),snapshot=supplied??expected;
  // Until the shared map contract qualifies new authorities, enforce
  // identity with the live authoritative croft geometry. A renderer's
@@ -30,8 +30,8 @@ export function createTerrainPhysics(state,F,mode,supplied){
    throw Error('Physical snapshot contour mismatch: '+e.id);
  }
  const query=createPhysicalQuery(snapshot);
- const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0,clusterQueries:0,clusterBuilds:0,clusterCacheHits:0,clusterEdges:0,clusterRoutes:0,clusterMisses:0};
- const cluster=mode==='individualCluster',coupled=cluster||mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
+ const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0,clusterQueries:0,clusterBuilds:0,clusterCacheHits:0,clusterEdges:0,clusterRoutes:0,clusterMisses:0,exitCacheHits:0,exitBuilds:0,passageTicks:0,passageCommands:0};
+ const passage=mode==='individualPassage',cluster=passage||mode==='individualCluster',coupled=cluster||mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
  const contours=snapshot.objects.map(o=>({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
  const localById=new Map(contours.map(o=>[o.id,o]));
  const clusterRoute=cluster?createClusterRouter(contours,query,F,stats):null;
@@ -50,18 +50,18 @@ export function createTerrainPhysics(state,F,mode,supplied){
   }
   return false;
  }
- function steer(x,y,tx,ty,radius,speed,mounted=false){
+ function steer(x,y,tx,ty,radius,speed,mounted=false,destination=null){
   const pace=Math.hypot(tx,ty);
   if(!individual||!contours.length||pace<.12)return null;
   const ux=tx/pace,uy=ty/pace;
   const look=Math.min(13,Math.max(flow&&!mounted?3.6:2.5,pace*(flow?1.65:1.35),speed*speed/(mounted?6:9)+1.5));
-  const a={x,y},goal={x:x+ux*look,y:y+uy*look};
+  const a={x,y},goal=destination??{x:x+ux*look,y:y+uy*look};
   stats.navQueries++;
   const hits=query.segment(a,goal,radius+.12);
   if(!hits.length)return null;
   stats.navHits++;
   const o=localById.get(hits[0].id),pad=radius+.62;
-  const route=clusterRoute?.(a,ux,uy,look,pace,radius,o);
+  const route=clusterRoute?.(a,ux,uy,look,pace,radius,o,destination);
   if(route){stats.detours++;if(mounted)stats.mountedDetours++;else stats.footDetours++;return {x:route.x*route.pace,y:route.y*route.pace}}
   // Short deterministic visibility graph around the blocking contour.
   // Compare all four corners, including clearance to other contours.
@@ -126,7 +126,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
   stats.detours++;if(mounted)stats.mountedDetours++;else stats.footDetours++;
   return {x:best.x*best.pace,y:best.y*best.pace};
  }
- return {snapshot,stats,individual,coupled,bodyBlocked,steer,blocked(from,to){
+ return {snapshot,stats,individual,coupled,passage,bodyBlocked,steer,blocked(from,to){
   // Preserve the old local 14m gate and .20m footprint padding.
   // A later phase introduces independent body-radius navigation.
   const hit=query.segment(from,to,.20).some(({id})=>{

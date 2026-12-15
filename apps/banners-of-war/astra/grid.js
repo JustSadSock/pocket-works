@@ -109,10 +109,38 @@ export class Grid {
   }
   return k;
  }
- navigate(i,tx,ty,mounted=false){
+ // Marching through a cluster temporarily targets real final slots
+ // instead of a centroid-driven rectangle cutting across the obstacles.
+ // Only groups with multiple contours and an active nearby actor qualify.
+ passageFor(g){
+  const {physics,b,houses,F}=this,u=g.u;
+  if(!physics?.passage||physics.snapshot.objects.length<2||!houses||
+     !['move','run','advance'].includes(u.order.kind)||u.rout||u.contact||u.reshape||u.pendingArrival||
+     !u.order.path?.length)return null;
+  let active=false;
+  for(let i=g.start;i<g.end;i++)if(b.hp[i]&&houses[this.cell(b.x[i],b.y[i])]){active=true;break}
+  if(!active)return null;
+  const goal=u.order.path[0],start=u.legStart??u.stageStart??u;
+  const a=Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
+  const {surface,grade}=F.movementTerrain(this.terrain,u,a,g.t);
+  const pace=g.t.speed*surface*grade*(u.order.kind==='run'?1.22:u.order.kind==='advance'?.78:1)*(1-u.fatigue/150);
+  physics.stats.passageCommands++;
+  return {goal,ca,sa,pace};
+ }
+ passageVelocity(i){
+  const {b}=this,g=b.group[i],p=g.passage;
+  if(!p)return null;
+  const r=this.radius[i],goal={x:Math.max(r,Math.min(this.F.W-r,p.goal.x+b.forward[i]*p.ca-b.lateral[i]*p.sa)),
+   y:Math.max(r,Math.min(this.F.H-r,p.goal.y+b.forward[i]*p.sa+b.lateral[i]*p.ca))};
+  const dx=goal.x-b.x[i],dy=goal.y-b.y[i],d=Math.hypot(dx,dy);
+  this.physics.stats.passageTicks++;
+  const pace=Math.min(p.pace,d*1.6);
+  return {x:d>.08?dx/d*pace:0,y:d>.08?dy/d*pace:0,goal};
+ }
+ navigate(i,tx,ty,mounted=false,destination=null){
   if(!this.physics?.individual||!this.houses||!this.houses[this.cell(this.b.x[i],this.b.y[i])])return null;
   const b=this.b;
-  return this.physics.steer(b.x[i],b.y[i],tx,ty,this.radius[i],Math.hypot(b.vx[i],b.vy[i]),mounted);
+  return this.physics.steer(b.x[i],b.y[i],tx,ty,this.radius[i],Math.hypot(b.vx[i],b.vy[i]),mounted,destination);
  }
  slide(i){
   const {b,from,to,terrain,physics}=this;

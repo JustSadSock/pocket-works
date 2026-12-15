@@ -21,6 +21,7 @@ function command(w,groups=w.b.groups){
  for(const g of groups){
   const {u,t}=g;
   if(!F.alive(u))continue;
+  g.passage=w.grid.passageFor(g);
   g.intent=assemblyIntent(g,b)??guide(s,F,u,2*DT,!!b.adaptiveTurn);
   g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
   const changed=g.form!==u.form||g.cols!==u.cols||g.number!==u.n;
@@ -115,6 +116,12 @@ function steer(w,i){
  let tx=(extracting?g.reorg.extractX:intent.vx*trafficScale)+dx*correction*slotScale,
      ty=(extracting?g.reorg.extractY:intent.vy*trafficScale)+dy*correction*slotScale;
  if(extracting)b.reorganization.extractTicks++;
+ // Preserve combat, brace, recovery, rout and reserve behaviours.
+ // During an uncontested march, use the individually reachable final
+ // slot instead of pulling the actor toward a virtual near-wall slot.
+ const passage=j<0&&!flee&&!brace&&!u.rout&&!intent.withdraw&&!b.lock[i]&&
+  !b.rotation?.rest?.[i]&&!(b.rotation?.partner?.[i]>=0)?w.grid.passageVelocity(i):null;
+ if(passage){tx=passage.x;ty=passage.y}
  let look=freeRetreat?Math.atan2(intent.vy,intent.vx):extracting?Math.atan2(ty,tx):u.a,close=false;
  let d=Infinity,front=0;
  if(j>=0){
@@ -215,9 +222,10 @@ function steer(w,i){
    flow.active++;flow.brake+=excess;
   }
  }
- if(mounted)return ride(w,i,tx,ty,d,flee);
- const detour=w.grid.navigate(i,tx,ty);
+ if(mounted)return ride(w,i,tx,ty,d,flee,passage?.goal);
+ const detour=w.grid.navigate(i,tx,ty,false,passage?.goal);
  if(detour){tx=detour.x;ty=detour.y;if(j<0||flee)look=Math.hypot(tx,ty)>.12?Math.atan2(ty,tx):b.a[i]}
+ else if(passage&&Math.hypot(tx,ty)>.12)look=Math.atan2(ty,tx);
  const balance=b.balance;
  const recovering=balance?.enabled&&!t.horse&&!flee&&!brace&&balance.remaining[i]>0;
  if(recovering){tx*=.58;ty*=.58;balance.active++}

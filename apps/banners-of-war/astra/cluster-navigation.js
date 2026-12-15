@@ -21,12 +21,12 @@ export function createClusterRouter(contours,query,F,stats){
    edges[i][j]=edges[j][i]=Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y);
    stats.clusterEdges++;
   }
-  const value={points,edges};
+  const value={points,edges,exits:new Map()};
   if(cache.size>=64)cache.delete(cache.keys().next().value);
   cache.set(key,value);stats.clusterBuilds++;
   return value;
  }
- return function route(a,ux,uy,look,pace,r,first){
+ return function route(a,ux,uy,look,pace,r,first,destination=null){
   if(contours.length<2)return null;
   // Keep a bounded graph: at most eight nearby authoritative obstacles
   // and 32 corners. Never silently ignore other obstacles in clearance.
@@ -35,7 +35,7 @@ export function createClusterRouter(contours,query,F,stats){
    .slice(0,8).sort((o,p)=>o.id.localeCompare(p.id));
   if(objects.length<2)return null;
   stats.clusterQueries++;
-  const {points,edges}=graph(objects,r),n=points.length,check=r+.04;
+  const {points,edges,exits:exitCache}=graph(objects,r),n=points.length,check=r+.04;
   // Project a reference goal beyond the local cluster in the requested
   // direction. If that point is obstructed, use clear side exits.
   let reach=look;
@@ -45,12 +45,18 @@ export function createClusterRouter(contours,query,F,stats){
    reach=Math.max(reach,along+extent+2);
   }
   const exits=[];
-  for(const lateral of [0,-2,2,-5,5,-9,9]){
+  const fixed=destination&&inside(destination,r)&&clear(destination,destination,check);
+  if(fixed)exits.push({...destination,cost:0});
+  else for(const lateral of [0,-2,2,-5,5,-9,9]){
    const p={x:a.x+ux*reach-uy*lateral,y:a.y+uy*reach+ux*lateral};
    if(inside(p,r)&&clear(p,p,check))exits.push({...p,cost:Math.abs(lateral)*.5});
   }
   if(!exits.length||!n){stats.clusterMisses++;return null}
-  const d=new Float64Array(n).fill(Infinity),used=new Uint8Array(n);
+  const key=fixed?destination.x+':'+destination.y:null;
+  let d=key===null?null:exitCache.get(key);
+  if(d)stats.exitCacheHits++;
+  else{
+  d=new Float64Array(n).fill(Infinity);const used=new Uint8Array(n);
   for(let i=0;i<n;i++)for(const e of exits)if(clear(points[i],e,check))
    d[i]=Math.min(d[i],Math.hypot(points[i].x-e.x,points[i].y-e.y)+e.cost);
   // Reverse shortest paths from virtual exits.
@@ -59,6 +65,8 @@ export function createClusterRouter(contours,query,F,stats){
    if(k<0||!Number.isFinite(d[k]))break;
    used[k]=1;
    for(let j=0;j<n;j++)if(!used[j])d[j]=Math.min(d[j],d[k]+edges[k][j]);
+  }
+  if(key!==null){if(exitCache.size>=128)exitCache.delete(exitCache.keys().next().value);exitCache.set(key,d);stats.exitBuilds++}
   }
   let best=null,score=Infinity;
   for(let i=0;i<n;i++){

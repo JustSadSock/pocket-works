@@ -865,3 +865,28 @@ staggered standalone passage and cache reuse, narrow
 passage foot/horse, blocked goal safety, three native
 60s checkpoint scenarios, single-contour exact parity.
 No release authorization.
+
+VII.2.4 run 49552597015 job 152570845053: 4/7.
+Individual actor route successful 24.8s, zero blocks,
+134 cache hits / 135 calls. Three native 60s tests
+failed throughput: coupled 81/13/8 vs cluster 72/36/8
+(out of 100/75/60); all candidate inside/deep/peak zero.
+Cluster physics costs 1.5-2.7x on these obstacle fixtures.
+Static edge caching alone does not resolve repeated
+per-actor goal changes and rank attraction.
+
+## VII.2.5 — temporary final-slot passage intent
+Experimental individualPassage mode, preserve coupled
+and cluster comparators. For an uncontested marching
+regiment with a live actor in multi-contour neighbourhood,
+derive individually offset goal from the actual command
+waypoint and leg bearing. During this passage temporarily
+replace near-centroid slot pull with final slot velocity;
+respect panic, contact, reserve, brace, rider yaw and
+native physical constraints. The normal guide and order
+clock remain unchanged. Fixed goal is used for cluster
+routing and cached reverse shortest-path distances (128
+entries per graph); no persistent actor state. Test three
+paired native 60s cases with unchanged safety and >=75%
+throughput gates, single-contour parity, cache reuse.
+Hypothesis unqualified; no renderer or public changes.

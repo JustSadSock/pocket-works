@@ -94,13 +94,13 @@ function metrics(q,homes){
 }
 for(const [seed,mounted] of [[0,false],[1,false],[0,true]])test('VII2.4 native clustered buildings '+seed+' '+mounted,()=>{
  const {p,homes}=field(seed,mounted),runs={};
- for(const mode of ['individualCoupled','individualCluster']){
+ for(const mode of ['individualCoupled','individualCluster','individualPassage']){
   let packet=structuredClone(p),rounds=[];
   for(let k=0;k<2;k++){
    const q=run(packet,mode),m=metrics(q,homes);
    console.log(JSON.stringify({experiment:'VII24-native',seed,mounted,mode,round:k,...m}));
    rounds.push(m);
-   if(mode==='individualCluster'){
+   if(mode==='individualPassage'){
     assert.equal(m.inside,0);assert.equal(m.deep,0);assert.ok(m.peak<m.n*.01);
     assert.ok(m.maxStep<1.6);assert.equal(m.n,p.before.units.find(u=>u.id===0).n);
     if(seed===0&&k===0){const again=run(packet,mode);assert.deepEqual(q.result.state,again.result.state);assert.deepEqual(q.result.trace,again.result.trace)}
@@ -109,14 +109,24 @@ for(const [seed,mounted] of [[0,false],[1,false],[0,true]])test('VII2.4 native c
   }
   runs[mode]=rounds;
  }
- const a=runs.individualCoupled.at(-1),b=runs.individualCluster.at(-1);
+ const a=runs.individualCoupled.at(-1),b=runs.individualPassage.at(-1);
  assert.ok(b.passed>=Math.ceil(b.n*.75),'Insufficient cluster passage');
  assert.ok(b.passed>=a.passed-2,'Throughput regression');
- assert.ok(runs.individualCluster.some(m=>m.stats.clusterRoutes>0),'Cluster router was not exercised');
+ assert.ok(runs.individualPassage.some(m=>m.stats.clusterRoutes>0&&m.stats.passageTicks>0),'Passage router was not exercised');
 });
 test('VII2.4 single contour exact parity with qualified mode',()=>{
  const {p}=field(0);p.before.terrain.crofts.homes.splice(1);
- const a=run(p,'individualCoupled'),b=run(p,'individualCluster');
+ const a=run(p,'individualCoupled'),b=run(p,'individualPassage');
  assert.equal(b.profile.terrainPhysicsSummary.clusterQueries,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('VII2.5 fixed destination graph distances are reused without changing route',()=>{
+ const {p,F}=field(),q=createTerrainPhysics(p.before,F,'individualPassage');
+ const goal={x:535,y:450};
+ const a=q.steer(488,450,2,0,.47,2,false,goal);
+ assert.ok(a&&Math.hypot(a.x,a.y)>0);
+ const b=q.steer(488,450,2,0,.47,2,false,goal);
+ assert.deepEqual(a,b);
+ assert.ok(q.stats.exitBuilds>0&&q.stats.exitCacheHits>0);
 });

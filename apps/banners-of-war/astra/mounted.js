@@ -26,7 +26,7 @@ function quarry(b,i,h,phase){
  return pick;
 }
 
-export function ride(w,i,tx,ty,d,flee){
+export function ride(w,i,tx,ty,d,flee,destination=null){
  const {b,s}=w,g=b.group[i],{u,t,intent,prey}=g;
  const a=b.a[i],ca=Math.cos(a),sa=Math.sin(a);
  const speed=Math.max(0,ca*b.vx[i]+sa*b.vy[i]);
@@ -91,7 +91,7 @@ export function ride(w,i,tx,ty,d,flee){
     b.runout[i]=6+phase*8;b.quarry[i]=0;
    }
   }
- }else if(intent.hold&&goal<.32){
+ }else if(intent.hold&&goal<.32&&!destination){
   goal=0;heading=u.a;
  }
  // Riders in a blocked second file can split before acquiring a
@@ -113,7 +113,7 @@ export function ride(w,i,tx,ty,d,flee){
  }
  // Apply contour avoidance after combat steering but before the
  // existing yaw/inertia integration. Never rotate a horse instantly.
- const detour=w.grid.navigate(i,Math.cos(heading)*goal,Math.sin(heading)*goal,true);
+ const detour=w.grid.navigate(i,Math.cos(heading)*goal,Math.sin(heading)*goal,true,destination);
  if(detour){
   goal=Math.hypot(detour.x,detour.y);
   heading=goal>.12?Math.atan2(detour.y,detour.x):a;
