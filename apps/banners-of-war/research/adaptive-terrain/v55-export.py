@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export bounded lossless layered V16 tiles with independent alpha planes."""
-import argparse, importlib.util, json, zipfile, zlib
+import argparse, importlib.util, json, zipfile, zlib, os
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
@@ -13,6 +13,11 @@ def main():
         for key,t in m['tiles'].items():
             data=z.read(prefix+t['file']);assert len(data)==t['bytes'] and v50.sha(data)==t['sha256'],key
         s,kwargs,base,_,ground=v50.load(a.source.resolve(),m)
+    if os.environ.get('BANNERS_FAST_NOISE')=='1':
+        spec=importlib.util.spec_from_file_location('v62_noise',Path(__file__).with_name('v62-noise.py'))
+        fast=importlib.util.module_from_spec(spec);spec.loader.exec_module(fast)
+        fast.install(ground)
+
     trees,houses,_=base['objects'](s,base['road_geometry'](s));trees=sorted([*trees,*kwargs['edge_trees']],key=lambda o:o[1]);assert len(trees)==5240 and len(houses)==14
     tiles={};cached=None
     for key in sorted(set(a.keys),key=lambda key:(int(key.split('/')[0]),int(key.split('/')[2])//(2 if int(key.split('/')[0])<=8 else 1),int(key.split('/')[1])//(2 if int(key.split('/')[0])<=8 else 1),key)):
