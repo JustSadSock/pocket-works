@@ -147,6 +147,12 @@ export class Grid {
     if(load&&pass===0&&i<b.count&&j<b.count&&!b.group[i].t.horse&&!b.group[j].t.horse){
      const compression=Math.min(.30,gap-d);
      load[i]+=compression;load[j]+=compression;
+     const balance=b.balance;
+     if(balance){
+      const nx=dx/d*compression,ny=dy/d*compression;
+      balance.x[i]+=nx;balance.y[i]+=ny;
+      balance.x[j]-=nx;balance.y[j]-=ny;
+     }
     }
     const displacement=Math.min(.30,gap-d)/(d*(weight[i]+weight[j]));
     const l=weight[i]*displacement,r=weight[j]*displacement;

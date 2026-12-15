@@ -162,3 +162,27 @@ Six dense paired encounters, deterministic replay, uncontested parity,
 cavalry impact smoke, repeated ABBA mass contact benchmark (~2100).
 Check compression, successful hits, casualties, physical limits, timing.
 No claim of improved physics until results. Targeted QA only.
+
+V6 run 49434608437, job 152168413266: 51/51 passed. Six paired
+encounters: peak compression declined in all; replay overlap count
+22 -> 1, no severe overlap. 2100 actors ABBA repeat: accumulated
+compression 102851.214 -> 82403.929 (-19.9%), peak 1.1742 -> .9121,
+successful melee hits 683 -> 573, losses 209 -> 172, 254948
+pressure reactions. Deterministic repeated outcomes. Mean P95
+17.3025 -> 17.1725 ms, zero >50 ms. Cavalry probe identical 51
+impacts and all reported combat stats. V6 selected for further research;
+no evidence of historical fidelity or browser FPS yet.
+
+## V7 — Directional compression and balance (2026-12-15)
+Parent: `c8dc9e2f1d7765fbf362e6009d61c3c0e2c7ee4a`. Experimental selector `balance` extends V6.
+Accumulate opposing compression normals in the existing collision
+pair pass. Symmetrical loads cancel directionally; coherent one-sided
+load accumulates temporary balance debt. At threshold unbraced,
+non-routing infantry briefly reduce motion and acceleration, then
+recover when load clears. No extra impulses, injury rules, collision
+constraints, poses or save schema changes. Functional movement
+recovery, not a rendered fall or true biomechanics. Scratch 16 bytes
+per actor beyond V6. Diagnostic-only measurement for V6 comparisons.
+Unit checks for cancellation, sustained load and recovery, six paired
+native encounters, deterministic replay, quiet march, cavalry smoke
+and independent mass ABBA. CI pending, no release.

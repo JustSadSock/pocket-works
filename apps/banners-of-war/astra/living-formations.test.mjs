@@ -6,6 +6,7 @@ import {resolveAstra} from './resolve.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
+import {balanceDose,createBalance,updateBalance} from './balance.js';
 
 const pct=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*(a.length-1)))]??0};
 const round=x=>Math.round(x*1000)/1000;
@@ -503,4 +504,78 @@ test('V6 rotated repeat mass pressure cost',()=>{
    tickP50:round(pct(v.tickMs,.5)),tickP95:round(pct(v.tickMs,.95)),tickP99:round(pct(v.tickMs,.99)),longTicks:v.tickMs.filter(t=>t>50).length});
  }
  console.log(JSON.stringify({experiment:'V6-mass-abba',runs}));
+});
+
+function balancePlay(p,mode,headless=false){
+ const packet=structuredClone(p),profile={livingFormations:mode,measureTicks:true,measureMelee:true,measurePressure:true,measureBalance:true};
+ const result=resolveAstra(packet.before,packet.orders,packet.observer,profile,false,headless);
+ return {result,profile};
+}
+test('V7 opposed pressure cancels, unilateral pressure does not',()=>{
+ assert.equal(balanceDose(0,0,.5,false),0);
+ assert.ok(balanceDose(.5,0,.5,false)>.4);
+ assert.ok(balanceDose(.5,0,.5,true)<balanceDose(.5,0,.5,false));
+ assert.ok(Math.abs(balanceDose(.3,.4,.5,false)-balanceDose(.5,0,.5,false))<1e-8);
+});
+test('V7 sustained one-sided compression produces bounded recovery, then clears',()=>{
+ const b={count:2,hp:new Float32Array([1,1]),group:[{u:{},t:{}},{u:{},t:{}}],braced:new Uint8Array(2),panic:new Float32Array(2),pressure:{next:new Float32Array([.3,.3])},balance:createBalance(2,true)};
+ b.balance.x[0]=.3;
+ for(let i=0;i<8;i++)updateBalance(b);
+ assert.ok(b.balance.episodes>0);assert.ok(b.balance.remaining[0]>0);
+ assert.equal(b.balance.remaining[1],0);
+ b.balance.x.fill(0);b.pressure.next.fill(0);
+ for(let i=0;i<20;i++)updateBalance(b);
+ assert.equal(b.balance.remaining[0],0);assert.ok(b.balance.recovered>0);
+ assert.ok(b.balance.debt[0]<.01);
+});
+for(const seed of [0,1,2,3,4,5]){
+ test('V7 native directional pressure '+seed,()=>{
+  const p=pressureFixture(seed),modes=seed%2?['balance','pressure']:['pressure','balance'],runs={};
+  for(const mode of modes){
+   const q=balancePlay(p,mode),m=measure(q),v=q.profile;
+   safety(m);assert.ok(v.meleeHits>0&&v.pressure.contacts>0);
+   assert.ok(v.balance.exposure>0,'No directional loading');
+   if(mode==='balance'){
+    assert.ok(v.balance.episodes>0&&v.balance.active>0,'No recovery response');
+    if(seed===0){
+     const repeat=balancePlay(p,mode);assert.deepEqual(repeat.result.trace,q.result.trace);assert.deepEqual(repeat.result.state,q.result.state);
+    }
+   }
+   runs[mode]={...m,meleeHits:v.meleeHits,pressure:v.pressure,balance:v.balance};
+  }
+  console.log(JSON.stringify({experiment:'V7-balance',seed,runs}));
+ });
+}
+test('V7 healthy march preserves exact V6 replay',()=>{
+ const p=fixture('redirect',0),a=balancePlay(p,'pressure'),b=balancePlay(p,'balance');
+ assert.equal(b.profile.balance.episodes,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+test('V7 cavalry remains physically active',()=>{
+ const p=fixture('archers',0),a=balancePlay(p,'pressure'),b=balancePlay(p,'balance');
+ for(const q of [a,b]){
+  assert.ok(q.result.stats.impacts>0);
+  assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
+ }
+ console.log(JSON.stringify({experiment:'V7-cavalry',baseline:{stats:a.result.stats,balance:a.profile.balance},candidate:{stats:b.result.stats,balance:b.profile.balance}}));
+});
+test('V7 independent mass-contact pair with matched diagnostic cost',()=>{
+ const p=fixture('mass',3);p.observer=false;
+ const sides=[0,1].map(side=>p.before.units.filter(u=>u.side===side&&u.type==='militia').slice(0,6));
+ p.before.units=sides.flat();
+ for(let side=0;side<2;side++)for(let k=0;k<6;k++){
+  const u=sides[side][k];Object.assign(u,{x:500+(side?12:-12),y:240+k*42,a:side?Math.PI:0,form:'shield',cols:12});
+  p.orders[u.id]={kind:'attack',target:sides[1-side][k].id,path:[]};
+ }
+ const n=p.before.units.reduce((s,u)=>s+u.initial,0),runs=[];
+ for(const mode of ['balance','pressure','pressure','balance']){
+  const q=balancePlay(p,mode,true),v=q.profile;
+  assert.ok(v.meleeHits>0&&v.pressure.contacts>0);
+  if(mode==='balance')assert.ok(v.balance.episodes>0&&v.balance.active>0);
+  runs.push({mode,n,seconds:q.result.state.time-p.before.time,meleeHits:v.meleeHits,
+   lost:n-q.result.state.units.reduce((s,u)=>s+u.n,0),pressure:v.pressure,balance:v.balance,
+   physics:round(v.physics),tickP50:round(pct(v.tickMs,.5)),tickP95:round(pct(v.tickMs,.95)),
+   tickP99:round(pct(v.tickMs,.99)),longTicks:v.tickMs.filter(t=>t>50).length});
+ }
+ console.log(JSON.stringify({experiment:'V7-mass-abba',runs}));
 });

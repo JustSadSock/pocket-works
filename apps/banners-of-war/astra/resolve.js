@@ -6,6 +6,7 @@ import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
 import {createTopology,updateTopology} from './topology.js';
+import {createBalance,updateBalance} from './balance.js';
 import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
 function command(w,groups=w.b.groups){
@@ -126,6 +127,9 @@ function steer(w,i){
  else if(b.act[i]===2||b.act[i]===14||b.act[i]===15){tx*=.48;ty*=.48}
  tx+=b.avoidX[i];ty+=b.avoidY[i];
  if(mounted)return ride(w,i,tx,ty,d,flee);
+ const balance=b.balance;
+ const recovering=balance?.enabled&&!t.horse&&!flee&&!brace&&balance.remaining[i]>0;
+ if(recovering){tx*=.58;ty*=.58;balance.active++}
  if(b.guard[i]>0&&!flee&&j<0){tx*=.57;ty*=.57}
  let delta=look-b.a[i];
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
@@ -136,7 +140,7 @@ function steer(w,i){
  const spread=.034;
  const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag));
  const ax=tx*factor-vx,ay=ty*factor-vy;
- const accel=4.7;
+ const accel=recovering?2.8:4.7;
  const f=Math.min(.64,accel*DT/Math.max(.001,Math.sqrt(ax*ax+ay*ay)));
  // Store accelerations separately until all contact impulses are known.
  b.ax[i]=ax*f;b.ay[i]=ay*f;
@@ -146,6 +150,7 @@ function advance(w,tick){
  const {b,grid,F,s}=w;
  const pressure=b.pressure;
  if(pressure)pressure.next.fill(0);
+ if(b.balance){b.balance.x.fill(0);b.balance.y.fill(0)}
  b.oldA.set(b.a);b.oldX.set(b.x);b.oldY.set(b.y);
  for(let i=0;i<b.count;i++){
   const g=b.group[i];
@@ -177,6 +182,7 @@ function advance(w,tick){
   }
   grid.project(dt);
  }
+ if(b.balance)updateBalance(b);
  if(pressure){
   for(let i=0;i<b.count;i++){
    // Previous solved compression drives the next decision, avoiding
@@ -278,12 +284,13 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure'].includes(profile.livingFormations),reforms:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance'].includes(profile.livingFormations),reforms:0};
   if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
  if(profile.livingFormations==='topology'||profile.livingFormations==='adaptive')b.topology=createTopology(b.count,profile.livingFormations==='adaptive');
- if(profile.livingFormations==='pressure'||profile.measurePressure===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:profile.livingFormations==='pressure'};
+ if(['pressure','balance'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance'].includes(profile.livingFormations)};
+ if(profile.livingFormations==='balance'||profile.measureBalance===true)b.balance=createBalance(b.count,profile.livingFormations==='balance');
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -349,6 +356,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(tickMs)profile.tickMs=tickMs;
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
  if(b.pressure){const p=b.pressure;profile.pressure={active:p.active,contacts:p.contacts,total:p.total,peak:p.peak,scratchBytes:b.count*8};}
+ if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,scratchBytes:b.count*16};}
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
