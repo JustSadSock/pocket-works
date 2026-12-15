@@ -1,0 +1,134 @@
+name: Banners V34 independent native ground and object paint passes
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v34-layers.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4af719cf324f2680d5a09fffea31d9e43996b8b5
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Separate ground and object paint passes without changing default output
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          for rel in ['landscape-atlas-painter.js','research/adaptive-terrain/painter-grain.mjs']:
+              p=app/rel;s=p.read_text()
+              signature='createCanvas=()=>document.createElement(\'canvas\')}'
+              assert s.count(signature)==1
+              s=s.replace(signature,"includeObjects=true,"+signature)
+              a=s.index(' const registry=getBattlefieldRegistry(state,')
+              b=s.index(' g.resetTransform();return canvas;',a)
+              body=s[a:b]
+              assert body.count(' for(const tree of trees){')==1
+              body=body.replace(' for(const tree of trees){',' if(drawTrees)for(const tree of trees){')
+              anchor=' for(const v of (t.crofts?[]:t.settlements??[]))'
+              assert body.count(anchor)==1
+              body=body.replace(anchor,' if(drawHouses)'+anchor.lstrip())
+              f='''export function paintAtlasObjects(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,canvas,drawTrees=true,drawHouses=true}){
+           const [ox,oy,bw,bh]=box,t=state.terrain,seed=seedFrom(state.seed),g=canvas.getContext('2d');
+           g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
+          '''+body+''' g.resetTransform();return canvas;
+          }
+          '''
+              s=s[:a]+''' if(includeObjects)paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas});
+          '''+s[b:]
+              p.write_text(s+'\n'+f)
+          PY
+          node --check apps/banners-of-war/landscape-atlas-painter.js
+          node --check apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs
+          node apps/banners-of-war/battlefield-paint-index.test.mjs
+          node apps/banners-of-war/battlefield-physical.test.mjs
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V34: independent ground and tree/house paint passes"
+          git push origin HEAD:refs/heads/research/banners-battlefield-layers-20261215
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  parity:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Restore untouched reference painters from exact baseline
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git show 7576ec6027dde2cd3f0c70764b3dc91ea2d22025:apps/banners-of-war/landscape-atlas-painter.js > apps/banners-of-war/landscape-atlas-painter.js.reference.mjs
+          git show 7576ec6027dde2cd3f0c70764b3dc91ea2d22025:apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs > apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs.reference.mjs
+      - name: Compare rendered pixels against untouched painter
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v33-parity.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          test('Registry paint parity in original and adaptive painters',async({page})=>{
+           test.setTimeout(240000);
+           await page.goto('/apps/banners-of-war/');
+           const result=await page.evaluate(async()=>{
+            const root='/apps/banners-of-war/';
+            const {E}=await import(root+'engine.js'),{mapPresets,boardCheck}=await import(root+'map-library.js'),{prepareFreshTerrain}=await import(root+'fresh-terrain.js'),{chronicles,createHistorical}=await import(root+'chronicles.js');
+            const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+            const painters=await Promise.all(['landscape-atlas-painter.js','research/adaptive-terrain/painter-grain.mjs'].map(async p=>({old:(await import(root+p+'.reference.mjs')).paintAtlasLandscape,next:(await import(root+p)).paintAtlasLandscape,objects:(await import(root+p)).paintAtlasObjects,name:p})));
+            const fixtures=[];
+            for(const p of mapPresets.filter(p=>p.key!=='alder')){
+             const F=E.forMap(1200,900),s=F.create(p.seed,['sword'],['sword'],'adaptive',p.kind);prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);fixtures.push({name:p.key,F,s});
+            }
+            for(const kind of ['plain','valley','ridge','marsh','dry-plain','dry-ridge','forest']){
+             const F=E.forMap(1000,900),seed='v33-paint-'+kind,s=F.create(seed,['sword'],['sword'],'adaptive',kind);prepareFreshTerrain(s,F,{landscape:kind,seed},boardCheck);fixtures.push({name:kind,F,s});
+            }
+            for(const d of chronicles){const s=createHistorical(E,d.id,{scale:'compact',side:1});fixtures.push({name:d.id,F:E.forState(s),s})}
+            let cases=0,pixels=0;const errors=[];
+            for(const {name,F,s} of fixtures){
+             const r=getBattlefieldRegistry(s,F),tree=r.trees[Math.floor(r.trees.length/2)],house=r.houses[0];
+             const boxes=[[0,0,F.W,F.H,1],[Math.max(0,(tree?.x??400)-48),Math.max(0,(tree?.y??400)-48),96,96,4],[Math.max(0,(house?.x??650)-32),Math.max(0,(house?.y??450)-32),64,64,8]];
+             for(const p of painters)for(const [x,y,w,h,ratio] of boxes){
+              const opts={width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x,y,w,h],ratio};
+              const a=p.old(s,opts),b=p.next(s,{...opts,includeObjects:false});
+              p.objects(s,{...opts,canvas:b,drawHouses:false});
+              p.objects(s,{...opts,canvas:b,drawTrees:false});
+              const aa=a.getContext('2d').getImageData(0,0,a.width,a.height).data,bb=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
+              let changed=0;for(let k=0;k<aa.length;k+=4)if(aa[k]!==bb[k]||aa[k+1]!==bb[k+1]||aa[k+2]!==bb[k+2]||aa[k+3]!==bb[k+3])changed++;
+              if(changed)errors.push({name,painter:p.name,ratio,changed});cases++;pixels+=aa.length/4;a.width=a.height=b.width=b.height=1;
+             }
+            }
+            return {cases,pixels,errors};
+           });
+           console.log('V33_PARITY '+JSON.stringify(result));expect(result.errors).toEqual([]);expect(result.cases).toBe(144);
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v33-parity.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v33-parity.spec.ts',workers:1,retries:0,timeout:240000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900}}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v33-parity.config.ts --project=${{ matrix.browser }}
