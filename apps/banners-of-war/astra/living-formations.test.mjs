@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {E} from '../engine.js';
-import {muster,checkpoint} from './state.js';
+import {muster,checkpoint,reformLayout} from './state.js';
 
 const pct=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*(a.length-1)))]??0};
 const round=x=>Math.round(x*1000)/1000;
@@ -201,4 +201,88 @@ test('V2 scale probe, native mass fixture, headless',()=>{
   assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
  }
  console.log(JSON.stringify({experiment:'V2-scale',runs}));
+});
+
+// V3: re-form in quiet conditions from actual ranks; leave physical
+// coordinates and actor identity untouched. The same checkpoint goes
+// through the complete native round solver in all three modes.
+function quietGap(seed){
+ const p=fixture('swords',seed),blue=p.before.units.find(u=>u.id===0);
+ for(const u of p.before.units){
+  u.form='block';u.cols=seed%2?13:11;
+  u.x=u.side?700:390;u.y=450;u.a=u.side?Math.PI:0;
+  p.orders[u.id]=u.side?{kind:'hold',path:[]}:{kind:'move',path:[{x:425,y:450}]};
+ }
+ const F=E.forState(p.before),b=muster(p.before,F),g=b.groups.find(g=>g.u.id===blue.id);
+ const lane=(blue.cols-1)/2;
+ for(let i=g.start;i<g.end;i++)if((i-g.start)%blue.cols===lane&&b.hp[i]){
+  b.hp[i]=0;b.pose[i]=6;blue.n--;
+ }
+ p.before.astra=checkpoint(b,91234+seed,[]);
+ return p;
+}
+test('V3 reform offsets are unique, centred and never change physical state',()=>{
+ const p=quietGap(0),b=muster(p.before,E.forState(p.before)),g=b.groups[0];
+ const original=new Uint8Array(b.buffer).slice();
+ assert.ok(reformLayout(g,b));
+ const slots=new Set();let sf=0,sl=0,n=0;
+ for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+  slots.add(b.forward[i]+','+b.lateral[i]);sf+=b.forward[i];sl+=b.lateral[i];n++;
+ }
+ assert.equal(slots.size,n);
+ assert.ok(Math.abs(sf)<.001&&Math.abs(sl)<.001,'Non-centred offsets');
+ assert.deepEqual(new Uint8Array(b.buffer),original);
+ const offsets=[b.forward.slice(),b.lateral.slice()];
+ assert.ok(reformLayout(g,b));
+ assert.deepEqual([b.forward,b.lateral],offsets);
+});
+for(const seed of [0,1,2,3]){
+ test('V3 reformation after a missing file / '+seed,()=>{
+  const p=quietGap(seed),modes=[false,'dynamic','reform'],runs={};
+  for(let i=0;i<3;i++){
+   const k=(seed+i)%3,q=runPacket(p,modes[k]),m=measure(q);
+   safety(m);
+   runs[k]={...m,gap:gapMeasure(q.result)};
+   if(k===2){
+    assert.ok(q.profile.formation.reforms>0,'Reassignment not exercised');
+    if(seed===0){
+     const repeat=runPacket(p,'reform');
+     assert.deepEqual(repeat.result.trace,q.result.trace);
+     assert.deepEqual(repeat.result.state,q.result.state);
+    }
+   }
+  }
+  console.log(JSON.stringify({experiment:'V3-reform',seed,baseline:runs[0],v2:runs[1],candidate:runs[2]}));
+ });
+}
+test('V3 fresh uncontested movement is unchanged',()=>{
+ const a=play('redirect',0,false),b=play('redirect',0,'reform');
+ assert.equal(b.profile.formation.reforms,0);
+ assert.deepEqual(b.result.trace,a.result.trace);
+ assert.deepEqual(b.result.state,a.result.state);
+});
+test('V3 mass contact: compare IV and dynamic rows with active melee',()=>{
+ const p=fixture('mass',0);
+ p.observer=false;p.before.units=p.before.units.filter(u=>u.type==='militia');
+ const sides=[0,1].map(side=>p.before.units.filter(u=>u.side===side));
+ assert.ok(sides[0].length===sides[1].length&&sides[0].length>1);
+ for(let side=0;side<2;side++)for(let k=0;k<sides[side].length;k++){
+  const u=sides[side][k],opponent=sides[1-side][k];
+  Object.assign(u,{x:500+(side?15:-15),y:180+k*42,a:side?Math.PI:0,form:'block',cols:12});
+  p.orders[u.id]={kind:'attack',target:opponent.id,path:[]};
+ }
+ const n=p.before.units.reduce((s,u)=>s+u.initial,0),runs=[];
+ for(const mode of [false,'dynamic','reform']){
+  const q=runPacket(p,mode,true),v=q.profile;
+  const hits=q.result.stats.hits;
+  runs.push({mode,n,seconds:q.result.state.time-p.before.time,hits,
+   lost:n-q.result.state.units.reduce((s,u)=>s+u.n,0),
+   physics:round(v.physics),perception:round(v.perception),tickP50:round(pct(v.tickMs,.5)),
+   tickP95:round(pct(v.tickMs,.95)),tickP99:round(pct(v.tickMs,.99)),
+   longTicks:v.tickMs.filter(t=>t>50).length,formation:v.formation});
+  assert.ok(hits>0,'Mass probe did not produce melee');
+  if(mode)assert.ok(v.formation.active>n,'Insufficient active contact');
+  assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
+ }
+ console.log(JSON.stringify({experiment:'V3-mass-contact',runs}));
 });

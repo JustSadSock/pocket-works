@@ -5,7 +5,7 @@ import {Grid} from './grid.js';
 import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
-import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
+import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
 function command(w,groups=w.b.groups){
  const {F,s,b}=w;
@@ -14,7 +14,17 @@ function command(w,groups=w.b.groups){
   if(!F.alive(u))continue;
   g.intent=guide(s,F,u,2*DT);
   g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
-  if(g.form!==u.form||g.cols!==u.cols||g.number!==u.n)layout(g,b);
+  const changed=g.form!==u.form||g.cols!==u.cols||g.number!==u.n;
+  const reform=b.localFormation?.reform&&!t.horse&&u.form!=='wedge';
+  if(changed){layout(g,b);if(reform)g.reformPending=true}
+  // Keep commanded bracing, active contact, retreat and routed states
+  // on the existing paths. Reassignment is a calm reorganisation, not
+  // an instantaneous front-line shuffle or a physical teleport.
+  if(reform&&g.reformPending&&!u.rout&&!u.contact&&!g.intent.engage&&!g.intent.withdraw&&
+   u.order.kind!=='brace'&&!u.pendingArrival&&!u.escaped){
+   if(reformLayout(g,b))b.localFormation.reforms++;
+   g.reformPending=false;
+  }
   g.ca=Math.cos(u.a);g.sa=Math.sin(u.a);
   g.reach=Math.max(.88,t.reach*.88);
   g.silent=u.order.kind==='cease'||u.order.fireAllowed===false||g.intent.withdraw;
@@ -243,8 +253,9 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:profile.livingFormations==='reform',reforms:0};
+  if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
@@ -307,6 +318,6 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  s.astra=checkpoint(b,random,air);s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
- if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,scratchBytes:b.count*12};
+ if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }

@@ -65,4 +65,29 @@ Existing severe-overlap, peak stacking and maximum-step constraints retained.
 Do not promote solely from better gap occupancy: examine losses, cohesion,
 front spacing, performance and independent visual evidence. V2 only changes
 the local contact anchor, not full dynamic group topology or obstacle
-reformation. Status: code authored, CI pending.
+reformation. Status: V2 qualified as a test-only candidate. Targeted QA 49428285534,
+job 152146653546: 23/23 pass. Four gap cases: central lane occupancy
+70.075% IV, 69.575% V1, 73.525% V2; largest mean gap 1.2305/1.2385/1.19975 m.
+Intact contact: weighted physics ms/tick 0.6322/0.7303/0.6774; connected
+fraction 0.99875/0.99850/0.99925. No severe overlap. Mass 4296 probe
+had zero candidate active soldier-ticks; not evidence of melee scalability.
+V2 remains experimental; no visual qualification.
+
+## V3 — Calm reformation and active mass qualification (2026-12-15)
+Parent: `08a22ae2cc0f14f15d86bfa50b0fef9271e01157`.
+V2 slightly improved gap filling, but a fixed file can remain empty when
+combat ends. V3 reconstructs desired ranks from actual projected positions:
+front-to-rear rank ordering, then lateral ordering within each rank, stable
+tie-break, centred partial ranks. Actor index, positions and packed save
+format unchanged. Reassignment is event-driven (layout/count changes or
+depleted checkpoint restore), gated by non-engaging/non-withdrawing order,
+no reported contact, no explicit brace, no route. No cavalry or wedge.
+Selector `profile.livingFormations='reform'` combines V2 contact with V3
+quiet reformation. Slot labels themselves are still derived, not persistent;
+cross-round assignment can change. This is not yet full group topology.
+Tests: offset uniqueness/centering/physical immutability, four missing-file
+marches, exact fresh uncontested parity, deterministic repeat, active
+mass-contact probe with explicit opposing orders and engagement assertions.
+Full PR regression is deferred. Draft PR #1532 closed without merge;
+targeted QA via [qa] pocket-works issue pinned to exact commit. Branch
+retained, main untouched. CI pending.
