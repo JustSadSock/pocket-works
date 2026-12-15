@@ -2,13 +2,14 @@
 // Nerve and panic remain in the native checkpoint. Exposure is a
 // bounded additional accumulator, not a second morale system.
 import {clamp,DT} from './state.js';
-export function createHuman(b,bounded=false){
- return {bounded,previous:new Uint8Array(b.count),exposure:new Float32Array(b.count),danger:bounded?new Float32Array(b.count):null,previousDanger:bounded?new Float32Array(b.count):null,recovered:0,retreatBrakes:0,peakDanger:0,
+export function createHuman(b,bounded=false,defensive=false){
+ return {bounded,defensive,fallback:defensive?new Float32Array(b.count):null,defensiveSamples:0,defensiveTicks:0,defensiveEffort:0,previous:new Uint8Array(b.count),exposure:new Float32Array(b.count),danger:bounded?new Float32Array(b.count):null,previousDanger:bounded?new Float32Array(b.count):null,recovered:0,retreatBrakes:0,peakDanger:0,
   starts:0,renewals:0,contagionStarts:0,threatStarts:0,calmStarts:0,peakExposure:0};
 }
 export function beginHumanTick(b){
  const h=b.human;
  if(h.bounded)h.previousDanger.set(h.danger);
+ if(h.fallback)h.fallback.fill(0);
  for(const g of b.groups)g.humanPanic=0;
  for(let i=0;i<b.count;i++){
   const active=b.hp[i]>0&&!b.group[i].u.escaped&&b.panic[i]>0;
@@ -22,6 +23,16 @@ export function beginHumanTick(b){
 export function susceptibility(i,discipline=1){
  const q=((Math.imul(i+1,0x9e3779b1)>>>0)/4294967296);
  return {threshold:clamp(12+q*11-(discipline-1)*5,8,27),delay:.28+q*.56};
+}
+// A conscious defensive step is not panic or a regiment-wide order.
+// It requires a local threat and visible failing support, plus low
+// personal confidence. Healthy soldiers retain their native orders.
+export function defensiveWithdrawal(morale,nerve,threshold,share,foes,credibility){
+ if(!foes||morale>=24||share<=.12||nerve>=threshold+18)return 0;
+ const vulnerability=clamp((24-morale)/12,0,1);
+ const failingSupport=clamp((share-.12)/.30,0,1);
+ const hesitation=clamp((threshold+18-nerve)/12,0,1);
+ return clamp(vulnerability*failingSupport*hesitation*credibility,0,1);
 }
 export function updateHumanNerve(b,i,pressure,fear,foes,friends,source=0){
  const h=b.human,g=b.group[i],u=g.u;
@@ -48,6 +59,11 @@ export function updateHumanNerve(b,i,pressure,fear,foes,friends,source=0){
    if(social>.12)h.contagionStarts++;
    else if(foes>0)h.threatStarts++;
    else h.calmStarts++;
+  }
+  if(h.defensive&&!g.t.horse&&!u.rout&&!h.previous[i]&&b.panic[i]<=0){
+   const value=defensiveWithdrawal(u.morale,b.nerve[i],threshold,share,foes,remembered);
+   h.fallback[i]=value;
+   if(value>.1)h.defensiveSamples++;
   }
   return;
  }

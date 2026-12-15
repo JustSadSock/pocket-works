@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
-import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman} from './human-factor.js';
+import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
 import {E} from '../engine.js';
@@ -1222,4 +1222,49 @@ test('VI2 quiet march exact and native checkpoint recovery',()=>{
  const x=humanPlay(packet,'boundedPanic'),y=humanPlay(packet,'boundedPanic');
  assert.equal(x.profile.restoredHuman,true);assert.deepEqual(x.result.trace,y.result.trace);assert.deepEqual(x.result.state,y.result.state);
  console.log(JSON.stringify({experiment:'VI2-round-recovery',first:fearTimeline(first,0),second:fearTimeline(x,0),human:x.profile.human}));
+});
+
+test('VI3 defensive withdrawal needs personal vulnerability and local threat',()=>{
+ const vulnerable=defensiveWithdrawal(12,8,19,.6,3,1);
+ assert.ok(vulnerable>.9);
+ assert.equal(defensiveWithdrawal(80,8,19,.6,3,1),0);
+ assert.equal(defensiveWithdrawal(12,80,19,.6,3,1),0);
+ assert.equal(defensiveWithdrawal(12,8,19,0,3,1),0);
+ assert.equal(defensiveWithdrawal(12,8,19,.6,0,1),0);
+ assert.ok(defensiveWithdrawal(19,14,19,.3,3,.8)<vulnerable);
+});
+for(const seed of [0,1,2,3,4,5])test('VI3 vulnerable regiment defensive disengagement '+seed,()=>{
+ const p=fixture('rout',seed),runs={};
+ for(const mode of (seed%2?['defensivePanic','boundedPanic']:['boundedPanic','defensivePanic'])){
+  const q=humanPlay(p,mode),m=measure(q),v=q.profile,timeline=fearTimeline(q,0);
+  const unit=q.result.state.units.find(u=>u.id===0);
+  runs[mode]={timeline,human:v.human,seconds:m.seconds,overlaps:m.overlaps,deep:m.deep,peak:m.peak,n:m.n,meleeHits:v.meleeHits,survivors:m.survivors,p95:m.tickP95,end:{x:unit.x,y:unit.y,morale:unit.morale,cohesion:unit.cohesion}};
+  console.log(JSON.stringify({experiment:'VI3-defensive-case',seed,mode,...runs[mode]}));
+  if(mode==='defensivePanic'){
+   safety(m);assert.ok(v.meleeHits>0&&v.human.starts>0);
+   assert.ok(v.human.defensiveTicks>0,'Local defensive movement not exercised');
+   assert.equal(v.human.calmStarts,0);
+   assert.ok(timeline.maxFraction<.2,'Single-tick mass panic remains');
+   if(seed===0){const repeat=humanPlay(p,mode);assert.deepEqual(q.result.trace,repeat.result.trace);assert.deepEqual(q.result.state,repeat.result.state)}
+  }
+ }
+ console.log(JSON.stringify({experiment:'VI3-defensive',seed,runs}));
+ // Losses and escape progress are measured separately. A new retreat
+ // behavior is not qualified solely because the panic curve looks good.
+});
+for(const [name,seed] of [['redirect',0],['swords',0],['spears',1]])test('VI3 control '+name+' '+seed,()=>{
+ const p=fixture(name,seed),a=humanPlay(p,'boundedPanic'),b=humanPlay(p,'defensivePanic'),m=measure(b);
+ console.log(JSON.stringify({experiment:'VI3-control',name,seed,baseline:{human:a.profile.human,survivors:measure(a).survivors},candidate:{human:b.profile.human,survivors:m.survivors,overlaps:m.overlaps,deep:m.deep,peak:m.peak}}));
+ safety(m);
+ if(name==='redirect'){
+  assert.equal(b.profile.human.defensiveTicks,0);assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+ }
+});
+test('VI3 native checkpoint preserves personal fear across defensive motion',()=>{
+ const p=fixture('rout',0),q=humanPlay(p,'defensivePanic');
+ assert.ok(q.result.state.astra.humanV1);
+ const next={before:JSON.parse(JSON.stringify(q.result.state)),orders:p.orders,observer:false};
+ const a=humanPlay(next,'defensivePanic'),b=humanPlay(next,'defensivePanic');
+ assert.equal(a.profile.restoredHuman,true);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });

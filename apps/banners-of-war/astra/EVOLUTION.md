@@ -479,3 +479,28 @@ physical gate applies to candidate, tightened single-tick panic
 gate <20%. Old failures are reported not erased. Closed loop,
 causal chain, checkpoint, quiet and native continuation tests.
 No default change, no publication.
+
+VI.2 run 49482360168 job 152328917635: 142/142 passed.
+All six vulnerable native regiments ended with no personal panic
+while remaining routed. Max new fleeing fraction per 100ms
+V .767, VI1 .089, VI2 .078. Replay overlaps 71/42/3; deep 0.
+V seed0 peak 4 failed the preexisting gate (380 actors); VI2 peak0.
+Survivors vulnerable groups V715, VI1 658, VI2 619. Not yet a
+qualified retreat balance improvement. In VI2 seed0 panic rose
+0->118 then subsided by 25.1s; no panic in next 30s round.
+No serious overlaps. Threat memory and controlled loop tests pass.
+
+## VI.3 — Conscious local defensive withdrawal
+Parent: `9cdc10a5e3244b432eb92c76663867c2250e785a`. Selector defensivePanic extends VI2.
+Between obeying attack and panicking, vulnerable pedestrian actors
+with direct nearby opponents, low personal nerve, low group morale,
+and locally failing allied support can perform a bounded backward
+step while facing the opponent. No collective order edit, no
+forced rout, no teleport, no cancellation of committed actions,
+no changes to horses or braced troops. Fallback derived from
+previous-tick panic and current threat each tick, no new persistent
+state, 4B/actor scratch (17B total human factor). Six paired native
+seeds vs VI2, retain prior tests and safety gate, explicit actuation
+and <20% simultaneous panic. Record losses and retreat positions;
+do not claim reduced losses before comparison. Additional healthy
+combat/march controls and deterministic continuation. No publication.
