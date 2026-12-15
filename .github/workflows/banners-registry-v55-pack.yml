@@ -1,0 +1,26 @@
+name: Banners V55 layered pack qualification
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v55-pack.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v55-*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy pillow
+      - name: Pack syntax and seam repair regression
+        run: |
+          cd apps/banners-of-war/research/adaptive-terrain
+          python -m py_compile v55-export.py v55-gutters.py v55-audit.py
+          python v55-gutter-test.py
