@@ -1,0 +1,58 @@
+name: Crown legacy local hybrid experiment
+on:
+  push:
+    branches:
+      - research/crown-legacy-local-hybrid-20261215
+permissions:
+  contents: read
+jobs:
+  local-hybrid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      PW_QA_OUTPUT_DIR: qa-artifacts/atlas-integration
+      GENESIS_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Install browser
+        timeout-minutes: 6
+        run: npx playwright install --with-deps "${GENESIS_ENGINE}"
+      - name: Prepare original DEM fixture
+        run: |
+          mkdir -p "$PW_QA_OUTPUT_DIR"
+          node --input-type=module <<'JS'
+          import {loadLibrary} from './apps/crown-and-marches/geographic-dem-library.mjs';
+          import {packExemplars} from './apps/crown-and-marches/genesis-natural.mjs';
+          import {writeFileSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          const library=await loadLibrary(join(tmpdir(),'crown-dem-library'));
+          writeFileSync(join(process.env.PW_QA_OUTPUT_DIR,'frozen-exemplars.json'),JSON.stringify(packExemplars(library)));
+          JS
+      - name: Compare local hybrid and original rendering with unchanged thresholds
+        run: |
+          PORT=4210 POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs >"$PW_QA_OUTPUT_DIR/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for n in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4210/apps/crown-and-marches/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node apps/crown-and-marches/atlas-legacy-local-hybrid-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-local-hybrid-${{ matrix.engine }}
+          path: |
+            qa-artifacts/atlas-integration/legacy-local-hybrid/
+            qa-artifacts/atlas-integration/server.log
