@@ -18,6 +18,7 @@ import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,reverseSlots,pla
 
 function command(w,groups=w.b.groups){
  const {F,s,b}=w;
+ w.grid.updateStreets();
  for(const g of groups){
   const {u,t}=g;
   if(!F.alive(u))continue;

@@ -914,3 +914,9 @@ VII.3.1 run 49602082179: 16/16. All 600 friendly actors passed across the three 
 
 ## VII.3.2 — Congested street qualification
 Three additional native 120s fixtures: head-on infantry along the same 8m street, mounted overtaking infantry on the same street, and four opposing/converging friendly regiments. Separate initial formation bounds and nonintersecting start geometry, all prior safety and throughput gates unchanged, plus quantized radius clearance. Record near-contact pair peaks and frames with multiple groups occupying the same street. Shared physics time is counted once per round. This is qualification, not a new traffic algorithm; no public changes.
+
+
+VII.3.2 run 49605586906: 17/19. Overtaking passed 160/160. Head-on 0/220; four converging 54/360, severe same/cross-group compression. No wall penetrations. Reject unregulated shared throat.
+
+## VII.3.3 — Directional street lanes
+Infer shared narrow passages from parallel physical rectangle edges (bounded 3.2–12m gap, >=9m length). Only opposing friendly marching streams activate directional lanes; fixed lane entry/exit targets and longitudinal headway brake from native spatial grid, no teleport, no collision changes. Preserve all 19 tests. Candidate hypothesis, no publication.

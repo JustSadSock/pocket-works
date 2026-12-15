@@ -1,5 +1,6 @@
 import {croftBlocked} from '../croft-layout.js';
 import {DT} from './state.js';
+import {detectStreets,updateStreetTraffic,streetTarget,brakeStreet} from './street-traffic.js';
 
 // The padding lets the local solver inspect nine cells without branchy
 // edge cases. No grid arithmetic is tied to a viewport or screen scale.
@@ -10,6 +11,7 @@ export class Grid {
   this.b=b;
   this.terrain=terrain;
   this.physics=physics;
+  this.streets=physics?.passage?detectStreets(physics.snapshot.objects):[];
   const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.capacity;
   this.head=new Int32Array(w*h).fill(-1);
   this.occupant=new Int32Array(w*h);
@@ -112,6 +114,7 @@ export class Grid {
  // Marching through a cluster temporarily targets real final slots
  // instead of a centroid-driven rectangle cutting across the obstacles.
  // Only groups with multiple contours and an active nearby actor qualify.
+ updateStreets(){updateStreetTraffic(this)}
  passageFor(g){
   const {physics,b,houses,F}=this,u=g.u;
   if(!physics?.passage||physics.snapshot.objects.length<2||!houses||
@@ -125,7 +128,7 @@ export class Grid {
   // settled. Finish nearby mounted destinations in the same slot
   // frame, including a repeated order across a round checkpoint.
   const finishing=g.t.horse&&!u.order.nav&&F.dist(u,goal)<28&&physics.snapshot.objects.some(o=>Math.hypot(o.x-goal.x,o.y-goal.y)-Math.hypot(o.length,o.width)/2<26);
-  if(!active&&!finishing&&!parked)return null;
+  if(!active&&!finishing&&!parked&&!g.street)return null;
   if(parked)physics.stats.passageParked=(physics.stats.passageParked??0)+1;
   if(finishing)physics.stats.passageFinishing=(physics.stats.passageFinishing??0)+1;
   // Reissued near-identical mounted destinations retain the established
@@ -149,12 +152,14 @@ export class Grid {
  passageVelocity(i){
   const {b}=this,g=b.group[i],p=g.passage;
   if(!p)return null;
-  const r=this.radius[i],goal={x:Math.max(r,Math.min(this.F.W-r,p.goal.x+b.forward[i]*p.ca-b.lateral[i]*p.sa)),
+  const r=this.radius[i];let goal={x:Math.max(r,Math.min(this.F.W-r,p.goal.x+b.forward[i]*p.ca-b.lateral[i]*p.sa)),
    y:Math.max(r,Math.min(this.F.H-r,p.goal.y+b.forward[i]*p.sa+b.lateral[i]*p.ca))};
+  const street=streetTarget(this,i,goal);if(street)goal=street;
   const dx=goal.x-b.x[i],dy=goal.y-b.y[i],d=Math.hypot(dx,dy);
   this.physics.stats.passageTicks++;
   const pace=Math.min(p.pace,d*1.6);
-  return {x:d>.08?dx/d*pace:0,y:d>.08?dy/d*pace:0,goal};
+  const v=street?brakeStreet(this,i,d>.08?dx/d*pace:0,d>.08?dy/d*pace:0):{x:d>.08?dx/d*pace:0,y:d>.08?dy/d*pace:0};
+  return {...v,goal};
  }
  navigate(i,tx,ty,mounted=false,destination=null){
   if(!this.physics?.individual||!this.houses||!this.houses[this.cell(this.b.x[i],this.b.y[i])])return null;
