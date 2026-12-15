@@ -11,6 +11,7 @@ import {drawBridge} from "./bridge-art.js";
 import {eligibleFreshTerrain} from "./fresh-terrain.js";
 import {chosenInfantryConfig,toNativePlayback} from './fighter-beta/native-shell/pilot-ui.mjs';
 import {paintAtlasLandscape} from "./landscape-atlas-painter.js";
+import {LocalCrownOcclusion} from "./battlefield-local-occlusion.mjs";
 import {CachedCrownOcclusion} from "./battlefield-cached-occlusion.mjs";
 import {BatchCrownOcclusion} from "./battlefield-batch-occlusion.mjs";
 import {CrownOcclusion} from "./battlefield-crown-occlusion.mjs";
@@ -1327,7 +1328,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 
  const splitLayers=new URLSearchParams(location.search).get("terrainLayers")==="1",overlayMode=new URLSearchParams(location.search).get("terrainOverlay"),objectOverlay=splitLayers?(overlayMode==="sparse"?new SparseObjectOverlay():new ObjectOverlay(overlayMode==="compact"?2:4)):null;
  const crownOcclusion=new URLSearchParams(location.search).get("terrainOcclusion")==="1"&&!splitLayers?new CrownOcclusion():null;
- const batchMode=new URLSearchParams(location.search).get("terrainOcclusion"),batchOcclusion=splitLayers?null:batchMode==="batch"?new BatchCrownOcclusion():["cached","cropped"].includes(batchMode)?new CachedCrownOcclusion(batchMode==="cropped"):null;
+ const batchMode=new URLSearchParams(location.search).get("terrainOcclusion"),batchOcclusion=splitLayers?null:batchMode==="batch"?new BatchCrownOcclusion():["cached","cropped"].includes(batchMode)?new CachedCrownOcclusion(batchMode==="cropped"):["local","localcache"].includes(batchMode)?new LocalCrownOcclusion(batchMode==="localcache"):null;
  const renderApprovedTerrain=createApprovedTerrain(()=>{dirty=true});
  let terrainPipeline=null,terrainStorage=null;
  const terrainViewport=new URLSearchParams(location.search).get("terrainViewport")==="1"?new TerrainViewport():null;

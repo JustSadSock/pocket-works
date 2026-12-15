@@ -5,7 +5,7 @@ const LIMIT=16*1048576;
 const surface=()=>document.createElement('canvas');
 function resize(c,w,h){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
 function release(c){if(c)c.width=c.height=1}
-function cropBounds(trace,time,ids,box,m,W,H){
+export function cropBounds(trace,time,ids,box,m,W,H){
  if(!trace?.actors?.length||!trace.data?.length)return {x:0,y:0,w:W,h:H};
  const {actors,data,hz,start}=trace,N=actors.length,stride=N*5,end=data.length/stride-1;
  const elapsed=time-start,tail=(end-1)/hz;
