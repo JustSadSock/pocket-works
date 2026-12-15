@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "product": "moire-register",
+  "captures": [
+    {
+      "id": "5cf91082063a17d40c0b39fecbec2c02257ad6d7c7917a99abcb3c096a3e434c",
+      "recordedAt": "2026-12-15T08:29:43.079Z",
+      "commit": "a577be3d3c25037bac1373fede40f963de1d45a7",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "first print",
+      "engine": "chromium",
+      "action": "Move blue plate left twice and make proof",
+      "files": [
+        {
+          "path": "9a91528572137ab6492018f717b37e57b0d8a6014a9fa565d76b7cd40cdc5cf4.webp",
+          "sha256": "9a91528572137ab6492018f717b37e57b0d8a6014a9fa565d76b7cd40cdc5cf4"
+        },
+        {
+          "path": "e19dbedc49d4ae593731a9e1251617fe533a53349fd4715436fc0171fd65bcc7.webp",
+          "sha256": "e19dbedc49d4ae593731a9e1251617fe533a53349fd4715436fc0171fd65bcc7"
+        },
+        {
+          "path": "5df51792d1b4f4729157612b359f57a411c16138a4ee8b6fef1fc75aaed96d11.webp",
+          "sha256": "5df51792d1b4f4729157612b359f57a411c16138a4ee8b6fef1fc75aaed96d11"
+        },
+        {
+          "path": "568a6f44642757247ec251d081ae294a0980e7fe91c37c49757331f8f2fb16c0.webm",
+          "sha256": "568a6f44642757247ec251d081ae294a0980e7fe91c37c49757331f8f2fb16c0"
+        }
+      ]
+    },
+    {
+      "id": "75505fee1a917282c2fd2e260424b0b010569c64fb521ec05491eb232f816c7e",
+      "recordedAt": "2026-12-15T08:29:43.228Z",
+      "commit": "a577be3d3c25037bac1373fede40f963de1d45a7",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "first print",
+      "engine": "webkit",
+      "action": "Move blue plate left twice and make proof",
+      "files": [
+        {
+          "path": "6ed1a22f92ce15d14330c498b85b54fac275406398cc31c3ef3aacbe8eceea1c.webp",
+          "sha256": "6ed1a22f92ce15d14330c498b85b54fac275406398cc31c3ef3aacbe8eceea1c"
+        },
+        {
+          "path": "2c4236dd0bc93ff98a56eaea40687db552c46dde542a08cbd36d0f988abbde45.webp",
+          "sha256": "2c4236dd0bc93ff98a56eaea40687db552c46dde542a08cbd36d0f988abbde45"
+        },
+        {
+          "path": "ad35d0e64d08a5e597f43c6e252e8b38f7cd9e27f2945646ff1b62ef33f04f23.webp",
+          "sha256": "ad35d0e64d08a5e597f43c6e252e8b38f7cd9e27f2945646ff1b62ef33f04f23"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
