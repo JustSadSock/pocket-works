@@ -1,0 +1,113 @@
+{
+  "version": "V64",
+  "method": "Original full drawing extent with cropped exact field evaluation and one gradient support sample",
+  "groundComparisons": [
+    {
+      "name": "forest32",
+      "level": 32,
+      "before": 2.935655678,
+      "after": 0.742811327,
+      "fullPixels": 1048576,
+      "roiPixels": 272484,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "village16",
+      "level": 16,
+      "before": 1.22997983,
+      "after": 0.709972637,
+      "fullPixels": 589824,
+      "roiPixels": 272484,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "ford32",
+      "level": 32,
+      "before": 2.095125858,
+      "after": 0.589790205,
+      "fullPixels": 1048576,
+      "roiPixels": 272484,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "edge32",
+      "level": 32,
+      "before": 1.491629089,
+      "after": 0.605308203,
+      "fullPixels": 589824,
+      "roiPixels": 267289,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "forest64",
+      "level": 64,
+      "before": 6.864357461,
+      "after": 0.726073758,
+      "fullPixels": 2359296,
+      "roiPixels": 272484,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "village64",
+      "level": 64,
+      "before": 4.767950689,
+      "after": 0.633429699,
+      "fullPixels": 2359296,
+      "roiPixels": 272484,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "south32",
+      "level": 32,
+      "before": 0.75554567,
+      "after": 0.260369928,
+      "fullPixels": 294912,
+      "roiPixels": 68761,
+      "changed": 0,
+      "max": 0
+    },
+    {
+      "name": "edge128",
+      "level": 128,
+      "before": 10.614119672,
+      "after": 0.624235693,
+      "fullPixels": 2359296,
+      "roiPixels": 267289,
+      "changed": 0,
+      "max": 0
+    }
+  ],
+  "fullExport": {
+    "keys": [
+      "16/6/8",
+      "32/60/23",
+      "64/120/46"
+    ],
+    "v63Seconds": 10.895053679,
+    "v64Seconds": 6.171219977,
+    "warmupSeconds": 1.095164677,
+    "filesByteExact": 5,
+    "manifestByteExact": true
+  },
+  "adjacent128": {
+    "keys": [
+      "128/240/92",
+      "128/241/92"
+    ],
+    "exportSeconds": 4.936078551,
+    "warmupSeconds": 0.831627259,
+    "textureBytes": 140098,
+    "rawSeams": {
+      "ground": 0,
+      "foliage": 0,
+      "buildings": 0
+    }
+  },
+  "limits": "Offline actual V16 sources; 128x exact full reference tested at edge only. No runtime generation or production publication."
+}
