@@ -1,0 +1,92 @@
+name: Banners V32.3 exact Performance Lab release
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-performance-v32-release.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7a6a352faae7e18b55427d7de72e1bbce3f29b70
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create exact release candidate
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH=release/banners-performance-v32-20261215
+          test -z "$(git ls-remote --heads origin "refs/heads/$BRANCH")"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from datetime import datetime,timezone,timedelta
+          app=Path('apps/banners-of-war')
+          now=datetime.now(timezone(timedelta(hours=2)))
+          note='Performance Lab: добровольная локальная запись частоты кадров, задержек, HD-кэша и времени расчёта Astra. Скрываемый счётчик и экспорт JSON из настроек.'
+          p=app/'app.config.json';c=json.loads(p.read_text());assert c['version']=='0.8.26'
+          oldcache=c['cacheName'];cache='banners-of-war-v0.8.27-performance-lab'
+          c.update(version='0.8.27',cacheName=cache,releaseDate=now.date().isoformat(),releaseDateTime=now.isoformat(timespec='seconds'),changelog=[note,*c['changelog']])
+          p.write_text(json.dumps(c,ensure_ascii=False,indent=2)+'\n')
+          p=app/'index.html';s=p.read_text();assert s.count('data-app-version="0.8.26"')==1;p.write_text(s.replace('data-app-version="0.8.26"','data-app-version="0.8.27"'))
+          p=app/'sw.js';s=p.read_text();assert s.count(oldcache)==1
+          s=s.replace(oldcache,cache).replace("APP_VERSION='0.8.26'","APP_VERSION='0.8.27'").replace("RELEASE_DATE='2026-12-15'","RELEASE_DATE='"+now.date().isoformat()+"'")
+          assert s.count('"./performance-lab.mjs"')==1
+          p.write_text(s.replace('const RELEASE_NOTES=[','const RELEASE_NOTES=['+json.dumps(note,ensure_ascii=False)+',',1))
+          PY
+          node apps/banners-of-war/performance-lab.test.mjs
+          node --check apps/banners-of-war/app.js
+          node --check apps/banners-of-war/sw.js
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners of War 0.8.27: Performance Lab"
+          git push origin HEAD:refs/heads/$BRANCH
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+        display: [hidden,visible]
+    env:
+      V32_DISPLAY: ${{ matrix.display }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Test real settings, recording and JSON export
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/performance-lab.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'performance-lab.spec.ts',workers:1,retries:0,timeout:180000,expect:{timeout:15000},reporter:'line',outputDir:'../../../terrain-v32-results',use:{baseURL:'http://127.0.0.1:4173',acceptDownloads:true},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/performance-lab.config.ts --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v32-${{ matrix.browser }}-${{ matrix.display }}
+          path: terrain-v32-results/
+          if-no-files-found: warn
+          retention-days: 7
