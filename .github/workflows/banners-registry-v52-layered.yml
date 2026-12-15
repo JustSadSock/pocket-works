@@ -1,0 +1,25 @@
+name: Banners V52 atomic layered LOD qualification
+on:
+  push:
+    branches: [research/banners-authored-ground-v50-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v52-layered.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Existing LOD geometry and new layer cache
+        run: |
+          cd apps/banners-of-war/research/adaptive-terrain
+          node adaptive-tiles.test.mjs
+          node layered-terrain-v52.test.mjs
