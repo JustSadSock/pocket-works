@@ -1117,7 +1117,7 @@ test('VI1 heterogeneous thresholds and exact personal exposure checkpoint',()=>{
  assert.throws(()=>restoreHuman(q,{...row,packed:'AA=='}));
 });
 function humanPlay(p,enabled,headless=false){
- const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:enabled?'localPanic':undefined,measureTicks:true,measureMelee:true,measureHumanTimeline:true};
+ const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:enabled===true?'localPanic':enabled||undefined,measureTicks:true,measureMelee:true,measureHumanTimeline:true};
  const result=resolveAstra(packet.before,packet.orders,packet.observer,profile,false,headless);return {result,profile};
 }
 function fearTimeline(q,id){
@@ -1133,20 +1133,24 @@ function fearTimeline(q,id){
  }
  return {peak,maxFraction:round(maxFraction),first,last,groupRout,final:rows.at(-1),samples:rows.filter((r,i)=>i%10===0).map(r=>[r.tick,r.n,r.personal,r.effective,r.rout])};
 }
-for(const seed of [0,1,2,3,4,5])test('VI1 native vulnerable regiment '+seed,()=>{
+for(const seed of [0,1,2,3,4,5])test('VI2 native vulnerable regiment '+seed,()=>{
  const p=fixture('rout',seed),runs={};
- for(const enabled of (seed%2?[true,false]:[false,true])){
+ for(const enabled of (seed%2?['boundedPanic',true,false]:[false,true,'boundedPanic'])){
   const q=humanPlay(p,enabled),m=measure(q),v=q.profile, timeline=fearTimeline(q,0);
-  safety(m);assert.ok(v.meleeHits>0);
-  if(enabled){
+  // Old models are measured comparators, even if their own geometry
+  // violates the physical gate. Log before asserting candidate safety.
+  console.log(JSON.stringify({experiment:'VI2-rout-case',seed,mode:enabled,peak:m.peak,deep:m.deep,n:m.n,maxStep:m.maxStep,overlaps:m.overlaps,meleeHits:v.meleeHits,timeline,human:v.human,survivors:m.survivors}));
+  assert.ok(v.meleeHits>0);
+  if(enabled==='boundedPanic'){
+   safety(m);
    assert.ok(v.human.starts>0,'No individual panic in vulnerable fixture');
    assert.equal(v.human.calmStarts,0);
-   assert.ok(timeline.maxFraction<.8,'Single-tick mass panic remains');
-   if(seed===0){const again=humanPlay(p,true);assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state)}
+   assert.ok(timeline.maxFraction<.2,'Single-tick mass panic remains');
+   if(seed===0){const again=humanPlay(p,'boundedPanic');assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state)}
   }
   runs[String(enabled)]={timeline,human:v.human,seconds:m.seconds,overlaps:m.overlaps,deep:m.deep,meleeHits:v.meleeHits,survivors:m.survivors,p95:m.tickP95};
  }
- console.log(JSON.stringify({experiment:'VI1-rout',seed,runs}));
+ console.log(JSON.stringify({experiment:'VI2-rout',seed,runs}));
 });
 test('VI1 native recovery checkpoint preserves exposure and deterministic continuation',()=>{
  const p=fixture('rout',0),q=humanPlay(p,true);
@@ -1163,4 +1167,59 @@ test('VI1 healthy isolated march stays exact',()=>{
  // No extra sidecar for actors with no sustained threat exposure.
  assert.equal(b.result.state.astra.humanV1,undefined);
  assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('VI2 closed fear loop loses credibility and recovers without external danger',()=>{
+ const b=fearFixture(8);b.human=createHuman(b,true);
+ b.panic.fill(2.6);b.human.danger.fill(1);b.human.exposure.fill(1);
+ for(let tick=0;tick<160;tick++){
+  beginHumanTick(b);
+  for(let i=0;i<b.count;i++){
+   const j=(i+1)%b.count;
+   updateHumanNerve(b,i,0,b.human.previous[j],0,1,b.human.previous[j]?b.human.previousDanger[j]:0);
+  }
+  for(let i=0;i<b.count;i++)b.panic[i]-=.1;
+  if(tick===30)assert.ok(Math.max(...b.human.danger)<.3);
+ }
+ assert.ok(b.panic.every(x=>x<=0),'Fear loop never recovered');
+ assert.ok(b.human.danger.every(x=>x<.001));
+ assert.ok(b.human.exposure.every(x=>x===0));
+});
+test('VI2 credible local fear relays with delay and independent of sensing order',()=>{
+ const a=fearFixture(),b=fearFixture();a.human=createHuman(a,true);b.human=createHuman(b,true);
+ for(const q of [a,b]){q.panic[0]=2.6;q.human.danger[0]=1}
+ for(let tick=0;tick<20;tick++){
+  for(const [q,reverse] of [[a,false],[b,true]]){
+   beginHumanTick(q);
+   updateHumanNerve(q,0,3,0,1,0);
+   for(let k=1;k<q.count;k++){
+    const i=reverse?q.count-k:k,j=i-1;
+    updateHumanNerve(q,i,0,q.human.previous[j],0,1,q.human.previous[j]?q.human.previousDanger[j]:0);
+   }
+   for(let i=0;i<q.count;i++)q.panic[i]-=.1;
+  }
+  assert.deepEqual(a.panic,b.panic);assert.deepEqual(a.nerve,b.nerve);assert.deepEqual(a.human.danger,b.human.danger);
+  if(tick<4)assert.equal(a.human.danger[2],0);
+ }
+ assert.ok(a.human.contagionStarts>0,'No credible propagation');
+ assert.ok(a.panic[7]<=0,'Distant actor panicked before exposure');
+});
+test('VI2 v2 threat memory checkpoint and legacy v1 import',()=>{
+ const b=fearFixture(8);b.human=createHuman(b,true);b.human.danger.set([0,.2,.3,.4,.5,.6,.7,1]);b.human.exposure.fill(.8);
+ const record=saveHuman(b),q=fearFixture(8);q.human=createHuman(q,true);
+ assert.equal(record.version,2);assert.ok(restoreHuman(q,JSON.parse(JSON.stringify(record))));
+ assert.deepEqual(b.human.danger,q.human.danger);assert.deepEqual(b.human.exposure,q.human.exposure);
+ const legacy=fearFixture(8);legacy.human.exposure.fill(.5);
+ assert.ok(restoreHuman(q,saveHuman(legacy)));assert.deepEqual(q.human.exposure,legacy.human.exposure);
+ assert.throws(()=>restoreHuman(q,{...record,packed:'AA=='}));
+});
+test('VI2 quiet march exact and native checkpoint recovery',()=>{
+ const p=fixture('redirect',0),a=humanPlay(p,false),b=humanPlay(p,'boundedPanic');
+ assert.equal(b.profile.human.starts,0);assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+ const r=fixture('rout',0),first=humanPlay(r,'boundedPanic');
+ assert.ok(first.result.state.astra.humanV1);
+ const packet={before:JSON.parse(JSON.stringify(first.result.state)),orders:r.orders,observer:false};
+ const x=humanPlay(packet,'boundedPanic'),y=humanPlay(packet,'boundedPanic');
+ assert.equal(x.profile.restoredHuman,true);assert.deepEqual(x.result.trace,y.result.trace);assert.deepEqual(x.result.state,y.result.state);
+ console.log(JSON.stringify({experiment:'VI2-round-recovery',first:fearTimeline(first,0),second:fearTimeline(x,0),human:x.profile.human}));
 });

@@ -140,6 +140,13 @@ function steer(w,i){
   look=Math.atan2(ty,tx);
  }else if(b.act[i]===3){tx*=.22;ty*=.22}
  else if(b.act[i]===2||b.act[i]===14||b.act[i]===15){tx*=.48;ty*=.48}
+ // Compressed fleeing/withdrawing infantry stop driving through the
+ // bodies ahead. Preserve lateral escape and the physical solver.
+ if(b.human?.bounded&&!t.horse&&(flee||u.rout)&&b.pressure?.load[i]>.08){
+  const side=u.side?1:-1;
+  const forward=tx*side;
+  if(forward>0){tx=side*forward*(1-.62*b.pressure.load[i]);b.human.retreatBrakes++}
+ }
  tx+=b.avoidX[i];ty+=b.avoidY[i];
  const flow=b.friendlyFlow;
  // No alteration of combat, brace, routing or mounted movement. Yield
@@ -332,7 +339,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.balance?.enabled)profile.restoredBalance=restoreBalance(b,before.astra?.balanceV1);
  if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
- if(profile.humanFactor==='localPanic'){b.human=createHuman(b);profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
+ if(['localPanic','boundedPanic'].includes(profile.humanFactor)){b.human=createHuman(b,profile.humanFactor==='boundedPanic');profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -411,7 +418,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.reorganization)profile.reorganization={...b.reorganization};
  if(w.humanTimeline)profile.humanTimeline=w.humanTimeline;
- if(b.human){const {previous,exposure,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*5};}
+ if(b.human){const {previous,exposure,danger,previousDanger,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }

@@ -454,3 +454,28 @@ iteration), calm/routed individual, sidecar tests, six native
 vulnerable-regiment seeds with per-tick timelines, deterministic
 round continuation, exact quiet march. This is first psychological
 experiment, not qualified or complete human factor. No publication.
+
+VI.1 run 49478192346 job 152315037006: 137/138 passed.
+Seed0 body-stacking gate before diagnostic log, exact failing
+mode not known. Five remaining paired fixtures: max single-tick
+flee fraction IV/V .767/.079/.422/.609/.728 versus VI1
+.064/.055/.078/.054/.089; no deep overlaps. All five VI1
+vulnerable regiments eventually fully panicked; many renewals
+after disengagement indicate self-sustaining fear. More losses
+in retreat, not a demonstrated balance improvement.
+
+## VI.2 — Decaying threat credibility
+Parent: `7be349c4ec75f71583e86f46a4ab42a1a244a917`. Independent selector boundedPanic.
+Direct local foes replenish threat credibility, social propagation
+uses previous-tick panic and credibility with strictly lossy relay.
+With no external stimulus maximum credibility decays every tick,
+even in a closed loop. Social fear is weighted by credibility;
+panic expiry and normal recovery remain personal. New v2 optional
+checkpoint saves exposure and credibility, v1 still readable.
+13B/actor scratch. Pressure feedback for forward retreat effort
+when compressed; no collision/terrain change. Six paired native
+seeds (V, VI1, VI2), log every comparator before safety; unchanged
+physical gate applies to candidate, tightened single-tick panic
+gate <20%. Old failures are reported not erased. Closed loop,
+causal chain, checkpoint, quiet and native continuation tests.
+No default change, no publication.

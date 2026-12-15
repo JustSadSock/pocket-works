@@ -50,7 +50,7 @@ export function sense(b,grid,i){
  const ux=pace>.1?intent.vx/pace:0,uy=pace>.1?intent.vy/pace:0;
  let severity=0,steerSide=0,mixed=false;
  let obstruction=0,shoulder=0,crowd=0;
- let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
+ let nearest=23.04,friends=0,foes=0,fear=0,source=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
   if(i===j||!b.hp[j])continue;
   const dx=b.x[j]-b.x[i],dy=b.y[j]-b.y[i],dd=dx*dx+dy*dy;
@@ -85,7 +85,7 @@ export function sense(b,grid,i){
   }
   if(h.u.side===u.side){
    if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56){mixed=true;g.reorg.peers?.add(h)}
-   if(dd<10){friends++;if(b.human?b.human.previous[j]:b.panic[j]>0||h.u.rout)fear++}
+   if(dd<10){friends++;if(b.human?b.human.previous[j]:b.panic[j]>0||h.u.rout){fear++;if(b.human?.bounded)source=Math.max(source,b.human.previousDanger[j])}}
    // V1: infer a bounded local anchor from nearby members of the
    // same formation. Read only positions and nominal offsets, never
    // a neighbour's newly computed steering decision.
@@ -206,7 +206,7 @@ export function sense(b,grid,i){
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;
  const pressure=Math.max(0,foes-friends*.65);
- if(b.human)updateHumanNerve(b,i,pressure,fear,foes,friends);
+ if(b.human)updateHumanNerve(b,i,pressure,fear,foes,friends,source);
  else{
   b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22-pressure*2.3-fear*1.35),0,100);
   if(!u.rout&&b.nerve[i]<17&&foes)b.panic[i]=Math.max(b.panic[i],2.6);
