@@ -1,0 +1,50 @@
+{
+  "version": "V68",
+  "reference": "Actual V16 authored RGB before shadow and microdetail drawing",
+  "testedIn": "Local Node and isolated Chromium Blob Worker",
+  "rows": [
+    {
+      "name": "forest32",
+      "pixels": 272484,
+      "ms": 768.8,
+      "sha256": "6067dad23d1c3135d7952206f45c574d7b0e43fc3fe101587d25976ffec081bb",
+      "changedPixels": 0
+    },
+    {
+      "name": "village16",
+      "pixels": 272484,
+      "ms": 609.3,
+      "sha256": "7775f39ca7b4a63797a52acd1bbf8810e12866b24aa529856375f436a2f21a3a",
+      "changedPixels": 0
+    },
+    {
+      "name": "edge128",
+      "pixels": 267289,
+      "ms": 728.9,
+      "sha256": "eb6eddeb6573299119cebc857158936b20a793eaa87156e468371c13b8ab8104",
+      "changedPixels": 0
+    },
+    {
+      "name": "south32",
+      "pixels": 68761,
+      "ms": 276.9,
+      "sha256": "8f6dcdd98f1b30d8c17c985e245abdd2ac5aa0874c1eb5be6c21feb3c0273e94",
+      "changedPixels": 0
+    },
+    {
+      "name": "ford32",
+      "pixels": 272484,
+      "ms": 632.9,
+      "sha256": "a358d52f45f43430a75974ab0ee1c1998d1a85d1a5b4f5dcd9c31c5663287490",
+      "changedPixels": 0
+    }
+  ],
+  "pixels": 1153502,
+  "maxFrameMs": 16.8,
+  "changedPixels": 0,
+  "limits": [
+    "Alder palette and aged ford only",
+    "No shadow, sprite, microdetail or full battle runtime integration",
+    "CI synthetic cross-browser qualification is separate"
+  ]
+}
