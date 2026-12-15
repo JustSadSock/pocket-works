@@ -26,14 +26,14 @@ function draw(){
  const defs=`<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke="#16477c" stroke-width="2"/></pattern><pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#bd442c"/></pattern><clipPath id="trim"><rect x="20" y="48" width="320" height="195"/></clipPath></defs>`;
  const layers=[`<path d="${path}" fill="url(#hatch)" stroke="${hue[0]}" stroke-width="2.4"/><path d="${path}" fill="${hue[0]}" opacity=".17"/>`,`<circle cx="${circles[n]}" cy="124" r="53" fill="url(#dots)" stroke="${hue[1]}" stroke-width="2"/><path d="M25 196H335M52 204H308M82 212H278" stroke="${hue[1]}" stroke-width="1.5"/>`];
  const paths=layers.map((content,i)=>{const [x,y,a]=state.values[i]??[0,0,0];return `<g class="ink-layer" transform="translate(${x*6} ${y*6}) rotate(${a*3} 180 150)"><g clip-path="url(#trim)">${content}</g>${!state.proof&&state.values[i]?'<path d="'+marks.map(mark).join(' ')+'" fill="none" stroke="'+hue[i]+'" stroke-width="2.4" stroke-linecap="round"/>':''}</g>`;}).join('');
- $('#print').innerHTML=defs+`<rect width="360" height="300" fill="#f8f1dc"/><path d="M19 46H341V245H19Z" stroke="#2b2318" stroke-width=".7" stroke-dasharray="2 4" opacity=".42" fill="none"/>`+paths+(state.proof?'':`<path d="${marks.map(mark).join(' ')}" stroke="#29241f" stroke-width="1" fill="none"/><g fill="none" stroke="#29241f" stroke-width=".9">${marks.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4"/>`).join('')}</g>`);
+ $('#print').innerHTML=defs+`<rect width="360" height="300" fill="#f8f1dc"/><path id="trim-guide" d="M19 46H341V245H19Z" stroke="#2b2318" stroke-width=".7" stroke-dasharray="2 4" opacity=".42" fill="none"/>`+paths+(state.proof?'':`<path d="${marks.map(mark).join(' ')}" stroke="#29241f" stroke-width="1" fill="none"/><g fill="none" stroke="#29241f" stroke-width=".9">${marks.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4"/>`).join('')}</g>`);
  const paper=$('.paper');paper.classList.toggle('proof',state.proof);
  $('#design').textContent=designs[n];$('#edition').textContent=`${String(n+1).padStart(2,'0')} / 06`;
  $('#moves').textContent=`${state.moves} ход.`;
  $('#inks').innerHTML=state.values.map((_,i)=>`<button type="button" class="ink-button ink-${i}" aria-pressed="${selected===i}" data-ink="${i}" data-native-press>${plates[i]}</button>`).join('');
  const [x,y,a]=state.values[selected];
  $('#dials').innerHTML=[
- ['Ось X','←','→','Влево','Вправо',x],['Ось Y','↑','↓','Вверх','Вниз',y],['Угол','↶','↷','Против часовой','По часовой',a]
+ ['Сдвиг','←','→','Влево','Вправо',x],['Высота','↑','↓','Вверх','Вниз',y],['Угол','↶','↷','Против часовой','По часовой',a]
  ].map(([label,minus,plus,l,r,v],i)=>`<section class="dial" ${state.n===0&&i>0?'hidden':''}><div>${label}</div><div class="keys"><button type="button" id="move-${i}-minus" data-axis="${i}" data-step="-1" aria-label="${l}" data-native-press ${v===-3||state.proof?'disabled':''}>${minus}</button><button type="button" id="move-${i}-plus" data-axis="${i}" data-step="1" aria-label="${r}" data-native-press ${v===3||state.proof?'disabled':''}>${plus}</button></div></section>`).join('');
  $('#status').textContent=message || (state.finished?'Тираж из шести листов готов.':state.proof?'Оттиск принят.':aligned(state.values)?'Метки совпали.':'Совмести метки.');
  $('#proof').hidden=state.proof;
@@ -53,4 +53,4 @@ $('#undo').addEventListener('click',()=>{if(!history.length)return;state=loadSta
 $('#proof').addEventListener('click',()=>{if(distance(state.values)){message='Метки ещё расходятся. Подправь пластину.';draw();return}history.push(JSON.stringify(state));state.proof=true;save();draw();$('#next').focus({preventScroll:true});});
 $('#next').addEventListener('click',()=>{if(!state.proof)return;if(state.finished)state=fresh();else if(state.n===designs.length-1)state.finished=true;else state=fresh(state.n+1);selected=0;history=[];message='';save();draw();(state.proof?$('#next'):$('#move-0-minus')).focus({preventScroll:true});});
 draw();
-createWorkshopMode({appId:'moire-register',appName:'Муар',cachePrefix:'moire-register-',storageNamespace:'pocket-works:moire-register',getState:()=>window.__AI_TEST_STATE__});
+createWorkshopMode({appId:'moire-register',appName:'Муар',cachePrefix: 'moire-register-',storageNamespace: 'pocket-works:moire-register',getState:()=>window.__AI_TEST_STATE__});
