@@ -70,7 +70,7 @@ function approach(F,u,target,t){
  return F.dist(u,goal)>2&&F.dist(goal,target)<d-1?goal:null;
 }
 
-function destination(F,u,t,target){
+function destination(F,u,t,target,passage=null){
  const o=u.order,k=o.kind;
  if(u.rout)return {x:u.side?F.W+50:-50,y:u.y};
  if(o.intentVersion===2&&o.target!=null&&(engaging.has(k)||k==='advance'||k==='shoot')){
@@ -81,6 +81,12 @@ function destination(F,u,t,target){
  if(!marching.has(k)&&!aimed)return null;
  if(aimed&&target&&F.dist(u,target)<=.88*t.range)o.path.length=0;
  while(o.path.length&&F.dist(u,o.path[0])<2.5){
+  if(passage?.pending&&o.path[0]===passage.goal)break;
+  // Hold the commanded destination rather than a moving centroid after
+  // the last individual passage leg. The marker belongs to this order
+  // and is replaced by the normal activation of any new command.
+  if(t.horse&&passage&&o.path.length===1&&o.path[0]===passage.goal)
+   o.astraPassageAnchor={x:passage.goal.x,y:passage.goal.y,a:passage.a};
   o.path.shift();
   u.waypoint=(u.waypoint??0)+1;
   u.legStart={x:u.x,y:u.y};
@@ -121,21 +127,34 @@ function chargeBearing(s,F,u,target,t){
  return u.pass?.until>s.time?u.pass.a:null;
 }
 
-export function guide(s,F,u,dt){
+export function guide(s,F,u,dt,adaptiveTurn=false,passage=null){
  const {groups,live}=clock(s,F);
  formation(F,u,dt);
  const o=u.order,k=o.kind,t=F.spec(u),back=!u.rout&&k==='retreat';
  const seen=!u.rout&&o.target!=null?live.find(v=>v.id===o.target&&v.side!==u.side&&F.visible(s,u.side,v)):null;
  const target=seen&&(!seen.rout||(k!=='shoot'&&(o.allowPursuit===true||k==='pursue'||t.horse&&o.allowPursuit!==false&&(k==='charge'||k==='attack'))))?seen:null;
- let p=route(s,F,u,destination(F,u,t,target),live);
+ // A mounted passage uses a stable formation frame while the native
+ // individual router selects safe trajectories. Do not change tactical
+ // corridor orders or accept a stale passage after a scripted order.
+ if((!t.horse&&!passage?.street)||o.nav||(!passage?.parked&&o.path[0]!==passage?.goal)||
+    (passage?.parked&&(o.path.length||o.astraPassageAnchor!==passage.goal)))passage=null;
+ const dest=destination(F,u,t,target,passage);
+ const active=passage&&dest===passage.goal;
+ let p=active?dest:route(s,F,u,dest,live);
  const bearing=chargeBearing(s,F,u,p===target?target:null,t);
  const direct=p&&p===target,d=p?F.dist(u,p):0;
  if(d<1.5&&bearing===null)p=null;
- const face=p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
- const error=Number.isFinite(face)?wrap(face-u.a):0;
+ const face=active||passage?.parked?passage.a:p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
+ let error=Number.isFinite(face)?wrap(face-u.a):0;
+ // Large reversal of a peaceful pedestrian march is an about-face,
+ // not wheeling the entire block. The residual angle is still subject
+ // to the native formation turning rate. No change to horses or combat.
+ const aboutFace=adaptiveTurn&&!t.horse&&!u.rout&&!u.contact&&!back&&!u.reshape&&
+  ['move','run','advance'].includes(k)&&!!p&&Math.abs(error)>=5*Math.PI/6;
+ if(aboutFace){u.a+=Math.sign(error)*Math.PI;error=wrap(face-u.a)}
  const turn=(t.turnRate??(t.horse?.44:.65))*(.4+.006*u.cohesion)*dt;
  u.a+=F.clamp(error,-turn,turn);
- const result={engage:direct&&engaging.has(k),vx:0,vy:0,charge:!!(p&&k==='charge'&&!u.rout),withdraw:u.rout||back,hold:!p,focus:target?.id??null};
+ const result={engage:direct&&engaging.has(k),vx:0,vy:0,charge:!!(p&&k==='charge'&&!u.rout),withdraw:u.rout||back,hold:!p,focus:target?.id??null,...(aboutFace?{aboutFace:true}:{})};
  if(!p){
   u.delay=['wait','blocked'].includes(u.navStatus)?'passage':u.program?.length?'condition':'';
   return result;

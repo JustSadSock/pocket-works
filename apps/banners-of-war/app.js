@@ -14,6 +14,7 @@ import {LocalCrownOcclusion} from "./battlefield-local-occlusion.mjs";
 import {paintAtlasLandscape} from "./landscape-atlas-painter.js";
 import {createApprovedTerrain,paintApprovedAnnotations} from "./approved-terrain.js";
 import {createAlderPhysicalProvider} from "./battlefield-alder-physical.mjs";
+import {ALDER_ENGINE_PROFILE} from "./astra/alder-integration.js";
 const authoredPhysicalProvider=createAlderPhysicalProvider();
 import {LayeredBattlePilot} from "./research/adaptive-terrain/v54-battle-pilot.mjs";
 import {TerrainSettings,readTerrainMode,mountTerrainSettings,terrainDensity} from "./research/adaptive-terrain/terrain-settings.mjs";
@@ -455,11 +456,34 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  let footMode="astra";
  footExperimental.hidden=!new URLSearchParams(location.search).has("merlinPilot");
  const paintAstra=createAstraPainter(()=>{dirty=true});
- let still=null,stillKey=null;
+ let still=null,stillKey=null,alderSetupPending=false;
+ const preparedAlder=new WeakMap(),pendingAlder=new WeakMap(),failedAlder=new WeakSet();
+ function ensureAlderPhysical(s){
+  const cached=preparedAlder.get(s.terrain);if(cached)return Promise.resolve(cached);
+  let pending=pendingAlder.get(s.terrain);
+  if(!pending){pending=authoredPhysicalProvider(s,E.forState(s)).then(snapshot=>{
+   if(!snapshot)throw Error("Approved Alder physical snapshot unavailable");
+   preparedAlder.set(s.terrain,snapshot);failedAlder.delete(s.terrain);dirty=true;return snapshot;
+  }).catch(error=>{failedAlder.add(s.terrain);throw error}).finally(()=>pendingAlder.delete(s.terrain));
+  pendingAlder.set(s.terrain,pending)}
+  return pending;
+ }
  function formationTrace(s){
   if(play?.trace)return play.trace;
   const id=s.astra===true?s.units.map(u=>[u.id,u.x,u.y,u.a,u.cols,u.form,u.n].join()).join('|')+s.seed:s.astra;
-  if(id!==stillKey){still=astraStanding(s,E.forState(s));stillKey=id}
+  let physical=null;
+  if(s.astraEngineProfile===ALDER_ENGINE_PROFILE&&!s.astra?.packed){
+   physical=preparedAlder.get(s.terrain);
+   if(!physical){
+    if(!pendingAlder.has(s.terrain)&&!failedAlder.has(s.terrain))ensureAlderPhysical(s).catch(error=>hint(error.message));
+    return {start:s.time,hz:10,actors:[],data:new Uint16Array(0),shots:[]};
+   }
+  }
+  if(id!==stillKey){
+   try{still=astraStanding(s,E.forState(s),physical)}
+   catch(error){hint(error.message);still={start:s.time,hz:10,actors:[],data:new Uint16Array(0),shots:[]}}
+   stillKey=id
+  }
   return still;
  }
  $('astra-engine').onclick=()=>pickFootEngine('astra');
@@ -490,7 +514,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  for(const id of ["seed","landscape","front","campaign"])for(const event of ["input","change"])$(id).addEventListener(event,syncSetupMap);
  syncSetupMap();
  $("select-alder").onclick=()=>{$("seed").value=ALDER_SEED;$("landscape").value="valley";$("front").value="field";for(const id of ["landscape","front"])$(id).dispatchEvent(new Event("change",{bubbles:true}));syncSetupMap();};
- function begin(choice="astra"){let astra=choice==="astra";const experimental=choice===true;if($("start").disabled)return;const startedAt=performance.now();try{
+ async function begin(choice="astra"){let astra=choice==="astra";const experimental=choice===true;if($("start").disabled||alderSetupPending)return;const startedAt=performance.now();try{
   const watch=$("mode").value==="observer",config={seed:$("seed").value.trim()||"Greyford",armies:[army(0),army(1)],style:$("style").value,landscape:$("landscape").value,front:$("front").value,campaignLength:+$("campaign-length").value,rules:location.pathname.includes("/research/integrated-agincourt/")&&new URLSearchParams(location.search).get("tactics")==="field-command"?"field-command":"coordinated",campaignRules:!watch&&$("campaign").checked&&+$("campaign-length").value===5?"mission-v2":undefined,difficulty:$("difficulty").value,fog:$("visibility").value==="fog",objective:$("objective").value,seconds:+$("duration").value,observer:watch,campaign:!watch&&$("campaign").checked};
   if(!$('mounted-retinues').checked)config.retinue=false;
   if(!experimental&&config.retinue===false&&(config.campaign||config.landscape==='alder-reach'))throw Error('Для кампании и авторской переправы оставьте включёнными конные свиты.');
@@ -499,7 +523,18 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    if(!fit.eligible)throw Error(fit.error);
   }
   const next=createCustom(config);
-  if(astra)next.astra=true;
+  if(astra){
+   next.astra=true;
+   // Only new battles explicitly opted into this candidate adopt it.
+   // The identifier is persisted with the battle/history, not read anew
+   // from the URL on replay. Old unmarked saves stay on the old solver.
+   if(new URLSearchParams(location.search).get("terrainPhysical")==="1"&&next.terrain.approvedAlder===1){
+    alderSetupPending=true;
+    $("setup-preparation-validation").textContent="Подготовка физических объектов Ольховой долины…";
+    try{await ensureAlderPhysical(next);next.astraEngineProfile=ALDER_ENGINE_PROFILE}
+    finally{alderSetupPending=false}
+   }
+  }
   // This is a deliberate setup choice, applied once before either engine
   // launches. Keep the ordinary builder and every chosen regiment unchanged.
   if(config.retinue===false){
@@ -832,9 +867,9 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    };
    roundWorker.onerror=e=>{e.preventDefault();fail(e.message)};
    const worker=roundWorker,packet={id,before:record.before,orders:record.orders,observer:record.observer,quiet};
-   // Opt-in handoff only until Astra's schema-2 navigation is qualified.
-   if(new URLSearchParams(location.search).get("terrainPhysical")==="1"&&record.before.terrain.approvedAlder===1){
-    authoredPhysicalProvider(record.before,E.forState(record.before)).then(snapshot=>{
+   // The saved profile, not the current URL, determines a replay.
+   if(record.before.astraEngineProfile===ALDER_ENGINE_PROFILE){
+    ensureAlderPhysical(record.before).then(snapshot=>{
      if(finished||id!==jobId||roundWorker!==worker)return;
      if(!snapshot)throw Error("Approved Alder physical snapshot unavailable");
      worker.postMessage({...packet,physicalSnapshot:snapshot});
@@ -1336,7 +1371,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const localOcclusion=new URLSearchParams(location.search).get("terrainOcclusion")==="local"?new LocalCrownOcclusion():null;
  const renderApprovedTerrain=createApprovedTerrain(()=>{dirty=true});
  const layerParams=new URLSearchParams(location.search),layerDynamic=layerParams.get("terrainDynamic")==="1";
- const layeredPilot=(layerParams.get("terrainLayers")==="1"||layerDynamic)?new LayeredBattlePilot({wake:()=>{dirty=true},dynamic:layerDynamic,limit:layerDynamic?128:32,budget:(layerDynamic?96:64)*1048576}):null;
+ let layeredPilot=(layerParams.get("terrainLayers")==="1"||layerDynamic)?new LayeredBattlePilot({wake:()=>{dirty=true},dynamic:layerDynamic,limit:layerDynamic?128:32,budget:(layerDynamic?96:64)*1048576}):null;
+ function ensureMarkedLayered(s){if(s?.astraEngineProfile===ALDER_ENGINE_PROFILE&&!layeredPilot)layeredPilot=new LayeredBattlePilot({wake:()=>{dirty=true},dynamic:true,limit:128,budget:96*1048576});}
  let terrainPipeline=null,terrainStorage=null;
  const terrainViewport=new URLSearchParams(location.search).get("terrainViewport")==="1"?new TerrainViewport():null;
  try{terrainStorage=localStorage}catch{}
@@ -1390,7 +1426,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  for(let {g,p,stale,time} of groups){if(p.x<b.x-25||p.x>b.x+b.w+25||p.y<b.y-25||p.y>b.y+b.h+25)continue;let label=g.name.length>15?g.name.slice(0,14)+"…":g.name,txt=label+" "+g.ids.length+(stale?" ~":""),w=Math.min(125,Math.ceil(ctx.measureText(txt).width)+16),h=23,x=clamp(p.x-w/2,b.x+2,b.x+b.w-w-2),y=clamp(p.y-15,b.y+4,b.y+b.h-h-4);
  let candidates=[{x,y}];for(let i=1;i<=8;i++){let dy=(i%2?1:-1)*Math.ceil(i/2)*26;candidates.push({x,y:clamp(y+dy,b.y+4,b.y+b.h-h-4)},{x:clamp(x-w-5,b.x+2,b.x+b.w-w-2),y:clamp(y+dy,b.y+4,b.y+b.h-h-4)},{x:clamp(x+w+5,b.x+2,b.x+b.w-w-2),y:clamp(y+dy,b.y+4,b.y+b.h-h-4)})}let q=candidates.find(q=>!groupMarkers.some(v=>q.x<v.x+v.w+3&&q.x+w+3>v.x&&q.y<v.y+v.h+3&&q.y+h+3>v.y))||candidates[0];x=q.x;y=q.y;ctx.strokeStyle=stale?"#6f795f":"#435e64";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x+w/2,y+h/2);ctx.stroke();ctx.fillStyle=commandFocus===g.id?"#38584e":stale?"#64776c":"#315f79";ctx.fillRect(x,y,w,h);ctx.strokeStyle="#e4d8b5";if(stale)ctx.setLineDash([3,2]);ctx.strokeRect(x+.5,y+.5,w-1,h-1);ctx.setLineDash([]);ctx.fillStyle="#f4e7c8";ctx.fillText(txt,x+6,y+h/2,w-10);groupMarkers.push({id:g.id,x,y,w,h})}ctx.restore()}
  function draw(){const serial=paintSerial,started=performance.now();try{return drawFrame()}finally{if(paintSerial!==serial)research?.frameComplete?.(performance.now()-started)}}
- function drawFrame(){if(!state||$("battle").hidden){if(layeredPilot&&layeredPilot.state!=="idle")layeredPilot.dispose();localOcclusion?.dispose();terrainPipeline?.dispose();if(terrainViewport?.surface)terrainViewport.dispose();return;}let s=screen(),k=scale();if(!k)return;if(play&&(playing||play.trace)&&frame<play.frames.length-1){let next=play.frames[frame+1],t=clamp(acc/1000,0,1);if(nextFramePlay!==play||nextFrameIndex!==frame){nextFramePlay=play;nextFrameIndex=frame;nextFrameMap=new Map(next.units.map(u=>[u.id,u]))}let by=nextFrameMap;s={...s,time:s.time+(next.time-s.time)*t,units:s.units.map(u=>{let v=by.get(u.id);if(!v||!canSee(next,v))return u;let da=Math.atan2(Math.sin(v.a-u.a),Math.cos(v.a-u.a));return {...u,x:u.x+(v.x-u.x)*t,y:u.y+(v.y-u.y)*t,a:u.a+da*t}})}}groupMarkers=[];let strategic=!!s.commandHierarchy&&!studySession&&!observer&&k<.48,b=atlasArea(),stamp=[b.x,b.y,b.w,b.h,canvas.clientWidth,canvas.clientHeight].join(":");if(stamp!==layoutStamp){layoutStamp=stamp;$("mapwrap").style.setProperty("--field-top",b.y+"px");$("mapwrap").style.setProperty("--field-bottom",Math.max(8,canvas.clientHeight-b.y-b.h)+"px");$("mapwrap").style.setProperty("--field-right",Math.max(8,canvas.clientWidth-b.x-b.w)+"px")}let dpr=canvas.width/canvas.clientWidth,o=origin(),tactical=tacticalActive();paintedInput={o:{...o},k,portrait:portrait(),tactical,s,H:field().H,W:field().W,serial:++paintSerial,area:{...b}};if(cameraTrace){
+ function drawFrame(){if(!state||$("battle").hidden){if(layeredPilot&&layeredPilot.state!=="idle")layeredPilot.dispose();localOcclusion?.dispose();terrainPipeline?.dispose();if(terrainViewport?.surface)terrainViewport.dispose();return;}let s=screen(),k=scale();if(!k)return;ensureMarkedLayered(state);if(play&&(playing||play.trace)&&frame<play.frames.length-1){let next=play.frames[frame+1],t=clamp(acc/1000,0,1);if(nextFramePlay!==play||nextFrameIndex!==frame){nextFramePlay=play;nextFrameIndex=frame;nextFrameMap=new Map(next.units.map(u=>[u.id,u]))}let by=nextFrameMap;s={...s,time:s.time+(next.time-s.time)*t,units:s.units.map(u=>{let v=by.get(u.id);if(!v||!canSee(next,v))return u;let da=Math.atan2(Math.sin(v.a-u.a),Math.cos(v.a-u.a));return {...u,x:u.x+(v.x-u.x)*t,y:u.y+(v.y-u.y)*t,a:u.a+da*t}})}}groupMarkers=[];let strategic=!!s.commandHierarchy&&!studySession&&!observer&&k<.48,b=atlasArea(),stamp=[b.x,b.y,b.w,b.h,canvas.clientWidth,canvas.clientHeight].join(":");if(stamp!==layoutStamp){layoutStamp=stamp;$("mapwrap").style.setProperty("--field-top",b.y+"px");$("mapwrap").style.setProperty("--field-bottom",Math.max(8,canvas.clientHeight-b.y-b.h)+"px");$("mapwrap").style.setProperty("--field-right",Math.max(8,canvas.clientWidth-b.x-b.w)+"px")}let dpr=canvas.width/canvas.clientWidth,o=origin(),tactical=tacticalActive();paintedInput={o:{...o},k,portrait:portrait(),tactical,s,H:field().H,W:field().W,serial:++paintSerial,area:{...b}};if(cameraTrace){
  const sample={o,k,dpr,tactical,portrait:paintedInput.portrait,w:canvas.clientWidth,h:canvas.clientHeight};
  const previous=cameraTrace.painted.at(-1);
  if(!previous||previous.o.x!==o.x||previous.o.y!==o.y||previous.k!==k||previous.dpr!==dpr||previous.tactical!==tactical||previous.portrait!==sample.portrait||previous.w!==sample.w||previous.h!==sample.h)
@@ -1398,7 +1434,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  }const orderInk=!play&&phase==="plan"&&!studySession?research?.orderInk?.({ctx,projected,dpr,s,selected,
   draftMarch:!stageRule&&(mode==="move"||mode==="run")&&!intentOptions().navigation}):null;
  regimentSprites.begin(s,!!play,k>=DETAIL_ZOOM&&!research&&!studySession,play?.frames[frame+1]?.shots);
- let painted=null;if(research){let visible=s.units.filter(u=>E.alive(u)&&canSee(s,u));ctx.save();try{painted=research.present({s,visible,canvas,camera:{k,o,dpr,portrait:portrait(),tactical},phase,layer:layer.value,selected:[...selected],commandable:own().map(u=>u.id),orders,projected,unproject:world,playing,frame,lastFrame:play?play.frames.length-1:null,paletteAlt,study:!!studySession});}finally{ctx.restore()}if(tactical){if(layeredPilot&&layeredPilot.state!=="idle")layeredPilot.dispose();terrainPipeline?.dispose();if(terrainViewport?.surface)terrainViewport.dispose();delete canvas.dataset.terrainViewport;if(!painted){dirty=true;return}research.overlay({ctx,s,visible,painted,projected,selected,orders,draft,colors,k,dpr,phase,playing,observer,sighting,canSee,orderInk});$("scale").textContent=Math.round(80/k)+" м · 60°";return}}ctx.setTransform(dpr,0,0,dpr,0,0);if(!painted){ctx.fillStyle="#8d9872";ctx.fillRect(0,0,canvas.clientWidth,canvas.clientHeight);}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="medium";ctx.translate(o.x,o.y);ctx.scale(k,k);if(portrait()){ctx.translate(field().H,0);ctx.rotate(Math.PI/2)}let layeredFrame=null;const layerEligible=!!layeredPilot&&!!state.astra&&!studySession&&!painted&&layer.value==="normal"&&s.seed==="alder-season-15"&&s.terrain.approvedAlder===1;if(!layerEligible&&layeredPilot&&layeredPilot.state!=="idle")layeredPilot.dispose();let geoStart=performance.now(),corner1=world({x:0,y:0}),corner2=world({x:canvas.clientWidth,y:canvas.clientHeight}),sx=clamp(Math.floor(Math.min(corner1.x,corner2.x)),0,field().W),sy=clamp(Math.floor(Math.min(corner1.y,corner2.y)),0,field().H),ex=clamp(Math.ceil(Math.max(corner1.x,corner2.x)),0,field().W),ey=clamp(Math.ceil(Math.max(corner1.y,corner2.y)),0,field().H),rect={sx,sy,ex,ey},source=terrainPipeline?(painted||studySession?(terrainPipeline.dispose(),"stock"):terrainPipeline.sync(s,{width:field().W,height:field().H,mode:layer.value,scope:battleId,startedAt:terrainEntryAt})):"stock",nativePilot=source==="native",approvedTerrain=(!painted&&ex>sx&&ey>sy)?renderApprovedTerrain(ctx,s,{width:field().W,height:field().H,mode:layer.value,scale:k,clip:rect,beforeRaster:layerEligible?()=>{layeredFrame=layeredPilot.begin(ctx,{scope:battleId,rect,density:k*dpr});return !!layeredFrame}:null,afterRaster:source==="approved"?()=>{terrainPipeline.draw(ctx,rect,terrainDensity(k,dpr,terrainPipeline.quality.profile));return false}:null}):null,mapImage=painted||approvedTerrain?null:terrain(s,nativePilot);if(approvedTerrain)canvas.dataset.approvedTerrain=approvedTerrain;else delete canvas.dataset.approvedTerrain;if(mapImage?.dataset.paintStyle)canvas.dataset.mapStyle=mapImage.dataset.paintStyle;else delete canvas.dataset.mapStyle;if(mapImage&&ex>sx&&ey>sy){
+ let painted=null;if(research){let visible=s.units.filter(u=>E.alive(u)&&canSee(s,u));ctx.save();try{painted=research.present({s,visible,canvas,camera:{k,o,dpr,portrait:portrait(),tactical},phase,layer:layer.value,selected:[...selected],commandable:own().map(u=>u.id),orders,projected,unproject:world,playing,frame,lastFrame:play?play.frames.length-1:null,paletteAlt,study:!!studySession});}finally{ctx.restore()}if(tactical){if(layeredPilot&&layeredPilot.state!=="idle")layeredPilot.dispose();terrainPipeline?.dispose();if(terrainViewport?.surface)terrainViewport.dispose();delete canvas.dataset.terrainViewport;if(!painted){dirty=true;return}research.overlay({ctx,s,visible,painted,projected,selected,orders,draft,colors,k,dpr,phase,playing,observer,sighting,canSee,orderInk});$("scale").textContent=Math.round(80/k)+" м · 60°";return}}ctx.setTransform(dpr,0,0,dpr,0,0);if(!painted){ctx.fillStyle="#8d9872";ctx.fillRect(0,0,canvas.clientWidth,canvas.clientHeight);}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="medium";ctx.translate(o.x,o.y);ctx.scale(k,k);if(portrait()){ctx.translate(field().H,0);ctx.rotate(Math.PI/2)}let layeredFrame=null;const layerEligible=!!layeredPilot&&(layerParams.get("terrainLayers")==="1"||layerDynamic||state.astraEngineProfile===ALDER_ENGINE_PROFILE)&&!!state.astra&&!studySession&&!painted&&layer.value==="normal"&&s.seed==="alder-season-15"&&s.terrain.approvedAlder===1;if(!layerEligible&&layeredPilot&&layeredPilot.state!=="idle")layeredPilot.dispose();let geoStart=performance.now(),corner1=world({x:0,y:0}),corner2=world({x:canvas.clientWidth,y:canvas.clientHeight}),sx=clamp(Math.floor(Math.min(corner1.x,corner2.x)),0,field().W),sy=clamp(Math.floor(Math.min(corner1.y,corner2.y)),0,field().H),ex=clamp(Math.ceil(Math.max(corner1.x,corner2.x)),0,field().W),ey=clamp(Math.ceil(Math.max(corner1.y,corner2.y)),0,field().H),rect={sx,sy,ex,ey},source=terrainPipeline?(painted||studySession?(terrainPipeline.dispose(),"stock"):terrainPipeline.sync(s,{width:field().W,height:field().H,mode:layer.value,scope:battleId,startedAt:terrainEntryAt})):"stock",nativePilot=source==="native",approvedTerrain=(!painted&&ex>sx&&ey>sy)?renderApprovedTerrain(ctx,s,{width:field().W,height:field().H,mode:layer.value,scale:k,clip:rect,beforeRaster:layerEligible?()=>{layeredFrame=layeredPilot.begin(ctx,{scope:battleId,rect,density:k*dpr});return !!layeredFrame}:null,afterRaster:source==="approved"?()=>{terrainPipeline.draw(ctx,rect,terrainDensity(k,dpr,terrainPipeline.quality.profile));return false}:null}):null,mapImage=painted||approvedTerrain?null:terrain(s,nativePilot);if(approvedTerrain)canvas.dataset.approvedTerrain=approvedTerrain;else delete canvas.dataset.approvedTerrain;if(mapImage?.dataset.paintStyle)canvas.dataset.mapStyle=mapImage.dataset.paintStyle;else delete canvas.dataset.mapStyle;if(mapImage&&ex>sx&&ey>sy){
   if(nativePilot&&terrainViewport){
    const density=terrainDensity(k,dpr,terrainPipeline.quality.profile);
    terrainViewport.draw(ctx,{width:canvas.width,height:canvas.height,base:mapImage,key:[terrainPipeline.revision,terrainPipeline.quality.profile.id,sx,sy,ex,ey,density]},g=>{
