@@ -1,0 +1,37 @@
+name: Banners V61 targeted detail
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v61-detail.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v61-*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy pillow
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Targeted request and immutable extension
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v61-plan.test.mjs
+          python apps/banners-of-war/research/adaptive-terrain/v61-extension-test.py
+      - name: Existing layer manager and actual game entry
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v60-base.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-bridge.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-app-smoke.mjs
