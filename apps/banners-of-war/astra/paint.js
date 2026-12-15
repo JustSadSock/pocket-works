@@ -114,7 +114,7 @@ function projectiles(ctx,shots,t,box,scale,visible){
 export function createPainter(wake=()=>{}){
  const {prepare,get,roles}=wardrobe(wake);
  const order=[];
- return (ctx,trace,time,box,visibleIds)=>{
+ return (ctx,trace,time,box,visibleIds,occlusion=null)=>{
   const {actors,hz,data,start}=trace,N=actors.length;
   if(!N)return 0;
   const stride=N*5,end=data.length/stride-1;
@@ -134,7 +134,7 @@ export function createPainter(wake=()=>{}){
    const u=actors[i];
    if(visibleIds&&!visibleIds.has(u.id))continue;
    const slot=animals&&u.seat>=0?hBase+u.seat*5:-1;
-   if(slot>=0&&(animals[slot+3]&7))looseHorse(ctx,get,atlas[u.type],animals,slot,hNext,f,box,scale,u.seat);
+   if(slot>=0&&(animals[slot+3]&7))looseHorse(ctx,get,atlas[u.type],animals,slot,hNext,f,box,scale,u.seat,occlusion);
    if(data[j+3]===11)continue;
    const x=data[j]/20,y=data[j+1]/20;
    if(x<box.sx-3||x>box.ex+3||y<box.sy-3||y>box.ey+3)continue;
@@ -143,7 +143,7 @@ export function createPainter(wake=()=>{}){
     const px=x+(data[j+next]/20-x)*f,py=y+(data[j+next+1]/20-y)*f;
     const riding=mounted.has(u.type)&&!(slot>=0&&(animals[slot+3]&8));
     const r=Math.max(.7/scale,riding?.66:.42);
-    ctx.fillStyle=colors[u.side];ctx.fillRect(px-r,py-r,r*2,r*2);
+    const masks=occlusion?.masks(px,py,r*1.42);if(masks){ctx.save();occlusion.apply(ctx,masks)}ctx.fillStyle=colors[u.side];ctx.fillRect(px-r,py-r,r*2,r*2);if(masks)ctx.restore();
     order.push(i);
    }
   }
@@ -174,7 +174,7 @@ export function createPainter(wake=()=>{}){
     const key=type==='militia'?(seed%3?'militia-fork':'militia-axe'):type;
     prepare(type);
     const bank=roles[type]?.[side],stockArt=atlas[key];
-    ctx.save();ctx.translate(x,y);ctx.rotate(a);
+    ctx.save();if(occlusion)occlusion.apply(ctx,occlusion.masks(x,y,8));ctx.translate(x,y);ctx.rotate(a);
     if(dead){
      const size=(horse?.43:.23)+(seed%11)*.005;
      ctx.globalAlpha=clamp((p-.13)*1.7,0,.49);

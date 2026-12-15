@@ -118,7 +118,7 @@ export function horseSprite(ctx,c,phase,bend,loose=false,fold=0){
 
 // Occupancy of this horse and the state of its original rider are independent.
 // In particular, a dead or off-camera rider must not hide a fleeing animal.
-export function looseHorse(ctx,get,art,data,j,next,f,box,scale,seat){
+export function looseHorse(ctx,get,art,data,j,next,f,box,scale,seat,occlusion=null){
  const state=data[j+3]&7;
  if(!state||state>=4)return;
  const k=j+next,after=data[k+3]&7;
@@ -129,7 +129,7 @@ export function looseHorse(ctx,get,art,data,j,next,f,box,scale,seat){
  if(scale<4){
   if(!dead){
    const r=Math.max(.55,.65/scale);
-   ctx.fillStyle='#594130';ctx.fillRect(x-r,y-r,r*2,r*2);
+   const masks=occlusion?.masks(x,y,r*1.42);if(masks){ctx.save();occlusion.apply(ctx,masks)}ctx.fillStyle='#594130';ctx.fillRect(x-r,y-r,r*2,r*2);if(masks)ctx.restore();
   }
   return;
  }
@@ -141,7 +141,7 @@ export function looseHorse(ctx,get,art,data,j,next,f,box,scale,seat){
  const c=(moving&&get(fast?art.run:art.walk))||get(art.idle);
  const turn=((data[k+2]-data[j+2]+32768)&65535)-32768;
  const bend=moving&&scale>=12?bendAt(data,j,next,turn,f):0;
- ctx.save();ctx.translate(x,y);ctx.rotate((data[j+2]+turn*blend)*TAU/65536);
+ ctx.save();if(occlusion)occlusion.apply(ctx,occlusion.masks(x,y,8));ctx.translate(x,y);ctx.rotate((data[j+2]+turn*blend)*TAU/65536);
  let fold=0;
  if(dead){
   // Seen from directly above, the legs fold beneath the animal. Let the
