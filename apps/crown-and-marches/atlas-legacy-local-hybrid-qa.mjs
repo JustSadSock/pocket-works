@@ -36,17 +36,17 @@ try{
    const measure=async(mode,route)=>{
     await restore();if(mode==='hybrid')await armed();let manualPrime=null;if(mode==='manual'){manualPrime=r.projectedPan('begin',{core:128,margin:64,zoom:route==='zoom',...(route==='zoom'?{policy:'idle',prune:true}:{})});await raf();}await raf();await raf();
     let prev=await raf(),start=prev,advanced=0,preview=0,coarse=0,lastExact=Number(c.dataset.atlasFrame),lastPreview=null;
-    const gaps=[],trace=[];let lastTraceKey='';
+    const gaps=[],trace=[],profiles=[];let lastTraceKey='';
     for(let i=0;i<60;i++){
      if(route==='pan')r.motion(Math.floor(i/5)%2===0?1.6:-1.6,Math.floor(i/10)%2===0?.8:-.8,1);
      else {const desired=origin.zoom*(1+.5*(route==='zoom-stop'?(i+1)/60:1-Math.abs((i+1)/30-1))),current=r.cameraPresentation().camera.zoom;r.motion(0,0,desired/current);}
-     const now=await raf(),s=await r.globalTransition(),p=r.projectedPan();gaps.push(now-prev);prev=now;
+     const now=await raf(),s=await r.globalTransition(),p=r.projectedPan();gaps.push(now-prev);prev=now;profiles.push(r.cameraProfile());
      if(s.frame){coarse++;check(!s.exact&&s.readyId==='','Coarse frame certified');}
      if(p.frame){check(mode!=='reference'&&!s.exact&&s.readyId===''&&p.frame.full===full&&p.frame.requestId===s.requestId,'Regional preview scope/receipt mismatch');if(p.frame.sequence!==lastPreview){preview++;advanced++;lastPreview=p.frame.sequence;}}
      else {const n=Number(c.dataset.atlasFrame);if(n!==lastExact){advanced++;lastExact=n;}}
      const req=JSON.parse(c.dataset.atlasRequest||'null'),h=s.hybrid,key=JSON.stringify([!!p.frame,p.active,p.end,s.end,h?.moving,h?.armed,h?.error,req?.revision,c.dataset.atlasPendingId,c.dataset.atlasSurface]);if(key!==lastTraceKey||i===59){trace.push({i,preview:!!p.frame,active:p.active,end:p.end,globalEnd:s.end,moving:h?.moving,armed:h?.armed,error:h?.error,revision:req?.revision,scale:req?.view?.s,bounds:req?.bounds,visible:req?.visible,pending:c.dataset.atlasPendingId,surface:c.dataset.atlasSurface,domain:h?.regional?.domain,composition:c.dataset.atlasCompositionActive});lastTraceKey=key;}
     }
-    const elapsed=prev-start,endPose=r.cameraPresentation().camera,measurement={mode,route,frames:60,advanced,preview,coarse,fps:60000/elapsed,raf:stats(gaps),over100:gaps.filter(g=>g>=100).length,trace,manualPrime};console.log('[legacy-hybrid] '+JSON.stringify({full,...measurement}));if(mode==='manual')r.projectedPan('end');const settle=await exact(endPose);
+    const elapsed=prev-start,endPose=r.cameraPresentation().camera,measurement={mode,route,frames:60,advanced,preview,coarse,fps:60000/elapsed,raf:stats(gaps),over100:gaps.filter(g=>g>=100).length,trace,manualPrime,phases:Object.fromEntries(['mapMs','terrainTotalMs','frontierMs','architectureMs','labelsAndMarkersMs'].map(k=>{const v=profiles.map(p=>p?.[k]).filter(Number.isFinite);return [k,v.length?stats(v):null];})),realmReuse:profiles.filter(p=>p?.legacyRealmLabelsReused).length};console.log('[legacy-hybrid] '+JSON.stringify({full,...measurement}));if(mode==='manual')r.projectedPan('end');const settle=await exact(endPose);
     if(route==='zoom-stop'){
      check(JSON.parse(c.dataset.atlasReceipt).contourDetail===peakDetail&&!c.dataset.atlasDeferredDetail,'Quiet handoff did not restore target contour detail');
      const actual=r.projectedPanSample(),meta=r.meta();await r.globalTransition('end');r.restoreCamera(endPose);await exact(endPose);const control=r.projectedPanSample();
