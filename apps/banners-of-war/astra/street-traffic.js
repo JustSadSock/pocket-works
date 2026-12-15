@@ -42,16 +42,36 @@ export function updateStreetTraffic(grid){
   for(const c of streets){
    const x=dot(u.x,u.y,c.ux,c.uy),y=dot(u.x,u.y,c.vx,c.vy),to=dot(goal.x,goal.y,c.ux,c.uy),ty=dot(goal.x,goal.y,c.vx,c.vy);
    if(Math.abs(y-c.mid)>c.width/2+10||Math.abs(ty-c.mid)>c.width/2+8)continue;
-   const sign=to>x?1:-1;
-   if(sign>0?(x>c.hi+15||to<c.hi+1||x<c.lo-90):(x<c.lo-15||to>c.lo-1||x>c.hi+90))continue;
-   streams.push({g,c,sign,old:old?.c===c&&old.sign===sign&&old.goal===goal?old:null,goal});
+   const sign=to>c.hi+1?1:to<c.lo-1?-1:0;
+   if(!sign)continue;
+   const exit=sign>0?c.hi:c.lo,entry=sign>0?c.lo:c.hi;
+   if((x-entry)*sign< -90||(x-exit)*sign>45)continue;
+   let tail=Infinity,front=-Infinity,backSlot=0;
+   for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+    const p=dot(b.x[i],b.y[i],c.ux,c.uy)*sign;
+    tail=Math.min(tail,p);front=Math.max(front,p);backSlot=Math.min(backSlot,b.forward[i]);
+   }
+   const traversing=tail<exit*sign+5&&front>=entry*sign-90;
+   const originalEligible=sign===(to>x?1:-1)&&(x-exit)*sign<=15;
+   const previous=old?.c===c&&old.sign===sign&&old.goal===goal?old:null;
+   if(!traversing&&!previous&&Math.abs(to-exit)>30)continue;
+   streams.push({g,c,sign,old:previous,goal,traversing,tail,front,backSlot,originalEligible});
    break;
   }
  }
  for(const a of streams){
-  if(!a.old&&!streams.some(z=>z!==a&&z.c===a.c&&z.sign!==a.sign&&z.g.u.side===a.g.u.side))continue;
-  const dense=a.old?.dense||streams.filter(z=>z.c===a.c&&z.g.u.side===a.g.u.side).length>=3;
-  a.g.street={c:a.c,sign:a.sign,goal:a.goal,dense:!!dense};
+  const peers=streams.filter(z=>z.c===a.c&&z.g.u.side===a.g.u.side);
+  if(!a.old&&!peers.some(z=>z!==a&&z.sign!==a.sign&&z.traversing))continue;
+  const dense=a.old?.dense||peers.length>=3&&peers.some(z=>z.traversing);
+  if(!dense&&(!a.originalEligible||!a.old&&!peers.some(z=>z!==a&&z.originalEligible&&z.sign!==a.sign)))continue;
+  const c=a.c,exit=a.sign>0?c.hi:c.lo,to=dot(a.goal.x,a.goal.y,c.ux,c.uy);
+  // A leading regiment must not reform across the outlet while its own
+  // tail or a following regiment still needs that lane. Use a temporary
+  // assembly area on its own side of the street, never change the order.
+  const follower=peers.some(z=>z!==a&&z.sign===a.sign&&z.traversing&&dot(z.goal.x,z.goal.y,c.ux,c.uy)*a.sign>to*a.sign+6);
+  const staging=!!dense&&(a.traversing||follower);
+  const shift=Math.max(0,exit*a.sign+9-(to*a.sign+a.backSlot));
+  a.g.street={c,sign:a.sign,goal:a.goal,dense:!!dense,staging,shift};
   physics.stats.streetCommands=(physics.stats.streetCommands??0)+1;
  }
 }
@@ -62,7 +82,14 @@ export function streetTarget(grid,i,goal){
  const x=dot(b.x[i],b.y[i],c.ux,c.uy),y=dot(b.x[i],b.y[i],c.vx,c.vy);
  const entry=sign>0?c.lo:c.hi,exit=sign>0?c.hi:c.lo;
  const to=dot(goal.x,goal.y,c.ux,c.uy);
- if((x-exit)*sign>4.5||(to-exit)*sign<-.5)return null;
+ if(lane.dense&&lane.staging&&(x-exit)*sign>4.5){
+  const tx=to+sign*lane.shift;
+  // Stage clear of the traffic lane; spread by the actual desired slot.
+  const ty=dot(goal.x,goal.y,c.vx,c.vy)-sign*(c.width/2+4);
+  grid.physics.stats.streetStagingTicks=(grid.physics.stats.streetStagingTicks??0)+1;
+  return {x:tx*c.ux+ty*c.vx,y:tx*c.uy+ty*c.vy};
+ }
+ if((x-exit)*sign>4.5||!lane.dense&&(to-exit)*sign<-.5)return null;
  const center=c.mid-sign*c.width*.25;
  const half=Math.max(0,c.width*.25-r-.12);
  let lateral=center+Math.max(-half,Math.min(half,b.lateral[i]*sign*.48));
@@ -97,7 +124,7 @@ export function brakeStreet(grid,i,vx,vy){
  if(!lane)return {x:vx,y:vy};
  const {c,sign}=lane,r=grid.radius[i],x=b.x[i],y=b.y[i];
  const a=dot(x,y,c.ux,c.uy);
- if(a<c.lo-(lane.dense?48:12)||a>c.hi+(lane.dense?12:8))return {x:vx,y:vy};
+ if(a<c.lo-(lane.dense?48:12)||a>c.hi+(lane.dense?48:8))return {x:vx,y:vy};
  const speed=dot(vx,vy,c.ux,c.uy)*sign;
  if(speed<=0)return {x:vx,y:vy};
  let cap=speed;

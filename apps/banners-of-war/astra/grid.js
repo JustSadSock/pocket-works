@@ -134,8 +134,9 @@ export class Grid {
   if(finishing)physics.stats.passageFinishing=(physics.stats.passageFinishing??0)+1;
   // Reissued near-identical mounted destinations retain the established
   // formation heading rather than rotating to a tiny centroid error.
-  const a=parked?parked.a:g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
-  let pending=false;
+  const street=g.street?.dense?g.street:null;
+  const a=street?Math.atan2(street.sign*street.c.uy,street.sign*street.c.ux):parked?parked.a:g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
+  let pending=!!street?.staging;
   if(!parked&&g.t.horse&&!u.order.nav&&F.dist(u,goal)<2.5){
    let unsettled=0,live=0;
    for(let i=g.start;i<g.end;i++)if(b.hp[i]){
@@ -143,12 +144,12 @@ export class Grid {
     const dx=goal.x+b.forward[i]*ca-b.lateral[i]*sa-b.x[i],dy=goal.y+b.forward[i]*sa+b.lateral[i]*ca-b.y[i];
     if(dx*dx+dy*dy>4||b.vx[i]*b.vx[i]+b.vy[i]*b.vy[i]>1)unsettled++;
    }
-   pending=unsettled>live*.1;
+   pending=pending||unsettled>live*.1;
   }
   const {surface,grade}=F.movementTerrain(this.terrain,u,a,g.t);
   const pace=g.t.speed*surface*grade*(u.order.kind==='run'?1.22:u.order.kind==='advance'?.78:1)*(1-u.fatigue/150);
   physics.stats.passageCommands++;
-  return {goal,ca,sa,pace,a,pending,parked:!!parked};
+  return {goal,ca,sa,pace,a,pending,parked:!!parked,street:!!street};
  }
  passageVelocity(i){
   const {b}=this,g=b.group[i],p=g.passage;

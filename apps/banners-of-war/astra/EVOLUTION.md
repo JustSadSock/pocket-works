@@ -926,3 +926,9 @@ VII.3.3 run 49608596875: 18/19. Head-on two groups 205/220 and zero severe overl
 
 ## VII.3.4 — Dense lane metering
 When three or more friendly streams share a directional street, map original files monotonically to physically sized sublanes; rolling forward guidance removes the common entrance stopping target. Extend upstream headway braking and reapply it after detour/avoidance so it cannot be overridden. Disable opportunistic mounted overtaking in this dense controlled flow, preserving yaw and physical contact. Two-stream behavior retained; all 19 gates unchanged. Candidate only.
+
+
+VII.3.4 run 49623755549: 18/19. Four-regiment case 99/360, no severe same/cross contacts, but throughput gate fails. Do not accept.
+
+## VII.3.5 — Exit assembly and stable dense passage bearing
+Dense-flow hypothesis: completed front actors reform across the outlet while the tail and followers still need access. Keep dense formation heading tied to the physical corridor, preserve the waypoint until tail/follower clearance, and temporarily stage cleared actors outside their own traffic lane with adequate longitudinal clearance. All movement uses native swept body and actor constraints. No new physical authorities, no relaxed gates, no publication. Scope now freezes feature growth after VII: complete and qualify V–VII, then integrate with the latest map/physical registry in a separate candidate before visual and browser qualification. VIII–X deferred by user direction.

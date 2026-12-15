@@ -136,7 +136,7 @@ export function guide(s,F,u,dt,adaptiveTurn=false,passage=null){
  // A mounted passage uses a stable formation frame while the native
  // individual router selects safe trajectories. Do not change tactical
  // corridor orders or accept a stale passage after a scripted order.
- if(!t.horse||o.nav||(!passage?.parked&&o.path[0]!==passage?.goal)||
+ if((!t.horse&&!passage?.street)||o.nav||(!passage?.parked&&o.path[0]!==passage?.goal)||
     (passage?.parked&&(o.path.length||o.astraPassageAnchor!==passage.goal)))passage=null;
  const dest=destination(F,u,t,target,passage);
  const active=passage&&dest===passage.goal;
