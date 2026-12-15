@@ -12,7 +12,7 @@ const result={engine,width,height,rows:[],pageErrors:[]},save=()=>writeFileSync(
 const browser=await ({chromium,webkit})[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{}); 
 try{
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'}),page=await context.newPage();
- page.on('pageerror',e=>result.pageErrors.push(String(e.stack||e)));page.on('console',m=>{if(m.text().startsWith('[legacy-hybrid]'))console.log(m.text());});
+ page.on('pageerror',e=>result.pageErrors.push(String(e.stack||e)));page.on('console',m=>{if(m.text().startsWith('[legacy-hybrid]')||m.text().startsWith('[legacy-stop-audit]'))console.log(m.text());});
  await page.goto('http://127.0.0.1:4210/apps/crown-and-marches/?atlas-review=1&camera-research=baseline');
  await page.locator('[data-act="atlaslab"]').click();await page.locator('#atlasseed').fill('atlas-mountain-173');await page.locator('#atlasshape').selectOption('continents');await page.locator('#atlasdem').setInputFiles(fixture);await page.locator('[data-act="atlasstart"]').click();
  const ready=()=>page.waitForFunction(()=>{const d=document.querySelector('#atlas')?.dataset;return d?.atlasSurface==='ready'&&d.atlasReadyId===d.atlasRequestId;},null,{timeout:90000});await ready();
