@@ -18,7 +18,7 @@ import {browserExemplars} from './genesis-dem-browser.mjs';
 import {startGenesisGeneration} from './genesis-generation.mjs';
 installMobileRuntime();
 const $=id=>document.getElementById(id),canvas=$('atlas'),atlas=new Atlas(canvas),panel=$('panel'),modal=$('modal'),modalbody=$('modalbody'),key='pocket-works:crown-and-marches:campaign';
-atlas.releaseGenesisEnabled=genesisReleaseEnabled(location);const releaseTestHost=['localhost','127.0.0.1'].includes(location.hostname),releaseTestParams=new URLSearchParams(location.search);atlas.releaseExactPlanner=releaseTestHost&&releaseTestParams.get('genesis-exact-audit')==='1';atlas.releaseExactAudit=atlas.releaseExactPlanner;atlas.releaseGestureHold=!(releaseTestHost&&releaseTestParams.get('genesis-gesture-control')==='1');const genesisReleaseGate=new GenesisReleaseGate();
+atlas.releaseGenesisEnabled=genesisReleaseEnabled(location);const releaseTestHost=['localhost','127.0.0.1'].includes(location.hostname),releaseTestParams=new URLSearchParams(location.search);atlas.releaseExactPlanner=releaseTestHost&&releaseTestParams.get('genesis-exact-audit')==='1';atlas.releaseExactAudit=atlas.releaseExactPlanner;atlas.releaseGestureHold=true;atlas.releaseFieldSprites=releaseTestHost&&releaseTestParams.get('genesis-field-sprites')==='1';const genesisReleaseGate=new GenesisReleaseGate();
 const genesisQualityKey=key+':genesis-graphics-v1';try{atlas.genesisQuality=readGenesisQuality(localStorage,genesisQualityKey);}catch{atlas.genesisQuality=normalizeGenesisQuality(null);}
 const genesisAutoKey=key+':genesis-auto-v1';atlas.genesisAuto=new GenesisAutoQuality();try{atlas.genesisAutoEnabled=readAutoQuality(localStorage,genesisAutoKey);}catch{atlas.genesisAutoEnabled=false;}
 let genesisAutoSession=null,genesisAutoPose=null;

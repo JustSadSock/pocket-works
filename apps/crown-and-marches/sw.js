@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'crown-and-marches-';
-const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc4';
+const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc5';
 const APP_VERSION = '0.8.0';
 const RELEASE_DATE = '2026-11-25';
 const CACHE_PROTOCOL = 2;
@@ -29,6 +29,7 @@ const APP_SHELL = [
   './atlas-human-physical-memo.mjs',
   './atlas-human-obstacle-index.mjs',
   './atlas-human-field-render.mjs',
+  './atlas-human-field-sprites.mjs',
   './atlas-human-natural-bank.mjs',
   './atlas-human-woodland-bank.mjs',
   './atlas-human-yard-bank.mjs',
