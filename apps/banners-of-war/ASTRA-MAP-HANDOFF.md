@@ -1,0 +1,13 @@
+# Map → Astra handoff: authored Alder collision contract
+
+Map research V75. Scope: the exact approved Alder V16 scene only. Keep the existing schema-1 native-croft physical snapshot unchanged.
+
+- `battlefield-alder-physical.mjs` exports `createAlderPhysicalProvider()`. Call its returned async function with the live battle state and field profile (`W`, `H`) before dispatching the simulation Worker. It verifies the terrain signature and original authored layout digest. Null means **not this approved map**, not an empty physical world. Cache the successful snapshot for the battle, not per tick.
+- `alderPhysicalSnapshot(verifiedRegistry)` creates an immutable, structured-cloneable schema-2 snapshot. Its `model` is `alder-trunk-wall-v1`, source `approved-alder-authored`, units metres, with the seed, terrain signature, geometry digest, bounds and objects.
+- Trees: stable authored IDs and original visual centre coordinates; circular trunk radius `round(clamp(crownRadius * 0.075, 0.12, 0.34), 3)` metres. This radius is an explicit gameplay model, not a recovered measurement. Trees whose trunk is completely outside the battlefield are excluded. Canopies and shadows have **no collision authority**.
+- Houses: original authored centre, length, width and angle of the main walls, excluding decorative roof overhang. Do not add a second, invented native building set on approved Alder.
+- `createPhysicalQuery(snapshot)` in `battlefield-physical.mjs` accepts both native schema 1 and the new authored schema 2; segment(a,b,padding) returns sorted {id,t}. Circular trunks use swept centre vs expanded circle; rectangles retain the existing oriented-box expansion.
+- Astra still needs to explicitly accept schema 2, validate it against the current approved battlefield, use circle-aware depth/escape and navigation waypoints (do not reinterpret a trunk as an entire crown or rectangle), and pass the snapshot into its individual/cluster navigation. The current VII.x branch only accepts native schema 1 and oriented rectangles; it is NOT automatically compatible.
+- Map's renderer and physical data use the same recovered geometry. The map branch does not alter Astra simulation files or the active Astra research branch.
+
+Release gates: no physical query misses vs independent reference, old croft tests pass, combined Astra obstacle qualification on the actual approved Alder snapshot (including dense forest, narrow gaps and houses), and rendered actors under crowns. Performance must be profiled on a moving battle; browser CI is not a device benchmark. Do not enable new collisions in production until the combined qualification passes.
