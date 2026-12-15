@@ -1,0 +1,111 @@
+name: Banners V33.2 extensible components and spatial index
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v33-components.yml']
+permissions:
+  contents: write
+jobs:
+  components:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4d538d3ece0ee7cdf7329bfa59b0b2d4661bcf1b
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Implement and verify component and query contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-components.mjs <<'EOF'
+          // Versioned components: visual extent and physical contour are independent.
+          const freeze=o=>Object.freeze(o),finite=Number.isFinite;
+          const rectBounds=(x,y,l,w,a)=>{const dx=(Math.abs(Math.cos(a))*l+Math.abs(Math.sin(a))*w)/2,dy=(Math.abs(Math.sin(a))*l+Math.abs(Math.cos(a))*w)/2;return [x-dx,y-dy,x+dx,y+dy]};
+          export function object(id,kind,x,y,components={}){
+           if(typeof id!=='string'||!id||typeof kind!=='string'||!kind||![x,y].every(finite))throw Error('Invalid object identity');
+           const c=structuredClone(components),v=c.visual,p=c.physical;
+           if(v&&(!Array.isArray(v.bounds)||v.bounds.length!==4||!v.bounds.every(finite)||v.bounds[0]>v.bounds[2]||v.bounds[1]>v.bounds[3]))throw Error('Invalid visual bounds');
+           if(p){
+            if(p.shape==='circle'){if(!finite(p.radius)||p.radius<=0)throw Error('Invalid physical circle')}
+            else if(p.shape==='rect'){if(![p.length,p.width,p.angle].every(finite)||p.length<=0||p.width<=0)throw Error('Invalid physical rect')}
+            else throw Error('Unknown physical shape');
+           }
+           const deep=o=>{if(o&&typeof o==='object'){Object.values(o).forEach(deep);freeze(o)}return o};
+           return deep({id,kind,x,y,components:c});
+          }
+          export function adaptNativeRegistry(r){
+           if(r.source!=='native-atlas')return freeze({schema:2,source:r.source,reason:r.reason,objects:freeze([])});
+           const objects=[];
+           for(const t of r.trees){const R=t.canopyRadius*2;objects.push(object(t.id,'tree',t.x,t.y,{visual:{asset:t.art,variant:t.variant,bounds:[t.x-R,t.y-R,t.x+R,t.y+R],layers:['shadow','canopy'],paint:t.paint},provenance:{source:'native-atlas',verified:'paint-parity'}}))}
+           // Crofts have a genuine game-defined oriented footprint. Generic painted
+           // houses do not yet have authoritative collision geometry.
+           for(const h of r.houses){const b=rectBounds(h.x,h.y,h.length,h.width,h.angle),components={visual:{asset:h.art,variant:h.variant,bounds:[b[0]-3,b[1]-3,b[2]+3,b[3]+3],layers:['shadow','walls','roof'],role:h.role??null},provenance:{source:'native-atlas',verified:h.art==='croft-v1'?'native-footprint':'visual-only'}};
+            if(h.art==='croft-v1')components.physical={shape:'rect',length:h.length,width:h.width,angle:h.angle,authority:'existing-croft'};
+            objects.push(object(h.id,'house',h.x,h.y,components));
+           }
+           for(const q of r.stakes){const b=rectBounds(q.x,q.y,q.length,q.width,q.angle);objects.push(object(q.id,'stake',q.x,q.y,{visual:{asset:'atlas-stake',bounds:b,layers:['ground-prop']},provenance:{source:'native-atlas'}}))}
+           return freeze({schema:2,source:r.source,seed:r.seed,bounds:r.bounds,objects:freeze(objects)});
+          }
+          const overlap=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
+          function bounds(o,channel){
+           const p=o.components.physical;
+           if(channel==='visual')return o.components.visual?.bounds??null;
+           if(!p)return null;
+           return p.shape==='circle'?[o.x-p.radius,o.y-p.radius,o.x+p.radius,o.y+p.radius]:rectBounds(o.x,o.y,p.length,p.width,p.angle);
+          }
+          export class ObjectIndex{
+           constructor(objects,{cell=32}={}){
+            if(!finite(cell)||cell<=0)throw Error('Invalid cell size');
+            this.cell=cell;this.objects=objects.slice();this.byId=new Map();this.indices={visual:new Map(),physical:new Map()};
+            for(const [i,o] of this.objects.entries()){
+             if(this.byId.has(o.id))throw Error('Duplicate object '+o.id);this.byId.set(o.id,o);
+             for(const channel of ['visual','physical']){const b=bounds(o,channel);if(!b)continue;this.cells(b,(key)=>{const bin=this.indices[channel].get(key)??[];bin.push(i);this.indices[channel].set(key,bin)})}
+            }
+           }
+           cells(b,fn){const c=this.cell;for(let y=Math.floor(b[1]/c);y<=Math.floor(b[3]/c);y++)for(let x=Math.floor(b[0]/c);x<=Math.floor(b[2]/c);x++)fn(x+','+y)}
+           get(id){return this.byId.get(id)??null}
+           query(b,channel='visual'){
+            if(!Object.hasOwn(this.indices,channel)||!Array.isArray(b)||b.length!==4||!b.every(finite)||b[0]>b[2]||b[1]>b[3])throw Error('Invalid query');
+            const candidates=new Set();this.cells(b,key=>{for(const i of this.indices[channel].get(key)??[])candidates.add(i)});
+            // Preserve input/paint order independent of spatial bin traversal.
+            return Array.from(candidates).sort((a,b)=>a-b).map(i=>this.objects[i]).filter(o=>overlap(bounds(o,channel),b));
+           }
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-components.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {E} from './engine.js';
+          import {mapPresets,boardCheck} from './map-library.js';
+          import {prepareFreshTerrain} from './fresh-terrain.js';
+          import {getBattlefieldRegistry} from './battlefield-registry.mjs';
+          import {object,adaptNativeRegistry,ObjectIndex} from './battlefield-components.mjs';
+          const overlap=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
+          let seed=93425,rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32};
+          let objects=0,queries=0,indexMs=0,bruteMs=0,setupMs=0;
+          for(const p of mapPresets.filter(p=>p.key!=='alder')){
+           const F=E.forMap(1200,900),s=F.create(p.seed,['sword'],['sword'],'adaptive',p.kind);prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);
+           const r=adaptNativeRegistry(getBattlefieldRegistry(s,F));
+           const start=performance.now(),idx=new ObjectIndex(r.objects);setupMs+=performance.now()-start;
+           assert.equal(idx.objects.length,r.objects.length);objects+=r.objects.length;
+           for(let n=0;n<1000;n++){
+            const x=rng()*F.W,y=rng()*F.H,w=4+rng()*90,h=4+rng()*90,b=[x,y,x+w,y+h];
+            let t=performance.now();const a=idx.query(b);indexMs+=performance.now()-t;
+            t=performance.now();const expected=r.objects.filter(o=>o.components.visual&&overlap(o.components.visual.bounds,b));bruteMs+=performance.now()-t;
+            assert.deepEqual(a,expected);queries++;
+           }
+           for(const o of r.objects)if(o.components.physical){assert(o.kind==='house');assert(idx.query([o.x,o.y,o.x,o.y],'physical').includes(o))}
+          }
+          const flower=object('decor:flower:1','flower',20,20,{visual:{asset:'flower',bounds:[19,19,21,21],layers:['ground-prop']},animation:{kind:'wind',period:2}});
+          const stone=object('stone:1','stone',20,20,{visual:{asset:'stone',bounds:[18,18,22,22]},physical:{shape:'circle',radius:1},cover:{height:0.8}});
+          const idx=new ObjectIndex([flower,stone]);assert.deepEqual(idx.query([19,19,21,21]),[flower,stone]);assert.deepEqual(idx.query([19,19,21,21],'physical'),[stone]);assert(Object.isFrozen(flower.components.animation));assert.throws(()=>new ObjectIndex([stone,stone]));assert.throws(()=>object('x','rock',0,0,{physical:{shape:'circle',radius:-1}}));
+          console.log('V33_COMPONENTS '+JSON.stringify({objects,queries,setupMs,indexMs,bruteMs,ratio:bruteMs/indexMs}));
+          EOF
+          node apps/banners-of-war/battlefield-registry.test.mjs
+          node apps/banners-of-war/battlefield-components.test.mjs
+          git add apps/banners-of-war/battlefield-components*
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V33.2: independent object components and spatial queries"
+          git push origin HEAD:refs/heads/research/banners-battlefield-registry-20261215
