@@ -6,6 +6,8 @@ import {object} from '../battlefield-components.mjs';
 import {physicalSnapshot,createPhysicalQuery} from '../battlefield-physical.mjs';
 import {croftBlocked} from '../croft-layout.js';
 import {createClusterRouter} from './cluster-navigation.js';
+import {assertAdmittedAlder} from './alder-integration.js';
+import {contourExtent,contourWaypoints,contourNeighbourhood} from './contours.js';
 
 export function snapshotFromTerrain(state,F){
  const objects=(state.terrain.crofts?.homes??[]).map((h,i)=>object('house:croft:'+i,'house',h.x,h.y,{
@@ -15,10 +17,14 @@ export function snapshotFromTerrain(state,F){
 }
 export function createTerrainPhysics(state,F,mode,supplied){
  if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Unknown terrain physics mode');
- const expected=snapshotFromTerrain(state,F),snapshot=supplied??expected;
- // Until the shared map contract qualifies new authorities, enforce
- // identity with the live authoritative croft geometry. A renderer's
- // decorative rectangles/trees must not turn into invisible walls.
+ const authored=supplied?.schema===2;
+ const expected=authored?null:snapshotFromTerrain(state,F),snapshot=supplied??expected;
+ if(authored){
+  if(!['individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Authored collisions require individual navigation');
+  assertAdmittedAlder(state,F,snapshot);
+ }else{
+ // Schema 1 remains exactly the native authoritative croft geometry.
+ // Decorative objects on unapproved maps never gain collision authority.
  if(snapshot.schema!==1||snapshot.units!=='metres'||snapshot.source!=='native-atlas'||
     snapshot.seed!==expected.seed||snapshot.bounds?.width!==F.W||snapshot.bounds?.height!==F.H||
     !Array.isArray(snapshot.objects)||snapshot.objects.length!==expected.objects.length)
@@ -29,23 +35,29 @@ export function createTerrainPhysics(state,F,mode,supplied){
   if(!o||['kind','x','y','shape','length','width','angle','authority'].some(k=>o[k]!==e[k]))
    throw Error('Physical snapshot contour mismatch: '+e.id);
  }
+ }
+ const byId=new Map(snapshot.objects.map(o=>[o.id,o]));
  const query=createPhysicalQuery(snapshot);
  const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0,clusterQueries:0,clusterBuilds:0,clusterCacheHits:0,clusterEdges:0,clusterRoutes:0,clusterMisses:0,exitCacheHits:0,exitBuilds:0,passageTicks:0,passageCommands:0};
  const passage=mode==='individualPassage',cluster=passage||mode==='individualCluster',coupled=cluster||mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
- const contours=snapshot.objects.map(o=>({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
+ const contours=snapshot.objects.map(o=>o.shape==='circle'?o:({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
  const localById=new Map(contours.map(o=>[o.id,o]));
- const clusterRoute=cluster?createClusterRouter(contours,query,F,stats):null;
+ const nearby=authored?contourNeighbourhood(contours):null;
+ const clusterRoute=cluster?createClusterRouter(contours,query,F,stats,nearby):null;
  function depth(o,x,y,pad){
   const dx=x-o.x,dy=y-o.y;
+  if(o.shape==='circle')return o.radius+pad-Math.hypot(dx,dy);
   return Math.min(o.length/2+pad-Math.abs(dx*o.c+dy*o.s),o.width/2+pad-Math.abs(-dx*o.s+dy*o.c));
  }
- // Conservative oriented-box clearance. If a body starts within the
+ // Conservative rectangle or circle clearance. If a body starts within the
  // expanded contour, only motion towards its exterior is permitted.
  function bodyBlocked(from,to,radius){
   const hits=query.segment(from,to,radius);
   for(const hit of hits){
    const o=localById.get(hit.id),a=depth(o,from.x,from.y,radius),b=depth(o,to.x,to.y,radius);
-   if(a>=0&&b<a-1e-6){stats.escapeMoves++;continue}
+   // An outward endpoint alone is insufficient for circles: the
+   // sweep must never first move towards the centre and cross the trunk.
+   if(a>=0&&b<a-1e-6&&(o.shape!=='circle'||(from.x-o.x)*(to.x-from.x)+(from.y-o.y)*(to.y-from.y)>=0)){stats.escapeMoves++;continue}
    stats.bodyBlocks++;return true;
   }
   return false;
@@ -55,7 +67,11 @@ export function createTerrainPhysics(state,F,mode,supplied){
   if(!individual||!contours.length||pace<.12)return null;
   const ux=tx/pace,uy=ty/pace;
   const look=Math.min(13,Math.max(flow&&!mounted?3.6:2.5,pace*(flow?1.65:1.35),speed*speed/(mounted?6:9)+1.5));
-  const a={x,y},goal=destination??{x:x+ux*look,y:y+uy*look};
+  const a={x,y};
+  // Do not build a forest-wide visibility graph for every final slot.
+  // Physical clearance stays global; search is local and re-evaluated.
+  if(authored&&destination&&Math.hypot(destination.x-x,destination.y-y)>look)destination=null;
+  const goal=destination??{x:x+ux*look,y:y+uy*look};
   stats.navQueries++;
   const hits=query.segment(a,goal,radius+.12);
   if(!hits.length)return null;
@@ -72,13 +88,11 @@ export function createTerrainPhysics(state,F,mode,supplied){
   // The long reference goal is beyond this contour even when the short
   // collision probe ends inside it. Keep the old solver as comparator.
   const along=(o.x-x)*ux+(o.y-y)*uy;
-  const extent=Math.abs(ux*o.c+uy*o.s)*(o.length/2+pad)+Math.abs(-ux*o.s+uy*o.c)*(o.width/2+pad);
+  const extent=contourExtent(o,ux,uy,pad);
   const reach=Math.max(look,along+extent+3);
   const exit={x:x+ux*reach,y:y+uy*reach};
   const corners=[];
-  for(const u of [-1,1])for(const v of [-1,1]){
-   const lx=u*(o.length/2+pad),ly=v*(o.width/2+pad);
-   const c={x:o.x+lx*o.c-ly*o.s,y:o.y+lx*o.s+ly*o.c};
+  for(const c of contourWaypoints(o,pad)){
    if(c.x<radius||c.y<radius||c.x>F.W-radius||c.y>F.H-radius)continue;
    if(flow){corners.push(c);continue}
    const dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);
@@ -126,7 +140,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
   stats.detours++;if(mounted)stats.mountedDetours++;else stats.footDetours++;
   return {x:best.x*best.pace,y:best.y*best.pace};
  }
- return {snapshot,stats,individual,coupled,passage,bodyBlocked,steer,blocked(from,to){
+ return {snapshot,stats,individual,coupled,passage,bodyBlocked,steer,nearby,blocked(from,to){
   // Preserve the old local 14m gate and .20m footprint padding.
   // A later phase introduces independent body-radius navigation.
   const hit=query.segment(from,to,.20).some(({id})=>{

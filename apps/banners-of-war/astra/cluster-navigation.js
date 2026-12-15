@@ -2,18 +2,17 @@
 // Static corner connections are shared within a battle by clearance
 // class and local object set. All edges are checked against the entire
 // authoritative contour index, including objects outside this graph.
-export function createClusterRouter(contours,query,F,stats){
+import {contourBound,contourExtent,contourWaypoints} from './contours.js';
+export function createClusterRouter(contours,query,F,stats,nearby=null){
  const cache=new Map();
  const clear=(a,b,pad)=>!query.segment(a,b,pad).length;
- const bound=o=>Math.hypot(o.length,o.width)/2;
+ const bound=contourBound;
  const inside=(p,r)=>p.x>=r&&p.y>=r&&p.x<=F.W-r&&p.y<=F.H-r;
  function graph(objects,r){
   const key=r+':'+objects.map(o=>o.id).join('|');
   if(cache.has(key)){stats.clusterCacheHits++;return cache.get(key)}
   const pad=r+.23,check=r+.04,points=[];
-  for(const o of objects)for(const u of [-1,1])for(const v of [-1,1]){
-   const x=u*(o.length/2+pad),y=v*(o.width/2+pad);
-   const p={x:o.x+x*o.c-y*o.s,y:o.y+x*o.s+y*o.c};
+  for(const o of objects)for(const p of contourWaypoints(o,pad)){
    if(inside(p,r)&&clear(p,p,check))points.push(p);
   }
   const n=points.length,edges=Array.from({length:n},()=>new Float64Array(n).fill(Infinity));
@@ -29,7 +28,8 @@ export function createClusterRouter(contours,query,F,stats){
  return function route(a,ux,uy,look,pace,r,first,destination=null,expanded=false){
   if(contours.length<2)return null;
   // Keep a bounded graph: at most eight nearby authoritative obstacles
-  // and 32 corners. Never silently ignore other obstacles in clearance.
+  // and at most 64 waypoints (32 for native rectangles). All physical
+  // contours, even outside the local graph, authorize edge clearance.
   const distance=o=>Math.hypot(o.x-a.x,o.y-a.y)-bound(o);
   const corridor=o=>{
    if(!expanded||!destination)return Infinity;
@@ -38,7 +38,9 @@ export function createClusterRouter(contours,query,F,stats){
    return Math.hypot(o.x-a.x-t*dx,o.y-a.y-t*dy)-bound(o);
   };
   const priority=o=>expanded?Math.min(distance(o),corridor(o)):distance(o);
-  const objects=contours.filter(o=>o===first||distance(o)<=26||corridor(o)<=26)
+  const candidates=nearby?nearby(a,expanded&&destination?destination:a,26):contours;
+  if(!candidates.includes(first)&&nearby)candidates.push(first);
+  const objects=candidates.filter(o=>o===first||distance(o)<=26||corridor(o)<=26)
    .sort((o,p)=>(o===first?-1:p===first?1:priority(o)-priority(p)||o.id.localeCompare(p.id)))
    .slice(0,8).sort((o,p)=>o.id.localeCompare(p.id));
   if(objects.length<2){
@@ -52,7 +54,7 @@ export function createClusterRouter(contours,query,F,stats){
   let reach=look;
   for(const o of objects){
    const along=(o.x-a.x)*ux+(o.y-a.y)*uy;
-   const extent=Math.abs(ux*o.c+uy*o.s)*(o.length/2+r)+Math.abs(-ux*o.s+uy*o.c)*(o.width/2+r);
+   const extent=contourExtent(o,ux,uy,r);
    reach=Math.max(reach,along+extent+2);
   }
   const exits=[];

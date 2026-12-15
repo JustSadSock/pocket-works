@@ -249,6 +249,14 @@
         "astra/cluster-navigation.test.mjs"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "astra-alder-v75",
+      "kind": "node-test",
+      "files": [
+        "astra/alder-integration.test.mjs"
+      ],
+      "tier": "deep"
     }
   ]
 }

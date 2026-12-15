@@ -7,7 +7,7 @@ export const ASTRA_VII_PROFILE=Object.freeze({
  regrouping:true,terrainPhysics:'individualPassage'
 });
 export function integratedAstraProfile(physicalSnapshot){
- if(!physicalSnapshot||physicalSnapshot.schema!==1||physicalSnapshot.units!=='metres'||!Array.isArray(physicalSnapshot.objects))
+ if(!physicalSnapshot||![1,2].includes(physicalSnapshot.schema)||physicalSnapshot.units!=='metres'||!Array.isArray(physicalSnapshot.objects))
   throw Error('Astra integration requires a versioned physical snapshot');
  return {...ASTRA_VII_PROFILE,physicalSnapshot};
 }

@@ -1,5 +1,6 @@
 import {croftBlocked} from '../croft-layout.js';
 import {DT} from './state.js';
+import {contourBound} from './contours.js';
 import {detectStreets,updateStreetTraffic,streetTarget,brakeStreet} from './street-traffic.js';
 
 // The padding lets the local solver inspect nine cells without branchy
@@ -11,7 +12,7 @@ export class Grid {
   this.b=b;
   this.terrain=terrain;
   this.physics=physics;
-  this.streets=physics?.passage?detectStreets(physics.snapshot.objects):[];
+  this.streets=physics?.passage?detectStreets(physics.snapshot.objects.filter(o=>o.shape==='rect')):[];
   const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.capacity;
   this.head=new Int32Array(w*h).fill(-1);
   this.occupant=new Int32Array(w*h);
@@ -43,7 +44,7 @@ export class Grid {
     if(physics?.individual){
      // Mark a conservative neighbourhood for both long look-ahead
      // steering and the swept body constraint, clipped to the grid.
-     const extent=Math.hypot(r.length,r.width)/2+16;
+     const extent=contourBound(r)+16;
      const x0=Math.max(0,Math.floor((r.x-extent)/size)+1),x1=Math.min(w-1,Math.floor((r.x+extent)/size)+1);
      const y0=Math.max(0,Math.floor((r.y-extent)/size)+1),y1=Math.min(h-1,Math.floor((r.y+extent)/size)+1);
      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)this.houses[y*w+x]=1;
@@ -128,7 +129,7 @@ export class Grid {
   // The last rider may leave the broadphase before the regiment has
   // settled. Finish nearby mounted destinations in the same slot
   // frame, including a repeated order across a round checkpoint.
-  const finishing=g.t.horse&&!u.order.nav&&F.dist(u,goal)<28&&physics.snapshot.objects.some(o=>Math.hypot(o.x-goal.x,o.y-goal.y)-Math.hypot(o.length,o.width)/2<26);
+  const finishing=g.t.horse&&!u.order.nav&&F.dist(u,goal)<28&&(physics.nearby?.(goal,goal,26)??physics.snapshot.objects).some(o=>Math.hypot(o.x-goal.x,o.y-goal.y)-contourBound(o)<26);
   if(!active&&!finishing&&!parked&&!g.street)return null;
   if(parked)physics.stats.passageParked=(physics.stats.passageParked??0)+1;
   if(finishing)physics.stats.passageFinishing=(physics.stats.passageFinishing??0)+1;
