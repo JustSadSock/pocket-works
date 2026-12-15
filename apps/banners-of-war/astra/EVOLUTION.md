@@ -401,3 +401,29 @@ V15 measured comparator; retain original progress and safety
 gates and add explicit full clearance of both mixing events.
 New symmetric direction and exact isolated parity checks.
 No publication. Targeted CI pending.
+
+V16 run 49469866571, job 152287401771: 115/115 passed.
+All four initially intermixed fixtures cleared both events (8/8),
+no pending groups by end of second round. Average final friendly
+cohesion V13 57.18, V15 66.70, V16 99.16. Total remaining goal
+distance 157.46/170.51/16.15m (8 regiments). Compression
+8354.64/4736.12/1394.84, overlaps 52/0/0. Exact isolated
+parity, checkpoint latches and sidecar passed. V16 selected
+as unified Astra V candidate, pending combined qualification.
+
+## V17 — Whole-stack qualification
+Parent: `74b62c6ef7fa56e974cd8d5d69eb0a0497ce00e7`. No engine behavior change. Exercise the existing
+extraction selector which includes dynamic rows, depleted reform,
+compression response, impulse/recovery, traffic priority/reservation,
+spatial remapping and disentanglement. Do not combine rejected
+V4/V5 topology changes merely for feature count. Compare actual IV
+without extra diagnostic buffers, not the matched-diagnostic proxy.
+ABBA/BAAB active 2100/4200 actor native contact, deterministic
+repeat states, p50/p95/p99 and long ticks, memory deltas (GC
+dependent), serialized checkpoint sizes. Native 3-round 2100
+replay with safety, checkpoint restoration. Independent crossing
+and head-on seeds, cavalry and combined arms, obstacle passage
+and reunion with unchanged constraints. Tick budget 100ms,
+not rendering FPS. All previous tests retained. No main or
+worker default change, no full-project regression/publish.
+Targeted QA pending.

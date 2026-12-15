@@ -963,3 +963,115 @@ for(const name of ['redirect','swords'])test('V16 isolated '+name+' exact parity
  assert.equal(b.profile.reorganization.extractTicks,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
+
+// V17: qualify the entire accumulated candidate, not isolated features.
+// Baseline is actual IV, with no extra pressure/balance/traffic arrays.
+function qualificationPacket(seed,regiments){
+ const p=fixture('mass',seed);p.observer=false;
+ const sides=[0,1].map(side=>p.before.units.filter(u=>u.side===side&&u.type==='militia').slice(0,regiments));
+ assert.equal(sides[0].length,regiments);assert.equal(sides[1].length,regiments);
+ p.before.units=sides.flat();
+ for(let side=0;side<2;side++)for(let k=0;k<regiments;k++){
+  const u=sides[side][k];
+  Object.assign(u,{x:500+(side?12:-12),y:180+k*42,a:side?Math.PI:0,form:'shield',cols:12});
+  p.orders[u.id]={kind:'attack',target:sides[1-side][k].id,path:[]};
+ }
+ return p;
+}
+function qualificationSummary(p,q){
+ const {result,profile:v}=q,state=result.state;
+ return {seconds:round(state.time-p.before.time),n:p.before.units.reduce((s,u)=>s+u.initial,0),
+  live:state.units.reduce((s,u)=>s+u.n,0),meleeHits:v.meleeHits,
+  combatSeconds:round(state.units.reduce((s,u)=>s+(u.combatSeconds||0),0)),
+  physics:round(v.physics),perception:round(v.perception),navigation:round(v.navigation),motion:round(v.motion),summary:round(v.summary),
+  p50:round(pct(v.tickMs,.5)),p95:round(pct(v.tickMs,.95)),p99:round(pct(v.tickMs,.99)),
+  long50:v.tickMs.filter(t=>t>50).length,long100:v.tickMs.filter(t=>t>100).length,
+  packedChars:state.astra.packed.length,balanceChars:state.astra.balanceV1?.packed?.length??0,
+  reorganizationChars:state.astra.reorganizationV1?JSON.stringify(state.astra.reorganizationV1).length:0,
+  restoredBalance:v.restoredBalance,formation:v.formation,pressure:v.pressure,balance:v.balance,
+  flow:v.friendlyFlow,reorganization:v.reorganization,stats:result.stats};
+}
+for(const [seed,count] of [[10,6],[11,12]])test('V17 complete V vs uninstrumented IV mass contact '+count*2+' regiments',()=>{
+ const p=qualificationPacket(seed,count),runs=[],repeat=new Map();
+ for(const mode of (count===6?[false,'extraction','extraction',false]:['extraction',false,false,'extraction'])){
+  global.gc?.();
+  const mem=process.memoryUsage(),q=runPacket(p,mode,true),after=process.memoryUsage(),v=qualificationSummary(p,q);
+  assert.ok(v.meleeHits>0&&v.combatSeconds>0,'Mass fixture never fought');
+  assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion,u.morale,u.fatigue].every(Number.isFinite)));
+  if(mode){
+   assert.ok(v.formation.active>v.n&&v.pressure.active>0&&v.balance.episodes>0);
+   assert.ok(v.p95<100,'Physics p95 exceeds native 100ms tick budget');
+  }
+  if(repeat.has(mode)){assert.deepEqual(q.result.state,repeat.get(mode));}
+  else repeat.set(mode,q.result.state);
+  runs.push({mode,...v,arrayBufferDelta:after.arrayBuffers-mem.arrayBuffers,heapDelta:after.heapUsed-mem.heapUsed});
+ }
+ console.log(JSON.stringify({experiment:'V17-full-mass',seed,count,runs}));
+});
+test('V17 multi-round active mass checkpoint with physical replay',()=>{
+ const p=qualificationPacket(12,6),runs={};
+ for(const mode of [false,'extraction']){
+  let packet=structuredClone(p),rounds=[];
+  for(let r=0;r<3;r++){
+   const q=runPacket(packet,mode),m=measure(q),v=qualificationSummary(packet,q);
+   safety(m);
+   assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion,u.fatigue].every(Number.isFinite)));
+   if(mode&&r>0&&packet.before.astra.balanceV1)assert.equal(q.profile.restoredBalance,true);
+   if(r===0)assert.ok(v.meleeHits>0);
+   rounds.push({...v,overlaps:m.overlaps,deep:m.deep,peak:m.peak,connected:m.connected,maxStep:m.maxStep});
+   if(q.result.state.result)break;
+   packet={before:q.result.state,orders:structuredClone(p.orders),observer:false};
+  }
+  runs[String(mode)]=rounds;
+ }
+ console.log(JSON.stringify({experiment:'V17-long-mass',runs}));
+});
+for(const seed of [6,7])for(const headOn of [false,true])test('V17 full stack independent friendly '+(headOn?'head-on':'crossing')+' '+seed,()=>{
+ const {p,goals}=crossingFixture(seed,headOn),runs={};
+ for(const mode of ['reservationFlow','extraction']){
+  let packet=structuredClone(p),rounds=[];
+  for(let r=0;r<3;r++){
+   const q=flowPlay(packet,mode),m=measure(q),progress=flowProgress(p,q,goals);
+   safety(m);assert.equal(q.profile.meleeHits,0);
+   assert.ok(progress.every(x=>x.n===p.before.units.find(u=>u.id===x.id).n));
+   rounds.push({progress,overlaps:m.overlaps,flow:q.profile.friendlyFlow,reorg:q.profile.reorganization,p95:m.tickP95});
+   const orders=structuredClone(p.orders);for(const x of progress)if(x.distance<=2.5)orders[x.id]={kind:'hold',path:[]};
+   packet={before:q.result.state,orders,observer:false};
+  }
+  runs[mode]=rounds;
+ }
+ console.log(JSON.stringify({experiment:'V17-full-traffic',seed,headOn,runs}));
+ assert.ok(runs.extraction[2].progress.every(x=>x.progress>.7),'Full stack failed traffic progress gate');
+});
+for(const name of ['archers','infantry','pikes','combined'])test('V17 full stack '+name,()=>{
+ const p=fixture(name,0),runs={};
+ for(const mode of [false,'extraction']){
+  const q=runPacket(p,mode),v=qualificationSummary(p,q),m=measure(q);
+  assert.ok(v.stats.impacts>0||name==='combined'&&v.meleeHits>0,'Mounted or mixed contact absent');
+  assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
+  if(mode){safety(m);assert.ok(v.balance.impactContacts>0||name==='combined')}
+  runs[String(mode)]={...v,deep:m.deep,peak:m.peak,overlaps:m.overlaps,maxStep:m.maxStep,connected:m.connected,survivors:m.survivors};
+ }
+ console.log(JSON.stringify({experiment:'V17-full-arms',name,runs}));
+});
+test('V17 full stack native obstacle passage and reunion',()=>{
+ const p=fixture('redirect'),home=p.before.terrain.crofts.homes[0],u=p.before.units.find(u=>u.id===0);
+ u.x=home.x-19;u.y=home.y;p.orders[0]={kind:'move',path:[{x:home.x+20,y:home.y}]};
+ const runs={};
+ for(const mode of [false,'extraction']){
+  let packet=structuredClone(p),rounds=[];
+  for(let r=0;r<2;r++){
+   const q=runPacket(packet,mode),{trace,state}=q.result,{actors,data}=trace,stride=actors.length*5,m=measure(q);
+   for(let base=0;base<data.length;base+=stride)for(let i=0;i<actors.length;i++)if(actors[i].id===0){
+    const j=base+i*5;assert.ok(distanceRect({x:data[j]/20,y:data[j+1]/20},home)>0,'Body inside house');
+   }
+   safety(m);const end=state.units.find(u=>u.id===0);
+   if(r===0)assert.ok(end.x>home.x+5,'Formation did not pass obstacle');
+   rounds.push({advance:round(end.x-u.x),cohesion:round(end.cohesion),reunion:reunion(q.result),p95:m.tickP95});
+   packet={before:state,orders:structuredClone(p.orders),observer:false};
+  }
+  runs[String(mode)]=rounds;
+ }
+ console.log(JSON.stringify({experiment:'V17-full-obstacle',runs}));
+ assert.ok(runs.extraction[1].reunion.last>=.95,'Formation did not reunite after obstacle');
+});
