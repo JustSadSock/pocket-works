@@ -750,3 +750,28 @@ six mixed/native cases with independent seeds, two independent
 rally fixtures, deterministic checkpoint replays. Record
 physics p50/p95/p99, memory deltas, checkpoint bytes, actual
 contacts, safety and panic gates. No release authorization.
+
+VI qualification run 49540764812 job 152529421830: 12/12.
+ABBA 2100 p95 V 19.368/17.030 vs VI 22.960/20.193ms;
+BAAB 4200 V 33.465/32.861 vs VI 39.248/37.572ms.
+Long mass 90s/60s zero deep; ordinary overlaps 53->35
+and 72->66. Deterministic snapshots; VI 26 completed
+rotations across long mass. VI is research-qualified.
+No publication; visual demonstration still not rerun.
+
+## VII.1 — Physical registry bridge
+Use unmodified map contracts battlefield-components.mjs
+and battlefield-physical.mjs pinned to 155f49268947ce5e6edcca013a1b7a8bc214bd7c.
+No renderer edits. The current map physical contract
+qualifies only existing-croft rectangles, not tree crowns.
+Compatible extraction from authoritative terrain crofts
+produces the same IDs/geometry as native registry adaptation.
+Explicit snapshot accepted only when seed, world bounds and
+all physical contours match. Grid audit mode compares every
+old decision; registry mode uses the shared segment query
+with old .20m padding/local gate. Preserve default path
+and AI navigation. Dedicated 8-test suite: schema parity,
+4096 rotated queries, rejection, obstacle-free exact parity,
+four paired native motion cases. New authorities, body
+radius, routing and independent forest avoidance deferred
+until VII.2 and map team contract qualification.

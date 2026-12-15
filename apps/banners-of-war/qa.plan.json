@@ -214,6 +214,14 @@
         "astra/human-qualification.test.mjs"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "astra-terrain-interface",
+      "kind": "node-test",
+      "files": [
+        "astra/terrain-physics.test.mjs"
+      ],
+      "tier": "deep"
     }
   ]
 }

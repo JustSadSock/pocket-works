@@ -3,6 +3,7 @@ import {watchQuietRound} from '../quiet-round.js';
 import {guide} from './orders.js';
 import {createRegrouping,updateRegrouping,assemblyIntent,saveRegrouping,restoreRegrouping} from './regrouping.js';
 import {Grid} from './grid.js';
+import {createTerrainPhysics} from './terrain-physics.js';
 import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
@@ -391,7 +392,9 @@ function reduce(w,tick){
 
 export function resolveAstra(before,orders={},observer=false,profile={},quiet=false,headless=false){
  const clock=profile?.clock||(()=>performance.now()),start=clock(),F=E.forState(before);
- const s=F.snapshot(before),b=muster(s,F),grid=new Grid(F,b,s.terrain);
+ const s=F.snapshot(before),b=muster(s,F);
+ const terrainPhysics=profile.terrainPhysics?createTerrainPhysics(s,F,profile.terrainPhysics,profile.physicalSnapshot):null;
+ const grid=new Grid(F,b,s.terrain,terrainPhysics);
  const air=s.astra?.air??[];
  let random=s.astra?.random??2166136261;
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
@@ -495,6 +498,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
+ if(terrainPhysics)profile.terrainPhysicsSummary={...terrainPhysics.stats};
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
  if(b.pressure){const p=b.pressure;profile.pressure={active:p.active,contacts:p.contacts,total:p.total,peak:p.peak,scratchBytes:b.count*8};}
  if(b.friendlyFlow){const q=b.friendlyFlow;profile.friendlyFlow={foreignTicks:q.foreignTicks,crossCompression:q.crossCompression,crossContacts:q.crossContacts,active:q.active,brake:q.brake,priorityPasses:q.priorityPasses,yieldDecisions:q.yieldDecisions,headOnDecisions:q.headOnDecisions,closePriorityBrakes:q.closePriorityBrakes,reservations:q.reservations,waitingGroups:q.waitingGroups,reservedTicks:q.reservedTicks,scratchBytes:b.count*9};}

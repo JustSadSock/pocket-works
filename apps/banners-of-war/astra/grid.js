@@ -5,10 +5,11 @@ import {DT} from './state.js';
 // edge cases. No grid arithmetic is tied to a viewport or screen scale.
 const size=4.8;
 export class Grid {
- constructor(F,b,terrain){
+ constructor(F,b,terrain,physics=null){
   this.F=F;
   this.b=b;
   this.terrain=terrain;
+  this.physics=physics;
   const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.capacity;
   this.head=new Int32Array(w*h).fill(-1);
   this.occupant=new Int32Array(w*h);
@@ -33,9 +34,10 @@ export class Grid {
   }
   // Reject most house queries by cell. Keep the game's own oriented
   // footprint check as the narrow phase, also for movement along walls.
-  if(terrain?.crofts?.homes?.length){
+  const contours=physics?physics.snapshot.objects:terrain?.crofts?.homes;
+  if(contours?.length){
    this.houses=new Uint8Array(w*h);
-   for(const r of terrain.crofts.homes){
+   for(const r of contours){
     const c=this.cell(r.x,r.y);
     for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)this.houses[c+y*w+x]=1;
    }
@@ -99,16 +101,17 @@ export class Grid {
   return k;
  }
  slide(i){
-  const {b,from,to,terrain}=this;
+  const {b,from,to,terrain,physics}=this;
+  const blocked=physics?(a,z)=>physics.blocked(a,z):(a,z)=>croftBlocked(terrain,a,z);
   from.x=b.oldX[i];from.y=b.oldY[i];
   to.x=b.x[i];to.y=b.y[i];
-  if(!croftBlocked(terrain,from,to))return;
+  if(!blocked(from,to))return;
   // An initial deployment across a house must be able to walk out.
-  if(croftBlocked(terrain,from,from))return;
+  if(blocked(from,from))return;
   to.x=from.x;
-  if(!croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0;return}
+  if(!blocked(from,to)){b.x[i]=from.x;b.vx[i]=0;return}
   to.x=b.x[i];to.y=from.y;
-  if(croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0}
+  if(blocked(from,to)){b.x[i]=from.x;b.vx[i]=0}
   b.y[i]=from.y;b.vy[i]=0;
  }
  project(dt=DT){
