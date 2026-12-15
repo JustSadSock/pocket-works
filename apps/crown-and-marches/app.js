@@ -18,7 +18,7 @@ import {browserExemplars} from './genesis-dem-browser.mjs';
 import {startGenesisGeneration} from './genesis-generation.mjs';
 installMobileRuntime();
 const $=id=>document.getElementById(id),canvas=$('atlas'),atlas=new Atlas(canvas),panel=$('panel'),modal=$('modal'),modalbody=$('modalbody'),key='pocket-works:crown-and-marches:campaign';
-atlas.releaseGenesisEnabled=genesisReleaseEnabled(location);const genesisReleaseGate=new GenesisReleaseGate();
+atlas.releaseGenesisEnabled=genesisReleaseEnabled(location);const releaseTestHost=['localhost','127.0.0.1'].includes(location.hostname),releaseTestParams=new URLSearchParams(location.search);atlas.releaseExactPlanner=!(releaseTestHost&&releaseTestParams.get('genesis-fallback-control')==='1');atlas.releaseExactAudit=releaseTestHost&&releaseTestParams.get('genesis-exact-audit')==='1';const genesisReleaseGate=new GenesisReleaseGate();
 const genesisQualityKey=key+':genesis-graphics-v1';try{atlas.genesisQuality=readGenesisQuality(localStorage,genesisQualityKey);}catch{atlas.genesisQuality=normalizeGenesisQuality(null);}
 const genesisAutoKey=key+':genesis-auto-v1';atlas.genesisAuto=new GenesisAutoQuality();try{atlas.genesisAutoEnabled=readAutoQuality(localStorage,genesisAutoKey);}catch{atlas.genesisAutoEnabled=false;}
 let genesisAutoSession=null,genesisAutoPose=null;
@@ -395,7 +395,7 @@ function tickGenesisRelease(at){
  const active=!!surface?.hybrid||!!surface?.globalTransition;
  const admit=genesisReleaseGate.observe({state,surface,pose:cam,at,eligible,ready,active});
  if(atlas.releaseGenesisEnabled&&grandActive()&&state.mapVersion===3){
-  const info={eligible,ready,active,composition:surface?.composition??null,directVisible:!!surface?.directVisible,status:surface?.status??null,pending:!!surface?.pending,matchingState:surface?.state===state,receipt:receipt?.id??null,request:r?.id??null,view:!!view,attempts:genesisReleaseGate.attempts,failures:genesisReleaseGate.failures,armed:!!surface?.projectedPan,hybridError:surface?.hybrid?.error??null,gateMoving:!!surface?.hybrid?.gate.moving,scale:cam.s};
+  const info={eligible,ready,active,composition:surface?.composition??null,directVisible:!!surface?.directVisible,status:surface?.status??null,pending:!!surface?.pending,matchingState:surface?.state===state,receipt:receipt?.id??null,request:r?.id??null,view:!!view,attempts:genesisReleaseGate.attempts,failures:genesisReleaseGate.failures,armed:!!surface?.projectedPan,hybridError:surface?.hybrid?.error??null,gateMoving:!!surface?.hybrid?.gate.moving,scale:cam.s,terrainFallbacks:surface?.releaseTerrainFallbacks??0,tileDrops:surface?.releaseTileDrops??0,lastTileDrop:surface?.releaseLastTileDrop??null,rendererInstalls:surface?.releaseInstalls??0,cacheHits:surface?.cache.hits??0};
   const encoded=JSON.stringify(info);if(canvas.dataset.genesisReleaseAdmission!==encoded)canvas.dataset.genesisReleaseAdmission=encoded;
   if(!active&&!genesisReleaseGate.busy&&canvas.dataset.genesisRelease==='ready')canvas.dataset.genesisRelease='waiting';
  }

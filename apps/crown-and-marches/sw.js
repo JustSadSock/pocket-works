@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'crown-and-marches-';
-const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc2';
+const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc3';
 const APP_VERSION = '0.8.0';
 const RELEASE_DATE = '2026-11-25';
 const CACHE_PROTOCOL = 2;
