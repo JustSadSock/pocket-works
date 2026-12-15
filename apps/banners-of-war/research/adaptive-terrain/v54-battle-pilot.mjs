@@ -4,6 +4,7 @@
 import {LayeredTerrain,makeLayerLoader} from './layered-terrain-v52.mjs';
 import {clipCore,GUTTER} from './adaptive-tiles.mjs';
 import {highDetailRequest} from './v61-plan.mjs';
+import {RuntimeTileSource,generatedRecord,runtimePack} from './v72-source.mjs';
 export const ALDER_SIGNATURE='dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b';
 export const PACK_URL=new URL('../../assets/alder-layered-v1/manifest.json',import.meta.url);
 export function paintLayer(ctx,frame,plane){
@@ -15,21 +16,23 @@ export function paintLayer(ctx,frame,plane){
  }
 }
 export class LayeredBattlePilot{
- constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32}={}){
+ constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,runtimeSource=null}={}){
   this.wake=wake;this.url=new URL(url);this.fetcher=(...args)=>fetcher(...args);
-  this.terrain=new LayeredTerrain({budget,limit,wake,warmBase:true,load:load??makeLayerLoader(new URL('.',this.url),{fetcher})});
+  this.runtime=dynamic?(runtimeSource??new RuntimeTileSource({fetcher:this.fetcher})):null;
+  const staticLoad=load??makeLayerLoader(new URL('.',this.url),{fetcher:this.fetcher});
+  this.terrain=new LayeredTerrain({budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
   this.epoch=0;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;
  }
  dispose(){
-  this.epoch++;this.controller?.abort();this.controller=null;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;this.terrain.reset();
+  this.epoch++;this.controller?.abort();this.controller=null;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;this.terrain.reset();this.runtime?.dispose();
  }
  ensure(scope){
   if(this.scope===scope&&this.state!=='idle')return;
   this.dispose();this.scope=scope;this.state='loading';const epoch=this.epoch,controller=this.controller=new AbortController();
   Promise.resolve().then(async()=>{
    const response=await this.fetcher(this.url,{signal:controller.signal});
-   if(!response.ok)throw Error('Layer manifest HTTP '+response.status);
-   const p=await response.json();
+   if(!response.ok&&!(this.runtime&&response.status===404))throw Error('Layer manifest HTTP '+response.status);
+   const p=response.ok?await response.json():runtimePack();
    if(p.seed!=='alder-season-15'||p.signature!==ALDER_SIGNATURE)throw Error('Layer provenance mismatch');
    if(epoch!==this.epoch)return;
    this.terrain.setPack(p);this.state='ready';
@@ -48,5 +51,5 @@ export class LayeredBattlePilot{
   paintLayer(ctx,frame,'ground');this.active=true;return frame;
  }
  finish(ctx,frame){if(!frame)return;paintLayer(ctx,frame,'foliage');paintLayer(ctx,frame,'buildings')}
- get status(){return {state:this.state,active:this.active,error:this.error,detailRequest:this.detailRequest,...this.terrain.status()}}
+ get status(){return {state:this.state,active:this.active,error:this.error,detailRequest:this.detailRequest,runtime:this.runtime?{...this.runtime.stats}:null,...this.terrain.status()}}
 }
