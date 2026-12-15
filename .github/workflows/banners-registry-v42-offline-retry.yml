@@ -1,0 +1,87 @@
+name: Banners V42.1 isolated WebKit offline release retry
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v42-offline-retry.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit-landscape]
+        map: [forest]
+        attempt: [1,2]
+    env:
+      V42_MAP: ${{ matrix.map }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d5c8ea66f9adc0fa0c1aaeace30555cb4640a48f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Qualify actual release startup, HD, Astra round and offline cache
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v42-release.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          import {readAstra} from './astra-save';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {setAtlasDisclosure} from './atlas-position';
+          test('Indexed HD release loads through real battle entry and round',async({page,context})=>{
+           test.setTimeout(180000);const mode=process.env.V42_MAP!,errors:string[]=[];
+           page.on('pageerror',e=>errors.push(e.message));
+           await page.goto('/apps/banners-of-war/');
+           const version=await page.evaluate(()=>fetch('/apps/banners-of-war/app.config.json').then(r=>r.json()));expect(version.version).toBe('0.8.29');
+           if(mode==='history'){
+            await page.locator('#home-v6-native').getByRole('button',{name:'Исторические сражения',exact:true}).click();
+            await page.locator('#chronicle-id').selectOption('grunwald');await page.locator('#chronicle-scale').selectOption('compact');await page.locator('#chronicle-side').selectOption('1');await page.locator('#chronicle-launch').click();
+           }else if(mode==='alder'){await page.locator('#home-v6-native').getByRole('button',{name:'Быстрая битва',exact:true}).click()}
+           else{await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset',mode);await startPreparedBattle(page)}
+           const map=page.locator('#map'),stats=()=>map.evaluate((m:any)=>({terrain:JSON.parse(m.dataset.terrainPilot||'null'),actors:Number(m.dataset.astraActors||0)}));
+           await expect.poll(async()=> (await stats()).actors,{timeout:30000}).toBeGreaterThan(0);
+           if(mode==='alder'){
+            await map.evaluate(el=>{const r=el.getBoundingClientRect();for(let i=0;i<6;i++)el.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:-120,clientX:r.left+r.width*.36,clientY:r.top+r.height*.5}))});
+           }else{
+            await setAtlasDisclosure(page,'tools');await page.locator('#focus').press('Enter');await setAtlasDisclosure(page,'tools',false);
+           }
+           const source=mode==='alder'?'approved':'native';
+           const ready=async()=>{const t=(await stats()).terrain;return t?.source===source&&!t.error&&t.bytes>0&&(source==='approved'?t.authored?.requested>0&&t.authored.resident===t.authored.requested:t.preparation?.requested>0&&t.preparation.ready===t.preparation.requested)};
+           await expect.poll(ready,{timeout:90000}).toBe(true);
+           const before=(await readAstra(page)).state;expect(before.astra).toBe(true);
+           for(let i=0;i<(mode==='history'?2:3);i++)await page.locator('#confirm').press('Enter');
+           await expect(page.locator('#skip')).toBeEnabled({timeout:90000});await page.locator('#skip').press('Enter');
+           await expect.poll(async()=> (await readAstra(page))?.state.round,{timeout:60000}).toBe(2);
+           expect(JSON.stringify((await readAstra(page)).state.terrain)).toBe(JSON.stringify(before.terrain));
+           await expect.poll(ready,{timeout:90000}).toBe(true);
+           const report=await stats();expect(errors).toEqual([]);
+           const cache=await page.evaluate(async()=>{
+            const reg=await navigator.serviceWorker.ready;
+            const keys=await caches.keys();const name=keys.find(k=>k==='banners-of-war-v0.8.29-indexed-registry');if(!name)throw Error('release cache absent');
+            const c=await caches.open(name),files=['battlefield-registry.mjs','battlefield-components.mjs','battlefield-paint-index.mjs','battlefield-physical.mjs'];
+            return {active:!!reg.active,files:await Promise.all(files.map(async f=>!!await c.match(new URL(f,location.href).href)))};
+           });
+           expect(cache.active).toBe(true);expect(cache.files.every(Boolean)).toBe(true);
+           if(mode==='forest'){
+            await context.setOffline(true);await page.reload();await expect(page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true})).toBeVisible({timeout:30000});
+            await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true}).click();
+            await expect.poll(async()=> (await stats()).actors,{timeout:30000}).toBeGreaterThan(0);
+            expect((await readAstra(page)).state.round).toBe(2);await context.setOffline(false);
+           }
+           console.log('V42_RELEASE '+JSON.stringify({mode,source,report,cache,errors}));
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v42-release.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v42-release.spec.ts',workers:1,retries:0,timeout:240000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v42-release.config.ts --project=${{ matrix.browser }}
