@@ -96,12 +96,13 @@ export function ride(w,i,tx,ty,d,flee,destination=null){
  }
  // Riders in a blocked second file can split before acquiring a
  // personal target. A stationary order must not trigger this manoeuvre.
- const passing=b.bypass[i]&&(!intent.hold||b.duel[i]||flee);
+ const denseStreet=!!(destination&&g.street?.dense&&!flee&&!b.duel[i]);
+ const passing=b.bypass[i]&&(!denseStreet||b.duel[i]||flee)&&(!intent.hold||b.duel[i]||flee);
  if(passing){
   heading=a+b.bypass[i];
   goal=Math.max(goal,Math.min(pace,3.45));
  }
- if(Math.abs(b.veer[i])>.02)heading+=clamp(b.veer[i],-.8,.8);
+ if(Math.abs(b.veer[i])>.02&&!denseStreet)heading+=clamp(b.veer[i],-.8,.8);
  if(!passing&&b.duel[i]&&speed<2.5&&(d<2.55||b.traffic[i]&&b.traffic[i]<1.6)){
   // If the file ahead has stalled, peel towards open space, keeping
   // the turn direction until there is space to move again.
@@ -146,6 +147,10 @@ export function ride(w,i,tx,ty,d,flee,destination=null){
    if(remaining<.55)goal=0;
    w.grid.physics.stats.passageArrivalBrakes=(w.grid.physics.stats.passageArrivalBrakes??0)+1;
   }
+ }
+ if(denseStreet){
+  const fx=Math.cos(next),fy=Math.sin(next),cap=w.grid.streetBrake(i,fx*goal,fy*goal);
+  goal=Math.min(goal,Math.max(0,cap.x*fx+cap.y*fy));
  }
  if(b.traffic[i]>0)goal=Math.min(goal,Math.max(passing?1.32:b.duel[i]?1.15:0,b.traffic[i]-.01));
  const nextSpeed=Math.max(0,speed+clamp(goal-speed,-DT*4.7,DT*(b.impact[i]>0?1.5:intent.charge?4.15:3.25)));

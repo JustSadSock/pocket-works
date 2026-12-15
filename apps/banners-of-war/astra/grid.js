@@ -115,6 +115,7 @@ export class Grid {
  // instead of a centroid-driven rectangle cutting across the obstacles.
  // Only groups with multiple contours and an active nearby actor qualify.
  updateStreets(){updateStreetTraffic(this)}
+ streetBrake(i,x,y){return this.b.group[i].street?.dense?brakeStreet(this,i,x,y):{x,y}}
  passageFor(g){
   const {physics,b,houses,F}=this,u=g.u;
   if(!physics?.passage||physics.snapshot.objects.length<2||!houses||

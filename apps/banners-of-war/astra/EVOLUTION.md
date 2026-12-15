@@ -920,3 +920,9 @@ VII.3.2 run 49605586906: 17/19. Overtaking passed 160/160. Head-on 0/220; four c
 
 ## VII.3.3 — Directional street lanes
 Infer shared narrow passages from parallel physical rectangle edges (bounded 3.2–12m gap, >=9m length). Only opposing friendly marching streams activate directional lanes; fixed lane entry/exit targets and longitudinal headway brake from native spatial grid, no teleport, no collision changes. Preserve all 19 tests. Candidate hypothesis, no publication.
+
+
+VII.3.3 run 49608596875: 18/19. Head-on two groups 205/220 and zero severe overlap; overtaking 160/160; four groups 79/360 with residual severe compression. Directional lanes demonstrated, dense flow not qualified.
+
+## VII.3.4 — Dense lane metering
+When three or more friendly streams share a directional street, map original files monotonically to physically sized sublanes; rolling forward guidance removes the common entrance stopping target. Extend upstream headway braking and reapply it after detour/avoidance so it cannot be overridden. Disable opportunistic mounted overtaking in this dense controlled flow, preserving yaw and physical contact. Two-stream behavior retained; all 19 gates unchanged. Candidate only.

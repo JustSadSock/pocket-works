@@ -226,6 +226,7 @@ function steer(w,i){
  if(mounted)return ride(w,i,tx,ty,d,flee,passage?.goal);
  const detour=w.grid.navigate(i,tx,ty,false,passage?.goal);
  if(detour){tx=detour.x;ty=detour.y;if(j<0||flee)look=Math.hypot(tx,ty)>.12?Math.atan2(ty,tx):b.a[i]}
+ if(passage&&g.street?.dense){const cap=w.grid.streetBrake(i,tx,ty);tx=cap.x;ty=cap.y}
  else if(passage&&Math.hypot(tx,ty)>.12)look=Math.atan2(ty,tx);
  const balance=b.balance;
  const recovering=balance?.enabled&&!t.horse&&!flee&&!brace&&balance.remaining[i]>0;
