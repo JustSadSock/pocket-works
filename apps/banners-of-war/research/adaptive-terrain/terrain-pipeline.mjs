@@ -14,8 +14,8 @@ export function selectTerrainSource(s,width,height,mode){
 const PROCEDURAL=new Set(["plain","valley","ridge","marsh","dry-plain","dry-ridge","forest"]);
 export function scopedTerrainSource(s,width,height,mode,scope){const selected=selectTerrainSource(s,width,height,mode);if(scope==="alder"&&selected!=="approved")return "stock";if(scope==="standard"&&selected==="native"&&s.terrain.historical&&s.historical?.id===s.terrain.kind&&["hastings","bannockburn","agincourt","lechfeld","bouvines","grunwald","gaugamela","cannae","leuctra","issus","zama","pydna"].includes(s.historical.id)&&["compact","historical","expanded"].includes(s.historical.scale))return "native";if(scope==="standard"&&selected==="native"&&(![1000,1200,1400].includes(width)||height!==900||!PROCEDURAL.has(s.terrain.kind)||s.custom?.campaign||s.custom?.config?.scenario||s.historical||s.lab))return "stock";return selected}
 export class TerrainPipeline{
- constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint,clock=()=>performance.now(),deviceBlit=false}={}){
-  this.clock=clock;this.deviceBlit=deviceBlit;this.preparation=null;this.lastDraw=null;this.wake=wake;this.scopeMode=quality;this.quality=new TerrainQuality(quality==="alder"||quality==="standard"?"medium":quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
+ constructor({wake=()=>{},quality="auto",manifestUrl=ALDER_MANIFEST,makeTiles=o=>new AdaptiveTiles(o),paint=grainPaint,clock=()=>performance.now(),deviceBlit=false,layered=false}={}){
+  this.clock=clock;this.deviceBlit=deviceBlit;this.layered=layered;this.preparation=null;this.lastDraw=null;this.wake=wake;this.scopeMode=quality;this.quality=new TerrainQuality(quality==="alder"||quality==="standard"?"medium":quality);this.manifestUrl=manifestUrl;this.makeTiles=makeTiles;this.paint=paint;this.source="stock";this.revision=0;this.last=null;this.serial=null;this.tile=null;
  }
  sync(s,{width,height,mode="normal",scope=null,startedAt=null}={}){
   const source=scopedTerrainSource(s,width,height,mode,this.scopeMode),t=s?.terrain,seed=s?.seed;
@@ -29,11 +29,11 @@ export class TerrainPipeline{
   const now=this.clock(),entry=(!l||l.scope!==scope)&&Number.isFinite(startedAt)&&startedAt<=now?startedAt:now;
   this.preparation=new TerrainPreparation(entry);this.lastDraw=null;
   const q=this.quality.profile;
-  this.tile=this.makeTiles({wake:this.wake,budget:q.budget,limit:q.limit,variant:"grain",deviceBlit:this.deviceBlit&&source==="native",manifestUrl:source==="approved"?this.manifestUrl:null});
+  this.tile=this.makeTiles({wake:this.wake,budget:q.budget,limit:q.limit,variant:this.layered&&source==="native"?"grain-ground":"grain",deviceBlit:this.deviceBlit&&source==="native",manifestUrl:source==="approved"?this.manifestUrl:null});
   this.tile.reset({seed,terrain:t,bounds:{...s.bounds,width,height}});
   return source;
  }
- paintBase(s,profile){const t=this.clock(),base=this.paint(s,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX,grainMode:"grain"});this.preparation?.basePaint(this.clock()-t);return base}
+ paintBase(s,profile){const t=this.clock(),base=this.paint(s,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX,grainMode:"grain",includeObjects:!this.layered});this.preparation?.basePaint(this.clock()-t);return base}
  draw(ctx,rect,density,now=performance.now()){
   const m=this.tile?.draw(ctx,rect,density,now)??null;if(m){this.lastDraw=m;this.preparation?.observe(m,this.clock());if(m.fading)this.wake()}return m
  }

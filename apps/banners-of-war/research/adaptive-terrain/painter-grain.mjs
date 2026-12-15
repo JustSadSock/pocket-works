@@ -123,11 +123,11 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    drawLine([{x:b.x-36,y:b.y},{x:b.x+36,y:b.y}],'#9983649f',1.25);
   }else{drawLine(t.road,'#76644c53',7);drawLine(t.road,'#a38b62',4);drawLine(t.road,'#b09b7138',1.25);}
  }
- if(includeObjects)paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas});
+ if(includeObjects)paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas});else paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas,drawCrowns:false,drawHouses:false});
  g.resetTransform();return canvas;
 }
 
-export function paintAtlasObjects(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,canvas,drawTrees=true,drawHouses=true}){
+export function paintAtlasObjects(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,canvas,drawTrees=true,drawHouses=true,drawShadows=true,drawCrowns=true}){
  const [ox,oy,bw,bh]=box,t=state.terrain,seed=seedFrom(state.seed),g=canvas.getContext('2d');
  g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
  const registry=getBattlefieldRegistry(state,{W:width,H:height,sample,riverX});
@@ -149,7 +149,7 @@ export function paintAtlasObjects(state,{width,height,sample,riverX,box=[0,0,wid
  }
   if(drawTrees)for(const tree of trees){
   const [xx,yy,radius,h,x,y]=tree;
-  g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill();
+  if(drawShadows){g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill()}if(!drawCrowns)continue;
   const kind=fresh?y:(hash(x,y,seed^813)*3)|0;
   const crown=()=>{g.beginPath();for(let j=0;j<=16;j++){
     const a=j/16*Math.PI*2,lobe=.53*Math.cos((4+kind)*a+h*5)+.31*Math.cos((6+kind)*a-h*5)+.16*Math.sin((3+kind)*a+h*3);

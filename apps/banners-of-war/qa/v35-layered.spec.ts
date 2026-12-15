@@ -1,0 +1,27 @@
+import {test,expect} from '@playwright/test';
+import {readAstra} from './astra-save';
+import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+import {setAtlasDisclosure} from './atlas-position';
+test('Native separated overlay and ground HD coexist through Astra round',async({page})=>{
+ test.setTimeout(180000);
+ const mode=process.env.V35_MODE!,preset=process.env.V35_MAP!,errors:string[]=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/apps/banners-of-war/?terrainLOD=medium&terrainLayers='+(mode==='split'?'1':'0'));
+ await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset',preset);await startPreparedBattle(page);
+ const map=page.locator('#map');
+ const stats=()=>map.evaluate((el:any)=>({terrain:JSON.parse(el.dataset.terrainPilot||'null'),overlay:JSON.parse(el.dataset.objectOverlay||'null'),actors:Number(el.dataset.astraActors||0)}));
+ await expect.poll(async()=> (await stats()).actors,{timeout:20000}).toBeGreaterThan(0);
+ await setAtlasDisclosure(page,'tools');await page.locator('#focus').press('Enter');await setAtlasDisclosure(page,'tools',false);
+ await expect.poll(async()=>{let s=await stats();return s.terrain?.source==='native'&&s.terrain.bytes>0&&!s.terrain.error&&s.terrain.preparation?.ready===s.terrain.preparation?.requested&&s.terrain.preparation?.requested>0},{timeout:90000}).toBe(true);
+ let s=await stats();if(mode==='split'){expect(s.overlay?.bytes).toBeGreaterThan(0);expect(s.overlay.bytes).toBeLessThanOrEqual(16777216);expect(s.overlay.builds).toBeGreaterThan(0)}else expect(s.overlay).toBeNull();
+ const hash=(s:any)=>JSON.stringify([s.seed,s.terrain,s.units,s.objective]);
+ const before=hash((await readAstra(page)).state);
+ await map.evaluate(el=>{const r=el.getBoundingClientRect();for(let i=0;i<4;i++)el.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:120,clientX:r.left+r.width*.5,clientY:r.top+r.height*.5}))});
+ await expect.poll(async()=> (await stats()).actors,{timeout:20000}).toBeGreaterThan(0);
+ expect(hash((await readAstra(page)).state)).toBe(before);
+ await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+ await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+ await page.locator('#skip').press('Enter');await expect.poll(async()=> (await readAstra(page))?.state.round,{timeout:60000}).toBe(2);
+ s=await stats();expect(s.terrain?.error).toBeNull();if(mode==='split')expect(s.overlay?.bytes).toBeGreaterThan(0);
+ expect(errors).toEqual([]);console.log('V35_SPLIT '+JSON.stringify({mode,preset,stats:s}));
+});

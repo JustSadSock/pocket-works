@@ -15,8 +15,8 @@ self.onmessage=({data:m})=>{
   const t=m.tile,l=t.level,start=performance.now();
   const halo=(m.variant==="tight"||m.variant==="hybrid"||m.variant==="atlas"?0:12)+GUTTER/l;
   const {box,pixelWindow,w,h,sx,sy,left,top,right,bottom,cw,ch}=tilePaintWindow(t,F.W,F.H,halo,GUTTER);
-  const painter=["grain-land","grain"].includes(m.variant)?grainPaint:["tight","hybrid","atlas","surface"].includes(m.variant)?candidatePaint:paintAtlasLandscape;
-  const c=painter(state,{grainMode:m.variant==="grain"?"grain":"land",micro:["hybrid","atlas","surface"].includes(m.variant),atlas:m.variant==="atlas",surface:m.variant==="surface",width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box,ratio:l,pixelWindow:m.variant==="grain"?pixelWindow:null,createCanvas:()=>new OffscreenCanvas(1,1)});
+  const painter=["grain-land","grain","grain-ground"].includes(m.variant)?grainPaint:["tight","hybrid","atlas","surface"].includes(m.variant)?candidatePaint:paintAtlasLandscape;
+  const c=painter(state,{grainMode:["grain","grain-ground"].includes(m.variant)?"grain":"land",includeObjects:m.variant!=="grain-ground",micro:["hybrid","atlas","surface"].includes(m.variant),atlas:m.variant==="atlas",surface:m.variant==="surface",width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box,ratio:l,pixelWindow:["grain","grain-ground"].includes(m.variant)?pixelWindow:null,createCanvas:()=>new OffscreenCanvas(1,1)});
   if(c.width!==cw||c.height!==ch)throw Error("Unexpected painter dimensions");
   const out=new OffscreenCanvas(w+2*GUTTER,h+2*GUTTER),g=out.getContext("2d");
   g.drawImage(c,sx-left,sy-top,w+left+right,h+top+bottom,GUTTER-left,GUTTER-top,w+left+right,h+top+bottom);
