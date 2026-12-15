@@ -21,6 +21,11 @@ export function sense(b,grid,i){
   return;
  }
  const ca=Math.cos(b.a[i]),sa=Math.sin(b.a[i]);
+ // V2: infer rows from actual neighbours rather than persistent file ids.
+ // Keep all scalar search state in the existing perception pass.
+ const dynamic=local?.mode===2&&!g.t.horse&&!u.rout&&b.panic[i]<=0&&!g.intent.withdraw;
+ const gap=dynamic?g.F.forms[u.form].gap:0;
+ let left=0,right=0,leftF=0,rightF=0,leftScore=Infinity,rightScore=Infinity,blocked=false;
  let obstruction=0,shoulder=0,crowd=0;
  let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
@@ -60,7 +65,16 @@ export function sense(b,grid,i){
    // V1: infer a bounded local anchor from nearby members of the
    // same formation. Read only positions and nominal offsets, never
    // a neighbour's newly computed steering decision.
-   if(local&&h===g&&!g.t.horse&&!u.rout&&dd<10&&b.panic[j]<=0){
+   if(dynamic&&h===g&&dd<10&&b.panic[j]<=0){
+    const f=dx*g.ca+dy*g.sa,l=-dx*g.sa+dy*g.ca;
+    const lateral=Math.abs(l);
+    if(f>.25*gap&&f<1.8*gap&&lateral<.55*gap)blocked=true;
+    if(lateral>.35*gap&&lateral<2.25*gap&&Math.abs(f)<1.25*gap){
+     const score=lateral+1.6*Math.abs(f);
+     if(l<0&&score<leftScore){leftScore=score;left=l;leftF=f}
+     if(l>0&&score<rightScore){rightScore=score;right=l;rightF=f}
+    }
+   }else if(local?.mode===1&&h===g&&!g.t.horse&&!u.rout&&dd<10&&b.panic[j]<=0){
     const f=b.forward[i]-b.forward[j],l=b.lateral[i]-b.lateral[j];
     if(f*f+l*l<16){
      const ex=dx+f*g.ca-l*g.sa,ey=dy+f*g.sa+l*g.ca;
@@ -94,6 +108,19 @@ export function sense(b,grid,i){
   const front=dx*ca+dy*sa;
   const score=dd+(front<0?2.1:0)+(b.target[i]===j?-1.1:0)+(h.u.id===g.intent.focus?-.35:0);
   if(score<best){best=score;target=j}
+ }
+ // A missing file creates asymmetric spacing; its immediate neighbours
+ // move toward the vacant space, not their old absolute slot. No
+ // neighbour can pull a soldier through an occupied forward lane.
+ if(dynamic&&target>=0&&(left||right)){
+  const both=left!==0&&right!==0;
+  const lateral=both?clamp((left+right)*.5,-.65*gap,.65*gap):0;
+  let forward=clamp((leftF+rightF)*.5,-.65*gap,.65*gap);
+  if(blocked&&forward>0)forward=0;
+  local.x[i]=forward*g.ca-lateral*g.sa;
+  local.y[i]=forward*g.sa+lateral*g.ca;
+  local.weight[i]=1;
+  if(both&&right-left>2.6*gap)local.gapSteps++;
  }
  if(obstruction>0){
   // Prefer the open shoulder, then the outside of the file. Preserve

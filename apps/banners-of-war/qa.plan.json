@@ -198,6 +198,14 @@
         "qa/same-custom.spec.ts",
         "qa/home-carousel-continuity.spec.ts"
       ]
+    },
+    {
+      "id": "astra-formations",
+      "kind": "node-test",
+      "files": [
+        "astra/living-formations.test.mjs"
+      ],
+      "tier": "deep"
     }
   ]
 }

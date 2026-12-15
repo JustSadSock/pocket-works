@@ -46,14 +46,15 @@ function steer(w,i){
  // the old global disorder diagnostic alone. Release only the local
  // contact anchor; do not move actors, change collision or edit saves.
  const local=b.localFormation;
- if(local&&!t.horse&&j>=0&&!brace&&!u.rout&&b.panic[i]<=0&&!intent.withdraw){
+ let anchorError=error;
+ if(local&&!t.horse&&j>=0&&!brace&&!u.rout&&b.panic[i]<=0&&!intent.withdraw&&(local.mode===1||local.weight[i]>0)){
   const weight=local.weight[i],blend=.75;
   dx=dx*(1-blend)+(weight>0?local.x[i]/weight*blend:0);
   dy=dy*(1-blend)+(weight>0?local.y[i]/weight*blend:0);
   local.active++;
   if(weight>0)local.supported++;
+  anchorError=Math.sqrt(dx*dx+dy*dy);
  }
- const anchorError=local?Math.sqrt(dx*dx+dy*dy):error;
  // Ranks release their spacing gradually near contact. A charging rider
  // can carry through a hole even as a neighbour loses speed.
  const correction=anchorError<.055?0:Math.min(holding?1.32:intent.charge&&t.horse?.29:.89,t.speed*.85/anchorError);
@@ -242,8 +243,8 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true){
-  b.localFormation={x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0};
  }
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
@@ -306,6 +307,6 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  s.astra=checkpoint(b,random,air);s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
- if(b.localFormation)profile.formation={active:b.localFormation.active,supported:b.localFormation.supported,scratchBytes:b.count*12};
+ if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }

@@ -30,7 +30,39 @@ casualties, morale-related outcomes and P50/P95/P99 tick times. Existing
 physical safety limits retained. Deterministic replay checked for variant 0.
 The tests are included in the existing chronicles QA suite. Timings are
 diagnostic, not a browser FPS or controlled memory benchmark.
-Status: candidate authored; measurements pending CI. No visual qualification.
+Status: V1 complete, not promoted. Universal QA 49424540590, CPU job
+152133795896, Validate 49424540637, mobile 49424540532 all successful.
+Eight paired combat cases: mean connected fraction 0.99875 -> 0.99850;
+mean neighbour count 7.829875 -> 7.854; zero overlaps >25% and zero
+severe overlaps in either model. Exact uncontested replay/state parity.
+140182 active soldier-ticks, 140166 supported. Weighted physics time/tick
+1.016 -> 1.130 ms (+11.3%); perception 0.626 -> 0.784 ms (+25.2%).
+Median of per-case P50/P95/P99: 1.010/1.652/3.794 -> 1.120/1.859/2.495 ms.
+Timing is noisy, not a controlled benchmark; no visual qualification.
+Outcome changed in two sword fixtures, not evidence of better realism.
+V1 remains a counterfactual, not the gameplay default.
 Next: analyze paired distributions and trace evidence before changing production
 defaults; then test persistent local group connectivity, vacancy reassignment,
 and pressure without changing horse physics or terrain rendering.
+
+## V2 — Actual-neighbour rows and controlled vacancy (2026-12-15)
+Parent: `bb2fc65cc9933f774b598efdb85ae2e75dfd4c3a`.
+V1 retains nominal neighbour file relationships, which cannot fill a lost
+entire file. V2 uses actual local forward/lateral positions and nearest
+left/right neighbours in the current formation orientation. A two-sided
+spacing imbalance produces a bounded midpoint correction. Forward
+correction is suppressed if the near lane is occupied. No per-neighbour
+square root, added traversal, persistent allocation, or save changes.
+No-support soldiers use normal slot correction. Test-only selector
+`profile.livingFormations='dynamic'`; true remains V1, false/default IV.
+Existing brace, march, horse and escape paths stay in place.
+
+Experiment: 4 controlled missing-file starts from a packed native checkpoint,
+8 intact paired encounters with IV/V1/V2, exact march parity, deterministic
+repeat, and native mass headless scale probe. New diagnostic measures largest
+central forward-band gap and centre lane occupancy during seconds 2–12.
+Existing severe-overlap, peak stacking and maximum-step constraints retained.
+Do not promote solely from better gap occupancy: examine losses, cohesion,
+front spacing, performance and independent visual evidence. V2 only changes
+the local contact anchor, not full dynamic group topology or obstacle
+reformation. Status: code authored, CI pending.
