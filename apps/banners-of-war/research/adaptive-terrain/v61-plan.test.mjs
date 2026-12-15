@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {highDetailRequest} from './v61-plan.mjs';
+const m={seed:'alder-season-15',signature:'fixture',revision:'a',width:1200,height:900,tiles:{'16/6/8':{},'32/60/23':{}}};
+const village={sx:192,sy:256,ex:256,ey:320};
+assert.deepEqual(highDetailRequest(m,village,16).keys,['16/7/8','16/6/9','16/7/9']);
+const forest={sx:960,sy:368,ex:992,ey:400};const req=highDetailRequest(m,forest,32,{max:2});
+assert.equal(req.keys.length,2);assert.equal(req.remaining,1);assert.equal(req.baseRevision,'a');assert(req.keys.every(x=>x.startsWith('32/')));
+assert.equal(highDetailRequest(m,forest,8).keys.length,0);
+assert.equal(highDetailRequest(m,{sx:1201,sy:901,ex:1400,ey:1000},32).keys.length,0);
+assert.throws(()=>highDetailRequest(m,{sx:0,sy:0,ex:1200,ey:900},32),/too large/);
+assert.throws(()=>highDetailRequest(m,forest,NaN));
+assert.throws(()=>highDetailRequest(m,forest,32,{max:17}));
+for(const key of highDetailRequest(m,forest,32).keys)m.tiles[key]={};
+assert.equal(highDetailRequest(m,forest,32).keys.length,0);
+console.log('V61 PASS: viewport bounds, exact missing detail, capped requests and no duplicate tiles');
