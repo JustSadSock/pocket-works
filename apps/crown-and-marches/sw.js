@@ -10,6 +10,7 @@ const APP_SHELL = [
   './app.config.json',
   './styles.css',
   './app.js',
+  './map-tap-click-fence.mjs',
   './atlas-genesis-quality.mjs',
   './atlas-genesis-auto.mjs',
   './atlas-camera-research.mjs',

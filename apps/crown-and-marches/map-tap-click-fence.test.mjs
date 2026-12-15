@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {MapTapClickFence} from './map-tap-click-fence.mjs';
+const touch={pointerType:'touch',x:120,y:240,at:100},click={trusted:true,detail:1,x:120,y:240,at:120};
+test('touch map compatibility click consumed once',()=>{const f=new MapTapClickFence();f.consume(touch);assert.equal(f.blocks(click),true);assert.equal(f.blocks(click),false);});
+test('new tap, mouse, keyboard, unrelated point and expired gesture pass',()=>{const f=new MapTapClickFence();f.consume(touch);assert.equal(f.blocks({...click,detail:0}),false);assert.equal(f.blocks({...click,trusted:false}),false);assert.equal(f.blocks({...click,x:140}),false);f.begin();assert.equal(f.blocks(click),false);f.consume({...touch,pointerType:'mouse'});assert.equal(f.blocks(click),false);f.consume(touch);assert.equal(f.blocks({...click,at:851}),false);});
