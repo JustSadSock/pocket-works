@@ -1,0 +1,50 @@
+name: Banners V73 verified static base plus dynamic detail
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v73-base.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v73-*'
+permissions:
+  contents: write
+concurrency:
+  group: banners-v73-base
+  cancel-in-progress: false
+jobs:
+  build-qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Generate exact base pixels and encode without losses
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v73-bake-base.mjs /tmp/v73-base-raw
+          python apps/banners-of-war/research/adaptive-terrain/v73-pack-base.py /tmp/v73-base-raw apps/banners-of-war/assets/alder-layered-v1
+      - name: Real game test using verified base and generated HD
+        run: node apps/banners-of-war/research/adaptive-terrain/v73-app-smoke.mjs
+      - name: Commit only qualified base assets to research branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          branch=research/banners-layered-v54-candidate-20261215
+          git fetch origin "$branch"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/banners-of-war/assets/alder-layered-v1
+          git diff --cached --check
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Banners V73: qualified exact 2x base assets"
+          git push origin HEAD:refs/heads/$branch
