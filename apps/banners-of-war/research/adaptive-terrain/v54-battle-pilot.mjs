@@ -2,17 +2,21 @@
 // A frame is either fully layered or entirely legacy; never mix flattened
 // crowns with split crowns. The app owns all tactical overlays and simulation.
 import {LayeredTerrain,makeLayerLoader} from './layered-terrain-v52.mjs';
-import {clipCore,GUTTER} from './adaptive-tiles.mjs';
+import {clipCore,clipCores,axisAligned,GUTTER} from './adaptive-tiles.mjs';
 import {highDetailRequest} from './v61-plan.mjs';
 import {RuntimeTileSource,generatedRecord,runtimePack} from './v72-source.mjs';
 export const ALDER_SIGNATURE='dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b';
 export const PACK_URL=new URL('../../assets/alder-layered-v1/manifest.json',import.meta.url);
-export function paintLayer(ctx,frame,plane){
+export function paintLayer(ctx,frame,plane,{batch=true}={}){
+ const m=ctx.getTransform(),groups=new Map(),jobs=[];
  for(const {core,entry} of frame){
   if(!entry)throw Error('Incomplete frame');
   const bitmap=entry.bundle[plane];if(!bitmap)continue;
-  const t=entry.tile,g=GUTTER/t.level;
-  ctx.save();try{clipCore(ctx,core);ctx.drawImage(bitmap,t.x-g,t.y-g,t.w+2*g,t.h+2*g)}finally{ctx.restore()}
+  if(batch&&axisAligned(m)){let a=groups.get(entry.tile.id);if(!a){a={entry,cores:[]};groups.set(entry.tile.id,a);jobs.push(a)}a.cores.push(core)}
+  else jobs.push({entry,cores:[core]});
+ }
+ for(const {entry,cores} of jobs){const t=entry.tile,g=GUTTER/t.level;
+  ctx.save();try{if(cores.length===1)clipCore(ctx,cores[0]);else clipCores(ctx,cores,m);ctx.drawImage(entry.bundle[plane],t.x-g,t.y-g,t.w+2*g,t.h+2*g)}finally{ctx.restore()}
  }
 }
 export class LayeredBattlePilot{
