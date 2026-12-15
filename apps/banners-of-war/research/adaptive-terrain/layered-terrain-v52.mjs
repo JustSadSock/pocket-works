@@ -6,10 +6,10 @@ const close=b=>{for(const p of planes)b?.[p]?.close?.()};
 const dims=t=>[t.w*t.level+2*GUTTER,t.h*t.level+2*GUTTER];
 const safeBudget=b=>{if(!Number.isSafeInteger(b)||b<3*(TILE+2*GUTTER)**2*4)throw Error('Layer budget too small');return b};
 export class LayeredTerrain {
- constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false}){
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,cancelObsolete=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
-  this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
-  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0};
+  this.generatedRecord=generatedRecord;this.cancelObsolete=cancelObsolete;this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
+  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
  }
  setPack(pack){
   if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
@@ -18,15 +18,16 @@ export class LayeredTerrain {
    if(![2,4,8,16,32,64,128].includes(level)||!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||id!==level+'/'+i+'/'+j||i*span>=this.width||j*span>=this.height||!record||!record.ground||!Object.hasOwn(record,'foliage')||!Object.hasOwn(record,'buildings'))throw Error('Invalid layered key '+id);
   }
   this.reset();this.pack=pack;
-  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,pack.tiles[t.id]),0);if(base.every(t=>pack.tiles[t.id])&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
+  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
   this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
   this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.baseTiles=[];this.baseBytes=0;
  }
  get accounted(){return this.bytes+(this.active?.reserve??0)}
+ record(t){return this.pack?(this.pack.tiles[t.id]??this.generatedRecord?.(t,this.pack)??null):null}
  ancestor(t,l){return ancestorTile(t,l,this.width,this.height)}
- chain(t){const out=[];for(let l=t.level;l>=2;l/=2){const a=this.ancestor(t,l);if(this.pack?.tiles[a.id]&&!this.failed.has(a.id))out.push(a)}return out}
+ chain(t){const out=[];for(let l=t.level;l>=2;l/=2){const a=this.ancestor(t,l);if(this.record(a)&&!this.failed.has(a.id))out.push(a)}return out}
  resident(t){return this.chain(t).map(a=>this.cache.get(a.id)).find(Boolean)}
  evict(reserve){
   for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
@@ -46,27 +47,30 @@ export class LayeredTerrain {
    if(!this.cache.has(chain[0].id))upgrade.set(chain[0].id,chain[0]);
   }
   for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
-  this.queue=[...new Map([...missing,...this.baseTiles.map(t=>[t.id,t]),...upgrade]).values()];this.pump();
+  const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map(this.generatedRecord?[...missing,...upgrade,...base]:[...missing,...base,...upgrade]).values()];
+  if(this.cancelObsolete&&this.active?.generated&&!this.active.controller.signal.aborted&&!this.queue.some(t=>t.id===this.active.tile.id)){this.stats.cancelled++;this.active.controller.abort()}
+  this.pump();
  }
  pump(){
   if(this.active||!this.pack)return;
-  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t,this.pack.tiles[t.id])));
-  if(!t||!this.evict(cost(t,this.pack.tiles[t.id])))return;
-  const job={tile:t,epoch:this.epoch,controller:new AbortController(),reserve:cost(t,this.pack.tiles[t.id])};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
-  const record=this.pack.tiles[t.id],pack=this.pack;
+  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t,this.record(t))));
+  if(!t||!this.evict(cost(t,this.record(t))))return;
+  const record=this.record(t);
+  const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
+  const pack=this.pack;
   Promise.resolve().then(()=>this.load(t,record,pack,job.controller.signal)).then(bundle=>{
    let keep=false;
    try{
     const [w,h]=dims(t);
     if(!bundle?.ground)throw Error('Missing ground');
     for(const p of planes){
-     if(Boolean(bundle[p])!==Boolean(record[p]))throw Error('Incomplete plane '+p);
+     if(record.generated?(Boolean(bundle[p])&&!record[p]):(Boolean(bundle[p])!==Boolean(record[p])))throw Error('Incomplete plane '+p);
      if(bundle[p]&&(bundle[p].width!==w||bundle[p].height!==h))throw Error('Invalid plane dimensions '+p);
     }
     if(job.epoch!==this.epoch||job.controller.signal.aborted||!this.queue.some(x=>x.id===t.id)){this.stats.discarded++;return}
     const bytes=planes.reduce((n,p)=>n+(bundle[p]?w*h*4:0),0);
     if(bytes>job.reserve||this.bytes+bytes>this.budget)throw Error('Layer budget exceeded');
-    this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;
+    this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
    }finally{if(!keep)close(bundle)}
   }).catch(()=>{if(job.epoch===this.epoch&&!job.controller.signal.aborted){this.failed.add(t.id);this.stats.errors++}}).finally(()=>{
    if(this.active===job)this.active=null;
