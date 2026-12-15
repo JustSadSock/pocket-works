@@ -1,0 +1,35 @@
+name: Banners V70 complete dynamic ground
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v70-ground.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v70-*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Independent Pillow primitive and complete V16 RGB reference tests
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v70-primitives.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v70-browser.test.mjs
+      - name: Layer cache and Astra game regressions
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v60-base.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-bridge.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v61-plan.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-app-smoke.mjs
