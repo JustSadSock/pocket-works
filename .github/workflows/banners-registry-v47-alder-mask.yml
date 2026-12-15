@@ -1,0 +1,154 @@
+name: Banners V47 authored Alder crown alpha parity
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v47-alder-mask.yml']
+permissions:
+  contents: write
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95df9564eb7f00f3ba600cfb493ffe85e830c772
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Port original alpha formula and compare independent exact hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-authored-crown-mask.mjs <<'EOF'
+          // Port of the alpha channel in the recovered original Python canopy.tree.
+          // Authored visual occlusion only, NOT a trunk or collision footprint.
+          // Pixel-centred coordinates, original crop bounds, order, and quantization.
+          const smooth=(a,b,x)=>{const q=Math.max(0,Math.min(1,(x-a)/(b-a)));return q*q*(3-2*q)};
+          const hash=(i,j,seed)=>{let t=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(seed,147073))>>>0;t=Math.imul(t^(t>>>13),1274126177)>>>0;return ((t^(t>>>16))&65535)/65535};
+          function value(u,v,period,seed){
+           const p=u*period,q=v*period,i=Math.floor(p),j=Math.floor(q),x=smooth(0,1,p-i),y=smooth(0,1,q-j);
+           return ((1-x)*hash(i,j,seed)+x*hash(i+1,j,seed))*(1-y)+((1-x)*hash(i,j+1,seed)+x*hash(i+1,j+1,seed))*y;
+          }
+          function treeAlpha(x,y,R,salt,style,rot,n,aa){
+           const n2=value(x,y,8.5,salt+59),n3=value(x,y,19,salt+173),m=Math.atan2(y,x),dist=Math.hypot(x,y);
+           const lobe=.51*Math.cos(n*m+rot)+.29*Math.cos((n+2)*m-rot*1.17)+.20*Math.sin((n-1)*m+rot*.7);
+           const lean=.039*Math.cos(m-rot)+.052*Math.sin(2*m+rot);
+           const margin=style==='A'?.15:style==='B'?.21:.12;
+           const edge=Math.min(1,.90+1.66*lean+margin*lobe+.175*(n2-.48)+.085*(n3-.5));
+           let a=1-smooth(-aa,aa,dist-edge);
+           if(style==='B'){
+            const n1=value(x,y,3.7,salt+41),airy=.27+.73*smooth(.30,.84,dist),span=Math.max(.45,1-2.7/R);
+            const perforate=smooth(.59,.76,.59*n2+.41*n1)*smooth(.42,.62,n3)*airy*span;
+            a*=1-perforate*.83;
+           }
+           return Math.floor(255*a);
+          }
+          export function rasterAuthoredCrowns(registry,{x,y,w,h,scale}){
+           if(registry.source!=='approved-alder-authored'||![x,y,w,h,scale].every(Number.isFinite)||w<=0||h<=0||scale<=0||scale>32)throw Error('Invalid mask request');
+           const W=Math.round(w*scale),H=Math.round(h*scale);
+           if(W*H>4194304)throw Error('Mask budget exceeded');
+           const data=new Uint8Array(W*H),trees=registry.objects.filter(o=>o.kind==='tree'&&o.x>=x-8&&o.x<=x+w+8&&o.y>=y-8&&o.y<=y+h+8).sort((a,b)=>a.y-b.y);
+           for(const o of trees){
+            const {radius,salt,variant:style}=o.components.visual,R=radius*scale,cx=(o.x-x)*scale,cy=(o.y-y)*scale;
+            const left=Math.max(0,Math.floor(cx-R-2)),right=Math.min(W,Math.ceil(cx+R+2)),top=Math.max(0,Math.floor(cy-R-2)),bottom=Math.min(H,Math.ceil(cy+R+2));
+            const rot=((salt*38431)%65521)/65521*2*Math.PI,n=4+salt%4,aa=Math.max(.015,.7/R);
+            for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){
+             const a=treeAlpha((px+.5-cx)/R,(py+.5-cy)/(R*.875),R,salt,style,rot,n,aa);
+             if(a){const i=py*W+px;data[i]=Math.floor((a*255+data[i]*(255-a)+127)/255)}
+            }
+           }
+           return {width:W,height:H,data,trees:trees.length};
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-authored-crown-mask.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {createHash,webcrypto} from 'node:crypto';
+          import {performance} from 'node:perf_hooks';
+          import {decodeAuthoredAlder} from './battlefield-authored-alder.mjs';
+          import {rasterAuthoredCrowns} from './battlefield-authored-crown-mask.mjs';
+          const root=new URL('./assets/alder-object-registry-v1/',import.meta.url),read=async u=>JSON.parse(await readFile(u,'utf8'));
+          const manifest=await read(new URL('manifest.json',root)),rows=(await Promise.all(manifest.files.map(f=>read(new URL(f,root))))).flat();
+          const registry=await decodeAuthoredAlder(manifest,rows,webcrypto.subtle);
+          const fixtures=[["forest",966.9067396290122,372.54612759235215,1,76,"acf641aa51fd4682001c1f35e24623c383b9deece0ba30d5fe8c4b893e4f8909",968,348],["forest",966.9067396290122,372.54612759235215,2,76,"8f49a84192373001572f78d8a72e9fc16ff0eb523ef21620673452d1a448bc5f",3252,1939],["forest",966.9067396290122,372.54612759235215,4,76,"7af90ecbdcbe81455467065b5efa22181c0f613e822143d0b9dd3410d5c82c27",11642,9021],["forest",966.9067396290122,372.54612759235215,8,76,"e6535b72daa2fe1f2f6119ee7e83caf8e5adc94ab8500e225c025a0ab92976ea",44013,38491],["forest",966.9067396290122,372.54612759235215,16,76,"d6c6e03c2e996ac4556dbbff0557bc0dd51e9bc25ffdc9e060ebd6275de11d4f",171192,159157],["village",212.22197801100629,277.7737314724924,1,45,"2ebf1e170fad31e3587edfa70b6ebf215c047dda251e7cb4223423e245d7eeab",510,167],["village",212.22197801100629,277.7737314724924,2,45,"3af5e2d799839cdf2234f0c5c54e7463efc39442ac566148bdbab672c268b678",1680,917],["village",212.22197801100629,277.7737314724924,4,45,"c62f992656f656e8e0d8fac1e5d47bd0d8d295c6256e48d5fe96edbdebe19bb0",6064,4130],["village",212.22197801100629,277.7737314724924,8,45,"e0174bd169f4c4bb3a42c7895d2751ad5aea35ce1d5b1cadcad7617eba1f5a9f",22961,17704],["village",212.22197801100629,277.7737314724924,16,45,"4ae38b75059f72e6a0599a907ab27ed9096289c6220f7c869c2d42d814dda462",89483,73385],["ford",591.2121922626026,188.00000000000003,1,9,"959dde1e8c040e9010fe500b03940347fee03a934dd89a7dd342d835de5ac96f",108,30],["ford",591.2121922626026,188.00000000000003,2,9,"70601184bb882932aae6091f0fd0477e8650f2ac99d9e1ea173e1b4ebffa95d0",352,182],["ford",591.2121922626026,188.00000000000003,4,9,"859f17f43235e9c3414af9dd55ec44ca6f6c35a61908e3d1e6dd9f58763786e2",1298,851],["ford",591.2121922626026,188.00000000000003,8,9,"a0177cc9b03df9e14f1fe981a3e2c4930080254fc2cc0d9edc695ac7117c3ca0",4945,3534],["ford",591.2121922626026,188.00000000000003,16,9,"bf2cbb2c8e4dd8f62f0ea4a63967e8a326be3a6fac9adbb9a996aa7b27bb7052",19239,14599],["edge",0,0,1,13,"adb2e6a0a8ab552e154d1396a91f79768781485ef83da6e9fb6e836d5e4e5d20",258,77],["edge",0,0,2,13,"cc6e707d6fe7ff8f63548b20410012ca50a28fb7934809c95ce8f9981500a193",813,462],["edge",0,0,4,13,"3bfaa6330d08fad7bc22c3cdc0aa3f1a6f607fc6f126fefd0912959e5f19a53b",2876,2168],["edge",0,0,8,13,"bb6c6cc060d84fea97c25167adc32c913447fc3cf766f3ab15d61c1defb0498f",10851,9379],["edge",0,0,16,13,"f4d5e058a5664c74f148eaf4b38febcfd844b0bcac494b3e89a757230b797e8d",41966,38954]];
+          const out=[];
+          for(const [name,x,y,scale,trees,hash,visible,opaque] of fixtures){
+           const t=performance.now(),r=rasterAuthoredCrowns(registry,{x,y,w:64,h:64,scale}),ms=performance.now()-t;
+           const sha=createHash('sha256').update(r.data).digest('hex');let v=0,o=0;for(const a of r.data){if(a)v++;if(a===255)o++}
+           out.push({name,scale,trees:r.trees,sha,expected:hash,visible:v,expectedVisible:visible,opaque:o,expectedOpaque:opaque,ms,exact:sha===hash&&v===visible&&o===opaque&&r.trees===trees});
+          }
+          console.log('V47_ALPHA '+JSON.stringify(out));
+          assert(out.every(x=>x.exact),'authored mask differs from independent Python oracle');
+          EOF
+          cat > apps/banners-of-war/research/adaptive-terrain/alder-original-replay-receipt.json <<'EOF'
+          {
+            "source": "Local replay from four original user project source archives; coordinates from V43 registry",
+            "images": [
+              {
+                "view": "overview",
+                "sha256": "8d5f065634cfec005308597232131928d8f5750ddb808a467d704085dedd337e",
+                "exactBytes": true
+              },
+              {
+                "view": "village",
+                "sha256": "4f7da066d1a2027e78513fb96dcb9421da06c65cc18f507578ac86d17e518129",
+                "exactBytes": true
+              },
+              {
+                "view": "ford",
+                "sha256": "be86d15fe3ba7506386539db57a9c86a08b0ac14880b56af005a9656278ee06c",
+                "exactBytes": true
+              },
+              {
+                "view": "waterline",
+                "sha256": "e921d743b70455701580924347074201e21ef1388a3cf1a02ad9cd632c642d71",
+                "exactBytes": true
+              }
+            ],
+            "layerProof": [
+              {
+                "name": "forest",
+                "scale": 1,
+                "pixels": 4096,
+                "changed": 21,
+                "max": 1,
+                "clearChanges": 0,
+                "opaqueChanges": 0
+              },
+              {
+                "name": "forest",
+                "scale": 8,
+                "pixels": 262144,
+                "changed": 31,
+                "max": 1,
+                "clearChanges": 0,
+                "opaqueChanges": 0
+              },
+              {
+                "name": "village",
+                "scale": 8,
+                "pixels": 262144,
+                "changed": 22,
+                "max": 1,
+                "clearChanges": 0,
+                "opaqueChanges": 0
+              },
+              {
+                "name": "ford",
+                "scale": 8,
+                "pixels": 262144,
+                "changed": 4,
+                "max": 1,
+                "clearChanges": 0,
+                "opaqueChanges": 0
+              }
+            ],
+            "qualification": "Local Python source replay only. Alpha oracle generated directly from original canopy.tree on transparent RGBA; no physical contours inferred; no in-game integration."
+          }
+          EOF
+          node apps/banners-of-war/battlefield-authored-crown-mask.test.mjs
+          git add apps/banners-of-war/battlefield-authored-crown-mask* apps/banners-of-war/research/adaptive-terrain/alder-original-replay-receipt.json
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V47: authored Alder alpha mask and original source replay proof"
+          git push origin HEAD:refs/heads/research/banners-authored-crown-mask-v47-20261215
