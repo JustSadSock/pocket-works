@@ -1,0 +1,103 @@
+name: Banners V46 real Astra croft solver parity
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v46-astra-parity.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bdee17bb621b9b5906f071be492c31808438c7d0
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise actual solver with original and indexed narrow phase
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show 996679d6e04ffe30bc08936c3feb909c2f35e858:apps/banners-of-war/battlefield-static-obstacles.mjs > apps/banners-of-war/battlefield-static-obstacles.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('apps/banners-of-war/battlefield-static-obstacles.mjs');s=p.read_text()
+          # Compatibility flag is research-only. Generic collision behavior
+          # remains independent of the historical start-centred croft gate.
+          a='blocked(ax,ay,bx,by,pad=0){';assert s.count(a)==1
+          s=s.replace(a,'blocked(ax,ay,bx,by,pad=0,legacyStartGate=false){')
+          a='const o=bin[j],x=ax-o.x,y=ay-o.y;';assert s.count(a)==1
+          s=s.replace(a,a+'if(legacyStartGate&&!o.circle&&(Math.abs(x)>=14||Math.abs(y)>=14))continue;')
+          p.write_text(s)
+          PY
+          cat > apps/banners-of-war/v46-astra-croft-parity.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {performance} from 'node:perf_hooks';
+          import {E} from './engine.js';
+          import {mapPresets,boardCheck} from './map-library.js';
+          import {prepareFreshTerrain} from './fresh-terrain.js';
+          import {getBattlefieldRegistry} from './battlefield-registry.mjs';
+          import {StaticObstacleIndex} from './battlefield-static-obstacles.mjs';
+          import {croftBlocked} from './croft-layout.js';
+          import {Grid} from './astra/grid.js';
+          import {resolveAstra} from './astra/resolve.js';
+          const legacy=Grid.prototype.slide,project=Grid.prototype.project;
+          const cache=new WeakMap();
+          let count,collisions,queries,queriesMs,buildMs;
+          const reset=()=>{count=collisions=queries=queriesMs=buildMs=0};
+          function indexFor(grid){
+           let index=cache.get(grid.terrain);if(index)return index;
+           const t=performance.now();
+           const rows=grid.terrain.crofts.homes.map((h,i)=>({id:'house:croft:'+i,shape:'rect',x:h.x,y:h.y,length:h.l,width:h.w,angle:h.a}));
+           index=new StaticObstacleIndex(rows,{cell:8,maxPadding:.2});
+           cache.set(grid.terrain,index);buildMs+=performance.now()-t;return index;
+          }
+          function original(i){
+           const b=this.b,px=b.x[i],py=b.y[i];count++;
+           legacy.call(this,i);
+           if(b.x[i]!==px||b.y[i]!==py)collisions++;
+          }
+          function indexed(i){
+           const {b,terrain}=this,index=indexFor(this),ax=b.oldX[i],ay=b.oldY[i],bx=b.x[i],by=b.y[i];count++;
+           // Preserve precisely the existing 14-metre start gate, .20 padding,
+           // exit-from-overlap rule, and axis-slide preference; no gameplay change.
+           const hit=(x,y)=>{
+            const t=performance.now(),value=index.blocked(ax,ay,x,y,.20,true);
+            queriesMs+=performance.now()-t;queries++;
+            assert.equal(value,croftBlocked(terrain,{x:ax,y:ay},{x,y}),'narrow phase discrepancy');
+            return value;
+           };
+           if(!hit(bx,by)||hit(ax,ay))return;
+           if(!hit(ax,by)){b.x[i]=ax;b.vx[i]=0}
+           else{if(hit(bx,ay)){b.x[i]=ax;b.vx[i]=0}b.y[i]=ay;b.vy[i]=0}
+           if(b.x[i]!==bx||b.y[i]!==by)collisions++;
+          }
+          function receipt(r,p,ms){return {count,collisions,queries,queriesMs,buildMs,wallMs:ms,motionMs:p.motion,round:r.state.round,traceFrames:r.trace.data.length/(r.trace.actors.length*5)}}
+          const output=[];
+          for(const p of mapPresets.filter(p=>['forest','meadow','marsh'].includes(p.key)))for(const type of ['sword','knight']){
+           const F=E.forMap(1200,900),s=F.create(p.seed,[type],['sword'],'adaptive',p.kind);
+           prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);
+           const reg=getBattlefieldRegistry(s,F),h=reg.houses.filter(q=>q.art==='croft-v1').sort((a,b)=>Math.hypot(a.x-600,a.y-450)-Math.hypot(b.x-600,b.y-450))[0];
+           assert(h,'fixture needs actual house');
+           s.astra=true;s.fog=false;s.units=s.units.filter(u=>u.type!=='guard');
+           const blue=s.units.find(u=>!u.side),red=s.units.find(u=>u.side);
+           const ca=Math.cos(h.angle),sa=Math.sin(h.angle);
+           // Force a march through an actual existing croft, not invented geography.
+           Object.assign(blue,{x:h.x-ca*18,y:h.y-sa*18,a:h.angle});
+           Object.assign(red,{x:Math.max(60,Math.min(F.W-60,h.x+150)),y:Math.max(60,Math.min(F.H-60,h.y+150)),a:Math.PI});
+           const orders={[blue.id]:{kind:'move',path:[{x:h.x+ca*35,y:h.y+sa*35}]},[red.id]:{kind:'hold',path:[]}};
+           let a,b,ra,rb;
+           try{
+            Grid.prototype.slide=original;reset();let t=performance.now(),profile={};a=resolveAstra(s,orders,false,profile);ra=receipt(a,profile,performance.now()-t);
+            Grid.prototype.slide=indexed;reset();t=performance.now();profile={};b=resolveAstra(s,orders,false,profile);rb=receipt(b,profile,performance.now()-t);
+           }finally{Grid.prototype.slide=legacy;Grid.prototype.project=project}
+           assert.deepEqual(b.state,a.state,'final state changed');assert.deepEqual(b.trace,a.trace,'actor recording changed');assert.deepEqual(b.stats,a.stats,'combat statistics changed');
+           assert.equal(rb.count,ra.count);assert.equal(rb.collisions,ra.collisions);
+           output.push({map:p.key,type,original:ra,indexed:rb,identical:true});
+          }
+          assert.equal(output.length,6);assert(output.reduce((n,r)=>n+r.original.collisions,0)>0,'no actual wall contacts');
+          console.log('V46_ASTRA '+JSON.stringify(output));
+          EOF
+          node apps/banners-of-war/v46-astra-croft-parity.test.mjs
