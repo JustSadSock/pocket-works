@@ -518,7 +518,7 @@ test('V7 opposed pressure cancels, unilateral pressure does not',()=>{
  assert.ok(Math.abs(balanceDose(.3,.4,.5,false)-balanceDose(.5,0,.5,false))<1e-8);
 });
 test('V7 sustained one-sided compression produces bounded recovery, then clears',()=>{
- const b={count:2,hp:new Float32Array([1,1]),group:[{u:{},t:{}},{u:{},t:{}}],braced:new Uint8Array(2),panic:new Float32Array(2),pressure:{next:new Float32Array([.3,.3])},balance:createBalance(2,true)};
+ const b={count:2,hp:new Float32Array([1,1]),group:[{u:{contact:1},t:{}},{u:{contact:1},t:{}}],braced:new Uint8Array(2),panic:new Float32Array(2),pressure:{next:new Float32Array([.3,.3])},balance:createBalance(2,true)};
  b.balance.x[0]=.3;
  for(let i=0;i<8;i++)updateBalance(b);
  assert.ok(b.balance.episodes>0);assert.ok(b.balance.remaining[0]>0);
@@ -587,7 +587,7 @@ test('V7 independent mass-contact pair with matched diagnostic cost',()=>{
 });
 
 test('V8 small sustained directional loading accumulates without opposed load false positive',()=>{
- const n=2,b={count:n,hp:new Float32Array([1,1]),group:[{u:{},t:{}},{u:{},t:{}}],braced:new Uint8Array(n),panic:new Float32Array(n),pressure:{next:new Float32Array([.12,.12]),load:new Float32Array(n)},balance:createBalance(n,true)};
+ const n=2,b={count:n,hp:new Float32Array([1,1]),group:[{u:{contact:1},t:{}},{u:{contact:1},t:{}}],braced:new Uint8Array(n),panic:new Float32Array(n),pressure:{next:new Float32Array([.12,.12]),load:new Float32Array(n)},balance:createBalance(n,true)};
  b.balance.x[0]=.09;
  for(let i=0;i<12;i++)updateBalance(b);
  assert.ok(b.balance.episodes>0&&b.balance.remaining[0]>0);
@@ -595,14 +595,20 @@ test('V8 small sustained directional loading accumulates without opposed load fa
 });
 test('V8 experimental physical checkpoint exact round trip and strict validation',()=>{
  const n=3,a={count:n,pressure:{load:new Float32Array([.25,.75,0])},balance:createBalance(n,true)};
- a.balance.debt.set([.23,.8,0]);a.balance.remaining.set([.55,.14,0]);
+ a.balance.debt.set([.23,.8,0]);a.balance.remaining.set([.55,.14,0]);a.balance.latched.set([1,1,0]);
  const record=saveBalance(a),b={count:n,pressure:{load:new Float32Array(n)},balance:createBalance(n,true)};
  assert.ok(restoreBalance(b,JSON.parse(JSON.stringify(record))));
- for(const key of ['debt','remaining'])assert.deepEqual(a.balance[key],b.balance[key]);
+ for(const key of ['debt','remaining','latched'])assert.deepEqual(a.balance[key],b.balance[key]);
  assert.deepEqual(a.pressure.load,b.pressure.load);
  assert.deepEqual(saveBalance(b),record);
  assert.throws(()=>restoreBalance(b,{...record,count:n+1}));
  assert.throws(()=>restoreBalance(b,{...record,packed:'AA=='}));
+ const oldPacked=btoa(atob(record.packed).slice(0,n*12));
+ const legacy={version:1,count:n,packed:oldPacked};
+ assert.ok(restoreBalance(b,legacy));
+ assert.deepEqual(b.balance.latched,new Uint8Array([1,1,0]));
+ const invalid=btoa(atob(record.packed).slice(0,-1)+String.fromCharCode(2));
+ assert.throws(()=>restoreBalance(b,{...record,packed:invalid}));
  assert.equal(saveBalance({count:n,balance:createBalance(n,false)}),null);
 });
 test('V8 native next round restores experimental physical state deterministically',()=>{
@@ -618,4 +624,38 @@ test('V8 native next round restores experimental physical state deterministicall
  assert.equal(c.profile.restoredBalance,false);
  safety(measure(c));
  console.log(JSON.stringify({experiment:'V8-round-boundary',restored:a.profile.balance,cold:c.profile.balance,restoredPressure:a.profile.pressure,coldPressure:c.profile.pressure}));
+});
+
+function sustainedBalance(contact){
+ return {count:1,hp:new Float32Array([1]),group:[{u:{contact},t:{}}],braced:new Uint8Array(1),
+  panic:new Float32Array(1),pressure:{next:new Float32Array([.3]),load:new Float32Array(1)},balance:createBalance(1,true)};
+}
+test('V9 one sustained physical load yields one episode, not repeated stumbles',()=>{
+ const b=sustainedBalance(1);b.balance.x[0]=.3;
+ for(let i=0;i<100;i++)updateBalance(b);
+ assert.equal(b.balance.episodes,1);
+ assert.equal(b.balance.remaining[0],0);
+ assert.equal(b.balance.latched[0],1);
+ assert.equal(b.balance.rearmed,0);
+ b.balance.x[0]=0;b.pressure.next[0]=0;
+ for(let i=0;i<40;i++)updateBalance(b);
+ assert.equal(b.balance.latched[0],0);assert.equal(b.balance.rearmed,1);
+ b.balance.x[0]=.3;b.pressure.next[0]=.3;
+ for(let i=0;i<10;i++)updateBalance(b);
+ assert.equal(b.balance.episodes,2);
+});
+test('V9 quiet compression measured but does not trigger combat instability',()=>{
+ const b=sustainedBalance(0);b.balance.x[0]=.3;
+ for(let i=0;i<100;i++)updateBalance(b);
+ assert.equal(b.balance.episodes,0);assert.equal(b.balance.debt[0],0);
+ assert.ok(b.balance.quietExposure>0);assert.equal(b.balance.qualifiedExposure,0);
+});
+test('V9 restored active latch does not retrigger on same physical load',()=>{
+ const a=sustainedBalance(1);a.balance.x[0]=.3;
+ for(let i=0;i<30;i++)updateBalance(a);
+ assert.equal(a.balance.episodes,1);assert.equal(a.balance.latched[0],1);
+ const b=sustainedBalance(1);
+ assert.ok(restoreBalance(b,saveBalance(a)));b.balance.x[0]=.3;
+ for(let i=0;i<30;i++)updateBalance(b);
+ assert.equal(b.balance.episodes,0);assert.equal(b.balance.latched[0],1);
 });

@@ -359,7 +359,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(tickMs)profile.tickMs=tickMs;
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
  if(b.pressure){const p=b.pressure;profile.pressure={active:p.active,contacts:p.contacts,total:p.total,peak:p.peak,scratchBytes:b.count*8};}
- if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,scratchBytes:b.count*16};}
+ if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,rearmed:z.rearmed,qualifiedExposure:z.qualifiedExposure,quietExposure:z.quietExposure,scratchBytes:b.count*17};}
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};

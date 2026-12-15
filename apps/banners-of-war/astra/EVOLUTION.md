@@ -211,3 +211,26 @@ small sustained load, strict checkpoint round trip, native second
 round deterministic restore. Longer decay test uses a 6s recovery
 window appropriate to longer memory; still requires debt <.01.
 No topology promotion, no main changes, no release. CI pending.
+
+V8 run 49436446488, job 152174749521: 64/65 pass. All six
+native encounters and mass active-response probes pass, state
+sidecar round trip and native restore pass. Quiet march fails:
+6 episodes despite no combat. Mass 2100 actors: 6159 episodes
+(2.93 per initial actor), 36877 active soldier-ticks, accumulated
+compression 88714.35 -> 85927.07, hits 570 -> 594, losses 177 ->191.
+ABBA P95 mean 26.8645 ->26.776 ms. No >50ms. V8 not promoted:
+overresponsive and repeated trigger while continuously loaded.
+
+## V9 — Episode hysteresis and combat qualification
+Parent: `1cab980915b73ee5e4e159c24400b2c3294990c6`. Keep V8 dose, entry threshold .62 and recovery
+duration, but require native target or regiment contact for initiating
+the combat instability response. Quiet compression remains measured;
+quiet congestion falls are outside current qualification. One episode
+latches until timer expired and actual accumulated load falls below
+.18. Do not reset debt upon triggering. Persist latch in version-2
+experimental sidecar, 13 raw bytes per actor, read v1 records
+conservatively. Existing v3 core checkpoint unchanged. Preserve all
+previous active-response and quiet exact-parity assertions.
+Add continuous exposure, unload/rearm, quiet load and latch restore
+checks. Diagnostic split qualified/quiet exposure and rearm count.
+No renderer or publication changes. Targeted CI pending.
