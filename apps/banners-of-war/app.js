@@ -1326,7 +1326,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const localOcclusion=new URLSearchParams(location.search).get("terrainOcclusion")==="local"?new LocalCrownOcclusion():null;
  const renderApprovedTerrain=createApprovedTerrain(()=>{dirty=true});
  const layerParams=new URLSearchParams(location.search),layerDynamic=layerParams.get("terrainDynamic")==="1";
- const layeredPilot=(layerParams.get("terrainLayers")==="1"||layerDynamic)?new LayeredBattlePilot({wake:()=>{dirty=true},dynamic:layerDynamic,limit:layerDynamic?128:32}):null;
+ const layeredPilot=(layerParams.get("terrainLayers")==="1"||layerDynamic)?new LayeredBattlePilot({wake:()=>{dirty=true},dynamic:layerDynamic,limit:layerDynamic?128:32,budget:(layerDynamic?96:64)*1048576}):null;
  let terrainPipeline=null,terrainStorage=null;
  const terrainViewport=new URLSearchParams(location.search).get("terrainViewport")==="1"?new TerrainViewport():null;
  try{terrainStorage=localStorage}catch{}
