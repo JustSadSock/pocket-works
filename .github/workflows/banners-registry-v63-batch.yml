@@ -1,0 +1,39 @@
+name: Banners V63 batched terrain regression
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v63-batch.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v63-*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python -m pip install numpy pillow numba
+      - name: Noise and offline pack regressions
+        run: |
+          cd apps/banners-of-war/research/adaptive-terrain
+          python -m py_compile v55-export.py v63-export.py v63-jit.py
+          python v62-noise-test.py
+          python v63-jit-test.py
+          python v55-gutter-test.py
+          python v61-extension-test.py
+      - name: Cache and camera regressions
+        run: |
+          cd apps/banners-of-war/research/adaptive-terrain
+          node layered-terrain-v52.test.mjs
+          node v60-base.test.mjs
+          node v54-bridge.test.mjs
+          node v61-plan.test.mjs
