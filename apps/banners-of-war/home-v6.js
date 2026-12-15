@@ -1,4 +1,5 @@
 import {drawBridge} from './bridge-art.js';
+import {mapPresets} from './map-library.js';
 const $=id=>document.getElementById(id);
 export function mountHomeV6(){
  if($('home-v6-native'))return;
@@ -9,17 +10,29 @@ function mount(){
  const setup=$('setup'),preparation=$('setup-preparation'),template=$('home-v6-template'),root=document.createElement('section');
  root.className='home-v6';root.id='home-v6-native';root.append(template.content.cloneNode(true));
  template.after(root);setup.classList.add('home-v6-active');
-const fields=[{"key":"alder","name":"Ольховая долина","x":622,"y":245},{"key":"marsh","name":"Камышовая низина","kind":"marsh","seed":"atlas1-marsh-2","x":600,"y":450,"asset":"marsh.webp"},{"key":"meadow","name":"Клеверные поля","kind":"dry-plain","seed":"atlas1-ajw485jrx","x":600,"y":450,"asset":"meadow.webp"},{"key":"gate","name":"Ветровой перевал","kind":"dry-ridge","seed":"atlas1-k6z3ae6zf","x":600,"y":450,"asset":"gate.webp"},{"key":"forest","name":"Еловая межа","kind":"forest","seed":"atlas1-forest-18","x":600,"y":450,"asset":"forest.webp"},{"key":"river","name":"Меловой берег","kind":"ridge","seed":"atlas1-ridge-2","x":600,"y":450,"asset":"river.webp"}];
-const presetSources={"marsh": "./assets/home-v6/marsh.webp", "meadow": "./assets/home-v6/meadow.webp", "gate": "./assets/home-v6/gate.webp", "forest": "./assets/home-v6/forest.webp", "river": "./assets/home-v6/river.webp"};
-const src=[{"box": [0, 0, 1200, 900], "url": "./assets/alder-procedural/alder-balanced-overview.webp"}, {"box": [34, 250, 490, 440], "url": "./assets/alder-procedural/alder-balanced-village.webp"}, {"box": [505, 184, 172, 78], "url": "./assets/alder-procedural/alder-balanced-ford.webp"}, {"box": [578, 312, 95, 74], "url": "./assets/alder-procedural/alder-balanced-waterline.webp"}];
-const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d'),patches=[];
-const frames=[];function frameAt(i){return frames[i]??=Object.assign(new Image(),{onload:mark,onerror:()=>{if(i===fieldIndex)canvas.setAttribute('aria-label','Предпросмотр недоступен: '+fields[i].name);},src:i?presetSources[fields[i].key]:src[0].url});}
+// Terrain snapshots share the native map preset keys; no separate seed list.
+const fields=mapPresets;
+const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
+const frames=[];
+function frameAt(i){
+ const field=fields[i];
+ return frames[i]??=Object.assign(new Image(),{
+  onload:mark,
+  onerror:()=>{if(i===fieldIndex)canvas.setAttribute('aria-label','Предпросмотр недоступен: '+field.name);},
+  src:new URL('./assets/home-v6/'+field.key+'.webp',import.meta.url).href
+ });
+}
 let fieldIndex=0;
 let k=1,x=622,y=245,w=0,h=0,scale=1,dpr=1,wait=false;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function mark(){if(!wait){wait=true;requestAnimationFrame(draw)}}
 function draw(){
- wait=false; const base=frameAt(fieldIndex);if(!w||!base.complete||!base.naturalWidth)return;
+ wait=false; const base=frameAt(fieldIndex);
+ if(!w)return;
+ if(!base.complete||!base.naturalWidth){
+  if(canvas.dataset.field!==fields[fieldIndex].key){ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);delete canvas.dataset.field;}
+  return;
+ }
  scale=Math.max(w/1200,h/900)*(fieldIndex===0?1.27:1.05)*k;
  const a=w/(2*scale),b=h/(2*scale);
  x=clamp(x,a,1200-a);y=clamp(y,b,900-b);
@@ -28,8 +41,6 @@ function draw(){
  ctx.drawImage(base,0,0,1200,900);
  canvas.dataset.field=fields[fieldIndex].key;
  if(fieldIndex!==0)return;
- if(scale>=1.1)loadAlderPatches();
- if(scale>=1.1)for (const p of patches)if(p.c)ctx.drawImage(p.c,...p.box);
  const clip={sx:x-a,sy:y-b,ex:x+a,ey:y+b};
  for(const [a,b] of [[567,607],[638,682]]){
    const g=ctx.createLinearGradient(a,220,b,220);
@@ -55,7 +66,7 @@ canvas.addEventListener('pointermove',e=>{
 });
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>p.delete(e.pointerId));
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(k*Math.exp(-e.deltaY*.0014),...xy(e))},{passive:false});
-function reset(){const f=fields[fieldIndex];k=1;x=f.x;y=f.y;mark()}
+function reset(){const f=fields[fieldIndex];k=1;x=f.key==='alder'?622:600;y=f.key==='alder'?245:450;mark()}
 let selectedByArrows=false,fieldKnown=true;
 function showField(index){fieldKnown=true;canvas.style.visibility='';fieldIndex=index;const f=fields[fieldIndex];$('menu-v6-field').textContent=f.name;canvas.setAttribute('aria-label','Карта: '+f.name);reset()}
 function selectField(delta){selectedByArrows=true;showField((fieldIndex+delta+fields.length)%fields.length)}
@@ -63,8 +74,6 @@ $('menu-v6-prev').onclick=()=>selectField(-1);
 $('menu-v6-next').onclick=()=>selectField(1);
 canvas.addEventListener('keydown',e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){x+=m[0]*36/scale;y+=m[1]*36/scale;mark()}else if(e.key==='+'||e.key==='=')zoom(k*1.32);else if(e.key==='-')zoom(k/1.32);else if(e.key==='Home')reset();else return;e.preventDefault()});
 new ResizeObserver(()=>{w=canvas.clientWidth;h=canvas.clientHeight;dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);mark()}).observe(canvas);
-
-function loadAlderPatches(){if(patches.length)return;for(const b of src.slice(1)){const p={box:b.box};patches.push(p);const img=new Image;img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);g.globalCompositeOperation='destination-in';for (const dir of [0,1]){const q=g.createLinearGradient(0,0,dir?0:c.width,dir?c.height:0);q.addColorStop(0,'#0000');q.addColorStop(.04,'#000');q.addColorStop(.96,'#000');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,0,c.width,c.height)}p.c=c;mark()};img.src=b.url}}
 
 const preset=$('map-preset'),status=root.querySelector('.home-v6-status'),find=key=>root.querySelector('[data-page="'+key+'"]');
 const openNative=id=>$(id).click();
