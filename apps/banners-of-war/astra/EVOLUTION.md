@@ -642,3 +642,30 @@ role. Separate optional transactional reserveV1 sparse record,
 12B/actor scratch. Preserve VI8 qualification tests; four
 paired small scenarios, mass 90s recovery and replay, strict
 safety and completion >3. No publication.
+
+VI.9 run 49516756004 job 152445649465: 184/184 passed.
+Small fronts 20 completed, 226 measured recovery ticks;
+mass 8 completed, 233 measured recovery ticks, 2.3899
+fatigue points recovered in total. Mass overlaps 206 vs VI8 95,
+deep zero. Reserve recovery works, effect modest; still research.
+Native demo run 49525573724 captured rout and rotation.
+User observed lateral spiral in routed infantry. Inspection:
+guide turns u.a while steer computes slot error in that rotated
+frame, even in rout; individual panic also adds dx/dy slot pull.
+Reform and reorganization are intentionally excluded in rout.
+
+## VI.10 — About-face and released flight
+Parent: `bbd939d67bd9e511e1cfe539056e1a9d639aba06`. Opt-in adaptiveTurn, tested over VI9.
+Calm foot move/run/advance reversal >=150 degrees flips formation
+reference by pi, reverses both desired slot axes, then turns
+residual angle normally. Actor identity/position/velocity intact.
+Existing reorg sidecar preserves offsets. Actual actor facing
+brakes early backward motion; moderate wheel unchanged.
+Individually panicked and collectively routed foot actors release
+all slot correction, retain threat avoidance/native projection.
+Non-panicked routed survivors follow exit velocity; eventual calm
+rally can rebuild from actual positions. Existing disorder/morale
+model deliberately unchanged in this experiment. Horses unchanged.
+Add deterministic four paired reversal cases, 30-degree parity,
+initial rout, four natural panics, physical checkpoint invariance.
+No publication.

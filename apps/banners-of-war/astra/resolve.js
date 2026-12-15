@@ -12,18 +12,28 @@ import {createRotation,beginRotation,updateRotation,reliefVelocity,saveRotation,
 import {createPhysiology,updatePhysiology,personalFatigue,savePhysiology,restorePhysiology,physiologySummary} from './physiology.js';
 import {createHuman,beginHumanTick,isFleeing,saveHuman,restoreHuman} from './human-factor.js';
 import {createReorganization,resetMix,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
-import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
+import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,reverseSlots,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
 function command(w,groups=w.b.groups){
  const {F,s,b}=w;
  for(const g of groups){
   const {u,t}=g;
   if(!F.alive(u))continue;
-  g.intent=guide(s,F,u,2*DT);
+  g.intent=guide(s,F,u,2*DT,!!b.adaptiveTurn);
   g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
   const changed=g.form!==u.form||g.cols!==u.cols||g.number!==u.n;
   const reform=b.localFormation?.reform&&!t.horse&&u.form!=='wedge';
   if(changed){layout(g,b);if(g.reorg)g.reorg.layout=false;if(reform)g.reformPending=true}
+  if(b.adaptiveTurn&&g.intent.aboutFace){
+   if(changed||g.reformPending)reformLayout(g,b);
+   else reverseSlots(g,b);
+   g.reformPending=false;
+   if(g.reorg)g.reorg.layout=true;
+   b.adaptiveTurn.aboutFaces++;
+  }
+  // Routed infantry cannot restore a disciplined rank assignment.
+  // When they eventually rally, rebuild from actual positions.
+  if(b.adaptiveTurn&&!t.horse&&u.rout&&reform)g.reformPending=true;
   // Keep commanded bracing, active contact, retreat and routed states
   // on the existing paths. Reassignment is a calm reorganisation, not
   // an instantaneous front-line shuffle or a physical teleport.
@@ -55,8 +65,13 @@ function steer(w,i){
  const mounted=b.mount[i],foot=t.horse&&!mounted;
  const j=b.target[i],x=b.x[i],y=b.y[i],vx=b.vx[i],vy=b.vy[i],speed=Math.sqrt(vx*vx+vy*vy);
  let dx=u.x+b.forward[i]*ca-b.lateral[i]*sa-x,dy=u.y+b.forward[i]*sa+b.lateral[i]*ca-y;
+ const flee=isFleeing(b,i);
+ const freeRetreat=!!b.adaptiveTurn&&!t.horse&&(u.rout||flee);
  const error=Math.sqrt(dx*dx+dy*dy);
+ // A broken rank has no individual slot to obey. Preserve its
+ // existing disorder accounting for now; only movement is released.
  g.disorder+=Math.min(1,error/(t.horse?9:4));
+ if(freeRetreat){dx=0;dy=0;b.adaptiveTurn.freeTicks++;if(flee)b.adaptiveTurn.panicTicks++;else b.adaptiveTurn.routTicks++}
  const holding=intent.hold&&!u.rout;
  const brace=b.shock[i]<=0&&(u.order.kind==='brace'||u.form==='spears'||u.form==='shield')&&holding&&speed<.45;
  b.braced[i]=brace?1:0;
@@ -64,7 +79,7 @@ function steer(w,i){
  // the old global disorder diagnostic alone. Release only the local
  // contact anchor; do not move actors, change collision or edit saves.
  const local=b.localFormation;
- let anchorError=error;
+ let anchorError=freeRetreat?0:error;
  const topology=b.topology;
  if(topology&&j<0&&!t.horse&&!brace&&!u.rout&&!u.contact&&b.panic[i]<=0&&!intent.engage&&!intent.withdraw){
   const r=topology.parent[i];
@@ -93,8 +108,7 @@ function steer(w,i){
  let tx=(extracting?g.reorg.extractX:intent.vx*trafficScale)+dx*correction*slotScale,
      ty=(extracting?g.reorg.extractY:intent.vy*trafficScale)+dy*correction*slotScale;
  if(extracting)b.reorganization.extractTicks++;
- let look=extracting?Math.atan2(ty,tx):u.a,close=false;
- const flee=isFleeing(b,i);
+ let look=freeRetreat?Math.atan2(intent.vy,intent.vx):extracting?Math.atan2(ty,tx):u.a,close=false;
  let d=Infinity,front=0;
  if(j>=0){
   const ex=b.x[j]-x,ey=b.y[j]-y;
@@ -167,8 +181,8 @@ function steer(w,i){
  fight(w,i,j,d,front);
  if(flee){
   const side=u.side?1:-1;
-  tx=side*t.speed*1.15+clamp(dx*.2,-.6,.6);
-  ty=clamp(dy*.24,-1,1)+(i%7-3)*.085;
+  tx=side*t.speed*1.15+(freeRetreat?0:clamp(dx*.2,-.6,.6));
+  ty=freeRetreat?0:clamp(dy*.24,-1,1)+(i%7-3)*.085;
   if(j>=0){tx+=(x-b.x[j])/d;ty+=(y-b.y[j])/d}
   look=Math.atan2(ty,tx);
  }else if(b.act[i]===3){tx*=.22;ty*=.22}
@@ -203,6 +217,12 @@ function steer(w,i){
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
  const turn=close?.36:.25;
  b.a[i]+=clamp(delta,-turn,turn);
+ // A calm about-face must also turn the actual bodies. Do not let
+ // them moonwalk backwards while the virtual rank already faces west.
+ if(b.adaptiveTurn&&!t.horse&&!freeRetreat&&j<0&&!intent.withdraw&&!intent.hold&&
+    ['move','run','advance'].includes(u.order.kind)&&Math.abs(delta)>Math.PI/2){
+  tx*=.12;ty*=.12;b.adaptiveTurn.facingBrakes++;
+ }
  const mag=Math.sqrt(tx*tx+ty*ty);
  const max=foot?1.91:t.speed*(intent.charge?1.52:1.3);
  const spread=.034;
@@ -387,6 +407,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   profile.restoredRotation=restoreRotation(b,before.astra?.rotationV1);
   if(b.rotation.reserve)profile.restoredReserve=restoreReserve(b,before.astra?.reserveV1);
  }
+ if(profile.adaptiveTurn===true){b.adaptiveTurn={aboutFaces:0,freeTicks:0,panicTicks:0,routTicks:0,facingBrakes:0};}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -472,6 +493,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(w.humanTimeline)profile.humanTimeline=w.humanTimeline;
  if(b.physiology)profile.physiologySummary=physiologySummary(b);
  if(b.rotation)profile.rotation=rotationSummary(b);
+ if(b.adaptiveTurn)profile.turning={...b.adaptiveTurn};
  if(b.human){const {previous,exposure,danger,previousDanger,fallback,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.defensive?17:b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};

@@ -98,6 +98,14 @@ export function reformLayout(g,b){
  }
  return true;
 }
+// A half turn changes the frame of reference, not the location of
+// a soldier. Both axes reverse: old front becomes rear and left
+// becomes right *in the new frame*, without crossing the formation.
+export function reverseSlots(g,b){
+ for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+  b.forward[i]=-b.forward[i];b.lateral[i]=-b.lateral[i];
+ }
+}
 export function placeGroup(g,b){
  const {u,F,start,end}=g, c=Math.cos(u.a), si=Math.sin(u.a);
  for(let i=start;i<end;i++){

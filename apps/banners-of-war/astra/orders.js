@@ -121,7 +121,7 @@ function chargeBearing(s,F,u,target,t){
  return u.pass?.until>s.time?u.pass.a:null;
 }
 
-export function guide(s,F,u,dt){
+export function guide(s,F,u,dt,adaptiveTurn=false){
  const {groups,live}=clock(s,F);
  formation(F,u,dt);
  const o=u.order,k=o.kind,t=F.spec(u),back=!u.rout&&k==='retreat';
@@ -132,10 +132,16 @@ export function guide(s,F,u,dt){
  const direct=p&&p===target,d=p?F.dist(u,p):0;
  if(d<1.5&&bearing===null)p=null;
  const face=p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
- const error=Number.isFinite(face)?wrap(face-u.a):0;
+ let error=Number.isFinite(face)?wrap(face-u.a):0;
+ // Large reversal of a peaceful pedestrian march is an about-face,
+ // not wheeling the entire block. The residual angle is still subject
+ // to the native formation turning rate. No change to horses or combat.
+ const aboutFace=adaptiveTurn&&!t.horse&&!u.rout&&!u.contact&&!back&&!u.reshape&&
+  ['move','run','advance'].includes(k)&&!!p&&Math.abs(error)>=5*Math.PI/6;
+ if(aboutFace){u.a+=Math.sign(error)*Math.PI;error=wrap(face-u.a)}
  const turn=(t.turnRate??(t.horse?.44:.65))*(.4+.006*u.cohesion)*dt;
  u.a+=F.clamp(error,-turn,turn);
- const result={engage:direct&&engaging.has(k),vx:0,vy:0,charge:!!(p&&k==='charge'&&!u.rout),withdraw:u.rout||back,hold:!p,focus:target?.id??null};
+ const result={engage:direct&&engaging.has(k),vx:0,vy:0,charge:!!(p&&k==='charge'&&!u.rout),withdraw:u.rout||back,hold:!p,focus:target?.id??null,...(aboutFace?{aboutFace:true}:{})};
  if(!p){
   u.delay=['wait','blocked'].includes(u.navStatus)?'passage':u.program?.length?'condition':'';
   return result;

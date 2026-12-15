@@ -11,7 +11,7 @@ import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
-import {muster,checkpoint,reformLayout} from './state.js';
+import {muster,checkpoint,reformLayout,reverseSlots} from './state.js';
 import {balanceDose,createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 
 const pct=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*(a.length-1)))]??0};
@@ -1489,4 +1489,75 @@ test('VI9 mass actual fatigue recovery and checkpoint replay',()=>{
  console.log(JSON.stringify({experiment:'VI9-mass-rest',runs}));
  assert.ok(runs.reduce((n,r)=>n+r.rotation.completed,0)>3,'Mass completion regression');
  assert.ok(runs.reduce((n,r)=>n+r.rotation.reserveRecoveredTicks,0)>0,'No actual recovery after rotation');
+});
+
+function turningPlay(p,enabled){
+ const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:'reserveRelief',adaptiveTurn:enabled,measureTicks:true,measureMelee:true,measureHumanTimeline:true};
+ return {result:resolveAstra(packet.before,packet.orders,packet.observer,profile),profile};
+}
+function turnFixture(seed,angle,routed=false){
+ const p=fixture('redirect',seed);delete p.before.terrain.crofts;
+ const u=p.before.units.find(u=>u.side===0),v=p.before.units.find(u=>u.side===1);
+ Object.assign(u,{x:400,y:450,a:0,form:'block',cols:10,morale:90,cohesion:100,fatigue:0});
+ Object.assign(v,{x:800,y:750,a:Math.PI});
+ p.orders[u.id]={kind:'move',path:[{x:u.x+80*Math.cos(angle),y:u.y+80*Math.sin(angle)}]};
+ p.orders[v.id]={kind:'hold',path:[]};
+ if(routed){u.rout=true;u.routedAt=p.before.time;u.morale=15;u.cohesion=42}
+ return p;
+}
+function turnMotion(q,id,axis=0,from=0){
+ const {trace}=q.result,{actors,data,hz}=trace,n=actors.length,stride=n*5;
+ let lateral=0,forward=0,net=0,path=0,samples=0;
+ const ca=Math.cos(axis),sa=Math.sin(axis),first=Math.min(data.length/stride-1,Math.round(from*hz));
+ for(let i=0;i<n;i++)if(actors[i].id===id){
+  const p0=first*stride+i*5;
+  if([6,11].includes(data[p0+3]))continue;
+  let last=p0;
+  for(let p=p0+stride;p<data.length;p+=stride){
+   if([6,11].includes(data[p+3]))break;
+   const dx=(data[p]-data[last])/20,dy=(data[p+1]-data[last+1])/20;
+   lateral+=Math.abs(-dx*sa+dy*ca);forward+=dx*ca+dy*sa;path+=Math.hypot(dx,dy);last=p;
+  }
+  net+=Math.hypot(data[last]-data[p0],data[last+1]-data[p0+1])/20;samples++;
+ }
+ return {lateral:lateral/Math.max(1,samples),forward:forward/Math.max(1,samples),path:path/Math.max(1,samples),net:net/Math.max(1,samples),samples};
+}
+test('VI10 half-turn preserves every physical actor and desired world slot',()=>{
+ const p=turnFixture(0,Math.PI),b=muster(p.before,E.forState(p.before)),g=b.groups[0];
+ const bytes=new Uint8Array(b.buffer).slice(),f=b.forward.slice(),l=b.lateral.slice();
+ reverseSlots(g,b);
+ for(let i=g.start;i<g.end;i++){assert.equal(b.forward[i],-f[i]);assert.equal(b.lateral[i],-l[i])}
+ assert.deepEqual(new Uint8Array(b.buffer),bytes);
+ reverseSlots(g,b);assert.deepEqual(b.forward,f);assert.deepEqual(b.lateral,l);
+});
+for(const seed of [0,1,4,5])test('VI10 native about-face without rank crossing '+seed,()=>{
+ const p=turnFixture(seed,Math.PI),runs={};
+ for(const enabled of (seed%2?[true,false]:[false,true])){
+  const q=turningPlay(p,enabled),m=measure(q),motion=turnMotion(q,0,Math.PI);
+  runs[enabled?'candidate':'baseline']={motion,overlaps:m.overlaps,deep:m.deep,peak:m.peak,turning:q.profile.turning,p95:m.tickP95};
+  if(enabled){safety(m);assert.equal(q.profile.turning.aboutFaces,1);assert.ok(motion.forward>20,'No actual reverse march');
+   assert.ok(q.result.state.astra.reorganizationV1?.groups.some(g=>g.id===0&&g.packed),'Reversed slots not persisted');
+   const again=turningPlay(p,true);assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state);
+  }
+ }
+ console.log(JSON.stringify({experiment:'VI10-about-face',seed,runs}));
+ assert.ok(runs.candidate.motion.lateral<runs.baseline.motion.lateral*.4,'Excessive sideways traversal');
+});
+test('VI10 modest ordered turn retains native wheeling',()=>{
+ const p=turnFixture(0,Math.PI/6),a=turningPlay(p,false),b=turningPlay(p,true);
+ assert.equal(b.profile.turning.aboutFaces,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+test('VI10 initial routed infantry move away without rotating slots',()=>{
+ const p=turnFixture(0,Math.PI,true),a=turningPlay(p,false),b=turningPlay(p,true),m=measure(b);
+ const baseline=turnMotion(a,0,Math.PI),candidate=turnMotion(b,0,Math.PI);
+ console.log(JSON.stringify({experiment:'VI10-routed',baseline,candidate,turning:b.profile.turning,overlaps:m.overlaps,deep:m.deep,peak:m.peak}));
+ safety(m);assert.ok(b.profile.turning.routTicks>0);assert.equal(b.profile.turning.aboutFaces,0);
+ assert.ok(candidate.forward>20);assert.ok(candidate.lateral<baseline.lateral*.4);
+});
+for(const seed of [0,1,4,5])test('VI10 spontaneous panic releases rank targets '+seed,()=>{
+ const p=fixture('rout',seed),a=turningPlay(p,false),b=turningPlay(p,true),m=measure(b),fear=fearTimeline(b,0);
+ const baseline=turnMotion(a,0,Math.PI),candidate=turnMotion(b,0,Math.PI);
+ console.log(JSON.stringify({experiment:'VI10-panic',seed,baseline,candidate,turning:b.profile.turning,overlaps:m.overlaps,deep:m.deep,peak:m.peak,fear,survivors:m.survivors}));
+ safety(m);assert.ok(b.profile.turning.panicTicks>0);assert.ok(fear.first!==null&&fear.maxFraction<.15,'Panic propagation regression');
 });
