@@ -6,7 +6,7 @@ import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
 import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology,exhaustionLoad,fatigueVulnerability} from './physiology.js';
 import {createRotation,reliefScore,saveRotation,restoreRotation,corridorYield,readyReliefScore,reserveVelocity,saveReserve,restoreReserve} from './rotation.js';
-import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal,updateHumanNerve} from './human-factor.js';
+import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
 import {E} from '../engine.js';

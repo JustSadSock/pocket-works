@@ -691,3 +691,7 @@ armor, weapons, attack commitment unchanged. Not a new duel
 system. Deterministic onset comparison, exact calm parity,
 four paired tired combat cases, strict physics and fear gates.
 Keep prior qualification tests. No publication.
+
+VI.11 run 49532132701: test module failed to parse because
+updateHumanNerve was imported twice. No simulation executed.
+Remove duplicate binding only; all assertions remain unchanged.
