@@ -1,5 +1,6 @@
 // V52 research only: atomic layered tile bundles on the existing world lattice.
 import {TILE,GUTTER,pickLevel,tilesFor,ancestorTile,planTiles,clipCore} from './adaptive-tiles.mjs';
+import {planLayered} from './v74-plan.mjs';
 const planes=['ground','foliage','buildings'];
 const cost=(t,record)=>t.bytes*planes.reduce((n,p)=>n+Number(Boolean(record?.[p])),0);
 const close=b=>{for(const p of planes)b?.[p]?.close?.()};
@@ -22,7 +23,7 @@ export class LayeredTerrain {
  }
  reset(){
   this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.baseTiles=[];this.baseBytes=0;
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;
  }
  get accounted(){return this.bytes+(this.active?.reserve??0)}
  record(t){return this.pack?(this.pack.tiles[t.id]??this.generatedRecord?.(t,this.pack)??null):null}
@@ -36,8 +37,8 @@ export class LayeredTerrain {
  update(rect,density){
   if(!this.pack)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
-  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
-  this.level=Math.max(2,plan.level);this.plan=plan.level===1?tilesFor(rect,this.width,this.height,2):plan.visible;
+  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=this.generatedRecord?planLayered(rect,this.width,this.height,desired,this.budget,this.baseBytes,t=>this.record(t)):planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
+  this.plannedBytes=plan.reserve??null;this.level=Math.max(2,plan.level);this.plan=plan.level===1?tilesFor(rect,this.width,this.height,2):plan.visible;
   const missing=new Map(),upgrade=new Map();this.pinned.clear();
   for(const t of this.plan){
    const chain=this.chain(t),r=this.resident(t);
@@ -100,7 +101,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {revision:this.pack?.revision??null,level:this.level,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:frame.filter(x=>x.entry?.tile.id===x.core.id).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:frame.filter(x=>x.entry?.tile.id===x.core.id).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish
