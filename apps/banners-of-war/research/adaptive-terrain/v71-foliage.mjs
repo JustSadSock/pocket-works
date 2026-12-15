@@ -8,7 +8,7 @@ export function prepareFoliage(rows){
  if(!Array.isArray(rows)||rows.length>20000||!rows.every(o=>Array.isArray(o)&&o.length===6&&o.slice(0,5).every(Number.isFinite)&&o[2]>0&&o[2]<=16&&o[3]>=0&&o[3]<=1&&Number.isInteger(o[4])&&o[4]>=0&&o[4]<=0xffffffff&&['A','B','C'].includes(o[5])))throw Error('Invalid canopy geometry');
  const trees=rows.slice().sort((a,b)=>a[1]-b[1]);
  return {render(grid){const {x0,y0,ww,hh,w,h,roi}=grid,k=w/ww,[l,t,r,b]=roi,W=r-l,H=b-t;
- if(![x0,y0,ww,hh,w,h,k,...roi].every(Number.isFinite)||!Number.isInteger(w)||!Number.isInteger(h)||k<16||k>128||Math.abs(h/hh-k)>1e-12||!roi.every(Number.isInteger)||l<0||t<0||r>w||b>h||W<=0||H<=0||W*H>1048576)throw Error('Invalid canopy window');
+ if(![x0,y0,ww,hh,w,h,k,...roi].every(Number.isFinite)||!Number.isInteger(w)||!Number.isInteger(h)||k<2||k>128||Math.abs(h/hh-k)>1e-12||!roi.every(Number.isInteger)||l<0||t<0||r>w||b>h||W<=0||H<=0||W*H>1048576)throw Error('Invalid canopy window');
  const data=new Uint8Array(W*H*4);let count=0;
  for(const [x,y,radius,g,salt,style] of trees){if(x<x0-8||x>x0+ww+8||y<y0-8||y>y0+hh+8)continue;const cx=(x-x0)*k,cy=(y-y0)*k,R=radius*k,left=Math.max(l,Math.floor(cx-R-2)),right=Math.min(r,Math.ceil(cx+R+2)),top=Math.max(t,Math.floor(cy-R-2)),bottom=Math.min(b,Math.ceil(cy+R+2));if(left>=right||top>=bottom)continue;count++;
  const rot=((salt*38431)%65521)/65521*2*Math.PI,n=4+salt%4,aa=Math.max(.015,.7/R),season=(salt%97)/96;
