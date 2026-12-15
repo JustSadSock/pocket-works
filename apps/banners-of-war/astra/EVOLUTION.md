@@ -556,3 +556,26 @@ scratch. Four tired-front native pairs, independent no-contact
 parity, checkpoint validation, 90s mass comparison including
 spontaneous relief activation. No claim of effective rotation
 before tests. No default change or publication.
+
+VI.5 run 49495735844 job 152373424173: 169/171 passed.
+Tired-front fixtures 182 starts, 7 completions; seed0 61/0.
+Natural mass 137 starts, 2 completions over 90s; no deep overlaps.
+Rested ticks 0, incomplete record could pass due to stale arrays.
+VI5 not qualified; individual physiology retained.
+
+## VI.6 — Covered lane handoff
+Parent: `e193f7bb8b3a538cfd1721d2aaf58c651748c65c`. Independent handoff selector. Stage 1
+reserve approaches in its own fixed local lane while old front
+continues native fighting. Stage 2 begins only with actual nearby
+reserve contact and depth; old front withdraws, reserve fights
+normally. No coordinate changes, no artificial attack cancellation,
+unchanged collision projection. Stable axis tied to initial visible
+enemy, formation alignment gate, at most ceil(4.5% of survivors)
+active pairs per regiment, six-second timeout. Same depth and
+contact completion gate. Sparse v2 record stores phases/lanes;
+transactional validation checks incoming reciprocal rows, no
+stale-array acceptance. Legacy active pairs cancelled with cooldown
+on cross-version import. VI5 comparator preserved; new candidate
+must complete in all four native tired-front fixtures and improve
+natural mass completion count. Previous safety gates retained.
+No publication.

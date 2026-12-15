@@ -1,8 +1,8 @@
 // VI.5: local fatigue-driven relief. A pair exchanges roles by walking,
 // not by swapping actor IDs, coordinates, velocities or attack state.
 import {clamp,DT} from './state.js';
-export function createRotation(b){
- return {partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
+export function createRotation(b,handoff=false){
+ return {handoff,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
   cooldown:new Float32Array(b.count),candidate:new Int32Array(b.count).fill(-1),score:new Float32Array(b.count),
   starts:0,completed:0,cancelled:0,expired:0,activeTicks:0,relievedTicks:0,restedTicks:0,fatigueGap:0};
 }
@@ -34,7 +34,7 @@ export function considerRelief(b,i,j,dx,dy){
 }
 function endPair(b,i,j,completed,expired=false){
  const r=b.rotation;
- for(const k of [i,j]){r.partner[k]=-1;r.role[k]=0;r.age[k]=0;r.cooldown[k]=completed?8:4}
+ for(const k of [i,j]){r.partner[k]=-1;r.role[k]=0;r.age[k]=0;r.phase[k]=0;r.axis[k]=0;r.lane[k]=0;r.cooldown[k]=completed?8:4}
  if(completed)r.completed++;else{r.cancelled++;if(expired)r.expired++}
 }
 export function updateRotation(b,grid){
@@ -46,12 +46,17 @@ export function updateRotation(b,grid){
   if(!b.hp[i]||!b.hp[j]||u.rout||u.escaped||g.intent.withdraw||g.intent.hold||b.panic[i]>0||b.panic[j]>0){
    endPair(b,i,j,false);continue;
   }
-  const df=(b.x[j]-b.x[i])*g.ca+(b.y[j]-b.y[i])*g.sa;
+  const ca=r.handoff?Math.cos(r.axis[i]):g.ca,sa=r.handoff?Math.sin(r.axis[i]):g.sa;
+  const df=(b.x[j]-b.x[i])*ca+(b.y[j]-b.y[i])*sa;
   // Actual passage, not desired slot exchange. The fresh partner must
   // have reached the enemy contact band and the relieved man is behind.
   const target=b.target[j],near=target>=0&&Math.hypot(b.x[j]-b.x[target],b.y[j]-b.y[target])<=g.reach+grid.radius[target]+.45;
-  if(df>g.F.forms[u.form].gap*.65&&near){endPair(b,i,j,true);continue}
-  if(r.age[i]>4){endPair(b,i,j,false,true);continue}
+  const gap=g.F.forms[u.form].gap;
+  if(r.handoff&&r.phase[i]===1&&near&&df>-.35*gap){
+   r.phase[i]=r.phase[j]=2;r.handoffs++;
+  }
+  if(df>gap*.65&&near&&(!r.handoff||r.phase[i]===2)){endPair(b,i,j,true);continue}
+  if(r.age[i]>(r.handoff?6:4)){endPair(b,i,j,false,true);continue}
  }
  // Commit disjoint local pairs; prefer the larger fatigue gap when two
  // front actors request the same reserve. Stable tie-break by actor ID.
@@ -68,6 +73,24 @@ export function updateRotation(b,grid){
  requests.sort((a,b)=>b[2]-a[2]||a[0]-b[0]);
  for(const [i,j,gap] of requests){
   if(!eligible(b,i)||!eligible(b,j))continue;
+  if(r.handoff){
+   const g=b.group[i];
+   // Do not ask an entire packed front to open at once.
+   let active=0;
+   for(let k=g.start;k<g.end;k++)if(r.role[k]===-1)active++;
+   if(active>=Math.max(1,Math.ceil(g.u.n*.045)))continue;
+   const v=b.target[i],dx=b.x[v]-b.x[i],dy=b.y[v]-b.y[i];
+   const a=Math.atan2(dy,dx),ca=Math.cos(a),sa=Math.sin(a);
+   // Reject an exchange if the actual enemy bearing does not align
+   // with the formation. Avoid turning a lateral clash into a swap.
+   if(ca*g.ca+sa*g.sa<.75)continue;
+   const f=(b.x[j]-b.x[i])*ca+(b.y[j]-b.y[i])*sa;
+   const l=(b.x[j]-b.x[i])*-sa+(b.y[j]-b.y[i])*ca;
+   if(f>-.4*g.F.forms[g.u.form].gap||Math.abs(l)<.55)continue;
+   r.axis[i]=r.axis[j]=a;
+   r.lane[i]=-b.x[i]*sa+b.y[i]*ca;r.lane[j]=-b.x[j]*sa+b.y[j]*ca;
+   r.phase[i]=r.phase[j]=1;
+  }
   r.partner[i]=j;r.partner[j]=i;r.role[i]=-1;r.role[j]=1;
   r.starts++;r.fatigueGap+=gap;
  }
@@ -77,6 +100,18 @@ export function updateRotation(b,grid){
 export function reliefVelocity(b,i){
  const r=b.rotation,j=r.partner[i],g=b.group[i],role=r.role[i];
  if(j<0||!role)return null;
+ if(r.handoff){
+  const ca=Math.cos(r.axis[i]),sa=Math.sin(r.axis[i]),v=g.t.speed;
+  const lane=-b.x[i]*sa+b.y[i]*ca;
+  const across=clamp((r.lane[i]-lane)*1.1,-v*.42,v*.42);
+  if(r.phase[i]===1&&role<0){r.coveredTicks++;return null}
+  if(r.phase[i]===2&&role>0)return null;
+  // Advance/withdraw in separate fixed local lanes. In stage 1 the
+  // old front continues covering the approaching reserve; stage 2
+  // lets the reserve use its native combat steering.
+  const forward=role<0?-v*.95:v*.9;
+  return {x:forward*ca-across*sa,y:forward*sa+across*ca};
+ }
  const gap=g.F.forms[g.u.form].gap;
  const lateral=(b.x[j]-b.x[i])*-g.sa+(b.y[j]-b.y[i])*g.ca;
  // Move along the current lane rather than cross the partner head-on.
@@ -90,26 +125,45 @@ export function reliefVelocity(b,i){
 export function saveRotation(b){
  const r=b.rotation;if(!r)return null;
  const rows=[];
- for(let i=0;i<b.count;i++)if(r.partner[i]>=0||r.cooldown[i]>0)rows.push([i,r.partner[i],r.role[i],r.age[i],r.cooldown[i]]);
- return rows.length?{version:1,count:b.count,rows}:null;
+ for(let i=0;i<b.count;i++)if(r.partner[i]>=0||r.cooldown[i]>0){
+  const row=[i,r.partner[i],r.role[i],r.age[i],r.cooldown[i]];
+  if(r.handoff)row.push(r.phase[i],r.axis[i],r.lane[i]);
+  rows.push(row);
+ }
+ return rows.length?{version:r.handoff?2:1,count:b.count,rows}:null;
 }
 export function restoreRotation(b,record){
  if(!record)return false;
  const r=b.rotation;
- if(record.version!==1||record.count!==b.count||!Array.isArray(record.rows))throw Error('Invalid rotation checkpoint');
- const seen=new Set();
- for(const [i,j,role,age,cool] of record.rows){
-  if(!Number.isInteger(i)||i<0||i>=b.count||seen.has(i)||!Number.isInteger(j)||j< -1||j>=b.count||j===i||
-   (j<0?role!==0:Math.abs(role)!==1)||!Number.isFinite(age)||age<0||age>4.1||!Number.isFinite(cool)||cool<0||cool>8)throw Error('Invalid rotation record');
-  seen.add(i);r.partner[i]=j;r.role[i]=role;r.age[i]=age;r.cooldown[i]=cool;
+ if(![1,2].includes(record.version)||record.count!==b.count||!Array.isArray(record.rows))throw Error('Invalid rotation checkpoint');
+ const rows=new Map();
+ for(const row of record.rows){
+  if(!Array.isArray(row)||row.length!==(record.version===2?8:5))throw Error('Invalid rotation record length');
+  const [i,j,role,age,cool,phase=0,axis=0,lane=0]=row;
+  if(!Number.isInteger(i)||i<0||i>=b.count||rows.has(i)||!Number.isInteger(j)||j< -1||j>=b.count||j===i||
+   (j<0?role!==0:Math.abs(role)!==1)||!Number.isFinite(age)||age<0||age>(record.version===2?6.1:4.1)||!Number.isFinite(cool)||cool<0||cool>8||
+   (record.version===2&&((j<0?phase!==0:phase!==1&&phase!==2)||!Number.isFinite(axis)||Math.abs(axis)>Math.PI+.001||!Number.isFinite(lane)||Math.abs(lane)>1e5)))throw Error('Invalid rotation record');
+  rows.set(i,row);
  }
- for(const i of seen){
-  const j=r.partner[i];
-  if(j>=0&&(r.partner[j]!==i||r.role[j]!==-r.role[i]||b.group[i]!==b.group[j]))throw Error('Invalid rotation pair');
+ for(const [i,row] of rows){
+  const j=row[1];if(j<0)continue;
+  const other=rows.get(j);
+  if(!other||other[1]!==i||other[2]!==-row[2]||other[3]!==row[3]||b.group[i]!==b.group[j]||
+   record.version===2&&(other[5]!==row[5]||other[6]!==row[6]))throw Error('Invalid rotation pair');
+ }
+ // Validate against the incoming record, never stale live arrays.
+ r.partner.fill(-1);r.role.fill(0);r.age.fill(0);r.cooldown.fill(0);r.phase.fill(0);r.axis.fill(0);r.lane.fill(0);
+ for(const [i,j,role,age,cool,phase=0,axis=0,lane=0] of rows.values()){
+  // Old in-progress exchanges lack stable lanes. Resume from the
+  // existing physical state in the new mode, never fabricate a swap.
+  if(r.handoff&&record.version===1&&j>=0){r.cooldown[i]=4;continue}
+  if(!r.handoff&&record.version===2&&j>=0){r.cooldown[i]=4;continue}
+  r.partner[i]=j;r.role[i]=role;r.age[i]=age;r.cooldown[i]=cool;
+  r.phase[i]=phase;r.axis[i]=axis;r.lane[i]=lane;
  }
  return true;
 }
 export function rotationSummary(b){
- const {partner,role,age,cooldown,candidate,score,...stats}=b.rotation;
- return {...stats,pending:role.reduce((n,x)=>n+(x===-1?1:0),0),scratchBytes:b.count*21};
+ const {partner,role,age,cooldown,candidate,score,phase,axis,lane,...stats}=b.rotation;
+ return {...stats,pending:role.reduce((n,x)=>n+(x===-1?1:0),0),scratchBytes:b.count*30};
 }

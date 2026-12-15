@@ -405,7 +405,7 @@ export function fight(w,i,j,d,front){
    b.cool[i]=Math.max(b.cool[i],(.08+w.rand()*.92)*(mounted?.4:1)/t.skill);
   }
   if(d<=reach&&front>.48&&b.lock[i]===0&&b.cool[i]<=0){
-   if(b.rotation?.role[i]===-1)return;
+   if(b.rotation?.role[i]===-1&&(!b.rotation.handoff||b.rotation.phase[i]===2))return;
    // Existing committed actions resolve normally; only new attacks
    // wait while an unbraced foot soldier is regaining footing.
    if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}
