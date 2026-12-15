@@ -22,7 +22,8 @@ jobs:
       - name: Apply isolated app integration
         run: |
           python3 apps/banners-of-war/research/adaptive-terrain/v54-integrate.py
-          git diff --check
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" diff --check
           node --check apps/banners-of-war/app.js
           node --check apps/banners-of-war/approved-terrain.js
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
