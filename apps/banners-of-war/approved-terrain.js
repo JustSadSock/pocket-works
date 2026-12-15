@@ -38,7 +38,7 @@ export function createApprovedTerrain(wake){
   image.src=new URL('./assets/alder-procedural/'+asset.file,import.meta.url);
   return slot;
  }
- return function render(ctx,state,{width,height,mode,scale,clip,afterRaster=null}){
+ return function render(ctx,state,{width,height,mode,scale,clip,beforeRaster=null,afterRaster=null}){
   if(!selectsApprovedTerrain(state,width,height,mode))return null;
   const alder=registry[state.seed];
   const t=state.terrain;
@@ -48,6 +48,7 @@ export function createApprovedTerrain(wake){
    terrainSignature(t).then(value=>{status.same=value===alder.sha256;wake();}).catch(()=>{status.same=false;});
   }
   if(!status.same)return null;
+  if(beforeRaster?.(ctx)===true)return ['alder-balanced-v1',state.seed,'layered'].join(' ');
   const base=load(alder.images[0]).pixel;
   if(!base)return null;
   const {sx,sy,ex,ey}=clip;
