@@ -13,6 +13,8 @@ import {chosenInfantryConfig,toNativePlayback} from './fighter-beta/native-shell
 import {LocalCrownOcclusion} from "./battlefield-local-occlusion.mjs";
 import {paintAtlasLandscape} from "./landscape-atlas-painter.js";
 import {createApprovedTerrain,paintApprovedAnnotations} from "./approved-terrain.js";
+import {createAlderPhysicalProvider} from "./battlefield-alder-physical.mjs";
+const authoredPhysicalProvider=createAlderPhysicalProvider();
 import {LayeredBattlePilot} from "./research/adaptive-terrain/v54-battle-pilot.mjs";
 import {TerrainSettings,readTerrainMode,mountTerrainSettings,terrainDensity} from "./research/adaptive-terrain/terrain-settings.mjs";
 import {TerrainViewport} from "./research/adaptive-terrain/terrain-viewport.mjs";
@@ -829,7 +831,15 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
     ready(data.result,data.computeMs,data.profile);
    };
    roundWorker.onerror=e=>{e.preventDefault();fail(e.message)};
-   roundWorker.postMessage({id,before:record.before,orders:record.orders,observer:record.observer,quiet});
+   const worker=roundWorker,packet={id,before:record.before,orders:record.orders,observer:record.observer,quiet};
+   // Opt-in handoff only until Astra's schema-2 navigation is qualified.
+   if(new URLSearchParams(location.search).get("terrainPhysical")==="1"&&record.before.terrain.approvedAlder===1){
+    authoredPhysicalProvider(record.before,E.forState(record.before)).then(snapshot=>{
+     if(finished||id!==jobId||roundWorker!==worker)return;
+     if(!snapshot)throw Error("Approved Alder physical snapshot unavailable");
+     worker.postMessage({...packet,physicalSnapshot:snapshot});
+    }).catch(error=>{if(!finished&&id===jobId)fail(error.message)});
+   }else worker.postMessage(packet);
   }catch(error){fail(error.message)}
   return;
  }
