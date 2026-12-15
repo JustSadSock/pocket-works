@@ -8,7 +8,7 @@ sha=lambda data:hashlib.sha256(data).hexdigest()
 def replace_once(s,a,b):
     if s.count(a)!=1: raise ValueError(f'Unexpected source marker: {a!r}, count={s.count(a)}')
     return s.replace(a,b,1)
-def load(root,manifest):
+def load(root,manifest,ground_transform=lambda source:source):
     art=root/'banners-approved-terrain-native/art.py'
     for n,d in manifest['referenceHashes'].items():
         assert sha((art.parent/'site/apps/banners-of-war/assets/alder-procedural'/f'alder-balanced-{n}.webp').read_bytes())==d,n
@@ -39,7 +39,7 @@ def load(root,manifest):
     houses=' for x,y,L,B,a,roof in houses:'
     modified=replace_once(modified,houses,' capture("afterCrowns",im.copy())\n'+houses)
     split=scope_for(modified)
-    ground_only=scope_for(replace_once(source,end," return im.convert('RGB'),{}\n"+end))
+    ground_only=scope_for(ground_transform(replace_once(source,end," return im.convert('RGB'),{}\n"+end)))
     kwargs=dict(variant=None,crofts=ns['plots'],crossing_style='ford',crown_style=ns['c'],edge_trees=ns['rural'],aged_path=True)
     return ns['s'],kwargs,baseline,split,ground_only
 
