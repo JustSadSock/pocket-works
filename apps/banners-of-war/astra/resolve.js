@@ -83,8 +83,14 @@ function steer(w,i){
   const pace=Math.hypot(intent.vx,intent.vy);
   if(pace>.1&&g.crossingCap<pace){trafficScale=g.crossingCap/pace;b.friendlyFlow.reservedTicks++}
  }
- let tx=intent.vx*trafficScale+dx*correction,ty=intent.vy*trafficScale+dy*correction;
- let look=u.a,close=false;
+ const extracting=b.reorganization?.extraction&&g.reorg.extractPeer!==null&&j<0&&!t.horse&&!brace&&!u.rout&&b.panic[i]<=0&&!intent.withdraw;
+ // Temporarily prefer disentangling the two streams over maintaining
+ // exact slots. Acceleration, speed and collision limits are unchanged.
+ const slotScale=extracting?.18:1;
+ let tx=(extracting?g.reorg.extractX:intent.vx*trafficScale)+dx*correction*slotScale,
+     ty=(extracting?g.reorg.extractY:intent.vy*trafficScale)+dy*correction*slotScale;
+ if(extracting)b.reorganization.extractTicks++;
+ let look=extracting?Math.atan2(ty,tx):u.a,close=false;
  const flee=u.rout||b.panic[i]>0;
  let d=Infinity,front=0;
  if(j>=0){
@@ -311,16 +317,16 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'||profile.livingFormations==='impactBalance'||profile.livingFormations==='friendlyFlow'||profile.livingFormations==='priorityFlow'||profile.livingFormations==='reservationFlow'||profile.livingFormations==='reorganization'||profile.livingFormations==='disentangle'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations),reforms:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'||profile.livingFormations==='impactBalance'||profile.livingFormations==='friendlyFlow'||profile.livingFormations==='priorityFlow'||profile.livingFormations==='reservationFlow'||profile.livingFormations==='reorganization'||profile.livingFormations==='disentangle'||profile.livingFormations==='extraction'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reforms:0};
   if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
  if(profile.livingFormations==='topology'||profile.livingFormations==='adaptive')b.topology=createTopology(b.count,profile.livingFormations==='adaptive');
- if(['pressure','balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations)};
- if(['balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations)||profile.measureBalance===true)b.balance=createBalance(b.count,['balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations),['impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations));
+ if(['pressure','balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)};
+ if(['balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureBalance===true)b.balance=createBalance(b.count,['balance','impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),['impactBalance','friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations));
  if(b.balance?.enabled)profile.restoredBalance=restoreBalance(b,before.astra?.balanceV1);
- if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
- if(['reorganization','disentangle'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,profile.livingFormations==='disentangle');restoreReorganization(b,before.astra?.reorganizationV1)}
+ if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
+ if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];

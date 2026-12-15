@@ -82,7 +82,7 @@ export function sense(b,grid,i){
    continue;
   }
   if(h.u.side===u.side){
-   if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56)mixed=true;
+   if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56){mixed=true;g.reorg.peers?.add(h)}
    if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
    // V1: infer a bounded local anchor from nearby members of the
    // same formation. Read only positions and nominal offsets, never
@@ -125,7 +125,11 @@ export function sense(b,grid,i){
      const crossing=-b.vx[j]*uy+b.vy[j]*ux;
      const horizon=.65;
      const predicted=lateral+crossing*horizon;
-     if(along>.15&&along<2.8&&Math.abs(predicted)<1.05&&lead<pace+.15){
+     // Extraction pairs are already moving apart. Retain immediate
+     // collision anticipation; do not brake or sidestep at long range
+     // in the original (now superseded) commanded heading.
+     const extractionPair=b.reorganization?.extraction&&g.reorg.extractPeer===h.u.id&&h.reorg?.extractPeer===u.id;
+     if(along>.15&&along<(extractionPair?1.15:2.8)&&Math.abs(predicted)<1.05&&lead<pace+.15){
       // Right-of-way: allow a moving crossing stream to clear, with
       // bounded rightward preference for exactly head-on encounters.
       const policy=flow.priority?friendlyPriority(g,h,ux,uy):0;

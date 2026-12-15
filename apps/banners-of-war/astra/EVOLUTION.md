@@ -378,3 +378,26 @@ measured comparator. Original four native cases, require actual
 accepted reassignment and no final route regression vs V13 (1m
 combined tolerance). Same safety/casualty gates. New once-per-event,
 restore, threat and isolated parity checks. No publication.
+
+V15 run 49465869376, job 152274213520: 110/112 passed.
+Eight early remaps accepted, exact offset restore confirmed. Four
+mixed fixtures: 52->0 replay overlaps, ~8355->4736 cumulative
+cross compression. Initial 30s average friendly cohesion roughly
+34.2->69.1. Dense seeds 0,4 failed unchanged progress gate,
+no mixing event completed within 90s. V15 not promoted.
+
+## V16 — Goal-directed disentanglement
+Parent: `26ca3a1a06ebc6cf85e2c41397d2128384158c48`. Selector extraction extends V15. For groups
+with a pending actual mixing event and current near foreign
+friendly peers, derive a bounded separation direction from the
+difference of original goal directions. Require both groups
+eligible, diverging goals, no enemy contact, withdrawal, brace
+or traffic reservation. Reduce slot correction to 18% only
+during extraction; retain actual velocity/acceleration, terrain,
+collision and short-range avoidance. No position edits or
+new orders. Per-group transient peer set only; no per-actor
+arrays. Restore ordinary slot correction after separation.
+V15 measured comparator; retain original progress and safety
+gates and add explicit full clearance of both mixing events.
+New symmetric direction and exact isolated parity checks.
+No publication. Targeted CI pending.

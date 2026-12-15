@@ -5,7 +5,7 @@ import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
 import {crossingGeometry} from './friendly-traffic.js';
-import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
+import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
@@ -889,9 +889,9 @@ test('V14 sustained friendly mixing triggers only after separation and no enemie
  assert.equal(b.reorganization.attempts,1);assert.equal(b.reorganization.reforms,1);
  assert.equal(g.reorg.pending,false);
 });
-for(const seed of [0,1,4,5])test('V15 recovery from initially intermixed friendly regiments '+seed,()=>{
+for(const seed of [0,1,4,5])test('V16 recovery from initially intermixed friendly regiments '+seed,()=>{
  const p=mixedReorgFixture(seed),runs={};
- for(const mode of (seed%2?['disentangle','reorganization','reservationFlow']:['reservationFlow','reorganization','disentangle'])){
+ for(const mode of (seed%2?['extraction','disentangle','reservationFlow']:['reservationFlow','disentangle','extraction'])){
   let packet=structuredClone(p),rounds=[],attempts=0,armed=0,reforms=0;
   for(let r=0;r<3;r++){
    const q=flowPlay(packet,mode),m=measure(q),v=q.profile;
@@ -905,13 +905,16 @@ for(const seed of [0,1,4,5])test('V15 recovery from initially intermixed friendl
   }
   runs[mode]={attempts,armed,reforms,rounds};
  }
- console.log(JSON.stringify({experiment:'V15-mixed',seed,runs}));
- const v=runs.disentangle;
+ console.log(JSON.stringify({experiment:'V16-mixed',seed,runs}));
+ const v=runs.extraction;
  assert.ok(v.armed>0,'Initial mixing not detected');
  assert.ok(v.attempts>0,'No post-mixing reorganization attempted');
  assert.ok(v.reforms>0,'No beneficial physical slot reassignment');
  const remaining=run=>[0,1].reduce((sum,id)=>{const u=run.rounds[2].positions.find(u=>u.id===id),goal=p.orders[id].path[0];return sum+Math.hypot(u.x-goal.x,u.y-goal.y)},0);
  assert.ok(remaining(v)<=remaining(runs.reservationFlow)+1,'Separation caused a route regression');
+ assert.ok(v.rounds.some(r=>r.reorg.extractTicks>0),'Extraction never actuated');
+ assert.equal(v.rounds[2].reorg.pendingGroups,0,'Mixed formations did not fully clear');
+ assert.ok(v.rounds.reduce((n,r)=>n+r.reorg.cleared,0)>=2,'Both mixing events must complete');
 });
 test('V14 healthy isolated march preserves V13 exactly',()=>{
  const p=fixture('redirect',0),a=flowPlay(p,'reservationFlow'),b=flowPlay(p,'reorganization');
@@ -944,5 +947,19 @@ test('V15 threat blocks early reassignment',()=>{
 for(const name of ['redirect','swords'])test('V15 isolated '+name+' exact parity',()=>{
  const p=fixture(name,0),a=flowPlay(p,'reorganization'),b=flowPlay(p,'disentangle');
  assert.equal(b.profile.reorganization.earlyAttempts,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('V16 separation direction is symmetric and refuses converging or parallel goals',()=>{
+ const g={u:{x:0,y:-1,order:{path:[{x:50,y:-25}]}}},h={u:{x:0,y:1,order:{path:[{x:50,y:25}]}}};
+ const a=extractionDirection(g,h),b=extractionDirection(h,g);
+ assert.ok(a.x>0&&a.y<-.5);assert.ok(b.x>0&&b.y>.5);
+ assert.ok(Math.abs(a.x-b.x)<1e-9&&Math.abs(a.y+b.y)<1e-9);
+ h.u.order.path[0]={x:50,y:-23};assert.equal(extractionDirection(g,h),null);
+ h.u.order.path[0]={x:50,y:-25};g.u.y=-10;h.u.y=10;assert.equal(extractionDirection(g,h),null);
+});
+for(const name of ['redirect','swords'])test('V16 isolated '+name+' exact parity',()=>{
+ const p=fixture(name,0),a=flowPlay(p,'disentangle'),b=flowPlay(p,'extraction');
+ assert.equal(b.profile.reorganization.extractTicks,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
