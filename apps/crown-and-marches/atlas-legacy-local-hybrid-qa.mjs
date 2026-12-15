@@ -32,7 +32,7 @@ try{
    const armed=()=>wait(s=>s.hybrid?.localOnly&&s.hybrid.armed&&!s.hybrid.moving&&s.exact,'Regional arm');
    const restore=async()=>{r.restoreCamera(origin);await exact(origin);};
    const stats=a=>{const s=a.slice().sort((x,y)=>x-y),p=q=>s[Math.ceil(q*s.length)-1]??null;return {n:s.length,p50:p(.5),p95:p(.95),max:s.at(-1)??null};};
-   const originalHash=await hash(r.projectedPanSample().final),segments=[],peakPose={...origin,zoom:origin.zoom*1.5};r.restoreCamera(peakPose);await exact(peakPose);const peakHash=await hash(r.projectedPanSample().final),peakDetail=JSON.parse(c.dataset.atlasRequest).contourDetail;await restore();
+   const originalHash=await hash(r.projectedPanSample().final),segments=[],peakPose={...origin,zoom:origin.zoom*1.5};r.restoreCamera(peakPose);await exact(peakPose);const peakDetail=JSON.parse(c.dataset.atlasRequest).contourDetail;await restore();let stopAudit=null;
    const measure=async(mode,route)=>{
     await restore();if(mode==='hybrid')await armed();let manualPrime=null;if(mode==='manual'){manualPrime=r.projectedPan('begin',{core:128,margin:64,zoom:route==='zoom',...(route==='zoom'?{policy:'idle',prune:true}:{})});await raf();}await raf();await raf();
     let prev=await raf(),start=prev,advanced=0,preview=0,coarse=0,lastExact=Number(c.dataset.atlasFrame),lastPreview=null;
@@ -47,20 +47,30 @@ try{
      const req=JSON.parse(c.dataset.atlasRequest||'null'),h=s.hybrid,key=JSON.stringify([!!p.frame,p.active,p.end,s.end,h?.moving,h?.armed,h?.error,req?.revision,c.dataset.atlasPendingId,c.dataset.atlasSurface]);if(key!==lastTraceKey||i===59){trace.push({i,preview:!!p.frame,active:p.active,end:p.end,globalEnd:s.end,moving:h?.moving,armed:h?.armed,error:h?.error,revision:req?.revision,scale:req?.view?.s,bounds:req?.bounds,visible:req?.visible,pending:c.dataset.atlasPendingId,surface:c.dataset.atlasSurface,domain:h?.regional?.domain,composition:c.dataset.atlasCompositionActive});lastTraceKey=key;}
     }
     const elapsed=prev-start,endPose=r.cameraPresentation().camera,measurement={mode,route,frames:60,advanced,preview,coarse,fps:60000/elapsed,raf:stats(gaps),over100:gaps.filter(g=>g>=100).length,trace,manualPrime};console.log('[legacy-hybrid] '+JSON.stringify({full,...measurement}));if(mode==='manual')r.projectedPan('end');const settle=await exact(endPose);
-    if(route==='zoom-stop'){check(JSON.parse(c.dataset.atlasReceipt).contourDetail===peakDetail&&!c.dataset.atlasDeferredDetail,'Quiet handoff did not restore target contour detail');check(await hash(r.projectedPanSample().final)===peakHash,'Exact zoom-stop image differs from original');}segments.push({...measurement,settleMs:settle.ms,hybrid:settle.s.hybrid});
+    if(route==='zoom-stop'){
+     check(JSON.parse(c.dataset.atlasReceipt).contourDetail===peakDetail&&!c.dataset.atlasDeferredDetail,'Quiet handoff did not restore target contour detail');
+     const actual=r.projectedPanSample(),meta=r.meta();await r.globalTransition('end');r.restoreCamera(endPose);await exact(endPose);const control=r.projectedPanSample();
+     // Re-render after removing every preview resource. Compare the identical
+     // actual anchored camera pose, rather than an independently assigned zoom.
+     const compare=(a,b)=>{let pixels=0,max=0;for(let i=0;i<a.length;i+=4){let d=0;for(let j=0;j<4;j++)d=Math.max(d,Math.abs(a[i+j]-b[i+j]));if(d)pixels++;max=Math.max(max,d);}return {pixels,max};};
+     check(poseEqual(actual.camera,control.camera),'Control camera differs');
+     stopAudit={actual:actual.camera,nominal:peakPose,control:control.camera,actualReceipt:actual.receipt,controlReceipt:control.receipt,terrain:compare(actual.terrain,control.terrain),overlay:compare(actual.overlay,control.overlay),final:compare(actual.final,control.final),hash:await hash(actual.final),controlHash:await hash(control.final),meta:{human:meta.human,cache:meta.cache}};
+     console.log('[legacy-stop-audit] '+JSON.stringify({full,...stopAudit}));
+     await restore();await r.globalTransition('local-begin');await armed();
+    }segments.push({...measurement,settleMs:settle.ms,hybrid:settle.s.hybrid});
     await restore();check(await hash(r.projectedPanSample().final)===originalHash,'Original capital exact image changed');
    };
    for(const route of ['pan','zoom'])await measure('reference',route);
    const prime=await r.globalTransition('local-begin');check(prime.localOnly,'Local hybrid not admitted');await armed();
    for(const route of ['pan','zoom','zoom-stop'])await measure('hybrid',route);
-   const final=await armed();const automaticHandoff=final.s.hybrid.arms>=1&&final.s.hybrid.exactHandoffs>=1;r.globalTransition('end');await restore();
+   const final=await armed();const automaticHandoff=segments.filter(q=>q.mode==='hybrid').every(q=>q.hybrid?.exactHandoffs>=1);r.globalTransition('end');await restore();
    // Manual fixed-scale and streaming caches isolate admission from the automatic gate.
    if(segments.some(q=>q.mode==='hybrid'&&q.preview<48)){for(const route of ['pan','zoom']){try{await measure('manual',route);}catch(e){console.log('[legacy-hybrid] '+JSON.stringify({full,mode:'manual',route,error:String(e)}));r.projectedPan('end');await restore();}}}
-   return {prime,segments,final:final.s,automaticHandoff,originalHash,peakHash,peakDetail};
+   return {prime,segments,final:final.s,automaticHandoff,originalHash,stopAudit,peakDetail};
   },full);save();
   const next=await page.evaluate(full=>window.__atlasReview.scene('capital',{zoom:12,full:!full,tilt:true,surfaceScale:true,identity:true,human:true,urban:true,culture:'organic',keepCache:false}),full);
   await page.waitForFunction(i=>{const d=document.querySelector('#atlas')?.dataset;return d?.atlasSurface==='ready'&&d.atlasReadyId===d.atlasRequestId&&Number(d.atlasIntent)===i;},next.intent,{timeout:90000});
   const after=await page.evaluate(()=>window.__atlasReview.globalTransition());assert.equal(after.cache,null);assert.equal(after.hybrid,null);assert.equal(after.frame,null);assert.ok(after.exact);row.scopeInvalidation=true;save();
  }
- result.complete=true;assert.equal(result.pageErrors.length,0);const floor=minReleaseFps(engine);result.threshold={fps:floor,p95:33.3};result.failures=result.rows.flatMap(row=>row.run.segments.filter(q=>q.mode==='hybrid'&&(q.fps<floor||q.raf.p95>33.3||q.advanced!==60||q.preview<48||q.coarse!==0||!row.run.automaticHandoff)).map(q=>({full:row.full,route:q.route,fps:q.fps,p95:q.raf.p95,advanced:q.advanced,preview:q.preview,automaticHandoff:row.run.automaticHandoff})));save();await context.close();assert.deepEqual(result.failures,[],'Unchanged legacy motion floors and frame delivery');
+ result.complete=true;assert.equal(result.pageErrors.length,0);const floor=minReleaseFps(engine);result.threshold={fps:floor,p95:33.3};result.failures=result.rows.flatMap(row=>row.run.segments.filter(q=>q.mode==='hybrid'&&(q.fps<floor||q.raf.p95>33.3||q.advanced!==60||q.preview<48||q.coarse!==0||!row.run.automaticHandoff)).map(q=>({full:row.full,route:q.route,fps:q.fps,p95:q.raf.p95,advanced:q.advanced,preview:q.preview,automaticHandoff:row.run.automaticHandoff})));result.pixelFailures=result.rows.filter(row=>!row.run.stopAudit||row.run.stopAudit.final.pixels||row.run.stopAudit.terrain.pixels||row.run.stopAudit.overlay.pixels).map(row=>({full:row.full,audit:row.run.stopAudit}));save();await context.close();assert.deepEqual(result.pixelFailures,[],'Exact zoom-stop pixels differ at identical camera pose');assert.deepEqual(result.failures,[],'Unchanged legacy motion floors and frame delivery');
 }catch(e){result.error=String(e.stack||e);save();throw e;}finally{await browser.close();}
