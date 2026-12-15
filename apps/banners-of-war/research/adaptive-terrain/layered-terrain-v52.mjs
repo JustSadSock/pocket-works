@@ -1,0 +1,118 @@
+// V52 research only: atomic layered tile bundles on the existing world lattice.
+import {TILE,GUTTER,pickLevel,tilesFor,ancestorTile,planTiles,clipCore} from './adaptive-tiles.mjs';
+const planes=['ground','foliage','buildings'];
+const cost=t=>t.bytes*3;
+const close=b=>{for(const p of planes)b?.[p]?.close?.()};
+const dims=t=>[t.w*t.level+2*GUTTER,t.h*t.level+2*GUTTER];
+const safeBudget=b=>{if(!Number.isSafeInteger(b)||b<3*(TILE+2*GUTTER)**2*4)throw Error('Layer budget too small');return b};
+export class LayeredTerrain {
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{}}){
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
+  this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
+  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0};
+ }
+ setPack(pack){
+  if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
+  for(const [id,record] of Object.entries(pack.tiles)){
+   const [level,i,j]=id.split('/').map(Number),span=TILE/level;
+   if(![2,4,8,16,32,64,128].includes(level)||!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||id!==level+'/'+i+'/'+j||i*span>=this.width||j*span>=this.height||!record||!record.ground||!Object.hasOwn(record,'foliage')||!Object.hasOwn(record,'buildings'))throw Error('Invalid layered key '+id);
+  }
+  this.reset();this.pack=pack;
+ }
+ reset(){
+  this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;
+ }
+ get accounted(){return this.bytes+(this.active?.reserve??0)}
+ ancestor(t,l){return ancestorTile(t,l,this.width,this.height)}
+ chain(t){const out=[];for(let l=t.level;l>=2;l/=2){const a=this.ancestor(t,l);if(this.pack?.tiles[a.id]&&!this.failed.has(a.id))out.push(a)}return out}
+ resident(t){return this.chain(t).map(a=>this.cache.get(a.id)).find(Boolean)}
+ evict(reserve){
+  for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
+  return this.accounted+reserve<=this.budget;
+ }
+ update(rect,density){
+  if(!this.pack)return;
+  if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
+  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=planTiles(rect,this.width,this.height,desired,this.budget/3);
+  this.level=Math.max(2,plan.level);this.plan=plan.level===1?tilesFor(rect,this.width,this.height,2):plan.visible;
+  const missing=new Map(),upgrade=new Map();this.pinned.clear();
+  for(const t of this.plan){
+   const chain=this.chain(t),r=this.resident(t);
+   if(r){this.pinned.add(r.tile.id);this.cache.delete(r.tile.id);this.cache.set(r.tile.id,r)}
+   if(!chain.length)continue;
+   if(!r){const a=chain[chain.length-1];missing.set(a.id,a)}
+   if(!this.cache.has(chain[0].id))upgrade.set(chain[0].id,chain[0]);
+  }
+  this.queue=[...new Map([...missing,...upgrade]).values()];this.pump();
+ }
+ pump(){
+  if(this.active||!this.pack)return;
+  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t)));
+  if(!t||!this.evict(cost(t)))return;
+  const job={tile:t,epoch:this.epoch,controller:new AbortController(),reserve:cost(t)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
+  const record=this.pack.tiles[t.id],pack=this.pack;
+  Promise.resolve().then(()=>this.load(t,record,pack,job.controller.signal)).then(bundle=>{
+   let keep=false;
+   try{
+    const [w,h]=dims(t);
+    if(!bundle?.ground)throw Error('Missing ground');
+    for(const p of planes){
+     if(Boolean(bundle[p])!==Boolean(record[p]))throw Error('Incomplete plane '+p);
+     if(bundle[p]&&(bundle[p].width!==w||bundle[p].height!==h))throw Error('Invalid plane dimensions '+p);
+    }
+    if(job.epoch!==this.epoch||job.controller.signal.aborted||!this.queue.some(x=>x.id===t.id)){this.stats.discarded++;return}
+    const bytes=planes.reduce((n,p)=>n+(bundle[p]?w*h*4:0),0);
+    if(bytes>job.reserve||this.bytes+bytes>this.budget)throw Error('Layer budget exceeded');
+    this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;
+   }finally{if(!keep)close(bundle)}
+  }).catch(()=>{if(job.epoch===this.epoch&&!job.controller.signal.aborted){this.failed.add(t.id);this.stats.errors++}}).finally(()=>{
+   if(this.active===job)this.active=null;
+   // Re-plan to a surviving parent on the next update, not an endless retry.
+   // Pin each accepted visible fallback before admitting the next bundle.
+   this.pinned.clear();for(const t of this.plan){const r=this.resident(t);if(r)this.pinned.add(r.tile.id)}
+   this.wake();this.pump();
+  });
+ }
+ room(reserve){let free=this.budget-this.accounted;for(const [id,v] of this.cache)if(!this.pinned.has(id))free+=v.bytes;return free>=reserve}
+ snapshot(){
+  return this.plan.map(core=>({core,entry:this.resident(core)??null}));
+ }
+ // No independent fades or double-blending of transparent parent/child tiles.
+ // The same disjoint core partition and selected bundle are used in all passes.
+ // Missing fallback MUST be ground-only; do not use an old flattened map here.
+ draw(ctx,{rect,density,actors=()=>{},missingGround=()=>{},missingUpper=()=>{}}){
+  this.update(rect,density);const frame=this.snapshot();
+  const paint=p=>{for(const {core,entry} of frame){
+   ctx.save();try{clipCore(ctx,core);
+    if(!entry){if(p==='ground')missingGround(ctx,core);if(p==='buildings')missingUpper(ctx,core);continue}
+    const bitmap=entry.bundle[p];if(!bitmap)continue;
+    const t=entry.tile,g=GUTTER/t.level;ctx.drawImage(bitmap,t.x-g,t.y-g,t.w+2*g,t.h+2*g);
+   }finally{ctx.restore()}
+  }};
+  paint('ground');actors(ctx);paint('foliage');paint('buildings');
+  return this.status(frame);
+ }
+ status(frame=this.snapshot()){
+  return {revision:this.pack?.revision??null,level:this.level,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:frame.filter(x=>x.entry?.tile.id===x.core.id).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,...this.stats};
+ }
+}
+// Decode only verified same-revision assets. Failed/stale bundles never publish
+// even a single plane. The manifest URL is the trusted pack directory.
+export function makeLayerLoader(baseUrl,{fetcher=fetch,decode=createImageBitmap}={}){
+ const base=new URL(baseUrl);return async(t,record,pack,signal)=>{
+  const bundle={};try{
+   for(const p of planes){
+    const meta=record[p];if(!meta){bundle[p]=null;continue}
+    if(!/^[a-zA-Z0-9._-]+$/.test(meta.file)||!Number.isSafeInteger(meta.bytes)||meta.bytes<=0||!/^[a-f0-9]{64}$/.test(meta.sha256))throw Error('Invalid plane descriptor');
+    const r=await fetcher(new URL(meta.file,base),{signal});if(!r.ok)throw Error('Plane HTTP '+r.status);
+    const raw=await r.arrayBuffer();if(raw.byteLength!==meta.bytes)throw Error('Plane size mismatch');
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hash!==meta.sha256)throw Error('Plane hash mismatch');
+    signal.throwIfAborted();bundle[p]=await decode(new Blob([raw],{type:'image/png'}));signal.throwIfAborted();
+    const [w,h]=dims(t);if(bundle[p].width!==w||bundle[p].height!==h)throw Error('Plane dimensions mismatch');
+   }
+   return bundle;
+  }catch(e){close(bundle);throw e}
+ };
+}
