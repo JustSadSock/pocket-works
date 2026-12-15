@@ -1,0 +1,41 @@
+name: Banners V54 layered game integration
+on:
+  push:
+    branches: [research/banners-authored-ground-v50-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v54-app.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v54-*'
+permissions:
+  contents: write
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply isolated app integration
+        run: |
+          python3 apps/banners-of-war/research/adaptive-terrain/v54-integrate.py
+          git diff --check
+          node --check apps/banners-of-war/app.js
+          node --check apps/banners-of-war/approved-terrain.js
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Layered cache and bridge contracts
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-bridge.test.mjs
+      - name: Real Astra painter and actual app with controlled pack
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v53-browser.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-app-smoke.mjs
+      - name: Preserve tested candidate on separate branch
+        run: |
+          git add apps/banners-of-war/app.js apps/banners-of-war/approved-terrain.js apps/banners-of-war/research/adaptive-terrain/v53-export.py
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V54: qualified opt-in game integration of layered terrain"
+          git push origin HEAD:refs/heads/research/banners-layered-v54-candidate-20261215
