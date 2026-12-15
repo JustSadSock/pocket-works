@@ -12,7 +12,12 @@ def main():
         prefix=next(n for n in z.namelist() if n.endswith('/manifest.json')).removesuffix('manifest.json');raw=z.read(prefix+'manifest.json');m=json.loads(raw)
         for key,t in m['tiles'].items():
             data=z.read(prefix+t['file']);assert len(data)==t['bytes'] and v50.sha(data)==t['sha256'],key
-        s,kwargs,base,_,ground=v50.load(a.source.resolve(),m)
+        window=None
+        if os.environ.get('BANNERS_WINDOWED_MATERIAL')=='1':
+            spec=importlib.util.spec_from_file_location('v64_window',Path(__file__).with_name('v64-window.py'))
+            window=importlib.util.module_from_spec(spec);spec.loader.exec_module(window)
+        options={'ground_transform':window.transform} if window else {}
+        s,kwargs,base,_,ground=v50.load(a.source.resolve(),m,**options)
     if os.environ.get('BANNERS_FAST_NOISE')=='1':
         spec=importlib.util.spec_from_file_location('v62_noise',Path(__file__).with_name('v62-noise.py'))
         fast=importlib.util.module_from_spec(spec);spec.loader.exec_module(fast)
@@ -31,6 +36,7 @@ def main():
         inside=lambda x,y:ox-8<=x<=rx+8 and oy-8<=y<=ry+8
         group=(k,ox,oy,rx,ry)
         if cached!=group:
+            if window:ground['material_roi']=window.roi_for_metatile(bx,by,ex,ey,ox,oy,w,h,k)
             g=ground['render'](s,box,w,h,**kwargs)[0].convert('RGBA');foliage=Image.new('RGBA',g.size);buildings=Image.new('RGBA',g.size);d=ImageDraw.Draw(buildings)
             for x,y,r,grade,salt in trees:
                 if inside(x,y):base['tree'](foliage,*point(x,y),r*k,grade,salt,kwargs['crown_style'].get((x,y),'A'))
