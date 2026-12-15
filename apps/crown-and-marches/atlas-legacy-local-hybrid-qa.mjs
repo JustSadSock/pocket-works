@@ -12,7 +12,7 @@ const result={engine,width,height,rows:[],pageErrors:[]},save=()=>writeFileSync(
 const browser=await ({chromium,webkit})[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{}); 
 try{
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'}),page=await context.newPage();
- page.on('pageerror',e=>result.pageErrors.push(String(e.stack||e)));
+ page.on('pageerror',e=>result.pageErrors.push(String(e.stack||e)));page.on('console',m=>{if(m.text().startsWith('[legacy-hybrid]'))console.log(m.text());});
  await page.goto('http://127.0.0.1:4210/apps/crown-and-marches/?atlas-review=1&camera-research=baseline');
  await page.locator('[data-act="atlaslab"]').click();await page.locator('#atlasseed').fill('atlas-mountain-173');await page.locator('#atlasshape').selectOption('continents');await page.locator('#atlasdem').setInputFiles(fixture);await page.locator('[data-act="atlasstart"]').click();
  const ready=()=>page.waitForFunction(()=>{const d=document.querySelector('#atlas')?.dataset;return d?.atlasSurface==='ready'&&d.atlasReadyId===d.atlasRequestId;},null,{timeout:90000});await ready();
@@ -34,31 +34,33 @@ try{
    const stats=a=>{const s=a.slice().sort((x,y)=>x-y),p=q=>s[Math.ceil(q*s.length)-1]??null;return {n:s.length,p50:p(.5),p95:p(.95),max:s.at(-1)??null};};
    const originalHash=await hash(r.projectedPanSample().final),segments=[];
    const measure=async(mode,route)=>{
-    await restore();if(mode==='hybrid')await armed();await raf();await raf();
+    await restore();if(mode==='hybrid')await armed();let manualPrime=null;if(mode==='manual'){manualPrime=r.projectedPan('begin',{core:128,margin:64,zoom:route==='zoom',...(route==='zoom'?{policy:'idle',prune:true}:{})});await raf();}await raf();await raf();
     let prev=await raf(),start=prev,advanced=0,preview=0,coarse=0,lastExact=Number(c.dataset.atlasFrame),lastPreview=null;
-    const gaps=[];
+    const gaps=[],trace=[];let lastTraceKey='';
     for(let i=0;i<60;i++){
      if(route==='pan')r.motion(Math.floor(i/5)%2===0?1.6:-1.6,Math.floor(i/10)%2===0?.8:-.8,1);
      else {const desired=origin.zoom*(1+.5*(1-Math.abs((i+1)/30-1))),current=r.cameraPresentation().camera.zoom;r.motion(0,0,desired/current);}
      const now=await raf(),s=await r.globalTransition(),p=r.projectedPan();gaps.push(now-prev);prev=now;
      if(s.frame){coarse++;check(!s.exact&&s.readyId==='','Coarse frame certified');}
-     if(p.frame){check(mode==='hybrid'&&!s.exact&&s.readyId===''&&p.frame.full===full&&p.frame.requestId===s.requestId,'Regional preview scope/receipt mismatch');if(p.frame.sequence!==lastPreview){preview++;advanced++;lastPreview=p.frame.sequence;}}
+     if(p.frame){check(mode!=='reference'&&!s.exact&&s.readyId===''&&p.frame.full===full&&p.frame.requestId===s.requestId,'Regional preview scope/receipt mismatch');if(p.frame.sequence!==lastPreview){preview++;advanced++;lastPreview=p.frame.sequence;}}
      else {const n=Number(c.dataset.atlasFrame);if(n!==lastExact){advanced++;lastExact=n;}}
+     const req=JSON.parse(c.dataset.atlasRequest||'null'),h=s.hybrid,key=JSON.stringify([!!p.frame,p.active,p.end,s.end,h?.moving,h?.armed,h?.error,req?.revision,c.dataset.atlasPendingId,c.dataset.atlasSurface]);if(key!==lastTraceKey||i===59){trace.push({i,preview:!!p.frame,active:p.active,end:p.end,globalEnd:s.end,moving:h?.moving,armed:h?.armed,error:h?.error,revision:req?.revision,scale:req?.view?.s,bounds:req?.bounds,visible:req?.visible,pending:c.dataset.atlasPendingId,surface:c.dataset.atlasSurface,domain:h?.regional?.domain,composition:c.dataset.atlasCompositionActive});lastTraceKey=key;}
     }
-    const elapsed=prev-start,endPose=r.cameraPresentation().camera,settle=await exact(endPose);
-    if(mode==='hybrid')check(preview>=48&&coarse===0,'Hybrid did not exercise continuous regional preview');
-    segments.push({mode,route,frames:60,advanced,preview,coarse,fps:60000/elapsed,raf:stats(gaps),over100:gaps.filter(g=>g>=100).length,settleMs:settle.ms,hybrid:settle.s.hybrid});
+    const elapsed=prev-start,endPose=r.cameraPresentation().camera,measurement={mode,route,frames:60,advanced,preview,coarse,fps:60000/elapsed,raf:stats(gaps),over100:gaps.filter(g=>g>=100).length,trace,manualPrime};console.log('[legacy-hybrid] '+JSON.stringify({full,...measurement}));if(mode==='manual')r.projectedPan('end');const settle=await exact(endPose);
+    segments.push({...measurement,settleMs:settle.ms,hybrid:settle.s.hybrid});
     await restore();check(await hash(r.projectedPanSample().final)===originalHash,'Original capital exact image changed');
    };
    for(const route of ['pan','zoom'])await measure('reference',route);
    const prime=await r.globalTransition('local-begin');check(prime.localOnly,'Local hybrid not admitted');await armed();
    for(const route of ['pan','zoom'])await measure('hybrid',route);
-   const final=await armed();check(final.s.hybrid.arms>=1&&final.s.hybrid.exactHandoffs>=1,'Exact handoff not exercised');
-   return {prime,segments,final:final.s,originalHash};
+   const final=await armed();const automaticHandoff=final.s.hybrid.arms>=1&&final.s.hybrid.exactHandoffs>=1;r.globalTransition('end');await restore();
+   // Manual fixed-scale and streaming caches isolate admission from the automatic gate.
+   if(segments.some(q=>q.mode==='hybrid'&&q.preview<48)){for(const route of ['pan','zoom']){try{await measure('manual',route);}catch(e){console.log('[legacy-hybrid] '+JSON.stringify({full,mode:'manual',route,error:String(e)}));r.projectedPan('end');await restore();}}}
+   return {prime,segments,final:final.s,automaticHandoff,originalHash};
   },full);save();
   const next=await page.evaluate(full=>window.__atlasReview.scene('capital',{zoom:12,full:!full,tilt:true,surfaceScale:true,identity:true,human:true,urban:true,culture:'organic',keepCache:false}),full);
   await page.waitForFunction(i=>{const d=document.querySelector('#atlas')?.dataset;return d?.atlasSurface==='ready'&&d.atlasReadyId===d.atlasRequestId&&Number(d.atlasIntent)===i;},next.intent,{timeout:90000});
   const after=await page.evaluate(()=>window.__atlasReview.globalTransition());assert.equal(after.cache,null);assert.equal(after.hybrid,null);assert.equal(after.frame,null);assert.ok(after.exact);row.scopeInvalidation=true;save();
  }
- result.complete=true;assert.equal(result.pageErrors.length,0);const floor=minReleaseFps(engine);result.threshold={fps:floor,p95:33.3};result.failures=result.rows.flatMap(row=>row.run.segments.filter(q=>q.mode==='hybrid'&&(q.fps<floor||q.raf.p95>33.3||q.advanced!==60)).map(q=>({full:row.full,route:q.route,fps:q.fps,p95:q.raf.p95,advanced:q.advanced})));save();await context.close();assert.deepEqual(result.failures,[],'Unchanged legacy motion floors and frame delivery');
+ result.complete=true;assert.equal(result.pageErrors.length,0);const floor=minReleaseFps(engine);result.threshold={fps:floor,p95:33.3};result.failures=result.rows.flatMap(row=>row.run.segments.filter(q=>q.mode==='hybrid'&&(q.fps<floor||q.raf.p95>33.3||q.advanced!==60||q.preview<48||q.coarse!==0||!row.run.automaticHandoff)).map(q=>({full:row.full,route:q.route,fps:q.fps,p95:q.raf.p95,advanced:q.advanced,preview:q.preview,automaticHandoff:row.run.automaticHandoff})));save();await context.close();assert.deepEqual(result.failures,[],'Unchanged legacy motion floors and frame delivery');
 }catch(e){result.error=String(e.stack||e);save();throw e;}finally{await browser.close();}
