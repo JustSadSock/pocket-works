@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
+import {friendlyPriority} from './contact.js';
 import {E} from '../engine.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
@@ -779,6 +780,46 @@ test('V11 isolated march remains exact',()=>{
 });
 test('V11 isolated melee remains exact',()=>{
  const p=pressureFixture(0),a=flowPlay(p,'impactBalance'),b=flowPlay(p,'friendlyFlow');
+ assert.equal(b.profile.friendlyFlow.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('V12 pairwise crossing priority is asymmetric and opposing lanes consistent',()=>{
+ const g={u:{id:0},intent:{vx:1,vy:0}},h={u:{id:1},intent:{vx:0,vy:1}};
+ assert.equal(friendlyPriority(g,h,1,0),1);
+ assert.equal(friendlyPriority(h,g,0,1),-1);
+ h.intent={vx:-1,vy:0};
+ assert.equal(friendlyPriority(g,h,1,0),2);
+ assert.equal(friendlyPriority(h,g,-1,0),2);
+ h.intent.hold=true;assert.equal(friendlyPriority(g,h,1,0),0);
+});
+for(const headOn of [false,true])for(const seed of [0,1,4,5])test('V12 three-round friendly '+(headOn?'head-on':'crossing')+' '+seed,()=>{
+ const {p,goals}=crossingFixture(seed,headOn),runs={};
+ for(const mode of (seed%2?['priorityFlow','friendlyFlow','impactBalance']:['impactBalance','friendlyFlow','priorityFlow'])){
+  let packet=structuredClone(p),crossCompression=0,overlaps=0,active=0,priorityPasses=0,yieldDecisions=0,headOnDecisions=0,rounds=[];
+  for(let r=0;r<3;r++){
+   const q=flowPlay(packet,mode),m=measure(q),v=q.profile,progress=flowProgress(p,q,goals);
+   safety(m);assert.equal(v.meleeHits,0);
+   assert.ok(progress.every(x=>x.n===p.before.units.find(u=>u.id===x.id).n),'Friendly movement caused casualties');
+   crossCompression+=v.friendlyFlow.crossCompression;overlaps+=m.overlaps;active+=v.friendlyFlow.active;
+   priorityPasses+=v.friendlyFlow.priorityPasses;yieldDecisions+=v.friendlyFlow.yieldDecisions;headOnDecisions+=v.friendlyFlow.headOnDecisions;
+   rounds.push({progress,flow:v.friendlyFlow,overlaps:m.overlaps,p95:m.tickP95,seconds:m.seconds});
+   // Reissue the same move only if its actual native goal was not reached.
+   // No changes to positions, actor state or heading between rounds.
+   const orders=structuredClone(p.orders);
+   for(const x of progress)if(x.distance<=2.5)orders[x.id]={kind:'hold',path:[]};
+   packet={before:q.result.state,orders,observer:false};
+  }
+  runs[mode]={crossCompression,overlaps,active,priorityPasses,yieldDecisions,headOnDecisions,rounds};
+ }
+ console.log(JSON.stringify({experiment:'V12-traffic',headOn,seed,runs}));
+ const v=runs.priorityFlow;
+ assert.ok(v.active>0,'Coordinated flow was inactive');
+ assert.ok(headOn?v.headOnDecisions>0:v.priorityPasses>0&&v.yieldDecisions>0,'Pairwise convention not exercised');
+ assert.ok(v.rounds[2].progress.every(x=>x.progress>.7),'Formation failed to clear traffic in 90 seconds');
+});
+for(const name of ['redirect','swords'])test('V12 isolated '+name+' preserves V11 exactly',()=>{
+ const p=fixture(name,0),a=flowPlay(p,'friendlyFlow'),b=flowPlay(p,'priorityFlow');
  assert.equal(b.profile.friendlyFlow.active,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });

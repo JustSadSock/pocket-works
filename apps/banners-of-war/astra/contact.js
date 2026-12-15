@@ -1,5 +1,19 @@
 import {clamp,DT} from './state.js';
 
+// A stable pairwise traffic convention. Priority applies only to a
+// crossing of moving infantry formations, not to static obstacles.
+// Opposing columns both keep the same LOCAL right-hand side.
+export function friendlyPriority(g,h,ux,uy){
+ const other=h.intent;
+ if(!other||other.hold||other.withdraw||h.u.rout)return 0;
+ const speed=Math.hypot(other.vx,other.vy);
+ if(speed<.1)return 0;
+ const dot=(ux*other.vx+uy*other.vy)/speed;
+ if(dot<-.65)return 2;
+ if(Math.abs(dot)<.65)return g.u.id<h.u.id?1:-1;
+ return 0;
+}
+
 // Local sensing reads the same pre-integration positions for both sides.
 // The formation heading, not the left or right side of the map, defines front.
 export function sense(b,grid,i){
@@ -113,12 +127,25 @@ export function sense(b,grid,i){
      if(along>.15&&along<2.8&&Math.abs(predicted)<1.05&&lead<pace+.15){
       // Right-of-way: allow a moving crossing stream to clear, with
       // bounded rightward preference for exactly head-on encounters.
-      const cap=Math.max(.18,lead+Math.max(0,along-1.05)*1.5);
-      const weight=(2.8-along)*(1-Math.abs(predicted)/1.05);
-      if(weight>severity){
-       severity=weight;steerSide=Math.abs(predicted)>.10?-Math.sign(predicted):-1;
-      }
+      const policy=flow.priority?friendlyPriority(g,h,ux,uy):0;
+      // A priority stream is not exempt from close-body avoidance.
+      // It merely avoids premature braking for a crossing stream that
+      // should be yielding. The native collision solve stays unchanged.
+      if(policy===1&&along>1.45){flow.priorityPasses++}
+      else{
+      let cap=Math.max(.18,lead+Math.max(0,along-1.05)*1.5);
+      let weight=(2.8-along)*(1-Math.abs(predicted)/1.05);
+      let side=Math.abs(predicted)>.10?-Math.sign(predicted):-1;
+      if(policy===2){
+       side=-1;weight*=1.65;flow.headOnDecisions++;
+       // Keep some approach speed while there is adequate clearance,
+       // but never remove immediate braking against a close body.
+       if(along>1.55)cap=Math.max(cap,pace*.42);
+      }else if(policy===-1){flow.yieldDecisions++}
+      else if(policy===1){flow.closePriorityBrakes++}
+      if(weight>severity){severity=weight;steerSide=side}
       flow.cap[i]=Math.min(flow.cap[i],cap);
+      }
      }
     }
    }
@@ -159,7 +186,7 @@ export function sense(b,grid,i){
  }
  if(flow){
   if(flow.near[i])flow.foreignTicks++;
-  if(severity>0)flow.lateral[i]=steerSide*Math.min(.8,severity*.42);
+  if(severity>0)flow.lateral[i]=steerSide*Math.min(flow.priority?1.4:.8,severity*.42);
  }
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;

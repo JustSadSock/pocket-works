@@ -286,3 +286,25 @@ encounters, deterministic repeats, isolated march/melee exact parity,
 no friendly casualties or deep overlaps; measure progress and cohesion.
 This is a candidate, not a proven improvement or full post-contact
 reorganization. No renderer/main changes. Targeted CI pending.
+
+V11 run 49449708194, job 152220013528: 87/87 pass. Eight
+crossing/head-on fixtures: total replay overlaps 204 -> 1; no deep
+overlaps, no friendly casualties. Cross-regiment compression fell
+in every case. Progress fell for every tested regiment; mutual
+braking remains unresolved. Isolated march and melee exact parity.
+V11 is not yet a qualified traffic improvement.
+
+## V12 — Coordinated friendly traffic
+Parent: `76faf46d3b251e568c412622aece339ff89bec43`. Experimental selector `priorityFlow`.
+Pairwise stable right-of-way for moving crossing formations (lower
+native regiment id has priority; not a historical command doctrine).
+Priority exempts only anticipatory braking at distance; close-body
+avoidance and native solver remain. Head-on streams use consistent
+local rightward bias and a bounded approach speed floor only with
+clearance. V11 remains selectable. No new per-actor scratch arrays.
+Eight 90-second paired traffic cases including four independent
+fixtures, three selectors (V10/V11/V12), measure cumulative
+compression, overlaps, progress, cohesion, and native order
+completion. Require both regiments >70% progress, no casualties or
+severe overlaps; report actual completion separately. Pair policy
+unit check, isolated march/melee exact parity. Targeted CI pending.
