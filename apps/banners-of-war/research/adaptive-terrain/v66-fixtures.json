@@ -1,0 +1,286 @@
+[
+  {
+    "name": "forest32",
+    "request": {
+      "grid": {
+        "x0": 952,
+        "y0": 360,
+        "ww": 32,
+        "hh": 32,
+        "w": 1024,
+        "h": 1024,
+        "roi": [
+          251,
+          251,
+          773,
+          773
+        ]
+      },
+      "fields": [
+        {
+          "name": "shore",
+          "m": 8,
+          "seed": 2044351526,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "material",
+          "m": 63,
+          "seed": 2044351510,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "tufts",
+          "m": 1.27,
+          "seed": 2044351619,
+          "sx": 0.9,
+          "sy": 1.6
+        },
+        {
+          "name": "grain",
+          "m": 0.245,
+          "seed": 2044351917,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "shoreWarp",
+          "m": 2.6,
+          "seed": 2044351580,
+          "sx": 0.72,
+          "sy": 1.12
+        },
+        {
+          "name": "sand",
+          "m": 0.39,
+          "seed": 2044351784,
+          "sx": 1,
+          "sy": 1
+        }
+      ]
+    },
+    "expected": {
+      "shore": "03abc9762eab9fb7a276852c9316c6ed9abaca9cc4b7f013863d2ca8c9344d47",
+      "material": "2bf6e36fe5d484c486cc69b7efca9d2a14c94b0225c4d058ad3036008afe32c8",
+      "tufts": "7869e8d54b6ef2bcf8b5a8e66108c1d3d7fb38b575f43425cc75f93a76c15502",
+      "grain": "6546c0eaed6c6c63b775b2f923ad2d21acf6246bbc2cd8457ccca3e81881e63e",
+      "shoreWarp": "5fbf9008bbf95866886faf6d2b897588afffe3c218a7fecab5dbbd264fbe428d",
+      "sand": "6115eeb67dba347a4649b01178b9bd8d490c6d64d4c9f3ea6accf1dd71d00e6a"
+    }
+  },
+  {
+    "name": "village16",
+    "request": {
+      "grid": {
+        "x0": 184,
+        "y0": 248,
+        "ww": 48,
+        "hh": 48,
+        "w": 768,
+        "h": 768,
+        "roi": [
+          123,
+          123,
+          645,
+          645
+        ]
+      },
+      "fields": [
+        {
+          "name": "shore",
+          "m": 8,
+          "seed": 2044351526,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "material",
+          "m": 63,
+          "seed": 2044351510,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "tufts",
+          "m": 1.27,
+          "seed": 2044351619,
+          "sx": 0.9,
+          "sy": 1.6
+        },
+        {
+          "name": "grain",
+          "m": 0.245,
+          "seed": 2044351917,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "shoreWarp",
+          "m": 2.6,
+          "seed": 2044351580,
+          "sx": 0.72,
+          "sy": 1.12
+        },
+        {
+          "name": "sand",
+          "m": 0.39,
+          "seed": 2044351784,
+          "sx": 1,
+          "sy": 1
+        }
+      ]
+    },
+    "expected": {
+      "shore": "4e7ce61f73320e3276181e1a795021eeb84f438aa6e442772cf5218e7c4dd3c6",
+      "material": "5ce63b901521e30427486a6e147f47f5d28212f15072496a7a36f276cba44bd6",
+      "tufts": "a16f054ae4a05f0b309ee7168a416725b0a8d25105bff8de8b70bf851cd97c75",
+      "grain": "e7a317b7887f142368320f3430ad7a7facb3b2e3cb277f851b9a15b915f7f0d1",
+      "shoreWarp": "9c467c03d5489c983e67ffb4a67d51c8ee5c84ca97abc2cd6b5659851f5eb1c3",
+      "sand": "363b52a47b11e356066a7c11485cdf25a784db58048ce3a4906e399a087b0714"
+    }
+  },
+  {
+    "name": "edge128",
+    "request": {
+      "grid": {
+        "x0": 0,
+        "y0": 0,
+        "ww": 12,
+        "hh": 12,
+        "w": 1536,
+        "h": 1536,
+        "roi": [
+          0,
+          0,
+          517,
+          517
+        ]
+      },
+      "fields": [
+        {
+          "name": "shore",
+          "m": 8,
+          "seed": 2044351526,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "material",
+          "m": 63,
+          "seed": 2044351510,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "tufts",
+          "m": 1.27,
+          "seed": 2044351619,
+          "sx": 0.9,
+          "sy": 1.6
+        },
+        {
+          "name": "grain",
+          "m": 0.245,
+          "seed": 2044351917,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "shoreWarp",
+          "m": 2.6,
+          "seed": 2044351580,
+          "sx": 0.72,
+          "sy": 1.12
+        },
+        {
+          "name": "sand",
+          "m": 0.39,
+          "seed": 2044351784,
+          "sx": 1,
+          "sy": 1
+        }
+      ]
+    },
+    "expected": {
+      "shore": "9004143a1c8d946d52992c3bfe50d1bcc1d28f9ded05e7ffcb4474b9fb549556",
+      "material": "1e933762424e22fe4efb3e51849ef38c4f559f92835173315a83ae272367c2fb",
+      "tufts": "90aa248942a00faf2299273a18e3f0144192c15b3142fb33762d98268be278ca",
+      "grain": "0dc88e49cfb17cc6683ee16bb9199c00ada8af81a891440b213faa98ddec3870",
+      "shoreWarp": "33ee21ba0adc5275de75a45a377df1ae4ef563bf207d3b949391f7bde49cc6c9",
+      "sand": "e1793c83b1a8b98d6c32908ca00145f7883949835d90d01c69f61367b71ceccf"
+    }
+  },
+  {
+    "name": "forest128",
+    "request": {
+      "grid": {
+        "x0": 960,
+        "y0": 360,
+        "ww": 20,
+        "hh": 20,
+        "w": 2560,
+        "h": 2560,
+        "roi": [
+          1019,
+          1019,
+          1541,
+          1541
+        ]
+      },
+      "fields": [
+        {
+          "name": "shore",
+          "m": 8,
+          "seed": 2044351526,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "material",
+          "m": 63,
+          "seed": 2044351510,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "tufts",
+          "m": 1.27,
+          "seed": 2044351619,
+          "sx": 0.9,
+          "sy": 1.6
+        },
+        {
+          "name": "grain",
+          "m": 0.245,
+          "seed": 2044351917,
+          "sx": 1,
+          "sy": 1
+        },
+        {
+          "name": "shoreWarp",
+          "m": 2.6,
+          "seed": 2044351580,
+          "sx": 0.72,
+          "sy": 1.12
+        },
+        {
+          "name": "sand",
+          "m": 0.39,
+          "seed": 2044351784,
+          "sx": 1,
+          "sy": 1
+        }
+      ]
+    },
+    "expected": {
+      "shore": "a45fe790eedb5a8286b8bfcb2dfc07045d7d8276ab9e7acf7fb923b295fdb430",
+      "material": "35cfbf8b2a96ead2d7e2044faccc1073778bc3717192628c0d701c686149034c",
+      "tufts": "6d0681675d5ed82216a02ac01cabca78d934aefd7940b3b9799b64d617dcad77",
+      "grain": "33347cd406b7d9e5d0a2c1a32cf20750a5cec7eefb8b2b2aac5e0e51b13ea859",
+      "shoreWarp": "bbd8cf5e696a69f17d685c147016d452d478ffcd00b6e7966597f54272d32530",
+      "sand": "c79615bc2d79e725799cfb9a2da70550586d8ca42dee6efec40367770d530aed"
+    }
+  }
+]
