@@ -8,8 +8,8 @@ def load(name):
 def main():
     fast=load('v63-jit');export=load('v55-export');original=export.v50.load
     fast.warmup()
-    def prepared(root,manifest):
-        r=original(root,manifest)
+    def prepared(root,manifest,**options):
+        r=original(root,manifest,**options)
         fast.install(r[-1])
         return r
     export.v50.load=prepared
