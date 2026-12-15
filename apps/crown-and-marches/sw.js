@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'crown-and-marches-';
-const CACHE_NAME = 'crown-and-marches-v0.8.0';
+const CACHE_NAME = 'crown-and-marches-v0.8.0-genesis-rc1';
 const APP_VERSION = '0.8.0';
 const RELEASE_DATE = '2026-11-25';
 const CACHE_PROTOCOL = 2;
@@ -10,6 +10,31 @@ const APP_SHELL = [
   './app.config.json',
   './styles.css',
   './app.js',
+  './atlas-genesis-quality.mjs',
+  './atlas-genesis-auto.mjs',
+  './atlas-camera-research.mjs',
+  './atlas-projected-pacing.mjs',
+  './atlas-projected-fine-batches.mjs',
+  './atlas-projected-hierarchy.mjs',
+  './atlas-projected-global-demand.mjs',
+  './atlas-projected-global-demand-probe.mjs',
+  './atlas-root-mesh-projection.mjs',
+  './atlas-projected-tiles.mjs',
+  './atlas-projected-root-plan.mjs',
+  './atlas-projected-global-plan.mjs',
+  './atlas-projected-pan-preview.mjs',
+  './atlas-projected-global-transition.mjs',
+  './atlas-hybrid-camera.mjs',
+  './atlas-human-physical-memo.mjs',
+  './atlas-human-obstacle-index.mjs',
+  './atlas-human-field-render.mjs',
+  './atlas-human-natural-bank.mjs',
+  './atlas-human-woodland-bank.mjs',
+  './atlas-human-yard-bank.mjs',
+  './atlas-human-parcel-bank.mjs',
+  './atlas-human-town-bank.mjs',
+  './atlas-human-regional-bake.mjs',
+  './atlas-genesis-release.mjs',
   './settlement-overview.mjs',
   './approved-chassis/control-polish.css',
   './approved-chassis/engraved-active.svg',
