@@ -11,7 +11,7 @@ import {drawBridge} from "./bridge-art.js";
 import {eligibleFreshTerrain} from "./fresh-terrain.js";
 import {chosenInfantryConfig,toNativePlayback} from './fighter-beta/native-shell/pilot-ui.mjs';
 import {paintAtlasLandscape} from "./landscape-atlas-painter.js";
-import {ObjectOverlay} from "./battlefield-object-overlay.mjs";
+import {ObjectOverlay,SparseObjectOverlay} from "./battlefield-object-overlay.mjs";
 import {createApprovedTerrain} from "./approved-terrain.js";
 import {TerrainSettings,readTerrainMode,mountTerrainSettings,terrainDensity} from "./research/adaptive-terrain/terrain-settings.mjs";
 import {TerrainViewport} from "./research/adaptive-terrain/terrain-viewport.mjs";
@@ -1322,7 +1322,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  cameraPointer("pointercancel",(e,p)=>pointerEnd(e,p,true));
  cameraPointer("lostpointercapture",(e,p)=>pointerEnd(e,p,true));
 
- const splitLayers=new URLSearchParams(location.search).get("terrainLayers")==="1",objectOverlay=splitLayers?new ObjectOverlay():null;
+ const splitLayers=new URLSearchParams(location.search).get("terrainLayers")==="1",overlayMode=new URLSearchParams(location.search).get("terrainOverlay"),objectOverlay=splitLayers?(overlayMode==="sparse"?new SparseObjectOverlay():new ObjectOverlay(overlayMode==="compact"?2:4)):null;
  const renderApprovedTerrain=createApprovedTerrain(()=>{dirty=true});
  let terrainPipeline=null,terrainStorage=null;
  const terrainViewport=new URLSearchParams(location.search).get("terrainViewport")==="1"?new TerrainViewport():null;
