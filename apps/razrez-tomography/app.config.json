@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "razrez-tomography",
+  "name": "РАЗРЕЗ",
+  "shortName": "РАЗРЕЗ",
+  "description": "Восстанови скрытый образец по рентгеновским проекциям.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-02",
+  "releaseDateTime": "2026-12-02T00:00:00Z",
+  "changelog": [
+    "Три размера образца, дополнительные диагональные измерения, три ранга достоверности и локальные рекорды."
+  ],
+  "status": "experimental",
+  "preset": "interactive",
+  "accent": "#bd512c",
+  "backgroundColor": "#eee5d2",
+  "themeColor": "#eee5d2",
+  "orientation": "any",
+  "cacheName": "razrez-tomography-v0.1.0",
+  "storageNamespace": "pocket-works:razrez-tomography",
+  "tags": [
+    "puzzle",
+    "science",
+    "offline"
+  ],
+  "order": 191
+}

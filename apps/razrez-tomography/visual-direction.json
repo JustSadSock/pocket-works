@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "razrez-tomography",
+  "direction": {
+    "premise": "A desk-bound radiographic inspection in which invisible material can be inferred from sparse measured rays.",
+    "composition": "A tall charcoal specimen plate with numbered edges lies beside an ivory paper protocol on desktop and below its heading on mobile.",
+    "shapeLanguage": "Strict rectangular cut edges and a regular square specimen matrix with slender numerical margins.",
+    "surfaceAndMaterial": "Matte graphite and warm uncoated technical paper with no ornamental shadows or glass effects.",
+    "paletteLogic": "Graphite distinguishes the specimen from the paper report; warm orange marks the verification action and mint indicates matching counts.",
+    "typography": "Heavy condensed-feeling system heading contrasts with small monospaced measurement numerals and a serif report heading.",
+    "signature": "Each hypothesis immediately alters two edge fractions and any acquired diagonal counts, with contradictions underlined.",
+    "distinction": "The inspection plate makes numeric projection constraints visible rather than overlaying images, painting glyphs or animating scenery."
+  },
+  "architecture": {
+    "spatialLayout": "document-spread",
+    "controlLocation": "contextual",
+    "navigation": "none",
+    "chromeTopology": "framed-stage",
+    "dominantMotion": "immediate",
+    "primaryVerb": "Cycle a material hypothesis in the numbered specimen and read the resulting changes in measured line sums.",
+    "physicalFeedback": "The square changes from a dot to a solid block or cross, and ray counts update in the same frame with explicit contradiction cues.",
+    "spatialRationale": "A dark specimen with slim numbered axes remains legible beside the report on desktop and above the report on narrow screens.",
+    "comparisons": [
+      {
+        "slug": "reverie",
+        "spatialDifference": "The dense numbered inspection plate occupies the right leaf beside a paper report, unlike its uninterrupted atmospheric landscape.",
+        "interactionDifference": "The player enters binary material states and verifies exact numerical constraints rather than contemplating a timed horizon."
+      },
+      {
+        "slug": "sovmeshchenie",
+        "spatialDifference": "One dark specimen plate and a narrow report replace the three optical films on its light table.",
+        "interactionDifference": "The player reconstructs a matrix from measured line counts rather than registering two already rendered optical masks."
+      },
+      {
+        "slug": "shlyuz-flight",
+        "spatialDifference": "Square specimen coordinates and a separate inspection report replace the long stepped canal profile.",
+        "interactionDifference": "No physical transport or water management occurs; each cell is a discrete hypothesis tested against independent projections."
+      },
+      {
+        "slug": "litera-matrix",
+        "spatialDifference": "A specimen plate with numbered edge projections and a paper certificate replace its glyph editing apparatus and type cassette.",
+        "interactionDifference": "Binary states represent unknown material and are assessed mathematically rather than becoming reusable authored font symbols."
+      },
+      {
+        "slug": "flickyard",
+        "spatialDifference": "Stationary square specimen and printed report replace the continuous wide aiming range and moving target tracks.",
+        "interactionDifference": "No timing or continuous pointer tracking is necessary; the player reasons about discrete measured ray sums."
+      },
+      {
+        "slug": "trace-mosaic",
+        "spatialDifference": "The specimen is a dark fixed inspection plate with numerical margins rather than a tray of loose colored fragments.",
+        "interactionDifference": "The player cycles three material hypotheses and checks line integrals instead of dragging pre-existing pieces into place."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Semantic DOM buttons and CSS grid preserve keyboard and touch input while exact ray calculations run in a separate JavaScript module.",
+    "focalAsset": "An original vector icon depicts a square cutaway grid and an intersecting diagonal scanning ray."
+  },
+  "motion": {
+    "character": "Immediate mechanical state changes without decorative delayed transitions or animated camera movement.",
+    "action": "Press a specimen cell to advance through unknown, dense and explicitly empty states.",
+    "anticipation": "Native press depth signals the registered finger action without delaying the mathematical change.",
+    "response": "Cell material and the affected line counters update together on the same interaction.",
+    "followThrough": "The new hypothesis remains visible until another press or the undo command changes it.",
+    "interruption": "Each input mutates the current state directly, so repeated presses do not queue visual transitions.",
+    "reducedMotion": "Every state is expressed as static symbols and counts; disabling movement changes no information."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#board button"
+    },
+    "expectedChange": "The first cell becomes dense and its intersecting row and column measurement fractions increase by one.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}
