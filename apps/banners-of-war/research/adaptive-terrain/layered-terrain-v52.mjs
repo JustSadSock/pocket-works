@@ -6,9 +6,9 @@ const close=b=>{for(const p of planes)b?.[p]?.close?.()};
 const dims=t=>[t.w*t.level+2*GUTTER,t.h*t.level+2*GUTTER];
 const safeBudget=b=>{if(!Number.isSafeInteger(b)||b<3*(TILE+2*GUTTER)**2*4)throw Error('Layer budget too small');return b};
 export class LayeredTerrain {
- constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{}}){
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
-  this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
+  this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
   this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0};
  }
  setPack(pack){
@@ -18,10 +18,11 @@ export class LayeredTerrain {
    if(![2,4,8,16,32,64,128].includes(level)||!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||id!==level+'/'+i+'/'+j||i*span>=this.width||j*span>=this.height||!record||!record.ground||!Object.hasOwn(record,'foliage')||!Object.hasOwn(record,'buildings'))throw Error('Invalid layered key '+id);
   }
   this.reset();this.pack=pack;
+  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,pack.tiles[t.id]),0);if(base.every(t=>pack.tiles[t.id])&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
   this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.baseTiles=[];this.baseBytes=0;
  }
  get accounted(){return this.bytes+(this.active?.reserve??0)}
  ancestor(t,l){return ancestorTile(t,l,this.width,this.height)}
@@ -34,7 +35,7 @@ export class LayeredTerrain {
  update(rect,density){
   if(!this.pack)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
-  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=planTiles(rect,this.width,this.height,desired,this.budget/3);
+  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
   this.level=Math.max(2,plan.level);this.plan=plan.level===1?tilesFor(rect,this.width,this.height,2):plan.visible;
   const missing=new Map(),upgrade=new Map();this.pinned.clear();
   for(const t of this.plan){
@@ -44,7 +45,8 @@ export class LayeredTerrain {
    if(!r){const a=chain[chain.length-1];missing.set(a.id,a)}
    if(!this.cache.has(chain[0].id))upgrade.set(chain[0].id,chain[0]);
   }
-  this.queue=[...new Map([...missing,...upgrade]).values()];this.pump();
+  for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
+  this.queue=[...new Map([...missing,...this.baseTiles.map(t=>[t.id,t]),...upgrade]).values()];this.pump();
  }
  pump(){
   if(this.active||!this.pack)return;
@@ -70,7 +72,7 @@ export class LayeredTerrain {
    if(this.active===job)this.active=null;
    // Re-plan to a surviving parent on the next update, not an endless retry.
    // Pin each accepted visible fallback before admitting the next bundle.
-   this.pinned.clear();for(const t of this.plan){const r=this.resident(t);if(r)this.pinned.add(r.tile.id)}
+   this.pinned.clear();for(const t of this.plan){const r=this.resident(t);if(r)this.pinned.add(r.tile.id)}for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
    this.wake();this.pump();
   });
  }
@@ -94,7 +96,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {revision:this.pack?.revision??null,level:this.level,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:frame.filter(x=>x.entry?.tile.id===x.core.id).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,...this.stats};
+  return {revision:this.pack?.revision??null,level:this.level,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:frame.filter(x=>x.entry?.tile.id===x.core.id).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish
