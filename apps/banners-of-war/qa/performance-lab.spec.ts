@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
+import {readAstra} from './astra-save';
 import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
 import {openAtlasAction,setAtlasDisclosure} from './atlas-position';
-test('Performance Lab opt-in, unobtrusive HUD and local JSON',async({page})=>{
+test('Performance Lab opt-in, unobtrusive HUD and local JSON',async({page},info)=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/apps/banners-of-war/');
  const settings=()=>page.locator('#home-v6-native').getByRole('button',{name:'Настройки',exact:true}).click();
@@ -20,10 +21,17 @@ test('Performance Lab opt-in, unobtrusive HUD and local JSON',async({page})=>{
  await setAtlasDisclosure(page,'tools');await page.locator('#focus').press('Enter');await setAtlasDisclosure(page,'tools',false);
  await expect.poll(async()=>await hud.textContent(),{timeout:25000}).toMatch(/RAF \d/);
  await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');
+ if(process.env.V32_DISPLAY==='hidden')await page.locator('#performance-lab-overlay').uncheck();
+ await page.locator('#close').press('Enter');
+ if(process.env.V32_DISPLAY==='hidden')await expect(hud).toBeHidden();else await expect(hud).toBeVisible();
+ await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+ await expect(page.locator('#skip')).toBeEnabled({timeout:90000});await page.locator('#skip').press('Enter');
+ await expect.poll(async()=> (await readAstra(page))?.state.round,{timeout:60000}).toBe(2);
+ await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');
  await expect(page.locator('#performance-lab-stop')).toBeVisible();await page.locator('#performance-lab-stop').click();
- await expect(hud).toBeHidden();await expect(page.locator('#performance-lab-status')).toContainText('Отчёт');
+ await expect(hud).toBeHidden();await expect(page.locator('#performance-lab-status')).toContainText(/отчёт/i);
  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#performance-lab-export').click()]);
  const file=await download.path();expect(file).toBeTruthy();const r=JSON.parse(await readFile(file!,'utf8'));
- expect(r.schema).toBe(1);expect(r.recording).toBe(false);expect(r.device.model).toBe('QA device');expect(r.summary.frames).toBeGreaterThan(0);expect(r.samples.length).toBeGreaterThan(0);expect(r.samples.some((s:any)=>s.context.map==='dry-plain')).toBe(true);expect(r.samples.some((s:any)=>s.context.engine==='astra')).toBe(true);expect(errors).toEqual([]);
+ expect(r.schema).toBe(1);expect(r.recording).toBe(false);expect(r.device.model).toBe('QA device');expect(r.summary.frames).toBeGreaterThan(0);expect(r.samples.length).toBeGreaterThan(0);expect(r.samples.some((s:any)=>s.context.map==='dry-plain')).toBe(true);expect(r.samples.some((s:any)=>s.context.engine==='astra')).toBe(true);expect(r.measures.round?.count).toBeGreaterThan(0);expect(r.measures.simulation?.count).toBeGreaterThan(0);expect(r.summary.draws).toBeGreaterThan(0);expect(errors).toEqual([]);await writeFile(info.outputPath('diagnostic.json'),JSON.stringify(r,null,2));
  console.log('V32_REPORT '+JSON.stringify({device:r.device,summary:r.summary,samples:r.samples.length,measures:Object.keys(r.measures)}));
 });
