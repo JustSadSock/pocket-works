@@ -225,7 +225,7 @@ export class Atlas{
  paintGenesisCampaign(s,cam,c,w,h,quality,grand){
  const surface=this.atlasSurface??=new AtlasCampaignSurface();
  // Configure exactly once per campaign, never loop after context loss.
- if(this.releaseGenesisEnabled&&grand&&surface.releaseConfiguredState!==s){surface.releaseConfiguredState=s;surface.configure('direct',true);}
+ if(this.releaseGenesisEnabled&&(grand||s.sandboxKind==='atlas')&&surface.releaseConfiguredState!==s){surface.releaseConfiguredState=s;surface.configure('direct',true);}
  return surface.paint(this,s,cam,c,w,h,quality);
  }
  resize(quality,overlayCap=null){let rect=this.canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,quality==='low'?1:2,overlayCap??Infinity);this.overlayDpr=dpr;let w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h}this.width=rect.width;this.height=rect.height;this.ctx.setTransform(dpr,0,0,dpr,0,0)}
