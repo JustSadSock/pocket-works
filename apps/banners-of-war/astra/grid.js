@@ -116,6 +116,7 @@ export class Grid {
   const end=this.neighbours();
   const {b,F,live,radius,weight,pairs,px,py,houses}=this;
   const {x,y,vx,vy}=b;
+  const load=b.pressure?.next;
   px.set(x);py.set(y);
   // Alternating Gauss-Seidel sweeps limit file-order bias in a packed line.
   for(let pass=0;pass<3;pass++){
@@ -140,6 +141,13 @@ export class Grid {
      dx=Math.cos(a)*1e-5;dy=Math.sin(a)*1e-5;d=1e-5;
     }
     moved=true;
+    // V6: measure actual first-sweep body compression. Only pedestrian
+    // contacts; a horse impact is a distinct physical process.
+    // Sum across motion substeps, not the three solver correction passes.
+    if(load&&pass===0&&i<b.count&&j<b.count&&!b.group[i].t.horse&&!b.group[j].t.horse){
+     const compression=Math.min(.30,gap-d);
+     load[i]+=compression;load[j]+=compression;
+    }
     const displacement=Math.min(.30,gap-d)/(d*(weight[i]+weight[j]));
     const l=weight[i]*displacement,r=weight[j]*displacement;
     x[i]+=dx*l;y[i]+=dy*l;

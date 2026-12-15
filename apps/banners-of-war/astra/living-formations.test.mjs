@@ -426,3 +426,81 @@ test('V5 unobstructed healthy march exact parity',()=>{
  assert.equal(b.profile.topology.active,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
+
+// V6: compare actual collision compression in identical dense melee
+// scenarios. Both variants collect the same measurement; only pressure
+// applies the feedback. Keep adaptive house topology out of this
+// counterfactual because it was not qualified as a performance win.
+function pressurePlay(p,mode,headless=false){
+ const packet=structuredClone(p),profile={livingFormations:mode,measureTicks:true,measureMelee:true,measurePressure:true};
+ const result=resolveAstra(packet.before,packet.orders,packet.observer,profile,false,headless);
+ return {result,profile};
+}
+function pressureFixture(seed){
+ const p=fixture('swords',seed);
+ for(const u of p.before.units){
+  u.form='shield';u.cols=seed%2?9:11;
+  u.x=500+(u.side?8:-8);u.y=450+(u.side&&seed%2?1:0);
+  u.a=u.side?Math.PI:0;
+  p.orders[u.id]={kind:'attack',target:u.side?0:100,path:[]};
+ }
+ return p;
+}
+for(const seed of [0,1,2,3,4,5]){
+ test('V6 collision pressure paired combat '+seed,()=>{
+  const p=pressureFixture(seed),modes=seed%2?['pressure','reform']:['reform','pressure'],runs={};
+  for(const mode of modes){
+   const q=pressurePlay(p,mode),m=measure(q),v=q.profile;
+   safety(m);assert.ok(v.meleeHits>0,'No successful melee');
+   assert.ok(v.pressure.contacts>0,'No measured physical compression');
+   if(mode==='pressure'){
+    assert.ok(v.pressure.active>0,'Pressure feedback inactive');
+    if(seed===0){
+     const repeat=pressurePlay(p,mode);
+     assert.deepEqual(q.result.trace,repeat.result.trace);
+     assert.deepEqual(q.result.state,repeat.result.state);
+    }
+   }
+   runs[mode]={...m,meleeHits:v.meleeHits,pressure:v.pressure};
+  }
+  console.log(JSON.stringify({experiment:'V6-pressure',seed,runs}));
+ });
+}
+test('V6 healthy uncontested march remains identical',()=>{
+ const p=fixture('redirect',0),a=pressurePlay(p,'reform'),b=pressurePlay(p,'pressure');
+ assert.equal(b.profile.pressure.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+test('V6 cavalry impact survives pedestrian-only pressure feedback',()=>{
+ const p=fixture('archers',0),a=pressurePlay(p,'reform'),b=pressurePlay(p,'pressure');
+ // A cavalry charge may compress foot soldiers against each other.
+ // Require native mounted physical invariants, not false full parity.
+ for(const q of [a,b]){
+  assert.ok(q.result.stats.impacts>0,'Cavalry impact not exercised');
+  assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
+ }
+ console.log(JSON.stringify({experiment:'V6-cavalry',baseline:{stats:a.result.stats,pressure:a.profile.pressure},candidate:{stats:b.result.stats,pressure:b.profile.pressure}}));
+});
+test('V6 rotated repeat mass pressure cost',()=>{
+ const p=fixture('mass',2);
+ p.observer=false;p.before.units=p.before.units.filter(u=>u.type==='militia');
+ const sides=[0,1].map(side=>p.before.units.filter(u=>u.side===side));
+ // Six independent regiment clashes per side; ~2100 actors.
+ p.before.units=sides.flatMap(side=>side.slice(0,6));
+ for(let side=0;side<2;side++)for(let k=0;k<6;k++){
+  const u=sides[side][k];Object.assign(u,{x:500+(side?12:-12),y:240+k*42,a:side?Math.PI:0,form:'shield',cols:12});
+  p.orders[u.id]={kind:'attack',target:sides[1-side][k].id,path:[]};
+ }
+ const n=p.before.units.reduce((s,u)=>s+u.initial,0),runs=[];
+ // ABBA order reduces a one-direction JIT / runner load bias.
+ for(const mode of ['reform','pressure','pressure','reform']){
+  const q=pressurePlay(p,mode,true),v=q.profile;
+  assert.ok(v.meleeHits>0&&v.pressure.contacts>0);
+  if(mode==='pressure')assert.ok(v.pressure.active>0);
+  runs.push({mode,n,seconds:q.result.state.time-p.before.time,meleeHits:v.meleeHits,
+   lost:n-q.result.state.units.reduce((s,u)=>s+u.n,0),pressure:v.pressure,
+   physics:round(v.physics),perception:round(v.perception),motion:round(v.motion),
+   tickP50:round(pct(v.tickMs,.5)),tickP95:round(pct(v.tickMs,.95)),tickP99:round(pct(v.tickMs,.99)),longTicks:v.tickMs.filter(t=>t>50).length});
+ }
+ console.log(JSON.stringify({experiment:'V6-mass-abba',runs}));
+});

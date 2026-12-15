@@ -92,7 +92,15 @@ function steer(w,i){
     look=Math.atan2(ey,ex);
     // Prevent rear files from sprinting into their own contact line.
     const crowded=b.support[i]>=6&&d>reach+.35;
-    const radial=clamp((d-fightRange)*2,g.pole?-.74:-.16,crowded?t.speed*.43:t.speed);
+    let radial=clamp((d-fightRange)*2,g.pole?-.74:-.16,crowded?t.speed*.43:t.speed);
+    // Compression restricts forward effort, not separation, retreat,
+    // lateral movement or a strike. A pressed rear rank yields instead
+    // of continuously driving into the contact line.
+    const pressure=b.pressure;
+    if(pressure?.enabled&&!brace&&!t.horse&&radial>0&&pressure.load[i]>.08){
+     const factor=1-.55*pressure.load[i];
+     radial*=factor;pressure.active++;
+    }
     const pull=holding||g.pole?.42:.14;
     tx=ex/d*radial+clamp(dx,-1,1)*pull;
     ty=ey/d*radial+clamp(dy,-1,1)*pull;
@@ -136,6 +144,8 @@ function steer(w,i){
 
 function advance(w,tick){
  const {b,grid,F,s}=w;
+ const pressure=b.pressure;
+ if(pressure)pressure.next.fill(0);
  b.oldA.set(b.a);b.oldX.set(b.x);b.oldY.set(b.y);
  for(let i=0;i<b.count;i++){
   const g=b.group[i];
@@ -166,6 +176,15 @@ function advance(w,tick){
    b.x[i]+=b.vx[i]*dt;b.y[i]+=b.vy[i]*dt;
   }
   grid.project(dt);
+ }
+ if(pressure){
+  for(let i=0;i<b.count;i++){
+   // Previous solved compression drives the next decision, avoiding
+   // actor-order dependencies. Decay over a few tenths of a second.
+   const raw=pressure.next[i];
+   pressure.load[i]=b.hp[i]?Math.min(1,pressure.load[i]*.65+raw*3.5):0;
+   if(raw>0){pressure.contacts++;pressure.total+=raw;pressure.peak=Math.max(pressure.peak,raw)}
+  }
  }
  for(let k=0;k<b.seats;k++)if(b.mode[k]===1){
   const h=b.count+k;
@@ -259,11 +278,12 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive'].includes(profile.livingFormations),reforms:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure'].includes(profile.livingFormations),reforms:0};
   if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
  if(profile.livingFormations==='topology'||profile.livingFormations==='adaptive')b.topology=createTopology(b.count,profile.livingFormations==='adaptive');
+ if(profile.livingFormations==='pressure'||profile.measurePressure===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:profile.livingFormations==='pressure'};
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -328,6 +348,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
+ if(b.pressure){const p=b.pressure;profile.pressure={active:p.active,contacts:p.contacts,total:p.total,peak:p.peak,scratchBytes:b.count*8};}
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};

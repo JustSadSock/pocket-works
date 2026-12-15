@@ -136,3 +136,29 @@ Separate diagnostic records minimum connected fraction, first split and
 stable reunion after split (rather than counting initial connection as
 successful recovery). No collision thresholds relaxed. Main untouched.
 CI pending; no visual or performance qualification.
+
+V5 run 49433626230, job 152165199258: 42/42 pass. No-wall fragments
+exact state/replay parity with V3, mean reunion 3.525 s. Obstacle first
+round advance IV/V4/V5 30.069/33.217/29.892 m, second-round stable
+reunion IV 23.5 s, V4 not observed, V5 24.2 s; final largest component
+0.96/0.95/0.96. Thus V5 removes open-ground penalty but loses V4
+advance benefit; not promoted. 4200-actor mass physics 10240.787 ms IV
+versus 11931.317 ms adaptive (+16.5%); P95 42.353/48.797 ms,
+11 ticks >50ms adaptive versus 0 IV. Topology itself 3.846 ms total,
+zero active, identical outcomes to reform. Runner/JIT effect plausible
+but unproven; do not dismiss regression.
+
+## V6 — Pedestrian compression feedback (2026-12-15)
+Parent: `b5dbc50b9aff24b994fb26a71f4fc0c204a864cd`. Test-only selector `pressure` builds on V3/reform,
+not on unqualified V4/V5 topology. Measure actual first-sweep
+pedestrian body compression within existing Grid.project pair traversal.
+Previous solved load, exponentially decaying, bounds forward chase
+effort by up to 55%; no change to negative radial velocity, lateral
+slot pull, collision constraints, attacks, braced actors or mounted
+motion. 8 bytes/actor typed scratch, no persisted checkpoint state,
+so continuous pressure across round boundaries is not yet addressed.
+Optional measurePressure collects identical diagnostics without feedback.
+Six dense paired encounters, deterministic replay, uncontested parity,
+cavalry impact smoke, repeated ABBA mass contact benchmark (~2100).
+Check compression, successful hits, casualties, physical limits, timing.
+No claim of improved physics until results. Targeted QA only.
