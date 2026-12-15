@@ -1,0 +1,28 @@
+name: Banners V32.4 reconcile qualified release with historical main
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-performance-v32-reconcile.yml']
+permissions:
+  contents: write
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c7f1118bb3e2a3292cf00648da305029507b4c31
+          fetch-depth: 0
+      - name: Reconcile exact trees without losing any main changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main release/banners-performance-v32-20261215
+          test "$(git rev-parse origin/release/banners-performance-v32-20261215)" = c7f1118bb3e2a3292cf00648da305029507b4c31
+          git diff --exit-code af1c22ba6af222d55ee6a81ab76879453d90623d origin/main
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-ff -s ours origin/main -m "Reconcile squash of qualified historical candidate; keep identical tested release tree"
+          git diff --exit-code c7f1118bb3e2a3292cf00648da305029507b4c31 HEAD
+          git merge-base --is-ancestor origin/main HEAD
+          node apps/banners-of-war/performance-lab.test.mjs
+          git push origin HEAD:refs/heads/release/banners-performance-v32-20261215
+          echo "V32_RECONCILED $(git rev-parse HEAD)"
