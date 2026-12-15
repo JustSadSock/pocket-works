@@ -5,7 +5,7 @@ import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
 import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology} from './physiology.js';
-import {createRotation,reliefScore,saveRotation,restoreRotation,corridorYield,readyReliefScore} from './rotation.js';
+import {createRotation,reliefScore,saveRotation,restoreRotation,corridorYield,readyReliefScore,reserveVelocity,saveReserve,restoreReserve} from './rotation.js';
 import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
@@ -1452,4 +1452,41 @@ test('VI8 isolated march exact parity',()=>{
  const p=fixture('redirect',0),a=physPlay(p,'individual'),b=physPlay(p,'readyRelief');
  assert.equal(b.profile.rotation.starts,0);assert.equal(b.profile.rotation.yieldTicks,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('VI9 reserve checkpoint and physical recovery target are independent of position',()=>{
+ const packet=fixture('swords',0),F=E.forState(packet.before),b=muster(packet.before,F),q=muster(packet.before,F);
+ b.rotation=createRotation(b,true,true,true,true);q.rotation=createRotation(q,true,true,true,true);
+ b.rotation.rest[0]=6;b.rotation.restX[0]=b.x[0]-2;b.rotation.restY[0]=b.y[0];
+ const initial=new Uint8Array(b.buffer).slice(),record=saveReserve(b),v=reserveVelocity(b,0);
+ assert.ok(v.x<0&&Math.abs(v.y)<1e-5);assert.deepEqual(new Uint8Array(b.buffer),initial);
+ assert.ok(restoreReserve(q,JSON.parse(JSON.stringify(record))));assert.deepEqual(saveReserve(q),record);
+ assert.throws(()=>restoreReserve(q,{...record,rows:[record.rows[0],record.rows[0]]}));
+ assert.deepEqual(saveReserve(q),record);
+});
+test('VI9 unthreatened movement unchanged',()=>{
+ const p=fixture('redirect',0),a=physPlay(p,'readyRelief'),b=physPlay(p,'reserveRelief');
+ assert.equal(b.profile.rotation.reserveEntries,0);assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+for(const seed of [0,1,4,5])test('VI9 actual recovery after relief '+seed,()=>{
+ const p=tiredFrontFixture(seed),a=physPlay(p,'readyRelief'),b=physPlay(p,'reserveRelief'),m=measure(b);
+ console.log(JSON.stringify({experiment:'VI9-rest',seed,baseline:a.profile.rotation,candidate:b.profile.rotation,overlaps:m.overlaps,deep:m.deep,peak:m.peak,survivors:m.survivors,physiology:b.profile.physiologySummary}));
+ safety(m);fatigueAudit(b);assert.ok(b.profile.rotation.completed>0);
+ assert.equal(b.profile.rotation.completed,b.profile.rotation.reserveEntries);
+ assert.ok(b.profile.rotation.reserveTicks>0);
+});
+test('VI9 mass actual fatigue recovery and checkpoint replay',()=>{
+ const p=qualificationPacket(13,6),runs=[];
+ let packet=structuredClone(p);
+ for(let i=0;i<3;i++){
+  const q=physPlay(packet,'reserveRelief'),m=measure(q);safety(m);fatigueAudit(q);
+  if(i>0&&packet.before.astra.reserveV1)assert.equal(q.profile.restoredReserve,true);
+  if(i===1){const again=physPlay(packet,'reserveRelief');assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state)}
+  runs.push({rotation:q.profile.rotation,seconds:m.seconds,overlaps:m.overlaps,deep:m.deep,peak:m.peak,p95:m.tickP95,live:q.result.state.units.reduce((n,u)=>n+u.n,0),physiology:q.profile.physiologySummary});
+  if(q.result.state.result)break;
+  packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
+ }
+ console.log(JSON.stringify({experiment:'VI9-mass-rest',runs}));
+ assert.ok(runs.reduce((n,r)=>n+r.rotation.completed,0)>3,'Mass completion regression');
+ assert.ok(runs.reduce((n,r)=>n+r.rotation.reserveRecoveredTicks,0)>0,'No actual recovery after rotation');
 });

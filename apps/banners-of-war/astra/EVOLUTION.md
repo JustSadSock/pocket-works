@@ -621,3 +621,24 @@ exchange. Track immediate handoffs separately; compare VI7 and
 VI4 on four original tired fronts and same 90s mass battle,
 require more mass completions than both VI6 (3) and VI7.
 Retain all controlled safety and checkpoint tests. No publication.
+
+VI.8 run 49511353397 job 152426937610: 177/177 passed.
+Four tired fronts 115 starts, 46 handoffs, 22 completions.
+Mass 97 starts, 40 handoffs, 34 immediate handoffs, 6
+completions; overlaps 95 vs VI7 29 and VI4 130, deep zero.
+All original gates passed. Candidate readyRelief accepted for
+research, but rest following completed relief not demonstrated.
+
+## VI.9 — Reserve recovery after relief
+Parent: `6e9c24dd62b567e1a85cab6263151eae27d6f572`. Independent reserveRelief selector extends
+VI8. Only a physically completed relief grants the old front
+an 8s local reserve opportunity, goal 2.4m behind actual exit
+position. Uses ordinary motion and collision, bounded pace,
+no forced recovery or fatigue bonus. Cancels on panic, rout,
+death, hold, brace, explicit withdrawal; committed attacks
+and native melee remain available. Individual fatigue reduction
+is measured from the native physiology, not assigned from
+role. Separate optional transactional reserveV1 sparse record,
+12B/actor scratch. Preserve VI8 qualification tests; four
+paired small scenarios, mass 90s recovery and replay, strict
+safety and completion >3. No publication.

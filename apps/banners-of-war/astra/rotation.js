@@ -1,21 +1,28 @@
 // VI.5: local fatigue-driven relief. A pair exchanges roles by walking,
 // not by swapping actor IDs, coordinates, velocities or attack state.
 import {clamp,DT} from './state.js';
-export function createRotation(b,handoff=false,corridor=false,ready=false){
- return {handoff,corridor,ready,immediateHandoffs:0,nearReserveRequests:0,yieldX:corridor?new Float32Array(b.count):null,yieldY:corridor?new Float32Array(b.count):null,yieldWeight:corridor?new Float32Array(b.count):null,yieldTicks:0,yieldSamples:0,deadCancels:0,panicCancels:0,orderCancels:0,approachTimeouts:0,withdrawTimeouts:0,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
+export function createRotation(b,handoff=false,corridor=false,ready=false,reserve=false){
+ return {handoff,corridor,ready,reserve,rest:reserve?new Float32Array(b.count):null,restX:reserve?new Float32Array(b.count):null,restY:reserve?new Float32Array(b.count):null,reserveEntries:0,reserveTicks:0,reserveRecoveredTicks:0,reserveFatigueRecovered:0,reserveInterruptions:0,immediateHandoffs:0,nearReserveRequests:0,yieldX:corridor?new Float32Array(b.count):null,yieldY:corridor?new Float32Array(b.count):null,yieldWeight:corridor?new Float32Array(b.count):null,yieldTicks:0,yieldSamples:0,deadCancels:0,panicCancels:0,orderCancels:0,approachTimeouts:0,withdrawTimeouts:0,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
   cooldown:new Float32Array(b.count),candidate:new Int32Array(b.count).fill(-1),score:new Float32Array(b.count),
   starts:0,completed:0,cancelled:0,expired:0,activeTicks:0,relievedTicks:0,restedTicks:0,fatigueGap:0};
 }
 export function beginRotation(b){
  const r=b.rotation;r.candidate.fill(-1);r.score.fill(Infinity);
  if(r.corridor){r.yieldX.fill(0);r.yieldY.fill(0);r.yieldWeight.fill(0)}
- for(let i=0;i<b.count;i++)r.cooldown[i]=Math.max(0,r.cooldown[i]-DT);
+ for(let i=0;i<b.count;i++){
+  r.cooldown[i]=Math.max(0,r.cooldown[i]-DT);
+  if(!r.reserve||r.rest[i]<=0)continue;
+  const g=b.group[i],u=g.u;
+  if(!b.hp[i]||u.escaped||u.rout||u.pendingArrival||b.panic[i]>0||g.intent?.withdraw||g.intent?.hold||u.order.kind==='brace'){
+   r.rest[i]=0;r.reserveInterruptions++;
+  }else r.rest[i]=Math.max(0,r.rest[i]-DT);
+ }
 }
 function eligible(b,i){
  const g=b.group[i],u=g.u,r=b.rotation;
  return b.hp[i]>0&&!g.t.horse&&!g.t.range&&!u.rout&&!u.escaped&&!u.pendingArrival&&
   !g.intent?.withdraw&&!g.intent?.hold&&u.order?.kind!=='brace'&&u.cohesion>30&&
-  b.panic[i]<=0&&!b.braced[i]&&b.shock[i]<=0&&r.partner[i]<0&&r.cooldown[i]<=0;
+  b.panic[i]<=0&&!b.braced[i]&&b.shock[i]<=0&&r.partner[i]<0&&r.cooldown[i]<=0&&!(r.rest?.[i]>0);
 }
 export function reliefScore(fatigue,other,forward,lateral,gap){
  if(fatigue<12||fatigue-other<9||forward>-.6*gap||forward< -2.5*gap||
@@ -43,6 +50,15 @@ export function considerRelief(b,i,j,dx,dy){
 }
 function endPair(b,i,j,completed,expired=false){
  const r=b.rotation;
+ if(completed&&r.reserve){
+  // Preserve the actual completed exchange; only the old front
+  // receives a brief opportunity to move deeper and recover.
+  const a=r.axis[i];
+  r.rest[i]=8;
+  r.restX[i]=b.x[i]-Math.cos(a)*2.4;
+  r.restY[i]=b.y[i]-Math.sin(a)*2.4;
+  r.reserveEntries++;
+ }
  for(const k of [i,j]){r.partner[k]=-1;r.role[k]=0;r.age[k]=0;r.phase[k]=0;r.axis[k]=0;r.lane[k]=0;r.cooldown[k]=completed?8:4}
  if(completed)r.completed++;else{r.cancelled++;if(expired)r.expired++}
 }
@@ -172,6 +188,37 @@ export function reliefVelocity(b,i){
  const across=role<0?side*v*.48:clamp(lateral*.16,-v*.2,v*.2);
  return {x:forward*g.ca-across*g.sa,y:forward*g.sa+across*g.ca};
 }
+// No fatigue bonus: the existing physiology decides whether real
+// recovery occurs. Native combat remains available if contacted.
+export function reserveVelocity(b,i){
+ const r=b.rotation;
+ if(!r?.reserve||r.rest[i]<=0)return null;
+ const dx=r.restX[i]-b.x[i],dy=r.restY[i]-b.y[i],d=Math.hypot(dx,dy);
+ if(d<.3)return {x:0,y:0};
+ const v=Math.min(b.group[i].t.speed*.72,d*1.4);
+ return {x:dx/d*v,y:dy/d*v};
+}
+export function saveReserve(b){
+ const r=b.rotation;if(!r?.reserve)return null;
+ const rows=[];
+ for(let i=0;i<b.count;i++)if(r.rest[i]>0&&b.hp[i])rows.push([i,r.rest[i],r.restX[i],r.restY[i]]);
+ return rows.length?{version:1,count:b.count,rows}:null;
+}
+export function restoreReserve(b,record){
+ if(!record)return false;
+ const r=b.rotation;
+ if(!r?.reserve||record.version!==1||record.count!==b.count||!Array.isArray(record.rows))throw Error('Invalid reserve checkpoint');
+ const seen=new Set();
+ for(const row of record.rows){
+  if(!Array.isArray(row)||row.length!==4)throw Error('Invalid reserve row');
+  const [i,time,x,y]=row;
+  if(!Number.isInteger(i)||i<0||i>=b.count||seen.has(i)||!Number.isFinite(time)||time<=0||time>8||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1e5||Math.abs(y)>1e5||r.partner[i]>=0)throw Error('Invalid reserve record');
+  seen.add(i);
+ }
+ r.rest.fill(0);r.restX.fill(0);r.restY.fill(0);
+ for(const [i,time,x,y] of record.rows){r.rest[i]=time;r.restX[i]=x;r.restY[i]=y}
+ return true;
+}
 export function saveRotation(b){
  const r=b.rotation;if(!r)return null;
  const rows=[];
@@ -214,6 +261,6 @@ export function restoreRotation(b,record){
  return true;
 }
 export function rotationSummary(b){
- const {partner,role,age,cooldown,candidate,score,phase,axis,lane,yieldX,yieldY,yieldWeight,...stats}=b.rotation;
- return {...stats,pending:role.reduce((n,x)=>n+(x===-1?1:0),0),scratchBytes:b.count*(b.rotation.corridor?42:30)};
+ const {partner,role,age,cooldown,candidate,score,phase,axis,lane,yieldX,yieldY,yieldWeight,rest,restX,restY,...stats}=b.rotation;
+ return {...stats,pending:role.reduce((n,x)=>n+(x===-1?1:0),0),reservePending:rest?rest.reduce((n,x)=>n+(x>0?1:0),0):0,scratchBytes:b.count*(b.rotation.reserve?54:b.rotation.corridor?42:30)};
 }

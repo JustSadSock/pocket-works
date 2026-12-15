@@ -8,7 +8,7 @@ import {ride} from './mounted.js';
 import {createTopology,updateTopology} from './topology.js';
 import {createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 import {updateTraffic} from './friendly-traffic.js';
-import {createRotation,beginRotation,updateRotation,reliefVelocity,saveRotation,restoreRotation,rotationSummary} from './rotation.js';
+import {createRotation,beginRotation,updateRotation,reliefVelocity,saveRotation,restoreRotation,rotationSummary,reserveVelocity,saveReserve,restoreReserve} from './rotation.js';
 import {createPhysiology,updatePhysiology,personalFatigue,savePhysiology,restorePhysiology,physiologySummary} from './physiology.js';
 import {createHuman,beginHumanTick,isFleeing,saveHuman,restoreHuman} from './human-factor.js';
 import {createReorganization,resetMix,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
@@ -150,6 +150,11 @@ function steer(w,i){
    tx=v.x;ty=v.y;b.rotation.activeTicks++;
    if(b.rotation.role[i]<0){b.rotation.relievedTicks++;if(j<0)b.rotation.restedTicks++}
   }
+ }
+ const reserve=reserveVelocity(b,i);
+ if(reserve&&!flee&&!brace&&!intent.withdraw&&!u.rout&&!b.lock[i]){
+  tx=reserve.x;ty=reserve.y;
+  b.rotation.reserveTicks++;
  }
  const yieldWeight=b.rotation?.yieldWeight?.[i]??0;
  if(yieldWeight>0&&!flee&&!brace&&!intent.withdraw&&!b.lock[i]&&b.rotation.role[i]===0){
@@ -375,8 +380,13 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
  if(['localPanic','boundedPanic','defensivePanic'].includes(profile.humanFactor)){b.human=createHuman(b,profile.humanFactor!=='localPanic',profile.humanFactor==='defensivePanic');profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
- if(['individual','rotation','handoff','corridor','readyRelief'].includes(profile.physiology)){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
- if(['rotation','handoff','corridor','readyRelief'].includes(profile.physiology)){b.rotation=createRotation(b,profile.physiology!=='rotation',['corridor','readyRelief'].includes(profile.physiology),profile.physiology==='readyRelief');profile.restoredRotation=restoreRotation(b,before.astra?.rotationV1)}
+ if(['individual','rotation','handoff','corridor','readyRelief','reserveRelief'].includes(profile.physiology)){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
+ if(['rotation','handoff','corridor','readyRelief','reserveRelief'].includes(profile.physiology)){
+  const mode=profile.physiology;
+  b.rotation=createRotation(b,mode!=='rotation',['corridor','readyRelief','reserveRelief'].includes(mode),['readyRelief','reserveRelief'].includes(mode),mode==='reserveRelief');
+  profile.restoredRotation=restoreRotation(b,before.astra?.rotationV1);
+  if(b.rotation.reserve)profile.restoredReserve=restoreReserve(b,before.astra?.reserveV1);
+ }
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -449,6 +459,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const humanState=saveHuman(b);if(humanState)s.astra.humanV1=humanState;
  const physState=savePhysiology(b);if(physState)s.astra.physiologyV1=physState;
  const rotationState=saveRotation(b);if(rotationState)s.astra.rotationV1=rotationState;
+ const reserveState=saveReserve(b);if(reserveState)s.astra.reserveV1=reserveState;
  s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;

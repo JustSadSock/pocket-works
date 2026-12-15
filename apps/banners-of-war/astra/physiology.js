@@ -30,7 +30,12 @@ export function updatePhysiology(b){
   // locomotion contributes less exertion than walking the same distance.
   const pace=Math.hypot(b.vx[i],b.vy[i])/Math.max(.1,g.t.speed)*(b.mount[i]?.35:1);
   const contact=!!(p.work[i]&1),attack=!!(p.work[i]&2),panic=b.panic[i]>0;
-  p.fatigue[i]=fatigueStep(p.fatigue[i],pace,contact,attack,!!b.braced[i],b.pressure?.load[i]??0,panic);
+  const previous=p.fatigue[i];
+  p.fatigue[i]=fatigueStep(previous,pace,contact,attack,!!b.braced[i],b.pressure?.load[i]??0,panic);
+  if(b.rotation?.rest?.[i]>0&&p.fatigue[i]<previous){
+   b.rotation.reserveRecoveredTicks++;
+   b.rotation.reserveFatigueRecovered+=previous-p.fatigue[i];
+  }
   if(contact)p.contactTicks++;
   if(attack)p.attackStarts++;
   if(!contact&&!attack&&pace<.15&&!panic)p.restTicks++;
