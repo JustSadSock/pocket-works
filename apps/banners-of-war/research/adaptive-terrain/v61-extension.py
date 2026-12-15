@@ -53,7 +53,7 @@ def build(base,request,out,source,archive,rendered=None):
     a=rgba(root,rec,key);assert (a[...,3]==255).all() if p=='ground' else a[...,3].any()
     name=key.replace('/','-')+'-'+p+'.png';Image.fromarray(a).save(work/name);b=(work/name).read_bytes();rows[key][p]=dict(file=name,bytes=len(b),sha256=sha(b))
   patch=dict(m,tiles=rows);atomic(work/'manifest.json',json.dumps(patch).encode())
-  spec=importlib.util.spec_from_file_location('gutters',here/'v55-gutters.py');mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod);repair=mod.run(work);fixed=manifest(work)
+  spec=importlib.util.spec_from_file_location('gutters',here/'v61-sparse-gutters.py');mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod);repair=mod.repair(work,base,raw,m,generated,rows,keys,rgba,keytuple);fixed=dict(m,tiles=rows)
   updated=copy.deepcopy(m);count=0;total=0;changed_existing=0;pixels=0;seams=0
   for key,row in fixed['tiles'].items():
    old=m['tiles'].get(key);new={}
