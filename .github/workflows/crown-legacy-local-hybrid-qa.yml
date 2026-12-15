@@ -1,8 +1,9 @@
-name: Crown legacy local hybrid experiment
+name: Crown legacy local hybrid qualification
 on:
   push:
     branches:
       - research/crown-legacy-local-hybrid-20261215
+      - release/crown-and-marches-genesis-save-rc-20261215
 permissions:
   contents: read
 jobs:
