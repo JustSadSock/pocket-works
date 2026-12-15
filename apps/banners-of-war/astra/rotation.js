@@ -1,8 +1,8 @@
 // VI.5: local fatigue-driven relief. A pair exchanges roles by walking,
 // not by swapping actor IDs, coordinates, velocities or attack state.
 import {clamp,DT} from './state.js';
-export function createRotation(b,handoff=false,corridor=false){
- return {handoff,corridor,yieldX:corridor?new Float32Array(b.count):null,yieldY:corridor?new Float32Array(b.count):null,yieldWeight:corridor?new Float32Array(b.count):null,yieldTicks:0,yieldSamples:0,deadCancels:0,panicCancels:0,orderCancels:0,approachTimeouts:0,withdrawTimeouts:0,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
+export function createRotation(b,handoff=false,corridor=false,ready=false){
+ return {handoff,corridor,ready,immediateHandoffs:0,nearReserveRequests:0,yieldX:corridor?new Float32Array(b.count):null,yieldY:corridor?new Float32Array(b.count):null,yieldWeight:corridor?new Float32Array(b.count):null,yieldTicks:0,yieldSamples:0,deadCancels:0,panicCancels:0,orderCancels:0,approachTimeouts:0,withdrawTimeouts:0,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
   cooldown:new Float32Array(b.count),candidate:new Int32Array(b.count).fill(-1),score:new Float32Array(b.count),
   starts:0,completed:0,cancelled:0,expired:0,activeTicks:0,relievedTicks:0,restedTicks:0,fatigueGap:0};
 }
@@ -22,13 +22,21 @@ export function reliefScore(fatigue,other,forward,lateral,gap){
     Math.abs(lateral)<.35*gap||Math.abs(lateral)>1.8*gap)return Infinity;
  return - (fatigue-other)*.08+Math.abs(forward+gap)*.8+Math.abs(lateral-gap)*.1;
 }
+// VI.8: a nearby fresh fighter already covering the frontage can
+// relieve the exhausted actor immediately. A deeper reserve remains
+// possible but is less attractive than a short, covered exchange.
+export function readyReliefScore(fatigue,other,forward,lateral,gap){
+ if(fatigue<12||fatigue-other<9||forward> .15*gap||forward< -2.5*gap||
+    Math.abs(lateral)<.55*gap||Math.abs(lateral)>1.8*gap)return Infinity;
+ return -(fatigue-other)*.045+Math.abs(forward+.1*gap)*2.2+Math.abs(lateral-gap)*.3;
+}
 // Called only for an existing spatial neighbour. Candidate selection
 // reads the same previous positions; pair commitment happens later.
 export function considerRelief(b,i,j,dx,dy){
  const r=b.rotation,g=b.group[i];
  if(!eligible(b,i)||!eligible(b,j)||b.group[j]!==g)return;
  const forward=dx*g.ca+dy*g.sa,lateral=-dx*g.sa+dy*g.ca;
- const score=reliefScore(b.physiology.fatigue[i],b.physiology.fatigue[j],forward,Math.abs(lateral),g.F.forms[g.u.form].gap);
+ const score=(r.ready?readyReliefScore:reliefScore)(b.physiology.fatigue[i],b.physiology.fatigue[j],forward,Math.abs(lateral),g.F.forms[g.u.form].gap);
  if(score<r.score[i]||(score===r.score[i]&&j<r.candidate[i])){
   r.candidate[i]=j;r.score[i]=score;
  }
@@ -72,7 +80,15 @@ export function updateRotation(b,grid){
   const g=b.group[i],reach=g.reach+grid.radius[v];
   if(Math.hypot(b.x[i]-b.x[v],b.y[i]-b.y[v])>reach+.4)continue;
   const w=b.target[j];
-  if(w>=0&&Math.hypot(b.x[j]-b.x[w],b.y[j]-b.y[w])<=g.reach+grid.radius[w]+.25)continue;
+  const near=w>=0&&Math.hypot(b.x[j]-b.x[w],b.y[j]-b.y[w])<=g.reach+grid.radius[w]+.45;
+  if(!r.ready&&w>=0&&Math.hypot(b.x[j]-b.x[w],b.y[j]-b.y[w])<=g.reach+grid.radius[w]+.25)continue;
+  if(r.ready){
+   const gap=g.F.forms[g.u.form].gap;
+   const df=(b.x[j]-b.x[i])*g.ca+(b.y[j]-b.y[i])*g.sa;
+   // Same-rank or near-rank substitution must already cover contact.
+   if(df>-.4*gap&&!near)continue;
+   if(near)r.nearReserveRequests++;
+  }
   requests.push([i,j,b.physiology.fatigue[i]-b.physiology.fatigue[j]]);
  }
  requests.sort((a,b)=>b[2]-a[2]||a[0]-b[0]);
@@ -91,10 +107,14 @@ export function updateRotation(b,grid){
    if(ca*g.ca+sa*g.sa<.75)continue;
    const f=(b.x[j]-b.x[i])*ca+(b.y[j]-b.y[i])*sa;
    const l=(b.x[j]-b.x[i])*-sa+(b.y[j]-b.y[i])*ca;
-   if(f>-.4*g.F.forms[g.u.form].gap||Math.abs(l)<.55)continue;
+   const spacing=g.F.forms[g.u.form].gap,w=b.target[j];
+   const near=w>=0&&Math.hypot(b.x[j]-b.x[w],b.y[j]-b.y[w])<=g.reach+grid.radius[w]+.45;
+   if(Math.abs(l)<.55||f>(r.ready&&near?.15:-.4)*spacing)continue;
    r.axis[i]=r.axis[j]=a;
    r.lane[i]=-b.x[i]*sa+b.y[i]*ca;r.lane[j]=-b.x[j]*sa+b.y[j]*ca;
-   r.phase[i]=r.phase[j]=1;
+   if(r.ready&&near&&f>-.35*spacing){
+    r.phase[i]=r.phase[j]=2;r.handoffs++;r.immediateHandoffs++;
+   }else r.phase[i]=r.phase[j]=1;
   }
   r.partner[i]=j;r.partner[j]=i;r.role[i]=-1;r.role[j]=1;
   r.starts++;r.fatigueGap+=gap;

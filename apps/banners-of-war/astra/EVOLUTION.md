@@ -600,3 +600,24 @@ phase2 receives own six-second budget, existing v2 sidecar.
 timeouts logged separately. Retain exact completion definition,
 strict safety, prior controlled tests, compare against VI6 on same
 four tired fronts and 90s spontaneous mass. No publication.
+
+VI.7 run 49506003813 job 152408588205: 174/175 passed.
+Small fronts 14 completed vs VI6 2 (all four seeds passed).
+Mass 104 starts, 5 handoffs, 2 completions; 29 overlaps vs
+56 VI6 / 163 VI5, deep zero. Mass cancellations 62 panic,
+34 approach timeout, 2 withdrawal timeout, 2 order, 1 death
+(including carried pairs). No spontaneous improvement; not qualified.
+Corridors help withdrawal, but reserve approach remains bottleneck.
+
+## VI.8 — Ready local relief
+Parent: `1c7006026d5896b10848916e5db437643d6a81b2`. New readyRelief selector includes VI7.
+Prefer short lateral near-front replacements over deep reserves;
+same-rank candidate permitted only if actually in contact band.
+Keep minimum fatigue12/difference9, disjoint pair limit, actual
+enemy alignment, native collision and panic/command cancellation.
+Immediate covered handoff requires contact and original phase2
+depth condition. No relaxed completion gate or artificial position
+exchange. Track immediate handoffs separately; compare VI7 and
+VI4 on four original tired fronts and same 90s mass battle,
+require more mass completions than both VI6 (3) and VI7.
+Retain all controlled safety and checkpoint tests. No publication.
