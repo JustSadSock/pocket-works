@@ -1,0 +1,51 @@
+name: Banners V72 runtime terrain integration
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v72-runtime.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v72-*'
+permissions:
+  contents: read
+jobs:
+  exact-coarse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: All 20 base tiles and five 4x or 8x references
+        run: node apps/banners-of-war/research/adaptive-terrain/v72-coarse.test.mjs
+      - name: Exact high resolution regressions
+        run: node apps/banners-of-war/research/adaptive-terrain/v71-test.mjs
+  runtime:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Source and existing cache regressions
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v72-source.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v60-base.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-bridge.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v61-plan.test.mjs
+      - name: Real scene generation, cancellation and occlusion
+        run: node apps/banners-of-war/research/adaptive-terrain/v72-browser.test.mjs
+      - name: Actual game entry and zoom without static layered pack
+        run: node apps/banners-of-war/research/adaptive-terrain/v72-app-smoke.mjs
+      - name: Previous static game path
+        run: node apps/banners-of-war/research/adaptive-terrain/v54-app-smoke.mjs
