@@ -1,0 +1,156 @@
+name: Banners V35 experimental layered HD battle integration
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v35-overlay.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cba9a5484193c18e9a5674e2ecb1246394390368
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build opt-in layered HD native route
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-object-overlay.mjs <<'EOF'
+          // Research-only native overlay: bounded local raster, rebuilt on coverage or LOD change.
+          import {paintAtlasObjects} from './research/adaptive-terrain/painter-grain.mjs';
+          export class ObjectOverlay{
+           constructor(){this.key=null;this.terrain=null;this.cache=null;this.builds=0;this.hits=0}
+           dispose(){if(this.cache){this.cache.canvas.width=this.cache.canvas.height=1}this.cache=null;this.terrain=null;this.key=null}
+           draw(ctx,state,profile,rect,density){
+            const {sx,sy,ex,ey}=rect;if(ex<=sx||ey<=sy)return;
+            const level=Math.min(4,Math.max(1,Math.ceil(density/2)));
+            const key=state.seed+'|'+profile.W+'x'+profile.H+'|'+level;
+            // Cover the visible area plus a world-space halo; constrain the backing
+            // raster to <=2048 per side and <=16 MiB.
+            const old=this.cache;
+            if(this.terrain!==state.terrain||this.key!==key||!old||sx<old.x||sy<old.y||ex>old.x+old.w||ey>old.y+old.h){
+             this.dispose();
+             const x=Math.max(0,Math.floor(sx-32)),y=Math.max(0,Math.floor(sy-32)),w=Math.min(profile.W-x,Math.ceil(ex-x+32)),h=Math.min(profile.H-y,Math.ceil(ey-y+32));
+             const ratio=Math.min(level,2048/Math.max(w,h)),canvas=document.createElement('canvas');
+             canvas.width=Math.ceil(w*ratio);canvas.height=Math.ceil(h*ratio);
+             paintAtlasObjects(state,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX,box:[x,y,w,h],ratio,canvas,drawShadows:false});
+             this.cache={x,y,w,h,ratio,canvas};this.terrain=state.terrain;this.key=key;this.builds++;
+            }else this.hits++;
+            const c=this.cache;ctx.drawImage(c.canvas,c.x,c.y,c.w,c.h);
+           }
+           get status(){const c=this.cache;return {builds:this.builds,hits:this.hits,bytes:c?c.canvas.width*c.canvas.height*4:0,ratio:c?.ratio??null}}
+          }
+          EOF
+          cat > apps/banners-of-war/qa/v35-layered.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          import {readAstra} from './astra-save';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {setAtlasDisclosure} from './atlas-position';
+          test('Native separated overlay and ground HD coexist through Astra round',async({page})=>{
+           test.setTimeout(180000);
+           const mode=process.env.V35_MODE!,preset=process.env.V35_MAP!,errors:string[]=[];
+           page.on('pageerror',e=>errors.push(e.message));
+           await page.goto('/apps/banners-of-war/?terrainLOD=medium&terrainLayers='+(mode==='split'?'1':'0'));
+           await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset',preset);await startPreparedBattle(page);
+           const map=page.locator('#map');
+           const stats=()=>map.evaluate((el:any)=>({terrain:JSON.parse(el.dataset.terrainPilot||'null'),overlay:JSON.parse(el.dataset.objectOverlay||'null'),actors:Number(el.dataset.astraActors||0)}));
+           await expect.poll(async()=> (await stats()).actors,{timeout:20000}).toBeGreaterThan(0);
+           await setAtlasDisclosure(page,'tools');await page.locator('#focus').press('Enter');await setAtlasDisclosure(page,'tools',false);
+           await expect.poll(async()=>{let s=await stats();return s.terrain?.source==='native'&&s.terrain.bytes>0&&!s.terrain.error&&s.terrain.preparation?.ready===s.terrain.preparation?.requested&&s.terrain.preparation?.requested>0},{timeout:90000}).toBe(true);
+           let s=await stats();if(mode==='split'){expect(s.overlay?.bytes).toBeGreaterThan(0);expect(s.overlay.bytes).toBeLessThanOrEqual(16777216);expect(s.overlay.builds).toBeGreaterThan(0)}else expect(s.overlay).toBeNull();
+           const hash=(s:any)=>JSON.stringify([s.seed,s.terrain,s.units,s.objective]);
+           const before=hash((await readAstra(page)).state);
+           await map.evaluate(el=>{const r=el.getBoundingClientRect();for(let i=0;i<4;i++)el.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:120,clientX:r.left+r.width*.5,clientY:r.top+r.height*.5}))});
+           await expect.poll(async()=> (await stats()).actors,{timeout:20000}).toBeGreaterThan(0);
+           expect(hash((await readAstra(page)).state)).toBe(before);
+           await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+           await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+           await page.locator('#skip').press('Enter');await expect.poll(async()=> (await readAstra(page))?.state.round,{timeout:60000}).toBe(2);
+           s=await stats();expect(s.terrain?.error).toBeNull();if(mode==='split')expect(s.overlay?.bytes).toBeGreaterThan(0);
+           expect(errors).toEqual([]);console.log('V35_SPLIT '+JSON.stringify({mode,preset,stats:s}));
+          });
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          def replace(p,pairs):
+              s=p.read_text()
+              for a,b in pairs:
+                  assert s.count(a)==1,(str(p),a,s.count(a))
+                  s=s.replace(a,b)
+              p.write_text(s)
+          r=app/'research/adaptive-terrain'
+          replace(r/'painter-grain.mjs',[
+              ('drawTrees=true,drawHouses=true}', 'drawTrees=true,drawHouses=true,drawShadows=true,drawCrowns=true}'),
+              ("  g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill();", "  if(drawShadows){g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill()}if(!drawCrowns)continue;"),
+              (' if(includeObjects)paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas});',' if(includeObjects)paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas});else paintAtlasObjects(state,{width,height,sample,riverX,box,ratio,canvas,drawCrowns:false,drawHouses:false});')])
+          replace(r/'terrain-pipeline.mjs',[
+              ('deviceBlit=false}={}){','deviceBlit=false,layered=false}={}){'),
+              ('this.clock=clock;this.deviceBlit=deviceBlit;','this.clock=clock;this.deviceBlit=deviceBlit;this.layered=layered;'),
+              ('variant:"grain",deviceBlit:','variant:this.layered&&source==="native"?"grain-ground":"grain",deviceBlit:'),
+              ('grainMode:"grain"});','grainMode:"grain",includeObjects:!this.layered});')])
+          replace(r/'tile-worker.mjs',[
+              ('["grain-land","grain"].includes(m.variant)','["grain-land","grain","grain-ground"].includes(m.variant)'),
+              ('grainMode:m.variant==="grain"?"grain":"land",','grainMode:["grain","grain-ground"].includes(m.variant)?"grain":"land",includeObjects:m.variant!=="grain-ground",'),
+              ('pixelWindow:m.variant==="grain"?pixelWindow:null','pixelWindow:["grain","grain-ground"].includes(m.variant)?pixelWindow:null')])
+          replace(app/'app.js',[
+              ('import {paintAtlasLandscape} from "./landscape-atlas-painter.js";','import {paintAtlasLandscape} from "./landscape-atlas-painter.js";\nimport {ObjectOverlay} from "./battlefield-object-overlay.mjs";'),
+              (' const renderApprovedTerrain=createApprovedTerrain',' const splitLayers=new URLSearchParams(location.search).get("terrainLayers")==="1",objectOverlay=splitLayers?new ObjectOverlay():null;\n const renderApprovedTerrain=createApprovedTerrain'),
+              ('new TerrainPipeline({quality,deviceBlit:','new TerrainPipeline({quality,layered:splitLayers,deviceBlit:'),
+              ('if(!state||$("battle").hidden){terrainPipeline?.dispose();','if(!state||$("battle").hidden){objectOverlay?.dispose();terrainPipeline?.dispose();'),
+              ('drawCroftHouses(ctx,s.terrain.crofts,k,{sx,sy,ex,ey})}if(painted)', 'if(!splitLayers||!nativePilot)drawCroftHouses(ctx,s.terrain.crofts,k,{sx,sy,ex,ey})}if(painted)'),
+              (' }else delete canvas.dataset.astraActors;\n if(inFootTraining()', ' }else delete canvas.dataset.astraActors;\n if(splitLayers&&nativePilot&&state.astra){objectOverlay.draw(ctx,s,field(),rect,terrainDensity(k,dpr,terrainPipeline.quality.profile));drawCroftHouses(ctx,s.terrain.crofts,k,rect);canvas.dataset.objectOverlay=JSON.stringify(objectOverlay.status)}else if(splitLayers&&nativePilot){objectOverlay.draw(ctx,s,field(),rect,terrainDensity(k,dpr,terrainPipeline.quality.profile));drawCroftHouses(ctx,s.terrain.crofts,k,rect);canvas.dataset.objectOverlay=JSON.stringify(objectOverlay.status)}else{objectOverlay?.dispose();delete canvas.dataset.objectOverlay}\n if(inFootTraining()')])
+          PY
+          node --check apps/banners-of-war/app.js
+          node --check apps/banners-of-war/research/adaptive-terrain/tile-worker.mjs
+          node --check apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs
+          node --check apps/banners-of-war/battlefield-object-overlay.mjs
+          node apps/banners-of-war/battlefield-paint-index.test.mjs
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V35: opt-in ground HD with bounded indexed object overlay"
+          git push origin HEAD:refs/heads/research/banners-battlefield-overlay-20261215
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+        map: [meadow,forest]
+        mode: [original,split]
+    env:
+      V35_MODE: ${{ matrix.mode }}
+      V35_MAP: ${{ matrix.map }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Exercise real layered battle
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v35-layered.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v35-layered.spec.ts',workers:1,retries:0,timeout:180000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v35-layered.config.ts --project=${{ matrix.browser }}
