@@ -13,7 +13,7 @@ export function snapshotFromTerrain(state,F){
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
 export function createTerrainPhysics(state,F,mode,supplied){
- if(!['audit','registry','individual'].includes(mode))throw Error('Unknown terrain physics mode');
+ if(!['audit','registry','individual','individualFlow'].includes(mode))throw Error('Unknown terrain physics mode');
  const expected=snapshotFromTerrain(state,F),snapshot=supplied??expected;
  // Until the shared map contract qualifies new authorities, enforce
  // identity with the live authoritative croft geometry. A renderer's
@@ -29,8 +29,8 @@ export function createTerrainPhysics(state,F,mode,supplied){
    throw Error('Physical snapshot contour mismatch: '+e.id);
  }
  const query=createPhysicalQuery(snapshot);
- const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0};
- const individual=mode==='individual';
+ const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0};
+ const flow=mode==='individualFlow',individual=flow||mode==='individual';
  const contours=snapshot.objects.map(o=>({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
  const localById=new Map(contours.map(o=>[o.id,o]));
  function depth(o,x,y,pad){
@@ -52,7 +52,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
   const pace=Math.hypot(tx,ty);
   if(!individual||!contours.length||pace<.12)return null;
   const ux=tx/pace,uy=ty/pace;
-  const look=Math.min(13,Math.max(2.5,pace*1.35,speed*speed/(mounted?6:9)+1.5));
+  const look=Math.min(13,Math.max(flow&&!mounted?3.6:2.5,pace*(flow?1.65:1.35),speed*speed/(mounted?6:9)+1.5));
   const a={x,y},goal={x:x+ux*look,y:y+uy*look};
   stats.navQueries++;
   const hits=query.segment(a,goal,radius+.12);
@@ -63,15 +63,46 @@ export function createTerrainPhysics(state,F,mode,supplied){
   // Compare all four corners, including clearance to other contours.
   // No global path search per actor and no new persistent actor state.
   let best=null,bestScore=Infinity;
+  // VII.2.2: a corner is a waypoint, not the destination. Score the
+  // complete route around the obstacle, including the outgoing leg.
+  // The long reference goal is beyond this contour even when the short
+  // collision probe ends inside it. Keep the old solver as comparator.
+  const along=(o.x-x)*ux+(o.y-y)*uy;
+  const extent=Math.abs(ux*o.c+uy*o.s)*(o.length/2+pad)+Math.abs(-ux*o.s+uy*o.c)*(o.width/2+pad);
+  const reach=Math.max(look,along+extent+3);
+  const exit={x:x+ux*reach,y:y+uy*reach};
+  const corners=[];
   for(const u of [-1,1])for(const v of [-1,1]){
    const lx=u*(o.length/2+pad),ly=v*(o.width/2+pad);
    const c={x:o.x+lx*o.c-ly*o.s,y:o.y+lx*o.s+ly*o.c};
    if(c.x<radius||c.y<radius||c.x>F.W-radius||c.y>F.H-radius)continue;
+   if(flow){corners.push(c);continue}
    const dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);
    if(d<.15||query.segment(a,c,radius+.04).length)continue;
    const forward=(dx*ux+dy*uy)/d;
    const score=d+Math.hypot(c.x-goal.x,c.y-goal.y)+Math.max(0,-forward)*2;
    if(score<bestScore-1e-8){bestScore=score;best={x:dx/d,y:dy/d,pace:Math.min(pace,Math.max(.45,d*1.7))}}
+  }
+  if(flow){
+   const clear=(a,b)=>!query.segment(a,b,radius+.04).length;
+   // Dense four-node visibility graph. Dijkstra from the exit, then
+   // select a reachable first corner; no shortcut through a wall.
+   const distances=corners.map(c=>clear(c,exit)?Math.hypot(c.x-exit.x,c.y-exit.y):Infinity);
+   const edges=corners.map((c,i)=>corners.map((d,k)=>i!==k&&clear(c,d)?Math.hypot(c.x-d.x,c.y-d.y):Infinity));
+   for(let pass=0;pass<corners.length;pass++)for(let i=0;i<corners.length;i++)for(let k=0;k<corners.length;k++)
+    distances[i]=Math.min(distances[i],edges[i][k]+distances[k]);
+   for(let i=0;i<corners.length;i++){
+    const c=corners[i],dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);
+    if(d<.10||!clear(a,c)||!Number.isFinite(distances[i]))continue;
+    const forward=(dx*ux+dy*uy)/d;
+    // A small preference for continuous forward motion avoids
+    // backtracking to the near corner when the far corner is visible.
+    const score=d+distances[i]+Math.max(0,-forward)*1.5;
+    if(score<bestScore-1e-8){
+     bestScore=score;best={x:dx/d,y:dy/d,pace:Math.min(pace,Math.max(.85,d*2.3))};
+    }
+   }
+   if(best)stats.cornerChains++;
   }
   if(!best){
    // An actor already inside the clearance band may move outwards,

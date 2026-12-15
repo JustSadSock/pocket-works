@@ -796,3 +796,25 @@ Nine targeted tests: different body widths, outward escape,
 exact empty-map parity, four infantry and two horse native
 cases, collision and progress gates, determinism. Unqualified
 until QA; no public changes.
+
+VII.2.1 run 49544828282 job 152543487811: 6/9.
+All foot cases clear wall, min .449-.474m vs .172-.177.
+Seed0 progress 514.268->505.205m; seed5 peak1 fails
+unchanged <.75 gate. Mounted seed0 903 inside samples
+in both old and candidate; deployment of 60 horses in
+4 files at x478 spans ~19m forward, intersects rotated
+house at x500. Widen mounted fixtures to 6 files and
+explicitly audit starting body clearance for both arms.
+Do not waive any geometry or progress gate.
+
+## VII.2.2 — Corner chain
+Retain VII2.1 individual mode for paired comparisons.
+New individualFlow mode: longer foot anticipation,
+complete four-corner visibility graph with outbound
+reference goal beyond blocking contour, select shortest
+clear route rather than nearest corner only. Precompute
+edge lengths per query, moderate forward preference,
+avoid overly slow waypoint approach. No extra actor state
+or collision threshold changes. 10 tests including direct
+continuous corner traversal, corrected mounted fixtures,
+three-way paired native runs. No public release.
