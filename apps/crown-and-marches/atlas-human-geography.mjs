@@ -147,7 +147,7 @@ export function historicalModelSheet(type){if(!['house','timber','shop','warehou
 const regionalLayers=new WeakMap(),REGIONAL_BYTES=24*1024*1024;
 function regionalHumanLayer(c,s,cam,opts,receipt){
  const cfg=opts.regionalBake;
- if(!cfg||opts.candidate!=='living-landscape-unified'||!s.map.geography){regionalLayers.delete(s);return null;}
+ if(!cfg||!(opts.candidate==='living-landscape-unified'||cfg.legacy===true&&s.sandboxKind==='atlas'&&opts.candidate==='organic')||!s.map.geography){regionalLayers.delete(s);return null;}
  const started=performance.now(),t=c.getTransform(),width=(s.map.geography.width-1)/s.map.geography.detail,height=s.map.land.length/width,origin=opts.project(0,0);
  let bank=regionalLayers.get(s);
  if(!bank||bank.session!==cfg.session){bank={session:cfg.session,entry:null,builds:0,hits:0,checks:0,changes:0,scopeDrops:0,coverageDrops:0,buildMs:0,fieldSignals:0,fieldRebuilds:0,structuralRebuilds:0,permissionRebuilds:0,permissionCheckMs:0,bakePhases:{layoutMs:0,groundMs:0,drawMs:0,searchMs:0,townScopeMs:0,townPlanHits:0,townPlanMisses:0,fieldPassMs:0,roadPassMs:0,fieldPlanMs:0,roadPlanMs:0,yardPassMs:0,woodlandPassMs:0,treeSelectMs:0,treeDrawMs:0,fields:0,continuousTrees:0,roads:0,domesticYards:0,parcelPlanHits:0,parcelPlanMisses:0,yardPlanHits:0,yardPlanMisses:0,yardPlanMs:0,woodlandPlanMs:0,woodlandPlanHits:0,woodlandPlanMisses:0,woodlandCandidates:0},deferredFrames:0,maxDeferredAge:0};regionalLayers.set(s,bank);}
