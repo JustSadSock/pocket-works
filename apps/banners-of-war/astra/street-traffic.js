@@ -91,13 +91,17 @@ export function streetTarget(grid,i,goal){
  }
  if((x-exit)*sign>4.5||!lane.dense&&(to-exit)*sign<-.5)return null;
  const center=c.mid-sign*c.width*.25;
- const half=Math.max(0,c.width*.25-r-.12);
+ const half=Math.max(0,c.width*.25-r-(lane.dense&&r>1?.08:.12));
  let lateral=center+Math.max(-half,Math.min(half,b.lateral[i]*sign*.48));
  if(lane.dense){
   // Compress the number of files, not the distance between bodies.
   // Each original file maps monotonically to a physically sized lane.
   const cols=Math.max(1,g.u.cols),file=(i-g.start)%cols;
-  const spacing=r>1?2.15:1.14;
+  // Straight mounted traffic can use the native 1.68m shoulder
+  // clearance rather than the longitudinal horse length. Swept wall
+  // checks still use the full physical radius and turning pairs retain
+  // the ordinary anisotropic contact projection.
+  const spacing=r>1?1.72:1.14;
   const lanes=Math.min(cols,1+Math.floor(2*half/spacing));
   const index=Math.min(lanes-1,Math.floor(file*lanes/cols));
   lateral=center+(index-(lanes-1)*.5)*spacing*sign;
@@ -134,9 +138,9 @@ export function brakeStreet(grid,i,vx,vy){
   const dx=b.x[j]-x,dy=b.y[j]-y,along=dot(dx,dy,c.ux,c.uy)*sign,side=Math.abs(dot(dx,dy,c.vx,c.vy));
   const gap=r+grid.radius[j];
   if(along<=0||along>(lane.dense?5.5:4.5)||side>gap*(lane.dense?.97:.78))continue;
-  const room=along-Math.sqrt(Math.max(0,gap*gap-side*side))-(lane.dense?.28:.16);
+  const room=along-Math.sqrt(Math.max(0,gap*gap-side*side))-(lane.dense?.18:.16);
   const ahead=Math.max(0,dot(b.vx[j],b.vy[j],c.ux,c.uy)*sign);
-  cap=Math.min(cap,Math.max(0,ahead+room*(lane.dense?1.45:1.9)));
+  cap=Math.min(cap,Math.max(0,ahead+room*(lane.dense?1.8:1.9)));
  }
  if(cap>=speed)return {x:vx,y:vy};
  grid.physics.stats.streetBrakes=(grid.physics.stats.streetBrakes??0)+1;

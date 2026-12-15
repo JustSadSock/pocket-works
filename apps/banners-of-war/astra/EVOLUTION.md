@@ -932,3 +932,9 @@ VII.3.4 run 49623755549: 18/19. Four-regiment case 99/360, no severe same/cross 
 
 ## VII.3.5 — Exit assembly and stable dense passage bearing
 Dense-flow hypothesis: completed front actors reform across the outlet while the tail and followers still need access. Keep dense formation heading tied to the physical corridor, preserve the waypoint until tail/follower clearance, and temporarily stage cleared actors outside their own traffic lane with adequate longitudinal clearance. All movement uses native swept body and actor constraints. No new physical authorities, no relaxed gates, no publication. Scope now freezes feature growth after VII: complete and qualify V–VII, then integrate with the latest map/physical registry in a separate candidate before visual and browser qualification. VIII–X deferred by user direction.
+
+
+VII.3.5 run 49624637422: 18/19. Four-regiment case 273/360 (100,63,80,30), zero deep/peak overlaps and misses. Remaining throughput bottleneck, not accepted.
+
+## VII.3.6 — Dense mounted shoulder lanes and integration handoff
+Use existing anisotropic native horse shoulder spacing for straight dense traffic (1.72m between sublanes, full swept wall radius unchanged); reduce excess headway cushion and improve response to available space only in dense mode. All prior safety and throughput gates retained. Add explicit opt-in V–VII integration profile, supplied map snapshot parity and decorative canopy noncollision test. Map candidate V74 at 200cc2ca36774473910c4485e1b345363c278646 has byte-identical shared contract blobs. See INTEGRATION.md; do not change map-owned files or production defaults. Scope frozen at V–VII per user.

@@ -238,6 +238,17 @@
         "astra/cluster-navigation.test.mjs"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "astra-integration-preflight",
+      "kind": "node-test",
+      "files": [
+        "astra/integration-profile.test.mjs",
+        "astra/terrain-physics.test.mjs",
+        "astra/individual-navigation.test.mjs",
+        "astra/cluster-navigation.test.mjs"
+      ],
+      "tier": "deep"
     }
   ]
 }
