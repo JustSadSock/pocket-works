@@ -36,6 +36,6 @@ def main():
             file=f"{key.replace('/','-')}-{label}.png";part.save(a.out/file);data=(a.out/file).read_bytes();record[label]=dict(file=file,bytes=len(data),sha256=v50.sha(data))
         tiles[key]=record;print(key,flush=True)
     revision=v50.sha(json.dumps({'source':v50.sha(raw),'tiles':tiles},sort_keys=True).encode())
-    manifest=dict(revision=revision,width=1200,height=900,core=512,gutter=4,tiles=tiles)
+    manifest=dict(revision=revision,seed=m["seed"],signature=m["signature"],width=1200,height=900,core=512,gutter=4,tiles=tiles)
     (a.out/'manifest.json.tmp').write_text(json.dumps(manifest,sort_keys=True));(a.out/'manifest.json.tmp').replace(a.out/'manifest.json')
 if __name__=='__main__':main()
