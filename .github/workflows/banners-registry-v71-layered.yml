@@ -1,0 +1,36 @@
+name: Banners V71 complete dynamic layers
+on:
+  push:
+    branches: [research/banners-layered-v54-candidate-20261215]
+    paths:
+      - '.github/workflows/banners-registry-v71-layered.yml'
+      - 'apps/banners-of-war/research/adaptive-terrain/v71-*'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Independent V16 tile digests and seam qualification
+        run: node apps/banners-of-war/research/adaptive-terrain/v71-test.mjs
+      - name: Actual layered Worker in Chromium and WebKit
+        run: node apps/banners-of-war/research/adaptive-terrain/v71-browser.test.mjs
+      - name: Cache and Astra game regressions
+        run: |
+          node apps/banners-of-war/research/adaptive-terrain/v70-primitives.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/layered-terrain-v52.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v60-base.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-bridge.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v61-plan.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v54-app-smoke.mjs
