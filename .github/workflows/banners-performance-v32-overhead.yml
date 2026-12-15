@@ -1,0 +1,216 @@
+name: Banners V32.2 Performance Lab paired overhead
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-performance-v32-overhead.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e64623ba2b95f8abd6f8d0581079aad4e0f823af
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Persist qualified V32.1 fixes
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          p=app/'performance-lab.mjs';s=p.read_text()
+          def edit(a,b):
+              global s
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          edit("overlay.id='performance-lab-overlay'","overlay.id='performance-lab-hud'")
+          edit("overlay.id='performance-lab-hud';before.before(controls)","before.before(controls)")
+          edit("function attach(){try{observer=new win.PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.entryType==='longtask')recorder.measure('longtask',e.duration);else if(e.name.startsWith('banners:'))recorder.measure(e.name.slice(8),e.duration)}});observer.observe({entryTypes:['measure']})}catch{observer=null}","function collect(entries){for(const e of entries)if(e.name.startsWith('banners:'))recorder.measure(e.name.slice(8),e.duration)}\n function attach(){try{observer=new win.PerformanceObserver(list=>collect(list.getEntries()));observer.observe({entryTypes:['measure']})}catch{observer=null}")
+          edit("function detach(){observer?.disconnect();observer=null;","function detach(){if(observer){collect(observer.takeRecords());observer.disconnect();observer=null;}")
+          edit("Отчёт включает браузер, настройки и название поля; отправляется только вручную.","Отчёт включает браузер, настройки и seed поля; отправляется только вручную. Запись хранится до перезагрузки страницы.")
+          p.write_text(s)
+          p=app/'qa/performance-lab.spec.ts';s=p.read_text()
+          edit("toContainText('Отчёт')","toContainText(/отчёт/i)")
+          edit("import {readFile} from 'node:fs/promises';","import {readFile,writeFile} from 'node:fs/promises';\nimport {readAstra} from './astra-save';")
+          edit("async({page})=>{","async({page},info)=>{")
+          edit("await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');",'''await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');
+           if(process.env.V32_DISPLAY==='hidden')await page.locator('#performance-lab-overlay').uncheck();
+           await page.locator('#close').press('Enter');
+           if(process.env.V32_DISPLAY==='hidden')await expect(hud).toBeHidden();else await expect(hud).toBeVisible();
+           await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+           await expect(page.locator('#skip')).toBeEnabled({timeout:90000});await page.locator('#skip').press('Enter');
+           await expect.poll(async()=> (await readAstra(page))?.state.round,{timeout:60000}).toBe(2);
+           await openAtlasAction(page,'menu');await page.locator('#menu').press('Enter');''')
+          edit("expect(errors).toEqual([]);","expect(r.measures.round?.count).toBeGreaterThan(0);expect(r.measures.simulation?.count).toBeGreaterThan(0);expect(r.summary.draws).toBeGreaterThan(0);expect(errors).toEqual([]);await writeFile(info.outputPath('diagnostic.json'),JSON.stringify(r,null,2));")
+          p.write_text(s)
+          PY
+          node apps/banners-of-war/performance-lab.test.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {LabRecorder} from './apps/banners-of-war/performance-lab.mjs';
+          const n=300000,results=[];
+          for(let run=0;run<7;run++){
+           let now=0;
+           const r=new LabRecorder({clock:()=>now,context:()=>({phase:'play',actors:2000,terrain:{bytes:33529600,targetLevel:8}})});
+           r.start();const start=performance.now();
+           for(let i=0;i<n;i++){now+=16.7;r.frame(now,true,true);r.measure('render',5);r.measure('geography',1)}
+           const ms=performance.now()-start;
+           assert.equal(r.total.count,n-1);assert(r.samples.length<=1800);
+           results.push(ms*1000/n);
+          }
+          const median=results.slice().sort((a,b)=>a-b)[3];
+          console.log('V32_MICRO '+JSON.stringify({calls:n,usPerFrame:results,median}));
+          assert(median<100,'recorder hot path exceeds 0.1ms/frame budget');
+          JS
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V32.1: persist qualified report and UI fixes"
+          git push origin HEAD:refs/heads/research/banners-performance-lab-20261215
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+        map: [alder,meadow]
+        order: [forward,reverse]
+    env:
+      V32_MAP: ${{ matrix.map }}
+      V32_ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Install paired overhead harness
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v32-overhead.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v32-overhead.spec.ts',workers:1,retries:0,timeout:240000,expect:{timeout:15000},reporter:'line',outputDir:'../../../terrain-v32-overhead-results',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          cat > apps/banners-of-war/qa/v32-overhead.spec.ts <<'EOF'
+          import {test,expect,type Page} from '@playwright/test';
+          import {writeFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {readAstra} from './astra-save';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {setAtlasDisclosure,openAtlasAction} from './atlas-position';
+          const root='/apps/banners-of-war/',slot='pocket-works:banners-of-war:battle:1';
+          const status=(page:Page)=>page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainPilot||'null'));
+          async function activate(page:Page,selector:string){const e=page.locator(selector);if(await page.evaluate(()=>navigator.maxTouchPoints>0))await e.tap();else await e.click()}
+          async function settle(page:Page,mode:string){
+           if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
+           await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&!s.error&&s.authored?.requested>0&&s.authored.resident===s.authored.requested||s?.source==='native'&&!s.error&&s?.preparation?.requested>0&&s.preparation.ready===s.preparation.requested},{timeout:45000}).toBe(true);
+          }
+          async function capture(page:Page,action:()=>Promise<void>,duration=90){
+           // Keep actual RAF intervals, painted serial changes and CPU phase measures
+           // separately. RAF callbacks alone do not certify presented GPU frames.
+           await page.evaluate(n=>{
+            const w=window as any,m=document.querySelector<HTMLCanvasElement>('#map')!;
+            const result:any={raf:[],paintSerial:[],measure:[],sizes:[],start:performance.now(),done:false};
+            w.__terrainComparison=result;
+            const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.name.startsWith('banners:'))result.measure.push({name:e.name,duration:e.duration,startTime:e.startTime})});
+            observer.observe({entryTypes:['measure']});
+            let last:number|null=null;const tick=(t:number)=>{
+             const camera=(m as any).paintedCamera;
+             if(last!==null){result.raf.push(t-last);result.paintSerial.push(camera?.serial??null);result.sizes.push([m.width,m.height])}
+             last=t;
+             if(result.raf.length<n)requestAnimationFrame(tick);else{result.end=performance.now();result.endCamera=camera;result.endCamera={k:camera?.k,o:camera?.o,serial:camera?.serial};result.done=true;observer.disconnect()}
+            };requestAnimationFrame(tick);
+           },duration);
+           await action();
+           await page.waitForFunction(()=> (window as any).__terrainComparison?.done,{},{timeout:60000});
+           return page.evaluate(()=> (window as any).__terrainComparison);
+          }
+          function summarize(data:any){
+           const mean=(a:number[])=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+           const p95=(a:number[])=>a.length?a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]:null;
+           const m=mean(data.raf);
+           return {rafMeanMs:m,rafP95Ms:p95(data.raf),rafMaxMs:Math.max(...data.raf),rafHz:m?1000/m:null,
+           paintedSerialChanges:data.paintSerial.slice(1).filter((x:number,i:number)=>x!==data.paintSerial[i]).length,
+           canvasStart:data.sizes[0],canvasEnd:data.sizes.at(-1),
+           cpu:Object.fromEntries([...new Set<string>(data.measure.map((m:any)=>m.name))].map(name=>{const v=data.measure.filter((x:any)=>x.name===name).map((x:any)=>x.duration);return [name,{count:v.length,mean:mean(v),p95:p95(v)}]}))};
+          }
+          const preset=process.env.V32_MAP!;
+          const modes=process.env.V32_ORDER==='forward'?['off','hidden','visible']:['visible','hidden','off'];
+          const hash=(v:any)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+          const camera=(page:Page)=>page.locator('#map').evaluate((el:any)=>el.paintedCamera);
+          for(const mode of modes)test(preset+' '+mode,async({page},info)=>{
+           const errors:string[]=[],rows:any[]=[];page.on('pageerror',e=>errors.push(e.message));
+           const receipt:any={preset,mode,browser:info.project.name,rows,errors};
+           try{
+            await page.goto(root);
+            await page.locator('#home-v6-native').getByRole('button',{name:'Настройки',exact:true}).click();
+            await expect(page.locator('#performance-lab-status')).toContainText('Выключено');
+            if(mode!=='off'){
+             await page.locator('#performance-lab-overlay').setChecked(mode==='visible');
+             await page.locator('#performance-lab-start').click();
+            }
+            await page.locator('#close').press('Enter');
+            await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset',preset);await startPreparedBattle(page);
+            await expect.poll(async()=> (await readAstra(page))?.state?.astra,{timeout:30000}).toBe(true);
+            const original=(await readAstra(page)).state;
+            receipt.fixture={terrain:hash(original.terrain),units:hash(original.units),seed:original.seed};
+            await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false);
+            await settle(page,'medium');
+            const hud=page.locator('#performance-lab-hud');
+            if(mode==='visible')await expect(hud).toBeVisible();else await expect(hud).toBeHidden();
+            const pt=await page.locator('#map').evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
+            for(let repeat=0;repeat<2;repeat++){
+             const pan=await capture(page,async()=>{await page.mouse.move(pt.x,pt.y);await page.mouse.down();try{for(let i=1;i<=24;i++){await page.mouse.move(pt.x+Math.sin(i*Math.PI/12)*80,pt.y+Math.sin(i*Math.PI/12)*25);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}},60);
+             const stat=summarize(pan);expect(stat.paintedSerialChanges).toBeGreaterThan(5);rows.push({phase:'pan-'+repeat,summary:stat});await settle(page,'medium');
+            }
+            expect(hash((await readAstra(page)).state)).toBe(hash(original));
+            await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+            await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+            rows.push({phase:'playback',summary:summarize(await capture(page,async()=>{},30))});
+            await page.locator('#skip').press('Enter');await expect.poll(async()=> (await readAstra(page))?.state?.round,{timeout:60000}).toBe(2);
+            expect(errors).toEqual([]);receipt.completed=true;
+           }finally{await writeFile(info.outputPath('overhead.json'),JSON.stringify(receipt,null,2));console.log('V32_OVERHEAD '+JSON.stringify(receipt))}
+          });
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v32-overhead.config.ts --project=${{ matrix.browser }}
+      - name: Compare identical fixtures and paired measurements
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readdirSync,readFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import assert from 'node:assert/strict';
+          const dir='terrain-v32-overhead-results';
+          const reports=readdirSync(dir,{recursive:true}).filter(x=>x.endsWith('overhead.json')).map(x=>JSON.parse(readFileSync(join(dir,x),'utf8')));
+          assert.equal(reports.length,3);
+          const a=reports.find(r=>r.mode==='off');
+          for(const r of reports){assert(r.completed,r.mode+' incomplete');assert.deepEqual(r.fixture,a.fixture);}
+          const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+          console.log('V32_PAIR '+JSON.stringify(reports.map(r=>({mode:r.mode,map:r.preset,browser:r.browser,panHz:mean(r.rows.filter(x=>x.phase.startsWith('pan')).map(x=>x.summary.rafHz)),panP95:mean(r.rows.filter(x=>x.phase.startsWith('pan')).map(x=>x.summary.rafP95Ms)),playHz:r.rows.find(x=>x.phase==='playback').summary.rafHz,renderCpu:mean(r.rows.map(x=>x.summary.cpu['banners:render']?.mean??0))}))));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v32-overhead-${{ matrix.browser }}-${{ matrix.map }}-${{ matrix.order }}
+          path: terrain-v32-overhead-results/
+          retention-days: 7
+          if-no-files-found: warn
