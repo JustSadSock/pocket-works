@@ -1,7 +1,7 @@
 // V52 research only: atomic layered tile bundles on the existing world lattice.
 import {TILE,GUTTER,pickLevel,tilesFor,ancestorTile,planTiles,clipCore} from './adaptive-tiles.mjs';
 const planes=['ground','foliage','buildings'];
-const cost=t=>t.bytes*3;
+const cost=(t,record)=>t.bytes*planes.reduce((n,p)=>n+Number(Boolean(record?.[p])),0);
 const close=b=>{for(const p of planes)b?.[p]?.close?.()};
 const dims=t=>[t.w*t.level+2*GUTTER,t.h*t.level+2*GUTTER];
 const safeBudget=b=>{if(!Number.isSafeInteger(b)||b<3*(TILE+2*GUTTER)**2*4)throw Error('Layer budget too small');return b};
@@ -48,9 +48,9 @@ export class LayeredTerrain {
  }
  pump(){
   if(this.active||!this.pack)return;
-  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t)));
-  if(!t||!this.evict(cost(t)))return;
-  const job={tile:t,epoch:this.epoch,controller:new AbortController(),reserve:cost(t)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
+  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t,this.pack.tiles[t.id])));
+  if(!t||!this.evict(cost(t,this.pack.tiles[t.id])))return;
+  const job={tile:t,epoch:this.epoch,controller:new AbortController(),reserve:cost(t,this.pack.tiles[t.id])};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
   const record=this.pack.tiles[t.id],pack=this.pack;
   Promise.resolve().then(()=>this.load(t,record,pack,job.controller.signal)).then(bundle=>{
    let keep=false;
