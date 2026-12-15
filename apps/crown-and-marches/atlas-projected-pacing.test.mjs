@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {pruneCoveredParents,RefinementPacer} from './atlas-projected-pacing.mjs';
+const tile=(x,y)=>({x,y,key:x+':'+y});
+test('prune only a complete quartet, including negative indices',()=>{const a=tile(-2,-1),b=tile(0,0),q=[tile(-4,-2),tile(-3,-2),tile(-4,-1),tile(-3,-1)];const p=pruneCoveredParents([[a,b],q]);assert.deepEqual(p,[[b],q]);assert.deepEqual(pruneCoveredParents([[a,b],q.slice(1)])[0],[a,b]);});
+test('recursively covered parents stay covered by a retained ancestor or child',()=>{const base=[tile(0,0)],fine=[tile(0,0),tile(1,0),tile(0,1),tile(1,1)],deep=[tile(0,0),tile(1,0),tile(0,1),tile(1,1)];assert.deepEqual(pruneCoveredParents([base,fine,deep]),[[],fine.slice(1),deep]);});
+test('exhaustive quadrant subsets preserve highest visible layer',()=>{const fine=[tile(0,0),tile(1,0),tile(0,1),tile(1,1)];for(let mask=0;mask<16;mask++){const a=[[tile(0,0)],fine.filter((_,i)=>mask&(1<<i))],b=pruneCoveredParents(a);for(let i=0;i<4;i++){const top=L=>L[1].some(t=>t.key===fine[i].key)?1:L[0].length?0:-1;assert.equal(top(a),top(b));}}});
+test('idle policy never submits during continuous motion and resumes after quiet',()=>{const p=new RefinementPacer('idle');for(let i=0;i<120;i++)assert.equal(p.observe({x:i,y:0,s:1},i*17).allow,false);assert.equal(p.observe({x:119,y:0,s:1},2122).allow,false);assert.equal(p.observe({x:119,y:0,s:1},2123).allow,true);assert.equal(p.observe({x:119,y:0,s:1.1},2124).allow,false);});
+test('immediate policy preserves existing submission semantics',()=>{const p=new RefinementPacer();for(let i=0;i<20;i++)assert.equal(p.observe({x:i,y:0,s:1},i).allow,true);assert.throws(()=>p.observe({x:0,y:0,s:0},1));});
