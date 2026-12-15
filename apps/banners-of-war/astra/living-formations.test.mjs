@@ -5,6 +5,7 @@ import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
 import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology} from './physiology.js';
+import {createRotation,reliefScore,saveRotation,restoreRotation} from './rotation.js';
 import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
@@ -1293,7 +1294,7 @@ test('VI4 individual fatigue exact checkpoint and old save initialization',()=>{
  b.physiology.fatigue[0]=NaN;assert.throws(()=>restorePhysiology(q,savePhysiology(b)));
 });
 function physPlay(p,enabled,headless=false){
- const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:enabled?'individual':undefined,measureTicks:true,measureMelee:true};
+ const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:enabled===true?'individual':enabled||undefined,measureTicks:true,measureMelee:true};
  const result=resolveAstra(packet.before,packet.orders,packet.observer,profile,false,headless);
  return {result,profile};
 }
@@ -1346,4 +1347,68 @@ test('VI4 native 90 second exertion and deterministic fatigue restore',()=>{
   packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
  }
  console.log(JSON.stringify({experiment:'VI4-long',runs}));
+});
+
+test('VI5 local relief requires real fatigue difference and rear adjacent lane',()=>{
+ assert.ok(Number.isFinite(reliefScore(28,5,-1,1,1)));
+ for(const args of [[11,0,-1,1,1],[28,23,-1,1,1],[28,5,1,1,1],[28,5,-1,0,1],[28,5,-4,1,1]])assert.equal(reliefScore(...args),Infinity);
+});
+test('VI5 rotation checkpoint preserves pair and never changes physical state',()=>{
+ const p=fixture('swords',0),F=E.forState(p.before),b=muster(p.before,F),q=muster(p.before,F);
+ b.rotation=createRotation(b);q.rotation=createRotation(q);
+ const old=new Uint8Array(b.buffer).slice();
+ b.rotation.partner[0]=1;b.rotation.partner[1]=0;b.rotation.role[0]=-1;b.rotation.role[1]=1;b.rotation.age[0]=b.rotation.age[1]=1.25;b.rotation.cooldown[2]=4.5;
+ const record=saveRotation(b);assert.ok(restoreRotation(q,JSON.parse(JSON.stringify(record))));
+ assert.deepEqual(saveRotation(q),record);assert.deepEqual(new Uint8Array(b.buffer),old);
+ assert.throws(()=>restoreRotation(q,{...record,rows:[[0,1,-1,1,0]]}));
+});
+function tiredFrontFixture(seed){
+ const p=pressureFixture(seed);delete p.before.terrain.crofts;
+ for(const u of p.before.units){u.fatigue=15;u.morale=100;u.cohesion=100;u.form='block'}
+ const b=muster(p.before,E.forState(p.before));b.physiology=createPhysiology(b);
+ for(const g of b.groups){
+  const fs=b.forward.subarray(g.start,g.end),front=Math.max(...fs);
+  for(let i=g.start;i<g.end;i++)b.physiology.fatigue[i]=b.forward[i]>=front-.1?38:4;
+  let sum=0;for(let i=g.start;i<g.end;i++)sum+=b.physiology.fatigue[i];
+  g.u.fatigue=sum/(g.end-g.start);
+ }
+ p.before.astra=checkpoint(b,87123+seed,[]);p.before.astra.physiologyV1=savePhysiology(b);
+ return p;
+}
+for(const seed of [0,1,4,5])test('VI5 native exhausted front rank relief '+seed,()=>{
+ const p=tiredFrontFixture(seed),runs={};
+ for(const mode of (seed%2?['rotation','individual']:['individual','rotation'])){
+  const q=physPlay(p,mode),m=measure(q),v=q.profile;
+  runs[mode]={seconds:m.seconds,n:m.n,overlaps:m.overlaps,deep:m.deep,peak:m.peak,meleeHits:v.meleeHits,survivors:m.survivors,rotation:v.rotation,physiology:v.physiologySummary,p95:m.tickP95};
+  console.log(JSON.stringify({experiment:'VI5-relief-case',seed,mode,...runs[mode]}));
+  if(mode==='rotation'){
+   safety(m);fatigueAudit(q);
+   assert.ok(v.rotation.starts>0&&v.rotation.activeTicks>0,'No local relief movement');
+   assert.ok(v.rotation.completed>0,'No actual front rank passage');
+   if(seed===0){const repeat=physPlay(p,mode);assert.deepEqual(q.result.trace,repeat.result.trace);assert.deepEqual(q.result.state,repeat.result.state)}
+  }
+ }
+ console.log(JSON.stringify({experiment:'VI5-relief',seed,runs}));
+});
+test('VI5 unthreatened movement and rest preserve VI4 exactly',()=>{
+ const p=fixture('redirect',0),a=physPlay(p,'individual'),b=physPlay(p,'rotation');
+ assert.equal(b.profile.rotation.starts,0);assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+test('VI5 native three-round spontaneous relief in 2100 actor battle',()=>{
+ const p=qualificationPacket(13,6),runs={};
+ for(const mode of ['individual','rotation']){
+  let packet=structuredClone(p),rounds=[];
+  for(let i=0;i<3;i++){
+   const q=physPlay(packet,mode),m=measure(q),v=q.profile;fatigueAudit(q);
+   if(mode==='rotation')safety(m);
+   if(i>0)assert.equal(v.restoredPhysiology,true);
+   rounds.push({seconds:m.seconds,n:m.n,overlaps:m.overlaps,deep:m.deep,peak:m.peak,p95:m.tickP95,meleeHits:v.meleeHits,rotation:v.rotation,physiology:v.physiologySummary,live:q.result.state.units.reduce((n,u)=>n+u.n,0)});
+   if(q.result.state.result)break;
+   packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
+  }
+  runs[mode]=rounds;
+ }
+ console.log(JSON.stringify({experiment:'VI5-spontaneous',runs}));
+ assert.ok(runs.rotation.reduce((n,r)=>n+r.rotation.starts,0)>0,'No spontaneous relief requests');
+ assert.ok(runs.rotation.reduce((n,r)=>n+r.rotation.completed,0)>0,'No spontaneous completed relief');
 });

@@ -1,6 +1,7 @@
 import {clamp,DT} from './state.js';
 import {updateHumanNerve} from './human-factor.js';
 import {personalFatigue,markExertion} from './physiology.js';
+import {considerRelief} from './rotation.js';
 
 // A stable pairwise traffic convention. Priority applies only to a
 // crossing of moving infantry formations, not to static obstacles.
@@ -85,6 +86,7 @@ export function sense(b,grid,i){
    continue;
   }
   if(h.u.side===u.side){
+   if(b.rotation&&h===g&&dd<16&&b.physiology.fatigue[i]>=12)considerRelief(b,i,j,dx,dy);
    if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56){mixed=true;g.reorg.peers?.add(h)}
    if(dd<10){friends++;if(b.human?b.human.previous[j]:b.panic[j]>0||h.u.rout){fear++;if(b.human?.bounded)source=Math.max(source,b.human.previousDanger[j])}}
    // V1: infer a bounded local anchor from nearby members of the
@@ -403,6 +405,7 @@ export function fight(w,i,j,d,front){
    b.cool[i]=Math.max(b.cool[i],(.08+w.rand()*.92)*(mounted?.4:1)/t.skill);
   }
   if(d<=reach&&front>.48&&b.lock[i]===0&&b.cool[i]<=0){
+   if(b.rotation?.role[i]===-1)return;
    // Existing committed actions resolve normally; only new attacks
    // wait while an unbraced foot soldier is regaining footing.
    if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}

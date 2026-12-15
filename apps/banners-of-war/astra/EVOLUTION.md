@@ -531,3 +531,28 @@ heterogeneity gates, strict bounds/restore tests, isolated rest,
 three-round 2100 actor stability and repeat. All previous tests
 retained. Timing diagnostic, not browser FPS. No production
 default change/publication.
+
+VI.4 run 49491307993 job 152358569921: 163/163 passed.
+All six paired native cases and 90s 2100 replay passed;
+heterogeneity, rest and exact survivor-mean/checkpoint verified.
+Mass peak personal fatigue 15.14/27.80/32.90; p95
+27.005/25.928/17.307ms; overlaps 15/30/85, deep zero.
+VI4 individual selector retained for comparison.
+
+## VI.5 — Local fatigue relief
+Parent: `ead219c06b2e5be779cb488d683312f065770ae6`. New physiology rotation option, VI4 retained.
+A tired infantry actor in contact can request a nearby fresher
+same-regiment soldier from an adjacent rear lane. Minimum fatigue
+12 and difference 9, actual threat/contact and formation health,
+no mounts/ranged/brace/rout/withdraw/hold. Disjoint pairs committed
+after sensing, stable preference for larger fatigue difference.
+Temporary bounded physical movement only; no actor identity,
+coordinate, momentum, slot or attack commitment swap. Relieved
+actor stops new attack starts, existing actions complete.
+Success measured from actual forward passage and fresh actor
+reaching enemy contact band; timeout and cooldown. Persistent
+optional sparse checkpoint for active pairs/cooldowns. 21B/actor
+scratch. Four tired-front native pairs, independent no-contact
+parity, checkpoint validation, 90s mass comparison including
+spontaneous relief activation. No claim of effective rotation
+before tests. No default change or publication.

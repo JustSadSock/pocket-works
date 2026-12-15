@@ -8,6 +8,7 @@ import {ride} from './mounted.js';
 import {createTopology,updateTopology} from './topology.js';
 import {createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 import {updateTraffic} from './friendly-traffic.js';
+import {createRotation,beginRotation,updateRotation,reliefVelocity,saveRotation,restoreRotation,rotationSummary} from './rotation.js';
 import {createPhysiology,updatePhysiology,personalFatigue,savePhysiology,restorePhysiology,physiologySummary} from './physiology.js';
 import {createHuman,beginHumanTick,isFleeing,saveHuman,restoreHuman} from './human-factor.js';
 import {createReorganization,resetMix,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
@@ -142,6 +143,13 @@ function steer(w,i){
   ty=ty*(1-strength)-ey*t.speed*.85*strength;
   look=Math.atan2(ey,ex);
   b.human.defensiveTicks++;b.human.defensiveEffort+=strength;
+ }
+ if(b.rotation&&b.rotation.partner[i]>=0&&!flee&&!brace&&!intent.withdraw&&!b.lock[i]){
+  const v=reliefVelocity(b,i);
+  if(v){
+   tx=v.x;ty=v.y;b.rotation.activeTicks++;
+   if(b.rotation.role[i]<0){b.rotation.relievedTicks++;if(j<0)b.rotation.restedTicks++}
+  }
  }
  if(foot&&recover(w,i,b.free[i],flee||intent.withdraw||b.lock[i],d))return;
  fight(w,i,j,d,front);
@@ -360,7 +368,8 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
  if(['localPanic','boundedPanic','defensivePanic'].includes(profile.humanFactor)){b.human=createHuman(b,profile.humanFactor!=='localPanic',profile.humanFactor==='defensivePanic');profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
- if(profile.physiology==='individual'){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
+ if(['individual','rotation'].includes(profile.physiology)){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
+ if(profile.physiology==='rotation'){b.rotation=createRotation(b);profile.restoredRotation=restoreRotation(b,before.astra?.rotationV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -401,8 +410,10 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   landShots(w);
   if(b.human)beginHumanTick(b);
   if(b.reorganization)resetMix(b);
+  if(b.rotation)beginRotation(b);
   for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
   if(b.reorganization)updateReorganization(b);
+  if(b.rotation)updateRotation(b,grid);
   const c=clock();
   advance(w,tick);
   const d=clock();
@@ -430,6 +441,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const reorgState=saveReorganization(b);if(reorgState)s.astra.reorganizationV1=reorgState;
  const humanState=saveHuman(b);if(humanState)s.astra.humanV1=humanState;
  const physState=savePhysiology(b);if(physState)s.astra.physiologyV1=physState;
+ const rotationState=saveRotation(b);if(rotationState)s.astra.rotationV1=rotationState;
  s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
@@ -441,6 +453,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.reorganization)profile.reorganization={...b.reorganization};
  if(w.humanTimeline)profile.humanTimeline=w.humanTimeline;
  if(b.physiology)profile.physiologySummary=physiologySummary(b);
+ if(b.rotation)profile.rotation=rotationSummary(b);
  if(b.human){const {previous,exposure,danger,previousDanger,fallback,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.defensive?17:b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
