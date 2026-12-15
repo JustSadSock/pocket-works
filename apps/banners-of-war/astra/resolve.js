@@ -8,6 +8,7 @@ import {ride} from './mounted.js';
 import {createTopology,updateTopology} from './topology.js';
 import {createBalance,updateBalance,saveBalance,restoreBalance} from './balance.js';
 import {updateTraffic} from './friendly-traffic.js';
+import {createPhysiology,updatePhysiology,personalFatigue,savePhysiology,restorePhysiology,physiologySummary} from './physiology.js';
 import {createHuman,beginHumanTick,isFleeing,saveHuman,restoreHuman} from './human-factor.js';
 import {createReorganization,resetMix,updateReorganization,saveReorganization,restoreReorganization} from './reorganization.js';
 import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
@@ -185,7 +186,11 @@ function steer(w,i){
  const mag=Math.sqrt(tx*tx+ty*ty);
  const max=foot?1.91:t.speed*(intent.charge?1.52:1.3);
  const spread=.034;
- const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag));
+ // Group guide still controls the pace of marching. Personal fatigue
+ // scales a pedestrian's independent movement only relative to the
+ // aggregate already reflected in the guide, avoiding a double penalty.
+ const fatigueFactor=b.physiology?clamp((1-personalFatigue(b,i)/150)/Math.max(.33,1-u.fatigue/150),.55,1.35):1;
+ const factor=b.move[i]*(1+spread*(2*((i*.75487766)%1)-1))*Math.min(1,max/Math.max(.001,mag))*fatigueFactor;
  const ax=tx*factor-vx,ay=ty*factor-vy;
  const accel=recovering?2.8:4.7;
  const f=Math.min(.64,accel*DT/Math.max(.001,Math.sqrt(ax*ax+ay*ay)));
@@ -197,6 +202,7 @@ function advance(w,tick){
  const {b,grid,F,s}=w;
  const pressure=b.pressure;
  if(pressure)pressure.next.fill(0);
+ if(b.physiology)b.physiology.work.fill(0);
  if(b.balance){b.balance.x.fill(0);b.balance.y.fill(0);b.balance.impulse?.fill(0)}
  b.oldA.set(b.a);b.oldX.set(b.x);b.oldY.set(b.y);
  for(let i=0;i<b.count;i++){
@@ -239,6 +245,7 @@ function advance(w,tick){
    if(raw>0){pressure.contacts++;pressure.total+=raw;pressure.peak=Math.max(pressure.peak,raw)}
   }
  }
+ if(b.physiology)updatePhysiology(b);
  for(let k=0;k<b.seats;k++)if(b.mode[k]===1){
   const h=b.count+k;
   const travel=Math.hypot(b.x[h]-b.oldX[h],b.y[h]-b.oldY[h])/3.65;
@@ -285,13 +292,14 @@ function reduce(w,tick){
  const {s,F,b}=w;
  for(const g of b.groups){
   const {u,start,end,t}=g;
-  let x=0,y=0,n=0,ammo=0,cool=0,flee=0;
+  let x=0,y=0,n=0,ammo=0,cool=0,flee=0,fatigue=0;
   for(let i=start;i<end;i++){
    pose(b,i,g);
    if(!b.hp[i])continue;
    if(!n)g.survivor=i;
    x+=b.x[i];y+=b.y[i];n++;ammo+=b.ammo[i];cool+=Math.max(0,b.cool[i]);
    if(b.panic[i]>0)flee++;
+   if(b.physiology)fatigue+=b.physiology.fatigue[i];
   }
   if(u.escaped||!n){u.n=n;continue}
   const lost=u.n-n;
@@ -304,7 +312,7 @@ function reduce(w,tick){
   const contact=g.contacts,load=Math.min(1,contact*3/n);
   const distress=(lost*79+g.stress*11)/n;
   const recovery=u.rout?.38:u.order.kind==='rally'?.45:.085;
-  u.fatigue=clamp(u.fatigue+DT*(load*.28+(u.v>.2?.074*u.v/t.speed:-.092)),0,100);
+  u.fatigue=b.physiology?fatigue/n:clamp(u.fatigue+DT*(load*.28+(u.v>.2?.074*u.v/t.speed:-.092)),0,100);
   u.morale=clamp(u.morale-distress/t.discipline+DT*(contact?-.1*load-u.link.isolation*.15:recovery),0,Math.max(t.morale,u.morale));
   u.cohesion=clamp(u.cohesion-distress*.52+DT*((100-78*g.disorder/n-u.cohesion)*.16-load*.96),0,100);
   u.intensity=load;u.localPressure=contact;
@@ -352,6 +360,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
  if(['localPanic','boundedPanic','defensivePanic'].includes(profile.humanFactor)){b.human=createHuman(b,profile.humanFactor!=='localPanic',profile.humanFactor==='defensivePanic');profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
+ if(profile.physiology==='individual'){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -420,6 +429,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const balanceState=saveBalance(b);if(balanceState)s.astra.balanceV1=balanceState;
  const reorgState=saveReorganization(b);if(reorgState)s.astra.reorganizationV1=reorgState;
  const humanState=saveHuman(b);if(humanState)s.astra.humanV1=humanState;
+ const physState=savePhysiology(b);if(physState)s.astra.physiologyV1=physState;
  s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
@@ -430,6 +440,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.reorganization)profile.reorganization={...b.reorganization};
  if(w.humanTimeline)profile.humanTimeline=w.humanTimeline;
+ if(b.physiology)profile.physiologySummary=physiologySummary(b);
  if(b.human){const {previous,exposure,danger,previousDanger,fallback,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.defensive?17:b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};

@@ -504,3 +504,30 @@ seeds vs VI2, retain prior tests and safety gate, explicit actuation
 and <20% simultaneous panic. Record losses and retreat positions;
 do not claim reduced losses before comparison. Additional healthy
 combat/march controls and deterministic continuation. No publication.
+
+VI.3 run 49486869418 job 152343833172: 153/153 passed.
+All six vulnerable fixtures improved survivors, 619->657 total
+(116->78 losses, -32.8%). Replay overlaps 3->1, deep zero,
+max new panic per tick .078->.064. Panic ended in 6/6.
+Defensive actuation in all six. Healthy march exact, sword
+control practically identical, spear control exact physical
+outcome. VI3 selected for further psychology development.
+
+## VI.4 — Individual exertion
+Parent: `68a56181d099b3d2f8908f87d257130f1a4c04d7`. Independent physiology individual option
+with VI3 defensivePanic + V extraction. Separate personal
+fatigue initialized from native group fatigue for old checkpoints.
+Accrue actual velocity, direct contact, committed attack starts,
+bracing under contact, compression, flight; rest in safe inactivity.
+Rider locomotion exertion reduced, not an equine fatigue model.
+Personal values replace shared fatigue in attack probability,
+reload/cooldown and shot spread. Pedestrian movement correction
+relative to aggregate (guide already uses group pace).
+Group fatigue now survivor-weighted mean. Optional exact versioned
+physiologyV1 sidecar, 4B/actor persistent, 5B scratch including
+work flags. No panic coefficient change, no rotation yet.
+Six native paired mixed-arm/vulnerable cases, actual contact and
+heterogeneity gates, strict bounds/restore tests, isolated rest,
+three-round 2100 actor stability and repeat. All previous tests
+retained. Timing diagnostic, not browser FPS. No production
+default change/publication.

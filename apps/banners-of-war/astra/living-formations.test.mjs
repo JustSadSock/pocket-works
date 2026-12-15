@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
+import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology} from './physiology.js';
 import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
@@ -1267,4 +1268,82 @@ test('VI3 native checkpoint preserves personal fear across defensive motion',()=
  const a=humanPlay(next,'defensivePanic'),b=humanPlay(next,'defensivePanic');
  assert.equal(a.profile.restoredHuman,true);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('VI4 work and rest have distinct bounded fatigue costs',()=>{
+ const rest=fatigueStep(50,0,false,false,false,0,false);
+ const march=fatigueStep(50,1,false,false,false,0,false);
+ const melee=fatigueStep(50,.3,true,true,false,.4,false);
+ const fleeing=fatigueStep(50,1.4,false,false,false,0,true);
+ assert.ok(rest<50&&march>50&&melee>march&&fleeing>march);
+ assert.equal(fatigueStep(0,0,false,false,false,0,false),0);
+ assert.equal(fatigueStep(100,2,true,true,true,1,true),100);
+ assert.ok(fatigueStep(50,.2,true,false,true,.8,false)>fatigueStep(50,.2,true,false,false,0,false));
+});
+test('VI4 individual fatigue exact checkpoint and old save initialization',()=>{
+ const p=fixture('swords',0),F=E.forState(p.before),b=muster(p.before,F),q=muster(p.before,F);
+ b.physiology=createPhysiology(b);q.physiology=createPhysiology(q);
+ assert.equal(personalFatigue(b,0),Math.fround(b.groups[0].u.fatigue));
+ b.physiology.fatigue.set([0,12.25,63.5,100]);
+ const record=savePhysiology(b);assert.ok(restorePhysiology(q,JSON.parse(JSON.stringify(record))));
+ assert.deepEqual(b.physiology.fatigue,q.physiology.fatigue);
+ assert.deepEqual(savePhysiology(q),record);
+ assert.throws(()=>restorePhysiology(q,{...record,count:b.count+1}));
+ assert.throws(()=>restorePhysiology(q,{...record,packed:'AA=='}));
+ b.physiology.fatigue[0]=NaN;assert.throws(()=>restorePhysiology(q,savePhysiology(b)));
+});
+function physPlay(p,enabled,headless=false){
+ const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:enabled?'individual':undefined,measureTicks:true,measureMelee:true};
+ const result=resolveAstra(packet.before,packet.orders,packet.observer,profile,false,headless);
+ return {result,profile};
+}
+function fatigueAudit(q){
+ const b=muster(q.result.state,E.forState(q.result.state));
+ b.physiology=createPhysiology(b);assert.ok(restorePhysiology(b,q.result.state.astra.physiologyV1));
+ for(const g of b.groups){
+  let n=0,sum=0;
+  for(let i=g.start;i<g.end;i++)if(b.hp[i]){n++;sum+=b.physiology.fatigue[i]}
+  if(n&&!g.u.escaped)assert.ok(Math.abs(sum/n-g.u.fatigue)<1e-5,'Group fatigue not an aggregate of survivors');
+ }
+ return b;
+}
+for(const [name,seed] of [['swords',10],['spears',11],['rout',10],['rout',11],['archers',10],['combined',11]])test('VI4 native individual exertion '+name+' '+seed,()=>{
+ const p=fixture(name,seed),runs={};
+ for(const enabled of (seed%2?[true,false]:[false,true])){
+  const q=physPlay(p,enabled),m=measure(q),v=q.profile;
+  runs[String(enabled)]={seconds:m.seconds,overlaps:m.overlaps,peak:m.peak,deep:m.deep,n:m.n,meleeHits:v.meleeHits,survivors:m.survivors,p95:m.tickP95,physiology:v.physiologySummary,human:v.human,units:q.result.state.units.map(u=>({id:u.id,n:u.n,fatigue:u.fatigue,cohesion:u.cohesion,rout:u.rout}))};
+  console.log(JSON.stringify({experiment:'VI4-case',name,seed,enabled,...runs[String(enabled)]}));
+  if(enabled){
+   safety(m);fatigueAudit(q);
+   assert.ok(v.physiologySummary.contactTicks>0||q.result.stats.impacts>0);
+   assert.ok(v.physiologySummary.attackStarts>0);
+   assert.ok(v.physiologySummary.groups.some(g=>g.sd>.1),'No individual differentiation');
+   if(name==='rout')assert.equal(v.human.calmStarts,0);
+  }
+ }
+ console.log(JSON.stringify({experiment:'VI4-paired',name,seed,runs}));
+});
+test('VI4 native isolated rest reduces fatigue without drifting stationary bodies',()=>{
+ const p=fixture('redirect',0);delete p.before.terrain.crofts;
+ for(const u of p.before.units){u.fatigue=50;p.orders[u.id]={kind:'hold',path:[]}}
+ const q=physPlay(p,true),b=fatigueAudit(q),m=measure(q);safety(m);
+ assert.equal(q.profile.physiologySummary.attackStarts,0);
+ assert.ok(q.profile.physiologySummary.restTicks>0);
+ for(const g of b.groups)assert.ok(g.u.fatigue<50&&g.u.fatigue>35);
+ assert.ok(q.result.state.units.every(u=>Math.hypot(u.x-p.before.units.find(v=>v.id===u.id).x,u.y-p.before.units.find(v=>v.id===u.id).y)<1));
+});
+test('VI4 native 90 second exertion and deterministic fatigue restore',()=>{
+ const p=qualificationPacket(13,6),runs=[];
+ let packet=structuredClone(p);
+ for(let i=0;i<3;i++){
+  const q=physPlay(packet,true),m=measure(q);
+  safety(m);fatigueAudit(q);
+  if(i===0)assert.ok(q.profile.meleeHits>0);
+  if(i>0)assert.equal(q.profile.restoredPhysiology,true);
+  if(i===1){const a=physPlay(packet,true);assert.deepEqual(q.result.trace,a.result.trace);assert.deepEqual(q.result.state,a.result.state)}
+  runs.push({seconds:m.seconds,deep:m.deep,peak:m.peak,overlaps:m.overlaps,p95:m.tickP95,p99:m.tickP99,physiology:q.profile.physiologySummary,meleeHits:q.profile.meleeHits,live:q.result.state.units.reduce((n,u)=>n+u.n,0)});
+  if(q.result.state.result)break;
+  packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
+ }
+ console.log(JSON.stringify({experiment:'VI4-long',runs}));
 });

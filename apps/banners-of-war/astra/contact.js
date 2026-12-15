@@ -1,5 +1,6 @@
 import {clamp,DT} from './state.js';
 import {updateHumanNerve} from './human-factor.js';
+import {personalFatigue,markExertion} from './physiology.js';
 
 // A stable pairwise traffic convention. Priority applies only to a
 // crossing of moving infantry formations, not to static obstacles.
@@ -275,13 +276,13 @@ function release(w,i,j,g){
  // Sample a bounded disc. Area density falls as 1 - r²/R², so the
  // centre is more likely without pinning any shot to the intended actor.
  const motion=Math.min(1,Math.hypot(b.vx[i],b.vy[i])*.4);
- const radius=(.76+d*.056)*(1+g.u.fatigue*.006+motion)/Math.max(.2,g.t.skill);
+ const radius=(.76+d*.056)*(1+personalFatigue(b,i)*.006+motion)/Math.max(.2,g.t.skill);
  const r=radius*Math.sqrt(1-Math.sqrt(1-w.rand())),angle=2*Math.PI*w.rand();
  const x1=b.x[j]+b.vx[j]*flight*.69+Math.cos(angle)*r;
  const y1=b.y[j]+b.vy[j]*flight*.69+Math.sin(angle)*r;
  const q={id:g.u.id,t:s.time,until:s.time+flight,x0,y0,x1,y1,bolt};
  w.trace?.shots.push(q);w.air.push(q);b.ammo[i]--;
- b.cool[i]=g.t.reload*(1.04+w.rand()*.52)*(1+g.u.fatigue*.003);
+ b.cool[i]=g.t.reload*(1.04+w.rand()*.52)*(1+personalFatigue(b,i)*.003);
 }
 
 function facing(b,k,q){
@@ -350,7 +351,7 @@ export function fight(w,i,j,d,front){
     const rear=dx*Math.cos(b.a[v])+dy*Math.sin(b.a[v])>.1*r;
     const wall=!rear&&h.u.form==='shield'&&b.support[v]>=2;
     const crowded=g.pole&&r<1.42;
-    const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-u.fatigue*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1);
+    const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-personalFatigue(b,i)*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1);
     if(w.rand()<chance){
      const harm=t.attack*(.26+w.rand()*.32)*(1-h.t.armor*.81)*(crowded?.45:g.pole&&b.mount[v]?.84:foot?.76:1)*(rear?1.26:1);
      injure(b,v,harm,'melee');
@@ -360,6 +361,9 @@ export function fight(w,i,j,d,front){
   }
   if(--b.lock[i]===0)b.act[i]=0;
  }
+ // Measure actual contact even for a soldier who cannot begin a new
+ // attack; exhausted or fleeing bodies still carry a physical load.
+ if(b.physiology&&j>=0&&d<=arm+w.grid.radius[j]+.32)markExertion(b,i,1);
  if(u.rout||b.panic[i]>0)return;
  if(j>=0){
   const h=b.group[j],reach=arm+w.grid.radius[j];
@@ -405,14 +409,14 @@ export function fight(w,i,j,d,front){
    const roll=u.type==='sword'?w.rand():.5;
    const k=roll<.33?14:roll>.66?15:2;
    if(foot)w.stats.footAttacks++;
-   b.mark[i]=j;action(b,i,k,k===15?12:k===14?9:8);
-   b.cool[i]=(1.48+w.rand()*1.42)*(1+u.fatigue*.004)/t.skill;
+   b.mark[i]=j;action(b,i,k,k===15?12:k===14?9:8);markExertion(b,i,2);
+   b.cool[i]=(1.48+w.rand()*1.42)*(1+personalFatigue(b,i)*.004)/t.skill;
   }
  }else b.reaction[i]=0;
  if(j<0&&t.range&&!g.silent&&b.ammo[i]&&b.lock[i]===0&&b.cool[i]<=0&&!intent.withdraw){
   if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}
   const v=aim(w,i,g);
-  if(v>=0){b.mark[i]=v;action(b,i,5,10)}
+  if(v>=0){b.mark[i]=v;action(b,i,5,10);markExertion(b,i,2)}
   else b.cool[i]=.4+w.rand()*.5;
  }
 }
