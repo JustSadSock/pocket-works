@@ -177,7 +177,11 @@ function regionalHumanLayer(c,s,cam,opts,receipt){
  if(!e&&(cfg.preview||cfg.prime)){
   const pad=[128,192,256].includes(cfg.regionalPad)?cfg.regionalPad:192,W=c.canvas.width+2*pad,H=c.canvas.height+2*pad;
   if(W*H*4>REGIONAL_BYTES)return {report:report(false,{reason:'budget'})};
-  const visible=paddedVisible(opts.visible,width,height,cfg.bounds,Math.ceil(pad/Math.max(1,t.a))+2),authorized=visible.filter(i=>opts.known(i)&&opts.fresh(i));
+  // Legacy overlays use the original full-canvas cell inventory, which can
+  // extend beyond the inset terrain viewport. Match that inventory and pad it
+  // independently; the terrain source, permission filters and projection stay unchanged.
+  const overlayBounds=cfg.legacy===true?[0,0,width,height]:cfg.bounds;
+  const visible=paddedVisible(opts.visible,width,height,overlayBounds,Math.ceil(pad/Math.max(1,t.a))+2),authorized=visible.filter(i=>opts.known(i)&&opts.fresh(i));
   const tracker=local?createPermissionTracker(opts):null,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const q=canvas.getContext('2d');q.setTransform(t.a,0,0,t.d,t.e+pad,t.f+pad);
   const at=performance.now(),stats=drawHumanGeography(q,s,cam,{...opts,visible:authorized,cacheOwner:bank,...(tracker?{known:tracker.known,fresh:tracker.fresh,infrastructureFresh:tracker.infrastructureFresh,permissionTracker:tracker,permissionScope:opts,localTownPermissions:cfg.localTownPermissions===true,parcelMode:cfg.parcelMode??'shared',yardMode:cfg.yardMode??'shared',woodlandMode:cfg.woodlandMode??'shared',naturalMode:cfg.naturalMode??'control',fieldMode:cfg.fieldMode??'control'}:{})});
   const snapshot=regionalVisualSnapshot(s,opts,visible,width,tracker?.cells??null);
