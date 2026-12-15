@@ -135,6 +135,13 @@ export function sense(b,grid,i){
       if(policy===1&&along>1.45){flow.priorityPasses++}
       else{
       let cap=Math.max(.18,lead+Math.max(0,along-1.05)*1.5);
+      // Already-entangled diverging streams must not brake indefinitely
+      // for every crossing body. Native close avoidance remains intact.
+      if(b.reorganization?.early&&g.reorg.pending&&h.reorg?.pending&&along>1.25&&h.intent&&!h.intent.hold&&!h.intent.withdraw&&!h.u.rout){
+       const gx=g.u.x-h.u.x,gy=g.u.y-h.u.y;
+       const dvx=intent.vx-h.intent.vx,dvy=intent.vy-h.intent.vy;
+       if(gx*dvx+gy*dvy>0&&dvx*dvx+dvy*dvy>.12){cap=Math.max(cap,pace*.75);b.reorganization.separationYields++}
+      }
       let weight=(2.8-along)*(1-Math.abs(predicted)/1.05);
       let side=Math.abs(predicted)>.10?-Math.sign(predicted):-1;
       if(policy===2){

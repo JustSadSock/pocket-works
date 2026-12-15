@@ -889,9 +889,9 @@ test('V14 sustained friendly mixing triggers only after separation and no enemie
  assert.equal(b.reorganization.attempts,1);assert.equal(b.reorganization.reforms,1);
  assert.equal(g.reorg.pending,false);
 });
-for(const seed of [0,1,4,5])test('V14 recovery from initially intermixed friendly regiments '+seed,()=>{
+for(const seed of [0,1,4,5])test('V15 recovery from initially intermixed friendly regiments '+seed,()=>{
  const p=mixedReorgFixture(seed),runs={};
- for(const mode of (seed%2?['reorganization','reservationFlow']:['reservationFlow','reorganization'])){
+ for(const mode of (seed%2?['disentangle','reorganization','reservationFlow']:['reservationFlow','reorganization','disentangle'])){
   let packet=structuredClone(p),rounds=[],attempts=0,armed=0,reforms=0;
   for(let r=0;r<3;r++){
    const q=flowPlay(packet,mode),m=measure(q),v=q.profile;
@@ -905,14 +905,44 @@ for(const seed of [0,1,4,5])test('V14 recovery from initially intermixed friendl
   }
   runs[mode]={attempts,armed,reforms,rounds};
  }
- console.log(JSON.stringify({experiment:'V14-mixed',seed,runs}));
- const v=runs.reorganization;
+ console.log(JSON.stringify({experiment:'V15-mixed',seed,runs}));
+ const v=runs.disentangle;
  assert.ok(v.armed>0,'Initial mixing not detected');
  assert.ok(v.attempts>0,'No post-mixing reorganization attempted');
- // Actual movement and cohesion are reported, not assumed from slot cost.
+ assert.ok(v.reforms>0,'No beneficial physical slot reassignment');
+ const remaining=run=>[0,1].reduce((sum,id)=>{const u=run.rounds[2].positions.find(u=>u.id===id),goal=p.orders[id].path[0];return sum+Math.hypot(u.x-goal.x,u.y-goal.y)},0);
+ assert.ok(remaining(v)<=remaining(runs.reservationFlow)+1,'Separation caused a route regression');
 });
 test('V14 healthy isolated march preserves V13 exactly',()=>{
  const p=fixture('redirect',0),a=flowPlay(p,'reservationFlow'),b=flowPlay(p,'reorganization');
  assert.equal(b.profile.reorganization.armed,0);assert.equal(b.profile.reorganization.reforms,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('V15 early reassignment is once per mixing event, not per tick',()=>{
+ const p=mixedReorgFixture(0),b=muster(p.before,E.forState(p.before));b.reorganization=createReorganization(b,true);
+ const g=b.groups[0];g.u.order={kind:'move'};g.u.contact=0;g.intent={};g.mixActors=20;g.enemyActors=0;
+ for(let i=0;i<30;i++)updateReorganization(b);
+ assert.equal(b.reorganization.earlyAttempts,1);assert.equal(b.reorganization.earlyReforms,1);
+ assert.equal(g.reorg.pending,true);assert.equal(g.reorg.earlyDone,true);
+ const saved=saveReorganization(b),restored=muster(p.before,E.forState(p.before));restored.reorganization=createReorganization(restored,true);
+ restoreReorganization(restored,JSON.parse(JSON.stringify(saved)));
+ const h=restored.groups[0];h.u.order={kind:'move'};h.u.contact=0;h.intent={};h.mixActors=20;h.enemyActors=0;
+ for(let i=0;i<30;i++)updateReorganization(restored);
+ assert.equal(restored.reorganization.earlyAttempts,0);
+ h.mixActors=0;
+ for(let i=0;i<10;i++)updateReorganization(restored);
+ assert.equal(h.reorg.pending,false);assert.equal(h.reorg.earlyDone,false);
+ assert.equal(restored.reorganization.attempts,1);
+});
+test('V15 threat blocks early reassignment',()=>{
+ const p=mixedReorgFixture(0),b=muster(p.before,E.forState(p.before));b.reorganization=createReorganization(b,true);
+ const g=b.groups[0];g.u.order={kind:'move'};g.u.contact=0;g.intent={};g.mixActors=20;g.enemyActors=1;
+ for(let i=0;i<30;i++)updateReorganization(b);
+ assert.equal(g.reorg.pending,true);assert.equal(b.reorganization.attempts,0);
+});
+for(const name of ['redirect','swords'])test('V15 isolated '+name+' exact parity',()=>{
+ const p=fixture(name,0),a=flowPlay(p,'reorganization'),b=flowPlay(p,'disentangle');
+ assert.equal(b.profile.reorganization.earlyAttempts,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });

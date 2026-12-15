@@ -357,3 +357,24 @@ interleaved native fixtures across three rounds, isolated parity.
 Native fixtures report actual cohesion and progress, not merely
 slot cost. Prior V13 gate corrected for the prevention mechanism,
 not relaxed progress/physical gates. No publication. CI pending.
+
+V14 run 49461967282, job 152261165356: 104/108 passed.
+V13 crossing qualifications all pass. Controlled reassignment,
+sidecar and lifecycle pass. Native mixed scenarios detected 2
+pending groups each, but none cleared proximity enough to trigger
+reassignment within 90s. All four exactly matched V13 movements.
+No severe overlaps or losses. V14 not promoted.
+
+## V15 — Active disentanglement
+Parent: `ef7d0711434872b56a83e2010a84bc6e3fc4fc9d`. New selector disentangle.
+Once sustained mixing is detected and no enemy/contact/brace/
+withdraw/reservation condition applies, attempt spatial remap once
+before separation, keeping the original 15% squared-error gate.
+Final reassignment still occurs only after clearance. Persist the
+early-attempt latch in compatible optional sidecar. Relax predictive
+braking only in already-entangled diverging streams, outside 1.25m
+forward clearance; never bypass collision solve. V14 preserved as
+measured comparator. Original four native cases, require actual
+accepted reassignment and no final route regression vs V13 (1m
+combined tolerance). Same safety/casualty gates. New once-per-event,
+restore, threat and isolated parity checks. No publication.

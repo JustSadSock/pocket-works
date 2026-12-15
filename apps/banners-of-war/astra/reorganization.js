@@ -1,9 +1,9 @@
 // V14: event-driven reorganization after actual cross-regiment mixing.
 // Native actor identities, coordinates, momentum and casualties are untouched.
 import {reformLayout} from './state.js';
-export function createReorganization(b){
- for(const g of b.groups)g.reorg={mix:0,clear:0,pending:false,layout:false};
- return {samples:0,mixedSamples:0,armed:0,attempts:0,reforms:0,rejected:0,errorBefore:0,errorAfter:0,restored:0};
+export function createReorganization(b,early=false){
+ for(const g of b.groups)g.reorg={mix:0,clear:0,pending:false,layout:false,earlyDone:false};
+ return {early,earlyAttempts:0,earlyReforms:0,separationYields:0,samples:0,mixedSamples:0,armed:0,attempts:0,reforms:0,rejected:0,errorBefore:0,errorAfter:0,restored:0};
 }
 export function resetMix(b){
  for(const g of b.groups)g.mixActors=g.enemyActors=0;
@@ -36,7 +36,7 @@ export function updateReorganization(b){
  for(const g of b.groups){
   const {u,t,intent,reorg:z}=g;
   if(t.horse||u.form==='wedge'||u.rout||u.escaped||u.pendingArrival||!u.n){
-   z.mix=z.clear=0;z.pending=false;continue;
+   z.mix=z.clear=0;z.pending=z.earlyDone=false;continue;
   }
   r.samples++;
   // Require sustained close contact with another friendly regiment,
@@ -49,12 +49,17 @@ export function updateReorganization(b){
    z.mix=0;
    z.clear=g.mixActors<=Math.floor(u.n*.02)?Math.min(8,z.clear+1):0;
   }
-  if(!z.pending||z.clear<8||g.enemyActors||u.contact||intent?.engage||intent?.withdraw||
+  if(!z.pending||g.enemyActors||u.contact||intent?.engage||intent?.withdraw||
    u.order?.kind==='brace'||Number.isFinite(g.crossingCap))continue;
-  z.pending=false;z.clear=0;r.attempts++;
+  // Try once during the mixing event, then once after clearance.
+  const early=r.early&&mixed&&z.mix>=5&&!z.earlyDone;
+  if(!early&&z.clear<8)continue;
+  if(early){z.earlyDone=true;r.earlyAttempts++}
+  else{z.pending=false;z.clear=0;z.earlyDone=false}
+  r.attempts++;
   const q=reassignIfBetter(b,g);
   if(q.accepted){
-   z.layout=true;r.reforms++;r.errorBefore+=q.before;r.errorAfter+=q.after;
+   z.layout=true;r.reforms++;if(early)r.earlyReforms++;r.errorBefore+=q.before;r.errorAfter+=q.after;
   }else r.rejected++;
  }
 }
@@ -65,7 +70,7 @@ export function saveReorganization(b){
  const groups=[];
  for(const g of b.groups){
   const z=g.reorg;if(!z.pending&&!z.layout&&!z.mix)continue;
-  const n=g.end-g.start,record={id:g.u.id,n:g.u.n,form:g.u.form,cols:g.u.cols,mix:z.mix,clear:z.clear,pending:z.pending};
+  const n=g.end-g.start,record={id:g.u.id,n:g.u.n,form:g.u.form,cols:g.u.cols,mix:z.mix,clear:z.clear,pending:z.pending,earlyDone:z.earlyDone};
   if(z.layout){
    const values=new Float32Array(n*2);
    values.set(b.forward.subarray(g.start,g.end));values.set(b.lateral.subarray(g.start,g.end),n);
@@ -87,7 +92,7 @@ export function restoreReorganization(b,record){
   seen.add(row.id);
   if(!Number.isInteger(row.mix)||row.mix<0||row.mix>5||!Number.isInteger(row.clear)||row.clear<0||row.clear>8||typeof row.pending!=='boolean')throw Error('Invalid mixing state');
   if(row.n!==g.u.n||row.form!==g.u.form||row.cols!==g.u.cols)continue;
-  const z=g.reorg;z.mix=row.mix;z.clear=row.clear;z.pending=row.pending;
+  const z=g.reorg;z.mix=row.mix;z.clear=row.clear;z.pending=row.pending;z.earlyDone=row.earlyDone===true;
   if(row.packed!==undefined){
    const n=g.end-g.start,raw=atob(row.packed);
    if(raw.length!==n*8)throw Error('Invalid reorganization layout size');
