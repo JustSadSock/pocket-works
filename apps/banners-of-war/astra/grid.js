@@ -121,11 +121,23 @@ export class Grid {
   for(let i=g.start;i<g.end;i++)if(b.hp[i]&&houses[this.cell(b.x[i],b.y[i])]){active=true;break}
   if(!active)return null;
   const goal=u.order.path[0],start=u.legStart??u.stageStart??u;
-  const a=Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
+  // Reissued near-identical mounted destinations retain the established
+  // formation heading rather than rotating to a tiny centroid error.
+  const a=g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
+  let pending=false;
+  if(g.t.horse&&!u.order.nav&&F.dist(u,goal)<2.5){
+   let unsettled=0,live=0;
+   for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+    live++;
+    const dx=goal.x+b.forward[i]*ca-b.lateral[i]*sa-b.x[i],dy=goal.y+b.forward[i]*sa+b.lateral[i]*ca-b.y[i];
+    if(dx*dx+dy*dy>9)unsettled++;
+   }
+   pending=unsettled>live*.15;
+  }
   const {surface,grade}=F.movementTerrain(this.terrain,u,a,g.t);
   const pace=g.t.speed*surface*grade*(u.order.kind==='run'?1.22:u.order.kind==='advance'?.78:1)*(1-u.fatigue/150);
   physics.stats.passageCommands++;
-  return {goal,ca,sa,pace};
+  return {goal,ca,sa,pace,a,pending};
  }
  passageVelocity(i){
   const {b}=this,g=b.group[i],p=g.passage;

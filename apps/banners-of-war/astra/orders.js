@@ -70,7 +70,7 @@ function approach(F,u,target,t){
  return F.dist(u,goal)>2&&F.dist(goal,target)<d-1?goal:null;
 }
 
-function destination(F,u,t,target){
+function destination(F,u,t,target,passage=null){
  const o=u.order,k=o.kind;
  if(u.rout)return {x:u.side?F.W+50:-50,y:u.y};
  if(o.intentVersion===2&&o.target!=null&&(engaging.has(k)||k==='advance'||k==='shoot')){
@@ -81,6 +81,7 @@ function destination(F,u,t,target){
  if(!marching.has(k)&&!aimed)return null;
  if(aimed&&target&&F.dist(u,target)<=.88*t.range)o.path.length=0;
  while(o.path.length&&F.dist(u,o.path[0])<2.5){
+  if(passage?.pending&&o.path[0]===passage.goal)break;
   o.path.shift();
   u.waypoint=(u.waypoint??0)+1;
   u.legStart={x:u.x,y:u.y};
@@ -121,17 +122,23 @@ function chargeBearing(s,F,u,target,t){
  return u.pass?.until>s.time?u.pass.a:null;
 }
 
-export function guide(s,F,u,dt,adaptiveTurn=false){
+export function guide(s,F,u,dt,adaptiveTurn=false,passage=null){
  const {groups,live}=clock(s,F);
  formation(F,u,dt);
  const o=u.order,k=o.kind,t=F.spec(u),back=!u.rout&&k==='retreat';
  const seen=!u.rout&&o.target!=null?live.find(v=>v.id===o.target&&v.side!==u.side&&F.visible(s,u.side,v)):null;
  const target=seen&&(!seen.rout||(k!=='shoot'&&(o.allowPursuit===true||k==='pursue'||t.horse&&o.allowPursuit!==false&&(k==='charge'||k==='attack'))))?seen:null;
- let p=route(s,F,u,destination(F,u,t,target),live);
+ // A mounted passage uses a stable formation frame while the native
+ // individual router selects safe trajectories. Do not change tactical
+ // corridor orders or accept a stale passage after a scripted order.
+ if(!t.horse||o.nav||o.path[0]!==passage?.goal)passage=null;
+ const dest=destination(F,u,t,target,passage);
+ const active=passage&&dest===passage.goal;
+ let p=active?dest:route(s,F,u,dest,live);
  const bearing=chargeBearing(s,F,u,p===target?target:null,t);
  const direct=p&&p===target,d=p?F.dist(u,p):0;
  if(d<1.5&&bearing===null)p=null;
- const face=p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
+ const face=active?passage.a:p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
  let error=Number.isFinite(face)?wrap(face-u.a):0;
  // Large reversal of a peaceful pedestrian march is an about-face,
  // not wheeling the entire block. The residual angle is still subject

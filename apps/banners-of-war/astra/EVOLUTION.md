@@ -890,3 +890,7 @@ entries per graph); no persistent actor state. Test three
 paired native 60s cases with unchanged safety and >=75%
 throughput gates, single-contour parity, cache reuse.
 Hypothesis unqualified; no renderer or public changes.
+
+
+## VII.2.10 — Stable mounted passage completion
+VII.2.9 resolved all cluster misses in seven scenarios, including the distant contour regression. 12/13 tests passed; mounted baseline scenario regressed from 58/60 across the passage after 30 s to 41/60 after the same waypoint was reissued for the next round. Hypothesis: the command frame turns toward temporary detour points and a near-centroid waypoint is consumed before individual slots settle. Preserve the mounted leg bearing during ordinary individual passage, retain the heading when a near-identical waypoint is reissued, defer centroid completion while more than 15% remain over 3 m from final slots. No changes to pedestrian or explicit tactical corridor guidance, physical collision, rider yaw or inertia. Add heading and waypoint diagnostics and a mounted passage retention assertion. Candidate only; qualify before acceptance.
