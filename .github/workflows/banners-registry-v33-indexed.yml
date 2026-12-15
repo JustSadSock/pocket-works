@@ -1,0 +1,242 @@
+name: Banners V33.3 indexed painter and Astra footprint contract
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v33-indexed.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7576ec6027dde2cd3f0c70764b3dc91ea2d22025
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build indexed painter and verified footprint query
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-paint-index.mjs <<'EOF'
+          // Cache one index per immutable native registry. Legacy grid coordinates and
+          // fresh canopy extents retain the exact original paint-selection semantics.
+          import {ObjectIndex} from './battlefield-components.mjs';
+          const cache=new WeakMap();
+          function build(registry){
+           const entries=registry.trees.map((t,i)=>{
+            const r=t.canopyRadius*2,x=t.paint[4],y=t.paint[5];
+            return {id:t.id,components:{visual:{bounds:registry.fresh?[t.x-r,t.y-r,t.x+r,t.y+r]:[x,y,x,y]}},row:t.paint,index:i};
+           });
+           return new ObjectIndex(entries,{cell:32});
+          }
+          export function indexedTreePaintRows(registry,box){
+           if(registry.source!=='native-atlas')throw Error('Native layout unavailable');
+           let index=cache.get(registry);if(!index){index=build(registry);cache.set(registry,index)}
+           const [ox,oy,bw,bh]=box,x0=Math.floor((ox-12)/5)*5,y0=Math.floor((oy-12)/5)*5;
+           const q=registry.fresh?[ox,oy,ox+bw,oy+bh+10]:[x0,y0,ox+bw+10,oy+bh+10];
+           return index.query(q).filter(e=>{
+            const [x,y,r,,,]=e.row;
+            if(registry.fresh)return x+r*2>ox&&x-r*2<ox+bw&&y+r*2>oy&&y-r*2<oy+bh+10;
+            return e.row[4]>=x0&&e.row[4]<ox+bw+10&&e.row[5]>=y0&&e.row[5]<oy+bh+10;
+           }).map(e=>e.row);
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-paint-index.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {E} from './engine.js';
+          import {mapPresets,boardCheck} from './map-library.js';
+          import {prepareFreshTerrain} from './fresh-terrain.js';
+          import {chronicles,createHistorical} from './chronicles.js';
+          import {getBattlefieldRegistry,treePaintRows} from './battlefield-registry.mjs';
+          import {indexedTreePaintRows} from './battlefield-paint-index.mjs';
+          let seed=154311,rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32};
+          let count=0,scan=0,indexed=0,cold=0,selected=0;
+          const fixtures=[];
+          for(const p of mapPresets.filter(p=>p.key!=='alder')){
+           const F=E.forMap(1200,900),s=F.create(p.seed,['sword'],['sword'],'adaptive',p.kind);
+           prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);fixtures.push([s,F]);
+          }
+          for(const d of chronicles){const s=createHistorical(E,d.id,{scale:'compact',side:1});fixtures.push([s,E.forState(s)])}
+          for(const [s,F] of fixtures){
+           const r=getBattlefieldRegistry(s,F),start=performance.now();
+           assert.deepEqual(indexedTreePaintRows(r,[0,0,F.W,F.H]),treePaintRows(r,[0,0,F.W,F.H]));cold+=performance.now()-start;
+           for(let n=0;n<500;n++){
+            const w=32+rng()*128,h=32+rng()*128,box=[rng()*(F.W-w),rng()*(F.H-h),w,h];
+            let t=performance.now();const a=treePaintRows(r,box);scan+=performance.now()-t;t=performance.now();const b=indexedTreePaintRows(r,box);indexed+=performance.now()-t;
+            assert.deepEqual(a,b);selected+=b.length;count++;
+           }
+          }
+          assert.equal(count,8500);console.log('V33_INDEXED '+JSON.stringify({count,selected,scan,indexed,cold,ratio:scan/indexed}));
+          EOF
+          cat > apps/banners-of-war/battlefield-physical.mjs <<'EOF'
+          // Immutable broad-phase snapshot contract for Astra. Only existing authoritative
+          // croft footprints enter the physical channel; art-only trees/houses do not.
+          import {ObjectIndex,object} from './battlefield-components.mjs';
+          export function physicalSnapshot(registry){
+           if(registry.schema!==2)throw Error('Expected component registry v2');
+           const rows=registry.objects.filter(o=>o.components.physical?.authority==='existing-croft').map(o=>{
+            const p=o.components.physical;
+            return {id:o.id,kind:o.kind,x:o.x,y:o.y,shape:p.shape,length:p.length,width:p.width,angle:p.angle,authority:p.authority};
+           });
+           return {schema:1,source:registry.source,seed:registry.seed??null,units:'metres',bounds:registry.bounds??null,objects:rows};
+          }
+          function segmentRect(a,b,o,padding){
+           const c=Math.cos(o.angle),s=Math.sin(o.angle);
+           const local=p=>[(p.x-o.x)*c+(p.y-o.y)*s,-(p.x-o.x)*s+(p.y-o.y)*c];
+           const u=local(a),v=local(b),half=[o.length/2+padding,o.width/2+padding];
+           let lo=0,hi=1;
+           for(let i=0;i<2;i++){
+            const delta=v[i]-u[i];
+            if(Math.abs(delta)<1e-12){if(Math.abs(u[i])>half[i])return null;continue}
+            let x=(-half[i]-u[i])/delta,y=(half[i]-u[i])/delta;if(x>y)[x,y]=[y,x];
+            lo=Math.max(lo,x);hi=Math.min(hi,y);if(lo>hi)return null;
+           }
+           return lo;
+          }
+          export function createPhysicalQuery(snapshot){
+           if(snapshot.schema!==1||snapshot.units!=='metres')throw Error('Unsupported physical snapshot');
+           const byId=new Map(snapshot.objects.map(o=>[o.id,o]));
+           const index=new ObjectIndex(snapshot.objects.map(o=>{
+            if(o.shape!=='rect'||o.authority!=='existing-croft')throw Error('Unqualified contour');
+            return object(o.id,o.kind,o.x,o.y,{physical:{shape:'rect',length:o.length,width:o.width,angle:o.angle}});
+           }));
+           return {segment(a,b,padding=0){
+            if(![a.x,a.y,b.x,b.y,padding].every(Number.isFinite)||padding<0)throw Error('Invalid segment');
+            // Padding is an oriented-box expansion, not an exact disk sweep.
+            const pad=padding*Math.SQRT2;
+            const candidates=index.query([Math.min(a.x,b.x)-pad,Math.min(a.y,b.y)-pad,Math.max(a.x,b.x)+pad,Math.max(a.y,b.y)+pad],'physical');
+            const hits=[];for(const c of candidates){const o=byId.get(c.id),t=segmentRect(a,b,o,padding);if(t!==null)hits.push({id:o.id,t})}
+            return hits.sort((a,b)=>a.t-b.t||a.id.localeCompare(b.id));
+           }};
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-physical.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {physicalSnapshot,createPhysicalQuery} from './battlefield-physical.mjs';
+          import {object} from './battlefield-components.mjs';
+          const r={schema:2,source:'native-atlas',seed:'test',bounds:{width:100,height:100},objects:[
+           object('house','house',50,50,{physical:{shape:'rect',length:10,width:4,angle:Math.PI/4,authority:'existing-croft'}}),
+           object('tree','tree',10,10,{visual:{bounds:[0,0,20,20]}}),
+           object('future','stone',70,70,{physical:{shape:'circle',radius:2}})]};
+          const s=physicalSnapshot(r);assert.equal(s.objects.length,1);assert.deepEqual(s,JSON.parse(JSON.stringify(s)));
+          const q=createPhysicalQuery(s);
+          assert.equal(q.segment({x:0,y:50},{x:100,y:50})[0].id,'house');
+          assert.deepEqual(q.segment({x:0,y:0},{x:10,y:10}),[]);
+          assert.deepEqual(q.segment({x:50,y:50},{x:50,y:50}),[{id:'house',t:0}]);
+          assert.deepEqual(q.segment({x:0,y:56},{x:100,y:56}),[]);
+          assert.equal(q.segment({x:0,y:56},{x:100,y:56},2)[0].id,'house');
+          assert.throws(()=>q.segment({x:0,y:0},{x:1,y:1},-1));
+          console.log('V34_CONTRACT PASS rotated footprint, point, segment, padded query, visual-only exclusion');
+          EOF
+          cat > apps/banners-of-war/research/adaptive-terrain/BATTLEFIELD-CONTRACT.md <<'EOF'
+          # Battlefield object contract (research V33.3 / V34)
+          - Native registry v1 describes exact paint identities. Registry v2 supplies independent optional components. Stable IDs are scoped to the map instance/seed. Visual bounds are not physical geometry.
+          - The painter index preserves legacy grid-cell selection and fresh canopy culling, including ordering. No change to shaders, geometry, or approved Alder textures.
+          - The physical snapshot includes only existing authoritative croft rectangles. Generic houses, authored Alder, and tree trunks remain unqualified; do not infer solidity from canopy radii.
+          - Snapshot v1 is structured-clone/JSON compatible, in world metres. Query returns sorted {id,t} segment entry hits. Padding expands the oriented rectangle and is conservative; it is not an exact swept-circle narrow phase.
+          - No changes to Astra yet. Its worker may consume this contract only after joint simulation tests and qualification of additional obstacle classes.
+          - Approved Alder source data recovered separately; no physical positions from visual geometry alone. An authored provider needs reference hash validation and separate-layer image parity before enabling collisions.
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          app=Path('apps/banners-of-war')
+          for rel,imp in [('landscape-atlas-painter.js','./battlefield-registry.mjs'),('research/adaptive-terrain/painter-grain.mjs','../../battlefield-registry.mjs')]:
+              p=app/rel;s=p.read_text();
+              a=s.index(' const x0=Math.floor((ox-12)/5)*5')
+              b=s.index(' for(const tree of trees){',a)
+              original=s[a:b]
+              replacement=''' const registry=getBattlefieldRegistry(state,{W:width,H:height,sample,riverX});
+           let fresh,trees;
+           if(registry.source==='native-atlas'){
+            fresh=registry.fresh;trees=indexedTreePaintRows(registry,box);
+           }else{
+           '''+original.replace('const fresh=','fresh=').replace('const trees=','trees=')+''' }
+           '''
+              p.write_text('import {getBattlefieldRegistry} from "'+imp+'";\nimport {indexedTreePaintRows} from "'+imp.replace('battlefield-registry','battlefield-paint-index')+'";\n'+s[:a]+replacement+s[b:])
+          PY
+          node apps/banners-of-war/battlefield-registry.test.mjs
+          node apps/banners-of-war/battlefield-paint-index.test.mjs
+          node apps/banners-of-war/battlefield-physical.test.mjs
+          node --check apps/banners-of-war/landscape-atlas-painter.js
+          node --check apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V33.3: indexed native tree painting and read-only physical snapshot"
+          git push origin HEAD:refs/heads/research/banners-battlefield-registry-20261215
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  parity:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Restore untouched reference painters from exact baseline
+        shell: bash
+        run: |
+          git show 7576ec6027dde2cd3f0c70764b3dc91ea2d22025:apps/banners-of-war/landscape-atlas-painter.js > apps/banners-of-war/landscape-atlas-painter.js.reference.mjs
+          git show 7576ec6027dde2cd3f0c70764b3dc91ea2d22025:apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs > apps/banners-of-war/research/adaptive-terrain/painter-grain.mjs.reference.mjs
+      - name: Compare rendered pixels against untouched painter
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v33-parity.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          test('Registry paint parity in original and adaptive painters',async({page})=>{
+           test.setTimeout(240000);
+           await page.goto('/apps/banners-of-war/');
+           const result=await page.evaluate(async()=>{
+            const root='/apps/banners-of-war/';
+            const {E}=await import(root+'engine.js'),{mapPresets,boardCheck}=await import(root+'map-library.js'),{prepareFreshTerrain}=await import(root+'fresh-terrain.js'),{chronicles,createHistorical}=await import(root+'chronicles.js');
+            const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+            const painters=await Promise.all(['landscape-atlas-painter.js','research/adaptive-terrain/painter-grain.mjs'].map(async p=>({old:(await import(root+p+'.reference.mjs')).paintAtlasLandscape,next:(await import(root+p)).paintAtlasLandscape,name:p})));
+            const fixtures=[];
+            for(const p of mapPresets.filter(p=>p.key!=='alder')){
+             const F=E.forMap(1200,900),s=F.create(p.seed,['sword'],['sword'],'adaptive',p.kind);prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);fixtures.push({name:p.key,F,s});
+            }
+            for(const kind of ['plain','valley','ridge','marsh','dry-plain','dry-ridge','forest']){
+             const F=E.forMap(1000,900),seed='v33-paint-'+kind,s=F.create(seed,['sword'],['sword'],'adaptive',kind);prepareFreshTerrain(s,F,{landscape:kind,seed},boardCheck);fixtures.push({name:kind,F,s});
+            }
+            for(const d of chronicles){const s=createHistorical(E,d.id,{scale:'compact',side:1});fixtures.push({name:d.id,F:E.forState(s),s})}
+            let cases=0,pixels=0;const errors=[];
+            for(const {name,F,s} of fixtures){
+             const r=getBattlefieldRegistry(s,F),tree=r.trees[Math.floor(r.trees.length/2)],house=r.houses[0];
+             const boxes=[[0,0,F.W,F.H,1],[Math.max(0,(tree?.x??400)-48),Math.max(0,(tree?.y??400)-48),96,96,4],[Math.max(0,(house?.x??650)-32),Math.max(0,(house?.y??450)-32),64,64,8]];
+             for(const p of painters)for(const [x,y,w,h,ratio] of boxes){
+              const opts={width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x,y,w,h],ratio};
+              const a=p.old(s,opts),b=p.next(s,opts),aa=a.getContext('2d').getImageData(0,0,a.width,a.height).data,bb=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
+              let changed=0;for(let k=0;k<aa.length;k+=4)if(aa[k]!==bb[k]||aa[k+1]!==bb[k+1]||aa[k+2]!==bb[k+2]||aa[k+3]!==bb[k+3])changed++;
+              if(changed)errors.push({name,painter:p.name,ratio,changed});cases++;pixels+=aa.length/4;a.width=a.height=b.width=b.height=1;
+             }
+            }
+            return {cases,pixels,errors};
+           });
+           console.log('V33_PARITY '+JSON.stringify(result));expect(result.errors).toEqual([]);expect(result.cases).toBe(144);
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v33-parity.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v33-parity.spec.ts',workers:1,retries:0,timeout:240000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900}}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v33-parity.config.ts --project=${{ matrix.browser }}
