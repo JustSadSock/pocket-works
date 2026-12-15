@@ -1,4 +1,5 @@
 // Generated assets are bound to the exact approved scene, not merely the name.
+import {planeMask} from './v74-presence.mjs';
 export const SIGNATURE='dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b';
 export const SEED='alder-season-15';
 const planes=['ground','foliage','buildings'],close=b=>{for(const p of planes)b?.[p]?.close?.()};
@@ -6,7 +7,7 @@ const dataFiles=[['v70-authored-fixture.txt','bdfcdff7fed6b6b289a71c448b1ff4d867
 const basePresence={"2/0/0":3,"2/0/1":7,"2/0/2":3,"2/0/3":3,"2/1/0":3,"2/1/1":7,"2/1/2":3,"2/1/3":3,"2/2/0":3,"2/2/1":3,"2/2/2":3,"2/2/3":3,"2/3/0":7,"2/3/1":3,"2/3/2":3,"2/3/3":3,"2/4/0":3,"2/4/1":3,"2/4/2":3,"2/4/3":3};
 export function generatedRecord(t,pack){
  if(pack?.seed!==SEED||pack.signature!==SIGNATURE||![2,4,8,16,32,64,128].includes(t.level))return null;
- const mask=t.level===2?basePresence[t.id]:7;if(!mask)return null;
+ const mask=t.level===2?basePresence[t.id]:planeMask(t);if(!mask)return null;
  return {generated:true,ground:true,foliage:!!(mask&2),buildings:!!(mask&4)};
 }
 export function runtimePack(){return {revision:'alder-v16-runtime-v72',seed:SEED,signature:SIGNATURE,width:1200,height:900,core:512,gutter:4,tiles:{}};}
