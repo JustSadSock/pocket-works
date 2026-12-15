@@ -23,12 +23,14 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Create exact lossless RGBA fixture
         run: |
-          python3 -m venv /tmp/v56-venv
-          /tmp/v56-venv/bin/pip install numpy pillow
+          python -m pip install numpy pillow
           mkdir -p /tmp/v56-fixture
-          /tmp/v56-venv/bin/python - <<'PY'
+          python - <<'PY'
           from PIL import Image
           import numpy as np
           y,x=np.indices((520,520))
