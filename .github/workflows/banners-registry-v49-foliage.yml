@@ -1,0 +1,138 @@
+name: Banners V49 authored full RGBA foliage and actor composition
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v49-foliage.yml']
+permissions:
+  contents: write
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 17e0e20999b247b0ccfedce137d663705f82b2de
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare original full-colour foliage and composition hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-authored-foliage.mjs <<'EOF'
+          // Full-colour port of the original authored canopy.tree, with straight RGBA.
+          // Kept separate from the alpha-only worker until both representations qualify.
+          const smooth=(a,b,x)=>{const q=Math.max(0,Math.min(1,(x-a)/(b-a)));return q*q*(3-2*q)};
+          const hash=(i,j,seed)=>{let t=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(seed,147073))>>>0;t=Math.imul(t^(t>>>13),1274126177)>>>0;return ((t^(t>>>16))&65535)/65535};
+          function value(u,v,period,seed){
+           const p=u*period,q=v*period,i=Math.floor(p),j=Math.floor(q),x=smooth(0,1,p-i),y=smooth(0,1,q-j);
+           return ((1-x)*hash(i,j,seed)+x*hash(i+1,j,seed))*(1-y)+((1-x)*hash(i,j+1,seed)+x*hash(i+1,j+1,seed))*y;
+          }
+          
+          const mix=(a,b,t)=>a*(1-t)+b*t;
+          const color=(v,g,d)=>v.map((n,i)=>n+g*d[i]);
+          // Pillow's integer source-over (7 fractional bits), including its rounding.
+          // Input and output are straight RGBA, never premultiplied.
+          const div255=n=>((n>>8)+n)>>8;
+          export function overPixel(dst,i,r,g,b,a){
+           if(!a)return;
+           const da=dst[i+3];if(a===255||!da){dst[i]=r;dst[i+1]=g;dst[i+2]=b;dst[i+3]=a;return}
+           const blend=da*(255-a),outa=a*255+blend,c1=Math.floor(a*255*255*128/outa),c2=255*128-c1;
+           dst[i]=div255(r*c1+dst[i]*c2+16384)>>7;dst[i+1]=div255(g*c1+dst[i+1]*c2+16384)>>7;dst[i+2]=div255(b*c1+dst[i+2]*c2+16384)>>7;dst[i+3]=div255(outa+128);
+          }
+          function paintTree(data,W,H,cx,cy,R,g,salt,style){
+           const left=Math.max(0,Math.floor(cx-R-2)),right=Math.min(W,Math.ceil(cx+R+2)),top=Math.max(0,Math.floor(cy-R-2)),bottom=Math.min(H,Math.ceil(cy+R+2));
+           const rot=((salt*38431)%65521)/65521*2*Math.PI,n=4+salt%4,aa=Math.max(.015,.7/R),season=(salt%97)/96;
+           let low,mid,tip;
+           if(style==='A'){low=color([45,63,36],g,[10,14,8]);mid=color([66,91,49],g,[17,21,10]);tip=color([137,153,87],g,[13,16,9])}
+           else if(style==='B'){low=color([40,61,37],g,[13,12,10]);mid=color([70,101,57],g,[16,18,8]);tip=color([130,148,92],g,[8,11,9])}
+           else{low=color([40,59,34],g,[10,12,7]);mid=color([62,84,45],g,[15,19,11]);tip=color([125,147,80],g,[12,13,5])}
+           for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){
+            const x=(px+.5-cx)/R,y=(py+.5-cy)/(R*.875),dist=Math.hypot(x,y);
+            const n1=value(x,y,3.7,salt+41),n2=value(x,y,8.5,salt+59),n3=value(x,y,19,salt+173),m=Math.atan2(y,x);
+            const lobe=.51*Math.cos(n*m+rot)+.29*Math.cos((n+2)*m-rot*1.17)+.20*Math.sin((n-1)*m+rot*.7);
+            const lean=.039*Math.cos(m-rot)+.052*Math.sin(2*m+rot),margin=style==='A'?.15:style==='B'?.21:.12;
+            const edge=Math.min(1,.90+1.66*lean+margin*lobe+.175*(n2-.48)+.085*(n3-.5));
+            let a=1-smooth(-aa,aa,dist-edge),light;
+            const dirs=.64*x+.70*y,relief=1-smooth(.28,1.05,dist);
+            if(style==='A'){
+             const fracture=smooth(.51,.71,.63*n1+.37*n2),seam=(1-Math.abs(Math.sin((m+rot+.12*(n2-.5))*(n/2))))**9;
+             light=.34*relief-.44*dirs+.43*(n1-.5)+.24*(n2-.5)+(R>7?.23:.09)*(n3-.5)+.09*fracture;
+             light-=.14*seam*smooth(.12,.53,dist)*(1-smooth(.63,.88,dist));
+            }else if(style==='B'){
+             const knots=.57*n1+.43*n2,airy=.27+.73*smooth(.30,.84,dist),span=Math.max(.45,1-2.7/R);
+             const perforate=smooth(.59,.76,.59*n2+.41*n1)*smooth(.42,.62,n3)*airy*span;
+             a*=1-perforate*.83;light=.36*relief-.34*dirs+.42*(knots-.5)+(R>7?.36:.1)*(n3-.5)-.03;
+            }else{
+             const strata=smooth(.31,.73,.73*n1+.27*n2);
+             light=.37*relief-.51*dirs+.41*(strata-.5)+.14*(n2-.5)+(R>7?.2:.085)*(n3-.5);
+            }
+            const alpha=Math.floor(a*255);if(!alpha)continue;
+            if(R<8)light*=.53+R*.059;
+            const ao=1-.18*smooth(.70,.96,dist),t1=smooth(-.50,.12,light),t2=smooth(.04,.89,light)*(.78+.12*season);
+            const flecks=R>15?smooth(.53,.82,n3)*smooth(.54,.82,value(x,y,35,salt+1009)):0;
+            const channel=(i,f)=>Math.floor(Math.max(0,Math.min(255,mix(mix(low[i],mid[i],t1),tip[i],t2)*ao+flecks*f)));
+            overPixel(data,(py*W+px)*4,channel(0,11),channel(1,13),channel(2,7),alpha);
+           }
+          }
+          export function rasterAuthoredFoliage(registry,{x,y,w,h,scale}){
+           if(registry.source!=='approved-alder-authored'||![x,y,w,h,scale].every(Number.isFinite)||w<=0||h<=0||scale<=0||scale>32)throw Error('Invalid foliage request');
+           const W=Math.round(w*scale),H=Math.round(h*scale);if(W*H>4194304)throw Error('Foliage budget exceeded');
+           const data=new Uint8Array(W*H*4),trees=registry.objects.filter(o=>o.kind==='tree'&&o.x>=x-8&&o.x<=x+w+8&&o.y>=y-8&&o.y<=y+h+8).sort((a,b)=>a.y-b.y);
+           for(const o of trees){const v=o.components.visual;paintTree(data,W,H,(o.x-x)*scale,(o.y-y)*scale,v.radius*scale,v.grade,v.salt,v.variant)}
+           return {width:W,height:H,data,trees:trees.length};
+          }
+          EOF
+          cat > apps/banners-of-war/battlefield-authored-foliage.test.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {createHash,webcrypto} from 'node:crypto';
+          import {performance} from 'node:perf_hooks';
+          import {decodeAuthoredAlder} from './battlefield-authored-alder.mjs';
+          import {rasterAuthoredCrowns} from './battlefield-authored-crown-mask.mjs';
+          import {rasterAuthoredFoliage,overPixel} from './battlefield-authored-foliage.mjs';
+          const root=new URL('./assets/alder-object-registry-v1/',import.meta.url),read=async u=>JSON.parse(await readFile(u,'utf8'));
+          const m=await read(new URL('manifest.json',root)),rows=(await Promise.all(m.files.map(f=>read(new URL(f,root))))).flat(),registry=await decodeAuthoredAlder(m,rows,webcrypto.subtle);
+          const fixtures=[["forest",966.9067396290122,372.54612759235215,1,"e8dacb0e62633349b413be24df1cf119e52f5181b68901337c79a09fdda3a8db","82eb0832ee10886e9292244b2b6176229e7464ed6a7fc56b1ca2e0ac11102121"],["forest",966.9067396290122,372.54612759235215,2,"0b0ace70e314c6a9f580f364999fa0491c20511d91b9dcfdb4098ec35e98c4ce","478a6d4295966b94bc02f8456afc48b28d3aaf087677a35ea9948c4d8bf01910"],["forest",966.9067396290122,372.54612759235215,4,"ede11b6907151671088463c10b004c400060ae316d0a78aecae299c0a21edcf6","d58d318fa272b9fa95648d368f8dfcb34bab3bee16016a8f6248d8328d172497"],["forest",966.9067396290122,372.54612759235215,8,"7132da9e57adeba6e1090f3451984903425e0e06d0580ee33b14b97fc96ce16b","7e86e09621cf814a09954b55e7f2f580f197a07cc29e747f8a3f63f8e8252388"],["forest",966.9067396290122,372.54612759235215,16,"a7fcb0c109811e11e891f3798b3c682aaa43b1c1fcf72e5bdcfb5aec1d561a77","9eff56e5830fa0a1b419a4419c1bd0e72a24ba60afa0ebecf621c289b322725d"],["village",212.22197801100629,277.7737314724924,1,"9435d46d505d9e0997efca5136620c36323eec03c2f77f19ccc34e068aae4033","42f3110e9656c5df92061eb0947b2b676a60dde2d7728c8e913a610b51a31056"],["village",212.22197801100629,277.7737314724924,2,"7c3f1a2d821d53ce4c857332ad520632ca467a2adb2409ee385f2acd5176c368","72883f6b6ae1293b2ffe31dfee7a1c526cf294887012bae7c1df2819e3275652"],["village",212.22197801100629,277.7737314724924,4,"ee61778340148eddc97beb4dbd02b3683204e49c0bd78d7dc4cb34f3ebba8516","359ea1ac8463226dd72efcdbcdc5366a979442b2e19e1ff851fd82c5a364005d"],["village",212.22197801100629,277.7737314724924,8,"aac3433de3055b294934c714dcb7c9aafd1c1d30aa0d5838617ef6a8d112294c","f3105b5c570e55c53f3008416f037f8dd9fbceb64225154c8413c4c265c89e25"],["village",212.22197801100629,277.7737314724924,16,"d89da866332239d563fb5fe85db1e456ed5b76546adc12ac3881e08fb881561f","0b406a46716f491ab2e541bd38c569e9791c1a1c496ab26971513e2b4f413424"],["ford",591.2121922626026,188.00000000000003,1,"f2c96ebd48b9e742a9128307f3cd48870f92aa0d5925d4e126835c59a43a8d3d","7a86e0dee3f634ce980863ed2c676af0afb714f2cdbdfd57bbe48279f30809a4"],["ford",591.2121922626026,188.00000000000003,2,"e2dc98722ad7ffbf036b90b59d999382d4915594d065c135c0ee44911c17d190","3e8e90860b5854f8be838cf18a9a52b203326dbe727e78236e61fc3812485ea6"],["ford",591.2121922626026,188.00000000000003,4,"7739e05d3a5a9c20e19028b41b83b06d0e23770c847d086f80dbaa9938c256f1","5fbf6db0e97d23fcce51ebf70f62d45cd18c28bdbe8ab923cd5d70092812c563"],["ford",591.2121922626026,188.00000000000003,8,"2b119697deb1ffad7a999e30faf4baa7a795620c6873924003c731a3fbe89c57","66b86bc7e57a7fc9d632a6335fb07988dfc62a139169dec012440da198e54934"],["ford",591.2121922626026,188.00000000000003,16,"3bbec7975dd805ee3af5c9f5cb986d78098d87509c8049089f3d71d6879ddd6d","6a0b16b4869141944ba071a7518b7f35107af84c808031e9fa251ab13cc855f8"],["edge",0,0,1,"48af24e89507d5d249ece3c74ddf66ae8478f68202cb9b602e36bee6f4d2b537","422d96e024b9e36d3f4442ad76c4e072b7b3d0b35b743ab6e46569cac5d09db9"],["edge",0,0,2,"020c7b6626e10d72e4118d07ed5cc66c0d35841f7771d10442aff404afc3c3fd","62674e09299193eea0887cfe5ccc37ae1beaf1bacc62e5ade9dbf886ec03202e"],["edge",0,0,4,"7db69a53e47a74b8d381d2a33b27ca7b640357062df34bd6b53f6b11371e9910","e712ea2d27eb83bc3adb1a04ec2606d934c7eae5e5f72c8b53da4aa28c7debb5"],["edge",0,0,8,"d8e873d7b0c7e427639a2821ade941aa75de8ea32d128a7008123cb693d3fa46","f58102e269e91182b5cc65ec908bd66c80912f92a538d92c9b8f4be91e263746"],["edge",0,0,16,"5690bb9cfe08195eadff4dceacd4e0729fa3391fa25c4fc0b3d77b5e5d6737c4","19eb8328b3e0c5d9b7b04aceeea7d102fc46f34ce29429bcc93e49a0439eafb7"]];
+          const sha=a=>createHash('sha256').update(a).digest('hex'),out=[];
+          for(const [name,x,y,scale,rgbaHash,sceneHash] of fixtures){
+           const box={x,y,w:64,h:64,scale},t=performance.now(),r=rasterAuthoredFoliage(registry,box),ms=performance.now()-t;
+           const mask=rasterAuthoredCrowns(registry,box),W=r.width,H=r.height,g=new Uint8Array(W*H*4);
+           let alphaDiff=0,partial=0;
+           for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+            const k=py*W+px,i=k*4;g[i]=124;g[i+1]=133;g[i+2]=83;g[i+3]=255;
+            if(px>=W/4&&px<3*W/4&&py>=H/4&&py<3*H/4)overPixel(g,i,38,79,137,220);
+            const a=r.data[i+3];if(a!==mask.data[k])alphaDiff++;if(a>0&&a<255)partial++;
+            overPixel(g,i,r.data[i],r.data[i+1],r.data[i+2],a);
+           }
+           const rgba=sha(r.data),scene=sha(g);
+           out.push({name,scale,pixels:W*H,alphaDiff,partial,ms,rgba,scene,rgbaExact:rgba===rgbaHash,sceneExact:scene===sceneHash,expectedRGBA:rgbaHash,expectedScene:sceneHash});
+          }
+          console.log('V49_RGBA '+JSON.stringify(out));assert(out.every(x=>x.alphaDiff===0&&x.rgbaExact&&x.sceneExact),'Full RGBA or source-over composition differs from original Python oracle');
+          EOF
+          cat > apps/banners-of-war/research/adaptive-terrain/alder-rgba-oracle.py <<'EOF'
+          # Independent oracle, executed against the recovered original canopy.py.
+          # Run with original canopy module on PYTHONPATH and recovered object JSON as argv[1].
+          import sys,json,hashlib
+          import numpy as np
+          from PIL import Image
+          from canopy import tree
+          r=json.load(open(sys.argv[1]));out=[]
+          for name,x,y in [('forest',966.9067396290122,372.54612759235215),('village',212.22197801100629,277.7737314724924),('ford',591.2121922626026,188.00000000000003),('edge',0,0)]:
+           for k in [1,2,4,8,16]:
+            W=H=64*k
+            im=Image.new('RGBA',(W,H));g=Image.new('RGBA',(W,H),(124,133,83,255))
+            arr=np.zeros((H,W,4),dtype=np.uint8);arr[H//4:3*H//4,W//4:3*W//4]=[38,79,137,220]
+            for o in sorted(r['objects'],key=lambda o:o['y']):
+             if o['kind']!='tree' or not(x-8<=o['x']<=x+72 and y-8<=o['y']<=y+72):continue
+             v=o['components']['visual'];tree(im,(o['x']-x)*k,(o['y']-y)*k,v['radius']*k,v['grade'],v['salt'],v['variant'])
+            comp=Image.alpha_composite(Image.alpha_composite(g,Image.fromarray(arr)),im)
+            out.append([name,x,y,k,hashlib.sha256(im.tobytes()).hexdigest(),hashlib.sha256(comp.tobytes()).hexdigest()])
+          print(json.dumps(out,separators=(',',':')))
+          EOF
+          node apps/banners-of-war/battlefield-authored-foliage.test.mjs
+          git add apps/banners-of-war/battlefield-authored-foliage* apps/banners-of-war/research/adaptive-terrain/alder-rgba-oracle.py
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V49: authored full RGBA foliage and source-over oracle"
+          git push origin HEAD:refs/heads/research/banners-authored-foliage-v49-20261215
