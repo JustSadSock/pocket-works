@@ -1,0 +1,305 @@
+name: Banners V39 cached canopy mask and cropped actor buffer
+on:
+  push:
+    branches: [research/banners-adaptive-terrain-20261214]
+    paths: ['.github/workflows/banners-registry-v39-cache.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e80456a48f77a63a37d68c382aed3a4ccbdb927e
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build cached mask and optional conservative actor crop
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > apps/banners-of-war/battlefield-cached-occlusion.mjs <<'EOF'
+          // V39 research: cache the exact device-space canopy union, independently
+          // of moving actor pixels. Optional conservative crop of actor surface.
+          import {BatchCrownOcclusion} from './battlefield-batch-occlusion.mjs';
+          const LIMIT=16*1048576;
+          const surface=()=>document.createElement('canvas');
+          function resize(c,w,h){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
+          function release(c){if(c)c.width=c.height=1}
+          function cropBounds(trace,time,ids,box,m,W,H){
+           if(!trace?.actors?.length||!trace.data?.length)return {x:0,y:0,w:W,h:H};
+           const {actors,data,hz,start}=trace,N=actors.length,stride=N*5,end=data.length/stride-1;
+           const elapsed=time-start,tail=(end-1)/hz;
+           const sample=trace.lastOffset!==undefined&&elapsed>tail?end-1+(elapsed-tail)/(trace.lastOffset-tail):elapsed*hz;
+           const frame=Math.floor(Math.max(0,Math.min(end,sample))),base=frame*stride,next=frame===end?0:stride;
+           if(!Number.isFinite(frame))return {x:0,y:0,w:W,h:H};
+           let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+           // Eight world metres conservatively include sprite pivots, debris, mount
+           // reach and interpolation; three device pixels cover coarse markers and AA.
+           const add=(x,y,xx=x,yy=y,p=8)=>{
+            if(![x,y,xx,yy].every(Number.isFinite)){minX=0;minY=0;maxX=W;maxY=H;return}
+            const x0=Math.min(x,xx)-p,y0=Math.min(y,yy)-p,x1=Math.max(x,xx)+p,y1=Math.max(y,yy)+p;
+            if(x1<box.sx||x0>box.ex||y1<box.sy||y0>box.ey)return;
+            for(const X of [x0,x1])for(const Y of [y0,y1]){const dx=m.a*X+m.c*Y+m.e,dy=m.b*X+m.d*Y+m.f;minX=Math.min(minX,dx);maxX=Math.max(maxX,dx);minY=Math.min(minY,dy);maxY=Math.max(maxY,dy)}
+           };
+           for(let i=0,j=base;i<N;i++,j+=5){if(ids&&!ids.has(actors[i].id))continue;add(data[j]/20,data[j+1]/20,data[j+next]/20,data[j+next+1]/20)}
+           const seats=trace.horses,hStride=(seats?.count??0)*5,hBase=frame*hStride,hNext=next?hStride:0;
+           if(seats?.data)for(let i=0,j=hBase;i<seats.count;i++,j+=5){const status=seats.data[j+3]&7;if(status&&status<4)add(seats.data[j]/20,seats.data[j+1]/20,seats.data[j+hNext]/20,seats.data[j+hNext+1]/20)}
+           for(const q of trace.shots??[])if(time>=q.t&&time<q.until&&(!ids||ids.has(q.id)))add(q.x0,q.y0,q.x1,q.y1,12);
+           if(!Number.isFinite(minX))return {x:0,y:0,w:W,h:H};
+           const x=Math.max(0,Math.floor((minX-3)/32)*32),y=Math.max(0,Math.floor((minY-3)/32)*32),ex=Math.min(W,Math.ceil((maxX+3)/32)*32),ey=Math.min(H,Math.ceil((maxY+3)/32)*32);
+           return ex>x&&ey>y?{x,y,w:ex-x,h:ey-y}:{x:0,y:0,w:W,h:H};
+          }
+          export class CachedCrownOcclusion extends BatchCrownOcclusion{
+           constructor(cropped=false){super();this.cropped=cropped;this.maskCanvas=null;this.maskKey=null;this.maskPath=null;this.maskBuilds=0;this.maskHits=0;this.actorPixels=0;this.fullPixels=0;this.fallbacks=0;this.maskMs=0;this.actorMs=0}
+           dispose(){super.dispose();release(this.maskCanvas);this.maskCanvas=null;this.maskKey=null;this.maskPath=null}
+           paint(ctx,state,F,box,draw,trace,time,ids){
+            const W=ctx.canvas.width,H=ctx.canvas.height,m=ctx.getTransform(),area=this.cropped?cropBounds(trace,time,ids,box,m,W,H):{x:0,y:0,w:W,h:H};
+            const {x,y,w,h}=area;
+            if(!W||!H||4*(W*H+w*h)>LIMIT){release(this.maskCanvas);this.maskCanvas=null;this.maskKey=null;this.maskPath=null;this.fallbacks++;return super.paint(ctx,state,F,box,draw)}
+            this.queries++;
+            if(!this.prepare(state,F,box)||!this.crowns){this.bypasses++;return draw(ctx)}
+            const key=[W,H,m.a,m.b,m.c,m.d,m.e,m.f].join('|');
+            const mask=this.maskCanvas??=surface();
+            if(this.maskKey!==key||this.maskPath!==this.path){
+             const t=performance.now();resize(mask,W,H);
+             const g=mask.getContext('2d');g.resetTransform();g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,W,H);g.setTransform(m);g.fillStyle='#000';g.fill(this.path,'nonzero');g.resetTransform();
+             this.maskKey=key;this.maskPath=this.path;this.maskBuilds++;this.maskMs+=performance.now()-t;
+            }else this.maskHits++;
+            const t=performance.now(),canvas=this.canvas??=surface();
+            resize(canvas,w,h);const g=canvas.getContext('2d');
+            g.resetTransform();g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,w,h);
+            g.setTransform(m.a,m.b,m.c,m.d,m.e-x,m.f-y);g.imageSmoothingEnabled=ctx.imageSmoothingEnabled;g.imageSmoothingQuality=ctx.imageSmoothingQuality;
+            const count=draw(g);
+            g.resetTransform();g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.drawImage(mask,x,y,w,h,0,0,w,h);g.globalCompositeOperation='source-over';
+            ctx.save();ctx.resetTransform();ctx.drawImage(canvas,x,y);ctx.restore();
+            this.masked++;this.actorPixels+=w*h;this.fullPixels+=W*H;this.actorMs+=performance.now()-t;return count;
+           }
+           get status(){const s=super.status;return {...s,bytes:s.bytes+(this.maskCanvas?this.maskCanvas.width*this.maskCanvas.height*4:0),maskBuilds:this.maskBuilds,maskHits:this.maskHits,actorPixels:this.actorPixels,fullPixels:this.fullPixels,fallbacks:this.fallbacks,maskMs:this.maskMs,actorMs:this.actorMs}}
+          }
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('apps/banners-of-war/app.js');s=p.read_text()
+          def replace(a,b):
+              global s
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          replace('import {BatchCrownOcclusion}', 'import {CachedCrownOcclusion} from "./battlefield-cached-occlusion.mjs";\nimport {BatchCrownOcclusion}')
+          replace('const batchOcclusion=new URLSearchParams(location.search).get("terrainOcclusion")==="batch"&&!splitLayers?new BatchCrownOcclusion():null;', 'const batchMode=new URLSearchParams(location.search).get("terrainOcclusion"),batchOcclusion=splitLayers?null:batchMode==="batch"?new BatchCrownOcclusion():["cached","cropped"].includes(batchMode)?new CachedCrownOcclusion(batchMode==="cropped"):null;')
+          replace('g=>paintAstra(g,trace,s.time,paintBox,ids)):paintAstra','g=>paintAstra(g,trace,s.time,paintBox,ids),trace,s.time,ids):paintAstra')
+          p.write_text(s)
+          PY
+          node --check apps/banners-of-war/battlefield-cached-occlusion.mjs
+          node --check apps/banners-of-war/app.js
+          git add apps/banners-of-war
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Banners V39: reuse device canopy mask, crop actor composition surface"
+          git push origin HEAD:refs/heads/research/banners-battlefield-mask-cache-20261215
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  mask:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify masks against opaque canopy pixels
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v39-mask.spec.ts <<'EOF'
+          import {test,expect} from '@playwright/test';
+          test('Cached and cropped canopy masks match direct batch composition',async({page})=>{
+           test.setTimeout(120000);
+           await page.goto('/apps/banners-of-war/');
+           const results=await page.evaluate(async()=>{
+            const root='/apps/banners-of-war/',{E}=await import(root+'engine.js'),{mapPresets,boardCheck}=await import(root+'map-library.js'),{prepareFreshTerrain}=await import(root+'fresh-terrain.js'),{getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs'),{BatchCrownOcclusion}=await import(root+'battlefield-batch-occlusion.mjs'),{CachedCrownOcclusion}=await import(root+'battlefield-cached-occlusion.mjs');
+            const F=E.forMap(1200,900),p=mapPresets.find(p=>p.key==='forest'),s=F.create(p.seed,['sword'],['sword'],'adaptive',p.kind);prepareFreshTerrain(s,F,{landscape:p.kind,seed:p.seed},boardCheck);
+            const r=getBattlefieldRegistry(s,F),tree=r.trees.find(t=>t.canopyRadius>2&&t.x>50&&t.x<1150&&t.y>50&&t.y<850)!;
+            const x=Math.round(tree.x),y=Math.round(tree.y),W=640,H=480,scale=8,box={sx:x-40,sy:y-30,ex:x+40,ey:y+30};
+            const out=[];
+            for(const cropped of [false,true]){
+             const reference=new BatchCrownOcclusion(),candidate=new CachedCrownOcclusion(cropped);
+             let mismatch=0,max=0,compared=0,mean=0;
+             for(let step=0;step<4;step++){
+              const ax=x+step,ay=y,trace={actors:[{id:1}],data:new Int32Array([ax*20,ay*20,0,1,0]),hz:1,start:0};
+              const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=b.width=W;a.height=b.height=H;
+              for(const canvas of [a,b]){const g=canvas.getContext('2d')!;g.fillStyle='#7b9b60';g.fillRect(0,0,W,H);g.setTransform(scale,0,0,scale,W/2-scale*x,H/2-scale*y)}
+              const draw=(g:CanvasRenderingContext2D)=>{g.fillStyle='#ff0000';g.fillRect(ax-2,ay-2,4,4);return 1};
+              const ag=a.getContext('2d')!,bg=b.getContext('2d')!;
+              reference.paint(ag,s,F,box,draw);candidate.paint(bg,s,F,box,draw,trace,0,new Set([1]));
+              const aa=ag.getImageData(0,0,W,H).data,bb=bg.getImageData(0,0,W,H).data;
+              for(let k=0;k<aa.length;k++){const d=Math.abs(aa[k]-bb[k]);if(d>2)mismatch++;max=Math.max(max,d);mean+=d;compared++}
+             }
+             out.push({cropped,mismatch,max,mean:mean/compared,stats:candidate.status});
+             reference.dispose();candidate.dispose();
+            }
+            return out;
+           });
+           console.log('V39_MASK '+JSON.stringify(results));
+           for(const r of results){expect(r.mismatch).toBeLessThanOrEqual(8);expect(r.stats.maskBuilds).toBe(1);expect(r.stats.maskHits).toBe(3);expect(r.stats.bytes).toBeLessThanOrEqual(16777216);if(r.cropped)expect(r.stats.actorPixels).toBeLessThan(r.stats.fullPixels*.3)}
+          });
+          EOF
+          cat > apps/banners-of-war/qa/v39-mask.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v39-mask.spec.ts',workers:1,retries:0,timeout:120000,reporter:'line',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900}}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390}}}]});
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v39-mask.config.ts --project=${{ matrix.browser }}
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium-desktop,webkit-landscape]
+        map: [meadow,forest]
+        order: [forward,reverse]
+    env:
+      V39_MAP: ${{ matrix.map }}
+      V39_ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Compare standard and layered HD through paired pan, zoom, playback
+        shell: bash
+        run: |
+          cat > apps/banners-of-war/qa/v39-overhead.config.ts <<'EOF'
+          import {defineConfig,devices} from '@playwright/test';
+          export default defineConfig({testDir:'.',testMatch:'v39-overhead.spec.ts',workers:1,retries:0,timeout:240000,expect:{timeout:15000},reporter:'line',outputDir:'../../../terrain-v39-overhead-results',use:{baseURL:'http://127.0.0.1:4173'},webServer:{command:'POCKET_WORKS_SITE_ROOT="$PWD" node scripts/serve-site.mjs',cwd:process.cwd(),url:'http://127.0.0.1:4173/apps/banners-of-war/',timeout:20000,reuseExistingServer:false},projects:[{name:'chromium-desktop',use:{browserName:'chromium',viewport:{width:1440,height:900},deviceScaleFactor:1}},{name:'webkit-landscape',use:{...devices['iPhone 13'],viewport:{width:844,height:390},screen:{width:844,height:390}}}]});
+          EOF
+          cat > apps/banners-of-war/qa/v39-overhead.spec.ts <<'EOF'
+          import {test,expect,type Page} from '@playwright/test';
+          import {writeFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {readAstra} from './astra-save';
+          import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setup-options';
+          import {setAtlasDisclosure,openAtlasAction} from './atlas-position';
+          const root='/apps/banners-of-war/',slot='pocket-works:banners-of-war:battle:1';
+          const status=(page:Page)=>page.locator('#map').evaluate(m=>JSON.parse((m as HTMLElement).dataset.terrainPilot||'null'));
+          async function activate(page:Page,selector:string){const e=page.locator(selector);if(await page.evaluate(()=>navigator.maxTouchPoints>0))await e.tap();else await e.click()}
+          async function settle(page:Page,mode:string){
+           if(mode==='original'){await expect.poll(()=>status(page)).toBeNull();return}
+           await expect.poll(async()=>{const s=await status(page);return s?.source==='approved'&&!s.error&&s.authored?.requested>0&&s.authored.resident===s.authored.requested||s?.source==='native'&&!s.error&&s?.preparation?.requested>0&&s.preparation.ready===s.preparation.requested},{timeout:90000}).toBe(true);
+          }
+          async function capture(page:Page,action:()=>Promise<void>,duration=90){
+           // Keep actual RAF intervals, painted serial changes and CPU phase measures
+           // separately. RAF callbacks alone do not certify presented GPU frames.
+           await page.evaluate(n=>{
+            const w=window as any,m=document.querySelector<HTMLCanvasElement>('#map')!;
+            const result:any={raf:[],paintSerial:[],measure:[],sizes:[],start:performance.now(),done:false};
+            w.__terrainComparison=result;
+            const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.name.startsWith('banners:'))result.measure.push({name:e.name,duration:e.duration,startTime:e.startTime})});
+            observer.observe({entryTypes:['measure']});
+            let last:number|null=null;const tick=(t:number)=>{
+             const camera=(m as any).paintedCamera;
+             if(last!==null){result.raf.push(t-last);result.paintSerial.push(camera?.serial??null);result.sizes.push([m.width,m.height])}
+             last=t;
+             if(result.raf.length<n)requestAnimationFrame(tick);else{result.end=performance.now();result.endCamera=camera;result.endCamera={k:camera?.k,o:camera?.o,serial:camera?.serial};result.done=true;observer.disconnect()}
+            };requestAnimationFrame(tick);
+           },duration);
+           await action();
+           await page.waitForFunction(()=> (window as any).__terrainComparison?.done,{},{timeout:60000});
+           return page.evaluate(()=> (window as any).__terrainComparison);
+          }
+          function summarize(data:any){
+           const mean=(a:number[])=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+           const p95=(a:number[])=>a.length?a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]:null;
+           const m=mean(data.raf);
+           return {rafMeanMs:m,rafP95Ms:p95(data.raf),rafMaxMs:Math.max(...data.raf),rafHz:m?1000/m:null,
+           paintedSerialChanges:data.paintSerial.slice(1).filter((x:number,i:number)=>x!==data.paintSerial[i]).length,
+           canvasStart:data.sizes[0],canvasEnd:data.sizes.at(-1),
+           cpu:Object.fromEntries([...new Set<string>(data.measure.map((m:any)=>m.name))].map(name=>{const v=data.measure.filter((x:any)=>x.name===name).map((x:any)=>x.duration);return [name,{count:v.length,mean:mean(v),p95:p95(v)}]}))};
+          }
+          const preset=process.env.V39_MAP!;
+          const modes=process.env.V39_ORDER==='forward'?['original','batch','cached','cropped']:['cropped','cached','batch','original'];
+          const hash=(v:any)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+          const camera=(page:Page)=>page.locator('#map').evaluate((el:any)=>el.paintedCamera);
+          for(const mode of modes)test(preset+' '+mode,async({page},info)=>{
+           const errors:string[]=[],rows:any[]=[];page.on('pageerror',e=>errors.push(e.message));
+           const receipt:any={preset,mode,browser:info.project.name,rows,errors};
+           try{
+            await page.goto(root+'?terrainLOD=medium&terrainLayers='+'0&terrainOcclusion='+mode);
+            await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset',preset);await startPreparedBattle(page);
+            await expect.poll(async()=> (await readAstra(page))?.state?.astra,{timeout:30000}).toBe(true);
+            const original=(await readAstra(page)).state;
+            receipt.fixture={terrain:hash(original.terrain),units:hash(original.units),seed:original.seed};
+            await setAtlasDisclosure(page,'tools');await activate(page,'#focus');await setAtlasDisclosure(page,'tools',false);
+            await settle(page,'medium');
+            const overlay=()=>page.locator('#map').evaluate((m:any)=>JSON.parse(m.dataset.objectOverlay||'null'));
+            const initial=await overlay();
+            if(mode==='split'){expect(initial.bytes).toBeGreaterThan(0);expect(initial.bytes).toBeLessThanOrEqual(16777216)}else expect(initial).toBeNull();
+            const occlusion=()=>page.locator('#map').evaluate((m:any)=>JSON.parse(m.dataset.crownOcclusion||'null'));
+            if(mode!=='original'){const c=await occlusion();expect(c.trees).toBeGreaterThan(0);expect(c.queries).toBeGreaterThan(0);expect(c.bytes).toBeLessThanOrEqual(16777216)}else expect(await occlusion()).toBeNull();
+            receipt.initial={terrain:await status(page),overlay:initial};
+            const pt=await page.locator('#map').evaluate((el:any)=>{const r=el.getBoundingClientRect(),a=el.paintedCamera.area;for(const xf of [.45,.55,.35,.65])for(const yf of [.45,.55,.35,.65]){const x=r.left+a.x+a.w*xf,y=r.top+a.y+a.h*yf;if(document.elementFromPoint(x,y)===el)return {x,y}}throw Error('no unoccluded camera input')});
+            for(let repeat=0;repeat<2;repeat++){
+             const pan=await capture(page,async()=>{await page.mouse.move(pt.x,pt.y);await page.mouse.down();try{for(let i=1;i<=24;i++){await page.mouse.move(pt.x+Math.sin(i*Math.PI/12)*80,pt.y+Math.sin(i*Math.PI/12)*25);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}}finally{await page.mouse.up()}},60);
+             const stat=summarize(pan);expect(stat.paintedSerialChanges).toBeGreaterThan(5);rows.push({phase:'pan-'+repeat,summary:stat,overlay:await overlay(),occlusion:await occlusion()});await settle(page,'medium');
+            }
+            const wheel=await capture(page,async()=>{
+             for(let i=0;i<16;i++){await page.locator('#map').evaluate((m:any,d)=>{const r=m.getBoundingClientRect(),a=m.paintedCamera.area;m.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:d,clientX:r.left+a.x+a.w*.5,clientY:r.top+a.y+a.h*.5}))},i%8<4?120:-120);await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>r())))}
+            },45);
+            const zoom=summarize(wheel);expect(zoom.paintedSerialChanges).toBeGreaterThan(5);rows.push({phase:'zoom',summary:zoom,overlay:await overlay(),occlusion:await occlusion()});await settle(page,'medium');
+            expect(hash((await readAstra(page)).state)).toBe(hash(original));
+            await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');await page.locator('#confirm').press('Enter');
+            await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+            const beforePlay=await overlay();rows.push({phase:'playback',summary:summarize(await capture(page,async()=>{},30)),overlay:await overlay(),occlusion:await occlusion()});
+            if(mode==='split'){const after=await overlay();expect(after.bytes).toBeLessThanOrEqual(16777216);expect(after.hits).toBeGreaterThan(beforePlay.hits);receipt.playBuilds=after.builds-beforePlay.builds;}
+            await page.locator('#skip').press('Enter');await expect.poll(async()=> (await readAstra(page))?.state?.round,{timeout:60000}).toBe(2);
+            expect(errors).toEqual([]);receipt.completed=true;
+           }finally{await writeFile(info.outputPath('overhead.json'),JSON.stringify(receipt,null,2));console.log('V39_OVERHEAD '+JSON.stringify(receipt))}
+          });
+          EOF
+          npx playwright test --config=apps/banners-of-war/qa/v39-overhead.config.ts --project=${{ matrix.browser }}
+      - name: Compare identical fixtures and paired measurements
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readdirSync,readFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import assert from 'node:assert/strict';
+          const dir='terrain-v39-overhead-results';
+          const reports=readdirSync(dir,{recursive:true}).filter(x=>x.endsWith('overhead.json')).map(x=>JSON.parse(readFileSync(join(dir,x),'utf8')));
+          assert.equal(reports.length,4);
+          const a=reports.find(r=>r.mode==='original');
+          for(const r of reports){assert(r.completed,r.mode+' incomplete');assert.deepEqual(r.fixture,a.fixture);}
+          const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+          console.log('V39_PAIR '+JSON.stringify(reports.map(r=>({mode:r.mode,map:r.preset,browser:r.browser,panHz:mean(r.rows.filter(x=>x.phase.startsWith('pan')).map(x=>x.summary.rafHz)),panP95:mean(r.rows.filter(x=>x.phase.startsWith('pan')).map(x=>x.summary.rafP95Ms)),zoomHz:r.rows.find(x=>x.phase==='zoom').summary.rafHz,zoomP95:r.rows.find(x=>x.phase==='zoom').summary.rafP95Ms,playHz:r.rows.find(x=>x.phase==='playback').summary.rafHz,playBuilds:r.playBuilds,overlay:r.rows.at(-1).overlay,occlusion:r.rows.at(-1).occlusion,renderCpu:mean(r.rows.map(x=>x.summary.cpu['banners:render']?.mean??0))}))));
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v39-overhead-${{ matrix.browser }}-${{ matrix.map }}-${{ matrix.order }}
+          path: terrain-v39-overhead-results/
+          retention-days: 7
+          if-no-files-found: warn
