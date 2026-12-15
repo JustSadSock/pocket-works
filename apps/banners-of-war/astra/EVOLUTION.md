@@ -669,3 +669,25 @@ model deliberately unchanged in this experiment. Horses unchanged.
 Add deterministic four paired reversal cases, 30-degree parity,
 initial rout, four natural panics, physical checkpoint invariance.
 No publication.
+
+VI.10 run 49529051717 job 152488460057: 194/195.
+Four exact reversals: baseline lateral travel 7.48–8.77m
+per soldier, candidate zero at 5cm replay precision. Natural
+panic four seeds: lateral travel reduced 77–92%, zero overlap.
+Initial rout case ended at 5.3s (no intact friendly reserve);
+failed absolute 20m requirement despite improved 6.61->9.31m.
+Fix fixture with distant friendly reserve and explicit 30s
+observation; preserve all movement and physical thresholds.
+
+## VI.11 — Exhaustion and personal resilience
+Parent: `15676ad690113c0ab97f1c14071acfb67ba64ddd`. Opt-in exhaustion on VI10/VI9/VI3.
+Fatigue above 35 increases bounded threat susceptibility,
+reduces delay by up to 22%, and increases actual threat nerve
+cost by up to 28%. No spontaneous panic, no modification below
+threat gate, no random draws or new persistent state. Severe
+fatigue increases vulnerability to existing melee by up to
+22%, weakens effective shield interception proportionally;
+armor, weapons, attack commitment unchanged. Not a new duel
+system. Deterministic onset comparison, exact calm parity,
+four paired tired combat cases, strict physics and fear gates.
+Keep prior qualification tests. No publication.

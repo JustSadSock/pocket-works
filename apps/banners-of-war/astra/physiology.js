@@ -15,6 +15,9 @@ export function fatigueStep(value,pace,contact,attack,braced,compression,panic){
  const rest=!contact&&!attack&&motion<.15&&!panic?.22:0;
  return clamp(value+DT*(effort-rest)+(attack?.38:0),0,100);
 }
+// Severe exertion affects readiness only beyond moderate fatigue.
+export function exhaustionLoad(fatigue){return clamp((fatigue-35)/55,0,1)}
+export function fatigueVulnerability(fatigue){return 1+.22*exhaustionLoad(fatigue)}
 export function personalFatigue(b,i){
  return b.physiology?.fatigue[i]??b.group[i].u.fatigue;
 }

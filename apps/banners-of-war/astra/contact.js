@@ -1,6 +1,6 @@
 import {clamp,DT} from './state.js';
 import {updateHumanNerve} from './human-factor.js';
-import {personalFatigue,markExertion} from './physiology.js';
+import {personalFatigue,markExertion,fatigueVulnerability} from './physiology.js';
 import {considerRelief} from './rotation.js';
 
 // A stable pairwise traffic convention. Priority applies only to a
@@ -329,7 +329,9 @@ export function landShots(w){
   }
   const g=b.group[j],wall=g.u.form==='shield';
   const cover=(wall||b.guard[j]>0)&&canGuard(b,j)?clamp((facing(b,j,q)-.2)*1.25,0,1):0;
-  if(cover&&w.rand()<cover*(wall?.76:.46)*(q.bolt?.74:1)){
+  const defense=b.exhaustion?fatigueVulnerability(personalFatigue(b,j)):1;
+  if(cover&&defense>1)b.exhaustion.shieldSamples++;
+  if(cover&&w.rand()<cover*(wall?.76:.46)*(q.bolt?.74:1)/defense){
    stats.blocks++;action(b,j,13,4);continue;
   }
   stats.hits++;
@@ -353,7 +355,9 @@ export function fight(w,i,j,d,front){
     const rear=dx*Math.cos(b.a[v])+dy*Math.sin(b.a[v])>.1*r;
     const wall=!rear&&h.u.form==='shield'&&b.support[v]>=2;
     const crowded=g.pole&&r<1.42;
-    const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-personalFatigue(b,i)*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1);
+    const defense=b.exhaustion?fatigueVulnerability(personalFatigue(b,v)):1;
+    if(defense>1)b.exhaustion.defenseSamples++;
+    const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-personalFatigue(b,i)*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1)*defense;
     if(w.rand()<chance){
      const harm=t.attack*(.26+w.rand()*.32)*(1-h.t.armor*.81)*(crowded?.45:g.pole&&b.mount[v]?.84:foot?.76:1)*(rear?1.26:1);
      injure(b,v,harm,'melee');

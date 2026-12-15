@@ -408,6 +408,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   if(b.rotation.reserve)profile.restoredReserve=restoreReserve(b,before.astra?.reserveV1);
  }
  if(profile.adaptiveTurn===true){b.adaptiveTurn={aboutFaces:0,freeTicks:0,panicTicks:0,routTicks:0,facingBrakes:0};}
+ if(profile.exhaustion===true&&b.physiology)b.exhaustion={threatSamples:0,peakStrain:0,defenseSamples:0,shieldSamples:0};
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -494,6 +495,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(b.physiology)profile.physiologySummary=physiologySummary(b);
  if(b.rotation)profile.rotation=rotationSummary(b);
  if(b.adaptiveTurn)profile.turning={...b.adaptiveTurn};
+ if(b.exhaustion)profile.exhaustionSummary={...b.exhaustion};
  if(b.human){const {previous,exposure,danger,previousDanger,fallback,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.defensive?17:b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
-import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology} from './physiology.js';
+import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology,exhaustionLoad,fatigueVulnerability} from './physiology.js';
 import {createRotation,reliefScore,saveRotation,restoreRotation,corridorYield,readyReliefScore,reserveVelocity,saveReserve,restoreReserve} from './rotation.js';
-import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
+import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal,updateHumanNerve} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
 import {E} from '../engine.js';
@@ -1502,7 +1502,13 @@ function turnFixture(seed,angle,routed=false){
  Object.assign(v,{x:800,y:750,a:Math.PI});
  p.orders[u.id]={kind:'move',path:[{x:u.x+80*Math.cos(angle),y:u.y+80*Math.sin(angle)}]};
  p.orders[v.id]={kind:'hold',path:[]};
- if(routed){u.rout=true;u.routedAt=p.before.time;u.morale=15;u.cohesion=42}
+ if(routed){
+  u.rout=true;u.routedAt=p.before.time;u.morale=15;u.cohesion=42;
+  // A distant intact reserve prevents automatic victory at 5s.
+  const reserve=structuredClone(fixture('rout',seed).before.units.find(q=>q.id===1));
+  Object.assign(reserve,{x:200,y:200,a:0,morale:100,cohesion:100});
+  p.before.units.push(reserve);p.orders[reserve.id]={kind:'hold',path:[]};
+ }
  return p;
 }
 function turnMotion(q,id,axis=0,from=0){
@@ -1552,7 +1558,7 @@ test('VI10 initial routed infantry move away without rotating slots',()=>{
  const p=turnFixture(0,Math.PI,true),a=turningPlay(p,false),b=turningPlay(p,true),m=measure(b);
  const baseline=turnMotion(a,0,Math.PI),candidate=turnMotion(b,0,Math.PI);
  console.log(JSON.stringify({experiment:'VI10-routed',baseline,candidate,turning:b.profile.turning,overlaps:m.overlaps,deep:m.deep,peak:m.peak}));
- safety(m);assert.ok(b.profile.turning.routTicks>0);assert.equal(b.profile.turning.aboutFaces,0);
+ safety(m);assert.ok(m.seconds>=29.9,'Rout fixture ended before observation window');assert.ok(b.profile.turning.routTicks>0);assert.equal(b.profile.turning.aboutFaces,0);
  assert.ok(candidate.forward>20);assert.ok(candidate.lateral<baseline.lateral*.4);
 });
 for(const seed of [0,1,4,5])test('VI10 spontaneous panic releases rank targets '+seed,()=>{
@@ -1560,4 +1566,56 @@ for(const seed of [0,1,4,5])test('VI10 spontaneous panic releases rank targets '
  const baseline=turnMotion(a,0,Math.PI),candidate=turnMotion(b,0,Math.PI);
  console.log(JSON.stringify({experiment:'VI10-panic',seed,baseline,candidate,turning:b.profile.turning,overlaps:m.overlaps,deep:m.deep,peak:m.peak,fear,survivors:m.survivors}));
  safety(m);assert.ok(b.profile.turning.panicTicks>0);assert.ok(fear.first!==null&&fear.maxFraction<.15,'Panic propagation regression');
+});
+
+function exhaustionPlay(p,enabled){
+ const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:'reserveRelief',adaptiveTurn:true,exhaustion:enabled,measureTicks:true,measureMelee:true,measureHumanTimeline:true};
+ return {result:resolveAstra(packet.before,packet.orders,packet.observer,profile),profile};
+}
+test('VI11 bounded exhaustion susceptibility and physical defense',()=>{
+ assert.equal(exhaustionLoad(0),0);assert.equal(exhaustionLoad(35),0);
+ assert.equal(fatigueVulnerability(35),1);
+ assert.ok(exhaustionLoad(75)>exhaustionLoad(50));
+ assert.equal(exhaustionLoad(100),1);assert.equal(fatigueVulnerability(100),1.22);
+});
+test('VI11 identical personal state: exhausted actor breaks earlier under actual threat, never under calm',()=>{
+ function onset(fatigue,enabled,threat){
+  const p=fixture('swords',0),b=muster(p.before,E.forState(p.before)),i=0;
+  b.physiology=createPhysiology(b);b.physiology.fatigue[i]=fatigue;
+  b.human=createHuman(b,true,true);b.nerve[i]=28;b.group[i].u.morale=28;
+  if(enabled)b.exhaustion={threatSamples:0,peakStrain:0};
+  for(let tick=1;tick<=100;tick++){
+   beginHumanTick(b);updateHumanNerve(b,i,threat?2:0,0,threat?3:0,3,0);
+   if(b.panic[i]>0)return tick;
+  }
+  return Infinity;
+ }
+ const baseline=onset(90,false,true),candidate=onset(90,true,true);
+ assert.ok(Number.isFinite(candidate)&&candidate<baseline,'Exhaustion did not change threat response');
+ assert.equal(onset(90,true,false),Infinity);assert.equal(onset(20,true,true),onset(20,false,true));
+ console.log(JSON.stringify({experiment:'VI11-onset',baseline,candidate}));
+});
+test('VI11 exhausted peaceful march remains exact',()=>{
+ const p=turnFixture(0,Math.PI/6);p.before.units[0].fatigue=85;
+ const a=exhaustionPlay(p,false),b=exhaustionPlay(p,true);
+ assert.equal(b.profile.exhaustionSummary.threatSamples,0);
+ assert.equal(b.profile.exhaustionSummary.defenseSamples,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+for(const seed of [0,1,4,5])test('VI11 native tired line stress and defense '+seed,()=>{
+ const p=pressureFixture(seed);delete p.before.terrain.crofts;
+ for(const u of p.before.units){u.fatigue=u.side?10:80;u.morale=u.side?90:32;u.cohesion=95}
+ const runs={};
+ for(const enabled of (seed%2?[true,false]:[false,true])){
+  const q=exhaustionPlay(p,enabled),m=measure(q);
+  runs[enabled?'candidate':'baseline']={fear:fearTimeline(q,0),survivors:m.survivors,overlaps:m.overlaps,deep:m.deep,peak:m.peak,meleeHits:q.profile.meleeHits,exhaustion:q.profile.exhaustionSummary,p95:m.tickP95};
+  if(enabled){
+   safety(m);fatigueAudit(q);
+   assert.ok(q.profile.exhaustionSummary.threatSamples>0);
+   assert.ok(q.profile.exhaustionSummary.defenseSamples>0);
+   assert.ok(fearTimeline(q,0).maxFraction<.15);
+   if(seed===0){const again=exhaustionPlay(p,true);assert.deepEqual(q.result.trace,again.result.trace);assert.deepEqual(q.result.state,again.result.state)}
+  }
+ }
+ console.log(JSON.stringify({experiment:'VI11-native',seed,runs}));
 });

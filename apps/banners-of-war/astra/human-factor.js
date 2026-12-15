@@ -2,6 +2,7 @@
 // Nerve and panic remain in the native checkpoint. Exposure is a
 // bounded additional accumulator, not a second morale system.
 import {clamp,DT} from './state.js';
+import {exhaustionLoad,personalFatigue} from './physiology.js';
 export function createHuman(b,bounded=false,defensive=false){
  return {bounded,defensive,fallback:defensive?new Float32Array(b.count):null,defensiveSamples:0,defensiveTicks:0,defensiveEffort:0,previous:new Uint8Array(b.count),exposure:new Float32Array(b.count),danger:bounded?new Float32Array(b.count):null,previousDanger:bounded?new Float32Array(b.count):null,recovered:0,retreatBrakes:0,peakDanger:0,
   starts:0,renewals:0,contagionStarts:0,threatStarts:0,calmStarts:0,peakExposure:0};
@@ -36,7 +37,7 @@ export function defensiveWithdrawal(morale,nerve,threshold,share,foes,credibilit
 }
 export function updateHumanNerve(b,i,pressure,fear,foes,friends,source=0){
  const h=b.human,g=b.group[i],u=g.u;
- const {threshold,delay}=susceptibility(i,g.t.discipline);
+ let {threshold,delay}=susceptibility(i,g.t.discipline);
  if(h.bounded){
   // Direct contact replenishes threat memory. Social relay is lossy,
   // bounded by the previous tick's credibility of a panicking witness.
@@ -47,10 +48,17 @@ export function updateHumanNerve(b,i,pressure,fear,foes,friends,source=0){
   const share=clamp(fear/Math.max(1,friends),0,1);
   const social=share*remembered;
   const threat=clamp(pressure*.17+(foes>0?.12:0)+social*.9,0,1);
+  // Exhaustion is a susceptibility modifier, never a stimulus.
+  // Preserve the original threat gate and lossy social propagation.
+  const strain=b.exhaustion&&threat>.18?exhaustionLoad(personalFatigue(b,i)):0;
+  if(strain>0){
+   threshold+=6*strain;delay*=1-.22*strain;
+   b.exhaustion.threatSamples++;b.exhaustion.peakStrain=Math.max(b.exhaustion.peakStrain,strain);
+  }
   h.exposure[i]=clamp(h.exposure[i]+DT*(threat-(threat<.12?.6:.05)),0,3);
   h.peakExposure=Math.max(h.peakExposure,h.exposure[i]);
   const recovery=(u.morale-b.nerve[i])*(threat<.12?.22:.10);
-  b.nerve[i]=clamp(b.nerve[i]+DT*(recovery-pressure*1.8-social*15-(foes>0?.8:0)),0,100);
+  b.nerve[i]=clamp(b.nerve[i]+DT*(strain>0?recovery-(pressure*1.8+social*15+(foes>0?.8:0))*(1+.28*strain):recovery-pressure*1.8-social*15-(foes>0?.8:0)),0,100);
   if(h.previous[i]){
    if(threat>.18&&b.nerve[i]<threshold+8){b.panic[i]=Math.max(b.panic[i],.45);h.renewals++}
    if(b.panic[i]<=DT)h.recovered++;
