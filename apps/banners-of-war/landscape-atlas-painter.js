@@ -1,3 +1,5 @@
+import {getBattlefieldRegistry} from "./battlefield-registry.mjs";
+import {indexedTreePaintRows} from "./battlefield-paint-index.mjs";
 import {cropPalette} from "./croft-layout.js";
 import {alderForestCrowns,crc32,noise as sourceNoise} from "./landscape-forest.js";
 // Cartographic painting only: does not own geometry, passability, units, effects, labels or saves.
@@ -110,9 +112,14 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
    drawLine([{x:b.x-36,y:b.y},{x:b.x+36,y:b.y}],'#9983649f',1.25);
   }else{drawLine(t.road,'#76644c53',7);drawLine(t.road,'#a38b62',4);drawLine(t.road,'#b09b7138',1.25);}
  }
- const x0=Math.floor((ox-12)/5)*5,y0=Math.floor((oy-12)/5)*5;
- const fresh=alderForestCrowns(state,{sample,riverX,W:width,H:height});
- const trees=fresh?.filter(([x,y,r])=>x+r*2>ox&&x-r*2<ox+bw&&y+r*2>oy&&y-r*2<oy+bh+10)??[];
+ const registry=getBattlefieldRegistry(state,{W:width,H:height,sample,riverX});
+ let fresh,trees;
+ if(registry.source==='native-atlas'){
+  fresh=registry.fresh;trees=indexedTreePaintRows(registry,box);
+ }else{
+  const x0=Math.floor((ox-12)/5)*5,y0=Math.floor((oy-12)/5)*5;
+ fresh=alderForestCrowns(state,{sample,riverX,W:width,H:height});
+ trees=fresh?.filter(([x,y,r])=>x+r*2>ox&&x-r*2<ox+bw&&y+r*2>oy&&y-r*2<oy+bh+10)??[];
  if(!fresh)for(let y=y0;y<oy+bh+10;y+=5)for(let x=x0;x<ox+bw+10;x+=5){
   const h=hash(x,y,seed^23562),xx=x+(h-.5)*6,yy=y+(hash(y,x,seed^1791)-.5)*6;
   if(xx<2||xx>width-2||yy<2||yy>height-2)continue;
@@ -121,7 +128,8 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   const radius=1.34+hash(x,y,seed^909)*2.53;
   trees.push([xx,yy,radius,h,x,y]);
  }
- for(const tree of trees){
+ }
+  for(const tree of trees){
   const [xx,yy,radius,h,x,y]=tree;
   g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill();
   const kind=fresh?y:(hash(x,y,seed^813)*3)|0;
