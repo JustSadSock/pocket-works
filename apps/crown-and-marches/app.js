@@ -392,13 +392,13 @@ document.addEventListener('keydown',e=>{if(grandActive()&&state.mapVersion===3&&
 window.addEventListener('resize',()=>{dirty=true});document.addEventListener('visibilitychange',()=>{if(document.hidden){safeSave(true);speed=0;acc=0}else dirty=true});window.addEventListener('pagehide',()=>safeSave(true));
 let researchLastMapCamera=null;
 const grandCameraResearch=()=>cameraResearchMode==='baseline'&&new URLSearchParams(location.search).get('grand-camera-review')==='1'&&grandActive()&&state.mapVersion===3&&!!state.map.geography;
-function releaseGenesisEligible(){return !!(atlas.releaseGenesisEnabled&&state&&grandActive()&&state.mapVersion===3&&state.map.geography&&!battle&&!navalLab&&!menuOpen&&!loadingCampaign&&!document.hidden&&!atlas.genesisAutoEnabled&&!atlas.artCandidate&&!atlas.projectedProbeRunning&&['geography','political'].includes(mode));}
+function releaseGenesisEligible(){return !!(atlas.releaseGenesisEnabled&&state&&(grandActive()&&state.mapVersion===3||state.sandboxKind==='atlas')&&state.map.geography&&!battle&&!navalLab&&!menuOpen&&!loadingCampaign&&!document.hidden&&!atlas.genesisAutoEnabled&&!atlas.artCandidate&&!atlas.projectedProbeRunning&&['geography','political'].includes(mode));}
 function tickGenesisRelease(at){
  const surface=atlas.atlasSurface,eligible=releaseGenesisEligible(),r=surface?.requests.current,receipt=surface?.requests.presented,view=surface?.lastView;
  const ready=!!(eligible&&surface?.state===state&&surface.composition==='direct'&&surface.directVisible&&surface.status==='ready'&&!surface.pending&&receipt&&r&&receipt.id===r.id&&view&&surface.active?.renderer&&!surface.active.renderer.gl.isContextLost());
  const active=!!surface?.hybrid||!!surface?.globalTransition;
  const admit=genesisReleaseGate.observe({state,surface,pose:cam,at,eligible,ready,active});
- if(atlas.releaseGenesisEnabled&&grandActive()&&state.mapVersion===3){
+ if(atlas.releaseGenesisEnabled&&state&&(grandActive()&&state.mapVersion===3||state.sandboxKind==='atlas')){
   const info={eligible,ready,active,composition:surface?.composition??null,directVisible:!!surface?.directVisible,status:surface?.status??null,pending:!!surface?.pending,matchingState:surface?.state===state,receipt:receipt?.id??null,request:r?.id??null,view:!!view,attempts:genesisReleaseGate.attempts,failures:genesisReleaseGate.failures,armed:!!surface?.projectedPan,hybridError:surface?.hybrid?.error??null,gateMoving:!!surface?.hybrid?.gate.moving,heldGesture:!!(pointers.size&&dragged),quietHandoffs:surface?.hybrid?.quietHandoffs??0,exactHandoffs:surface?.hybrid?.exactHandoffs??0,scale:cam.s,terrainFallbacks:surface?.releaseTerrainFallbacks??0,tileDrops:surface?.releaseTileDrops??0,lastTileDrop:surface?.releaseLastTileDrop??null,rendererInstalls:surface?.releaseInstalls??0,cacheHits:surface?.cache.hits??0};
   const encoded=JSON.stringify(info);if(canvas.dataset.genesisReleaseAdmission!==encoded)canvas.dataset.genesisReleaseAdmission=encoded;
   if(!active&&!genesisReleaseGate.busy&&canvas.dataset.genesisRelease==='ready')canvas.dataset.genesisRelease='waiting';
@@ -407,7 +407,7 @@ function tickGenesisRelease(at){
  const serial=genesisReleaseGate.begin(at);
  canvas.dataset.genesisRelease='priming';
  try{
-  surface.startLocalHybrid(GENESIS_RELEASE_POLICY);
+  surface.startLocalHybrid(state.sandboxKind==='atlas'?{live:true}:GENESIS_RELEASE_POLICY);
   if(genesisReleaseGate.finish(serial,performance.now(),true)){canvas.dataset.genesisRelease='ready';delete canvas.dataset.genesisReleaseError;dirty=true;}
  }catch(e){if(genesisReleaseGate.finish(serial,performance.now(),false)){canvas.dataset.genesisRelease='fallback';canvas.dataset.genesisReleaseError=String(e.message||e);dirty=true;}}
 }
