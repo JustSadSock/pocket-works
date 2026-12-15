@@ -818,3 +818,27 @@ avoid overly slow waypoint approach. No extra actor state
 or collision threshold changes. 10 tests including direct
 continuous corner traversal, corrected mounted fixtures,
 three-way paired native runs. No public release.
+
+VII.2.2 run 49546902309 job 152550728761: 8/10.
+All six native cases 100% actors passed versus original
+86/89.3/59/42.7/65/68.9%. Zero inside and deep.
+Foot seed0/1 peak 1 fails strict <1/<.75 gate; other
+four pass. Single actor corner traversal reaches x520.75,
+no physical blocks. Horse deployment corrected and both
+tests pass. No evidence for relaxing thresholds.
+
+## VII.2.3 — Joint wall/body constraint reconciliation
+New individualCoupled mode retains VII2.2 route selection.
+Hypothesis: post-projection wall clamp can undo previously
+resolved body separation. Add up to three local pair
+sweeps after native wall slide, only pedestrians in
+contour neighbourhood, reuse spatial grid and scratch.
+All added motion must preserve swept contour clearance,
+world boundaries, cumulative extra travel <=.30m and
+old-position travel <=1.4m. Reassign blocked separation
+share to unpinned body if feasible; do not teleport,
+change body radius or alter mounted dynamics. No changes
+to historical modes or empty map. Compare against VII2.2,
+strict unchanged peak/deep/inside gates, additional
+throughput and displacement gate, isolated wall-pinned
+pair fixture. 11 targeted tests, not publication.

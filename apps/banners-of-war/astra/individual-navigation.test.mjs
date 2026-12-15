@@ -6,6 +6,7 @@ import {resolveAstra} from './resolve.js';
 import {createTerrainPhysics} from './terrain-physics.js';
 import {distanceRect} from '../croft-layout.js';
 import {muster} from './state.js';
+import {Grid} from './grid.js';
 
 function field(seed,mounted=false){
  const p=fixture(mounted?'archers':'redirect',seed),u=p.before.units.find(u=>u.side===0),v=p.before.units.find(u=>u.side===1);
@@ -69,12 +70,12 @@ test('VII2 expanded contour prevents inward movement but permits escape',()=>{
 });
 test('VII2 no obstacles full stack exact parity',()=>{
  const {p}=field(0);delete p.before.terrain.crofts;
- const a=run(p,'registry'),b=run(p,'individualFlow');
+ const a=run(p,'registry'),b=run(p,'individualCoupled');
  assert.equal(b.profile.terrainPhysicsSummary.navQueries,0);
  assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
 for(const [seed,mounted] of [[0,false],[1,false],[4,false],[5,false],[0,true],[1,true]])test('VII2 native individual contour avoidance '+seed+' '+mounted,()=>{
- const {p,h}=field(seed,mounted),a=run(p,'registry'),old=run(p,'individual'),b=run(p,'individualFlow'),baseline=metrics(a,h),previous=metrics(old,h),candidate=metrics(b,h);
+ const {p,h}=field(seed,mounted),a=run(p,'registry'),old=run(p,'individualFlow'),b=run(p,'individualCoupled'),baseline=metrics(a,h),previous=metrics(old,h),candidate=metrics(b,h);
  console.log(JSON.stringify({experiment:'VII2-native',seed,mounted,baseline,previous,candidate}));
  assert.ok(candidate.stats.navHits>0,'No obstacle anticipation');
  assert.ok(candidate.stats.detours>0,'No individual detours');
@@ -84,7 +85,9 @@ for(const [seed,mounted] of [[0,false],[1,false],[4,false],[5,false],[0,true],[1
  assert.ok(candidate.x>p.before.units.find(u=>u.id===0).x+12,'No actual progress');
  assert.ok(candidate.x>=baseline.x-5,'Severe progress regression');
  assert.ok(candidate.n===baseline.n);
- if(seed===0){const again=run(p,'individualFlow');assert.deepEqual(b.result.trace,again.result.trace);assert.deepEqual(b.result.state,again.result.state)}
+ assert.ok(candidate.passed>=previous.passed-2,'Corner throughput regression');
+ assert.ok(candidate.maxStep<1.6,'Excessive displacement');
+ if(seed===0){const again=run(p,'individualCoupled');assert.deepEqual(b.result.trace,again.result.trace);assert.deepEqual(b.result.state,again.result.state)}
 });
 
 test('VII2 corner chain sees exit beyond the blocking rectangle',()=>{
@@ -100,4 +103,19 @@ test('VII2 corner chain sees exit beyond the blocking rectangle',()=>{
  console.log(JSON.stringify({experiment:'VII2-corner-chain',x,y,stats:q.stats}));
  assert.ok(x>506,'Actor failed to traverse contour');
  assert.ok(q.stats.cornerChains>0);
+});
+
+test('VII2 wall-constrained body separation cannot push a pedestrian through the wall',()=>{
+ const {p,F,h}=field(0);Object.assign(h,{a:0,c:1,s:0});
+ const b=muster(p.before,F),g=b.groups.find(q=>q.u.id===0),i=g.start,j=i+1;
+ for(let k=0;k<b.count;k++)b.hp[k]=k===i||k===j?1:0;
+ b.x[i]=494.99;b.y[i]=450;b.x[j]=494.45;b.y[j]=450;
+ for(const name of ['oldX','oldY','braced','impact'])if(!b[name])b[name]=new Float32Array(b.capacity);
+ b.oldX.set(b.x);b.oldY.set(b.y);
+ const physics=createTerrainPhysics(p.before,F,'individualCoupled'),grid=new Grid(F,b,p.before.terrain,physics);
+ grid.build();grid.reconcileWalls(.1);
+ assert.ok(Math.hypot(b.x[i]-b.x[j],b.y[i]-b.y[j])>.705,'Residual compression');
+ assert.ok(distanceRect({x:b.x[i],y:b.y[i]},h)>=.47);
+ assert.ok(distanceRect({x:b.x[j],y:b.y[j]},h)>=.47);
+ assert.ok(physics.stats.coupledMoved>0);
 });

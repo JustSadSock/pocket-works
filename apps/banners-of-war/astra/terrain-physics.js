@@ -13,7 +13,7 @@ export function snapshotFromTerrain(state,F){
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
 export function createTerrainPhysics(state,F,mode,supplied){
- if(!['audit','registry','individual','individualFlow'].includes(mode))throw Error('Unknown terrain physics mode');
+ if(!['audit','registry','individual','individualFlow','individualCoupled'].includes(mode))throw Error('Unknown terrain physics mode');
  const expected=snapshotFromTerrain(state,F),snapshot=supplied??expected;
  // Until the shared map contract qualifies new authorities, enforce
  // identity with the live authoritative croft geometry. A renderer's
@@ -29,8 +29,8 @@ export function createTerrainPhysics(state,F,mode,supplied){
    throw Error('Physical snapshot contour mismatch: '+e.id);
  }
  const query=createPhysicalQuery(snapshot);
- const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0};
- const flow=mode==='individualFlow',individual=flow||mode==='individual';
+ const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0};
+ const coupled=mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
  const contours=snapshot.objects.map(o=>({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
  const localById=new Map(contours.map(o=>[o.id,o]));
  function depth(o,x,y,pad){
@@ -122,7 +122,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
   stats.detours++;if(mounted)stats.mountedDetours++;else stats.footDetours++;
   return {x:best.x*best.pace,y:best.y*best.pace};
  }
- return {snapshot,stats,individual,bodyBlocked,steer,blocked(from,to){
+ return {snapshot,stats,individual,coupled,bodyBlocked,steer,blocked(from,to){
   // Preserve the old local 14m gate and .20m footprint padding.
   // A later phase introduces independent body-radius navigation.
   const hit=query.segment(from,to,.20).some(({id})=>{

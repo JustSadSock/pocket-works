@@ -128,6 +128,63 @@ export class Grid {
   if(blocked(from,to)){b.x[i]=from.x;b.vx[i]=0}
   b.y[i]=from.y;b.vy[i]=0;
  }
+ // VII.2.3: the final wall clamp can undo the separation of two
+ // pedestrians. Reconcile those constraints locally, without moving
+ // through the wall, expanding radii, or changing the original solver.
+ // Reuse the pair grid and px/py scratch only after the native solve.
+ reconcileWalls(dt){
+  const {b,F,physics,houses,from,to,px,py,radius,weight,live}=this;
+  const {x,y,vx,vy}=b,z=physics.stats;
+  px.set(x);py.set(y);
+  const near=i=>!!houses[this.cell(x[i],y[i])];
+  const move=(i,dx,dy)=>{
+   const xx=x[i]+dx,yy=y[i]+dy;
+   // Bound cumulative EXTRA motion, not the original solver's budget.
+   if(xx<radius[i]||yy<radius[i]||xx>F.W-radius[i]||yy>F.H-radius[i]||
+      Math.hypot(xx-px[i],yy-py[i])>.30||
+      Math.hypot(xx-b.oldX[i],yy-b.oldY[i])>1.4){z.coupledBlocked++;return false}
+   if(near(i)||houses[this.cell(xx,yy)]){
+    from.x=x[i];from.y=y[i];to.x=xx;to.y=yy;
+    if(physics.bodyBlocked(from,to,radius[i])){z.coupledBlocked++;return false}
+    from.x=b.oldX[i];from.y=b.oldY[i];
+    if(physics.bodyBlocked(from,to,radius[i])){z.coupledBlocked++;return false}
+   }
+   x[i]=xx;y[i]=yy;
+   const d2=dx*dx+dy*dy,inward=-(vx[i]*dx+vy[i]*dy);
+   if(d2>1e-9&&inward>0){
+    const damping=Math.min(inward/d2,.85/dt);
+    vx[i]+=dx*damping;vy[i]+=dy*damping;
+   }
+   z.coupledMoved++;return true;
+  };
+  for(let pass=0;pass<3;pass++){
+   this.build();const end=this.neighbours(),pairs=this.pairs;
+   let changed=false;z.coupledPasses++;
+   for(let q=0;q<end;q+=2){
+    const k=pass%2?end-q-2:q,i=pairs[k],j=pairs[k+1];
+    if(i>=b.count||j>=b.count||b.group[i].t.horse||b.group[j].t.horse||!near(i)&&!near(j))continue;
+    let dx=x[i]-x[j],dy=y[i]-y[j],d=Math.hypot(dx,dy);
+    const gap=radius[i]+radius[j];
+    if(d>=gap-.08)continue;
+    if(d<1e-6){const angle=i*2.39996+j*1.61803;dx=Math.cos(angle);dy=Math.sin(angle);d=1}else{dx/=d;dy/=d}
+    const actual=Math.hypot(x[i]-x[j],y[i]-y[j]);
+    const amount=Math.min(.29,gap-actual),l=amount*weight[i]/(weight[i]+weight[j]),r=amount-l;
+    z.coupledPairs++;
+    // A wall-pinned pedestrian cannot yield half the correction.
+    // Give its unused share to the other body, if physically feasible.
+    const mi=move(i,dx*l,dy*l);
+    const mj=move(j,-dx*(mi?r:amount),-dy*(mi?r:amount));
+    if(mi&&!mj)move(i,dx*r,dy*r);
+    if(!mi&&!mj){
+     // If the full displacement is unavailable, try the original
+     // weighted share before deferring the residual to the next tick.
+     changed=move(j,-dx*r,-dy*r)||changed;
+    }
+    changed=mi||mj||changed;
+   }
+   if(!changed)break;
+  }
+ }
  project(dt=DT){
   this.build();
   const end=this.neighbours();
@@ -181,6 +238,7 @@ export class Grid {
    }
    if(!moved)break;
   }
+  let nearWall=false;
   for(let q=0;q<this.n;q++){
    const i=live[q];
    let dx=x[i]-px[i],dy=y[i]-py[i];
@@ -206,7 +264,11 @@ export class Grid {
    else if(x[i]>F.W-r){x[i]=F.W-r;vx[i]=Math.min(vx[i],0)}
    if(y[i]<r){y[i]=r;vy[i]=Math.max(vy[i],0)}
    else if(y[i]>F.H-r){y[i]=F.H-r;vy[i]=Math.min(vy[i],0)}
-   if(houses&&houses[this.cell(b.oldX[i],b.oldY[i])])this.slide(i);
+   if(houses&&houses[this.cell(b.oldX[i],b.oldY[i])]){
+    this.slide(i);
+    if(this.physics?.coupled&&i<b.count&&!b.group[i].t.horse)nearWall=true;
+   }
   }
+  if(nearWall)this.reconcileWalls(dt);
  }
 }
