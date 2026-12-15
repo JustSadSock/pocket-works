@@ -15,7 +15,7 @@ function planHouse(row,seed,k,point,poly,line){const [x,y,L,B,angle,hex]=row,r=n
  stroke([ridge1,ridge2],tone(roof,1.09),.13);
 }
 export function prepareBuildings(houses,seed){if(!Array.isArray(houses)||houses.length>1024||!Number.isSafeInteger(seed)||!houses.every(a=>Array.isArray(a)&&a.length===6&&a.slice(0,5).every(Number.isFinite)&&a[2]>0&&a[2]<=50&&a[3]>0&&a[3]<=50&&/^#[0-9a-f]{6}$/i.test(a[5])))throw Error('Invalid house scene');
- return {render(grid){const {x0,y0,ww,hh,w,h,roi}=grid,k=w/ww,[l,t,r,b]=roi,W=r-l,H=b-t;if(![x0,y0,ww,hh,w,h,k,...roi].every(Number.isFinite)||!Number.isInteger(w)||!Number.isInteger(h)||k<16||k>128||Math.abs(h/hh-k)>1e-12||!roi.every(Number.isInteger)||l<0||t<0||r>w||b>h||W<=0||H<=0||W*H>1048576)throw Error('Invalid building window');
+ return {render(grid){const {x0,y0,ww,hh,w,h,roi}=grid,k=w/ww,[l,t,r,b]=roi,W=r-l,H=b-t;if(![x0,y0,ww,hh,w,h,k,...roi].every(Number.isFinite)||!Number.isInteger(w)||!Number.isInteger(h)||k<2||k>128||Math.abs(h/hh-k)>1e-12||!roi.every(Number.isInteger)||l<0||t<0||r>w||b>h||W<=0||H<=0||W*H>1048576)throw Error('Invalid building window');
  const rgba=new Uint8Array(W*H*4),point=(x,y)=>[Math.trunc((x-x0)*k),Math.trunc((y-y0)*k)];let count=0;
  const put=(x,y,col)=>{if(x<l||x>=r||y<t||y>=b)return;const i=((y-t)*W+x-l)*4;rgba[i]=col[0];rgba[i+1]=col[1];rgba[i+2]=col[2];rgba[i+3]=255;};
  const poly=(pts,col)=>{if(Math.max(...pts.map(p=>p[0]))<l||Math.min(...pts.map(p=>p[0]))>=r||Math.max(...pts.map(p=>p[1]))<t||Math.min(...pts.map(p=>p[1]))>=b)return;polygonSpans(pts,h,false,(a,y,z)=>{if(y<t||y>=b)return;for(let x=Math.max(l,a);x<=Math.min(r-1,z);x++)put(x,y,col)});};
