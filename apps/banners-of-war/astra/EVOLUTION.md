@@ -263,3 +263,26 @@ four independent infantry seeds, exact quiet parity. Record actual
 impulse responses, existing stagger samples and delayed starts.
 V9 remains independently selectable. No changes to renderer or main.
 CI pending.
+
+V10 run 49445555825, job 152205902442: 77/77 passed.
+V9 lifecycle checks fixed; direct impulse controlled check passed.
+Cavalry archers/infantry/pikes: candidate impacts 58/58/29,
+direct instability episodes 17/3/0, held starts 2/22/15.
+All four independent infantry seeds had zero replay overlaps/deep,
+observable recovery, no direct cavalry signal. Quiet march exact.
+V10 selected as experimental basis; no browser visual qualification.
+
+## V11 — Friendly stream interaction
+Parent: `0ba53a0e0e68bec371ba100296305accab2c3246`. Selector `friendlyFlow` extends V10.
+Existing perception traversal predicts cross-regiment pedestrian
+traffic using current velocity projected into commanded direction.
+Bound forward motion behind blocking friendly streams, prefer open
+shoulder (rightward tie-break), retain lateral separation and collision
+authority. No changes to mounted, routing, braced or targeted combat.
+Same diagnostics on V10 baseline; count friendly foreign proximity,
+first-sweep cross-regiment compression, and progress per regiment.
+9 bytes/actor scratch. Eight native paired crossings and head-on
+encounters, deterministic repeats, isolated march/melee exact parity,
+no friendly casualties or deep overlaps; measure progress and cohesion.
+This is a candidate, not a proven improvement or full post-contact
+reorganization. No renderer/main changes. Targeted CI pending.

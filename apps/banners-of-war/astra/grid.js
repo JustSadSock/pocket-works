@@ -116,7 +116,7 @@ export class Grid {
   const end=this.neighbours();
   const {b,F,live,radius,weight,pairs,px,py,houses}=this;
   const {x,y,vx,vy}=b;
-  const load=b.pressure?.next;
+  const load=b.pressure?.next,flow=b.friendlyFlow;
   px.set(x);py.set(y);
   // Alternating Gauss-Seidel sweeps limit file-order bias in a packed line.
   for(let pass=0;pass<3;pass++){
@@ -147,6 +147,9 @@ export class Grid {
     if(load&&pass===0&&i<b.count&&j<b.count&&!b.group[i].t.horse&&!b.group[j].t.horse){
      const compression=Math.min(.30,gap-d);
      load[i]+=compression;load[j]+=compression;
+     if(flow&&b.group[i]!==b.group[j]&&b.group[i].u.side===b.group[j].u.side){
+      flow.crossCompression+=compression;flow.crossContacts++;
+     }
      const balance=b.balance;
      if(balance){
       const nx=dx/d*compression,ny=dy/d*compression;

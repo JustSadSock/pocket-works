@@ -126,6 +126,19 @@ function steer(w,i){
  }else if(b.act[i]===3){tx*=.22;ty*=.22}
  else if(b.act[i]===2||b.act[i]===14||b.act[i]===15){tx*=.48;ty*=.48}
  tx+=b.avoidX[i];ty+=b.avoidY[i];
+ const flow=b.friendlyFlow;
+ // No alteration of combat, brace, routing or mounted movement. Yield
+ // only in the commanded direction; retain sideways separation.
+ if(flow?.enabled&&j<0&&!t.horse&&!flee&&!brace&&!intent.withdraw&&!intent.hold&&Number.isFinite(flow.cap[i])){
+  const pace=Math.hypot(intent.vx,intent.vy);
+  if(pace>.1){
+   const ux=intent.vx/pace,uy=intent.vy/pace,forward=tx*ux+ty*uy;
+   const excess=Math.max(0,forward-flow.cap[i]);
+   const lateral=flow.lateral[i];
+   tx-=ux*excess+uy*lateral;ty-=uy*excess-ux*lateral;
+   flow.active++;flow.brake+=excess;
+  }
+ }
  if(mounted)return ride(w,i,tx,ty,d,flee);
  const balance=b.balance;
  const recovering=balance?.enabled&&!t.horse&&!flee&&!brace&&balance.remaining[i]>0;
@@ -290,14 +303,15 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'||profile.livingFormations==='impactBalance'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance','impactBalance'].includes(profile.livingFormations),reforms:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'||profile.livingFormations==='impactBalance'||profile.livingFormations==='friendlyFlow'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance','impactBalance','friendlyFlow'].includes(profile.livingFormations),reforms:0};
   if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
  if(profile.livingFormations==='topology'||profile.livingFormations==='adaptive')b.topology=createTopology(b.count,profile.livingFormations==='adaptive');
- if(['pressure','balance','impactBalance'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance','impactBalance'].includes(profile.livingFormations)};
- if(['balance','impactBalance'].includes(profile.livingFormations)||profile.measureBalance===true)b.balance=createBalance(b.count,['balance','impactBalance'].includes(profile.livingFormations),profile.livingFormations==='impactBalance');
+ if(['pressure','balance','impactBalance','friendlyFlow'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance','impactBalance','friendlyFlow'].includes(profile.livingFormations)};
+ if(['balance','impactBalance','friendlyFlow'].includes(profile.livingFormations)||profile.measureBalance===true)b.balance=createBalance(b.count,['balance','impactBalance','friendlyFlow'].includes(profile.livingFormations),['impactBalance','friendlyFlow'].includes(profile.livingFormations));
  if(b.balance?.enabled)profile.restoredBalance=restoreBalance(b,before.astra?.balanceV1);
+ if(profile.livingFormations==='friendlyFlow'||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:profile.livingFormations==='friendlyFlow',cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -365,6 +379,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(tickMs)profile.tickMs=tickMs;
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
  if(b.pressure){const p=b.pressure;profile.pressure={active:p.active,contacts:p.contacts,total:p.total,peak:p.peak,scratchBytes:b.count*8};}
+ if(b.friendlyFlow){const q=b.friendlyFlow;profile.friendlyFlow={foreignTicks:q.foreignTicks,crossCompression:q.crossCompression,crossContacts:q.crossContacts,active:q.active,brake:q.brake,scratchBytes:b.count*9};}
  if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,rearmed:z.rearmed,qualifiedExposure:z.qualifiedExposure,quietExposure:z.quietExposure,impactEpisodes:z.impactEpisodes,impactContacts:z.impactContacts,visibleTicks:z.visibleTicks,heldStarts:z.heldStarts,scratchBytes:b.count*(z.impactAware?21:17)};}
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};

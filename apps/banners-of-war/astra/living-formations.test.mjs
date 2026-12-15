@@ -727,3 +727,58 @@ test('V10 quiet march stays exact and emits no stagger from balance',()=>{
  const state=structuredClone(b.result.state);delete state.astra.balanceV1;
  assert.deepEqual(a.result.state,state);
 });
+
+function flowPlay(p,mode,headless=false){
+ const packet=structuredClone(p),profile={livingFormations:mode,measureTicks:true,measureMelee:true,measureFriendlyFlow:true};
+ const result=resolveAstra(packet.before,packet.orders,packet.observer,profile,false,headless);
+ return {result,profile};
+}
+function crossingFixture(seed,headOn=false){
+ const p=fixture('dense',seed),a=p.before.units.find(u=>u.id===0),b=p.before.units.find(u=>u.id===1);
+ for(const u of p.before.units){
+  if(u.side){u.x=780;u.y=450+(u.id%100)*40;p.orders[u.id]={kind:'hold',path:[]};continue}
+  u.form='block';u.cols=10;
+ }
+ Object.assign(a,{x:410,y:440,a:0});
+ Object.assign(b,headOn?{x:454,y:440,a:Math.PI}:{x:432,y:418,a:Math.PI/2});
+ const goals=[{x:466,y:440},headOn?{x:398,y:440}:{x:432,y:474}];
+ p.orders[0]={kind:'move',path:[goals[0]]};p.orders[1]={kind:'move',path:[goals[1]]};
+ delete p.before.terrain.crofts;
+ return {p,goals};
+}
+function flowProgress(p,q,goals){
+ return [0,1].map((id)=>{
+  const initial=p.before.units.find(u=>u.id===id),end=q.result.state.units.find(u=>u.id===id),goal=goals[id];
+  const distance=Math.hypot(goal.x-initial.x,goal.y-initial.y);
+  return {id,progress:round(1-Math.hypot(goal.x-end.x,goal.y-end.y)/distance),distance:round(Math.hypot(goal.x-end.x,goal.y-end.y)),n:end.n,cohesion:round(end.cohesion)};
+ });
+}
+for(const headOn of [false,true])for(const seed of [0,1,2,3])test('V11 friendly '+(headOn?'head-on':'crossing')+' '+seed,()=>{
+ const {p,goals}=crossingFixture(seed,headOn),runs={};
+ for(const mode of (seed%2?['friendlyFlow','impactBalance']:['impactBalance','friendlyFlow'])){
+  const q=flowPlay(p,mode),m=measure(q),v=q.profile,progress=flowProgress(p,q,goals);
+  safety(m);
+  assert.ok(v.friendlyFlow.foreignTicks>0,'Friendly groups never met');
+  assert.equal(v.meleeHits,0);
+  assert.ok(progress.every(x=>x.n===p.before.units.find(u=>u.id===x.id).n),'Friendly movement caused casualties');
+  if(mode==='friendlyFlow'){
+   assert.ok(v.friendlyFlow.active>0,'Flow feedback did not activate');
+   assert.ok(progress.every(x=>x.progress>.2),'Formation stopped in friendly traffic');
+   if(seed===0){
+    const repeat=flowPlay(p,mode);assert.deepEqual(repeat.result.trace,q.result.trace);assert.deepEqual(repeat.result.state,q.result.state);
+   }
+  }
+  runs[mode]={...m,progress,flow:v.friendlyFlow};
+ }
+ console.log(JSON.stringify({experiment:'V11-crossing',headOn,seed,runs}));
+});
+test('V11 isolated march remains exact',()=>{
+ const p=fixture('redirect',0),a=flowPlay(p,'impactBalance'),b=flowPlay(p,'friendlyFlow');
+ assert.equal(b.profile.friendlyFlow.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+test('V11 isolated melee remains exact',()=>{
+ const p=pressureFixture(0),a=flowPlay(p,'impactBalance'),b=flowPlay(p,'friendlyFlow');
+ assert.equal(b.profile.friendlyFlow.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});

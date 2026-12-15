@@ -11,7 +11,8 @@ export function sense(b,grid,i){
   const c=cell+grid.offsets[k];
   if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
  }
- const local=b.localFormation;
+ const local=b.localFormation,flow=b.friendlyFlow;
+ if(flow){flow.cap[i]=Infinity;flow.lateral[i]=0;flow.near[i]=0}
  if(local){local.x[i]=0;local.y[i]=0;local.weight[i]=0}
  b.free[i]=-1;
  b.traffic[i]=b.veer[i]=b.bypass[i]=0;
@@ -26,6 +27,12 @@ export function sense(b,grid,i){
  const dynamic=local?.mode===2&&!g.t.horse&&!u.rout&&b.panic[i]<=0&&!g.intent.withdraw;
  const gap=dynamic?g.F.forms[u.form].gap:0;
  let left=0,right=0,leftF=0,rightF=0,leftScore=Infinity,rightScore=Infinity,blocked=false;
+ // V11: predict foreign friendly infantry crossing the intended
+ // direction. Only moving, non-routing foot soldiers use this signal.
+ const intent=g.intent,walk=flow&&!g.t.horse&&!u.rout&&b.panic[i]<=0&&!intent.withdraw&&!intent.hold;
+ const pace=walk?Math.hypot(intent.vx,intent.vy):0;
+ const ux=pace>.1?intent.vx/pace:0,uy=pace>.1?intent.vy/pace:0;
+ let severity=0,steerSide=0;
  let obstruction=0,shoulder=0,crowd=0;
  let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
@@ -95,6 +102,26 @@ export function sense(b,grid,i){
      b.veer[i]+=side*(1.6-Math.abs(lateral))*.85;
     }
    }
+   if(flow&&h!==g&&!g.t.horse&&!h.t.horse&&dd<9){
+    flow.near[i]++;
+    if(pace>.1){
+     const along=dx*ux+dy*uy,lateral=-dx*uy+dy*ux;
+     const lead=b.vx[j]*ux+b.vy[j]*uy;
+     const crossing=-b.vx[j]*uy+b.vy[j]*ux;
+     const horizon=.65;
+     const predicted=lateral+crossing*horizon;
+     if(along>.15&&along<2.8&&Math.abs(predicted)<1.05&&lead<pace+.15){
+      // Right-of-way: allow a moving crossing stream to clear, with
+      // bounded rightward preference for exactly head-on encounters.
+      const cap=Math.max(.18,lead+Math.max(0,along-1.05)*1.5);
+      const weight=(2.8-along)*(1-Math.abs(predicted)/1.05);
+      if(weight>severity){
+       severity=weight;steerSide=Math.abs(predicted)>.10?-Math.sign(predicted):-1;
+      }
+      flow.cap[i]=Math.min(flow.cap[i],cap);
+     }
+    }
+   }
    // Small anticipatory veer between converging streams of friendly troops.
    if(h!==g&&dd<12){
     const px=dx+(b.vx[j]-b.vx[i])*.45,py=dy+(b.vy[j]-b.vy[i])*.45;
@@ -129,6 +156,10 @@ export function sense(b,grid,i){
   const helm=b.helm[b.seat[i]];
   const side=Math.abs(bias)>.32?Math.sign(bias):Math.abs(helm)>.03?Math.sign(helm):b.lateral[i]<0?-1:1;
   b.bypass[i]=side*Math.min(1.16,obstruction*.62);
+ }
+ if(flow){
+  if(flow.near[i])flow.foreignTicks++;
+  if(severity>0)flow.lateral[i]=steerSide*Math.min(.8,severity*.42);
  }
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;
