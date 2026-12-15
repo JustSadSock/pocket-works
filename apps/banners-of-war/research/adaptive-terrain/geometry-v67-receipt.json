@@ -1,0 +1,47 @@
+{
+  "version": "V67",
+  "scope": "Offline source-derived SciPy reference, isolated Node and Chromium worker; not a complete material or game benchmark",
+  "scene": {
+    "seed": "alder-season-15",
+    "rows": 46,
+    "cols": 61,
+    "cell": 20,
+    "roadSamples": 854
+  },
+  "valuesComparedNode": 7034508,
+  "absoluteMaxError": 1.1368683772161603e-13,
+  "roadDistanceMaxError": 0,
+  "randomRoadCases": 120,
+  "randomRoadValues": 576000,
+  "randomRoadMaxError": 0,
+  "browser": {
+    "sampleValues": 122880,
+    "rows": [
+      {
+        "name": "forest32",
+        "ms": 81.5
+      },
+      {
+        "name": "village16",
+        "ms": 65.5
+      },
+      {
+        "name": "edge128",
+        "ms": 50.2
+      },
+      {
+        "name": "south32",
+        "ms": 20.3
+      },
+      {
+        "name": "boundary",
+        "ms": 66.8
+      }
+    ]
+  },
+  "limitations": [
+    "Spline coefficients prepared offline",
+    "Numerical rather than bitwise equality",
+    "No RGB material or full runtime tile integration"
+  ]
+}
