@@ -71,7 +71,7 @@ export function updateStreetTraffic(grid){
   const follower=peers.some(z=>z!==a&&z.sign===a.sign&&z.traversing&&dot(z.goal.x,z.goal.y,c.ux,c.uy)*a.sign>to*a.sign+6);
   const staging=!!dense&&(a.traversing||follower);
   const shift=Math.max(0,exit*a.sign+9-(to*a.sign+a.backSlot));
-  a.g.street={c,sign:a.sign,goal:a.goal,dense:!!dense,staging,shift};
+  a.g.street={c,sign:a.sign,goal:a.goal,dense:!!dense,staging,shift,hasFollower:follower};
   physics.stats.streetCommands=(physics.stats.streetCommands??0)+1;
  }
 }
@@ -84,8 +84,11 @@ export function streetTarget(grid,i,goal){
  const to=dot(goal.x,goal.y,c.ux,c.uy);
  if(lane.dense&&lane.staging&&(x-exit)*sign>4.5){
   const tx=to+sign*lane.shift;
-  // Stage clear of the traffic lane; spread by the actual desired slot.
-  const ty=dot(goal.x,goal.y,c.vx,c.vy)-sign*(c.width/2+4);
+  // Keep the leading formation clear of the outlet until the following
+  // column passes. Trailing infantry march straight through. Mounted
+  // files retain lateral clearance for their wider turns at the exit.
+  const offset=lane.hasFollower?c.width/2+6:(r>1?c.width/2+4:0);
+  const ty=dot(goal.x,goal.y,c.vx,c.vy)-sign*offset;
   grid.physics.stats.streetStagingTicks=(grid.physics.stats.streetStagingTicks??0)+1;
   return {x:tx*c.ux+ty*c.vx,y:tx*c.uy+ty*c.vy};
  }
