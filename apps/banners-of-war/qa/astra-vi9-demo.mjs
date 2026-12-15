@@ -49,7 +49,8 @@ try{
   localStorage.setItem('pocket-works:banners-of-war:battle:1:astra',JSON.stringify({state:p.before,orders:p.orders,observer:false,format:5,phase:'plan',paletteAlt:false,historyGraph:{active:[],records:[],branches:[]}}));
  },name);
  await page.reload();
- await page.locator('#resume').click();
+ await page.locator('#home-v6-native [data-page="Продолжить"]').click();
+ await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='Планирование');
  await page.waitForFunction(()=>document.querySelector('#map')?.paintedCamera?.k>0);
  await page.evaluate(name=>{
   const map=document.querySelector('#map'),{o,k:base,area}=map.paintedCamera,rect=map.getBoundingClientRect();
@@ -62,6 +63,7 @@ try{
  await page.waitForTimeout(350);
  await page.evaluate(()=>{document.querySelector('#confirm').click();document.querySelector('#confirm').click()});
  await page.waitForFunction(()=>document.querySelector('#phase').textContent==='Исполнение',null,{timeout:120000});
+ await page.waitForFunction(()=>window.demoResult?.profile?.rotation?.reserve===true,null,{timeout:10000});
  const telemetry=await page.evaluate(()=>window.demoResult);
  assert.ok(telemetry?.profile?.rotation?.reserve,'VI9 worker not active');
  assert.ok(telemetry.profile.human?.defensive,'VI3 human factor not active');
