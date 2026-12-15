@@ -151,6 +151,13 @@ function steer(w,i){
    if(b.rotation.role[i]<0){b.rotation.relievedTicks++;if(j<0)b.rotation.restedTicks++}
   }
  }
+ const yieldWeight=b.rotation?.yieldWeight?.[i]??0;
+ if(yieldWeight>0&&!flee&&!brace&&!intent.withdraw&&!b.lock[i]&&b.rotation.role[i]===0){
+  const mix=Math.min(.85,yieldWeight);
+  tx=tx*(1-mix)+b.rotation.yieldX[i];
+  ty=ty*(1-mix)+b.rotation.yieldY[i];
+  b.rotation.yieldTicks++;
+ }
  if(foot&&recover(w,i,b.free[i],flee||intent.withdraw||b.lock[i],d))return;
  fight(w,i,j,d,front);
  if(flee){
@@ -368,8 +375,8 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations)||profile.measureFriendlyFlow===true)b.friendlyFlow={enabled:['friendlyFlow','priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),priority:['priorityFlow','reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservation:['reservationFlow','reorganization','disentangle','extraction'].includes(profile.livingFormations),reservations:0,waitingGroups:0,reservedTicks:0,priorityPasses:0,yieldDecisions:0,headOnDecisions:0,closePriorityBrakes:0,cap:new Float32Array(b.count),lateral:new Float32Array(b.count),near:new Uint8Array(b.count),foreignTicks:0,crossCompression:0,crossContacts:0,active:0,brake:0};
  if(['reorganization','disentangle','extraction'].includes(profile.livingFormations)){b.reorganization=createReorganization(b,['disentangle','extraction'].includes(profile.livingFormations),profile.livingFormations==='extraction');restoreReorganization(b,before.astra?.reorganizationV1)}
  if(['localPanic','boundedPanic','defensivePanic'].includes(profile.humanFactor)){b.human=createHuman(b,profile.humanFactor!=='localPanic',profile.humanFactor==='defensivePanic');profile.restoredHuman=restoreHuman(b,before.astra?.humanV1)}
- if(['individual','rotation','handoff'].includes(profile.physiology)){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
- if(['rotation','handoff'].includes(profile.physiology)){b.rotation=createRotation(b,profile.physiology==='handoff');profile.restoredRotation=restoreRotation(b,before.astra?.rotationV1)}
+ if(['individual','rotation','handoff','corridor'].includes(profile.physiology)){b.physiology=createPhysiology(b);profile.restoredPhysiology=restorePhysiology(b,before.astra?.physiologyV1)}
+ if(['rotation','handoff','corridor'].includes(profile.physiology)){b.rotation=createRotation(b,profile.physiology!=='rotation',profile.physiology==='corridor');profile.restoredRotation=restoreRotation(b,before.astra?.rotationV1)}
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];

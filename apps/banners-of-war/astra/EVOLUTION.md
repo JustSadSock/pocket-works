@@ -579,3 +579,24 @@ on cross-version import. VI5 comparator preserved; new candidate
 must complete in all four native tired-front fixtures and improve
 natural mass completion count. Previous safety gates retained.
 No publication.
+
+VI.6 run 49500719150 job 152390451787: 171/173 passed.
+Tired-front 112 starts, 35 handoffs, 2 completions; seeds0/4
+failed actual passage. Mass 98 starts, 7 handoffs, 3 completions;
+replay overlaps 163->56 vs VI5, zero deep. Save validation passed.
+VI6 not qualified. Lack of passage is measured; blocking by
+nearby allies is a hypothesis, not yet isolated.
+
+## VI.7 — Local withdrawal corridor
+Parent: `33dc2d5ec9d9d32f4c0990b9cd3b59f2d3ebc5b6`. Independent corridor selector extends
+covered handoff. When an actual covered withdrawal begins,
+nearby same-regiment uncommitted rear actors in a bounded
+3.6m by 2.36m corridor give a lateral/rear yielding impulse
+to their desired velocity (not body position). Excludes actors
+in melee range, committed actions, brace, panic, active pairs.
+Stable strongest local request, no new persistent buffers;
+phase2 receives own six-second budget, existing v2 sidecar.
+12B/actor additional scratch. Cancellation causes and phase
+timeouts logged separately. Retain exact completion definition,
+strict safety, prior controlled tests, compare against VI6 on same
+four tired fronts and 90s spontaneous mass. No publication.

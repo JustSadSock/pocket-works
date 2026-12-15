@@ -1,13 +1,14 @@
 // VI.5: local fatigue-driven relief. A pair exchanges roles by walking,
 // not by swapping actor IDs, coordinates, velocities or attack state.
 import {clamp,DT} from './state.js';
-export function createRotation(b,handoff=false){
- return {handoff,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
+export function createRotation(b,handoff=false,corridor=false){
+ return {handoff,corridor,yieldX:corridor?new Float32Array(b.count):null,yieldY:corridor?new Float32Array(b.count):null,yieldWeight:corridor?new Float32Array(b.count):null,yieldTicks:0,yieldSamples:0,deadCancels:0,panicCancels:0,orderCancels:0,approachTimeouts:0,withdrawTimeouts:0,phase:new Uint8Array(b.count),axis:new Float32Array(b.count),lane:new Float32Array(b.count),handoffs:0,coveredTicks:0,partner:new Int32Array(b.count).fill(-1),role:new Int8Array(b.count),age:new Float32Array(b.count),
   cooldown:new Float32Array(b.count),candidate:new Int32Array(b.count).fill(-1),score:new Float32Array(b.count),
   starts:0,completed:0,cancelled:0,expired:0,activeTicks:0,relievedTicks:0,restedTicks:0,fatigueGap:0};
 }
 export function beginRotation(b){
  const r=b.rotation;r.candidate.fill(-1);r.score.fill(Infinity);
+ if(r.corridor){r.yieldX.fill(0);r.yieldY.fill(0);r.yieldWeight.fill(0)}
  for(let i=0;i<b.count;i++)r.cooldown[i]=Math.max(0,r.cooldown[i]-DT);
 }
 function eligible(b,i){
@@ -44,6 +45,9 @@ export function updateRotation(b,grid){
   const g=b.group[i],u=g.u;
   r.age[i]+=DT;r.age[j]=r.age[i];
   if(!b.hp[i]||!b.hp[j]||u.rout||u.escaped||g.intent.withdraw||g.intent.hold||b.panic[i]>0||b.panic[j]>0){
+   if(!b.hp[i]||!b.hp[j])r.deadCancels++;
+   else if(b.panic[i]>0||b.panic[j]>0)r.panicCancels++;
+   else r.orderCancels++;
    endPair(b,i,j,false);continue;
   }
   const ca=r.handoff?Math.cos(r.axis[i]):g.ca,sa=r.handoff?Math.sin(r.axis[i]):g.sa;
@@ -54,9 +58,10 @@ export function updateRotation(b,grid){
   const gap=g.F.forms[u.form].gap;
   if(r.handoff&&r.phase[i]===1&&near&&df>-.35*gap){
    r.phase[i]=r.phase[j]=2;r.handoffs++;
+   if(r.corridor)r.age[i]=r.age[j]=0;
   }
   if(df>gap*.65&&near&&(!r.handoff||r.phase[i]===2)){endPair(b,i,j,true);continue}
-  if(r.age[i]>(r.handoff?6:4)){endPair(b,i,j,false,true);continue}
+  if(r.age[i]>(r.handoff?6:4)){if(r.phase[i]===2)r.withdrawTimeouts++;else r.approachTimeouts++;endPair(b,i,j,false,true);continue}
  }
  // Commit disjoint local pairs; prefer the larger fatigue gap when two
  // front actors request the same reserve. Stable tie-break by actor ID.
@@ -93,6 +98,31 @@ export function updateRotation(b,grid){
   }
   r.partner[i]=j;r.partner[j]=i;r.role[i]=-1;r.role[j]=1;
   r.starts++;r.fatigueGap+=gap;
+ }
+ if(r.corridor)openCorridors(b,grid);
+}
+// Bounded local yielding based on physical position relative to
+// the withdrawing soldier. No remote formation-wide displacement.
+export function corridorYield(forward,lateral,pace){
+ if(forward>-.18||forward< -3.6||Math.abs(lateral)>1.18)return null;
+ const weight=(1-Math.abs(lateral)/1.18)*clamp((3.6+forward)/2.4,0,1);
+ if(weight<=.01)return null;
+ return {forward:-pace*.28*weight,across:(lateral>=0?1:-1)*pace*.8*weight,weight};
+}
+function openCorridors(b,grid){
+ const r=b.rotation;
+ for(let i=0;i<b.count;i++){
+  if(r.role[i]!==-1||r.phase[i]!==2||!b.hp[i])continue;
+  const g=b.group[i],ca=Math.cos(r.axis[i]),sa=Math.sin(r.axis[i]),cell=grid.cell(b.x[i],b.y[i]);
+  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
+   if(j>=b.count||j===i||b.group[j]!==g||!b.hp[j]||r.role[j]||b.panic[j]>0||b.braced[j]||b.lock[j])continue;
+   const v=b.target[j];
+   if(v>=0&&Math.hypot(b.x[v]-b.x[j],b.y[v]-b.y[j])<=g.reach+grid.radius[v]+.15)continue;
+   const dx=b.x[j]-b.x[i],dy=b.y[j]-b.y[i];
+   const q=corridorYield(dx*ca+dy*sa,-dx*sa+dy*ca,g.t.speed);
+   if(!q||q.weight<=r.yieldWeight[j])continue;
+   r.yieldWeight[j]=q.weight;r.yieldX[j]=q.forward*ca-q.across*sa;r.yieldY[j]=q.forward*sa+q.across*ca;r.yieldSamples++;
+  }
  }
 }
 // Tangential movement into the neighbour's lane, followed by depth
@@ -164,6 +194,6 @@ export function restoreRotation(b,record){
  return true;
 }
 export function rotationSummary(b){
- const {partner,role,age,cooldown,candidate,score,phase,axis,lane,...stats}=b.rotation;
- return {...stats,pending:role.reduce((n,x)=>n+(x===-1?1:0),0),scratchBytes:b.count*30};
+ const {partner,role,age,cooldown,candidate,score,phase,axis,lane,yieldX,yieldY,yieldWeight,...stats}=b.rotation;
+ return {...stats,pending:role.reduce((n,x)=>n+(x===-1?1:0),0),scratchBytes:b.count*(b.rotation.corridor?42:30)};
 }

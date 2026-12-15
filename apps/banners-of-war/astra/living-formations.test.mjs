@@ -5,7 +5,7 @@ import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {friendlyPriority} from './contact.js';
 import {createPhysiology,fatigueStep,personalFatigue,savePhysiology,restorePhysiology} from './physiology.js';
-import {createRotation,reliefScore,saveRotation,restoreRotation} from './rotation.js';
+import {createRotation,reliefScore,saveRotation,restoreRotation,corridorYield} from './rotation.js';
 import {createHuman,beginHumanTick,updateHumanNerve,isFleeing,susceptibility,saveHuman,restoreHuman,defensiveWithdrawal} from './human-factor.js';
 import {crossingGeometry} from './friendly-traffic.js';
 import {createReorganization,reassignIfBetter,updateReorganization,saveReorganization,restoreReorganization,extractionDirection} from './reorganization.js';
@@ -1375,33 +1375,34 @@ function tiredFrontFixture(seed){
  p.before.astra=checkpoint(b,87123+seed,[]);p.before.astra.physiologyV1=savePhysiology(b);
  return p;
 }
-for(const seed of [0,1,4,5])test('VI6 native exhausted front rank relief '+seed,()=>{
+for(const seed of [0,1,4,5])test('VI7 native exhausted front rank relief '+seed,()=>{
  const p=tiredFrontFixture(seed),runs={};
- for(const mode of (seed%2?['handoff','rotation','individual']:['individual','rotation','handoff'])){
+ for(const mode of (seed%2?['corridor','handoff','individual']:['individual','handoff','corridor'])){
   const q=physPlay(p,mode),m=measure(q),v=q.profile;
   runs[mode]={seconds:m.seconds,n:m.n,overlaps:m.overlaps,deep:m.deep,peak:m.peak,meleeHits:v.meleeHits,survivors:m.survivors,rotation:v.rotation,physiology:v.physiologySummary,p95:m.tickP95};
-  console.log(JSON.stringify({experiment:'VI6-relief-case',seed,mode,...runs[mode]}));
-  if(mode==='handoff'){
+  console.log(JSON.stringify({experiment:'VI7-relief-case',seed,mode,...runs[mode]}));
+  if(mode==='corridor'){
    safety(m);fatigueAudit(q);
    assert.ok(v.rotation.starts>0&&v.rotation.activeTicks>0,'No local relief movement');
    assert.ok(v.rotation.handoffs>0,'No covered handoff');
+   assert.ok(v.rotation.yieldTicks>0,'No local yielding');
    assert.ok(v.rotation.completed>0,'No actual front rank passage');
    if(seed===0){const repeat=physPlay(p,mode);assert.deepEqual(q.result.trace,repeat.result.trace);assert.deepEqual(q.result.state,repeat.result.state)}
   }
  }
- console.log(JSON.stringify({experiment:'VI6-relief',seed,runs}));
+ console.log(JSON.stringify({experiment:'VI7-relief',seed,runs}));
 });
 test('VI5 unthreatened movement and rest preserve VI4 exactly',()=>{
  const p=fixture('redirect',0),a=physPlay(p,'individual'),b=physPlay(p,'rotation');
  assert.equal(b.profile.rotation.starts,0);assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
-test('VI6 native three-round spontaneous relief in 2100 actor battle',()=>{
+test('VI7 native three-round spontaneous relief in 2100 actor battle',()=>{
  const p=qualificationPacket(13,6),runs={};
- for(const mode of ['individual','rotation','handoff']){
+ for(const mode of ['individual','handoff','corridor']){
   let packet=structuredClone(p),rounds=[];
   for(let i=0;i<3;i++){
    const q=physPlay(packet,mode),m=measure(q),v=q.profile;fatigueAudit(q);
-   if(mode==='handoff')safety(m);
+   if(mode==='corridor')safety(m);
    if(i>0)assert.equal(v.restoredPhysiology,true);
    rounds.push({seconds:m.seconds,n:m.n,overlaps:m.overlaps,deep:m.deep,peak:m.peak,p95:m.tickP95,meleeHits:v.meleeHits,rotation:v.rotation,physiology:v.physiologySummary,live:q.result.state.units.reduce((n,u)=>n+u.n,0)});
    if(q.result.state.result)break;
@@ -1409,9 +1410,9 @@ test('VI6 native three-round spontaneous relief in 2100 actor battle',()=>{
   }
   runs[mode]=rounds;
  }
- console.log(JSON.stringify({experiment:'VI6-spontaneous',runs}));
- assert.ok(runs.handoff.reduce((n,r)=>n+r.rotation.starts,0)>0,'No spontaneous relief requests');
- assert.ok(runs.handoff.reduce((n,r)=>n+r.rotation.completed,0)>runs.rotation.reduce((n,r)=>n+r.rotation.completed,0),'No improvement in spontaneous completed relief');
+ console.log(JSON.stringify({experiment:'VI7-spontaneous',runs}));
+ assert.ok(runs.corridor.reduce((n,r)=>n+r.rotation.starts,0)>0,'No spontaneous relief requests');
+ assert.ok(runs.corridor.reduce((n,r)=>n+r.rotation.completed,0)>runs.handoff.reduce((n,r)=>n+r.rotation.completed,0),'No improvement in spontaneous completed relief');
 });
 
 test('VI6 handoff checkpoint preserves phase and fixed lanes, rejects incomplete pair',()=>{
@@ -1427,4 +1428,16 @@ test('VI6 handoff checkpoint preserves phase and fixed lanes, rejects incomplete
 test('VI6 healthy quiet movement exact parity',()=>{
  const p=fixture('redirect',0),a=physPlay(p,'individual'),b=physPlay(p,'handoff');
  assert.equal(b.profile.rotation.starts,0);assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+
+test('VI7 corridor yields only behind a withdrawing soldier and away from the lane',()=>{
+ const l=corridorYield(-1,-.35,2),r=corridorYield(-1,.35,2);
+ assert.ok(l.forward<0&&r.forward<0&&l.across<0&&r.across>0);
+ assert.equal(l.forward,r.forward);assert.equal(l.across,-r.across);
+ for(const args of [[1,0,2],[-4,0,2],[-1,1.5,2]])assert.equal(corridorYield(...args),null);
+});
+test('VI7 isolated march exact parity',()=>{
+ const p=fixture('redirect',0),a=physPlay(p,'individual'),b=physPlay(p,'corridor');
+ assert.equal(b.profile.rotation.starts,0);assert.equal(b.profile.rotation.yieldTicks,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
 });
