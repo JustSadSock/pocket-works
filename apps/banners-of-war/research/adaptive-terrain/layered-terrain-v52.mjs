@@ -109,7 +109,9 @@ export function makeLayerLoader(baseUrl,{fetcher=fetch,decode=createImageBitmap}
     const raw=await r.arrayBuffer();if(raw.byteLength!==meta.bytes)throw Error('Plane size mismatch');
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
     if(hash!==meta.sha256)throw Error('Plane hash mismatch');
-    signal.throwIfAborted();bundle[p]=await decode(new Blob([raw],{type:'image/png'}));signal.throwIfAborted();
+    const format=meta.file.endsWith('.webp')?'image/webp':meta.file.endsWith('.png')?'image/png':null;
+    if(!format)throw Error('Unsupported plane encoding');
+    signal.throwIfAborted();bundle[p]=await decode(new Blob([raw],{type:format}));signal.throwIfAborted();
     const [w,h]=dims(t);if(bundle[p].width!==w||bundle[p].height!==h)throw Error('Plane dimensions mismatch');
    }
    return bundle;
