@@ -1,0 +1,73 @@
+// VII.2.4: bounded local multi-contour visibility graph.
+// Static corner connections are shared within a battle by clearance
+// class and local object set. All edges are checked against the entire
+// authoritative contour index, including objects outside this graph.
+export function createClusterRouter(contours,query,F,stats){
+ const cache=new Map();
+ const clear=(a,b,pad)=>!query.segment(a,b,pad).length;
+ const bound=o=>Math.hypot(o.length,o.width)/2;
+ const inside=(p,r)=>p.x>=r&&p.y>=r&&p.x<=F.W-r&&p.y<=F.H-r;
+ function graph(objects,r){
+  const key=r+':'+objects.map(o=>o.id).join('|');
+  if(cache.has(key)){stats.clusterCacheHits++;return cache.get(key)}
+  const pad=r+.23,check=r+.04,points=[];
+  for(const o of objects)for(const u of [-1,1])for(const v of [-1,1]){
+   const x=u*(o.length/2+pad),y=v*(o.width/2+pad);
+   const p={x:o.x+x*o.c-y*o.s,y:o.y+x*o.s+y*o.c};
+   if(inside(p,r)&&clear(p,p,check))points.push(p);
+  }
+  const n=points.length,edges=Array.from({length:n},()=>new Float64Array(n).fill(Infinity));
+  for(let i=0;i<n;i++)for(let j=0;j<i;j++)if(clear(points[i],points[j],check)){
+   edges[i][j]=edges[j][i]=Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y);
+   stats.clusterEdges++;
+  }
+  const value={points,edges};
+  if(cache.size>=64)cache.delete(cache.keys().next().value);
+  cache.set(key,value);stats.clusterBuilds++;
+  return value;
+ }
+ return function route(a,ux,uy,look,pace,r,first){
+  if(contours.length<2)return null;
+  // Keep a bounded graph: at most eight nearby authoritative obstacles
+  // and 32 corners. Never silently ignore other obstacles in clearance.
+  const objects=contours.filter(o=>o===first||Math.hypot(o.x-a.x,o.y-a.y)-bound(o)<=26)
+   .sort((o,p)=>(o===first?-1:p===first?1:Math.hypot(o.x-a.x,o.y-a.y)-Math.hypot(p.x-a.x,p.y-a.y)||o.id.localeCompare(p.id)))
+   .slice(0,8).sort((o,p)=>o.id.localeCompare(p.id));
+  if(objects.length<2)return null;
+  stats.clusterQueries++;
+  const {points,edges}=graph(objects,r),n=points.length,check=r+.04;
+  // Project a reference goal beyond the local cluster in the requested
+  // direction. If that point is obstructed, use clear side exits.
+  let reach=look;
+  for(const o of objects){
+   const along=(o.x-a.x)*ux+(o.y-a.y)*uy;
+   const extent=Math.abs(ux*o.c+uy*o.s)*(o.length/2+r)+Math.abs(-ux*o.s+uy*o.c)*(o.width/2+r);
+   reach=Math.max(reach,along+extent+2);
+  }
+  const exits=[];
+  for(const lateral of [0,-2,2,-5,5,-9,9]){
+   const p={x:a.x+ux*reach-uy*lateral,y:a.y+uy*reach+ux*lateral};
+   if(inside(p,r)&&clear(p,p,check))exits.push({...p,cost:Math.abs(lateral)*.5});
+  }
+  if(!exits.length||!n){stats.clusterMisses++;return null}
+  const d=new Float64Array(n).fill(Infinity),used=new Uint8Array(n);
+  for(let i=0;i<n;i++)for(const e of exits)if(clear(points[i],e,check))
+   d[i]=Math.min(d[i],Math.hypot(points[i].x-e.x,points[i].y-e.y)+e.cost);
+  // Reverse shortest paths from virtual exits.
+  for(let i=0;i<n;i++){
+   let k=-1;for(let j=0;j<n;j++)if(!used[j]&&(k<0||d[j]<d[k]))k=j;
+   if(k<0||!Number.isFinite(d[k]))break;
+   used[k]=1;
+   for(let j=0;j<n;j++)if(!used[j])d[j]=Math.min(d[j],d[k]+edges[k][j]);
+  }
+  let best=null,score=Infinity;
+  for(let i=0;i<n;i++){
+   const p=points[i],dx=p.x-a.x,dy=p.y-a.y,len=Math.hypot(dx,dy);
+   if(len<.10||!Number.isFinite(d[i])||!clear(a,p,check))continue;
+   const cost=len+d[i]+Math.max(0,-(dx*ux+dy*uy)/len)*1.5;
+   if(cost<score-1e-8){score=cost;best={x:dx/len,y:dy/len,pace:Math.min(pace,Math.max(.85,len*2.3))}}
+  }
+  if(best)stats.clusterRoutes++;else stats.clusterMisses++;
+  return best;
+ };
+}

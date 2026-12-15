@@ -842,3 +842,26 @@ to historical modes or empty map. Compare against VII2.2,
 strict unchanged peak/deep/inside gates, additional
 throughput and displacement gate, isolated wall-pinned
 pair fixture. 11 targeted tests, not publication.
+
+VII.2.3 run 49551699972 job 152567695625: 11/11.
+All six scenarios passed 100%, zero deep/inside/peak.
+Two failing peak=1 cases resolved to zero; no mounted
+movement changed. Foot minimum replay distance .4445-.4550m
+and mounted 1.0124-1.0240m, quantized 5cm replay.
+Qualified individualCoupled as single-contour baseline.
+
+## VII.2.4 — multi-contour local visibility graph
+New individualCluster mode. Retain qualified coupled
+constraint projection and use the old corner route when
+only one contour is nearby. Bounded 8-contour / 32-corner
+local graph with cached static edges (64-entry cap) by
+clearance and object set; every edge is checked against
+the entire authoritative index. Reverse Dijkstra to
+candidate exits beyond the cluster, choose visible first
+waypoint; fallback to previous safe route if no graph
+path. No new obstacle authorities, no persistent actor
+state, no renderer changes. Seven targeted tests:
+staggered standalone passage and cache reuse, narrow
+passage foot/horse, blocked goal safety, three native
+60s checkpoint scenarios, single-contour exact parity.
+No release authorization.

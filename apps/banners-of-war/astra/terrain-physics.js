@@ -5,6 +5,7 @@
 import {object} from '../battlefield-components.mjs';
 import {physicalSnapshot,createPhysicalQuery} from '../battlefield-physical.mjs';
 import {croftBlocked} from '../croft-layout.js';
+import {createClusterRouter} from './cluster-navigation.js';
 
 export function snapshotFromTerrain(state,F){
  const objects=(state.terrain.crofts?.homes??[]).map((h,i)=>object('house:croft:'+i,'house',h.x,h.y,{
@@ -13,7 +14,7 @@ export function snapshotFromTerrain(state,F){
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
 export function createTerrainPhysics(state,F,mode,supplied){
- if(!['audit','registry','individual','individualFlow','individualCoupled'].includes(mode))throw Error('Unknown terrain physics mode');
+ if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster'].includes(mode))throw Error('Unknown terrain physics mode');
  const expected=snapshotFromTerrain(state,F),snapshot=supplied??expected;
  // Until the shared map contract qualifies new authorities, enforce
  // identity with the live authoritative croft geometry. A renderer's
@@ -29,10 +30,11 @@ export function createTerrainPhysics(state,F,mode,supplied){
    throw Error('Physical snapshot contour mismatch: '+e.id);
  }
  const query=createPhysicalQuery(snapshot);
- const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0};
- const coupled=mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
+ const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0,clusterQueries:0,clusterBuilds:0,clusterCacheHits:0,clusterEdges:0,clusterRoutes:0,clusterMisses:0};
+ const cluster=mode==='individualCluster',coupled=cluster||mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
  const contours=snapshot.objects.map(o=>({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
  const localById=new Map(contours.map(o=>[o.id,o]));
+ const clusterRoute=cluster?createClusterRouter(contours,query,F,stats):null;
  function depth(o,x,y,pad){
   const dx=x-o.x,dy=y-o.y;
   return Math.min(o.length/2+pad-Math.abs(dx*o.c+dy*o.s),o.width/2+pad-Math.abs(-dx*o.s+dy*o.c));
@@ -59,6 +61,8 @@ export function createTerrainPhysics(state,F,mode,supplied){
   if(!hits.length)return null;
   stats.navHits++;
   const o=localById.get(hits[0].id),pad=radius+.62;
+  const route=clusterRoute?.(a,ux,uy,look,pace,radius,o);
+  if(route){stats.detours++;if(mounted)stats.mountedDetours++;else stats.footDetours++;return {x:route.x*route.pace,y:route.y*route.pace}}
   // Short deterministic visibility graph around the blocking contour.
   // Compare all four corners, including clearance to other contours.
   // No global path search per actor and no new persistent actor state.
