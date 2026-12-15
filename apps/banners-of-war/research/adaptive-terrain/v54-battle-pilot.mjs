@@ -14,8 +14,8 @@ export function paintLayer(ctx,frame,plane){
  }
 }
 export class LayeredBattlePilot{
- constructor({wake=()=>{},url=PACK_URL,fetcher=fetch,load=null,budget=64*1048576,limit=32}={}){
-  this.wake=wake;this.url=new URL(url);this.fetcher=fetcher;
+ constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32}={}){
+  this.wake=wake;this.url=new URL(url);this.fetcher=(...args)=>fetcher(...args);
   this.terrain=new LayeredTerrain({budget,limit,wake,load:load??makeLayerLoader(new URL('.',this.url),{fetcher})});
   this.epoch=0;this.scope=null;this.state='idle';this.active=false;this.error=null;
  }
