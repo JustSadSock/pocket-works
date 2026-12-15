@@ -36,3 +36,32 @@ No main merge or public deployment. The rendered crown composition and
 moving combat must pass the hosted browser gate and screenshots must be
 reviewed; realistic larger roster performance and old native four-regiment
 throughput are not yet qualified.
+
+## V75 performance pass
+Hosted combined run 49638948776: 2/3 browser profiles passed. Native
+mobile WebKit reached the geometry assertions, then failed on unsupported
+Playwright mobile mouse-wheel input. The QA path now uses the actual map
+zoom controls on mobile WebKit, retaining zoom, pan, HD and replay gates.
+Passing Chromium profiles: both solved 1576 actors, 458 moving actors
+clear of trunks under 132 crowns, zero initial penetration and no missing
+layer coverage; compute ~39.7–39.9 s; moving draw p95 33.4 ms. These are
+hosted diagnostic timings, not a mobile device benchmark.
+
+The authored solver now reuses exact static points and swept visibility
+edges between overlapping graphs (bounded to 256 local graphs and 300,000
+static edges), skips cost-dominated dynamic clearance checks, and uses an
+8 m physical index cell on schema 2 instead of 32 m. Schema 1 remains at
+32 m and its original graph cache policy. No circle, wall, cost, waypoint,
+local graph size or collision threshold changed. A route comparator
+exercises both cached and uncached local graphs on actual Alder in two
+clearance classes.
+
+Exact same 816-actor full round, local Node:
+baseline 33.955 s, graph reuse 13.712 s, 8 m broad phase 7.744 s
+(4.38x faster). Replay trace SHA-256
+c89654f7d1d1e3195d0054ce403e5762f3469dd632716c287e23ea2356728351
+and final state SHA-256
+7f61b8775a25e99440eb94e1956b701d1d179a26e84860b99cbdc1213c377757
+match exactly for all three runs. Graph builds 2001 → 468, 781379
+static edge cache hits. Hosted combined browser performance must be
+remeasured on the new candidate.

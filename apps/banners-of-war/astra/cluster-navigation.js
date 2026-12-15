@@ -3,25 +3,62 @@
 // class and local object set. All edges are checked against the entire
 // authoritative contour index, including objects outside this graph.
 import {contourBound,contourExtent,contourWaypoints} from './contours.js';
-export function createClusterRouter(contours,query,F,stats,nearby=null){
- const cache=new Map();
+export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStatic=true){
+ const cache=new Map(),optimized=!!nearby&&reuseStatic;
+ // Only schema-2 authored geometry supplies a local neighbourhood.
+ // Waypoints and every static segment are immutable for a clearance
+ // class throughout a round. Reuse exact results across overlapping
+ // eight-contour graphs, not approximate visibility or actor routes.
+ const staticPoints=new Map(),staticEdges=new Map();
+ let pointId=0;
+ const edgeLimit=300000,graphLimit=optimized?256:64;
+ const pairStride=1048576; // 5240 contours × 8 points × 2 body classes
+ function authoredPoints(o,r,pad,check){
+  let byObject=staticPoints.get(r);
+  if(!byObject)staticPoints.set(r,byObject=new Map());
+  if(byObject.has(o.id))return byObject.get(o.id);
+  const points=[];
+  for(const p of contourWaypoints(o,pad))if(inside(p,r)&&clear(p,p,check)){
+   points.push({...p,pointId:pointId++});
+  }
+  byObject.set(o.id,points);
+  return points;
+ }
+ function staticDistance(a,b,check){
+  if(!optimized)return clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  const lo=Math.min(a.pointId,b.pointId),hi=Math.max(a.pointId,b.pointId);
+  // IDs are allocated once per static waypoint. Fall back exactly if
+  // an unforeseen clearance class would exceed the packed key space.
+  if(hi>=pairStride)return clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  const key=lo*pairStride+hi;
+  if(staticEdges.has(key)){stats.staticEdgeHits=(stats.staticEdgeHits??0)+1;return staticEdges.get(key)}
+  const d=clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  if(staticEdges.size>=edgeLimit){
+   // Evict the oldest quarter in one batch; memory is bounded.
+   let n=0;for(const k of staticEdges.keys()){staticEdges.delete(k);if(++n===edgeLimit/4)break}
+  }
+  staticEdges.set(key,d);stats.staticEdgeBuilds=(stats.staticEdgeBuilds??0)+1;
+  stats.staticEdgePeak=Math.max(stats.staticEdgePeak??0,staticEdges.size);
+  return d;
+ }
  const clear=(a,b,pad)=>!query.segment(a,b,pad).length;
  const bound=contourBound;
  const inside=(p,r)=>p.x>=r&&p.y>=r&&p.x<=F.W-r&&p.y<=F.H-r;
  function graph(objects,r){
   const key=r+':'+objects.map(o=>o.id).join('|');
-  if(cache.has(key)){stats.clusterCacheHits++;return cache.get(key)}
+  if(cache.has(key)){stats.clusterCacheHits++;const value=cache.get(key);if(optimized){cache.delete(key);cache.set(key,value)}return value}
   const pad=r+.23,check=r+.04,points=[];
-  for(const o of objects)for(const p of contourWaypoints(o,pad)){
-   if(inside(p,r)&&clear(p,p,check))points.push(p);
+  for(const o of objects){
+   if(optimized)points.push(...authoredPoints(o,r,pad,check));
+   else for(const p of contourWaypoints(o,pad))if(inside(p,r)&&clear(p,p,check))points.push(p);
   }
   const n=points.length,edges=Array.from({length:n},()=>new Float64Array(n).fill(Infinity));
-  for(let i=0;i<n;i++)for(let j=0;j<i;j++)if(clear(points[i],points[j],check)){
-   edges[i][j]=edges[j][i]=Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y);
-   stats.clusterEdges++;
+  for(let i=0;i<n;i++)for(let j=0;j<i;j++){
+   const d=staticDistance(points[i],points[j],check);
+   if(Number.isFinite(d)){edges[i][j]=edges[j][i]=d;stats.clusterEdges++}
   }
   const value={points,edges,exits:new Map()};
-  if(cache.size>=64)cache.delete(cache.keys().next().value);
+  if(cache.size>=graphLimit)cache.delete(cache.keys().next().value);
   cache.set(key,value);stats.clusterBuilds++;
   return value;
  }
@@ -89,8 +126,10 @@ export function createClusterRouter(contours,query,F,stats,nearby=null){
   if(d)stats.exitCacheHits++;
   else{
   d=new Float64Array(n).fill(Infinity);const used=new Uint8Array(n);
-  for(let i=0;i<n;i++)for(const e of exits)if(clear(points[i],e,check))
-   d[i]=Math.min(d[i],Math.hypot(points[i].x-e.x,points[i].y-e.y)+e.cost);
+  for(let i=0;i<n;i++)for(const e of exits){
+   const cost=Math.hypot(points[i].x-e.x,points[i].y-e.y)+e.cost;
+   if((!optimized||cost<d[i])&&clear(points[i],e,check))d[i]=Math.min(d[i],cost);
+  }
   // Reverse shortest paths from virtual exits.
   for(let i=0;i<n;i++){
    let k=-1;for(let j=0;j<n;j++)if(!used[j]&&(k<0||d[j]<d[k]))k=j;
@@ -105,8 +144,10 @@ export function createClusterRouter(contours,query,F,stats,nearby=null){
    const p=points[i],dx=p.x-a.x,dy=p.y-a.y,len=Math.hypot(dx,dy);
    if(!Number.isFinite(d[i]))continue;
    reachable++;
-   if(len<.10||!clear(a,p,sourceCheck))continue;
+   if(len<.10)continue;
    const cost=len+d[i]+Math.max(0,-(dx*ux+dy*uy)/len)*1.5;
+   if(optimized&&cost>=score-1e-8)continue;
+   if(!clear(a,p,sourceCheck))continue;
    if(cost<score-1e-8){score=cost;best={x:dx/len,y:dy/len,pace:Math.min(pace,Math.max(.85,len*2.3))}}
   }
   if(best){stats.clusterRoutes++;if(expanded)count('clusterExpandedRoutes')}

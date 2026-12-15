@@ -37,7 +37,9 @@ export function createPhysicalQuery(snapshot){
   if(authored&&o.shape==='circle'&&o.kind==='tree'&&o.authority==='authored-trunk-v1'&&o.radius>=.12&&o.radius<=.34)return object(o.id,o.kind,o.x,o.y,{physical:{shape:'circle',radius:o.radius}});
   if(o.shape!=='rect'||(authored?(o.kind!=='house'||o.authority!=='authored-wall-v1'):o.authority!=='existing-croft'))throw Error('Unqualified contour');
   return object(o.id,o.kind,o.x,o.y,{physical:{shape:'rect',length:o.length,width:o.width,angle:o.angle}});
- }));
+ // Dense authored trunks benefit from a finer broad-phase grid.
+ // Candidate ordering and the exact expanded-contour tests do not change.
+ }),{cell:authored?8:32});
  return {segment(a,b,padding=0){
   if(![a.x,a.y,b.x,b.y,padding].every(Number.isFinite)||padding<0)throw Error('Invalid segment');
   // Padding is an oriented-box expansion, not an exact disk sweep.

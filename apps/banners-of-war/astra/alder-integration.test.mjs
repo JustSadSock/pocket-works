@@ -202,3 +202,26 @@ test('V75 actual 816-body initial deployment is collision-free and preview match
  }
  console.log(JSON.stringify({actors:b.count,initiallyBlocked:inside.length,...r}));
 });
+
+test('V75 immutable shared visibility edges preserve uncached route decisions',async()=>{
+ const {createClusterRouter}=await import('./cluster-navigation.js');
+ const {contourNeighbourhood}=await import('./contours.js');
+ const snapshot=await prepare(setup(),F),query=createPhysicalQuery(snapshot);
+ const contours=snapshot.objects.map(o=>o.shape==='circle'?o:({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
+ const byId=new Map(contours.map(o=>[o.id,o])),nearby=contourNeighbourhood(contours);
+ const stats=()=>({clusterCacheHits:0,clusterBuilds:0,clusterEdges:0,clusterQueries:0,clusterRoutes:0,clusterMisses:0,exitCacheHits:0,exitBuilds:0});
+ const oldStats=stats(),newStats=stats();
+ const old=createClusterRouter(contours,query,F,oldStats,nearby,false),optimized=createClusterRouter(contours,query,F,newStats,nearby,true);
+ let comparisons=0;
+ for(const center of [{x:1050,y:340},{x:340,y:410},{x:250,y:310}]){
+  for(let j=0;j<18;j++)for(const r of [.47,1.04]){
+   const a={x:center.x-9+j*.8,y:center.y+(j%5-2)*.7},goal={x:a.x+7,y:a.y},hit=query.segment(a,goal,r+.12)[0];
+   if(!hit)continue;
+   const args=[a,1,0,7,2,r,byId.get(hit.id),j%3===0?goal:null];
+   assert.deepEqual(optimized(...args),old(...args));comparisons++;
+  }
+ }
+ assert.ok(comparisons>30);assert.ok(newStats.staticEdgeHits>0);assert.ok(newStats.staticEdgePeak<=300000);
+ assert.equal(newStats.clusterRoutes,oldStats.clusterRoutes);assert.equal(newStats.clusterMisses,oldStats.clusterMisses);
+ console.log(JSON.stringify({comparisons,cachedEdgeHits:newStats.staticEdgeHits,edgePeak:newStats.staticEdgePeak}));
+});

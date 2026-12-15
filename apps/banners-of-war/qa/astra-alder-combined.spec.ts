@@ -90,11 +90,16 @@ test('Astra VII + authored Alder: real moving battle, verified worker and layere
  await page.waitForTimeout(700);
  const box=await page.locator('#map').boundingBox();expect(box).toBeTruthy();
  const cx=box!.x+box!.width*.5,cy=box!.y+box!.height*.5;
- await page.mouse.move(cx,cy);await page.mouse.wheel(0,-1050);
+ const mobileWebKit=info.project.name.includes('webkit')&&info.project.name.includes('mobile');
+ if(mobileWebKit){
+  await page.evaluate(()=>{const plus=document.querySelector('#plus') as HTMLElement;plus.click();plus.click();plus.click();plus.click()});
+ }else{await page.mouse.move(cx,cy);await page.mouse.wheel(0,-1050);}
  await page.waitForTimeout(2100);
  await info.attach('moving-hd',{body:await page.screenshot(),contentType:'image/png'});
  await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+100,cy+40,{steps:10});await page.mouse.up();
- await page.waitForTimeout(1600);await page.mouse.move(cx,cy);await page.mouse.wheel(0,350);
+ await page.waitForTimeout(1600);
+ if(mobileWebKit)await page.evaluate(()=>{const minus=document.querySelector('#minus') as HTMLElement;minus.click();minus.click()});
+ else{await page.mouse.move(cx,cy);await page.mouse.wheel(0,350);}
  const motion=await sample;
  expect(motion.final).toBeGreaterThan(motion.initial);expect(motion.actorsFrames).toBeGreaterThan(0);expect(motion.playingFrames).toBeGreaterThan(0);
  expect(motion.maxGenerated).toBeGreaterThan(0);expect(motion.zooms.length).toBeGreaterThanOrEqual(2);expect(motion.coverageLost).toBe(0);expect(motion.errors).toBe(0);expect(motion.peak).toBeLessThanOrEqual(96*1048576);
