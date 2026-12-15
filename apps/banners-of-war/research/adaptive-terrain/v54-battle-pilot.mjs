@@ -1,0 +1,47 @@
+// V54 opt-in bridge to the existing approved-map and Astra passes.
+// A frame is either fully layered or entirely legacy; never mix flattened
+// crowns with split crowns. The app owns all tactical overlays and simulation.
+import {LayeredTerrain,makeLayerLoader} from './layered-terrain-v52.mjs';
+import {clipCore,GUTTER} from './adaptive-tiles.mjs';
+export const ALDER_SIGNATURE='dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b';
+export const PACK_URL=new URL('../../assets/alder-layered-v1/manifest.json',import.meta.url);
+export function paintLayer(ctx,frame,plane){
+ for(const {core,entry} of frame){
+  if(!entry)throw Error('Incomplete frame');
+  const bitmap=entry.bundle[plane];if(!bitmap)continue;
+  const t=entry.tile,g=GUTTER/t.level;
+  ctx.save();try{clipCore(ctx,core);ctx.drawImage(bitmap,t.x-g,t.y-g,t.w+2*g,t.h+2*g)}finally{ctx.restore()}
+ }
+}
+export class LayeredBattlePilot{
+ constructor({wake=()=>{},url=PACK_URL,fetcher=fetch,load=null,budget=64*1048576,limit=32}={}){
+  this.wake=wake;this.url=new URL(url);this.fetcher=fetcher;
+  this.terrain=new LayeredTerrain({budget,limit,wake,load:load??makeLayerLoader(new URL('.',this.url),{fetcher})});
+  this.epoch=0;this.scope=null;this.state='idle';this.active=false;this.error=null;
+ }
+ dispose(){
+  this.epoch++;this.controller?.abort();this.controller=null;this.scope=null;this.state='idle';this.active=false;this.error=null;this.terrain.reset();
+ }
+ ensure(scope){
+  if(this.scope===scope&&this.state!=='idle')return;
+  this.dispose();this.scope=scope;this.state='loading';const epoch=this.epoch,controller=this.controller=new AbortController();
+  Promise.resolve().then(async()=>{
+   const response=await this.fetcher(this.url,{signal:controller.signal});
+   if(!response.ok)throw Error('Layer manifest HTTP '+response.status);
+   const p=await response.json();
+   if(p.seed!=='alder-season-15'||p.signature!==ALDER_SIGNATURE)throw Error('Layer provenance mismatch');
+   if(epoch!==this.epoch)return;
+   this.terrain.setPack(p);this.state='ready';
+  }).catch(e=>{if(epoch===this.epoch){this.state='fallback';this.error=String(e)}}).finally(()=>{if(epoch===this.epoch)this.wake()});
+ }
+ // Must be invoked only inside approved-terrain's validated raster callback.
+ begin(ctx,{scope,rect,density}){
+  this.ensure(scope);this.active=false;
+  if(this.state!=='ready')return null;
+  this.terrain.update(rect,density);const frame=this.terrain.snapshot();
+  if(!frame.length||frame.some(x=>!x.entry))return null;
+  paintLayer(ctx,frame,'ground');this.active=true;return frame;
+ }
+ finish(ctx,frame){if(!frame)return;paintLayer(ctx,frame,'foliage');paintLayer(ctx,frame,'buildings')}
+ get status(){return {state:this.state,active:this.active,error:this.error,...this.terrain.status()}}
+}
