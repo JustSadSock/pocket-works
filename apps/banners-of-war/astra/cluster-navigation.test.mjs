@@ -70,7 +70,7 @@ function run(p,mode){
  const packet=structuredClone(p),profile={livingFormations:'extraction',humanFactor:'defensivePanic',physiology:'reserveRelief',adaptiveTurn:true,exhaustion:true,regrouping:true,measureTicks:true,terrainPhysics:mode};
  return {result:resolveAstra(packet.before,packet.orders,packet.observer,profile),profile};
 }
-function metrics(q,homes){
+function metrics(q,homes,hasPassed=(x,y)=>x>520){
  const {actors,data}=q.result.trace,n=actors.length,stride=n*5;
  let inside=0,deep=0,peak=0,passed=0,maxStep=0,min=Infinity;
  for(let base=0;base<data.length;base+=stride){
@@ -79,7 +79,7 @@ function metrics(q,homes){
    const p=base+i*5;if(actors[i].id!==0||[6,11].includes(data[p+3]))continue;
    const x=data[p]/20,y=data[p+1]/20,d=Math.min(...homes.map(h=>distanceRect({x,y},h)));
    min=Math.min(min,d);if(d===0)inside++;
-   if(base===data.length-stride&&x>520)passed++;
+   if(base===data.length-stride&&hasPassed(x,y))passed++;
    if(base>0)maxStep=Math.max(maxStep,Math.hypot(x-data[p-stride]/20,y-data[p-stride+1]/20));
    const cx=Math.floor(x/2.5),cy=Math.floor(y/2.5);
    for(let a=-1;a<=1;a++)for(let z=-1;z<=1;z++)for(const j of buckets.get(cx+a+16384*(cy+z))??[]){
@@ -129,4 +129,49 @@ test('VII2.5 fixed destination graph distances are reused without changing route
  const b=q.steer(488,450,2,0,.47,2,false,goal);
  assert.deepEqual(a,b);
  assert.ok(q.stats.exitBuilds>0&&q.stats.exitCacheHits>0);
+});
+
+
+// VII.2.7 independent geometry qualification. Keep all original VII.2
+// safety/throughput gates and vary both approach axis and house layout.
+const variants=[
+ {name:'westbound mirrored village',seed:0,mounted:false,angle:Math.PI,layout:0},
+ {name:'northbound staggered village',seed:1,mounted:false,angle:-Math.PI/2,layout:1},
+ {name:'southbound mounted village',seed:0,mounted:true,angle:Math.PI/2,layout:1},
+ {name:'westbound mounted narrow street',seed:1,mounted:true,angle:Math.PI,layout:2},
+];
+for(const v of variants)test('VII2.7 independent '+v.name,()=>{
+ const {p,F}=field(v.seed,v.mounted);
+ const u=p.before.units.find(u=>u.id===0),c=Math.cos(v.angle),s=Math.sin(v.angle);
+ const rot=(x,y)=>({x:504+(x-504)*c-(y-450)*s,y:450+(x-504)*s+(y-450)*c});
+ const layout=v.layout===0?[[497,448,8,7,.12],[509,453,9,7,-.18],[514,442,7,5,.28]]:
+ v.layout===1?[[496,446,8,6,.32],[507,452,8,8,-.2],[516,444,7,6,.1],[518,457,6,5,-.15]]:
+ [[498,445.9,12,6,0],[498,454.1,12,6,0],[514,451,8,6,.23]];
+ const homes=layout.map(([x,y,l,w,a])=>{const q=rot(x,y);return house(q.x,q.y,l,w,a+v.angle)});
+ p.before.terrain.crofts={homes,plots:[]};
+ Object.assign(u,rot(468,450),{a:v.angle});
+ p.orders[u.id]={kind:'move',path:[rot(540,450)]};
+ const b=muster(p.before,F),g=b.groups.find(g=>g.u.id===0),r=v.mounted?1.04:.47;
+ for(let i=g.start;i<g.end;i++)if(b.hp[i])for(const h of homes)
+  assert.ok(distanceRect({x:b.x[i],y:b.y[i]},h)>=r,'Invalid initial deployment');
+ const runs={};
+ for(const mode of ['individualCoupled','individualPassage']){
+  let packet=structuredClone(p),rounds=[];
+  for(let k=0;k<2;k++){
+   const q=run(packet,mode),m=metrics(q,homes,(x,y)=>(x-504)*c+(y-450)*s>16);
+   console.log(JSON.stringify({experiment:'VII27-independent',name:v.name,mode,round:k,...m}));
+   rounds.push(m);
+   if(mode==='individualPassage'){
+    assert.equal(m.inside,0);assert.equal(m.deep,0);assert.ok(m.peak<m.n*.01);
+    assert.ok(m.min>=r-Math.SQRT2*.025-1e-6,'Body clearance below quantization allowance');
+    assert.ok(m.maxStep<1.6);assert.equal(m.n,u.n);
+   }
+   packet={before:JSON.parse(JSON.stringify(q.result.state)),orders:structuredClone(p.orders),observer:false};
+  }
+  runs[mode]=rounds;
+ }
+ const a=runs.individualCoupled.at(-1),b2=runs.individualPassage.at(-1);
+ assert.ok(b2.passed>=Math.ceil(b2.n*.75),'Insufficient independent cluster passage');
+ assert.ok(b2.passed>=a.passed-2,'Independent throughput regression');
+ assert.ok(runs.individualPassage.some(m=>m.stats.clusterRoutes>0&&m.stats.passageTicks>0));
 });
