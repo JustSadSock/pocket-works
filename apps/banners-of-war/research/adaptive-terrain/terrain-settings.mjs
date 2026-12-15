@@ -34,7 +34,7 @@ export class TerrainSettings{
   if(this.pending)return "Подключение адаптивного ландшафта…"+unsaved;
   const s=this.pipeline?.status;
   if(this.error||s?.error)return "Используются доступные текстуры · адаптивный слой недоступен"+unsaved;
-  if(this.mode==="standard")return "Готовые и случайные карты: до 8× · кэш до 32 МиБ · специальные сценарии без изменений"+unsaved;
+  if(this.mode==="standard")return "Готовые, случайные и исторические карты: до 8× · кэш до 32 МиБ · специальные сценарии без изменений"+unsaved;
   if(this.mode==="alder")return "Ольховая долина: до 8× · кэш до 32 МиБ · другие карты без изменений"+unsaved;
   const id=s?.profile??(this.mode==="auto"?"high":this.mode),q=QUALITY[id];
   const prefix=this.mode==="auto"?"Авто: "+LABELS[id]+" · ":"";

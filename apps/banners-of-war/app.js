@@ -30,6 +30,7 @@ import {PRESETS,QUALITIES,armyCost,armyPopulation,validArmy,createCustom,createF
 import {organizations,groupUnits,centre,groupPlan,hqObserves,headquarters,knownGroup,knownPacket,commandNodes,editOrganization} from './historical-command.js';
 import {historicalProfiles} from './historical-profiles.js';
 import {chronicles,scenario,chronicleBrief,createHistorical,historicalScore,packTimeline,unpackTimeline,forkTimeline,timelineMetrics,studyFrame,studyInterpretations,battlePhases,packHistoryGraph,unpackHistoryGraph} from './chronicles.js';
+import {createPerformanceLab} from "./performance-lab.mjs";
 import {createWorkshopMode} from '../../shared/workshop-mode.js';
 import {installMobileRuntime} from '../../shared/mobile-runtime.js';
 (function main(E,installMobileRuntime){
@@ -1093,12 +1094,14 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    };
   }
   mountTerrainSettings($("palette"),terrainSettings);
+  performanceLab.mount($("palette"));
   research?.audioBind?.();
   $("first-command-menu").onclick=firstCommand;
   $("palette").onclick=()=>{paletteAlt=!paletteAlt;colors=paletteAlt?["#214f86","#b37817"]:["#315f79","#a14331"];if(inBattle)save();$("support-palette-value").textContent=paletteAlt?"Синий и охра":"Синий и красный";$("palette").setAttribute("aria-pressed",String(paletteAlt));dirty=true};
   if(!inBattle){$("setup-lab").onclick=()=>leaveBattle(true)}
  };
  const layer=$("layer");layer.onchange=()=>{dirty=true};
+ const performanceLab=createPerformanceLab({context:()=>({phase,round:state?.round??null,map:state?.terrain?.kind??null,seed:state?.seed??null,engine:state?.astra?"astra":inFootTraining()?"experimental":"classic",bounds:state?{width:field().W,height:field().H}:null,zoom:canvas.paintedCamera?.k??null,renderDpr,canvas:{width:canvas.width,height:canvas.height},actors:Number(canvas.dataset.astraActors??canvas.dataset.footTrainingActors??0),quality:terrainSettings.mode,terrain:terrainPipeline?.status??null})});
  // Opt-in diagnostics for the existing integrated browser journey.
  let cameraTrace=null;
  function cameraChange(source,before,after,extra={}){
@@ -1451,6 +1454,6 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   // Committed drafts, selection, camera and radial order logic remain untouched.
   if(gesture||pointers.size){clearRadial(gesture);gesture=null;draft=null;const active=[...pointers.keys()];pointers.clear();for(const id of active)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);dirty=true}
  }});
- function loop(ts){if(terrainPipeline){const active=!$("battle").hidden&&!!state&&!studySession;if(!active){terrainPipeline.dispose();if(terrainViewport?.surface)terrainViewport.dispose()}else if(terrainPipeline.observe(last?ts-last:16.7,!document.hidden&&(dirty||!!(play&&playing)))){dirty=true}}if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){if(phase==="replay"&&replayReturn)finish();else{playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+ function loop(ts){let labPainted=false;if(terrainPipeline){const active=!$("battle").hidden&&!!state&&!studySession;if(!active){terrainPipeline.dispose();if(terrainViewport?.surface)terrainViewport.dispose()}else if(terrainPipeline.observe(last?ts-last:16.7,!document.hidden&&(dirty||!!(play&&playing)))){dirty=true}}if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){if(phase==="replay"&&replayReturn)finish();else{playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();labPainted=true;let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}if(performanceLab.active)performanceLab.frame(ts,!$("battle").hidden&&!!state&&!document.hidden,labPainted);requestAnimationFrame(loop)}requestAnimationFrame(loop);
 loadAstraSaved.then(syncResumeButtons);
 })(E,installMobileRuntime);
