@@ -23,7 +23,7 @@ try{
   const browser=await type.launch({headless:true});
   try{
    const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:1,serviceWorkers:'block'});
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/fixture');
+   const errors=[],network=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400||r.url().includes('alder-layered')||r.url().includes('alder-balanced'))network.push([r.status(),r.url()])});await page.goto(origin+'/fixture');
    const encoded=await page.evaluate(()=>{
     const rows=[];for(let j=0;j<4;j++)for(let i=0;i<5;i++){
      const c=document.createElement('canvas');c.width=Math.min(256,1200-i*256)*2+8;c.height=Math.min(256,900-j*256)*2+8;
@@ -39,7 +39,10 @@ try{
    await page.evaluate(()=>{document.querySelector('#select-alder').click();const campaign=document.querySelector('#campaign');if(campaign.checked)campaign.click()});
    await page.waitForFunction(()=>!document.querySelector('#start').disabled,{},{timeout:15000});
    await page.evaluate(()=>document.querySelector('#start').click());
-   await page.waitForFunction(()=>{const c=document.querySelector('#map');return !document.querySelector('#battle').hidden&&JSON.parse(c.dataset.layeredTerrain||'{}').active===true},{},{timeout:45000});
+   try{await page.waitForFunction(()=>{const c=document.querySelector('#map');return !document.querySelector('#battle').hidden&&JSON.parse(c.dataset.layeredTerrain||'{}').active===true},{},{timeout:20000})}catch(e){
+    const diagnostic=await page.evaluate(()=>{const c=document.querySelector('#map');return {dataset:{...c.dataset},hidden:document.querySelector('#battle').hidden,seed:document.querySelector('#seed').value,front:document.querySelector('#front').value,landscape:document.querySelector('#landscape').value,layer:document.querySelector('#layer').value,validation:document.querySelector('#army-validation').textContent,canvas:[c.width,c.height],camera:c.paintedCamera,body:document.body.innerText.slice(0,1200)}});
+    console.log('V54 DIAGNOSTIC '+name+' '+JSON.stringify({diagnostic,errors,network:network.slice(-50)}));throw e
+   }
    const status=await page.locator('#map').evaluate(c=>({layer:JSON.parse(c.dataset.layeredTerrain),actors:Number(c.dataset.astraActors||0),approved:c.dataset.approvedTerrain}));
    assert(status.layer.covered===status.layer.total&&status.layer.total>0);assert(status.actors>0);assert(status.approved?.includes('alder'));
    await page.evaluate(()=>{const el=document.querySelector('#layer');el.value='height';el.dispatchEvent(new Event('change'))});
