@@ -1,0 +1,114 @@
+[
+  {
+    "ms": 1254.6999999999534,
+    "metrics": {
+      "materialMs": 993.7000000001863,
+      "shadowMs": 157.19999999995343,
+      "microMs": 95.0999999998603,
+      "composeMs": 8.600000000093132,
+      "commands": 1124,
+      "shadowShapes": 5
+    },
+    "maxFrameMs": 33.299999999999955,
+    "frames": 74,
+    "name": "forest32",
+    "pixels": 272484,
+    "sha256": "68cffb2c3601c79eaf8eb8e2390e5fc757b6def39b0f09f7c36b06446c6f2db9"
+  },
+  {
+    "ms": 1217.5,
+    "metrics": {
+      "materialMs": 872.5,
+      "shadowMs": 162.4000000001397,
+      "microMs": 168,
+      "composeMs": 14.599999999860302,
+      "commands": 4664,
+      "shadowShapes": 8
+    },
+    "maxFrameMs": 16.800000000000182,
+    "frames": 73,
+    "name": "village16",
+    "pixels": 272484,
+    "sha256": "a888a0c8353910a3d56f6defcf0a114f7c285bf906aaf17d69f2da6a410ca550"
+  },
+  {
+    "ms": 1204.6000000000931,
+    "metrics": {
+      "materialMs": 986.6999999999534,
+      "shadowMs": 157.19999999995343,
+      "microMs": 35.10000000009313,
+      "composeMs": 25.5,
+      "commands": 63,
+      "shadowShapes": 1
+    },
+    "maxFrameMs": 16.800000000000182,
+    "frames": 72,
+    "name": "edge128",
+    "pixels": 267289,
+    "sha256": "012511a289b5e0d4b85e7e43b0c36fb37b0aed0f4194c0e93d14307b5f048e22"
+  },
+  {
+    "ms": 442,
+    "metrics": {
+      "materialMs": 370,
+      "shadowMs": 32.39999999990687,
+      "microMs": 33.10000000009313,
+      "composeMs": 6.5,
+      "commands": 285,
+      "shadowShapes": 3
+    },
+    "maxFrameMs": 16.800000000000182,
+    "frames": 26,
+    "name": "south32",
+    "pixels": 68761,
+    "sha256": "18ce092337098d6f94f37c741a15b3521637c0deee8f95c3b53dcf7e04e583fc"
+  },
+  {
+    "ms": 1252.6999999999534,
+    "metrics": {
+      "materialMs": 938.0999999998603,
+      "shadowMs": 181,
+      "microMs": 110.60000000009313,
+      "composeMs": 23,
+      "commands": 1188,
+      "shadowShapes": 0
+    },
+    "maxFrameMs": 16.800000000000182,
+    "frames": 74,
+    "name": "ford32",
+    "pixels": 272484,
+    "sha256": "606c0bdd1274f7880bedff3b41cf8aa32e20fa8be640dc852edd9b630a0a2413"
+  },
+  {
+    "ms": 1152.7000000001863,
+    "metrics": {
+      "materialMs": 886.1000000000931,
+      "shadowMs": 101.10000000009313,
+      "microMs": 150.5,
+      "composeMs": 15,
+      "commands": 3985,
+      "shadowShapes": 5
+    },
+    "maxFrameMs": 16.800000000000182,
+    "frames": 69,
+    "name": "road16",
+    "pixels": 272484,
+    "sha256": "62ce9690bc49e30b584a6c1def59d028c2c80d38e4528baba602fc9d303455e7"
+  },
+  {
+    "ms": 1417.1999999999534,
+    "metrics": {
+      "materialMs": 1120.3999999999069,
+      "shadowMs": 102.60000000009313,
+      "microMs": 186.0999999998603,
+      "composeMs": 8,
+      "commands": 1973,
+      "shadowShapes": 5
+    },
+    "maxFrameMs": 16.800000000000182,
+    "frames": 85,
+    "name": "shore16",
+    "pixels": 272484,
+    "sha256": "a1f33258bf8119b97afca2d39c622573d7dd7b5649124ed09cf0f77f92ba62c2"
+  }
+]
