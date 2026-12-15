@@ -278,6 +278,7 @@ export function fight(w,i,j,d,front){
     if(w.rand()<chance){
      const harm=t.attack*(.26+w.rand()*.32)*(1-h.t.armor*.81)*(crowded?.45:g.pole&&b.mount[v]?.84:foot?.76:1)*(rear?1.26:1);
      injure(b,v,harm,'melee');
+     if(w.meleeTelemetry)w.meleeTelemetry.hits++;
     }else if(!b.lock[v]&&!b.braced[v]&&w.rand()<.42)action(b,v,9,4);
    }
   }

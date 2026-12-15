@@ -90,4 +90,23 @@ marches, exact fresh uncontested parity, deterministic repeat, active
 mass-contact probe with explicit opposing orders and engagement assertions.
 Full PR regression is deferred. Draft PR #1532 closed without merge;
 targeted QA via [qa] pocket-works issue pinned to exact commit. Branch
-retained, main untouched. CI pending.
+retained, main untouched. Targeted QA 49431330354: 29/30 pass.
+All four quiet gap cases: IV/V2 mean gap 2.30 m, V3 mean 1.17375 m
+(-49.0%); centre occupancy 0% -> 100%; no overlaps, exact fresh march
+parity. Mass probe failed because stats.hits counts projectile hits only,
+not infantry melee. Correct measurement, not weakened requirement.
+
+## V4 — Spatial fragments and reunion (2026-12-15)
+Parent: `eee52105e82c7135d398cb22bb6f8cc7c2009fd2`. Test-only `profile.livingFormations='topology'`.
+Sample actual same-regiment connectivity at 1 Hz in the existing grid;
+bounded adjacency based on spacing, exclude routed/panicking/mounted
+actors and walls. Ignore small stragglers; for substantial fragments
+remove a bounded share of common slot error while retaining global
+reunion force. Recompute rather than store membership in the checkpoint.
+Cost: 19 bytes/actor typed scratch plus one bounded neighbour pass/sec.
+Only affects calm non-braced/non-engaging movement; no combat topology yet.
+Test four split native checkpoints, deterministic reunion, exact fresh
+march parity and existing dry-field house passage. Mass probe now records
+actual successful melee hits and combat seconds in baseline and variants,
+with optional diagnostic counter (no RNG/physics change). Require both
+actual hits and contact. Targeted QA only; no release. No visual claim.

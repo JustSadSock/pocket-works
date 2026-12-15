@@ -5,6 +5,7 @@ import {Grid} from './grid.js';
 import {fight,sense,landShots,wounds} from './contact.js';
 import {recover,unseat,looseMotion} from './herd.js';
 import {ride} from './mounted.js';
+import {createTopology,updateTopology} from './topology.js';
 import {mountedPhase,DT,HZ,TAU,clamp,muster,layout,reformLayout,placeGroup,drawSample,checkpoint,traceCadence} from './state.js';
 
 function command(w,groups=w.b.groups){
@@ -57,6 +58,11 @@ function steer(w,i){
  // contact anchor; do not move actors, change collision or edit saves.
  const local=b.localFormation;
  let anchorError=error;
+ const topology=b.topology;
+ if(topology&&j<0&&!t.horse&&!brace&&!u.rout&&!u.contact&&b.panic[i]<=0&&!intent.engage&&!intent.withdraw){
+  const r=topology.parent[i];
+  if(r>=0&&topology.split[r]){dx-=topology.x[r];dy-=topology.y[r];anchorError=Math.hypot(dx,dy);topology.active++}
+ }
  if(local&&!t.horse&&j>=0&&!brace&&!u.rout&&b.panic[i]<=0&&!intent.withdraw&&(local.mode===1||local.weight[i]>0)){
   const weight=local.weight[i],blend=.75;
   dx=dx*(1-blend)+(weight>0?local.x[i]/weight*blend:0);
@@ -253,10 +259,11 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:profile.livingFormations==='reform',reforms:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:profile.livingFormations==='reform'||profile.livingFormations==='topology',reforms:0};
   if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
+ if(profile.livingFormations==='topology')b.topology=createTopology(b.count);
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -265,6 +272,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const trace=headless?null:{actors:b.actors,hz:HZ/sample.every,start:s.time,shots:[...air],data:new Uint16Array(b.count*sample.frames*5)};
  const stats={shotsLanded:0,misses:0,blocks:0,friendlyHits:0,hits:0,animalHits:0,horsesLost:0,dismounts:0,runaways:0,remounts:0,footAttacks:0,impacts:0,braced:0};
  const w={stats,s,F,b,grid,air,trace,rand:()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296)};
+ if(profile.measureMelee===true)w.meleeTelemetry={hits:0};
  const watch=quiet&&!observer&&!Object.keys(orders).length?watchQuietRound(s,F):null;
  watch?.observe(s);
  const op=F.planRound(s,orders,observer,profile);
@@ -291,6 +299,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   const a=clock();
   b.tick=Math.round(s.time*HZ);
   grid.build(true);
+  if(b.topology&&tick%10===1){const start=clock();updateTopology(w);b.topology.ms+=clock()-start}
   landShots(w);
   for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
   const c=clock();
@@ -318,6 +327,8 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  s.astra=checkpoint(b,random,air);s.round++;
  Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
+ if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
+ if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,scratchBytes:b.count*19};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
 }

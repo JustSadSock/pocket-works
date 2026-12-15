@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {fixture} from './scenarios.mjs';
 import {resolveAstra} from './resolve.js';
 import {E} from '../engine.js';
+import {distanceRect} from '../croft-layout.js';
 import {muster,checkpoint,reformLayout} from './state.js';
 
 const pct=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*(a.length-1)))]??0};
@@ -94,7 +95,7 @@ for(const name of ['swords','spears'])for(const seed of [0,1,2,3]){
 // V2: dynamic local rows, with a deliberate missing file and a separate
 // scale probe. Do not infer better behaviour solely from connectedness.
 function runPacket(packet,mode,headless=false){
- const p=structuredClone(packet),profile={livingFormations:mode,measureTicks:true};
+ const p=structuredClone(packet),profile={livingFormations:mode,measureTicks:true,measureMelee:true};
  const result=resolveAstra(p.before,p.orders,p.observer,profile,false,headless);
  return {result,profile};
 }
@@ -274,15 +275,97 @@ test('V3 mass contact: compare IV and dynamic rows with active melee',()=>{
  const n=p.before.units.reduce((s,u)=>s+u.initial,0),runs=[];
  for(const mode of [false,'dynamic','reform']){
   const q=runPacket(p,mode,true),v=q.profile;
-  const hits=q.result.stats.hits;
-  runs.push({mode,n,seconds:q.result.state.time-p.before.time,hits,
+  const hits=v.meleeHits;
+  const combatSeconds=q.result.state.units.reduce((s,u)=>s+(u.combatSeconds||0),0);
+  runs.push({mode,n,seconds:q.result.state.time-p.before.time,meleeHits:hits,combatSeconds,
    lost:n-q.result.state.units.reduce((s,u)=>s+u.n,0),
    physics:round(v.physics),perception:round(v.perception),tickP50:round(pct(v.tickMs,.5)),
    tickP95:round(pct(v.tickMs,.95)),tickP99:round(pct(v.tickMs,.99)),
    longTicks:v.tickMs.filter(t=>t>50).length,formation:v.formation});
-  assert.ok(hits>0,'Mass probe did not produce melee');
+  assert.ok(hits>0&&combatSeconds>0,'Mass probe did not produce melee');
   if(mode)assert.ok(v.formation.active>n,'Insufficient active contact');
   assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
  }
  console.log(JSON.stringify({experiment:'V3-mass-contact',runs}));
+});
+
+// V4: a split checkpoint represents the result of an earlier obstruction.
+// No artificial displacement after the start. Both fragments still receive
+// the same native movement order. Track exact re-union at the replay level.
+function splitFixture(seed){
+ const p=quietGap(seed),blue=p.before.units.find(u=>u.id===0);
+ // Restore a full roster and divide actual positions, not nominal slots.
+ blue.n=blue.initial;p.before.astra=true;
+ const b=muster(p.before,E.forState(p.before)),g=b.groups.find(g=>g.u.id===0);
+ for(let i=g.start;i<g.end;i++){
+  const lane=(i-g.start)%blue.cols;
+  b.y[i]+=(lane<blue.cols/2?-1:1)*5;
+ }
+ p.before.astra=checkpoint(b,83723+seed,[]);
+ return p;
+}
+function reunion(result){
+ const {trace}=result,{actors,data,hz}=trace,n=actors.length,stride=n*5;
+ const ids=actors.map((a,i)=>a.id===0?i:-1).filter(i=>i>=0);
+ let first=null,last=0,initial=0,mean=0,frames=0,stable=0;
+ for(let base=0;base<data.length;base+=stride){
+  const own=ids.filter(i=>data[base+i*5+3]!==6&&data[base+i*5+3]!==11),seen=new Set();
+  let largest=0;
+  for(const i of own){
+   if(seen.has(i))continue;
+   const queue=[i];seen.add(i);
+   for(let k=0;k<queue.length;k++){
+    const p=base+queue[k]*5;
+    for(const j of own)if(!seen.has(j)){
+     const q=base+j*5,dx=data[p]-data[q],dy=data[p+1]-data[q+1];
+     if(dx*dx+dy*dy<=(2.5*20)**2){seen.add(j);queue.push(j)}
+    }
+   }
+   largest=Math.max(largest,queue.length);
+  }
+  last=largest/Math.max(1,own.length);
+  if(base===0)initial=last;
+  if(last>=.95){stable++;if(stable>=10&&first===null)first=round((base/stride-9)/hz)}
+  else stable=0;
+  mean+=last;frames++;
+ }
+ return {initial:round(initial),last:round(last),mean:round(mean/frames),reunionSeconds:first};
+}
+for(const seed of [0,1,2,3]){
+ test('V4 detached fragment re-union '+seed,()=>{
+  const p=splitFixture(seed),runs={};
+  for(const mode of [false,'reform','topology']){
+   const q=runPacket(p,mode),m=measure(q),join=reunion(q.result);
+   safety(m);assert.ok(join.initial<.8,'Fixture was not split');
+   runs[String(mode)]={...m,reunion:join,topology:q.profile.topology};
+   if(mode==='topology'){
+    assert.ok(q.profile.topology.splitSamples>0&&q.profile.topology.active>0);
+    assert.ok(join.last>=.95,'Detached fragment never rejoined');
+    if(seed===0){const again=runPacket(p,mode);assert.deepEqual(again.result.trace,q.result.trace);assert.deepEqual(again.result.state,q.result.state)}
+   }
+  }
+  console.log(JSON.stringify({experiment:'V4-split',seed,runs}));
+ });
+}
+test('V4 ordinary march remains exactly identical',()=>{
+ const a=play('redirect',0,false),b=play('redirect',0,'topology');
+ assert.equal(b.profile.topology.active,0);
+ assert.deepEqual(a.result.trace,b.result.trace);assert.deepEqual(a.result.state,b.result.state);
+});
+test('V4 passage around native dry-field house',()=>{
+ const p=fixture('redirect'),home=p.before.terrain.crofts.homes[0],u=p.before.units.find(u=>u.id===0);
+ u.x=home.x-19;u.y=home.y;p.orders[0]={kind:'move',path:[{x:home.x+20,y:home.y}]};
+ const runs={};
+ for(const mode of [false,'topology']){
+  const q=runPacket(p,mode),{trace,state}=q.result,{data,actors}=trace,stride=actors.length*5;
+  let inside=0;
+  for(let base=0;base<data.length;base+=stride)for(let i=0;i<actors.length;i++)if(actors[i].id===0){
+   const j=base+i*5;if(distanceRect({x:data[j]/20,y:data[j+1]/20},home)<=0)inside++;
+  }
+  assert.equal(inside,0,'Body inside house');const end=state.units.find(u=>u.id===0);
+  assert.ok(end.x>home.x+5,'Formation did not pass obstacle');
+  const m=measure(q);safety(m);
+  runs[String(mode)]={...m,advance:round(end.x-u.x),reunion:reunion(q.result),topology:q.profile.topology};
+ }
+ console.log(JSON.stringify({experiment:'V4-obstacle',runs}));
 });
