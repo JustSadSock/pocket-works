@@ -90,7 +90,7 @@ function metrics(q,homes,hasPassed=(x,y)=>x>520){
   peak=Math.max(peak,frame);
  }
  const u=q.result.state.units.find(u=>u.id===0);
- return {inside,deep,peak,passed,maxStep,min,x:u.x,y:u.y,a:u.a,remainingWaypoints:u.order.path.length,n:u.n,physics:q.profile.physics,stats:q.profile.terrainPhysicsSummary};
+ return {inside,deep,peak,passed,maxStep,min,x:u.x,y:u.y,a:u.a,remainingWaypoints:u.order.path.length,parked:u.order.astraPassageAnchor??null,n:u.n,physics:q.profile.physics,stats:q.profile.terrainPhysicsSummary};
 }
 for(const [seed,mounted] of [[0,false],[1,false],[0,true]])test('VII2.4 native clustered buildings '+seed+' '+mounted,()=>{
  const {p,homes}=field(seed,mounted),runs={};

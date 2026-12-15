@@ -115,22 +115,24 @@ export class Grid {
  passageFor(g){
   const {physics,b,houses,F}=this,u=g.u;
   if(!physics?.passage||physics.snapshot.objects.length<2||!houses||
-     !['move','run','advance'].includes(u.order.kind)||u.rout||u.contact||u.reshape||u.pendingArrival||
-     !u.order.path?.length)return null;
+     !['move','run','advance'].includes(u.order.kind)||u.rout||u.contact||u.reshape||u.pendingArrival)return null;
+  const parked=g.t.horse&&!u.order.nav&&!u.order.path?.length?u.order.astraPassageAnchor:null;
+  if(!u.order.path?.length&&!parked)return null;
   let active=false;
   for(let i=g.start;i<g.end;i++)if(b.hp[i]&&houses[this.cell(b.x[i],b.y[i])]){active=true;break}
-  const goal=u.order.path[0],start=u.legStart??u.stageStart??u;
+  const goal=parked??u.order.path[0],start=u.legStart??u.stageStart??u;
   // The last rider may leave the broadphase before the regiment has
   // settled. Finish nearby mounted destinations in the same slot
   // frame, including a repeated order across a round checkpoint.
   const finishing=g.t.horse&&!u.order.nav&&F.dist(u,goal)<28&&physics.snapshot.objects.some(o=>Math.hypot(o.x-goal.x,o.y-goal.y)-Math.hypot(o.length,o.width)/2<26);
-  if(!active&&!finishing)return null;
+  if(!active&&!finishing&&!parked)return null;
+  if(parked)physics.stats.passageParked=(physics.stats.passageParked??0)+1;
   if(finishing)physics.stats.passageFinishing=(physics.stats.passageFinishing??0)+1;
   // Reissued near-identical mounted destinations retain the established
   // formation heading rather than rotating to a tiny centroid error.
-  const a=g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
+  const a=parked?parked.a:g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
   let pending=false;
-  if(g.t.horse&&!u.order.nav&&F.dist(u,goal)<2.5){
+  if(!parked&&g.t.horse&&!u.order.nav&&F.dist(u,goal)<2.5){
    let unsettled=0,live=0;
    for(let i=g.start;i<g.end;i++)if(b.hp[i]){
     live++;
@@ -142,7 +144,7 @@ export class Grid {
   const {surface,grade}=F.movementTerrain(this.terrain,u,a,g.t);
   const pace=g.t.speed*surface*grade*(u.order.kind==='run'?1.22:u.order.kind==='advance'?.78:1)*(1-u.fatigue/150);
   physics.stats.passageCommands++;
-  return {goal,ca,sa,pace,a,pending};
+  return {goal,ca,sa,pace,a,pending,parked:!!parked};
  }
  passageVelocity(i){
   const {b}=this,g=b.group[i],p=g.passage;

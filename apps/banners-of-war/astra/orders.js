@@ -82,6 +82,11 @@ function destination(F,u,t,target,passage=null){
  if(aimed&&target&&F.dist(u,target)<=.88*t.range)o.path.length=0;
  while(o.path.length&&F.dist(u,o.path[0])<2.5){
   if(passage?.pending&&o.path[0]===passage.goal)break;
+  // Hold the commanded destination rather than a moving centroid after
+  // the last individual passage leg. The marker belongs to this order
+  // and is replaced by the normal activation of any new command.
+  if(t.horse&&passage&&o.path.length===1&&o.path[0]===passage.goal)
+   o.astraPassageAnchor={x:passage.goal.x,y:passage.goal.y,a:passage.a};
   o.path.shift();
   u.waypoint=(u.waypoint??0)+1;
   u.legStart={x:u.x,y:u.y};
@@ -131,14 +136,15 @@ export function guide(s,F,u,dt,adaptiveTurn=false,passage=null){
  // A mounted passage uses a stable formation frame while the native
  // individual router selects safe trajectories. Do not change tactical
  // corridor orders or accept a stale passage after a scripted order.
- if(!t.horse||o.nav||o.path[0]!==passage?.goal)passage=null;
+ if(!t.horse||o.nav||(!passage?.parked&&o.path[0]!==passage?.goal)||
+    (passage?.parked&&(o.path.length||o.astraPassageAnchor!==passage.goal)))passage=null;
  const dest=destination(F,u,t,target,passage);
  const active=passage&&dest===passage.goal;
  let p=active?dest:route(s,F,u,dest,live);
  const bearing=chargeBearing(s,F,u,p===target?target:null,t);
  const direct=p&&p===target,d=p?F.dist(u,p):0;
  if(d<1.5&&bearing===null)p=null;
- const face=active?passage.a:p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
+ const face=active||passage?.parked?passage.a:p?(bearing??F.angle(u,p)+(back?Math.PI:0)):k==='shoot'&&target?F.angle(u,target):o.a;
  let error=Number.isFinite(face)?wrap(face-u.a):0;
  // Large reversal of a peaceful pedestrian march is an about-face,
  // not wheeling the entire block. The residual angle is still subject
