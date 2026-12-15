@@ -302,7 +302,11 @@ export function fight(w,i,j,d,front){
     const force=Math.min(speed,closing)*(.68+.32*front);
     const impulse=Math.min(7.2,force*(1-.34*resist));
     const side=dx*b.vy[i]-dy*b.vx[i]>0?1:-1;
-    b.kx[j]+=(dx*.75+dy*side*.48)*impulse;b.ky[j]+=(dy*.75-dx*side*.48)*impulse;
+    const kickX=(dx*.75+dy*side*.48)*impulse,kickY=(dy*.75-dx*side*.48)*impulse;
+    b.kx[j]+=kickX;b.ky[j]+=kickY;
+    if(b.balance?.impulse&&!h.t.horse){
+     b.balance.impulse[j]=Math.max(b.balance.impulse[j],Math.hypot(kickX,kickY));
+    }
     b.vx[i]*=1-resist;b.vy[i]*=1-resist;
     b.impact[i]=.48+resist*.52;
     w.stats.impacts++;
@@ -319,6 +323,9 @@ export function fight(w,i,j,d,front){
    b.cool[i]=Math.max(b.cool[i],(.08+w.rand()*.92)*(mounted?.4:1)/t.skill);
   }
   if(d<=reach&&front>.48&&b.lock[i]===0&&b.cool[i]<=0){
+   // Existing committed actions resolve normally; only new attacks
+   // wait while an unbraced foot soldier is regaining footing.
+   if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}
    const roll=u.type==='sword'?w.rand():.5;
    const k=roll<.33?14:roll>.66?15:2;
    if(foot)w.stats.footAttacks++;
@@ -327,6 +334,7 @@ export function fight(w,i,j,d,front){
   }
  }else b.reaction[i]=0;
  if(j<0&&t.range&&!g.silent&&b.ammo[i]&&b.lock[i]===0&&b.cool[i]<=0&&!intent.withdraw){
+  if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}
   const v=aim(w,i,g);
   if(v>=0){b.mark[i]=v;action(b,i,5,10)}
   else b.cool[i]=.4+w.rand()*.5;

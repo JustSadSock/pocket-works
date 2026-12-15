@@ -234,3 +234,32 @@ previous active-response and quiet exact-parity assertions.
 Add continuous exposure, unload/rearm, quiet load and latch restore
 checks. Diagnostic split qualified/quiet exposure and rearm count.
 No renderer or publication changes. Targeted CI pending.
+
+V9 run 49441486314, job 152191996042: 66/68 passed. Quiet
+march exact parity restored, all native and mass, continuity,
+latching and rearm tests passed. Old sustained-load tests sampled
+remaining only after a single episode had already ended; fix to
+observe any active recovery across original fixed window and
+require exactly one episode plus latch. Mass 2100: V8 6159
+episodes -> V9 1956 (-68.2%); active 11702 soldier-ticks;
+V6 vs V9 compression 88714.35/89284.09, hits 570/544,
+losses 177/166. Matched diagnostics P95 21.7055/21.6695 ms.
+No >50ms ticks. V9 promising but not qualified.
+
+## V10 — Direct impulse and observable instability
+Parent: `86e2b8d9c6c317f6d35576a861709f931e179db6`. Fix two stale point-in-time assertions, retain
+the original time windows and require observed active interval,
+one episode and retained latch. New experimental selector
+`impactBalance` extends V9 with explicit magnitude of a native
+cavalry kick, recorded on the actual victim, no duplicate momentum
+or new damage. Strong impulse >=2.5 qualifies instability even
+before a target is acquired; bracing reduces debt. Reuse existing
+stagger pose 3 during recovery when no committed action is playing.
+Prevent new melee/ranged action starts while recovering; committed
+actions continue. This is not a prone/fall animation or biomechanical
+fall model. Scratch +4 bytes/actor over V9; sidecar unchanged.
+Tests: controlled strong/weak direct impulse, three cavalry matchups,
+four independent infantry seeds, exact quiet parity. Record actual
+impulse responses, existing stagger samples and delayed starts.
+V9 remains independently selectable. No changes to renderer or main.
+CI pending.

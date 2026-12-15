@@ -1,8 +1,8 @@
 // V7: directional pressure and temporary balance recovery. No added
 // physical impulses; the existing collision solver remains authoritative.
 import {DT,clamp} from './state.js';
-export function createBalance(n,enabled){
- return {enabled,x:new Float32Array(n),y:new Float32Array(n),
+export function createBalance(n,enabled,impactAware=false){
+ return {enabled,impactAware,impulse:impactAware?new Float32Array(n):null,impactEpisodes:0,impactContacts:0,visibleTicks:0,heldStarts:0,x:new Float32Array(n),y:new Float32Array(n),
   debt:new Float32Array(n),remaining:new Float32Array(n),latched:new Uint8Array(n),
   episodes:0,active:0,peak:0,exposure:0,recovered:0,rearmed:0,qualifiedExposure:0,quietExposure:0};
 }
@@ -25,9 +25,14 @@ export function updateBalance(b){
   // Only the qualified combat path may initiate this response. Friendly
   // compression in an ordinary march remains a measured physical load,
   // not an automatic stumble. Rear files can react via regiment contact.
-  const engaged=(b.target?.[i]??-1)>=0||g.u.contact>0;
+  const impulse=z.impulse?.[i]??0;
+  // Direct collision impulse is a distinct source of instability. The
+  // contact solver has already applied this momentum; do not apply it again.
+  const struck=impulse>=2.5;
+  const engaged=(b.target?.[i]??-1)>=0||g.u.contact>0||struck;
+  if(impulse>0)z.impactContacts++;
   if(engaged)z.qualifiedExposure+=dose;else z.quietExposure+=dose;
-  const debt=z.debt[i]=clamp(z.debt[i]*.90+(engaged?dose*2.5:0),0,1.5);
+  const debt=z.debt[i]=clamp(z.debt[i]*.90+(engaged?dose*2.5:0)+(struck?Math.min(1.2,impulse*.24)*(b.braced[i]?.55:1):0),0,1.5);
   z.peak=Math.max(z.peak,debt);
   if(!z.enabled)continue;
   if(z.remaining[i]>0){
@@ -42,7 +47,7 @@ export function updateBalance(b){
   }
   if(engaged&&!z.latched[i]&&z.remaining[i]<=0&&debt>.62&&!g.u.rout&&b.panic[i]<=0&&!b.braced[i]){
    z.remaining[i]=clamp(.35+debt*.32,.55,.85);
-   z.latched[i]=1;z.episodes++;
+   z.latched[i]=1;z.episodes++;if(struck)z.impactEpisodes++;
   }
  }
 }

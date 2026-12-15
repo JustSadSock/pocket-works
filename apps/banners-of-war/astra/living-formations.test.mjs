@@ -520,8 +520,10 @@ test('V7 opposed pressure cancels, unilateral pressure does not',()=>{
 test('V7 sustained one-sided compression produces bounded recovery, then clears',()=>{
  const b={count:2,hp:new Float32Array([1,1]),group:[{u:{contact:1},t:{}},{u:{contact:1},t:{}}],braced:new Uint8Array(2),panic:new Float32Array(2),pressure:{next:new Float32Array([.3,.3])},balance:createBalance(2,true)};
  b.balance.x[0]=.3;
- for(let i=0;i<8;i++)updateBalance(b);
- assert.ok(b.balance.episodes>0);assert.ok(b.balance.remaining[0]>0);
+ let observedRecovery=false;
+ for(let i=0;i<8;i++){updateBalance(b);observedRecovery||=b.balance.remaining[0]>0}
+ assert.equal(b.balance.episodes,1);assert.ok(observedRecovery,'Recovery was never active');
+ assert.equal(b.balance.latched[0],1);
  assert.equal(b.balance.remaining[1],0);
  b.balance.x.fill(0);b.pressure.next.fill(0);
  for(let i=0;i<60;i++)updateBalance(b);
@@ -589,8 +591,10 @@ test('V7 independent mass-contact pair with matched diagnostic cost',()=>{
 test('V8 small sustained directional loading accumulates without opposed load false positive',()=>{
  const n=2,b={count:n,hp:new Float32Array([1,1]),group:[{u:{contact:1},t:{}},{u:{contact:1},t:{}}],braced:new Uint8Array(n),panic:new Float32Array(n),pressure:{next:new Float32Array([.12,.12]),load:new Float32Array(n)},balance:createBalance(n,true)};
  b.balance.x[0]=.09;
- for(let i=0;i<12;i++)updateBalance(b);
- assert.ok(b.balance.episodes>0&&b.balance.remaining[0]>0);
+ let observedRecovery=false;
+ for(let i=0;i<12;i++){updateBalance(b);observedRecovery||=b.balance.remaining[0]>0}
+ assert.equal(b.balance.episodes,1);assert.ok(observedRecovery,'Recovery was never active');
+ assert.equal(b.balance.latched[0],1);
  assert.equal(b.balance.remaining[1],0);
 });
 test('V8 experimental physical checkpoint exact round trip and strict validation',()=>{
@@ -658,4 +662,68 @@ test('V9 restored active latch does not retrigger on same physical load',()=>{
  assert.ok(restoreBalance(b,saveBalance(a)));b.balance.x[0]=.3;
  for(let i=0;i<30;i++)updateBalance(b);
  assert.equal(b.balance.episodes,0);assert.equal(b.balance.latched[0],1);
+});
+
+test('V10 direct strong impulse causes instability without false weak impulse response',()=>{
+ const b=sustainedBalance(0);b.balance=createBalance(1,true,true);
+ b.pressure.next[0]=0;b.balance.impulse[0]=1;
+ updateBalance(b);assert.equal(b.balance.episodes,0);
+ b.balance.impulse[0]=4;
+ updateBalance(b);assert.equal(b.balance.episodes,1);
+ assert.equal(b.balance.impactEpisodes,1);assert.ok(b.balance.remaining[0]>0);
+ b.balance.impulse[0]=0;
+ for(let i=0;i<40;i++)updateBalance(b);
+ assert.equal(b.balance.latched[0],0);assert.equal(b.balance.remaining[0],0);
+});
+function poseCounts(result,side){
+ const {trace}=result,{data,actors}=trace,stride=actors.length*5;
+ let alive=0,stagger=0,attack=0;
+ for(let base=0;base<data.length;base+=stride)for(let i=0;i<actors.length;i++){
+  if(actors[i].side!==side||actors[i].seat!==undefined)continue;
+  const pose=data[base+i*5+3];
+  if(pose===6||pose===11)continue;
+  alive++;if(pose===3)stagger++;if([2,14,15,5].includes(pose))attack++;
+ }
+ return {alive,stagger,attack};
+}
+for(const name of ['archers','infantry','pikes'])test('V10 direct cavalry impact '+name,()=>{
+ const p=fixture(name,0),runs={};
+ for(const mode of ['balance','impactBalance']){
+  const q=balancePlay(p,mode),v=q.profile;
+  assert.ok(q.result.stats.impacts>0,'No direct cavalry contact');
+  assert.ok(q.result.state.units.every(u=>[u.x,u.y,u.n,u.cohesion].every(Number.isFinite)));
+  if(mode==='impactBalance'){
+   assert.ok(v.balance.impactContacts>0,'No direct impulse captured');
+   if(name==='archers'){
+    assert.ok(v.balance.impactEpisodes>0,'Direct impact never triggered');
+    assert.ok(v.balance.visibleTicks>0,'No visible recovery pose');
+    const repeat=balancePlay(p,mode);
+    assert.deepEqual(repeat.result.trace,q.result.trace);assert.deepEqual(repeat.result.state,q.result.state);
+   }
+  }
+  runs[mode]={stats:q.result.stats,balance:v.balance,poses:poseCounts(q.result,1),survivors:q.result.state.units.map(u=>({id:u.id,n:u.n,rout:u.rout})),p95:round(pct(v.tickMs,.95))};
+ }
+ console.log(JSON.stringify({experiment:'V10-impact',name,runs}));
+});
+for(const seed of [6,7,8,9])test('V10 independent infantry contact '+seed,()=>{
+ const p=pressureFixture(seed),runs={};
+ for(const mode of (seed%2?['impactBalance','balance']:['balance','impactBalance'])){
+  const q=balancePlay(p,mode),m=measure(q),v=q.profile;
+  safety(m);assert.ok(v.meleeHits>0);
+  assert.equal(v.balance.impactContacts,0);
+  if(mode==='impactBalance'){
+   assert.ok(v.balance.episodes>0&&v.balance.active>0);
+   assert.ok(v.balance.visibleTicks>0);
+  }
+  runs[mode]={...m,pressure:v.pressure,balance:v.balance,meleeHits:v.meleeHits,poses:poseCounts(q.result,0)};
+ }
+ console.log(JSON.stringify({experiment:'V10-independent',seed,runs}));
+});
+test('V10 quiet march stays exact and emits no stagger from balance',()=>{
+ const p=fixture('redirect',0),a=balancePlay(p,'pressure'),b=balancePlay(p,'impactBalance');
+ assert.equal(b.profile.balance.episodes,0);assert.equal(b.profile.balance.visibleTicks,0);
+ assert.equal(b.profile.balance.heldStarts,0);
+ assert.deepEqual(a.result.trace,b.result.trace);
+ const state=structuredClone(b.result.state);delete state.astra.balanceV1;
+ assert.deepEqual(a.result.state,state);
 });

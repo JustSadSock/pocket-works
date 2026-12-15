@@ -150,7 +150,7 @@ function advance(w,tick){
  const {b,grid,F,s}=w;
  const pressure=b.pressure;
  if(pressure)pressure.next.fill(0);
- if(b.balance){b.balance.x.fill(0);b.balance.y.fill(0)}
+ if(b.balance){b.balance.x.fill(0);b.balance.y.fill(0);b.balance.impulse?.fill(0)}
  b.oldA.set(b.a);b.oldX.set(b.x);b.oldY.set(b.y);
  for(let i=0;i<b.count;i++){
   const g=b.group[i];
@@ -210,6 +210,12 @@ function pose(b,i,g){
  const gait=b.mount[i]?Math.max(step/3.65,Math.min(.18,Math.abs(b.a[i]-b.oldA[i]))):step/1.36;
  b.stride[i]=(b.stride[i]+gait)%1;
  const k=b.act[i];
+ // Reuse the established stagger pose only when no committed action is
+ // playing. Never map a live actor to the corpse or departure poses.
+ const balance=b.balance;
+ if(balance?.impactAware&&!g.t.horse&&!g.u.rout&&b.panic[i]<=0&&!b.braced[i]&&!k&&balance.remaining[i]>0){
+  b.pose[i]=3;b.progress[i]=clamp(1-balance.remaining[i]/.85,0,1);balance.visibleTicks++;return;
+ }
  const guard=b.guard[i]>0&&!g.u.rout&&b.panic[i]<=0&&b.target[i]<0;
  // Record the transition, rather than detecting it in playback. This
  // keeps a raised shield continuous on a seek or at a round boundary.
@@ -284,13 +290,13 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
  delete s.astra;
  for(const name of ['oldX','oldY','ax','ay','kx','ky','avoidX','avoidY','move','damage','peak','traffic','veer','oldA','bypass'])b[name]=new Float32Array(b.capacity);
- if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'){
-  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance'].includes(profile.livingFormations),reforms:0};
+ if(profile.livingFormations===true||profile.livingFormations==='dynamic'||profile.livingFormations==='reform'||profile.livingFormations==='topology'||profile.livingFormations==='adaptive'||profile.livingFormations==='pressure'||profile.livingFormations==='balance'||profile.livingFormations==='impactBalance'){
+  b.localFormation={mode:profile.livingFormations===true?1:2,x:new Float32Array(b.count),y:new Float32Array(b.count),weight:new Float32Array(b.count),active:0,supported:0,gapSteps:0,reform:['reform','topology','adaptive','pressure','balance','impactBalance'].includes(profile.livingFormations),reforms:0};
   if(b.localFormation.reform&&before.astra?.packed)for(const g of b.groups)if(g.u.n<g.u.initial)g.reformPending=true;
  }
  if(profile.livingFormations==='topology'||profile.livingFormations==='adaptive')b.topology=createTopology(b.count,profile.livingFormations==='adaptive');
- if(['pressure','balance'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance'].includes(profile.livingFormations)};
- if(profile.livingFormations==='balance'||profile.measureBalance===true)b.balance=createBalance(b.count,profile.livingFormations==='balance');
+ if(['pressure','balance','impactBalance'].includes(profile.livingFormations)||profile.measurePressure===true||profile.measureBalance===true)b.pressure={load:new Float32Array(b.count),next:new Float32Array(b.count),active:0,contacts:0,total:0,peak:0,enabled:['pressure','balance','impactBalance'].includes(profile.livingFormations)};
+ if(['balance','impactBalance'].includes(profile.livingFormations)||profile.measureBalance===true)b.balance=createBalance(b.count,['balance','impactBalance'].includes(profile.livingFormations),profile.livingFormations==='impactBalance');
  if(b.balance?.enabled)profile.restoredBalance=restoreBalance(b,before.astra?.balanceV1);
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
@@ -359,7 +365,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(tickMs)profile.tickMs=tickMs;
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
  if(b.pressure){const p=b.pressure;profile.pressure={active:p.active,contacts:p.contacts,total:p.total,peak:p.peak,scratchBytes:b.count*8};}
- if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,rearmed:z.rearmed,qualifiedExposure:z.qualifiedExposure,quietExposure:z.quietExposure,scratchBytes:b.count*17};}
+ if(b.balance){const z=b.balance;profile.balance={episodes:z.episodes,active:z.active,peak:z.peak,exposure:z.exposure,recovered:z.recovered,rearmed:z.rearmed,qualifiedExposure:z.qualifiedExposure,quietExposure:z.quietExposure,impactEpisodes:z.impactEpisodes,impactContacts:z.impactContacts,visibleTicks:z.visibleTicks,heldStarts:z.heldStarts,scratchBytes:b.count*(z.impactAware?21:17)};}
  if(b.topology){const t=b.topology;profile.topology={samples:t.samples,splitSamples:t.splitSamples,mergedSamples:t.mergedSamples,maxComponents:t.maxComponents,active:t.active,ms:t.ms,blockedSamples:t.blockedSamples,clearSamples:t.clearSamples,skippedGroups:t.skippedGroups,scratchBytes:b.count*(t.adaptive?21:19)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
  return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
