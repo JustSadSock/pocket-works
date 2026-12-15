@@ -34,7 +34,7 @@ jobs:
       - name: Real Worker occlusion and moving battle
         run: |
           node apps/banners-of-war/research/adaptive-terrain/v72-browser.test.mjs
-          node apps/banners-of-war/research/adaptive-terrain/v74-moving.test.mjs
+          node apps/banners-of-war/research/adaptive-terrain/v75-handoff.test.mjs
       - name: Static base, HD zoom and legacy game regression
         run: |
           node apps/banners-of-war/research/adaptive-terrain/v73-app-smoke.mjs
