@@ -5,10 +5,10 @@ export class HybridCameraGate{
   if(!Number.isFinite(quietMs)||quietMs<0)throw Error('Invalid hybrid quiet interval');
   this.quietMs=quietMs;this.pose=null;this.lastMotion=-Infinity;this.at=-Infinity;this.moving=false;
  }
- observe(pose,at){
+ observe(pose,at,held=false){
   if(![pose.x,pose.y,pose.zoom,at].every(Number.isFinite)||pose.zoom<=0||at<this.at)throw Error('Invalid hybrid camera sample');
   const changed=!!this.pose&&(pose.x!==this.pose.x||pose.y!==this.pose.y||pose.zoom!==this.pose.zoom);
-  if(changed)this.lastMotion=at;
+  if(changed||held)this.lastMotion=at;
   this.pose={x:pose.x,y:pose.y,zoom:pose.zoom};this.at=at;
   const was=this.moving;this.moving=at-this.lastMotion<this.quietMs;
   return {changed,moving:this.moving,settled:was&&!this.moving,quietMs:at-this.lastMotion};
