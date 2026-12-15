@@ -1,0 +1,80 @@
+/* Local preview: authoring assets B5.1/B6.2 applied to the native controls. */
+#approved-mobile-realm{display:none}
+@media (orientation:landscape) and (min-width:700px) and (max-height:500px){
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) :is(#hud,#dock,#layers,#zoom){box-shadow:none}
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #hud{
+  min-height:48px;gap:5px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
+  background:#362419 url(header.svg) center bottom/100% 48px no-repeat;border:none;color:#ecdfbd;
+}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud button{
+ color:#e8ca98;background:#382319a0;border-color:#8c6546;border-radius:2px;
+}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud button.on,
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud button:active{color:#39271f;background:#c9a378;}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud .brand .crest{
+ background:#5a372b url(i-crown.svg) center/21px no-repeat;border-color:#ba9060;color:transparent;
+}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud .brand .crest svg{visibility:hidden}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud #approved-mobile-realm{display:inline-block;min-width:82px}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #hud [data-act=menu]{background:#382319 url(i-menu.svg) center/20px no-repeat;color:transparent}
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock {
+ --crown-dock-edge:bottom;left:max(11px,env(safe-area-inset-left));right:auto;top:auto;bottom:max(5px,env(safe-area-inset-bottom));
+ width:378px;height:52px;max-width:calc(100vw - 22px);padding:4px 11px;transform:none;
+ flex-flow:row nowrap;align-items:center;justify-content:flex-start;gap:0;overflow:hidden;background:transparent url(dock.svg) center/100% 100% no-repeat;border:0;
+}
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button{
+ width:auto;min-width:44px;flex:1;min-height:44px;border:0;gap:2px;padding:0 4px;color:#d5b88d;background:transparent;
+}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[value=realm],html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[data-value=realm]{display:none}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button.on{background:#855d344f;color:#ffedc4}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button svg{display:none}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button::before{content:'';width:18px;height:18px;background:center/contain no-repeat}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[data-value=war]::before{background-image:url(i-swords.svg)}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[data-value=diplomacy]::before{background-image:url(i-diplomacy.svg)}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[data-value=tech]::before{background-image:url(i-tech.svg)}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[data-value=economy]::before{background-image:url(i-economy.svg)}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #dock button[data-value=news]::before{background-image:url(i-news.svg)}
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers{
+ left:max(11px,env(safe-area-inset-left));top:62px;bottom:auto;max-height:132px;overflow:auto;
+}
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #layers button,
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom button{
+ background:#402c20;color:#e1c49a;border-color:#97734e;
+}
+html[data-approved-mobile] .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #zoom{
+ left:max(11px,env(safe-area-inset-left));top:auto;bottom:58px;
+}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #zoom button[data-act=zoom]{display:none}
+html[data-approved-mobile] .genesis-folio-v4:not(.battlehud) #zoom button[data-act=home]{background:#402c20 url(i-home.svg) center/21px no-repeat;color:transparent}
+}
+
+/* Portrait adaptation, not part of the original landscape B6.2 artwork.
+   Retain existing native layout, controls and hit boxes. */
+@media (orientation:portrait) and (max-width:650px){
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #hud{
+  background:#39271d url(header.svg) center bottom/100% 32px no-repeat;
+  color:#efd9b1;border-bottom:1px solid #795337;box-shadow:0 2px 0 #21170fad;
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #hud .crest{
+  background:#5a372b url(i-crown.svg) center/19px no-repeat;border-color:#c49a67;
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #hud .crest svg{visibility:hidden}
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) :is(#hud,#layers,#zoom) button{
+  color:#f0d8aa;background:#472f21;border-color:#956b48;border-bottom:2px solid #261810;
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) :is(#hud,#layers,#zoom) button:is(.on,[aria-pressed=true]){
+  color:#302012;background:#c39c69;border-color:#e7c38b;border-bottom-color:#775032;
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) :is(#hud,#layers,#zoom,#dock) button:focus-visible{
+  outline:2px solid #f3cf97;outline-offset:-2px;
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock{
+  background:#322219 url(dock.svg) center center/100% auto no-repeat;color:#eacf9e;border-color:#745038;box-shadow:none;
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button{
+  background:transparent;color:#f0d8ae;font-size:clamp(9px,2.8vw,11px);
+ }
+ :where(html[data-approved-mobile]) .app-shell.genesis-folio-v4:not(.experience-previous):not(.battlehud) #dock button.on{
+  background:#9b6e413b;color:#ffedc4;
+ }
+}
