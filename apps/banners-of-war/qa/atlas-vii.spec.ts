@@ -75,6 +75,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
  const second=await page.evaluate(()=>(window as any).__atlasReply);
  expect(second.same).toBe(true);expect(second.reused).toBe(true);expect(second.error).toBeUndefined();
+ console.log('PREPARED_CONTOURS',reply.profile.preparedContours??0);
  console.log('WARM_ROUNDS',info.project.name,reply.ms,second.ms);
  await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);
@@ -208,4 +209,139 @@ test('Field preparation can be skipped with a stalled texture worker',async({pag
  if(deadline)expect(receipt.ms).toBeGreaterThanOrEqual(19900);
  console.log('PREFLIGHT_EXIT',info.project.name,receipt.reason,receipt.ms);
  await checkTexture(page);
+});
+test('Compare canopy at 16 pixels per metre across sources',async({page},info)=>{
+ await page.goto('/apps/banners-of-war/');
+ const result=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/',dir=root+'research/adaptive-terrain/';
+  const {E}=await import(root+'engine.js');
+  const {chronicles,createHistorical}=await import(root+'chronicles.js');
+  const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+  const {prepareFoliage}=await import(dir+'v71-foliage.mjs');
+  const {sharedScene}=await import(dir+'v72-source.mjs');
+  const {paintAtlasLandscape}=await import(dir+'painter-grain.mjs');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const {visual}=await sharedScene(fetch).load();
+  const canvas=document.createElement('canvas');canvas.width=960;canvas.height=320;
+  const ctx=canvas.getContext('2d')!;
+  ctx.fillStyle='#aaa274';ctx.fillRect(0,0,960,320);
+  const sizes:number[]=[];
+  function crop(rows:number[][]){
+   const sorted=rows.map(r=>r[2]).sort((a,b)=>a-b);
+   const median=sorted[Math.floor(sorted.length/2)];
+   sizes.push(median*32);
+   const [x,y]=rows.find(r=>r[2]===median)!;
+   return {x0:Math.floor(x)-10,y0:Math.floor(y)-10,w:320,h:320,ww:20,hh:20,roi:[0,0,320,320]};
+  }
+  const grid=crop(visual.trees),alder=prepareFoliage(visual.trees).render(grid);
+  const plane=document.createElement('canvas');plane.width=plane.height=320;
+  plane.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(alder.rgba.buffer),320,320),0,0);
+  ctx.drawImage(plane,0,0);
+  const f=E.forMap(1200,900),seed='canopy-scale';
+  const forest=f.create(seed,['sword','knight'],['spear','archer'],'adaptive','forest');
+  prepareFreshTerrain(forest,f,{landscape:'forest',seed},boardCheck);
+  const history=chronicles.map((d:any)=>createHistorical(E,d.id,{scale:'historical'}))
+   .find((s:any)=>getBattlefieldRegistry(s,E.forState(s)).trees.length>100);
+  for(const s of [forest,history]){
+   const F=E.forState(s),registry=getBattlefieldRegistry(s,F);
+   const {x0,y0}=crop(registry.trees.map((t:any)=>t.paint));
+   let upper:HTMLCanvasElement|undefined;
+   paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x0,y0,20,20],ratio:16,
+    pixelWindow:[0,0,320,320],grainMode:'grain',split:(c:HTMLCanvasElement)=>upper=c});
+   if(!upper)throw Error('Missing canopy');
+   ctx.drawImage(upper,320*(sizes.length-1),0);
+  }
+  const shades=[0,320,640].map(x=>{
+   const pixels=ctx.getImageData(x+120,120,80,80).data;
+   const colors=new Set<number>();
+   for(let i=0;i<pixels.length;i+=4)colors.add(pixels[i]*65536+pixels[i+1]*256+pixels[i+2]);
+   return colors.size;
+  });
+  return {sizes,shades,png:canvas.toDataURL()};
+ });
+ console.log('CROWN_DIAMETERS_PX',result.sizes);
+ expect(Math.min(...result.shades)).toBeGreaterThan(150);
+ expect(result.sizes.every(x=>x>0&&Number.isFinite(x))).toBeTruthy();
+ await info.attach('Alder-generated-history-16px-m',{body:Buffer.from(result.png.split(',')[1],'base64'),contentType:'image/png'});
+});
+test('Atlas roofs use physical footprints and stay aligned across tile edges',async({page},info)=>{
+ await page.goto('/apps/banners-of-war/');
+ const result=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/';
+  const {E}=await import(root+'engine.js');
+  const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+  const {paintAtlasLandscape}=await import(root+'research/adaptive-terrain/painter-grain.mjs');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const {drawAlderRoad}=await import(root+'alder-road.js');
+  const F=E.forMap(1200,900),seed='canopy-scale';
+  const s=F.create(seed,['sword'],['spear'],'adaptive','forest');
+  prepareFreshTerrain(s,F,{landscape:'forest',seed},boardCheck);
+  const houses=getBattlefieldRegistry(s,F).houses;
+  const sheet=document.createElement('canvas');sheet.width=960;sheet.height=320;
+  const ctx=sheet.getContext('2d')!;
+  let covered=0;
+  for(const [i,house] of houses.entries()){
+   const x=Math.floor(house.x)-10,y=Math.floor(house.y)-10;
+   let roofs:HTMLCanvasElement|undefined;
+   const ground=paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x,y,20,20],
+    ratio:16,pixelWindow:[0,0,320,320],grainMode:'grain',split:(c:HTMLCanvasElement)=>roofs=c});
+   if(!roofs)throw Error('No upper plane');
+   const upper=roofs.getContext('2d')!;
+   if(upper.getImageData((house.x-x)*16,(house.y-y)*16,1,1).data[3]===255)covered++;
+   if(i<3){
+    const g=ground.getContext('2d')!;
+    g.setTransform(16,0,0,16,-x*16,-y*16);drawAlderRoad(g,s,16,F.riverX,true);
+    ctx.drawImage(ground,i*320,0);ctx.drawImage(roofs,i*320,0);
+   }
+   if(i===0){
+    let shifted:HTMLCanvasElement|undefined;
+    paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x+5,y,20,20],
+     ratio:16,pixelWindow:[0,0,320,320],grainMode:'grain',split:(c:HTMLCanvasElement)=>shifted=c});
+    const a=upper.getImageData(128,128,64,64).data;
+    const b=shifted!.getContext('2d')!.getImageData(48,128,64,64).data;
+    if(!a.every((v,j)=>v===b[j]))throw Error('Roof changes at the tile edge');
+   }
+  }
+  return {covered,count:houses.length,png:sheet.toDataURL()};
+ });
+ expect(result.count).toBeGreaterThan(0);expect(result.covered).toBe(result.count);
+ await info.attach('village',{body:Buffer.from(result.png.split(',')[1],'base64'),contentType:'image/png'});
+});
+test('Desktop wheel zoom uses the resting pointer as its off-centre anchor',async({page},info)=>{
+ test.setTimeout(90000);
+ await page.goto('/apps/banners-of-war/');
+ const capable=await page.evaluate(()=>navigator.hardwareConcurrency>=8&&navigator.maxTouchPoints===0&&(navigator as any).deviceMemory>=8);
+ test.skip(!capable,'Desktop atlas memory profile');
+ await page.setViewportSize({width:1280,height:720});
+ await page.locator('#home-v6-native').getByRole('button',{name:'Настройки',exact:true}).click();
+ await page.locator('#terrain-quality-choice').selectOption('high');
+ await page.locator('#close').click();
+ await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page);
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
+ const map=page.locator('#map');
+ const hover=await map.evaluate((el:any)=>{
+  const r=el.getBoundingClientRect(),anchor={clientX:r.left+r.width*.27,clientY:r.top+r.height*.39};
+  el.dispatchEvent(new PointerEvent('pointermove',{...anchor,pointerType:'mouse',bubbles:true}));
+  return anchor;
+ });
+ await expect.poll(()=>map.evaluate((el:any)=>{
+  const s=JSON.parse(el.dataset.layeredTerrain||'{}');
+  return s.focusTotal>0&&s.focusReady===s.focusTotal;
+ }),{timeout:15000}).toBe(true);
+ const frame=await map.evaluate(async(el:any,p)=>{
+  const density=el.paintedCamera.k*el.width/el.clientWidth;
+  const t=performance.now();
+  el.dispatchEvent(new WheelEvent('wheel',{...p,deltaY:-1000*Math.log(16/density),bubbles:true,cancelable:true}));
+  do{
+   await new Promise(requestAnimationFrame);
+   const s=JSON.parse(el.dataset.layeredTerrain);
+   if(s.level===16)return {level:s.displayLevel,total:s.total,ready:s.ready,ms:performance.now()-t};
+  }while(performance.now()-t<3000);
+  return null;
+ },hover);
+ console.log('ANCHOR_ZOOM',frame);
+ expect(frame?.level).toBe(16);expect(frame?.ready).toBe(frame?.total);
+ await info.attach('off-centre-16x',{body:await page.screenshot(),contentType:'image/png'});
 });
