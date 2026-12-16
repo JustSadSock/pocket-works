@@ -90,3 +90,35 @@ test('still camera reuses a complete frame until camera, memory or scene changes
  cache.update(rect,2);assert.equal(cache.snapshot()[0].entry,null);await idle();assert(cache.snapshot()[0].entry);
  cache.reset();
 });
+test('field preparation reserves the overview, survives layer changes and avoids visible waits',async()=>{
+ let paused=false;
+ const cache=new LayeredTerrain({warmBase:true,paused:()=>paused,budget:256*1048576,concurrency:6,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),load:async t=>{
+   const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:bmp(),foliage:bmp()};
+  }});
+ cache.setPack({revision:'ready',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ assert(cache.prepareField([{x:240,y:420},{x:950,y:430}]));
+ assert.equal(cache.progress().ready,0);await idle();
+ const p=cache.progress();
+ assert.equal(p.base,20);assert.equal(p.detail,80);assert.equal(p.ready,p.total);
+ assert(cache.stats.peakAccounted<cache.budget);cache.endPreparation();
+ paused=true;const loaded=cache.stats.loaded;
+ for(const level of [2,4])for(let x=0;x<=900;x+=100)for(let y=0;y<=600;y+=100){
+  cache.update({sx:x,ex:x+300,sy:y,ey:y+300},level);
+  assert.equal(cache.status().displayLevel,level);assert.equal(cache.jobs.size,0);
+ }
+ assert.equal(cache.stats.loaded,loaded);cache.update(rect,16);assert.equal(cache.jobs.size,0);
+ assert(cache.snapshot().every(t=>t.entry));
+ paused=false;cache.update(rect,16);assert(cache.jobs.size>0);
+ await idle();cache.reset();
+});
+test('low-memory fallback and aborted preparation leave controls free to request tiles',async()=>{
+ const cache=new LayeredTerrain({warmBase:true,budget:64*1048576,concurrency:2,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async(t,r,p,signal)=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))});
+ cache.setPack({revision:'skip',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ assert(cache.prepareField());await idle();assert.equal(cache.jobs.size,2);
+ cache.endPreparation();await idle();assert.equal(cache.jobs.size,0);assert.equal(cache.accounted,0);
+ assert.equal(cache.progress(),null);cache.update(rect,2);assert(cache.jobs.size>0);cache.reset();
+});

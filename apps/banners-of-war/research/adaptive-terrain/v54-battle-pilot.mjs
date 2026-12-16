@@ -20,12 +20,12 @@ export function paintLayer(ctx,frame,plane,{batch=true}={}){
  }
 }
 export class LayeredBattlePilot{
- constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,prewarm=()=>false,persist=false,concurrency=1,runtimeSource=null}={}){
+ constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,paused=()=>false,prewarm=()=>false,persist=false,concurrency=1,runtimeSource=null}={}){
   this.wake=wake;this.url=new URL(url);this.fetcher=(...args)=>fetcher(...args);
   this.shared=dynamic&&!runtimeSource?sharedScene(this.fetcher):null;
   this.runtime=dynamic?(runtimeSource??new TilePool(()=>new RuntimeTileSource({persist,fetcher:this.fetcher,loadScene:this.shared.load}))):null;
   const staticLoad=load??makeLayerLoader(new URL('.',this.url),{fetcher:this.fetcher});
-  this.terrain=new LayeredTerrain({prewarm,concurrency:runtimeSource?1:concurrency,budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
+  this.terrain=new LayeredTerrain({paused,prewarm,concurrency:runtimeSource?1:concurrency,budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
   this.epoch=0;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;
  }
  dispose(){

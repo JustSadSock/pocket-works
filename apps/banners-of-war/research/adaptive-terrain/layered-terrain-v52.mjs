@@ -30,10 +30,10 @@ export class TilePool{
  dispose(){for(const e of this.entries)e.source.dispose();this.entries=[]}
 }
 export class LayeredTerrain {
- constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,prewarm=()=>false,concurrency=1,cancelObsolete=false}){
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,paused=()=>false,prewarm=()=>false,concurrency=1,cancelObsolete=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
   this.generatedRecord=generatedRecord;this.cancelObsolete=cancelObsolete;this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
-  this.cache=new Map();this.bytes=0;this.prewarm=prewarm;this.jobs=new Map();this.concurrency=concurrency;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.upcoming=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
+  this.cache=new Map();this.bytes=0;this.paused=paused;this.prewarm=prewarm;this.jobs=new Map();this.concurrency=concurrency;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.upcoming=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
  }
  setPack(pack){
   if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
@@ -45,7 +45,7 @@ export class LayeredTerrain {
   if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
-  this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
+  this.prime=null;this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
   this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.upcoming=[];
  }
  get active(){return this.jobs.values().next().value??null}
@@ -59,8 +59,54 @@ export class LayeredTerrain {
   for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.frame=null;this.stableView=null;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
   return this.accounted+reserve<=this.budget;
  }
+ // Front-load a bounded working set. Pay for the complete overview first,
+ // then spend the remaining allowance around the centre and both armies.
+ prepareField(foci=[]){
+  if(!this.pack||this.prime||!this.baseTiles.length)return false;
+  const mid={x:this.width/2,y:this.height/2};
+  const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
+  const wanted=new Map(this.baseTiles.map(t=>[t.id,t]));
+  const extra=Math.max(0,this.budget*.80-this.baseBytes);
+  let free=extra;
+  const field={sx:0,sy:0,ex:this.width,ey:this.height};
+  for(const level of [4,8,16]){
+   if(level>this.limit||free<1048576)break;
+   const step=TILE/level;
+   const near=p=>tilesFor({sx:p.x-2*step,sy:p.y-2*step,ex:p.x+2*step,ey:p.y+2*step},this.width,this.height,level);
+   const candidates=level===4?tilesFor(field,this.width,this.height,level):points.flatMap(near);
+   const rank=t=>Math.min(...points.map(p=>(t.x+t.w/2-p.x)**2+(t.y+t.h/2-p.y)**2));
+   const full=level===4&&candidates.reduce((n,t)=>n+cost(t,this.record(t)),0)<=free;
+   const allowance=full||level===this.limit?free:free*(level===4?.68:.65);
+   let spent=0;
+   for(const t of candidates.sort((a,b)=>rank(a)-rank(b))){
+    if(wanted.has(t.id))continue;
+    const record=this.record(t);if(!record)continue;
+    const size=cost(t,record);if(size>allowance-spent)continue;
+    wanted.set(t.id,t);spent+=size;
+   }
+   free-=spent;
+  }
+  this.stableView=null;this.frame=null;this.plan=this.baseTiles;this.level=2;
+  this.queue=Array.from(wanted.values());this.prime={total:this.queue.length,tiles:this.queue};
+  this.pump();return true;
+ }
+ progress(){
+  if(!this.prime)return null;
+  const {tiles,total}=this.prime;
+  let ready=0,failed=0,base=0,detail=0;
+  for(const t of tiles){
+   if(this.cache.has(t.id)){ready++;if(t.level===2)base++;if(t.level===4)detail++}
+   else if(this.failed.has(t.id))failed++;
+  }
+  return {total,ready,failed,base,detail,baseTotal:this.baseTiles.length,done:ready+failed===total||!this.jobs.size};
+ }
+ endPreparation(){
+  if(!this.prime)return;
+  this.prime=null;this.queue=[];this.stableView=null;this.frame=null;
+  for(const job of this.jobs.values())job.controller.abort();
+ }
  update(rect,density){
-  if(!this.pack)return;
+  if(!this.pack||this.prime)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
   const desired=Math.max(2,pickLevel(density,this.level,this.limit));
   // Simulation frames often reuse the same camera. Keep the existing plan
@@ -123,7 +169,7 @@ export class LayeredTerrain {
   if(!this.jobs.size&&this.plan.every(t=>this.cache.has(t.id)))this.stableView=view;
  }
  pump(){
-  if(!this.pack)return;
+  if(!this.pack||this.paused())return;
   const lanes=this.lanes;
   while(this.jobs.size<lanes&&this.dispatch()){}
  }

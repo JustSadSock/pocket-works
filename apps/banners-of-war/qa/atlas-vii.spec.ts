@@ -34,6 +34,10 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  expect(await select.locator('option').allTextContents()).toEqual(['Авто','Низкая','Средняя','Высокая','Ультра','Максимальная']);
  await select.selectOption('high');await page.locator('#close').click();
  await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page);
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
+ const prep=await page.locator('#map').evaluate(el=>JSON.parse((el as HTMLElement).dataset.preparation||'{}'));
+ console.log('PREFLIGHT',info.project.name,JSON.stringify(prep));
+ expect(prep.reason).toBe('ready');expect(prep.base).toBe(20);expect(prep.detail).toBeGreaterThan(0);
  const map=page.locator('#map'),status=()=>map.evaluate(c=>JSON.parse((c as HTMLElement).dataset.layeredTerrain||'{}'));
  await expect.poll(async()=>{const s=await status();return s.active&&s.baseTotal>0&&s.baseReady===s.baseTotal},{timeout:45000}).toBe(true);
  expect((await readAstra(page)).state.astraEngineProfile).toBe('astra-vii-atlas-v1');
@@ -153,4 +157,26 @@ test('Generated forest survives page reload and a different seed never reuses it
  console.log('ATLAS_RELOAD',info.project.name,JSON.stringify([a,b,other].map(({hash,...r})=>r)));
  expect(a.errors+b.errors+other.errors).toBe(0);expect(a.hits).toBe(0);expect(b.hits).toBe(20);
  expect(a.hash).toBe(b.hash);expect(other.hits).toBe(0);expect(a.hash).not.toBe(other.hash);
+});
+
+test('Field preparation can be skipped with a stalled texture worker',async({page},info)=>{
+ test.setTimeout(70000);
+ await page.addInitScript(()=>{
+  const send=Worker.prototype.postMessage;
+  Worker.prototype.postMessage=function(m:any,...args:any[]){
+   if(m.type==='tile'&&m.layers)return;
+   return (send as any).apply(this,[m,...args]);
+  };
+ });
+ await page.goto('/apps/banners-of-war/');
+ await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page);
+ await expect(page.locator('#atlas-preflight')).toBeVisible();
+ await expect(page.locator('#atlas-preflight-count')).toContainText('участков');
+ await info.attach('preparing',{body:await page.screenshot(),contentType:'image/png'});
+ await page.locator('#atlas-preflight-skip').click();
+ await expect(page.locator('#atlas-preflight')).toBeHidden();
+ await expect(page.locator('#battle')).toHaveJSProperty('inert',false);
+ await expect(page.locator('#confirm')).toBeEnabled();
+ expect(await page.locator('#map').evaluate(c=>JSON.parse((c as HTMLElement).dataset.preparation!).reason)).toBe('skipped');
+ await checkTexture(page);
 });

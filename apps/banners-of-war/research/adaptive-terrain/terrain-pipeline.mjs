@@ -93,7 +93,10 @@ export class TerrainPipeline{
  }
  sync(s,{width,height,mode='normal',scope=null,startedAt=null}={}){
   const source=selectTerrainSource(s,width,height,mode);
-  if(source==='stock'){this.dispose();return source}
+  if(source==='stock'){
+   if(scope!==this.scope||!(mode==='height'||mode==='pass'))this.dispose();
+   return source;
+  }
   const key=JSON.stringify([source,scope,s.seed,width,height]);
   if(this.key===key){
    if(this.terrain===s.terrain)return source;
@@ -104,12 +107,12 @@ export class TerrainPipeline{
   this.source=source;this.revision++;
   const {limit}=this.quality.profile,wake=this.wake,budget=this.budget(this.quality.profile);
   if(source==='approved'){
-   this.pilot=new LayeredBattlePilot({prewarm:this.prewarm,persist:this.persist,concurrency:this.lanes,budget,limit,wake,dynamic:true});
+   this.pilot=new LayeredBattlePilot({paused:this.busy,prewarm:this.prewarm,persist:this.persist,concurrency:this.lanes,budget,limit,wake,dynamic:true});
    this.pilot.ensure(scope);
   }else{
    const scene={seed:s.seed,terrain:s.terrain,bounds:{...s.bounds,width,height}};
    const runtime=this.runtime=new TilePool(()=>new NativeSource(scene,this.persist));
-   const cache=this.native=new LayeredTerrain({prewarm:this.prewarm,concurrency:this.lanes,width,height,budget,limit,wake:()=>{wake();this.writer?.schedule()},warmBase:true,
+   const cache=this.native=new LayeredTerrain({paused:this.busy,prewarm:this.prewarm,concurrency:this.lanes,width,height,budget,limit,wake:()=>{wake();this.writer?.schedule()},warmBase:true,
     generatedRecord:()=>({generated:true,ground:true,foliage:true,buildings:false}),
     load:(...args)=>runtime.load(...args)});
    if(this.persist)this.writer=idleWriter(cache,runtime,this.busy);
