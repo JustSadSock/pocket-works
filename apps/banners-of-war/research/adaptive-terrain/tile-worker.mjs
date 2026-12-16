@@ -4,17 +4,27 @@ import {paintAtlasLandscape as candidatePaint} from "./painter-candidate.mjs";
 import {paintAtlasLandscape as grainPaint} from "./painter-grain.mjs";
 import {GUTTER} from "./adaptive-tiles.mjs";
 import {tilePaintWindow} from "./paint-window.mjs";
-let state,F;
-self.onmessage=({data:m})=>{
+import {sceneKey,readTile,saveTile} from './tile-store.mjs';
+let state,F,namespace;
+self.onmessage=async({data:m})=>{
  try{
   if(m.type==="init"){
    if(typeof OffscreenCanvas!=="function")throw Error("OffscreenCanvas unavailable: retain baseline");
-   state=m.state;F=E.forState(state);self.postMessage({type:"ready"});return;
+   state=m.state;namespace=m.persist?sceneKey(['native',state]):null;F=E.forState(state);self.postMessage({type:"ready"});return;
   }
   if(m.type!=="tile"||!state)throw Error("invalid job");
   const t=m.tile,l=t.level,start=performance.now();
   const halo=(m.layers?0:m.variant==="tight"||m.variant==="hybrid"||m.variant==="atlas"?0:12)+GUTTER/l;
   const {box,pixelWindow,w,h,sx,sy,left,top,right,bottom,cw,ch}=tilePaintWindow(t,F.W,F.H,halo,GUTTER);
+  const prefix=m.layers&&namespace?await namespace:null,key=prefix&&prefix+t.id;
+  if(key){
+   const hit=await readTile(key);
+   const valid=p=>p instanceof ImageData&&p.width===w+2*GUTTER&&p.height===h+2*GUTTER;
+   if(valid(hit?.bitmap)&&(!hit.foliage||valid(hit.foliage))){
+    const {bitmap,foliage}=hit;
+    self.postMessage({type:'tile',id:t.id,pixels:true,hit:true,bitmap,foliage},foliage?[bitmap.data.buffer,foliage.data.buffer]:[bitmap.data.buffer]);return;
+   }
+  }
   const painter=["grain-land","grain"].includes(m.variant)?grainPaint:["tight","hybrid","atlas","surface"].includes(m.variant)?candidatePaint:paintAtlasLandscape;
   let upper;const c=painter(state,{split:m.layers?canvas=>upper=canvas:null,editorMasks:!!state.terrain.lab,grainMode:m.variant==="grain"?"grain":"land",micro:["hybrid","atlas","surface"].includes(m.variant),atlas:m.variant==="atlas",surface:m.variant==="surface",width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box,ratio:l,pixelWindow:m.variant==="grain"?pixelWindow:null,createCanvas:()=>new OffscreenCanvas(1,1)});
   if(c.width!==cw||c.height!==ch)throw Error("Unexpected painter dimensions");
@@ -25,7 +35,7 @@ self.onmessage=({data:m})=>{
   if(right<GUTTER)g.drawImage(out,GUTTER+w+right-1,GUTTER-top,1,h+top+bottom,GUTTER+w+right,GUTTER-top,GUTTER-right,h+top+bottom);
   if(top<GUTTER)g.drawImage(out,0,GUTTER-top,out.width,1,0,0,out.width,GUTTER-top);
   if(bottom<GUTTER)g.drawImage(out,0,GUTTER+h+bottom-1,out.width,1,0,GUTTER+h+bottom,out.width,GUTTER-bottom);
-  if(m.pixels){
+  if(m.pixels||key){
    const pixels=g.getImageData(0,0,out.width,out.height);
    c.width=c.height=out.width=out.height=1;
    return pixels;
@@ -34,7 +44,8 @@ self.onmessage=({data:m})=>{
   const bitmap=out.transferToImageBitmap();out.width=out.height=1;return bitmap;
   }
   const bitmap=crop(c),foliage=upper?crop(upper):null;
-  if(m.pixels){
+  if(m.pixels||key){
+   if(key)await saveTile(key,{bitmap,foliage});
    const transfer=[bitmap.data.buffer];if(foliage)transfer.push(foliage.data.buffer);
    self.postMessage({type:'tile',id:t.id,pixels:true,bitmap,foliage},transfer);return;
   }

@@ -61,3 +61,47 @@ for(const name of ['history','editor'])test('Field coverage '+name,async({page},
  expect((await readAstra(page)).state.astraEngineProfile).toBe('astra-vii-atlas-v1');
  await info.attach(name,{body:await page.screenshot(),contentType:'image/png'});await checkTexture(page);expect(errors).toEqual([]);
 });
+
+test('Cold serial, cold parallel and persistent terrain have identical pixels',async({page},info)=>{
+ test.setTimeout(180000);
+ await page.goto('/apps/banners-of-war/');
+ const results=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/';
+  const {TerrainPipeline}=await import(root+'research/adaptive-terrain/terrain-pipeline.mjs');
+  const {createFordAssault}=await import(root+'custom-battle.js');
+  const state=createFordAssault(),width=1200,height=900;
+  async function measure(workers:number,persist:boolean){
+   const p=new TerrainPipeline({quality:'high',workers,persist});
+   const start=performance.now();
+   try{
+    p.sync(state,{width,height,scope:'trial'});
+    const c=document.createElement('canvas');c.width=1024;c.height=1024;
+    const g=c.getContext('2d',{willReadFrequently:true})!;
+    const pass=async(sx:number,sy:number,ex:number,ey:number,level:number)=>{
+     const t=performance.now(),cache=p.native;
+     cache.update({sx,sy,ex,ey},level);
+     while(cache.plan.some((x:any)=>!cache.cache.has(x.id))){
+      if(cache.stats.errors||performance.now()-t>38000)throw Error(JSON.stringify(p.status));
+      await new Promise(r=>setTimeout(r,10));
+     }
+     return Math.round(performance.now()-t);
+    };
+    const base=await pass(0,0,width,height,2);
+    const zoom=await pass(512,384,640,480,16);
+    const rect={sx:512,sy:384,ex:640,ey:480};
+    g.setTransform(8,0,0,8,-512*8,-384*8);
+    const frame=p.begin(g,rect,16);p.finish(g,frame,rect);
+    const data=g.getImageData(0,0,1024,768).data;
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
+    const s=p.status;
+    return {base,zoom,hash,workers,persist,peak:s.peakConcurrent,hits:s.runtime.hits??0,errors:s.errors,bytes:s.peakAccounted,elapsed:Math.round(performance.now()-start)};
+   }finally{p.dispose()}
+  }
+  const n=Math.min(4,Math.max(2,navigator.hardwareConcurrency-1));
+  return {cpu:navigator.hardwareConcurrency,runs:[await measure(1,false),await measure(n,false),await measure(n,true),await measure(n,true)]};
+ });
+ console.log('PARALLEL_ATLAS',info.project.name,JSON.stringify({...results,runs:results.runs.map(({hash,...r})=>r)}));
+ expect(new Set(results.runs.map(r=>r.hash)).size).toBe(1);
+ for(const r of results.runs){expect(r.errors).toBe(0);expect(r.bytes).toBeLessThanOrEqual(112*1048576);expect(r.peak).toBe(r.workers)}
+ expect(results.runs[3].hits).toBeGreaterThan(0);
+});

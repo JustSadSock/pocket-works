@@ -35,3 +35,26 @@ test('quality never selects a map family',()=>{
   assert.equal(selectTerrainSource({terrain:t},1200,900,'pass'),'stock');
  }
 });
+
+import {TilePool,terrainLanes} from './layered-terrain-v52.mjs';
+test('worker caps leave capacity for gameplay',()=>{
+ for(const [cores,ram,mobile,n] of [[1,8,false,1],[2,8,false,1],[8,8,false,6],[20,8,false,8],[12,2,false,1],[8,8,true,3]])
+  assert.equal(terrainLanes({hardwareConcurrency:cores,deviceMemory:ram,maxTouchPoints:mobile?5:0}),n);
+});
+test('parallel slots deduplicate, drain during compute and discard stale results',async()=>{
+ const pending=[],seen=new Set();let lanes=4,closed=0;
+ const pool=new TilePool(()=>({dispose(){},load(t){
+  assert(!seen.has(t.id));seen.add(t.id);
+  return new Promise(resolve=>pending.push(()=>resolve({ground:{width:t.w*t.level+8,height:t.h*t.level+8,close(){closed++}}})));
+ }}));
+ const cache=new LayeredTerrain({concurrency:()=>lanes,budget:64*1048576,generatedRecord:()=>({generated:true,ground:true}),load:(...a)=>pool.load(...a)});
+ cache.setPack({revision:'a',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const r={sx:0,sy:0,ex:1200,ey:900};
+ cache.update(r,2);cache.update(r,2);await idle();
+ assert.equal(pending.length,4);assert.equal(pool.stats.instances,4);assert.equal(cache.accounted,4*520**2*4);
+ lanes=1;pending.pop()();pending.shift()();pending.pop()();await idle();
+ assert.equal(cache.jobs.size,1);assert.equal(cache.cache.size,3);
+ assert.equal(cache.snapshot().filter(t=>t.entry).length,0);
+ cache.reset();pending.shift()();await idle();
+ assert.equal(cache.accounted,0);assert.equal(closed,4);assert.equal(cache.cache.size,0);pool.dispose();
+});

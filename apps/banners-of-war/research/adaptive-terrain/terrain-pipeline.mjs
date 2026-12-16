@@ -3,7 +3,7 @@ import {selectsApprovedTerrain} from "../../approved-terrain.js";
 import {TerrainQuality} from "./terrain-quality.mjs";
 import {paintAtlasLandscape} from "./painter-grain.mjs";
 import {LayeredBattlePilot,paintLayer} from "./v54-battle-pilot.mjs";
-import {LayeredTerrain} from "./layered-terrain-v52.mjs";
+import {LayeredTerrain,TilePool,terrainLanes} from "./layered-terrain-v52.mjs";
 
 export function selectTerrainSource(s,width,height,mode){
  const t=s?.terrain;
@@ -24,13 +24,13 @@ function materialize(pixels){
  return canvas;
 }
 class NativeSource{
- constructor(state){this.state=state;this.stats={completed:0,errors:0};this.worker=null}
+ constructor(state,persist){this.persist=persist;this.state=state;this.stats={completed:0,errors:0};this.worker=null}
  load(tile,record,pack,signal){
   return new Promise((resolve,reject)=>{
    if(signal.aborted)return reject(signal.reason);
    if(!this.worker){
     this.worker=new Worker(new URL('./tile-worker.mjs',import.meta.url),{type:'module'});
-    this.worker.postMessage({type:'init',state:this.state});
+    this.worker.postMessage({type:'init',persist:this.persist,state:this.state});
    }
    const w=this.worker;
    const clean=()=>{signal.removeEventListener('abort',abort);w.onmessage=w.onerror=w.onmessageerror=null};
@@ -42,6 +42,7 @@ class NativeSource{
     if(m.type==='ready')return;
     if(m.type!=='tile'||m.id!==tile.id){m.bitmap?.close?.();m.foliage?.close?.();return fail(m.message||'Unexpected tile')}
     try{
+     if(m.hit)this.stats.hits=(this.stats.hits||0)+1;
      const bundle=m.pixels?{ground:materialize(m.bitmap),foliage:materialize(m.foliage)}:{ground:m.bitmap,foliage:m.foliage};
      clean();this.stats.completed++;resolve(bundle);
     }catch(error){fail(error)}
@@ -54,8 +55,8 @@ class NativeSource{
  dispose(){this.worker?.terminate();this.worker=null}
 }
 export class TerrainPipeline{
- constructor({wake=()=>{},quality="auto",clock=()=>performance.now(),paint=paintAtlasLandscape}={}){
-  this.clock=clock;this.paint=paint;
+ constructor({wake=()=>{},quality="auto",persist=true,workers=terrainLanes(),busy=()=>false,clock=()=>performance.now(),paint=paintAtlasLandscape}={}){
+  this.persist=persist;this.lanes=()=>busy()?1:workers;this.clock=clock;this.paint=paint;
   this.wake=wake;this.quality=new TerrainQuality(quality);this.revision=0;this.source='stock';
  }
  sync(s,{width,height,mode='normal',scope=null,startedAt=null}={}){
@@ -71,11 +72,12 @@ export class TerrainPipeline{
   this.source=source;this.revision++;
   const {budget,limit}=this.quality.profile,wake=this.wake;
   if(source==='approved'){
-   this.pilot=new LayeredBattlePilot({budget,limit,wake,dynamic:true});
+   this.pilot=new LayeredBattlePilot({persist:this.persist,concurrency:this.lanes,budget,limit,wake,dynamic:true});
    this.pilot.ensure(scope);
   }else{
-   const runtime=this.runtime=new NativeSource({seed:s.seed,terrain:s.terrain,bounds:{...s.bounds,width,height}});
-   const cache=this.native=new LayeredTerrain({width,height,budget,limit,wake,warmBase:true,
+   const scene={seed:s.seed,terrain:s.terrain,bounds:{...s.bounds,width,height}};
+   const runtime=this.runtime=new TilePool(()=>new NativeSource(scene,this.persist));
+   const cache=this.native=new LayeredTerrain({concurrency:this.lanes,width,height,budget,limit,wake,warmBase:true,
     generatedRecord:()=>({generated:true,ground:true,foliage:true,buildings:false}),
     load:(...args)=>runtime.load(...args)});
    cache.setPack({revision:'atlas-'+this.revision,width,height,core:512,gutter:4,tiles:{}});
@@ -116,7 +118,7 @@ export class TerrainPipeline{
  observe(dt,active){if(!this.quality.observe(dt,active&&!!this.key))return false;this.configure();return true}
  get status(){
   const s=this.pilot?.status??this.native?.status();
-  return {...s,preparation:this.preparation?.snapshot(this.clock())??null,state:s?.state??(this.native?'ready':'idle'),source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:s?.error??(s?.errors?'Tile unavailable':null),bytes:s?.bytes??0,targetLevel:s?.level??null};
+  return {...s,runtime:this.runtime?.stats??s?.runtime,preparation:this.preparation?.snapshot(this.clock())??null,state:s?.state??(this.native?'ready':'idle'),source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:s?.error??(s?.errors?'Tile unavailable':null),bytes:s?.bytes??0,targetLevel:s?.level??null};
  }
  dispose(){
   this.pilot?.dispose();this.native?.reset();this.runtime?.dispose();

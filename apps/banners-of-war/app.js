@@ -1378,7 +1378,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  const terrainSettings=new TerrainSettings({mode:terrainPilot,storage:terrainStorage,wake:()=>{dirty=true},onChange:()=>{
   const next=terrainSettings.pipeline;if(next!==terrainPipeline){terrainPipeline=next;terrainSeed=null}
   refreshTerrainSettings();
- },load:async()=>{const {TerrainPipeline}=await import("./research/adaptive-terrain/terrain-pipeline.mjs");return quality=>new TerrainPipeline({quality,wake:()=>{dirty=true}})}});
+ },load:async()=>{const {TerrainPipeline}=await import("./research/adaptive-terrain/terrain-pipeline.mjs");return quality=>new TerrainPipeline({quality,busy:()=>phase==="compute",wake:()=>{dirty=true}})}});
  void terrainSettings.select(terrainPilot,{persist:false});
 
  function terrain(s,adaptiveNative=false){let mode=layer.value==="height"||layer.value==="pass"?layer.value:"normal",id=s.seed+"|"+(s.terrain.kind||"legacy")+"|"+field().W+"x"+field().H+"|"+mode+(adaptiveNative?"|v8b:"+terrainPipeline.revision:"");if(terrainSeed===id&&terrainCache)return terrainCache;terrainSeed=id;let t=s.terrain,styled=adaptiveNative||mode==="normal"&&!!(t.height||t.historical)&&!t.lab,profile=field();let c=styled?(adaptiveNative?terrainPipeline.paintBase(s,profile):paintAtlasLandscape(s,{width:profile.W,height:profile.H,sample:profile.sample,riverX:profile.riverX})):document.createElement("canvas");if(!styled){c.width=profile.W;c.height=profile.H;}let g=c.getContext("2d"),step=5; if(styled)c.dataset.paintStyle="alder-atlas";if(!styled){

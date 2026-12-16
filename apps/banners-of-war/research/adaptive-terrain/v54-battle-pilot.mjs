@@ -1,7 +1,7 @@
 // V54 opt-in bridge to the existing approved-map and Astra passes.
 // A frame is either fully layered or entirely legacy; never mix flattened
 // crowns with split crowns. The app owns all tactical overlays and simulation.
-import {LayeredTerrain,makeLayerLoader} from './layered-terrain-v52.mjs';
+import {LayeredTerrain,makeLayerLoader,TilePool} from './layered-terrain-v52.mjs';
 import {clipCore,clipCores,axisAligned,GUTTER} from './adaptive-tiles.mjs';
 import {highDetailRequest} from './v61-plan.mjs';
 import {RuntimeTileSource,generatedRecord,runtimePack} from './v72-source.mjs';
@@ -20,11 +20,11 @@ export function paintLayer(ctx,frame,plane,{batch=true}={}){
  }
 }
 export class LayeredBattlePilot{
- constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,runtimeSource=null}={}){
+ constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,persist=false,concurrency=1,runtimeSource=null}={}){
   this.wake=wake;this.url=new URL(url);this.fetcher=(...args)=>fetcher(...args);
-  this.runtime=dynamic?(runtimeSource??new RuntimeTileSource({fetcher:this.fetcher})):null;
+  this.runtime=dynamic?(runtimeSource??new TilePool(()=>new RuntimeTileSource({persist,fetcher:this.fetcher}))):null;
   const staticLoad=load??makeLayerLoader(new URL('.',this.url),{fetcher:this.fetcher});
-  this.terrain=new LayeredTerrain({budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
+  this.terrain=new LayeredTerrain({concurrency:runtimeSource?1:concurrency,budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
   this.epoch=0;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;
  }
  dispose(){

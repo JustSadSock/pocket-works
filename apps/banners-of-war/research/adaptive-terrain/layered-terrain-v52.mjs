@@ -6,11 +6,34 @@ const cost=(t,record)=>t.bytes*planes.reduce((n,p)=>n+Number(Boolean(record?.[p]
 const close=b=>{for(const p of planes)b?.[p]?.close?.()};
 const dims=t=>[t.w*t.level+2*GUTTER,t.h*t.level+2*GUTTER];
 const safeBudget=b=>{if(!Number.isSafeInteger(b)||b<3*(TILE+2*GUTTER)**2*4)throw Error('Layer budget too small');return b};
+// Leave headroom for the compositor, input and the simulation. Hardware
+// hints are upper bounds. Worker instances are created only on demand.
+export function terrainLanes(device=globalThis.navigator){
+ const cores=Math.max(1,device?.hardwareConcurrency||2),ram=device?.deviceMemory;
+ const mobile=/Android|iPhone|iPad|Mobi/.test(device?.userAgent||'')||device?.maxTouchPoints>1;
+ const memoryCap=ram<=2?1:ram<=4?2:ram>=8?8:4;
+ return Math.max(1,Math.min(memoryCap,mobile?3:8,Math.floor(cores*.75),cores-1));
+}
+export class TilePool{
+ constructor(make){this.make=make;this.entries=[]}
+ async load(...args){
+  let entry=this.entries.find(e=>!e.busy);
+  if(!entry){entry={source:this.make()};this.entries.push(entry)}
+  entry.busy=true;
+  try{return await entry.source.load(...args)}finally{entry.busy=false}
+ }
+ get stats(){
+  const stats={instances:this.entries.length};
+  for(const e of this.entries)for(const [k,v] of Object.entries(e.source.stats??{}))stats[k]=(stats[k]||0)+v;
+  return stats;
+ }
+ dispose(){for(const e of this.entries)e.source.dispose();this.entries=[]}
+}
 export class LayeredTerrain {
- constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,cancelObsolete=false}){
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,concurrency=1,cancelObsolete=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
   this.generatedRecord=generatedRecord;this.cancelObsolete=cancelObsolete;this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
-  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
+  this.cache=new Map();this.bytes=0;this.jobs=new Map();this.concurrency=concurrency;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
  }
  setPack(pack){
   if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
@@ -22,10 +45,12 @@ export class LayeredTerrain {
   if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
-  this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
+  this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
   this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];
  }
- get accounted(){return this.bytes+(this.active?.reserve??0)}
+ get active(){return this.jobs.values().next().value??null}
+ get accounted(){let n=this.bytes;for(const job of this.jobs.values())n+=job.reserve;return n}
+ get lanes(){return Math.max(1,Math.min(8,Math.floor(typeof this.concurrency==='function'?this.concurrency():this.concurrency)||1))}
  record(t){return this.pack?(this.pack.tiles[t.id]??this.generatedRecord?.(t,this.pack)??null):null}
  ancestor(t,l){return ancestorTile(t,l,this.width,this.height)}
  chain(t){const out=[];for(let l=t.level;l>=2;l/=2){const a=this.ancestor(t,l);if(this.record(a)&&!this.failed.has(a.id))out.push(a)}return out}
@@ -66,21 +91,27 @@ export class LayeredTerrain {
    }
   }
   if(this.halo?.length)this.queue.push(...this.halo);
-  if(this.cancelObsolete&&this.active?.generated&&!this.active.controller.signal.aborted&&!this.queue.some(t=>t.id===this.active.tile.id)){this.stats.cancelled++;this.active.controller.abort()}
+  if(this.cancelObsolete)for(const job of this.jobs.values()){
+   if(job.generated&&!job.controller.signal.aborted&&!this.queue.some(t=>t.id===job.tile.id)){this.stats.cancelled++;job.controller.abort()}
+  }
   this.pump();
  }
  pump(){
-  if(this.active||!this.pack)return;
+  if(!this.pack)return;
+  const lanes=this.lanes;
+  while(this.jobs.size<lanes&&this.dispatch()){}
+ }
+ dispatch(){
   const t=this.queue.find(t=>{
-   if(this.cache.has(t.id)||this.failed.has(t.id))return false;
+   if(this.jobs.has(t.id)||this.cache.has(t.id)||this.failed.has(t.id))return false;
    const bytes=cost(t,this.record(t));
    return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
   });
   if(!t||!this.evict(cost(t,this.record(t))))return;
   const record=this.record(t);
-  const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
+  const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.jobs.set(t.id,job);this.stats.peakConcurrent=Math.max(this.stats.peakConcurrent||0,this.jobs.size);this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
   const pack=this.pack;
-  Promise.resolve().then(()=>this.load(t,record,pack,job.controller.signal)).then(bundle=>{
+  Promise.resolve().then(()=>{job.controller.signal.throwIfAborted();return this.load(t,record,pack,job.controller.signal)}).then(bundle=>{
    let keep=false;
    try{
     const [w,h]=dims(t);
@@ -92,15 +123,17 @@ export class LayeredTerrain {
     if(job.epoch!==this.epoch||job.controller.signal.aborted||!this.queue.some(x=>x.id===t.id)){this.stats.discarded++;return}
     const bytes=planes.reduce((n,p)=>n+(bundle[p]?w*h*4:0),0);
     if(bytes>job.reserve||this.bytes+bytes>this.budget)throw Error('Layer budget exceeded');
-    this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
+    job.reserve=0;this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
    }finally{if(!keep)close(bundle)}
   }).catch(()=>{if(job.epoch===this.epoch&&!job.controller.signal.aborted){this.failed.add(t.id);this.stats.errors++}}).finally(()=>{
-   if(this.active===job)this.active=null;
+   if(this.jobs.get(t.id)!==job)return;
+   this.jobs.delete(t.id);
    // Re-plan to a surviving parent on the next update, not an endless retry.
    // Pin each accepted visible fallback before admitting the next bundle.
    this.pinned.clear();for(const t of this.plan){const r=this.resident(t);if(r)this.pinned.add(r.tile.id)}for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
    this.wake();this.pump();
   });
+  return true;
  }
  room(reserve){let free=this.budget-this.accounted;for(const [id,v] of this.cache)if(!this.pinned.has(id))free+=v.bytes;return free>=reserve}
  snapshot(){
@@ -134,7 +167,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish
