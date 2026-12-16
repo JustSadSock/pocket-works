@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "product": "oblique-light",
+  "captures": [
+    {
+      "id": "e9b1cea23fd7065770de67ed14610d84384748c93760a0500dd059af109cc6e7",
+      "recordedAt": "2026-12-16T08:12:32.962Z",
+      "commit": "55ad0485c297fea2327b874eece89a4e18a15d6e",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "First lens lit",
+      "engine": "chromium",
+      "action": "Turn the first mirror once",
+      "files": [
+        {
+          "path": "7151c3219833ce1dd4ef556ed1ff8337eb0c210c1549bbf52be2baed23efc345.webp",
+          "sha256": "7151c3219833ce1dd4ef556ed1ff8337eb0c210c1549bbf52be2baed23efc345"
+        },
+        {
+          "path": "ac4f1245b59d78e8f471dfd6ca9631757f075e47a658c79f2f936e3dcfe4f832.webp",
+          "sha256": "ac4f1245b59d78e8f471dfd6ca9631757f075e47a658c79f2f936e3dcfe4f832"
+        },
+        {
+          "path": "8ffdd7df3ef8e6b6a54fa3abf525ee42c1b9af3ec0faa1b728a700bd8ed9d5fd.webp",
+          "sha256": "8ffdd7df3ef8e6b6a54fa3abf525ee42c1b9af3ec0faa1b728a700bd8ed9d5fd"
+        },
+        {
+          "path": "4817ee85c912d17f8101384f6bab75f692930e0c68efd397e06233d16e2cb11a.webm",
+          "sha256": "4817ee85c912d17f8101384f6bab75f692930e0c68efd397e06233d16e2cb11a"
+        }
+      ]
+    },
+    {
+      "id": "472b90414fedc8e72ac833461ba2c52d6b4cfcd81bd468a61f0e8744e7caba7c",
+      "recordedAt": "2026-12-16T08:12:33.054Z",
+      "commit": "55ad0485c297fea2327b874eece89a4e18a15d6e",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "First lens lit",
+      "engine": "webkit",
+      "action": "Turn the first mirror once",
+      "files": [
+        {
+          "path": "78414a9a83239d9e6db2ce3c4956a6b22821dbb09abd19ddfefe88503d5ca321.webp",
+          "sha256": "78414a9a83239d9e6db2ce3c4956a6b22821dbb09abd19ddfefe88503d5ca321"
+        },
+        {
+          "path": "99194d99e73ea3491fd0d46985f9a28df29dbebe0568acc96405aef6b88d757b.webp",
+          "sha256": "99194d99e73ea3491fd0d46985f9a28df29dbebe0568acc96405aef6b88d757b"
+        },
+        {
+          "path": "99194d99e73ea3491fd0d46985f9a28df29dbebe0568acc96405aef6b88d757b.webp",
+          "sha256": "99194d99e73ea3491fd0d46985f9a28df29dbebe0568acc96405aef6b88d757b"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

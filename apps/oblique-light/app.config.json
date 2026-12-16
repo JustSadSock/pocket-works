@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "oblique-light",
+  "name": "Косой луч",
+  "shortName": "Косой луч",
+  "description": "Поверни зеркала и проведи луч через диафрагмы оптического стола.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-16",
+  "releaseDateTime": "2026-12-16T08:00:00.000Z",
+  "changelog": [
+    "Шесть оптических пластин: поворачивайте зеркала и проводите луч через диафрагмы."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#d1dd75",
+  "backgroundColor": "#202c28",
+  "themeColor": "#202c28",
+  "orientation": "any",
+  "cacheName": "oblique-light-v0.1.0",
+  "storageNamespace": "pocket-works:oblique-light",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 110
+}
