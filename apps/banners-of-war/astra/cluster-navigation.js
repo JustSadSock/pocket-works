@@ -78,9 +78,19 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   const priority=o=>expanded?Math.min(distance(o),corridor(o)):distance(o);
   const candidates=nearby?nearby(a,expanded&&destination?destination:a,26):contours;
   if(!candidates.includes(first)&&nearby)candidates.push(first);
-  const objects=candidates.filter(o=>o===first||distance(o)<=26||corridor(o)<=26)
-   .sort((o,p)=>(o===first?-1:p===first?1:priority(o)-priority(p)||o.id.localeCompare(p.id)))
-   .slice(0,8).sort((o,p)=>o.id.localeCompare(p.id));
+  // Rank each candidate once. Only the nearest eight can enter the graph.
+  // Preserve first-hit priority, distance ties and final graph order.
+  const objects=[],scores=[];
+  for(const o of candidates){
+   const score=o===first?-Infinity:priority(o);
+   if(score>26||scores.length===8&&score>scores[7])continue;
+   let j=scores.length;
+   while(j&&(score<scores[j-1]||score===scores[j-1]&&o.id.localeCompare(objects[j-1].id)<0))j--;
+   if(j===8)continue;
+   if(scores.length===8){objects.pop();scores.pop()}
+   objects.splice(j,0,o);scores.splice(j,0,score);
+  }
+  objects.sort((o,p)=>o.id.localeCompare(p.id));
   if(objects.length<2){
    if(destination&&!expanded)return route(a,ux,uy,look,pace,r,first,destination,true);
    return null;

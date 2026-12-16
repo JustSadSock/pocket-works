@@ -174,3 +174,19 @@ test('desktop cover camera keeps the entire 4x field and a complete 16x zoom tog
  assert.equal(cache.status().ready,cache.status().total);
  cache.reset();
 });
+
+test('wide camera pans prefetch the entire incoming column before side tiles',()=>{
+ const cache=new LayeredTerrain({limit:16,budget:256*1048576,paused:()=>true,load:()=>assert.fail(),
+  generatedRecord:()=>({generated:true,ground:true,foliage:true})});
+ cache.setPack({revision:'pan',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ let previousX;
+ for(const x of [128,192,128]){
+  cache.update({sx:x,sy:256,ex:x+512,ey:448},8);
+  if(previousX!==undefined){
+   const incoming=x>previousX?x+512:x-64;
+   assert.deepEqual(cache.halo.slice(0,3).map(t=>t.x),Array(3).fill(incoming));
+  }
+  previousX=x;
+ }
+ cache.reset();
+});

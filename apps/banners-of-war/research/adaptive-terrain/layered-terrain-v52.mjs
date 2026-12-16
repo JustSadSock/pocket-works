@@ -185,13 +185,19 @@ export class LayeredTerrain {
    this.haloKey=key;this.halo=[];this.upcoming=[];
    const cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2,step=TILE/this.level;
    const lead=(pos,old)=>pos+Math.max(-step,Math.min(step,(pos-(old??pos))*2));
-   const px=lead(cx,this.center?.x),py=lead(cy,this.center?.y);
-   this.center={x:cx,y:cy};
+   const prior=this.center?.level===this.level?this.center:null;
+   const px=lead(cx,prior?.x),py=lead(cy,prior?.y);
+   this.center={x:cx,y:cy,level:this.level};
    const distance=t=>Math.hypot(t.x+t.w/2-px,t.y+t.h/2-py);
    let spare=Math.min(16*1048576,this.budget*.9-this.baseBytes-(plan.reserve??this.budget));
    if(this.level>2&&spare>0&&this.plan.length){
     const visible=new Set(this.plan.map(t=>t.id));
-    for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort((a,b)=>distance(a)-distance(b))){
+    // Prefer the entire incoming edge even for wide viewports, where
+    // tiles above the centre are closer than the leading corners.
+    const entering=t=>t.x<rect.ex+px-cx&&t.x+t.w>rect.sx+px-cx&&
+     t.y<rect.ey+py-cy&&t.y+t.h>rect.sy+py-cy;
+    const order=(a,b)=>Number(entering(b))-Number(entering(a))||distance(a)-distance(b);
+    for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort(order)){
      const record=this.record(t);if(!record)continue;
      const bytes=cost(t,record);if(bytes>spare)continue;
      this.halo.push(t);spare-=bytes;
