@@ -1,3 +1,4 @@
+import {waitForField} from './open-setup-options';
 import {test,expect} from '@playwright/test';
 
 // The fixed seven-second action timeout of the declarative visual runner
@@ -20,7 +21,7 @@ for(const [device,width,height] of [['mobile',390,844],['desktop',1366,768]] as 
    expect(layout.body).toBeGreaterThan(0);
    expect(layout.width).toBeLessThanOrEqual(layout.viewport+8);
    await capture('entry');
-   await quick.click();
+   await quick.click();await waitForField(page);
    await expect(page.locator('#map')).toBeVisible();
    await capture('deployment');
    for(let i=0;i<3;i++)await page.locator('#confirm').click();

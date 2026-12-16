@@ -43,9 +43,16 @@ export async function choosePrepOption(page:Page,id:string,value:string){
  await expect(source).toHaveValue(value);
 }
 
-export async function startPreparedBattle(page:Page){
+// Deployment controls are inert until map preparation finishes. Keep the
+// short action timeouts for the controls themselves.
+export async function waitForField(page:Page){
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
+ await expect(page.locator('#battle')).toHaveJSProperty('inert',false);
+}
+export async function startPreparedBattle(page:Page,{wait=true}={}){
  await closePrepPrompt(page);
  await page.locator('#start-prepared').click();
+ if(wait)await waitForField(page);
 }
 
 export async function startPreparedClassicBattle(page:Page){

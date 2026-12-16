@@ -37,7 +37,10 @@ class NativeSource{
    const abort=()=>{clean();this.dispose();reject(signal.reason)};
    const fail=reason=>{clean();this.dispose();this.stats.errors++;reject(Error(reason))};
    signal.addEventListener('abort',abort,{once:true});
-   w.onerror=e=>fail(e.message);w.onmessageerror=()=>fail('Tile transfer failed');
+   // A failed module load (notably after losing the network in WebKit)
+   // is handled here. Reject this tile so the atlas keeps its parent or
+   // the full-field canvas, and record the error in the runtime counters.
+   w.onerror=e=>{e.preventDefault();fail(e.message||'Terrain worker unavailable')};w.onmessageerror=()=>fail('Tile transfer failed');
    w.onmessage=({data:m})=>{
     if(m.type==='ready')return;
     if(m.type!=='tile'||m.id!==tile.id){m.bitmap?.close?.();m.foliage?.close?.();return fail(m.message||'Unexpected tile')}
