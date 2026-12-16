@@ -220,6 +220,15 @@
         "qa/astra-alder-combined.spec.ts"
       ],
       "tier": "deep"
+    },
+    {
+      "id": "atlas-vii",
+      "kind": "playwright",
+      "files": [
+        "qa/atlas-vii.spec.ts",
+        "qa/astra-alder-combined.spec.ts"
+      ],
+      "tier": "deep"
     }
   ]
 }

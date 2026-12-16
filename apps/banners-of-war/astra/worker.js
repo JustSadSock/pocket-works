@@ -1,3 +1,4 @@
+import {ATLAS_PROFILE} from '../battlefield-physical.mjs';
 import {resolveAstra} from './resolve.js';
 import {E} from '../engine.js';
 import {createAlderAdmission,ALDER_ENGINE_PROFILE} from './alder-integration.js';
@@ -11,7 +12,7 @@ self.onmessage=async({data:{id,before,orders,observer,quiet,physicalSnapshot}})=
   // Explicit research dispatch only; ordinary game rounds and replays
   // continue through the unchanged profile until release qualification.
   const authored=before.astraEngineProfile===ALDER_ENGINE_PROFILE;
-  if(before.astraEngineProfile!==undefined&&!authored)throw Error('Unknown Astra engine profile');
+  if(before.astraEngineProfile!==undefined&&before.astraEngineProfile!==ATLAS_PROFILE&&!authored)throw Error('Unknown Astra engine profile');
   if(authored!==(physicalSnapshot!==undefined))throw Error('Astra battle profile and physical snapshot disagree');
   if(authored){
    const canonical=await admit(before,E.forState(before),physicalSnapshot);
