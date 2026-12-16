@@ -37,3 +37,11 @@ test('replay uses the same geometry and VII solver',()=>{
  assert.equal(result.state.astraEngineProfile,ATLAS_PROFILE);
  assert.deepEqual(resolveAstra(JSON.parse(JSON.stringify(s)),{},true,b,false,true).state,result.state);
 });
+import {createFordAssault} from '../custom-battle.js';
+import {createRidgeAssault} from '../ridge-assault.mjs';
+for(const build of [createFordAssault,createRidgeAssault])test(build.name+' physical round',()=>{
+ const s=build(),metrics={};verify(s);
+ resolveAstra(s,{},true,metrics,false,true);
+ assert.equal(metrics.terrainPhysicsSummary.mode,'individualPassage');
+ assert(metrics.terrainPhysicsSummary.objects>0);
+});

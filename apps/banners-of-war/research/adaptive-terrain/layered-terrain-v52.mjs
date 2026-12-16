@@ -1,4 +1,4 @@
-// V52 research only: atomic layered tile bundles on the existing world lattice.
+// A shared cache for entire terrain bundles, with one detail level per view.
 import {TILE,GUTTER,pickLevel,tilesFor,ancestorTile,planTiles,clipCore} from './adaptive-tiles.mjs';
 import {planLayered} from './v74-plan.mjs';
 const planes=['ground','foliage','buildings'];
@@ -23,7 +23,7 @@ export class LayeredTerrain {
  }
  reset(){
   this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];
  }
  get accounted(){return this.bytes+(this.active?.reserve??0)}
  record(t){return this.pack?(this.pack.tiles[t.id]??this.generatedRecord?.(t,this.pack)??null):null}
@@ -49,12 +49,33 @@ export class LayeredTerrain {
   }
   for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
   const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map([...missing,...base,...upgrade]).values()];
+  // Idle prefetch only. Reserve the complete visible set and the full-field
+  // overview first. Never evict an on-screen tile to speculate about a pan.
+  const key=[this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
+  if(key!==this.haloKey){
+   this.haloKey=key;this.halo=[];
+   let spare=Math.min(16*1048576,this.budget*.9-this.baseBytes-(plan.reserve??this.budget));
+   if(this.level>2&&spare>0&&this.plan.length){
+    const visible=new Set(this.plan.map(t=>t.id)),cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2;
+    const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
+    for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort((a,b)=>distance(a)-distance(b))){
+     const record=this.record(t);if(!record)continue;
+     const bytes=cost(t,record);if(bytes>spare)continue;
+     this.halo.push(t);spare-=bytes;
+    }
+   }
+  }
+  if(this.halo?.length)this.queue.push(...this.halo);
   if(this.cancelObsolete&&this.active?.generated&&!this.active.controller.signal.aborted&&!this.queue.some(t=>t.id===this.active.tile.id)){this.stats.cancelled++;this.active.controller.abort()}
   this.pump();
  }
  pump(){
   if(this.active||!this.pack)return;
-  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t,this.record(t))));
+  const t=this.queue.find(t=>{
+   if(this.cache.has(t.id)||this.failed.has(t.id))return false;
+   const bytes=cost(t,this.record(t));
+   return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
+  });
   if(!t||!this.evict(cost(t,this.record(t))))return;
   const record=this.record(t);
   const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);

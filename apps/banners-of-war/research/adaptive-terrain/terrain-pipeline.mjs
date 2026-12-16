@@ -1,3 +1,4 @@
+import {TerrainPreparation} from './terrain-preparation.mjs';
 import {selectsApprovedTerrain} from "../../approved-terrain.js";
 import {TerrainQuality} from "./terrain-quality.mjs";
 import {paintAtlasLandscape} from "./painter-grain.mjs";
@@ -38,10 +39,11 @@ class NativeSource{
  dispose(){this.worker?.terminate();this.worker=null}
 }
 export class TerrainPipeline{
- constructor({wake=()=>{},quality="auto"}={}){
+ constructor({wake=()=>{},quality="auto",clock=()=>performance.now(),paint=paintAtlasLandscape}={}){
+  this.clock=clock;this.paint=paint;
   this.wake=wake;this.quality=new TerrainQuality(quality);this.revision=0;this.source='stock';
  }
- sync(s,{width,height,mode='normal',scope=null}={}){
+ sync(s,{width,height,mode='normal',scope=null,startedAt=null}={}){
   const source=selectTerrainSource(s,width,height,mode);
   if(source==='stock'){this.dispose();return source}
   const key=JSON.stringify([source,scope,s.seed,width,height]);
@@ -49,7 +51,8 @@ export class TerrainPipeline{
    if(this.terrain===s.terrain)return source;
    if(this.serial===JSON.stringify(s.terrain)){this.terrain=s.terrain;return source}
   }
-  this.dispose();this.key=key;this.scope=scope;this.terrain=s.terrain;this.serial=JSON.stringify(s.terrain);
+  const now=this.clock(),entry=this.scope!==scope&&Number.isFinite(startedAt)&&startedAt<=now?startedAt:now;
+  this.dispose();this.preparation=new TerrainPreparation(entry);this.key=key;this.scope=scope;this.terrain=s.terrain;this.serial=JSON.stringify(s.terrain);
   this.source=source;this.revision++;
   const {budget,limit}=this.quality.profile,wake=this.wake;
   if(source==='approved'){
@@ -66,9 +69,16 @@ export class TerrainPipeline{
  }
  paintBase(s,F){
   this.upper=null;
-  return paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,editorMasks:!!s.terrain.lab,grainMode:'grain',split:canvas=>this.upper=canvas});
+  const start=this.clock(),base=this.paint(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,editorMasks:!!s.terrain.lab,grainMode:'grain',split:canvas=>this.upper=canvas});
+  this.preparation?.basePaint(this.clock()-start);return base;
  }
  begin(ctx,rect,density){
+  const frame=this.draw(ctx,rect,density);
+  const stats=this.native?.status(frame??undefined)??this.pilot?.status;
+  this.preparation?.observe(stats,this.clock());
+  return frame;
+ }
+ draw(ctx,rect,density){
   if(this.pilot)return this.pilot.begin(ctx,{scope:this.scope,rect,density});
   if(!this.native)return null;
   this.native.update(rect,density);
@@ -91,11 +101,11 @@ export class TerrainPipeline{
  observe(dt,active){if(!this.quality.observe(dt,active&&!!this.key))return false;this.configure();return true}
  get status(){
   const s=this.pilot?.status??this.native?.status();
-  return {...s,state:s?.state??(this.native?'ready':'idle'),source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:s?.error??(s?.errors?'Tile unavailable':null),bytes:s?.bytes??0,targetLevel:s?.level??null};
+  return {...s,preparation:this.preparation?.snapshot(this.clock())??null,state:s?.state??(this.native?'ready':'idle'),source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:s?.error??(s?.errors?'Tile unavailable':null),bytes:s?.bytes??0,targetLevel:s?.level??null};
  }
  dispose(){
   this.pilot?.dispose();this.native?.reset();this.runtime?.dispose();
-  this.upper=this.native=this.pilot=this.runtime=this.key=this.serial=this.terrain=null;
+  this.scope=this.preparation=this.upper=this.native=this.pilot=this.runtime=this.key=this.serial=this.terrain=null;
   this.source='stock';this.quality.resetSamples();
  }
 }

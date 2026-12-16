@@ -14,14 +14,16 @@ export function checkPreparation(){
  probe.observe({level:16,total:10,ready:9,covered:10},20800);
  ok(probe.snapshot(30000).firstHD90Ms===20700&&probe.snapshot(30000).hdTargetExceeded,"late completion recorded");
  ok(new TerrainPreparation(0).snapshot(20001).startupTargetExceeded,"deadline observation");
- let now=100,draws=0,resets=0,disposes=0;const fake=()=>({cache:{bytes:0},reset(){resets++},dispose(){disposes++},setQuality(){},draw(){draws++;return {level:8,total:4,ready:3,covered:4}}});
- const p=new TerrainPipeline({clock:()=>now,makeTiles:fake,paint:()=>{now+=300;return {}},manifestUrl:"https://example.invalid/manifest.json"});
+ let now=100;
+ const p=new TerrainPipeline({clock:()=>now,paint:()=>{now+=300;return {}}});
  const state={seed:"native",terrain:{kind:"valley",height:[1]},bounds:{width:1200,height:900}},opts={width:1200,height:900,scope:"battle",startedAt:20};
- ok(p.sync(state,opts)==="native"&&resets===1&&draws===0,"sync does not wait or bake map");
- p.paintBase(state,{W:1200,H:900});p.draw({}, {},8,now);
+ ok(p.sync(state,opts)==="native"&&p.native.cache.size===0&&!p.native.active,"sync does not wait or bake map");
+ const cache=p.native;
+ p.paintBase(state,{W:1200,H:900});
+ p.begin({}, {sx:0,sy:0,ex:0,ey:0},8);
  ok(p.status.preparation.basePaintMs===300&&p.status.preparation.firstTerrainDrawMs===380,"entry includes setup");
- now=700;p.sync(JSON.parse(JSON.stringify(state)),opts);ok(resets===1&&p.status.preparation.firstTerrainDrawMs===380,"same replay does not reset");
- now=1000;p.sync(state,{...opts,scope:"new",startedAt:900});ok(resets===2&&disposes===1&&p.status.preparation.firstTerrainDrawMs===null,"new battle new probe");
+ now=700;p.sync(JSON.parse(JSON.stringify(state)),opts);ok(p.native===cache&&p.status.preparation.firstTerrainDrawMs===380,"same replay does not reset");
+ now=1000;p.sync(state,{...opts,scope:"new",startedAt:900});ok(p.native!==cache&&!cache.pack&&p.status.preparation.firstTerrainDrawMs===null,"new battle new probe");
  p.dispose();ok(p.status.preparation===null,"dispose clears probe");
  return n;
 }

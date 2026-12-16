@@ -109,7 +109,8 @@ test('New editor trials use Astra, classic imports preserve their solver and hea
  const project=makeProject();
  project.terrain=flatTerrain(project.width,project.height);
  project.seconds=30;
- const origin=buildState(project),normal=resolveAstra(origin,{},true),light=resolveAstra(origin,{},true,{},false,true);
+ const origin=buildState(project);origin.astra=true;origin.astraEngineProfile='astra-vii-atlas-v1';
+ const normal=resolveAstra(origin,{},true),light=resolveAstra(origin,{},true,{},false,true);
  assert.deepEqual(normal.state,light.state);
  assert.equal(light.trace,null);
  assert.equal(light.frames,null);

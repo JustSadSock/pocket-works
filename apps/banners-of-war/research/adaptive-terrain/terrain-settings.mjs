@@ -1,4 +1,4 @@
-// Research opt-in. Preferences are independent of saved battles.
+// Preferences are independent of saved battles.
 
 export const TERRAIN_KEY="pocket-works:banners-of-war:terrain-quality:1";
 export const MODES=Object.freeze(["auto","low","medium","high","ultra","maximum"]);
