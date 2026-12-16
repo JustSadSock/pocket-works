@@ -1,0 +1,78 @@
+// Actual restricted Grand Campaign: matched hybrid physical-query memo ablation.
+import {chromium,webkit} from '@playwright/test';
+import {mkdirSync,writeFileSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+const root=process.env.PW_QA_OUTPUT_DIR||'qa-artifacts/atlas-integration',fixture=process.env.GENESIS_DEM_FIXTURE||join(root,'frozen-exemplars.json');
+assert.ok(existsSync(fixture),'Original DEM required');
+const engine=process.env.GENESIS_ENGINE||'chromium',width=Number(process.env.GENESIS_WIDTH||844),height=Number(process.env.GENESIS_HEIGHT||390);
+const dir=join(root,'genesis-stage-r');mkdirSync(dir,{recursive:true});
+const result={engine,width,height,rows:[],pageErrors:[]},save=()=>writeFileSync(join(dir,engine+'-grand-physical-memo.json'),JSON.stringify(result,null,2)+'\n');
+const browser=await ({chromium,webkit})[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{}); 
+try{
+ for(const speed of [1,8])for(const mode of ['control','memo']){
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:2,serviceWorkers:'block'}),page=await context.newPage();
+  page.on('pageerror',e=>result.pageErrors.push(String(e.stack||e)));
+  await page.goto('http://127.0.0.1:4210/apps/crown-and-marches/?atlas-review=1&camera-research=baseline&grand-camera-review=1&grand-journey-review=1');
+  await page.locator('[data-act="genesisgrand"]').click();await page.locator('#atlasseed').fill('atlas-mountain-173');await page.locator('#atlasshape').selectOption('continents');await page.locator('#genesisplayer').selectOption('0');await page.locator('#genesisorigins').selectOption('frontier');await page.locator('#atlasdem').setInputFiles(fixture);await page.locator('[data-act="genesisgrandstart"]').click();
+  const ready=()=>page.waitForFunction(()=>{const d=document.querySelector('#atlas')?.dataset;return d?.atlasSurface==='ready'&&d.atlasReadyId===d.atlasRequestId&&!!d.atlasReadyId;},null,{timeout:120000});
+  await page.waitForFunction(()=>document.querySelector('.app-shell')?.dataset.campaign==='main'&&document.querySelector('.app-shell')?.dataset.mapVersion==='3'&&document.querySelector('#modal')?.hidden,null,{timeout:120000});await ready();
+  await page.keyboard.press('Escape');await page.locator('#genesis-image-quality').waitFor({state:'visible'});await page.locator('#genesis-image-quality').selectOption(engine==='webkit'?'balanced':'original');await page.locator('#genesis-land-quality').selectOption('full');await page.locator('[data-act="resume"]').click();await ready();
+  // Benchmark auto-pause preference via normal UI when accessible; do not modify simulation or chart state.
+  const before=await page.evaluate(()=>window.__atlasReview.globalTransition('campaign'));
+  assert.ok(before.grand&&!before.sandbox&&before.mapVersion===3&&!before.full&&before.landscape.composition&&before.landscape.unified&&before.landscape.fullRaster);
+  let attention=page.locator('button[data-act="tab"][data-value="attention"]:visible').first();
+  if(!await attention.count()&&await page.locator('#approved-mobile-realm:visible').count()){await page.locator('#approved-mobile-realm:visible').click();attention=page.locator('button[data-act="tab"][data-value="attention"]:visible').first();}
+  if(await attention.count()){
+   await attention.click();
+   for(const k of before.pause){const button=page.locator('#panel [data-act="pausekind"][data-value="'+k+'"]:visible');if(await button.count())await button.click();}
+  }
+  const close=page.locator('#panel [data-act="close"]:visible').first();if(await close.count())await close.click();
+  await page.evaluate(()=>window.__atlasReview.composition('direct',true));await ready();
+  const origin=await page.evaluate(async()=>{const r=window.__atlasReview,q=await r.globalTransition('campaign');return {x:q.capital.x,y:q.capital.y,zoom:12};});
+  await page.evaluate(p=>window.__atlasReview.restoreCamera(p),origin);await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));await ready();
+  const row={speed,mode,initial:await page.evaluate(async()=>{const r=window.__atlasReview;return {campaign:await r.globalTransition('campaign'),meta:r.meta(),sim:await r.globalTransition('simulation')};})};result.rows.push(row);save();
+  {
+   row.prime=await page.evaluate(physicalMemo=>window.__atlasReview.globalTransition('begin',{hybrid:true,overlays:true,live:true,lazyTexture:true,physicalMemo}),mode==='memo');
+   await page.waitForFunction(async()=>{const s=await window.__atlasReview.globalTransition();return s.exact&&s.hybrid?.grand&&s.hybrid?.armed&&s.hybrid.live&&s.cache?.ready;},null,{timeout:90000});save();
+  }
+  await page.locator('#hud .speed button[data-value="'+speed+'"]:visible').click();
+  row.run=await page.evaluate(async({speed,mode,origin})=>{
+   const r=window.__atlasReview,c=document.querySelector('#atlas'),raf=()=>new Promise(ok=>requestAnimationFrame(()=>ok(performance.now()))),check=(v,m)=>{if(!v)throw Error(m);};
+   const stat=a=>{const s=a.slice().sort((x,y)=>x-y),p=q=>s[Math.ceil(q*s.length)-1]??null;return {n:s.length,p50:p(.5),p95:p(.95),max:s.at(-1)??null};};
+   const initial=await r.globalTransition('simulation');check(initial.speed===speed,'Actual campaign speed not set');
+   let prev=await raf(),begin=prev,prevMap=prev,lastExact=initial.frame,lastPreview=null,lastRoot=null,lastChart=initial.chartRevision,inputs=0,advanced=0,regional=0,coarse=0,original=0,cacheLost=null,interruption=null;
+   const rafGaps=[],mapGaps=[],timings=[],profiles=[],chartEvents=[],scopeMs=[];let lastTiming=null,memo=null;
+   while(prev-begin<6000&&inputs<600){
+    const f=Math.min(1,(prev-begin)/6000),desired=origin.zoom*(1+.35*(1-Math.abs(2*f-1)));
+    r.restoreCamera({x:origin.x+Math.sin(f*Math.PI*8)*.10,y:origin.y+Math.sin(f*Math.PI*4)*.06,zoom:desired});inputs++;
+    const now=await raf(),sim=await r.globalTransition('simulation'),s=await r.globalTransition();rafGaps.push(now-prev);prev=now;
+    if(sim.chartRevision!==lastChart){chartEvents.push({from:lastChart,to:sim.chartRevision,at:now-begin,day:sim.day});lastChart=sim.chartRevision;}
+    if(!s.cache&&cacheLost===null)cacheLost={at:now-begin,end:s.end,chartRevision:sim.chartRevision};
+    const q=sim.regional,req=JSON.parse(c.dataset.atlasRequest||'null');let frame=false;
+    if(q){check(s.cache?.ready&&!s.exact&&s.readyId===''&&!q.full&&q.requestId===sim.request&&q.knowledge===req?.knowledge,'Stale restricted campaign preview');const key=q.requestId+':'+q.sequence;if(key!==lastPreview){regional++;lastPreview=key;frame=true;}}
+    else if(s.frame){check(s.cache?.ready&&!s.exact&&!s.frame.full&&s.frame.requestId===sim.request,'Stale restricted global frame');if(s.frame.sequence!==lastRoot){coarse++;lastRoot=s.frame.sequence;frame=true;}}
+    else if(sim.frame!==lastExact){original++;frame=true;}
+    lastExact=sim.frame;
+    if(frame){advanced++;mapGaps.push(now-prevMap);prevMap=now;if(sim.profile)profiles.push(sim.profile);if(sim.humanMemo){memo=sim.humanMemo;if(Number.isFinite(sim.humanScopeMs))scopeMs.push(sim.humanScopeMs);}}
+    if(sim.frameTiming&&sim.frameTiming.at!==lastTiming){timings.push(sim.frameTiming);lastTiming=sim.frameTiming.at;}
+    if(sim.speed!==speed){interruption=await r.globalTransition('campaign');break;}
+   }
+   const end=await r.globalTransition('simulation'),elapsed=prev-begin;
+   check(advanced>0,'Campaign map did not update');check(end.day>initial.day||!!interruption,'No real game days elapsed');
+   if(!cacheLost&&!interruption)check(regional>0,'Hybrid campaign preview never exercised');if(mode==='memo'&&!cacheLost&&!interruption)check(memo&&memo.hits>0&&memo.entries<=memo.limit,'Physical memo reuse not exercised');if(mode==='control')check(!memo,'Control used physical memo');
+   return {initialDay:initial.day,endDay:end.day,days:end.day-initial.day,elapsed,daysPerSecond:(end.day-initial.day)*1000/elapsed,inputs,advanced,regional,coarse,original,rafFps:inputs*1000/elapsed,mapFps:advanced*1000/elapsed,raf:stat(rafGaps),map:stat(mapGaps),over100:rafGaps.filter(v=>v>=100).length,chartEvents,cacheLost,interruption,memo,scopeMs:stat(scopeMs),phase:Object.fromEntries(['textureMs','terrainTotalMs','architectureMs','frontierMs','visibleAndNaturalOverlaysMs','worldOverlaysMs','labelsAndMarkersMs','mapMs'].map(k=>[k,stat(profiles.map(p=>p[k]).filter(Number.isFinite))])),framePhase:Object.fromEntries(['simulationMs','uiMs','mapMs'].map(k=>[k,{all:stat(timings.map(t=>t[k])),active:stat(timings.filter(t=>k==='simulationMs'?t.days>0:t[k]>0).map(t=>t[k])),sum:timings.reduce((n,t)=>n+t[k],0)}])),debt:{final:end.frameTiming?.debt??null,clamped:timings.reduce((n,t)=>n+(t.clampedDebt??0),0)},final:await r.globalTransition()};
+  },{speed,mode,origin});save();
+  await page.locator('#hud .speed button[data-value="0"]:visible').click();await page.evaluate(p=>window.__atlasReview.restoreCamera(p),origin);
+  await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));await ready();
+  await page.waitForFunction(()=>{const v=JSON.parse(document.querySelector('#atlas').dataset.landscapeReveal||'null');return !v||v.pending===0;},null,{timeout:90000});
+  row.settled=await page.evaluate(async()=>{const r=window.__atlasReview,c=document.querySelector('#atlas'),raf=()=>new Promise(ok=>requestAnimationFrame(ok)),q=await r.globalTransition('campaign'),s=await r.globalTransition(),a=r.projectedPanSample();if(q.speed!==0||q.full||!s.exact||s.frame||!a.exact||!a.receipt)throw Error('No exact restricted campaign restoration');const frame=Number(c.dataset.atlasFrame);await r.globalTransition('end');for(let i=0;i<600;i++){await raf();const z=await r.globalTransition();if(Number(c.dataset.atlasFrame)>frame&&z.exact&&!z.frame){const b=r.projectedPanSample(),after=await r.globalTransition('campaign');if(q.day!==after.day||a.width!==b.width||a.height!==b.height)throw Error('Paused campaign changed during comparison');let changed=0,max=0,sum=0;for(let k=0;k<a.final.length;k+=4){let d=0;for(let j=0;j<4;j++){const v=Math.abs(a.final[k+j]-b.final[k+j]);d=Math.max(d,v);sum+=v;}if(d)changed++;max=Math.max(max,d);}return {day:q.day,receipt:b.receipt,roundtrip:b.roundtrip,originalCompare:{pixels:b.width*b.height,changed,max,meanAbsolute:sum/a.final.length},campaign:after,point:b.point};}}throw Error('Exact original control frame timeout');});save();assert.equal(row.settled.originalCompare.changed,0,'Physical memo altered settled approved image');
+  // Verify real pointer picking at the capital, no forced click and no synthetic device.
+  const pt=await page.evaluate(()=>{const m=window.__atlasReview.meta(),c=document.querySelector('#atlas'),r=c.getBoundingClientRect();return {x:r.left+m.capital.screen[0],y:r.top+m.capital.screen[1],cell:m.capital.cell};});
+  const hit=await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.id=== 'atlas',pt);
+  if(hit){await page.mouse.click(pt.x,pt.y);await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(ok)));const q=await page.evaluate(()=>window.__atlasReview.globalTransition('campaign'));row.pick={hit,selection:q.selection,capital:q.capital,passed:q.selection?.kind==='city'&&q.selection.id===q.capital.id};assert.ok(row.pick.passed,'Capital native pick did not select city');}
+  else row.pick={hit:false,reason:'Capital occluded by actual UI',point:pt};
+  await page.screenshot({path:join(dir,engine+'-'+speed+'-'+mode+'-campaign.png')});save();await context.close();
+ }
+ result.complete=true;assert.equal(result.pageErrors.length,0);save();
+}catch(e){result.error=String(e.stack||e);save();throw e;}finally{await browser.close();}
