@@ -45,9 +45,17 @@ export async function choosePrepOption(page:Page,id:string,value:string){
 
 // Deployment controls are inert until map preparation finishes. Keep the
 // short action timeouts for the controls themselves.
-export async function waitForField(page:Page){
- await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
- await expect(page.locator('#battle')).toHaveJSProperty('inert',false);
+export async function waitForField(page:Page,early=false){
+ // The launch itself is asynchronous. The overlay starts hidden on the menu.
+ const battle=page.locator('#battle');
+ await expect(battle).toBeVisible({timeout:25000});
+ // Multi-launch tests exercise the normal early entry action as well.
+ if(early&&await page.locator('#atlas-preflight-skip').isVisible()){
+  try{await page.locator('#atlas-preflight-skip').click({timeout:2000})}
+  catch(error){if(await page.locator('#atlas-preflight').isVisible())throw error}
+ }
+ await expect(battle).toHaveJSProperty('inert',false,{timeout:25000});
+ await expect(page.locator('#atlas-preflight')).toBeHidden();
 }
 export async function startPreparedBattle(page:Page,{wait=true}={}){
  await closePrepPrompt(page);
