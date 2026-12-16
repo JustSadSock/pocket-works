@@ -48,7 +48,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  const zoom=await page.evaluate(async()=>{
   const start=performance.now(),canvas=document.getElementById('map')!;
   for(let i=0;i<9;i++)document.getElementById('plus')!.click();
-  let first=null;
+  let first:{ready:number,total:number,level:number,ms:number}|null=null;
   while(performance.now()-start<15000){
    await new Promise(requestAnimationFrame);
    const s=JSON.parse(canvas.dataset.layeredTerrain||'{}');
@@ -59,6 +59,8 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
   return {first,ms:null};
  });
  console.log('ZOOM_RECEIPT',info.project.name,JSON.stringify(zoom));
+ expect(zoom.first?.total).toBeGreaterThan(0);
+ expect(zoom.first?.ready).toBe(zoom.first?.total);
  await expect.poll(async()=>{const s=await status();return s.displayLevel>2&&s.displayLevel===s.level&&s.ready===s.total},{timeout:65000}).toBe(true);
  const detail=await status();console.log('ATLAS DETAIL',JSON.stringify(detail));expect(detail.errors).toBe(0);
  await info.attach('detail',{body:await page.screenshot(),contentType:'image/png'});
