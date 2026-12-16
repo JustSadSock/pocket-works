@@ -43,6 +43,17 @@ export class ObjectIndex{
   }
  }
  cells(b,fn){const c=this.cell;for(let y=Math.floor(b[1]/c);y<=Math.floor(b[3]/c);y++)for(let x=Math.floor(b[0]/c);x<=Math.floor(b[2]/c);x++)fn(x+','+y)}
+ // Compile the existing physical bins once for repeated movement queries.
+ // Keep visual queries and their ordering independent of the fast path.
+ physicalRows(){
+  const rows=new Map(),boxes=this.objects.map(o=>bounds(o,'physical'));
+  for(const [key,indices] of this.indices.physical){
+   const [x,y]=key.split(',').map(Number);
+   let row=rows.get(y);if(!row){row=new Map();rows.set(y,row)}
+   row.set(x,indices);
+  }
+  return {rows,boxes,cell:this.cell};
+ }
  get(id){return this.byId.get(id)??null}
  query(b,channel='visual'){
   if(!Object.hasOwn(this.indices,channel)||!Array.isArray(b)||b.length!==4||!b.every(finite)||b[0]>b[2]||b[1]>b[3])throw Error('Invalid query');

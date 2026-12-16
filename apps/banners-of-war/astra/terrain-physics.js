@@ -99,13 +99,13 @@ export function createTerrainPhysics(state,F,mode,supplied){
    if(c.x<radius||c.y<radius||c.x>F.W-radius||c.y>F.H-radius)continue;
    if(flow){corners.push(c);continue}
    const dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);
-   if(d<.15||query.segment(a,c,radius+.04).length)continue;
+   if(d<.15||query.blocked(a,c,radius+.04))continue;
    const forward=(dx*ux+dy*uy)/d;
    const score=d+Math.hypot(c.x-goal.x,c.y-goal.y)+Math.max(0,-forward)*2;
    if(score<bestScore-1e-8){bestScore=score;best={x:dx/d,y:dy/d,pace:Math.min(pace,Math.max(.45,d*1.7))}}
   }
   if(flow){
-   const clear=(a,b)=>!query.segment(a,b,radius+.04).length;
+   const clear=(a,b)=>!query.blocked(a,b,radius+.04);
    // Dense four-node visibility graph. Dijkstra from the exit, then
    // select a reachable first corner; no shortcut through a wall.
    const distances=corners.map(c=>clear(c,exit)?Math.hypot(c.x-exit.x,c.y-exit.y):Infinity);

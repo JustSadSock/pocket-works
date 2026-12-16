@@ -41,7 +41,7 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   stats.staticEdgePeak=Math.max(stats.staticEdgePeak??0,staticEdges.size);
   return d;
  }
- const clear=(a,b,pad)=>!query.segment(a,b,pad).length;
+ const clear=query.blocked?(a,b,pad)=>!query.blocked(a,b,pad):(a,b,pad)=>!query.segment(a,b,pad).length;
  const bound=contourBound;
  const inside=(p,r)=>p.x>=r&&p.y>=r&&p.x<=F.W-r&&p.y<=F.H-r;
  function graph(objects,r){
