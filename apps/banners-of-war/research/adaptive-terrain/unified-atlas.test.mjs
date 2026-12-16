@@ -122,3 +122,55 @@ test('low-memory fallback and aborted preparation leave controls free to request
  cache.endPreparation();await idle();assert.equal(cache.jobs.size,0);assert.equal(cache.accounted,0);
  assert.equal(cache.progress(),null);cache.update(rect,2);assert(cache.jobs.size>0);cache.reset();
 });
+
+test('preflight reserves complete camera frames for rapid zoom across screen sizes',async()=>{
+ for(const [width,height,dpr,x,y] of [[1440,900,1,600,450],[844,390,2,600,450],[844,390,2,715,381],[900,600,1.5,1150,850]]){
+  const cache=new LayeredTerrain({warmBase:true,limit:32,budget:112*1048576,concurrency:3,
+   generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+   load:async t=>{
+    const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+    return {ground:bmp(),foliage:bmp()};
+   }});
+  cache.setPack({revision:'zoom',width:1200,height:900,core:512,gutter:4,tiles:{}});
+  const k=Math.min(width/1200,height/900);
+  assert(cache.prepareField([{x:240,y:420},{x:950,y:430}],{x,y,width:width/k,height:height/k,density:k*dpr}));
+  await idle();const p=cache.progress();assert.equal(p.ready,p.total);
+  assert(p.detail>0);assert.equal(p.base,20);
+  assert(cache.stats.peakAccounted<=cache.budget*.8);cache.endPreparation();
+  const z=1.3**9,dx=width/(2*k*z),dy=height/(2*k*z);
+  cache.update({sx:Math.max(0,Math.floor(x-dx)),sy:Math.max(0,Math.floor(y-dy)),
+   ex:Math.min(1200,Math.ceil(x+dx)),ey:Math.min(900,Math.ceil(y+dy))},k*z*dpr);
+  const s=cache.status();
+  console.log({width,height,x,y,ready:s.ready,total:s.total,level:s.level});
+  assert.equal(s.ready,s.total);assert.equal(s.displayLevel,s.level);
+  cache.reset();
+ }
+});
+
+test('desktop cover camera keeps the entire 4x field and a complete 16x zoom together',async()=>{
+ const cache=new LayeredTerrain({warmBase:true,limit:32,budget:256*1048576,concurrency:6,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{
+   const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:bmp(),foliage:bmp()};
+  }});
+ cache.setPack({revision:'cover',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const camera={x:600,y:450,width:1200,height:750,density:1.2};
+ assert(cache.prepareField([{x:220,y:440},{x:975,y:455}],camera));
+ await idle();
+ const p=cache.progress();
+ assert.equal(p.ready,p.total);
+ assert.equal(p.detail,80);
+ assert(cache.stats.peakAccounted<=cache.budget-40*1048576);
+ cache.endPreparation();
+ for(let x=0;x<=900;x+=100)for(let y=0;y<=600;y+=100){
+  cache.update({sx:x,ex:x+300,sy:y,ey:y+300},4);
+  assert.equal(cache.status().displayLevel,4);
+  assert.equal(cache.jobs.size,0);
+ }
+ const z=1.3**9,dx=600/z,dy=375/z;
+ cache.update({sx:Math.floor(600-dx),sy:Math.floor(450-dy),ex:Math.ceil(600+dx),ey:Math.ceil(450+dy)},1.2*z);
+ assert.equal(cache.status().displayLevel,16);
+ assert.equal(cache.status().ready,cache.status().total);
+ cache.reset();
+});

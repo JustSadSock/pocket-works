@@ -61,21 +61,70 @@ export class LayeredTerrain {
  }
  // Front-load a bounded working set. Pay for the complete overview first,
  // then spend the remaining allowance around the centre and both armies.
- prepareField(foci=[]){
+ prepareField(foci=[],camera=null){
   if(!this.pack||this.prime||!this.baseTiles.length)return false;
   const mid={x:this.width/2,y:this.height/2};
   const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
   const wanted=new Map(this.baseTiles.map(t=>[t.id,t]));
-  const extra=Math.max(0,this.budget*.80-this.baseBytes);
+  // Keep 20% spare on small caches. On desktop reserve at least 40 MiB
+  // for in-flight replacements, with the same hard cap enforced by dispatch.
+  const headroom=this.budget>=256*1048576?Math.max(40*1048576,this.budget*.15):this.budget*.20;
+  const extra=Math.max(0,this.budget-headroom-this.baseBytes);
   let free=extra;
   const field={sx:0,sy:0,ex:this.width,ey:this.height};
+  // A partial level cannot be displayed. Reserve complete, nested views
+  // at the actual zoom anchor before spreading spare tiles across armies.
+  if(camera&&[camera.x,camera.y,camera.width,camera.height,camera.density].every(Number.isFinite)
+     &&camera.width>0&&camera.height>0&&camera.density>0){
+   const views=[];
+   for(let z=1.3;z<64;z*=1.3){
+    const level=pickLevel(camera.density*z,2,this.limit);
+    if(level>16)break;
+    if(level<4)continue;
+    const dx=camera.width/(2*z),dy=camera.height/(2*z);
+    const rect={sx:Math.floor(camera.x-dx),sy:Math.floor(camera.y-dy),
+                ex:Math.ceil(camera.x+dx),ey:Math.ceil(camera.y+dy)};
+    views.push({level,rect});
+    if(level===this.limit)break;
+   }
+   // Preserve field-wide panning if a complete deep zoom still fits.
+   // Otherwise keep the camera-first policy for memory-limited devices.
+   const completeCost=tiles=>tiles.reduce((sum,t)=>{
+    const record=this.record(t);
+    return record?sum+cost(t,record):Infinity;
+   },0);
+   const overview=this.limit>=4?tilesFor(field,this.width,this.height,4):[];
+   const overviewBytes=completeCost(overview);
+   const deep=views.filter(v=>v.level===16);
+   const full=overview.length&&overviewBytes<=free&&(!deep.length||deep.some(v=>{
+    const tiles=tilesFor(v.rect,this.width,this.height,16);
+    return tiles.length&&completeCost(tiles)<=free-overviewBytes;
+   }));
+   if(full){
+    for(const t of overview)wanted.set(t.id,t);
+    free-=overviewBytes;
+   }
+   for(const level of full?[16,8]:[16,8,4]){
+    for(const view of views){
+     if(view.level!==level)continue;
+     const tiles=tilesFor(view.rect,this.width,this.height,level);
+     if(!tiles.length)continue;
+     const bytes=completeCost(tiles);
+     // Retain space for intermediate detail even on small devices.
+     const reserve=full?0:level===16?extra*.20:level===8?extra*.05:0;
+     if(bytes>free-reserve)continue;
+     for(const t of tiles)wanted.set(t.id,t);
+     free-=bytes;break;
+    }
+   }
+  }
   for(const level of [4,8,16]){
    if(level>this.limit||free<1048576)break;
    const step=TILE/level;
    const near=p=>tilesFor({sx:p.x-2*step,sy:p.y-2*step,ex:p.x+2*step,ey:p.y+2*step},this.width,this.height,level);
    const candidates=level===4?tilesFor(field,this.width,this.height,level):points.flatMap(near);
    const rank=t=>Math.min(...points.map(p=>(t.x+t.w/2-p.x)**2+(t.y+t.h/2-p.y)**2));
-   const full=level===4&&candidates.reduce((n,t)=>n+cost(t,this.record(t)),0)<=free;
+   const full=level===4&&candidates.filter(t=>!wanted.has(t.id)).reduce((n,t)=>n+cost(t,this.record(t)),0)<=free;
    const allowance=full||level===this.limit?free:free*(level===4?.68:.65);
    let spent=0;
    for(const t of candidates.sort((a,b)=>rank(a)-rank(b))){

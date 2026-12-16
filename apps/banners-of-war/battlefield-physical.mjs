@@ -57,6 +57,37 @@ export function createPhysicalQuery(snapshot){
  // Candidate ordering and the exact expanded-contour tests do not change.
  }),{cell:authored?8:32});
  const {rows,boxes,cell}=index.physicalRows(),objects=snapshot.objects;
+ // Visibility probes only need a boolean. Index ordinary maps directly,
+ // keeping sparse lookup for unusually wide extents and full hit lists.
+ let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+ for(const [y,row] of rows){
+  ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+  for(const x of row.keys()){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x)}
+ }
+ const stride=xmax-xmin+1,size=stride*(ymax-ymin+1);
+ const bins=authored&&size>0&&size<=131072?new Array(size):null;
+ if(bins)for(const [y,row] of rows)for(const [x,bin] of row)bins[(y-ymin)*stride+x-xmin]=bin;
+ function obstructed(a,b,padding){
+  if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y)||!Number.isFinite(padding)||padding<0)throw Error('Invalid segment');
+  const pad=padding*Math.SQRT2;
+  const left=Math.min(a.x,b.x)-pad,top=Math.min(a.y,b.y)-pad,right=Math.max(a.x,b.x)+pad,bottom=Math.max(a.y,b.y)+pad;
+  const x0=Math.max(xmin,Math.floor(left/cell)),x1=Math.min(xmax,Math.floor(right/cell));
+  const y0=Math.max(ymin,Math.floor(top/cell)),y1=Math.min(ymax,Math.floor(bottom/cell));
+  if((x1-x0+1)*(y1-y0+1)>Math.max(256,objects.length))return trace(a,b,padding,null);
+  for(let y=y0;y<=y1;y++){
+   const offset=(y-ymin)*stride-xmin;
+   for(let x=x0;x<=x1;x++){
+    const bin=bins[offset+x];if(!bin)continue;
+    for(let j=0;j<bin.length;j++){
+     const i=bin[j],box=boxes[i];
+     if(box[0]>right||box[1]>bottom||box[2]<left||box[3]<top)continue;
+     const o=objects[i];
+     if((o.shape==='circle'?segmentCircle(a,b,o,padding):segmentRect(a,b,o,padding))!==null)return true;
+    }
+   }
+  }
+  return false;
+ }
  const visited=new Uint32Array(objects.length);
  let serial=0;
  function trace(a,b,padding,hits){
@@ -90,7 +121,7 @@ export function createPhysicalQuery(snapshot){
   return false;
  }
  return {
-  blocked(a,b,padding=0){return trace(a,b,padding,null)},
+  blocked(a,b,padding=0){return bins?obstructed(a,b,padding):trace(a,b,padding,null)},
   segment(a,b,padding=0){
    const hits=[];trace(a,b,padding,hits);
    return hits.sort((a,b)=>a.t-b.t||a.id.localeCompare(b.id));

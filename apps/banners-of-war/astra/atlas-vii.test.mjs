@@ -67,3 +67,21 @@ test('prepared worker keeps geometry only, replays exactly and rejects changed t
   assert.ok(reply.result,reply.error);assert.equal(reply.profile.reusedTerrain,undefined);
  }finally{if(previous===undefined)delete globalThis.self;else globalThis.self=previous}
 });
+
+test('dense native clearance agrees with ordered hits at map edges and across cell boundaries',()=>{
+ const s=native('atlas-boundary','forest'),F=E.forState(s);
+ const snapshot=atlasSnapshot(s,F),q=createPhysicalQuery(snapshot);
+ assert(snapshot.objects.length>50);
+ const check=(a,b,pad)=>assert.equal(q.blocked(a,b,pad),q.segment(a,b,pad).length>0);
+ for(const o of snapshot.objects.slice(0,300)){
+  const edge=Math.round(o.x/8)*8;
+  for(const pad of [0,.47,1.25]){
+   check({x:edge-8,y:o.y},{x:edge+8,y:o.y},pad);
+   check({x:edge,y:o.y},{x:edge,y:o.y},pad);
+   check({x:o.x-13,y:o.y+2},{x:o.x+7,y:o.y-3},pad);
+  }
+ }
+ check({x:-1e6,y:0},{x:1e6,y:900},.3);
+ check({x:-10,y:-10},{x:-9,y:-5},.5);
+ assert.throws(()=>q.blocked({x:0,y:0},{x:NaN,y:1}));
+});

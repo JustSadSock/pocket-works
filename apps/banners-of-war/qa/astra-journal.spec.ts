@@ -39,6 +39,9 @@ test('Astra fighters and published adaptive Alder tiles coexist through a real r
  test.setTimeout(120000);
  await page.goto('/apps/banners-of-war/');
  await page.locator('#home-v6-native').getByRole('button',{name:'Быстрая битва',exact:true}).click();
+ // The first actor frame is drawn only after the up-to-20s field preparation.
+ await expect(page.locator('#battle')).toBeVisible();
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
  const check=async()=>await page.locator('#map').evaluate(map=>{
   const surface=map as HTMLCanvasElement;
   const stats=JSON.parse(surface.dataset.terrainPilot||'null');
