@@ -15,6 +15,15 @@ export function snapshotFromTerrain(state,F){
  }));
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
+// Only the immutable geometry is reusable. Routing, traffic and per-round
+// diagnostics are intentionally created afresh for each simulation.
+const indices=new WeakMap();
+export function prepareTerrainIndex(snapshot){
+ if(!Object.isFrozen(snapshot)||!Object.isFrozen(snapshot.objects))return createPhysicalQuery(snapshot);
+ let query=indices.get(snapshot);
+ if(!query){query=createPhysicalQuery(snapshot);indices.set(snapshot,query)}
+ return query;
+}
 export function createTerrainPhysics(state,F,mode,supplied){
  if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Unknown terrain physics mode');
  const native=supplied?.schema===3;
@@ -40,7 +49,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
  }
  }
  const byId=new Map(snapshot.objects.map(o=>[o.id,o]));
- const query=createPhysicalQuery(snapshot);
+ const query=authored?prepareTerrainIndex(snapshot):createPhysicalQuery(snapshot);
  const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0,clusterQueries:0,clusterBuilds:0,clusterCacheHits:0,clusterEdges:0,clusterRoutes:0,clusterMisses:0,exitCacheHits:0,exitBuilds:0,passageTicks:0,passageCommands:0};
  const passage=mode==='individualPassage',cluster=passage||mode==='individualCluster',coupled=cluster||mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
  const contours=snapshot.objects.map(o=>o.shape==='circle'?o:({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));

@@ -447,7 +447,22 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    if(event.detail===0)atlasOrders.focus();
   });
  }
- let briefing=null;
+ let briefing=null,standbyAstra=null;
+ function releaseStandby(){
+  standbyAstra?.terminate();standbyAstra=null;
+ }
+ function parkAstra(worker){
+  releaseStandby();standbyAstra=worker;worker.onmessage=null;
+  worker.onerror=e=>{e.preventDefault();if(standbyAstra===worker)releaseStandby()};
+ }
+ function prepareAstra(s){
+  if(![ATLAS_PROFILE,ALDER_ENGINE_PROFILE].includes(s.astraEngineProfile))return;
+  try{
+   parkAstra(new Worker('./astra/worker.js',{type:'module'}));
+   const {seed,bounds,terrain,astraEngineProfile}=s;
+   standbyAstra.postMessage({prepareField:{seed,bounds,terrain,astraEngineProfile}});
+  }catch{releaseStandby()}
+ }
  function endBriefing(reason){
   if(!briefing)return;
   const b=briefing;briefing=null;clearTimeout(b.timer);
@@ -457,8 +472,9 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   dirty=true;
  }
  function beginBriefing(){
-  endBriefing("changed");delete canvas.dataset.preparation;
+  endBriefing("changed");releaseStandby();delete canvas.dataset.preparation;
   if(!state?.astra||state.astra?.packed||studySession||research?.composition||!["deploy","plan"].includes(phase))return;
+  prepareAstra(state);
   briefing={start:performance.now(),timer:setTimeout(()=>endBriefing("deadline"),20000)};
   $("atlas-preflight-stage").textContent="Ландшафт и препятствия";
   $("atlas-preflight-count").textContent="";
@@ -908,13 +924,15 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  hint(replay?"Открывается запись раунда…":"Приказы зафиксированы. Рассчитывается бой…");
  update();
  const clean=()=>{if(roundWorker){roundWorker.terminate();roundWorker=null}};
- const ready=(result,computeMs,profile)=>{if(finished||id!==jobId)return;finished=true;clean();performance.measure("banners:round",{start:started,end:performance.now()});if(Number.isFinite(computeMs))performance.measure("banners:simulation",{start:Math.max(0,performance.now()-computeMs),end:performance.now()});if(profile)for(let [name,ms] of Object.entries(profile))if(Number.isFinite(ms))performance.measure("banners:"+name,{start:0,duration:ms});if(Number.isFinite(computeMs))performance.measure("banners:workerOverhead",{start:0,duration:Math.max(0,performance.now()-started-computeMs)});if(inlinePlayback)cachedReplay={record,result};openPlayback(result,replay,options)};
+ const ready=(result,computeMs,profile)=>{if(finished||id!==jobId)return;finished=true;
+ if(record.before.astra&&roundWorker&&!$("battle").hidden){parkAstra(roundWorker);roundWorker=null}
+ clean();performance.measure("banners:round",{start:started,end:performance.now()});if(Number.isFinite(computeMs))performance.measure("banners:simulation",{start:Math.max(0,performance.now()-computeMs),end:performance.now()});if(profile)for(let [name,ms] of Object.entries(profile))if(Number.isFinite(ms))performance.measure("banners:"+name,{start:0,duration:ms});if(Number.isFinite(computeMs))performance.measure("banners:workerOverhead",{start:0,duration:Math.max(0,performance.now()-started-computeMs)});if(inlinePlayback)cachedReplay={record,result};openPlayback(result,replay,options)};
  const fail=(reason)=>{if(finished||id!==jobId)return;finished=true;clean();stopQuiet();if(!replay&&history.at(-1)===record)history.pop();phase=previous;replayReturn=null;if(!replay)audioCue('refusal','worker:'+jobId);hint(record.before.astra?"Astra · ошибка расчёта. Приказы сохранены. "+(reason||"Worker"):inFootTraining()?"Экспериментальный движок: расчёт не выполнен ("+(reason||"сбой Worker")+"). Обычный движок не запускался.":"Не удалось рассчитать раунд. Приказы сохранены, попробуйте снова.");update()};
  const fallback=()=>{clean();setTimeout(()=>{if(finished||id!==jobId)return;try{let t=performance.now(),profile={clock:()=>performance.now()},result=E.resolve(record.before,record.orders,record.observer,profile,quiet);delete profile.clock;ready(result,performance.now()-t,profile)}catch{fail()}},0)};
 
  if(record.before.astra){
   try{
-   roundWorker=new Worker('./astra/worker.js',{type:'module'});
+   roundWorker=standbyAstra??new Worker('./astra/worker.js',{type:'module'});standbyAstra=null;
    roundWorker.onmessage=({data})=>{
     if(data.id!==id)return;
     if(data.error){fail(data.error);return}
@@ -1551,6 +1569,6 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   // Committed drafts, selection, camera and radial order logic remain untouched.
   if(gesture||pointers.size){clearRadial(gesture);gesture=null;draft=null;const active=[...pointers.keys()];pointers.clear();for(const id of active)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);dirty=true}
  }});
- function loop(ts){if(briefing&&prepareBeforePlay()){last=ts;requestAnimationFrame(loop);return}let labPainted=false;if(terrainPipeline){const active=!$("battle").hidden&&!!state&&!studySession;if(!active){terrainPipeline.dispose();}else if(terrainPipeline.observe(last?ts-last:16.7,!document.hidden&&(dirty||!!(play&&playing)))){dirty=true}}if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){if(phase==="replay"&&replayReturn)finish();else{playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();labPainted=true;let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}if(performanceLab.active)performanceLab.frame(ts,!$("battle").hidden&&!!state&&!document.hidden,labPainted);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+ function loop(ts){if(standbyAstra&&$("battle").hidden)releaseStandby();if(briefing&&prepareBeforePlay()){last=ts;requestAnimationFrame(loop);return}let labPainted=false;if(terrainPipeline){const active=!$("battle").hidden&&!!state&&!studySession;if(!active){terrainPipeline.dispose();}else if(terrainPipeline.observe(last?ts-last:16.7,!document.hidden&&(dirty||!!(play&&playing)))){dirty=true}}if(play&&playing&&!document.hidden&&!fieldBook?.open){let dt=last?Math.min(100,ts-last):16.7;intervalAverage=intervalAverage*.92+dt*.08;if(intervalAverage>29)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>45&&renderDpr>1.25){renderDpr=Math.max(1.25,renderDpr-.25);slowFrames=0;resize()}acc+=Math.min(100,ts-last)*(+$("speed").value);if(acc>=1000){let n=Math.floor(acc/1000);acc-=n*1000;frame=Math.min(play.frames.length-1,frame+n);update();if(frame===play.frames.length-1){if(phase==="replay"&&replayReturn)finish();else{playing=false;update();hint(phase==="play"?"Раунд завершён. Нажмите «К концу» для продолжения.":"Повтор завершён.");quietAtEnd()}}}}last=ts;if(play&&playing&&!fieldBook?.open)dirty=true;if(research?.needsPaint(ts,dirty))dirty=true;if(dirty&&!document.hidden){dirty=false;let started=performance.now();draw();labPainted=true;let end=performance.now();renderAverage=renderAverage*.92+(end-started)*.08;if(renderAverage>11)renderQuality=Math.min(4,renderQuality+1);else if(renderAverage<5)renderQuality=Math.max(1,renderQuality-1);if(performance.getEntriesByName("banners:render").length>=240)performance.clearMeasures("banners:render");performance.measure("banners:render",{start:started,end})}if(performanceLab.active)performanceLab.frame(ts,!$("battle").hidden&&!!state&&!document.hidden,labPainted);requestAnimationFrame(loop)}requestAnimationFrame(loop);
 loadAstraSaved.then(syncResumeButtons);
 })(E,installMobileRuntime);

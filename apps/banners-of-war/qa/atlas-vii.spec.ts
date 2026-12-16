@@ -23,7 +23,10 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
   localStorage.setItem('pocket-works:banners-of-war:terrain-quality:1','standard');
   const send=Worker.prototype.postMessage;
   Worker.prototype.postMessage=function(m:any,...args:any[]){
-   if(m?.before?.astraEngineProfile)this.addEventListener('message',({data})=>{(window as any).__atlasReply={profile:data.profile?.terrainPhysicsSummary,error:data.error}},{once:true});
+   if(m?.prepareField)(window as any).__preparedWorker=this;
+   if(m?.before?.astraEngineProfile)this.addEventListener('message',({data})=>{
+    (window as any).__atlasReply={same:this===(window as any).__preparedWorker,reused:data.profile?.reusedTerrain,ms:data.computeMs,profile:data.profile?.terrainPhysicsSummary,error:data.error};
+   },{once:true});
    return (send as any).apply(this,[m,...args]);
   };
  });
@@ -52,6 +55,13 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  const reply=await page.evaluate(()=>(window as any).__atlasReply);
  expect(reply.error).toBeUndefined();expect(reply.profile.mode).toBe('individualPassage');expect(reply.profile.objects).toBeGreaterThan(0);
  await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('2');
+ expect(reply.same).toBe(true);expect(reply.reused).toBe(true);
+ await page.evaluate(()=>{(window as any).__atlasReply=null;for(let i=0;i<2;i++)document.getElementById('confirm')!.click()});
+ await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+ const second=await page.evaluate(()=>(window as any).__atlasReply);
+ expect(second.same).toBe(true);expect(second.reused).toBe(true);expect(second.error).toBeUndefined();
+ console.log('WARM_ROUNDS',info.project.name,reply.ms,second.ms);
+ await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);
 });
 for(const name of ['history','editor'])test('Field coverage '+name,async({page},info)=>{
@@ -173,10 +183,14 @@ test('Field preparation can be skipped with a stalled texture worker',async({pag
  await expect(page.locator('#atlas-preflight')).toBeVisible();
  await expect(page.locator('#atlas-preflight-count')).toContainText('участков');
  await info.attach('preparing',{body:await page.screenshot(),contentType:'image/png'});
- await page.locator('#atlas-preflight-skip').click();
- await expect(page.locator('#atlas-preflight')).toBeHidden();
+ const deadline=info.project.name==='desktop-chromium';
+ if(!deadline)await page.locator('#atlas-preflight-skip').click();
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
  await expect(page.locator('#battle')).toHaveJSProperty('inert',false);
  await expect(page.locator('#confirm')).toBeEnabled();
- expect(await page.locator('#map').evaluate(c=>JSON.parse((c as HTMLElement).dataset.preparation!).reason)).toBe('skipped');
+ const receipt=await page.locator('#map').evaluate(c=>JSON.parse((c as HTMLElement).dataset.preparation!));
+ expect(receipt.reason).toBe(deadline?'deadline':'skipped');
+ if(deadline)expect(receipt.ms).toBeGreaterThanOrEqual(19900);
+ console.log('PREFLIGHT_EXIT',info.project.name,receipt.reason,receipt.ms);
  await checkTexture(page);
 });

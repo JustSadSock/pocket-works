@@ -42,7 +42,7 @@ export class LayeredTerrain {
    if(![2,4,8,16,32,64,128].includes(level)||!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||id!==level+'/'+i+'/'+j||i*span>=this.width||j*span>=this.height||!record||!record.ground||!Object.hasOwn(record,'foliage')||!Object.hasOwn(record,'buildings'))throw Error('Invalid layered key '+id);
   }
   this.reset();this.pack=pack;
-  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
+  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.70){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
   this.prime=null;this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
