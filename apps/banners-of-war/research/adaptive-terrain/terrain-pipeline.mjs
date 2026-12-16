@@ -1,3 +1,4 @@
+import {sceneKey,readTile} from './tile-store.mjs';
 import {TerrainPreparation} from './terrain-preparation.mjs';
 import {selectsApprovedTerrain} from "../../approved-terrain.js";
 import {TerrainQuality} from "./terrain-quality.mjs";
@@ -23,6 +24,25 @@ function materialize(pixels){
  canvas.close=()=>{canvas.width=canvas.height=1};
  return canvas;
 }
+// A restored WebKit page can come entirely from the service worker while
+// new module workers still require the origin. HEAD bypasses the GET cache.
+// Reuse stored pixels offline and leave gaps to the complete map canvas.
+async function restoredSource(scene){
+ const url=new URL('./tile-worker.mjs',import.meta.url);
+ try{
+  const response=await fetch(url,{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(2500)});
+  if(response.ok||response.status===405)return null;
+ }catch{}
+ const prefix=await sceneKey(['native',scene]);
+ return async(tile,signal)=>{
+  signal.throwIfAborted();
+  const hit=prefix&&await readTile(prefix+tile.id);
+  signal.throwIfAborted();
+  const valid=p=>p instanceof ImageData&&p.width===tile.w*tile.level+8&&p.height===tile.h*tile.level+8;
+  if(!valid(hit?.bitmap)||hit.foliage&&!valid(hit.foliage))throw Error('Terrain tile unavailable offline');
+  return {ground:materialize(hit.bitmap),foliage:materialize(hit.foliage)};
+ };
+}
 class NativeSource{
  constructor(state,persist){this.persist=persist;this.state=state;this.stats={completed:0,errors:0};this.worker=null}
  load(tile,record,pack,signal){
@@ -37,7 +57,10 @@ class NativeSource{
    const abort=()=>{clean();this.dispose();reject(signal.reason)};
    const fail=reason=>{clean();this.dispose();this.stats.errors++;reject(Error(reason))};
    signal.addEventListener('abort',abort,{once:true});
-   w.onerror=e=>fail(e.message);w.onmessageerror=()=>fail('Tile transfer failed');
+   // A failed module load (notably after losing the network in WebKit)
+   // is handled here. Reject this tile so the atlas keeps its parent or
+   // the full-field canvas, and record the error in the runtime counters.
+   w.onerror=e=>{e.preventDefault();fail(e.message||'Terrain worker unavailable')};w.onmessageerror=()=>fail('Tile transfer failed');
    w.onmessage=({data:m})=>{
     if(m.type==='ready')return;
     if(m.type!=='tile'||m.id!==tile.id){m.bitmap?.close?.();m.foliage?.close?.();return fail(m.message||'Unexpected tile')}
@@ -111,10 +134,14 @@ export class TerrainPipeline{
    this.pilot.ensure(scope);
   }else{
    const scene={seed:s.seed,terrain:s.terrain,bounds:{...s.bounds,width,height}};
+   const ua=globalThis.navigator?.userAgent??'';
+   const restored=(s.astra?.packed||s.round>1)&&globalThis.navigator?.serviceWorker?.controller
+    &&/AppleWebKit/.test(ua)&&!/(Chrome|Chromium)\//.test(ua);
+   const fallback=restored?restoredSource(scene):null;
    const runtime=this.runtime=new TilePool(()=>new NativeSource(scene,this.persist));
    const cache=this.native=new LayeredTerrain({paused:this.busy,prewarm:this.prewarm,concurrency:this.lanes,width,height,budget,limit,wake:()=>{wake();this.writer?.schedule()},warmBase:true,
     generatedRecord:()=>({generated:true,ground:true,foliage:true,buildings:false}),
-    load:(...args)=>runtime.load(...args)});
+    load:async(...args)=>{const local=fallback&&await fallback;return local?local(args[0],args[3]):runtime.load(...args)}});
    if(this.persist)this.writer=idleWriter(cache,runtime,this.busy);
    cache.setPack({revision:'atlas-'+this.revision,width,height,core:512,gutter:4,tiles:{}});
   }

@@ -146,3 +146,31 @@ test('preflight reserves complete camera frames for rapid zoom across screen siz
   cache.reset();
  }
 });
+
+test('desktop cover camera keeps the entire 4x field and a complete 16x zoom together',async()=>{
+ const cache=new LayeredTerrain({warmBase:true,limit:32,budget:256*1048576,concurrency:6,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{
+   const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:bmp(),foliage:bmp()};
+  }});
+ cache.setPack({revision:'cover',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const camera={x:600,y:450,width:1200,height:750,density:1.2};
+ assert(cache.prepareField([{x:220,y:440},{x:975,y:455}],camera));
+ await idle();
+ const p=cache.progress();
+ assert.equal(p.ready,p.total);
+ assert.equal(p.detail,80);
+ assert(cache.stats.peakAccounted<=cache.budget-40*1048576);
+ cache.endPreparation();
+ for(let x=0;x<=900;x+=100)for(let y=0;y<=600;y+=100){
+  cache.update({sx:x,ex:x+300,sy:y,ey:y+300},4);
+  assert.equal(cache.status().displayLevel,4);
+  assert.equal(cache.jobs.size,0);
+ }
+ const z=1.3**9,dx=600/z,dy=375/z;
+ cache.update({sx:Math.floor(600-dx),sy:Math.floor(450-dy),ex:Math.ceil(600+dx),ey:Math.ceil(450+dy)},1.2*z);
+ assert.equal(cache.status().displayLevel,16);
+ assert.equal(cache.status().ready,cache.status().total);
+ cache.reset();
+});

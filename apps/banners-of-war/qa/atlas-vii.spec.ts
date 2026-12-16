@@ -194,7 +194,7 @@ test('Field preparation can be skipped with a stalled texture worker',async({pag
   };
  });
  await page.goto('/apps/banners-of-war/');
- await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page);
+ await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page,{wait:false});
  await expect(page.locator('#atlas-preflight')).toBeVisible();
  await expect(page.locator('#atlas-preflight-count')).toContainText('участков');
  await info.attach('preparing',{body:await page.screenshot(),contentType:'image/png'});

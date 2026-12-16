@@ -66,7 +66,10 @@ export class LayeredTerrain {
   const mid={x:this.width/2,y:this.height/2};
   const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
   const wanted=new Map(this.baseTiles.map(t=>[t.id,t]));
-  const extra=Math.max(0,this.budget*.80-this.baseBytes);
+  // Keep 20% spare on small caches. On desktop reserve at least 40 MiB
+  // for in-flight replacements, with the same hard cap enforced by dispatch.
+  const headroom=this.budget>=256*1048576?Math.max(40*1048576,this.budget*.15):this.budget*.20;
+  const extra=Math.max(0,this.budget-headroom-this.baseBytes);
   let free=extra;
   const field={sx:0,sy:0,ex:this.width,ey:this.height};
   // A partial level cannot be displayed. Reserve complete, nested views
@@ -84,14 +87,32 @@ export class LayeredTerrain {
     views.push({level,rect});
     if(level===this.limit)break;
    }
-   for(const level of [16,8,4]){
+   // Preserve field-wide panning if a complete deep zoom still fits.
+   // Otherwise keep the camera-first policy for memory-limited devices.
+   const completeCost=tiles=>tiles.reduce((sum,t)=>{
+    const record=this.record(t);
+    return record?sum+cost(t,record):Infinity;
+   },0);
+   const overview=this.limit>=4?tilesFor(field,this.width,this.height,4):[];
+   const overviewBytes=completeCost(overview);
+   const deep=views.filter(v=>v.level===16);
+   const full=overview.length&&overviewBytes<=free&&(!deep.length||deep.some(v=>{
+    const tiles=tilesFor(v.rect,this.width,this.height,16);
+    return tiles.length&&completeCost(tiles)<=free-overviewBytes;
+   }));
+   if(full){
+    for(const t of overview)wanted.set(t.id,t);
+    free-=overviewBytes;
+   }
+   for(const level of full?[16,8]:[16,8,4]){
     for(const view of views){
      if(view.level!==level)continue;
      const tiles=tilesFor(view.rect,this.width,this.height,level);
-     if(!tiles.length||tiles.some(t=>!this.record(t)))continue;
-     const bytes=tiles.reduce((n,t)=>n+cost(t,this.record(t)),0);
+     if(!tiles.length)continue;
+     const bytes=completeCost(tiles);
      // Retain space for intermediate detail even on small devices.
-     if(bytes>free-(level===16?extra*.20:level===8?extra*.05:0))continue;
+     const reserve=full?0:level===16?extra*.20:level===8?extra*.05:0;
+     if(bytes>free-reserve)continue;
      for(const t of tiles)wanted.set(t.id,t);
      free-=bytes;break;
     }
