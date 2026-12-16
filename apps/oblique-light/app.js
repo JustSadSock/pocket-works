@@ -4,7 +4,7 @@ import { plates,trace } from './model.mjs';
 installMobileRuntime();
 const storageNamespace = 'pocket-works:oblique-light';
 
-createWorkshopMode({appId:'oblique-light',appName:'Косой луч',storageNamespace:'pocket-works:oblique-light',cachePrefix:'oblique-light-',getState:()=>window.__AI_TEST_STATE__});
+createWorkshopMode({appId:'oblique-light',appName:'Косой луч',storageNamespace: 'pocket-works:oblique-light',cachePrefix: 'oblique-light-',getState:()=>window.__AI_TEST_STATE__});
 const $=q=>document.querySelector(q);
 let data={index:0, layouts:{}};
 try{const old=JSON.parse(localStorage.getItem(storageNamespace)); if(Number.isInteger(old?.index)&&plates[old.index])data={index:old.index,layouts:old.layouts&&typeof old.layouts==='object'?old.layouts:{}}}catch{}
