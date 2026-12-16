@@ -26,7 +26,7 @@ function quarry(b,i,h,phase){
  return pick;
 }
 
-export function ride(w,i,tx,ty,d,flee){
+export function ride(w,i,tx,ty,d,flee,destination=null){
  const {b,s}=w,g=b.group[i],{u,t,intent,prey}=g;
  const a=b.a[i],ca=Math.cos(a),sa=Math.sin(a);
  const speed=Math.max(0,ca*b.vx[i]+sa*b.vy[i]);
@@ -91,17 +91,18 @@ export function ride(w,i,tx,ty,d,flee){
     b.runout[i]=6+phase*8;b.quarry[i]=0;
    }
   }
- }else if(intent.hold&&goal<.32){
+ }else if(intent.hold&&goal<.32&&!destination){
   goal=0;heading=u.a;
  }
  // Riders in a blocked second file can split before acquiring a
  // personal target. A stationary order must not trigger this manoeuvre.
- const passing=b.bypass[i]&&(!intent.hold||b.duel[i]||flee);
+ const denseStreet=!!(destination&&g.street?.dense&&!flee&&!b.duel[i]);
+ const passing=b.bypass[i]&&(!denseStreet||b.duel[i]||flee)&&(!intent.hold||b.duel[i]||flee);
  if(passing){
   heading=a+b.bypass[i];
   goal=Math.max(goal,Math.min(pace,3.45));
  }
- if(Math.abs(b.veer[i])>.02)heading+=clamp(b.veer[i],-.8,.8);
+ if(Math.abs(b.veer[i])>.02&&!denseStreet)heading+=clamp(b.veer[i],-.8,.8);
  if(!passing&&b.duel[i]&&speed<2.5&&(d<2.55||b.traffic[i]&&b.traffic[i]<1.6)){
   // If the file ahead has stalled, peel towards open space, keeping
   // the turn direction until there is space to move again.
@@ -110,6 +111,13 @@ export function ride(w,i,tx,ty,d,flee){
   // Leaving a jam commits this rider to the new lane. A nearby target
   // cannot turn it back on the first clear tick.
   b.runout[i]=5+phase*4;
+ }
+ // Apply contour avoidance after combat steering but before the
+ // existing yaw/inertia integration. Never rotate a horse instantly.
+ const detour=w.grid.navigate(i,Math.cos(heading)*goal,Math.sin(heading)*goal,true,destination);
+ if(detour){
+  goal=Math.hypot(detour.x,detour.y);
+  heading=goal>.12?Math.atan2(detour.y,detour.x):a;
  }
  let delta=heading-a;
  delta-=TAU*Math.floor((delta+Math.PI)/TAU);
@@ -127,6 +135,23 @@ export function ride(w,i,tx,ty,d,flee){
  const scale=b.move[i]*(1+(intent.charge?.12:.034)*(2*drive-1));
  goal=Math.min(pace,goal)*scale;
  if(Math.abs(delta)>.37)goal=Math.min(goal,Math.max(2.25,pace*clamp(1.27-.72*Math.abs(delta),.16,1)));
+ // A rider approaching a fixed final slot must brake before wheeling
+ // back around it. Preserve the existing yaw and acceleration limits;
+ // no lateral translation or snap to the destination is authorized.
+ if(destination&&!flee&&!b.duel[i]&&!detour&&d===Infinity){
+  const remaining=Math.hypot(destination.x-b.x[i],destination.y-b.y[i]);
+  if(remaining<6){
+   const align=Math.max(0,Math.cos(delta));
+   const braking=Math.sqrt(2*2.6*Math.max(0,remaining-.35));
+   goal=Math.min(goal,braking*align);
+   if(remaining<.55)goal=0;
+   w.grid.physics.stats.passageArrivalBrakes=(w.grid.physics.stats.passageArrivalBrakes??0)+1;
+  }
+ }
+ if(denseStreet){
+  const fx=Math.cos(next),fy=Math.sin(next),cap=w.grid.streetBrake(i,fx*goal,fy*goal);
+  goal=Math.min(goal,Math.max(0,cap.x*fx+cap.y*fy));
+ }
  if(b.traffic[i]>0)goal=Math.min(goal,Math.max(passing?1.32:b.duel[i]?1.15:0,b.traffic[i]-.01));
  const nextSpeed=Math.max(0,speed+clamp(goal-speed,-DT*4.7,DT*(b.impact[i]>0?1.5:intent.charge?4.15:3.25)));
  b.ax[i]=Math.cos(next)*nextSpeed-b.vx[i];

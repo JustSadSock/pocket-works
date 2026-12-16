@@ -22,19 +22,30 @@ function segmentRect(a,b,o,padding){
  }
  return lo;
 }
+function segmentCircle(a,b,o,padding){
+ const x=a.x-o.x,y=a.y-o.y,dx=b.x-a.x,dy=b.y-a.y,r=o.radius+padding;
+ const C=x*x+y*y-r*r;if(C<=0)return 0;
+ const A=dx*dx+dy*dy;if(A===0)return null;
+ const B=x*dx+y*dy,D=B*B-A*C;if(D<0||B>=0)return null;
+ const t=C/(-B+Math.sqrt(D));return t>=0&&t<=1?t:null;
+}
 export function createPhysicalQuery(snapshot){
- if(snapshot.schema!==1||snapshot.units!=='metres')throw Error('Unsupported physical snapshot');
+ const authored=snapshot?.schema===2&&snapshot.source==='approved-alder-authored'&&snapshot.seed==='alder-season-15'&&snapshot.model==='alder-trunk-wall-v1'&&snapshot.geometrySha256==='e1ac2d25fe368f68e2675e427b9bb5e2f625b247bbfd92185cfcdba92fe4f9d8'&&snapshot.terrainSignature==='dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b'&&snapshot.bounds?.width===1200&&snapshot.bounds?.height===900;
+ if((snapshot?.schema!==1&&!authored)||snapshot.units!=='metres'||!Array.isArray(snapshot.objects)||snapshot.objects.length>20000)throw Error('Unsupported physical snapshot');
  const byId=new Map(snapshot.objects.map(o=>[o.id,o]));
  const index=new ObjectIndex(snapshot.objects.map(o=>{
-  if(o.shape!=='rect'||o.authority!=='existing-croft')throw Error('Unqualified contour');
+  if(authored&&o.shape==='circle'&&o.kind==='tree'&&o.authority==='authored-trunk-v1'&&o.radius>=.12&&o.radius<=.34)return object(o.id,o.kind,o.x,o.y,{physical:{shape:'circle',radius:o.radius}});
+  if(o.shape!=='rect'||(authored?(o.kind!=='house'||o.authority!=='authored-wall-v1'):o.authority!=='existing-croft'))throw Error('Unqualified contour');
   return object(o.id,o.kind,o.x,o.y,{physical:{shape:'rect',length:o.length,width:o.width,angle:o.angle}});
- }));
+ // Dense authored trunks benefit from a finer broad-phase grid.
+ // Candidate ordering and the exact expanded-contour tests do not change.
+ }),{cell:authored?8:32});
  return {segment(a,b,padding=0){
   if(![a.x,a.y,b.x,b.y,padding].every(Number.isFinite)||padding<0)throw Error('Invalid segment');
   // Padding is an oriented-box expansion, not an exact disk sweep.
   const pad=padding*Math.SQRT2;
   const candidates=index.query([Math.min(a.x,b.x)-pad,Math.min(a.y,b.y)-pad,Math.max(a.x,b.x)+pad,Math.max(a.y,b.y)+pad],'physical');
-  const hits=[];for(const c of candidates){const o=byId.get(c.id),t=segmentRect(a,b,o,padding);if(t!==null)hits.push({id:o.id,t})}
+  const hits=[];for(const c of candidates){const o=byId.get(c.id),t=o.shape==='circle'?segmentCircle(a,b,o,padding):segmentRect(a,b,o,padding);if(t!==null)hits.push({id:o.id,t})}
   return hits.sort((a,b)=>a.t-b.t||a.id.localeCompare(b.id));
  }};
 }

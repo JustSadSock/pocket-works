@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash,webcrypto} from 'node:crypto';
+import {E} from './engine.js';
+import {ALDER_SEED,applyApprovedAlder} from './approved-alder.js';
+import {decodeAuthoredAlder,createAuthoredAlderProvider,ALDER_GEOMETRY_SHA} from './battlefield-authored-alder.mjs';
+const root=new URL('./assets/alder-object-registry-v1/',import.meta.url);
+const read=async u=>JSON.parse(await readFile(u,'utf8'));
+const m=await read(new URL('manifest.json',root)),rows=(await Promise.all(m.files.map(f=>read(new URL(f,root))))).flat();
+const r=await decodeAuthoredAlder(m,rows,webcrypto.subtle);
+assert.equal(r.geometrySha256,ALDER_GEOMETRY_SHA);assert.equal(r.objects.length,5254);assert.equal(new Set(r.objects.map(o=>o.id)).size,5254);
+assert(r.objects.every(o=>Object.isFrozen(o.components.visual)&&!o.components.physical));assert.equal(r.objects.filter(o=>o.kind==='tree').length,5240);
+for(const [view,hash] of Object.entries(m.referenceHashes)){const b=await readFile(new URL('./assets/alder-procedural/alder-balanced-'+view+'.webp',import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),hash)}
+const bad=structuredClone(rows);bad[0][0]+=.001;await assert.rejects(decodeAuthoredAlder(m,bad,webcrypto.subtle),/digest mismatch/);
+const F=E.forMap(1200,900),s=F.create(ALDER_SEED,['sword'],['sword'],'adaptive','valley');
+assert(applyApprovedAlder(s,{campaign:false}));let requests=0;
+const provider=createAuthoredAlderProvider({subtle:webcrypto.subtle,load:async url=>{requests++;return read(url)}});
+assert.equal(await provider(s,F,'height'),null);assert.equal(requests,0);
+const before=JSON.stringify(s);const a=await provider(s,F),b=await provider(s,F);assert.equal(a?.objects.length,5254);assert.equal(a,b);assert.equal(requests,7);assert.equal(JSON.stringify(s),before);
+const changed={...s,terrain:{...s.terrain,canopy:s.terrain.canopy.map((x,i)=>i===0?x+.01:x)}};assert.equal(await provider(changed,F),null);assert.equal(requests,7);
+console.log('V43_ALDER '+JSON.stringify({geometry:r.geometrySha256,counts:r.counts,objects:r.objects.length,verifiedReferences:Object.keys(m.referenceHashes).length,requests,physical:false,occlusion:false}));

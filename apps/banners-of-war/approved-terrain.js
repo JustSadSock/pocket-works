@@ -38,7 +38,7 @@ export function createApprovedTerrain(wake){
   image.src=new URL('./assets/alder-procedural/'+asset.file,import.meta.url);
   return slot;
  }
- return function render(ctx,state,{width,height,mode,scale,clip,afterRaster=null}){
+ return function render(ctx,state,{width,height,mode,scale,clip,beforeRaster=null,afterRaster=null}){
   if(!selectsApprovedTerrain(state,width,height,mode))return null;
   const alder=registry[state.seed];
   const t=state.terrain;
@@ -48,6 +48,7 @@ export function createApprovedTerrain(wake){
    terrainSignature(t).then(value=>{status.same=value===alder.sha256;wake();}).catch(()=>{status.same=false;});
   }
   if(!status.same)return null;
+  if(beforeRaster?.(ctx)===true)return ['alder-balanced-v1',state.seed,'layered'].join(' ');
   const base=load(alder.images[0]).pixel;
   if(!base)return null;
   const {sx,sy,ex,ey}=clip;
@@ -59,7 +60,13 @@ export function createApprovedTerrain(wake){
    const p=load(a).pixel;
    if(p){ctx.drawImage(p,...a.box);dense.push(a.view);}
   }
-  if(afterRaster)afterRaster(ctx);
+  const deferred=afterRaster?.(ctx)===true;
+  if(!deferred)paintApprovedAnnotations(ctx,state,scale);
+  return ['alder-balanced-v1',state.seed,...dense].join(' ');
+ };
+}
+
+export function paintApprovedAnnotations(ctx,state,scale){
   // Gameplay objectives are still positioned by the native world, not baked.
   ctx.save();ctx.font='italic 12px Georgia';
   for(const q of state.objective?.zones||[]){
@@ -68,6 +75,4 @@ export function createApprovedTerrain(wake){
    ctx.fillStyle='#4b4933';ctx.fillText(q.name,q.x-q.r*.55,q.y-q.r+15);
   }
   ctx.font='italic 12px Georgia';ctx.fillStyle='#4b4933';ctx.fillText('Брод',632,224);ctx.restore();
-  return ['alder-balanced-v1',state.seed,...dense].join(' ');
- };
 }
