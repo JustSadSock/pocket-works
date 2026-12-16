@@ -88,3 +88,19 @@ test('dense native clearance agrees with ordered hits at map edges and across ce
  check({x:-10,y:-10},{x:-9,y:-5},.5);
  assert.throws(()=>q.blocked({x:0,y:0},{x:NaN,y:1}));
 });
+
+import {visibilityMasks} from './cluster-navigation.js';
+import {rememberVisibility,prepareTerrainIndex} from './terrain-physics.js';
+test('prepared corner masks preserve every replay frame and checkpoint',()=>{
+ const before=native('atlas-worker','forest',1000);verify(before);
+ const copy=structuredClone(before);
+ const cold=resolveAstra(copy,{},true,{},false);
+ const snapshot=atlasSnapshot(before,E.forState(before));
+ for(const r of [Math.fround(1.04),Math.fround(.47)]){
+  rememberVisibility(snapshot,r,visibilityMasks(snapshot,prepareTerrainIndex(snapshot),r));
+ }
+ const profile={};
+ const warm=resolveAstra(before,{},true,profile,false);
+ assert.deepEqual(warm,cold);
+ assert.ok(profile.terrainPhysicsSummary.preparedContours>0);
+});

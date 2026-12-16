@@ -3,6 +3,26 @@
 // class and local object set. All edges are checked against the entire
 // authoritative contour index, including objects outside this graph.
 import {contourBound,contourExtent,contourWaypoints} from './contours.js';
+// One byte of waypoint flags and 28 pair flags per contour. Use exactly
+// the same Float32 radii and point order as Grid and the live graph.
+export function visibilityMasks(snapshot,query,r){
+ const {width,height}=snapshot.bounds;
+ const vertices=new Uint8Array(snapshot.objects.length),edges=new Uint32Array(vertices.length);
+ const check=r+.04;
+ for(const [index,o] of snapshot.objects.entries()){
+  const shape=o.shape==='circle'?o:{...o,c:Math.cos(o.angle),s:Math.sin(o.angle)};
+  const pts=contourWaypoints(shape,r+.23);
+  for(let i=0;i<pts.length;i++){
+   const p=pts[i];
+   if(p.x<r||p.y<r||p.x>width-r||p.y>height-r||query.blocked(p,p,check))continue;
+   vertices[index]|=1<<i;
+   for(let j=0;j<i;j++)if((vertices[index]&(1<<j))&&!query.blocked(p,pts[j],check))
+    edges[index]|=1<<(i*(i-1)/2+j);
+  }
+ }
+ return {vertices,edges};
+}
+
 export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStatic=true,geometry=null){
  const cache=new Map(),optimized=!!nearby&&reuseStatic;
  // Only schema-2 authored geometry supplies a local neighbourhood.
@@ -18,14 +38,24 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   if(!byObject)staticPoints.set(r,byObject=new Map());
   if(byObject.has(o.id))return byObject.get(o.id);
   const points=[];
-  for(const p of contourWaypoints(o,pad))if(inside(p,r)&&clear(p,p,check)){
-   points.push({...p,pointId:shared.next++});
+  const masks=shared.prepared?.get(r),index=shared.indices?.get(o.id);
+  const ready=masks&&index!==undefined;
+  if(ready)stats.preparedContours=(stats.preparedContours??0)+1;
+  const corners=contourWaypoints(o,pad);
+  for(let i=0;i<corners.length;i++){
+   const p=corners[i];
+   if(ready?masks.vertices[index]&(1<<i):inside(p,r)&&clear(p,p,check))
+    points.push({...p,pointId:shared.next++,mask:ready?masks.edges[index]:null,index,corner:i});
   }
   byObject.set(o.id,points);
   return points;
  }
  function staticDistance(a,b,check){
   if(!optimized)return clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  if(a.mask!=null&&a.index===b.index){
+   const i=Math.max(a.corner,b.corner),j=Math.min(a.corner,b.corner);
+   return a.mask&(1<<(i*(i-1)/2+j))?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  }
   const lo=Math.min(a.pointId,b.pointId),hi=Math.max(a.pointId,b.pointId);
   // IDs are allocated once per static waypoint. Fall back exactly if
   // an unforeseen clearance class would exceed the packed key space.

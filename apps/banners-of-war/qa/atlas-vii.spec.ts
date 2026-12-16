@@ -75,6 +75,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
  const second=await page.evaluate(()=>(window as any).__atlasReply);
  expect(second.same).toBe(true);expect(second.reused).toBe(true);expect(second.error).toBeUndefined();
+ console.log('PREPARED_CONTOURS',reply.profile.preparedContours??0);
  console.log('WARM_ROUNDS',info.project.name,reply.ms,second.ms);
  await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);

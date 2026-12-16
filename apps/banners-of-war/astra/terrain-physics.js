@@ -28,6 +28,15 @@ function geometryFor(query,F){
  }
  return data;
 }
+export function rememberVisibility(snapshot,r,masks){
+ const n=snapshot.objects.length;
+ if(!(masks?.vertices instanceof Uint8Array)||!(masks.edges instanceof Uint32Array)||
+    masks.vertices.length!==n||masks.edges.length!==n)return;
+ const data=geometryFor(prepareTerrainIndex(snapshot),{W:snapshot.bounds.width,H:snapshot.bounds.height});
+ data.indices??=new Map(snapshot.objects.map((o,i)=>[o.id,i]));
+ data.prepared??=new Map();
+ data.prepared.set(r,masks);
+}
 export function prepareTerrainIndex(snapshot){
  if(!Object.isFrozen(snapshot)||!Object.isFrozen(snapshot.objects))return createPhysicalQuery(snapshot);
  let query=indices.get(snapshot);
