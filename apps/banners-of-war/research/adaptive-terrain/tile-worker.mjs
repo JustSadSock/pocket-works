@@ -21,7 +21,7 @@ self.onmessage=async({data:m})=>{
  try{
   if(m.type==="init"){
    if(typeof OffscreenCanvas!=="function")throw Error("OffscreenCanvas unavailable: retain baseline");
-   state=m.state;namespace=m.persist?sceneKey(['native-alder-v2',state]):null;F=E.forState(state);self.postMessage({type:"ready"});return;
+   state=m.state;namespace=m.persist?sceneKey(['native-alder-v3',state]):null;F=E.forState(state);self.postMessage({type:"ready"});return;
   }
   if(m.type!=="tile"||!state)throw Error("invalid job");
   const t=m.tile,l=t.level,start=performance.now();

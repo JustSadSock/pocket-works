@@ -264,3 +264,47 @@ test('Compare canopy at 16 pixels per metre across sources',async({page},info)=>
  expect(result.sizes.every(x=>x>0&&Number.isFinite(x))).toBeTruthy();
  await info.attach('Alder-generated-history-16px-m',{body:Buffer.from(result.png.split(',')[1],'base64'),contentType:'image/png'});
 });
+test('Atlas roofs use physical footprints and stay aligned across tile edges',async({page},info)=>{
+ await page.goto('/apps/banners-of-war/');
+ const result=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/';
+  const {E}=await import(root+'engine.js');
+  const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+  const {paintAtlasLandscape}=await import(root+'research/adaptive-terrain/painter-grain.mjs');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const {drawAlderRoad}=await import(root+'alder-road.js');
+  const F=E.forMap(1200,900),seed='canopy-scale';
+  const s=F.create(seed,['sword'],['spear'],'adaptive','forest');
+  prepareFreshTerrain(s,F,{landscape:'forest',seed},boardCheck);
+  const houses=getBattlefieldRegistry(s,F).houses;
+  const sheet=document.createElement('canvas');sheet.width=960;sheet.height=320;
+  const ctx=sheet.getContext('2d')!;
+  let covered=0;
+  for(const [i,house] of houses.entries()){
+   const x=Math.floor(house.x)-10,y=Math.floor(house.y)-10;
+   let roofs:HTMLCanvasElement|undefined;
+   const ground=paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x,y,20,20],
+    ratio:16,pixelWindow:[0,0,320,320],grainMode:'grain',split:(c:HTMLCanvasElement)=>roofs=c});
+   if(!roofs)throw Error('No upper plane');
+   const upper=roofs.getContext('2d')!;
+   if(upper.getImageData((house.x-x)*16,(house.y-y)*16,1,1).data[3]===255)covered++;
+   if(i<3){
+    const g=ground.getContext('2d')!;
+    g.setTransform(16,0,0,16,-x*16,-y*16);drawAlderRoad(g,s,16,F.riverX,true);
+    ctx.drawImage(ground,i*320,0);ctx.drawImage(roofs,i*320,0);
+   }
+   if(i===0){
+    let shifted:HTMLCanvasElement|undefined;
+    paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x+5,y,20,20],
+     ratio:16,pixelWindow:[0,0,320,320],grainMode:'grain',split:(c:HTMLCanvasElement)=>shifted=c});
+    const a=upper.getImageData(128,128,64,64).data;
+    const b=shifted!.getContext('2d')!.getImageData(48,128,64,64).data;
+    if(!a.every((v,j)=>v===b[j]))throw Error('Roof changes at the tile edge');
+   }
+  }
+  return {covered,count:houses.length,png:sheet.toDataURL()};
+ });
+ expect(result.count).toBeGreaterThan(0);expect(result.covered).toBe(result.count);
+ await info.attach('village',{body:Buffer.from(result.png.split(',')[1],'base64'),contentType:'image/png'});
+});

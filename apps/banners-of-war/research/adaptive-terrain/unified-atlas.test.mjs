@@ -190,3 +190,33 @@ test('wide camera pans prefetch the entire incoming column before side tiles',()
  }
  cache.reset();
 });
+
+test('stationary overview anticipates distant orders without evicting base or regenerating tiles',async()=>{
+ let planning=true;
+ const loads=new Map();
+ const cache=new LayeredTerrain({warmBase:true,budget:256*1048576,limit:16,
+  prewarm:()=>planning,concurrency:4,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{
+   loads.set(t.id,(loads.get(t.id)??0)+1);
+   const plane=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:plane(),foliage:plane()};
+  }});
+ cache.setPack({revision:'orders',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const all={sx:0,sy:0,ex:1200,ey:900};
+ cache.update(all,1);await idle();
+ for(const x of [180,980,180]){
+  cache.anticipate({x,y:730},1024,640);
+  cache.update(all,1);await idle();
+  assert.equal(cache.status().baseReady,20);
+  const target={sx:x-32,ex:x+32,sy:710,ey:750};
+  assert(tilesFor(target,1200,900,16).every(t=>cache.cache.has(t.id)));
+  assert.equal(cache.status().displayLevel,2);
+ }
+ assert.equal(Math.max(...loads.values()),1);
+ assert(cache.stats.peakAccounted<=cache.budget);
+ planning=false;cache.anticipate({x:600,y:200},1024,640);
+ cache.update(all,1);await idle();
+ assert.equal(cache.focusTiles.length,0);
+ cache.reset();
+});

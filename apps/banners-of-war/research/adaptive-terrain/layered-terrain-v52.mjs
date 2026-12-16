@@ -46,7 +46,7 @@ export class LayeredTerrain {
  }
  reset(){
   this.prime=null;this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.upcoming=[];
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.focus=null;this.focusTiles=[];this.upcoming=[];
  }
  get active(){return this.jobs.values().next().value??null}
  get accounted(){let n=this.bytes;for(const job of this.jobs.values())n+=job.reserve;return n}
@@ -156,6 +156,14 @@ export class LayeredTerrain {
   this.prime=null;this.queue=[];this.stableView=null;this.frame=null;
   for(const job of this.jobs.values())job.controller.abort();
  }
+ // A pointer at rest or a new order predicts a zoom before any wheel input.
+ anticipate(point,width,height){
+  if(!this.pack||this.prime||!this.prewarm()||this.lanes<2||this.limit<8||
+     ![point?.x,point?.y,width,height].every(Number.isFinite)||width<=0||height<=0||
+     point.x<0||point.y<0||point.x>this.width||point.y>this.height)return;
+  this.focus={x:point.x,y:point.y,width,height};
+  this.haloKey=this.stableView=null;
+ }
  update(rect,density){
   if(!this.pack||this.prime)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
@@ -182,7 +190,25 @@ export class LayeredTerrain {
   // overview first. Never evict an on-screen tile to speculate about a pan.
   const key=[warm,this.limit,this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
   if(key!==this.haloKey){
-   this.haloKey=key;this.halo=[];this.upcoming=[];
+   this.haloKey=key;this.halo=[];this.upcoming=[];this.focusTiles=[];
+   if(warm&&this.focus&&this.level<=4){
+    // Admit a whole screen at once. Keep the active view, base and
+    // existing coverage intact even when switching predicted targets.
+    const {x,y,width,height}=this.focus;
+    for(const level of [16,8]){
+     if(level>this.limit)continue;
+     const dx=width/(2*level),dy=height/(2*level);
+     const group=tilesFor({sx:x-dx,sy:y-dy,ex:x+dx,ey:y+dy},this.width,this.height,level);
+     let need=0;
+     for(const t of group){
+      const record=this.record(t);
+      if(!record||this.failed.has(t.id)){need=Infinity;break}
+      if(!this.cache.has(t.id)&&!this.jobs.has(t.id))need+=cost(t,record);
+     }
+     if(need+this.accounted>this.budget*.95)continue;
+     this.focusTiles=group;break;
+    }
+   }
    const cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2,step=TILE/this.level;
    const lead=(pos,old)=>pos+Math.max(-step,Math.min(step,(pos-(old??pos))*2));
    const prior=this.center?.level===this.level?this.center:null;
@@ -218,6 +244,7 @@ export class LayeredTerrain {
    }
   }
   if(this.halo?.length)this.queue.push(...this.halo);
+  if(this.focusTiles.length)this.queue.push(...this.focusTiles);
   if(this.upcoming.length)this.queue.push(...this.upcoming);
   if(this.cancelObsolete)for(const job of this.jobs.values()){
    if(job.generated&&!job.controller.signal.aborted&&!this.queue.some(t=>t.id===job.tile.id)){this.stats.cancelled++;job.controller.abort()}
@@ -234,6 +261,7 @@ export class LayeredTerrain {
   const t=this.queue.find(t=>{
    if(this.jobs.has(t.id)||this.cache.has(t.id)||this.failed.has(t.id))return false;
    const bytes=cost(t,this.record(t));
+   if(this.focusTiles.includes(t))return this.prewarm()&&this.lanes>1&&this.accounted+bytes<=this.budget*.95;
    if(this.upcoming.includes(t))return this.prewarm()&&this.lanes>1&&this.accounted+bytes<=this.budget*.82;
    return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
   });

@@ -1,3 +1,5 @@
+import {prepareBuildings} from './v71-buildings.mjs';
+import {prepareShadow} from './v70-shadow.mjs';
 import {prepareFoliage} from './v71-foliage.mjs';
 import {getBattlefieldRegistry} from "../../battlefield-registry.mjs";
 import {indexedTreePaintRows} from "../../battlefield-paint-index.mjs";
@@ -87,7 +89,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   }
  }
  const pixels=g.createImageData(pw,ph),r=pixels.data;
- const enabled=['land','grain'].includes(grainMode)&&!!t.height&&!t.historical&&!t.lab&&!t.approvedAlder;
+ const enabled=['land','grain'].includes(grainMode)&&(t.height||t.historical)&&!t.lab&&!t.approvedAlder;
  const correction=enabled?createGrainCorrection({terrain:t,riverX,roadPoints:grainMode==='land'&&t.alderRoadV1&&t.road?.length>1?roadSites(t.road,t.roadCrossing):t.road,box,ratio,seed,mode:grainMode}):null;
  for(let j=py;j<py+ph;j++){const yy=Math.floor((j+offy)/step),v=(j+offy)/step-yy,y=oy+j/ratio,rowPlots=reference?plots:plots.filter(p=>Math.abs(y-p.y)<=p.l);correction?.row(y);
   for(let i=px;i<px+pw;i++){
@@ -101,28 +103,10 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   }
  }
  g.putImageData(pixels,px,py);g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
- const drawLine=(points,style,w)=>{
-  if(points.length<2)return;g.beginPath();g.moveTo(points[0].x,points[0].y);
-  for(let i=1;i<points.length-1;i++){
-   const a=points[i-1],b=points[i],c=points[i+1],ab=Math.hypot(a.x-b.x,a.y-b.y),bc=Math.hypot(c.x-b.x,c.y-b.y);
-   if(ab<.01||bc<.01){g.lineTo(b.x,b.y);continue;}
-   const radius=Math.min(5,ab*.18,bc*.18),u=radius/ab,v=radius/bc;
-   g.lineTo(lerp(b.x,a.x,u),lerp(b.y,a.y,u));g.quadraticCurveTo(b.x,b.y,lerp(b.x,c.x,v),lerp(b.y,c.y,v));
-  }
-  g.lineTo(points.at(-1).x,points.at(-1).y);g.strokeStyle=style;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke();
- };
  for(const f of (t.crofts?[]:t.fields??[])){
   if(!Number.isFinite(f.w)||!Number.isFinite(f.h))continue;
   g.save();g.translate(f.x,f.y);g.rotate(.11);for(let j=0;j<3;j++){g.fillStyle=['#af9c61b0','#9d925cb0','#b09f67a8'][j];g.fillRect(-f.w/2,-f.h/2+j*f.h/3,f.w,f.h/3-1)}
   g.lineWidth=.46;g.strokeStyle='#786f4f47';for(let x=-f.w/2+3;x<f.w/2;x+=3){g.beginPath();g.moveTo(x,-f.h/2);g.lineTo(x,f.h/2);g.stroke()}g.restore();
- }
- if(t.road?.length&&!t.alderRoadV1){
-  const b=t.roadCrossing;
-  if(b?.kind==='ford'){
-   const left=t.road.filter(p=>p.x<b.x-25),right=t.road.filter(p=>p.x>b.x+25);
-   for(const pts of [left,right]){drawLine(pts,'#76644c53',7);drawLine(pts,'#a38b62',4);}
-   drawLine([{x:b.x-36,y:b.y},{x:b.x+36,y:b.y}],'#9983649f',1.25);
-  }else{drawLine(t.road,'#76644c53',7);drawLine(t.road,'#a38b62',4);drawLine(t.road,'#b09b7138',1.25);}
  }
  const registry=getBattlefieldRegistry(state,{W:width,H:height,sample,riverX});
  let fresh,trees;
@@ -142,27 +126,40 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
  }
  }
  // Keep a transparent upper plane on the same world lattice as the ground.
- if(split&&(trees.length||(!t.crofts&&t.settlements?.length))){
+ const hd=split&&pixelWindow&&ratio>=2&&W*H<=1048576&&registry.source==='native-atlas';
+ const houses=hd?registry.houses.filter(h=>h.x>=ox-8&&h.x<=ox+bw+8&&h.y>=oy-8&&h.y<=oy+bh+8)
+  .map(h=>[h.x,h.y,h.length,h.width,h.angle]):[];
+ if(split&&(trees.length||houses.length||(!hd&&!t.crofts&&t.settlements?.length))){
   const upper=createCanvas();upper.width=W;upper.height=H;split(upper);
   g=upper.getContext('2d');g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
   canvas.getContext('2d').resetTransform();
  }
  // Preserve the original metre geometry and use Alder's pixel shader
  // only for bounded worker tiles. The synchronous overview stays cheap.
- if(split&&pixelWindow&&trees.length&&ratio>=2&&W*H<=1048576){
-  const ground=canvas.getContext('2d');
-  ground.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
+ if(hd&&(trees.length||houses.length)){
+  const tile={x0:ox,y0:oy,ww:W/ratio,hh:H/ratio,w:W,h:H,roi:[0,0,W,H]};
+  const scratch=createCanvas();scratch.width=W;scratch.height=H;
+  const scratchCtx=scratch.getContext('2d');
+  const stamp=(target,rgba)=>{
+   scratchCtx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),W,H),0,0);
+   target.save();target.resetTransform();target.drawImage(scratch,0,0);target.restore();
+  };
+  const shadow=prepareShadow({trees:trees.map(row=>row.slice(0,3)),houses});
+  stamp(canvas.getContext('2d'),shadow.render(tile).rgba);
   const rows=trees.map(([x,y,r,grade,i,j])=>{
-   ground.beginPath();
-   ground.ellipse(x+r*.58,y+r*.71,r*1.22,r*.81,.15,0,Math.PI*2);
-   ground.fillStyle='#252c1a47';ground.fill();
    const salt=fresh?i:Math.floor(hash(i,j,seed^2241)*4294967296);
    const kind=fresh?j:Math.floor(hash(i,j,seed^813)*3);
    return [x,y,r,grade,salt,'ABC'[kind]];
   });
-  ground.resetTransform();
-  const {rgba}=prepareFoliage(rows).render({x0:ox,y0:oy,ww:W/ratio,hh:H/ratio,w:W,h:H,roi:[0,0,W,H]});
-  g.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),W,H),0,0);
+  if(rows.length){
+   const {rgba}=prepareFoliage(rows).render(tile);
+   g.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),W,H),0,0);
+  }
+  if(houses.length){
+   const roofs=houses.map(row=>[...row,hash(row[0],row[1],seed)<.5?'#89674d':'#776a50']);
+   stamp(g,prepareBuildings(roofs,seed>>>0).render(tile).rgba);
+  }
+  scratch.width=scratch.height=1;
  }else for(const tree of trees){
   const [xx,yy,radius,h,x,y]=tree;
   g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill();
@@ -176,7 +173,7 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   light.addColorStop(0,['#879757','#82945c','#7d9350'][kind]);light.addColorStop(.52,['#546e3b','#547442','#4b6539'][kind]);light.addColorStop(1,['#2e4128','#2b4128','#2a3b23'][kind]);g.fillStyle=light;g.fill();
   g.save();g.clip();for(let j=0;j<3;j++){const a=hash(x+j,y,seed^2241)*Math.PI*2,rr=radius*(.19+hash(y+j,x,seed^6661)*.28);g.beginPath();g.ellipse(xx+Math.cos(a)*radius*.48,yy+Math.sin(a)*radius*.45,rr,rr*.62,a,0,Math.PI*2);g.fillStyle=j%2?'#b1bb751d':'#192d2922';g.fill()}g.restore();
  }
- for(const v of (t.crofts?[]:t.settlements??[]))for(let i=0;i<4;i++){
+ for(const v of (hd||t.crofts?[]:t.settlements??[]))for(let i=0;i<4;i++){
    const x=v.x+(i%2)*10-6,y=v.y+Math.floor(i/2)*9-4;g.fillStyle='#423e3357';g.fillRect(x+1.5,y+2,7,4);g.fillStyle='#a59a72';g.fillRect(x,y,7,4);g.fillStyle=i%2?'#89674d':'#776a50';g.fillRect(x-.6,y-.6,8.2,2.2);
  }
  g.resetTransform();return canvas;

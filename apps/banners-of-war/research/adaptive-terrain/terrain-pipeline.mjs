@@ -33,7 +33,7 @@ async function restoredSource(scene){
   const response=await fetch(url,{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(2500)});
   if(response.ok||response.status===405)return null;
  }catch{}
- const prefix=await sceneKey(['native-alder-v2',scene]);
+ const prefix=await sceneKey(['native-alder-v3',scene]);
  return async(tile,signal)=>{
   signal.throwIfAborted();
   const hit=prefix&&await readTile(prefix+tile.id);
