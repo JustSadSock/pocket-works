@@ -1,18 +1,27 @@
 // Pillow-compatible fractional box blur and authored ground shadows.
 // Box weights adapted from Pillow 12.3.0 BoxBlur.c; see v70-PILLOW-LICENSE.txt.
 import {ellipseSpans,polygonSpans} from './v70-shapes.mjs';
-const F=Math.fround,clamp=(v,max)=>Math.max(0,Math.min(max,v));
+const F=Math.fround;
 export function blurWeights(sigma){
  const s=F(F(F(sigma)*F(sigma))/3),L=F(Math.sqrt(12*s+1)),l=F(Math.floor((L-1)/2));
  let a=F(F(2*l+1)*F(F(l*(l+1))-F(3*s)));a=F(a/F(6*F(s-F((l+1)*(l+1)))));
  const f=F(l+a),r=Math.trunc(f),ww=Math.trunc(F(16777216/F(F(f*2)+1))),fw=Math.trunc((16777216-(2*r+1)*ww)/2);return {r,ww,fw};
 }
+// At the supported sigma range the integral radius is either 0 or 1.
+// Scan both axes in row-major order, sharing offsets across all channels.
+// Weights total 2^24, so even 255 plus rounding fits unsigned 32 bits.
 function pass(input,output,w,h,vertical,{r,ww,fw}){
- const length=vertical?h:w,lines=vertical?w:h,step=vertical?w*4:4,stride=vertical?4:w*4;
- for(let j=0;j<lines;j++){const base=j*stride;for(let c=0;c<4;c++){
-  let sum=0;const at=i=>input[base+clamp(i,length-1)*step+c];for(let i=-r;i<=r;i++)sum+=at(i);
-  for(let i=0;i<length;i++){output[base+i*step+c]=Math.floor((sum*ww+(at(i-r-1)+at(i+r+1))*fw+8388608)/16777216);sum+=at(i+r+1)-at(i-r);}
- }}
+ const step=vertical?w*4:4,limit=(vertical?h:w)-1;
+ for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+  const k=vertical?y:x;
+  const l=k>0?i-step:i,u=k<limit?i+step:i;
+  if(r===0){
+   for(let c=0;c<4;c++)output[i+c]=(input[i+c]*ww+(input[l+c]+input[u+c])*fw+8388608)>>>24;
+  }else{
+   const a=k>1?l-step:l,b=k<limit-1?u+step:u;
+   for(let c=0;c<4;c++)output[i+c]=((input[l+c]+input[i+c]+input[u+c])*ww+(input[a+c]+input[b+c])*fw+8388608)>>>24;
+  }
+ }
 }
 export function blurRGBA(raw,w,h,sigma){
  if(!(raw instanceof Uint8Array)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||raw.length!==w*h*4||w*h>4194304||!Number.isFinite(sigma)||sigma<.5||sigma>1.45)throw Error('Invalid blur input');

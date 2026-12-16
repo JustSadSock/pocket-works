@@ -2,7 +2,9 @@
 // A FIFO bound holds even with concurrent writers (one readwrite transaction).
 const VERSION='atlas-raster-v1';
 // Keep initial field coverage even if a long pan churns the detailed tiles.
-const slots={overview:32,detail:40};
+// Desktop can retain one full 4x field plus the initial 16x viewport.
+const roomy=globalThis.navigator?.deviceMemory>=8;
+const slots={overview:32,detail:roomy?112:40};
 function region(key){return key.slice(key.lastIndexOf(':')+1).startsWith('2/')?'overview':'detail'}
 let opening;
 function database(){

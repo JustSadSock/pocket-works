@@ -129,8 +129,9 @@ function geometry(state,riverX){
  }
  return {chart,granules,bed,land,sites,dry};
 }
-export function drawAlderRoad(ctx,state,k,riverX){
- const t=state.terrain;if(!t.alderRoadV1)return;
+export function drawAlderRoad(ctx,state,k,riverX,atlas=false){
+ const t=state.terrain;
+ if((!atlas&&!t.alderRoadV1)||t.lab||!(t.road?.length>=2))return;
  let model=cache.get(t);
  if(!model){model=geometry(state,riverX);cache.set(t,model);}
  ctx.save();

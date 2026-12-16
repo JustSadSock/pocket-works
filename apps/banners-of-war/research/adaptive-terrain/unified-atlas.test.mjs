@@ -174,3 +174,91 @@ test('desktop cover camera keeps the entire 4x field and a complete 16x zoom tog
  assert.equal(cache.status().ready,cache.status().total);
  cache.reset();
 });
+
+test('wide camera pans prefetch the entire incoming column before side tiles',()=>{
+ const cache=new LayeredTerrain({limit:16,budget:256*1048576,paused:()=>true,load:()=>assert.fail(),
+  generatedRecord:()=>({generated:true,ground:true,foliage:true})});
+ cache.setPack({revision:'pan',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ let previousX;
+ for(const x of [128,192,128]){
+  cache.update({sx:x,sy:256,ex:x+512,ey:448},8);
+  if(previousX!==undefined){
+   const incoming=x>previousX?x+512:x-64;
+   assert.deepEqual(cache.halo.slice(0,3).map(t=>t.x),Array(3).fill(incoming));
+  }
+  previousX=x;
+ }
+ cache.reset();
+});
+
+test('stationary overview anticipates distant orders without evicting base or regenerating tiles',async()=>{
+ let planning=true;
+ const loads=new Map();
+ const cache=new LayeredTerrain({warmBase:true,budget:256*1048576,limit:16,
+  prewarm:()=>planning,concurrency:4,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{
+   loads.set(t.id,(loads.get(t.id)??0)+1);
+   const plane=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:plane(),foliage:plane()};
+  }});
+ cache.setPack({revision:'orders',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const all={sx:0,sy:0,ex:1200,ey:900};
+ cache.update(all,1);await idle();
+ for(const x of [180,980,180]){
+  cache.anticipate({x,y:730},1024,640);
+  cache.update(all,1);await idle();
+  assert.equal(cache.status().baseReady,20);
+  const target={sx:x-32,ex:x+32,sy:710,ey:750};
+  assert(tilesFor(target,1200,900,16).every(t=>cache.cache.has(t.id)));
+  assert.equal(cache.status().displayLevel,2);
+ }
+ assert.equal(Math.max(...loads.values()),1);
+ assert(cache.stats.peakAccounted<=cache.budget);
+ planning=false;cache.anticipate({x:600,y:200},1024,640);
+ cache.update(all,1);await idle();
+ assert.equal(cache.focusTiles.length,0);
+ cache.reset();
+});
+
+import {blurRGBA,blurWeights} from './v70-shadow.mjs';
+test('shadow blur matches scalar edge replication on both axes and all detail levels',()=>{
+ for(const [w,h] of [[1,7],[2,1],[9,11],[32,31]])for(const sigma of [.5,.68,1.36,1.45]){
+  const raw=Uint8Array.from({length:w*h*4},(_,i)=>i%3===0?255:Math.imul(1664525,i*i+3)>>>24);
+  const {r,ww,fw}=blurWeights(sigma);
+  let ref=raw;
+  for(const vertical of [false,true])for(let n=0;n<3;n++){
+   ref=ref.map((_,i)=>{
+    const step=vertical?w:1,p=Math.floor(i/4),k=vertical?Math.floor(p/w):p%w,length=vertical?h:w;
+    const at=d=>ref[i+4*step*Math.max(-k,Math.min(length-k-1,d))];
+    let sum=(at(-r-1)+at(r+1))*fw;
+    for(let d=-r;d<=r;d++)sum+=at(d)*ww;
+    return Math.round(sum/16777216);
+   });
+  }
+  assert.deepEqual(blurRGBA(raw,w,h,sigma),ref);
+ }
+});
+
+test('repeated off-centre wheel targets retire only old HD tiles',async()=>{
+ const cache=new LayeredTerrain({warmBase:true,limit:16,budget:256*1048576,concurrency:6,
+  prewarm:()=>true,generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{
+   const plane=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:plane(),foliage:plane()};
+  }});
+ cache.setPack({revision:'wheel',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const all={sx:0,sy:0,ex:1200,ey:900};
+ cache.update(all,1);await idle();
+ for(let x=90;x<1060;x+=110){
+  cache.anticipate({x,y:640},1440,896,.2,.75);
+  cache.update(all,1);await idle();
+  const target={sx:x-18,ex:x+72,sy:598,ey:654};
+  assert(tilesFor(target,1200,900,16).every(t=>cache.cache.has(t.id)));
+  assert(tilesFor(all,1200,900,4).every(t=>cache.cache.has(t.id)));
+  assert.equal(cache.status().baseReady,20);
+  assert(cache.accounted<=cache.budget);
+ }
+ assert(cache.stats.evicted>0);
+ cache.reset();
+});

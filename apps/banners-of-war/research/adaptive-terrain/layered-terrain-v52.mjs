@@ -46,7 +46,7 @@ export class LayeredTerrain {
  }
  reset(){
   this.prime=null;this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.upcoming=[];
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.focus=null;this.focusTiles=[];this.upcoming=[];
  }
  get active(){return this.jobs.values().next().value??null}
  get accounted(){let n=this.bytes;for(const job of this.jobs.values())n+=job.reserve;return n}
@@ -64,7 +64,9 @@ export class LayeredTerrain {
  prepareField(foci=[],camera=null){
   if(!this.pack||this.prime||!this.baseTiles.length)return false;
   const mid={x:this.width/2,y:this.height/2};
-  const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
+  const armies=foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2);
+  const contact=armies.length===2?{x:(armies[0].x+armies[1].x)/2,y:(armies[0].y+armies[1].y)/2}:mid;
+  const points=[contact,mid,...armies];
   const wanted=new Map(this.baseTiles.map(t=>[t.id,t]));
   // Keep 20% spare on small caches. On desktop reserve at least 40 MiB
   // for in-flight replacements, with the same hard cap enforced by dispatch.
@@ -154,6 +156,14 @@ export class LayeredTerrain {
   this.prime=null;this.queue=[];this.stableView=null;this.frame=null;
   for(const job of this.jobs.values())job.controller.abort();
  }
+ // A pointer at rest or a new order predicts a zoom before any wheel input.
+ anticipate(point,width,height,u=.5,v=.5){
+  if(!this.pack||this.prime||!this.prewarm()||this.lanes<2||this.limit<8||
+     u<0||u>1||v<0||v>1||![point?.x,point?.y,width,height,u,v].every(Number.isFinite)||width<=0||height<=0||
+     point.x<0||point.y<0||point.x>this.width||point.y>this.height)return;
+  this.focus={x:point.x,y:point.y,width,height,u,v};
+  this.haloKey=this.stableView=null;
+ }
  update(rect,density){
   if(!this.pack||this.prime)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
@@ -180,16 +190,57 @@ export class LayeredTerrain {
   // overview first. Never evict an on-screen tile to speculate about a pan.
   const key=[warm,this.limit,this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
   if(key!==this.haloKey){
-   this.haloKey=key;this.halo=[];this.upcoming=[];
+   this.haloKey=key;this.halo=[];this.upcoming=[];this.focusTiles=[];
+   if(warm&&this.focus&&this.level<=4){
+    // Admit a whole screen at once. Keep the active view, base and
+    // existing coverage intact even when switching predicted targets.
+    const {x,y,width,height,u,v}=this.focus;
+    for(const level of [16,8]){
+     if(level>this.limit)continue;
+     // Wheel zoom keeps the cursor at the same fraction of the viewport.
+     const dx=width/level,dy=height/level;
+     const group=tilesFor({sx:x-u*dx,sy:y-v*dy,ex:x+(1-u)*dx,ey:y+(1-v)*dy},this.width,this.height,level);
+     let need=0;
+     for(const t of group){
+      const record=this.record(t);
+      if(!record||this.failed.has(t.id)){need=Infinity;break}
+      if(!this.cache.has(t.id)&&!this.jobs.has(t.id))need+=cost(t,record);
+     }
+     if(!Number.isFinite(need))continue;
+     let deficit=need+this.accounted-this.budget*.95;
+     if(deficit>0){
+      // Retire only stale offscreen detail. Never break overview coverage
+      // or displace part of a currently visible or incoming frame.
+      if(!this.plan.every(t=>this.cache.has(t.id)))continue;
+      const keep=new Set(group.map(t=>t.id)),victims=[];
+      for(const [id,item] of this.cache){
+       if(item.tile.level<=4||keep.has(id)||this.pinned.has(id))continue;
+       victims.push([id,item]);deficit-=item.bytes;
+       if(deficit<=0)break;
+      }
+      if(deficit>0)continue;
+      for(const [id,item] of victims){
+       this.cache.delete(id);this.bytes-=item.bytes;close(item.bundle);this.stats.evicted++;
+      }
+     }
+     this.focusTiles=group;break;
+    }
+   }
    const cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2,step=TILE/this.level;
    const lead=(pos,old)=>pos+Math.max(-step,Math.min(step,(pos-(old??pos))*2));
-   const px=lead(cx,this.center?.x),py=lead(cy,this.center?.y);
-   this.center={x:cx,y:cy};
+   const prior=this.center?.level===this.level?this.center:null;
+   const px=lead(cx,prior?.x),py=lead(cy,prior?.y);
+   this.center={x:cx,y:cy,level:this.level};
    const distance=t=>Math.hypot(t.x+t.w/2-px,t.y+t.h/2-py);
    let spare=Math.min(16*1048576,this.budget*.9-this.baseBytes-(plan.reserve??this.budget));
    if(this.level>2&&spare>0&&this.plan.length){
     const visible=new Set(this.plan.map(t=>t.id));
-    for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort((a,b)=>distance(a)-distance(b))){
+    // Prefer the entire incoming edge even for wide viewports, where
+    // tiles above the centre are closer than the leading corners.
+    const entering=t=>t.x<rect.ex+px-cx&&t.x+t.w>rect.sx+px-cx&&
+     t.y<rect.ey+py-cy&&t.y+t.h>rect.sy+py-cy;
+    const order=(a,b)=>Number(entering(b))-Number(entering(a))||distance(a)-distance(b);
+    for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort(order)){
      const record=this.record(t);if(!record)continue;
      const bytes=cost(t,record);if(bytes>spare)continue;
      this.halo.push(t);spare-=bytes;
@@ -210,6 +261,7 @@ export class LayeredTerrain {
    }
   }
   if(this.halo?.length)this.queue.push(...this.halo);
+  if(this.focusTiles.length)this.queue.push(...this.focusTiles);
   if(this.upcoming.length)this.queue.push(...this.upcoming);
   if(this.cancelObsolete)for(const job of this.jobs.values()){
    if(job.generated&&!job.controller.signal.aborted&&!this.queue.some(t=>t.id===job.tile.id)){this.stats.cancelled++;job.controller.abort()}
@@ -226,6 +278,7 @@ export class LayeredTerrain {
   const t=this.queue.find(t=>{
    if(this.jobs.has(t.id)||this.cache.has(t.id)||this.failed.has(t.id))return false;
    const bytes=cost(t,this.record(t));
+   if(this.focusTiles.includes(t))return this.prewarm()&&this.lanes>1&&this.accounted+bytes<=this.budget*.95;
    if(this.upcoming.includes(t))return this.prewarm()&&this.lanes>1&&this.accounted+bytes<=this.budget*.82;
    return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
   });
@@ -290,7 +343,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {prefetched:this.upcoming.filter(t=>this.cache.has(t.id)).length,workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {focusTotal:this.focusTiles.length,focusReady:this.focusTiles.filter(t=>this.cache.has(t.id)).length,prefetched:this.upcoming.filter(t=>this.cache.has(t.id)).length,workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish

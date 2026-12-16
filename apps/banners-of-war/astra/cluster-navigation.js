@@ -3,14 +3,34 @@
 // class and local object set. All edges are checked against the entire
 // authoritative contour index, including objects outside this graph.
 import {contourBound,contourExtent,contourWaypoints} from './contours.js';
-export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStatic=true){
+// One byte of waypoint flags and 28 pair flags per contour. Use exactly
+// the same Float32 radii and point order as Grid and the live graph.
+export function visibilityMasks(snapshot,query,r){
+ const {width,height}=snapshot.bounds;
+ const vertices=new Uint8Array(snapshot.objects.length),edges=new Uint32Array(vertices.length);
+ const check=r+.04;
+ for(const [index,o] of snapshot.objects.entries()){
+  const shape=o.shape==='circle'?o:{...o,c:Math.cos(o.angle),s:Math.sin(o.angle)};
+  const pts=contourWaypoints(shape,r+.23);
+  for(let i=0;i<pts.length;i++){
+   const p=pts[i];
+   if(p.x<r||p.y<r||p.x>width-r||p.y>height-r||query.blocked(p,p,check))continue;
+   vertices[index]|=1<<i;
+   for(let j=0;j<i;j++)if((vertices[index]&(1<<j))&&!query.blocked(p,pts[j],check))
+    edges[index]|=1<<(i*(i-1)/2+j);
+  }
+ }
+ return {vertices,edges};
+}
+
+export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStatic=true,geometry=null){
  const cache=new Map(),optimized=!!nearby&&reuseStatic;
  // Only schema-2 authored geometry supplies a local neighbourhood.
  // Waypoints and every static segment are immutable for a clearance
  // class throughout a round. Reuse exact results across overlapping
  // eight-contour graphs, not approximate visibility or actor routes.
- const staticPoints=new Map(),staticEdges=new Map();
- let pointId=0;
+ const shared=geometry??{points:new Map(),edges:new Map(),next:0};
+ const staticPoints=shared.points,staticEdges=shared.edges;
  const edgeLimit=300000,graphLimit=optimized?256:64;
  const pairStride=1048576; // 5240 contours × 8 points × 2 body classes
  function authoredPoints(o,r,pad,check){
@@ -18,14 +38,24 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   if(!byObject)staticPoints.set(r,byObject=new Map());
   if(byObject.has(o.id))return byObject.get(o.id);
   const points=[];
-  for(const p of contourWaypoints(o,pad))if(inside(p,r)&&clear(p,p,check)){
-   points.push({...p,pointId:pointId++});
+  const masks=shared.prepared?.get(r),index=shared.indices?.get(o.id);
+  const ready=masks&&index!==undefined;
+  if(ready)stats.preparedContours=(stats.preparedContours??0)+1;
+  const corners=contourWaypoints(o,pad);
+  for(let i=0;i<corners.length;i++){
+   const p=corners[i];
+   if(ready?masks.vertices[index]&(1<<i):inside(p,r)&&clear(p,p,check))
+    points.push({...p,pointId:shared.next++,mask:ready?masks.edges[index]:null,index,corner:i});
   }
   byObject.set(o.id,points);
   return points;
  }
  function staticDistance(a,b,check){
   if(!optimized)return clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  if(a.mask!=null&&a.index===b.index){
+   const i=Math.max(a.corner,b.corner),j=Math.min(a.corner,b.corner);
+   return a.mask&(1<<(i*(i-1)/2+j))?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
+  }
   const lo=Math.min(a.pointId,b.pointId),hi=Math.max(a.pointId,b.pointId);
   // IDs are allocated once per static waypoint. Fall back exactly if
   // an unforeseen clearance class would exceed the packed key space.
@@ -78,9 +108,19 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   const priority=o=>expanded?Math.min(distance(o),corridor(o)):distance(o);
   const candidates=nearby?nearby(a,expanded&&destination?destination:a,26):contours;
   if(!candidates.includes(first)&&nearby)candidates.push(first);
-  const objects=candidates.filter(o=>o===first||distance(o)<=26||corridor(o)<=26)
-   .sort((o,p)=>(o===first?-1:p===first?1:priority(o)-priority(p)||o.id.localeCompare(p.id)))
-   .slice(0,8).sort((o,p)=>o.id.localeCompare(p.id));
+  // Rank each candidate once. Only the nearest eight can enter the graph.
+  // Preserve first-hit priority, distance ties and final graph order.
+  const objects=[],scores=[];
+  for(const o of candidates){
+   const score=o===first?-Infinity:priority(o);
+   if(score>26||scores.length===8&&score>scores[7])continue;
+   let j=scores.length;
+   while(j&&(score<scores[j-1]||score===scores[j-1]&&o.id.localeCompare(objects[j-1].id)<0))j--;
+   if(j===8)continue;
+   if(scores.length===8){objects.pop();scores.pop()}
+   objects.splice(j,0,o);scores.splice(j,0,score);
+  }
+  objects.sort((o,p)=>o.id.localeCompare(p.id));
   if(objects.length<2){
    if(destination&&!expanded)return route(a,ux,uy,look,pace,r,first,destination,true);
    return null;
