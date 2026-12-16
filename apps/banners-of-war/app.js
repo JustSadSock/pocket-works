@@ -502,7 +502,12 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
      const us=state.units.filter(u=>u.side===side&&!u.escaped&&u.n>0);
      return {x:us.reduce((a,u)=>a+u.x,0)/us.length,y:us.reduce((a,u)=>a+u.y,0)/us.length};
     });
-    if(source==="stock"||!cache?.prepareField(centres)){endBriefing("fallback");return false}
+    const w=canvas.clientWidth,h=canvas.clientHeight,k=scale();
+    const camera=w&&h&&k&&!tacticalActive()?{
+     ...world({x:w/2,y:h/2}),width:(portrait()?h:w)/k,height:(portrait()?w:h)/k,
+     density:terrainDensity(k,canvas.width/w,terrainPipeline.quality.profile)
+    }:null;
+    if(source==="stock"||!cache?.prepareField(centres,camera)){endBriefing("fallback");return false}
     b.cache=cache;
    }
    const p=b.cache.progress();

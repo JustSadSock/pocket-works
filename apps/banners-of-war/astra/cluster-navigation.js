@@ -31,7 +31,8 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   // an unforeseen clearance class would exceed the packed key space.
   if(hi>=pairStride)return clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
   const key=lo*pairStride+hi;
-  if(staticEdges.has(key)){stats.staticEdgeHits=(stats.staticEdgeHits??0)+1;return staticEdges.get(key)}
+  const cached=staticEdges.get(key);
+  if(cached!==undefined){stats.staticEdgeHits=(stats.staticEdgeHits??0)+1;return cached}
   const d=clear(a,b,check)?Math.hypot(a.x-b.x,a.y-b.y):Infinity;
   if(staticEdges.size>=edgeLimit){
    // Evict the oldest quarter in one batch; memory is bounded.
@@ -125,17 +126,33 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   let d=key===null?null:exitCache.get(key);
   if(d)stats.exitCacheHits++;
   else{
-  d=new Float64Array(n).fill(Infinity);const used=new Uint8Array(n);
-  for(let i=0;i<n;i++)for(const e of exits){
-   const cost=Math.hypot(points[i].x-e.x,points[i].y-e.y)+e.cost;
-   if((!optimized||cost<d[i])&&clear(points[i],e,check))d[i]=Math.min(d[i],cost);
-  }
-  // Reverse shortest paths from virtual exits.
+  d=new Float64Array(n).fill(Infinity);
+  // Keep only unsettled vertices in the scan. All edge weights are
+  // nonnegative, so a settled vertex never needs another relaxation.
+  const open=new Uint8Array(n);
+  let next=-1,min=Infinity;
   for(let i=0;i<n;i++){
-   let k=-1;for(let j=0;j<n;j++)if(!used[j]&&(k<0||d[j]<d[k]))k=j;
-   if(k<0||!Number.isFinite(d[k]))break;
-   used[k]=1;
-   for(let j=0;j<n;j++)if(!used[j])d[j]=Math.min(d[j],d[k]+edges[k][j]);
+   open[i]=i;
+   const p=points[i];
+   for(let j=0;j<exits.length;j++){
+    const e=exits[j],dx=p.x-e.x,dy=p.y-e.y;
+    if(optimized&&Math.max(Math.abs(dx),Math.abs(dy))+e.cost>=d[i])continue;
+    const cost=Math.hypot(dx,dy)+e.cost;
+    if((!optimized||cost<d[i])&&clear(p,e,check))d[i]=Math.min(d[i],cost);
+   }
+   if(d[i]<min){min=d[i];next=i}
+  }
+  for(let left=n;next>=0;){
+   const k=open[next],row=edges[k],base=d[k];
+   open[next]=open[--left];
+   min=Infinity;next=-1;
+   // Select the next minimum while relaxing this row. Resolve ties by
+   // the original waypoint index, independent of swap removal order.
+   for(let i=0;i<left;i++){
+    const j=open[i],value=Math.min(d[j],base+row[j]);
+    d[j]=value;
+    if(value<min||value===min&&next>=0&&j<open[next]){min=value;next=i}
+   }
   }
   if(key!==null){if(exitCache.size>=128)exitCache.delete(exitCache.keys().next().value);exitCache.set(key,d);stats.exitBuilds++}
   }

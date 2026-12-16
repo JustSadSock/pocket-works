@@ -61,7 +61,7 @@ export class LayeredTerrain {
  }
  // Front-load a bounded working set. Pay for the complete overview first,
  // then spend the remaining allowance around the centre and both armies.
- prepareField(foci=[]){
+ prepareField(foci=[],camera=null){
   if(!this.pack||this.prime||!this.baseTiles.length)return false;
   const mid={x:this.width/2,y:this.height/2};
   const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
@@ -69,13 +69,41 @@ export class LayeredTerrain {
   const extra=Math.max(0,this.budget*.80-this.baseBytes);
   let free=extra;
   const field={sx:0,sy:0,ex:this.width,ey:this.height};
+  // A partial level cannot be displayed. Reserve complete, nested views
+  // at the actual zoom anchor before spreading spare tiles across armies.
+  if(camera&&[camera.x,camera.y,camera.width,camera.height,camera.density].every(Number.isFinite)
+     &&camera.width>0&&camera.height>0&&camera.density>0){
+   const views=[];
+   for(let z=1.3;z<64;z*=1.3){
+    const level=pickLevel(camera.density*z,2,this.limit);
+    if(level>16)break;
+    if(level<4)continue;
+    const dx=camera.width/(2*z),dy=camera.height/(2*z);
+    const rect={sx:Math.floor(camera.x-dx),sy:Math.floor(camera.y-dy),
+                ex:Math.ceil(camera.x+dx),ey:Math.ceil(camera.y+dy)};
+    views.push({level,rect});
+    if(level===this.limit)break;
+   }
+   for(const level of [16,8,4]){
+    for(const view of views){
+     if(view.level!==level)continue;
+     const tiles=tilesFor(view.rect,this.width,this.height,level);
+     if(!tiles.length||tiles.some(t=>!this.record(t)))continue;
+     const bytes=tiles.reduce((n,t)=>n+cost(t,this.record(t)),0);
+     // Retain space for intermediate detail even on small devices.
+     if(bytes>free-(level===16?extra*.20:level===8?extra*.05:0))continue;
+     for(const t of tiles)wanted.set(t.id,t);
+     free-=bytes;break;
+    }
+   }
+  }
   for(const level of [4,8,16]){
    if(level>this.limit||free<1048576)break;
    const step=TILE/level;
    const near=p=>tilesFor({sx:p.x-2*step,sy:p.y-2*step,ex:p.x+2*step,ey:p.y+2*step},this.width,this.height,level);
    const candidates=level===4?tilesFor(field,this.width,this.height,level):points.flatMap(near);
    const rank=t=>Math.min(...points.map(p=>(t.x+t.w/2-p.x)**2+(t.y+t.h/2-p.y)**2));
-   const full=level===4&&candidates.reduce((n,t)=>n+cost(t,this.record(t)),0)<=free;
+   const full=level===4&&candidates.filter(t=>!wanted.has(t.id)).reduce((n,t)=>n+cost(t,this.record(t)),0)<=free;
    const allowance=full||level===this.limit?free:free*(level===4?.68:.65);
    let spent=0;
    for(const t of candidates.sort((a,b)=>rank(a)-rank(b))){
