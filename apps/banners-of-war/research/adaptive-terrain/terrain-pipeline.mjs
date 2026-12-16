@@ -13,6 +13,16 @@ export function selectTerrainSource(s,width,height,mode){
 }
 // The worker returns both planes in one message. Never show a partly baked
 // view. The immediate full-field canvas stays usable while the cache warms.
+// WebKit can acknowledge a transferred bitmap whose backing store is blank.
+// Materialize its pixels before releasing the worker canvas on that engine.
+function materialize(pixels){
+ if(!pixels)return null;
+ const canvas=document.createElement('canvas');
+ canvas.width=pixels.width;canvas.height=pixels.height;
+ canvas.getContext('2d').putImageData(pixels,0,0);
+ canvas.close=()=>{canvas.width=canvas.height=1};
+ return canvas;
+}
 class NativeSource{
  constructor(state){this.state=state;this.stats={completed:0,errors:0};this.worker=null}
  load(tile,record,pack,signal){
@@ -30,10 +40,15 @@ class NativeSource{
    w.onerror=e=>fail(e.message);w.onmessageerror=()=>fail('Tile transfer failed');
    w.onmessage=({data:m})=>{
     if(m.type==='ready')return;
-    if(m.type!=='tile'||m.id!==tile.id){m.bitmap?.close();m.foliage?.close();return fail(m.message||'Unexpected tile')}
-    clean();this.stats.completed++;resolve({ground:m.bitmap,foliage:m.foliage});
+    if(m.type!=='tile'||m.id!==tile.id){m.bitmap?.close?.();m.foliage?.close?.();return fail(m.message||'Unexpected tile')}
+    try{
+     const bundle=m.pixels?{ground:materialize(m.bitmap),foliage:materialize(m.foliage)}:{ground:m.bitmap,foliage:m.foliage};
+     clean();this.stats.completed++;resolve(bundle);
+    }catch(error){fail(error)}
    };
-   w.postMessage({type:'tile',variant:'grain',layers:true,tile});
+   const ua=globalThis.navigator?.userAgent??'';
+   const pixels=/AppleWebKit/.test(ua)&&!/(Chrome|Chromium)\//.test(ua);
+   w.postMessage({type:'tile',variant:'grain',layers:true,pixels,tile});
   });
  }
  dispose(){this.worker?.terminate();this.worker=null}

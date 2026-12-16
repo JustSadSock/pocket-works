@@ -25,10 +25,19 @@ self.onmessage=({data:m})=>{
   if(right<GUTTER)g.drawImage(out,GUTTER+w+right-1,GUTTER-top,1,h+top+bottom,GUTTER+w+right,GUTTER-top,GUTTER-right,h+top+bottom);
   if(top<GUTTER)g.drawImage(out,0,GUTTER-top,out.width,1,0,0,out.width,GUTTER-top);
   if(bottom<GUTTER)g.drawImage(out,0,GUTTER+h+bottom-1,out.width,1,0,GUTTER+h+bottom,out.width,GUTTER-bottom);
+  if(m.pixels){
+   const pixels=g.getImageData(0,0,out.width,out.height);
+   c.width=c.height=out.width=out.height=1;
+   return pixels;
+  }
   c.width=c.height=1;
   const bitmap=out.transferToImageBitmap();out.width=out.height=1;return bitmap;
   }
   const bitmap=crop(c),foliage=upper?crop(upper):null;
+  if(m.pixels){
+   const transfer=[bitmap.data.buffer];if(foliage)transfer.push(foliage.data.buffer);
+   self.postMessage({type:'tile',id:t.id,pixels:true,bitmap,foliage},transfer);return;
+  }
   self.postMessage({type:"tile",id:t.id,bitmap,foliage,ms:performance.now()-start},foliage?[bitmap,foliage]:[bitmap]);
  }catch(e){self.postMessage({type:"error",message:String(e)})}
 };
