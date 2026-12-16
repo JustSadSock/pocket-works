@@ -23,7 +23,10 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
   localStorage.setItem('pocket-works:banners-of-war:terrain-quality:1','standard');
   const send=Worker.prototype.postMessage;
   Worker.prototype.postMessage=function(m:any,...args:any[]){
-   if(m?.before?.astraEngineProfile)this.addEventListener('message',({data})=>{(window as any).__atlasReply={profile:data.profile?.terrainPhysicsSummary,error:data.error}},{once:true});
+   if(m?.prepareField)(window as any).__preparedWorker=this;
+   if(m?.before?.astraEngineProfile)this.addEventListener('message',({data})=>{
+    (window as any).__atlasReply={same:this===(window as any).__preparedWorker,reused:data.profile?.reusedTerrain,ms:data.computeMs,profile:data.profile?.terrainPhysicsSummary,error:data.error};
+   },{once:true});
    return (send as any).apply(this,[m,...args]);
   };
  });
@@ -34,6 +37,10 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  expect(await select.locator('option').allTextContents()).toEqual(['Авто','Низкая','Средняя','Высокая','Ультра','Максимальная']);
  await select.selectOption('high');await page.locator('#close').click();
  await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page);
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
+ const prep=await page.locator('#map').evaluate(el=>JSON.parse((el as HTMLElement).dataset.preparation||'{}'));
+ console.log('PREFLIGHT',info.project.name,JSON.stringify(prep));
+ expect(prep.reason).toBe('ready');expect(prep.base).toBe(20);expect(prep.detail).toBeGreaterThan(0);
  const map=page.locator('#map'),status=()=>map.evaluate(c=>JSON.parse((c as HTMLElement).dataset.layeredTerrain||'{}'));
  await expect.poll(async()=>{const s=await status();return s.active&&s.baseTotal>0&&s.baseReady===s.baseTotal},{timeout:45000}).toBe(true);
  expect((await readAstra(page)).state.astraEngineProfile).toBe('astra-vii-atlas-v1');
@@ -48,6 +55,13 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  const reply=await page.evaluate(()=>(window as any).__atlasReply);
  expect(reply.error).toBeUndefined();expect(reply.profile.mode).toBe('individualPassage');expect(reply.profile.objects).toBeGreaterThan(0);
  await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('2');
+ expect(reply.same).toBe(true);expect(reply.reused).toBe(true);
+ await page.evaluate(()=>{(window as any).__atlasReply=null;for(let i=0;i<2;i++)document.getElementById('confirm')!.click()});
+ await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
+ const second=await page.evaluate(()=>(window as any).__atlasReply);
+ expect(second.same).toBe(true);expect(second.reused).toBe(true);expect(second.error).toBeUndefined();
+ console.log('WARM_ROUNDS',info.project.name,reply.ms,second.ms);
+ await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);
 });
 for(const name of ['history','editor'])test('Field coverage '+name,async({page},info)=>{
@@ -60,4 +74,123 @@ for(const name of ['history','editor'])test('Field coverage '+name,async({page},
  await expect.poll(async()=>page.locator('#map').evaluate(c=>{const s=JSON.parse((c as HTMLElement).dataset.layeredTerrain||'{}');return s.active&&s.covered===s.total&&s.errors===0}),{timeout:60000}).toBe(true);
  expect((await readAstra(page)).state.astraEngineProfile).toBe('astra-vii-atlas-v1');
  await info.attach(name,{body:await page.screenshot(),contentType:'image/png'});await checkTexture(page);expect(errors).toEqual([]);
+});
+
+test('Cold serial, cold parallel and persistent terrain have identical pixels',async({page},info)=>{
+ test.setTimeout(180000);
+ await page.goto('/apps/banners-of-war/');
+ const results=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/';
+  const {TerrainPipeline}=await import(root+'research/adaptive-terrain/terrain-pipeline.mjs');
+  const {createFordAssault}=await import(root+'custom-battle.js');
+  const state=createFordAssault(),width=1200,height=900;
+  async function measure(workers:number,persist:boolean){
+   const p=new TerrainPipeline({quality:'high',workers,persist});
+   const start=performance.now();
+   try{
+    p.sync(state,{width,height,scope:'trial'});
+    const c=document.createElement('canvas');c.width=1024;c.height=1024;
+    const g=c.getContext('2d',{willReadFrequently:true})!;
+    const pass=async(sx:number,sy:number,ex:number,ey:number,level:number)=>{
+     const t=performance.now(),cache=p.native;
+     cache.update({sx,sy,ex,ey},level);
+     while(cache.plan.some((x:any)=>!cache.cache.has(x.id))){
+      if(cache.stats.errors||performance.now()-t>38000)throw Error(JSON.stringify(p.status));
+      await new Promise(r=>setTimeout(r,10));
+     }
+     return Math.round(performance.now()-t);
+    };
+    const base=await pass(0,0,width,height,2);
+    const zoom=await pass(512,384,640,480,16);
+    const rect={sx:512,sy:384,ex:640,ey:480};
+    g.setTransform(8,0,0,8,-512*8,-384*8);
+    const frame=p.begin(g,rect,16);p.finish(g,frame,rect);
+    const data=g.getImageData(0,0,1024,768).data;
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
+    const s=p.status;
+    const elapsed=Math.round(performance.now()-start);
+    if(persist&&!s.runtime.hits){
+     const until=performance.now()+6000;
+     while((p.status.queuedWrites??0)<32&&performance.now()<until)await new Promise(r=>setTimeout(r,50));
+     await new Promise(r=>setTimeout(r,250));
+    }
+    return {base,zoom,hash,workers,persist,peak:s.peakConcurrent,hits:s.runtime.hits??0,errors:s.errors,bytes:s.peakAccounted,elapsed};
+   }finally{p.dispose()}
+  }
+  const n=Math.min(4,Math.max(2,navigator.hardwareConcurrency-1));
+  return {cpu:navigator.hardwareConcurrency,runs:[await measure(1,false),await measure(n,false),await measure(n,true),await measure(n,true)]};
+ });
+ console.log('PARALLEL_ATLAS',info.project.name,JSON.stringify({...results,runs:results.runs.map(({hash,...r})=>r)}));
+ expect(new Set(results.runs.map(r=>r.hash)).size).toBe(1);
+ for(const r of results.runs){expect(r.errors).toBe(0);expect(r.bytes).toBeLessThanOrEqual(112*1048576);expect(r.peak).toBe(r.workers)}
+ expect(results.runs[3].hits).toBeGreaterThan(0);
+});
+
+test('Generated forest survives page reload and a different seed never reuses its pixels',async({page},info)=>{
+ test.setTimeout(150000);
+ await page.goto('/apps/banners-of-war/');
+ const sample=(seed:string,save:boolean)=>page.evaluate(async({seed,save})=>{
+  const root='/apps/banners-of-war/';
+  const {TerrainPipeline}=await import(root+'research/adaptive-terrain/terrain-pipeline.mjs');
+  const {E}=await import(root+'engine.js');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const F=E.forMap(1200,900),s=F.create(seed,['sword','knight'],['spear','archer'],'adaptive','forest');
+  prepareFreshTerrain(s,F,{landscape:'forest',seed},boardCheck);
+  const p=new TerrainPipeline({quality:'high'});
+  const c=document.createElement('canvas');c.width=1200;c.height=900;
+  const ctx=c.getContext('2d',{willReadFrequently:true})!,start=performance.now();
+  try{
+   p.sync(s,{width:1200,height:900,scope:'test'});
+   const rect={sx:0,sy:0,ex:1200,ey:900};
+   p.native.update(rect,2);
+   while(p.status.baseReady!==20){
+    if(p.status.errors||performance.now()-start>35000)throw Error(JSON.stringify(p.status));
+    await new Promise(r=>setTimeout(r,10));
+   }
+   const ms=Math.round(performance.now()-start);
+   const frame=p.begin(ctx,rect,2);p.finish(ctx,frame,rect);
+   const data=ctx.getImageData(0,0,1200,900).data;
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
+   if(save){
+    const until=performance.now()+7000;
+    while((p.status.queuedWrites??0)<20&&performance.now()<until)await new Promise(r=>setTimeout(r,50));
+    await new Promise(r=>setTimeout(r,400));
+   }
+   return {hash,ms,hits:p.status.runtime.hits??0,errors:p.status.errors,peak:p.status.peakConcurrent};
+  }finally{p.dispose()}
+ },{seed,save});
+ const a=await sample('atlas-procedural-17',true);
+ await page.reload();
+ const b=await sample('atlas-procedural-17',false);
+ const other=await sample('atlas-procedural-18',false);
+ console.log('ATLAS_RELOAD',info.project.name,JSON.stringify([a,b,other].map(({hash,...r})=>r)));
+ expect(a.errors+b.errors+other.errors).toBe(0);expect(a.hits).toBe(0);expect(b.hits).toBe(20);
+ expect(a.hash).toBe(b.hash);expect(other.hits).toBe(0);expect(a.hash).not.toBe(other.hash);
+});
+
+test('Field preparation can be skipped with a stalled texture worker',async({page},info)=>{
+ test.setTimeout(70000);
+ await page.addInitScript(()=>{
+  const send=Worker.prototype.postMessage;
+  Worker.prototype.postMessage=function(m:any,...args:any[]){
+   if(m.type==='tile'&&m.layers)return;
+   return (send as any).apply(this,[m,...args]);
+  };
+ });
+ await page.goto('/apps/banners-of-war/');
+ await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page,{wait:false});
+ await expect(page.locator('#atlas-preflight')).toBeVisible();
+ await expect(page.locator('#atlas-preflight-count')).toContainText('участков');
+ await info.attach('preparing',{body:await page.screenshot(),contentType:'image/png'});
+ const deadline=info.project.name==='desktop-chromium';
+ if(!deadline)await page.locator('#atlas-preflight-skip').click();
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
+ await expect(page.locator('#battle')).toHaveJSProperty('inert',false);
+ await expect(page.locator('#confirm')).toBeEnabled();
+ const receipt=await page.locator('#map').evaluate(c=>JSON.parse((c as HTMLElement).dataset.preparation!));
+ expect(receipt.reason).toBe(deadline?'deadline':'skipped');
+ if(deadline)expect(receipt.ms).toBeGreaterThanOrEqual(19900);
+ console.log('PREFLIGHT_EXIT',info.project.name,receipt.reason,receipt.ms);
+ await checkTexture(page);
 });

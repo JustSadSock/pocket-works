@@ -6,11 +6,34 @@ const cost=(t,record)=>t.bytes*planes.reduce((n,p)=>n+Number(Boolean(record?.[p]
 const close=b=>{for(const p of planes)b?.[p]?.close?.()};
 const dims=t=>[t.w*t.level+2*GUTTER,t.h*t.level+2*GUTTER];
 const safeBudget=b=>{if(!Number.isSafeInteger(b)||b<3*(TILE+2*GUTTER)**2*4)throw Error('Layer budget too small');return b};
+// Leave headroom for the compositor, input and the simulation. Hardware
+// hints are upper bounds. Worker instances are created only on demand.
+export function terrainLanes(device=globalThis.navigator){
+ const cores=Math.max(1,device?.hardwareConcurrency||2),ram=device?.deviceMemory;
+ const mobile=/Android|iPhone|iPad|Mobi/.test(device?.userAgent||'')||device?.maxTouchPoints>1;
+ const memoryCap=ram<=2?1:ram<=4?2:ram>=8?8:4;
+ return Math.max(1,Math.min(memoryCap,mobile?3:8,Math.floor(cores*.75),cores-1));
+}
+export class TilePool{
+ constructor(make){this.make=make;this.entries=[]}
+ async load(...args){
+  let entry=this.entries.find(e=>!e.busy);
+  if(!entry){entry={source:this.make()};this.entries.push(entry)}
+  entry.busy=true;
+  try{return await entry.source.load(...args)}finally{entry.busy=false}
+ }
+ get stats(){
+  const stats={instances:this.entries.length};
+  for(const e of this.entries)for(const [k,v] of Object.entries(e.source.stats??{}))stats[k]=(stats[k]||0)+v;
+  return stats;
+ }
+ dispose(){for(const e of this.entries)e.source.dispose();this.entries=[]}
+}
 export class LayeredTerrain {
- constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,cancelObsolete=false}){
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,paused=()=>false,prewarm=()=>false,concurrency=1,cancelObsolete=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
   this.generatedRecord=generatedRecord;this.cancelObsolete=cancelObsolete;this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
-  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
+  this.cache=new Map();this.bytes=0;this.paused=paused;this.prewarm=prewarm;this.jobs=new Map();this.concurrency=concurrency;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.upcoming=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
  }
  setPack(pack){
   if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
@@ -19,29 +42,84 @@ export class LayeredTerrain {
    if(![2,4,8,16,32,64,128].includes(level)||!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||id!==level+'/'+i+'/'+j||i*span>=this.width||j*span>=this.height||!record||!record.ground||!Object.hasOwn(record,'foliage')||!Object.hasOwn(record,'buildings'))throw Error('Invalid layered key '+id);
   }
   this.reset();this.pack=pack;
-  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
+  if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.70){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
-  this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];
+  this.prime=null;this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.upcoming=[];
  }
- get accounted(){return this.bytes+(this.active?.reserve??0)}
+ get active(){return this.jobs.values().next().value??null}
+ get accounted(){let n=this.bytes;for(const job of this.jobs.values())n+=job.reserve;return n}
+ get lanes(){return Math.max(1,Math.min(8,Math.floor(typeof this.concurrency==='function'?this.concurrency():this.concurrency)||1))}
  record(t){return this.pack?(this.pack.tiles[t.id]??this.generatedRecord?.(t,this.pack)??null):null}
  ancestor(t,l){return ancestorTile(t,l,this.width,this.height)}
  chain(t){const out=[];for(let l=t.level;l>=2;l/=2){const a=this.ancestor(t,l);if(this.record(a)&&!this.failed.has(a.id))out.push(a)}return out}
  resident(t){return this.chain(t).map(a=>this.cache.get(a.id)).find(Boolean)}
  evict(reserve){
-  for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
+  for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.frame=null;this.stableView=null;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
   return this.accounted+reserve<=this.budget;
  }
+ // Front-load a bounded working set. Pay for the complete overview first,
+ // then spend the remaining allowance around the centre and both armies.
+ prepareField(foci=[]){
+  if(!this.pack||this.prime||!this.baseTiles.length)return false;
+  const mid={x:this.width/2,y:this.height/2};
+  const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
+  const wanted=new Map(this.baseTiles.map(t=>[t.id,t]));
+  const extra=Math.max(0,this.budget*.80-this.baseBytes);
+  let free=extra;
+  const field={sx:0,sy:0,ex:this.width,ey:this.height};
+  for(const level of [4,8,16]){
+   if(level>this.limit||free<1048576)break;
+   const step=TILE/level;
+   const near=p=>tilesFor({sx:p.x-2*step,sy:p.y-2*step,ex:p.x+2*step,ey:p.y+2*step},this.width,this.height,level);
+   const candidates=level===4?tilesFor(field,this.width,this.height,level):points.flatMap(near);
+   const rank=t=>Math.min(...points.map(p=>(t.x+t.w/2-p.x)**2+(t.y+t.h/2-p.y)**2));
+   const full=level===4&&candidates.reduce((n,t)=>n+cost(t,this.record(t)),0)<=free;
+   const allowance=full||level===this.limit?free:free*(level===4?.68:.65);
+   let spent=0;
+   for(const t of candidates.sort((a,b)=>rank(a)-rank(b))){
+    if(wanted.has(t.id))continue;
+    const record=this.record(t);if(!record)continue;
+    const size=cost(t,record);if(size>allowance-spent)continue;
+    wanted.set(t.id,t);spent+=size;
+   }
+   free-=spent;
+  }
+  this.stableView=null;this.frame=null;this.plan=this.baseTiles;this.level=2;
+  this.queue=Array.from(wanted.values());this.prime={total:this.queue.length,tiles:this.queue};
+  this.pump();return true;
+ }
+ progress(){
+  if(!this.prime)return null;
+  const {tiles,total}=this.prime;
+  let ready=0,failed=0,base=0,detail=0;
+  for(const t of tiles){
+   if(this.cache.has(t.id)){ready++;if(t.level===2)base++;if(t.level===4)detail++}
+   else if(this.failed.has(t.id))failed++;
+  }
+  return {total,ready,failed,base,detail,baseTotal:this.baseTiles.length,done:ready+failed===total||!this.jobs.size};
+ }
+ endPreparation(){
+  if(!this.prime)return;
+  this.prime=null;this.queue=[];this.stableView=null;this.frame=null;
+  for(const job of this.jobs.values())job.controller.abort();
+ }
  update(rect,density){
-  if(!this.pack)return;
+  if(!this.pack||this.prime)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
-  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=this.generatedRecord?planLayered(rect,this.width,this.height,desired,this.budget,this.baseBytes,t=>this.record(t)):planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
+  const desired=Math.max(2,pickLevel(density,this.level,this.limit));
+  // Simulation frames often reuse the same camera. Keep the existing plan
+  // only after all work has drained and the entire target level is resident.
+  const warm=this.prewarm()&&this.lanes>1;
+  const view=[rect.sx,rect.sy,rect.ex,rect.ey,desired,this.limit,this.budget,warm].join(':');
+  if(this.stableView===view)return;
+  this.stableView=null;this.frame=null;
+  const plan=this.generatedRecord?planLayered(rect,this.width,this.height,desired,this.budget,this.baseBytes,t=>this.record(t)):planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
   this.plannedBytes=plan.reserve??null;this.level=Math.max(2,plan.level);this.plan=plan.level===1?tilesFor(rect,this.width,this.height,2):plan.visible;
   const missing=new Map(),upgrade=new Map();this.pinned.clear();
   for(const t of this.plan){
-   const chain=this.chain(t),r=this.resident(t);
+   const chain=this.chain(t),r=chain.map(a=>this.cache.get(a.id)).find(Boolean);
    if(r){this.pinned.add(r.tile.id);this.cache.delete(r.tile.id);this.cache.set(r.tile.id,r)}
    if(!chain.length)continue;
    if(!r){const a=chain[chain.length-1];missing.set(a.id,a)}
@@ -51,36 +129,62 @@ export class LayeredTerrain {
   const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map([...missing,...base,...upgrade]).values()];
   // Idle prefetch only. Reserve the complete visible set and the full-field
   // overview first. Never evict an on-screen tile to speculate about a pan.
-  const key=[this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
+  const key=[warm,this.limit,this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
   if(key!==this.haloKey){
-   this.haloKey=key;this.halo=[];
+   this.haloKey=key;this.halo=[];this.upcoming=[];
+   const cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2,step=TILE/this.level;
+   const lead=(pos,old)=>pos+Math.max(-step,Math.min(step,(pos-(old??pos))*2));
+   const px=lead(cx,this.center?.x),py=lead(cy,this.center?.y);
+   this.center={x:cx,y:cy};
+   const distance=t=>Math.hypot(t.x+t.w/2-px,t.y+t.h/2-py);
    let spare=Math.min(16*1048576,this.budget*.9-this.baseBytes-(plan.reserve??this.budget));
    if(this.level>2&&spare>0&&this.plan.length){
-    const visible=new Set(this.plan.map(t=>t.id)),cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2;
-    const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
+    const visible=new Set(this.plan.map(t=>t.id));
     for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort((a,b)=>distance(a)-distance(b))){
      const record=this.record(t);if(!record)continue;
      const bytes=cost(t,record);if(bytes>spare)continue;
      this.halo.push(t);spare-=bytes;
     }
    }
+   // After the overview, prepare the next zoom around the predicted
+   // focus. Large desktops may cover the entire 4x field during deployment.
+   if(warm&&this.level<=8&&this.level<this.limit&&this.plan.length){
+    const overview=this.level===2,large=overview&&this.budget>=256*1048576;
+    const reserve=overview?Math.max(this.baseBytes,plan.reserve??0):this.baseBytes+(plan.reserve??0);
+    let free=Math.min(large?160*1048576:24*1048576,this.budget*.82-reserve-16*1048576);
+    const region=large?{sx:0,sy:0,ex:this.width,ey:this.height}:{sx:px-step,sy:py-step,ex:px+step,ey:py+step};
+    for(const t of tilesFor(region,this.width,this.height,2*this.level).sort((a,b)=>distance(a)-distance(b))){
+     const record=this.record(t);if(!record)continue;
+     const bytes=cost(t,record);if(bytes>free)continue;
+     this.upcoming.push(t);free-=bytes;
+    }
+   }
   }
   if(this.halo?.length)this.queue.push(...this.halo);
-  if(this.cancelObsolete&&this.active?.generated&&!this.active.controller.signal.aborted&&!this.queue.some(t=>t.id===this.active.tile.id)){this.stats.cancelled++;this.active.controller.abort()}
+  if(this.upcoming.length)this.queue.push(...this.upcoming);
+  if(this.cancelObsolete)for(const job of this.jobs.values()){
+   if(job.generated&&!job.controller.signal.aborted&&!this.queue.some(t=>t.id===job.tile.id)){this.stats.cancelled++;job.controller.abort()}
+  }
   this.pump();
+  if(!this.jobs.size&&this.plan.every(t=>this.cache.has(t.id)))this.stableView=view;
  }
  pump(){
-  if(this.active||!this.pack)return;
+  if(!this.pack||this.paused())return;
+  const lanes=this.lanes;
+  while(this.jobs.size<lanes&&this.dispatch()){}
+ }
+ dispatch(){
   const t=this.queue.find(t=>{
-   if(this.cache.has(t.id)||this.failed.has(t.id))return false;
+   if(this.jobs.has(t.id)||this.cache.has(t.id)||this.failed.has(t.id))return false;
    const bytes=cost(t,this.record(t));
+   if(this.upcoming.includes(t))return this.prewarm()&&this.lanes>1&&this.accounted+bytes<=this.budget*.82;
    return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
   });
   if(!t||!this.evict(cost(t,this.record(t))))return;
   const record=this.record(t);
-  const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
+  const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.jobs.set(t.id,job);this.stats.peakConcurrent=Math.max(this.stats.peakConcurrent||0,this.jobs.size);this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
   const pack=this.pack;
-  Promise.resolve().then(()=>this.load(t,record,pack,job.controller.signal)).then(bundle=>{
+  Promise.resolve().then(()=>{job.controller.signal.throwIfAborted();return this.load(t,record,pack,job.controller.signal)}).then(bundle=>{
    let keep=false;
    try{
     const [w,h]=dims(t);
@@ -92,18 +196,21 @@ export class LayeredTerrain {
     if(job.epoch!==this.epoch||job.controller.signal.aborted||!this.queue.some(x=>x.id===t.id)){this.stats.discarded++;return}
     const bytes=planes.reduce((n,p)=>n+(bundle[p]?w*h*4:0),0);
     if(bytes>job.reserve||this.bytes+bytes>this.budget)throw Error('Layer budget exceeded');
-    this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
+    this.frame=null;this.stableView=null;job.reserve=0;this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
    }finally{if(!keep)close(bundle)}
   }).catch(()=>{if(job.epoch===this.epoch&&!job.controller.signal.aborted){this.failed.add(t.id);this.stats.errors++}}).finally(()=>{
-   if(this.active===job)this.active=null;
+   if(this.jobs.get(t.id)!==job)return;
+   this.jobs.delete(t.id);
    // Re-plan to a surviving parent on the next update, not an endless retry.
    // Pin each accepted visible fallback before admitting the next bundle.
    this.pinned.clear();for(const t of this.plan){const r=this.resident(t);if(r)this.pinned.add(r.tile.id)}for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
    this.wake();this.pump();
   });
+  return true;
  }
  room(reserve){let free=this.budget-this.accounted;for(const [id,v] of this.cache)if(!this.pinned.has(id))free+=v.bytes;return free>=reserve}
  snapshot(){
+  if(this.frame)return this.frame;
   // All visible cores switch together. Partial upgrades stay invisible.
   // Prefer a complete intermediate mip if the camera just zoomed in.
   for(let level=this.level;level>=2;level/=2){
@@ -113,7 +220,7 @@ export class LayeredTerrain {
     if(!entry){complete=false;break}
     frame.push({core,entry});
    }
-   if(complete){this.displayLevel=level;return frame}
+   if(complete){this.displayLevel=level;this.frame=frame;return frame}
   }
   this.displayLevel=0;
   return this.plan.map(core=>({core,entry:null}));
@@ -134,7 +241,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {prefetched:this.upcoming.filter(t=>this.cache.has(t.id)).length,workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish

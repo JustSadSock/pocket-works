@@ -39,6 +39,7 @@ test('Astra VII + authored Alder: real moving battle, verified worker and layere
   return {error:b.error,computeMs:b.computeMs,profile:b.stateProfile,inputProfile:a.before.astraEngineProfile,
    model:a.snapshot.model,objects:a.snapshot.objects.length,stats:b.profile?.terrainPhysicsSummary,actors:b.trace?.actors.length};
  });
+ console.log('ATLAS_SOLVER',info.project.name,JSON.stringify({actors:solver.actors,objects:solver.objects,computeMs:solver.computeMs}));
  expect(solver.error).toBeUndefined();expect(solver.profile).toBe('astra-vii-alder-v75');
  expect(solver.inputProfile).toBe(solver.profile);expect(solver.model).toBe('alder-trunk-wall-v1');
  expect(solver.objects).toBe(5240);expect(solver.stats?.supplied).toBe(true);expect(solver.stats?.mode).toBe('individualPassage');

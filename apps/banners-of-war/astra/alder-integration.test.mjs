@@ -121,7 +121,7 @@ test('V75 indexed physical hits match independent geometric reference',async()=>
   const list=i%7? snapshot.objects:houses,o=list[Math.floor(rnd()*list.length)];
   const a={x:o.x+(rnd()-.5)*22,y:o.y+(rnd()-.5)*22},b=i%13?{x:a.x+(rnd()-.5)*40,y:a.y+(rnd()-.5)*40}:a,r=[0,.2,.47,1.04][i%4];
   const reference=snapshot.objects.filter(o=>intersects(a,b,o,r)).map(o=>o.id).sort();
-  const actual=q.segment(a,b,r);assert.deepEqual(actual.map(h=>h.id).sort(),reference);
+  const actual=q.segment(a,b,r);assert.equal(q.blocked(a,b,r),reference.length>0);assert.deepEqual(actual.map(h=>h.id).sort(),reference);
   assert.ok(actual.every((h,j)=>h.t>=0&&h.t<=1&&(!j||actual[j-1].t<=h.t)));
   hits+=actual.length;
  }

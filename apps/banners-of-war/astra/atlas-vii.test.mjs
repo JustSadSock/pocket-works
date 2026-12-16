@@ -45,3 +45,25 @@ for(const build of [createFordAssault,createRidgeAssault])test(build.name+' phys
  assert.equal(metrics.terrainPhysicsSummary.mode,'individualPassage');
  assert(metrics.terrainPhysicsSummary.objects>0);
 });
+
+test('prepared worker keeps geometry only, replays exactly and rejects changed terrain for reuse',async()=>{
+ const previous=globalThis.self;
+ let reply;
+ try{
+  globalThis.self={postMessage:m=>{reply=m}};
+  await import('./worker.js');
+  const s=native('atlas-worker','forest',1000);verify(s);
+  const packet={before:s,id:1,observer:true,orders:{}};
+  await self.onmessage({data:structuredClone(packet)});
+  assert.ok(reply.result,reply.error);const baseline=reply.result;
+  const {terrain,bounds,seed,astraEngineProfile}=s;
+  await self.onmessage({data:{prepareField:structuredClone({terrain,bounds,seed,astraEngineProfile})}});
+  for(const id of [2,3]){
+   await self.onmessage({data:structuredClone({...packet,id})});
+   assert.equal(reply.profile?.reusedTerrain,true);assert.deepEqual(reply.result,baseline);
+  }
+  const changed=structuredClone(packet);changed.before.terrain.height[0]+=1;
+  await self.onmessage({data:changed});
+  assert.ok(reply.result,reply.error);assert.equal(reply.profile.reusedTerrain,undefined);
+ }finally{if(previous===undefined)delete globalThis.self;else globalThis.self=previous}
+});

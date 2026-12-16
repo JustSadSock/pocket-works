@@ -14,3 +14,8 @@ assert.deepEqual(q.segment({x:0,y:56},{x:100,y:56}),[]);
 assert.equal(q.segment({x:0,y:56},{x:100,y:56},2)[0].id,'house');
 assert.throws(()=>q.segment({x:0,y:0},{x:1,y:1},-1));
 console.log('V34_CONTRACT PASS rotated footprint, point, segment, padded query, visual-only exclusion');
+
+for(const [a,b,r] of [[{x:-1e6,y:50},{x:1e6,y:50},0],[{x:50,y:50},{x:50,y:50},0],[{x:0,y:0},{x:10,y:10},.5],[{x:0,y:56},{x:100,y:56},2]]){
+ assert.equal(q.blocked(a,b,r),q.segment(a,b,r).length>0);
+}
+assert.throws(()=>q.blocked({x:0,y:0},{x:1,y:1},-1));

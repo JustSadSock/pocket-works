@@ -35,3 +35,90 @@ test('quality never selects a map family',()=>{
   assert.equal(selectTerrainSource({terrain:t},1200,900,'pass'),'stock');
  }
 });
+
+import {TilePool,terrainLanes} from './layered-terrain-v52.mjs';
+test('worker caps leave capacity for gameplay',()=>{
+ for(const [cores,ram,mobile,n] of [[1,8,false,1],[2,8,false,1],[8,8,false,6],[20,8,false,8],[12,2,false,1],[8,8,true,3]])
+  assert.equal(terrainLanes({hardwareConcurrency:cores,deviceMemory:ram,maxTouchPoints:mobile?5:0}),n);
+});
+test('parallel slots deduplicate, drain during compute and discard stale results',async()=>{
+ const pending=[],seen=new Set();let lanes=4,closed=0;
+ const pool=new TilePool(()=>({dispose(){},load(t){
+  assert(!seen.has(t.id));seen.add(t.id);
+  return new Promise(resolve=>pending.push(()=>resolve({ground:{width:t.w*t.level+8,height:t.h*t.level+8,close(){closed++}}})));
+ }}));
+ const cache=new LayeredTerrain({concurrency:()=>lanes,budget:64*1048576,generatedRecord:()=>({generated:true,ground:true}),load:(...a)=>pool.load(...a)});
+ cache.setPack({revision:'a',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const r={sx:0,sy:0,ex:1200,ey:900};
+ cache.update(r,2);cache.update(r,2);await idle();
+ assert.equal(pending.length,4);assert.equal(pool.stats.instances,4);assert.equal(cache.accounted,4*520**2*4);
+ lanes=1;pending.pop()();pending.shift()();pending.pop()();await idle();
+ assert.equal(cache.jobs.size,1);assert.equal(cache.cache.size,3);
+ assert.equal(cache.snapshot().filter(t=>t.entry).length,0);
+ cache.reset();pending.shift()();await idle();
+ assert.equal(cache.accounted,0);assert.equal(closed,4);assert.equal(cache.cache.size,0);pool.dispose();
+});
+test('desktop prepares the full 4x overview and zoom displays immediately',async()=>{
+ const all={sx:0,sy:0,ex:1200,ey:900},started=[];
+ const cache=new LayeredTerrain({budget:256*1048576,concurrency:6,prewarm:()=>true,warmBase:true,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{started.push(t.id);const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:bmp(),foliage:bmp()}}
+ });
+ cache.setPack({revision:'desktop',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ cache.update(all,1);await idle();
+ assert.equal(cache.status().baseReady,20);
+ assert.equal(cache.status().prefetched,tilesFor(all,1200,900,4).length);
+ assert.equal(started.length,new Set(started).size);
+ assert(started.slice(0,20).every(id=>id.startsWith('2/')));
+ cache.update(rect,4);assert.equal(cache.status().displayLevel,4);
+ assert(cache.stats.peakAccounted<=cache.budget);
+ cache.reset();await idle();
+});
+test('still camera reuses a complete frame until camera, memory or scene changes',async()=>{
+ let warmed=false,closed=0;
+ const cache=new LayeredTerrain({budget:112*1048576,warmBase:true,concurrency:3,prewarm:()=>warmed,
+  generatedRecord:()=>({generated:true,ground:true}),load:async t=>({ground:{width:t.w*t.level+8,height:t.h*t.level+8,close(){closed++}}})});
+ const pack={revision:'a',width:1200,height:900,core:512,gutter:4,tiles:{}};
+ cache.setPack(pack);cache.update(rect,2);await idle();
+ cache.update(rect,2);const a=cache.snapshot();
+ cache.update(rect,2);assert.equal(cache.snapshot(),a);
+ warmed=true;cache.update(rect,2);await idle();assert(cache.status().prefetched>0);
+ const b=cache.snapshot();cache.budget=64*1048576;cache.update(rect,2);assert.notEqual(cache.snapshot(),b);
+ cache.update({sx:0,sy:0,ex:256,ey:256},2);assert.equal(cache.snapshot()[0].core.x,0);
+ cache.setPack({...pack,revision:'b'});assert(closed>0);assert.equal(cache.snapshot().length,0);
+ cache.update(rect,2);assert.equal(cache.snapshot()[0].entry,null);await idle();assert(cache.snapshot()[0].entry);
+ cache.reset();
+});
+test('field preparation reserves the overview, survives layer changes and avoids visible waits',async()=>{
+ let paused=false;
+ const cache=new LayeredTerrain({warmBase:true,paused:()=>paused,budget:256*1048576,concurrency:6,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),load:async t=>{
+   const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:bmp(),foliage:bmp()};
+  }});
+ cache.setPack({revision:'ready',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ assert(cache.prepareField([{x:240,y:420},{x:950,y:430}]));
+ assert.equal(cache.progress().ready,0);await idle();
+ const p=cache.progress();
+ assert.equal(p.base,20);assert.equal(p.detail,80);assert.equal(p.ready,p.total);
+ assert(cache.stats.peakAccounted<cache.budget);cache.endPreparation();
+ paused=true;const loaded=cache.stats.loaded;
+ for(const level of [2,4])for(let x=0;x<=900;x+=100)for(let y=0;y<=600;y+=100){
+  cache.update({sx:x,ex:x+300,sy:y,ey:y+300},level);
+  assert.equal(cache.status().displayLevel,level);assert.equal(cache.jobs.size,0);
+ }
+ assert.equal(cache.stats.loaded,loaded);cache.update(rect,16);assert.equal(cache.jobs.size,0);
+ assert(cache.snapshot().every(t=>t.entry));
+ paused=false;cache.update(rect,16);assert(cache.jobs.size>0);
+ await idle();cache.reset();
+});
+test('low-memory fallback and aborted preparation leave controls free to request tiles',async()=>{
+ const cache=new LayeredTerrain({warmBase:true,budget:64*1048576,concurrency:2,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async(t,r,p,signal)=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))});
+ cache.setPack({revision:'skip',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ assert(cache.prepareField());await idle();assert.equal(cache.jobs.size,2);
+ cache.endPreparation();await idle();assert.equal(cache.jobs.size,0);assert.equal(cache.accounted,0);
+ assert.equal(cache.progress(),null);cache.update(rect,2);assert(cache.jobs.size>0);cache.reset();
+});

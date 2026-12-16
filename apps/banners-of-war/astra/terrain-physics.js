@@ -15,6 +15,15 @@ export function snapshotFromTerrain(state,F){
  }));
  return physicalSnapshot({schema:2,source:'native-atlas',seed:state.seed,bounds:{width:F.W,height:F.H},objects});
 }
+// Only the immutable geometry is reusable. Routing, traffic and per-round
+// diagnostics are intentionally created afresh for each simulation.
+const indices=new WeakMap();
+export function prepareTerrainIndex(snapshot){
+ if(!Object.isFrozen(snapshot)||!Object.isFrozen(snapshot.objects))return createPhysicalQuery(snapshot);
+ let query=indices.get(snapshot);
+ if(!query){query=createPhysicalQuery(snapshot);indices.set(snapshot,query)}
+ return query;
+}
 export function createTerrainPhysics(state,F,mode,supplied){
  if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Unknown terrain physics mode');
  const native=supplied?.schema===3;
@@ -40,7 +49,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
  }
  }
  const byId=new Map(snapshot.objects.map(o=>[o.id,o]));
- const query=createPhysicalQuery(snapshot);
+ const query=authored?prepareTerrainIndex(snapshot):createPhysicalQuery(snapshot);
  const stats={mode,objects:snapshot.objects.length,checks:0,hits:0,legacyMismatches:0,supplied:!!supplied,navQueries:0,navHits:0,cornerChains:0,detours:0,stops:0,footDetours:0,mountedDetours:0,bodyBlocks:0,escapeMoves:0,coupledPasses:0,coupledPairs:0,coupledMoved:0,coupledBlocked:0,clusterQueries:0,clusterBuilds:0,clusterCacheHits:0,clusterEdges:0,clusterRoutes:0,clusterMisses:0,exitCacheHits:0,exitBuilds:0,passageTicks:0,passageCommands:0};
  const passage=mode==='individualPassage',cluster=passage||mode==='individualCluster',coupled=cluster||mode==='individualCoupled',flow=coupled||mode==='individualFlow',individual=flow||mode==='individual';
  const contours=snapshot.objects.map(o=>o.shape==='circle'?o:({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
@@ -99,13 +108,13 @@ export function createTerrainPhysics(state,F,mode,supplied){
    if(c.x<radius||c.y<radius||c.x>F.W-radius||c.y>F.H-radius)continue;
    if(flow){corners.push(c);continue}
    const dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);
-   if(d<.15||query.segment(a,c,radius+.04).length)continue;
+   if(d<.15||query.blocked(a,c,radius+.04))continue;
    const forward=(dx*ux+dy*uy)/d;
    const score=d+Math.hypot(c.x-goal.x,c.y-goal.y)+Math.max(0,-forward)*2;
    if(score<bestScore-1e-8){bestScore=score;best={x:dx/d,y:dy/d,pace:Math.min(pace,Math.max(.45,d*1.7))}}
   }
   if(flow){
-   const clear=(a,b)=>!query.segment(a,b,radius+.04).length;
+   const clear=(a,b)=>!query.blocked(a,b,radius+.04);
    // Dense four-node visibility graph. Dijkstra from the exit, then
    // select a reachable first corner; no shortcut through a wall.
    const distances=corners.map(c=>clear(c,exit)?Math.hypot(c.x-exit.x,c.y-exit.y):Infinity);
