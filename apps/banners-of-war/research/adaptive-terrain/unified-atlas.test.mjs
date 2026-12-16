@@ -220,3 +220,22 @@ test('stationary overview anticipates distant orders without evicting base or re
  assert.equal(cache.focusTiles.length,0);
  cache.reset();
 });
+
+import {blurRGBA,blurWeights} from './v70-shadow.mjs';
+test('shadow blur matches scalar edge replication on both axes and all detail levels',()=>{
+ for(const [w,h] of [[1,7],[2,1],[9,11],[32,31]])for(const sigma of [.5,.68,1.36,1.45]){
+  const raw=Uint8Array.from({length:w*h*4},(_,i)=>i%3===0?255:Math.imul(1664525,i*i+3)>>>24);
+  const {r,ww,fw}=blurWeights(sigma);
+  let ref=raw;
+  for(const vertical of [false,true])for(let n=0;n<3;n++){
+   ref=ref.map((_,i)=>{
+    const step=vertical?w:1,p=Math.floor(i/4),k=vertical?Math.floor(p/w):p%w,length=vertical?h:w;
+    const at=d=>ref[i+4*step*Math.max(-k,Math.min(length-k-1,d))];
+    let sum=(at(-r-1)+at(r+1))*fw;
+    for(let d=-r;d<=r;d++)sum+=at(d)*ww;
+    return Math.round(sum/16777216);
+   });
+  }
+  assert.deepEqual(blurRGBA(raw,w,h,sigma),ref);
+ }
+});
