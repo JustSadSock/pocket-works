@@ -15,54 +15,10 @@
     },
     {
       "id": "visual",
-      "kind": "visual",
+      "kind": "playwright",
       "tier": "smoke",
-      "viewports": [
-        "mobile",
-        "desktop"
-      ],
-      "ready": "#home-v6-native button[data-page=\"Быстрая битва\"]",
-      "steps": [
-        {
-          "action": "screenshot"
-        },
-        {
-          "action": "click",
-          "selector": "#home-v6-native button[data-page=\"Быстрая битва\"]"
-        },
-        {
-          "action": "visible",
-          "selector": "#map"
-        },
-        {
-          "action": "screenshot"
-        },
-        {
-          "action": "click",
-          "selector": "#confirm"
-        },
-        {
-          "action": "click",
-          "selector": "#confirm"
-        },
-        {
-          "action": "click",
-          "selector": "#confirm"
-        },
-        {
-          "action": "visible",
-          "selector": "#playback"
-        },
-        {
-          "action": "screenshot"
-        },
-        {
-          "action": "click",
-          "selector": "#skip"
-        },
-        {
-          "action": "screenshot"
-        }
+      "files": [
+        "qa/quick-visual.spec.ts"
       ]
     },
     {
