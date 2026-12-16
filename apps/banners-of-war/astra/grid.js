@@ -16,6 +16,7 @@ export class Grid {
   const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.capacity;
   this.head=new Int32Array(w*h).fill(-1);
   this.occupant=new Int32Array(w*h);
+  this.isolation=new Int32Array(w*h);
   this.offsets=[-w-1,-w,-w+1,-1,0,1,w-1,w,w+1];
   this.next=new Int32Array(n).fill(-1);
   this.bins=new Int32Array(n);
@@ -70,6 +71,7 @@ export class Grid {
    if(sensing){
     // A negative tag forces a full neighbour query for mixed cells and
     // distressed allies, even when the opposing regiment has moved on.
+    if(head[c]===-1)this.isolation[c]=0;
     const tag=b.group[i].start+1;
     this.occupant[c]=extra||b.seat[i]>=0&&(!b.mount[i]||b.duel[i]||b.impact[i]>0)||b.panic[i]>0||b.group[i].u.rout||head[c]!==-1&&this.occupant[c]!==tag?-1:tag;
    }

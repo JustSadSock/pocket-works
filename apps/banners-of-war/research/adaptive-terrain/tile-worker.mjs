@@ -7,6 +7,17 @@ import {tilePaintWindow} from "./paint-window.mjs";
 import {sceneKey,readTile,saveTile} from './tile-store.mjs';
 let state,F,namespace;
 self.onmessage=async({data:m})=>{
+ if(m.type==='cache'){
+  // Copies are owned by this worker. Cache writes never hold up a render.
+  const pixels=value=>{
+   if(!value||value instanceof ImageData)return value;
+   const c=new OffscreenCanvas(value.width,value.height),g=c.getContext('2d');
+   g.drawImage(value,0,0);value.close();
+   const data=g.getImageData(0,0,c.width,c.height);c.width=c.height=1;return data;
+  };
+  try{await saveTile(m.key,{bitmap:pixels(m.ground),foliage:pixels(m.foliage)})}catch{}
+  return;
+ }
  try{
   if(m.type==="init"){
    if(typeof OffscreenCanvas!=="function")throw Error("OffscreenCanvas unavailable: retain baseline");
@@ -35,7 +46,7 @@ self.onmessage=async({data:m})=>{
   if(right<GUTTER)g.drawImage(out,GUTTER+w+right-1,GUTTER-top,1,h+top+bottom,GUTTER+w+right,GUTTER-top,GUTTER-right,h+top+bottom);
   if(top<GUTTER)g.drawImage(out,0,GUTTER-top,out.width,1,0,0,out.width,GUTTER-top);
   if(bottom<GUTTER)g.drawImage(out,0,GUTTER+h+bottom-1,out.width,1,0,GUTTER+h+bottom,out.width,GUTTER-bottom);
-  if(m.pixels||key){
+  if(m.pixels){
    const pixels=g.getImageData(0,0,out.width,out.height);
    c.width=c.height=out.width=out.height=1;
    return pixels;
@@ -44,11 +55,10 @@ self.onmessage=async({data:m})=>{
   const bitmap=out.transferToImageBitmap();out.width=out.height=1;return bitmap;
   }
   const bitmap=crop(c),foliage=upper?crop(upper):null;
-  if(m.pixels||key){
-   if(key)await saveTile(key,{bitmap,foliage});
+  if(m.pixels){
    const transfer=[bitmap.data.buffer];if(foliage)transfer.push(foliage.data.buffer);
-   self.postMessage({type:'tile',id:t.id,pixels:true,bitmap,foliage},transfer);return;
+   self.postMessage({type:'tile',id:t.id,key,pixels:true,bitmap,foliage},transfer);return;
   }
-  self.postMessage({type:"tile",id:t.id,bitmap,foliage,ms:performance.now()-start},foliage?[bitmap,foliage]:[bitmap]);
+  self.postMessage({type:"tile",id:t.id,key,bitmap,foliage,ms:performance.now()-start},foliage?[bitmap,foliage]:[bitmap]);
  }catch(e){self.postMessage({type:"error",message:String(e)})}
 };

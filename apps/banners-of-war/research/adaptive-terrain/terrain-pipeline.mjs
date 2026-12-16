@@ -44,6 +44,7 @@ class NativeSource{
     try{
      if(m.hit)this.stats.hits=(this.stats.hits||0)+1;
      const bundle=m.pixels?{ground:materialize(m.bitmap),foliage:materialize(m.foliage)}:{ground:m.bitmap,foliage:m.foliage};
+     if(m.key)bundle.persistKey=m.key;
      clean();this.stats.completed++;resolve(bundle);
     }catch(error){fail(error)}
    };
@@ -54,10 +55,41 @@ class NativeSource{
  }
  dispose(){this.worker?.terminate();this.worker=null}
 }
+// No second in-memory texture queue. Take one still-resident bundle per
+// idle interval. Superseded jobs and evicted bitmaps require no cleanup here.
+function idleWriter(cache,pool,busy){
+ let timer=null,stopped=false;
+ function schedule(){
+  if(stopped||timer!==null)return;
+  timer=setTimeout(flush,40);
+ }
+ function flush(){
+  timer=null;
+  if(stopped||!cache.pack)return;
+  if(busy()||cache.jobs.size){schedule();return}
+  const worker=pool.entries.find(e=>!e.busy&&e.source.worker)?.source.worker;
+  if(!worker)return;
+  for(const {bundle} of cache.cache.values()){
+   if(!bundle.persistKey)continue;
+   const copy=b=>b?.getContext?b.getContext('2d').getImageData(0,0,b.width,b.height):b;
+   try{
+    worker.postMessage({type:'cache',key:bundle.persistKey,ground:copy(bundle.ground),foliage:copy(bundle.foliage)});
+    cache.stats.queuedWrites=(cache.stats.queuedWrites??0)+1;
+   }catch{}
+   delete bundle.persistKey;schedule();return;
+  }
+ }
+ return {schedule,stop(){stopped=true;clearTimeout(timer)}};
+}
 export class TerrainPipeline{
- constructor({wake=()=>{},quality="auto",persist=true,workers=terrainLanes(),busy=()=>false,clock=()=>performance.now(),paint=paintAtlasLandscape}={}){
-  this.persist=persist;this.lanes=()=>busy()?1:workers;this.clock=clock;this.paint=paint;
+ constructor({wake=()=>{},quality="auto",persist=true,workers=terrainLanes(),busy=()=>false,prewarm=()=>false,clock=()=>performance.now(),paint=paintAtlasLandscape}={}){
+  this.busy=busy;this.prewarm=prewarm;this.persist=persist;this.lanes=()=>busy()?1:workers;this.clock=clock;this.paint=paint;
   this.wake=wake;this.quality=new TerrainQuality(quality);this.revision=0;this.source='stock';
+ }
+ budget(q){
+  const d=globalThis.navigator;
+  if(d?.deviceMemory>=8&&terrainLanes(d)>=5&&q.budget>=112*1048576)return (q.id==='maximum'?384:256)*1048576;
+  return q.budget;
  }
  sync(s,{width,height,mode='normal',scope=null,startedAt=null}={}){
   const source=selectTerrainSource(s,width,height,mode);
@@ -70,16 +102,17 @@ export class TerrainPipeline{
   const now=this.clock(),entry=this.scope!==scope&&Number.isFinite(startedAt)&&startedAt<=now?startedAt:now;
   this.dispose();this.preparation=new TerrainPreparation(entry);this.key=key;this.scope=scope;this.terrain=s.terrain;this.serial=JSON.stringify(s.terrain);
   this.source=source;this.revision++;
-  const {budget,limit}=this.quality.profile,wake=this.wake;
+  const {limit}=this.quality.profile,wake=this.wake,budget=this.budget(this.quality.profile);
   if(source==='approved'){
-   this.pilot=new LayeredBattlePilot({persist:this.persist,concurrency:this.lanes,budget,limit,wake,dynamic:true});
+   this.pilot=new LayeredBattlePilot({prewarm:this.prewarm,persist:this.persist,concurrency:this.lanes,budget,limit,wake,dynamic:true});
    this.pilot.ensure(scope);
   }else{
    const scene={seed:s.seed,terrain:s.terrain,bounds:{...s.bounds,width,height}};
    const runtime=this.runtime=new TilePool(()=>new NativeSource(scene,this.persist));
-   const cache=this.native=new LayeredTerrain({concurrency:this.lanes,width,height,budget,limit,wake,warmBase:true,
+   const cache=this.native=new LayeredTerrain({prewarm:this.prewarm,concurrency:this.lanes,width,height,budget,limit,wake:()=>{wake();this.writer?.schedule()},warmBase:true,
     generatedRecord:()=>({generated:true,ground:true,foliage:true,buildings:false}),
     load:(...args)=>runtime.load(...args)});
+   if(this.persist)this.writer=idleWriter(cache,runtime,this.busy);
    cache.setPack({revision:'atlas-'+this.revision,width,height,core:512,gutter:4,tiles:{}});
   }
   return source;
@@ -111,7 +144,7 @@ export class TerrainPipeline{
  configure(){
   const t=this.native??this.pilot?.terrain,q=this.quality.profile;
   // Never discard a warm atlas for an automatic quality transition.
-  if(t){t.limit=q.limit;t.budget=Math.max(q.budget,t.baseBytes+12*1048576);t.evict(0)}
+  if(t){t.limit=q.limit;t.budget=Math.max(this.budget(q),t.baseBytes+12*1048576);t.evict(0)}
   this.wake();return q;
  }
  setQuality(mode){this.quality.select(mode);return this.configure()}
@@ -121,7 +154,7 @@ export class TerrainPipeline{
   return {...s,runtime:this.runtime?.stats??s?.runtime,preparation:this.preparation?.snapshot(this.clock())??null,state:s?.state??(this.native?'ready':'idle'),source:this.source,revision:this.revision,quality:this.quality.mode,profile:this.quality.profile.id,error:s?.error??(s?.errors?'Tile unavailable':null),bytes:s?.bytes??0,targetLevel:s?.level??null};
  }
  dispose(){
-  this.pilot?.dispose();this.native?.reset();this.runtime?.dispose();
+  this.writer?.stop();this.writer=null;this.pilot?.dispose();this.native?.reset();this.runtime?.dispose();
   this.scope=this.preparation=this.upper=this.native=this.pilot=this.runtime=this.key=this.serial=this.terrain=null;
   this.source='stock';this.quality.resetSamples();
  }

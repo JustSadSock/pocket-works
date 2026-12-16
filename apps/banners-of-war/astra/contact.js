@@ -20,14 +20,19 @@ export function friendlyPriority(g,h,ux,uy){
 // Local sensing reads the same pre-integration positions for both sides.
 // The formation heading, not the left or right side of the map, defines front.
 export function sense(b,grid,i){
- const g=b.group[i],u=g.u,cell=grid.cell(b.x[i],b.y[i]);
- // A formation marching alone still integrates every body, including
- // terrain and separation. Only the unnecessary tactical query is culled.
- let isolated=true;
- for(let k=0;k<9;k++){
-  const c=cell+grid.offsets[k];
-  if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
+ const g=b.group[i],u=g.u,x=b.x[i],y=b.y[i],cell=grid.cell(x,y);
+ // All occupants of a homogeneous cell share the same isolation result
+ // until the next sensing grid build. A mixed cell can never be isolated.
+ let tag=grid.isolation[cell];
+ if(!tag){
+  tag=grid.occupant[cell];
+  if(tag>0)for(let k=0;k<9;k++){
+   const c=cell+grid.offsets[k];
+   if(grid.head[c]!==-1&&grid.occupant[c]!==tag){tag=-1;break}
+  }
+  grid.isolation[cell]=tag;
  }
+ const isolated=tag===g.start+1;
  const local=b.localFormation,flow=b.friendlyFlow;
  if(flow){flow.cap[i]=Infinity;flow.lateral[i]=0;flow.near[i]=0}
  if(local){local.x[i]=0;local.y[i]=0;local.weight[i]=0}
@@ -53,12 +58,16 @@ export function sense(b,grid,i){
  let severity=0,steerSide=0,mixed=false;
  let obstruction=0,shoulder=0,crowd=0;
  let nearest=23.04,friends=0,foes=0,fear=0,source=0,target=-1,best=24,ax=0,ay=0;
- for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
-  if(i===j||!b.hp[j])continue;
-  const dx=b.x[j]-b.x[i],dy=b.y[j]-b.y[i],dd=dx*dx+dy*dy;
+ const {head,offsets,next}=grid,{x:xs,y:ys,hp,group}=b,mounted=b.mount[i];
+ const sameSideRange=b.rotation&&b.physiology.fatigue[i]>=12?16:12;
+ for(let m=0;m<9;m++)for(let j=head[cell+offsets[m]];j!==-1;j=next[j]){
+  if(i===j||!hp[j])continue;
+  const dx=xs[j]-x,dy=ys[j]-y,dd=dx*dx+dy*dy;
   if(dd>23.04)continue;
-  const h=b.group[j];
-  if(b.mount[i]&&(j>=b.count||h.u.side===u.side&&b.mount[j])){
+  const h=group[j];
+  // Mounted traffic and loose horses use the full sensing radius.
+  if(!mounted&&j<b.count&&dd>=sameSideRange&&h.u.side===u.side)continue;
+  if(mounted&&(j>=b.count||h.u.side===u.side&&b.mount[j])){
    // Project both bodies onto the local path. A stationary loose horse
    // is also traffic. Do not brake for a clear parallel lane.
    const along=dx*ca+dy*sa,lateral=dx*sa-dy*ca;

@@ -4,7 +4,7 @@
 import {LayeredTerrain,makeLayerLoader,TilePool} from './layered-terrain-v52.mjs';
 import {clipCore,clipCores,axisAligned,GUTTER} from './adaptive-tiles.mjs';
 import {highDetailRequest} from './v61-plan.mjs';
-import {RuntimeTileSource,generatedRecord,runtimePack} from './v72-source.mjs';
+import {sharedScene,RuntimeTileSource,generatedRecord,runtimePack} from './v72-source.mjs';
 export const ALDER_SIGNATURE='dab1f9e22e75aedd390b1e7d3f8abca6b7160defe32b5e92bb1ddcb777edb13b';
 export const PACK_URL=new URL('../../assets/alder-layered-v1/manifest.json',import.meta.url);
 export function paintLayer(ctx,frame,plane,{batch=true}={}){
@@ -20,15 +20,16 @@ export function paintLayer(ctx,frame,plane,{batch=true}={}){
  }
 }
 export class LayeredBattlePilot{
- constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,persist=false,concurrency=1,runtimeSource=null}={}){
+ constructor({wake=()=>{},url=PACK_URL,fetcher=(...args)=>globalThis.fetch(...args),load=null,budget=64*1048576,limit=32,dynamic=false,prewarm=()=>false,persist=false,concurrency=1,runtimeSource=null}={}){
   this.wake=wake;this.url=new URL(url);this.fetcher=(...args)=>fetcher(...args);
-  this.runtime=dynamic?(runtimeSource??new TilePool(()=>new RuntimeTileSource({persist,fetcher:this.fetcher}))):null;
+  this.shared=dynamic&&!runtimeSource?sharedScene(this.fetcher):null;
+  this.runtime=dynamic?(runtimeSource??new TilePool(()=>new RuntimeTileSource({persist,fetcher:this.fetcher,loadScene:this.shared.load}))):null;
   const staticLoad=load??makeLayerLoader(new URL('.',this.url),{fetcher:this.fetcher});
-  this.terrain=new LayeredTerrain({concurrency:runtimeSource?1:concurrency,budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
+  this.terrain=new LayeredTerrain({prewarm,concurrency:runtimeSource?1:concurrency,budget,limit,wake,warmBase:true,generatedRecord:dynamic?generatedRecord:null,cancelObsolete:dynamic,load:(t,r,p,s)=>r.generated&&this.runtime?this.runtime.load(t,r,p,s):staticLoad(t,r,p,s)});
   this.epoch=0;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;
  }
  dispose(){
-  this.epoch++;this.controller?.abort();this.controller=null;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;this.terrain.reset();this.runtime?.dispose();
+  this.epoch++;this.controller?.abort();this.controller=null;this.scope=null;this.state='idle';this.active=false;this.error=null;this.detailRequest=null;this.detailKey=null;this.terrain.reset();this.runtime?.dispose();this.shared?.dispose();
  }
  ensure(scope){
   if(this.scope===scope&&this.state!=='idle')return;

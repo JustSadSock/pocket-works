@@ -30,10 +30,10 @@ export class TilePool{
  dispose(){for(const e of this.entries)e.source.dispose();this.entries=[]}
 }
 export class LayeredTerrain {
- constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,concurrency=1,cancelObsolete=false}){
+ constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,prewarm=()=>false,concurrency=1,cancelObsolete=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
   this.generatedRecord=generatedRecord;this.cancelObsolete=cancelObsolete;this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
-  this.cache=new Map();this.bytes=0;this.jobs=new Map();this.concurrency=concurrency;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
+  this.cache=new Map();this.bytes=0;this.prewarm=prewarm;this.jobs=new Map();this.concurrency=concurrency;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.upcoming=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
  }
  setPack(pack){
   if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
@@ -46,7 +46,7 @@ export class LayeredTerrain {
  }
  reset(){
   this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.upcoming=[];
  }
  get active(){return this.jobs.values().next().value??null}
  get accounted(){let n=this.bytes;for(const job of this.jobs.values())n+=job.reserve;return n}
@@ -76,21 +76,40 @@ export class LayeredTerrain {
   const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map([...missing,...base,...upgrade]).values()];
   // Idle prefetch only. Reserve the complete visible set and the full-field
   // overview first. Never evict an on-screen tile to speculate about a pan.
-  const key=[this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
+  const warm=this.prewarm()&&this.lanes>1;
+  const key=[warm,this.limit,this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
   if(key!==this.haloKey){
-   this.haloKey=key;this.halo=[];
+   this.haloKey=key;this.halo=[];this.upcoming=[];
+   const cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2,step=TILE/this.level;
+   const lead=(pos,old)=>pos+Math.max(-step,Math.min(step,(pos-(old??pos))*2));
+   const px=lead(cx,this.center?.x),py=lead(cy,this.center?.y);
+   this.center={x:cx,y:cy};
+   const distance=t=>Math.hypot(t.x+t.w/2-px,t.y+t.h/2-py);
    let spare=Math.min(16*1048576,this.budget*.9-this.baseBytes-(plan.reserve??this.budget));
    if(this.level>2&&spare>0&&this.plan.length){
-    const visible=new Set(this.plan.map(t=>t.id)),cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2;
-    const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
+    const visible=new Set(this.plan.map(t=>t.id));
     for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort((a,b)=>distance(a)-distance(b))){
      const record=this.record(t);if(!record)continue;
      const bytes=cost(t,record);if(bytes>spare)continue;
      this.halo.push(t);spare-=bytes;
     }
    }
+   // After the overview, prepare the next zoom around the predicted
+   // focus. Large desktops may cover the entire 4x field during deployment.
+   if(warm&&this.level<=8&&this.level<this.limit&&this.plan.length){
+    const overview=this.level===2,large=overview&&this.budget>=256*1048576;
+    const reserve=overview?Math.max(this.baseBytes,plan.reserve??0):this.baseBytes+(plan.reserve??0);
+    let free=Math.min(large?160*1048576:24*1048576,this.budget*.82-reserve-16*1048576);
+    const region=large?{sx:0,sy:0,ex:this.width,ey:this.height}:{sx:px-step,sy:py-step,ex:px+step,ey:py+step};
+    for(const t of tilesFor(region,this.width,this.height,2*this.level).sort((a,b)=>distance(a)-distance(b))){
+     const record=this.record(t);if(!record)continue;
+     const bytes=cost(t,record);if(bytes>free)continue;
+     this.upcoming.push(t);free-=bytes;
+    }
+   }
   }
   if(this.halo?.length)this.queue.push(...this.halo);
+  if(this.upcoming.length)this.queue.push(...this.upcoming);
   if(this.cancelObsolete)for(const job of this.jobs.values()){
    if(job.generated&&!job.controller.signal.aborted&&!this.queue.some(t=>t.id===job.tile.id)){this.stats.cancelled++;job.controller.abort()}
   }
@@ -105,6 +124,7 @@ export class LayeredTerrain {
   const t=this.queue.find(t=>{
    if(this.jobs.has(t.id)||this.cache.has(t.id)||this.failed.has(t.id))return false;
    const bytes=cost(t,this.record(t));
+   if(this.upcoming.includes(t))return this.prewarm()&&this.lanes>1&&this.accounted+bytes<=this.budget*.82;
    return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
   });
   if(!t||!this.evict(cost(t,this.record(t))))return;
@@ -167,7 +187,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {prefetched:this.upcoming.filter(t=>this.cache.has(t.id)).length,workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish

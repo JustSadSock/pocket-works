@@ -58,3 +58,20 @@ test('parallel slots deduplicate, drain during compute and discard stale results
  cache.reset();pending.shift()();await idle();
  assert.equal(cache.accounted,0);assert.equal(closed,4);assert.equal(cache.cache.size,0);pool.dispose();
 });
+test('desktop prepares the full 4x overview and zoom displays immediately',async()=>{
+ const all={sx:0,sy:0,ex:1200,ey:900},started=[];
+ const cache=new LayeredTerrain({budget:256*1048576,concurrency:6,prewarm:()=>true,warmBase:true,
+  generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{started.push(t.id);const bmp=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:bmp(),foliage:bmp()}}
+ });
+ cache.setPack({revision:'desktop',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ cache.update(all,1);await idle();
+ assert.equal(cache.status().baseReady,20);
+ assert.equal(cache.status().prefetched,tilesFor(all,1200,900,4).length);
+ assert.equal(started.length,new Set(started).size);
+ assert(started.slice(0,20).every(id=>id.startsWith('2/')));
+ cache.update(rect,4);assert.equal(cache.status().displayLevel,4);
+ assert(cache.stats.peakAccounted<=cache.budget);
+ cache.reset();await idle();
+});

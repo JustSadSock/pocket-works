@@ -94,7 +94,13 @@ test('Cold serial, cold parallel and persistent terrain have identical pixels',a
     const data=g.getImageData(0,0,1024,768).data;
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
     const s=p.status;
-    return {base,zoom,hash,workers,persist,peak:s.peakConcurrent,hits:s.runtime.hits??0,errors:s.errors,bytes:s.peakAccounted,elapsed:Math.round(performance.now()-start)};
+    const elapsed=Math.round(performance.now()-start);
+    if(persist&&!s.runtime.hits){
+     const until=performance.now()+6000;
+     while((p.status.queuedWrites??0)<32&&performance.now()<until)await new Promise(r=>setTimeout(r,50));
+     await new Promise(r=>setTimeout(r,250));
+    }
+    return {base,zoom,hash,workers,persist,peak:s.peakConcurrent,hits:s.runtime.hits??0,errors:s.errors,bytes:s.peakAccounted,elapsed};
    }finally{p.dispose()}
   }
   const n=Math.min(4,Math.max(2,navigator.hardwareConcurrency-1));

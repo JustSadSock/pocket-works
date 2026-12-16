@@ -15,6 +15,21 @@ async function sceneData(fetcher,signal){
  const rows=await Promise.all(dataFiles.map(async ([file,digest])=>{const r=await fetcher(new URL(file,import.meta.url),{signal});if(!r.ok)throw Error('Runtime geometry HTTP '+r.status);const t=(await r.text()).trim();if(t.length>1000000||!/^[A-Za-z0-9+/=]+$/.test(t))throw Error('Invalid geometry archive');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),v=>v.toString(16).padStart(2,'0')).join('');if(hash!==digest)throw Error('Runtime geometry digest mismatch');const bytes=Uint8Array.from(atob(t),c=>c.charCodeAt(0));signal.throwIfAborted();const decoded=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();signal.throwIfAborted();return decoded;}));
  const [f,visual]=rows;if(f.scene?.seed!==2044351509||f.objects?.trees?.length!==5240||visual.trees?.length!==5240||visual.houses?.length!==14)throw Error('Runtime scene mismatch');return {scene:f.scene,objects:f.objects,visual};
 }
+// A pool shares one verified geometry load. Cancelling a superseded tile
+// must not abort initialization for the remaining workers.
+export function sharedScene(fetcher){
+ let scene,controller;
+ return {
+  load(){
+   if(!scene){
+    const current=controller=new AbortController();
+    scene=sceneData(fetcher,current.signal).catch(e=>{if(current===controller)scene=null;throw e});
+   }
+   return scene;
+  },
+  dispose(){controller?.abort();scene=null;controller=null}
+ };
+}
 const abortError=()=>new DOMException('Tile generation cancelled','AbortError');
 export class RuntimeTileSource {
  constructor({persist=false,fetcher=(...a)=>globalThis.fetch(...a),workerFactory=()=>new Worker(new URL('./v72-worker.mjs',import.meta.url),{type:'module'}),decode=(a,w,h)=>createImageBitmap(new ImageData(new Uint8ClampedArray(a.buffer,a.byteOffset,a.byteLength),w,h),{premultiplyAlpha:'none'}),loadScene=sceneData}={}){this.persist=persist;this.fetcher=fetcher;this.workerFactory=workerFactory;this.decode=decode;this.loadScene=loadScene;this.worker=null;this.revision=null;this.seq=0;this.pending=null;this.scene=null;this.stats={completed:0,cancelled:0,workerStarts:0,errors:0};}
