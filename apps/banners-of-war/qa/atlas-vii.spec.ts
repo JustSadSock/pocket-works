@@ -111,3 +111,46 @@ test('Cold serial, cold parallel and persistent terrain have identical pixels',a
  for(const r of results.runs){expect(r.errors).toBe(0);expect(r.bytes).toBeLessThanOrEqual(112*1048576);expect(r.peak).toBe(r.workers)}
  expect(results.runs[3].hits).toBeGreaterThan(0);
 });
+
+test('Generated forest survives page reload and a different seed never reuses its pixels',async({page},info)=>{
+ test.setTimeout(150000);
+ await page.goto('/apps/banners-of-war/');
+ const sample=(seed:string,save:boolean)=>page.evaluate(async({seed,save})=>{
+  const root='/apps/banners-of-war/';
+  const {TerrainPipeline}=await import(root+'research/adaptive-terrain/terrain-pipeline.mjs');
+  const {E}=await import(root+'engine.js');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const F=E.forMap(1200,900),s=F.create(seed,['sword','knight'],['spear','archer'],'adaptive','forest');
+  prepareFreshTerrain(s,F,{landscape:'forest',seed},boardCheck);
+  const p=new TerrainPipeline({quality:'high'});
+  const c=document.createElement('canvas');c.width=1200;c.height=900;
+  const ctx=c.getContext('2d',{willReadFrequently:true})!,start=performance.now();
+  try{
+   p.sync(s,{width:1200,height:900,scope:'test'});
+   const rect={sx:0,sy:0,ex:1200,ey:900};
+   p.native.update(rect,2);
+   while(p.status.baseReady!==20){
+    if(p.status.errors||performance.now()-start>35000)throw Error(JSON.stringify(p.status));
+    await new Promise(r=>setTimeout(r,10));
+   }
+   const ms=Math.round(performance.now()-start);
+   const frame=p.begin(ctx,rect,2);p.finish(ctx,frame,rect);
+   const data=ctx.getImageData(0,0,1200,900).data;
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
+   if(save){
+    const until=performance.now()+7000;
+    while((p.status.queuedWrites??0)<20&&performance.now()<until)await new Promise(r=>setTimeout(r,50));
+    await new Promise(r=>setTimeout(r,400));
+   }
+   return {hash,ms,hits:p.status.runtime.hits??0,errors:p.status.errors,peak:p.status.peakConcurrent};
+  }finally{p.dispose()}
+ },{seed,save});
+ const a=await sample('atlas-procedural-17',true);
+ await page.reload();
+ const b=await sample('atlas-procedural-17',false);
+ const other=await sample('atlas-procedural-18',false);
+ console.log('ATLAS_RELOAD',info.project.name,JSON.stringify([a,b,other].map(({hash,...r})=>r)));
+ expect(a.errors+b.errors+other.errors).toBe(0);expect(a.hits).toBe(0);expect(b.hits).toBe(20);
+ expect(a.hash).toBe(b.hash);expect(other.hits).toBe(0);expect(a.hash).not.toBe(other.hash);
+});

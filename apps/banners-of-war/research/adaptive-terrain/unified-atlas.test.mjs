@@ -75,3 +75,18 @@ test('desktop prepares the full 4x overview and zoom displays immediately',async
  assert(cache.stats.peakAccounted<=cache.budget);
  cache.reset();await idle();
 });
+test('still camera reuses a complete frame until camera, memory or scene changes',async()=>{
+ let warmed=false,closed=0;
+ const cache=new LayeredTerrain({budget:112*1048576,warmBase:true,concurrency:3,prewarm:()=>warmed,
+  generatedRecord:()=>({generated:true,ground:true}),load:async t=>({ground:{width:t.w*t.level+8,height:t.h*t.level+8,close(){closed++}}})});
+ const pack={revision:'a',width:1200,height:900,core:512,gutter:4,tiles:{}};
+ cache.setPack(pack);cache.update(rect,2);await idle();
+ cache.update(rect,2);const a=cache.snapshot();
+ cache.update(rect,2);assert.equal(cache.snapshot(),a);
+ warmed=true;cache.update(rect,2);await idle();assert(cache.status().prefetched>0);
+ const b=cache.snapshot();cache.budget=64*1048576;cache.update(rect,2);assert.notEqual(cache.snapshot(),b);
+ cache.update({sx:0,sy:0,ex:256,ey:256},2);assert.equal(cache.snapshot()[0].core.x,0);
+ cache.setPack({...pack,revision:'b'});assert(closed>0);assert.equal(cache.snapshot().length,0);
+ cache.update(rect,2);assert.equal(cache.snapshot()[0].entry,null);await idle();assert(cache.snapshot()[0].entry);
+ cache.reset();
+});

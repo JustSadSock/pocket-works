@@ -45,7 +45,7 @@ export class LayeredTerrain {
   if(this.warmBase){const base=tilesFor({sx:0,sy:0,ex:this.width,ey:this.height},this.width,this.height,2),bytes=base.reduce((n,t)=>n+cost(t,this.record(t)),0);if(base.every(t=>this.record(t))&&bytes<=this.budget*.6){this.baseTiles=base;this.baseBytes=bytes}}
  }
  reset(){
-  this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
+  this.stableView=null;this.frame=null;this.epoch++;for(const job of this.jobs.values())job.controller.abort();this.jobs.clear();for(const v of this.cache.values())close(v.bundle);
   this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];this.center=null;this.upcoming=[];
  }
  get active(){return this.jobs.values().next().value??null}
@@ -56,17 +56,24 @@ export class LayeredTerrain {
  chain(t){const out=[];for(let l=t.level;l>=2;l/=2){const a=this.ancestor(t,l);if(this.record(a)&&!this.failed.has(a.id))out.push(a)}return out}
  resident(t){return this.chain(t).map(a=>this.cache.get(a.id)).find(Boolean)}
  evict(reserve){
-  for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
+  for(const [id,v] of this.cache){if(this.accounted+reserve<=this.budget)break;if(this.pinned.has(id))continue;this.frame=null;this.stableView=null;this.cache.delete(id);this.bytes-=v.bytes;close(v.bundle);this.stats.evicted++}
   return this.accounted+reserve<=this.budget;
  }
  update(rect,density){
   if(!this.pack)return;
   if(![rect.sx,rect.sy,rect.ex,rect.ey,density].every(Number.isFinite)||density<=0||rect.ex<rect.sx||rect.ey<rect.sy)throw Error('Invalid viewport');
-  const desired=Math.max(2,pickLevel(density,this.level,this.limit));const plan=this.generatedRecord?planLayered(rect,this.width,this.height,desired,this.budget,this.baseBytes,t=>this.record(t)):planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
+  const desired=Math.max(2,pickLevel(density,this.level,this.limit));
+  // Simulation frames often reuse the same camera. Keep the existing plan
+  // only after all work has drained and the entire target level is resident.
+  const warm=this.prewarm()&&this.lanes>1;
+  const view=[rect.sx,rect.sy,rect.ex,rect.ey,desired,this.limit,this.budget,warm].join(':');
+  if(this.stableView===view)return;
+  this.stableView=null;this.frame=null;
+  const plan=this.generatedRecord?planLayered(rect,this.width,this.height,desired,this.budget,this.baseBytes,t=>this.record(t)):planTiles(rect,this.width,this.height,desired,(desired>2?this.budget-this.baseBytes:this.budget)/3);
   this.plannedBytes=plan.reserve??null;this.level=Math.max(2,plan.level);this.plan=plan.level===1?tilesFor(rect,this.width,this.height,2):plan.visible;
   const missing=new Map(),upgrade=new Map();this.pinned.clear();
   for(const t of this.plan){
-   const chain=this.chain(t),r=this.resident(t);
+   const chain=this.chain(t),r=chain.map(a=>this.cache.get(a.id)).find(Boolean);
    if(r){this.pinned.add(r.tile.id);this.cache.delete(r.tile.id);this.cache.set(r.tile.id,r)}
    if(!chain.length)continue;
    if(!r){const a=chain[chain.length-1];missing.set(a.id,a)}
@@ -76,7 +83,6 @@ export class LayeredTerrain {
   const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map([...missing,...base,...upgrade]).values()];
   // Idle prefetch only. Reserve the complete visible set and the full-field
   // overview first. Never evict an on-screen tile to speculate about a pan.
-  const warm=this.prewarm()&&this.lanes>1;
   const key=[warm,this.limit,this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
   if(key!==this.haloKey){
    this.haloKey=key;this.halo=[];this.upcoming=[];
@@ -114,6 +120,7 @@ export class LayeredTerrain {
    if(job.generated&&!job.controller.signal.aborted&&!this.queue.some(t=>t.id===job.tile.id)){this.stats.cancelled++;job.controller.abort()}
   }
   this.pump();
+  if(!this.jobs.size&&this.plan.every(t=>this.cache.has(t.id)))this.stableView=view;
  }
  pump(){
   if(!this.pack)return;
@@ -143,7 +150,7 @@ export class LayeredTerrain {
     if(job.epoch!==this.epoch||job.controller.signal.aborted||!this.queue.some(x=>x.id===t.id)){this.stats.discarded++;return}
     const bytes=planes.reduce((n,p)=>n+(bundle[p]?w*h*4:0),0);
     if(bytes>job.reserve||this.bytes+bytes>this.budget)throw Error('Layer budget exceeded');
-    job.reserve=0;this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
+    this.frame=null;this.stableView=null;job.reserve=0;this.cache.set(t.id,{tile:t,bundle,bytes});this.bytes+=bytes;keep=true;this.stats.loaded++;if(job.generated)this.stats.generated++;
    }finally{if(!keep)close(bundle)}
   }).catch(()=>{if(job.epoch===this.epoch&&!job.controller.signal.aborted){this.failed.add(t.id);this.stats.errors++}}).finally(()=>{
    if(this.jobs.get(t.id)!==job)return;
@@ -157,6 +164,7 @@ export class LayeredTerrain {
  }
  room(reserve){let free=this.budget-this.accounted;for(const [id,v] of this.cache)if(!this.pinned.has(id))free+=v.bytes;return free>=reserve}
  snapshot(){
+  if(this.frame)return this.frame;
   // All visible cores switch together. Partial upgrades stay invisible.
   // Prefer a complete intermediate mip if the camera just zoomed in.
   for(let level=this.level;level>=2;level/=2){
@@ -166,7 +174,7 @@ export class LayeredTerrain {
     if(!entry){complete=false;break}
     frame.push({core,entry});
    }
-   if(complete){this.displayLevel=level;return frame}
+   if(complete){this.displayLevel=level;this.frame=frame;return frame}
   }
   this.displayLevel=0;
   return this.plan.map(core=>({core,entry:null}));
