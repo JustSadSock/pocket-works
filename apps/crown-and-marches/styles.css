@@ -526,3 +526,6 @@
   .settlement-overview-market { top:130px; left:88px; width:112px; }
   .settlement-overview-economy { top:130px; left:204px; width:112px; }
 }
+
+/* Keep the transparent map overlay independent of the WebGL terrain and HUD. */
+#atlas[data-atlas-composition-active="direct"] { will-change: transform; }
