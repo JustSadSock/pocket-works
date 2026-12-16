@@ -3,14 +3,14 @@
 // class and local object set. All edges are checked against the entire
 // authoritative contour index, including objects outside this graph.
 import {contourBound,contourExtent,contourWaypoints} from './contours.js';
-export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStatic=true){
+export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStatic=true,geometry=null){
  const cache=new Map(),optimized=!!nearby&&reuseStatic;
  // Only schema-2 authored geometry supplies a local neighbourhood.
  // Waypoints and every static segment are immutable for a clearance
  // class throughout a round. Reuse exact results across overlapping
  // eight-contour graphs, not approximate visibility or actor routes.
- const staticPoints=new Map(),staticEdges=new Map();
- let pointId=0;
+ const shared=geometry??{points:new Map(),edges:new Map(),next:0};
+ const staticPoints=shared.points,staticEdges=shared.edges;
  const edgeLimit=300000,graphLimit=optimized?256:64;
  const pairStride=1048576; // 5240 contours × 8 points × 2 body classes
  function authoredPoints(o,r,pad,check){
@@ -19,7 +19,7 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   if(byObject.has(o.id))return byObject.get(o.id);
   const points=[];
   for(const p of contourWaypoints(o,pad))if(inside(p,r)&&clear(p,p,check)){
-   points.push({...p,pointId:pointId++});
+   points.push({...p,pointId:shared.next++});
   }
   byObject.set(o.id,points);
   return points;

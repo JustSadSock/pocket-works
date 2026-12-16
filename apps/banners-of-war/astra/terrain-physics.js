@@ -17,7 +17,17 @@ export function snapshotFromTerrain(state,F){
 }
 // Only the immutable geometry is reusable. Routing, traffic and per-round
 // diagnostics are intentionally created afresh for each simulation.
-const indices=new WeakMap();
+const indices=new WeakMap(),visibility=new WeakMap();
+// Index identity pins the exact immutable snapshot. Only corner locations
+// and distances cross rounds, never exit choices, traffic or live bodies.
+function geometryFor(query,F){
+ let data=visibility.get(query);
+ if(!data||data.width!==F.W||data.height!==F.H){
+  data={width:F.W,height:F.H,points:new Map(),edges:new Map(),next:0};
+  visibility.set(query,data);
+ }
+ return data;
+}
 export function prepareTerrainIndex(snapshot){
  if(!Object.isFrozen(snapshot)||!Object.isFrozen(snapshot.objects))return createPhysicalQuery(snapshot);
  let query=indices.get(snapshot);
@@ -55,7 +65,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
  const contours=snapshot.objects.map(o=>o.shape==='circle'?o:({...o,c:Math.cos(o.angle),s:Math.sin(o.angle)}));
  const localById=new Map(contours.map(o=>[o.id,o]));
  const nearby=authored?contourNeighbourhood(contours):null;
- const clusterRoute=cluster?createClusterRouter(contours,query,F,stats,nearby):null;
+ const clusterRoute=cluster?createClusterRouter(contours,query,F,stats,nearby,true,nearby?geometryFor(query,F):null):null;
  function depth(o,x,y,pad){
   const dx=x-o.x,dy=y-o.y;
   if(o.shape==='circle')return o.radius+pad-Math.hypot(dx,dy);

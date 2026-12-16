@@ -209,3 +209,58 @@ test('Field preparation can be skipped with a stalled texture worker',async({pag
  console.log('PREFLIGHT_EXIT',info.project.name,receipt.reason,receipt.ms);
  await checkTexture(page);
 });
+test('Compare canopy at 16 pixels per metre across sources',async({page},info)=>{
+ await page.goto('/apps/banners-of-war/');
+ const result=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/',dir=root+'research/adaptive-terrain/';
+  const {E}=await import(root+'engine.js');
+  const {chronicles,createHistorical}=await import(root+'chronicles.js');
+  const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+  const {prepareFoliage}=await import(dir+'v71-foliage.mjs');
+  const {sharedScene}=await import(dir+'v72-source.mjs');
+  const {paintAtlasLandscape}=await import(dir+'painter-grain.mjs');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const {visual}=await sharedScene(fetch).load();
+  const canvas=document.createElement('canvas');canvas.width=960;canvas.height=320;
+  const ctx=canvas.getContext('2d')!;
+  ctx.fillStyle='#aaa274';ctx.fillRect(0,0,960,320);
+  const sizes:number[]=[];
+  function crop(rows:number[][]){
+   const sorted=rows.map(r=>r[2]).sort((a,b)=>a-b);
+   const median=sorted[Math.floor(sorted.length/2)];
+   sizes.push(median*32);
+   const [x,y]=rows.find(r=>r[2]===median)!;
+   return {x0:Math.floor(x)-10,y0:Math.floor(y)-10,w:320,h:320,ww:20,hh:20,roi:[0,0,320,320]};
+  }
+  const grid=crop(visual.trees),alder=prepareFoliage(visual.trees).render(grid);
+  const plane=document.createElement('canvas');plane.width=plane.height=320;
+  plane.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(alder.rgba.buffer),320,320),0,0);
+  ctx.drawImage(plane,0,0);
+  const f=E.forMap(1200,900),seed='canopy-scale';
+  const forest=f.create(seed,['sword','knight'],['spear','archer'],'adaptive','forest');
+  prepareFreshTerrain(forest,f,{landscape:'forest',seed},boardCheck);
+  const history=chronicles.map((d:any)=>createHistorical(E,d.id,{scale:'historical'}))
+   .find((s:any)=>getBattlefieldRegistry(s,E.forState(s)).trees.length>100);
+  for(const s of [forest,history]){
+   const F=E.forState(s),registry=getBattlefieldRegistry(s,F);
+   const {x0,y0}=crop(registry.trees.map((t:any)=>t.paint));
+   let upper:HTMLCanvasElement|undefined;
+   paintAtlasLandscape(s,{width:F.W,height:F.H,sample:F.sample,riverX:F.riverX,box:[x0,y0,20,20],ratio:16,
+    pixelWindow:[0,0,320,320],grainMode:'grain',split:(c:HTMLCanvasElement)=>upper=c});
+   if(!upper)throw Error('Missing canopy');
+   ctx.drawImage(upper,320*(sizes.length-1),0);
+  }
+  const shades=[0,320,640].map(x=>{
+   const pixels=ctx.getImageData(x+120,120,80,80).data;
+   const colors=new Set<number>();
+   for(let i=0;i<pixels.length;i+=4)colors.add(pixels[i]*65536+pixels[i+1]*256+pixels[i+2]);
+   return colors.size;
+  });
+  return {sizes,shades,png:canvas.toDataURL()};
+ });
+ console.log('CROWN_DIAMETERS_PX',result.sizes);
+ expect(Math.min(...result.shades)).toBeGreaterThan(150);
+ expect(result.sizes.every(x=>x>0&&Number.isFinite(x))).toBeTruthy();
+ await info.attach('Alder-generated-history-16px-m',{body:Buffer.from(result.png.split(',')[1],'base64'),contentType:'image/png'});
+});

@@ -61,6 +61,9 @@ test('prepared worker keeps geometry only, replays exactly and rejects changed t
   for(const id of [2,3]){
    await self.onmessage({data:structuredClone({...packet,id})});
    assert.equal(reply.profile?.reusedTerrain,true);assert.deepEqual(reply.result,baseline);
+   assert.ok(reply.profile.spatialIndex>=0&&reply.profile.sensing>=0);
+   const stats=reply.profile.terrainPhysicsSummary;
+   if(id===3&&stats.staticEdgeHits)assert.equal(stats.staticEdgeBuilds??0,0);
   }
   const changed=structuredClone(packet);changed.before.terrain.height[0]+=1;
   await self.onmessage({data:changed});

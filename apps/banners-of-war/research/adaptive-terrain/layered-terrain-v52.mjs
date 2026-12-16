@@ -64,7 +64,9 @@ export class LayeredTerrain {
  prepareField(foci=[],camera=null){
   if(!this.pack||this.prime||!this.baseTiles.length)return false;
   const mid={x:this.width/2,y:this.height/2};
-  const points=[mid,...foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2)];
+  const armies=foci.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,2);
+  const contact=armies.length===2?{x:(armies[0].x+armies[1].x)/2,y:(armies[0].y+armies[1].y)/2}:mid;
+  const points=[contact,mid,...armies];
   const wanted=new Map(this.baseTiles.map(t=>[t.id,t]));
   // Keep 20% spare on small caches. On desktop reserve at least 40 MiB
   // for in-flight replacements, with the same hard cap enforced by dispatch.

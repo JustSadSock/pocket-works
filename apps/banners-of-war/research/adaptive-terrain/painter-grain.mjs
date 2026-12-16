@@ -1,3 +1,4 @@
+import {prepareFoliage} from './v71-foliage.mjs';
 import {getBattlefieldRegistry} from "../../battlefield-registry.mjs";
 import {indexedTreePaintRows} from "../../battlefield-paint-index.mjs";
 // Research fork of the original painter; only the metre-cell grain term differs.
@@ -146,7 +147,23 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   g=upper.getContext('2d');g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
   canvas.getContext('2d').resetTransform();
  }
-  for(const tree of trees){
+ // Preserve the original metre geometry and use Alder's pixel shader
+ // only for bounded worker tiles. The synchronous overview stays cheap.
+ if(split&&pixelWindow&&trees.length&&ratio>=2&&W*H<=1048576){
+  const ground=canvas.getContext('2d');
+  ground.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
+  const rows=trees.map(([x,y,r,grade,i,j])=>{
+   ground.beginPath();
+   ground.ellipse(x+r*.58,y+r*.71,r*1.22,r*.81,.15,0,Math.PI*2);
+   ground.fillStyle='#252c1a47';ground.fill();
+   const salt=fresh?i:Math.floor(hash(i,j,seed^2241)*4294967296);
+   const kind=fresh?j:Math.floor(hash(i,j,seed^813)*3);
+   return [x,y,r,grade,salt,'ABC'[kind]];
+  });
+  ground.resetTransform();
+  const {rgba}=prepareFoliage(rows).render({x0:ox,y0:oy,ww:W/ratio,hh:H/ratio,w:W,h:H,roi:[0,0,W,H]});
+  g.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),W,H),0,0);
+ }else for(const tree of trees){
   const [xx,yy,radius,h,x,y]=tree;
   g.beginPath();g.ellipse(xx+radius*.58,yy+radius*.71,radius*1.22,radius*.81,.15,0,Math.PI*2);g.fillStyle='#252c1a47';g.fill();
   const kind=fresh?y:(hash(x,y,seed^813)*3)|0;

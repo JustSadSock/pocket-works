@@ -444,6 +444,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  if(profile.adaptiveTurn===true){b.adaptiveTurn={aboutFaces:0,freeTicks:0,panicTicks:0,routTicks:0,facingBrakes:0};}
  if(profile.exhaustion===true&&b.physiology)b.exhaustion={threatSamples:0,peakStrain:0,defenseSamples:0,shieldSamples:0};
  if(profile.regrouping===true&&b.adaptiveTurn&&b.human&&b.reorganization){b.regrouping=createRegrouping(b);restoreRegrouping(b,before.astra?.regroupingV1)}
+ let spatialIndex=0,sensing=0;
  const tickMs=profile.measureTicks===true?[]:null;
  b.free=new Int32Array(b.count);
  b.support=new Uint16Array(b.count);b.braced=new Uint8Array(b.count);b.cause=[];
@@ -480,12 +481,15 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   const a=clock();
   b.tick=Math.round(s.time*HZ);
   grid.build(true);
+  const indexed=clock();spatialIndex+=indexed-a;
   if(b.topology&&tick%10===1){const start=clock();updateTopology(w);b.topology.ms+=clock()-start}
   landShots(w);
   if(b.human)beginHumanTick(b);
   if(b.reorganization)resetMix(b);
   if(b.rotation)beginRotation(b);
+  const senseStart=clock();
   for(let i=0;i<b.count;i++)if(b.hp[i]&&!b.group[i].u.escaped)sense(b,grid,i);
+  sensing+=clock()-senseStart;
   if(b.reorganization)updateReorganization(b);
   if(b.rotation)updateRotation(b,grid);
   const c=clock();
@@ -519,7 +523,7 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
  const reserveState=saveReserve(b);if(reserveState)s.astra.reserveV1=reserveState;
  const regroupState=saveRegrouping(b);if(regroupState)s.astra.regroupingV1=regroupState;
  s.round++;
- Object.assign(profile,{planning:planned-start,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
+ Object.assign(profile,{planning:planned-start,spatialIndex,sensing,navigation,perception,motion,summary,snapshots:samples,physics:navigation+perception+motion+summary});
  if(tickMs)profile.tickMs=tickMs;
  if(terrainPhysics)profile.terrainPhysicsSummary={...terrainPhysics.stats};
  if(w.meleeTelemetry)profile.meleeHits=w.meleeTelemetry.hits;
