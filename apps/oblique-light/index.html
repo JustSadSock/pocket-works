@@ -1,0 +1,8 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#202c28"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-192.png"><link rel="stylesheet" href="../../shared/mobile-runtime.css"><link rel="stylesheet" href="../../shared/update-manager.css"><link rel="stylesheet" href="../../shared/workshop-mode.css"><link rel="stylesheet" href="./styles.css"><title>Косой луч</title><link rel="icon" href="./icons/icon.svg"><script type="module" src="../../shared/update-manager.js" data-update-manager data-app-name="Косой луч" data-app-version="0.1.0" data-service-worker="./sw.js"></script></head>
+<body><main class="app-shell" data-app-shell><section class="work" aria-label="Оптический стол">
+<header><a href="../../" data-app-control data-native-press aria-label="Вернуться в Pocket Works">↖ Pocket Works</a><span id="folio"></span><button type="button" data-workshop-trigger data-native-press aria-label="Мастерская">⋯</button></header>
+<div class="label"><h1>Косой луч</h1><p id="caption"></p></div>
+<div class="bed"><svg id="glass" aria-hidden="true" viewBox="0 0 384 336"></svg><div id="switches" role="group" aria-label="Зеркала"></div></div>
+<div class="readout"><span id="lamp" aria-hidden="true"></span><p id="state" aria-live="polite"></p><button id="next" data-native-press hidden>Дальше →</button></div>
+<footer><button id="reset" data-native-press>Сбросить зеркала</button><nav id="pages" aria-label="Выбор пластины"></nav></footer>
+</section></main><script type="module" src="./app.js"></script></body></html>
