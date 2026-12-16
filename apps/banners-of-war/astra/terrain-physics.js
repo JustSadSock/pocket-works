@@ -93,7 +93,7 @@ export function createTerrainPhysics(state,F,mode,supplied){
   }
   return false;
  }
- function steer(x,y,tx,ty,radius,speed,mounted=false,destination=null){
+ function steer(x,y,tx,ty,radius,speed,mounted=false,destination=null,queue=null){
   const pace=Math.hypot(tx,ty);
   if(!individual||!contours.length||pace<.12)return null;
   const ux=tx/pace,uy=ty/pace;
@@ -106,6 +106,14 @@ export function createTerrainPhysics(state,F,mode,supplied){
   stats.navQueries++;
   const hits=query.segment(a,goal,radius+.12);
   if(!hits.length)return null;
+  if(queue){
+   // Only nonempty probes pay for a job. The helper sees immutable coordinates,
+   // never a reference to combat state, the random source or the live grid.
+   const job={args:[x,y,tx,ty,radius,speed,mounted,destination],finish:null};
+   queue.push(job);
+   stats.navQueries--; // The actual solver counts it on the executing lane.
+   return job;
+  }
   stats.navHits++;
   const o=localById.get(hits[0].id),pad=radius+.62;
   const route=clusterRoute?.(a,ux,uy,look,pace,radius,o,destination);

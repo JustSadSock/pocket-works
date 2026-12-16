@@ -115,6 +115,14 @@ export function ride(w,i,tx,ty,d,flee,destination=null){
  // Apply contour avoidance after combat steering but before the
  // existing yaw/inertia integration. Never rotate a horse instantly.
  const detour=w.grid.navigate(i,Math.cos(heading)*goal,Math.sin(heading)*goal,true,destination);
+ if(detour?.args){
+  detour.finish=route=>integrateRide(w,i,d,flee,destination,a,speed,phase,drive,slot,pace,denseStreet,passing,goal,heading,route);
+  return;
+ }
+ integrateRide(w,i,d,flee,destination,a,speed,phase,drive,slot,pace,denseStreet,passing,goal,heading,detour);
+}
+function integrateRide(w,i,d,flee,destination,a,speed,phase,drive,slot,pace,denseStreet,passing,goal,heading,detour){
+ const b=w.b,{intent}=b.group[i];
  if(detour){
   goal=Math.hypot(detour.x,detour.y);
   heading=goal>.12?Math.atan2(detour.y,detour.x):a;

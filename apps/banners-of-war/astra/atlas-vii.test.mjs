@@ -104,3 +104,27 @@ test('prepared corner masks preserve every replay frame and checkpoint',()=>{
  assert.deepEqual(warm,cold);
  assert.ok(profile.terrainPhysicsSummary.preparedContours>0);
 });
+import {resolveParallel} from './resolve.js';
+import {createTerrainPhysics} from './terrain-physics.js';
+
+test('parallel detours preserve replay and checkpoints even on a helper failure',async()=>{
+ const before=native('astra8-ridge','ridge');verify(before);
+ const expected=resolveAstra(structuredClone(before),{},true);
+ for(const failure of ['none','reject','invalid']){
+  const state=structuredClone(before),F=E.forState(state),profile={};
+  const helper=createTerrainPhysics(state,F,'individualPassage',atlasSnapshot(state,F));
+  let calls=0;
+  const actual=await resolveParallel(async rows=>{
+   if(++calls===3){
+    if(failure==='reject')throw Error('Lost worker');
+    if(failure==='invalid')return {routes:[{x:NaN,y:0}]};
+   }
+   const routes=rows.map(args=>helper.steer(...args));
+   return {routes,stats:{}};
+  },state,{},true,profile);
+  assert.ok(profile.parallel.remote>0);
+  assert.equal(profile.parallel.fallbacks,failure==='none'?0:1);
+  if(failure!=='none')assert.equal(calls,3);
+  assert.deepEqual(actual,expected);
+ }
+});

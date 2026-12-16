@@ -25,7 +25,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
   Worker.prototype.postMessage=function(m:any,...args:any[]){
    if(m?.prepareField)(window as any).__preparedWorker=this;
    if(m?.before?.astraEngineProfile)this.addEventListener('message',({data})=>{
-    (window as any).__atlasReply={same:this===(window as any).__preparedWorker,reused:data.profile?.reusedTerrain,ms:data.computeMs,profile:data.profile?.terrainPhysicsSummary,error:data.error};
+    (window as any).__atlasReply={same:this===(window as any).__preparedWorker,reused:data.profile?.reusedTerrain,ms:data.computeMs,profile:data.profile?.terrainPhysicsSummary,parallel:data.profile?.parallel,error:data.error};
    },{once:true});
    return (send as any).apply(this,[m,...args]);
   };
@@ -75,6 +75,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
  const second=await page.evaluate(()=>(window as any).__atlasReply);
  expect(second.same).toBe(true);expect(second.reused).toBe(true);expect(second.error).toBeUndefined();
+ console.log('TICK_PARALLEL',JSON.stringify(reply.parallel));
  console.log('PREPARED_CONTOURS',reply.profile.preparedContours??0);
  console.log('WARM_ROUNDS',info.project.name,reply.ms,second.ms);
  await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('3');

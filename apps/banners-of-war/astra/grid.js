@@ -169,7 +169,8 @@ export class Grid {
  navigate(i,tx,ty,mounted=false,destination=null){
   if(!this.physics?.individual||!this.houses||!this.houses[this.cell(this.b.x[i],this.b.y[i])])return null;
   const b=this.b;
-  return this.physics.steer(b.x[i],b.y[i],tx,ty,this.radius[i],Math.hypot(b.vx[i],b.vy[i]),mounted,destination);
+  return this.physics.steer(b.x[i],b.y[i],tx,ty,this.radius[i],Math.hypot(b.vx[i],b.vy[i]),mounted,destination,
+   this.routes&&!this.immediate[i]&&!b.group[i].street?.dense?this.routes:null);
  }
  slide(i){
   const {b,from,to,terrain,physics}=this;
