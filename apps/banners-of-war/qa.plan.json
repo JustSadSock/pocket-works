@@ -15,54 +15,10 @@
     },
     {
       "id": "visual",
-      "kind": "visual",
+      "kind": "playwright",
       "tier": "smoke",
-      "viewports": [
-        "mobile",
-        "desktop"
-      ],
-      "ready": "#home-v6-native button[data-page=\"Быстрая битва\"]",
-      "steps": [
-        {
-          "action": "screenshot"
-        },
-        {
-          "action": "click",
-          "selector": "#home-v6-native button[data-page=\"Быстрая битва\"]"
-        },
-        {
-          "action": "visible",
-          "selector": "#map"
-        },
-        {
-          "action": "screenshot"
-        },
-        {
-          "action": "click",
-          "selector": "#confirm"
-        },
-        {
-          "action": "click",
-          "selector": "#confirm"
-        },
-        {
-          "action": "click",
-          "selector": "#confirm"
-        },
-        {
-          "action": "visible",
-          "selector": "#playback"
-        },
-        {
-          "action": "screenshot"
-        },
-        {
-          "action": "click",
-          "selector": "#skip"
-        },
-        {
-          "action": "screenshot"
-        }
+      "files": [
+        "qa/quick-visual.spec.ts"
       ]
     },
     {
@@ -197,6 +153,73 @@
         "qa/same-custom.spec.ts",
         "qa/home-carousel-continuity.spec.ts"
       ]
+    },
+    {
+      "id": "astra-formations",
+      "kind": "node-test",
+      "files": [
+        "astra/living-formations.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-vi-qualification",
+      "kind": "node-test",
+      "files": [
+        "astra/human-qualification.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-terrain-interface",
+      "kind": "node-test",
+      "files": [
+        "astra/terrain-physics.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-individual-navigation",
+      "kind": "node-test",
+      "files": [
+        "astra/individual-navigation.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-cluster-navigation",
+      "kind": "node-test",
+      "files": [
+        "astra/cluster-navigation.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-integration-preflight",
+      "kind": "node-test",
+      "files": [
+        "astra/integration-profile.test.mjs",
+        "astra/terrain-physics.test.mjs",
+        "astra/individual-navigation.test.mjs",
+        "astra/cluster-navigation.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-alder-v75",
+      "kind": "node-test",
+      "files": [
+        "astra/alder-integration.test.mjs"
+      ],
+      "tier": "deep"
+    },
+    {
+      "id": "astra-alder-combined-browser",
+      "kind": "playwright",
+      "files": [
+        "qa/astra-alder-combined.spec.ts"
+      ],
+      "tier": "deep"
     }
   ]
 }

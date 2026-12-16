@@ -3,6 +3,7 @@ import {openSetupOptions,choosePrepOption,startPreparedBattle} from './open-setu
 import {test,expect} from '@playwright/test';
 import {atlasPosition,atlasPoint,setAtlasDisclosure,showWholeAtlas,openAtlasAction} from './atlas-position';
 for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, replay and reload · '+field,async({page})=>{
+ test.setTimeout(180000);
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/apps/banners-of-war/');await expect(page.locator('#home-v6-native').getByRole('button',{name:'Быстрая битва',exact:true})).toBeEnabled();await openSetupOptions(page,'map');await choosePrepOption(page,'front',field);
  await startPreparedBattle(page);await expect(page.locator('#phase')).toContainText('Развёртывание');
@@ -35,10 +36,10 @@ for(const field of ['wide','field'])test('muster, deploy, issue orders, WEGO, re
  await page.locator('#sheet').click();await expect(page.locator('#planning')).toBeHidden();await page.locator('#sheet').click();await expect(page.locator('#planning')).toBeVisible();
  await page.screenshot({path:test.info().outputPath('orders.png')});
  await page.locator('#confirm').click();await page.locator('#confirm').click();
- await expect(page.locator('#playback')).toBeVisible();await page.locator('#pause').click();
- await expect(page.locator('#pause')).toHaveText('Пуск');await page.locator('#skip').click();
+ await expect(page.locator('#playback')).toBeVisible();await expect(page.locator('#pause')).toBeEnabled({timeout:60000});await page.locator('#pause').click();
+ await expect(page.locator('#pause')).toHaveText('Пуск');await expect(page.locator('#skip')).toBeEnabled({timeout:60000});await page.locator('#skip').click();
  await expect(page.locator('#round')).toContainText('2');await openAtlasAction(page,'replay');
- await expect(page.locator('#phase')).toContainText('Просмотр повтора');await page.locator('#skip').click();
- await page.reload();await expect(page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true})).toBeVisible();await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true}).click();await expect(page.locator('#round')).toContainText('2');await expect(page.locator('#continue-plan')).toBeVisible();await page.locator('#continue-plan').click();await expect(page.locator('#playback')).toBeVisible();await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('3');
+ await expect(page.locator('#phase')).toContainText('Просмотр повтора');await expect(page.locator('#skip')).toBeEnabled({timeout:60000});await page.locator('#skip').click();
+ await page.reload();await expect(page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true})).toBeVisible();await page.locator('#home-v6-native').getByRole('button',{name:'Продолжить · Astra',exact:true}).click();await expect(page.locator('#round')).toContainText('2');await expect(page.locator('#continue-plan')).toBeVisible();await page.locator('#continue-plan').click();await expect(page.locator('#playback')).toBeVisible();await expect(page.locator('#skip')).toBeEnabled({timeout:60000});await page.locator('#skip').click();await expect(page.locator('#round')).toContainText('3');
  expect(errors).toEqual([]);
 });

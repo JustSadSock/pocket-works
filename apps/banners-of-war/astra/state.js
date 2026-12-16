@@ -1,3 +1,4 @@
+import {repairAuthoredDeployment} from './alder-deployment.js';
 // The actor index never changes within a battle. Save a dense checkpoint,
 // not a transcript of the 300 movement samples that led to it.
 export const HZ=10, DT=1/HZ, TAU=2*Math.PI;
@@ -69,6 +70,42 @@ export function layout(g,b){
   b.lateral[i]-=sy/Math.max(1,u.n);
  }
  g.form=u.form;g.cols=u.cols;g.number=u.n;
+}
+// V3: reform a depleted non-mounted formation from actual spatial rank
+// order. This changes desired offsets only, never the packed actor state.
+// Sort front-to-rear, then left-to-right within each resulting row.
+// Stable index tie-breaks make repeated native checkpoints reproducible.
+export function reformLayout(g,b){
+ const {u,start,end,t}=g;
+ const cols=Math.max(1,Math.min(u.cols,u.n)),gap=g.F.forms[u.form].gap;
+ const ca=Math.cos(u.a),sa=Math.sin(u.a),live=[];
+ for(let i=start;i<end;i++)if(b.hp[i]){
+  const dx=b.x[i]-u.x,dy=b.y[i]-u.y;
+  live.push({i,f:dx*ca+dy*sa,l:-dx*sa+dy*ca});
+ }
+ if(!live.length||t.horse||u.form==='wedge')return false;
+ live.sort((a,b)=>b.f-a.f||a.i-b.i);
+ let sf=0,sl=0;
+ for(let start=0;start<live.length;start+=cols){
+  const row=live.slice(start,start+cols).sort((a,b)=>a.l-b.l||a.i-b.i);
+  const forward=-gap*Math.floor(start/cols);
+  for(let c=0;c<row.length;c++){
+   const i=row[c].i,lateral=gap*(c-(row.length-1)*.5);
+   sf+=b.forward[i]=forward;sl+=b.lateral[i]=lateral;
+  }
+ }
+ for(const {i} of live){
+  b.forward[i]-=sf/live.length;b.lateral[i]-=sl/live.length;
+ }
+ return true;
+}
+// A half turn changes the frame of reference, not the location of
+// a soldier. Both axes reverse: old front becomes rear and left
+// becomes right *in the new frame*, without crossing the formation.
+export function reverseSlots(g,b){
+ for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+  b.forward[i]=-b.forward[i];b.lateral[i]=-b.lateral[i];
+ }
 }
 export function placeGroup(g,b){
  const {u,F,start,end}=g, c=Math.cos(u.a), si=Math.sin(u.a);
@@ -143,8 +180,9 @@ export function muster(s,F){
  }
  return b;
 }
-export function standing(s,F){
+export function standing(s,F,physicalSnapshot=null){
  const b=muster(s,F);
+ if(!s.astra?.packed&&physicalSnapshot?.schema===2)repairAuthoredDeployment(b,F,physicalSnapshot);
  const trace={start:s.time,hz:HZ,actors:b.actors,data:new Uint16Array(b.count*5),shots:s.astra?.air||[]};
  drawSample(b,trace,0);
  return trace;

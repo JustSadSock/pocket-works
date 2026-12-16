@@ -156,6 +156,16 @@
         "slug": "the-art-of-glassmaking",
         "spatialDifference": "The glass workshop keeps a single vessel in view along the axis of the pipe. The overhead atlas shows many independent actors, with the order sheet leaving the active part of the battlefield visible.",
         "interactionDifference": "The glassmaker holds a continuous action over one section of the vessel. The commander queues orders for a timed round, then watches local movement and shield reactions play out without further input."
+      },
+      {
+        "slug": "moire-register",
+        "spatialDifference": "Moire Register centers a single paper proof with registration marks and places adjustment wheels beside it on wide screens. Banners keeps a movable battlefield under floating command controls and a contextual regiment sheet.",
+        "interactionDifference": "Moire Register shifts entire ink plates until their marks coincide. In Banners the player draws routes for multiple formations and then watches the simultaneous movement of individual soldiers."
+      },
+      {
+        "slug": "crown-and-marches",
+        "spatialDifference": "Crown & Marches anchors national departments around the world map and opens settlement ledgers. The Banners battlefield places a compact regiment sheet and a playback strip over the local terrain.",
+        "interactionDifference": "Crown & Marches links a settlement to production, stores and trade as the calendar advances. In Banners a player plans simultaneous routes for individual regiments, then reviews their movement in a timed replay."
       }
     ]
   },

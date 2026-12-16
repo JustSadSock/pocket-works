@@ -1,4 +1,21 @@
 import {clamp,DT} from './state.js';
+import {updateHumanNerve} from './human-factor.js';
+import {personalFatigue,markExertion,fatigueVulnerability} from './physiology.js';
+import {considerRelief} from './rotation.js';
+
+// A stable pairwise traffic convention. Priority applies only to a
+// crossing of moving infantry formations, not to static obstacles.
+// Opposing columns both keep the same LOCAL right-hand side.
+export function friendlyPriority(g,h,ux,uy){
+ const other=h.intent;
+ if(!other||other.hold||other.withdraw||h.u.rout)return 0;
+ const speed=Math.hypot(other.vx,other.vy);
+ if(speed<.1)return 0;
+ const dot=(ux*other.vx+uy*other.vy)/speed;
+ if(dot<-.65)return 2;
+ if(Math.abs(dot)<.65)return g.u.id<h.u.id?1:-1;
+ return 0;
+}
 
 // Local sensing reads the same pre-integration positions for both sides.
 // The formation heading, not the left or right side of the map, defines front.
@@ -11,16 +28,31 @@ export function sense(b,grid,i){
   const c=cell+grid.offsets[k];
   if(grid.head[c]!==-1&&grid.occupant[c]!==g.start+1){isolated=false;break}
  }
+ const local=b.localFormation,flow=b.friendlyFlow;
+ if(flow){flow.cap[i]=Infinity;flow.lateral[i]=0;flow.near[i]=0}
+ if(local){local.x[i]=0;local.y[i]=0;local.weight[i]=0}
  b.free[i]=-1;
  b.traffic[i]=b.veer[i]=b.bypass[i]=0;
- if(isolated&&!b.duel[i]){
+ if(isolated&&!b.duel[i]&&(!b.human||!g.humanPanic)){
   b.target[i]=-1;b.support[i]=0;b.avoidX[i]=b.avoidY[i]=0;
-  b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22),0,100);
+  if(b.human)updateHumanNerve(b,i,0,0,0,0);
+  else b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22),0,100);
   return;
  }
  const ca=Math.cos(b.a[i]),sa=Math.sin(b.a[i]);
+ // V2: infer rows from actual neighbours rather than persistent file ids.
+ // Keep all scalar search state in the existing perception pass.
+ const dynamic=local?.mode===2&&!g.t.horse&&!u.rout&&b.panic[i]<=0&&!g.intent.withdraw;
+ const gap=dynamic?g.F.forms[u.form].gap:0;
+ let left=0,right=0,leftF=0,rightF=0,leftScore=Infinity,rightScore=Infinity,blocked=false;
+ // V11: predict foreign friendly infantry crossing the intended
+ // direction. Only moving, non-routing foot soldiers use this signal.
+ const intent=g.intent,walk=flow&&!g.t.horse&&!u.rout&&b.panic[i]<=0&&!intent.withdraw&&!intent.hold;
+ const pace=walk?Math.hypot(intent.vx,intent.vy):0;
+ const ux=pace>.1?intent.vx/pace:0,uy=pace>.1?intent.vy/pace:0;
+ let severity=0,steerSide=0,mixed=false;
  let obstruction=0,shoulder=0,crowd=0;
- let nearest=23.04,friends=0,foes=0,fear=0,target=-1,best=24,ax=0,ay=0;
+ let nearest=23.04,friends=0,foes=0,fear=0,source=0,target=-1,best=24,ax=0,ay=0;
  for(let m=0;m<9;m++)for(let j=grid.head[cell+grid.offsets[m]];j!==-1;j=grid.next[j]){
   if(i===j||!b.hp[j])continue;
   const dx=b.x[j]-b.x[i],dy=b.y[j]-b.y[i],dd=dx*dx+dy*dy;
@@ -54,7 +86,31 @@ export function sense(b,grid,i){
    continue;
   }
   if(h.u.side===u.side){
-   if(dd<10){friends++;if(b.panic[j]>0||h.u.rout)fear++}
+   if(b.rotation&&h===g&&dd<16&&b.physiology.fatigue[i]>=12)considerRelief(b,i,j,dx,dy);
+   if(b.reorganization&&h!==g&&!g.t.horse&&!h.t.horse&&dd<2.56){mixed=true;g.reorg.peers?.add(h)}
+   if(dd<10){friends++;if(b.human?b.human.previous[j]:b.panic[j]>0||h.u.rout){fear++;if(b.human?.bounded)source=Math.max(source,b.human.previousDanger[j])}}
+   // V1: infer a bounded local anchor from nearby members of the
+   // same formation. Read only positions and nominal offsets, never
+   // a neighbour's newly computed steering decision.
+   if(dynamic&&h===g&&dd<10&&(b.human?!b.human.previous[j]:b.panic[j]<=0)){
+    const f=dx*g.ca+dy*g.sa,l=-dx*g.sa+dy*g.ca;
+    const lateral=Math.abs(l);
+    if(f>.25*gap&&f<1.8*gap&&lateral<.55*gap)blocked=true;
+    if(lateral>.35*gap&&lateral<2.25*gap&&Math.abs(f)<1.25*gap){
+     const score=lateral+1.6*Math.abs(f);
+     if(l<0&&score<leftScore){leftScore=score;left=l;leftF=f}
+     if(l>0&&score<rightScore){rightScore=score;right=l;rightF=f}
+    }
+   }else if(local?.mode===1&&h===g&&!g.t.horse&&!u.rout&&dd<10&&b.panic[j]<=0){
+    const f=b.forward[i]-b.forward[j],l=b.lateral[i]-b.lateral[j];
+    if(f*f+l*l<16){
+     const ex=dx+f*g.ca-l*g.sa,ey=dy+f*g.sa+l*g.ca;
+     const cap=Math.min(1,2/Math.max(.001,Math.hypot(ex,ey)));
+     const weight=1-dd/10;
+     local.x[i]+=ex*cap*weight;local.y[i]+=ey*cap*weight;
+     local.weight[i]+=weight;
+    }
+   }
    if(b.mount[i]&&!b.mount[j]){
     // A slower ally on foot must not ride on the next horse's nose.
     // Start yielding before contact, even within the rider's own file.
@@ -64,6 +120,50 @@ export function sense(b,grid,i){
      b.traffic[i]=Math.min(b.traffic[i]||Infinity,Math.max(.01,lead+(along-2.05)*1.9));
      const side=Math.abs(lateral)<.07?(i%2?1:-1):Math.sign(lateral);
      b.veer[i]+=side*(1.6-Math.abs(lateral))*.85;
+    }
+   }
+   if(flow&&h!==g&&!g.t.horse&&!h.t.horse&&dd<9){
+    flow.near[i]++;
+    if(pace>.1){
+     const along=dx*ux+dy*uy,lateral=-dx*uy+dy*ux;
+     const lead=b.vx[j]*ux+b.vy[j]*uy;
+     const crossing=-b.vx[j]*uy+b.vy[j]*ux;
+     const horizon=.65;
+     const predicted=lateral+crossing*horizon;
+     // Extraction pairs are already moving apart. Retain immediate
+     // collision anticipation; do not brake or sidestep at long range
+     // in the original (now superseded) commanded heading.
+     const extractionPair=b.reorganization?.extraction&&g.reorg.extractPeer===h.u.id&&h.reorg?.extractPeer===u.id;
+     if(along>.15&&along<(extractionPair?1.15:2.8)&&Math.abs(predicted)<1.05&&lead<pace+.15){
+      // Right-of-way: allow a moving crossing stream to clear, with
+      // bounded rightward preference for exactly head-on encounters.
+      const policy=flow.priority?friendlyPriority(g,h,ux,uy):0;
+      // A priority stream is not exempt from close-body avoidance.
+      // It merely avoids premature braking for a crossing stream that
+      // should be yielding. The native collision solve stays unchanged.
+      if(policy===1&&along>1.45){flow.priorityPasses++}
+      else{
+      let cap=Math.max(.18,lead+Math.max(0,along-1.05)*1.5);
+      // Already-entangled diverging streams must not brake indefinitely
+      // for every crossing body. Native close avoidance remains intact.
+      if(b.reorganization?.early&&g.reorg.pending&&h.reorg?.pending&&along>1.25&&h.intent&&!h.intent.hold&&!h.intent.withdraw&&!h.u.rout){
+       const gx=g.u.x-h.u.x,gy=g.u.y-h.u.y;
+       const dvx=intent.vx-h.intent.vx,dvy=intent.vy-h.intent.vy;
+       if(gx*dvx+gy*dvy>0&&dvx*dvx+dvy*dvy>.12){cap=Math.max(cap,pace*.75);b.reorganization.separationYields++}
+      }
+      let weight=(2.8-along)*(1-Math.abs(predicted)/1.05);
+      let side=Math.abs(predicted)>.10?-Math.sign(predicted):-1;
+      if(policy===2){
+       side=-1;weight*=1.65;flow.headOnDecisions++;
+       // Keep some approach speed while there is adequate clearance,
+       // but never remove immediate braking against a close body.
+       if(along>1.55)cap=Math.max(cap,pace*.42);
+      }else if(policy===-1){flow.yieldDecisions++}
+      else if(policy===1){flow.closePriorityBrakes++}
+      if(weight>severity){severity=weight;steerSide=side}
+      flow.cap[i]=Math.min(flow.cap[i],cap);
+      }
+     }
     }
    }
    // Small anticipatory veer between converging streams of friendly troops.
@@ -80,6 +180,19 @@ export function sense(b,grid,i){
   const score=dd+(front<0?2.1:0)+(b.target[i]===j?-1.1:0)+(h.u.id===g.intent.focus?-.35:0);
   if(score<best){best=score;target=j}
  }
+ // A missing file creates asymmetric spacing; its immediate neighbours
+ // move toward the vacant space, not their old absolute slot. No
+ // neighbour can pull a soldier through an occupied forward lane.
+ if(dynamic&&target>=0&&(left||right)){
+  const both=left!==0&&right!==0;
+  const lateral=both?clamp((left+right)*.5,-.65*gap,.65*gap):0;
+  let forward=clamp((leftF+rightF)*.5,-.65*gap,.65*gap);
+  if(blocked&&forward>0)forward=0;
+  local.x[i]=forward*g.ca-lateral*g.sa;
+  local.y[i]=forward*g.sa+lateral*g.ca;
+  local.weight[i]=1;
+  if(both&&right-left>2.6*gap)local.gapSteps++;
+ }
  if(obstruction>0){
   // Prefer the open shoulder, then the outside of the file. Preserve
   // an established turn against small fluctuations in crowd position.
@@ -88,11 +201,19 @@ export function sense(b,grid,i){
   const side=Math.abs(bias)>.32?Math.sign(bias):Math.abs(helm)>.03?Math.sign(helm):b.lateral[i]<0?-1:1;
   b.bypass[i]=side*Math.min(1.16,obstruction*.62);
  }
+ if(flow){
+  if(flow.near[i])flow.foreignTicks++;
+  if(severity>0)flow.lateral[i]=steerSide*Math.min(flow.priority?1.4:.8,severity*.42);
+ }
+ if(b.reorganization){if(mixed)g.mixActors++;if(target>=0)g.enemyActors++}
  b.target[i]=target;b.avoidX[i]=ax;b.avoidY[i]=ay;
  b.support[i]=friends;
  const pressure=Math.max(0,foes-friends*.65);
- b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22-pressure*2.3-fear*1.35),0,100);
- if(!u.rout&&b.nerve[i]<17&&foes)b.panic[i]=Math.max(b.panic[i],2.6);
+ if(b.human)updateHumanNerve(b,i,pressure,fear,foes,friends,source);
+ else{
+  b.nerve[i]=clamp(b.nerve[i]+DT*((u.morale-b.nerve[i])*.22-pressure*2.3-fear*1.35),0,100);
+  if(!u.rout&&b.nerve[i]<17&&foes)b.panic[i]=Math.max(b.panic[i],2.6);
+ }
 }
 function action(b,i,k,ticks){
  b.act[i]=k;b.lock[i]=ticks;b.age[i]=0;
@@ -157,13 +278,13 @@ function release(w,i,j,g){
  // Sample a bounded disc. Area density falls as 1 - r²/R², so the
  // centre is more likely without pinning any shot to the intended actor.
  const motion=Math.min(1,Math.hypot(b.vx[i],b.vy[i])*.4);
- const radius=(.76+d*.056)*(1+g.u.fatigue*.006+motion)/Math.max(.2,g.t.skill);
+ const radius=(.76+d*.056)*(1+personalFatigue(b,i)*.006+motion)/Math.max(.2,g.t.skill);
  const r=radius*Math.sqrt(1-Math.sqrt(1-w.rand())),angle=2*Math.PI*w.rand();
  const x1=b.x[j]+b.vx[j]*flight*.69+Math.cos(angle)*r;
  const y1=b.y[j]+b.vy[j]*flight*.69+Math.sin(angle)*r;
  const q={id:g.u.id,t:s.time,until:s.time+flight,x0,y0,x1,y1,bolt};
  w.trace?.shots.push(q);w.air.push(q);b.ammo[i]--;
- b.cool[i]=g.t.reload*(1.04+w.rand()*.52)*(1+g.u.fatigue*.003);
+ b.cool[i]=g.t.reload*(1.04+w.rand()*.52)*(1+personalFatigue(b,i)*.003);
 }
 
 function facing(b,k,q){
@@ -208,7 +329,9 @@ export function landShots(w){
   }
   const g=b.group[j],wall=g.u.form==='shield';
   const cover=(wall||b.guard[j]>0)&&canGuard(b,j)?clamp((facing(b,j,q)-.2)*1.25,0,1):0;
-  if(cover&&w.rand()<cover*(wall?.76:.46)*(q.bolt?.74:1)){
+  const defense=b.exhaustion?fatigueVulnerability(personalFatigue(b,j)):1;
+  if(cover&&defense>1)b.exhaustion.shieldSamples++;
+  if(cover&&w.rand()<cover*(wall?.76:.46)*(q.bolt?.74:1)/defense){
    stats.blocks++;action(b,j,13,4);continue;
   }
   stats.hits++;
@@ -232,15 +355,21 @@ export function fight(w,i,j,d,front){
     const rear=dx*Math.cos(b.a[v])+dy*Math.sin(b.a[v])>.1*r;
     const wall=!rear&&h.u.form==='shield'&&b.support[v]>=2;
     const crowded=g.pole&&r<1.42;
-    const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-u.fatigue*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1);
+    const defense=b.exhaustion?fatigueVulnerability(personalFatigue(b,v)):1;
+    if(defense>1)b.exhaustion.defenseSamples++;
+    const chance=.60*t.skill/(.58+.4*h.t.skill)*(1-personalFatigue(b,i)*.004)*(rear?1.34:wall?.65:h.u.type==='sword'?.78:1)*defense;
     if(w.rand()<chance){
      const harm=t.attack*(.26+w.rand()*.32)*(1-h.t.armor*.81)*(crowded?.45:g.pole&&b.mount[v]?.84:foot?.76:1)*(rear?1.26:1);
      injure(b,v,harm,'melee');
+     if(w.meleeTelemetry)w.meleeTelemetry.hits++;
     }else if(!b.lock[v]&&!b.braced[v]&&w.rand()<.42)action(b,v,9,4);
    }
   }
   if(--b.lock[i]===0)b.act[i]=0;
  }
+ // Measure actual contact even for a soldier who cannot begin a new
+ // attack; exhausted or fleeing bodies still carry a physical load.
+ if(b.physiology&&j>=0&&d<=arm+w.grid.radius[j]+.32)markExertion(b,i,1);
  if(u.rout||b.panic[i]>0)return;
  if(j>=0){
   const h=b.group[j],reach=arm+w.grid.radius[j];
@@ -259,7 +388,11 @@ export function fight(w,i,j,d,front){
     const force=Math.min(speed,closing)*(.68+.32*front);
     const impulse=Math.min(7.2,force*(1-.34*resist));
     const side=dx*b.vy[i]-dy*b.vx[i]>0?1:-1;
-    b.kx[j]+=(dx*.75+dy*side*.48)*impulse;b.ky[j]+=(dy*.75-dx*side*.48)*impulse;
+    const kickX=(dx*.75+dy*side*.48)*impulse,kickY=(dy*.75-dx*side*.48)*impulse;
+    b.kx[j]+=kickX;b.ky[j]+=kickY;
+    if(b.balance?.impulse&&!h.t.horse){
+     b.balance.impulse[j]=Math.max(b.balance.impulse[j],Math.hypot(kickX,kickY));
+    }
     b.vx[i]*=1-resist;b.vy[i]*=1-resist;
     b.impact[i]=.48+resist*.52;
     w.stats.impacts++;
@@ -276,16 +409,21 @@ export function fight(w,i,j,d,front){
    b.cool[i]=Math.max(b.cool[i],(.08+w.rand()*.92)*(mounted?.4:1)/t.skill);
   }
   if(d<=reach&&front>.48&&b.lock[i]===0&&b.cool[i]<=0){
+   if(b.rotation?.role[i]===-1&&(!b.rotation.handoff||b.rotation.phase[i]===2))return;
+   // Existing committed actions resolve normally; only new attacks
+   // wait while an unbraced foot soldier is regaining footing.
+   if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}
    const roll=u.type==='sword'?w.rand():.5;
    const k=roll<.33?14:roll>.66?15:2;
    if(foot)w.stats.footAttacks++;
-   b.mark[i]=j;action(b,i,k,k===15?12:k===14?9:8);
-   b.cool[i]=(1.48+w.rand()*1.42)*(1+u.fatigue*.004)/t.skill;
+   b.mark[i]=j;action(b,i,k,k===15?12:k===14?9:8);markExertion(b,i,2);
+   b.cool[i]=(1.48+w.rand()*1.42)*(1+personalFatigue(b,i)*.004)/t.skill;
   }
  }else b.reaction[i]=0;
  if(j<0&&t.range&&!g.silent&&b.ammo[i]&&b.lock[i]===0&&b.cool[i]<=0&&!intent.withdraw){
+  if(b.balance?.impactAware&&!t.horse&&!b.braced[i]&&b.balance.remaining[i]>0){b.balance.heldStarts++;return}
   const v=aim(w,i,g);
-  if(v>=0){b.mark[i]=v;action(b,i,5,10)}
+  if(v>=0){b.mark[i]=v;action(b,i,5,10);markExertion(b,i,2)}
   else b.cool[i]=.4+w.rand()*.5;
  }
 }

@@ -1,14 +1,18 @@
 import {croftBlocked} from '../croft-layout.js';
 import {DT} from './state.js';
+import {contourBound} from './contours.js';
+import {detectStreets,updateStreetTraffic,streetTarget,brakeStreet} from './street-traffic.js';
 
 // The padding lets the local solver inspect nine cells without branchy
 // edge cases. No grid arithmetic is tied to a viewport or screen scale.
 const size=4.8;
 export class Grid {
- constructor(F,b,terrain){
+ constructor(F,b,terrain,physics=null){
   this.F=F;
   this.b=b;
   this.terrain=terrain;
+  this.physics=physics;
+  this.streets=physics?.passage?detectStreets(physics.snapshot.objects.filter(o=>o.shape==='rect')):[];
   const w=this.width=Math.ceil(F.W/size)+3,h=Math.ceil(F.H/size)+3,n=b.capacity;
   this.head=new Int32Array(w*h).fill(-1);
   this.occupant=new Int32Array(w*h);
@@ -33,11 +37,21 @@ export class Grid {
   }
   // Reject most house queries by cell. Keep the game's own oriented
   // footprint check as the narrow phase, also for movement along walls.
-  if(terrain?.crofts?.homes?.length){
+  const contours=physics?physics.snapshot.objects:terrain?.crofts?.homes;
+  if(contours?.length){
    this.houses=new Uint8Array(w*h);
-   for(const r of terrain.crofts.homes){
-    const c=this.cell(r.x,r.y);
-    for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)this.houses[c+y*w+x]=1;
+   for(const r of contours){
+    if(physics?.individual){
+     // Mark a conservative neighbourhood for both long look-ahead
+     // steering and the swept body constraint, clipped to the grid.
+     const extent=contourBound(r)+16;
+     const x0=Math.max(0,Math.floor((r.x-extent)/size)+1),x1=Math.min(w-1,Math.floor((r.x+extent)/size)+1);
+     const y0=Math.max(0,Math.floor((r.y-extent)/size)+1),y1=Math.min(h-1,Math.floor((r.y+extent)/size)+1);
+     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)this.houses[y*w+x]=1;
+    }else{
+     const c=this.cell(r.x,r.y);
+     for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)this.houses[c+y*w+x]=1;
+    }
    }
    this.from={x:0,y:0};this.to={x:0,y:0};
   }
@@ -98,24 +112,150 @@ export class Grid {
   }
   return k;
  }
+ // Marching through a cluster temporarily targets real final slots
+ // instead of a centroid-driven rectangle cutting across the obstacles.
+ // Only groups with multiple contours and an active nearby actor qualify.
+ updateStreets(){updateStreetTraffic(this)}
+ streetBrake(i,x,y){return this.b.group[i].street?.dense?brakeStreet(this,i,x,y):{x,y}}
+ passageFor(g){
+  const {physics,b,houses,F}=this,u=g.u;
+  if(!physics?.passage||physics.snapshot.objects.length<2||!houses||
+     !['move','run','advance'].includes(u.order.kind)||u.rout||u.contact||u.reshape||u.pendingArrival)return null;
+  const parked=g.t.horse&&!u.order.nav&&!u.order.path?.length?u.order.astraPassageAnchor:null;
+  if(!u.order.path?.length&&!parked)return null;
+  let active=false;
+  for(let i=g.start;i<g.end;i++)if(b.hp[i]&&houses[this.cell(b.x[i],b.y[i])]){active=true;break}
+  const goal=parked??u.order.path[0],start=u.legStart??u.stageStart??u;
+  // The last rider may leave the broadphase before the regiment has
+  // settled. Finish nearby mounted destinations in the same slot
+  // frame, including a repeated order across a round checkpoint.
+  const finishing=g.t.horse&&!u.order.nav&&F.dist(u,goal)<28&&(physics.nearby?.(goal,goal,26)??physics.snapshot.objects).some(o=>Math.hypot(o.x-goal.x,o.y-goal.y)-contourBound(o)<26);
+  if(!active&&!finishing&&!parked&&!g.street)return null;
+  if(parked)physics.stats.passageParked=(physics.stats.passageParked??0)+1;
+  if(finishing)physics.stats.passageFinishing=(physics.stats.passageFinishing??0)+1;
+  // Reissued near-identical mounted destinations retain the established
+  // formation heading rather than rotating to a tiny centroid error.
+  const street=g.street?.dense?g.street:null;
+  const a=street?Math.atan2(street.sign*street.c.uy,street.sign*street.c.ux):parked?parked.a:g.t.horse&&Math.hypot(goal.x-start.x,goal.y-start.y)<2.5?u.a:Math.atan2(goal.y-start.y,goal.x-start.x),ca=Math.cos(a),sa=Math.sin(a);
+  let pending=!!street?.staging;
+  if(!parked&&g.t.horse&&!u.order.nav&&F.dist(u,goal)<2.5){
+   let unsettled=0,live=0;
+   for(let i=g.start;i<g.end;i++)if(b.hp[i]){
+    live++;
+    const dx=goal.x+b.forward[i]*ca-b.lateral[i]*sa-b.x[i],dy=goal.y+b.forward[i]*sa+b.lateral[i]*ca-b.y[i];
+    if(dx*dx+dy*dy>4||b.vx[i]*b.vx[i]+b.vy[i]*b.vy[i]>1)unsettled++;
+   }
+   pending=pending||unsettled>live*.1;
+  }
+  const {surface,grade}=F.movementTerrain(this.terrain,u,a,g.t);
+  const pace=g.t.speed*surface*grade*(u.order.kind==='run'?1.22:u.order.kind==='advance'?.78:1)*(1-u.fatigue/150);
+  physics.stats.passageCommands++;
+  return {goal,ca,sa,pace,a,pending,parked:!!parked,street:!!street};
+ }
+ passageVelocity(i){
+  const {b}=this,g=b.group[i],p=g.passage;
+  if(!p)return null;
+  const r=this.radius[i];let goal={x:Math.max(r,Math.min(this.F.W-r,p.goal.x+b.forward[i]*p.ca-b.lateral[i]*p.sa)),
+   y:Math.max(r,Math.min(this.F.H-r,p.goal.y+b.forward[i]*p.sa+b.lateral[i]*p.ca))};
+  const street=streetTarget(this,i,goal);if(street)goal=street;
+  const dx=goal.x-b.x[i],dy=goal.y-b.y[i],d=Math.hypot(dx,dy);
+  this.physics.stats.passageTicks++;
+  const pace=Math.min(p.pace,d*1.6);
+  const v=street?brakeStreet(this,i,d>.08?dx/d*pace:0,d>.08?dy/d*pace:0):{x:d>.08?dx/d*pace:0,y:d>.08?dy/d*pace:0};
+  return {...v,goal};
+ }
+ navigate(i,tx,ty,mounted=false,destination=null){
+  if(!this.physics?.individual||!this.houses||!this.houses[this.cell(this.b.x[i],this.b.y[i])])return null;
+  const b=this.b;
+  return this.physics.steer(b.x[i],b.y[i],tx,ty,this.radius[i],Math.hypot(b.vx[i],b.vy[i]),mounted,destination);
+ }
  slide(i){
-  const {b,from,to,terrain}=this;
+  const {b,from,to,terrain,physics}=this;
+  const blocked=physics?.individual?(a,z)=>physics.bodyBlocked(a,z,this.radius[i]):physics?(a,z)=>physics.blocked(a,z):(a,z)=>croftBlocked(terrain,a,z);
   from.x=b.oldX[i];from.y=b.oldY[i];
   to.x=b.x[i];to.y=b.y[i];
-  if(!croftBlocked(terrain,from,to))return;
+  if(!blocked(from,to))return;
   // An initial deployment across a house must be able to walk out.
-  if(croftBlocked(terrain,from,from))return;
+  if(!physics?.individual&&blocked(from,from))return;
   to.x=from.x;
-  if(!croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0;return}
+  if(!blocked(from,to)){b.x[i]=from.x;b.vx[i]=0;return}
   to.x=b.x[i];to.y=from.y;
-  if(croftBlocked(terrain,from,to)){b.x[i]=from.x;b.vx[i]=0}
+  if(blocked(from,to)){b.x[i]=from.x;b.vx[i]=0}
   b.y[i]=from.y;b.vy[i]=0;
+ }
+ // VII.2.3 / VII.2.6: the final wall clamp can undo body separation.
+ // Passage riders also need a bounded residual contact solve. Reconcile those constraints locally, without moving
+ // through the wall, expanding radii, or changing the original solver.
+ // Reuse the pair grid and px/py scratch only after the native solve.
+ reconcileWalls(dt){
+  const {b,F,physics,houses,from,to,px,py,radius,weight,live}=this;
+  const {x,y,vx,vy}=b,z=physics.stats;
+  px.set(x);py.set(y);
+  const near=i=>!!houses[this.cell(x[i],y[i])];
+  const move=(i,dx,dy)=>{
+   const xx=x[i]+dx,yy=y[i]+dy;
+   // Bound cumulative EXTRA motion, not the original solver's budget.
+   if(xx<radius[i]||yy<radius[i]||xx>F.W-radius[i]||yy>F.H-radius[i]||
+      Math.hypot(xx-px[i],yy-py[i])>.30||
+      Math.hypot(xx-b.oldX[i],yy-b.oldY[i])>1.4){z.coupledBlocked++;return false}
+   if(near(i)||houses[this.cell(xx,yy)]){
+    from.x=x[i];from.y=y[i];to.x=xx;to.y=yy;
+    if(physics.bodyBlocked(from,to,radius[i])){z.coupledBlocked++;return false}
+    from.x=b.oldX[i];from.y=b.oldY[i];
+    if(physics.bodyBlocked(from,to,radius[i])){z.coupledBlocked++;return false}
+   }
+   x[i]=xx;y[i]=yy;
+   const d2=dx*dx+dy*dy,inward=-(vx[i]*dx+vy[i]*dy);
+   if(d2>1e-9&&inward>0){
+    const damping=Math.min(inward/d2,.85/dt);
+    vx[i]+=dx*damping;vy[i]+=dy*damping;
+   }
+   z.coupledMoved++;return true;
+  };
+  for(let pass=0;pass<3;pass++){
+   this.build();const end=this.neighbours(),pairs=this.pairs;
+   let changed=false;z.coupledPasses++;
+   for(let q=0;q<end;q+=2){
+    const k=pass%2?end-q-2:q,i=pairs[k],j=pairs[k+1];
+    if(i>=b.count||j>=b.count||!near(i)&&!near(j))continue;
+    const mounted=radius[i]>1&&radius[j]>1;
+    const passagePair=physics.passage&&mounted&&(b.group[i].passage||b.group[j].passage);
+    if(!passagePair&&(b.group[i].t.horse||b.group[j].t.horse))continue;
+    let dx=x[i]-x[j],dy=y[i]-y[j],d=Math.hypot(dx,dy);
+    let gap=radius[i]+radius[j];
+    if(passagePair){
+     // Same oriented shoulder clearance as the native contact solver.
+     // Resolve only severe residual compression: ordinary horse contact
+     // remains under the existing inertia and projection rules.
+     if(d>1e-6){const a=dx*this.axisX[i]+dy*this.axisY[i],c=dx*this.axisX[j]+dy*this.axisY[j];gap=1.68+.385*(a*a+c*c)/(d*d)}
+     else gap=1.68;
+     if(d>=gap*.65)continue;
+    }else if(d>=gap-.08)continue;
+    if(d<1e-6){const angle=i*2.39996+j*1.61803;dx=Math.cos(angle);dy=Math.sin(angle);d=1}else{dx/=d;dy/=d}
+    const actual=Math.hypot(x[i]-x[j],y[i]-y[j]);
+    const amount=Math.min(.29,gap-actual),l=amount*weight[i]/(weight[i]+weight[j]),r=amount-l;
+    z.coupledPairs++;
+    // A wall-pinned pedestrian cannot yield half the correction.
+    // Give its unused share to the other body, if physically feasible.
+    const mi=move(i,dx*l,dy*l);
+    const mj=move(j,-dx*(mi?r:amount),-dy*(mi?r:amount));
+    if(mi&&!mj)move(i,dx*r,dy*r);
+    if(!mi&&!mj){
+     // If the full displacement is unavailable, try the original
+     // weighted share before deferring the residual to the next tick.
+     changed=move(j,-dx*r,-dy*r)||changed;
+    }
+    changed=mi||mj||changed;
+   }
+   if(!changed)break;
+  }
  }
  project(dt=DT){
   this.build();
   const end=this.neighbours();
   const {b,F,live,radius,weight,pairs,px,py,houses}=this;
   const {x,y,vx,vy}=b;
+  const load=b.pressure?.next,flow=b.friendlyFlow;
   px.set(x);py.set(y);
   // Alternating Gauss-Seidel sweeps limit file-order bias in a packed line.
   for(let pass=0;pass<3;pass++){
@@ -140,6 +280,22 @@ export class Grid {
      dx=Math.cos(a)*1e-5;dy=Math.sin(a)*1e-5;d=1e-5;
     }
     moved=true;
+    // V6: measure actual first-sweep body compression. Only pedestrian
+    // contacts; a horse impact is a distinct physical process.
+    // Sum across motion substeps, not the three solver correction passes.
+    if(load&&pass===0&&i<b.count&&j<b.count&&!b.group[i].t.horse&&!b.group[j].t.horse){
+     const compression=Math.min(.30,gap-d);
+     load[i]+=compression;load[j]+=compression;
+     if(flow&&b.group[i]!==b.group[j]&&b.group[i].u.side===b.group[j].u.side){
+      flow.crossCompression+=compression;flow.crossContacts++;
+     }
+     const balance=b.balance;
+     if(balance){
+      const nx=dx/d*compression,ny=dy/d*compression;
+      balance.x[i]+=nx;balance.y[i]+=ny;
+      balance.x[j]-=nx;balance.y[j]-=ny;
+     }
+    }
     const displacement=Math.min(.30,gap-d)/(d*(weight[i]+weight[j]));
     const l=weight[i]*displacement,r=weight[j]*displacement;
     x[i]+=dx*l;y[i]+=dy*l;
@@ -147,6 +303,7 @@ export class Grid {
    }
    if(!moved)break;
   }
+  let nearWall=false;
   for(let q=0;q<this.n;q++){
    const i=live[q];
    let dx=x[i]-px[i],dy=y[i]-py[i];
@@ -172,7 +329,11 @@ export class Grid {
    else if(x[i]>F.W-r){x[i]=F.W-r;vx[i]=Math.min(vx[i],0)}
    if(y[i]<r){y[i]=r;vy[i]=Math.max(vy[i],0)}
    else if(y[i]>F.H-r){y[i]=F.H-r;vy[i]=Math.min(vy[i],0)}
-   if(houses&&houses[this.cell(b.oldX[i],b.oldY[i])])this.slide(i);
+   if(houses&&houses[this.cell(b.oldX[i],b.oldY[i])]){
+    this.slide(i);
+    if(this.physics?.coupled&&i<b.count&&(!b.group[i].t.horse||this.physics.passage&&radius[i]>1&&b.group[i].passage))nearWall=true;
+   }
   }
+  if(nearWall)this.reconcileWalls(dt);
  }
 }

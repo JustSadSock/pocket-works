@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "seed": "alder-season-15",
+  "bounds": {
+    "width": 1200,
+    "height": 900
+  },
+  "counts": {
+    "woods": 5221,
+    "rural": 19,
+    "houses": 14,
+    "edgeCenters": 16
+  },
+  "referenceHashes": {
+    "overview": "8d5f065634cfec005308597232131928d8f5750ddb808a467d704085dedd337e",
+    "village": "4f7da066d1a2027e78513fb96dcb9421da06c65cc18f507578ac86d17e518129",
+    "ford": "be86d15fe3ba7506386539db57a9c86a08b0ac14880b56af005a9656278ee06c",
+    "waterline": "e921d743b70455701580924347074201e21ef1388a3cf1a02ad9cd632c642d71"
+  },
+  "archives": {
+    "Banners-Alder-Bridge-Choices-Source.zip": "0974a39ea0f2322092466d76d908ec46e9e71f914cee143efd69d0d2367ea4c7",
+    "Banners-Alder-Native-Integration.zip": "bbfbf4e6ede1325e95bde2bb15daf4b99156a0425fd16db0da50279ec4fe1842",
+    "Banners-Forest-Balance-Source.zip": "eb679496b39ee1783ac406fa717b65cc1840ada781ae30e3826f8b893107d171",
+    "Banners-Forests-from-Scratch-Source.zip": "cb2c71492e6e652236a0c4d1a764828439c55c112614b5d64bfcceffcb973839"
+  },
+  "sourceJsonSha256": "5b147d56b2ba4430ed31e46df7f3104a24d001ecd53bfca30f9ecebb6d22b00c",
+  "packedGeometrySha256": "e1ac2d25fe368f68e2675e427b9bb5e2f625b247bbfd92185cfcdba92fe4f9d8",
+  "files": [
+    "layout-0.json",
+    "layout-1000.json",
+    "layout-2000.json",
+    "layout-3000.json",
+    "layout-4000.json",
+    "layout-5000.json"
+  ],
+  "treeFields": [
+    "x",
+    "y",
+    "radius",
+    "grade",
+    "salt",
+    "variant"
+  ],
+  "houseFields": [
+    "x",
+    "y",
+    "length",
+    "width",
+    "angle",
+    "color"
+  ],
+  "qualification": "Exact recovered authored visual layout; no inferred physical or occlusion contours; original baked images remain authoritative."
+}
