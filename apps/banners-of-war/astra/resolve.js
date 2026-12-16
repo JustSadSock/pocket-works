@@ -1,3 +1,5 @@
+import {atlasSnapshot,ATLAS_PROFILE} from '../battlefield-physical.mjs';
+import {ASTRA_VII_PROFILE} from './integration-profile.js';
 import {E} from '../engine.js';
 import {watchQuietRound} from '../quiet-round.js';
 import {guide} from './orders.js';
@@ -406,8 +408,11 @@ function reduce(w,tick){
 export function resolveAstra(before,orders={},observer=false,profile={},quiet=false,headless=false){
  const clock=profile?.clock||(()=>performance.now()),start=clock(),F=E.forState(before);
  const s=F.snapshot(before),b=muster(s,F);
+ if(before.astraEngineProfile===ATLAS_PROFILE){
+  Object.assign(profile,ASTRA_VII_PROFILE,{physicalSnapshot:atlasSnapshot(s,F)});
+ }
  const terrainPhysics=profile.terrainPhysics?createTerrainPhysics(s,F,profile.terrainPhysics,profile.physicalSnapshot):null;
- if(terrainPhysics?.snapshot.schema===2&&!before.astra?.packed){
+ if([2,3].includes(terrainPhysics?.snapshot.schema)&&!before.astra?.packed){
   const placement=repairAuthoredDeployment(b,F,terrainPhysics.snapshot);
   terrainPhysics.stats.deploymentMoved=placement.moved;
   terrainPhysics.stats.deploymentMaxShift=placement.maxShift;

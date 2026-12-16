@@ -1,4 +1,4 @@
-// V52 research only: atomic layered tile bundles on the existing world lattice.
+// A shared cache for entire terrain bundles, with one detail level per view.
 import {TILE,GUTTER,pickLevel,tilesFor,ancestorTile,planTiles,clipCore} from './adaptive-tiles.mjs';
 import {planLayered} from './v74-plan.mjs';
 const planes=['ground','foliage','buildings'];
@@ -10,7 +10,7 @@ export class LayeredTerrain {
  constructor({width=1200,height=900,limit=32,budget=128*1048576,load,wake=()=>{},warmBase=false,generatedRecord=null,cancelObsolete=false}){
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||![2,4,8,16,32,64,128].includes(limit)||typeof load!=='function')throw Error('Invalid layered configuration');
   this.generatedRecord=generatedRecord;this.cancelObsolete=cancelObsolete;this.warmBase=warmBase;this.baseTiles=[];this.baseBytes=0;this.width=width;this.height=height;this.limit=limit;this.budget=safeBudget(budget);this.load=load;this.wake=wake;
-  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
+  this.cache=new Map();this.bytes=0;this.active=null;this.epoch=0;this.level=2;this.queue=[];this.pinned=new Set();this.failed=new Set();this.plan=[];this.displayLevel=0;this.stats={loaded:0,discarded:0,errors:0,evicted:0,peakAccounted:0,generated:0,cancelled:0};
  }
  setPack(pack){
   if(!pack||typeof pack.revision!=='string'||!pack.revision||pack.width!==this.width||pack.height!==this.height||pack.core!==TILE||pack.gutter!==GUTTER||!pack.tiles||typeof pack.tiles!=='object')throw Error('Invalid layered manifest');
@@ -23,7 +23,7 @@ export class LayeredTerrain {
  }
  reset(){
   this.epoch++;this.active?.controller.abort();for(const v of this.cache.values())close(v.bundle);
-  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;
+  this.cache.clear();this.bytes=0;this.queue=[];this.plan=[];this.displayLevel=0;this.pinned.clear();this.failed.clear();this.level=2;this.pack=null;this.plannedBytes=null;this.baseTiles=[];this.baseBytes=0;this.haloKey=null;this.halo=[];
  }
  get accounted(){return this.bytes+(this.active?.reserve??0)}
  record(t){return this.pack?(this.pack.tiles[t.id]??this.generatedRecord?.(t,this.pack)??null):null}
@@ -48,13 +48,34 @@ export class LayeredTerrain {
    if(!this.cache.has(chain[0].id))upgrade.set(chain[0].id,chain[0]);
   }
   for(const t of this.baseTiles)if(this.cache.has(t.id))this.pinned.add(t.id);
-  const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map(this.generatedRecord?[...missing,...upgrade,...base]:[...missing,...base,...upgrade]).values()];
+  const base=this.baseTiles.map(t=>[t.id,t]);this.queue=[...new Map([...missing,...base,...upgrade]).values()];
+  // Idle prefetch only. Reserve the complete visible set and the full-field
+  // overview first. Never evict an on-screen tile to speculate about a pan.
+  const key=[this.level,this.plan.length,this.plan[0]?.id,Math.floor(rect.sx*this.level/TILE),Math.floor(rect.sy*this.level/TILE),Math.ceil(rect.ex*this.level/TILE),Math.ceil(rect.ey*this.level/TILE),this.budget].join(':');
+  if(key!==this.haloKey){
+   this.haloKey=key;this.halo=[];
+   let spare=Math.min(16*1048576,this.budget*.9-this.baseBytes-(plan.reserve??this.budget));
+   if(this.level>2&&spare>0&&this.plan.length){
+    const visible=new Set(this.plan.map(t=>t.id)),cx=(rect.sx+rect.ex)/2,cy=(rect.sy+rect.ey)/2;
+    const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
+    for(const t of tilesFor(rect,this.width,this.height,this.level,1).filter(t=>!visible.has(t.id)).sort((a,b)=>distance(a)-distance(b))){
+     const record=this.record(t);if(!record)continue;
+     const bytes=cost(t,record);if(bytes>spare)continue;
+     this.halo.push(t);spare-=bytes;
+    }
+   }
+  }
+  if(this.halo?.length)this.queue.push(...this.halo);
   if(this.cancelObsolete&&this.active?.generated&&!this.active.controller.signal.aborted&&!this.queue.some(t=>t.id===this.active.tile.id)){this.stats.cancelled++;this.active.controller.abort()}
   this.pump();
  }
  pump(){
   if(this.active||!this.pack)return;
-  const t=this.queue.find(t=>!this.cache.has(t.id)&&!this.failed.has(t.id)&&this.room(cost(t,this.record(t))));
+  const t=this.queue.find(t=>{
+   if(this.cache.has(t.id)||this.failed.has(t.id))return false;
+   const bytes=cost(t,this.record(t));
+   return this.halo?.includes(t)?this.accounted+bytes<=this.budget*.95:this.room(bytes);
+  });
   if(!t||!this.evict(cost(t,this.record(t))))return;
   const record=this.record(t);
   const job={tile:t,epoch:this.epoch,controller:new AbortController(),generated:!!record.generated,reserve:cost(t,record)};this.active=job;this.stats.peakAccounted=Math.max(this.stats.peakAccounted,this.accounted);
@@ -83,7 +104,19 @@ export class LayeredTerrain {
  }
  room(reserve){let free=this.budget-this.accounted;for(const [id,v] of this.cache)if(!this.pinned.has(id))free+=v.bytes;return free>=reserve}
  snapshot(){
-  return this.plan.map(core=>({core,entry:this.resident(core)??null}));
+  // All visible cores switch together. Partial upgrades stay invisible.
+  // Prefer a complete intermediate mip if the camera just zoomed in.
+  for(let level=this.level;level>=2;level/=2){
+   const frame=[];let complete=true;
+   for(const core of this.plan){
+    const t=level===core.level?core:this.ancestor(core,level),entry=this.cache.get(t.id);
+    if(!entry){complete=false;break}
+    frame.push({core,entry});
+   }
+   if(complete){this.displayLevel=level;return frame}
+  }
+  this.displayLevel=0;
+  return this.plan.map(core=>({core,entry:null}));
  }
  // No independent fades or double-blending of transparent parent/child tiles.
  // The same disjoint core partition and selected bundle are used in all passes.
@@ -101,7 +134,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:frame.filter(x=>x.entry?.tile.id===x.core.id).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish

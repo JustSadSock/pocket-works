@@ -5,7 +5,7 @@
 import {createPhysicalQuery} from '../battlefield-physical.mjs';
 const queries=new WeakMap(),cell=4;
 export function repairAuthoredDeployment(b,F,snapshot){
- if(snapshot?.schema!==2)return {moved:0,maxShift:0};
+ if(![2,3].includes(snapshot?.schema))return {moved:0,maxShift:0};
  let q=queries.get(snapshot);if(!q){q=createPhysicalQuery(snapshot);queries.set(snapshot,q)}
  const bins=new Map(),at=(x,y)=>Math.floor(x/cell)+','+Math.floor(y/cell);
  const active=i=>b.hp[i]&&!b.group[i].u.escaped&&!b.group[i].u.pendingArrival;

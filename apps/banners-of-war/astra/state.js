@@ -182,7 +182,7 @@ export function muster(s,F){
 }
 export function standing(s,F,physicalSnapshot=null){
  const b=muster(s,F);
- if(!s.astra?.packed&&physicalSnapshot?.schema===2)repairAuthoredDeployment(b,F,physicalSnapshot);
+ if(!s.astra?.packed&&[2,3].includes(physicalSnapshot?.schema))repairAuthoredDeployment(b,F,physicalSnapshot);
  const trace={start:s.time,hz:HZ,actors:b.actors,data:new Uint16Array(b.count*5),shots:s.astra?.air||[]};
  drawSample(b,trace,0);
  return trace;

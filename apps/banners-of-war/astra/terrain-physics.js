@@ -3,7 +3,7 @@
 // existing-croft IDs and geometry as adaptNativeRegistry.
 // Pinned upstream physical contract: 155f49268947ce5e6edcca013a1b7a8bc214bd7c.
 import {object} from '../battlefield-components.mjs';
-import {physicalSnapshot,createPhysicalQuery} from '../battlefield-physical.mjs';
+import {atlasSnapshot,physicalSnapshot,createPhysicalQuery} from '../battlefield-physical.mjs';
 import {croftBlocked} from '../croft-layout.js';
 import {createClusterRouter} from './cluster-navigation.js';
 import {assertAdmittedAlder} from './alder-integration.js';
@@ -17,11 +17,14 @@ export function snapshotFromTerrain(state,F){
 }
 export function createTerrainPhysics(state,F,mode,supplied){
  if(!['audit','registry','individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Unknown terrain physics mode');
- const authored=supplied?.schema===2;
+ const native=supplied?.schema===3;
+ const authored=native||supplied?.schema===2;
  const expected=authored?null:snapshotFromTerrain(state,F),snapshot=supplied??expected;
  if(authored){
   if(!['individual','individualFlow','individualCoupled','individualCluster','individualPassage'].includes(mode))throw Error('Authored collisions require individual navigation');
-  assertAdmittedAlder(state,F,snapshot);
+  if(native){
+   if(snapshot!==atlasSnapshot(state,F))throw Error('Native snapshot does not match battlefield');
+  }else assertAdmittedAlder(state,F,snapshot);
  }else{
  // Schema 1 remains exactly the native authoritative croft geometry.
  // Decorative objects on unapproved maps never gain collision authority.

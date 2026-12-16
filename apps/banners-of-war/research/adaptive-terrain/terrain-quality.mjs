@@ -1,6 +1,6 @@
-// Research-only presets. Limits affect terrain, not battle simulation.
+// Limits affect terrain, not battle simulation.
 export const QUALITY=Object.freeze(Object.fromEntries([
- ["low",4,16,1],["medium",8,32,1.5],["high",16,48,2],["ultra",32,96,2],["maximum",32,192,Infinity]
+ ["low",4,64,1],["medium",8,80,1.5],["high",32,112,2],["ultra",64,160,2],["maximum",128,224,Infinity]
 ].map(([id,limit,MiB,dpr])=>[id,Object.freeze({id,limit,budget:MiB*1048576,dpr})])));
 export const AUTO_STEPS=["low","medium","high","ultra"];
 export class TerrainQuality {

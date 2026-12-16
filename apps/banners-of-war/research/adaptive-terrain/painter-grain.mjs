@@ -17,14 +17,14 @@ const seedFrom=s=>String(s).split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),
 function noise(x,y,seed){const i=Math.floor(x),j=Math.floor(y),u=ease(0,1,x-i),v=ease(0,1,y-j);return lerp(lerp(hash(i,j,seed),hash(i+1,j,seed),u),lerp(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v)}
 // Approved Alder material and lighting palette, adapted to native historic samples.
 const palette={hay:[164,151,98],grass:[124,133,83],moor:[85,112,74],forest:[66,87,58],sand:[128,113,82],shallows:[119,149,131],water:[58,104,109]};
-export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,editorMasks=false,grainMode='land',reference=false,pixelWindow=null,createCanvas=()=>document.createElement('canvas')}){
- const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=t.hasRiver!==false&&typeof riverX==='function';
+export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,width,height],ratio=1,split=null,editorMasks=false,grainMode='land',reference=false,pixelWindow=null,createCanvas=()=>document.createElement('canvas')}){
+ const [ox,oy,bw,bh]=box,canvas=createCanvas(),t=state.terrain,seed=seedFrom(state.seed),hasRiver=!t.lab&&t.hasRiver!==false&&typeof riverX==='function';
  const W=canvas.width=Math.round(bw*ratio),H=canvas.height=Math.round(bh*ratio);
  // Keep the full vector canvas and original global grid coordinates. Only
  // compute ImageData needed by the eventual tile crop (including gutter).
  const [px,py,pw,ph]=pixelWindow??[0,0,W,H];
  if(![px,py,pw,ph].every(Number.isInteger)||px<0||py<0||pw<1||ph<1||px+pw>W||py+ph>H)throw Error('Invalid paint window');
- const g=canvas.getContext('2d'),step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
+ let g=canvas.getContext('2d');const step=Math.max(1,Math.round(4*Math.min(ratio,3))),cell=step/ratio;
  const gx0=Math.floor(ox/cell)*cell,gy0=Math.floor(oy/cell)*cell,offx=(ox-gx0)*ratio,offy=(oy-gy0)*ratio;
  const cols=Math.ceil((W+offx)/step)+1,rows=Math.ceil((H+offy)/step)+1,grid=new Float32Array(rows*cols*3);
  const labMask=(field,x,y)=>{
@@ -139,6 +139,12 @@ export function paintAtlasLandscape(state,{width,height,sample,riverX,box=[0,0,w
   const radius=1.34+hash(x,y,seed^909)*2.53;
   trees.push([xx,yy,radius,h,x,y]);
  }
+ }
+ // Keep a transparent upper plane on the same world lattice as the ground.
+ if(split&&(trees.length||(!t.crofts&&t.settlements?.length))){
+  const upper=createCanvas();upper.width=W;upper.height=H;split(upper);
+  g=upper.getContext('2d');g.setTransform(ratio,0,0,ratio,-ox*ratio,-oy*ratio);
+  canvas.getContext('2d').resetTransform();
  }
   for(const tree of trees){
   const [xx,yy,radius,h,x,y]=tree;
