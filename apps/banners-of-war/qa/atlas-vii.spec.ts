@@ -346,3 +346,45 @@ test('Desktop wheel zoom uses the resting pointer as its off-centre anchor',asyn
  expect(frame?.level).toBe(16);expect(frame?.ready).toBe(frame?.total);
  await info.attach('off-centre-16x',{body:await page.screenshot(),contentType:'image/png'});
 });
+test('Worker navigation reproduces serial Astra frames and saves',async({page})=>{
+ test.setTimeout(120000);
+ await page.goto('/apps/banners-of-war/');
+ const supported=await page.evaluate(()=>navigator.hardwareConcurrency>=8&&navigator.maxTouchPoints<=1&&((navigator as any).deviceMemory??8)>=6&&typeof Worker!=='undefined');
+ test.skip(!supported,'Additional route workers require desktop resources');
+ const receipt=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/';
+  const {E}=await import(root+'engine.js');
+  const {ATLAS_PROFILE}=await import(root+'battlefield-physical.mjs');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const F=E.forMap(1200,900),seed='astra8-ridge';
+  const before=F.create(seed,['sword','knight'],['spear','archer'],'adaptive','ridge');
+  prepareFreshTerrain(before,F,{landscape:'ridge',seed},boardCheck);
+  before.astra=true;before.astraEngineProfile=ATLAS_PROFILE;
+  const make=()=>new Worker(root+'astra/worker.js',{type:'module'});
+  const serial=make(),parallel=make();
+  const run=(worker:Worker,id:number)=>new Promise<any>((resolve,reject)=>{
+   worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+   worker.onerror=e=>reject(Error(e.message));
+   worker.postMessage({before,id,observer:true,orders:{}});
+  });
+  try{
+   parallel.postMessage({prepareField:{terrain:before.terrain,bounds:before.bounds,seed,astraEngineProfile:ATLAS_PROFILE}});
+   const timings=[];
+   for(let i=0;i<2;i++){
+    const a=await run(serial,2*i+1),b=await run(parallel,2*i+2);
+    const same=(x:Uint16Array,y:Uint16Array)=>x.length===y.length&&x.every((v,j)=>v===y[j]);
+    for(const key of ['state','orders','frames','stats'])if(JSON.stringify(a.result[key])!==JSON.stringify(b.result[key]))throw Error('Different '+key);
+    const ta=a.result.trace,tb=b.result.trace;
+    if(!same(ta.data,tb.data)||!same(ta.horses.data,tb.horses.data))throw Error('Different replay data');
+    timings.push({serial:a.computeMs,parallel:b.computeMs,traffic:b.profile.parallel});
+   }
+   return timings;
+  }finally{serial.terminate();parallel.terminate()}
+ });
+ console.log('TICK_PARITY',JSON.stringify(receipt));
+ for(const r of receipt){
+  expect(r.traffic?.remote).toBeGreaterThan(0);
+  expect(r.traffic?.fallbacks).toBe(0);
+ }
+});

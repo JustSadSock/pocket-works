@@ -10,13 +10,13 @@ const admit=createAlderAdmission();
 let warm=null;
 // A prepared worker keeps its private, validated terrain index. Only
 // numeric probe arguments cross the thread boundary during each tick.
-let lane=null;
+const lanes=new Set();
 function retain(worker,snapshot){
- lane?.close();
+ let lane;
  let pending=null;
  function close(){
   worker.terminate();
-  if(lane?.worker===worker)lane=null;
+  lanes.delete(lane);
   if(pending){clearTimeout(pending.timer);pending.resolve(null);pending=null}
  }
  worker.onerror=e=>{e.preventDefault();close()};
@@ -29,7 +29,7 @@ function retain(worker,snapshot){
   clearTimeout(pending.timer);pending.resolve({routes,stats:data.stats});pending=null;
  };
  function dispatch(rows){
-  if(pending||lane?.worker!==worker)return null;
+  if(pending||!lanes.has(lane))return null;
   const batch=new Float64Array(rows.length*9);
   for(let i=0;i<rows.length;i++){
    const row=rows[i],k=i*9;
@@ -42,6 +42,7 @@ function retain(worker,snapshot){
   });
  }
  lane={worker,snapshot,dispatch,close};
+ lanes.add(lane);
 }
 function serve(physics){
  self.onmessage=({data:{batch}})=>{
@@ -69,7 +70,7 @@ function stopHelpers(){
 // No barrier on the first tick. If a job is unfinished or unavailable,
 // the router evaluates those exact same segments on demand.
 function prepareVisibility(field,snapshot){
- lane?.close();
+ for(const lane of lanes)lane.close();
  stopHelpers();
  const device=globalThis.navigator;
  if(typeof Worker==='undefined'||!(device?.hardwareConcurrency>=8)||device.deviceMemory<6||
@@ -85,7 +86,7 @@ function prepareVisibility(field,snapshot){
    worker.onmessage=({data})=>{
     if(helpers.has(worker)&&data?.count===snapshot.objects.length){
      rememberVisibility(snapshot,radius,data.masks);
-     if(data.ready&&!lane){helpers.delete(worker);retain(worker,snapshot);return}
+     if(data.ready&&lanes.size<2){helpers.delete(worker);retain(worker,snapshot);return}
     }
     finish();
    };
@@ -147,8 +148,9 @@ self.onmessage=async({data:{id,before,orders,observer,quiet,physicalSnapshot,pre
    profile={...integratedAstraProfile(canonical),clock:profile.clock};
   }
   const field=authored?profile.physicalSnapshot:profile.reusedTerrain?atlasSnapshot(before,E.forState(before)):null;
-  const result=lane&&lane.snapshot===field
-   ?await resolveParallel(lane.dispatch,before,orders,observer,profile,quiet)
+  const active=[...lanes].filter(l=>l.snapshot===field);
+  const result=active.length
+   ?await resolveParallel(active.map(l=>l.dispatch),before,orders,observer,profile,quiet)
    :resolveAstra(before,orders,observer,profile,quiet);
   delete profile.clock;delete profile.physicalSnapshot;
   self.postMessage({id,result,profile,computeMs:performance.now()-start},[result.trace.data.buffer,...(result.trace.horses?[result.trace.horses.data.buffer]:[])]);

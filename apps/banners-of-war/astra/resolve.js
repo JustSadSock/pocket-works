@@ -432,7 +432,7 @@ export function resolveAstra(...args){
  return round(null,...args).next().value;
 }
 export async function resolveParallel(lane,...args){
- const it=round(lane,...args);
+ const it=round(Array.isArray(lane)?lane:[lane],...args);
  let step=it.next();
  while(!step.done){
   let reply=null;
@@ -454,9 +454,9 @@ function* round(lane,before,orders={},observer=false,profile={},quiet=false,head
   terrainPhysics.stats.deploymentMaxShift=placement.maxShift;
  }
  const grid=new Grid(F,b,s.terrain,terrainPhysics);
- if(lane&&terrainPhysics?.passage){
+ if(lane?.length&&terrainPhysics?.passage){
   grid.routes=[];grid.immediate=new Uint8Array(b.count);
-  profile.parallel={batches:0,remote:0,local:0,fallbacks:0,wait:0};
+  profile.parallel={lanes:lane.length,batches:0,remote:0,local:0,fallbacks:0,wait:0};
  }
  const air=s.astra?.air??[];
  let random=s.astra?.random??2166136261;
@@ -536,28 +536,38 @@ function* round(lane,before,orders={},observer=false,profile={},quiet=false,head
   advance(w,tick);
   if(grid.routes?.length){
    const jobs=grid.routes,metrics=profile.parallel;
-   const n=jobs.length,split=n>=12?Math.ceil(n/2):n;
-   const results=new Array(n);
-   let pending=null;
-   if(split<n){
-    try{pending=lane(jobs.slice(split).map(job=>job.args))}catch{}
+   // Keep small batches local. Two helpers pay off only when there
+   // is enough work for each, including the owner, to process a stripe.
+   const n=jobs.length,count=n>=30?Math.min(2,lane.length):n>=12?1:0;
+   const stripe=Math.floor(n/(count+1)),split=n-count*stripe;
+   const results=new Array(n),pending=[];
+   for(let l=0;l<count;l++){
+    const start=split+l*stripe;
+    try{
+     const request=lane[l](jobs.slice(start,start+stripe).map(job=>job.args));
+     pending.push(Promise.resolve(request).catch(()=>null));
+    }catch{pending.push(null)}
    }
    for(let i=0;i<split;i++)results[i]=terrainPhysics.steer(...jobs[i].args);
    metrics.local+=split;
-   if(split<n){
-    const t=clock(),reply=pending?yield pending:null;
+   if(count){
+    const t=clock(),replies=yield Promise.all(pending);
     metrics.wait+=clock()-t;
-    if(reply?.routes?.length===n-split&&reply.routes.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y))){
-     metrics.batches++;metrics.remote+=n-split;
-     for(let i=split;i<n;i++)results[i]=reply.routes[i-split];
-     for(const [key,value] of Object.entries(reply.stats)){
-      const stats=terrainPhysics.stats;
-      stats[key]=key==='staticEdgePeak'?Math.max(stats[key]??0,value):(stats[key]??0)+value;
+    metrics.batches++;
+    for(let l=0;l<count;l++){
+     const start=split+l*stripe,reply=replies?.[l];
+     if(Array.isArray(reply?.routes)&&reply.routes.length===stripe&&reply.stats&&reply.routes.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y))){
+      metrics.remote+=stripe;
+      for(let i=0;i<stripe;i++)results[start+i]=reply.routes[i];
+      for(const [key,value] of Object.entries(reply.stats)){
+       const stats=terrainPhysics.stats;
+       stats[key]=key==='staticEdgePeak'?Math.max(stats[key]??0,value):(stats[key]??0)+value;
+      }
+     }else{
+      metrics.fallbacks++;metrics.local+=stripe;
+      for(let i=start;i<start+stripe;i++)results[i]=terrainPhysics.steer(...jobs[i].args);
+      grid.routes=null;
      }
-    }else{
-     metrics.fallbacks++;metrics.local+=n-split;
-     for(let i=split;i<n;i++)results[i]=terrainPhysics.steer(...jobs[i].args);
-     grid.routes=null;
     }
    }
    for(let i=0;i<n;i++)jobs[i].finish(results[i]);
