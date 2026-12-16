@@ -239,3 +239,26 @@ test('shadow blur matches scalar edge replication on both axes and all detail le
   assert.deepEqual(blurRGBA(raw,w,h,sigma),ref);
  }
 });
+
+test('repeated off-centre wheel targets retire only old HD tiles',async()=>{
+ const cache=new LayeredTerrain({warmBase:true,limit:16,budget:256*1048576,concurrency:6,
+  prewarm:()=>true,generatedRecord:()=>({generated:true,ground:true,foliage:true}),
+  load:async t=>{
+   const plane=()=>({width:t.w*t.level+8,height:t.h*t.level+8,close(){}});
+   return {ground:plane(),foliage:plane()};
+  }});
+ cache.setPack({revision:'wheel',width:1200,height:900,core:512,gutter:4,tiles:{}});
+ const all={sx:0,sy:0,ex:1200,ey:900};
+ cache.update(all,1);await idle();
+ for(let x=90;x<1060;x+=110){
+  cache.anticipate({x,y:640},1440,896,.2,.75);
+  cache.update(all,1);await idle();
+  const target={sx:x-18,ex:x+72,sy:598,ey:654};
+  assert(tilesFor(target,1200,900,16).every(t=>cache.cache.has(t.id)));
+  assert(tilesFor(all,1200,900,4).every(t=>cache.cache.has(t.id)));
+  assert.equal(cache.status().baseReady,20);
+  assert(cache.accounted<=cache.budget);
+ }
+ assert(cache.stats.evicted>0);
+ cache.reset();
+});

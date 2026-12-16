@@ -309,3 +309,39 @@ test('Atlas roofs use physical footprints and stay aligned across tile edges',as
  expect(result.count).toBeGreaterThan(0);expect(result.covered).toBe(result.count);
  await info.attach('village',{body:Buffer.from(result.png.split(',')[1],'base64'),contentType:'image/png'});
 });
+test('Desktop wheel zoom uses the resting pointer as its off-centre anchor',async({page},info)=>{
+ test.setTimeout(90000);
+ await page.goto('/apps/banners-of-war/');
+ const capable=await page.evaluate(()=>navigator.hardwareConcurrency>=8&&navigator.maxTouchPoints===0&&(navigator as any).deviceMemory>=8);
+ test.skip(!capable,'Desktop atlas memory profile');
+ await page.setViewportSize({width:1280,height:720});
+ await page.locator('#home-v6-native').getByRole('button',{name:'Настройки',exact:true}).click();
+ await page.locator('#terrain-quality-choice').selectOption('high');
+ await page.locator('#close').click();
+ await openSetupOptions(page,'map');await choosePrepOption(page,'map-preset','forest');await startPreparedBattle(page);
+ await expect(page.locator('#atlas-preflight')).toBeHidden({timeout:25000});
+ const map=page.locator('#map');
+ const hover=await map.evaluate((el:any)=>{
+  const r=el.getBoundingClientRect(),anchor={clientX:r.left+r.width*.27,clientY:r.top+r.height*.39};
+  el.dispatchEvent(new PointerEvent('pointermove',{...anchor,pointerType:'mouse',bubbles:true}));
+  return anchor;
+ });
+ await expect.poll(()=>map.evaluate((el:any)=>{
+  const s=JSON.parse(el.dataset.layeredTerrain||'{}');
+  return s.focusTotal>0&&s.focusReady===s.focusTotal;
+ }),{timeout:15000}).toBe(true);
+ const frame=await map.evaluate(async(el:any,p)=>{
+  const density=el.paintedCamera.k*el.width/el.clientWidth;
+  const t=performance.now();
+  el.dispatchEvent(new WheelEvent('wheel',{...p,deltaY:-1000*Math.log(16/density),bubbles:true,cancelable:true}));
+  do{
+   await new Promise(requestAnimationFrame);
+   const s=JSON.parse(el.dataset.layeredTerrain);
+   if(s.level===16)return {level:s.displayLevel,total:s.total,ready:s.ready,ms:performance.now()-t};
+  }while(performance.now()-t<3000);
+  return null;
+ },hover);
+ console.log('ANCHOR_ZOOM',frame);
+ expect(frame?.level).toBe(16);expect(frame?.ready).toBe(frame?.total);
+ await info.attach('off-centre-16x',{body:await page.screenshot(),contentType:'image/png'});
+});

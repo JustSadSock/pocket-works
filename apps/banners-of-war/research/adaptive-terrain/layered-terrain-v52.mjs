@@ -157,11 +157,11 @@ export class LayeredTerrain {
   for(const job of this.jobs.values())job.controller.abort();
  }
  // A pointer at rest or a new order predicts a zoom before any wheel input.
- anticipate(point,width,height){
+ anticipate(point,width,height,u=.5,v=.5){
   if(!this.pack||this.prime||!this.prewarm()||this.lanes<2||this.limit<8||
-     ![point?.x,point?.y,width,height].every(Number.isFinite)||width<=0||height<=0||
+     u<0||u>1||v<0||v>1||![point?.x,point?.y,width,height,u,v].every(Number.isFinite)||width<=0||height<=0||
      point.x<0||point.y<0||point.x>this.width||point.y>this.height)return;
-  this.focus={x:point.x,y:point.y,width,height};
+  this.focus={x:point.x,y:point.y,width,height,u,v};
   this.haloKey=this.stableView=null;
  }
  update(rect,density){
@@ -194,18 +194,35 @@ export class LayeredTerrain {
    if(warm&&this.focus&&this.level<=4){
     // Admit a whole screen at once. Keep the active view, base and
     // existing coverage intact even when switching predicted targets.
-    const {x,y,width,height}=this.focus;
+    const {x,y,width,height,u,v}=this.focus;
     for(const level of [16,8]){
      if(level>this.limit)continue;
-     const dx=width/(2*level),dy=height/(2*level);
-     const group=tilesFor({sx:x-dx,sy:y-dy,ex:x+dx,ey:y+dy},this.width,this.height,level);
+     // Wheel zoom keeps the cursor at the same fraction of the viewport.
+     const dx=width/level,dy=height/level;
+     const group=tilesFor({sx:x-u*dx,sy:y-v*dy,ex:x+(1-u)*dx,ey:y+(1-v)*dy},this.width,this.height,level);
      let need=0;
      for(const t of group){
       const record=this.record(t);
       if(!record||this.failed.has(t.id)){need=Infinity;break}
       if(!this.cache.has(t.id)&&!this.jobs.has(t.id))need+=cost(t,record);
      }
-     if(need+this.accounted>this.budget*.95)continue;
+     if(!Number.isFinite(need))continue;
+     let deficit=need+this.accounted-this.budget*.95;
+     if(deficit>0){
+      // Retire only stale offscreen detail. Never break overview coverage
+      // or displace part of a currently visible or incoming frame.
+      if(!this.plan.every(t=>this.cache.has(t.id)))continue;
+      const keep=new Set(group.map(t=>t.id)),victims=[];
+      for(const [id,item] of this.cache){
+       if(item.tile.level<=4||keep.has(id)||this.pinned.has(id))continue;
+       victims.push([id,item]);deficit-=item.bytes;
+       if(deficit<=0)break;
+      }
+      if(deficit>0)continue;
+      for(const [id,item] of victims){
+       this.cache.delete(id);this.bytes-=item.bytes;close(item.bundle);this.stats.evicted++;
+      }
+     }
      this.focusTiles=group;break;
     }
    }
@@ -326,7 +343,7 @@ export class LayeredTerrain {
   return this.status(frame);
  }
  status(frame=this.snapshot()){
-  return {prefetched:this.upcoming.filter(t=>this.cache.has(t.id)).length,workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
+  return {focusTotal:this.focusTiles.length,focusReady:this.focusTiles.filter(t=>this.cache.has(t.id)).length,prefetched:this.upcoming.filter(t=>this.cache.has(t.id)).length,workers:this.lanes,inFlight:this.jobs.size,displayLevel:this.displayLevel,revision:this.pack?.revision??null,level:this.level,plannedBytes:this.plannedBytes??null,total:frame.length,covered:frame.filter(x=>x.entry).length,ready:this.plan.filter(t=>this.cache.has(t.id)).length,bytes:this.bytes,accounted:this.accounted,active:this.active?.tile.id??null,baseTotal:this.baseTiles.length,baseReady:this.baseTiles.filter(t=>this.cache.has(t.id)).length,baseBytes:this.baseBytes,...this.stats};
  }
 }
 // Decode only verified same-revision assets. Failed/stale bundles never publish

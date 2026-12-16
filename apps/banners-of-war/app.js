@@ -1392,11 +1392,12 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   view.x+=client.x-g.panLast.x;view.y+=client.y-g.panLast.y;
   g.panLast=client;g.moved=true
  }
- function anticipateTerrain(point){
+ function anticipateTerrain(point,p){
   const cache=terrainPipeline?.native??terrainPipeline?.pilot?.terrain;
   if(!cache||tacticalActive()||!point)return;
   const w=canvas.width,h=canvas.height;
-  cache.anticipate(point,portrait()?h:w,portrait()?w:h);
+  const u=p?p.x/canvas.clientWidth:.5,v=p?p.y/canvas.clientHeight:.5;
+  cache.anticipate(point,portrait()?h:w,portrait()?w:h,portrait()?v:u,portrait()?1-u:v);
   dirty=true;
  }
  let hoverTimer;
@@ -1406,7 +1407,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function pointerMove(e,p){
   if(e.pointerType==="mouse"&&!e.buttons&&!gesture&&(phase==="plan"||phase==="deploy")){
    cancelHover();
-   hoverTimer=setTimeout(()=>{if(!$("battle").hidden&&!briefing&&!gesture)anticipateTerrain(world(p))},180);
+   hoverTimer=setTimeout(()=>{if(!$("battle").hidden&&!briefing&&!gesture)anticipateTerrain(world(p),p)},180);
   }
   if(!pointers.has(e.pointerId)||!gesture)return false;
   pointers.set(e.pointerId,p);const g=gesture;
