@@ -27,3 +27,5 @@ button{font:inherit;min-height:44px;cursor:pointer} button:disabled{cursor:defau
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:360px) and (orientation:portrait){.app-shell{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}.galley{padding-inline:5px}h1,.hint,.tools{margin-left:6px}.stick{padding:2px;gap:2px}}
 .status-tools{display:flex;gap:8px;align-items:center}.status-tools button{min-width:44px;color:#ead3ae;background:transparent;border:0;font-size:1.3rem}
+.type .stamp{position:absolute;bottom:5px;left:5px;color:#2f2b25;font:700 11px/1 monospace;opacity:.82}
+@media(min-height:700px) and (max-width:700px) and (orientation:portrait){.bench{margin-top:clamp(10px,7vh,64px)}.galley{padding-top:20px}.slip{margin-top:9px}}

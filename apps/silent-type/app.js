@@ -19,6 +19,7 @@ function load(index,moveFocus=false){
  rowEl.replaceChildren(...row.map((_,i)=>{
   const b=document.createElement('button');b.id='type-'+i;b.type='button';b.className='type';b.dataset.nativePress='';
   const glyph=document.createElement('span');glyph.className='glyph';glyph.setAttribute('aria-hidden','true');b.append(glyph);
+  const stamp=document.createElement('span');stamp.className='stamp';stamp.setAttribute('aria-hidden','true');b.append(stamp);
   const pos=document.createElement('small');pos.textContent=i+1;pos.setAttribute('aria-hidden','true');b.append(pos);
   b.addEventListener('click',()=>select(i));return b;
  }));
@@ -36,6 +37,7 @@ function render(){
  rowEl.style.setProperty('--cells',String(row.length));
  [...rowEl.children].forEach((b,i)=>{
    b.firstElementChild.textContent=names[row[i]];
+   b.children[1].textContent=names[row[i]];
    b.setAttribute('aria-label',`Место ${i+1}, литера ${names[row[i]]}`);
    b.setAttribute('aria-pressed',String(i===selected));
  });
