@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "product": "silent-type",
+  "captures": [
+    {
+      "id": "902450f9ffd774117e4397909a75baf4d1fa744895c46a0aac521d9282d603d9",
+      "recordedAt": "2026-12-17T08:44:59.070Z",
+      "commit": "6d7a06d6aaaff055cae707d9fdd2f180d98bb4d6",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Set and print the first line",
+      "engine": "chromium",
+      "action": "Select first and third type blocks, unlock Print and take the proof",
+      "files": [
+        {
+          "path": "440777be53c16ffd1e5f2a7276b0aad68546f887c422e7cf30f71b982defbeb5.webp",
+          "sha256": "440777be53c16ffd1e5f2a7276b0aad68546f887c422e7cf30f71b982defbeb5"
+        },
+        {
+          "path": "a96310a6168ac4c9b81d9ec09fc639b9362a7c0af8265ec341665624bd3f7c4e.webp",
+          "sha256": "a96310a6168ac4c9b81d9ec09fc639b9362a7c0af8265ec341665624bd3f7c4e"
+        },
+        {
+          "path": "a6d8fc1628ebb5438ede3dd9d283a27d92889f07e8f6288e2514adc1257d805b.webp",
+          "sha256": "a6d8fc1628ebb5438ede3dd9d283a27d92889f07e8f6288e2514adc1257d805b"
+        },
+        {
+          "path": "ae53fb8c34d3d734a0e15644962e9433a0fe89a70bd481dd1e3bd2e134d072c8.webm",
+          "sha256": "ae53fb8c34d3d734a0e15644962e9433a0fe89a70bd481dd1e3bd2e134d072c8"
+        }
+      ]
+    },
+    {
+      "id": "657533f6763215eb7475024887001c456d944ce70508b9efb53454a3017071d6",
+      "recordedAt": "2026-12-17T08:44:59.156Z",
+      "commit": "6d7a06d6aaaff055cae707d9fdd2f180d98bb4d6",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "Set and print the first line",
+      "engine": "chromium",
+      "action": "Select first and third type blocks, unlock Print and take the proof",
+      "files": [
+        {
+          "path": "e768ef5ef41ca2bbddb75af0c3e5687c384daf1201b03b1eaf2ef96e254e6cc1.webp",
+          "sha256": "e768ef5ef41ca2bbddb75af0c3e5687c384daf1201b03b1eaf2ef96e254e6cc1"
+        },
+        {
+          "path": "65eb6dc918231ecee361d5fd14740a0491ea5a35adf40e0b42bf573babd59a98.webp",
+          "sha256": "65eb6dc918231ecee361d5fd14740a0491ea5a35adf40e0b42bf573babd59a98"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

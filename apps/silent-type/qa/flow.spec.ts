@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+test('swap, undo, proof, reload, advance and reset',async({page})=>{
+ const errors:string[]=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/apps/silent-type/');
+ const first=page.locator('#type-0'), third=page.locator('#type-2');
+ await expect(page.locator('#print')).toBeDisabled();
+ await first.click();await expect(first).toHaveAttribute('aria-pressed','true');
+ await third.click();await expect(page.locator('#print')).toBeEnabled();
+ await page.locator('#undo').click();await expect(page.locator('#print')).toBeDisabled();
+ await first.click();await third.click();
+ await page.locator('#print').click();
+ await expect(page.locator('#result')).toHaveText('ВБА');
+ await page.reload();await expect(page.locator('#result')).toHaveText('ВБА');
+ await page.locator('#next').click();
+ await expect(page.locator('#folio')).toHaveText('СТРОКА 2 / 6');
+ await first.click();await third.click();await page.locator('#reset').click();
+ await expect(first).toHaveAttribute('aria-label','Место 1, литера А');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth));
+ expect(errors).toEqual([]);
+});
