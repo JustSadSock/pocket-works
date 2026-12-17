@@ -114,6 +114,10 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   // Preserve first-hit priority, distance ties and final graph order.
   const objects=[],scores=[];
   for(const o of candidates){
+   if(!expanded&&o!==first){
+    const dx=o.x-a.x,dy=o.y-a.y,limit=bound(o)+(scores.length===8?scores[7]:26);
+    if(limit>=0&&dx*dx+dy*dy>limit*limit+1e-8)continue;
+   }
    const score=o===first?-Infinity:priority(o);
    if(score>26||scores.length===8&&score>scores[7])continue;
    let j=scores.length;

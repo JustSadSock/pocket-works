@@ -306,7 +306,7 @@ export class Grid {
    }
    if(!moved)break;
   }
-  let nearWall=false;
+  let nearWall=false,small=true;
   for(let q=0;q<this.n;q++){
    const i=live[q];
    let dx=x[i]-px[i],dy=y[i]-py[i];
@@ -336,7 +336,31 @@ export class Grid {
     this.slide(i);
     if(this.physics?.coupled&&i<b.count&&(!b.group[i].t.horse||this.physics.passage&&radius[i]>1&&b.group[i].passage))nearWall=true;
    }
+   if(small&&houses){
+    const mx=x[i]-px[i],my=y[i]-py[i];
+    if(mx*mx+my*my>.21*.21)small=false;
+   }
   }
-  if(nearWall)this.reconcileWalls(dt);
+  if(nearWall){
+   // The first sweep included all pairs within radii + .36 m.
+   // Two .21 m corrections leave unseen pairs at least radii - .06
+   // apart. Wall reconciliation starts below radii - .08, or at
+   // most 1.593 m for two mounted bodies (both radii > 1).
+   // Any possible contact takes the original ordered solver.
+   if(small&&!this.residualCandidate(end)){
+    this.physics.stats.coupledPasses++;
+    this.physics.stats.clearSweeps=(this.physics.stats.clearSweeps??0)+1;
+   }else this.reconcileWalls(dt);
+  }
+ }
+ residualCandidate(end){
+  const {b:{x,y,count},radius,pairs}=this;
+  for(let k=0;k<end;k+=2){
+   const i=pairs[k],j=pairs[k+1];
+   if(i>=count||j>=count)continue;
+   const dx=x[i]-x[j],dy=y[i]-y[j],gap=radius[i]>1&&radius[j]>1?1.594:radius[i]+radius[j]-.08;
+   if(dx*dx+dy*dy<=gap*gap+1e-9)return true;
+  }
+  return false;
  }
 }
