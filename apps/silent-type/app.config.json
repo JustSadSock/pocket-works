@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "silent-type",
+  "name": "Немой набор",
+  "shortName": "Немой набор",
+  "description": "Восстановите порядок литер по уликам и снимите оттиск.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-17",
+  "releaseDateTime": "2026-12-17T08:00:00.000Z",
+  "changelog": [
+    "Шесть строк: переставляйте литеры по уликам, затем снимайте оттиск."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#a7553e",
+  "backgroundColor": "#312623",
+  "themeColor": "#312623",
+  "orientation": "any",
+  "cacheName": "silent-type-v0.1.0",
+  "storageNamespace": "pocket-works:silent-type",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 112
+}
