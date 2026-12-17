@@ -83,6 +83,9 @@ export function createTerrainPhysics(state,F,mode,supplied){
  // Conservative rectangle or circle clearance. If a body starts within the
  // expanded contour, only motion towards its exterior is permitted.
  function bodyBlocked(from,to,radius){
+  // The dense index answers misses without allocating or sorting a hit
+  // list. Keep the ordered sweep for contact and escape decisions.
+  if(authored&&!query.blocked(from,to,radius))return false;
   const hits=query.segment(from,to,radius);
   for(const hit of hits){
    const o=localById.get(hit.id),a=depth(o,from.x,from.y,radius),b=depth(o,to.x,to.y,radius);
@@ -104,9 +107,8 @@ export function createTerrainPhysics(state,F,mode,supplied){
   if(authored&&destination&&Math.hypot(destination.x-x,destination.y-y)>look)destination=null;
   const goal=destination??{x:x+ux*look,y:y+uy*look};
   stats.navQueries++;
-  const hits=query.segment(a,goal,radius+.12);
-  if(!hits.length)return null;
-  if(queue){
+  if(authored&&!query.blocked(a,goal,radius+.12))return null;
+  if(queue&&authored){
    // Only nonempty probes pay for a job. The helper sees immutable coordinates,
    // never a reference to combat state, the random source or the live grid.
    const job={args:[x,y,tx,ty,radius,speed,mounted,destination],finish:null};
@@ -114,6 +116,8 @@ export function createTerrainPhysics(state,F,mode,supplied){
    stats.navQueries--; // The actual solver counts it on the executing lane.
    return job;
   }
+  const hits=query.segment(a,goal,radius+.12);
+  if(!hits.length)return null;
   stats.navHits++;
   const o=localById.get(hits[0].id),pad=radius+.62;
   const route=clusterRoute?.(a,ux,uy,look,pace,radius,o,destination);
