@@ -25,7 +25,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
   Worker.prototype.postMessage=function(m:any,...args:any[]){
    if(m?.prepareField)(window as any).__preparedWorker=this;
    if(m?.before?.astraEngineProfile)this.addEventListener('message',({data})=>{
-    (window as any).__atlasReply={same:this===(window as any).__preparedWorker,reused:data.profile?.reusedTerrain,ms:data.computeMs,profile:data.profile?.terrainPhysicsSummary,error:data.error};
+    (window as any).__atlasReply={same:this===(window as any).__preparedWorker,reused:data.profile?.reusedTerrain,ms:data.computeMs,profile:data.profile?.terrainPhysicsSummary,parallel:data.profile?.parallel,error:data.error};
    },{once:true});
    return (send as any).apply(this,[m,...args]);
   };
@@ -75,6 +75,7 @@ test('Unified atlas: full field, coherent zoom and physical round',async({page},
  await expect(page.locator('#skip')).toBeEnabled({timeout:90000});
  const second=await page.evaluate(()=>(window as any).__atlasReply);
  expect(second.same).toBe(true);expect(second.reused).toBe(true);expect(second.error).toBeUndefined();
+ console.log('TICK_PARALLEL',JSON.stringify(reply.parallel));
  console.log('PREPARED_CONTOURS',reply.profile.preparedContours??0);
  console.log('WARM_ROUNDS',info.project.name,reply.ms,second.ms);
  await page.locator('#skip').press('Enter');await expect(page.locator('#round')).toContainText('3');
@@ -344,4 +345,144 @@ test('Desktop wheel zoom uses the resting pointer as its off-centre anchor',asyn
  console.log('ANCHOR_ZOOM',frame);
  expect(frame?.level).toBe(16);expect(frame?.ready).toBe(frame?.total);
  await info.attach('off-centre-16x',{body:await page.screenshot(),contentType:'image/png'});
+});
+test('Worker navigation reproduces serial Astra frames and saves',async({page})=>{
+ test.setTimeout(120000);
+ await page.goto('/apps/banners-of-war/');
+ const supported=await page.evaluate(()=>navigator.hardwareConcurrency>=8&&navigator.maxTouchPoints<=1&&((navigator as any).deviceMemory??8)>=6&&typeof Worker!=='undefined');
+ test.skip(!supported,'Additional route workers require desktop resources');
+ const receipt=await page.evaluate(async()=>{
+  const root='/apps/banners-of-war/';
+  const {E}=await import(root+'engine.js');
+  const {ATLAS_PROFILE}=await import(root+'battlefield-physical.mjs');
+  const {prepareFreshTerrain}=await import(root+'fresh-terrain.js');
+  const {boardCheck}=await import(root+'map-library.js');
+  const F=E.forMap(1200,900),seed='astra8-ridge';
+  const before=F.create(seed,['sword','knight'],['spear','archer'],'adaptive','ridge');
+  prepareFreshTerrain(before,F,{landscape:'ridge',seed},boardCheck);
+  before.astra=true;before.astraEngineProfile=ATLAS_PROFILE;
+  const make=()=>new Worker(root+'astra/worker.js',{type:'module'});
+  const serial=make(),parallel=make();
+  const run=(worker:Worker,id:number)=>new Promise<any>((resolve,reject)=>{
+   worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+   worker.onerror=e=>reject(Error(e.message));
+   worker.postMessage({before,id,observer:true,orders:{}});
+  });
+  try{
+   parallel.postMessage({prepareField:{terrain:before.terrain,bounds:before.bounds,seed,astraEngineProfile:ATLAS_PROFILE}});
+   const timings=[];
+   for(let i=0;i<2;i++){
+    const a=await run(serial,2*i+1),b=await run(parallel,2*i+2);
+    const same=(x:Uint16Array,y:Uint16Array)=>x.length===y.length&&x.every((v,j)=>v===y[j]);
+    for(const key of ['state','orders','frames','stats'])if(JSON.stringify(a.result[key])!==JSON.stringify(b.result[key]))throw Error('Different '+key);
+    const ta=a.result.trace,tb=b.result.trace;
+    if(!same(ta.data,tb.data)||!same(ta.horses.data,tb.horses.data))throw Error('Different replay data');
+    timings.push({serial:a.computeMs,parallel:b.computeMs,traffic:b.profile.parallel});
+   }
+   return timings;
+  }finally{serial.terminate();parallel.terminate()}
+ });
+ console.log('TICK_PARITY',JSON.stringify(receipt));
+ for(const r of receipt){
+  expect(r.traffic?.remote).toBeGreaterThan(0);
+  expect(r.traffic?.fallbacks).toBe(0);
+ }
+});
+
+// Exercise production setup and dispatch. Keep the random draws reproducible
+// across commits, or draw fresh fields with ASTRA_FRESH_MAPS=1.
+const randomFields=[
+ ['forest','06dda4b1e47ddb19bbdedb79ac92'],
+ ['plain','0025236455c30ef791d990fa3754'],
+ ['ridge','026755d90ea1c8b470c7a2ab5b63'],
+ ['valley','016dbd4ad45fb187c50795b4a845'],
+ ['marsh','034474405d763122de7c3a1f5b4d'],
+ ['dry-plain','04fa96d05a9c52c2e75290277c07'],
+ ['dry-ridge','052a9a20c0b81150d474d81abd0b']
+];
+for(const [kind,draw] of randomFields) test('Random field dispatch and replay '+kind,async({page},info)=>{
+ test.setTimeout(150000);
+ await page.addInitScript(()=>{
+  const audit=(window as any).__fieldAudit={} as any;
+  const send=Worker.prototype.postMessage;
+  Worker.prototype.postMessage=function(m:any,...args:any[]){
+   if(m?.prepareField)audit.worker=this;
+   if(m?.before?.astraEngineProfile&&!audit.packet){
+    audit.packet=structuredClone(m);
+    audit.prepared=this===audit.worker;
+    this.addEventListener('message',({data})=>{
+     if(data.id===m.id)audit.reply=structuredClone(data);
+    },{capture:true,once:true});
+   }
+   return (send as any).apply(this,[m,...args]);
+  };
+ });
+ await page.goto('/apps/banners-of-war/');
+ await openSetupOptions(page,'map');
+ const seed=await page.evaluate(({draw,fresh})=>{
+  const bytes=Uint8Array.from(draw.match(/../g)!,v=>parseInt(v,16));
+  const original=crypto.getRandomValues;
+  // Limit entropy control to the map draw, including board validation.
+  crypto.getRandomValues=function(buf:any){
+   original.call(crypto,buf);
+   if(buf instanceof Uint8Array&&buf.length===14){
+    if(fresh)buf[0]=bytes[0];else buf.set(bytes);
+   }
+   return buf;
+  };
+  try{document.getElementById('map-random')!.click()}
+  finally{Reflect.deleteProperty(crypto,'getRandomValues')}
+  return (document.getElementById('seed') as HTMLInputElement).value;
+ },{draw,fresh:process.env.ASTRA_FRESH_MAPS==='1'});
+ expect(seed).toMatch(/^atlas1-[a-z2-9]{13}$/);
+ await expect(page.locator('#landscape')).toHaveValue(kind);
+ await startPreparedBattle(page);
+ await expect.poll(()=>page.locator('#map').evaluate(c=>{
+  const s=JSON.parse((c as HTMLElement).dataset.layeredTerrain||'{}');
+  return s.active&&s.total>0&&s.covered===s.total&&s.errors===0;
+ }),{timeout:45000}).toBe(true);
+ await checkTexture(page);
+ await info.attach('random-'+kind,{body:await page.screenshot(),contentType:'image/png'});
+ await page.evaluate(()=>{for(let i=0;i<3;i++)document.getElementById('confirm')!.click()});
+ await page.waitForFunction(()=>!!(window as any).__fieldAudit.reply,null,{timeout:90000});
+ const report=await page.evaluate(async()=>{
+  const {prepared,packet,reply}=(window as any).__fieldAudit;
+  if(reply.error)throw Error(reply.error);
+  const {before}=packet;
+  const root='/apps/banners-of-war/';
+  const {getBattlefieldRegistry}=await import(root+'battlefield-registry.mjs');
+  const {E}=await import(root+'engine.js');
+  const registry=getBattlefieldRegistry(before,E.forState(before));
+  const desktop=navigator.hardwareConcurrency>=8&&navigator.maxTouchPoints<=1&&((navigator as any).deviceMemory??8)>=6;
+  const serial=new Worker('/apps/banners-of-war/astra/worker.js',{type:'module'});
+  try{
+   const ref:any=await new Promise((resolve,reject)=>{
+    serial.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+    serial.onerror=e=>reject(Error(e.message));
+    serial.postMessage(packet);
+   });
+   const a=reply.result,b=ref.result;
+   for(const k of ['state','frames','orders','stats'])if(JSON.stringify(a[k])!==JSON.stringify(b[k]))throw Error('Different '+k);
+   const same=(x:Uint16Array,y:Uint16Array)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+   if(!same(a.trace.data,b.trace.data)||!!a.trace.horses!==!!b.trace.horses||
+      a.trace.horses&&!same(a.trace.horses.data,b.trace.horses.data))throw Error('Different replay');
+   const p=reply.profile,s=p.terrainPhysicsSummary;
+   return {desktop,source:registry.source,trees:registry.trees.length,houses:registry.houses.length,
+    seed:before.seed,engine:before.astraEngineProfile,external:!!packet.physicalSnapshot,
+    prepared,reused:p.reusedTerrain,mode:s.mode,actors:a.trace.actors.length,objects:s.objects,
+    hits:s.navHits,pruned:s.prunedVertices??0,parallel:p.parallel,ms:reply.computeMs,coldSerialMs:ref.computeMs};
+  }finally{serial.terminate()}
+ });
+ console.log('RANDOM_FIELD',kind,JSON.stringify(report));
+ expect(report).toMatchObject({seed,source:'native-atlas',engine:'astra-vii-atlas-v1',external:false,prepared:true,reused:true,mode:'individualPassage'});
+ expect(report.objects).toBe(report.trees+report.houses);
+ expect(report.objects).toBeGreaterThan(0);
+ if(process.env.ASTRA_FRESH_MAPS!=='1'&&['forest','ridge'].includes(kind)){
+  expect(report.pruned).toBeGreaterThan(0);
+  if(report.desktop)expect(report.parallel?.remote).toBeGreaterThan(0);
+ }
+ expect(report.actors).toBeGreaterThan(1000);
+ if(report.parallel)expect(report.parallel.fallbacks).toBe(0);
+ await page.locator('#skip').press('Enter');
+ await expect(page.locator('#round')).toContainText('2');
 });

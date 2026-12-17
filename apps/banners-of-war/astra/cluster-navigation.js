@@ -45,7 +45,7 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   for(let i=0;i<corners.length;i++){
    const p=corners[i];
    if(ready?masks.vertices[index]&(1<<i):inside(p,r)&&clear(p,p,check))
-    points.push({...p,pointId:shared.next++,mask:ready?masks.edges[index]:null,index,corner:i});
+    points.push({...p,owner:o.id,pointId:shared.next++,mask:ready?masks.edges[index]:null,index,corner:i});
   }
   byObject.set(o.id,points);
   return points;
@@ -83,12 +83,14 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
    if(optimized)points.push(...authoredPoints(o,r,pad,check));
    else for(const p of contourWaypoints(o,pad))if(inside(p,r)&&clear(p,p,check))points.push(p);
   }
-  const n=points.length,edges=Array.from({length:n},()=>new Float64Array(n).fill(Infinity));
-  for(let i=0;i<n;i++)for(let j=0;j<i;j++){
+  const n=points.length,edges=Array.from({length:n},()=>new Float64Array(n).fill(optimized?-1:Infinity));
+  if(!optimized)for(let i=0;i<n;i++)for(let j=0;j<i;j++){
    const d=staticDistance(points[i],points[j],check);
    if(Number.isFinite(d)){edges[i][j]=edges[j][i]=d;stats.clusterEdges++}
   }
-  const value={points,edges,exits:new Map()};
+  const starts=new Map();
+  if(optimized)for(let i=0;i<n;i++)if(!starts.has(points[i].owner))starts.set(points[i].owner,i);
+  const value={points,edges,starts,exits:new Map()};
   if(cache.size>=graphLimit)cache.delete(cache.keys().next().value);
   cache.set(key,value);stats.clusterBuilds++;
   return value;
@@ -112,6 +114,10 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   // Preserve first-hit priority, distance ties and final graph order.
   const objects=[],scores=[];
   for(const o of candidates){
+   if(!expanded&&o!==first){
+    const dx=o.x-a.x,dy=o.y-a.y,limit=bound(o)+(scores.length===8?scores[7]:26);
+    if(limit>=0&&dx*dx+dy*dy>limit*limit+1e-8)continue;
+   }
    const score=o===first?-Infinity:priority(o);
    if(score>26||scores.length===8&&score>scores[7])continue;
    let j=scores.length;
@@ -126,7 +132,7 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
    return null;
   }
   stats.clusterQueries++;
-  const {points,edges,exits:exitCache}=graph(objects,r),n=points.length,check=r+.04;
+  const {points,edges,starts,exits:exitCache}=graph(objects,r),n=points.length,check=r+.04;
   // Project a reference goal beyond the local cluster in the requested
   // direction. If that point is obstructed, use clear side exits.
   let reach=look;
@@ -170,26 +176,57 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   // Keep only unsettled vertices in the scan. All edge weights are
   // nonnegative, so a settled vertex never needs another relaxation.
   const open=new Uint8Array(n);
-  let next=-1,min=Infinity;
-  for(let i=0;i<n;i++){
-   open[i]=i;
-   const p=points[i];
+  // Visit the obstacle in front first. A visible two-segment route
+  // gives an upper bound, never a replacement for the exact search.
+  // Fixed exits cache distances for other origins and need the full graph.
+  const bounded=optimized&&!fixed&&Math.abs(ux*ux+uy*uy-1)<1e-12,start=bounded?starts.get(first.id)??0:0;
+  let next=-1,min=Infinity,active=0,limit=Infinity;
+  for(let q=0;q<n;q++){
+   const i=(q+start)%n,p=points[i];
+   const sx=p.x-a.x,sy=p.y-a.y;
+   const len=bounded?Math.hypot(sx,sy):0;
+   const budget=limit-len;
+   // For moving exits all lateral offsets are perpendicular to the
+   // heading. Their remaining longitudinal distance is a lower bound.
+   if(budget<0||bounded&&budget<reach-sx*ux-sy*uy-1e-8)continue;
+   let eligible=false;
    for(let j=0;j<exits.length;j++){
     const e=exits[j],dx=p.x-e.x,dy=p.y-e.y;
+    // By the triangle inequality, even a path via other vertices
+    // must pay at least |a-p| + |p-e| plus the exit penalty.
+    if(limit<Infinity&&(budget<e.cost||dx*dx+dy*dy>(budget-e.cost)**2))continue;
+    eligible=true;
     if(optimized&&Math.max(Math.abs(dx),Math.abs(dy))+e.cost>=d[i])continue;
     const cost=Math.hypot(dx,dy)+e.cost;
     if((!optimized||cost<d[i])&&clear(p,e,check))d[i]=Math.min(d[i],cost);
    }
-   if(d[i]<min){min=d[i];next=i}
+   if(!eligible)continue;
+   if(bounded&&p.owner===first.id&&len>=.10&&len+d[i]<limit){
+    const total=len+d[i]+Math.max(0,-(sx*ux+sy*uy)/len)*1.5;
+    // Allow for the 1e-8 tie threshold at each of up to 64 vertices.
+    if(total<limit&&clear(a,p,sourceCheck))limit=total+1e-6;
+   }
+   open[active]=i;
+   if(d[i]<min||d[i]===min&&next>=0&&i<open[next]){min=d[i];next=active}
+   active++;
   }
-  for(let left=n;next>=0;){
+  if(active<n)stats.prunedVertices=(stats.prunedVertices??0)+n-active;
+  for(let left=active;next>=0;){
    const k=open[next],row=edges[k],base=d[k];
    open[next]=open[--left];
    min=Infinity;next=-1;
    // Select the next minimum while relaxing this row. Resolve ties by
    // the original waypoint index, independent of swap removal order.
    for(let i=0;i<left;i++){
-    const j=open[i],value=Math.min(d[j],base+row[j]);
+    const j=open[i];
+    // -1 is unknown. Preserve the original segment orientation for
+    // tangencies and never query links that cannot shorten a route.
+    if(row[j]<0&&base<d[j]){
+     const dist=staticDistance(points[Math.max(k,j)],points[Math.min(k,j)],check);
+     row[j]=edges[j][k]=dist;
+     if(Number.isFinite(dist))stats.clusterEdges++;
+    }
+    const value=base<d[j]?Math.min(d[j],base+row[j]):d[j];
     d[j]=value;
     if(value<min||value===min&&next>=0&&j<open[next]){min=value;next=i}
    }
@@ -198,8 +235,8 @@ export function createClusterRouter(contours,query,F,stats,nearby=null,reuseStat
   }
   let best=null,score=Infinity,reachable=0;
   for(let i=0;i<n;i++){
-   const p=points[i],dx=p.x-a.x,dy=p.y-a.y,len=Math.hypot(dx,dy);
    if(!Number.isFinite(d[i]))continue;
+   const p=points[i],dx=p.x-a.x,dy=p.y-a.y,len=Math.hypot(dx,dy);
    reachable++;
    if(len<.10)continue;
    const cost=len+d[i]+Math.max(0,-(dx*ux+dy*uy)/len)*1.5;
