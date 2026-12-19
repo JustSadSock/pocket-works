@@ -119,3 +119,42 @@ test('VII2 wall-constrained body separation cannot push a pedestrian through the
  assert.ok(distanceRect({x:b.x[j],y:b.y[j]},h)>=.47);
  assert.ok(physics.stats.coupledMoved>0);
 });
+
+test('Residual sweep shortcut preserves wall contact, cell crossings and large corrections',()=>{
+ function simulate(force,step){
+  const {p,F,h}=field(0);Object.assign(h,{a:0,c:1,s:0});
+  const b=muster(p.before,F),i=b.groups.find(g=>g.u.id===0).start;
+  for(let k=0;k<b.count;k++)b.hp[k]=k>=i&&k<i+4?1:0;
+  for(const key of ['oldX','oldY','braced','impact'])b[key]??=new Float32Array(b.capacity);
+  for(let k=0;k<4;k++){
+   b.x[i+k]=494.99-k*(step===0?1.26:.54);
+   b.y[i+k]=450;
+  }
+  b.oldX.set(b.x);b.oldY.set(b.y);
+  if(step===2)b.x[i]+=1.5;
+  const physics=createTerrainPhysics(p.before,F,'individualCoupled'),grid=new Grid(F,b,p.before.terrain,physics);
+  if(force)grid.residualCandidate=()=>true;
+  grid.project(.1);
+  const {clearSweeps=0,...stats}=physics.stats;
+  return {clearSweeps,result:{stats,x:b.x,y:b.y,vx:b.vx,vy:b.vy}};
+ }
+ for(let step=0;step<3;step++){
+  const actual=simulate(false,step),expected=simulate(true,step);
+  assert.deepEqual(actual.result,expected.result);
+  assert.equal(actual.clearSweeps,step===0?1:0);
+ }
+});
+
+test('Cached contour regions preserve order and isolate first-hit additions',async()=>{
+ const {contourNeighbourhood}=await import('./contours.js');
+ const circle=x=>({x,y:24,shape:'circle',radius:.4});
+ const left=circle(23.9),right=circle(30),far=circle(84);
+ const near=contourNeighbourhood([right,left,far]);
+ const a={x:24,y:24},b={x:80,y:24};
+ const initial=near(a,a,10);
+ assert.deepEqual(initial,[left,right]);
+ initial.push(far);
+ assert.deepEqual(near(a,a,10),[left,right]);
+ assert.deepEqual(near(a,b,10),[left,right,far]);
+ assert.deepEqual(near(b,b,10),[far]);
+});

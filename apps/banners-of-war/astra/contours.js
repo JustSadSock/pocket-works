@@ -24,5 +24,26 @@ export function contourNeighbourhood(contours){
   const r=contourBound(o);
   visit(o.x-r,o.y-r,o.x+r,o.y+r,key=>{let list=bins.get(key);if(!list)bins.set(key,list=[]);list.push(o)});
  }
- return (a,b,r)=>{const found=new Set();visit(Math.min(a.x,b.x)-r,Math.min(a.y,b.y)-r,Math.max(a.x,b.x)+r,Math.max(a.y,b.y)+r,key=>{for(const o of bins.get(key)??[])found.add(o)});return [...found]};
+ // Nearby actors revisit the exact same cell rectangles for many
+ // ticks. Cache only the ordered broad phase, never distances or hits.
+ const regions=new Map();
+ return (a,b,r)=>{
+  const x0=Math.floor((Math.min(a.x,b.x)-r)/cell),x1=Math.floor((Math.max(a.x,b.x)+r)/cell);
+  const y0=Math.floor((Math.min(a.y,b.y)-r)/cell),y1=Math.floor((Math.max(a.y,b.y)+r)/cell);
+  const key=x0+','+y0+','+x1+','+y1;
+  let list=regions.get(key);
+  if(!list){
+   const found=new Set();
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const bin=bins.get(x+','+y);
+    if(bin)for(const o of bin)found.add(o);
+   }
+   list=[...found];
+   if(regions.size>=256)regions.delete(regions.keys().next().value);
+   regions.set(key,list);
+  }
+  // The router may append its first hit, which lies outside the box
+  // for some long sweeps. Do not leak that addition to another actor.
+  return list.slice();
+ };
 }

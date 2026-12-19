@@ -1,13 +1,67 @@
 import {visibilityMasks} from './cluster-navigation.js';
-import {prepareTerrainIndex,rememberVisibility} from './terrain-physics.js';
+import {createTerrainPhysics,prepareTerrainIndex,rememberVisibility} from './terrain-physics.js';
 import {ATLAS_PROFILE,atlasSnapshot} from '../battlefield-physical.mjs';
-import {resolveAstra} from './resolve.js';
+import {resolveAstra,resolveParallel} from './resolve.js';
 import {E} from '../engine.js';
 import {createAlderAdmission,ALDER_ENGINE_PROFILE} from './alder-integration.js';
 import {integratedAstraProfile} from './integration-profile.js';
 const admit=createAlderAdmission();
 
 let warm=null;
+// A prepared worker keeps its private, validated terrain index. Only
+// numeric probe arguments cross the thread boundary during each tick.
+const lanes=new Set();
+function retain(worker,snapshot){
+ let lane;
+ let pending=null;
+ function close(){
+  worker.terminate();
+  lanes.delete(lane);
+  if(pending){clearTimeout(pending.timer);pending.resolve(null);pending=null}
+ }
+ worker.onerror=e=>{e.preventDefault();close()};
+ worker.onmessageerror=close;
+ worker.onmessage=({data})=>{
+  if(!pending)return;
+  if(!(data?.xy instanceof Float64Array)||data.xy.length!==2*pending.count){close();return}
+  const routes=[];
+  for(let i=0;i<data.xy.length;i+=2)routes.push({x:data.xy[i],y:data.xy[i+1]});
+  clearTimeout(pending.timer);pending.resolve({routes,stats:data.stats});pending=null;
+ };
+ function dispatch(rows){
+  if(pending||!lanes.has(lane))return null;
+  const batch=new Float64Array(rows.length*9);
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i],k=i*9;
+   for(let j=0;j<7;j++)batch[k+j]=row[j];
+   batch[k+7]=row[7]?.x??NaN;batch[k+8]=row[7]?.y??NaN;
+  }
+  return new Promise(resolve=>{
+   pending={resolve,count:rows.length,timer:setTimeout(close,1000)};
+   try{worker.postMessage({batch},[batch.buffer])}catch{close()}
+  });
+ }
+ lane={worker,snapshot,dispatch,close};
+ lanes.add(lane);
+}
+function serve(physics){
+ self.onmessage=({data:{batch}})=>{
+  try{
+   const xy=new Float64Array(batch.length/9*2);
+   for(let i=0,j=0;i<batch.length;i+=9){
+    const goal=Number.isNaN(batch[i+7])?null:{x:batch[i+7],y:batch[i+8]};
+    const v=physics.steer(batch[i],batch[i+1],batch[i+2],batch[i+3],batch[i+4],batch[i+5],!!batch[i+6],goal);
+    xy[j++]=v.x;xy[j++]=v.y;
+   }
+   const stats={};
+   for(const [k,v] of Object.entries(physics.stats)){
+    if(k==='objects'||typeof v!=='number'||!v)continue;
+    stats[k]=v;physics.stats[k]=0;
+   }
+   self.postMessage({xy,stats},[xy.buffer]);
+  }catch{self.postMessage(null)}
+ };
+}
 const helpers=new Set();
 function stopHelpers(){
  for(const worker of helpers)worker.terminate();
@@ -16,6 +70,7 @@ function stopHelpers(){
 // No barrier on the first tick. If a job is unfinished or unavailable,
 // the router evaluates those exact same segments on demand.
 function prepareVisibility(field,snapshot){
+ for(const lane of lanes)lane.close();
  stopHelpers();
  const device=globalThis.navigator;
  if(typeof Worker==='undefined'||!(device?.hardwareConcurrency>=8)||device.deviceMemory<6||
@@ -29,8 +84,10 @@ function prepareVisibility(field,snapshot){
    worker.onerror=e=>{e.preventDefault();finish()};
    worker.onmessageerror=finish;
    worker.onmessage=({data})=>{
-    if(helpers.has(worker)&&data?.count===snapshot.objects.length)
+    if(helpers.has(worker)&&data?.count===snapshot.objects.length){
      rememberVisibility(snapshot,radius,data.masks);
+     if(data.ready&&lanes.size<2){helpers.delete(worker);retain(worker,snapshot);return}
+    }
     finish();
    };
    worker.postMessage({visibilityField:field,radius});
@@ -52,7 +109,10 @@ self.onmessage=async({data:{id,before,orders,observer,quiet,physicalSnapshot,pre
    const snapshot=visibilityField.astraEngineProfile===ATLAS_PROFILE?
     atlasSnapshot(visibilityField,F):await admit(visibilityField,F);
    const masks=visibilityMasks(snapshot,prepareTerrainIndex(snapshot),radius);
-   self.postMessage({count:snapshot.objects.length,masks},[masks.vertices.buffer,masks.edges.buffer]);
+   // Keep the masks in the helper as well as the owner.
+   rememberVisibility(snapshot,radius,{vertices:masks.vertices.slice(),edges:masks.edges.slice()});
+   serve(createTerrainPhysics(visibilityField,F,'individualPassage',snapshot));
+   self.postMessage({ready:true,count:snapshot.objects.length,masks},[masks.vertices.buffer,masks.edges.buffer]);
   }catch{self.postMessage(null)}
   return;
  }
@@ -87,7 +147,11 @@ self.onmessage=async({data:{id,before,orders,observer,quiet,physicalSnapshot,pre
    if(!canonical||physicalSnapshot?.schema!==2)throw Error('Unapproved authored battlefield');
    profile={...integratedAstraProfile(canonical),clock:profile.clock};
   }
-  const result=resolveAstra(before,orders,observer,profile,quiet);
+  const field=authored?profile.physicalSnapshot:profile.reusedTerrain?atlasSnapshot(before,E.forState(before)):null;
+  const active=[...lanes].filter(l=>l.snapshot===field);
+  const result=active.length
+   ?await resolveParallel(active.map(l=>l.dispatch),before,orders,observer,profile,quiet)
+   :resolveAstra(before,orders,observer,profile,quiet);
   delete profile.clock;delete profile.physicalSnapshot;
   self.postMessage({id,result,profile,computeMs:performance.now()-start},[result.trace.data.buffer,...(result.trace.horses?[result.trace.horses.data.buffer]:[])]);
  }catch(error){self.postMessage({id,error:String(error)})}
