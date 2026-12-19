@@ -1,0 +1,831 @@
+{
+  "version": 1,
+  "title": "Where the Light Falls",
+  "tempo": 82,
+  "duration": 38,
+  "design": {
+    "meter": "3/4",
+    "form": "A: guitar question (1–4), B: answer (5–8), minor development (9–12), return (13–16)",
+    "tonality": "C major with A minor development",
+    "motif": "E–G–C, falling answer B–A–G, transformed in the minor middle",
+    "harmony": "C G/B Am Em / F C Dm G / Am Em F G / C F G C",
+    "texture": "Guitar sings over restrained piano, piano takes answering phrases; open-spaced final sonority"
+  },
+  "notes": [
+    {
+      "id": "b1-p1",
+      "midi": 48,
+      "beat": 0,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b1-p2",
+      "midi": 64,
+      "beat": 0.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b1-p3",
+      "midi": 67,
+      "beat": 1.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b1-g1",
+      "midi": 64,
+      "beat": 0.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b1-g2",
+      "midi": 67,
+      "beat": 0.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b1-g3",
+      "midi": 72,
+      "beat": 1.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b1-g4",
+      "midi": 60,
+      "beat": 0.06,
+      "duration": 0.72,
+      "voice": "guitar"
+    },
+    {
+      "id": "b2-p1",
+      "midi": 47,
+      "beat": 3,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b2-p2",
+      "midi": 62,
+      "beat": 3.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b2-p3",
+      "midi": 67,
+      "beat": 4.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b2-g1",
+      "midi": 71,
+      "beat": 3.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b2-g2",
+      "midi": 69,
+      "beat": 3.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b2-g3",
+      "midi": 67,
+      "beat": 4.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b3-p1",
+      "midi": 57,
+      "beat": 6,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b3-p2",
+      "midi": 60,
+      "beat": 6.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b3-p3",
+      "midi": 64,
+      "beat": 7.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b3-g1",
+      "midi": 69,
+      "beat": 6.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b3-g2",
+      "midi": 64,
+      "beat": 6.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b3-g3",
+      "midi": 60,
+      "beat": 7.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b4-p1",
+      "midi": 55,
+      "beat": 9,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b4-p2",
+      "midi": 59,
+      "beat": 9.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b4-p3",
+      "midi": 64,
+      "beat": 10.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b4-g1",
+      "midi": 59,
+      "beat": 9.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b4-g2",
+      "midi": 64,
+      "beat": 9.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b4-g3",
+      "midi": 67,
+      "beat": 10.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b5-p1",
+      "midi": 57,
+      "beat": 12,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b5-p2",
+      "midi": 60,
+      "beat": 12.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b5-p3",
+      "midi": 65,
+      "beat": 13.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b5-p4",
+      "midi": 72,
+      "beat": 14.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b5-g1",
+      "midi": 65,
+      "beat": 12.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b5-g2",
+      "midi": 69,
+      "beat": 12.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b5-g3",
+      "midi": 72,
+      "beat": 13.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b6-p1",
+      "midi": 48,
+      "beat": 15,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b6-p2",
+      "midi": 64,
+      "beat": 15.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b6-p3",
+      "midi": 67,
+      "beat": 16.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b6-p4",
+      "midi": 67,
+      "beat": 17.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b6-g1",
+      "midi": 67,
+      "beat": 15.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b6-g2",
+      "midi": 64,
+      "beat": 15.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b6-g3",
+      "midi": 60,
+      "beat": 16.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b7-p1",
+      "midi": 50,
+      "beat": 18,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b7-p2",
+      "midi": 65,
+      "beat": 18.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b7-p3",
+      "midi": 69,
+      "beat": 19.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b7-p4",
+      "midi": 69,
+      "beat": 20.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b7-g1",
+      "midi": 62,
+      "beat": 18.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b7-g2",
+      "midi": 65,
+      "beat": 18.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b7-g3",
+      "midi": 69,
+      "beat": 19.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b8-p1",
+      "midi": 55,
+      "beat": 21,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b8-p2",
+      "midi": 59,
+      "beat": 21.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b8-p3",
+      "midi": 67,
+      "beat": 22.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b8-p4",
+      "midi": 74,
+      "beat": 23.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b8-g1",
+      "midi": 71,
+      "beat": 21.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b8-g2",
+      "midi": 67,
+      "beat": 21.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b8-g3",
+      "midi": 62,
+      "beat": 22.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b8-g4",
+      "midi": 55,
+      "beat": 21.06,
+      "duration": 0.72,
+      "voice": "guitar"
+    },
+    {
+      "id": "b9-p1",
+      "midi": 57,
+      "beat": 24,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b9-p2",
+      "midi": 64,
+      "beat": 24.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b9-p3",
+      "midi": 69,
+      "beat": 25.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b9-p4",
+      "midi": 76,
+      "beat": 26.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b9-g1",
+      "midi": 64,
+      "beat": 24.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b9-g2",
+      "midi": 69,
+      "beat": 24.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b9-g3",
+      "midi": 72,
+      "beat": 25.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b10-p1",
+      "midi": 55,
+      "beat": 27,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b10-p2",
+      "midi": 64,
+      "beat": 27.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b10-p3",
+      "midi": 71,
+      "beat": 28.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b10-p4",
+      "midi": 71,
+      "beat": 29.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b10-g1",
+      "midi": 71,
+      "beat": 27.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b10-g2",
+      "midi": 67,
+      "beat": 27.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b10-g3",
+      "midi": 64,
+      "beat": 28.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b11-p1",
+      "midi": 57,
+      "beat": 30,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b11-p2",
+      "midi": 65,
+      "beat": 30.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b11-p3",
+      "midi": 72,
+      "beat": 31.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b11-p4",
+      "midi": 72,
+      "beat": 32.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b11-g1",
+      "midi": 65,
+      "beat": 30.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b11-g2",
+      "midi": 69,
+      "beat": 30.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b11-g3",
+      "midi": 72,
+      "beat": 31.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b12-p1",
+      "midi": 55,
+      "beat": 33,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b12-p2",
+      "midi": 62,
+      "beat": 33.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b12-p3",
+      "midi": 71,
+      "beat": 34.22,
+      "duration": 0.65,
+      "voice": "piano"
+    },
+    {
+      "id": "b12-p4",
+      "midi": 74,
+      "beat": 35.03,
+      "duration": 0.7,
+      "voice": "piano"
+    },
+    {
+      "id": "b12-g1",
+      "midi": 74,
+      "beat": 33.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b12-g2",
+      "midi": 71,
+      "beat": 33.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b12-g3",
+      "midi": 67,
+      "beat": 34.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b13-p1",
+      "midi": 48,
+      "beat": 36,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b13-p2",
+      "midi": 64,
+      "beat": 36.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b13-p3",
+      "midi": 67,
+      "beat": 37.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b13-g1",
+      "midi": 72,
+      "beat": 36.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b13-g2",
+      "midi": 67,
+      "beat": 36.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b13-g3",
+      "midi": 64,
+      "beat": 37.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b14-p1",
+      "midi": 57,
+      "beat": 39,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b14-p2",
+      "midi": 60,
+      "beat": 39.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b14-p3",
+      "midi": 65,
+      "beat": 40.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b14-g1",
+      "midi": 69,
+      "beat": 39.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b14-g2",
+      "midi": 69,
+      "beat": 39.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b14-g3",
+      "midi": 60,
+      "beat": 40.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b15-p1",
+      "midi": 55,
+      "beat": 42,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b15-p2",
+      "midi": 62,
+      "beat": 42.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b15-p3",
+      "midi": 67,
+      "beat": 43.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b15-g1",
+      "midi": 62,
+      "beat": 42.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b15-g2",
+      "midi": 67,
+      "beat": 42.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b15-g3",
+      "midi": 71,
+      "beat": 43.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b16-p1",
+      "midi": 48,
+      "beat": 45,
+      "duration": 1.95,
+      "voice": "piano"
+    },
+    {
+      "id": "b16-p2",
+      "midi": 64,
+      "beat": 45.48,
+      "duration": 1.5,
+      "voice": "piano"
+    },
+    {
+      "id": "b16-p3",
+      "midi": 72,
+      "beat": 46.55,
+      "duration": 1.1,
+      "voice": "piano"
+    },
+    {
+      "id": "b16-g1",
+      "midi": 72,
+      "beat": 45.06,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b16-g2",
+      "midi": 67,
+      "beat": 45.98,
+      "duration": 0.66,
+      "voice": "guitar"
+    },
+    {
+      "id": "b16-g3",
+      "midi": 64,
+      "beat": 46.96,
+      "duration": 0.7,
+      "voice": "guitar"
+    },
+    {
+      "id": "b16-g4",
+      "midi": 60,
+      "beat": 45.06,
+      "duration": 0.72,
+      "voice": "guitar"
+    }
+  ],
+  "pedal": [
+    [
+      0.05,
+      2.87
+    ],
+    [
+      3.05,
+      5.87
+    ],
+    [
+      6.05,
+      8.870000000000001
+    ],
+    [
+      9.05,
+      11.870000000000001
+    ],
+    [
+      12.05,
+      14.870000000000001
+    ],
+    [
+      15.05,
+      17.87
+    ],
+    [
+      18.05,
+      20.87
+    ],
+    [
+      21.05,
+      23.87
+    ],
+    [
+      24.05,
+      26.87
+    ],
+    [
+      27.05,
+      29.87
+    ],
+    [
+      30.05,
+      32.87
+    ],
+    [
+      33.05,
+      35.87
+    ],
+    [
+      36.05,
+      38.87
+    ],
+    [
+      39.05,
+      41.87
+    ],
+    [
+      42.05,
+      44.87
+    ],
+    [
+      45.05,
+      47.87
+    ]
+  ]
+}

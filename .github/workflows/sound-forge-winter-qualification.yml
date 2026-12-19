@@ -1,0 +1,155 @@
+name: Winter Recovery Qualification
+on:
+  pull_request:
+    paths:
+      - 'tools/audio-forge/winter-recovery.mjs'
+      - 'tools/audio-forge/winter-recovery.test.mjs'
+      - 'tools/audio-forge/winter-source-rights.py'
+      - 'tools/audio-forge/winter-soundfont-control.py'
+      - 'tools/audio-forge/recorded-performance.mjs'
+      - 'tools/audio-forge/recorded-sustain.mjs'
+      - 'tools/audio-forge/recorded-release.mjs'
+      - 'tools/audio-forge/recorded-phrasing.mjs'
+      - 'tools/audio-forge/recorded-expression.mjs'
+      - 'tools/audio-forge/lanterns-of-home.py'
+      - 'tools/audio-forge/browser-consumer-qualification.mjs'
+      - 'tools/audio-forge/consumer-example.html'
+      - '.github/workflows/sound-forge-winter-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: winter-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  recorded-excerpt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-winter-river-46173551756
+          run-id: 46173551756
+          github-token: ${{ github.token }}
+          path: .winter-original
+      - run: node --test tools/audio-forge/winter-recovery.test.mjs
+      - name: Bounded recorded rendering with note-level trace
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .winter-profile
+          timeout --signal=INT --kill-after=10s 180s node --cpu-prof --cpu-prof-dir=.winter-profile tools/audio-forge/winter-recovery.mjs .winter-original .winter-recovery 2>&1 | tee .winter-profile/trace.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-diagnostic-${{ github.run_id }}
+          path: .winter-profile/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winter-recorded-${{ github.run_id }}
+          path: .winter-recovery/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+  soundfont-and-audit:
+    needs: recorded-excerpt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfluidsynth3 timgm6mb-soundfont
+          pip install numpy==2.3.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: winter-recorded-${{ github.run_id }}
+          path: .winter-recovery
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-winter-river-46173551756
+          run-id: 46173551756
+          github-token: ${{ github.token }}
+          path: .winter-original
+      - name: Research-only dry SoundFont control
+        run: timeout --signal=TERM --kill-after=10s 180s python -u tools/audio-forge/winter-soundfont-control.py .winter-recovery /usr/share/sounds/sf2/TimGM6mb.sf2
+      - name: Verify per-source upstream revision and license
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -u tools/audio-forge/winter-source-rights.py .winter-original .winter-recovery
+      - name: Verify archive and exact masters
+        run: |
+          python - <<'PY'
+          import pathlib,json,wave,hashlib,shutil,time,numpy as np
+          start=time.perf_counter();print('BEGIN final audit',flush=True)
+          p=pathlib.Path('.winter-recovery');orig=pathlib.Path('.winter-original')
+          sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+          report=json.loads((p/'recorded-report.json').read_text())
+          for name,meta in report['files'].items():assert sha(p/(name+'.wav'))==meta['sha256']
+          sf=json.loads((p/'soundfont-report.json').read_text())
+          for e in sf['files']:assert sha(p/e['file'])==e['sha256']
+          def read(f):
+              with wave.open(str(f),'rb') as w:
+                  assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(48000,2,2)
+                  assert w.getnframes()==756000
+                  a=np.frombuffer(w.readframes(w.getnframes()),'<i2').astype(np.int32)
+                  assert np.max(abs(a))<32768 and np.any(a),f
+                  return a
+          for pre in ('original','corrected','soundfont'):
+              stems=[read(p/(pre+'-'+name+'.wav')) for name in ('violin','cello','clarinet','flute','horn','trumpet')]
+              assert np.array_equal(read(p/(pre+'-master.wav')),sum(stems))
+          for f in p.glob('*.wav'):read(f)
+          shutil.copytree(orig/'dependencies',p/'dependencies')
+          shutil.copytree(orig/'engine',p/'engine')
+          for name in ('winter-recovery.mjs','winter-soundfont-control.py','lanterns-of-home.py','recorded-performance.mjs'):
+              shutil.copyfile(pathlib.Path('tools/audio-forge')/name,p/'engine'/name)
+          (p/'audit-cost.json').write_text(json.dumps({'seconds':time.perf_counter()-start},indent=2)+'\n')
+          (p/'archive-sha256.json').write_text(json.dumps({str(f.relative_to(p)):sha(f) for f in sorted(p.rglob('*')) if f.is_file()},indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-winter-qualified-${{ github.run_id }}
+          path: .winter-recovery/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+  consumer-example:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/consumer-browser" playwright@1.56.1
+          "$RUNNER_TEMP/consumer-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/consumer-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-production-context-46173551715
+          run-id: 46173551715
+          github-token: ${{ github.token }}
+          path: .consumer-source
+      - run: node tools/audio-forge/browser-consumer-qualification.mjs .consumer-source .consumer-qualification
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-consumer-${{ github.run_id }}
+          path: .consumer-qualification/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
