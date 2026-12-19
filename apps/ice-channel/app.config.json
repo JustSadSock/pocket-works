@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "ice-channel",
+  "name": "Ледовый створ",
+  "shortName": "Ледовый створ",
+  "description": "Направляйте течение: катер дрейфует вместе со льдинами, пока не достигнет причала.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-19",
+  "releaseDateTime": "2026-12-19T08:00:00.000Z",
+  "changelog": [
+    "Пять заливов: направляйте течение, чтобы провести катер между льдинами к причалу."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#ad5848",
+  "backgroundColor": "#133139",
+  "themeColor": "#133139",
+  "orientation": "any",
+  "cacheName": "ice-channel-v0.1.0",
+  "storageNamespace": "pocket-works:ice-channel",
+  "tags": [
+    "game",
+    "puzzle",
+    "offline"
+  ],
+  "order": 113
+}

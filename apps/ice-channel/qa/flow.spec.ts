@@ -1,0 +1,22 @@
+import {test,expect} from '@playwright/test';
+test('drift, undo, hint, dock, save and next chart',async({page})=>{
+ const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/apps/ice-channel/');
+ await expect(page.locator('#scenario')).toHaveText('1 / 5 · Первый прилив');
+ await page.locator('#hint').click();
+ await expect(page.locator('#north')).toHaveAttribute('data-hint','');
+ await page.locator('#north').click();
+ await expect(page.locator('#count b')).toHaveText('1');
+ await page.locator('#undo').click();
+ await expect(page.locator('#count b')).toHaveText('0');
+ for(const d of ['north','east','south'])await page.locator('#'+d).click();
+ await expect(page.locator('#message')).toContainText('Кратчайший путь');
+ await page.reload();
+ await expect(page.locator('#message')).toContainText('Катер у причала');
+ await page.locator('#next').click();
+ await expect(page.locator('#scenario')).toHaveText('2 / 5 · Узкая заводь');
+ await page.locator('#reset').click();
+ await expect(page.locator('#count b')).toHaveText('0');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth));
+ expect(errors).toEqual([]);
+});
