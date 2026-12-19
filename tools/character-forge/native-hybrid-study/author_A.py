@@ -1,0 +1,150 @@
+"""One Hybrid dressed-surface research candidate; original parametric exterior, CC0 head/hands.
+No clothing weight transfer, lining offset, Blender, or new Core. Existing model JSON contract.
+"""
+import json,sys,math,time
+from pathlib import Path
+from collections import Counter,defaultdict
+import numpy as np
+import trimesh
+from scipy.spatial.transform import Rotation as R
+from scipy.spatial import cKDTree
+start=time.perf_counter();src=json.loads(Path(sys.argv[1]).read_text());control=json.loads(Path(sys.argv[2]).read_text());out=Path(sys.argv[3]);out.mkdir(parents=True,exist_ok=True)
+body=src['parts'][0];B=np.array(body['positions']).reshape(-1,3);BF=np.array(body['indices']).reshape(-1,3);oldj={j['name']:np.array(j['position']) for j in src['joints']};P=[];F=[];W=[];C=[];regions=[];J=[];parts=[]
+# Linear color factors; textile palette chosen for small silhouette contrast.
+wool=np.array([.105,.202,.184]);seam=np.array([.20,.31,.265]);belt=np.array([.065,.032,.015]);hose=np.array([.22,.17,.115]);boot=np.array([.075,.046,.026]);skin=np.array([.57,.36,.25]);linen=np.array([.56,.48,.34]);bronze=np.array([.49,.29,.07]);
+def joint(name,parent,p,role,axis=[1,0,0],limit=90):
+ i=len(J);p=np.array(p,dtype=float);J.append({'id':i,'name':name,'parent':parent,'position':p.tolist(),'local':(p-np.array(J[parent]['position'])).tolist() if parent>=0 else p.tolist(),'role':role,'axis':axis,'limitDegrees':limit});return i
+hip=joint('pelvis',-1,[0,.925,0],'pelvis');chest=joint('chest',hip,[0,1.245,.018],'spine',limit=35);neck=joint('neck',chest,[0,1.47,.025],'neck',limit=45);head=joint('head',neck,oldj['head'],'head',limit=45)
+limbs={}
+for side,s in [('L',1),('R',-1)]:
+ a=np.array([s*.091,.925,0]);k=np.array([s*.091,.515,0]);f=np.array([s*.091,.105,0]);u=joint(side+'-hip',hip,a,'leg.upper');l=joint(side+'-knee',u,k,'leg.lower',limit=125);foot=joint(side+'-foot',l,f,'foot',limit=50)
+ sh=np.array([s*.171,1.359,.012]);el=np.array([s*.268,1.113,.012]);wr=np.array([s*.287,.878,.031]);arm=joint(side+'-shoulder',chest,sh,'arm.upper');fore=joint(side+'-elbow',arm,el,'arm.lower');hand=joint(side+'-hand',fore,wr,'hand',limit=35);limbs[side]=(a,k,f,u,l,foot,sh,el,wr,arm,fore,hand)
+N=32;TAU=2*np.pi
+
+def mix(a,b,t):return (1-t)*np.asarray(a)+t*np.asarray(b)
+def weights(a,b=None,t=0):return {a:1} if b is None or t<=0 else {b:1} if t>=1 else {a:1-t,b:t}
+def wm(a,b,t):return {j:(1-t)*a.get(j,0)+t*b.get(j,0) for j in a.keys()|b.keys()}
+def vertex(p,w,c):
+ P.append(np.asarray(p,float));W.append(w);C.append(np.asarray(c,float));return len(P)-1
+def face(a,b,c,region):
+ F.append([a,b,c]);regions.append(region)
+def strip(a,b,region):
+ assert len(a)==len(b)
+ for i in range(len(a)):
+  n=(i+1)%len(a);face(a[i],a[n],b[n],region);face(a[i],b[n],b[i],region)
+def close(a,point,w,c,region):
+ k=vertex(point,w,c)
+ for i in range(len(a)):face(a[i],a[(i+1)%len(a)],k,region)
+def align(a,b):
+ av=np.array([P[i] for i in a]);bv=np.array([P[i] for i in b]);assert len(a)==len(b);best=None
+ for seq in [b,b[::-1]]:
+  for k in range(len(b)):
+   q=seq[k:]+seq[:k];d=np.sum((av-np.array([P[i] for i in q]))**2)
+   if best is None or d<best[0]:best=(d,q)
+ return best[1]
+def join(a,b,region):
+ # Unequal-count zipper: preserve original boundary ordering; choose offset and winding via nearest matching projected directions.
+ aa=np.array([P[i] for i in a]);bb=np.array([P[i] for i in b]);ca=aa.mean(0);cb=bb.mean(0);aa-=ca;bb-=cb;aa/=np.linalg.norm(aa,axis=1)[:,None];bb/=np.linalg.norm(bb,axis=1)[:,None];best=None
+ for seq in [b,b[::-1]]:
+  for k in range(len(b)):
+   q=seq[k:]+seq[:k];vv=np.array([P[i] for i in q])-cb;vv/=np.linalg.norm(vv,axis=1)[:,None];cost=np.sum((aa-vv[np.round(np.arange(len(a))*len(b)/len(a)).astype(int)%len(b)])**2)
+   if best is None or cost<best[0]:best=(cost,q)
+ b=best[1];i=j=0;n=len(a);m=len(b)
+ while i<n or j<m:
+  if j==m or (i<n and (i+1)/n<=(j+1)/m):face(a[i%n],a[(i+1)%n],b[j%m],region);i+=1
+  else:face(a[i%n],b[(j+1)%m],b[j%m],region);j+=1
+
+def boundary(f):
+ e,c=np.unique(np.sort(np.r_[f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]],axis=1),axis=0,return_counts=True);adj=defaultdict(list)
+ for a,b in e[c==1]:adj[int(a)].append(int(b));adj[int(b)].append(int(a))
+ assert all(len(v)==2 for v in adj.values());seen=set();loops=[]
+ for a in sorted(adj):
+  if a in seen:continue
+  loop=[a];prev=a;k=adj[a][0]
+  while k!=a:
+   assert k not in seen and k not in loop;loop.append(k);n=next(q for q in adj[k] if q!=prev);prev,k=k,n
+  seen.update(loop);loops.append(loop)
+ return loops
+# Torso, deliberately tailored short late-medieval jacket, with shoulder openings built in.
+# y, half-width, half-depth, center-z, color, chest weight. Folds are directly authored shape, not offset shells.
+levels=[(.835,.163,.105,.002,hose,0),(.867,.167,.108,.003,hose,0),(.877,.181,.112,.006,wool*.75,0),(.893,.181,.114,.008,wool,0),(.925,.168,.104,.010,wool,0),(.970,.147,.095,.012,wool,0),(.990,.150,.099,.012,belt,0), (1.016,.150,.100,.012,belt,0),(1.027,.145,.095,.014,wool,0),(1.08,.148,.093,.015,wool,.13),(1.14,.157,.100,.016,wool,.35),(1.20,.169,.106,.017,wool,.65),(1.245,.177,.110,.018,wool,1),(1.285,.182,.111,.017,wool,1),(1.325,.181,.107,.015,wool,1),(1.365,.171,.097,.015,wool,1),(1.401,.145,.082,.017,wool,1),(1.431,.099,.061,.020,wool,1),(1.452,.064,.049,.027,linen,.85),(1.468,.055,.045,.029,linen,.55)]
+rings=[]
+for i,(y,rx,rz,cz,col,t) in enumerate(levels):
+ ring=[]
+ for k in range(N):
+  a=k*TAU/N;fold=(.0055*np.cos(6*a+.5)*np.clip((1.22-y)/.20,0,1) if .877<=y<.99 else .0027*np.cos(8*a+3*y) if 1.027<y<1.43 else 0);x=(rx+fold)*np.cos(a);z=cz+(rz+fold)*np.sin(a);color=col.copy();color*=1+.07*np.cos(8*a+.9*y)+.04*np.cos(19*a+12*y)
+  if .99<=y<=1.016 and np.sin(a)>.95:color=bronze if abs(x)<.035 else belt
+  if 1.027<=y<=1.431 and np.sin(a)>.995:color=seam*.76 # narrow front closure
+  w=weights(hip,chest,t) if i<18 else weights(chest,neck,1-t);ring.append(vertex([x,y,z],w,np.clip(color,0,1)))
+ rings.append(ring)
+for i in range(len(rings)-1):
+ for k in range(N):
+  # Six columns across each shoulder, four rows. Exactly remove actual cells before branching.
+  if 12<=i<16 and (k in [29,30,31,0,1,2] or 13<=k<19):continue
+  n=(k+1)%N;face(rings[i][k],rings[i][n],rings[i+1][n],'trunk');face(rings[i][k],rings[i+1][n],rings[i+1][k],'trunk')
+loops=boundary(np.array(F));assert len(loops)==4;side_loops={}
+for loop in loops:
+ c=np.mean([P[i] for i in loop],0)
+ if c[1]>1.46:top=loop
+ elif c[1]<.85:bottom=loop
+ else:side_loops['L' if c[0]>0 else 'R']=loop
+assert len(side_loops)==2 and set(top)==set(rings[-1]) and set(bottom)==set(rings[0])
+def unit(v):return v/np.linalg.norm(v)
+def ring_at(c,d,rx,rz,n,w,col,phase=0,fold=0):
+ d=unit(d);u=np.array([1.,0,0]);u=unit(u-d*(u@d));v=unit(np.cross(u,d));q=[]
+ for k in range(n):
+  a=k*TAU/n+phase;fl=fold*np.cos(5*a+.8*c[1]);q.append(vertex(c+u*(rx+fl)*np.cos(a)+v*(rz+fl)*np.sin(a),w,np.clip(col*(1+.06*np.cos(5*a)+.035*np.cos(13*a+8*c[1])),0,1)))
+ return q
+# Sleeve branches: shared armhole boundary, longitudinal authored joint weights.
+for side,sign in [('L',1),('R',-1)]:
+ a,k,f,up,low,foot,sh,el,wr,arm,fore,hand=limbs[side];hole=side_loops[side];n=len(hole);d=el-sh;prev=hole
+ stations=[(mix(sh,el,.28),d,.064,.059,weights(chest,arm,.62),wool,.003),(mix(sh,el,.48),d,.061,.053,weights(arm),wool,.004),(mix(sh,el,.68),d,.058,.048,weights(arm),wool,.004),(mix(sh,el,.86),d,.054,.046,weights(arm,fore,.20),wool,.003),(el,wr-sh,.052,.046,weights(arm,fore,.50),wool,.004),(mix(el,wr,.18),wr-el,.050,.043,weights(arm,fore,.80),wool,.004),(mix(el,wr,.4),wr-el,.046,.038,weights(fore),wool,.003),(mix(el,wr,.70),wr-el,.039,.032,weights(fore),wool,.002),(mix(el,wr,.9),wr-el,.033,.027,weights(fore,hand,.1),wool,.0015),(wr,wr-el,.034,.028,weights(hand),linen*.75,0)]
+ for c,d,rx,rz,w,col,fl in stations:
+  q=ring_at(c,d,rx,rz,n,w,col,fold=fl);q=align(prev,q);strip(prev,q,'sleeve '+side);prev=q
+ # Exact source hand patch; rigid orientation change to align palm's longitudinal axis with forearm.
+ oldw=oldj['wrist.'+side];oldaxis=unit(oldj['finger3-1.'+side]-oldw);target=unit(wr-el);mask=((B-oldw)@oldaxis>=-.005)&(B[:,0]*sign>.36);f0=BF[mask[BF].all(1)];used=np.unique(f0);mapping={v:i for i,v in enumerate(used)};f0=np.array([[mapping[i] for i in t] for t in f0]);rotation=R.align_vectors([target],[oldaxis])[0];points=rotation.apply(B[used]-oldw)+wr+target*.018
+ # Choose roll about palm axis so broad palm surface faces inward, not an arbitrary bend.
+ across=rotation.apply(oldj['finger5-1.'+side]-oldj['finger2-1.'+side]);across=unit(across-target*(across@target));desired=unit(np.array([0.,0,1.])-target*target[2]);
+ if across@desired<0:desired=-desired
+ angle=math.atan2(target@np.cross(across,desired),across@desired);points=R.from_rotvec(target*angle).apply(points-wr)+wr
+ ids=[vertex(v,weights(hand),skin) for v in points];bl=boundary(f0);assert len(bl)==1;handrim=[ids[i] for i in bl[0]];join(prev,handrim,'wrist '+side)
+ for tri in f0:face(*(ids[i] for i in tri),'hand '+side)
+# Branch pelvis bottom into two legs through one shared crotch seam.
+base=rings[0];chain=[base[8]]
+for j in range(1,8):
+ t=j/8;chain.append(vertex([0,.835-.036*np.sin(np.pi*t),.105*(1-2*t)],weights(hip),hose*.92))
+chain.append(base[24]);halves={'L':base[24:]+base[:9]+chain[1:-1],'R':base[8:25]+chain[-2:0:-1]};assert len(halves['L'])==len(halves['R'])==24
+for side in ['L','R']:
+ a,k,f,u,l,foot,*_=limbs[side];prev=halves[side];n=len(prev)
+ for y,rx,rz,cz,w,col,fold in [(.775,.074,.071,.004,weights(hip,u,.7),hose,.002),(.70,.071,.063,.002,weights(u),hose,.002),(.60,.057,.056,.003,weights(u,l,.1),hose,.002),(.555,.050,.051,.004,weights(u,l,.25),hose,.0015),(.515,.048,.052,.004,weights(u,l,.5),hose,.002),(.475,.049,.048,.003,weights(u,l,.75),hose,.002),(.42,.051,.047,.000,weights(l),hose,.002),(.33,.044,.040,0,weights(l),hose,.001),(.23,.034,.034,0,weights(l),hose,.001),(.19,.035,.036,0,weights(l,foot,.15),boot,0),(.145,.037,.041,.002,weights(l,foot,.6),boot,0),(.103,.039,.048,.008,weights(foot),boot,0),(.066,.046,.075,.027,weights(foot),boot,0),(.025,.049,.091,.044,weights(foot),boot,0),(.010,.049,.091,.044,weights(foot),boot*.66,0),(.002,.045,.088,.044,weights(foot),boot*.59,0)]:
+  q=ring_at(np.array([a[0],y,cz]),np.array([0.,-1,0]),rx,rz,n,w,col,fold=fold);q=align(prev,q);strip(prev,q,'leg '+side);prev=q
+ close(prev,[a[0],.002,.044],weights(foot),boot*.59,'sole '+side)
+# Reuse unmodified head coordinates from CC0 MakeHuman, separate from old rejected garment.
+f0=BF[(B[BF,1]>=1.49).all(1)];used=np.unique(f0);mp={v:i for i,v in enumerate(used)};f0=np.array([[mp[i] for i in t] for t in f0]);bl=boundary(f0);assert len(bl)==1;ids=[vertex(v,weights(head) if v[1]>=1.535 else weights(neck,head,np.clip((v[1]-1.49)/.045,0,1)),skin) for v in B[used]];join(rings[-1],[ids[i] for i in bl[0]],'collar');
+for tri in f0:face(*(ids[i] for i in tri),'face')
+# Compact only unused armhole interior vertices, then verify closed topology and correct winding.
+v=np.array(P);f=np.array(F);keep=np.unique(f);mp=np.full(len(v),-1);mp[keep]=np.arange(len(keep));v=v[keep];f=mp[f];w0=[W[i] for i in keep];colors=np.array(C)[keep];m=trimesh.Trimesh(v,f,process=False);m.fix_normals();assert m.is_watertight and m.is_winding_consistent and m.body_count==1 and m.volume>0;f=m.faces
+
+def part(name,v,f,ww,color,tint=None,component='body'):
+ m=trimesh.Trimesh(v,f,process=False);js=[];ws=[]
+ for w in ww:
+  q=sorted([(j,float(x)) for j,x in w.items() if x>1e-9],key=lambda x:(-x[1],x[0]));s=sum(x for j,x in q);assert len(q)<=4 and s>0;js.extend([j for j,x in q]+[0]*(4-len(q)));ws.extend([x/s for j,x in q]+[0]*(4-len(q)))
+ p={'name':name,'component':component,'color':list(color),'positions':v.ravel().tolist(),'normals':m.vertex_normals.ravel().tolist(),'indices':f.ravel().tolist(),'joints':js,'weights':ws,'binding':0,'material':{'roughness':.88,'metallic':0}}
+ if tint is not None:p['vertexTint']=np.clip(tint,0,1).ravel().tolist()
+ return p
+parts=[part('Hybrid dressed exterior',v,f,w0,[1,1,1],colors)]
+for p in control['parts']:
+ if p['name'] not in ['scalp cropped','beard','helper-l-eye','helper-r-eye','iris 0','iris 1']:continue
+ q=part(p['name'],np.array(p['positions']).reshape(-1,3),np.array(p['indices']).reshape(-1,3),[{head:1} for _ in range(len(p['positions'])//3)],p['color'],np.array(p['vertexTint']).reshape(-1,3) if p.get('vertexTint') else None,p.get('component','body'));parts.append(q)
+# Author a new compact gait, no changes to prior Cyclic49/IK v2. Flat sole, analytic sagittal two-bone IK.
+stride=.50;duty=.62;duration=1.18;frames=[];offsets=[]
+def qx(a):return [math.sin(a/2),0,0,math.cos(a/2)]
+def qa(axis,a):return (np.array([*axis,0.])*math.sin(a/2)+np.array([0,0,0,math.cos(a/2)])).tolist()
+for i in range(97):
+ p=i/96;t=TAU*p;y=-.042+.004*(1-math.cos(2*t))/2;off=[0,y,stride*p];q=[[0,0,0,1] for _ in J];q[chest]=qa([0,1,0],.035*np.sin(t));q[head]=qa([0,1,0],-.02*np.sin(t));
+ for side,o in [('L',0),('R',.5)]:
+  a,k,f,u,l,foot,sh,el,wr,arm,fore,hand=limbs[side];local=(p+o)%1;stance=local<duty;u0=local/duty if stance else (local-duty)/(1-duty);z=stride*duty/2-stride*local if stance else -stride*duty/2+stride*duty*(3*u0*u0-2*u0**3);lift=0 if stance else .055*math.sin(math.pi*u0)**2;Y=a[1]+y-f[1]-lift;D=math.hypot(Y,z);L1=a[1]-k[1];L2=k[1]-f[1];assert abs(L1-L2)<D<L1+L2,(p,D);ang=math.atan2(z,Y)+math.acos(np.clip((L1**2+D**2-L2**2)/(2*L1*D),-1,1));kz=L1*math.sin(ang);ky=L1*math.cos(ang);lo=math.atan2(z-kz,Y-ky);q[u]=qx(-ang);q[l]=qx(-lo+ang);q[foot]=qx(lo);q[arm]=qx(.17*math.cos(t+TAU*o));q[fore]=qx(-.025-.045*max(0,math.sin(t+TAU*o)))
+ frames.append(q);offsets.append(off)
+frames[-1]=frames[0];offsets[-1]=[0,offsets[0][1],stride]
+model={'spec':{'version':2,'recipe':'hybrid-dressed-surface-study','family':'humanoid','style':'historical-miniature','lod':'medium','seed':17,'morphology':{'height':1.74813,'build':1},'actions':['idle','walk'],'walkDuration':duration,'gaitStride':stride,'gaitDuty':duty,'groundY':.002,'budget':{'maxTriangles':35000,'maxJoints':192,'maxBytes':16000000},'provenance':[{'author':'MakeHuman community','license':'CC0-1.0','origin':'Pinned Forge original source head/hands'},{'author':'Pocket Works','license':'original authoring','origin':'P0.13 Hybrid surface research'}]},'joints':J,'parts':parts,'contacts':[{'joint':limbs[s][5],'role':'sole','local':[0,-.103,.044],'phase':o} for s,o in [('L',0),('R',.5)]],'sockets':[],'components':[{'name':'dressed human','family':'humanoid','root':0,'template':'one-off authored compact rig'}],'sampledWalk':{'rotations':frames,'offsets':offsets},'approval':'Research only; proposed dressed-surface contract, not P0 production admission'};model['statistics']={'triangleCount':sum(len(p['indices'])//3 for p in parts),'vertices':sum(len(p['positions'])//3 for p in parts),'joints':len(J)};assert model['statistics']['triangleCount']<=35000
+(out/'model.json').write_text(json.dumps(model,separators=(',',':'),allow_nan=False));(out/'author-receipt.json').write_text(json.dumps({'statistics':model['statistics'],'primarySurface':{'vertices':len(parts[0]['positions'])//3,'triangles':len(parts[0]['indices'])//3,'closed':m.is_watertight,'winding':m.is_winding_consistent,'components':m.body_count,'volume':m.volume},'seconds':time.perf_counter()-start,'scope':'native JSON authoring, no Blender, no new Core, no independent hidden body beneath the authored exterior; research only'},indent=2));(out/'face-regions.json').write_text(json.dumps(regions));print(model['statistics'],m.is_watertight, 'seconds',time.perf_counter()-start)
