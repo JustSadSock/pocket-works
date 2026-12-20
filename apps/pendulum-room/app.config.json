@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "pendulum-room",
+  "name": "Чернильный маятник",
+  "shortName": "Маятник",
+  "description": "Настрой два маятника и преврати их затухающие движения в рисунок.",
+  "version": "0.1.0",
+  "releaseDate": "2026-12-20",
+  "releaseDateTime": "2026-12-20T08:00:00.000Z",
+  "changelog": [
+    "Четыре рисунка, настройка двух маятников и экспорт в SVG."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#75e5be",
+  "backgroundColor": "#182a29",
+  "themeColor": "#182a29",
+  "orientation": "any",
+  "cacheName": "pendulum-room-v0.1.0",
+  "storageNamespace": "pocket-works:pendulum-room",
+  "tags": [
+    "creative",
+    "simulation",
+    "offline"
+  ],
+  "order": 114
+}

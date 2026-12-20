@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "product": "ice-channel",
+  "captures": [
+    {
+      "id": "f982158609b102618636d25b1a15e9c0e6ae9a2261df6318c0eb33b2a5397868",
+      "recordedAt": "2026-12-19T08:17:21.797Z",
+      "commit": "94fec93b004417e103a04aafdfc47d39f00595e6",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Первый залив: перед ходом, движение и прибытие",
+      "engine": "chromium",
+      "action": "Коснуться севера, востока и юга, довести катер до причала",
+      "files": [
+        {
+          "path": "9531d799a036deb02b0b6424891bb8ad471e120b4369c8d675868a773d3043b6.webp",
+          "sha256": "9531d799a036deb02b0b6424891bb8ad471e120b4369c8d675868a773d3043b6"
+        },
+        {
+          "path": "350fdd62cce4a73c91ac58018821acbd1b41c9dbaa6a4f392b91d669256df760.webp",
+          "sha256": "350fdd62cce4a73c91ac58018821acbd1b41c9dbaa6a4f392b91d669256df760"
+        },
+        {
+          "path": "8ab5b17a3ce27d31843cdf87e01b8416c72326625e74b0299d38bbfe7fec1580.webp",
+          "sha256": "8ab5b17a3ce27d31843cdf87e01b8416c72326625e74b0299d38bbfe7fec1580"
+        },
+        {
+          "path": "2c9367e9d5e8e899fa1408d6169c416bff8ed7d7b084db832afb8e24e605ec30.webm",
+          "sha256": "2c9367e9d5e8e899fa1408d6169c416bff8ed7d7b084db832afb8e24e605ec30"
+        }
+      ]
+    },
+    {
+      "id": "4e25a540eb1dff3bc8e71f5bcd6af504ca6908818d4f9e7d3752a7cd88c1270b",
+      "recordedAt": "2026-12-19T08:17:22.045Z",
+      "commit": "94fec93b004417e103a04aafdfc47d39f00595e6",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "Первый залив перед сменой течения",
+      "engine": "chromium",
+      "action": "Открыть карту первого залива и нажать стрелку на компасе",
+      "files": [
+        {
+          "path": "1a2d4503f12049faeeb6a24f8a72c67b482175bc046ec5e770cd5b1993f7d7af.webp",
+          "sha256": "1a2d4503f12049faeeb6a24f8a72c67b482175bc046ec5e770cd5b1993f7d7af"
+        }
+      ]
+    },
+    {
+      "id": "212f5bcf22bf18377f06b1e2851f5daf568d3116fbf86602c48f9416e7087c21",
+      "recordedAt": "2026-12-19T08:17:22.271Z",
+      "commit": "94fec93b004417e103a04aafdfc47d39f00595e6",
+      "viewport": [
+        844,
+        390
+      ],
+      "state": "Катер пришвартован, доступен следующий залив",
+      "engine": "webkit",
+      "action": "Довести катер до причала касаниями направления в ландшафтной ориентации",
+      "files": [
+        {
+          "path": "390b7c5184118129655997dbc4d67f6b904a67de4ad38012dfc2064e9a0b2c42.webp",
+          "sha256": "390b7c5184118129655997dbc4d67f6b904a67de4ad38012dfc2064e9a0b2c42"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

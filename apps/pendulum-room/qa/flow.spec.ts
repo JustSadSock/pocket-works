@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+test('select pattern, draw, export and recover the finished plate',async({page})=>{
+ const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message));
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/apps/pendulum-room/');
+ await expect(page.locator('#save')).toBeDisabled();
+ await page.locator('#preset-2').click();
+ await expect(page.locator('#x')).toHaveValue('5');
+ await page.locator('#ink').click();
+ await page.locator('#draw').click();
+ await expect(page.locator('#status')).toContainText('Отпечаток готов');
+ const download=page.waitForEvent('download');
+ await page.locator('#save').click();
+ expect((await download).suggestedFilename()).toBe('pendulum-engraving.svg');
+ await page.reload();
+ await expect(page.locator('#status')).toContainText('отпечаток восстановлен');
+ await expect(page.locator('#x')).toHaveValue('5');
+ await expect(page.locator('#save')).toBeEnabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth));
+ expect(errors).toEqual([]);
+});

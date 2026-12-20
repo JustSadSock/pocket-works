@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#133139"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ледовый створ</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon.svg"><link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="../../shared/mobile-runtime.css">
+<link rel="stylesheet" href="../../shared/update-manager.css"><link rel="stylesheet" href="../../shared/workshop-mode.css">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-app-name="Ледовый створ" data-app-version="0.1.0" data-service-worker="./sw.js"></script></head><body>
+<main class="app-shell" data-app-shell>
+ <header data-ui><div class="header-tools"><a data-app-control href="../../">Pocket Works</a><button data-workshop-trigger data-native-press aria-label="Мастерская">···</button></div><div><h1>Ледовый створ</h1><p id="scenario"></p></div></header>
+ <section class="chart" aria-label="Ледовая карта">
+ <svg id="sea" viewBox="0 0 360 360" role="img" aria-labelledby="sea-title">
+  <title id="sea-title">План пролива</title>
+  <defs>
+   <pattern id="cells" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" fill="none" stroke="#a6dfcd" stroke-opacity=".23" stroke-width="1.2"/><circle cx="28" cy="28" r="1.15" fill="#c1e6dc" opacity=".33"/></pattern>
+   <pattern id="wave" width="79" height="53" patternUnits="userSpaceOnUse"><path d="M-19 31Q7 22 32 30T82 29M52 7q13 5 29-2M1 50Q16 43 34 46" fill="none" stroke="#9dd2c5" stroke-width=".7" opacity=".24"/></pattern>
+   <pattern id="stone" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M-1 7L7-1M0 12L12 0" stroke="#ddbb87" opacity=".48" stroke-width=".8"/></pattern>
+   <linearGradient id="water" x2="38%" y2="100%"><stop stop-color="#245452"/><stop offset="1" stop-color="#102f3b"/></linearGradient>
+   <g id="floe-shape"><path d="M7 14L22 6l22 5 6 15-3 18-20 6-17-5-5-16Z" fill="#548c91" stroke="#102d39" stroke-width="2" transform="translate(0 3)"/><path d="M7 14L22 6l22 5 6 15-3 18-20 6-17-5-5-16Z" fill="#add5d3" stroke="#e5f1e8" stroke-width="1.5"/><path d="M9 28l11 5 3 13M16 15l11 5 9-5 12 10m-21-5 1 10 10 8-2 8" fill="none" stroke="#558c93" stroke-width="1.2"/></g>
+   <g id="boat-shape"><path d="M14 43 11 23Q14 15 28 6q14 9 17 17l-3 20q-14 8-28 0Z" fill="#bd4e35" stroke="#ffe6be" stroke-width="2"/><path d="M17 33h22M18 42h20" fill="none" stroke="#74392f" stroke-width="2"/><path d="M20 20h16v13H20z" fill="#fbdfad" stroke="#7c4839"/><path d="M24 24h8" stroke="#1c4548" stroke-width="3"/><path d="M28 11v7" stroke="#fff0cd" stroke-width="1.4"/></g>
+  </defs>
+  <rect width="360" height="360" fill="#d1ba8c"/>
+  <rect x="12" y="12" width="336" height="336" fill="url(#water)"/>
+  <rect x="12" y="12" width="336" height="336" fill="url(#wave)"/>
+  <rect x="12" y="12" width="336" height="336" fill="url(#cells)"/>
+  <path d="M6 30V6h24m300 0h24v24m0 300v24h-24m-300 0H6v-24" stroke="#644e39" stroke-width="1" fill="none"/>
+  <g font-family="monospace" font-size="8" fill="#6a5339" text-anchor="middle" aria-hidden="true"><text x="40" y="10">A</text><text x="7" y="43">1</text><text x="96" y="10">B</text><text x="7" y="99">2</text><text x="152" y="10">C</text><text x="7" y="155">3</text><text x="208" y="10">D</text><text x="7" y="211">4</text><text x="264" y="10">E</text><text x="7" y="267">5</text><text x="320" y="10">F</text><text x="7" y="323">6</text></g>
+  <g id="fixed"></g><g id="traces"></g><g id="pieces"></g>
+ </svg>
+ <div class="chart-key" data-ui><span><i class="key-boat"></i>Катер</span><span><i class="key-dock"></i>Причал</span><span><i class="key-ice"></i>Льдина</span></div>
+ </section>
+ <section class="command" data-ui aria-label="Управление течением">
+  <div class="brief"><span class="overline">СМЕНА ТЕЧЕНИЯ</span><p id="message" aria-live="polite"></p></div>
+  <div class="compass" role="group" aria-label="Направление течения">
+   <button id="north" class="north" data-dir="N" data-native-press aria-label="Течение вверх">↑</button>
+   <button id="west" class="west" data-dir="W" data-native-press aria-label="Течение влево">←</button>
+   <div id="count" aria-label="Число ходов"><b>0</b><small>ХОДЫ</small></div>
+   <button id="east" class="east" data-dir="E" data-native-press aria-label="Течение вправо">→</button>
+   <button id="south" class="south" data-dir="S" data-native-press aria-label="Течение вниз">↓</button>
+  </div>
+  <div class="actions"><button id="undo" data-native-press>Отмена</button><button id="reset" data-native-press>Сначала</button><button id="hint" data-native-press>Подсказка</button><button id="next" data-native-press hidden>Дальше →</button></div>
+  <nav id="stages" aria-label="Заливы"></nav>
+ </section>
+</main><script type="module" src="./app.js"></script>
+</body></html>
