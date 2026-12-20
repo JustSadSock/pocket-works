@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "status": "authorization-required",
+  "game": "banners-of-war",
+  "sourceHead": "d0299b366be3cf02be83fb1d02c8e2d1c57bd54b",
+  "scope": "integrated-agincourt private opt-in preview, single local custom battle, non-observer, non-study, non-network; no campaign transition or imported legacy live branch until migration",
+  "archive": {
+    "id": 15286897021,
+    "sha256": "7a5608f82706ea897d35e2b3a54acf13fa4eadeaca565f5a8c18e4f5b725f721"
+  },
+  "resources": [
+    {
+      "id": "field-select",
+      "path": "frozen/field-select.wav",
+      "sha256": "fb9d76d4969aca847ba3d2850762f1b2fea8209e1339ff237704f9baacd19388",
+      "gain": 0.72,
+      "priority": 20,
+      "cooldownMs": 100,
+      "sourceIds": [
+        "impactwood-heavy-000"
+      ],
+      "anchor": "app.js:116,233",
+      "predicate": "changed own selection, plan/deploy; no-op silent",
+      "identity": "ephemeral selection transition, global cooldown"
+    },
+    {
+      "id": "field-order",
+      "path": "frozen/field-order.wav",
+      "sha256": "aa2e755be490d179bd7a7e7910de8ccb61f4a93da400b678a15fd996a273fbcd",
+      "gain": 0.85,
+      "priority": 85,
+      "cooldownMs": 0,
+      "sourceIds": [
+        "impactwood-heavy-000",
+        "impactmetal-light-003",
+        "impacttin-medium-000"
+      ],
+      "anchor": "app.js:169,177,179",
+      "predicate": "second confirmation commits history and accepted compute; not arm/preview/deploy",
+      "identity": "durable attempt receipt allocated before dispatch"
+    },
+    {
+      "id": "refusal",
+      "path": "refusal.wav",
+      "sha256": "abf42ff529be8c679a1c43a97e840a4b35feb3e55840a87457050a6881af80c5",
+      "gain": 0.78,
+      "priority": 40,
+      "cooldownMs": 350,
+      "sourceIds": [
+        "drawknife1",
+        "impactwood-heavy-000"
+      ],
+      "anchor": "app.js:83,166,172,179,234",
+      "predicate": "explicit validation failure or terminal live worker failure, not fallback/no-op/disabled",
+      "identity": "durable worker attempt failure or ephemeral action-target-reason"
+    },
+    {
+      "id": "operation-result",
+      "path": "operation-result.wav",
+      "sha256": "6b15f4bff4eec5483a948c2c606b45e6d947f48fb20acc84bd9dceb4b5d0cd66",
+      "gain": 0.85,
+      "priority": 95,
+      "cooldownMs": 0,
+      "sourceIds": [
+        "impactwood-heavy-000",
+        "drawknife1",
+        "impactmetal-light-003",
+        "impacttin-medium-000"
+      ],
+      "anchor": "app.js:180",
+      "predicate": "live finish adopts play.state with result AND save succeeds, neutral win/loss/draw",
+      "identity": "one terminal result per admitted branch generation"
+    }
+  ],
+  "budget": {
+    "ordinary": 3,
+    "critical": 1,
+    "queue": 24,
+    "world": 0,
+    "music": 0
+  },
+  "productionAdmission": false,
+  "excluded": [
+    "battle contact",
+    "army footsteps",
+    "rain/zone ambience",
+    "music",
+    "multiplayer",
+    "observer",
+    "study",
+    "campaign continuation",
+    "old imports without migration"
+  ]
+}

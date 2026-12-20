@@ -1,0 +1,50 @@
+name: Sound Forge Continuous Violin
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-continuous-violin/**'
+      - '.github/workflows/sound-forge-continuous-violin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  opening:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-final-winter-46196832911
+          run-id: 46196832911
+          github-token: ${{ github.token }}
+          path: .continuous-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: violin-naturalness-46205314950
+          run-id: 46205314950
+          github-token: ${{ github.token }}
+          path: .continuous-approved
+      - run: |
+          python tools/sound-forge-continuous-violin/continuous.py .continuous-original .continuous-approved .continuous-opening
+          python tools/sound-forge-continuous-violin/continuous.py .continuous-original .continuous-approved .continuous-repeat
+          diff .continuous-opening/archive-sha256.json .continuous-repeat/archive-sha256.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: continuous-violin-opening-${{ github.run_id }}
+          path: .continuous-opening/
+          include-hidden-files: true
+          if-no-files-found: error

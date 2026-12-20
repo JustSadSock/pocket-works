@@ -1,0 +1,875 @@
+{
+  "version": 1,
+  "id": "the-farther-shore",
+  "title": "The Farther Shore",
+  "genre": "Lyrical chamber folk, compound duple",
+  "mood": "Measured resolve, warmer exchange, unsettled development and return",
+  "tonicMidi": 67,
+  "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+  ],
+  "tempo": 56,
+  "meter": {
+    "beats": 2,
+    "subdivision": 3,
+    "weights": [
+      0.36,
+      0.29,
+      0.35
+    ],
+    "accents": [
+      1.08,
+      0.92
+    ],
+    "subdivisionAccents": [
+      1,
+      0.86,
+      0.94
+    ]
+  },
+  "bars": 32,
+  "duration": 69.2,
+  "design": {
+    "key": "G major / E minor",
+    "form": "Opening, exchange, development, return",
+    "motif": "Descending triadic cell D B G, rising B D E; inversion, rhythmic augmentation, retrograde, octave transfer and displaced answers",
+    "roles": "Piano introduces, guitar answers and leads, piano counters, shared cadence"
+  },
+  "harmony": [
+    {
+      "symbol": "G",
+      "degrees": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "symbol": "D",
+      "degrees": [
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "symbol": "Em",
+      "degrees": [
+        5,
+        7,
+        9
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "G/B",
+      "degrees": [
+        2,
+        4,
+        7
+      ]
+    },
+    {
+      "symbol": "Am7",
+      "degrees": [
+        1,
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "Dsus4",
+      "degrees": [
+        4,
+        7,
+        8
+      ]
+    },
+    {
+      "symbol": "Em",
+      "degrees": [
+        5,
+        7,
+        9
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "G/B",
+      "degrees": [
+        2,
+        4,
+        7
+      ]
+    },
+    {
+      "symbol": "D",
+      "degrees": [
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "symbol": "Am7",
+      "degrees": [
+        1,
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "Em/G",
+      "degrees": [
+        7,
+        9,
+        12
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "D",
+      "degrees": [
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "symbol": "Em",
+      "degrees": [
+        5,
+        7,
+        9
+      ]
+    },
+    {
+      "symbol": "Bm",
+      "degrees": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "G/D",
+      "degrees": [
+        4,
+        7,
+        9
+      ]
+    },
+    {
+      "symbol": "Am7",
+      "degrees": [
+        1,
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "Dsus4",
+      "degrees": [
+        4,
+        7,
+        8
+      ]
+    },
+    {
+      "symbol": "D",
+      "degrees": [
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "symbol": "G",
+      "degrees": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "symbol": "Em",
+      "degrees": [
+        5,
+        7,
+        9
+      ]
+    },
+    {
+      "symbol": "C",
+      "degrees": [
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "D",
+      "degrees": [
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "symbol": "G/B",
+      "degrees": [
+        2,
+        4,
+        7
+      ]
+    },
+    {
+      "symbol": "Am7",
+      "degrees": [
+        1,
+        3,
+        5,
+        7
+      ]
+    },
+    {
+      "symbol": "Dsus4",
+      "degrees": [
+        4,
+        7,
+        8
+      ]
+    },
+    {
+      "symbol": "Gadd9",
+      "degrees": [
+        0,
+        2,
+        4,
+        8
+      ]
+    }
+  ],
+  "motifs": {
+    "sail": {
+      "span": 2,
+      "notes": [
+        [
+          0,
+          0.26,
+          4,
+          1.08
+        ],
+        [
+          0.333333,
+          0.24,
+          2,
+          0.96
+        ],
+        [
+          0.666667,
+          0.32,
+          0,
+          0.92
+        ],
+        [
+          1,
+          0.24,
+          2,
+          1
+        ],
+        [
+          1.333333,
+          0.24,
+          4,
+          1.05
+        ],
+        [
+          1.666667,
+          0.3,
+          5,
+          1.08
+        ]
+      ]
+    },
+    "turn": {
+      "span": 2,
+      "notes": [
+        [
+          0,
+          0.24,
+          2,
+          1.02
+        ],
+        [
+          0.333333,
+          0.24,
+          4,
+          1
+        ],
+        [
+          0.666667,
+          0.32,
+          5,
+          1.06
+        ],
+        [
+          1,
+          0.24,
+          4,
+          0.98
+        ],
+        [
+          1.333333,
+          0.24,
+          2,
+          0.94
+        ],
+        [
+          1.666667,
+          0.3,
+          0,
+          0.9
+        ]
+      ]
+    },
+    "counter": {
+      "span": 2,
+      "notes": [
+        [
+          0,
+          0.2,
+          0,
+          0.94
+        ],
+        [
+          0.333333,
+          0.2,
+          1,
+          0.96
+        ],
+        [
+          0.666667,
+          0.32,
+          2,
+          1
+        ],
+        [
+          1,
+          0.2,
+          0,
+          0.92
+        ],
+        [
+          1.333333,
+          0.2,
+          -2,
+          0.9
+        ],
+        [
+          1.666667,
+          0.3,
+          -3,
+          0.88
+        ]
+      ]
+    },
+    "high-call": {
+      "span": 2,
+      "notes": [
+        [
+          0,
+          0.24,
+          7,
+          1.02
+        ],
+        [
+          0.333333,
+          0.24,
+          8,
+          0.98
+        ],
+        [
+          0.666667,
+          0.32,
+          9,
+          1.08
+        ],
+        [
+          1,
+          0.24,
+          10,
+          1.06
+        ],
+        [
+          1.333333,
+          0.24,
+          8,
+          0.96
+        ],
+        [
+          1.666667,
+          0.3,
+          7,
+          0.92
+        ]
+      ]
+    },
+    "arrival": {
+      "span": 2,
+      "notes": [
+        [
+          0,
+          1.35,
+          0,
+          1.1
+        ]
+      ]
+    }
+  },
+  "instances": [
+    {
+      "id": "piano-opening",
+      "motif": "sail",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 0
+    },
+    {
+      "id": "guitar-answer-1",
+      "motif": "sail",
+      "part": "guitar",
+      "role": "guitarAnswer",
+      "start": 4,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6,
+      "retrograde": true
+    },
+    {
+      "id": "piano-theme-1",
+      "motif": "turn",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 8
+    },
+    {
+      "id": "guitar-answer-2",
+      "motif": "turn",
+      "part": "guitar",
+      "role": "guitarLead",
+      "start": 12,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6
+    },
+    {
+      "id": "piano-exchange",
+      "motif": "sail",
+      "part": "piano",
+      "role": "pianoCounter",
+      "start": 16,
+      "invert": 1,
+      "retrograde": true
+    },
+    {
+      "id": "guitar-exchange",
+      "motif": "high-call",
+      "part": "guitar",
+      "role": "guitarLead",
+      "start": 20,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6
+    },
+    {
+      "id": "piano-turnaround",
+      "motif": "turn",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 24,
+      "invert": 1,
+      "retrograde": true
+    },
+    {
+      "id": "guitar-turnaround",
+      "motif": "turn",
+      "part": "guitar",
+      "role": "guitarAnswer",
+      "start": 28,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6,
+      "retrograde": true
+    },
+    {
+      "id": "piano-development",
+      "motif": "sail",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 32,
+      "rhythmScale": 1.5,
+      "durationScale": 1.05,
+      "accentScale": 1.06
+    },
+    {
+      "id": "guitar-development",
+      "motif": "high-call",
+      "part": "guitar",
+      "role": "guitarLead",
+      "start": 34,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6,
+      "retrograde": true,
+      "displacement": 0.08
+    },
+    {
+      "id": "piano-counterpoint",
+      "motif": "counter",
+      "part": "piano",
+      "role": "pianoCounter",
+      "start": 40,
+      "invert": 1,
+      "rhythmScale": 0.8,
+      "expressionMs": -5
+    },
+    {
+      "id": "guitar-counterpoint",
+      "motif": "turn",
+      "part": "guitar",
+      "role": "guitarAnswer",
+      "start": 42,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6,
+      "displacement": 0.08
+    },
+    {
+      "id": "piano-reprise",
+      "motif": "sail",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 48,
+      "accentScale": 1.02
+    },
+    {
+      "id": "guitar-reprise",
+      "motif": "high-call",
+      "part": "guitar",
+      "role": "guitarAnswer",
+      "start": 52,
+      "transpose": -7,
+      "rhythmScale": 2.2,
+      "durationScale": 0.6,
+      "retrograde": true
+    },
+    {
+      "id": "piano-coda",
+      "motif": "turn",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 56,
+      "rhythmScale": 1.15,
+      "durationScale": 1.15
+    },
+    {
+      "id": "guitar-coda",
+      "motif": "sail",
+      "part": "guitar",
+      "role": "guitarLead",
+      "start": 58,
+      "transpose": -7,
+      "rhythmScale": 1.8,
+      "durationScale": 0.6,
+      "retrograde": true
+    },
+    {
+      "id": "cadence-piano",
+      "motif": "arrival",
+      "part": "piano",
+      "role": "pianoLead",
+      "start": 62,
+      "joint": "final"
+    },
+    {
+      "id": "cadence-guitar",
+      "motif": "arrival",
+      "part": "guitar",
+      "role": "guitarAnswer",
+      "start": 62,
+      "transpose": -7,
+      "rhythmScale": 1,
+      "durationScale": 1,
+      "joint": "final"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "harmonic-floor",
+      "part": "piano",
+      "role": "pianoBass",
+      "fromBar": 0,
+      "toBar": 8,
+      "transpose": -7,
+      "events": [
+        [
+          0,
+          0,
+          0.72,
+          1.06
+        ],
+        [
+          1,
+          2,
+          0.48,
+          0.9
+        ]
+      ]
+    },
+    {
+      "id": "harmonic-floor-return",
+      "part": "piano",
+      "role": "pianoBass",
+      "fromBar": 24,
+      "toBar": 31,
+      "transpose": -7,
+      "events": [
+        [
+          0,
+          0,
+          0.72,
+          1.06
+        ],
+        [
+          1,
+          2,
+          0.48,
+          0.9
+        ]
+      ]
+    }
+  ],
+  "language": {
+    "version": 1,
+    "leadIn": 0.16,
+    "roles": {
+      "pianoLead": {
+        "velocity": 74,
+        "gain": 1,
+        "pan": -0.16,
+        "articulation": 0.94,
+        "release": 0.22,
+        "offsetMs": 0
+      },
+      "pianoCounter": {
+        "velocity": 61,
+        "gain": 0.82,
+        "pan": -0.22,
+        "articulation": 0.86,
+        "release": 0.18,
+        "offsetMs": -5
+      },
+      "pianoBass": {
+        "velocity": 54,
+        "gain": 0.68,
+        "pan": -0.08,
+        "articulation": 0.9,
+        "release": 0.22,
+        "offsetMs": -2
+      },
+      "guitarLead": {
+        "velocity": 70,
+        "gain": 1.06,
+        "pan": 0.24,
+        "articulation": 0.88,
+        "release": 0.12,
+        "offsetMs": 6
+      },
+      "guitarAnswer": {
+        "velocity": 66,
+        "gain": 0.94,
+        "pan": 0.3,
+        "articulation": 0.88,
+        "release": 0.12,
+        "offsetMs": 4
+      }
+    },
+    "phrases": [
+      {
+        "id": "opening",
+        "start": 0,
+        "end": 16,
+        "dynamic": [
+          0.78,
+          0.94
+        ],
+        "timingMs": [
+          0,
+          4
+        ],
+        "roles": {
+          "pianoLead": {
+            "gain": [
+              0.92,
+              1.02
+            ]
+          },
+          "guitarAnswer": {
+            "gain": [
+              0.78,
+              0.98
+            ]
+          }
+        }
+      },
+      {
+        "id": "exchange",
+        "start": 16,
+        "end": 32,
+        "dynamic": [
+          0.94,
+          1.04
+        ],
+        "timingMs": [
+          2,
+          -2
+        ],
+        "roles": {
+          "pianoCounter": {
+            "gain": [
+              0.82,
+              1.02
+            ]
+          },
+          "guitarLead": {
+            "gain": [
+              0.9,
+              1.08
+            ]
+          }
+        }
+      },
+      {
+        "id": "development",
+        "start": 32,
+        "end": 48,
+        "dynamic": [
+          1.02,
+          1.16
+        ],
+        "timingMs": [
+          -2,
+          3
+        ],
+        "roles": {
+          "pianoLead": {
+            "gain": [
+              1,
+              1.12
+            ]
+          },
+          "guitarLead": {
+            "gain": [
+              0.96,
+              1.1
+            ]
+          }
+        }
+      },
+      {
+        "id": "return",
+        "start": 48,
+        "end": 64,
+        "dynamic": [
+          1.1,
+          0.74
+        ],
+        "timingMs": [
+          0,
+          16
+        ],
+        "roles": {
+          "pianoLead": {
+            "gain": [
+              1.06,
+              0.72
+            ]
+          },
+          "guitarAnswer": {
+            "gain": [
+              1,
+              0.74
+            ]
+          },
+          "guitarLead": {
+            "gain": [
+              1,
+              0.72
+            ]
+          },
+          "pianoBass": {
+            "gain": [
+              1,
+              0.75
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

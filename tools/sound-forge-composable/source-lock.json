@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "archives": [
+    {
+      "id": "practical",
+      "sha256": "bdbcd3aa1f3c02c206b8e7734b5bdc4faaea2f58f125c6c141150b3103cbebec",
+      "artifact": 15312240168
+    },
+    {
+      "id": "coin-baseline",
+      "sha256": "0e9b78bb631dddf068283964b420cada02b021bdb4af324805e543aceaf4a886",
+      "artifact": 15326666009
+    }
+  ],
+  "banks": [
+    {
+      "id": "terrain",
+      "archive": "practical",
+      "mode": "copy",
+      "catalog": "manifest.json",
+      "receipts": "source-receipts.json",
+      "groups": [
+        {
+          "ids": [
+            "track-0",
+            "track-1",
+            "track-2",
+            "track-3"
+          ],
+          "semantic": {
+            "material": "stone",
+            "object": "wet-track",
+            "interaction": "footstep",
+            "character": "recorded-footstep",
+            "role": "footfall",
+            "confidence": 0.8,
+            "evidence": "Documented wet stony track footsteps; confidence documentary, not isolated subjective labels."
+          }
+        },
+        {
+          "ids": [
+            "leaves-0",
+            "leaves-1",
+            "leaves-2",
+            "leaves-3"
+          ],
+          "semantic": {
+            "material": "plant",
+            "object": "wet-leaves",
+            "interaction": "footstep",
+            "character": "recorded-footstep",
+            "role": "footfall",
+            "confidence": 0.8,
+            "evidence": "Documented wet leaves footsteps; confidence documentary, not isolated subjective labels."
+          }
+        }
+      ]
+    },
+    {
+      "id": "coins",
+      "archive": "coin-baseline",
+      "mode": "cuts",
+      "receipt": "expansion/coin-bank/receipt.json",
+      "original": "expansion/coin-bank/originals/Bag_of_coins.ogg",
+      "sha256": "478507dc15f4f55f324bc7c5faad31d4ccc8de56752d69cf4437b4410f6206b5",
+      "semantic": {
+        "material": "metal",
+        "object": "coin-pouch",
+        "interaction": "movement",
+        "character": "ringing-candidate",
+        "role": "coin-jingle",
+        "confidence": 0.6,
+        "evidence": "Documented actual coin pouch; conservative spectral triage only, exact owner mapping unknown, human review required."
+      },
+      "gate": {
+        "centroidMin": 8000,
+        "highFractionMin": 0.75,
+        "highBandHz": 4000,
+        "dullCentroidMax": 4500,
+        "dullFractionMax": 0.4
+      },
+      "expectedCuts": 6
+    }
+  ]
+}
