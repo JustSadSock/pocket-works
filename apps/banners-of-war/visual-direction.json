@@ -23,6 +23,16 @@
     "spatialRationale": "The canvas fills the battle workspace beneath controls. A fitted safe rectangle keeps orders visible; folding the inset command sheet restores additional battlefield space.",
     "comparisons": [
       {
+        "slug": "pendulum-room",
+        "spatialDifference": "Pendulum Room keeps a circular drawing surface above two dials. Banners uses a scrollable landscape with regiment markers and order controls along the field edge.",
+        "interactionDifference": "Pendulum Room changes a frequency ratio before lowering a pen. Banners draws deployment routes and resolves simultaneous unit orders."
+      },
+      {
+        "slug": "ice-channel",
+        "spatialDifference": "Ice Channel places a compass outside the waterway. Banners places a command ribbon over a zoomable battlefield and locates each formation in world coordinates.",
+        "interactionDifference": "Ice Channel steers a single boat between obstacles. Banners queues paths for multiple regiments and reviews the completed turn."
+      },
+      {
         "slug": "silent-type",
         "spatialDifference": "Silent Type arranges movable letters beside a paper checklist. Banners fills the screen with a geographic map and anchors contextual controls to the selected formation.",
         "interactionDifference": "Silent Type swaps two letters and prints an impression. Banners traces paths across terrain for multiple units and plays their simultaneous actions after confirmation."
