@@ -7,6 +7,12 @@ const strength=u=>u.n*(.3+.007*u.cohesion)*(.3+.007*u.morale)*(1-u.fatigue/160);
 const spears=u=>u.type==='pike'||u.type==='spear';
 const frontArc=(E,u,v)=>Math.cos(E.angle(u,v)-u.a)>.45;
 
+export function selectScout(E,p,b,reserve){
+ if(b.foes.some(u=>u.confidence===1))return null;
+ return p.own.filter(u=>u.type!=='guard'&&u!==reserve&&u.cohesion>55&&!u.contact)
+  .sort((a,c)=>E.spec(c).speed-E.spec(a).speed||a.id-c.id)[0];
+}
+
 export function makeFieldPlan(E,p,b,chosen,traits){
  const f=p.front,prior=p.memory?.field;
  const safe=(x,y)=>({x:clamp(x,28,E.W-28),y:clamp(y,28,E.H-28)});
@@ -209,8 +215,77 @@ export function makeFieldPlan(E,p,b,chosen,traits){
   assign(u,'recover','rally','restore cohesion before contact');
   paused.push(u.id);
  }
+ const posts=p.objective==='territory'&&chosen.posture!=='withdraw'?
+  coverGround(E,p,b,assignments,reserve,assign,walkable):{};
  const targets=Object.fromEntries([...assignments].filter(([,a])=>a.target!=null).map(([id,a])=>[id,a.target]));
- const memory={paused,home:b.home,wing:corridors[0].wing,axis,stalled,advancing:!!advancing,
+ const memory={posts,paused,home:b.home,wing:corridors[0].wing,axis,stalled,advancing:!!advancing,
   reserve:reserve?.id??null,keeper:keeper?.id??null,targets,purpose,crisis:crisis?.u.id??null};
  return {memory,reserve,assignments};
+}
+
+// Predict the change in controlled cells from moving one free formation.
+// The live control tally would reveal hidden enemies. Estimate the same
+// influence from this commander's sightings and decayed reports only.
+function coverGround(E,p,b,assignments,reserve,assign,walkable){
+ const influence=(u,q,at=u)=>u.n*u.cohesion*.01*(u.confidence??1)*Math.max(0,1-distance(at,q)/180);
+ const owner=(a,e)=>Math.max(a,e)<1||Math.abs(a-e)<Math.max(a,e)*.18?0:a>e?1:-1;
+ const cells=b.cells.map(q=>({q,own:p.own.reduce((n,u)=>n+influence(u,q),0),
+  enemy:b.foes.reduce((n,u)=>n+influence(u,q),0)}));
+ const posts={};
+ const prior=p.memory?.field?.posts??{};
+ const scout=selectScout(E,p,b,reserve);
+ const roster=p.own.filter(u=>u!==scout&&u!==reserve&&u.type!=='guard'&&ready(u)&&u.fatigue<=48&&
+  !b.foes.some(v=>distance(v,u)<(E.spec(u).range?E.spec(u).range:106))&&
+  !['charge','retreat','shoot','attack','rally'].includes(assignments.get(u.id)?.kind)&&
+  !assignments.get(u.id)?.reason.startsWith('cover threatened'));
+ // Fast wings choose first. Reserve their influence before evaluating
+ // the next unit so two regiments don't race for the same empty ground.
+ roster.sort((u,v)=>E.spec(v).speed-E.spec(u).speed||u.id-v.id);
+ for(const u of roster){
+  const t=E.spec(u),span=Math.min(t.horse?142:85,t.speed*p.remaining*.85);
+  if(span<10)continue;
+  const candidates=[u];
+  if(prior[u.id]&&distance(u,prior[u.id])<=span)candidates.push(prior[u.id]);
+  for(const step of [span,span*.56])for(let k=0;k<12;k++){
+   const a=k*Math.PI/6;
+   candidates.push({x:u.x+p.front*Math.cos(a)*step,y:u.y+p.front*Math.sin(a)*step});
+  }
+  const local=cells.filter(c=>distance(c.q,u)<180+span+.01);
+  let best=null,score=-Infinity;
+  for(const q of candidates){
+   if(q.x<40||q.y<40||q.x>E.W-40||q.y>E.H-40)continue;
+   const reach=distance(q,u),lead=p.front*(q.x-b.home.x);
+   if(q!==u&&(lead>(t.horse?138:t.range?35:108)||lead< -135||!walkable(q)))continue;
+   if(q!==u&&!p.own.some(v=>v!==u&&distance(q,posts[v.id]??v)<(t.horse?238:180)))continue;
+   if(q!==u&&p.own.some(v=>v!==u&&distance(q,posts[v.id]??v)<40))continue;
+   if(q!==u&&b.foes.some(v=>distance(q,v)<(t.horse?90:75)))continue;
+   let value=0;
+   for(const c of local){
+    const rest=c.own-influence(u,c.q),next=rest+influence(u,c.q,q);
+    value+=owner(next,c.enemy)-owner(c.own,c.enemy);
+   }
+   // Preserve the centre, avoid disorderly long marches and prefer
+   // continuing a useful order to zigzagging between equal sites.
+   if(q!==u){
+    const land=E.sample(p.terrain,q.x,q.y);
+    const mid=E.sample(p.terrain,(u.x+q.x)/2,(u.y+q.y)/2);
+    if(mid.water||mid.move<.42)continue;
+    value-=reach/span*.65+(1-Math.min(land.move,mid.move))*1.2+(t.horse&&land.wood?.7:0);
+    value-=b.field(q,b.foes,165)*.007;
+    // Prefer pressing towards the centre to scattering backwards
+    // when two reachable posts offer similar coverage.
+    value+=clamp((Math.abs(u.x-E.W/2)-Math.abs(q.x-E.W/2))/span,-1,1)*.75;
+    if(prior[u.id]===q)value+=.45;
+   }
+   if(value>score+1e-8){score=value;best=q}
+  }
+  if(!best)continue;
+  const moving=best!==u&&distance(best,u)>9;
+  if(!moving&&b.near&&!t.horse)continue;
+  const q=moving?best:u;
+  posts[u.id]={x:q.x,y:q.y};
+  for(const c of local)c.own+=influence(u,c.q,q)-influence(u,c.q);
+  assign(u,'sector',moving?'move':'brace',moving?'extend territorial control':'hold controlled sector',moving?posts[u.id]:null);
+ }
+ return posts;
 }

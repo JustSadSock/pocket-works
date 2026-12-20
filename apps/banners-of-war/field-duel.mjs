@@ -1,6 +1,7 @@
-// Run with node field-duel.mjs [--fog-territory] [terrain ...]. Each seeded battlefield
+// Run with node field-duel.mjs [--fog-territory] [--fresh] [terrain ...]. Each seeded battlefield
 // gets two games with the same deployment and opposite AI assignments.
 import {createCustom} from './custom-battle.js';
+import {drawRandomMap,kindsForObjective} from './map-library.js';
 import {E} from './engine.js';
 import {resolveAstra} from './astra/resolve.js';
 import {ATLAS_PROFILE} from './battlefield-physical.mjs';
@@ -17,10 +18,23 @@ const maps=fog?{
  'dry-plain':'atlas1-k3zuf8dmg8qhr','dry-ridge':'atlas1-yivanh5x2zwxq'
 };
 const army=()=>({roster:['spear','spear','sword','pike','archer','crossbow','knight','lightHorse'],size:1,quality:'regular'});
-const selected=process.argv.slice(2).filter(k=>k!=='--fog-territory');
+const selected=process.argv.slice(2).filter(k=>!k.startsWith('--'));
+const fresh=process.argv.includes('--fresh');
+const replay=process.argv.find(k=>k.startsWith('--seed='))?.slice(7);
+if(replay&&(fresh||selected.length!==1))throw Error('Use --seed=<map seed> with one terrain and no --fresh');
+function randomSeed(kind){
+ const i=kindsForObjective(objective).indexOf(kind);
+ const map=drawRandomMap({objective,entropy:n=>{
+  const bytes=crypto.getRandomValues(new Uint8Array(n));
+  bytes[0]=i;
+  return bytes;
+ }});
+ if(map?.kind!==kind)throw Error('Could not draw '+kind);
+ return map.seed;
+}
 for(const landscape of selected.length?selected:Object.keys(maps)){
  if(!Object.hasOwn(maps,landscape))throw Error('Unknown field '+landscape);
- const seed=maps[landscape];
+ const seed=replay??(fresh?randomSeed(landscape):maps[landscape]);
  const original=createCustom({seed,landscape,armies:[army(),army()],style:'adaptive',difficulty:'commander',
   rules:'coordinated',front:'field',fog,objective,seconds:360,observer:true,campaign:false});
  const F=E.forState(original);
@@ -41,6 +55,7 @@ for(const landscape of selected.length?selected:Object.keys(maps)){
   const result=state.result==='draw'?'draw':(state.result==='win')===(side===0)?'win':'loss';
   console.log(JSON.stringify({fog,objective,landscape,seed,side,result,reason:state.resultReason,turns:state.round-1,
    firstLoss,releases,lost:initial[side]-alive(side),enemyLost:initial[1-side]-alive(1-side),
+   held:F.control(state).tiles[side],opposing:F.control(state).tiles[1-side],
    power:F.power(state,side)/F.total(state,side),enemyPower:F.power(state,1-side)/F.total(state,1-side)}));
  }
 }

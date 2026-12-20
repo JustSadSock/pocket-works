@@ -1,3 +1,4 @@
+import {openAtlasAction} from './atlas-position';
 import {test,expect} from '@playwright/test';
 import {openSetupOptions,choosePrepOption,startPreparedBattle,waitForField} from './open-setup-options';
 import {readAstra} from './astra-save';
@@ -33,4 +34,40 @@ test('New field commander keeps its orders and memory across a saved turn',async
  const next=(await readAstra(page)).state.aiIntent[1];
  expect(next.round).toBe(2);expect(next.field).toBeTruthy();
  expect(errors).toEqual([]);
+});
+
+test('Mobile field orders in fog on a random territory map',async({page},info)=>{
+ test.setTimeout(180000);
+ await page.setViewportSize({width:844,height:390});
+ await page.goto('/apps/banners-of-war/');
+ await openSetupOptions(page,'map');
+ await choosePrepOption(page,'visibility','fog');
+ await choosePrepOption(page,'objective','territory');
+ await page.locator('#prep-landscape-toggle').click();
+ await page.locator('#map-random').click();
+ await expect(page.locator('#seed')).toHaveValue(/^atlas1-/);
+ const seed=await page.locator('#seed').inputValue();
+ info.annotations.push({type:'map',description:seed});
+ await openSetupOptions(page,'command');
+ await choosePrepOption(page,'mode','observer');
+ await expect(page.locator('#seed')).toHaveValue(seed);
+ await expect(page.locator('#visibility')).toHaveValue('fog');
+ await expect(page.locator('#objective')).toHaveValue('territory');
+ await startPreparedBattle(page);
+ await page.locator('#confirm').click();
+ await page.locator('#confirm').click();
+ await expect(page.locator('#pause')).toBeEnabled({timeout:75000});
+ await page.locator('#pause').click();
+ await openAtlasAction(page,'minds');
+ const orders=page.locator('#mindDetail [data-regiment-orders]');
+ await expect(orders).toHaveCount(2);
+ await orders.first().locator('summary').click();
+ await expect(orders.first()).toContainText('Участок');
+ for(const [width,height] of [[844,390],[390,844]]){
+  await page.setViewportSize({width,height});
+  await orders.first().scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('territory-'+width+'.png')});
+  expect(await page.locator('#mindDetail').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+ }
+ await page.locator('#close').click();
 });

@@ -113,3 +113,41 @@ test('A commander with no infantry still gives finite orders',()=>{
   for(const q of o.path)assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.y));
  }
 });
+test('Territory posts extend coverage and exclude scouts, command and reserves',()=>{
+ const s=setup(),F=E.forState(s);
+ s.fog=true;s.vision=[[],[]];s.known=[{},{}];s.objective={kind:'territory',seconds:360};
+ const {intent,orders}=report(s);
+ const posts=intent.field.posts;
+ assert.ok(Object.keys(posts).length>=2);
+ const held=F.control(s).tiles[1];
+ for(const u of s.units.filter(u=>u.side===1)){
+  if(intent.roles[u.id]!=='sector'){assert.equal(posts[u.id],undefined);continue}
+  assert.notEqual(u.id,intent.reserve);assert.notEqual(u.type,'guard');
+  const q=posts[u.id];assert.ok(q);
+  if(orders[u.id].kind==='move'){
+   assert.equal(!!F.sample(s.terrain,q.x,q.y).water,false);
+   assert.ok(orders[u.id].path.length);
+  }
+  Object.assign(u,q);
+ }
+ assert.ok(F.control(s).tiles[1]>held);
+});
+test('Territory planning uses only reported information and preserves combat assignments',()=>{
+ const s=setup();s.fog=true;s.vision=[[],[]];s.known=[{},{}];
+ s.objective={kind:'territory',seconds:360};
+ const own=s.units.find(u=>u.id===100);own.contact=true;
+ const initial=report(s);
+ assert.equal(initial.intent.field.posts[100],undefined);
+ for(const u of s.units.filter(u=>!u.side))Object.assign(u,{x:800,y:400,n:4,cohesion:15});
+ assert.deepEqual(report(s),initial);
+ s.time=359;assert.deepEqual(report(s).intent.field.posts,{});
+});
+test('No territory assignment can override an imminent cavalry threat',()=>{
+ const s=setup(),u=s.units.find(u=>u.id===100),v=s.units.find(u=>u.id===6);
+ s.objective={kind:'territory',seconds:360};
+ Object.assign(v,{x:u.x-46,y:u.y});
+ const {orders,intent}=report(s);
+ assert.equal(orders[u.id].kind,'brace');
+ assert.equal(intent.field.posts[u.id],undefined);
+ assert.equal(intent.roles[u.id],'screen');
+});

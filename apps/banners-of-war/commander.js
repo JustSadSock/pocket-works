@@ -1,4 +1,4 @@
-import {makeFieldPlan} from './field-plan.js';
+import {makeFieldPlan,selectScout} from './field-plan.js';
 // Enemy Minds. Pure round-boundary planner; all enemy input is sanitized by perceive().
 export const personalities={
  methodical:[.35,.85,.45,.45,.7,.75,.3,.4,.45,.7],
@@ -124,7 +124,7 @@ export function plan(E,s,side,profile=null){
  const field=(s.aiTacticsBySide?.[side]??s.aiTactics)==='field-v1'&&level.variants>=5?
   makeFieldPlan(E,p,b,chosen,traits):null;
  const line=b.foot.slice().sort((a,b)=>p.front*(a.y-b.y)||a.id-b.id),reserve=field?field.reserve:line.length>=3?line.filter(u=>!u.contact&&u.cohesion>65&&u.fatigue<55).sort((a,b)=>p.front*(a.x-b.x)||power(b)-power(a)||a.id-b.id)[0]:null;
- let crisis=b.crises.find(q=>q.unit!==reserve&&q.score>58),opportunity=reserve&&b.foes.filter(v=>v.confidence===1&&v.cohesion<45&&dist(v,reserve)<160).sort((a,b)=>a.cohesion-b.cohesion||dist(a,reserve)-dist(b,reserve))[0],relief=!!(reserve&&crisis&&b.near&&crisis.score>75-traits.reserve*25),exploit=!!(reserve&&!relief&&opportunity&&traits.reserve>.45&&chosen.posture!=="hold"&&chosen.posture!=="withdraw"&&b.ratio>.8),commit=relief||exploit,lane=b.lanes.find(q=>q.wing===chosen.wing);const scout=!b.foes.some(u=>u.confidence===1)?p.own.filter(u=>u.type!=="guard"&&u!==reserve&&u.cohesion>55&&!u.contact).sort((a,b)=>E.spec(b).speed-E.spec(a).speed||a.id-b.id)[0]:null;
+ let crisis=b.crises.find(q=>q.unit!==reserve&&q.score>58),opportunity=reserve&&b.foes.filter(v=>v.confidence===1&&v.cohesion<45&&dist(v,reserve)<160).sort((a,b)=>a.cohesion-b.cohesion||dist(a,reserve)-dist(b,reserve))[0],relief=!!(reserve&&crisis&&b.near&&crisis.score>75-traits.reserve*25),exploit=!!(reserve&&!relief&&opportunity&&traits.reserve>.45&&chosen.posture!=="hold"&&chosen.posture!=="withdraw"&&b.ratio>.8),commit=relief||exploit,lane=b.lanes.find(q=>q.wing===chosen.wing);const scout=selectScout(E,p,b,reserve);
  const safe=(x,y)=>point(clamp(x,25,E.W-25),clamp(y,25,E.H-25)),nearest=u=>b.foes.slice().sort((a,b)=>dist(a,u)/a.confidence-dist(b,u)/b.confidence||a.id-b.id)[0];
  for(const u of p.own){let t=E.spec(u),v=nearest(u),d=v?dist(u,v):Infinity,kind="hold",dest=null,target,a=v?E.angle(u,v):u.a,role="line",reason="maintain front";
  if(u.type==="guard"){role="command";dest=safe(b.home.x-p.front*65,b.home.y);kind=dist(u,dest)>30?"move":"hold";reason="maintain command support"}
