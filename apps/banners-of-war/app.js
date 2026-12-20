@@ -603,6 +603,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const next=createCustom(config);
   if(astra){
    next.astra=true;
+   if(!config.campaign&&config.rules==='coordinated')next.aiTactics='field-v1';
    // New Astra battles on the approved Alder map use physical terrain.
    // The identifier is persisted with the battle/history, not read anew
    // from the URL on replay. Old unmarked saves stay on the old solver.

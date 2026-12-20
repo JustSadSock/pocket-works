@@ -1,3 +1,4 @@
+import {makeFieldPlan} from './field-plan.js';
 // Enemy Minds. Pure round-boundary planner; all enemy input is sanitized by perceive().
 export const personalities={
  methodical:[.35,.85,.45,.45,.7,.75,.3,.4,.45,.7],
@@ -120,7 +121,9 @@ export function route(E,p,b,u,dest,budget){
 }
 export function plan(E,s,side,profile=null){
  const clock=profile?.clock||(()=>0),start=clock(),p=perceive(E,s,side),observedAt=clock(),b=analyze(E,p),analyzedAt=clock(),traits={...personality(s.styleBySide?.[side]||s.style,s.seed+":"+side),...(s.commanderTraits?.[side]||{})},baseLevel=difficulties[s.difficultyBySide?.[side]||s.difficulty]||difficulties.commander,level={...baseLevel,adaptive:(s.aiTacticsBySide?.[side]??s.aiTactics)==="adaptive-v3",...(Number.isInteger(s.forecastDepthBySide?.[side])?{depth:clamp(s.forecastDepthBySide[side],1,3)}:{})},options=alternatives(E,p,b,traits,level),evaluatedAt=clock(),chosen=options[0],prev=p.memory,changed=prev?.posture!==chosen.posture||prev?.wing!==chosen.wing||(prev?.method??null)!==(chosen.method??null),orders={},roles={},reasons={};
- const line=b.foot.slice().sort((a,b)=>p.front*(a.y-b.y)||a.id-b.id),reserve=line.length>=3?line.filter(u=>!u.contact&&u.cohesion>65&&u.fatigue<55).sort((a,b)=>p.front*(a.x-b.x)||power(b)-power(a)||a.id-b.id)[0]:null;
+ const field=(s.aiTacticsBySide?.[side]??s.aiTactics)==='field-v1'&&level.variants>=5?
+  makeFieldPlan(E,p,b,chosen,traits):null;
+ const line=b.foot.slice().sort((a,b)=>p.front*(a.y-b.y)||a.id-b.id),reserve=field?field.reserve:line.length>=3?line.filter(u=>!u.contact&&u.cohesion>65&&u.fatigue<55).sort((a,b)=>p.front*(a.x-b.x)||power(b)-power(a)||a.id-b.id)[0]:null;
  let crisis=b.crises.find(q=>q.unit!==reserve&&q.score>58),opportunity=reserve&&b.foes.filter(v=>v.confidence===1&&v.cohesion<45&&dist(v,reserve)<160).sort((a,b)=>a.cohesion-b.cohesion||dist(a,reserve)-dist(b,reserve))[0],relief=!!(reserve&&crisis&&b.near&&crisis.score>75-traits.reserve*25),exploit=!!(reserve&&!relief&&opportunity&&traits.reserve>.45&&chosen.posture!=="hold"&&chosen.posture!=="withdraw"&&b.ratio>.8),commit=relief||exploit,lane=b.lanes.find(q=>q.wing===chosen.wing);const scout=!b.foes.some(u=>u.confidence===1)?p.own.filter(u=>u.type!=="guard"&&u!==reserve&&u.cohesion>55&&!u.contact).sort((a,b)=>E.spec(b).speed-E.spec(a).speed||a.id-b.id)[0]:null;
  const safe=(x,y)=>point(clamp(x,25,E.W-25),clamp(y,25,E.H-25)),nearest=u=>b.foes.slice().sort((a,b)=>dist(a,u)/a.confidence-dist(b,u)/b.confidence||a.id-b.id)[0];
  for(const u of p.own){let t=E.spec(u),v=nearest(u),d=v?dist(u,v):Infinity,kind="hold",dest=null,target,a=v?E.angle(u,v):u.a,role="line",reason="maintain front";
@@ -153,10 +156,24 @@ export function plan(E,s,side,profile=null){
   }
   if(role==="wing"&&dest&&line.length){let frontDistance=p.front*(u.x-b.home.x);if(frontDistance>140&&!b.near){dest=safe(b.home.x+p.front*95,u.y);reason="wait for infantry support on wing"}}
  }
- if(kind==="advance"&&dest&&chosen.posture==="assault"&&chosen.wing!==0)dest.y=clamp(dest.y+chosen.wing*35,25,E.H-25);if(!dest&&kind==="hold"&&u.fatigue>50)kind="rally";let path=dest?(kind==="retreat"?[dest]:route(E,p,b,u,dest,Math.floor(level.route/Math.max(1,p.own.length/8)))):[];
- orders[u.id]={kind,path,a,...(target!==undefined?{target}:{}),...(role==="reserve"&&commit?{nav:true}:{}),...(role==="line"&&kind==="advance"?{group:"mind-line-"+side+(s.aiTactics==="lane-v2"||p.coordinated?"-"+Math.floor((u.y-b.home.y)/100):"")}:{})};roles[u.id]=role;reasons[u.id]=reason
+ if(kind==="advance"&&dest&&chosen.posture==="assault"&&chosen.wing!==0)dest.y=clamp(dest.y+chosen.wing*35,25,E.H-25);
+ const task=field?.assignments.get(u.id);
+ if(task&&role!=='withdraw'&&role!=='recover'&&role!=='scout'){
+  ({role,kind,dest,target,reason}=task);
+  if(target!==undefined)a=E.angle(u,b.foes.find(v=>v.id===target));
+  else if(dest)a=E.angle(u,dest);
+  if(kind==='brace')target=undefined;
+ }
+ if(!dest&&kind==="hold"&&u.fatigue>50)kind="rally";let path=dest?(kind==="retreat"?[dest]:route(E,p,b,u,dest,Math.floor(level.route/Math.max(1,p.own.length/8)))):[];
+ orders[u.id]={kind,path,a,...(target!==undefined?{target}:{}),...(role==="reserve"&&(field?field.memory.purpose!=='held':commit)?{nav:true}:{}),...(role==="line"&&kind==="advance"?{group:"mind-line-"+side+(s.aiTactics==="lane-v2"||p.coordinated?"-"+Math.floor((u.y-b.home.y)/100):"")}:{})};roles[u.id]=role;reasons[u.id]=reason
  }
  const intent={round:s.round,started:changed?s.round:prev.started??s.round,posture:chosen.posture,wing:chosen.wing,method:chosen.method??null,ratio:b.ratio,intel:p.intel,roles,reasons,reserve:reserve?.id??null,committed:commit,reservePurpose:relief?"relief":exploit?"exploitation":"held",crisis:crisis?.id??null,alternatives:options,assumptions:b.hypotheses,changed,observed:p.enemy.filter(v=>v.confidence===1).length,stale:p.enemy.filter(v=>v.confidence<1).length};
+ if(field){
+  intent.field=field.memory;
+  intent.committed=field.memory.purpose!=='held';
+  intent.reservePurpose=field.memory.purpose;
+  intent.crisis=field.memory.crisis;
+ }
  if(profile){profile.perception=(profile.perception||0)+observedAt-start;profile.analysis=(profile.analysis||0)+analyzedAt-observedAt;profile.alternatives=(profile.alternatives||0)+evaluatedAt-analyzedAt;profile.orderGeneration=(profile.orderGeneration||0)+clock()-evaluatedAt}Object.defineProperty(orders,"intent",{value:intent,enumerable:false});return orders
 }
 export function deploy(E,s,side){

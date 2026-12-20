@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {E} from './engine.js';
+import {createCustom} from './custom-battle.js';
+import {makeFieldPlan} from './field-plan.js';
+import {perceive,analyze,personality,objectivePressure} from './commander.js';
+
+const army=()=>({roster:['spear','spear','sword','pike','archer','crossbow','knight','lightHorse'],size:1,quality:'regular'});
+function setup(){
+ const s=createCustom({seed:'atlas1-eb5qxs5srirq3',landscape:'ridge',armies:[army(),army()],
+  style:'adaptive',difficulty:'commander',front:'field',rules:'coordinated',objective:'battle',
+  observer:true,campaign:false,fog:false,seconds:1800});
+ s.aiTacticsBySide={1:'field-v1'};
+ return s;
+}
+const report=(s,side=1)=>{const o=E.forState(s).command(s,side);return {orders:o,intent:o.intent}};
+test('Field orders are reproducible, side-specific and leave unmarked saves unchanged',()=>{
+ const s=setup(),legacy=structuredClone(s);delete legacy.aiTacticsBySide;
+ const snapshot=structuredClone(s),one=report(s);
+ assert.deepEqual(one,report(structuredClone(s)));
+ assert.deepEqual(s,snapshot);
+ assert.ok(one.intent.field);
+ assert.deepEqual(report(s,0),report(legacy,0));
+ assert.equal(report(legacy).intent.field,undefined);
+ assert.equal(one.intent.reserve,102);
+ assert.equal(one.intent.roles[102],'reserve');
+ assert.notDeepEqual(one.orders[102].path.at(-1),one.orders[108].path.at(-1));
+});
+test('Fog hides undiscovered troops, their orders and readiness from every assignment',()=>{
+ const s=setup();s.fog=true;s.vision=[[],[]];s.known=[{},{}];
+ const before=report(s);
+ for(const u of s.units.filter(u=>!u.side))Object.assign(u,{x:750,y:350,morale:5,fatigue:80,order:{kind:'attack',target:101}});
+ assert.deepEqual(report(s),before);
+ assert.equal(before.intent.observed,0);
+ for(const o of Object.values(before.orders))assert.equal(o.target,undefined);
+});
+test('A visible enemy does not pull the keeper off a controlled objective',()=>{
+ const s=setup(),u=s.units.find(u=>u.id===101);
+ s.objective={kind:'zones',seconds:360,zones:[{x:u.x,y:u.y,r:120,weight:1}]};
+ const {intent,orders}=report(s);
+ assert.equal(intent.field.keeper,u.id);
+ assert.equal(orders[u.id].kind,'brace');
+ assert.equal(intent.roles[u.id],'objective');
+ s.objective.zones[0].activeAt=180;
+ assert.equal(report(s).intent.field.keeper,null);
+});
+test('Under pressure the reserve covers a separate frontage and ordinary troops keep their orders',()=>{
+ const s=setup(),u=s.units.find(u=>u.id===100);
+ u.contact=true;u.cohesion=47;
+ for(const [i,v] of s.units.filter(v=>v.side===0).entries())Object.assign(v,{x:u.x-37,y:u.y+i*5});
+ const {orders,intent}=report(s);
+ assert.equal(intent.reservePurpose,'relief');assert.ok(intent.committed);
+ assert.equal(orders[intent.reserve].nav,true);
+ assert.ok(Math.abs(orders[intent.reserve].path.at(-1).y-u.y)>20);
+ assert.equal(intent.field.crisis,100);
+});
+test('Cavalry avoids fresh pikes and attacks the same unit from behind on clear ground',()=>{
+ const s=setup(),u=s.units.find(u=>u.id===106),v=s.units.find(u=>u.id===3);
+ Object.assign(v,{x:u.x-48,y:u.y,a:0,cohesion:95});
+ const F={...E.forState(s),sample:()=>({move:1,h:0,water:false,wood:false})};
+ const decide=()=>{
+  const p=perceive(F,s,1),b=analyze(F,p);
+  return makeFieldPlan(F,p,b,{posture:'assault',objective:objectivePressure(p,b),wing:0},personality('adaptive','test')).assignments.get(u.id);
+ };
+ assert.notEqual(decide().kind,'charge');
+ v.a=Math.PI;assert.equal(decide().kind,'charge');
+ F.sample=()=>({move:1,h:0,water:false,wood:true});
+ assert.notEqual(decide().kind,'charge');
+});
+test('A blocked centre changes the approach corridor and stalled orders reconsider it',()=>{
+ const s=setup(),F={...E.forState(s),sample:(_t,x,y)=>({move:1,h:0,wood:false,water:x<765&&Math.abs(y-450)<40})};
+ const p=perceive(F,s,1),b=analyze(F,p);
+ const choose=()=>makeFieldPlan(F,p,b,{posture:'assault',objective:objectivePressure(p,b),wing:0},personality('adaptive','test')).memory;
+ const last=choose();assert.notEqual(last.wing,0);
+ p.memory={round:p.round,field:{...last,stalled:1}};p.round++;
+ const next=choose();assert.equal(next.stalled,2);assert.notEqual(next.wing,last.wing);
+});
+test('An isolated depleted wing returns behind infantry instead of pursuing',()=>{
+ const s=setup(),u=s.units.find(u=>u.id===106);
+ u.x=640;u.n=Math.round(u.initial*.72);u.cohesion=75;
+ const F={...E.forState(s),sample:()=>({move:1,h:0,wood:false,water:false})};
+ const p=perceive(F,s,1),b=analyze(F,p);
+ const task=makeFieldPlan(F,p,b,{posture:'maneuver',objective:objectivePressure(p,b),wing:1},personality('adaptive','test')).assignments.get(u.id);
+ assert.equal(task.kind,'move');assert.ok(task.dest.x>u.x);
+ assert.equal(task.reason,'regain infantry support');
+});
+test('A cohesion pause is short and does not abandon an imminent objective',()=>{
+ const s=setup(),u=s.units.find(u=>u.id===100);
+ u.cohesion=39;
+ const first=report(s);
+ assert.equal(first.orders[u.id].kind,'rally');
+ assert.ok(first.intent.field.paused.includes(u.id));
+ s.aiIntent={1:first.intent};s.round++;s.time+=30;
+ const second=report(s);
+ assert.ok(!second.intent.field.paused.includes(u.id));
+ delete s.aiIntent;
+ s.objective={kind:'zones',seconds:180,zones:[{x:590,y:470,r:110,weight:1}]};
+ assert.ok(!report(s).intent.field.paused.includes(u.id));
+});
+test('Saving and restoring a plan keeps the second turn reproducible',()=>{
+ const s=setup(),F=E.forState(s);
+ F.planRound(s,{},true);
+ s.round++;s.time+=30;
+ assert.deepEqual(report(JSON.parse(JSON.stringify(s))),report(s));
+});
+test('A commander with no infantry still gives finite orders',()=>{
+ const s=setup(),F=E.forState(s);
+ s.units=s.units.filter(u=>u.side!==1||F.spec(u).horse||F.spec(u).range);
+ const {orders,intent}=report(s);
+ assert.equal(intent.reserve,null);
+ for(const u of s.units.filter(u=>u.side===1)){
+  const o=orders[u.id];assert.ok(o);
+  for(const q of o.path)assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.y));
+ }
+});
