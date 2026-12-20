@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "product": "pendulum-room",
+  "captures": [
+    {
+      "id": "413797866324414d761938dc3115c46fb44c3f4ace84ccb3b60ec6fe00dac2f2",
+      "recordedAt": "2026-12-20T08:44:25.608Z",
+      "commit": "6918dd0dede335fb6a8ee1775e6ee3b448a20ce6",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Портрет: бледный контур, ход пера и готовый оттиск",
+      "engine": "chromium",
+      "action": "Выбрать «Узел», сменить чернила, опустить перо; сохранить SVG после окончания.",
+      "files": [
+        {
+          "path": "455bdafd6909f1d727734d5740b1572335ec53fd72227276805b5d9bdd1e40df.webp",
+          "sha256": "455bdafd6909f1d727734d5740b1572335ec53fd72227276805b5d9bdd1e40df"
+        },
+        {
+          "path": "2fe3bb15f8ff8a9837dc4009f64599d487454c5224830960ef3d974bf3bf7216.webp",
+          "sha256": "2fe3bb15f8ff8a9837dc4009f64599d487454c5224830960ef3d974bf3bf7216"
+        },
+        {
+          "path": "fa447eda8c529560d9afb6239e017da24d39247cb3b448c2dfd43d39ade16c61.webp",
+          "sha256": "fa447eda8c529560d9afb6239e017da24d39247cb3b448c2dfd43d39ade16c61"
+        },
+        {
+          "path": "193de781a108a83e9b1b48f0dbb6966475c661603a73a40de123d939f4c37b1c.webm",
+          "sha256": "193de781a108a83e9b1b48f0dbb6966475c661603a73a40de123d939f4c37b1c"
+        }
+      ]
+    },
+    {
+      "id": "ba404e44957bdf4f0c06293d0f0406ccbcdaf3e6f1206bd1d23fce5f3e759173",
+      "recordedAt": "2026-12-20T08:44:25.760Z",
+      "commit": "6918dd0dede335fb6a8ee1775e6ee3b448a20ce6",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "Десктоп: регуляторы и готовый отпечаток",
+      "engine": "chromium",
+      "action": "Выбрать «Узел», сменить чернила, опустить перо; сохранить SVG после окончания.",
+      "files": [
+        {
+          "path": "324af31223672148e6f95608a9330bf9072156e61942eb9f7ce753f199052e4d.webp",
+          "sha256": "324af31223672148e6f95608a9330bf9072156e61942eb9f7ce753f199052e4d"
+        }
+      ]
+    },
+    {
+      "id": "ccf351568797228b0cf30441b1b527ad496bc3b03f3889c8c3dc148b8d80d61a",
+      "recordedAt": "2026-12-20T08:44:25.901Z",
+      "commit": "6918dd0dede335fb6a8ee1775e6ee3b448a20ce6",
+      "viewport": [
+        844,
+        390
+      ],
+      "state": "Ландшафт: оттиск и открытый экспорт",
+      "engine": "webkit",
+      "action": "Выбрать «Узел», сменить чернила, опустить перо; сохранить SVG после окончания.",
+      "files": [
+        {
+          "path": "9ec57a4bb37ba60d84b8ef7ebe0fc68d89b406f3ef882275ea4b1cd8be0c9f24.webp",
+          "sha256": "9ec57a4bb37ba60d84b8ef7ebe0fc68d89b406f3ef882275ea4b1cd8be0c9f24"
+        }
+      ]
+    },
+    {
+      "id": "65a883a6ca8678eb5ec12871c92b9ec7756efaaafa8ff5f8918960515273322c",
+      "recordedAt": "2026-12-20T08:44:26.147Z",
+      "commit": "6918dd0dede335fb6a8ee1775e6ee3b448a20ce6",
+      "viewport": [
+        320,
+        568
+      ],
+      "state": "Компактный портрет: весь рисунок и доступная клавиша",
+      "engine": "webkit",
+      "action": "Выбрать «Узел», сменить чернила, опустить перо; сохранить SVG после окончания.",
+      "files": [
+        {
+          "path": "ed722f5aa3bc90ac3f921bd682955e49cb56187d4ce0fce801935671bcfeaf97.webp",
+          "sha256": "ed722f5aa3bc90ac3f921bd682955e49cb56187d4ce0fce801935671bcfeaf97"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
