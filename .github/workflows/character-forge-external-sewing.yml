@@ -1,0 +1,169 @@
+name: Character Forge External Sewing and Motion Adaptation
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/sew-*.py'
+      - 'tools/character-forge/authored-mesh/blender-sew.py'
+      - 'tools/character-forge/authored-mesh/apron_notch.py'
+      - 'tools/character-forge/authored-mesh/motion_adapt.py'
+      - 'tools/character-forge/authored-mesh/export-notch.mjs'
+      - 'tools/character-forge/authored-mesh/notch-evidence.py'
+      - '.github/workflows/character-forge-external-sewing.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline-sewing:
+    # Rejected bounded research is archived; reproduce only by explicit dispatch.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLENDER_VERSION: '5.2.1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p08-external-pattern-study
+          path: quality-artifacts/p09/control
+          run-id: '46173240019'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p09/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install optional author dependencies
+        run: python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+      - name: Draft actual flat pieces and verify exact seam lengths
+        run: |
+          root=quality-artifacts/p09
+          script=tools/character-forge/authored-mesh
+          python "$script/sew-draft.py" "$root/sewing"
+          python "$script/sew-draft.py" "$root/repeat"
+          cmp "$root/sewing/sew-draft.json" "$root/repeat/sew-draft.json"
+          cmp "$root/sewing/sew-draft.svg" "$root/repeat/sew-draft.svg"
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Actual external Blender sewing and drape
+        run: |
+          "$BLENDER" --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tools/character-forge/authored-mesh/blender-sew.py -- quality-artifacts/p09/sewing quality-artifacts/p09/source/morph/makehuman-base.json
+      - name: Original simulated frames and conditional sewn Forge import
+        if: ${{ always() && !cancelled() }}
+        run: |
+          root=quality-artifacts/p09
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          test -f "$root/sewing/sew-report.json"
+          python "$script/sew-evidence.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing"
+          python "$script/sew-import.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/sewing"
+          if test -f "$root/sewing/sewn-document.json"; then
+            node "$script/export-study.mjs" "$root/control/composed-model.json" "$root/sewing/sewn-document.json" "$root/sewing/sewn-native.glb"
+            outer=$(node -e 'console.log(require("./quality-artifacts/p09/sewing/sewn-document.json").parts[0].outerVertexCount)')
+            python "$script/audit-export.py" "$root/sewing/sewn-native.glb" "$source" "authored artisan tunic" "$outer" "$root/sewing/sewn-binary-audit67.json"
+          fi
+      - name: Fail closed if actual sewn shape or isolated fit fails
+        run: |
+          node -e 'const fs=require("fs"),root="./quality-artifacts/p09/sewing/",s=require(root+"sew-report.json");if(!s.drapeGate||!fs.existsSync(root+"sewn-binary-audit67.json")||!require(root+"sewn-binary-audit67.json").isolatedGate)throw Error("External sewing remains unqualified")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p09-external-sewing
+          path: quality-artifacts/p09/sewing
+          retention-days: 30
+  costume-and-motion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p08-external-pattern-study
+          path: quality-artifacts/p09/control
+          run-id: '46173240019'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p09/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install optional author dependencies
+        run: python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+      - name: Reproducible physical apron cut and native Forge export
+        run: |
+          root=quality-artifacts/p09
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for d in result repeat; do python "$script/apron_notch.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/control/finished-document.json"; done
+          cmp "$root/result/notch-document.json" "$root/repeat/notch-document.json"
+          node --test "$script/import.test.mjs"
+          node "$script/export-notch.mjs" "$root/control/composed-model.json" "$root/result/notch-document.json" "$root/result"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/notch-document.json" "$script/rigid-groups.json"
+          test "$(stat -c%s "$root/result/rigid-surface-study.glb")" -le 16000000
+      - name: Independent final GLB 70-state audit and strict apron regression
+        run: |
+          root=quality-artifacts/p09
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/audit_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/notch-document.json" "$root/result/rigid-surface-study.glb"
+          python "$script/binary-composition-audit.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/notch-document.json"
+          node -e 'const r=require("./quality-artifacts/p09/result/rigid-binary-audit.json");if(r.states!==70||!Object.values(r.attachments).every(x=>x.distanceAndSizeGate)||r.rows.some(x=>x.rawPairs.some(p=>[p.a,p.b].includes("authored leather work apron")&&[p.a,p.b].includes("apron belt buckle"))))throw Error("Apron relief regression")'
+      - name: Separate motion study on exact archived final GLB (original clips retained)
+        run: |
+          root=quality-artifacts/p09
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/motion_adapt.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/control/composed-model.json"
+      - name: Native final character comparisons and three-cycle evidence
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/p09
+          python tools/character-forge/authored-mesh/notch-evidence.py "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/result/rigid-surface-study.glb" "$root/control/finished-document.json" "$root/result/notch-document.json"
+      - name: Preserve strict full character and motion qualification gates
+        run: |
+          node -e 'const root="./quality-artifacts/p09/result/",f=require(root+"full-binary-audit.json"),r=require(root+"rigid-binary-audit.json"),m=require(root+"motion-study.json");if(!f.layeredStudyGate||Object.values(r.maxCrossings).some(x=>x!==0)||!m.qualified)throw Error("Full character and separate motion remain unqualified")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p09-costume-motion
+          path: quality-artifacts/p09/result
+          retention-days: 30

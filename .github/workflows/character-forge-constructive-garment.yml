@@ -1,0 +1,83 @@
+name: Character Forge Constructive Garment and Frozen Runtime
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/constructive-garment/**'
+      - '.github/workflows/character-forge-constructive-garment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fixed-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: character-forge-morph-v9
+          path: quality-artifacts/constructive/source
+          run-id: '46086149619'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: anatomy-qualification-studies
+          path: quality-artifacts/constructive/control
+          run-id: '46329565109'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reproduce fixed native pose and both rejected exteriors; no new parameters
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          root=quality-artifacts/constructive
+          code=tools/character-forge/constructive-garment
+          python "$code/fixed-pose.py" "$root/source" "$root/control" "$root/evidence/pose"
+          for v in v1 v2; do
+            python "$code/outer.py" "$root/source" "$root/evidence/$v" "$v"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: constructive-garment-diagnostics
+          path: quality-artifacts/constructive/evidence
+          retention-days: 90
+  frozen-animated-runtime:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-garment-native
+          path: quality-artifacts/frozen-garment
+          run-id: '46334174889'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Exact frozen native archive; no geometry recreation
+        run: |
+          cd quality-artifacts/frozen-garment/v2
+          echo '1f8fb9924244076683982bca1992d973f5278a9af519f6ce93a5ba07afa4d1dc  garment.glb' | sha256sum -c -
+      - name: Repair GPU diagnostic, preserve original map gate and rejected fit
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          node tools/character-forge/constructive-garment/frozen-runtime.mjs quality-artifacts/frozen-garment/v2
+      - name: Verify original GLB unchanged even on runtime failure
+        if: always()
+        run: |
+          cd quality-artifacts/frozen-garment/v2
+          echo '1f8fb9924244076683982bca1992d973f5278a9af519f6ce93a5ba07afa4d1dc  garment.glb' | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frozen-garment-runtime-replay
+          path: quality-artifacts/frozen-garment
+          retention-days: 90

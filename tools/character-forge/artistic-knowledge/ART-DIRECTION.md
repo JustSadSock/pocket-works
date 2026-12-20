@@ -1,0 +1,11 @@
+# Merchant II — the well-travelled cloth factor
+## Design before geometry
+Historical reference: Jan van Eyck, The Arnolfini Portrait (1434), National Gallery NG186. The catalogue describes a wide black hat, a dark purple fur-trimmed tabard and contrasting fine underclothes; see https://www.nationalgallery.org.uk/paintings/jan-van-eyck-the-arnolfini-portrait and https://fashionhistory.fitnyc.edu/1430-1439/. This is an original traveling character, not a reconstruction or portrait copy. No pixels or meshes copied.
+- Silhouette: broad but sloping shoulders, soft full upper sleeve tapering to a fitted cuff; a heavier vertical coat falling below Merchant I's short bell. The legs must read as weight-bearing, not sticks. Wide brim, modest crown; the head is subordinate to the silhouette.
+- Construction: wool/velvet-inspired deep wine coat with long vertical drape, dark teal short mantle with a real connected raised edge, brown fur-like edging as a color/relief approximation, gold ochre fastening and leather document pouch with flap. No claim of physical fur or independently fitted garment. Avoid adding parts with uncontrolled interfaces.
+- Face: restrained grey hair/moustache and fuller mature jaw; less oversized crown, wide horizontal brim. Do not perturb integrated eye geometry.
+- Occupation: travel document pouch with a curved flap and strap, rich fabric, well-kept boots. No implausible weapon or generic apron.
+- Game scale: dominant dark hat, teal mantle, wine skirt and warm pouch should read at 64/80 px; fine lines subordinate.
+- Motion: use original merchant Walk and Idle unchanged, original joints and sole vertices retained. Qualification, not reduced movement, determines the result.
+## Transfer method
+Freeze Merchant I native bytes. Apply existing regional relaxation, connected cap/rim, selective conforming refinement, surface relief and paint operations to a derivative. Use a single substantive art attempt: no coefficient search, no reopening Leatherworker. Preserve original source, actual rendered evidence and failures. If the art remains weak, stop and switch to an agent-authored orthographic silhouette/costume sheet with explicit garment panels before building surfaces, rather than editing another dense mesh. This is a proposal, not an implemented new SDK or pipeline.

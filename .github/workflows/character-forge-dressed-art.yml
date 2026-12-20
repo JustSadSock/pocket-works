@@ -1,0 +1,105 @@
+name: Character Forge Dressed Miniature Art and Runtime Readiness
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/dressed-art/**'
+      - 'tools/character-forge/studio.mjs'
+      - 'tools/character-forge/studio.html'
+      - '.github/workflows/character-forge-dressed-art.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-art:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-miniature-native-qualification
+          path: quality-artifacts/art-ready/frozen
+          run-id: '46258860987'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-art-native
+          path: quality-artifacts/art-ready
+          run-id: '46303493940'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reuse exact native art candidate, no reauthoring or export
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          python - <<'PY'
+          import json,pathlib,hashlib
+          root=pathlib.Path('quality-artifacts/art-ready')
+          p=root/'result'
+          assert hashlib.sha256((p/'character.glb').read_bytes()).hexdigest()=='56fc579eaae89901422175dc9832bd7d7dd696809137845ec0d0ba713f34a74c'
+          a=json.loads((p/'audit.json').read_text())
+          assert a['states']==70 and not any(a['maxima'][k] for k in ['self','layer','collapsed']) and a['maxima']['max']<=1.6 and a['shortEdges']==0 and a['contact']['gate']
+          assert all(s['p95']<=1.15 and s['max']<=1.6 and not s['collapsed'] for r in a['rows'] for s in r['regionStretch'].values())
+          assert json.loads((p/'native-receipt.json').read_text())['repeatIdentical']
+          for name in ['F','F-rocker']:
+              c=root/'frozen'/name
+              assert hashlib.sha256((c/'character.glb').read_bytes()).hexdigest()==json.loads((c/'native-receipt.json').read_text())['candidate']['sha256']
+          PY
+      - name: Exact frozen motion, topology, idle and extended inter-key qualification
+        run: python tools/character-forge/dressed-art/extra_audit.py quality-artifacts/art-ready/result quality-artifacts/art-ready/frozen/F-rocker
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dressed-art-extended
+          path: |
+            quality-artifacts/art-ready/result
+            quality-artifacts/art-ready/coarse
+          retention-days: 30
+  runtime-staging:
+    needs: native-art
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dressed-art-extended
+          path: quality-artifacts/art-ready
+      - name: Actual Chromium and WebKit CPU and GPU fidelity
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          node tools/character-forge/dressed-art/browser-runtime.mjs quality-artifacts/art-ready/result
+      - name: Character Studio research resource UI and exact byte export in both browsers
+        run: node tools/character-forge/dressed-art/studio-check.mjs quality-artifacts/art-ready/result quality-artifacts/art-ready/studio
+      - name: Art Forge temporary atlas staging and native validation, never publish
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          python tools/character-forge/dressed-art/stage-research.py quality-artifacts/art-ready/result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dressed-art-runtime-staging
+          path: |
+            quality-artifacts/art-ready/result/*receipt.json
+            quality-artifacts/art-ready/result/browser-runtime.json
+            quality-artifacts/art-ready/result/khronos.json
+            quality-artifacts/art-ready/result/*-actual.png
+            quality-artifacts/art-ready/result/studio-*.png
+            quality-artifacts/art-ready/result/*atlas.png
+            quality-artifacts/art-ready/result/art-forge-index.json
+          retention-days: 30
