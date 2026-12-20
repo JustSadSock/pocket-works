@@ -221,7 +221,19 @@ test('V75 immutable shared visibility edges preserve uncached route decisions',a
    assert.deepEqual(optimized(...args),old(...args));comparisons++;
   }
  }
- assert.ok(comparisons>30);assert.ok(newStats.staticEdgeHits>0);assert.ok(newStats.staticEdgePeak<=300000);
+ // Exercise moving exits from all headings, alternating clearance,
+ // including tangencies, repeated graphs and blocked starting points.
+ for(let i=0;i<360;i++){
+  const first=contours[i*103%contours.length];
+  const angle=i*2.399963229728653,ux=Math.cos(angle),uy=Math.sin(angle);
+  const r=Math.fround(i%2?.47:1.04),side=(i%13-6)*.18;
+  const a={x:first.x-ux*4-uy*side,y:first.y-uy*4+ux*side};
+  const goal={x:a.x+ux*10,y:a.y+uy*10},hit=query.segment(a,goal,r+.12)[0];
+  if(!hit)continue;
+  const args=[a,ux,uy,10,3,r,byId.get(hit.id),i%5===0?goal:null];
+  assert.deepEqual(optimized(...args),old(...args));comparisons++;
+ }
+ assert.ok(comparisons>200);assert.ok(newStats.prunedVertices>0);assert.ok(newStats.staticEdgeHits>0);assert.ok(newStats.staticEdgePeak<=300000);
  assert.equal(newStats.clusterRoutes,oldStats.clusterRoutes);assert.equal(newStats.clusterMisses,oldStats.clusterMisses);
  console.log(JSON.stringify({comparisons,cachedEdgeHits:newStats.staticEdgeHits,edgePeak:newStats.staticEdgePeak}));
 });

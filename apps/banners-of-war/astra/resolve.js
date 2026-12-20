@@ -228,6 +228,14 @@ function steer(w,i){
  }
  if(mounted)return ride(w,i,tx,ty,d,flee,passage?.goal);
  const detour=w.grid.navigate(i,tx,ty,false,passage?.goal);
+ if(detour?.args){
+  detour.finish=route=>integrateFoot(w,i,j,flee,brace,freeRetreat,close,passage,look,tx,ty,vx,vy,route);
+  return;
+ }
+ integrateFoot(w,i,j,flee,brace,freeRetreat,close,passage,look,tx,ty,vx,vy,detour);
+}
+function integrateFoot(w,i,j,flee,brace,freeRetreat,close,passage,look,tx,ty,vx,vy,detour){
+ const b=w.b,g=b.group[i],{intent,t,u}=g,foot=t.horse&&!b.mount[i];
  if(detour){tx=detour.x;ty=detour.y;if(j<0||flee)look=Math.hypot(tx,ty)>.12?Math.atan2(ty,tx):b.a[i]}
  if(passage&&g.street?.dense){const cap=w.grid.streetBrake(i,tx,ty);tx=cap.x;ty=cap.y}
  else if(passage&&Math.hypot(tx,ty)>.12)look=Math.atan2(ty,tx);
@@ -266,6 +274,16 @@ function advance(w,tick){
  if(pressure)pressure.next.fill(0);
  if(b.physiology)b.physiology.work.fill(0);
  if(b.balance){b.balance.x.fill(0);b.balance.y.fill(0);b.balance.impulse?.fill(0)}
+ // An attack can read the facing already written by a prior actor.
+ // Keep both endpoints of every current or committed contact synchronous.
+ if(grid.routes){
+  grid.immediate.fill(0);
+  for(let i=0;i<b.count;i++){
+   const target=b.target[i],mark=b.mark[i];
+   if(target>=0)grid.immediate[i]=grid.immediate[target]=1;
+   if(b.lock[i]>0&&mark>=0)grid.immediate[i]=grid.immediate[mark]=1;
+  }
+ }
  b.oldA.set(b.a);b.oldX.set(b.x);b.oldY.set(b.y);
  for(let i=0;i<b.count;i++){
   const g=b.group[i];
@@ -277,6 +295,9 @@ function advance(w,tick){
   b.cool[i]-=DT;b.shock[i]-=DT;b.impact[i]-=DT;b.panic[i]-=DT;
   steer(w,i);
  }
+}
+function integrateMotion(w){
+ const {b,grid}=w,pressure=b.pressure;
  wounds(b);
  unseat(w);
  // At gallop, one tick can cover more than a pedestrian diameter.
@@ -405,7 +426,22 @@ function reduce(w,tick){
  }
 }
 
-export function resolveAstra(before,orders={},observer=false,profile={},quiet=false,headless=false){
+// Synchronous callers never suspend. The battle worker opts into the same
+// solver with a single deterministic join before each motion integration.
+export function resolveAstra(...args){
+ return round(null,...args).next().value;
+}
+export async function resolveParallel(lane,...args){
+ const it=round(Array.isArray(lane)?lane:[lane],...args);
+ let step=it.next();
+ while(!step.done){
+  let reply=null;
+  try{reply=await step.value}catch{}
+  step=it.next(reply);
+ }
+ return step.value;
+}
+function* round(lane,before,orders={},observer=false,profile={},quiet=false,headless=false){
  const clock=profile?.clock||(()=>performance.now()),start=clock(),F=E.forState(before);
  const s=F.snapshot(before),b=muster(s,F);
  if(before.astraEngineProfile===ATLAS_PROFILE){
@@ -418,6 +454,10 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   terrainPhysics.stats.deploymentMaxShift=placement.maxShift;
  }
  const grid=new Grid(F,b,s.terrain,terrainPhysics);
+ if(lane?.length&&terrainPhysics?.passage){
+  grid.routes=[];grid.immediate=new Uint8Array(b.count);
+  profile.parallel={lanes:lane.length,batches:0,remote:0,local:0,fallbacks:0,wait:0};
+ }
  const air=s.astra?.air??[];
  let random=s.astra?.random??2166136261;
  if(!s.astra?.packed)for(const c of s.seed)random=Math.imul(random^c.charCodeAt(0),16777619);
@@ -494,6 +534,46 @@ export function resolveAstra(before,orders={},observer=false,profile={},quiet=fa
   if(b.rotation)updateRotation(b,grid);
   const c=clock();
   advance(w,tick);
+  if(grid.routes?.length){
+   const jobs=grid.routes,metrics=profile.parallel;
+   // Keep small batches local. Two helpers pay off only when there
+   // is enough work for each, including the owner, to process a stripe.
+   const n=jobs.length,count=n>=30?Math.min(2,lane.length):n>=12?1:0;
+   const stripe=Math.floor(n/(count+1)),split=n-count*stripe;
+   const results=new Array(n),pending=[];
+   for(let l=0;l<count;l++){
+    const start=split+l*stripe;
+    try{
+     const request=lane[l](jobs.slice(start,start+stripe).map(job=>job.args));
+     pending.push(Promise.resolve(request).catch(()=>null));
+    }catch{pending.push(null)}
+   }
+   for(let i=0;i<split;i++)results[i]=terrainPhysics.steer(...jobs[i].args);
+   metrics.local+=split;
+   if(count){
+    const t=clock(),replies=yield Promise.all(pending);
+    metrics.wait+=clock()-t;
+    metrics.batches++;
+    for(let l=0;l<count;l++){
+     const start=split+l*stripe,reply=replies?.[l];
+     if(Array.isArray(reply?.routes)&&reply.routes.length===stripe&&reply.stats&&reply.routes.every(v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y))){
+      metrics.remote+=stripe;
+      for(let i=0;i<stripe;i++)results[start+i]=reply.routes[i];
+      for(const [key,value] of Object.entries(reply.stats)){
+       const stats=terrainPhysics.stats;
+       stats[key]=key==='staticEdgePeak'?Math.max(stats[key]??0,value):(stats[key]??0)+value;
+      }
+     }else{
+      metrics.fallbacks++;metrics.local+=stripe;
+      for(let i=start;i<start+stripe;i++)results[i]=terrainPhysics.steer(...jobs[i].args);
+      grid.routes=null;
+     }
+    }
+   }
+   for(let i=0;i<n;i++)jobs[i].finish(results[i]);
+   jobs.length=0;
+  }
+  integrateMotion(w);
   const d=clock();
   reduce(w,tick);
   if(tick%10===0&&s.fog)F.refreshVisibility(s);
