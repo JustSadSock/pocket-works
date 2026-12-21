@@ -13,7 +13,7 @@ export function selectScout(E,p,b,reserve){
   .sort((a,c)=>E.spec(c).speed-E.spec(a).speed||a.id-c.id)[0];
 }
 
-export function makeFieldPlan(E,p,b,chosen,traits){
+export function makeFieldPlan(E,p,b,chosen,traits,level={}){
  const f=p.front,prior=p.memory?.field;
  const safe=(x,y)=>({x:clamp(x,28,E.W-28),y:clamp(y,28,E.H-28)});
  const ground=q=>E.sample(p.terrain,q.x,q.y);
@@ -106,6 +106,11 @@ export function makeFieldPlan(E,p,b,chosen,traits){
  const crisis=active.filter(u=>danger.some(v=>distance(v,u)<125))
   .map(u=>({u,score:dangerScore(u)})).sort((a,c)=>c.score-a.score||a.u.id-c.u.id)[0];
  let purpose='held';
+ // A distant capture point can fall before the centre comes under
+ // pressure. Estimate the race from visible formations only.
+ const race=target&&keeper&&level.variants>=7&&chosen.posture!=='withdraw'&&
+  danger.some(v=>v.type!=='guard'&&distance(v,target)<target.r+(level.variants>=9?230:125))&&
+  !active.some(v=>v!==keeper&&distance(v,target)<target.r*.75);
  if(reserve&&chosen.posture!=='withdraw'){
   if(crisis&&crisis.score>50-traits.reserve*26){
    const u=crisis.u,offset=(E.dims(u).w+E.dims(reserve).w)*.5+12;
@@ -115,6 +120,17 @@ export function makeFieldPlan(E,p,b,chosen,traits){
    if(options.length){
     assign(reserve,'reserve','advance','cover threatened regiment #'+u.id,options[0]);
     purpose='relief';
+   }
+  }
+  if(purpose==='held'&&race){
+   // Send the second rank to a separate shoulder of the objective.
+   const post=[-1,1].map(sign=>safe(target.x-f*target.r*.27,target.y+sign*target.r*.38))
+    .filter(q=>walkable(q)&&p.own.every(v=>v===reserve||distance(v,q)>32))
+    .sort((a,c)=>distance(a,reserve)-distance(c,reserve))[0];
+   if(post){
+    assign(reserve,'reserve',distance(reserve,post)<12?'brace':'advance','reinforce contested objective',
+     distance(reserve,post)<12?null:post);
+    purpose='objective';
    }
   }
   if(purpose==='held'){
@@ -185,6 +201,20 @@ export function makeFieldPlan(E,p,b,chosen,traits){
    const q=safe(v.x+(enemy.x-v.x)*.48,v.y+(enemy.y-v.y)*.48);
    if(walkable(q)&&!danger.some(w=>hazard(w,q))){
     assign(u,'wing','move','cover threatened missiles #'+v.id,q);continue;
+   }
+  }
+  // A fast wing can contest an exposed approach until the foot arrives.
+  // Never drive through a formed spear screen or send a second wing.
+  if(race&&level.variants>=9&&distance(keeper,target)>target.r*.5&&
+     ![...assignments.values()].some(a=>a.reason==='screen threatened objective')){
+   const q=safe(target.x-f*target.r*.36,target.y);
+   if(distance(u,q)/E.spec(u).speed<distance(keeper,target)/E.spec(keeper).speed&&
+      !danger.some(v=>hazard(v,q))&&[.25,.5,.75,1].every(t=>{
+       const point={x:u.x+(q.x-u.x)*t,y:u.y+(q.y-u.y)*t};
+       return walkable(point)&&!ground(point).wood&&!danger.some(v=>hazard(v,point));
+      })){
+    assign(u,'wing',distance(u,q)<12?'brace':'move','screen threatened objective',distance(u,q)<12?null:q);
+    continue;
    }
   }
   if(!danger.length||!advancing)continue;

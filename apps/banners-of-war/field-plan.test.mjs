@@ -174,3 +174,28 @@ test('a field commander keeps a flank against a stationary line but drops it whe
  s.difficulty='recruit';
  assert.equal(turn().field,undefined);
 });
+function crossingRace(){
+ const armies=[0,1].map(()=>({roster:['spear','sword','pike','archer','knight'],size:.75,quality:'regular'}));
+ const s=createCustom({seed:'atlas1-f6qyrmtaju23i',landscape:'plain',objective:'crossing',armies,
+  style:'adaptive',difficulty:'grandmaster',rules:'coordinated',front:'close',fog:false,seconds:360,observer:true,campaign:false});
+ s.aiTactics='field-v1';
+ return s;
+}
+test('Objective reinforcement uses a separate approach and requires observed pressure',()=>{
+ const s=crossingRace(),{intent,orders}=report(s,0);
+ assert.equal(intent.reservePurpose,'objective');
+ assert.ok(intent.committed);
+ assert.match(reviewCommand('0',intent),/направлен к цели/);
+ const support=orders[intent.reserve].path.at(-1),goal=orders[intent.field.keeper].path.at(-1);
+ assert.ok(Math.hypot(support.x-goal.x,support.y-goal.y)>40);
+ assert.equal(report({...s,difficulty:'captain'},0).intent.reservePurpose,'held');
+ s.fog=true;s.vision=[[],[]];s.known=[{},{}];
+ assert.equal(report(s,0).intent.reservePurpose,'held');
+});
+test('Fast wing covers an open ford but avoids an observed pike screen',()=>{
+ const s=crossingRace(),z=s.objective.zones[0];
+ const task=()=>report(s,0).intent.reasons[4];
+ assert.equal(task(),'screen threatened objective');
+ Object.assign(s.units.find(u=>u.id===102),{x:z.x+10,y:z.y,a:Math.PI,cohesion:95});
+ assert.notEqual(task(),'screen threatened objective');
+});
