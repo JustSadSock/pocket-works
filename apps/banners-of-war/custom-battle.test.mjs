@@ -167,3 +167,21 @@ test('a larger force can flank a stationary enemy after consecutive sightings',(
  for(const u of s.units)if(!u.side)u.x+=40;
  assert.ok(!flank());
 });
+
+test('holding notices distinguish the strict inner ring from control and formation losses',()=>{
+ const s=createCustom({...base,campaign:false,objective:'assault',landscape:'dry-plain',front:'field'});
+ const F=E.forState(s),z=s.objective.zones[0];
+ for(const u of s.units)Object.assign(u,{x:u.side?1150:50,y:z.y});
+ const line=s.units[0];
+ Object.assign(line,{x:z.x+z.r*.5-.01,cohesion:100});
+ s.time=150;s.missionProgress={opposed:true,held:89.5};
+ F.checkVictory(s);
+ assert.equal(s.missionProgress.held,89.75);
+ line.x=z.x+z.r*.5;s.time+=F.DT;F.checkVictory(s);
+ assert.deepEqual(s.missionProgress.reset,{time:s.time,seconds:89.75,reason:'core'});
+ line.x=z.x;line.cohesion=39;s.time+=F.DT;F.checkVictory(s);
+ assert.equal(s.missionProgress.blocked,'cohesion');
+ line.cohesion=40;s.time+=F.DT;F.checkVictory(s);
+ assert.equal(s.missionProgress.held,F.DT);
+ assert.equal(s.missionProgress.blocked,null);
+});

@@ -164,9 +164,14 @@ function engine(W=1400,H=900){
  if(o.mission==="withdrawal"){let safe=withdrawalShare(s);progress.safe=safe;let threatened=s.units.some(u=>u.side===1&&alive(u)&&!u.rout&&u.x<W*.29);progress.held=safe>=.65&&!threatened&&power(s,0)/Math.max(1,total(s,0))>=.5?progress.held+DT:0;if(s.time>=120&&progress.held>=60){s.result="win";s.resultReason="operation-withdrawal";s.objectiveResult={score:1,safe,zones:[]};return true}return false}
  let detail=historicalScore(api,s),z=detail.zones[0];if(!z)return false;
  if(s.units.some(u=>u.side===1&&alive(u)&&!u.rout&&dist(u,z)<z.r*1.5))progress.opposed=true;
- let core=s.units.some(u=>u.side===0&&u.type!=="guard"&&alive(u)&&!u.rout&&u.cohesion>=40&&dist(u,z)<z.r*.5&&
-  (!o.requireFarBank||(u.x>riverX(s.terrain,u.y)&&interpGrid(s.terrain,u.x,u.y,"waterMask")<=.48)));
- progress.held=z.control===1&&core&&progress.opposed?progress.held+DT:0;
+ const inside=s.units.filter(u=>u.side===0&&u.type!=="guard"&&alive(u)&&!u.rout&&dist(u,z)<z.r*.5);
+ const formed=inside.filter(u=>u.cohesion>=40);
+ const bank=!o.requireFarBank||formed.some(u=>u.x>riverX(s.terrain,u.y)&&interpGrid(s.terrain,u.x,u.y,"waterMask")<=.48);
+ const blocked=!inside.length?"core":!formed.length?"cohesion":!bank?"bank":
+  z.control!==1?"control":!progress.opposed?"opposition":null;
+ if(blocked&&progress.held>0)progress.reset={time:s.time,seconds:progress.held,reason:blocked};
+ progress.blocked=blocked;
+ progress.held=blocked?0:progress.held+DT;
  if(progress.held>=90){s.result="win";s.resultReason="operation-secured";s.objectiveResult=detail;return true}return false}
  function advanceScenarioEvents(s,onArrival){if(s.lab?.events?.length)applyLabEvents(api,s,emit,onArrival);if(s.commandHierarchy)tickCommand(api,s,orders=>prepare(s,orders));if(s.enemyHierarchy)withHierarchy(s,s.enemyHierarchy,()=>tickCommand(api,s,orders=>prepare(s,orders)));}
  function step(s){if(s.result)return;const dynamic=s.physicsVersion===2,strict=strictShieldRules(s);s.time+=DT;advanceScenarioEvents(s);if(s.fog&&(!s.vision||s.time-(s.visionTime??-1)>=1))refreshVisibility(s);s.shots=s.shots.filter(q=>s.time-q.time<1.7);const us=s.units.filter(alive).sort((a,b)=>a.id-b.id),old=us.map(copy),map=new Map(old.map(u=>[u.id,u])),delta=new Map(us.map(u=>[u.id,{n:0,m:0,c:0,f:0,dx:0,dy:0,contact:0,effort:0,walk:0,intensity:0,shock:0}]));const nearbyOld=spatial(old),network=new Map(old.map(u=>[u.id,connectivity(u,nearbyOld(u,105).filter(v=>visible(s,u.side,v)))]));const ready=us.filter(u=>!u.rout&&u.program?.length&&condition(s,u,s.fog?old.filter(v=>visible(s,u.side,v)):old,u.program[0]));for(const u of ready){activate(s,u,u.program.shift());emit(s,u,"Следующий этап: "+u.order.kind)}
