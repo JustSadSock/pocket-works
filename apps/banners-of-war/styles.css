@@ -2304,3 +2304,7 @@ details[open]>summary .support-caret{rotate:0deg}
 #atlas-preflight-skip {font:16px Georgia,serif;min-height:44px;padding:7px 22px;background:none;color:#ebce94;border:1px solid #93774c}
 #atlas-preflight-skip:active {background:#56462b}
 @media(max-height:300px){#atlas-preflight svg{display:none}#atlas-preflight>div{gap:5px}}
+
+#battle.field-atlas .bar:has(#continue-quiet:not([hidden]))>#undo:disabled{display:none}
+#battle.field-atlas .bar>#continue-quiet{grid-column:2;grid-row:1;font-weight:700;color:#f7dfac;font-size:13px;padding-inline:2px}
+@media(max-width:520px){#battle.field-atlas .dock[data-finish=main] .bar>#continue-quiet{font-size:11px;padding:0}}

@@ -43,3 +43,12 @@ test('a marked delay or persistently slow route progress blocks the next round',
  for(let i=1;i<=24;i++)stalled.observe(snapshot(),.25);
  assert.equal(stalled.result(),'delay');
 });
+
+test('Astra completes a quiet round in 300 tenths of a second',()=>{
+ const s=snapshot({order:{kind:'hold',path:[]}});
+ const w=watchQuietRound(s,field);
+ for(let i=1;i<300;i++)w.observe(s,.1);
+ assert.equal(w.result(),'unknown');
+ w.observe(s,.1);
+ assert.equal(w.result(),'quiet');
+});

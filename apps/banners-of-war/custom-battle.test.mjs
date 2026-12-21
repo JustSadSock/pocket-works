@@ -82,7 +82,7 @@ test('withdrawal qualification recognizes a real rear crossing, not merely start
 });
 
 
-test('Ford Assault requires east-bank control and keeps the readiness cutoff',()=>{
+test('Ford Assault requires east-bank control and lets new battles finish capture after collapse',()=>{
  const fixture=x=>{
   const s=createFordAssault(),F=E.forState(s),zone=s.objective.zones[0];
   s.time=30;
@@ -117,7 +117,53 @@ test('Ford Assault requires east-bank control and keeps the readiness cutoff',()
  const collapse=fixture(350);
  for(const u of collapse.s.units.filter(u=>u.side===1))u.n=0;
  collapse.F.step(collapse.s);
- assert.equal(collapse.s.resultReason,'combat-readiness');
+ assert.equal(collapse.s.result,null);
+ collapse.s.time=480;
+ collapse.F.checkVictory(collapse.s);
  assert.equal(collapse.s.result,'draw');
+ const secured=fixture(638);
+ for(const u of secured.s.units.filter(u=>u.side===1))u.n=0;
+ secured.s.missionProgress={opposed:false,held:0};
+ for(let i=0;i<360;i++)secured.F.step(secured.s);
+ assert.equal(secured.s.resultReason,'operation-secured');
+ const legacy=fixture(350);
+ delete legacy.s.objective.finishCapture;
+ for(const u of legacy.s.units.filter(u=>u.side===1))u.n=0;
+ legacy.F.step(legacy.s);
+ assert.equal(legacy.s.resultReason,'combat-readiness');
+ assert.equal(legacy.s.result,'draw');
  assert.equal(createCustom({...base,seconds:480}).objective.seconds,360);
+});
+
+test('the march alone cannot decide either battle type and old saves keep their scoring',()=>{
+ for(const objective of ['battle','time']){
+  const s=createCustom({...base,objective,campaign:false,armies:[army('compact'),army('balanced')]});
+  const F=E.forState(s);
+  s.time=360;
+  for(const u of s.units){u.cohesion=u.side?60:100;u.morale=100}
+  const legacy=F.snapshot(s);
+  delete legacy.objective.scoring;
+  F.checkVictory(legacy);
+  assert.equal(legacy.result,'win');
+  for(const [loss,expected] of [[0,'draw'],[.029,'draw'],[.03,objective==='time'?'win':'draw'],[.08,'win']]){
+   const copy=F.snapshot(s);
+   for(const u of copy.units)if(u.side)u.n=u.initial*(1-loss);
+   F.checkVictory(copy);
+   assert.equal(copy.result,expected);
+   const mirror=F.snapshot(s);
+   for(const u of mirror.units){u.side=1-u.side;if(!u.side)u.n=u.initial*(1-loss)}
+   F.checkVictory(mirror);
+   assert.equal(mirror.result,expected==='win'?'loss':'draw');
+  }
+ }
+});
+test('a larger force can flank a stationary enemy after consecutive sightings',()=>{
+ const s=createCustom({...base,campaign:false,objective:'time',armies:[army('compact'),army('balanced')]});
+ const F=E.forState(s);
+ s.aiIntent={1:F.command(s,1).intent};
+ s.time=30;s.round++;
+ const flank=()=>Object.values(F.command(s,1).intent.reasons).some(reason=>reason.includes('Обход края'));
+ assert.ok(flank());
+ for(const u of s.units)if(!u.side)u.x+=40;
+ assert.ok(!flank());
 });

@@ -123,12 +123,30 @@ export function plan(E,s,side,profile=null){
  const line=b.foot.slice().sort((a,b)=>p.front*(a.y-b.y)||a.id-b.id),reserve=line.length>=3?line.filter(u=>!u.contact&&u.cohesion>65&&u.fatigue<55).sort((a,b)=>p.front*(a.x-b.x)||power(b)-power(a)||a.id-b.id)[0]:null;
  let crisis=b.crises.find(q=>q.unit!==reserve&&q.score>58),opportunity=reserve&&b.foes.filter(v=>v.confidence===1&&v.cohesion<45&&dist(v,reserve)<160).sort((a,b)=>a.cohesion-b.cohesion||dist(a,reserve)-dist(b,reserve))[0],relief=!!(reserve&&crisis&&b.near&&crisis.score>75-traits.reserve*25),exploit=!!(reserve&&!relief&&opportunity&&traits.reserve>.45&&chosen.posture!=="hold"&&chosen.posture!=="withdraw"&&b.ratio>.8),commit=relief||exploit,lane=b.lanes.find(q=>q.wing===chosen.wing);const scout=!b.foes.some(u=>u.confidence===1)?p.own.filter(u=>u.type!=="guard"&&u!==reserve&&u.cohesion>55&&!u.contact).sort((a,b)=>E.spec(b).speed-E.spec(a).speed||a.id-b.id)[0]:null;
  const safe=(x,y)=>point(clamp(x,25,E.W-25),clamp(y,25,E.H-25)),nearest=u=>b.foes.slice().sort((a,b)=>dist(a,u)/a.confidence-dist(b,u)/b.confidence||a.id-b.id)[0];
+ // Compare two actual sightings. Never use the opposing army's hidden orders.
+ const fixed=b.foes.filter(v=>v.confidence===1&&prev?.intel?.[v.id]?.seen===p.time-30&&dist(v,prev.intel[v.id])<9);
+ const facingLine=s.objective?.scoring&&level.variants>=5&&fixed.length>=2&&fixed.length*2>=b.foes.length;
+ const superior=facingLine&&sum(p.own,u=>u.n)>1.18*sum(b.foes,v=>v.n);
+ const wing=chosen.wing|| (b.enemy.y<E.H/2?1:-1);
+ const edge=fixed.slice().sort((a,b)=>wing*(b.y-a.y)||a.id-b.id)[0];
+ const flanker=superior&&level.variants>=7&&line.filter(u=>u!==reserve&&!u.contact)
+  .sort((a,b)=>wing*(b.y-a.y)||a.id-b.id)[0];
  for(const u of p.own){let t=E.spec(u),v=nearest(u),d=v?dist(u,v):Infinity,kind="hold",dest=null,target,a=v?E.angle(u,v):u.a,role="line",reason="maintain front";
  if(u.type==="guard"){role="command";dest=safe(b.home.x-p.front*65,b.home.y);kind=dist(u,dest)>30?"move":"hold";reason="maintain command support"}
  else if((u.cohesion<35||u.fatigue>83||u.morale<36||chosen.posture==="withdraw"||s.physicsVersion===2&&u.contact&&(u.strain??0)>68&&u.cohesion<65&&u.link?.support>.25&&u.link?.blocked<.4)&&d<160){role="withdraw";kind="retreat";dest=[0,p.front*45,-p.front*45].map(y=>safe(u.x-p.front*65,u.y+y)).sort((a,c)=>b.field(a,b.foes,120)-b.field(c,b.foes,120)+90*(E.sample(p.terrain,c.x,c.y).move-E.sample(p.terrain,a.x,a.y).move))[0];reason="local loss of combat readiness"}
  else if(s.physicsVersion===2&&!u.contact&&u.fatigue>48&&d>65&&u.cohesion>30&&chosen.posture!=="withdraw"){kind="rally";role="recover";reason="recover physical readiness outside contact"}
  else if(u===scout){role="scout";kind="move";dest=safe(u.x+p.front*100,u.y);reason="reconnoiter uncertain front"}
  else if(level.adaptive&&chosen.method==="relief"&&u.contact&&(u.strain??0)>55&&u.link?.support>.25&&u.link?.blocked<.45){kind="retreat";role="relief";dest=safe(u.x-p.front*45,u.y);reason="covered local relief under acute strain"}
+ else if(facingLine&&!u.contact&&d>95&&!t.range&&u!==reserve&&
+   (u.cohesion<(level.variants>=9?75:60)||p.remaining<=60&&d>t.speed*p.remaining+45)){
+  kind="rally";role="recover";reason="Восстановление строя перед неподвижной линией";
+ }
+ else if(u===flanker&&d>75&&p.remaining>60){
+  const q=safe(edge.x-p.front*45,edge.y+wing*(E.dims(edge).w/2+E.dims(u).w/2+30));
+  if(dist(u,q)>30&&E.sample(p.terrain,q.x,q.y).move>.55){
+   kind="advance";dest=q;role="wing";reason="Обход края обороны при численном перевесе";
+  }else{kind="attack";target=edge.id;reason="Атака крайнего полка обороны"}
+ }
  else if(u===reserve&&level.variants>=5){role="reserve";if(commit){kind="move";dest=relief?safe(crisis.unit.x-p.front*12,crisis.unit.y):safe(opportunity.x-p.front*15,opportunity.y);reason=relief?"reinforce crisis #"+crisis.id:"exploit weakened enemy #"+opportunity.id}else{kind=u.fatigue>30?"rally":"hold";reason="preserve uncommitted force"}}
  else if(t.range&&u.ammo>0){role="missiles";if(d<Math.min(65,t.range*.42)){kind="retreat";dest=safe(u.x-p.front*70,u.y);reason="avoid melee"}else if(d>t.range*.85||v&&v.confidence<1){kind="advance";dest=safe((v?.x??b.enemy.x)-p.front*t.range*.72,v?.y??u.y);reason="gain firing distance"}else{kind="shoot";target=v?.confidence===1?v.id:undefined;reason="fire on observed target"}}
  else if(((s.aiTacticsBySide?.[side]??s.aiTactics)==='lane-v2'||level.adaptive)&&!u.contact&&u.fatigue>58&&d>50&&chosen.posture!=='withdraw'){kind='rally';reason='recover exhausted formation before contact'}
