@@ -64,7 +64,7 @@ test('actual two tactical comparisons: early position and costly unsupported con
    }receipts.push({case:q.id,independent,first,paths,rounds,result:state.result});
   }
  }
- assert.equal(receipts[1].first.lightHorseArrival,36);assert.equal(receipts[0].first.lightHorseArrival,undefined);assert.equal(receipts[3].first.lightHorseContact,90);assert(receipts[3].rounds.at(-1).units[1].rout);assert(!receipts[2].rounds.at(-1).units[1].rout);
+ assert.equal(receipts[1].first.lightHorseArrival,41);assert.equal(receipts[0].first.lightHorseArrival,undefined);assert.equal(receipts[3].first.lightHorseContact,98);assert(receipts[3].rounds.at(-1).units[1].rout);assert(!receipts[2].rounds.at(-1).units[1].rout);
  console.log('COMMAND_CONSEQUENCES '+JSON.stringify(receipts));
 });
 test('campaign explanations use actual historical rules, fill and reserve, not individual survival',()=>{

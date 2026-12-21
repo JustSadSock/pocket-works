@@ -66,5 +66,5 @@ export function watchQuietRound(start,field) {
   }
   if(!reason&&found.size!==owns.size)reason='unknown';
  }
- return {observe,result:()=>reason||(elapsed===field.DT*field.STEPS?'quiet':'unknown')};
+ return {observe,result:()=>reason||(Math.abs(elapsed-field.DT*field.STEPS)<1e-7?'quiet':'unknown')};
 }

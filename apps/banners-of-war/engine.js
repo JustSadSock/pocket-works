@@ -246,7 +246,20 @@ let yieldNow=(u.causes?.yield||0)-(a.causes?.yield||0),advance=["attack","advanc
  checkVictory(s);
  }
  // Shared outcome policy. Both engines evaluate it four times per simulated second.
- function checkVictory(s){if(s.time>5){const a=power(s,0)/total(s,0),b=power(s,1)/total(s,1);if(a<.15||b<.15){s.resultReason="combat-readiness";s.result=a<.15&&b<.15?"draw":a>b?(s.objective?.requireFarBank?"draw":"win"):"loss"}else if(s.custom&&s.objective?.mission&&missionResult(s)){/* operation achieved */}else if(s.time>=(s.objective?.seconds||1800)){s.resultReason="time-limit";let score=a-b;if(s.objective?.kind==="territory"){let q=control(s);score=(q.tiles[0]-q.tiles[1])/Math.max(1,q.tiles[0]+q.tiles[1])}if(s.objective?.kind==="zones"){let detail=historicalScore(api,s);score=detail.score;s.objectiveResult=detail;}if(["crossing","assault"].includes(s.objective?.mission))score=s.objectiveResult?.zones?.[0]?.control===-1?-1:0;if(s.objective?.mission==="withdrawal"){let safe=withdrawalShare(s);score=s.custom?.config?.campaignRules==="mission-v2"?(safe>=.65&&a>=.5&&s.missionProgress?.held>=60?.2:safe>=.45&&a>=.35?0:-.2):safe>=.65&&a>=.5?.2:safe>=.45&&a>=.35?0:-.2;s.objectiveResult={score,safe,zones:[]}}s.result=Math.abs(score)<.08?"draw":score>0?"win":"loss"}}
+ function battleScore(s){
+  const strength=[0,1].map(side=>s.units.reduce((sum,u)=>sum+
+   (u.side===side&&!u.pendingArrival&&alive(u)&&!u.rout?u.n:0),0)/Math.max(1,total(s,side)));
+  const readiness=[0,1].map(side=>power(s,side)/Math.max(1,total(s,side)));
+  const margin=strength[0]-strength[1],gap=readiness[0]-readiness[1];
+  const byStrength=s.objective.scoring==="strength";
+  const score=byStrength?margin:Math.sign(gap)*margin>=.03-1e-10?gap:0;
+  return {strength,readiness,score,zones:[]};
+ }
+ function checkVictory(s){if(s.time>5){const a=power(s,0)/total(s,0),b=power(s,1)/total(s,1);const mopUp=s.objective?.finishCapture&&a>=.15&&b<.15;
+ if(mopUp)(s.missionProgress??={held:0}).opposed=true;
+ if(a<.15||b<.15&&!mopUp){s.resultReason="combat-readiness";s.result=a<.15&&b<.15?"draw":a>b?(s.objective?.requireFarBank?"draw":"win"):"loss"}else if(s.custom&&s.objective?.mission&&missionResult(s)){/* operation achieved */}else if(s.time>=(s.objective?.seconds||1800)){s.resultReason="time-limit";let score=a-b;
+ if(s.objective?.scoring){s.objectiveResult=battleScore(s);score=s.objectiveResult.score}
+ if(s.objective?.kind==="territory"){let q=control(s);score=(q.tiles[0]-q.tiles[1])/Math.max(1,q.tiles[0]+q.tiles[1])}if(s.objective?.kind==="zones"){let detail=historicalScore(api,s);score=detail.score;s.objectiveResult=detail;}if(["crossing","assault"].includes(s.objective?.mission))score=s.objectiveResult?.zones?.[0]?.control===-1?-1:0;if(s.objective?.mission==="withdrawal"){let safe=withdrawalShare(s);score=s.custom?.config?.campaignRules==="mission-v2"?(safe>=.65&&a>=.5&&s.missionProgress?.held>=60?.2:safe>=.45&&a>=.35?0:-.2):safe>=.65&&a>=.5?.2:safe>=.45&&a>=.35?0:-.2;s.objectiveResult={score,safe,zones:[]}}s.result=Math.abs(score)<(s.objective?.scoring ? .08-1e-10 : .08)?"draw":score>0?"win":"loss"}}
  }
  function command(s,side,profile=null){if(s.enemyHierarchy?.side===side||s.lab&&s.commandHierarchy?.side===side)return historicalOpponentPlan(api,s,side,profile);return (s.aiVersionBySide?.[side]??s.aiVersion)===4?enemyPlan(api,s,side,profile):ai(s,side)}
  function deployAI(s,side){enemyDeploy(api,s,side)}
@@ -274,7 +287,7 @@ let yieldNow=(u.causes?.yield||0)-(a.causes?.yield||0),advance=["attack","advanc
   return {state:s,frames,orders:op,...(quiet?{quietRound:watch?.result()||"unknown"}:{})}
  }
 
- const api={W,H,DT,STEPS,activate,advanceScenarioEvents,condition,emit,checkVictory,types,spec,forms,canUseShieldWall,allowedFieldForms,landscapes,landscape,riverHeight,lineOfSight,visibility,refreshVisibility,visible,clamp,copy,dist,angle,terrain,riverX,sample,movementTerrain,dims,create,alive,power,total,ai,prepare,overlap,frontage,groupPaths,sectors,bodies,sectorContact,connectivity,passage,navigate,control,spatial,snapshot,step,resolve,resolveHeadless,planRound,command,deployAI,staff};return api;
+ const api={W,H,DT,STEPS,activate,advanceScenarioEvents,condition,emit,checkVictory,types,spec,forms,canUseShieldWall,allowedFieldForms,landscapes,landscape,riverHeight,lineOfSight,visibility,refreshVisibility,visible,clamp,copy,dist,angle,terrain,riverX,sample,movementTerrain,dims,create,alive,power,total,battleScore,ai,prepare,overlap,frontage,groupPaths,sectors,bodies,sectorContact,connectivity,passage,navigate,control,spatial,snapshot,step,resolve,resolveHeadless,planRound,command,deployAI,staff};return api;
 }
 
 const engines=new Map();export function engineFor(width=1400,height=900){if(!Number.isInteger(width)||!Number.isInteger(height)||width<600||height<600||width>3200||height>2400||width%20||height%20)throw Error("Unsupported map dimensions");const k=width+"x"+height;if(!engines.has(k))engines.set(k,engine(width,height));return engines.get(k)}

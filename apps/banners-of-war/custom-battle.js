@@ -43,7 +43,7 @@ export function customObjective(kind,F,seconds,t){
  if(kind==='assault')return {kind:'zones',seconds,mission:'assault',weights:{zone:.8,power:.2},zones:[zone(F.W*.65,F.H*.5,125,'Рубеж наступления')]};
  if(kind==='withdrawal')return {kind:'zones',seconds,mission:'withdrawal',weights:{zone:.7,power:.3},zones:[zone(F.W*.2,F.H*.5,140,'Тыловой рубеж')]};
  if(kind==='territory')return {kind:'territory',seconds};
- return {kind:'power',seconds};
+ return {kind:'power',seconds,scoring:kind==='time'?'readiness':'strength'};
 }
 // Alder Reach / Ольховый брод — a single authored geography, not a
 // generator preset. All distances are metres. Standard lab masks remain the
@@ -113,6 +113,7 @@ export function createCustom(config){
    [[706,521],[694,438],[767,389],[770,493],[813,325],[834,535]]
   ];
   s.objective.requireFarBank=true;
+  s.objective.finishCapture=true;
   for(const u of s.units){
    const [x,y]=deployment[u.side][u.id%100];
    Object.assign(u,{x,y,a:u.side?Math.PI:0});
