@@ -35,6 +35,8 @@ const reasons={
  'seek flank with room':'Обойти противника с фланга',
  'support threatened section':'Усилить участок под угрозой',
  'wait for infantry support on wing':'Дождаться поддержки пехоты',
+ 'reinforce contested objective':'Поддержать пехоту у цели',
+ 'screen threatened objective':'Прикрыть подступы к цели до прибытия пехоты',
  'hold objective core':'Удерживать центр цели',
  'secure objective core':'Занять центр цели',
  'meet cavalry in formation':'Встретить конницу сомкнутым строем',
@@ -77,7 +79,7 @@ export function reviewCommand(side,v){
  if(sectors.length)notes.push('Контроль территории поручен полкам '+sectors.join(', '));
  if(field?.stalled>=2)notes.push('После остановки наступления штаб пересмотрел направление');
  const reserve=v.reserve==null?'Резерва нет':'Резерв '+number(v.reserve)+(v.committed?
-  v.reservePurpose==='relief'?' направлен на помощь':' введён для атаки':' остаётся в тылу');
+  v.reservePurpose==='objective'?' направлен к цели':v.reservePurpose==='relief'?' направлен на помощь':' введён для атаки':' остаётся в тылу');
  const posture=lookup(planNames,v.posture,'План');
  const assumptionsText=(v.assumptions??[]).map(a=>lookup(assumptions,a.kind,'манёвр')+' '+Number(a.weight).toFixed(2)).join(' · ');
  return `<h3>${side==='0'?'Синий':'Красный'} · ${posture} · ${v.changed?'новый замысел':'сохранён'}</h3>
