@@ -50,6 +50,7 @@
       "kind": "node-test",
       "files": [
         "commander.test.mjs",
+        "field-plan.test.mjs",
         "network-authority.test.mjs"
       ],
       "tier": "smoke"
@@ -218,6 +219,7 @@
       "kind": "playwright",
       "files": [
         "qa/atlas-vii.spec.ts",
+        "qa/field-plan.spec.ts",
         "qa/astra-alder-combined.spec.ts"
       ],
       "tier": "deep"
