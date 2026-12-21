@@ -156,3 +156,33 @@ export function radialChoices(enemy,ranged,hasAmmo){
  if(ranged)return [{kind:null,sign:'ochre-aim',label:'Отдельный режим прицеливания отсутствует',enabled:false},{kind:'shoot',sign:'review-shoot-recurve',label:hasAmmo?'Стрельба':'Нет боеприпасов',enabled:hasAmmo},{kind:null,sign:'ochre-volley',label:'Отдельный режим залпа отсутствует',enabled:false}];
  return [{kind:'advance',sign:'ochre-advance',label:'Наступать',enabled:true},{kind:'attack',sign:'attack-blade',label:'Атака',enabled:true},{kind:'charge',sign:'ochre-charge',label:'Натиск',enabled:true}];
 }
+
+// Keep deliberate bends, discard hand jitter and leave the last leg to target tracking.
+export function approachBends(unit,points,target){
+ const route=[unit,...points,target],bends=[];
+ function simplify(first,last){
+  const a=route[first],b=route[last],dx=b.x-a.x,dy=b.y-a.y;
+  let split=-1,max=10;
+  for(let i=first+1;i<last;i++){
+   const x=route[i].x-a.x,y=route[i].y-a.y;
+   const t=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+   const distance=Math.hypot(x-t*dx,y-t*dy);
+   if(distance>max){max=distance;split=i}
+  }
+  if(split<0)return;
+  simplify(first,split);
+  const {x,y}=route[split];
+  bends.push({x,y});
+  simplify(split,last);
+ }
+ simplify(0,route.length-1);
+ return bends;
+}
+
+export function approachOrder(unit,path,attack,angle){
+ const final={...attack,when:"complete",path:[]};
+ delete final.stages;
+ return {kind:"move",path,nav:false,a:angle(path.at(-2)||unit,path.at(-1)),
+  form:attack.form,cols:attack.cols,fireAllowed:attack.fireAllowed,
+  firePolicyVersion:attack.firePolicyVersion,stages:[final]};
+}

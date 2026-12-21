@@ -124,7 +124,7 @@ async function loadReference(){
 
 test('Regression: authored/campaign geography is exact; fresh generated terrain remains deterministic',async()=>{
  const local=readFileSync(new URL('./custom-battle.js',import.meta.url),'utf8');
- // Byte-lock all original custom battle logic outside these precise terrain
+ // Byte-lock all original custom battle logic outside these precise scoring and terrain
  // installation hooks. Keep authored and excluded cases state-exact.
  const naturalImport='import {prepareFreshTerrain} from "./fresh-terrain.js";\nimport {boardCheck} from "./map-library.js";\n';
  const alderImport='import {applyApprovedAlder} from "./approved-alder.js";\n';
@@ -133,8 +133,10 @@ test('Regression: authored/campaign geography is exact; fresh generated terrain 
  const added=naturalImport+alderImport;
  assert(local.startsWith(added));
  assert(local.includes(afterAuthored+freshHook));
- const unchanged=Buffer.from(local.slice(added.length).replace(afterAuthored+freshHook,afterAuthored));
- assert.equal(createHash('sha1').update(`blob ${unchanged.length}\0`).update(unchanged).digest('hex'),BASE_BLOB,'Existing custom battle code outside the explicit terrain hooks must remain byte-identical');
+ const unchanged=Buffer.from(local.slice(added.length).replace(afterAuthored+freshHook,afterAuthored)
+  .replace(",scoring:kind==='time'?'readiness':'strength'","")
+  .replace("\n  s.objective.finishCapture=true;",""));
+ assert.equal(createHash('sha1').update(`blob ${unchanged.length}\0`).update(unchanged).digest('hex'),BASE_BLOB,'Existing custom battle code outside the explicit terrain and victory hooks must remain byte-identical');
  const ref=await loadReference();
  const {scenario,...ordinary}=fixture.config;
  const cases=[
@@ -150,6 +152,7 @@ test('Regression: authored/campaign geography is exact; fresh generated terrain 
  ];
  for(const c of cases){
   const label=`${c.landscape}/${c.objective}/${c.front}`,cur=createCustom(c),old=ref.createCustom(c);
+  if(old.objective.kind==='power')old.objective.scoring=c.objective==='time'?'readiness':'strength';
   if(c.campaign||c.landscape==='alder-reach'||c.seed==='alder-season-15'){
    assert.deepEqual(cur,old,label);continue;
   }
@@ -160,7 +163,9 @@ test('Regression: authored/campaign geography is exact; fresh generated terrain 
   for(const k of ['objective','bounds','custom','seed'])
    assert.deepEqual(cur[k],old[k],label+' '+k);
  }
- assert.deepEqual(createFordAssault(),ref.createFordAssault());
+ const ford=ref.createFordAssault();
+ ford.objective.finishCapture=true;
+ assert.deepEqual(createFordAssault(),ford);
  // New scenario remains available only via its dedicated factory; generic rejection unchanged.
  assert.throws(()=>ref.createCustom(fixture.config),/Неизвестные условия боя/);
  assert.throws(()=>createCustom(fixture.config),/Неизвестные условия боя/);

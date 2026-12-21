@@ -2308,3 +2308,6 @@ details[open]>summary .support-caret{rotate:0deg}
 #battle.field-atlas .bar:has(#continue-quiet:not([hidden]))>#undo:disabled{display:none}
 #battle.field-atlas .bar>#continue-quiet{grid-column:2;grid-row:1;font-weight:700;color:#f7dfac;font-size:13px;padding-inline:2px}
 @media(max-width:520px){#battle.field-atlas .dock[data-finish=main] .bar>#continue-quiet{font-size:11px;padding:0}}
+
+#battle.field-atlas #reg-status{max-width:205px;padding:2px 0 7px;color:#f4d59a;font:600 11px/1.35 system-ui,sans-serif;white-space:normal}
+#battle.field-atlas #regFormationName{white-space:normal}

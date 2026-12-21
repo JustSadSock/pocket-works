@@ -30,7 +30,7 @@ import {marchGroup,groupArrivalIssue,GROUP_ARRIVAL_NOTICE,regimentReview,objecti
 import {compareTimelines,paintTimeline} from './branch-comparison.js';
 import {mountLaboratory} from './laboratory-ui.js';
 import {E} from './engine.js';
-import {createRadialOrders,radialChoices} from './radial-orders.js';
+import {createRadialOrders,radialChoices,approachBends,approachOrder} from './radial-orders.js';
 import {createRidgeAssault} from './ridge-assault.mjs';
 import {PRESETS,QUALITIES,armyCost,armyPopulation,validArmy,createCustom,createFordAssault,FORD_ASSAULT_TITLE,campaignSummary,regiment,regimentCost,defaultForm,campaignOptions,campaignLength,campaignOutcome,ARMY_RECIPES} from './custom-battle.js';
 import {organizations,groupUnits,centre,groupPlan,hqObserves,headquarters,knownGroup,knownPacket,commandNodes,editOrganization} from './historical-command.js';
@@ -285,7 +285,32 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   $("regNumber").textContent=single?" №"+(u.id%100+1):"";
   const distinctType=u&&(!single||displayName.trim()!==typeName.trim());
   $("regTypeName").textContent=distinctType?typeName:"";$("regTypeName").hidden=!distinctType;
-  $("regFormationName").textContent=u?(E.forms[u.form]?.name||u.form):"";
+  const plan=single&&u.side===0&&phase==="plan"?orders[u.id]:null;
+  const pendingForm=plan?.form||u?.nextForm;
+  const current=u?(E.forms[u.form]?.name||u.form):"";
+  $("regFormationName").textContent=current+(known&&pendingForm&&pendingForm!==u.form?" → "+(E.forms[pendingForm]?.name||pendingForm):"");
+  const status=$("reg-status"),notes=[];
+  if(single&&known&&u.side===0&&!s.commandHierarchy){
+   const order=plan||u.order;
+   if(u.rout)notes.push("Бегство · приказы недоступны до восстановления");
+   else if(order.kind==="move"&&(plan?.stages||u.program)?.[0]?.target!=null){
+    const next=(plan?.stages||u.program)[0];
+    notes.push("Манёвр → "+(commands[next.kind]||"к цели"));
+   }
+   if(E.spec(u).range){
+    const supply=s.astra&&u.ammo>0?"≈"+u.ammo:u.ammo;
+    const fire=!u.ammo?"боезапас исчерпан":u.rout||order.kind==="retreat"?"огонь приостановлен":
+     fireAllowed(order)?"огонь разрешён":"огонь запрещён";
+    notes.push("Боезапас "+supply+" · "+fire);
+   }
+   if(!plan&&!u.rout&&phase==="plan"){
+    const prior=history.at(-1)?.before.units.find(v=>v.id===u.id);
+    const distance=prior&&Math.round(E.dist(prior,u));
+    if(prior&&u.order.path?.length&&distance<8&&!u.contact)
+     notes.push("За ход "+distance+" м · "+(delayNames[u.delay]||"проверьте путь"));
+   }
+  }
+  status.hidden=!notes.length;status.textContent=notes.join(" · ");
   paintB4Formation(u?.form);
   const sourceForm=$("formation");
   const editableCard=single&&u.side===0&&own().length===1&&!observer&&!studySession&&!play&&!atlasCardClosed&&["plan","deploy"].includes(phase)&&!sourceForm.disabled;
@@ -1342,7 +1367,12 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   else{const allies=new Set(state.units.filter(v=>v.side===0).map(v=>v.id));for(const id of selected)if(!allies.has(id))selected.delete(id);if(selected.has(u.id))selected.delete(u.id);else selected.add(u.id)}
   multi=selected.size>1;mode=null;update();if(prior!==null&&u.side===0&&own().length&&prior!==[...selected].sort().join(','))audioCue('field-select','map')}
 
- function route(points,target){if(mode==="historical-command"&&commandDraft&&points.length){checkpoint();let request={...commandDraft,anchor:points.at(-1)};orders.__historical=[...(orders.__historical||[]).filter(q=>q.group!==request.group),request];commandDraft=null;mode=null;draft=null;save();update();hint("Замысел записан. Подтвердите раунд для отправки.");return}let units=own();if(!units.length)return;let anchor=units[0],kind=mode;if(!kind)return;let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}const independent=!!state.custom&&!state.commandHierarchy&&independentMarch&&units.length>1&&points.length>0&&!target&&(["move","run","advance","retreat","reserve"].includes(kind)||intentActive()&&intentMode==="attack"&&kind==="attack")&&stageRule?.when!=="groupReady";checkpoint();if(kind.startsWith("staff:")){Object.assign(orders,E.staff(state,units.map(u=>u.id),kind.slice(6),points.at(-1)||target||anchor));mode=null;stageRule=null;draft=null;save();update();hint("Штаб подготовил маршруты. Проверьте и подтвердите.");return}let origins=units.map(u=>{if(!stageRule)return u;let prior=orders[u.id]||{...u.order,stages:u.program||[]},stages=prior.stages||[],last=Number.isInteger(stageRule.editIndex)?(stageRule.editIndex===0?prior:stages[stageRule.editIndex-1]):(stages.at(-1)||prior),end=last.path?.at(-1);return end?{...u,x:end.x,y:end.y}:u}),paths=field().groupPaths(origins,points);for(const u of units){let path=paths[u.id]||[];let o={...u.order,...orders[u.id],kind,path,target:target?.id,nav:kind==="reserve"};if(kind==="reserve")o.kind="move";if(target&&["attack","shoot","charge","pursue"].includes(kind)){o.path=[];o.a=E.angle(u,target)}if(path.length>1)o.a=E.angle(path.at(-2),path.at(-1));if(intentActive()&&intentMode===kind&&primaryIntents.includes(kind))o=compileIntent({verb:kind,prior:intentPrior(u),unit:origins.find(v=>v.id===u.id)||u,spec:E.spec(u),path,target,options:intentOptions(),angle:E.angle});else if(intentActive())delete o.intentVersion;writeOrder(u,o,independent)}intentMode=null;stageRule=null;mode=null;draft=null;save();hint(independent?"Маршрут записан. Полки идут своим темпом; строй группы может растянуться.":"Приказ записан. Пунктир показывает маршрут.");update()}
+ function route(points,target){if(mode==="historical-command"&&commandDraft&&points.length){checkpoint();let request={...commandDraft,anchor:points.at(-1)};orders.__historical=[...(orders.__historical||[]).filter(q=>q.group!==request.group),request];commandDraft=null;mode=null;draft=null;save();update();hint("Замысел записан. Подтвердите раунд для отправки.");return}let units=own();if(!units.length)return;let anchor=units[0],kind=mode;if(!kind)return;let issue=checkGroupArrival();if(issue){audioCue('refusal','group:'+issue);hint(issue);return}const independent=!!state.custom&&!state.commandHierarchy&&independentMarch&&units.length>1&&points.length>0&&!target&&(["move","run","advance","retreat","reserve"].includes(kind)||intentActive()&&intentMode==="attack"&&kind==="attack")&&stageRule?.when!=="groupReady";checkpoint();if(kind.startsWith("staff:")){Object.assign(orders,E.staff(state,units.map(u=>u.id),kind.slice(6),points.at(-1)||target||anchor));mode=null;stageRule=null;draft=null;save();update();hint("Штаб подготовил маршруты. Проверьте и подтвердите.");return}let origins=units.map(u=>{if(!stageRule)return u;let prior=orders[u.id]||{...u.order,stages:u.program||[]},stages=prior.stages||[],last=Number.isInteger(stageRule.editIndex)?(stageRule.editIndex===0?prior:stages[stageRule.editIndex-1]):(stages.at(-1)||prior),end=last.path?.at(-1);return end?{...u,x:end.x,y:end.y}:u}),paths=field().groupPaths(origins,points);for(const u of units){let path=paths[u.id]||[];let o={...u.order,...orders[u.id],kind,path,target:target?.id,nav:kind==="reserve"};if(kind==="reserve")o.kind="move";if(target&&["attack","shoot","charge","pursue"].includes(kind)){o.path=[];o.a=E.angle(u,target)}if(path.length>1)o.a=E.angle(path.at(-2),path.at(-1));if(intentActive()&&intentMode===kind&&primaryIntents.includes(kind))o=compileIntent({verb:kind,prior:intentPrior(u),unit:origins.find(v=>v.id===u.id)||u,spec:E.spec(u),path,target,options:intentOptions(),angle:E.angle});else if(intentActive())delete o.intentVersion;if(target&&path.length&&!stageRule&&o.target!=null){
+   const approach=approachOrder(u,path,o,E.angle);
+   writeOrder(u,approach,independent);
+   orders[u.id].stages=approach.stages;
+  }else writeOrder(u,o,independent)
+ }intentMode=null;stageRule=null;mode=null;draft=null;save();hint(target&&points.length?"Сначала манёвр по пунктиру, затем приказ по цели.":independent?"Маршрут записан. Полки идут своим темпом; строй группы может растянуться.":"Приказ записан. Пунктир показывает маршрут.");update()}
  function placeDeployment(w,strict=false){
   const units=own();if(replayReturn||studySession||phase!=="deploy"||observer||!units.length||find(w))return;
   const F=field(),anchor=units[0],maxX=state.historical?Math.min(F.W*.48,Math.max(F.W*.40,...state.units.filter(v=>v.side===0).map(v=>v.x))):F.W*.40;
@@ -1374,7 +1404,10 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const next=radialChoices(!!target,!!E.spec(u).range,u.ammo>0)[choice];
   if(!next?.enabled||!next.kind||next.kind!==data.choices[choice]?.kind)return;
   mode=next.kind;intentMode=null;
-  if(target&&['attack','charge','shoot'].includes(mode))route([],target);
+  if(target&&['attack','charge','shoot'].includes(mode)){
+   const bends=g.desktopRight&&g.moved?approachBends(u,g.routePoints,target):[];
+   route(bends,target);
+  }
   else if(g.desktopRight&&g.moved&&g.routePoints.length>1){
    const points=g.routePoints.slice();if(E.dist(points.at(-1),data.w)>.01)points.push(data.w);
    route(points.filter((_,i)=>i%3===0||i===points.length-1));
@@ -1500,7 +1533,10 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   if(cancel){draft=null;dirty=true;return}
   if(g.kind==="pan")panTo(g,e);
   if(g.kind==="route"&&g.moved){
-   const pts=draft||[];pts.push(inputWorld(p,g.transform));route(pts.filter((_,i)=>i%3===0||i===pts.length-1))
+   const pts=draft||[],end=inputWorld(p,g.transform);
+   const hit=!stageRule&&["attack","charge","shoot","pursue"].includes(mode)?find(end):null;
+   if(hit?.side===1&&own().length)route(approachBends(own()[0],pts,hit),hit);
+   else {pts.push(end);route(pts.filter((_,i)=>i%3===0||i===pts.length-1))}
   }else if(!g.moved)tap(inputWorld(p,g.transform),e.pointerType==="mouse"&&e.shiftKey,e.pointerType!=="mouse");
   draft=null;dirty=true
  }
