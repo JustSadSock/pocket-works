@@ -53,6 +53,7 @@
         "field-plan.test.mjs",
         "march.test.mjs",
         "quiet-round.test.mjs",
+        "turning-point.test.mjs",
         "network-authority.test.mjs"
       ],
       "tier": "smoke"
@@ -224,6 +225,7 @@
         "qa/field-plan.spec.ts",
         "qa/march-card.spec.ts",
         "qa/auto-events.spec.ts",
+        "qa/turning-point.spec.ts",
         "qa/astra-alder-combined.spec.ts"
       ],
       "tier": "deep"
