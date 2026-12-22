@@ -51,6 +51,7 @@
       "files": [
         "commander.test.mjs",
         "field-plan.test.mjs",
+        "march.test.mjs",
         "network-authority.test.mjs"
       ],
       "tier": "smoke"
@@ -220,6 +221,7 @@
       "files": [
         "qa/atlas-vii.spec.ts",
         "qa/field-plan.spec.ts",
+        "qa/march-card.spec.ts",
         "qa/astra-alder-combined.spec.ts"
       ],
       "tier": "deep"

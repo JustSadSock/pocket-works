@@ -122,6 +122,24 @@ export function makeFieldPlan(E,p,b,chosen,traits,level={}){
     purpose='relief';
    }
   }
+  // A mounted threat to the bow line may arrive before the centre
+  // registers a crisis. Screen the threatened battery from the front.
+  if(level.variants>=9&&purpose==='held'&&!race){
+   const threat=p.own.filter(v=>E.spec(v).range&&v.ammo>0&&!v.contact)
+    .flatMap(v=>mounted.map(enemy=>({v,enemy,d:distance(enemy,v)})))
+    .filter(({v,enemy,d})=>d>42&&d<160&&distance(v,reserve)<120&&
+     !active.some(w=>distance(w,enemy)<d*.65&&distance(w,v)<d*.65))
+    .sort((a,c)=>a.d-c.d||a.v.id-c.v.id)[0];
+   if(threat){
+    const {v,enemy,d}=threat;
+    const q=safe(v.x+(enemy.x-v.x)*34/d,v.y+(enemy.y-v.y)*34/d);
+    if(walkable(q)&&distance(reserve,q)<d*.8&&active.every(w=>distance(w,q)>24)){
+     const hold=distance(reserve,q)<10;
+     assign(reserve,'reserve',hold?'brace':'advance','screen missiles from cavalry',hold?null:q,hold?enemy:null);
+     purpose='screen';
+    }
+   }
+  }
   if(purpose==='held'&&race){
    // Send the second rank to a separate shoulder of the objective.
    const post=[-1,1].map(sign=>safe(target.x-f*target.r*.27,target.y+sign*target.r*.38))

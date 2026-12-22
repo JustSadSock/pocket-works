@@ -199,3 +199,16 @@ test('Fast wing covers an open ford but avoids an observed pike screen',()=>{
  Object.assign(s.units.find(u=>u.id===102),{x:z.x+10,y:z.y,a:Math.PI,cohesion:95});
  assert.notEqual(task(),'screen threatened objective');
 });
+
+test('Grandmaster screens exposed bowmen only against visible riders',()=>{
+ const s=crossingRace();
+ s.objective={kind:'power',seconds:360};
+ const archer=s.units.find(u=>u.id===3),horse=s.units.find(u=>u.id===104);
+ Object.assign(archer,{x:290,y:400});
+ Object.assign(horse,{x:290,y:535});
+ const {intent}=report(s,0);
+ assert.equal(intent.reservePurpose,'screen');
+ assert.match(reviewCommand('0',intent),/Прикрыть стрелков от конницы/);
+ s.fog=true;s.vision=[[],[]];s.known=[{},{}];
+ assert.notEqual(report(s,0).intent.reservePurpose,'screen');
+});

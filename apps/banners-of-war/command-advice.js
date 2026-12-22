@@ -15,6 +15,14 @@ export function groupArrivalIssue(priors,group,editIndex){
  return '';
 }
 export const GROUP_ARRIVAL_NOTICE='Общее прибытие синхронизирует исходный маршрут: полки ждут медленных. Следующий этап начнётся, когда действующие участники этой группы завершат путь и перестроение. Бегущие, выбывшие и сменившие группу больше не задерживают остальных.';
+export function marchNotice(u){
+ if(!u.march||u.contact||u.rout||!u.order.path?.length)return '';
+ const id=Number.isInteger(u.march.other)?' №'+(u.march.other%100+1):'';
+ if(u.navStatus==='detour')return 'Обходит свой полк'+id;
+ if(u.navStatus==='yield')return 'Уступает дорогу полку'+id;
+ if(u.navStatus==='blocked')return 'Проход закрыт полком'+id+' · укажите обход';
+ return '';
+}
 export function regimentReview(F,s,u,prior,queued,canObserve){
  const active=F.alive(u)&&!u.rout&&!u.escaped,order=queued||u.order||{},reasons=[];
  if(!active)return {active:false,waiting:false,attention:false,reasons:[u.rout?'Бегство — приказы недоступны':'Полк выбыл']};
@@ -25,7 +33,9 @@ export function regimentReview(F,s,u,prior,queued,canObserve){
   const moving=['move','run','advance','attack','charge','retreat','pursue'].includes(order.kind)&&(!!order.path?.length||(['attack','charge','pursue'].includes(order.kind)&&order.target!==undefined));
   const old=prior?.units?.find(v=>v.id===u.id);
   const moved=old?F.dist(u,old):null;
-  if(moving&&moved!==null&&moved<8&&!u.contact&&['group','terrain','crowding','passage','reshape'].includes(u.delay))reasons.push(({group:'Ожидает группу',terrain:'Местность замедляет',crowding:'Затор своих полков',passage:'Проход заблокирован',reshape:'Перестроение'})[u.delay]+' · смещение '+Math.round(moved)+' м за раунд');
+  const notice=marchNotice(u);
+  if(notice&&moved!==null&&moved<8)reasons.push(notice+' · смещение '+Math.round(moved)+' м за раунд');
+  else if(moving&&moved!==null&&moved<8&&!u.contact&&['group','terrain','crowding','passage','reshape'].includes(u.delay))reasons.push(({group:'Ожидает группу',terrain:'Местность замедляет',crowding:'Затор своих полков',passage:'Проход заблокирован',reshape:'Перестроение'})[u.delay]+' · смещение '+Math.round(moved)+' м за раунд');
   if(order.target!==undefined&&['attack','charge','shoot','pursue'].includes(order.kind)){
    const target=s.units.find(v=>v.id===order.target);
    if((!target&&!s.fog)||(target&&canObserve(target)&&(!F.alive(target)||target.rout||target.escaped)))reasons.push('Цель выбыла или бежит; проверьте задачу');

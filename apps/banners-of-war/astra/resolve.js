@@ -27,6 +27,8 @@ function command(w,groups=w.b.groups){
   if(!F.alive(u))continue;
   g.passage=w.grid.passageFor(g);
   g.intent=assemblyIntent(g,b)??guide(s,F,u,2*DT,!!b.adaptiveTurn,g.passage);
+  // Individual slot steering must not override a temporary bypass or a yield.
+  if(s.marchAssist===1&&u.march&&['detour','blocked','yield'].includes(u.navStatus))g.passage=null;
   g.prey=t.horse&&g.intent.engage?b.groups.find(h=>h.u.id===g.intent.focus):null;
   const changed=g.form!==u.form||g.cols!==u.cols||g.number!==u.n;
   const reform=b.localFormation?.reform&&!t.horse&&u.form!=='wedge';
