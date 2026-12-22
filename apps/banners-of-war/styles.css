@@ -2311,3 +2311,9 @@ details[open]>summary .support-caret{rotate:0deg}
 
 #battle.field-atlas #reg-status{max-width:205px;padding:2px 0 7px;color:#f4d59a;font:600 11px/1.35 system-ui,sans-serif;white-space:normal}
 #battle.field-atlas #regFormationName{white-space:normal}
+
+#dialog .battle-episode{margin:10px 0;padding:10px 14px;border-left:3px solid #b99955;background:linear-gradient(100deg,#be9a4d22,transparent)}
+#dialog .battle-episode .episode-title{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+#dialog .battle-episode strong{font:600 17px Georgia,serif}
+#dialog .battle-episode p{font-size:14px;line-height:1.45;margin:4px 0 8px}
+#dialog .battle-episode .episode-title select{width:auto;max-width:100%}
