@@ -52,6 +52,7 @@
         "commander.test.mjs",
         "field-plan.test.mjs",
         "march.test.mjs",
+        "quiet-round.test.mjs",
         "network-authority.test.mjs"
       ],
       "tier": "smoke"
@@ -222,6 +223,7 @@
         "qa/atlas-vii.spec.ts",
         "qa/field-plan.spec.ts",
         "qa/march-card.spec.ts",
+        "qa/auto-events.spec.ts",
         "qa/astra-alder-combined.spec.ts"
       ],
       "tier": "deep"

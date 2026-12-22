@@ -622,5 +622,5 @@ function* round(lane,before,orders={},observer=false,profile={},quiet=false,head
  if(b.regrouping)profile.regroupingSummary={...b.regrouping};
  if(b.human){const {previous,exposure,danger,previousDanger,fallback,...stats}=b.human;profile.human={...stats,scratchBytes:b.count*(b.human.defensive?17:b.human.bounded?13:5)};}
  if(b.localFormation)profile.formation={mode:b.localFormation.mode,active:b.localFormation.active,supported:b.localFormation.supported,gapSteps:b.localFormation.gapSteps,reforms:b.localFormation.reforms,scratchBytes:b.count*12};
- return {stats,state:s,frames,orders:op,trace,...(quiet?{quietRound:watch?.result()||'unknown'}:{})};
+ return {stats,state:s,frames,orders:op,trace,...(quiet?{quietEvent:watch?.event()??null,quietRound:watch?.result()||'unknown'}:{})};
 }
