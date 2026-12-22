@@ -301,7 +301,7 @@ let yieldNow=(u.causes?.yield||0)-(a.causes?.yield||0),advance=["attack","advanc
   watch?.observe(s);
   s.round++;
   if(profile){profile.planning=planned-start;profile.physics=physicsMs;profile.snapshots=frameMs}
-  return {state:s,frames,orders:op,...(quiet?{quietRound:watch?.result()||"unknown"}:{})}
+  return {state:s,frames,orders:op,...(quiet?{quietEvent:watch?.event()??null,quietRound:watch?.result()||"unknown"}:{})}
  }
 
  const api={W,H,DT,STEPS,activate,advanceScenarioEvents,condition,emit,checkVictory,types,spec,forms,canUseShieldWall,allowedFieldForms,landscapes,landscape,riverHeight,lineOfSight,visibility,refreshVisibility,visible,clamp,copy,dist,angle,terrain,riverX,sample,movementTerrain,dims,create,alive,power,total,battleScore,ai,prepare,overlap,frontage,groupPaths,sectors,bodies,sectorContact,connectivity,passage,navigate,control,spatial,snapshot,step,resolve,resolveHeadless,planRound,command,deployAI,staff};return api;

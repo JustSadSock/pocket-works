@@ -1,3 +1,4 @@
+import {describeStop,autoBudget,watchQuietRound} from './quiet-round.js';
 import {reviewCommand} from './command-review.js';
 import {atlasSnapshot,ATLAS_PROFILE} from './battlefield-physical.mjs';
 function markAtlas(s){
@@ -962,22 +963,27 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  quietControl.id="continue-quiet";quietControl.type="button";quietControl.hidden=true;
  if(approvedA)$("undo").after(quietControl);else $("continue-plan").after(quietControl);
  let quietRounds=0,quietTimer=0;
- const quietReasons={contact:"боевой контакт",loss:"потери",sighting:"замечен противник",formation:"строй нарушен или полк бежит",delay:"задержка движения",order:"приказ завершён",unknown:"обстановка требует проверки"};
+ let autoStart=0;
  function stopQuiet(){
   quietRounds=0;clearTimeout(quietTimer);quietTimer=0;
  }
  const canContinue=()=>!inFootTraining()&&phase==="plan"&&state?.custom&&!observer&&!play&&!Object.keys(orders).length&&!mode&&!draft;
- const quietScope=()=>!!(state?.objective?.scoring&&!studySession&&!state.custom?.campaign&&!state.commandHierarchy&&!state.enemyHierarchy&&!state.lab&&!netUI?.isOpen()&&!stageRule);
+ const quietScope=()=>!!((state?.objective?.scoring||["assault","crossing"].includes(state?.objective?.mission))&&autoBudget(state)&&!studySession&&!state.custom?.campaign&&!state.commandHierarchy&&!state.enemyHierarchy&&!state.lab&&!netUI?.isOpen()&&!stageRule);
  window.render_game_to_text=()=>JSON.stringify({phase,round:state?.round,time:state?.time,auto:quietRounds,result:state?.result,objective:state?.objective,blue:$("blue").textContent,red:$("red").textContent});
  function syncQuietControl(){
   quietControl.hidden=!quietRounds&&!(canContinue()&&quietScope()&&!undoStack.length&&!redoStack.length&&!savingRound);
   quietControl.textContent=quietRounds?"Стоп":"Авто";
-  quietControl.title=quietRounds?"Остановиться после текущего раунда":"До события или 6 раундов без новых приказов";
+  quietControl.title=quietRounds?"Остановиться после текущего раунда":"Авто · продолжать до события без новых приказов";
   quietControl.setAttribute("aria-label",quietControl.title);
  }
  quietControl.onclick=()=>{
   if(quietRounds){stopQuiet();hint("Авто отключено. Текущий раунд завершится.");update();return}
-  if(canContinue()&&quietScope()){quietRounds=6;commitRound()}
+  if(canContinue()&&quietScope()&&!savingRound&&!undoStack.length&&!redoStack.length){
+   const check=watchQuietRound(state,E.forState(state));
+   check.observe(state);
+   if(check.event()){hint(describeStop(check.event())+" · для одного хода нажмите +30 с");return}
+   autoStart=state.round;quietRounds=autoBudget(state);commitRound();
+  }
  };
  $("battle").addEventListener("click",event=>{
   if(quietRounds&&event.target.closest("#atlas-battle-menu,#atlas-tools,#menu,#log,#sheet")){
@@ -1009,7 +1015,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  }
  let id=++jobId,started=performance.now(),finished=false;
  phase="compute";playing=false;
- hint(replay?"Открывается запись раунда…":"Приказы зафиксированы. Рассчитывается бой…");
+ hint(replay?"Открывается запись раунда…":quiet?"Авто · ход "+state.round+" · до события":"Приказы зафиксированы. Рассчитывается бой…");
  update();
  const clean=()=>{if(roundWorker){roundWorker.terminate();roundWorker=null}};
  const ready=(result,computeMs,profile)=>{if(finished||id!==jobId)return;finished=true;
@@ -1065,12 +1071,21 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
  function openPlayback(result,replay,{seek=0,autoplay=true}={}){
   play=result;frame=clamp(seek,0,result.frames.length-1);
   playing=autoplay;acc=0;phase=replay?"replay":"play";
-  if(approvedA||research?.hudUpdate)hint("");
+  if(quietRounds&&!replay&&result.quietRound!=="quiet"){
+   const event=result.quietEvent??{reason:"unknown",seconds:0};
+   result.autoNotice=describeStop(event);
+   // Frames can end early. Choose by simulation time, not array index.
+   const from=result.frames[0].time+event.seconds-4;
+   frame=Math.max(0,result.frames.findLastIndex(f=>f.time<=from));
+   stopQuiet();
+   hint(result.autoNotice);
+  }else if(quietRounds&&!replay)hint("Авто · ход "+state.round+" · без событий");
+  else if(approvedA||research?.hudUpdate)hint("");
   update();
   if(quietRounds&&!replay&&result.quietRound==="quiet"){
    quietTimer=setTimeout(()=>{
     if(quietRounds&&play===result&&playing&&!document.hidden&&!$("dialog").open&&!$("field-book")?.open)finish(true);
-   },650);
+   },400);
   }
   if(replayReturn?.focusScrub&&document.activeElement===document.body)$("scrub").focus({preventScroll:true});
  }
@@ -1110,7 +1125,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    play=null;playing=false;frame=0;acc=0;phase=state.result?'result':'plan';stopQuiet();update();
    if(state.result)showFootReport();return;
   }
-  const first=automatic&&quietRounds>0&&phase==="play",assessment=play.quietRound;
+  const first=automatic&&quietRounds>0&&phase==="play",assessment=play.quietRound,autoNotice=phase==="play"&&play.autoNotice;
   let resultCue=null,stored=false;
   if(phase==="play"){
    state=play.state;orders={};undoStack=[];redoStack=[];phase=state.result?"result":"plan";
@@ -1123,12 +1138,16 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    if(state.result&&stored)resultCue=battleId+':'+branchId+':'+state.round;
   }else phase=state.result?"result":"plan";
   play=null;playing=false;frame=0;
-  if(first&&quietRounds>1&&assessment==="quiet"&&stored&&canContinue()&&quietScope()&&!document.hidden&&!$("dialog").open){
+  if(first&&quietRounds>1&&assessment==="quiet"&&stored&&canContinue()&&quietScope()&&!document.hidden&&!$("dialog").open&&!$("field-book")?.open){
    quietRounds--;commitRound();return;
   }
-  if(first&&quietRounds===1&&assessment==="quiet"&&stored&&phase==="plan")hint("Авто · прошло 6 раундов.");
+
   stopQuiet();
-  if(first&&stored&&phase==="plan"&&assessment!=="quiet")hint("Продолжение остановлено · "+(quietReasons[assessment]||quietReasons.unknown)+".");
+  if(autoNotice&&stored&&phase==="plan"){
+   const reset=state.missionProgress?.reset;
+   const detail=reset&&reset.time>(history.at(-1)?.before.time??0)?captureNotice(state):autoNotice;
+   hint(detail+" · ходов "+(state.round-autoStart));
+  }
   update();if(resultCue)audioCue('operation-result',resultCue);if(state.result){archiveBattle();report()}}
  function latestReplay(){
   return !studySession&&(phase==="plan"||phase==="result")?history.at(-1):null;
