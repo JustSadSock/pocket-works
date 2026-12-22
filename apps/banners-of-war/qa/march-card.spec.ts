@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test';
+import {readAstra,writeAstra} from './astra-save';
+import {waitForField} from './open-setup-options';
+import {atlasPoint,showWholeAtlas} from './atlas-position';
+test('March notice after restoring a bypass',async({page},info)=>{
+ test.setTimeout(120000);
+ await page.goto('/apps/banners-of-war/');
+ await page.locator('#home-v6-native [data-page="Быстрая битва"]').click();
+ await waitForField(page);
+ await page.locator('#confirm').click();
+ await expect(page.locator('#phase')).toContainText('Планирование');
+ await expect.poll(async()=> (await readAstra(page))?.phase).toBe('plan');
+ const save=await readAstra(page);
+ const u=save.state.units.find((v:any)=>v.id===2);
+ Object.assign(u,{order:{kind:'move',path:[{x:560,y:400}]},march:{other:1,status:'detour'},navStatus:'detour',delay:'detour'});
+ await writeAstra(page,save);
+ await page.reload();
+ await page.locator('#home-v6-native').getByRole('button',{name:/^Продолжить/}).click();
+ await waitForField(page);
+ await showWholeAtlas(page);
+ const {client}=await atlasPoint(page,u.x,u.y);
+ await page.mouse.click(client.x,client.y);
+ await expect(page.locator('#reg-status')).toContainText('Обходит свой полк №2');
+ await page.screenshot({path:info.outputPath('notice.png')});
+});

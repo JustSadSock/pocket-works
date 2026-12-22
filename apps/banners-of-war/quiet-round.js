@@ -54,7 +54,7 @@ export function watchQuietRound(start,field) {
    if(point.x!==prior.point.x||point.y!==prior.point.y){reason='unknown';break}
    const distance=field.dist(u,point);
    let marked=delays.has(u.delay);
-   if(u.delay&&!marked){reason='unknown';break}
+   if(u.delay&&!marked&&u.delay!=='detour'&&u.delay!=='yield'){reason='unknown';break}
    if(marked)prior.delayed+=dt;
    const expected=field.spec(u).speed*pace[prior.kind]*(1-u.fatigue/150);
    if(!Number.isFinite(expected)||!Number.isFinite(distance)){reason='unknown';break}

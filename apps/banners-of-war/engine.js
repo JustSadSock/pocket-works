@@ -116,7 +116,19 @@ function engine(W=1400,H=900){
  const out={};for(const u of units){let dx=u.x-anchor.x,dy=u.y-anchor.y;out[u.id]=points.map((p,i)=>{const prev=i?points[i-1]:anchor,next=points[i+1];let heading=dist(prev,p)>2?angle(prev,p):base;if(next&&dist(p,next)>2)heading+=wrap(angle(p,next)-heading)*.5;let rot=wrap(heading-base);return {x:clamp(p.x+dx*Math.cos(rot)-dy*Math.sin(rot),10,W-10),y:clamp(p.y+dx*Math.sin(rot)+dy*Math.cos(rot),10,H-10)}})}return out}
  function activate(s,u,stage){
  const o=copy(stage);if(strictShieldRules(s)&&o.form==="shield"&&!canUseShieldWall(u)){delete o.form;delete o.cols}if((u.order?.intentVersion===2||o.intentVersion===2)&&u.order?.firePolicyVersion===1&&o.firePolicyVersion===undefined&&o.kind!=="cease"){o.firePolicyVersion=1;o.fireAllowed=u.order.fireAllowed!==false}delete o.when;delete o.seconds;delete o.stages;
- u.order={...o,path:Array.isArray(o.path)?o.path:[]};if(["passage","gap","allyWeak"].includes(stage.when)&&o.kind==="move")u.order.nav=true;u.stageTime=s.time;u.stageStart={x:u.x,y:u.y};u.stageIndex=(u.stageIndex??-1)+1;delete u.navResult;u.navTime=s.time;u.stageHadContact=false;u.waypoint=0;u.legStart={x:u.x,y:u.y};u.delay="";
+ u.order={...o,path:Array.isArray(o.path)?o.path:[]};if(["passage","gap","allyWeak"].includes(stage.when)&&o.kind==="move")u.order.nav=true;u.stageTime=s.time;u.stageStart={x:u.x,y:u.y};u.stageIndex=(u.stageIndex??-1)+1;delete u.march;delete u.navResult;u.navTime=s.time;u.stageHadContact=false;u.waypoint=0;u.legStart={x:u.x,y:u.y};u.delay="";
+ if(s.marchAssist===1&&u.side===0&&(o.form&&forms[o.form]||o.cols)){
+  const form=o.form&&forms[o.form]?o.form:u.nextForm??u.form;
+  const cols=o.cols?clamp(Math.round(o.cols),4,28):form===u.form?u.cols:forms[form].cols;
+  if(form===u.form&&cols===u.cols){
+   delete u.nextForm;delete u.nextCols;u.reshape=0;
+  }else if(form!==(u.nextForm??u.form)||cols!==(u.nextCols??u.cols)){
+   if(form!==u.form)u.nextForm=form;else delete u.nextForm;
+   u.nextCols=cols;
+   u.reshape=form===u.form?4:6+(100-u.cohesion)/18;
+  }
+  return;
+ }
  if(o.form&&forms[o.form]&&o.form!==u.form){u.nextForm=o.form;u.reshape=6+(100-u.cohesion)/18}
  if(o.cols&&o.cols!==u.cols){u.nextCols=clamp(Math.round(o.cols),4,28);u.reshape=Math.max(u.reshape||0,4)}
  }

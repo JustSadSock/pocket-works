@@ -27,7 +27,7 @@ import './atlas-primitives.js';
 import {createRegimentSprites,DETAIL_ZOOM} from './regiment-sprites.js';
 import {mountFieldBook} from './field-book.js';
 import {mountNetwork} from './network-ui.js';
-import {marchGroup,groupArrivalIssue,GROUP_ARRIVAL_NOTICE,regimentReview,objectiveText,campaignContinuity,campaignAvailabilityText,campaignOutcomeText,compileIntent,changeFirePermission,squareFrontage} from './command-advice.js';
+import {marchGroup,groupArrivalIssue,GROUP_ARRIVAL_NOTICE,marchNotice,regimentReview,objectiveText,campaignContinuity,campaignAvailabilityText,campaignOutcomeText,compileIntent,changeFirePermission,squareFrontage} from './command-advice.js';
 import {compareTimelines,paintTimeline} from './branch-comparison.js';
 import {mountLaboratory} from './laboratory-ui.js';
 import {E} from './engine.js';
@@ -87,7 +87,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   translate();new MutationObserver(translate).observe(root,{childList:true,subtree:true});
  }
  const $=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),key="pocket-works:banners-of-war:battle:1",budget=1500,defaultRoster=["spear","spear","sword","pike","archer","crossbow","knight","lightHorse"],types=E.types;
- const delayNames={group:"Синхронизация",reshape:"Перестроение",terrain:"Местность",crowding:"Дружественный затор",contact:"Боевой контакт",condition:"Ожидание условия",passage:"Ожидание прохода"},frontNames={rout:"Бегство",withdraw:"Отход",disordered:"Разрушение строя",yield:"Вытеснение",engaged:"Удержание фронта",push:"Давление вперёд",breakthrough:"Проход за линию",free:"Вне боя"};const fmt=n=>Math.round(n).toLocaleString("ru-RU"),clamp=E.clamp;
+ const delayNames={yield:"Уступает дорогу",detour:"Обходит своих",group:"Синхронизация",reshape:"Перестроение",terrain:"Местность",crowding:"Дружественный затор",contact:"Боевой контакт",condition:"Ожидание условия",passage:"Ожидание прохода"},frontNames={rout:"Бегство",withdraw:"Отход",disordered:"Разрушение строя",yield:"Вытеснение",engaged:"Удержание фронта",push:"Давление вперёд",breakthrough:"Проход за линию",free:"Вне боя"};const fmt=n=>Math.round(n).toLocaleString("ru-RU"),clamp=E.clamp;
  if(location.pathname.includes("/research/integrated-agincourt/"))document.documentElement.dataset.commandStyle=new URLSearchParams(location.search).get("commandStyle")==="ledger"?"ledger":"field";
  const roles={militia:"Многочисленный резерв; слабая дисциплина",spear:"Прикрытие и оборона против конницы",sword:"Ближний бой и контратака",pike:"Подготовленный длинный фронт",archer:"Дистанционное давление; требует прикрытия",crossbow:"Редкие мощные залпы",knight:"Удар по незащищённому флангу",lightHorse:"Разведка, обход, преследование",horseArcher:"Подвижный обстрел",guard:"Свита полководца"};
  const commands={move:"Марш",run:"Бег",advance:"Наступать",attack:"Атака",charge:"Натиск",shoot:"Стрельба",hold:"Стоять",brace:"Оборона",retreat:"Отход",reserve:"Резервный маршрут",pursue:"Преследовать",rally:"Сбор",cease:"Не стрелять"};
@@ -307,7 +307,9 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
    if(!plan&&!u.rout&&phase==="plan"){
     const prior=history.at(-1)?.before.units.find(v=>v.id===u.id);
     const distance=prior&&Math.round(E.dist(prior,u));
-    if(prior&&u.order.path?.length&&distance<8&&!u.contact)
+    const notice=marchNotice(u);
+    if(notice)notes.push(notice+(prior?' · '+distance+' м за ход':''));
+    else if(prior&&u.order.path?.length&&distance<8&&!u.contact)
      notes.push("За ход "+distance+" м · "+(delayNames[u.delay]||"проверьте путь"));
    }
   }
@@ -629,7 +631,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js';
   const next=createCustom(config);
   if(astra){
    next.astra=true;
-   if(!config.campaign&&config.rules==='coordinated')next.aiTactics='field-v1';
+   if(!config.campaign&&config.rules==='coordinated'){next.aiTactics='field-v1';if(!watch)next.marchAssist=1}
    // New Astra battles on the approved Alder map use physical terrain.
    // The identifier is persisted with the battle/history, not read anew
    // from the URL on replay. Old unmarked saves stay on the old solver.

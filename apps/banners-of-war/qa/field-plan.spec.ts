@@ -22,6 +22,7 @@ test('New field commander keeps its orders and memory across a saved turn',async
  await expect.poll(async()=>(await readAstra(page))?.state?.round).toBe(2);
  const state=(await readAstra(page)).state;
  expect(state.aiTactics).toBe('field-v1');
+ expect(state.marchAssist).toBe(1);
  const command=state.aiIntent[1];
  expect(command.field).toBeTruthy();
  expect(command.roles[command.reserve]).toBe('reserve');
