@@ -3,7 +3,7 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { paint, locate, pointName } from './board.js';
+import { paint, locate, pointName, onChartReady } from './board.js';
 import { best, stop } from './bot.js';
 import { sound, unlock, hush } from './sound.js';
 
@@ -57,7 +57,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.0.0',
+  version: '1.1.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -145,6 +145,17 @@ function disconnect(leave) {
 sheet.onclose = () => {
   if ($('toast')) document.body.append($('toast'));
 };
+const heraldry = {
+  bot: 'M5 26h22M7 22h18l-2-10 2-2V5h-4v3h-3V5h-4v3h-3V5H7v5l2 2zM14 22v-5a2 2 0 0 1 4 0v5',
+  local:
+    'M5 4l5 2 14 16-2 2L6 10zM19 25l6-6m-2 4 5 5M27 4l-5 2-5 6m-5 5-5 5 2 2 5-5m6-5 6-4zM7 19l6 6m-5-2-5 5',
+  online: 'M7 29V4m0 3c8-7 12 5 21-1l-4 6 4 5c-9 6-13-6-21 1M4 29h6',
+};
+function emblem(mode) {
+  return (
+    '<svg class="emblem" viewBox="0 0 32 32" aria-hidden="true"><path d="' + heraldry[mode] + '"/></svg>'
+  );
+}
 function home() {
   cancel();
   disconnect(false);
@@ -165,9 +176,9 @@ function home() {
           'primary',
         )
       : '') +
-    btn('bot', disk(1) + 'С компьютером <b>↗</b>', 'row') +
-    btn('local', disk(2) + 'Вдвоём за доской <b>↗</b>', 'row') +
-    btn('online', '<i class="sun"></i>Онлайн <b>↗</b>', 'row') +
+    btn('bot', emblem('bot') + 'С компьютером <b>›</b>', 'row') +
+    btn('local', emblem('local') + 'Вдвоём за доской <b>›</b>', 'row') +
+    btn('online', emblem('online') + 'Онлайн <b>›</b>', 'row') +
     '<footer>' +
     btn('archive', 'Партии') +
     btn('rules', 'Правила') +
@@ -194,7 +205,7 @@ function setup() {
           ][opt.level] +
           '</p>'
         : '<p>Ходите по очереди. Чёрные начинают.</p>') +
-      '<p>Китайский подсчёт · коми 6,5</p>' +
+      '<p>Подсчёт по площади · коми 6,5</p>' +
       btn('start', 'Начать партию', 'primary'),
   );
 }
@@ -202,7 +213,7 @@ function settings() {
   popup(
     'Настройки',
     '<h3>Доска</h3>' +
-      choices('theme', ['Кайя', 'Нефрит', 'Орех']) +
+      choices('theme', ['Карта', 'Ясень', 'Дуб']) +
       [
         ['confirm', 'Подтверждать ход'],
         ['coords', 'Координаты'],
@@ -351,6 +362,7 @@ function publish() {
     replay,
   };
 }
+onChartReady(draw);
 function draw() {
   if (!$('goban') || !game) return;
   const g =
