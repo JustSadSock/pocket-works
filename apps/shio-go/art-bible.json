@@ -21,7 +21,7 @@
     {
       "slug": "silent-type",
       "evidence": "apps/silent-type/visual-direction.json",
-      "lesson": "Maintain distinct value ranges for wood and shell."
+      "lesson": "Maintain distinct value ranges for parchment and iron."
     },
     {
       "slug": "oblique-light",
@@ -35,7 +35,7 @@
       "inspectedAt": "2026-12-27",
       "observation": "A continuous tactical map leaves orders in a folding sheet.",
       "principle": "Reserve the whole board for legible intersections.",
-      "application": "Two cranes cross vermilion above an ink sea that carries the menu. Play expands to a square board.",
+      "application": "A griffin banner leads the eye up the pass to the keep. The menu sits in the shadow of the hill.",
       "avoid": "Avoid permanent military markers cluttering the territory."
     },
     {
@@ -51,15 +51,15 @@
       "inspectedAt": "2026-12-27",
       "observation": "Square sea chart with compass shifting to a side strip on desktop.",
       "principle": "Move game actions to the side only when width permits.",
-      "application": "Procedural curved grain under slate and shell with offset contact shadows.",
+      "application": "Faded sepia roads and a compass sit behind a crisp grid and brass-edged counters.",
       "avoid": "Avoid a fixed side strip on square foldables."
     }
   ],
   "concepts": [
     {
-      "id": "bay",
-      "medium": "Woodblock landscape above the title menu",
-      "composition": "Two cranes cross vermilion above an ink sea that carries the menu. Play expands to a square board.",
+      "id": "citadel",
+      "medium": "Oil painting of a fortified pass over the menu",
+      "composition": "A griffin banner leads the eye up the pass to the keep. The menu sits in the shadow of the hill.",
       "interaction": "Pin a stone on the intersection of two hairlines.",
       "motion": "A pale ripple expands and leaves a permanent last move indicator.",
       "rationale": "The lens frees the covered point even on a narrow nineteen-line grid."
@@ -82,8 +82,8 @@
     }
   ],
   "selection": {
-    "concept": "bay",
-    "reason": "A match on a wooden goban below a coastal Japanese print.",
+    "concept": "citadel",
+    "reason": "European siege strategy played on a parchment campaign chart.",
     "rejected": [
       {
         "concept": "book",
@@ -99,7 +99,7 @@
     {
       "id": "ImageGen",
       "availability": "available",
-      "reason": "Fine carved feathers and printed fibres for the coast."
+      "reason": "Rough oil brushwork for the castle and pen hatching for the campaign map."
     },
     {
       "id": "Inkscape",
@@ -110,13 +110,24 @@
   ],
   "assets": [
     {
-      "id": "coast",
+      "id": "keep",
       "tool": "ImageGen",
-      "source": "art/coast.txt",
-      "output": "assets/coast.webp",
-      "role": "A match on a wooden goban below a coastal Japanese print.",
-      "acceptance": "Clear empty paper behind the large title.",
-      "integration": "Background of menu print and translucent play field.",
+      "source": "art/keep.txt",
+      "output": "assets/keep.webp",
+      "role": "European siege strategy played on a parchment campaign chart.",
+      "acceptance": "Clear clear sky behind the large title.",
+      "integration": "Background of menu painting and translucent play field.",
+      "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
+      "maxBytes": 500000
+    },
+    {
+      "id": "map",
+      "tool": "ImageGen",
+      "source": "art/map.txt",
+      "output": "assets/map.webp",
+      "role": "Faint parchment terrain beneath intersections.",
+      "acceptance": "Roads remain lighter than the actual lines.",
+      "integration": "Canvas layer below grid and dialog ground.",
       "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
       "maxBytes": 500000
     }
@@ -126,7 +137,7 @@
       390,
       844
     ],
-    "textureBytes": 500000,
+    "textureBytes": 800000,
     "triangles": 0,
     "targetFps": 60
   },

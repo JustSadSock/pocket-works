@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.0.0';
-const APP_VERSION = '1.0.0';
+const CACHE_NAME = 'shio-go-v1.1.0';
+const APP_VERSION = '1.1.0';
 const RELEASE_DATE = '2026-12-27';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Доски 9×9, 13×13 и 19×19, три режима, разбор и экспорт SGF.'];
+const RELEASE_NOTES = ['Средневековая крепость, походная карта и чеканные фишки. Добавлены доски из ясеня и дуба.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,7 +18,8 @@ const APP_SHELL = [
   './dead-groups.js',
   './gnugo-protocol.js',
   './assets/stones.wav',
-  './assets/coast.webp',
+  './assets/keep.webp',
+  './assets/map.webp',
   './assets/gnugo/gnugo.wasm',
   './assets/gnugo/gnugo.js',
   './assets/gnugo/COPYING.txt',

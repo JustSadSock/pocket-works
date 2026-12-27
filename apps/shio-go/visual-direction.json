@@ -3,14 +3,14 @@
   "status": "ready",
   "product": "shio-go",
   "direction": {
-    "premise": "A match on a wooden goban below a coastal Japanese print.",
-    "composition": "Two cranes cross vermilion above an ink sea that carries the menu. Play expands to a square board.",
-    "shapeLanguage": "Round shells echo the sun against an orthogonal hairline grid.",
-    "surfaceAndMaterial": "Procedural curved grain under slate and shell with offset contact shadows.",
-    "paletteLogic": "Warm paper separates the title from petrol water. Coral is reserved for commitments.",
-    "typography": "Serif display title with italic Go and system sans for small counts.",
+    "premise": "European siege strategy played on a parchment campaign chart.",
+    "composition": "A griffin banner leads the eye up the pass to the keep. The menu sits in the shadow of the hill.",
+    "shapeLanguage": "Battlements repeat in the shield icon and the stamped round counters.",
+    "surfaceAndMaterial": "Faded sepia roads and a compass sit behind a crisp grid and brass-edged counters.",
+    "paletteLogic": "Burgundy echoes the flag. Ivory and iron contrast against parchment.",
+    "typography": "Serif display title with burgundy small capitals and system sans for small counts.",
     "signature": "A circular lens rides above the finger before a stone leaves an expanding ring.",
-    "distinction": "The continuous landscape in Tsuru becomes a still print that yields to a physical table."
+    "distinction": "Unlike the mobile formations of Banners of War, territorial lines emerge from static counters."
   },
   "architecture": {
     "spatialLayout": "map-table",
@@ -40,7 +40,7 @@
       {
         "slug": "silent-type",
         "spatialDifference": "A wooden press shares space with a pale strip of movable type. Here the single grid retains fixed spacing until a resize.",
-        "interactionDifference": "Maintain distinct value ranges for wood and shell. Shio places discrete stones after a snapped preview."
+        "interactionDifference": "Maintain distinct value ranges for parchment and iron. Shio places discrete stones after a snapped preview."
       },
       {
         "slug": "oblique-light",
@@ -51,7 +51,7 @@
   },
   "production": {
     "renderer": "Canvas caches wood and grid while the DOM handles disclosure and keyboard focus.",
-    "focalAsset": "The printed bay leads to a high density procedural board with radial shell shading."
+    "focalAsset": "The painted castle and embroidered griffin carry into the board as stamped metal towers."
   },
   "motion": {
     "character": "Quiet and precise to make consecutive placements readable.",

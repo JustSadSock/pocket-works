@@ -1,10 +1,18 @@
 import { scoreGame } from './go-engine.js';
 export const pointName = (n, x, y) => 'ABCDEFGHJKLMNOPQRST'[x] + (n - y);
 let surface, key;
+const chart = new Image();
+export function onChartReady(draw) {
+  chart.addEventListener('load', draw, { once: true });
+}
+chart.src = new URL('./assets/map.webp', import.meta.url).href;
+const keep = new Path2D(
+  'M-6 6 L-5 -2 L-7 -3 V-7 H-4 V-5 H-1 V-7 H1 V-5 H4 V-7 H7 V-3 L5 -2 L6 6 H2 V3 A2 2 0 0 0 -2 3 V6 Z',
+);
 const themes = [
-  ['#e6a95d', '#ffdb91', '#522e19'],
-  ['#a8ba9d', '#d3dfb9', '#243f37'],
-  ['#a76646', '#e1a377', '#361c19'],
+  ['#d2ac74', '#f3deb3', '#382718'],
+  ['#b8a78e', '#e6d8bd', '#332719'],
+  ['#ac7144', '#d99d61', '#2c1b10'],
 ];
 function disc(c, x, y, r, color) {
   c.beginPath();
@@ -23,6 +31,14 @@ function grain(c, w, theme) {
   bg.addColorStop(1, a);
   c.fillStyle = bg;
   c.fillRect(0, 0, w, w);
+  if (theme === 0) {
+    if (chart.naturalWidth) {
+      c.globalAlpha = 0.52;
+      c.drawImage(chart, 0, 0, w, w);
+      c.globalAlpha = 1;
+    }
+    return;
+  }
   for (let i = 0; i < 1700; i++) {
     const x = rand() * w,
       swell = Math.sin((x / w) * 20) * w * 0.023;
@@ -34,7 +50,7 @@ function grain(c, w, theme) {
     c.stroke();
   }
 }
-function stone(c, x, y, r, white) {
+function stone(c, x, y, r, white, marked = false) {
   c.save();
   c.translate(x, y);
   c.shadowOffsetX = r * 0.08;
@@ -49,6 +65,16 @@ function stone(c, x, y, r, white) {
     : ['#64666b', '#393b40', '#171a1e', '#07090b', '#32353b']
   ).forEach((v, i) => grad.addColorStop([0, 0.25, 0.6, 0.88, 1][i], v));
   disc(c, 0, 0, r, grad);
+  c.beginPath();
+  c.arc(0, 0, 0.81 * r, 0, Math.PI * 2);
+  c.lineWidth = 0.055 * r;
+  c.strokeStyle = white ? '#ac915c' : '#c6a36d';
+  c.stroke();
+  if (r >= 20 && !marked) {
+    c.scale(r / 14, r / 14);
+    c.fillStyle = white ? '#88622e73' : '#abbed075';
+    c.fill(keep);
+  }
   c.restore();
 }
 export function paint(el, g, opt, ghost, showScore) {
@@ -59,12 +85,21 @@ export function paint(el, g, opt, ghost, showScore) {
     s = w / (n + 0.65),
     pad = s * 0.825,
     pos = (i) => pad + s * i;
-  const id = [w, n, opt.theme, opt.coords].join('/');
+  const id = [w, n, opt.theme, opt.coords, chart.naturalWidth].join('/');
   if (id !== key) {
     surface = document.createElement('canvas');
     surface.width = surface.height = w;
     const c = surface.getContext('2d');
     grain(c, w, opt.theme);
+    c.strokeStyle = '#705033';
+    c.lineWidth = w * 0.002;
+    c.strokeRect(w * 0.009, w * 0.009, w * 0.982, w * 0.982);
+    for (const x of [w * 0.014, w * 0.986])
+      for (const y of [w * 0.014, w * 0.986]) {
+        disc(c, x, y, w * 0.012, '#503726');
+        disc(c, x, y, w * 0.008, '#caa360');
+        disc(c, x - w * 0.002, y - w * 0.002, w * 0.003, '#ffebb0');
+      }
     c.fillStyle = c.strokeStyle = themes[opt.theme][2];
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -80,8 +115,8 @@ export function paint(el, g, opt, ghost, showScore) {
       c.lineTo(end, q);
       c.stroke();
       if (opt.coords) {
-        c.fillText(pointName(n, i, 0)[0], q, w - pad * 0.31);
-        c.fillText(n - i, pad * 0.32, q);
+        c.fillText(pointName(n, i, 0)[0], q, w - pad * 0.39);
+        c.fillText(n - i, pad * 0.39, q);
       }
     }
     const start = n === 19 ? 3 : 2,
@@ -94,23 +129,23 @@ export function paint(el, g, opt, ghost, showScore) {
   const c = el.getContext('2d');
   c.drawImage(surface, 0, 0);
   const score = showScore ? scoreGame(g) : null;
+  const m = g.lastMove;
   g.board.forEach((color, i) => {
     const x = pos(i % n),
       y = pos(Math.floor(i / n));
     c.globalAlpha = score && g.dead.includes(i) ? 0.35 : 1;
-    if (color) stone(c, x, y, s * 0.46, color === 2);
+    if (color) stone(c, x, y, s * 0.46, color === 2, !score && m && !m.pass && i === m.y * n + m.x);
     c.globalAlpha = 1;
     if (score?.ownership[i]) {
       c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';
       c.fillRect(x - s * 0.15, y - s * 0.15, s * 0.3, s * 0.3);
     }
   });
-  const m = g.lastMove;
   if (m && !m.pass && !score) {
     c.beginPath();
-    c.arc(pos(m.x), pos(m.y), s * 0.175, 0, 7);
-    c.strokeStyle = m.color === 1 ? '#ffdf9f' : '#af3619';
-    c.lineWidth = s * 0.065;
+    c.arc(pos(m.x), pos(m.y), s * 0.202, 0, 7);
+    c.strokeStyle = m.color === 1 ? '#ffdb89' : '#7d1721';
+    c.lineWidth = s * 0.058;
     c.stroke();
   }
   if (ghost) {
