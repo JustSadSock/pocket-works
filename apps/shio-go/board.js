@@ -12,7 +12,7 @@ const keep = new Path2D(
 const shield = new Path2D('M-7 -7H7V1Q7 6 0 9Q-7 6 -7 1ZM-1 -6V7L1 6V-6Z');
 const themes = [
   ['#d2ac74', '#f3deb3', '#382718'],
-  ['#b8a78e', '#e6d8bd', '#332719'],
+  ['#d2b999', '#f2e0c2', '#332719'],
   ['#ac7144', '#d99d61', '#2c1b10'],
 ];
 function disc(c, x, y, r, color) {
@@ -34,7 +34,7 @@ function grain(c, w, theme) {
   c.fillRect(0, 0, w, w);
   if (theme === 0) {
     if (chart.naturalWidth) {
-      c.globalAlpha = 0.52;
+      c.globalAlpha = 0.36;
       c.drawImage(chart, 0, 0, w, w);
       c.globalAlpha = 1;
     }
@@ -72,28 +72,20 @@ function stone(c, x, y, r, white, marked = false, pieces = 0) {
   }
   c.beginPath();
   c.arc(0, 0, 0.81 * r, 0, Math.PI * 2);
-  c.lineWidth = 0.055 * r;
-  const metal = c.createLinearGradient(-r * 0.6, -r, r * 0.6, r);
-  ['#a56129', '#fff8c2', '#ce9447', '#79451c', '#ffe298', '#ffefb9', '#9c5726'].forEach((v, i) =>
-    metal.addColorStop(i / 6, v),
-  );
-  c.strokeStyle = metal;
-  c.stroke();
-  c.beginPath();
-  c.arc(0, 0, 0.9 * r, 0, 2 * Math.PI);
-  c.lineWidth = 0.022 * r;
+  c.lineWidth = 0.035 * r;
+  c.strokeStyle = white ? '#8c7356' : '#bbb3a1';
   c.stroke();
   if (r >= 17 && !marked) {
     c.scale(r / 14, r / 14);
     const crest = pieces === 2 ? shield : keep;
-    c.fillStyle = white ? '#975326' : '#f1c477';
-    if (pieces === 2 && white) c.fillStyle = '#952932';
+    c.fillStyle = white ? '#675039' : '#e5d8be';
+    if (pieces === 2 && white) c.fillStyle = '#314d43';
     c.shadowOffsetY = r * 0.054;
     c.shadowOffsetX = 0;
     c.shadowBlur = r * 0.046;
     c.shadowColor = white ? '#fff' : '#000';
     c.fill(crest, 'evenodd');
-    c.strokeStyle = white ? '#653514' : '#f6d999';
+    c.strokeStyle = white ? '#675039' : '#eee5d1';
     c.lineWidth = 0.35;
     c.stroke(crest);
   }
@@ -121,43 +113,17 @@ export function preview(el, opt) {
   c.stroke();
   for (const j of [-1, 1]) stone(c, w / 2 + (j * s) / 2, h * 0.47, s * 0.46, j === 1, false, opt.pieces);
 }
-// Keep the mounts in the unused bevel, outside the coordinate labels.
+// Light from the top left falls off slightly at the far edge.
 function frame(c, w) {
-  c.save();
-  c.scale(w / 1000, w / 1000);
-  const shade = c.createRadialGradient(400, 250, 130, 480, 440, 680);
-  shade.addColorStop(0, '#fff3c520');
-  shade.addColorStop(0.72, '#94441206');
-  shade.addColorStop(1, '#55210170');
+  const shade = c.createLinearGradient(0, 0, w, w);
+  shade.addColorStop(0, '#fffbee33');
+  shade.addColorStop(0.55, '#f8e9ca00');
+  shade.addColorStop(1, '#76482022');
   c.fillStyle = shade;
-  c.fillRect(0, 0, 1000, 1000);
-  const brass = c.createLinearGradient(0, 0, 750, 1000);
-  ['#8a531d', '#ffdf87', '#ffe8aa', '#6f360d', '#ecb45a', '#fff1b2', '#a26420', '#ffeaa7', '#78420c'].forEach(
-    (v, i) => brass.addColorStop(i / 8, v),
-  );
-  for (const [d, t, color] of [
-    [4, 10, '#4e2716'],
-    [4, 6, brass],
-    [10, 2, '#68380d'],
-  ]) {
-    c.strokeStyle = color;
-    c.lineWidth = t;
-    c.strokeRect(d, d, 1000 - 2 * d, 1000 - 2 * d);
-  }
-  const mount = new Path2D('M0 0H113L97 8H63L52 14H37L29 21L21 29L14 37V52L8 63V97L0 113Z');
-  for (let i = 0; i < 4; i++) {
-    c.fillStyle = brass;
-    c.strokeStyle = '#412612';
-    c.lineWidth = 2;
-    c.fill(mount);
-    c.stroke(mount);
-    disc(c, 12, 12, 9, '#371912');
-    disc(c, 12, 12, 7, brass);
-    disc(c, 11, 10, 3, '#fff6ca');
-    c.translate(1000, 0);
-    c.rotate(Math.PI / 2);
-  }
-  c.restore();
+  c.fillRect(0, 0, w, w);
+  c.strokeStyle = '#fffaee77';
+  c.lineWidth = w * 0.003;
+  c.strokeRect(0, 0, w, w);
 }
 export function spacing(width, n) {
   const margin = n === 19 ? 1.25 : n === 13 ? 1 : 0.825;

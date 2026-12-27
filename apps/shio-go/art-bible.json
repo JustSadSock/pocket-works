@@ -35,7 +35,7 @@
       "inspectedAt": "2026-12-27",
       "observation": "A continuous tactical map leaves orders in a folding sheet.",
       "principle": "Reserve the whole board for legible intersections.",
-      "application": "The castle rises above an engraved seal on mobile. Wide screens reserve the left valley for the menu.",
+      "application": "An arched monochrome castle print anchors a pair of stones. On wide screens it sits beside the title.",
       "avoid": "Avoid permanent military markers cluttering the territory."
     },
     {
@@ -51,15 +51,15 @@
       "inspectedAt": "2026-12-27",
       "observation": "Square sea chart with compass shifting to a side strip on desktop.",
       "principle": "Move game actions to the side only when width permits.",
-      "application": "Faded sepia roads and a compass sit behind a crisp grid and brass-edged counters.",
+      "application": "Pale ash grain behind a fine grid and matte slate and shell counters.",
       "avoid": "Avoid a fixed side strip on square foldables."
     }
   ],
   "concepts": [
     {
       "id": "citadel",
-      "medium": "Painted castle in the Alps, engraved seal and brass-edged enamel",
-      "composition": "The castle rises above an engraved seal on mobile. Wide screens reserve the left valley for the menu.",
+      "medium": "Monochrome castle in an arch with two sculpted counters",
+      "composition": "An arched monochrome castle print anchors a pair of stones. On wide screens it sits beside the title.",
       "interaction": "Pin a stone on the intersection of two hairlines.",
       "motion": "The piece drops, prisoners lift and vanish, and a ring identifies the last move.",
       "rationale": "The lens frees the covered point even on a narrow nineteen-line grid."
@@ -83,7 +83,7 @@
   ],
   "selection": {
     "concept": "citadel",
-    "reason": "European siege strategy played on a parchment campaign chart.",
+    "reason": "A European castle print and a light ash Go board on ivory paper.",
     "rejected": [
       {
         "concept": "book",
@@ -119,7 +119,7 @@
       "tool": "ImageGen",
       "source": "art/vale.txt",
       "output": "assets/vale.webp",
-      "role": "Sunset landscape behind the menu and table.",
+      "role": "Monochrome landscape inside the menu arch.",
       "acceptance": "Castle remains clear of title on a narrow screen.",
       "integration": "CSS crops the valley around the flag.",
       "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
@@ -128,12 +128,12 @@
     {
       "id": "keep",
       "tool": "SVG",
-      "source": "citadel.js",
-      "output": "index.html",
-      "role": "European siege strategy played on a parchment campaign chart.",
-      "acceptance": "The title clears the highest flag on small screens.",
-      "integration": "Inline seal rendered in the menu at launch.",
-      "provenance": "Handwritten paths, gilded tower, two cabochons and laurel branches.",
+      "source": "art/icon.txt",
+      "output": "icons/icon.svg",
+      "role": "A European castle print and a light ash Go board on ivory paper.",
+      "acceptance": "Both stones remain distinct at launcher size.",
+      "integration": "Launcher icon repeats the arched print and two stones.",
+      "provenance": "Original arch, gate and two counters in SVG.",
       "maxBytes": 500000
     },
     {
@@ -143,7 +143,7 @@
       "output": "assets/map.webp",
       "role": "Faint parchment terrain beneath intersections.",
       "acceptance": "Roads remain lighter than the actual lines.",
-      "integration": "Canvas layer below grid and dialog ground.",
+      "integration": "Canvas layer below the grid in the map theme.",
       "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
       "maxBytes": 500000
     }

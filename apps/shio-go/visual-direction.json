@@ -3,12 +3,12 @@
   "status": "ready",
   "product": "shio-go",
   "direction": {
-    "premise": "European siege strategy played on a parchment campaign chart.",
-    "composition": "The castle rises above an engraved seal on mobile. Wide screens reserve the left valley for the menu.",
-    "shapeLanguage": "Battlements repeat in the shield icon and the stamped round counters.",
-    "surfaceAndMaterial": "Faded sepia roads and a compass sit behind a crisp grid and brass-edged counters.",
-    "paletteLogic": "Burgundy echoes the flag. Ivory and iron contrast against parchment.",
-    "typography": "Serif display title with gilded small capitals and system sans for small counts.",
+    "premise": "A European castle print and a light ash Go board on ivory paper.",
+    "composition": "An arched monochrome castle print anchors a pair of stones. On wide screens it sits beside the title.",
+    "shapeLanguage": "The round arch echoes the two stones and the gate in the launcher icon.",
+    "surfaceAndMaterial": "Pale ash grain behind a fine grid and matte slate and shell counters.",
+    "paletteLogic": "Forest green marks the current action against warm ivory.",
+    "typography": "Serif display title with tight tracking and system sans for small counts.",
     "signature": "A circular lens rides above the finger before a stone leaves an expanding ring.",
     "distinction": "Unlike the mobile formations of Banners of War, territorial lines emerge from static counters."
   },
@@ -51,7 +51,7 @@
   },
   "production": {
     "renderer": "Canvas caches wood and grid while the DOM handles disclosure and keyboard focus.",
-    "focalAsset": "Vector towers and pennants face a perspective grid that dissolves into the menu."
+    "focalAsset": "Two dimensional stones overlap the base of a monochrome arch."
   },
   "motion": {
     "character": "Quiet and precise to make consecutive placements readable.",

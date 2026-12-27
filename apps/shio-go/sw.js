@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.3.0';
-const APP_VERSION = '1.3.0';
+const CACHE_NAME = 'shio-go-v1.4.0';
+const APP_VERSION = '1.4.0';
 const RELEASE_DATE = '2026-12-27';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Замок над долиной, новое меню, позолоченные фишки и доска с инкрустацией.'];
+const RELEASE_NOTES = ['Светлое оформление с аркой, матовые камни и ясеневая доска. Сохранённые партии и выбор фишек остаются на месте.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,7 +19,6 @@ const APP_SHELL = [
   './gnugo-protocol.js',
   './assets/stones.wav',
   './assets/bell.wav',
-  './citadel.js',
   './assets/vale.webp',
   './assets/map.webp',
   './assets/gnugo/gnugo.wasm',
