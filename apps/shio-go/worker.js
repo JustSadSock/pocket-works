@@ -1,6 +1,6 @@
 'use strict';
 
-const BUILD = '1.2.0';
+const BUILD = '1.3.0';
 let compiled;
 const LOADER_URL = new URL(`./assets/gnugo/gnugo.js?v=${BUILD}`, self.location.href).href;
 const WASM_URL = new URL(`./assets/gnugo/gnugo.wasm?v=${BUILD}`, self.location.href).href;
