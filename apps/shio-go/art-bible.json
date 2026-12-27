@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "product": "shio-go",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json",
+      "lesson": "Reserve the whole board for legible intersections."
+    },
+    {
+      "slug": "pendulum-room",
+      "evidence": "apps/pendulum-room/visual-direction.json",
+      "lesson": "Keep frequent verbs reachable with one thumb."
+    },
+    {
+      "slug": "ice-channel",
+      "evidence": "apps/ice-channel/visual-direction.json",
+      "lesson": "Move game actions to the side only when width permits."
+    },
+    {
+      "slug": "silent-type",
+      "evidence": "apps/silent-type/visual-direction.json",
+      "lesson": "Maintain distinct value ranges for wood and shell."
+    },
+    {
+      "slug": "oblique-light",
+      "evidence": "apps/oblique-light/visual-direction.json",
+      "lesson": "Provide immediate optical feedback on the target point."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/3291fa03fb363d51c32dcdbbd688c85285accd77/apps/banners-of-war/visual-direction.json",
+      "inspectedAt": "2026-12-27",
+      "observation": "A continuous tactical map leaves orders in a folding sheet.",
+      "principle": "Reserve the whole board for legible intersections.",
+      "application": "Two cranes cross vermilion above an ink sea that carries the menu. Play expands to a square board.",
+      "avoid": "Avoid permanent military markers cluttering the territory."
+    },
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/3291fa03fb363d51c32dcdbbd688c85285accd77/apps/pendulum-room/visual-direction.json",
+      "inspectedAt": "2026-12-27",
+      "observation": "A central rotating disc has two columns of controls underneath.",
+      "principle": "Keep frequent verbs reachable with one thumb.",
+      "application": "A circular lens rides above the finger before a stone leaves an expanding ring.",
+      "avoid": "Avoid rotating the grid when the turn changes."
+    },
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/3291fa03fb363d51c32dcdbbd688c85285accd77/apps/ice-channel/visual-direction.json",
+      "inspectedAt": "2026-12-27",
+      "observation": "Square sea chart with compass shifting to a side strip on desktop.",
+      "principle": "Move game actions to the side only when width permits.",
+      "application": "Procedural curved grain under slate and shell with offset contact shadows.",
+      "avoid": "Avoid a fixed side strip on square foldables."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "bay",
+      "medium": "Woodblock landscape above the title menu",
+      "composition": "Two cranes cross vermilion above an ink sea that carries the menu. Play expands to a square board.",
+      "interaction": "Pin a stone on the intersection of two hairlines.",
+      "motion": "A pale ripple expands and leaves a permanent last move indicator.",
+      "rationale": "The lens frees the covered point even on a narrow nineteen-line grid."
+    },
+    {
+      "id": "book",
+      "medium": "Printed match book with marginal annotations",
+      "composition": "Split ledger with board facing a list of moves",
+      "interaction": "Turn a page to view the next move",
+      "motion": "The gutter folds over previous positions",
+      "rationale": "Chronology would consume too much of the narrow screen."
+    },
+    {
+      "id": "bowl",
+      "medium": "Perspective view with sculpted ceramic vessels",
+      "composition": "Bowls sit at opposite corners of a receding table",
+      "interaction": "Pick a shell from a bowl and drag across the table",
+      "motion": "Stones roll along the rim before lifting",
+      "rationale": "Perspective compresses the back rank of intersections."
+    }
+  ],
+  "selection": {
+    "concept": "bay",
+    "reason": "A match on a wooden goban below a coastal Japanese print.",
+    "rejected": [
+      {
+        "concept": "book",
+        "reason": "A facing page steals space on a folded device."
+      },
+      {
+        "concept": "bowl",
+        "reason": "Dragging across the full width penalizes distant corners."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "ImageGen",
+      "availability": "available",
+      "reason": "Fine carved feathers and printed fibres for the coast."
+    },
+    {
+      "id": "Inkscape",
+      "availability": "unavailable",
+      "reason": "No system executable in the local capability probe.",
+      "fallback": "Handwrite vector geometry for the launcher icon."
+    }
+  ],
+  "assets": [
+    {
+      "id": "coast",
+      "tool": "ImageGen",
+      "source": "art/coast.txt",
+      "output": "assets/coast.webp",
+      "role": "A match on a wooden goban below a coastal Japanese print.",
+      "acceptance": "Clear empty paper behind the large title.",
+      "integration": "Background of menu print and translucent play field.",
+      "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
+      "maxBytes": 500000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 500000,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Grid clipping after device rotation",
+      "Lens occluding the top row"
+    ],
+    "comparisons": [
+      "Folded cover versus square open screen",
+      "High density stones versus paper grain"
+    ]
+  }
+}

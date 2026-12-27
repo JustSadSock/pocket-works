@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "rules",
+      "tier": "smoke",
+      "kind": "node-test",
+      "files": [
+        "rules.test.mjs"
+      ]
+    },
+    {
+      "id": "board",
+      "tier": "smoke",
+      "kind": "playwright",
+      "files": [
+        "qa/shio.spec.ts"
+      ]
+    },
+    {
+      "id": "print",
+      "tier": "smoke",
+      "kind": "visual",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "[data-do=local]",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "[data-do=local]"
+        },
+        {
+          "action": "click",
+          "selector": "[data-do=start]"
+        },
+        {
+          "action": "visible",
+          "selector": "#goban"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+GNU Go browser engine
+
+Upstream: https://github.com/TristanCacqueray/wasm-gnugo
+Source commit: 382df5a9b14b62ea451012ec7d2e81c61162e037
+GNU Go version reported by the build: 3.9.1
+License: GNU General Public License v3 or later (see COPYING.txt)
+
+The JavaScript loader and WebAssembly binary are downloaded during the Pocket Works build and verified against pinned Git blob SHA-1 identifiers. The source is available at the commit above; the verified WebAssembly artifact is served from the upstream pages branch.

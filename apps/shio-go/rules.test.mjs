@@ -1,0 +1,76 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import * as G from './go-engine.js';
+import { replyScore } from './bot.js';
+const source = await readFile(new URL('./server/module.ts', import.meta.url), 'utf8');
+const { default: server } = await import(
+  'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+);
+test('Corner capture, suicide, ko and exact undo', () => {
+  const g = G.createGame();
+  for (const m of [
+    [1, 0],
+    [0, 0],
+    [1, 1],
+    [0, 2],
+  ])
+    G.playMove(g, ...m);
+  const before = G.serializeGame(g);
+  assert.equal(G.playMove(g, 0, 1).captured.length, 1);
+  assert.equal(G.inspectMove(g, 0, 0).legal, false);
+  G.undo(g);
+  assert.deepEqual(G.serializeGame(g), before);
+  const ko = G.createGame();
+  for (const m of [
+    [1, 0],
+    [0, 0],
+    [1, 2],
+    [1, 1],
+    [8, 8],
+    [0, 2],
+  ])
+    G.playMove(ko, ...m);
+  assert.ok(G.playMove(ko, 0, 1).legal);
+  assert.match(G.inspectMove(ko, 0, 0).reason, /Ко/);
+});
+test('Master ranks saving an atari above ignoring it and losing a stone', () => {
+  const g = G.createGame();
+  for (const m of [[4, 4], [3, 4], null, [4, 3], null, [5, 4]]) m ? G.playMove(g, ...m) : G.passTurn(g);
+  assert.ok(replyScore(g, { x: 4, y: 5 }, { x: 2, y: 2 }) > replyScore(g, { x: 2, y: 2 }, { x: 4, y: 5 }));
+});
+test('Room enforces turn, revision, mutual consent and changed dead groups', () => {
+  const a = { id: 'a' },
+    b = { id: 'b' };
+  const { state } = server.createRoom({ player: a, payload: { size: 13 } });
+  server.onJoin({ state, player: b });
+  const send = (player, type, x, y, rev = state.rev) =>
+    server.onMessage({ state, player, payload: { rev, type, x, y } });
+  send(b, 'place', 1, 1);
+  send(a, 'place', 0, 0, 0);
+  assert.equal(state.game.moves.length, 0);
+  send(a, 'place', 3, 3);
+  send(b, 'place', 4, 4);
+  send(a, 'pass');
+  send(b, 'pass');
+  assert.equal(state.phase, 'scoring');
+  send(a, 'accept');
+  send(b, 'mark', 3, 3);
+  send(b, 'accept');
+  send(b, 'accept');
+  assert.equal(state.phase, 'scoring');
+  send(a, 'accept');
+  assert.equal(state.game.result.white, 175.5);
+  assert.equal(state.phase, 'finished');
+});
+test('Resume, undo and SGF after consecutive passes', () => {
+  const g = G.createGame({ size: 19 });
+  G.passTurn(g);
+  G.passTurn(g);
+  G.resumeFromScoring(g);
+  G.playMove(g, 1, 1);
+  G.playMove(g, 2, 2);
+  G.undo(g);
+  assert.equal(g.board[20], 1);
+  assert.match(G.toSgf(g), /;B\[\];W\[\];B\[bb\]/);
+});
