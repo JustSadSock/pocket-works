@@ -1,0 +1,90 @@
+name: Sound Forge Cross-Commit Audition Qualification
+on:
+  pull_request:
+    paths:
+      - 'scripts/ci-overhaul/sound-forge-cross-commit*'
+      - '.github/workflows/sound-forge-cross-commit.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/ci-overhaul/sound-forge-cross-commit.test.mjs
+  replay:
+    needs: contract
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/sound-forge-cross-commit-qualification'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: prior
+            source: d9f5e1a25a1d2dfeb9d7c9842bf3d9288668f766
+          - side: current
+            source: 318a24dd7ec16af83b6d71dd3b5ec435145c2015
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          path: source
+          persist-credentials: false
+      - name: Execute exact procedural inputs in isolated pinned Node
+        env:
+          SIDE: ${{ matrix.side }}
+          SOURCE_SHA: ${{ matrix.source }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          evidence="$RUNNER_TEMP/sound-evidence"
+          mkdir -p "$evidence/inputs" "$evidence/output"
+          for f in audition programmable recipes; do
+            git -C source show "HEAD:tools/audio-forge/$f.mjs" > "$evidence/inputs/$f.mjs"
+          done
+          image='node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb'
+          docker pull "$image"
+          opts=(--rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=128m --user "$(id -u):$(id -g)" -e TZ=UTC -e LANG=C.UTF-8 -e HOME=/tmp)
+          runtime="$(docker run "${opts[@]}" "$image" node -p process.version)"
+          jq -n --arg controller "$GITHUB_SHA" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" --arg side "$SIDE" --arg source "$SOURCE_SHA" --arg image "$image" --arg runtime "$runtime" '{controller:$controller,run:$run,attempt:$attempt,side:$side,source:$source,image:$image,runtime:$runtime}' > "$evidence/identity.json"
+          /usr/bin/time -f '%e' -o "$evidence/time.txt" docker run "${opts[@]}" --mount "type=bind,src=$evidence/inputs,dst=/input,readonly" --mount "type=bind,src=$evidence/output,dst=/out" -w /input "$image" node audition.mjs /out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-replay-${{ github.run_attempt }}-${{ matrix.side }}
+          path: ${{ runner.temp }}/sound-evidence
+          if-no-files-found: error
+  independent_gate:
+    needs: [contract,replay]
+    if: always() && needs.replay.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sound-replay-${{ github.run_attempt }}-*
+          path: evidence
+      - env:
+          MATRIX_RESULT: ${{ needs.replay.result }}
+        run: |
+          set -euo pipefail
+          node scripts/ci-overhaul/sound-forge-cross-commit.mjs evidence qualification.json
+          file="evidence/sound-replay-$GITHUB_RUN_ATTEMPT-current/output/contact-audition.wav"
+          printf '\\001' | dd of="$file" bs=1 seek=0 conv=notrunc status=none
+          if node scripts/ci-overhaul/sound-forge-cross-commit.mjs evidence rejected.json; then exit 1; fi
+          test ! -e rejected.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-cross-commit-qualification-${{ github.run_attempt }}
+          path: qualification.json
+          if-no-files-found: error
