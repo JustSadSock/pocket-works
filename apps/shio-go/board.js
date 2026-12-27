@@ -9,6 +9,7 @@ chart.src = new URL('./assets/map.webp', import.meta.url).href;
 const keep = new Path2D(
   'M-6 6 L-5 -2 L-7 -3 V-7 H-4 V-5 H-1 V-7 H1 V-5 H4 V-7 H7 V-3 L5 -2 L6 6 H2 V3 A2 2 0 0 0 -2 3 V6 Z',
 );
+const shield = new Path2D('M-7 -7H7V1Q7 6 0 9Q-7 6 -7 1ZM-1 -6V7L1 6V-6Z');
 const themes = [
   ['#d2ac74', '#f3deb3', '#382718'],
   ['#b8a78e', '#e6d8bd', '#332719'],
@@ -50,7 +51,7 @@ function grain(c, w, theme) {
     c.stroke();
   }
 }
-function stone(c, x, y, r, white, marked = false) {
+function stone(c, x, y, r, white, marked = false, pieces = 0) {
   c.save();
   c.translate(x, y);
   c.shadowOffsetX = r * 0.08;
@@ -65,6 +66,10 @@ function stone(c, x, y, r, white, marked = false) {
     : ['#64666b', '#393b40', '#171a1e', '#07090b', '#32353b']
   ).forEach((v, i) => grad.addColorStop([0, 0.25, 0.6, 0.88, 1][i], v));
   disc(c, 0, 0, r, grad);
+  if (pieces === 1) {
+    c.restore();
+    return;
+  }
   c.beginPath();
   c.arc(0, 0, 0.81 * r, 0, Math.PI * 2);
   c.lineWidth = 0.055 * r;
@@ -73,11 +78,34 @@ function stone(c, x, y, r, white, marked = false) {
   if (r >= 20 && !marked) {
     c.scale(r / 14, r / 14);
     c.fillStyle = white ? '#88622e73' : '#abbed075';
-    c.fill(keep);
+    if (pieces === 2) c.fillStyle = white ? '#8c3131' : '#ebc689';
+    c.fill(pieces === 2 ? shield : keep, 'evenodd');
   }
   c.restore();
 }
-export function paint(el, g, opt, ghost, showScore) {
+export function preview(el, opt) {
+  const c = el.getContext('2d'),
+    w = (el.width = el.clientWidth * 2),
+    h = (el.height = el.clientHeight * 2);
+  c.save();
+  c.translate(0, -w * 0.33);
+  grain(c, w, opt.theme);
+  c.restore();
+  const s = Math.min(h * 0.7, w / 4);
+  c.strokeStyle = themes[opt.theme][2];
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(0, h / 2);
+  c.lineTo(w, h / 2);
+  for (let i = -4; i <= 4; i++) {
+    const x = w / 2 + (i + 0.5) * s;
+    c.moveTo(x, 0);
+    c.lineTo(x, h);
+  }
+  c.stroke();
+  for (const j of [-1, 1]) stone(c, w / 2 + (j * s) / 2, h * 0.47, s * 0.46, j === 1, false, opt.pieces);
+}
+export function paint(el, g, opt, ghost, showScore, progress = 1) {
   const w = Math.min(2100, Math.round(el.clientWidth * Math.max(2, devicePixelRatio)));
   if (!w) return;
   if (el.width !== w) el.width = el.height = w;
@@ -134,14 +162,34 @@ export function paint(el, g, opt, ghost, showScore) {
     const x = pos(i % n),
       y = pos(Math.floor(i / n));
     c.globalAlpha = score && g.dead.includes(i) ? 0.35 : 1;
-    if (color) stone(c, x, y, s * 0.46, color === 2, !score && m && !m.pass && i === m.y * n + m.x);
+    if (color) {
+      const last = !score && m && !m.pass && i === m.y * n + m.x;
+      const lift = last ? Math.pow(Math.max(0, 1 - progress * 2.8), 2) : 0;
+      stone(c, x, y - s * 0.39 * lift, s * (0.46 + 0.08 * lift), color === 2, last, opt.pieces);
+    }
     c.globalAlpha = 1;
     if (score?.ownership[i]) {
       c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';
       c.fillRect(x - s * 0.15, y - s * 0.15, s * 0.3, s * 0.3);
     }
   });
-  if (m && !m.pass && !score) {
+  if (progress < 1 && m && !m.pass) {
+    const fade = Math.max(0, (progress - 0.24) / 0.76);
+    c.globalAlpha = 1 - fade;
+    for (const p of g.moves.at(-1)?.captured || []) {
+      stone(
+        c,
+        pos(p.x),
+        pos(p.y) - s * fade * 0.68,
+        s * 0.46 * (1 - 0.78 * fade),
+        m.color === 1,
+        false,
+        opt.pieces,
+      );
+    }
+    c.globalAlpha = 1;
+  }
+  if (m && !m.pass && !score && progress > 0.33) {
     c.beginPath();
     c.arc(pos(m.x), pos(m.y), s * 0.202, 0, 7);
     c.strokeStyle = m.color === 1 ? '#ffdb89' : '#7d1721';
@@ -152,7 +200,7 @@ export function paint(el, g, opt, ghost, showScore) {
     const x = pos(ghost.x),
       y = pos(ghost.y);
     c.globalAlpha = 0.62;
-    stone(c, x, y, s * 0.45, g.turn === 2);
+    stone(c, x, y, s * 0.45, g.turn === 2, false, opt.pieces);
     c.globalAlpha = 1;
     c.strokeStyle = '#bf3219';
     c.lineWidth = 0.05 * s;

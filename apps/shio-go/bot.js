@@ -1,63 +1,58 @@
-import { getGroup, playMove, cloneGame, inspectMove } from './go-engine.js';
+import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
 import { buildSgf, chooseConsensus, gameSeed, makeReadPlan, parseGeneratedMove } from './gnugo-protocol.js';
 
-const BUILD = '2.2.0';
+const BUILD = '1.2.0';
 const WORKER_URL = new URL(`./worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
-const activeWorkers = new Set();
 
-function now() {
-  return globalThis.performance?.now?.() ?? Date.now();
-}
+const sessions = new Set();
+const now = () => performance.now();
 
-function describeWorkerError(error) {
-  if (!error) return 'worker: unknown error';
-  if (typeof error === 'string') return error;
-  const stage = error.stage || 'worker';
-  const message = error.message || String(error);
-  return `${stage}: ${message}`;
-}
-
-function requestRead(payload, timeoutMs) {
-  const worker = new Worker(WORKER_URL);
-  activeWorkers.add(worker);
-  const id = nextRequestId++;
-
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const finish = (callback) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      activeWorkers.delete(worker);
-      worker.terminate();
-      callback();
-    };
-
-    const timeout = setTimeout(() => {
-      finish(() => reject(new Error(`timeout: GNU Go exceeded ${Math.round(timeoutMs / 1000)}s`)));
-    }, timeoutMs);
-
-    worker.onmessage = (event) => {
-      if (event.data?.id !== id) return;
-      const { ok, result, error } = event.data;
-      finish(() => {
-        if (ok) resolve(result);
-        else reject(new Error(describeWorkerError(error)));
-      });
-    };
-
-    worker.onerror = (event) => {
-      event.preventDefault?.();
-      finish(() => reject(new Error(`worker-load: ${event.message || 'classic worker failed to start'}`)));
-    };
-
-    worker.onmessageerror = () => {
-      finish(() => reject(new Error('worker-message: response could not be decoded')));
-    };
-
-    worker.postMessage({ id, type: 'read', payload });
-  });
+// One turn owns one worker. A failed read discards it before the next attempt.
+function session(signal) {
+  let worker, rejectPending;
+  function reset() {
+    worker?.terminate();
+    worker = null;
+    rejectPending?.(Error('cancel'));
+  }
+  function close() {
+    reset();
+    signal?.removeEventListener?.('abort', close);
+    sessions.delete(close);
+  }
+  sessions.add(close);
+  signal?.addEventListener?.('abort', close, { once: true });
+  function request(payload) {
+    if (signal?.aborted) throw Error('cancel');
+    worker ??= new Worker(WORKER_URL);
+    const id = nextRequestId++;
+    return new Promise((resolve, reject) => {
+      const finish = (error, result) => {
+        clearTimeout(timer);
+        rejectPending = null;
+        if (error) reject(error);
+        else resolve(result);
+      };
+      const timer = setTimeout(() => finish(Error('timeout')), 12500);
+      rejectPending = finish;
+      worker.onmessage = ({ data }) => {
+        if (data?.id !== id) return;
+        finish(data.ok ? null : Error(data.error?.stage || 'worker'), data.result);
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        finish(Error('worker'));
+      };
+      worker.onmessageerror = () => finish(Error('protocol'));
+      try {
+        worker.postMessage({ id, type: 'read', payload });
+      } catch (e) {
+        finish(e);
+      }
+    });
+  }
+  return { request, reset, close };
 }
 // Count strings in immediate danger only once, even if they touch several points.
 function risk(game, color) {
@@ -81,13 +76,21 @@ export function replyScore(g, choice, reply) {
   const loss = reply.pass ? 0 : playMove(child, reply.x, reply.y).captured.length;
   return hit.captured.length - loss - 0.55 * threat - 0.25 * risk(child, own) + 0.25 * risk(child, 3 - own);
 }
-async function read(game, plan) {
-  const result = await requestRead({ seed: plan.seed, input: buildSgf(game, plan.transform) }, 12500);
+async function read(engine, game, plan) {
+  const result = await engine.request({ seed: plan.seed, input: buildSgf(game, plan.transform) });
   const move = parseGeneratedMove(result.output, game.turn, game.size, plan.transform);
   if (!move || (!move.pass && !inspectMove(game, move.x, move.y).legal)) throw Error('protocol');
   return move;
 }
-export async function best(game, level, signal) {
+export async function best(game, level, signal = {}) {
+  const engine = session(signal);
+  try {
+    return await calculate(engine, game, level, signal);
+  } finally {
+    engine.close();
+  }
+}
+async function calculate(engine, game, level, signal) {
   const seed = gameSeed(game),
     plan = makeReadPlan(level, game.size, seed),
     votes = [];
@@ -95,9 +98,14 @@ export async function best(game, level, signal) {
   for (const spec of plan) {
     if (signal.aborted) throw Error('cancel');
     try {
-      votes.push({ ...spec, index: votes.length, move: await read(game, spec) });
+      votes.push({ ...spec, index: votes.length, move: await read(engine, game, spec) });
     } catch (e) {
-      if (!votes.length) throw e;
+      engine.reset();
+      if (signal.aborted) throw e;
+      if (votes.length) break;
+      // Retry even at beginner level, with another symmetry and seed.
+      const retry = { transform: (spec.transform + 1) % 8, seed: spec.seed ^ 0x1f73251 || 1 };
+      votes.push({ ...retry, index: 0, move: await read(engine, game, retry) });
       break;
     }
     if (now() > deadline) break;
@@ -114,7 +122,7 @@ export async function best(game, level, signal) {
     const next = cloneGame(game);
     playMove(next, option.move.x, option.move.y);
     try {
-      const reply = await read(next, plan.at(-1));
+      const reply = await read(engine, next, plan.at(-1));
       const value = replyScore(game, option.move, reply) + 0.85 * option.count;
       if (value > high) {
         high = value;
@@ -126,7 +134,44 @@ export async function best(game, level, signal) {
   }
   return winner;
 }
+// Explicit single-move alternative for browsers where Wasm cannot start.
+// Favor rescue and capture, then expansion. Never play inside a surrounded eye.
+export function reserveMove(g) {
+  const own = g.turn,
+    n = g.size;
+  let choice = { pass: true },
+    high = 0;
+  const threatened = risk(g, own);
+  for (const m of legalMoves(g)) {
+    const adj = getNeighbors(n, m.x, m.y).map((p) => g.board[p.y * n + p.x]);
+    if (adj.every((c) => c === own) || (m.ownLiberties === 1 && !m.captured.length)) continue;
+    const rescued = threatened ? threatened - risk({ ...g, board: m.board }, own) : 0;
+    const enemy = adj.filter((c) => c === 3 - own).length;
+    const edge = Math.min(m.x, m.y, n - 1 - m.x, n - 1 - m.y);
+    let friendly = 0,
+      near = 0;
+    for (let y = Math.max(0, m.y - 2); y <= Math.min(n - 1, m.y + 2); y++)
+      for (let x = Math.max(0, m.x - 2); x <= Math.min(n - 1, m.x + 2); x++) {
+        const c = g.board[y * n + x];
+        if (c) near++;
+        if (c === own) friendly++;
+      }
+    if (g.passes && g.moves.length > n * n * 0.48 && !m.captured.length && rescued <= 0 && !enemy) continue;
+    const value =
+      100 * m.captured.length +
+      85 * rescued +
+      enemy * 4 +
+      Math.min(5, m.ownLiberties) +
+      (!near ? 12 : 0) -
+      friendly * 2 +
+      (edge === (n === 19 ? 3 : 2) ? 7 : edge < 2 ? -7 : 2);
+    if (value > high) {
+      choice = { x: m.x, y: m.y };
+      high = value;
+    }
+  }
+  return choice;
+}
 export function stop() {
-  for (const worker of activeWorkers) worker.terminate();
-  activeWorkers.clear();
+  for (const close of sessions) close();
 }

@@ -74,3 +74,44 @@ test('Resume, undo and SGF after consecutive passes', () => {
   assert.equal(g.board[20], 1);
   assert.match(G.toSgf(g), /;B\[\];W\[\];B\[bb\]/);
 });
+test('A failed first reading after ply three retries once and releases both workers', async (t) => {
+  const { best } = await import('./bot.js');
+  const g = G.createGame();
+  for (const p of [
+    [2, 2],
+    [6, 6],
+    [2, 6],
+  ])
+    G.playMove(g, ...p);
+  const first = globalThis.Worker;
+  t.after(() => {
+    if (first) globalThis.Worker = first;
+    else delete globalThis.Worker;
+  });
+  let calls = 0,
+    closed = 0;
+  globalThis.Worker = class {
+    terminate() {
+      closed++;
+    }
+    postMessage({ id }) {
+      calls++;
+      const data =
+        calls === 1
+          ? { id, ok: false, error: { stage: 'play' } }
+          : { id, ok: true, result: { output: '(;W[ee])' } };
+      queueMicrotask(() => this.onmessage({ data }));
+    }
+  };
+  assert.deepEqual(await best(g, 'sharp'), { x: 4, y: 4 });
+  assert.equal(closed, 2);
+  assert.equal(calls, 2);
+  assert.equal(g.moves.length, 3);
+});
+test('Opt-in reserve captures the threatened stone, leaving the source unchanged', async () => {
+  const { reserveMove } = await import('./bot.js');
+  const g = G.createGame();
+  for (const m of [[3, 4], [4, 4], [4, 3], null, [5, 4], null]) m ? G.playMove(g, ...m) : G.passTurn(g);
+  assert.deepEqual(reserveMove(g), { x: 4, y: 5 });
+  assert.equal(g.moves.length, 6);
+});

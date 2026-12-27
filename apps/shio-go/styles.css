@@ -65,16 +65,43 @@ button:disabled {
   grid-template-rows: 1fr auto;
   position: relative;
   color: var(--paper);
-  background: #191a1d;
+  background: #161b23;
 }
 .print {
+  container-type: size;
+  position: relative;
+  min-height: 220px;
+  color: #1c3140;
+  isolation: isolate;
+  overflow: hidden;
+}
+.citadel {
   position: absolute;
-  inset: 0 0 auto;
-  height: min(86dvh, 151vw);
-  color: var(--ink);
-  background:
-    linear-gradient(transparent 72%, #191a1d 100%),
-    url(assets/keep.webp) top center/100% 100%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.birds {
+  animation: soaring 9s ease-in-out infinite alternate;
+}
+.pennon {
+  transform-origin: 0 -40px;
+  animation: flutter 2.7s ease-in-out infinite alternate;
+}
+@keyframes soaring {
+  to {
+    transform: translate(28px, -14px);
+  }
+}
+@keyframes flutter {
+  to {
+    transform: skewY(6deg) scaleX(0.91);
+  }
+}
+html.quiet * {
+  animation: none !important;
+  transition: none !important;
 }
 .print a {
   margin: var(--app-safe-top) 0 0 4%;
@@ -87,8 +114,9 @@ h2,
   font-weight: normal;
 }
 h1 {
-  margin: clamp(8px, 4vh, 60px) 0 0 7%;
-  font-size: min(17vw, 11dvh);
+  margin: min(1vh, 8px) 0 0;
+  text-align: center;
+  font-size: min(16vw, 8.4dvh);
   line-height: 0.86;
   letter-spacing: -0.045em;
   font-variant: small-caps;
@@ -104,8 +132,8 @@ h1 em {
   display: grid;
   place-items: center;
   z-index: 1;
-  padding: 76px 7vw max(16px, var(--app-safe-bottom));
-  background: linear-gradient(transparent, #191a1d 21%);
+  padding: 0 7vw max(16px, var(--app-safe-bottom));
+  background: linear-gradient(transparent, #161b23 21%);
 }
 .menu > div {
   width: min(100%, 440px);
@@ -275,8 +303,8 @@ input {
   padding: var(--app-safe-top) var(--pad) max(7px, var(--app-safe-bottom));
   gap: 8px;
   background:
-    linear-gradient(#171416de, #191a1d44 30%, #191a1dfc 74%),
-    url(assets/keep.webp) center/cover;
+    linear-gradient(#171416de, #171f28bf 30%, #161b23fc 74%),
+    url(assets/map.webp) center/cover;
 }
 .play header {
   color: var(--paper);
@@ -288,7 +316,7 @@ input {
 .play a {
   padding: 0 5px;
 }
-canvas {
+canvas#goban {
   width: min(
     calc(100vw - 2 * var(--pad)),
     max(238px, calc(100dvh - 302px - var(--app-safe-top) - var(--app-safe-bottom)))
@@ -355,8 +383,8 @@ small {
 }
 #toast:not(:empty) {
   position: fixed;
-  inset: auto 50% 12%;
-  transform: translateX(50%);
+  inset: auto auto 19% 50%;
+  transform: translateX(-50%);
   width: max-content;
   max-width: 90vw;
   background: #111e25;
@@ -391,7 +419,7 @@ small {
 }
 @media (max-height: 650px) {
   .menu {
-    padding-top: 50px;
+    padding-top: 0;
     padding-bottom: var(--app-safe-bottom);
   }
   footer {
@@ -403,7 +431,7 @@ small {
   .play {
     gap: 4px;
   }
-  canvas {
+  canvas#goban {
     width: min(
       calc(100vw - 2 * var(--pad)),
       max(230px, calc(100dvh - 262px - var(--app-safe-top) - var(--app-safe-bottom)))
@@ -419,14 +447,14 @@ small {
     height: 100%;
     grid-column: 1;
     grid-row: 1;
-    background: url(assets/keep.webp) center top/cover;
+    background: #161b23;
   }
   .print a {
     margin-left: max(4%, var(--app-safe-left));
   }
   h1 {
-    font-size: min(8vw, 10dvh);
-    margin-top: 1vh;
+    font-size: min(8vw, 9dvh);
+    margin-top: 0;
   }
   .menu {
     grid-area: 1/2;
@@ -445,8 +473,8 @@ small {
     gap: 8px clamp(15px, 4vw, 64px);
     justify-content: center;
     background:
-      linear-gradient(100deg, #191a1d87, #191a1df5 68%),
-      url(assets/keep.webp) center/cover;
+      linear-gradient(100deg, #171f28bf, #161b23f5 68%),
+      url(assets/map.webp) center/cover;
   }
   .play header {
     grid-column: 2;
@@ -454,7 +482,7 @@ small {
     color: var(--paper);
     font-size: 13px;
   }
-  canvas {
+  canvas#goban {
     grid-column: 1;
     grid-row: 1/3;
     width: min(
@@ -474,8 +502,8 @@ small {
 @media (min-width: 600px) and (max-aspect-ratio: 109/100) {
   .play {
     background:
-      linear-gradient(#161417de, #191a1d55 23%, #191a1dfc 74%),
-      url(assets/keep.webp) center/cover;
+      linear-gradient(#161417de, #171f28bf 23%, #161b23fc 74%),
+      url(assets/map.webp) center/cover;
     grid-template-rows: 44px 1fr auto;
   }
   aside {
@@ -488,7 +516,7 @@ small {
     grid-column: 2;
     grid-row: 1/3;
   }
-  canvas {
+  canvas#goban {
     width: min(93vw, calc(100dvh - 212px - var(--app-safe-top) - var(--app-safe-bottom)));
   }
 }
@@ -524,6 +552,66 @@ small {
   }
   .menu .row:first-of-type {
     border-top: 1px solid #b8a37466;
+  }
+}
+@media (max-height: 670px) {
+  h1 {
+    font-size: min(13vw, 6.1dvh);
+    margin-top: 0;
+  }
+  .print a {
+    font-size: 12px;
+    min-height: 38px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  h1 {
+    font-size: 8dvh;
+  }
+  .print a {
+    margin: 0 0 0 4%;
+  }
+}
+.sample {
+  display: block;
+  width: 100%;
+  height: 76px;
+  border: 1px solid #94714f;
+  margin: 8px 0;
+  border-radius: 3px;
+}
+.sound-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 5px 0;
+}
+.sound-line button {
+  font-size: 14px;
+  min-width: fit-content;
+}
+.sound-line input {
+  flex: 1;
+}
+.sound-line output {
+  min-width: 42px;
+  text-align: right;
+}
+#sheet .row {
+  min-height: 46px;
+}
+@supports (width: 1cqh) {
+  .print h1 {
+    font-size: clamp(28px, min(17cqw, 11cqh, calc(22cqh - 42px - var(--app-safe-top))), 92px);
+    margin: 0;
+    position: absolute;
+    top: max(calc(36px + var(--app-safe-top)), 10%);
+    width: 100%;
+    pointer-events: none;
+  }
+  .print a {
+    position: relative;
+    z-index: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -35,7 +35,7 @@
       "inspectedAt": "2026-12-27",
       "observation": "A continuous tactical map leaves orders in a folding sheet.",
       "principle": "Reserve the whole board for legible intersections.",
-      "application": "A griffin banner leads the eye up the pass to the keep. The menu sits in the shadow of the hill.",
+      "application": "The central gate above three counters shares a vanishing point with the perspective grid.",
       "avoid": "Avoid permanent military markers cluttering the territory."
     },
     {
@@ -58,10 +58,10 @@
   "concepts": [
     {
       "id": "citadel",
-      "medium": "Oil painting of a fortified pass over the menu",
-      "composition": "A griffin banner leads the eye up the pass to the keep. The menu sits in the shadow of the hill.",
+      "medium": "Hand-authored SVG cut-paper castle in a mountain pass",
+      "composition": "The central gate above three counters shares a vanishing point with the perspective grid.",
       "interaction": "Pin a stone on the intersection of two hairlines.",
-      "motion": "A pale ripple expands and leaves a permanent last move indicator.",
+      "motion": "The piece drops, prisoners lift and vanish, and a ring identifies the last move.",
       "rationale": "The lens frees the covered point even on a narrow nineteen-line grid."
     },
     {
@@ -99,25 +99,30 @@
     {
       "id": "ImageGen",
       "availability": "available",
-      "reason": "Rough oil brushwork for the castle and pen hatching for the campaign map."
+      "reason": "Sepia ink hatching for the existing parchment board surface."
     },
     {
       "id": "Inkscape",
       "availability": "unavailable",
       "reason": "No system executable in the local capability probe.",
       "fallback": "Handwrite vector geometry for the launcher icon."
+    },
+    {
+      "id": "SVG",
+      "availability": "available",
+      "reason": "Native vectors let the pennants move separately from the keep."
     }
   ],
   "assets": [
     {
       "id": "keep",
-      "tool": "ImageGen",
-      "source": "art/keep.txt",
-      "output": "assets/keep.webp",
+      "tool": "SVG",
+      "source": "citadel.js",
+      "output": "index.html",
       "role": "European siege strategy played on a parchment campaign chart.",
-      "acceptance": "Clear clear sky behind the large title.",
-      "integration": "Background of menu painting and translucent play field.",
-      "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
+      "acceptance": "The title clears the highest flag on small screens.",
+      "integration": "Inline SVG rendered inside the print section at launch.",
+      "provenance": "Handwritten paths and repeated tower and tree symbols in this application.",
       "maxBytes": 500000
     },
     {

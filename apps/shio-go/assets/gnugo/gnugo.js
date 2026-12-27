@@ -5427,9 +5427,10 @@ var env = asmLibraryArg;
   var module;
 
   console.log("Instantiating wasm...")
-  return fetch(wasmURL)
-  .then(response => response.arrayBuffer())
-  .then(bytes => WebAssembly.instantiate(bytes, info))
+  // Shio Go 1.2, 2026-12-27: share compiled code within a turn, never native state.
+  return (wasmURL instanceof WebAssembly.Module
+    ? WebAssembly.instantiate(wasmURL, info).then(instance => ({instance}))
+    : fetch(wasmURL).then(response => response.arrayBuffer()).then(bytes => WebAssembly.instantiate(bytes, info)))
   .then(result => {
       //console.log("Instantiated!", result)
       Module['asm'] = result.instance.exports;

@@ -4,7 +4,7 @@
   "product": "shio-go",
   "direction": {
     "premise": "European siege strategy played on a parchment campaign chart.",
-    "composition": "A griffin banner leads the eye up the pass to the keep. The menu sits in the shadow of the hill.",
+    "composition": "The central gate above three counters shares a vanishing point with the perspective grid.",
     "shapeLanguage": "Battlements repeat in the shield icon and the stamped round counters.",
     "surfaceAndMaterial": "Faded sepia roads and a compass sit behind a crisp grid and brass-edged counters.",
     "paletteLogic": "Burgundy echoes the flag. Ivory and iron contrast against parchment.",
@@ -51,14 +51,14 @@
   },
   "production": {
     "renderer": "Canvas caches wood and grid while the DOM handles disclosure and keyboard focus.",
-    "focalAsset": "The painted castle and embroidered griffin carry into the board as stamped metal towers."
+    "focalAsset": "Vector towers and pennants face a perspective grid that dissolves into the menu."
   },
   "motion": {
     "character": "Quiet and precise to make consecutive placements readable.",
     "action": "Confirm an intersection to stamp a stone.",
     "anticipation": "A transparent stone tracks the nearest legal or occupied point.",
     "response": "The chosen position fills and a short foley transient plays.",
-    "followThrough": "A pale ripple expands and leaves a permanent last move indicator.",
+    "followThrough": "The piece drops, prisoners lift and vanish, and a ring identifies the last move.",
     "interruption": "Pointer cancellation restores the previous choice immediately.",
     "reducedMotion": "Retain the ring and suppress the animated ripple and sheet arrival."
   },
