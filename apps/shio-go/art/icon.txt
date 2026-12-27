@@ -1,0 +1,1 @@
+Original SVG drawing spec. On a 128 unit ivory tile, a forest-green arched window runs from x20 to x108. Place an ivory gate in front of two low ridges. The black stone at (46,93) overlaps the white one at (78,89), matching the home composition.

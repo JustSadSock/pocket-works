@@ -1,4 +1,3 @@
-import { frontispiece, tools } from './citadel.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
@@ -19,12 +18,12 @@ let opt = {
     size: 9,
     level: 2,
     color: 1,
-    theme: 0,
+    theme: 1,
     coords: true,
     confirm: true,
     sound: true,
     motion: true,
-    pieces: 0,
+    pieces: 1,
     gain: 70,
   },
   save = null,
@@ -73,7 +72,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.3.0',
+  version: '1.4.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -161,18 +160,6 @@ function disconnect(leave) {
 sheet.onclose = () => {
   if ($('toast')) document.body.append($('toast'));
 };
-const heraldry = {
-  ...tools,
-  bot: 'M5 26h22M7 22h18l-2-10 2-2V5h-4v3h-3V5h-4v3h-3V5H7v5l2 2zM14 22v-5a2 2 0 0 1 4 0v5',
-  local:
-    'M5 4l5 2 14 16-2 2L6 10zM19 25l6-6m-2 4 5 5M27 4l-5 2-5 6m-5 5-5 5 2 2 5-5m6-5 6-4zM7 19l6 6m-5-2-5 5',
-  online: 'M7 29V4m0 3c8-7 12 5 21-1l-4 6 4 5c-9 6-13-6-21 1M4 29h6',
-};
-function emblem(mode) {
-  return (
-    '<svg class="emblem" viewBox="0 0 32 32" aria-hidden="true"><path d="' + heraldry[mode] + '"/></svg>'
-  );
-}
 function home() {
   cancel();
   disconnect(false);
@@ -184,13 +171,10 @@ function home() {
   root.className = 'home';
   root.innerHTML =
     exit +
-    '<div class="embers" aria-hidden="true">' +
-    Array.from(
-      { length: 24 },
-      (_, i) => '<i style="left:' + ((i * 37) % 100) + '%;animation-delay:-' + i * 0.71 + 's"></i>',
-    ).join('') +
-    '</div><section class="menu"><h1>Shio Go</h1>' +
-    frontispiece +
+    '<h1>Shio Go</h1><div class="arch" aria-hidden="true">' +
+    disk(2) +
+    disk(1) +
+    '</div><section class="menu">' +
     (save
       ? btn(
           'continue',
@@ -198,15 +182,15 @@ function home() {
           'resume',
         )
       : '') +
-    btn('bot', emblem('bot') + 'С компьютером', 'battle') +
+    btn('bot', 'С компьютером', 'battle') +
     '<div class="duel">' +
-    btn('local', emblem('local') + 'Вдвоём') +
-    btn('online', emblem('online') + 'Онлайн') +
+    btn('local', 'Вдвоём') +
+    btn('online', 'Онлайн') +
     '</div>' +
     '<footer>' +
-    btn('archive', emblem('archive') + 'Партии') +
-    btn('rules', emblem('rules') + 'Правила') +
-    btn('settings', emblem('settings') + 'Настройки') +
+    btn('archive', 'Партии') +
+    btn('rules', 'Правила') +
+    btn('settings', 'Настройки') +
     '</footer></section>';
   publish();
 }

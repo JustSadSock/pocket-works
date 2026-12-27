@@ -1,7 +1,7 @@
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
 import { buildSgf, chooseConsensus, gameSeed, makeReadPlan, parseGeneratedMove } from './gnugo-protocol.js';
 
-const BUILD = '1.3.0';
+const BUILD = '1.4.0';
 const WORKER_URL = new URL(`./worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 
