@@ -53,7 +53,9 @@ function persist() {
     toast('Нет места для сохранения');
   }
 }
-const workshop = createWorkshopMode({
+const workshopButton = $('workshop');
+workshopButton.addEventListener('click', () => sheet.close());
+createWorkshopMode({
   appName: 'Shio Go',
   version: '1.0.0',
   cachePrefix: 'shio-go-',
@@ -87,7 +89,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) hush();
 });
 const btn = (action, label, cls = '', disabled = false) =>
-  '<button data-do="' +
+  '<button data-native-press data-do="' +
   action +
   '" class="' +
   cls +
@@ -208,8 +210,9 @@ function settings() {
       ]
         .map(([k, v]) => btn('toggle:' + k, v + '<b>' + (opt[k] ? 'Вкл' : 'Выкл') + '</b>', 'row'))
         .join('') +
-      '<p>Звук камней · OpenAI Sound</p><button data-do="workshop">Мастерская Pocket Works</button>',
+      '<p>Звук камней · OpenAI Sound</p>',
   );
+  sheet.append(workshopButton);
 }
 function rules() {
   popup(
@@ -705,10 +708,6 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (a === 'settings') settings();
-  if (a === 'workshop') {
-    sheet.close();
-    workshop.open();
-  }
   if (a === 'rules') rules();
   if (a === 'set') {
     opt[k] = Number(v);
