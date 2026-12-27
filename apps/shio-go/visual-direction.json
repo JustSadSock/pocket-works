@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "shio-go",
+  "direction": {
+    "premise": "A match on a wooden goban below a coastal Japanese print.",
+    "composition": "Two cranes cross vermilion above an ink sea that carries the menu. Play expands to a square board.",
+    "shapeLanguage": "Round shells echo the sun against an orthogonal hairline grid.",
+    "surfaceAndMaterial": "Procedural curved grain under slate and shell with offset contact shadows.",
+    "paletteLogic": "Warm paper separates the title from petrol water. Coral is reserved for commitments.",
+    "typography": "Serif display title with italic Go and system sans for small counts.",
+    "signature": "A circular lens rides above the finger before a stone leaves an expanding ring.",
+    "distinction": "The continuous landscape in Tsuru becomes a still print that yields to a physical table."
+  },
+  "architecture": {
+    "spatialLayout": "map-table",
+    "controlLocation": "contextual",
+    "navigation": "overlay-list",
+    "chromeTopology": "single-surface",
+    "dominantMotion": "immediate",
+    "primaryVerb": "Pin a stone on the intersection of two hairlines.",
+    "physicalFeedback": "Drag the magnified ghost, release and hear slate when the position is committed.",
+    "spatialRationale": "The lens frees the covered point even on a narrow nineteen-line grid.",
+    "comparisons": [
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "A continuous tactical map leaves orders in a folding sheet. Here the single grid retains fixed spacing until a resize.",
+        "interactionDifference": "Reserve the whole board for legible intersections. Shio places discrete stones after a snapped preview."
+      },
+      {
+        "slug": "pendulum-room",
+        "spatialDifference": "A central rotating disc has two columns of controls underneath. Here the single grid retains fixed spacing until a resize.",
+        "interactionDifference": "Keep frequent verbs reachable with one thumb. Shio places discrete stones after a snapped preview."
+      },
+      {
+        "slug": "ice-channel",
+        "spatialDifference": "Square sea chart with compass shifting to a side strip on desktop. Here the single grid retains fixed spacing until a resize.",
+        "interactionDifference": "Move game actions to the side only when width permits. Shio places discrete stones after a snapped preview."
+      },
+      {
+        "slug": "silent-type",
+        "spatialDifference": "A wooden press shares space with a pale strip of movable type. Here the single grid retains fixed spacing until a resize.",
+        "interactionDifference": "Maintain distinct value ranges for wood and shell. Shio places discrete stones after a snapped preview."
+      },
+      {
+        "slug": "oblique-light",
+        "spatialDifference": "Mirrors and live beams share a nearly square plate. Here the single grid retains fixed spacing until a resize.",
+        "interactionDifference": "Provide immediate optical feedback on the target point. Shio places discrete stones after a snapped preview."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Canvas caches wood and grid while the DOM handles disclosure and keyboard focus.",
+    "focalAsset": "The printed bay leads to a high density procedural board with radial shell shading."
+  },
+  "motion": {
+    "character": "Quiet and precise to make consecutive placements readable.",
+    "action": "Confirm an intersection to stamp a stone.",
+    "anticipation": "A transparent stone tracks the nearest legal or occupied point.",
+    "response": "The chosen position fills and a short foley transient plays.",
+    "followThrough": "A pale ripple expands and leaves a permanent last move indicator.",
+    "interruption": "Pointer cancellation restores the previous choice immediately.",
+    "reducedMotion": "Retain the ring and suppress the animated ripple and sheet arrival."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "[data-do=local]"
+    },
+    "expectedChange": "Open board size selection for two players at one screen.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "shio-go",
+  "name": "Shio Go",
+  "shortName": "Shio Go",
+  "description": "Го на берегу моря. Играйте с GNU Go, вдвоём за одной доской или по коду комнаты в PocketNet.",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-27",
+  "releaseDateTime": "2026-12-27T00:27:14.861Z",
+  "changelog": [
+    "Доски 9×9, 13×13 и 19×19, три режима, разбор и экспорт SGF."
+  ],
+  "status": "active",
+  "preset": "game-2d",
+  "accent": "#c63e20",
+  "backgroundColor": "#102f39",
+  "themeColor": "#102f39",
+  "orientation": "any",
+  "cacheName": "shio-go-v1.0.0",
+  "storageNamespace": "pocket-works:shio-go",
+  "tags": [
+    "game-2d",
+    "Go",
+    "offline"
+  ],
+  "order": 100
+}

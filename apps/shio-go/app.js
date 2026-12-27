@@ -1,0 +1,859 @@
+import { installMobileRuntime } from '../../shared/mobile-runtime.js';
+import { createWorkshopMode } from '../../shared/workshop-mode.js';
+import { PocketNet } from '../../shared/capabilities/net.js';
+import * as Go from './go-engine.js';
+import { suggestDeadGroups } from './dead-groups.js';
+import { paint, locate, pointName } from './board.js';
+import { best, stop } from './bot.js';
+import { sound, unlock, hush } from './sound.js';
+
+installMobileRuntime();
+const $ = (id) => document.getElementById(id),
+  root = $('root'),
+  sheet = $('sheet');
+const key = 'pocket-works:shio-go:state',
+  levels = ['calm', 'steady', 'sharp'],
+  names = ['Ученик', 'Клуб', 'Мастер'];
+let opt = { size: 9, level: 2, color: 1, theme: 0, coords: true, confirm: true, sound: true },
+  save = null,
+  archive = [];
+let game,
+  mode,
+  me,
+  level,
+  ghost,
+  task,
+  failed,
+  replay = null,
+  toastTimer,
+  net,
+  room,
+  uid,
+  locked,
+  offline,
+  timer,
+  moveId;
+try {
+  const data = JSON.parse(localStorage.getItem(key) || '{}');
+  for (const k of Object.keys(opt)) if (typeof data.opt?.[k] === typeof opt[k]) opt[k] = data.opt[k];
+  if (![9, 13, 19].includes(opt.size)) opt.size = 9;
+  for (const k of ['theme', 'level']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  if (![1, 2].includes(opt.color)) opt.color = 1;
+  if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
+    save = data.save;
+  if (Array.isArray(data.archive))
+    archive = data.archive.filter((a) => Go.hydrateGame(a?.game)?.result).slice(0, 16);
+} catch {
+  toast('Не удалось прочитать сохранение');
+}
+function persist() {
+  try {
+    localStorage.setItem(key, JSON.stringify({ opt, save, archive }));
+  } catch {
+    toast('Нет места для сохранения');
+  }
+}
+const workshopButton = $('workshop');
+workshopButton.addEventListener('click', () => sheet.close());
+createWorkshopMode({
+  appName: 'Shio Go',
+  version: '1.0.0',
+  cachePrefix: 'shio-go-',
+  storageNamespace: 'pocket-works:shio-go',
+  onReset() {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key + ':net');
+    location.reload();
+  },
+});
+function toast(msg) {
+  const out = $('toast') || document.createElement('output');
+  out.id = 'toast';
+  out.setAttribute('role', 'status');
+  (sheet.open ? sheet : document.body).append(out);
+  out.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (out.textContent = ''), 3000);
+}
+function fx(type) {
+  if (opt.sound) sound(type);
+}
+document.addEventListener(
+  'pointerdown',
+  () => {
+    if (opt.sound) unlock();
+  },
+  { passive: true },
+);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hush();
+});
+const btn = (action, label, cls = '', disabled = false) =>
+  '<button data-native-press data-do="' +
+  action +
+  '" class="' +
+  cls +
+  '" ' +
+  (disabled ? 'disabled' : '') +
+  '>' +
+  label +
+  '</button>';
+const exit = '<a href="../../">← Pocket Works</a>';
+const disk = (c) => '<i class="disk c' + c + '"></i>';
+const sizes = () =>
+  choices(
+    'size',
+    [9, 13, 19].map((x) => x + ' × ' + x),
+    [9, 13, 19],
+  );
+function choices(k, items, values = items.map((_, i) => i)) {
+  return (
+    '<div class="choices">' +
+    items.map((s, i) => btn('set:' + k + ':' + values[i], s, opt[k] === values[i] ? 'on' : '')).join('') +
+    '</div>'
+  );
+}
+function popup(title, body) {
+  if ($('toast')) document.body.append($('toast'));
+  sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+}
+function cancel() {
+  task?.abort();
+  task = null;
+  stop();
+}
+function disconnect(leave) {
+  clearTimeout(timer);
+  if (net) {
+    const conn = net;
+    net = null;
+    if (leave) {
+      try {
+        conn.leaveRoom();
+      } catch {
+        conn.roomId = null;
+        conn.persist();
+      }
+    }
+    conn.close();
+  }
+  room = null;
+  offline = locked = false;
+}
+sheet.onclose = () => {
+  if ($('toast')) document.body.append($('toast'));
+};
+function home() {
+  cancel();
+  disconnect(false);
+  sheet.close();
+  game = null;
+  ghost = null;
+  replay = null;
+  failed = false;
+  root.className = 'home';
+  root.innerHTML =
+    '<section class="print">' +
+    exit +
+    '<h1>Shio<br><em>Go</em></h1></section><section class="menu"><div>' +
+    (save
+      ? btn(
+          'continue',
+          'Продолжить · ' + save.game.size + '×' + save.game.size + ' · ход ' + (save.game.moves.length + 1),
+          'primary',
+        )
+      : '') +
+    btn('bot', disk(1) + 'С компьютером <b>↗</b>', 'row') +
+    btn('local', disk(2) + 'Вдвоём за доской <b>↗</b>', 'row') +
+    btn('online', '<i class="sun"></i>Онлайн <b>↗</b>', 'row') +
+    '<footer>' +
+    btn('archive', 'Партии') +
+    btn('rules', 'Правила') +
+    btn('settings', 'Настройки') +
+    '</footer></div></section>';
+  publish();
+}
+function setup() {
+  const ai = mode === 'bot';
+  popup(
+    ai ? 'С компьютером' : 'Вдвоём',
+    '<h3>Размер доски</h3>' +
+      sizes() +
+      (ai
+        ? '<h3>Ваши камни</h3>' +
+          choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2]) +
+          '<h3>GNU Go</h3>' +
+          choices('level', names) +
+          '<p>' +
+          [
+            'Один расчёт на ход.',
+            'Сравнивает два варианта позиции.',
+            'Сравнивает варианты и проверяет ответы соперника.',
+          ][opt.level] +
+          '</p>'
+        : '<p>Ходите по очереди. Чёрные начинают.</p>') +
+      '<p>Китайский подсчёт · коми 6,5</p>' +
+      btn('start', 'Начать партию', 'primary'),
+  );
+}
+function settings() {
+  popup(
+    'Настройки',
+    '<h3>Доска</h3>' +
+      choices('theme', ['Кайя', 'Нефрит', 'Орех']) +
+      [
+        ['confirm', 'Подтверждать ход'],
+        ['coords', 'Координаты'],
+        ['sound', 'Звук'],
+      ]
+        .map(([k, v]) => btn('toggle:' + k, v + '<b>' + (opt[k] ? 'Вкл' : 'Выкл') + '</b>', 'row'))
+        .join('') +
+      '<p>Звук камней · OpenAI Sound</p>',
+  );
+  sheet.append(workshopButton);
+}
+function rules() {
+  popup(
+    'Как играть',
+    '<p>Ставьте по одному камню на свободные пересечения. Можно вести пальцем по сетке для точного выбора. Кольцо отмечает последний ход.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. У белых ещё 6,5 очка за второй ход.</p>',
+  );
+}
+function start() {
+  cancel();
+  sheet.close();
+  ghost = null;
+  failed = false;
+  replay = null;
+  me = mode === 'bot' ? opt.color : 0;
+  level = opt.level;
+  moveId = Date.now();
+  game = Go.createGame({ size: opt.size });
+  commit();
+}
+function commit(cue) {
+  ghost = null;
+  failed = false;
+  if (game.phase === 'scoring' && cue === 'pass' && mode !== 'online') game.dead = suggestDeadGroups(game);
+  if (game.phase === 'finished') {
+    if (!archive.some((a) => a.id === moveId)) {
+      const recorded = Go.serializeGame(game);
+      delete recorded.history; // Review reconstructs each position from captures.
+      archive.unshift({ id: moveId, date: Date.now(), game: recorded });
+      archive.length = Math.min(16, archive.length);
+      fx('end');
+    }
+    if (mode !== 'online') save = null;
+  } else {
+    if (cue) fx(cue);
+    if (mode !== 'online') save = { game: Go.serializeGame(game), mode, me, level, id: moveId };
+  }
+  persist();
+  render();
+  if (botTurn() && !task) think(false);
+}
+const botTurn = () => game?.phase === 'playing' && mode === 'bot' && game.turn !== me;
+async function think(hint) {
+  const ticket = new AbortController();
+  task = ticket;
+  failed = false;
+  render();
+  try {
+    const m = await best(game, hint ? 'sharp' : levels[level], ticket.signal);
+    if (ticket !== task) return;
+    task = null;
+    if (hint) {
+      ghost = m.pass ? null : m;
+      render();
+      toast(m.pass ? 'Совет — пас' : 'Совет · ' + pointName(game.size, m.x, m.y));
+    } else act(m.pass ? 'pass' : 'place', m);
+  } catch {
+    if (task !== ticket) return;
+    task = null;
+    failed = !hint;
+    render();
+    toast('GNU Go недоступен. Повторите расчёт.');
+  }
+}
+function act(type, p = {}) {
+  if (mode === 'online') {
+    if (locked || offline) return;
+    try {
+      net.sendGame({ type, x: p.x, y: p.y, rev: room.rev });
+      locked = true;
+      render();
+      return;
+    } catch {
+      toast('Нет связи с комнатой');
+      return;
+    }
+  }
+  const c = game.turn;
+  let cue;
+  if (type === 'place') {
+    const r = Go.playMove(game, p.x, p.y);
+    if (!r.legal) {
+      toast(r.reason);
+      fx('bad');
+      return;
+    }
+    cue = r.captured.length ? 'take' : c;
+  }
+  if (type === 'pass') {
+    Go.passTurn(game);
+    cue = 'pass';
+  }
+  if (type === 'resume') Go.resumeFromScoring(game);
+  if (type === 'mark') Go.toggleDeadGroup(game, p.x, p.y);
+  if (type === 'accept') Go.finishScoring(game);
+  if (type === 'resign') Go.resignGame(game, me || c);
+  if (type === 'undo') {
+    cancel();
+    Go.undo(game, mode === 'bot' && !botTurn() ? 2 : 1);
+    cue = 'undo';
+  }
+  commit(cue);
+}
+function result(g) {
+  const r = g.result;
+  return Go.colorName(r.winner) + (r.resigned ? ' · сдача соперника' : ' +' + r.margin);
+}
+function player(c) {
+  const title =
+    mode === 'local' || replay !== null
+      ? Go.colorName(c)
+      : c === me
+        ? 'Вы'
+        : mode === 'online'
+          ? 'Соперник'
+          : names[level];
+  return (
+    '<span class="player ' +
+    (game.turn === c && game.phase === 'playing' && replay === null ? 'active' : '') +
+    '">' +
+    disk(c) +
+    title +
+    '<small>× ' +
+    game.captures[c] +
+    '</small></span>'
+  );
+}
+function publish() {
+  window.__AI_TEST_STATE__ = {
+    phase: game?.phase || 'home',
+    mode,
+    size: game?.size,
+    ply: game?.moves.length,
+    turn: game?.turn,
+    thinking: !!task,
+    failed,
+    replay,
+  };
+}
+function draw() {
+  if (!$('goban') || !game) return;
+  const g =
+    replay === null ? game : { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
+  paint(
+    $('goban'),
+    g,
+    opt,
+    ghost,
+    replay === null && (game.phase === 'scoring' || game.result?.black != null),
+  );
+}
+window.addEventListener('resize', () => requestAnimationFrame(draw));
+function render() {
+  const g = game,
+    online = mode === 'online',
+    n = g.size,
+    playing = g.phase === 'playing',
+    counting = g.phase === 'scoring';
+  const blocked = locked || offline || !!task || (me && me !== g.turn) || failed;
+  let title,
+    info = '',
+    controls = '';
+  const taken = g.moves.at(-1)?.captured?.length;
+  const score = () => {
+    const r = Go.scoreGame(g);
+    return 'Чёрные ' + r.black + ' · Белые ' + r.white;
+  };
+  if (replay !== null) {
+    title = 'Ход ' + replay + ' из ' + g.moves.length;
+    controls =
+      '<input aria-label="Номер хода" id="ply" type="range" min="0" max="' +
+      g.moves.length +
+      '" value="' +
+      replay +
+      '"><div>' +
+      btn('prev', '← Назад', '', !replay) +
+      btn('next', 'Далее →', '', replay === g.moves.length) +
+      btn('sgf', 'SGF') +
+      '</div>';
+  } else if (playing) {
+    title = offline
+      ? 'Нет связи'
+      : locked
+        ? 'Отправка…'
+        : failed
+          ? 'Ошибка GNU Go'
+          : task
+            ? botTurn()
+              ? 'Компьютер думает…'
+              : 'Ищу ход…'
+            : me
+              ? g.turn === me
+                ? 'Ваш ход'
+                : 'Ход соперника'
+              : 'Ходят ' + Go.colorName(g.turn).toLowerCase();
+    info =
+      'Ход ' +
+      (g.moves.length + 1) +
+      ' · ' +
+      (g.passes ? 'Пас соперника' : taken ? 'Снято камней: ' + taken : n + ' × ' + n + ' · коми 6,5');
+    controls =
+      (failed
+        ? btn('retry', 'Повторить расчёт', 'primary')
+        : ghost
+          ? btn('place', 'Поставить · ' + pointName(n, ghost.x, ghost.y), 'primary', blocked)
+          : btn('pass', 'Пас', 'primary', blocked)) +
+      '<div>' +
+      (ghost
+        ? btn('clear', 'Снять выбор')
+        : online
+          ? ''
+          : btn('undo', 'Отменить', '', g.moves.length <= (me === 2 ? 1 : 0)) +
+            (mode === 'bot' ? btn('hint', 'Совет', '', blocked) : '')) +
+      btn('resign', 'Сдаться', '', locked || offline) +
+      '</div>';
+  } else if (counting) {
+    title = score();
+    info = 'Касанием отметьте мёртвые группы';
+    const voted = online && room.votes.includes(me);
+    controls =
+      btn('accept', voted ? 'Ждём соперника' : 'Принять счёт', 'primary', voted || locked || offline) +
+      btn('resume', 'Продолжить игру', '', locked || offline);
+  } else {
+    title = result(g);
+    info = g.result.resigned ? 'Партия завершена' : score();
+    controls =
+      btn('review', 'Разобрать партию', 'primary') +
+      '<div>' +
+      btn('sgf', 'Скачать SGF') +
+      btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
+      '</div>';
+  }
+  root.className = 'play';
+  root.innerHTML =
+    '<header>' +
+    btn('home', '← Меню') +
+    exit +
+    btn('settings', 'Настройки') +
+    '</header><canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
+    (replay !== null ? '' : '<div class="players">' + player(1) + player(2) + '</div>') +
+    '<section aria-live="polite"><h2>' +
+    title +
+    '</h2><small>' +
+    info +
+    '</small></section><div class="controls">' +
+    controls +
+    '</div></aside>';
+  draw();
+  publish();
+  const el = $('goban');
+  if (
+    g.lastMove &&
+    !g.lastMove.pass &&
+    g.lastMove.number !== render.last &&
+    replay === null &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    const flash = document.createElement('i'),
+      s = el.clientWidth / (n + 0.65);
+    flash.className = 'pulse';
+    flash.style.cssText =
+      'left:' +
+      (el.offsetLeft + s * (g.lastMove.x + 0.825)) +
+      'px;top:' +
+      (el.offsetTop + s * (g.lastMove.y + 0.825)) +
+      'px;width:' +
+      s +
+      'px;height:' +
+      s +
+      'px';
+    root.append(flash);
+    flash.onanimationend = () => flash.remove();
+  }
+  render.last = g.lastMove?.number;
+  function select(p) {
+    if (!p || replay !== null || locked || offline) return;
+    if (counting) {
+      if (g.board[p.y * n + p.x]) act('mark', p);
+      return;
+    }
+    if (!playing || blocked) return;
+    const check = Go.inspectMove(g, p.x, p.y);
+    if (!check.legal) {
+      toast(check.reason);
+      fx('bad');
+      draw();
+      return;
+    }
+    if (opt.confirm) {
+      ghost = p;
+      render();
+    } else act('place', p);
+  }
+  let pointer, prior;
+  function drag(e) {
+    if (e.pointerId !== pointer || !playing || blocked) return;
+    const p = locate(el, n, e);
+    ghost = p ? { ...p, drag: true } : null;
+    draw();
+  }
+  el.onpointerdown = (e) => {
+    if (pointer != null || replay !== null || !e.isPrimary) return;
+    pointer = e.pointerId;
+    prior = ghost;
+    el.setPointerCapture(pointer);
+    drag(e);
+  };
+  el.onpointermove = drag;
+  el.onpointercancel = () => {
+    pointer = null;
+    ghost = prior;
+    draw();
+  };
+  el.onpointerup = (e) => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    ghost = prior;
+    draw();
+    select(locate(el, n, e));
+  };
+  el.onkeydown = (e) => {
+    if (!playing || blocked || replay !== null) return;
+    if (e.key === 'Enter' && ghost) {
+      root.querySelector('[data-do=place]')?.click();
+      return;
+    }
+    if (!e.key.startsWith('Arrow')) return;
+    e.preventDefault();
+    const { x, y } = ghost || { x: n >> 1, y: n >> 1 },
+      clamp = (v) => Math.max(0, Math.min(n - 1, v));
+    ghost = {
+      x: clamp(x + (e.key === 'ArrowRight') - (e.key === 'ArrowLeft')),
+      y: clamp(y + (e.key === 'ArrowDown') - (e.key === 'ArrowUp')),
+    };
+    render();
+    $('goban').focus();
+  };
+  if ($('ply'))
+    $('ply').onchange = (e) => {
+      replay = Number(e.target.value);
+      render();
+    };
+}
+let code = new URLSearchParams(location.search).get('room') || '';
+function client() {
+  return new PocketNet({
+    serverUrl: location.origin + '/pocketnet',
+    name: 'Игрок',
+    storage: {
+      getItem: () => sessionStorage.getItem(key + ':net'),
+      setItem: (_, v) => sessionStorage.setItem(key + ':net', v),
+    },
+  });
+}
+function lobby() {
+  const saved = client().roomId;
+  popup(
+    'Онлайн',
+    (saved ? btn('return', 'Вернуться · ' + saved.slice(0, 8).toUpperCase(), 'primary') : '') +
+      '<h3>Новая комната · вы за чёрных</h3>' +
+      sizes() +
+      btn('create', 'Создать комнату', saved ? 'row' : 'primary') +
+      '<h3>По приглашению</h3><div class="join"><input id="code" aria-label="Код комнаты" maxlength="36" placeholder="Код комнаты" autocomplete="off">' +
+      btn('join', 'Войти') +
+      '</div>',
+  );
+  $('code').value = code;
+  $('code').oninput = (e) => (code = e.target.value);
+}
+function networkError(message) {
+  disconnect(false);
+  game = null;
+  home();
+  lobby();
+  toast(message);
+}
+async function connect(op) {
+  const target = code.trim();
+  if (op === 'join' && !/^(?:[a-f0-9]{8}|[a-f0-9-]{36})$/i.test(target)) {
+    toast('Введите 8 символов кода');
+    return;
+  }
+  disconnect(false);
+  const c = (net = client());
+  if (op !== 'return') c.roomId = null;
+  popup('Онлайн', '<p>Соединение с PocketNet…</p>');
+  timer = setTimeout(() => {
+    if (net === c) networkError('Нет ответа от сервера');
+  }, 15000);
+  function sync(state) {
+    if (net !== c) return;
+    clearTimeout(timer);
+    offline = locked = false;
+    const old = room;
+    room = state;
+    me = state.seats.indexOf(uid) + 1;
+    if (state.phase === 'lobby') {
+      const short = c.roomId.slice(0, 8).toUpperCase();
+      popup(
+        'Ждём соперника',
+        '<p>Отправьте код комнаты второму игроку</p><h2 data-selectable>' +
+          short +
+          '</h2>' +
+          btn('copy', 'Копировать код', 'primary'),
+      );
+      return;
+    }
+    if (!game || state.phase !== old?.phase) sheet.close();
+    const fresh = state.game.moves.length > (old?.game.moves.length ?? Infinity);
+    game = Go.hydrateGame(state.game);
+    game.hashes = state.game.hashes;
+    moveId = c.roomId;
+    const m = game.moves.at(-1);
+    commit(fresh ? (m.pass ? 'pass' : m.captured?.length ? 'take' : m.color) : null);
+  }
+  c.on('connected', (e) => {
+    uid = e.player.id;
+  });
+  c.on('room_joined', (e) => {
+    if (e.gameId === 'shio-go') sync(e.state);
+    else if (net === c) {
+      disconnect(true);
+      networkError('Это комната другой игры');
+    }
+  });
+  c.on('game_event', (e) => {
+    if (e.event.type === 'state') sync(e.event.payload);
+  });
+  c.on('disconnected', () => {
+    if (net === c) {
+      offline = true;
+      if (game) render();
+      else toast('Восстанавливаем соединение…');
+    }
+  });
+  c.on('room_closed', () => {
+    if (net === c) networkError('Комната закрыта');
+  });
+  c.on('error', (e) => {
+    if (net === c)
+      networkError(
+        e.code === 'room_full'
+          ? 'Комната занята'
+          : e.code === 'room_not_found'
+            ? 'Комната не найдена'
+            : 'Ошибка PocketNet. Попробуйте снова.',
+      );
+  });
+  try {
+    await c.connect();
+    if (net !== c) {
+      c.close();
+      return;
+    }
+    if (op === 'create') c.createRoom('shio-go', { size: opt.size });
+    if (op === 'join') c.joinRoom(target.toLowerCase());
+  } catch {
+    if (net === c) networkError('Не удалось подключиться к PocketNet');
+  }
+}
+function review() {
+  if (net) disconnect(true);
+  const history = [Array(game.size ** 2).fill(0)];
+  for (const m of game.moves) {
+    const b = history.at(-1).slice();
+    if (!m.pass) {
+      b[m.y * game.size + m.x] = m.color;
+      for (const p of m.captured || []) b[p.y * game.size + p.x] = 0;
+    }
+    history.push(b);
+  }
+  game.history = history;
+  replay = game.moves.length;
+  sheet.close();
+  render();
+}
+function download() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([Go.toSgf(game)], { type: 'application/x-go-sgf' }));
+  a.download = 'Shio-' + game.size + '-' + game.moveNumber + '.sgf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function ask(title, action, label) {
+  popup(title, btn(action, label, 'primary') + btn('close', 'Отмена'));
+}
+document.addEventListener('click', async (e) => {
+  const value = e.target.closest('[data-do]')?.dataset.do;
+  if (!value) return;
+  const [a, k, v] = value.split(':');
+  if (a === 'close') {
+    if (net && !game) disconnect(true);
+    sheet.close();
+    return;
+  }
+  if (a === 'settings') settings();
+  if (a === 'rules') rules();
+  if (a === 'set') {
+    opt[k] = Number(v);
+    persist();
+    if (k === 'theme') {
+      settings();
+      draw();
+    } else mode === 'online' ? lobby() : setup();
+  }
+  if (a === 'toggle') {
+    opt[k] = !opt[k];
+    persist();
+    if (k === 'sound') {
+      if (opt.sound) {
+        unlock();
+        fx(1);
+      } else hush();
+    }
+    settings();
+    draw();
+  }
+  if (a === 'bot' || a === 'local') {
+    mode = a;
+    setup();
+  }
+  if (a === 'online') {
+    mode = a;
+    lobby();
+  }
+  if (['join', 'return', 'create'].includes(a)) {
+    if (a !== 'return' && client().roomId)
+      ask('Покинуть прежнюю комнату?', 'replace:' + a, 'Покинуть и войти');
+    else connect(a);
+  }
+  if (a === 'replace') {
+    const old = (net = client());
+    popup('Онлайн', '<p>Выход из комнаты…</p>');
+    old.on('room_joined', () => {
+      if (net === old) {
+        disconnect(true);
+        connect(k);
+      }
+    });
+    old.on('error', () => {
+      if (net === old) {
+        disconnect(false);
+        connect(k);
+      }
+    });
+    try {
+      await old.connect();
+    } catch {
+      if (net === old) networkError('Нет связи с сервером');
+    }
+  }
+  if (a === 'copy') {
+    try {
+      await navigator.clipboard.writeText(net.roomId.slice(0, 8).toUpperCase());
+      toast('Код скопирован');
+    } catch {
+      toast('Выделите код для копирования');
+    }
+  }
+  if (a === 'start') {
+    if (save) ask('Заменить начатую партию?', 'new', 'Заменить');
+    else start();
+  }
+  if (a === 'new') start();
+  if (a === 'continue') {
+    ({ mode, me, level, id: moveId } = save);
+    game = Go.hydrateGame(save.game);
+    commit();
+  }
+  if (a === 'home') {
+    if (net && game.phase !== 'finished') {
+      ask('Вернуться в меню?', 'park', 'Сохранить место и выйти');
+      return;
+    }
+    if (net) disconnect(true);
+    home();
+  }
+  if (a === 'park') home();
+  if (a === 'place' && ghost) {
+    const r = Go.inspectMove(game, ghost.x, ghost.y);
+    if (r.legal) act('place', ghost);
+    else {
+      fx('bad');
+      toast(r.reason);
+    }
+  }
+  if (a === 'clear') {
+    ghost = null;
+    render();
+  }
+  if (a === 'hint' || a === 'retry') think(a === 'hint');
+  if (['resume', 'pass', 'undo'].includes(a)) act(a);
+  if (a === 'accept') ask('Завершить подсчёт?', 'finish', 'Подтвердить');
+  if (a === 'finish') {
+    sheet.close();
+    act('accept');
+  }
+  if (a === 'resign') ask('Сдать партию?', 'give', 'Сдаться');
+  if (a === 'give') {
+    sheet.close();
+    cancel();
+    if (game.phase === 'playing') act('resign');
+  }
+  if (a === 'review') review();
+  if (a === 'prev' || a === 'next') {
+    replay += a === 'prev' ? -1 : 1;
+    render();
+  }
+  if (a === 'sgf') download();
+  if (a === 'archive')
+    popup(
+      'Партии',
+      archive.length
+        ? archive
+            .map((r, i) =>
+              btn(
+                'load:' + i,
+                r.game.size +
+                  '×' +
+                  r.game.size +
+                  ' · ' +
+                  result(r.game) +
+                  '<small>' +
+                  new Date(r.date).toLocaleDateString('ru') +
+                  '</small>',
+                'row',
+              ),
+            )
+            .join('')
+        : '<p>Здесь появятся последние 16 завершённых партий. Их можно разобрать по ходам или скачать в SGF.</p>',
+    );
+  if (a === 'load') {
+    game = Go.hydrateGame(archive[k].game);
+    mode = 'archive';
+    review();
+  }
+});
+sheet.oncancel = () => {
+  if (net && !game) disconnect(true);
+};
+home();
+if (code) {
+  mode = 'online';
+  lobby();
+}

@@ -1,0 +1,25 @@
+{
+  "id": "/apps/shio-go/",
+  "name": "Shio Go",
+  "short_name": "Shio Go",
+  "description": "Го на берегу моря. Играйте с GNU Go, вдвоём за одной доской или по коду комнаты в PocketNet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#102f39",
+  "theme_color": "#102f39",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
