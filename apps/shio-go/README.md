@@ -8,4 +8,6 @@ Rules, dead group estimator, SGF transforms and worker adapted from Pocket Works
 
 server/module.ts embeds the matching rule subset for immutable snapshots, retaining only the latest two hashes and the move list in rooms. After changing the server, snapshot through the repository build script and run pocketnet:check. Run node --test apps/shio-go/rules.test.mjs and qa/shio.spec.ts against a prepared site.
 
-Version 1.1 uses an original fortress painting and campaign map produced with OpenAI ImageGen and encoded as WebP. The ash and oak surfaces, metal rims, tower impressions and grid are drawn on Canvas. OpenAI Sound provided the cut and normalized mono foley bank in assets/stones.wav. No remote generation at runtime.
+Version 1.2 uses a hand-authored SVG fortress in citadel.js. The campaign map from 1.1 is an OpenAI ImageGen WebP. The ash and oak surfaces, metal rims, tower impressions and grid are drawn on Canvas. OpenAI Sound provided the cut and normalized mono foley bank in assets/stones.wav. The end bell is a trimmed OpenAI Sound recording. Settings preview the board, three token styles and audio. Reduced motion disables placement, capture and flag movement. No remote generation at runtime.
+
+The engine compiles Wasm once per turn in a worker, and instantiates fresh memory per reading. The first failure retries with a new worker, seed and orientation. After a second failure the user can retry or authorize a single local tactical move. The following turn uses GNU Go again.

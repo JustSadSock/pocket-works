@@ -1,11 +1,12 @@
+import { frontispiece } from './citadel.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { paint, locate, pointName, onChartReady } from './board.js';
-import { best, stop } from './bot.js';
-import { sound, unlock, hush } from './sound.js';
+import { paint, locate, pointName, onChartReady, preview } from './board.js';
+import { best, stop, reserveMove } from './bot.js';
+import { sound, unlock, hush, volume } from './sound.js';
 
 installMobileRuntime();
 const $ = (id) => document.getElementById(id),
@@ -14,7 +15,18 @@ const $ = (id) => document.getElementById(id),
 const key = 'pocket-works:shio-go:state',
   levels = ['calm', 'steady', 'sharp'],
   names = ['Ученик', 'Клуб', 'Мастер'];
-let opt = { size: 9, level: 2, color: 1, theme: 0, coords: true, confirm: true, sound: true },
+let opt = {
+    size: 9,
+    level: 2,
+    color: 1,
+    theme: 0,
+    coords: true,
+    confirm: true,
+    sound: true,
+    motion: true,
+    pieces: 0,
+    gain: 70,
+  },
   save = null,
   archive = [];
 let game,
@@ -24,6 +36,7 @@ let game,
   ghost,
   task,
   failed,
+  failureText,
   replay = null,
   toastTimer,
   net,
@@ -37,7 +50,7 @@ try {
   const data = JSON.parse(localStorage.getItem(key) || '{}');
   for (const k of Object.keys(opt)) if (typeof data.opt?.[k] === typeof opt[k]) opt[k] = data.opt[k];
   if (![9, 13, 19].includes(opt.size)) opt.size = 9;
-  for (const k of ['theme', 'level']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  for (const k of ['theme', 'level', 'pieces']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
     save = data.save;
@@ -46,6 +59,9 @@ try {
 } catch {
   toast('Не удалось прочитать сохранение');
 }
+if (opt.gain < 1 || opt.gain > 100) opt.gain = 70;
+volume(opt.gain);
+document.documentElement.classList.toggle('quiet', !opt.motion);
 function persist() {
   try {
     localStorage.setItem(key, JSON.stringify({ opt, save, archive }));
@@ -57,7 +73,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.1.0',
+  version: '1.2.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -167,8 +183,9 @@ function home() {
   root.className = 'home';
   root.innerHTML =
     '<section class="print">' +
+    frontispiece +
     exit +
-    '<h1>Shio<br><em>Go</em></h1></section><section class="menu"><div>' +
+    '<h1>Shio <em>Go</em></h1></section><section class="menu"><div>' +
     (save
       ? btn(
           'continue',
@@ -210,20 +227,44 @@ function setup() {
   );
 }
 function settings() {
+  const scroll = sheet.open ? sheet.scrollTop : 0;
   popup(
     'Настройки',
     '<h3>Доска</h3>' +
       choices('theme', ['Карта', 'Ясень', 'Дуб']) +
+      '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
+      choices('pieces', ['Башни', 'Камни', 'Гербы']) +
       [
         ['confirm', 'Подтверждать ход'],
         ['coords', 'Координаты'],
+        ['motion', 'Анимация'],
         ['sound', 'Звук'],
       ]
         .map(([k, v]) => btn('toggle:' + k, v + '<b>' + (opt[k] ? 'Вкл' : 'Выкл') + '</b>', 'row'))
         .join('') +
-      '<p>Звук камней · OpenAI Sound</p>',
+      (opt.sound
+        ? '<div class="sound-line"><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
+          opt.gain +
+          '"><output id="percent">' +
+          opt.gain +
+          '%</output>' +
+          btn('listen', 'Послушать') +
+          '</div>'
+        : '') +
+      '<small>Эффекты · OpenAI Sound</small>',
   );
   sheet.append(workshopButton);
+  preview($('sample'), opt);
+  sheet.scrollTop = scroll;
+  if ($('gain')) {
+    $('gain').oninput = (e) => {
+      opt.gain = Number(e.target.value);
+      volume(opt.gain);
+      $('percent').textContent = opt.gain + '%';
+      persist();
+    };
+    $('gain').onchange = () => fx(1);
+  }
 }
 function rules() {
   popup(
@@ -240,6 +281,7 @@ function start() {
   me = mode === 'bot' ? opt.color : 0;
   level = opt.level;
   moveId = Date.now();
+  render.last = 0;
   game = Go.createGame({ size: opt.size });
   commit();
 }
@@ -261,8 +303,8 @@ function commit(cue) {
     if (mode !== 'online') save = { game: Go.serializeGame(game), mode, me, level, id: moveId };
   }
   persist();
-  render();
   if (botTurn() && !task) think(false);
+  else render();
 }
 const botTurn = () => game?.phase === 'playing' && mode === 'bot' && game.turn !== me;
 async function think(hint) {
@@ -279,12 +321,21 @@ async function think(hint) {
       render();
       toast(m.pass ? 'Совет — пас' : 'Совет · ' + pointName(game.size, m.x, m.y));
     } else act(m.pass ? 'pass' : 'place', m);
-  } catch {
+  } catch (error) {
     if (task !== ticket) return;
     task = null;
     failed = !hint;
+    const reason =
+      {
+        timeout: 'Истекло время расчёта',
+        wasm: 'Не загрузился движок',
+        protocol: 'Получен недопустимый ход',
+        play: 'Сбой расчёта',
+        loader: 'Не загрузился модуль',
+      }[error.message] || 'Не удалось запустить GNU Go';
+    failureText = reason;
     render();
-    toast('GNU Go недоступен. Повторите расчёт.');
+    if (hint) toast(reason);
   }
 }
 function act(type, p = {}) {
@@ -359,6 +410,7 @@ function publish() {
     turn: game?.turn,
     thinking: !!task,
     failed,
+    failureText,
     replay,
   };
 }
@@ -424,6 +476,7 @@ function render() {
       (g.moves.length + 1) +
       ' · ' +
       (g.passes ? 'Пас соперника' : taken ? 'Снято камней: ' + taken : n + ' × ' + n + ' · коми 6,5');
+    if (failed) info = failureText + ' · ход ' + (g.moves.length + 1);
     controls =
       (failed
         ? btn('retry', 'Повторить расчёт', 'primary')
@@ -436,7 +489,11 @@ function render() {
         : online
           ? ''
           : btn('undo', 'Отменить', '', g.moves.length <= (me === 2 ? 1 : 0)) +
-            (mode === 'bot' ? btn('hint', 'Совет', '', blocked) : '')) +
+            (failed
+              ? btn('reserve', 'Запасной ход')
+              : mode === 'bot'
+                ? btn('hint', 'Совет', '', blocked)
+                : '')) +
       btn('resign', 'Сдаться', '', locked || offline) +
       '</div>';
   } else if (counting) {
@@ -477,7 +534,8 @@ function render() {
   if (
     g.lastMove &&
     !g.lastMove.pass &&
-    g.lastMove.number !== render.last &&
+    g.lastMove.number > (render.last ?? g.lastMove.number) &&
+    opt.motion &&
     replay === null &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   ) {
@@ -495,9 +553,17 @@ function render() {
       s +
       'px';
     root.append(flash);
+    const started = performance.now();
+    function settle(time) {
+      if (!el.isConnected || ghost) return;
+      const t = Math.min(1, (time - started) / 310);
+      paint(el, g, opt, null, false, Math.max(0, t));
+      if (t < 1) requestAnimationFrame(settle);
+    }
+    settle(started);
     flash.onanimationend = () => flash.remove();
   }
-  render.last = g.lastMove?.number;
+  render.last = g.moves.length;
   function select(p) {
     if (!p || replay !== null || locked || offline) return;
     if (counting) {
@@ -720,11 +786,15 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (a === 'settings') settings();
+  if (a === 'listen') {
+    await unlock();
+    if (opt.sound && sheet.open) fx('demo');
+  }
   if (a === 'rules') rules();
   if (a === 'set') {
     opt[k] = Number(v);
     persist();
-    if (k === 'theme') {
+    if (k === 'theme' || k === 'pieces') {
       settings();
       draw();
     } else mode === 'online' ? lobby() : setup();
@@ -732,6 +802,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'toggle') {
     opt[k] = !opt[k];
     persist();
+    document.documentElement.classList.toggle('quiet', !opt.motion);
     if (k === 'sound') {
       if (opt.sound) {
         unlock();
@@ -813,6 +884,18 @@ document.addEventListener('click', async (e) => {
   if (a === 'clear') {
     ghost = null;
     render();
+  }
+  if (a === 'reserve' && failed && botTurn()) {
+    popup(
+      'Запасной ход',
+      '<p>Упрощённый бот выберет один ход. Затем снова запустится GNU Go.</p>' +
+        btn('reserve-now', 'Сделать ход', 'primary'),
+    );
+  }
+  if (a === 'reserve-now' && failed && botTurn()) {
+    sheet.close();
+    const m = reserveMove(game);
+    act(m.pass ? 'pass' : 'place', m);
   }
   if (a === 'hint' || a === 'retry') think(a === 'hint');
   if (['resume', 'pass', 'undo'].includes(a)) act(a);

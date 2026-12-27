@@ -1,6 +1,7 @@
 'use strict';
 
-const BUILD = '2.2.0';
+const BUILD = '1.2.0';
+let compiled;
 const LOADER_URL = new URL(`./assets/gnugo/gnugo.js?v=${BUILD}`, self.location.href).href;
 const WASM_URL = new URL(`./assets/gnugo/gnugo.wasm?v=${BUILD}`, self.location.href).href;
 let loader = null;
@@ -10,7 +11,7 @@ function errorPayload(stage, error) {
   return {
     stage,
     name: value.name || 'Error',
-    message: value.message || String(error)
+    message: value.message || String(error),
   };
 }
 
@@ -39,9 +40,17 @@ function loadClassicLoader() {
 async function executeRead(payload) {
   let runtime;
   try {
-    runtime = await loadClassicLoader().get(WASM_URL);
+    const engine = loadClassicLoader();
+    if (!compiled) {
+      const response = await fetch(WASM_URL);
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      compiled = await WebAssembly.compile(await response.arrayBuffer());
+    }
+    runtime = await engine.get(compiled);
   } catch (error) {
-    throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: error?.stage || 'wasm' });
+    throw Object.assign(error instanceof Error ? error : new Error(String(error)), {
+      stage: error?.stage || 'wasm',
+    });
   }
 
   if (!runtime?.ccall) {
@@ -50,7 +59,12 @@ async function executeRead(payload) {
 
   try {
     const version = runtime.ccall('get_version', 'string', [], []);
-    const output = runtime.ccall('play', 'string', ['number', 'string'], [payload.seed >>> 0, String(payload.input || '')]);
+    const output = runtime.ccall(
+      'play',
+      'string',
+      ['number', 'string'],
+      [payload.seed >>> 0, String(payload.input || '')],
+    );
     return { version, output };
   } catch (error) {
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: 'play' });
@@ -60,7 +74,8 @@ async function executeRead(payload) {
 self.onmessage = async (event) => {
   const { id, type, payload } = event.data || {};
   try {
-    if (type !== 'read') throw Object.assign(new Error(`Unknown GNU Go request: ${type}`), { stage: 'protocol' });
+    if (type !== 'read')
+      throw Object.assign(new Error(`Unknown GNU Go request: ${type}`), { stage: 'protocol' });
     const result = await executeRead(payload || {});
     self.postMessage({ id, ok: true, result });
   } catch (error) {
