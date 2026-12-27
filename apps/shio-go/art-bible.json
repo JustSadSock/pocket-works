@@ -35,7 +35,7 @@
       "inspectedAt": "2026-12-27",
       "observation": "A continuous tactical map leaves orders in a folding sheet.",
       "principle": "Reserve the whole board for legible intersections.",
-      "application": "The central gate above three counters shares a vanishing point with the perspective grid.",
+      "application": "The castle rises above an engraved seal on mobile. Wide screens reserve the left valley for the menu.",
       "avoid": "Avoid permanent military markers cluttering the territory."
     },
     {
@@ -58,8 +58,8 @@
   "concepts": [
     {
       "id": "citadel",
-      "medium": "Hand-authored SVG cut-paper castle in a mountain pass",
-      "composition": "The central gate above three counters shares a vanishing point with the perspective grid.",
+      "medium": "Painted castle in the Alps, engraved seal and brass-edged enamel",
+      "composition": "The castle rises above an engraved seal on mobile. Wide screens reserve the left valley for the menu.",
       "interaction": "Pin a stone on the intersection of two hairlines.",
       "motion": "The piece drops, prisoners lift and vanish, and a ring identifies the last move.",
       "rationale": "The lens frees the covered point even on a narrow nineteen-line grid."
@@ -110,10 +110,21 @@
     {
       "id": "SVG",
       "availability": "available",
-      "reason": "Native vectors let the pennants move separately from the keep."
+      "reason": "Native vectors keep the engraved branches sharp on small screens."
     }
   ],
   "assets": [
+    {
+      "id": "vale",
+      "tool": "ImageGen",
+      "source": "art/vale.txt",
+      "output": "assets/vale.webp",
+      "role": "Sunset landscape behind the menu and table.",
+      "acceptance": "Castle remains clear of title on a narrow screen.",
+      "integration": "CSS crops the valley around the flag.",
+      "provenance": "Original OpenAI ImageGen illustration encoded with FFmpeg.",
+      "maxBytes": 500000
+    },
     {
       "id": "keep",
       "tool": "SVG",
@@ -121,8 +132,8 @@
       "output": "index.html",
       "role": "European siege strategy played on a parchment campaign chart.",
       "acceptance": "The title clears the highest flag on small screens.",
-      "integration": "Inline SVG rendered inside the print section at launch.",
-      "provenance": "Handwritten paths and repeated tower and tree symbols in this application.",
+      "integration": "Inline seal rendered in the menu at launch.",
+      "provenance": "Handwritten paths, gilded tower, two cabochons and laurel branches.",
       "maxBytes": 500000
     },
     {

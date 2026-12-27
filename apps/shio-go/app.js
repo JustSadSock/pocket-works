@@ -1,10 +1,10 @@
-import { frontispiece } from './citadel.js';
+import { frontispiece, tools } from './citadel.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { paint, locate, pointName, onChartReady, preview } from './board.js';
+import { paint, spacing, locate, pointName, onChartReady, preview } from './board.js';
 import { best, stop, reserveMove } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
@@ -73,7 +73,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.2.0',
+  version: '1.3.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -162,6 +162,7 @@ sheet.onclose = () => {
   if ($('toast')) document.body.append($('toast'));
 };
 const heraldry = {
+  ...tools,
   bot: 'M5 26h22M7 22h18l-2-10 2-2V5h-4v3h-3V5h-4v3h-3V5H7v5l2 2zM14 22v-5a2 2 0 0 1 4 0v5',
   local:
     'M5 4l5 2 14 16-2 2L6 10zM19 25l6-6m-2 4 5 5M27 4l-5 2-5 6m-5 5-5 5 2 2 5-5m6-5 6-4zM7 19l6 6m-5-2-5 5',
@@ -182,25 +183,31 @@ function home() {
   failed = false;
   root.className = 'home';
   root.innerHTML =
-    '<section class="print">' +
-    frontispiece +
     exit +
-    '<h1>Shio <em>Go</em></h1></section><section class="menu"><div>' +
+    '<div class="embers" aria-hidden="true">' +
+    Array.from(
+      { length: 24 },
+      (_, i) => '<i style="left:' + ((i * 37) % 100) + '%;animation-delay:-' + i * 0.71 + 's"></i>',
+    ).join('') +
+    '</div><section class="menu"><h1>Shio Go</h1>' +
+    frontispiece +
     (save
       ? btn(
           'continue',
           'Продолжить · ' + save.game.size + '×' + save.game.size + ' · ход ' + (save.game.moves.length + 1),
-          'primary',
+          'resume',
         )
       : '') +
-    btn('bot', emblem('bot') + 'С компьютером <b>›</b>', 'row') +
-    btn('local', emblem('local') + 'Вдвоём за доской <b>›</b>', 'row') +
-    btn('online', emblem('online') + 'Онлайн <b>›</b>', 'row') +
+    btn('bot', emblem('bot') + 'С компьютером', 'battle') +
+    '<div class="duel">' +
+    btn('local', emblem('local') + 'Вдвоём') +
+    btn('online', emblem('online') + 'Онлайн') +
+    '</div>' +
     '<footer>' +
-    btn('archive', 'Партии') +
-    btn('rules', 'Правила') +
-    btn('settings', 'Настройки') +
-    '</footer></div></section>';
+    btn('archive', emblem('archive') + 'Партии') +
+    btn('rules', emblem('rules') + 'Правила') +
+    btn('settings', emblem('settings') + 'Настройки') +
+    '</footer></section>';
   publish();
 }
 function setup() {
@@ -519,8 +526,9 @@ function render() {
     btn('home', '← Меню') +
     exit +
     btn('settings', 'Настройки') +
-    '</header><canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
+    '</header>' +
     (replay !== null ? '' : '<div class="players">' + player(1) + player(2) + '</div>') +
+    '<canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
     '<section aria-live="polite"><h2>' +
     title +
     '</h2><small>' +
@@ -540,13 +548,13 @@ function render() {
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   ) {
     const flash = document.createElement('i'),
-      s = el.clientWidth / (n + 0.65);
+      { s, pad } = spacing(el.clientWidth, n);
     flash.className = 'pulse';
     flash.style.cssText =
       'left:' +
-      (el.offsetLeft + s * (g.lastMove.x + 0.825)) +
+      (el.offsetLeft + pad + s * g.lastMove.x) +
       'px;top:' +
-      (el.offsetTop + s * (g.lastMove.y + 0.825)) +
+      (el.offsetTop + pad + s * g.lastMove.y) +
       'px;width:' +
       s +
       'px;height:' +

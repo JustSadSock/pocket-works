@@ -73,13 +73,29 @@ function stone(c, x, y, r, white, marked = false, pieces = 0) {
   c.beginPath();
   c.arc(0, 0, 0.81 * r, 0, Math.PI * 2);
   c.lineWidth = 0.055 * r;
-  c.strokeStyle = white ? '#ac915c' : '#c6a36d';
+  const metal = c.createLinearGradient(-r * 0.6, -r, r * 0.6, r);
+  ['#a56129', '#fff8c2', '#ce9447', '#79451c', '#ffe298', '#ffefb9', '#9c5726'].forEach((v, i) =>
+    metal.addColorStop(i / 6, v),
+  );
+  c.strokeStyle = metal;
   c.stroke();
-  if (r >= 20 && !marked) {
+  c.beginPath();
+  c.arc(0, 0, 0.9 * r, 0, 2 * Math.PI);
+  c.lineWidth = 0.022 * r;
+  c.stroke();
+  if (r >= 17 && !marked) {
     c.scale(r / 14, r / 14);
-    c.fillStyle = white ? '#88622e73' : '#abbed075';
-    if (pieces === 2) c.fillStyle = white ? '#8c3131' : '#ebc689';
-    c.fill(pieces === 2 ? shield : keep, 'evenodd');
+    const crest = pieces === 2 ? shield : keep;
+    c.fillStyle = white ? '#975326' : '#f1c477';
+    if (pieces === 2 && white) c.fillStyle = '#952932';
+    c.shadowOffsetY = r * 0.054;
+    c.shadowOffsetX = 0;
+    c.shadowBlur = r * 0.046;
+    c.shadowColor = white ? '#fff' : '#000';
+    c.fill(crest, 'evenodd');
+    c.strokeStyle = white ? '#653514' : '#f6d999';
+    c.lineWidth = 0.35;
+    c.stroke(crest);
   }
   c.restore();
 }
@@ -105,13 +121,55 @@ export function preview(el, opt) {
   c.stroke();
   for (const j of [-1, 1]) stone(c, w / 2 + (j * s) / 2, h * 0.47, s * 0.46, j === 1, false, opt.pieces);
 }
+// Keep the mounts in the unused bevel, outside the coordinate labels.
+function frame(c, w) {
+  c.save();
+  c.scale(w / 1000, w / 1000);
+  const shade = c.createRadialGradient(400, 250, 130, 480, 440, 680);
+  shade.addColorStop(0, '#fff3c520');
+  shade.addColorStop(0.72, '#94441206');
+  shade.addColorStop(1, '#55210170');
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 1000, 1000);
+  const brass = c.createLinearGradient(0, 0, 750, 1000);
+  ['#8a531d', '#ffdf87', '#ffe8aa', '#6f360d', '#ecb45a', '#fff1b2', '#a26420', '#ffeaa7', '#78420c'].forEach(
+    (v, i) => brass.addColorStop(i / 8, v),
+  );
+  for (const [d, t, color] of [
+    [4, 10, '#4e2716'],
+    [4, 6, brass],
+    [10, 2, '#68380d'],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = t;
+    c.strokeRect(d, d, 1000 - 2 * d, 1000 - 2 * d);
+  }
+  const mount = new Path2D('M0 0H113L97 8H63L52 14H37L29 21L21 29L14 37V52L8 63V97L0 113Z');
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = brass;
+    c.strokeStyle = '#412612';
+    c.lineWidth = 2;
+    c.fill(mount);
+    c.stroke(mount);
+    disc(c, 12, 12, 9, '#371912');
+    disc(c, 12, 12, 7, brass);
+    disc(c, 11, 10, 3, '#fff6ca');
+    c.translate(1000, 0);
+    c.rotate(Math.PI / 2);
+  }
+  c.restore();
+}
+export function spacing(width, n) {
+  const margin = n === 19 ? 1.25 : n === 13 ? 1 : 0.825;
+  const s = width / (n - 1 + 2 * margin);
+  return { s, pad: s * margin };
+}
 export function paint(el, g, opt, ghost, showScore, progress = 1) {
   const w = Math.min(2100, Math.round(el.clientWidth * Math.max(2, devicePixelRatio)));
   if (!w) return;
   if (el.width !== w) el.width = el.height = w;
   const n = g.size,
-    s = w / (n + 0.65),
-    pad = s * 0.825,
+    { s, pad } = spacing(w, n),
     pos = (i) => pad + s * i;
   const id = [w, n, opt.theme, opt.coords, chart.naturalWidth].join('/');
   if (id !== key) {
@@ -119,19 +177,11 @@ export function paint(el, g, opt, ghost, showScore, progress = 1) {
     surface.width = surface.height = w;
     const c = surface.getContext('2d');
     grain(c, w, opt.theme);
-    c.strokeStyle = '#705033';
-    c.lineWidth = w * 0.002;
-    c.strokeRect(w * 0.009, w * 0.009, w * 0.982, w * 0.982);
-    for (const x of [w * 0.014, w * 0.986])
-      for (const y of [w * 0.014, w * 0.986]) {
-        disc(c, x, y, w * 0.012, '#503726');
-        disc(c, x, y, w * 0.008, '#caa360');
-        disc(c, x - w * 0.002, y - w * 0.002, w * 0.003, '#ffebb0');
-      }
+    frame(c, w);
     c.fillStyle = c.strokeStyle = themes[opt.theme][2];
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '500 ' + Math.min(s * 0.37, w * 0.03) + 'px system-ui';
+    c.font = '500 ' + Math.min(s * 0.42, w * 0.03) + 'px system-ui';
     for (let i = 0; i < n; i++) {
       const q = pos(i),
         end = w - pad;
@@ -143,8 +193,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1) {
       c.lineTo(end, q);
       c.stroke();
       if (opt.coords) {
-        c.fillText(pointName(n, i, 0)[0], q, w - pad * 0.39);
-        c.fillText(n - i, pad * 0.39, q);
+        c.fillText(pointName(n, i, 0)[0], q, w - pad * 0.41);
+        c.fillText(n - i, pad * 0.41, q);
       }
     }
     const start = n === 19 ? 3 : 2,
@@ -225,8 +275,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1) {
 }
 export function locate(el, n, e) {
   const b = el.getBoundingClientRect(),
-    s = b.width / (n + 0.65);
-  const x = Math.round((e.clientX - b.left) / s - 0.825),
-    y = Math.round((e.clientY - b.top) / s - 0.825);
+    { s, pad } = spacing(b.width, n);
+  const x = Math.round((e.clientX - b.left - pad) / s),
+    y = Math.round((e.clientY - b.top - pad) / s);
   return x >= 0 && y >= 0 && x < n && y < n ? { x, y } : null;
 }

@@ -5,11 +5,11 @@
   "name": "Shio Go",
   "shortName": "Shio Go",
   "description": "Го на походной карте у стен крепости. Играйте с GNU Go, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "releaseDate": "2026-12-27",
-  "releaseDateTime": "2026-12-27T10:00:00.000Z",
+  "releaseDateTime": "2026-12-27T10:53:00.000Z",
   "changelog": [
-    "Новая векторная крепость, выбор фишек, анимации захвата и настройка звука. GNU Go повторяет расчёт при сбое."
+    "Замок над долиной, новое меню, позолоченные фишки и доска с инкрустацией."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#1a1b1e",
   "themeColor": "#1a1b1e",
   "orientation": "any",
-  "cacheName": "shio-go-v1.2.0",
+  "cacheName": "shio-go-v1.3.0",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",
