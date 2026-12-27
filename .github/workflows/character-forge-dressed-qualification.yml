@@ -1,0 +1,135 @@
+name: Character Forge Dressed Miniature Qualification
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/native-hybrid-study/**'
+      - '.github/workflows/character-forge-dressed-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+      PYTHONPATH: tools/character-forge/authored-mesh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/dressed/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/dressed/control
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Author three bounded constructions and separate rocker clip
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          root=quality-artifacts/dressed
+          script=tools/character-forge/native-hybrid-study
+          python -m unittest discover -s "$script" -p 'test_*.py' -v
+          for v in D E F repeat; do
+            a=$v; if [ "$v" = repeat ]; then a=F; fi
+            python "$script/author_$a.py" "$root/source/morph/makehuman-base.json" "$root/control/beard-wrap-document.json" "$root/$v"
+          done
+          cmp "$root/F/model.json" "$root/repeat/model.json"
+          cmp "$root/F/face-regions.json" "$root/repeat/face-regions.json"
+          python "$script/rocker_motion.py" "$root/F" "$root/F-rocker"
+          python "$script/rocker_motion.py" "$root/repeat" "$root/rocker-repeat"
+          cmp "$root/F-rocker/model.json" "$root/rocker-repeat/model.json"
+      - name: Exact existing native exporter, independent structural acceptance
+        run: |
+          root=quality-artifacts/dressed
+          script=tools/character-forge/native-hybrid-study
+          for v in D E F F-rocker repeat rocker-repeat; do
+            node "$script/native-export.mjs" "$root/$v" "$root/control/composed-model.json"
+            python tools/character-forge/independent-character/independent_glb.py "$root/$v/character.glb" "$root/$v/retained.glb" "$root/$v/structure.json" '{"idle":"idle","walk":"walk"}'
+            cmp "$root/$v/character.glb" "$root/$v/retained.glb"
+          done
+          cmp "$root/F/character.glb" "$root/repeat/character.glb"
+          cmp "$root/F-rocker/character.glb" "$root/rocker-repeat/character.glb"
+      - name: Independent binary deformation, contact and matched visual receipts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/dressed
+          script=tools/character-forge/native-hybrid-study
+          for v in D E F F-rocker; do
+            python "$script/audit.py" "$root/$v" "$root/control/authored-motion.glb" full
+          done
+          for v in F F-rocker; do python "$script/runtime_samples.py" "$root/$v"; done
+      - name: Strict technical gate, no production acceptance
+        run: |
+          node -e 'for(const v of ["F","F-rocker"]){const p=require("./quality-artifacts/dressed/"+v+"/audit.json");if(p.states!==70||p.maxima.self||p.maxima.layer||p.shortEdges||p.maxima.collapsed||p.maxima.max>1.6||p.rows.some(r=>Object.values(r.regionStretch).some(s=>s.max>1.6||s.p95>1.15||s.collapsed))||!p.contact.gate)throw Error(v+" rejected")}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dressed-miniature-native-qualification
+          path: |
+            quality-artifacts/dressed/D
+            quality-artifacts/dressed/E
+            quality-artifacts/dressed/F
+            quality-artifacts/dressed/F-rocker
+          retention-days: 30
+  production-batches:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+      PYTHONPATH: tools/character-forge/authored-mesh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/dressed/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/dressed/control
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Actual cold authoring and 1/10/100 repeated authoring with shared inputs
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          root=quality-artifacts/dressed
+          script=tools/character-forge/native-hybrid-study
+          mkdir -p "$root/batch"
+          /usr/bin/time -v -o "$root/batch/cold-time.txt" python "$script/author_F.py" "$root/source/morph/makehuman-base.json" "$root/control/beard-wrap-document.json" "$root/cold"
+          cp "$root/cold/author-receipt.json" "$root/batch/cold-author.json"
+          node "$script/native-export.mjs" "$root/cold" "$root/control/composed-model.json"
+          node "$script/batch-export.mjs" "$root/batch" "$root/control/composed-model.json" "$root/cold/model.json"
+          python "$script/batch_author.py" "$root/batch" "$root/source/morph/makehuman-base.json" "$root/control/beard-wrap-document.json"
+      - name: Actual 1/10/100 raster atlas batches, same renderer and 4x8 at 80px
+        run: |
+          root=quality-artifacts/dressed
+          python tools/character-forge/native-hybrid-study/batch-atlas.py "$root/batch" "$root/control/authored-motion.glb" "$root/cold/character.glb"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dressed-miniature-production-batches
+          path: quality-artifacts/dressed/batch
+          retention-days: 30

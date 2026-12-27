@@ -1,0 +1,11 @@
+"""Central buckle relief notch, closed lining; two preserved belt attachment flaps."""
+from motion_cut import *
+import trimesh
+base=json.loads(Path(sys.argv[6]).read_text());p=next(x for x in base['parts'] if x['name']=='authored leather work apron');v=np.array(p['positions']).reshape(-1,3);n=p['outerVertexCount'];f=np.array(p['indices']).reshape(-1,3);cols=len(p['authoredSpec']['fixedOuterVertices']);rows=n//cols;assert (rows,cols)==(19,25)
+outer=f[np.max(f,1)<n];k=outer//cols;i=outer%cols;cut=(k.min(1)>=rows-4)&(i.min(1)>=8)&(i.max(1)<=16);of=outer[~cut];ids=np.unique(of);remap=np.full(n,-1);remap[ids]=np.arange(len(ids));ff=remap[of];nn=len(ids);selection=np.r_[ids,ids+n];newv=v[selection];rim=[]
+for a,b in boundaries(ff):rim.extend([[b,a,a+nn],[b,a+nn,b+nn]])
+fnew=np.r_[ff,ff[:,::-1]+nn,np.array(rim,dtype=np.int64)];m=trimesh.Trimesh(newv,fnew,process=False);m.fix_normals();assert m.is_watertight and m.is_winding_consistent and m.volume>0
+for name in ['joints','weights','joints8','weights8','vertexTint']:
+ if name in p:p[name]=np.array(p[name]).reshape(len(v),-1)[selection].ravel().tolist()
+p.update(positions=newv.ravel().tolist(),normals=normals(newv,m.faces).ravel().tolist(),indices=m.faces.ravel().tolist(),outerVertexCount=nn);s=p['authoredSpec'];mp={int(old):int(new) for new,old in enumerate(selection)};removed=[b['vertex'] for b in s['fixedBindings'] if b['vertex'] not in mp];s['fixedBindings']=[dict(b,vertex=mp[b['vertex']]) for b in s['fixedBindings'] if b['vertex'] in mp];s['fixedOuterVertices']=[mp[i] for i in s['fixedOuterVertices'] if i in mp];s['outerBindings']=[s['outerBindings'][i] for i in ids];s['construction']+='; central buckle relief cut, closed lined notch and two preserved belt attachment flaps';s['reliefCut']={'rowsFrom':rows-4,'columns':[8,16],'removedOuterTriangles':int(cut.sum()),'removedOldFixedVertexIds':removed,'reason':'physically separate apron from buckle, not a collision exemption'}
+(out/'notch-document.json').write_text(json.dumps(base,separators=(',',':'),allow_nan=False));(out/'notch-spec.json').write_text(json.dumps({'oldVertices':len(v),'newVertices':len(newv),'triangles':len(m.faces),'closed':bool(m.is_watertight),'remainingBindings':len(s['fixedBindings']),'removedBindings':removed,'scope':s['reliefCut']},indent=2));print((out/'notch-spec.json').read_text())

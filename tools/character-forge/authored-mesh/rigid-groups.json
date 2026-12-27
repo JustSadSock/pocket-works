@@ -1,0 +1,19 @@
+[
+  {
+    "name": "belt-supported pouch assembly",
+    "host": "authored waist belt",
+    "anchorPart": "pouch belt loop",
+    "parts": [
+      "pouch belt loop",
+      "belt pouch"
+    ]
+  },
+  {
+    "name": "belt-supported buckle",
+    "host": "authored waist belt",
+    "anchorPart": "apron belt buckle",
+    "parts": [
+      "apron belt buckle"
+    ]
+  }
+]

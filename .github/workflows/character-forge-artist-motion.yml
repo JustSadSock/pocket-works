@@ -1,0 +1,112 @@
+name: Universal Character Forge — Artist-directed Motion Authoring
+
+on:
+  pull_request:
+    paths:
+      - "tools/character-forge/core.mjs"
+      - "tools/character-forge/glb.mjs"
+      - "tools/character-forge/artist-motion/**"
+      - "tools/character-forge/authored-mesh/collision.py"
+      - ".github/workflows/character-forge-artist-motion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  artist-directed-motion:
+    name: Research evidence · Idle + Walk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deterministic audit dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version
+          python -m pip install --upgrade pip
+          python -m pip install numpy==2.1.3 scipy==1.15.2 numba==0.61.0 pillow==11.1.0
+          npm install --no-save gltf-validator@2.0.0-dev.3.10
+      - name: Download frozen source anatomy
+        uses: actions/download-artifact@v4
+        with:
+          name: character-forge-morph-v9
+          repository: JustSadSock/pocket-works
+          run-id: 46086149619
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/input/source
+      - name: Download frozen Human Form II
+        uses: actions/download-artifact@v4
+        with:
+          name: artist-directed-human-form-ii
+          repository: JustSadSock/pocket-works
+          run-id: 46523222680
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/input/form-ii
+      - name: Download independently accepted archived-motion evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: character-forge-rig-compatibility-46659278804
+          repository: JustSadSock/pocket-works
+          run-id: 46659278804
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/input/archive
+      - name: Verify source artifacts
+        run: |
+          test -s artifacts/input/source/makehuman-base.json
+          test -s artifacts/input/form-ii/native-model.json
+          test -s artifacts/input/archive/source-original-animated.glb
+          test -s artifacts/input/archive/human-form-ii-animated.glb
+          node --check tools/character-forge/core.mjs
+          node --check tools/character-forge/glb.mjs
+          node --check tools/character-forge/artist-motion/author.mjs
+      - name: Author one Idle and one Walk on the frozen rig
+        run: |
+          node tools/character-forge/artist-motion/author.mjs \
+            artifacts/input/source/makehuman-base.json \
+            artifacts/input/form-ii/native-model.json \
+            artifacts/artist-motion
+      - name: Khronos GLB validation
+        run: |
+          node tools/character-forge/rig-compatibility/validate-glb.mjs \
+            artifacts/artist-motion/artist-source.glb \
+            artifacts/artist-motion/artist-form-ii.glb \
+            artifacts/artist-motion
+      - name: Initial qualification · 193 states per clip
+        run: |
+          python tools/character-forge/artist-motion/audit.py \
+            --source-model artifacts/input/source/makehuman-base.json \
+            --form-model artifacts/input/form-ii/native-model.json \
+            --archive-source artifacts/input/archive/source-original-animated.glb \
+            --archive-form artifacts/input/archive/human-form-ii-animated.glb \
+            --artist-source artifacts/artist-motion/artist-source.glb \
+            --artist-form artifacts/artist-motion/artist-form-ii.glb \
+            --out-dir artifacts/artist-motion
+      - name: Render original and authored motion evidence
+        run: |
+          python tools/character-forge/artist-motion/render.py \
+            --archive-source artifacts/input/archive/source-original-animated.glb \
+            --archive-form artifacts/input/archive/human-form-ii-animated.glb \
+            --artist-source artifacts/artist-motion/artist-source.glb \
+            --artist-form artifacts/artist-motion/artist-form-ii.glb \
+            --source-model artifacts/input/source/makehuman-base.json \
+            --form-model artifacts/input/form-ii/native-model.json \
+            --out-dir artifacts/artist-motion
+      - name: Verify research contract and explicit rejection state
+        run: python tools/character-forge/artist-motion/test_contract.py artifacts/artist-motion
+      - name: Upload complete motion evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: character-forge-artist-motion-${{ github.run_id }}
+          path: artifacts/artist-motion/
+          if-no-files-found: warn
+          retention-days: 30

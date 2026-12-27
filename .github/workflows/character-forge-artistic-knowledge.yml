@@ -1,0 +1,147 @@
+name: Character Forge Artistic Knowledge Transfer
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/artistic-knowledge/**'
+      - '.github/workflows/character-forge-artistic-knowledge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  frozen-merchant-studio-stage:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-transfer-native
+          path: quality-artifacts/knowledge/frozen
+          run-id: '46312671941'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Immutable Merchant I, exact Studio status and actual Art Forge staging
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          root=quality-artifacts/knowledge/frozen/quality-artifacts/transfer/merchant
+          echo "e99e34817989a34bc9f17983361b12eb7ea56e9ed26e46e616e367b396301277  $root/character.glb" | sha256sum -c
+          sha256sum "$root/model.json" "$root/character.glb" > quality-artifacts/knowledge/frozen-before.sha256
+          node tools/character-forge/dressed-art/browser-runtime.mjs "$root"
+          node tools/character-forge/artistic-knowledge/studio-check.mjs "$root" quality-artifacts/knowledge/studio-I
+          PYTHONPATH=tools/character-forge/authored-mesh python tools/character-forge/dressed-art/stage-research.py "$root"
+          sha256sum -c quality-artifacts/knowledge/frozen-before.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merchant-I-frozen-toolchain
+          path: quality-artifacts/knowledge
+          retention-days: 30
+  merchant-II-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+      PYTHONPATH: tools/character-forge/authored-mesh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-transfer-native
+          path: quality-artifacts/knowledge/frozen
+          run-id: '46312671941'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/knowledge/control
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Single art derivative and deterministic replay, no source rebuild
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/knowledge
+          src="$root/frozen/quality-artifacts/transfer/merchant"
+          ii="$root/frozen/quality-artifacts/transfer/frozen/II/character.glb"
+          echo "e99e34817989a34bc9f17983361b12eb7ea56e9ed26e46e616e367b396301277  $src/character.glb" | sha256sum -c
+          echo "6df30ca7704423c520f52e9dc1fa8de6827af84b9825ccdecafa950a17c45878  $ii" | sha256sum -c
+          sha256sum "$src/model.json" "$src/character.glb" > "$root/source-before.sha256"
+          for v in II repeat; do
+            /usr/bin/time -v -o "$root/$v-time.txt" python tools/character-forge/artistic-knowledge/author.py "$src" "$root/$v"
+            node tools/character-forge/agent-authored-transfer/export.mjs "$root/$v" "$root/control/composed-model.json"
+          done
+          cmp "$root/II/model.json" "$root/repeat/model.json"
+          cmp "$root/II/face-regions.json" "$root/repeat/face-regions.json"
+          cmp "$root/II/character.glb" "$root/repeat/character.glb"
+          python tools/character-forge/independent-character/independent_glb.py "$root/II/character.glb" "$root/II/retained.glb" "$root/II/structure.json" '{"idle":"idle","walk":"walk"}'
+          cmp "$root/II/character.glb" "$root/II/retained.glb"
+          sha256sum -c "$root/source-before.sha256"
+      - name: Actual matched art, videos, strict 70 and 866 states
+        run: |
+          root=quality-artifacts/knowledge
+          src="$root/frozen/quality-artifacts/transfer/merchant"
+          ii="$root/frozen/quality-artifacts/transfer/frozen/II/character.glb"
+          python tools/character-forge/artistic-knowledge/evidence.py "$root/evidence" "$ii" "$src/character.glb" "$root/II/character.glb"
+          python tools/character-forge/agent-authored-transfer/audit.py "$root/II" "$src/character.glb" full
+          python tools/character-forge/native-hybrid-study/runtime_samples.py "$root/II"
+          python tools/character-forge/artistic-knowledge/audit_extended.py "$root/II" "$src" || test -s "$root/II/extended-audit.json"
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('quality-artifacts/knowledge/II')
+          a=json.loads((p/'audit.json').read_text());e=json.loads((p/'extended-audit.json').read_text());g=a['maxima']
+          assert a['states']==70 and e['states']==866 and e['originalMerchantMotionByteIdentical'] and not any(g[k] for k in ['self','layer','collapsed']) and a['shortEdges']==0 and g['max']<=1.6 and a['contact']['gate'] and e['gate']
+          assert all(s['max']<=1.6 and s['p95']<=1.15 and not s['collapsed'] for r in a['rows'] for s in r['regionStretch'].values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merchant-II-native
+          path: quality-artifacts/knowledge
+          retention-days: 30
+  merchant-II-runtime:
+    needs: merchant-II-native
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: merchant-II-native
+          path: quality-artifacts/knowledge
+      - name: Actual Khronos, Chromium WebKit, Studio and isolated raster stage
+        run: |
+          npm install --no-save --legacy-peer-deps --no-package-lock --no-audit --no-fund playwright@1.64.0 three@0.180.0 gltf-validator@2.0.0-dev.3.10
+          root=quality-artifacts/knowledge/II
+          node tools/character-forge/dressed-art/browser-runtime.mjs "$root"
+          node tools/character-forge/artistic-knowledge/studio-check.mjs "$root" quality-artifacts/knowledge/studio-II
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt pillow
+          PYTHONPATH=tools/character-forge/authored-mesh python tools/character-forge/dressed-art/stage-research.py "$root"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merchant-II-runtime
+          path: quality-artifacts/knowledge/II
+          retention-days: 30

@@ -1,0 +1,86 @@
+name: Character Forge External Garment Production Stages
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/garment_*.py'
+      - '.github/workflows/character-forge-garment-production.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  two-source-production:
+    # Closed negative research: preserve manual reproduction only.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/p11/art
+          run-id: '46198833595'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-cc0-garment-source-receipt
+          path: quality-artifacts/p11/cc0
+          run-id: '46198833683'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10b-integral-cut
+          path: quality-artifacts/p11/integral
+          run-id: '46197810723'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p11/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify original source files and independent staged garment controls
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+          root=quality-artifacts/p11
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python -c 'import json,hashlib,pathlib; p=pathlib.Path("quality-artifacts/p11/cc0"); r=json.loads((p/"licensed-source-receipt.json").read_text()); files=[f for a in r["assets"].values() for f in a]; assert len(files)==15; assert all(hashlib.sha256((p/f["path"]).read_bytes()).hexdigest()==f["sha256"] for f in files)'
+          python "$script/garment_production.py" "$root/art/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/cc0" "$root/integral" "$root/art/authored-motion.glb"
+          python "$script/garment_finish.py" "$root/art/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result"
+          node --test "$script/import.test.mjs"
+      - name: Native isolated exports, deterministic repeat, archived exact four-clip audit
+        run: |
+          root=quality-artifacts/p11
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for label in A-historical-draft B-clearance-document; do
+            node "$script/export-study.mjs" "$root/art/composed-model.json" "$root/result/$label.json" "$root/result/$label-native.glb"
+            node "$script/export-study.mjs" "$root/art/composed-model.json" "$root/result/$label.json" "$root/result/$label-repeat.glb"
+            cmp "$root/result/$label-native.glb" "$root/result/$label-repeat.glb"
+          done
+          python "$script/garment_native_audit.py" "$root/art/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/A-historical-draft-native.glb" "$root/art/authored-motion.glb" A-historical open
+          python "$script/garment_native_audit.py" "$root/art/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/B-clearance-document-native.glb" "$root/art/authored-motion.glb" B-clearance lined
+          python "$script/garment_native_audit.py" "$root/art/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/integral/sewn-native.glb" "$root/art/authored-motion.glb" B-original lined
+      - name: Matched actual candidate images
+        run: |
+          root=quality-artifacts/p11
+          python tools/character-forge/authored-mesh/garment_evidence.py "$root/art/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/art"
+      - name: Fail closed on garment production or fit defects
+        run: |
+          node -e 'const root="./quality-artifacts/p11/result/",a=require(root+"A-historical-native139.json"),b=require(root+"B-clearance-native139.json");if(a.states!==139||b.states!==139||!a.gate||!b.gate)throw Error("Both current garment routes remain unqualified; no adoption")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p11-garment-production-stages
+          path: quality-artifacts/p11/result
+          retention-days: 30

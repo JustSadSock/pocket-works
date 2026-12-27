@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {performance} from 'node:perf_hooks';
+import {join} from 'node:path';
+import {importAuthoredStudy} from './import.mjs';
+import {validateGeometry} from '../authored-surface.mjs';
+import {glb,inspectGLB} from '../glb.mjs';
+const [basePath,documentPath,out]=process.argv.slice(2),base=JSON.parse(readFileSync(basePath)),document=JSON.parse(readFileSync(documentPath));
+const start=performance.now(),m=validateGeometry(importAuthoredStudy(base,document));m.components=structuredClone(base.components);m.contacts=structuredClone(base.contacts);m.spec.recipe='artisan-p09-composition-study';m.approval='Unqualified P0.9; no production admission';
+const importMs=performance.now()-start,t=performance.now(),bin=glb(m),exportMs=performance.now()-t,repeat=glb(m),d=inspectGLB(bin);
+if(!bin.equals(repeat)||d.skins[0].joints.length!==base.joints.length||d.animations.length!==base.spec.actions.length||d.meshes[0].primitives.some(p=>!p.attributes.JOINTS_1||!p.attributes.WEIGHTS_1))throw Error('Lost deterministic source rig/motion/skin');
+if(m.statistics.triangleCount>35000||m.joints.length>192||bin.length>16000000)throw Error('P0 budget');
+mkdirSync(out,{recursive:true});writeFileSync(join(out,'composed.glb'),bin);writeFileSync(join(out,'composed-model.json'),JSON.stringify(m));writeFileSync(join(out,'composition-budget.json'),JSON.stringify({triangles:m.statistics.triangleCount,joints:m.joints.length,bytes:bin.length,repeatByteIdentical:true,importMs,exportMs,qualified:false},null,2));

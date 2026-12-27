@@ -1,0 +1,76 @@
+name: Character Forge Radial Beard Art Study
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/beard_wrap*.py'
+      - '.github/workflows/character-forge-beard-wrap-study.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  art-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-authored-character
+          path: quality-artifacts/p10art/control
+          run-id: '46196157465'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p10art/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-candidate-artisan-base
+          path: quality-artifacts/p10art/source-qualification
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Original geometry and 139-state component audit
+        run: |
+          python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+          root=quality-artifacts/p10art
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          for d in result repeat; do python "$script/beard_wrap.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/$d" "$root/control/art-document.json"; done
+          cmp "$root/result/beard-wrap-document.json" "$root/repeat/beard-wrap-document.json"
+          python "$script/beard_wrap_audit.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/control/authored-motion.glb" "$root/control/art-document.json"
+      - name: Native separate art candidate, frozen exporter and authored motion reuse
+        run: |
+          root=quality-artifacts/p10art
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          node "$script/export-artisan-p10.mjs" "$root/control/composed-model.json" "$root/result/beard-wrap-document.json" "$root/result"
+          python "$script/bake_rigid_study.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/beard-wrap-document.json" "$script/rigid-groups.json"
+          python "$script/contact_motion.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/rigid-surface-study.glb" "$root/source" "$root/result/composed-model.json" "$root/source-qualification/p0-native-qa.json"
+          python "$script/authored_audit.py" "$root/result/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result" "$root/result/authored-motion.glb" "$root/result/beard-wrap-document.json"
+      - name: Original visual evidence
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          root=quality-artifacts/p10art
+          python tools/character-forge/authored-mesh/authored-evidence.py "$root/result/composed.glb" "$root/source/morph/makehuman-base.json" "authored artisan tunic" 1589 "$root/result" "$root/control/rigid-surface-study.glb" "$root/result/authored-motion.glb" "$root/control/art-document.json" "$root/result/beard-wrap-document.json"
+      - name: Strict complete character gate (no admission)
+        run: |
+          node -e 'const p=require("./quality-artifacts/p10art/result/authored-full-audit.json");if(!p.summary.original.fullGate||!p.summary.adapted.fullGate)throw Error("Full costume remains unqualified; isolated art candidate only")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10-radial-beard-art-study
+          path: quality-artifacts/p10art/result
+          retention-days: 30

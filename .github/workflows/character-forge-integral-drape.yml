@@ -1,0 +1,146 @@
+name: Character Forge Final Integral Cut and Lower Costume Study
+on:
+  pull_request:
+    paths:
+      - 'tools/character-forge/authored-mesh/integral*'
+      - 'tools/character-forge/authored-mesh/lower-localization.py'
+      - 'tools/character-forge/authored-mesh/knee_weight.py'
+      - '.github/workflows/character-forge-integral-drape.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integral-cut:
+    # Rejected bounded research is archived; reproduce only by explicit dispatch.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BLENDER_VERSION: '5.2.1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-authored-character
+          path: quality-artifacts/p10b/control
+          run-id: '46196157465'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p10b/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install optional author dependencies
+        run: python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+      - name: Final bounded attempt B — exact integral-sleeve cut
+        run: |
+          root=quality-artifacts/p10b
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/integral_cut.py" "$root/result"
+          python "$script/integral_cut.py" "$root/repeat"
+          cmp "$root/result/sew-draft.json" "$root/repeat/sew-draft.json"
+          cmp "$root/result/sew-draft.svg" "$root/repeat/sew-draft.svg"
+          python "$script/integral-audit.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result"
+      - name: Install verified editor
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil xz-utils libgl1 libx11-6 libxi6 libxrender1 ffmpeg librsvg2-bin
+          cd /tmp
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          verified=false
+          for base in "https://mirror.blender.org/release/Blender5.2" "https://download.blender.org/release/Blender5.2" "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2"; do
+            rm -f "$archive" blender.sha256
+            if curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256" &&
+               curl -fsSL --retry 2 --connect-timeout 20 --max-time 600 -o "$archive" "$base/$archive" &&
+               grep -E "[[:space:]]\\*?${archive}$" blender.sha256 | sha256sum --check --strict; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          tar -xf "$archive"
+          echo "BLENDER=/tmp/blender-${BLENDER_VERSION}-linux-x64/blender" >> "$GITHUB_ENV"
+      - name: Actual Blender offline drape of dimension-preserving preassembly
+        run: |
+          "$BLENDER" --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tools/character-forge/authored-mesh/integral-drape.py -- quality-artifacts/p10b/result quality-artifacts/p10b/source/morph/makehuman-base.json
+      - name: Independent final open-surface audit, actual renders, conditional native import
+        if: ${{ always() && !cancelled() }}
+        run: |
+          root=quality-artifacts/p10b
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          test -f "$root/result/sew-report.json"
+          python "$script/integral-audit.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result"
+          python "$script/sew-evidence.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result"
+          if node -e 'const r=require("./quality-artifacts/p10b/result/sew-report.json"),a=require("./quality-artifacts/p10b/result/integral-audit.json");if(!r.drapeGate||a.final.rawBody||a.final.rawSelf||a.final.sampledInside)process.exit(1)'; then
+            python "$script/sew-import.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/result"
+            node "$script/export-study.mjs" "$root/control/composed-model.json" "$root/result/sewn-document.json" "$root/result/sewn-native.glb"
+            outer=$(node -e 'console.log(require("./quality-artifacts/p10b/result/sewn-document.json").parts[0].outerVertexCount)')
+            python "$script/audit-export.py" "$root/result/sewn-native.glb" "$source" "authored artisan tunic" "$outer" "$root/result/sewn-binary-audit67.json"
+          fi
+      - name: Preserve strict drape, collision and isolated movement gates
+        run: |
+          node -e 'const fs=require("fs"),root="./quality-artifacts/p10b/result/",s=require(root+"sew-report.json"),a=require(root+"integral-audit.json");if(!s.drapeGate||a.final.rawSelf||a.final.rawBody||a.final.sampledInside||!fs.existsSync(root+"sewn-binary-audit67.json")||!require(root+"sewn-binary-audit67.json").isolatedGate)throw Error("Final allowed cut attempt rejected; no further parameter sweeps")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10b-integral-cut
+          path: quality-artifacts/p10b/result
+          retention-days: 30
+  lower-diagnostics:
+    # Closed negative research: preserve manual reproduction only.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: artisan-p10-authored-character
+          path: quality-artifacts/p10b/control
+          run-id: '46196157465'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: p0-source
+          path: quality-artifacts/p10b/source
+          run-id: '46138654367'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install optional author dependencies
+        run: python -m pip install -r tools/character-forge/authored-mesh/requirements.txt
+      - name: Locate residual knee and shoe collar defects, single bounded knee study
+        run: |
+          root=quality-artifacts/p10b
+          script=tools/character-forge/authored-mesh
+          source="$root/source/morph/makehuman-base.json"
+          python "$script/lower-localization.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/lower" "$root/control/authored-motion.glb"
+          python "$script/knee_weight.py" "$root/control/composed.glb" "$source" "authored artisan tunic" 1589 "$root/lower" "$root/control/authored-motion.glb" "$root/control/art-document.json"
+      - name: Fail-closed isolated knee fit study (never production adoption)
+        run: |
+          node -e 'const p=require("./quality-artifacts/p10b/lower/knee-study.json");if(Object.values(p.parts).some(x=>x.summary.new.self||x.summary.new.body||x.summary.new.max>1.6||x.summary.new.p95>1.15||x.summary.new.collapsed))throw Error("Knee candidate rejected; retain original hose")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: artisan-p10b-lower-diagnostics
+          path: quality-artifacts/p10b/lower
+          retention-days: 30
