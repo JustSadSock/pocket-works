@@ -1,0 +1,546 @@
+{
+  "version": 1,
+  "duration": 14,
+  "seed": 641291,
+  "context": {
+    "absorption": 0.1,
+    "reflectionDelay": 0.065,
+    "reflectionGain": 0.1
+  },
+  "actors": [
+    {
+      "id": "traveller",
+      "trajectory": [
+        [
+          0,
+          -3.4,
+          4.2
+        ],
+        [
+          0.46,
+          -3.4,
+          4.2
+        ],
+        [
+          2.45,
+          -2.4,
+          2.8
+        ],
+        [
+          4.04,
+          -0.7,
+          1.2
+        ],
+        [
+          5.86,
+          0.45,
+          1.1
+        ],
+        [
+          8.03,
+          0.45,
+          1.1
+        ],
+        [
+          10.07,
+          1.5,
+          1.5
+        ],
+        [
+          12.66,
+          3.2,
+          3.5
+        ],
+        [
+          14,
+          3.2,
+          3.5
+        ]
+      ],
+      "actions": [
+        {
+          "id": "step-0",
+          "at": 0.46,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.44,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-1",
+          "at": 1.18,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.51,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-2",
+          "at": 1.84,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.59,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-3",
+          "at": 2.45,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.65,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-4",
+          "at": 3.01,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.73,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-5",
+          "at": 3.53,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.84,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-6",
+          "at": 4.04,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.82,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-7",
+          "at": 4.58,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.75,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-8",
+          "at": 5.16,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.63,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-9",
+          "at": 5.86,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.47,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-10",
+          "at": 8.03,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.45,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-11",
+          "at": 8.8,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.52,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-12",
+          "at": 9.47,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.61,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-13",
+          "at": 10.07,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.72,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-14",
+          "at": 10.62,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.76,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-15",
+          "at": 11.22,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.65,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-16",
+          "at": 11.91,
+          "type": "step",
+          "phase": "left",
+          "intensity": 0.53,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              -0.11,
+              0
+            ]
+          }
+        },
+        {
+          "id": "step-17",
+          "at": 12.66,
+          "type": "step",
+          "phase": "right",
+          "intensity": 0.38,
+          "primary": {
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "stem": "footfalls",
+            "duration": 0.36,
+            "gain": 0.92,
+            "variation": 0.8,
+            "offset": [
+              0.11,
+              0
+            ]
+          }
+        }
+      ],
+      "rules": [
+        {
+          "id": "belt-motion",
+          "action": "step",
+          "phase": "right",
+          "probability": 1,
+          "delay": [
+            0.045,
+            0.105
+          ],
+          "correlation": 0.84,
+          "jitter": 0.09,
+          "attachment": {
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "stem": "pouch",
+            "duration": 0.38,
+            "gain": 0.65,
+            "variation": 0.75,
+            "offset": [
+              0.22,
+              0.04
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

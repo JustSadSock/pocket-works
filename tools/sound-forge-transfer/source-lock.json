@@ -1,0 +1,601 @@
+{
+  "version": 1,
+  "guitar": {
+    "repository": "facebookincubator/Meta-open-sound",
+    "revision": "514c926efecdb3c7812bf00eedf8e5c8d61dd681",
+    "directory": "systems/instruments/meta-nylon-guitar",
+    "license": "CC0-1.0",
+    "creator": "Meta Open Sound",
+    "documents": [
+      {
+        "path": "LICENSE",
+        "gitBlob": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      {
+        "path": "README.md",
+        "gitBlob": "7ff0f6a205282c9df2d2805e9a0c2a7c925e9c10",
+        "sha256": "2f37dd26cd730499db9a5871c399f2cb0c6e80653ee07b7d140584f7bb847377"
+      },
+      {
+        "path": "manifest.json",
+        "gitBlob": "07ae443f264bf4707e4aec902c9bfb957cbe841a",
+        "sha256": "0b73ada4c3319ca67cba0cb94eafb7d4fe794cbdfd688969702c3d72ad6d7024"
+      }
+    ],
+    "zones": [
+      {
+        "midi": 64,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_E4_01.ogg",
+        "sha256": "7743bd063c273a2e9e01252d74352ab86e0fc6d14a8206e9f53d5d2f98db0e65",
+        "gitBlob": "01603e3280332642701c201ba462b82fdb9f9033",
+        "size": 44864,
+        "id": "g-6-64-1"
+      },
+      {
+        "midi": 64,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_E4_01.ogg",
+        "sha256": "e34a00254690b2a3f46dc8e38878b04997d3aec499cc589d0a5053ad8ea6c1cc",
+        "gitBlob": "137ba90bee0c32385ad7cdec727fa6c6306dc8e8",
+        "size": 47464,
+        "id": "g-6-64-2"
+      },
+      {
+        "midi": 64,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_E4_01.ogg",
+        "sha256": "611560c02d33f4cb2e8ddb043993ceba62e5426c225829569829c9bd92b19541",
+        "gitBlob": "d34397dbc5b673e0ad4ae10eebd6a879c7f50424",
+        "size": 51113,
+        "id": "g-6-64-3"
+      },
+      {
+        "midi": 67,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_G4_01.ogg",
+        "sha256": "f6198f683385f85afa61058002fa95ba3ed7ae3753dcc6acc738af5af0fd2d40",
+        "gitBlob": "bc49f021e9cf95ffe3d98c89887111ad2276160d",
+        "size": 34808,
+        "id": "g-5-67-1"
+      },
+      {
+        "midi": 67,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_G4_01.ogg",
+        "sha256": "274274ca921e2617ffc7db326d8b50ad6c925613c37a851579631eb6fae7b4ee",
+        "gitBlob": "3cb9676dd6a4b83341a1d1c6cef5b9237514579b",
+        "size": 40463,
+        "id": "g-5-67-2"
+      },
+      {
+        "midi": 67,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_G4_01.ogg",
+        "sha256": "4a56a299f6879773034962a5af14c7656f627567f5c74acd330ddfb259d50e97",
+        "gitBlob": "9fc6a15130f2c6df6fa89c265cada521f59ef2f6",
+        "size": 44396,
+        "id": "g-5-67-3"
+      },
+      {
+        "midi": 72,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_C5_01.ogg",
+        "sha256": "df6ebe090857222e3f7679f696f1c54a69248211f9b3f7e561e617fbf4350d13",
+        "gitBlob": "0149fed21a50b9774b911d38b5db72b9dd3dcaad",
+        "size": 20465,
+        "id": "g-6-72-1"
+      },
+      {
+        "midi": 72,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_C5_01.ogg",
+        "sha256": "821972fb813dad74b53ecfe615c60877f9138fa7a0a6a1b68132bb374a684867",
+        "gitBlob": "6b16fc7fc77cc704b4bb4882e3b860dd3e231e62",
+        "size": 25707,
+        "id": "g-6-72-2"
+      },
+      {
+        "midi": 72,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_C5_01.ogg",
+        "sha256": "88ccb55b06332bc9dca4a8e032f16ae102532aaad2e072e64ec038cf14eed688",
+        "gitBlob": "99539d4c404e6528508690a87ed506798c89d25d",
+        "size": 26584,
+        "id": "g-6-72-3"
+      },
+      {
+        "midi": 60,
+        "string": "StringD",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringD_Vel01Finger_C4_01.ogg",
+        "sha256": "555892f930eccf423dedb120742ea456d614174f0ee6f6ad7f058b5a264f6de7",
+        "gitBlob": "daca76ccc0b1e623834c3f1e80d740f649dc2505",
+        "size": 52506,
+        "id": "g-3-60-1"
+      },
+      {
+        "midi": 60,
+        "string": "StringD",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringD_Vel02Pick_C4_01.ogg",
+        "sha256": "a24391f72042fcb321824c4426cf57f703b76883f5b950339557cc1727f77411",
+        "gitBlob": "ba9e4a947da1d34898e35878f4721ece6e7e4f5b",
+        "size": 55710,
+        "id": "g-3-60-2"
+      },
+      {
+        "midi": 60,
+        "string": "StringD",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringD_Vel03Pick_C4_01.ogg",
+        "sha256": "f01bb87779aa8c7e6cbee8fd6ac8955fb3b45e6d9c6daa0a82beaaa3479167a3",
+        "gitBlob": "2305456b2e1448441eb2de41fc29e199430b5231",
+        "size": 57810,
+        "id": "g-3-60-3"
+      },
+      {
+        "midi": 71,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_B4_01.ogg",
+        "sha256": "e432ba2c6f43464c964b254186827a3087c89661513eb306ddc8cbbdfc37f43c",
+        "gitBlob": "80d2f77d00c07091d7f10a5faea508cabd9e59b0",
+        "size": 22097,
+        "id": "g-6-71-1"
+      },
+      {
+        "midi": 71,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_B4_01.ogg",
+        "sha256": "696991a367361b169688835484f794a9284e36c8cc51c3d919587becc354a31d",
+        "gitBlob": "dff3a45cd1c2cbea31c37483b684ba95b476a8fc",
+        "size": 29360,
+        "id": "g-6-71-2"
+      },
+      {
+        "midi": 71,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_B4_01.ogg",
+        "sha256": "246e7874f56370c49d36af5bfb3cfc08419212d49ae29b77f30117eb02db5f19",
+        "gitBlob": "01ee95b862f622ca8717ee0918929c0dd34428bc",
+        "size": 31276,
+        "id": "g-6-71-3"
+      },
+      {
+        "midi": 69,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_A4_01.ogg",
+        "sha256": "f176f33ac1a6e4a0b9c725776e2f3313e87975e6ce792b4ad005d9acea87b075",
+        "gitBlob": "60b424a24ba3b39d33e6187d6ac73f24ff27fba6",
+        "size": 38902,
+        "id": "g-5-69-1"
+      },
+      {
+        "midi": 69,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_A4_01.ogg",
+        "sha256": "1ecbc8f5e867ff777c2c4b0fd447e64f7852c5f750e39d9cfe6724c0665d00e2",
+        "gitBlob": "09af2a7bb09b19829a9807b4291eb1a56399c6b9",
+        "size": 43492,
+        "id": "g-5-69-2"
+      },
+      {
+        "midi": 69,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_A4_01.ogg",
+        "sha256": "6ea066e578a08ab0ca8b18dd10a5dff79c6ccd48e2850b2062dc3d834bd45baf",
+        "gitBlob": "beca919ac11ee2d6d7aa80623ed3754755263d54",
+        "size": 49076,
+        "id": "g-5-69-3"
+      },
+      {
+        "midi": 67,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_G4_01.ogg",
+        "sha256": "fb75da29d5b76d90f617a9f5ba5813e0bed4cac8c087741b6f78d5b586d20a30",
+        "gitBlob": "3936885c7f6e4934367b9399ca613b24eaa246f2",
+        "size": 35869,
+        "id": "g-6-67-1"
+      },
+      {
+        "midi": 67,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_G4_01.ogg",
+        "sha256": "1abac816b9da39f145881bda26d064d8fff7a93b63032ca5db1702c8df30c4d7",
+        "gitBlob": "695881625fa45f1b0f15bb7d5ccc76079ae28924",
+        "size": 39584,
+        "id": "g-6-67-2"
+      },
+      {
+        "midi": 67,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_G4_01.ogg",
+        "sha256": "f3ce46abfb06371204eeffd5a9539803fea877125976a9351fd8174c172d25e2",
+        "gitBlob": "55c2e12e05b0eb180d9c18ad0f102f083164dda4",
+        "size": 43712,
+        "id": "g-6-67-3"
+      },
+      {
+        "midi": 69,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_A4_01.ogg",
+        "sha256": "3fdd6e8979442633ed2093a8584df66b03109e3926714fa91b6eeeed062ee03c",
+        "gitBlob": "421f5525477f48358b6930a730ccb7d3878acdcc",
+        "size": 33805,
+        "id": "g-6-69-1"
+      },
+      {
+        "midi": 69,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_A4_01.ogg",
+        "sha256": "a78ac99f02659ad30bd6d4db24ca323b318d56bd09c0cb3271229aaf9f32d9b4",
+        "gitBlob": "0eea4ad6261373e37b985537f3d5fde358e9ea48",
+        "size": 27327,
+        "id": "g-6-69-2"
+      },
+      {
+        "midi": 69,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_A4_01.ogg",
+        "sha256": "54ab152bc340461c2d9e3dec7528add4a1ca97f047e858abe8efdaacb8b62fc5",
+        "gitBlob": "de42e9424abdb14ddab9400e11593a0ed0a0ccbb",
+        "size": 33566,
+        "id": "g-6-69-3"
+      },
+      {
+        "midi": 64,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_E4_01.ogg",
+        "sha256": "40be3cd8a3e32e9f5da03d5a51dff7b4367df126a8dad5bd5cc929d9b22c971c",
+        "gitBlob": "731a17a33bfe6e874d3a07ef5c781fbe9b4f9abd",
+        "size": 46515,
+        "id": "g-5-64-1"
+      },
+      {
+        "midi": 64,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_E4_01.ogg",
+        "sha256": "b7dc1e91d870ca1a5c92a7079bacc2db59b2cb43632b1f332bade03437800836",
+        "gitBlob": "90c41fb47375b5b96aa36b0e5a41ccc252031322",
+        "size": 46506,
+        "id": "g-5-64-2"
+      },
+      {
+        "midi": 64,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_E4_01.ogg",
+        "sha256": "fef24ef69347d7f9c9a15df68e35589526f3d0411c76d1e3cb34eed56b815a43",
+        "gitBlob": "679289b578553baf4985a367a0604131b8f4abdc",
+        "size": 48820,
+        "id": "g-5-64-3"
+      },
+      {
+        "midi": 60,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_C4_01.ogg",
+        "sha256": "61921298564aa209f0e228dcf48e47fb5cb612e048c88cd66d99a212a33ed55f",
+        "gitBlob": "c30dd6608bdec5ef9cf45c9ea1f921acaef04998",
+        "size": 39067,
+        "id": "g-5-60-1"
+      },
+      {
+        "midi": 60,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_C4_01.ogg",
+        "sha256": "fc3beb04968e9689e5227d578a2f94af41026878c6dea15ffc81bd2992f9b543",
+        "gitBlob": "1048584014afbb1a16eecc22cf51b0b7c9bb9bd1",
+        "size": 37620,
+        "id": "g-5-60-2"
+      },
+      {
+        "midi": 60,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_C4_01.ogg",
+        "sha256": "1cb42adbc0475a862ebb90b31eabffac9c6262a3f8c287834f6efdc6aa0f2b8d",
+        "gitBlob": "4cccb0d2189c698ef59b6c172a5cbf48980ba36e",
+        "size": 35904,
+        "id": "g-5-60-3"
+      },
+      {
+        "midi": 59,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_B3_01.ogg",
+        "sha256": "dda8784fa36a36decddd7b39e729258755c89f74817bdfc18c842e5b50f02d7c",
+        "gitBlob": "754737d07c5e3f3f43af0a3c9832f01965b71697",
+        "size": 41191,
+        "id": "g-5-59-1"
+      },
+      {
+        "midi": 59,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_B3_01.ogg",
+        "sha256": "31afb1de95133b65cdc772988ec9476c7ce139898e56f54fb1d4c0ea724d3aba",
+        "gitBlob": "6c4b546e396d4b2ead968e3dfd7b2cc64af012e9",
+        "size": 40344,
+        "id": "g-5-59-2"
+      },
+      {
+        "midi": 59,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_B3_01.ogg",
+        "sha256": "fd7c44812f96b61c67686ed045d7463ea880610e59a2006d8f1de38e438be676",
+        "gitBlob": "872e293877d225993b99d23fef2e3b32787a3dcb",
+        "size": 42013,
+        "id": "g-5-59-3"
+      },
+      {
+        "midi": 65,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_F4_01.ogg",
+        "sha256": "70c3bfc3830a5faff48b4d714d2fa5782c5fc9d2fa3e201c4bf1e912d999b7a0",
+        "gitBlob": "007b7b6a9010e3d094e1abe16e2b4e60e27bfbe5",
+        "size": 39778,
+        "id": "g-6-65-1"
+      },
+      {
+        "midi": 65,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_F4_01.ogg",
+        "sha256": "a59f97da015a54beaf5497e701256e7aad56735a7fe4372e4269611c976c0ddb",
+        "gitBlob": "a02f0d4ef3266d34b3c7366d3bef3478d4d91837",
+        "size": 38344,
+        "id": "g-6-65-2"
+      },
+      {
+        "midi": 65,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_F4_01.ogg",
+        "sha256": "39e8273710baac6449617d089bd2511c91567cf81153c5bc04c6a2f5759e1a6a",
+        "gitBlob": "2bdd3d2cc5841ec5748ad16f2d1c088f9a2c80c1",
+        "size": 40280,
+        "id": "g-6-65-3"
+      },
+      {
+        "midi": 62,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_D4_01.ogg",
+        "sha256": "8421ff65db84f4ab166fb95a9b44805245601e49f36f59cd64e99de905c0faee",
+        "gitBlob": "9bfb67aa2532005237b68ceb25d21f7dbf83e9f1",
+        "size": 48368,
+        "id": "g-5-62-1"
+      },
+      {
+        "midi": 62,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_D4_01.ogg",
+        "sha256": "cc49f6c06ce11bdd752cbdfca8614a80edf727e6089b24175f1a9b24a60244b3",
+        "gitBlob": "548e6de17cebf55014b553e3c87087b0c04018ca",
+        "size": 42940,
+        "id": "g-5-62-2"
+      },
+      {
+        "midi": 62,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_D4_01.ogg",
+        "sha256": "3eb8c93299a935a9d205d867ee3b7da813274c5104c1ef33bf4f5d8f5de8c954",
+        "gitBlob": "65017bd26d010ad7354d0d82744a8a3a2d209d76",
+        "size": 48033,
+        "id": "g-5-62-3"
+      },
+      {
+        "midi": 65,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_F4_01.ogg",
+        "sha256": "7f1b1aa9f93e8203bedc57cc7a1e6e4ee5bf9c1f84a1f01d4f3638954904d3f3",
+        "gitBlob": "0fdcdc9db834af7ed8a11cc7b5bdc965845dc89c",
+        "size": 35944,
+        "id": "g-5-65-1"
+      },
+      {
+        "midi": 65,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_F4_01.ogg",
+        "sha256": "cef8a8cc3855455fa0334eb3e2d87249d1de41af220ab9f6c6482b4b17391bc5",
+        "gitBlob": "5ee123f9c4c3c4fd2a1402dc002ba0e8608d28a3",
+        "size": 39231,
+        "id": "g-5-65-2"
+      },
+      {
+        "midi": 65,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_F4_01.ogg",
+        "sha256": "b016e12e8f19b5176f5ea7f8e06ffaf5fc10211289381b0f446d1105ea117391",
+        "gitBlob": "b809f273268bdce61117f413064a8c1e72d79f55",
+        "size": 45710,
+        "id": "g-5-65-3"
+      },
+      {
+        "midi": 55,
+        "string": "StringD",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringD_Vel01Finger_G3_01.ogg",
+        "sha256": "2b749530ab86dbc3479533778367672d67bf541a618c9d6cbc8963449d5f057a",
+        "gitBlob": "f5a8e267a53f153b901af622cd49e8e600c2e5ad",
+        "size": 59905,
+        "id": "g-3-55-1"
+      },
+      {
+        "midi": 55,
+        "string": "StringD",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringD_Vel02Pick_G3_01.ogg",
+        "sha256": "15a9b32cf32f630d5156ff6fe9cc5c248f79d03086f76e8e94ccd95fa31ea3c2",
+        "gitBlob": "8ed4e91ee89f1e3c945d97bceb1b9857f25ebec6",
+        "size": 61397,
+        "id": "g-3-55-2"
+      },
+      {
+        "midi": 55,
+        "string": "StringD",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringD_Vel03Pick_G3_01.ogg",
+        "sha256": "52fc4458fe4941dcf348d9cb865e05af64d05082647c20c813dfe04ffc840cde",
+        "gitBlob": "7f5b61724f1be96a641cce891d8ccae650a678f3",
+        "size": 64358,
+        "id": "g-3-55-3"
+      },
+      {
+        "midi": 74,
+        "string": "StringHighE",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel01Finger_D5_01.ogg",
+        "sha256": "ff4de1840951cf2e628622581b89d22cd926dbe983a8368abdbce8fdbf325edd",
+        "gitBlob": "22c8e9068acbb7e6faeedeeac8374f0dd64bd2a8",
+        "size": 16312,
+        "id": "g-6-74-1"
+      },
+      {
+        "midi": 74,
+        "string": "StringHighE",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel02Pick_D5_01.ogg",
+        "sha256": "e05a71362854c6f003cdf2334fd9d840304c7779130c2a4039ac60f144dcc0f1",
+        "gitBlob": "2b35314d49144689b11fe7c56fcb034e4b6f6995",
+        "size": 24761,
+        "id": "g-6-74-2"
+      },
+      {
+        "midi": 74,
+        "string": "StringHighE",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringHighE_Vel03Pick_D5_01.ogg",
+        "sha256": "9abc4b8d030a6088eff5b2f37af4e161733c2a4eede8b77a6d8b89483ef473a3",
+        "gitBlob": "79414f86cff7019a3b4c27377759d46f87747ecd",
+        "size": 25818,
+        "id": "g-6-74-3"
+      },
+      {
+        "midi": 71,
+        "string": "StringB",
+        "layer": 1,
+        "file": "ogg/INSGuitarNylon_StringB_Vel01Finger_B4_01.ogg",
+        "sha256": "c680214fd4fc08c99f59afce6b3936392c581bdd9c3b2fc9c3977c6d9599e3dd",
+        "gitBlob": "5364ce2602fbb8425ccf8a59092f5f9f7601b2e1",
+        "size": 29031,
+        "id": "g-5-71-1"
+      },
+      {
+        "midi": 71,
+        "string": "StringB",
+        "layer": 2,
+        "file": "ogg/INSGuitarNylon_StringB_Vel02Pick_B4_01.ogg",
+        "sha256": "a3b1f4927c258cf31bc03be92ea5d7aa4e4e444b18e6965714be6a24d5c209ab",
+        "gitBlob": "528550c28664b7a61c27c02b5ac3f91f890edb23",
+        "size": 32419,
+        "id": "g-5-71-2"
+      },
+      {
+        "midi": 71,
+        "string": "StringB",
+        "layer": 3,
+        "file": "ogg/INSGuitarNylon_StringB_Vel03Pick_B4_01.ogg",
+        "sha256": "6f270807053f76683b1815d2fe41da0ec800b356e58ac7369c1064ed1958ecc2",
+        "gitBlob": "a7d8123cad19e0f3d9a7f0a2ef3a5dbdc6e964a9",
+        "size": 32773,
+        "id": "g-5-71-3"
+      }
+    ]
+  },
+  "gestures": [
+    {
+      "id": "knocker",
+      "file": "Door_knocker_audio.ogg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7c/Door_knocker_audio.ogg",
+      "sourceUrl": "https://commons.wikimedia.org/w/index.php?title=File:Door_knocker_audio.ogg&oldid=1209553636",
+      "sha1": "d10f205ab97fbfdfb3752209c24f1e9ee179b1c3",
+      "size": 30423,
+      "seconds": 1.47392290249433,
+      "creator": "Mx. Granger",
+      "license": "CC0-1.0",
+      "semantic": {
+        "material": "metal",
+        "object": "door-knocker",
+        "interaction": "knock",
+        "character": "three-knocks",
+        "role": "request-entry",
+        "confidence": 0.8,
+        "evidence": "Publisher describes three strikes of a metal door knocker; not isolated single impacts."
+      }
+    },
+    {
+      "id": "opening",
+      "file": "Door_handle_creaking.ogg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg",
+      "sourceUrl": "https://commons.wikimedia.org/w/index.php?title=File:Door_handle_creaking.ogg&oldid=1209548062",
+      "sha1": "676772b90212f35486b0b53f0326f4023ef34489",
+      "size": 145741,
+      "seconds": 5.09387755102041,
+      "creator": "stephan",
+      "license": "public-domain",
+      "semantic": {
+        "material": "mixed",
+        "object": "wooden-door",
+        "interaction": "opening",
+        "character": "creaking-handle",
+        "role": "admit-entry",
+        "confidence": 0.8,
+        "evidence": "Documented opening a wooden door with creaking metal handle; whole gesture."
+      }
+    },
+    {
+      "id": "closing",
+      "file": "Closing_an_old_door.ogg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/Closing_an_old_door.ogg",
+      "sourceUrl": "https://commons.wikimedia.org/w/index.php?title=File:Closing_an_old_door.ogg&oldid=862406358",
+      "sha1": "29b9821c33a267314355973fdf6a1ab15455fcf1",
+      "size": 82246,
+      "seconds": 5.511836734693878,
+      "creator": "ezwa",
+      "license": "public-domain",
+      "semantic": {
+        "material": "unknown",
+        "object": "old-door",
+        "interaction": "closing",
+        "character": "recorded-close",
+        "role": "close-entry",
+        "confidence": 0.8,
+        "evidence": "Documented closing of an old door; material unknown, not same physical door as opening."
+      }
+    }
+  ]
+}

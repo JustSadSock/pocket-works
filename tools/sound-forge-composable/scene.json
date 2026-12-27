@@ -1,0 +1,1327 @@
+{
+  "version": 1,
+  "duration": 42,
+  "operations": [
+    {
+      "id": "walker-0",
+      "stem": "footsteps",
+      "at": 0,
+      "gain": 0.9,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 11.8,
+        "seed": 6123,
+        "sources": [
+          {
+            "id": "walker",
+            "x": 0,
+            "y": 1.5,
+            "gain": 0.77
+          }
+        ],
+        "events": [
+          {
+            "source": "walker",
+            "at": 0.4,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -3,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 0.99,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -2.75,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 1.58,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -2.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 2.2,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -2.25,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 2.85,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -2,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 3.51,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -1.75,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 4.19,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -1.5,
+            "y": 1.2
+          },
+          {
+            "source": "walker",
+            "at": 5.14,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -1.25,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 6.1,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -1,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 7.2,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -0.75,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 8.65,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -0.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 9.7,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -0.25,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 10.48,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": 0,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 11.3,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": 0.25,
+            "y": 2.11
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    },
+    {
+      "id": "walker-1",
+      "stem": "footsteps",
+      "at": 10,
+      "gain": 0.9,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 11.8,
+        "seed": 6124,
+        "sources": [
+          {
+            "id": "walker",
+            "x": 0,
+            "y": 1.5,
+            "gain": 0.77
+          }
+        ],
+        "events": [
+          {
+            "source": "walker",
+            "at": 0.4,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -3,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 0.99,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -2.75,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 1.58,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -2.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 2.2,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -2.25,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 2.85,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -2,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 3.51,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -1.75,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 4.19,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -1.5,
+            "y": 1.2
+          },
+          {
+            "source": "walker",
+            "at": 5.14,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -1.25,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 6.1,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -1,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 7.2,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -0.75,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 8.65,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -0.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 9.7,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -0.25,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 10.48,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": 0,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 11.3,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": 0.25,
+            "y": 2.11
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    },
+    {
+      "id": "walker-2",
+      "stem": "footsteps",
+      "at": 20,
+      "gain": 0.9,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 11.8,
+        "seed": 6125,
+        "sources": [
+          {
+            "id": "walker",
+            "x": 0,
+            "y": 1.5,
+            "gain": 0.77
+          }
+        ],
+        "events": [
+          {
+            "source": "walker",
+            "at": 0.4,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -3,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 0.99,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -2.75,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 1.58,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -2.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 2.2,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -2.25,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 2.85,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -2,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 3.51,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -1.75,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 4.19,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -1.5,
+            "y": 1.2
+          },
+          {
+            "source": "walker",
+            "at": 5.14,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -1.25,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 6.1,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -1,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 7.2,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -0.75,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 8.65,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -0.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 9.7,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -0.25,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 10.48,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": 0,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 11.3,
+            "duration": 0.34,
+            "material": "stone",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-track",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": 0.25,
+            "y": 2.11
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    },
+    {
+      "id": "walker-3",
+      "stem": "footsteps",
+      "at": 30,
+      "gain": 0.9,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 11.8,
+        "seed": 6126,
+        "sources": [
+          {
+            "id": "walker",
+            "x": 0,
+            "y": 1.5,
+            "gain": 0.77
+          }
+        ],
+        "events": [
+          {
+            "source": "walker",
+            "at": 0.4,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -3,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 0.99,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -2.75,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 1.58,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -2.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 2.2,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -2.25,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 2.85,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -2,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 3.51,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -1.75,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 4.19,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -1.5,
+            "y": 1.2
+          },
+          {
+            "source": "walker",
+            "at": 5.14,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": -1.25,
+            "y": 1.33
+          },
+          {
+            "source": "walker",
+            "at": 6.1,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": -1,
+            "y": 1.46
+          },
+          {
+            "source": "walker",
+            "at": 7.2,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.48,
+            "variation": 0.85,
+            "x": -0.75,
+            "y": 1.59
+          },
+          {
+            "source": "walker",
+            "at": 8.65,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.45,
+            "variation": 0.85,
+            "x": -0.5,
+            "y": 1.72
+          },
+          {
+            "source": "walker",
+            "at": 9.7,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.66,
+            "variation": 0.85,
+            "x": -0.25,
+            "y": 1.85
+          },
+          {
+            "source": "walker",
+            "at": 10.48,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.55,
+            "variation": 0.85,
+            "x": 0,
+            "y": 1.98
+          },
+          {
+            "source": "walker",
+            "at": 11.3,
+            "duration": 0.34,
+            "material": "plant",
+            "interaction": "footstep",
+            "semantic": {
+              "object": "wet-leaves",
+              "character": "recorded-footstep",
+              "role": "footfall",
+              "minConfidence": 0.8
+            },
+            "intensity": 0.8,
+            "variation": 0.85,
+            "x": 0.25,
+            "y": 2.11
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    },
+    {
+      "id": "purse-0",
+      "stem": "coins",
+      "at": 8.8,
+      "gain": 0.85,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 3.3,
+        "seed": 3391,
+        "sources": [
+          {
+            "id": "purse",
+            "x": 0.35,
+            "y": 1.1,
+            "gain": 0.86
+          }
+        ],
+        "events": [
+          {
+            "source": "purse",
+            "at": 0.4,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.6,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 0.91,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.83,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 1.56,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.42,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 2.27,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.72,
+            "variation": 0.75
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    },
+    {
+      "id": "purse-1",
+      "stem": "coins",
+      "at": 19.2,
+      "gain": 0.85,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 3.3,
+        "seed": 3392,
+        "sources": [
+          {
+            "id": "purse",
+            "x": 0.35,
+            "y": 1.1,
+            "gain": 0.86
+          }
+        ],
+        "events": [
+          {
+            "source": "purse",
+            "at": 0.4,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.6,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 0.91,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.83,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 1.56,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.42,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 2.27,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.72,
+            "variation": 0.75
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    },
+    {
+      "id": "purse-2",
+      "stem": "coins",
+      "at": 29.8,
+      "gain": 0.85,
+      "request": {
+        "version": 1,
+        "kind": "acoustic",
+        "duration": 3.3,
+        "seed": 3393,
+        "sources": [
+          {
+            "id": "purse",
+            "x": 0.35,
+            "y": 1.1,
+            "gain": 0.86
+          }
+        ],
+        "events": [
+          {
+            "source": "purse",
+            "at": 0.4,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.6,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 0.91,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.83,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 1.56,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.42,
+            "variation": 0.75
+          },
+          {
+            "source": "purse",
+            "at": 2.27,
+            "duration": 0.38,
+            "material": "metal",
+            "interaction": "movement",
+            "semantic": {
+              "object": "coin-pouch",
+              "character": "ringing-candidate",
+              "role": "coin-jingle",
+              "minConfidence": 0.6
+            },
+            "intensity": 0.72,
+            "variation": 0.75
+          }
+        ],
+        "context": {
+          "absorption": 0.12,
+          "reflectionDelay": 0.075,
+          "reflectionGain": 0.14
+        }
+      }
+    }
+  ]
+}

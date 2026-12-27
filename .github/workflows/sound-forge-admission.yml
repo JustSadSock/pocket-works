@@ -1,0 +1,47 @@
+name: Sound Forge Game Consumer Admission
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-admission/**'
+      - '.github/workflows/sound-forge-admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targeted:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify pinned historical archive and four cue dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/15286897021/zip" -o "$RUNNER_TEMP/admission.zip"
+          mkdir .admission
+          python tools/sound-forge-admission/prepare.py "$RUNNER_TEMP/admission.zip" .admission/assets
+          cp tools/sound-forge-admission/{index.html,target.mjs,zone-transition.mjs} .admission/
+          cp tools/sound-forge-runtime/{ledger.mjs,delivery.mjs} .admission/
+          mkdir .admission/shared
+          cp shared/capabilities/{continuous-audio.js,spatial-audio.js,sound-family.js} .admission/shared/
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/admission-browser" playwright@1.56.1
+          "$RUNNER_TEMP/admission-browser/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/admission-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - run: node tools/sound-forge-admission/browser.mjs .admission ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-admission-${{ matrix.engine }}-${{ github.run_id }}
+          path: |
+            .admission/target-*.json
+            .admission/assets/receipt.json
+          include-hidden-files: true
+          if-no-files-found: error

@@ -1,0 +1,92 @@
+name: Sound Forge Historical Identity
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-historical-ui/**'
+      - '.github/workflows/sound-forge-historical-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  historical-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          pip install numpy==2.3.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-acoustic-reference-46173551715
+          run-id: 46173551715
+          github-token: ${{ github.token }}
+          path: .historic-acoustic
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-ui-authoring-46197585681
+          run-id: 46197585681
+          github-token: ${{ github.token }}
+          path: .historic-generic
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-consumer-46189709966
+          run-id: 46189709966
+          github-token: ${{ github.token }}
+          path: .historic-runtime
+      - name: Author and replay through existing Manifest v2 CLI
+        run: |
+          python tools/sound-forge-historical-ui/prepare.py .historic-acoustic .historic-generic .historic-runtime .historical-ui
+          node tools/audio-forge/run_manifest.mjs --manifest .historical-ui/manifest.json --base .historical-ui
+          mkdir .historic-replay
+          node tools/audio-forge/run_manifest.mjs --manifest .historical-ui/manifest.json --base .historic-replay
+          python tools/sound-forge-historical-ui/qualify.py .historical-ui .historic-replay
+          cp tools/sound-forge-historical-ui/{index.html,README.md} .historical-ui/
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/historical-browser" playwright@1.56.1
+          "$RUNNER_TEMP/historical-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/historical-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - run: node tools/sound-forge-historical-ui/browser.mjs .historical-ui .historical-ui/browser
+      - name: Seal complete consumer inventory
+        run: |
+          python - <<'PY'
+          import pathlib,json,hashlib
+          p=pathlib.Path('.historical-ui')
+          assert not list(p.rglob('__pycache__'))
+          m={str(f.relative_to(p)):hashlib.sha256(f.read_bytes()).hexdigest() for f in p.rglob('*') if f.is_file()}
+          (p/'archive-sha256.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-ui-${{ github.run_id }}
+          path: .historical-ui/
+          include-hidden-files: true
+          if-no-files-found: error
+  lead-diagnosis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install numpy==2.3.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-final-winter-46196832911
+          run-id: 46196832911
+          github-token: ${{ github.token }}
+          path: .historic-winter
+      - run: python tools/sound-forge-historical-ui/lead-diagnosis.py .historic-winter lead-diagnosis.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-lead-diagnosis-${{ github.run_id }}
+          path: lead-diagnosis.json

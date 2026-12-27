@@ -1,0 +1,206 @@
+{
+  "b1-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b1-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b1-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b1-g4": {
+    "string": "StringD",
+    "layer": 1
+  },
+  "b2-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b2-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b2-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b3-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b3-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b3-g3": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b4-g1": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b4-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b4-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b5-g1": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b5-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b5-g3": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b6-g1": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b6-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b6-g3": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b7-g1": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b7-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b7-g3": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b8-g1": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b8-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b8-g3": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b8-g4": {
+    "string": "StringD",
+    "layer": 1
+  },
+  "b9-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b9-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b9-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b10-g1": {
+    "string": "StringHighE",
+    "layer": 3
+  },
+  "b10-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b10-g3": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b11-g1": {
+    "string": "StringHighE",
+    "layer": 3
+  },
+  "b11-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b11-g3": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b12-g1": {
+    "string": "StringHighE",
+    "layer": 3
+  },
+  "b12-g2": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "b12-g3": {
+    "string": "StringHighE",
+    "layer": 2
+  },
+  "b13-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b13-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b13-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b14-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b14-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b14-g3": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b15-g1": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b15-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b15-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b16-g1": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b16-g2": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "b16-g3": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "b16-g4": {
+    "string": "StringD",
+    "layer": 1
+  }
+}

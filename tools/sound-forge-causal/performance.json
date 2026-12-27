@@ -1,0 +1,635 @@
+{
+  "version": 1,
+  "notes": [
+    {
+      "id": "b1-a1",
+      "velocity": 43,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b1-a2",
+      "velocity": 37,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b1-a3",
+      "velocity": 40,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b1-m1",
+      "velocity": 66,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b1-m2",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b1-m3",
+      "velocity": 57,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b1-m4",
+      "velocity": 61,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b1-m5",
+      "velocity": 55,
+      "articulation": 0.96,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b2-a1",
+      "velocity": 44,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b2-a2",
+      "velocity": 38,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b2-a3",
+      "velocity": 41,
+      "articulation": 0.89,
+      "timing": 0.016,
+      "release": 0.72
+    },
+    {
+      "id": "b2-m1",
+      "velocity": 67,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b2-m2",
+      "velocity": 61,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b2-m3",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b2-m4",
+      "velocity": 62,
+      "articulation": 0.96,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b3-a1",
+      "velocity": 46,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b3-a2",
+      "velocity": 40,
+      "articulation": 0.89,
+      "timing": 0.016,
+      "release": 0.72
+    },
+    {
+      "id": "b3-a3",
+      "velocity": 43,
+      "articulation": 0.89,
+      "timing": -0.006,
+      "release": 0.72
+    },
+    {
+      "id": "b3-m1",
+      "velocity": 69,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b3-m2",
+      "velocity": 63,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b3-m3",
+      "velocity": 60,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b3-m4",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b3-m5",
+      "velocity": 58,
+      "articulation": 0.96,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b4-a1",
+      "velocity": 50,
+      "articulation": 0.89,
+      "timing": 0.016,
+      "release": 0.72
+    },
+    {
+      "id": "b4-a2",
+      "velocity": 44,
+      "articulation": 0.89,
+      "timing": -0.006,
+      "release": 0.72
+    },
+    {
+      "id": "b4-a3",
+      "velocity": 47,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b4-m1",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b4-m2",
+      "velocity": 67,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b4-m3",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b4-m4",
+      "velocity": 68,
+      "articulation": 0.96,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b5-a1",
+      "velocity": 52,
+      "articulation": 0.89,
+      "timing": -0.006,
+      "release": 0.72
+    },
+    {
+      "id": "b5-a2",
+      "velocity": 46,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b5-a3",
+      "velocity": 49,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b5-m1",
+      "velocity": 75,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b5-m2",
+      "velocity": 69,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b5-m3",
+      "velocity": 66,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b5-m4",
+      "velocity": 70,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b5-m5",
+      "velocity": 64,
+      "articulation": 0.96,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b6-a1",
+      "velocity": 55,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b6-a2",
+      "velocity": 49,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b6-a3",
+      "velocity": 52,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b6-m1",
+      "velocity": 78,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b6-m2",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b6-m3",
+      "velocity": 69,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b6-m4",
+      "velocity": 73,
+      "articulation": 0.96,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b7-a1",
+      "velocity": 61,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b7-a2",
+      "velocity": 55,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b7-a3",
+      "velocity": 58,
+      "articulation": 0.89,
+      "timing": 0.016,
+      "release": 0.72
+    },
+    {
+      "id": "b7-m1",
+      "velocity": 84,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b7-m2",
+      "velocity": 78,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b7-m3",
+      "velocity": 75,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b7-m4",
+      "velocity": 79,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b7-m5",
+      "velocity": 73,
+      "articulation": 0.96,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b8-a1",
+      "velocity": 67,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b8-a2",
+      "velocity": 61,
+      "articulation": 0.89,
+      "timing": 0.016,
+      "release": 0.72
+    },
+    {
+      "id": "b8-a3",
+      "velocity": 64,
+      "articulation": 0.89,
+      "timing": -0.006,
+      "release": 0.72
+    },
+    {
+      "id": "b8-m1",
+      "velocity": 90,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b8-m2",
+      "velocity": 84,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b8-m3",
+      "velocity": 81,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b8-m4",
+      "velocity": 85,
+      "articulation": 0.96,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b9-a1",
+      "velocity": 55,
+      "articulation": 0.89,
+      "timing": 0.016,
+      "release": 0.72
+    },
+    {
+      "id": "b9-a2",
+      "velocity": 49,
+      "articulation": 0.89,
+      "timing": -0.006,
+      "release": 0.72
+    },
+    {
+      "id": "b9-a3",
+      "velocity": 52,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b9-m1",
+      "velocity": 78,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b9-m2",
+      "velocity": 72,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b9-m3",
+      "velocity": 69,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b9-m4",
+      "velocity": 73,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b9-m5",
+      "velocity": 67,
+      "articulation": 0.96,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b10-a1",
+      "velocity": 47,
+      "articulation": 0.89,
+      "timing": -0.006,
+      "release": 0.72
+    },
+    {
+      "id": "b10-a2",
+      "velocity": 41,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b10-a3",
+      "velocity": 44,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b10-m1",
+      "velocity": 70,
+      "articulation": 0.94,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b10-m2",
+      "velocity": 64,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b10-m3",
+      "velocity": 61,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b10-m4",
+      "velocity": 65,
+      "articulation": 0.96,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b11-a1",
+      "velocity": 44,
+      "articulation": 0.89,
+      "timing": 0.003,
+      "release": 0.72
+    },
+    {
+      "id": "b11-a2",
+      "velocity": 38,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 0.72
+    },
+    {
+      "id": "b11-a3",
+      "velocity": 41,
+      "articulation": 0.89,
+      "timing": -0.002,
+      "release": 0.72
+    },
+    {
+      "id": "b11-m1",
+      "velocity": 67,
+      "articulation": 0.94,
+      "timing": 0.012,
+      "release": 0.55
+    },
+    {
+      "id": "b11-m2",
+      "velocity": 61,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 0.55
+    },
+    {
+      "id": "b11-m3",
+      "velocity": 58,
+      "articulation": 0.94,
+      "timing": 0.007,
+      "release": 0.55
+    },
+    {
+      "id": "b11-m4",
+      "velocity": 62,
+      "articulation": 0.94,
+      "timing": 0.025,
+      "release": 0.55
+    },
+    {
+      "id": "b11-m5",
+      "velocity": 56,
+      "articulation": 0.96,
+      "timing": 0.003,
+      "release": 0.55
+    },
+    {
+      "id": "b12-a1",
+      "velocity": 35,
+      "articulation": 0.89,
+      "timing": 0.011,
+      "release": 1.15
+    },
+    {
+      "id": "b12-a2",
+      "velocity": 35,
+      "articulation": 0.89,
+      "timing": 0.014,
+      "release": 1.15
+    },
+    {
+      "id": "b12-a3",
+      "velocity": 35,
+      "articulation": 0.89,
+      "timing": 0.048,
+      "release": 1.15
+    },
+    {
+      "id": "b12-a4",
+      "velocity": 35,
+      "articulation": 0.89,
+      "timing": 0.042,
+      "release": 1.15
+    },
+    {
+      "id": "b12-m1",
+      "velocity": 57,
+      "articulation": 0.94,
+      "timing": 0.02,
+      "release": 1.15
+    },
+    {
+      "id": "b12-m2",
+      "velocity": 51,
+      "articulation": 0.94,
+      "timing": 0.023,
+      "release": 1.15
+    },
+    {
+      "id": "b12-m3",
+      "velocity": 48,
+      "articulation": 0.96,
+      "timing": 0.057,
+      "release": 1.15
+    }
+  ]
+}

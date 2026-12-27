@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "id": "at-the-anvil",
+  "title": "At the Anvil",
+  "duration": 38,
+  "seed": 20261201,
+  "source": {
+    "archiveSha256": "3b5c6cac5dcbddf22f0dd56badde94d12944bb503afdd2ea738fc24fe3687c3b",
+    "fileSha256": "c9801d9d3a6d2bd2243d1140cdb8346f4baea3873ff977f465d89e3cf50d1093",
+    "attributionSha256": "0b3c072a062859960b60b3741b1107f5ee1f0b63d527d74a2a07055c1d8e4b57",
+    "prefix": "production-authoring/metal-package/",
+    "sourceUrl": "https://commons.wikimedia.org/w/index.php?oldid=1234708420",
+    "creator": "Work With Sounds / Museum of Municipal Engineering; recordist Monika Widzicka",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "context": "Recorded hot-steel horseshoe forging. Inspection and repositioning are silent narrative transitions, not separately recorded actions.",
+  "environment": {
+    "windows": [
+      [
+        44,
+        77.4
+      ],
+      [
+        111,
+        115.8
+      ]
+    ],
+    "crossfade": 0.2,
+    "gain": 2,
+    "segment": 10,
+    "overlap": 0.5,
+    "pan": 0,
+    "airBand": [
+      80,
+      350
+    ],
+    "airGain": 0.09
+  },
+  "actions": [
+    {
+      "id": "first-pass",
+      "at": 1,
+      "hold": 0,
+      "events": [
+        {
+          "id": "pass-1",
+          "window": [
+            0.4,
+            6.2
+          ],
+          "stem": "forging",
+          "pan": -0.08,
+          "gain": 1,
+          "attack": 0.01,
+          "body": 1,
+          "release": 0.2
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "after": "first-pass",
+      "delay": 1.4,
+      "hold": 0.2,
+      "events": []
+    },
+    {
+      "id": "second-pass",
+      "after": "turn",
+      "delay": 0.8,
+      "hold": 0,
+      "events": [
+        {
+          "id": "pass-2",
+          "window": [
+            9,
+            14.2
+          ],
+          "stem": "forging",
+          "pan": 0.03,
+          "gain": 1,
+          "attack": 0.01,
+          "body": 1,
+          "release": 0.2
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "after": "second-pass",
+      "delay": 1.2,
+      "hold": 0.8,
+      "events": []
+    },
+    {
+      "id": "refine",
+      "after": "inspect",
+      "delay": 1.6,
+      "hold": 0,
+      "events": [
+        {
+          "id": "pass-3",
+          "window": [
+            79.8,
+            87
+          ],
+          "stem": "forging",
+          "pan": 0.1,
+          "gain": 1,
+          "attack": 0.01,
+          "body": 1,
+          "release": 0.2
+        }
+      ]
+    },
+    {
+      "id": "reposition",
+      "after": "refine",
+      "delay": 0.8,
+      "hold": 0.2,
+      "events": []
+    },
+    {
+      "id": "finish",
+      "after": "reposition",
+      "delay": 0,
+      "hold": 0,
+      "events": [
+        {
+          "id": "pass-4",
+          "window": [
+            99,
+            110.8
+          ],
+          "stem": "forging",
+          "pan": 0,
+          "gain": 1,
+          "attack": 0.01,
+          "body": 1,
+          "release": 0.2
+        }
+      ]
+    }
+  ]
+}

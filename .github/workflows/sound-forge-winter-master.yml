@@ -1,0 +1,41 @@
+name: Winter River Final Master
+on:
+  pull_request:
+    paths:
+      - 'tools/audio-forge/winter-river-final-master.mjs'
+      - '.github/workflows/sound-forge-winter-master.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  master:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-forge-final-winter-46196832911
+          run-id: 46196832911
+          github-token: ${{ github.token }}
+          path: .winter-master-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: violin-naturalness-46205314950
+          run-id: 46205314950
+          github-token: ${{ github.token }}
+          path: .winter-master-approved
+      - run: node tools/audio-forge/winter-river-final-master.mjs .winter-master-original .winter-master-approved .winter-river-final
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winter-river-final-master-${{ github.run_id }}
+          path: .winter-river-final/
+          include-hidden-files: true
+          if-no-files-found: error

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "phrases": [
+    {
+      "id": "question",
+      "start": 0,
+      "end": 12,
+      "lead": "guitar"
+    },
+    {
+      "id": "answer",
+      "start": 12,
+      "end": 24,
+      "lead": "piano"
+    },
+    {
+      "id": "exchange",
+      "start": 24,
+      "end": 36,
+      "lead": "alternating",
+      "turns": [
+        {
+          "start": 24,
+          "end": 27,
+          "lead": "guitar",
+          "reply": "piano"
+        },
+        {
+          "start": 27,
+          "end": 30,
+          "lead": "piano",
+          "reply": "guitar"
+        },
+        {
+          "start": 30,
+          "end": 33,
+          "lead": "guitar",
+          "reply": "piano"
+        },
+        {
+          "start": 33,
+          "end": 36,
+          "lead": "piano",
+          "reply": "guitar"
+        }
+      ]
+    },
+    {
+      "id": "resolution",
+      "start": 36,
+      "end": 48,
+      "lead": "alternating",
+      "turns": [
+        {
+          "start": 36,
+          "end": 39,
+          "lead": "guitar",
+          "reply": "piano"
+        },
+        {
+          "start": 39,
+          "end": 42,
+          "lead": "piano",
+          "reply": "guitar"
+        },
+        {
+          "start": 42,
+          "end": 45,
+          "lead": "guitar",
+          "reply": "piano"
+        },
+        {
+          "start": 45,
+          "end": 48,
+          "lead": "piano",
+          "reply": "guitar"
+        }
+      ]
+    }
+  ]
+}

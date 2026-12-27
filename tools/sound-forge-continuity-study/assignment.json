@@ -1,0 +1,38 @@
+{
+  "g-answer-01": {
+    "string": "StringB",
+    "layer": 1
+  },
+  "g-answer-02": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "g-answer-03": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "g-answer-04": {
+    "string": "StringHighE",
+    "layer": 3
+  },
+  "g-answer-05": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "g-answer-06": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "g-answer-07": {
+    "string": "StringB",
+    "layer": 2
+  },
+  "g-answer-08": {
+    "string": "StringHighE",
+    "layer": 1
+  },
+  "g-cadence-b": {
+    "string": "StringB",
+    "layer": 1
+  }
+}

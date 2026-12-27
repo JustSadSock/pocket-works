@@ -1,0 +1,61 @@
+name: Sound Forge Living Acoustics and Musical Development
+on:
+  pull_request:
+    paths:
+      - 'tools/sound-forge-living/**'
+      - 'tools/sound-forge-showcase/render.py'
+      - '.github/workflows/sound-forge-living.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sox libsox-fmt-all
+          python -m pip install numpy==2.3.5 scipy==1.17.0
+      - name: Acquire exact admitted archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/living"
+          for spec in 15336273953:transfer 15243095942:dynamics 15243220798:historical 15336661132:accepted 15242941674:field 15337139377:showcase; do
+            curl --fail --location --retry 2 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/JustSadSock/pocket-works/actions/artifacts/${spec%:*}/zip" -o "$RUNNER_TEMP/living/${spec#*:}.zip"
+          done
+      - name: Native isolated qualification
+        run: |
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups env PATH="$PATH" OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 "$(command -v python)" tools/sound-forge-living/qualify.py "$RUNNER_TEMP/living" .living
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-living-review-${{ github.run_id }}
+          path: .living/review/
+          if-no-files-found: error
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-forge-living-production-${{ github.run_id }}
+          path: |
+            .living/
+            !.living/inputs/transfer/**
+            !.living/inputs/practical/**
+            !.living/inputs/dynamics/**
+            !.living/inputs/historical/**
+            !.living/inputs/bank/**
+            !.living/inputs/causal-pack/archives/**
+            !.living/inputs/field/generated/**
+          if-no-files-found: error
+          include-hidden-files: true

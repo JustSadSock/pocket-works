@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "kind": "acoustic",
+  "duration": 5.4,
+  "seed": 43819,
+  "sources": [
+    {
+      "id": "scout",
+      "x": -2,
+      "y": 1,
+      "gain": 0.9
+    },
+    {
+      "id": "companion",
+      "x": 3,
+      "y": 4,
+      "gain": 0.8
+    }
+  ],
+  "context": {
+    "absorption": 0.24,
+    "reflectionDelay": 0.034,
+    "reflectionGain": 0.09
+  },
+  "events": [
+    {
+      "source": "scout",
+      "at": 0.15,
+      "duration": 0.28,
+      "material": "track",
+      "interaction": "footstep",
+      "intensity": 0.5,
+      "variation": 0.8
+    },
+    {
+      "source": "scout",
+      "at": 0.65,
+      "duration": 0.33,
+      "material": "leaves",
+      "interaction": "footstep",
+      "intensity": 0.66,
+      "variation": 0.8,
+      "x": -1.4,
+      "y": 1
+    },
+    {
+      "source": "companion",
+      "at": 0.91,
+      "duration": 0.3,
+      "material": "track",
+      "interaction": "footstep",
+      "intensity": 0.5,
+      "variation": 0.6
+    },
+    {
+      "source": "scout",
+      "at": 1.26,
+      "duration": 0.22,
+      "material": "leaves",
+      "interaction": "footstep",
+      "intensity": 0.29,
+      "variation": 0.7,
+      "x": 0.2,
+      "y": 2
+    },
+    {
+      "source": "companion",
+      "at": 1.58,
+      "duration": 0.35,
+      "material": "leaves",
+      "interaction": "footstep",
+      "intensity": 0.82,
+      "variation": 0.9
+    },
+    {
+      "source": "companion",
+      "at": 2.08,
+      "duration": 0.31,
+      "material": "leaves",
+      "interaction": "footstep",
+      "intensity": 0.72,
+      "variation": 0.9,
+      "x": 4,
+      "y": 7
+    },
+    {
+      "source": "scout",
+      "at": 3.4,
+      "duration": 0.3,
+      "material": "track",
+      "interaction": "footstep",
+      "intensity": 0.45,
+      "variation": 0.7,
+      "x": 2,
+      "y": 8
+    },
+    {
+      "source": "companion",
+      "at": 4.4,
+      "duration": 0.34,
+      "material": "track",
+      "interaction": "footstep",
+      "intensity": 0.65,
+      "variation": 0.8,
+      "x": 7,
+      "y": 14
+    }
+  ]
+}
