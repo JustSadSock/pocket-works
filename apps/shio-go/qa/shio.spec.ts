@@ -25,7 +25,7 @@ test('Real worker reads both atari directions', async ({ page }) => {
   await page.locator('[data-do=bot]').waitFor();
   const moves = await page.evaluate(async () => {
     const rules = await import('/apps/shio-go/go-engine.js');
-    const { best } = await import('/apps/shio-go/bot.js');
+    const bot = await import('/apps/shio-go/bot.js');
     const output = [];
     for (const line of [
       [[3, 4], [4, 4], [4, 3], null, [5, 4], null],
@@ -33,7 +33,8 @@ test('Real worker reads both atari directions', async ({ page }) => {
     ]) {
       const g = rules.createGame();
       for (const p of line) p ? rules.playMove(g, ...p) : rules.passTurn(g);
-      output.push(await best(g, 'sharp', new AbortController().signal));
+      output.push(await bot.best(g, 'sharp', new AbortController().signal));
+      if (bot.engineInfo?.name !== 'KataGo') throw Error('Neural engine did not start');
     }
     return output;
   });

@@ -4,7 +4,7 @@ import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
 import { paint, spacing, locate, pointName, onChartReady, preview } from './board.js';
-import { best, stop, reserveMove } from './bot.js';
+import { best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
 installMobileRuntime();
@@ -72,7 +72,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.4.2',
+  version: '1.5.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -211,13 +211,13 @@ function setup() {
       (ai
         ? '<h3>Ваши камни</h3>' +
           choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2]) +
-          '<h3>GNU Go</h3>' +
+          '<h3>KataGo · на устройстве</h3>' +
           choices('level', names) +
           '<p>' +
           [
-            'Один расчёт на ход.',
-            'Сравнивает два варианта позиции.',
-            'Сравнивает варианты и проверяет ответы соперника.',
+            'Выбирает из нескольких ходов нейросети.',
+            'Проверяет ответы соперника.',
+            'Сравнивает продолжения на несколько ходов вперёд.',
           ][opt.level] +
           '</p>'
         : '<p>Ходите по очереди. Чёрные начинают.</p>') +
@@ -324,27 +324,13 @@ async function think(hint) {
       toast(label + ' · ' + (m.pass ? 'пас' : pointName(game.size, m.x, m.y)));
     } else {
       act(m.pass ? 'pass' : 'place', m);
-      if (m.tactical) toast('Лимит GNU Go. Этот ход сделал локальный бот.');
+      if (m.tactical) toast('KataGo недоступна. Ход сделал локальный бот.');
     }
   } catch (error) {
     if (task !== ticket) return;
     task = null;
     failed = !hint;
-    const reason =
-      {
-        timeout: 'Истекло время расчёта',
-        wasm: 'Ошибка запуска WebAssembly',
-        memory: 'Недостаточно памяти',
-        stack: 'Превышена глубина расчёта',
-        trap: 'Ошибка выполнения WebAssembly',
-        exit: 'Движок прервал расчёт',
-        worker: 'Не запустился рабочий поток',
-        download: 'Не удалось скачать движок',
-        binary: 'Повреждён файл движка',
-        protocol: 'Получен недопустимый ход',
-        play: 'Сбой расчёта',
-        loader: 'Не загрузился модуль',
-      }[error.message] || 'Не удалось запустить GNU Go';
+    const reason = 'Не удалось выбрать ход';
     failureText = reason;
     render();
     if (hint) toast(reason);
@@ -421,6 +407,7 @@ function publish() {
     ply: game?.moves.length,
     turn: game?.turn,
     thinking: !!task,
+    engine: mode === 'bot' ? engineInfo : null,
     failed,
     failureText,
     replay,
@@ -473,10 +460,10 @@ function render() {
       : locked
         ? 'Отправка…'
         : failed
-          ? 'Ошибка GNU Go'
+          ? 'Расчёт прерван'
           : task
             ? botTurn()
-              ? 'Компьютер думает…'
+              ? 'KataGo думает…'
               : 'Ищу ход…'
             : me
               ? g.turn === me
@@ -901,7 +888,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'reserve' && failed && botTurn()) {
     popup(
       'Запасной ход',
-      '<p>Упрощённый бот выберет один ход. Затем снова запустится GNU Go.</p>' +
+      '<p>Упрощённый бот выберет один ход. Затем снова запустится KataGo.</p>' +
         btn('reserve-now', 'Сделать ход', 'primary'),
     );
   }

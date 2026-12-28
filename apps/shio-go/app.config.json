@@ -4,12 +4,12 @@
   "slug": "shio-go",
   "name": "Shio Go",
   "shortName": "Shio Go",
-  "description": "Го на походной карте у стен крепости. Играйте с GNU Go, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "1.4.2",
+  "description": "Го на походной карте у стен крепости. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
+  "version": "1.5.0",
   "releaseDate": "2026-12-28",
-  "releaseDateTime": "2026-12-28T12:18:00.000Z",
+  "releaseDateTime": "2026-12-28T13:09:00.000Z",
   "changelog": [
-    "Оптимизирован поиск GNU Go для мобильных браузеров. Если стек переполнится дважды, один ход рассчитает локальный бот."
+    "Нейросеть KataGo на устройстве, три уровня поиска, подсказки и автономная игра."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#f4f0e6",
   "themeColor": "#f4f0e6",
   "orientation": "any",
-  "cacheName": "shio-go-v1.4.2",
+  "cacheName": "shio-go-v1.5.0",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",
