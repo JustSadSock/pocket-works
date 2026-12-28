@@ -770,3 +770,137 @@ aside small {
     margin: 4px 0 2px;
   }
 }
+
+/* Moonlit pine and warm ivory */
+:root.night {
+  color-scheme: dark;
+  --paper: #131d21;
+  --ink: #efece0;
+  --pine: #a5cfbd;
+  --line: #b3cdc138;
+  --app-control-accent: #a5cfbd;
+}
+:root {
+  transition:
+    background-color 0.3s,
+    color 0.25s;
+}
+.night .arch:before {
+  mix-blend-mode: normal;
+  filter: grayscale(1) brightness(0.78) sepia(0.22) hue-rotate(151deg);
+}
+.night .menu > button:first-child,
+.night .primary,
+.night .join button,
+.night .choices .on {
+  color: #10231f;
+}
+.night .choices,
+.night input {
+  background-color: #243136;
+  color: var(--ink);
+}
+.night .choices .on {
+  background: var(--pine);
+}
+.night .player:not(.active),
+.night aside small,
+.night .menu footer button {
+  color: #bac8c5;
+}
+.night dialog {
+  background: #1b272b;
+  box-shadow: 0 20px 70px #02070894;
+}
+.night dialog::backdrop {
+  background: #0208098c;
+}
+.night canvas#goban {
+  box-shadow:
+    0 1px 0 1px #80715e,
+    0 4px 0 1px #50463d,
+    0 7px 0 1px #372f29,
+    0 19px 32px -6px #0009;
+}
+.night .sample {
+  border-color: #7e8078;
+}
+canvas#goban.tilted {
+  box-shadow: none;
+  filter: drop-shadow(0 10px 9px #23140740);
+}
+.night canvas#goban.tilted {
+  filter: drop-shadow(0 12px 10px #0008);
+}
+.sample.angled {
+  transform: scaleY(0.93);
+  box-shadow: 0 4px 0 #72543a;
+}
+dialog:has(.sample) h3 {
+  margin: 11px 0 5px;
+}
+dialog:has(.sample) .choices button {
+  font-size: clamp(12px, 3.7vw, 15px);
+}
+dialog:has(.sample) {
+  padding-inline: clamp(12px, 4vw, 22px);
+}
+dialog:has(.sample) .row {
+  font-size: 15px;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -22%;
+    scale: 1.07;
+  }
+  72% {
+    opacity: 1;
+    translate: 0 2%;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+.arch .disk {
+  animation: land 0.44s 0.16s backwards ease-out;
+}
+.arch .disk.c1 {
+  animation-delay: 0.235s;
+}
+.home .menu {
+  animation: arrive 0.36s 0.08s backwards ease-out;
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+dialog[open]::backdrop {
+  animation: veil 0.2s ease-out;
+}
+html.quiet dialog::backdrop {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog::backdrop {
+    animation: none;
+  }
+}
+.notice {
+  animation: arrive 0.17s ease-out;
+}
+@media (hover: hover) {
+  button:not(:disabled):hover {
+    filter: brightness(1.09);
+  }
+  .menu footer button:hover,
+  header button:hover,
+  .controls > div button:hover {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+}

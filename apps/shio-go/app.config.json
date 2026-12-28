@@ -5,11 +5,11 @@
   "name": "Shio Go",
   "shortName": "Shio Go",
   "description": "Го на походной карте у стен крепости. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "releaseDate": "2026-12-28",
-  "releaseDateTime": "2026-12-28T17:35:00.000Z",
+  "releaseDateTime": "2026-12-28T19:44:00.000Z",
   "changelog": [
-    "Исправлены перекрытия на компактных экранах, лупа и анимация хода."
+    "Тёмная тема, наклон доски, объёмные башни и кристаллы, новые анимации."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#f4f0e6",
   "themeColor": "#f4f0e6",
   "orientation": "any",
-  "cacheName": "shio-go-v1.5.1",
+  "cacheName": "shio-go-v1.6.0",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",
