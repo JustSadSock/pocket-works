@@ -1,7 +1,7 @@
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
 import { buildSgf, chooseConsensus, gameSeed, makeReadPlan, parseGeneratedMove } from './gnugo-protocol.js';
 
-const BUILD = '1.4.1';
+const BUILD = '1.4.2';
 const WORKER_URL = new URL(`./worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();
@@ -141,7 +141,15 @@ async function calculate(engine, game, level, signal) {
       if (votes.length) break;
       // Retry even at beginner level, with another symmetry and seed.
       const retry = { transform: (spec.transform + 1) % 8, seed: spec.seed ^ 0x1f73251 || 1 };
-      votes.push({ ...retry, index: 0, move: await read(engine, game, retry) });
+      try {
+        votes.push({ ...retry, index: 0, move: await read(engine, game, retry) });
+      } catch (again) {
+        engine.reset();
+        if (signal.aborted || e.message !== 'stack' || again.message !== 'stack') throw again;
+        // Two independent calls exhausted the browser stack. Limit this turn
+        // to an iterative local search. The next turn starts GNU Go normally.
+        return { ...reserveMove(game), tactical: true };
+      }
       break;
     }
     if (now() > deadline) break;
@@ -171,13 +179,12 @@ async function calculate(engine, game, level, signal) {
   }
   return winner;
 }
-// Explicit single-move alternative for browsers where Wasm cannot start.
+// Rank legal candidates without recursive reading.
 // Favor rescue and capture, then expansion. Never play inside a surrounded eye.
-export function reserveMove(g) {
+function rankMoves(g) {
   const own = g.turn,
     n = g.size;
-  let choice = { pass: true },
-    high = 0;
+  const candidates = [];
   const threatened = risk(g, own);
   for (const m of legalMoves(g)) {
     const adj = getNeighbors(n, m.x, m.y).map((p) => g.board[p.y * n + p.x]);
@@ -202,12 +209,27 @@ export function reserveMove(g) {
       (!near ? 12 : 0) -
       friendly * 2 +
       (edge === (n === 19 ? 3 : 2) ? 7 : edge < 2 ? -7 : 2);
-    if (value > high) {
-      choice = { x: m.x, y: m.y };
-      high = value;
+    if (value > 0) candidates.push({ x: m.x, y: m.y, value });
+  }
+  return candidates.sort((a, b) => b.value - a.value);
+}
+
+// Evaluate a bounded set of moves against a tactical reply, with the same
+// capture, suicide and ko rules as the live board. Never mutate the game.
+export function reserveMove(g) {
+  let winner = { pass: true },
+    high = -Infinity;
+  for (const m of rankMoves(g).slice(0, g.size === 19 ? 4 : 8)) {
+    const child = cloneGame(g);
+    playMove(child, m.x, m.y);
+    const reply = rankMoves(child)[0];
+    const score = m.value - 0.65 * (reply?.value || 0);
+    if (score > high) {
+      high = score;
+      winner = { x: m.x, y: m.y };
     }
   }
-  return choice;
+  return winner;
 }
 export function stop() {
   releaseIdle();

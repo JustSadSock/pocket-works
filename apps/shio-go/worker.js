@@ -1,9 +1,9 @@
 'use strict';
 
-const BUILD = '1.4.1';
+const BUILD = '1.4.2';
 let compiled, memory;
 // Pinned binary size must match the precache check in sw.js.
-const BINARY_BYTES = 7136011;
+const BINARY_BYTES = 6230776;
 const repair = new URL(self.location.href).searchParams.has('repair') ? '&repair=1' : '';
 const LOADER_URL = new URL(`./assets/gnugo/gnugo.js?v=${BUILD}${repair}`, self.location.href).href;
 const WASM_URL = new URL(`./assets/gnugo/gnugo.wasm?v=${BUILD}${repair}`, self.location.href).href;
@@ -93,7 +93,7 @@ async function executeRead(payload) {
     return { version, output };
   } catch (error) {
     const text = String(error);
-    const stage = /stack|recursion/i.test(text)
+    const stage = /stack (?:size exceeded|overflow|exhausted)|too much recursion|recursion limit/i.test(text)
       ? 'stack'
       : /out of memory|cannot enlarge|allocation failed/i.test(text)
         ? 'memory'
