@@ -181,7 +181,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1) {
     if (color) {
       const last = !score && m && !m.pass && i === m.y * n + m.x;
       const lift = last ? Math.pow(Math.max(0, 1 - progress * 2.8), 2) : 0;
-      stone(c, x, y - s * 0.39 * lift, s * (0.46 + 0.08 * lift), color === 2, last, opt.pieces);
+      stone(c, x, y - s * 0.255 * lift, s * (0.46 + 0.08 * lift), color === 2, last, opt.pieces);
     }
     c.globalAlpha = 1;
     if (score?.ownership[i]) {
@@ -205,6 +205,16 @@ export function paint(el, g, opt, ghost, showScore, progress = 1) {
     }
     c.globalAlpha = 1;
   }
+  if (m && !m.pass && progress > 0.18 && progress < 1) {
+    const t = (progress - 0.18) / 0.82;
+    c.beginPath();
+    c.arc(pos(m.x), pos(m.y), s * (0.4 + 0.41 * t), 0, 7);
+    c.lineWidth = Math.max(1.5, s * 0.04);
+    c.strokeStyle = '#fff6d6';
+    c.globalAlpha = (1 - t) ** 2;
+    c.stroke();
+    c.globalAlpha = 1;
+  }
   if (m && !m.pass && !score && progress > 0.33) {
     c.beginPath();
     c.arc(pos(m.x), pos(m.y), s * 0.202, 0, 7);
@@ -215,21 +225,25 @@ export function paint(el, g, opt, ghost, showScore, progress = 1) {
   if (ghost) {
     const x = pos(ghost.x),
       y = pos(ghost.y);
-    c.globalAlpha = 0.62;
-    stone(c, x, y, s * 0.45, g.turn === 2, false, opt.pieces);
-    c.globalAlpha = 1;
-    c.strokeStyle = '#bf3219';
+    const occupied = g.board[ghost.y * n + ghost.x];
+    if (!occupied) {
+      c.globalAlpha = 0.62;
+      stone(c, x, y, s * 0.45, g.turn === 2, false, opt.pieces);
+      c.globalAlpha = 1;
+    }
+    c.strokeStyle = occupied ? '#bf3219' : '#223c35';
     c.lineWidth = 0.05 * s;
     c.strokeRect(x - s * 0.5, y - s * 0.5, s, s);
     if (ghost.drag && (s / w) * el.clientWidth < 36) {
       const r = w * 0.135,
-        X = Math.min(w - r, Math.max(r, x)),
-        Y = y < r * 2.5 ? y + r * 1.8 : y - r * 1.7;
+        inset = r + w * 0.008,
+        X = Math.min(w - inset, Math.max(inset, x)),
+        Y = y < inset + r * 1.7 ? y + r * 1.7 : y - r * 1.7;
       c.save();
       c.beginPath();
       c.arc(X, Y, r, 0, 7);
       c.clip();
-      c.fillStyle = '#ffdfa3';
+      c.fillStyle = '#e2d1b6';
       c.fillRect(X - r, Y - r, 2 * r, 2 * r);
       c.drawImage(el, x - r / 2, y - r / 2, r, r, X - r, Y - r, 2 * r, 2 * r);
       c.restore();
