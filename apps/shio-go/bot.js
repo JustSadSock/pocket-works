@@ -1,16 +1,27 @@
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
 import { buildSgf, chooseConsensus, gameSeed, makeReadPlan, parseGeneratedMove } from './gnugo-protocol.js';
 
-const BUILD = '1.4.0';
+const BUILD = '1.4.1';
 const WORKER_URL = new URL(`./worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
-
 const sessions = new Set();
 const now = () => performance.now();
+let idle, expiry;
 
-// One turn owns one worker. A failed read discards it before the next attempt.
+function releaseIdle() {
+  clearTimeout(expiry);
+  idle?.terminate();
+  idle = null;
+}
+
+// A session owns the worker exclusively. Keep one healthy worker while the
+// human thinks, but never pool a failed, cancelled or timed-out instance.
 function session(signal) {
-  let worker, rejectPending;
+  let worker = idle,
+    rejectPending,
+    refresh = false;
+  idle = null;
+  clearTimeout(expiry);
   function reset() {
     worker?.terminate();
     worker = null;
@@ -21,14 +32,31 @@ function session(signal) {
     signal?.removeEventListener?.('abort', close);
     sessions.delete(close);
   }
+  function park() {
+    if (!worker || signal.aborted || rejectPending) return;
+    releaseIdle();
+    idle = worker;
+    worker = null;
+    idle.onmessage = idle.onmessageerror = null;
+    idle.onerror = releaseIdle;
+    expiry = setTimeout(releaseIdle, 60000);
+    expiry.unref?.();
+  }
   sessions.add(close);
   signal?.addEventListener?.('abort', close, { once: true });
   function request(payload) {
     if (signal?.aborted) throw Error('cancel');
-    worker ??= new Worker(WORKER_URL);
+    try {
+      worker ??= new Worker(WORKER_URL + (refresh ? '&repair=1' : ''));
+    } catch {
+      throw Error('worker');
+    }
     const id = nextRequestId++;
     return new Promise((resolve, reject) => {
+      let done = false;
       const finish = (error, result) => {
+        if (done) return;
+        done = true;
         clearTimeout(timer);
         rejectPending = null;
         if (error) reject(error);
@@ -47,13 +75,18 @@ function session(signal) {
       worker.onmessageerror = () => finish(Error('protocol'));
       try {
         worker.postMessage({ id, type: 'read', payload });
-      } catch (e) {
-        finish(e);
+      } catch {
+        finish(Error('worker'));
       }
     });
   }
-  return { request, reset, close };
+  function retry(reason) {
+    reset();
+    refresh = ['loader', 'worker', 'download', 'binary', 'wasm', 'timeout'].includes(reason);
+  }
+  return { request, reset, retry, close, park };
 }
+
 // Count strings in immediate danger only once, even if they touch several points.
 function risk(game, color) {
   const seen = new Set();
@@ -85,7 +118,10 @@ async function read(engine, game, plan) {
 export async function best(game, level, signal = {}) {
   const engine = session(signal);
   try {
-    return await calculate(engine, game, level, signal);
+    const result = await calculate(engine, game, level, signal);
+    if (signal.aborted) throw Error('cancel');
+    engine.park();
+    return result;
   } finally {
     engine.close();
   }
@@ -100,7 +136,7 @@ async function calculate(engine, game, level, signal) {
     try {
       votes.push({ ...spec, index: votes.length, move: await read(engine, game, spec) });
     } catch (e) {
-      engine.reset();
+      engine.retry(e.message);
       if (signal.aborted) throw e;
       if (votes.length) break;
       // Retry even at beginner level, with another symmetry and seed.
@@ -129,6 +165,7 @@ async function calculate(engine, game, level, signal) {
         winner = option.move;
       }
     } catch {
+      engine.reset();
       return pick.move;
     }
   }
@@ -173,5 +210,6 @@ export function reserveMove(g) {
   return choice;
 }
 export function stop() {
+  releaseIdle();
   for (const close of sessions) close();
 }

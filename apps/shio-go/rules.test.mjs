@@ -74,8 +74,8 @@ test('Resume, undo and SGF after consecutive passes', () => {
   assert.equal(g.board[20], 1);
   assert.match(G.toSgf(g), /;B\[\];W\[\];B\[bb\]/);
 });
-test('A failed first reading after ply three retries once and releases both workers', async (t) => {
-  const { best } = await import('./bot.js');
+test('A failed first reading after ply three retries once and stop releases the warm worker', async (t) => {
+  const { best, stop } = await import('./bot.js');
   const g = G.createGame();
   for (const p of [
     [2, 2],
@@ -104,6 +104,8 @@ test('A failed first reading after ply three retries once and releases both work
     }
   };
   assert.deepEqual(await best(g, 'sharp'), { x: 4, y: 4 });
+  assert.equal(closed, 1);
+  stop();
   assert.equal(closed, 2);
   assert.equal(calls, 2);
   assert.equal(g.moves.length, 3);
@@ -114,4 +116,57 @@ test('Opt-in reserve captures the threatened stone, leaving the source unchanged
   for (const m of [[3, 4], [4, 4], [4, 3], null, [5, 4], null]) m ? G.playMove(g, ...m) : G.passTurn(g);
   assert.deepEqual(reserveMove(g), { x: 4, y: 5 });
   assert.equal(g.moves.length, 6);
+});
+
+test('Real GNU Go answers through ply four on one heap when growth is unavailable', async () => {
+  const { createContext, runInContext } = await import('node:vm');
+  const { buildSgf, parseGeneratedMove } = await import('./gnugo-protocol.js');
+  const source = async (path) => readFile(new URL(path, import.meta.url));
+  const binary = await source('./assets/gnugo/gnugo.wasm');
+  const loader = String(await source('./assets/gnugo/gnugo.js'));
+  const messages = [];
+  let fetches = 0;
+  const ctx = createContext({
+    URL,
+    TextDecoder,
+    TextEncoder,
+    performance,
+    location: { href: 'https://example.org/apps/shio-go/worker.js' },
+    importScripts: () => runInContext(loader, ctx),
+    fetch: async () => {
+      fetches++;
+      return new Response(binary);
+    },
+    postMessage: (message) => messages.push(message),
+  });
+  runInContext(
+    `
+    globalThis.self=globalThis;
+    globalThis.allocations=0;
+    globalThis.growths=0;
+    WebAssembly.Memory=class extends WebAssembly.Memory {
+      constructor(config){super(config);allocations++}
+      grow(){growths++;throw new RangeError('growth unavailable')}
+    };
+  `,
+    ctx,
+  );
+  runInContext(String(await source('./worker.js')), ctx);
+  const g = G.createGame({ size: 9 });
+  for (const [x, y] of [
+    [2, 2],
+    [0, 0],
+  ]) {
+    assert.ok(G.playMove(g, x, y).legal);
+    const id = g.moves.length;
+    await ctx.onmessage({ data: { id, type: 'read', payload: { seed: 421, input: buildSgf(g) } } });
+    const response = messages.shift();
+    assert.equal(response.ok, true, response.error?.message);
+    const move = parseGeneratedMove(response.result.output, g.turn, g.size);
+    assert.ok(move && !move.pass && G.playMove(g, move.x, move.y).legal);
+  }
+  assert.equal(g.moves.length, 4);
+  assert.equal(ctx.growths, 0);
+  assert.equal(ctx.allocations, 1);
+  assert.equal(fetches, 1);
 });

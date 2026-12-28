@@ -8,3 +8,7 @@ License: GNU General Public License v3 or later (see COPYING.txt)
 The JavaScript loader and WebAssembly binary are downloaded during the Pocket Works build and verified against pinned Git blob SHA-1 identifiers. The source is available at the commit above; the verified WebAssembly artifact is served from the upstream pages branch.
 
 Shio Go 1.2 (2026-12-27) bundles the pinned binary unchanged. The local gnugo.js loader accepts a precompiled WebAssembly.Module as well as a URL. See the source comment in gnugo.js.
+
+Shio Go 1.4.1 (2026-12-28) adds an optional clean WebAssembly.Memory to
+exports.get in gnugo.js. The worker owns and clears it between serial calls.
+The GNU Go Wasm binary remains unchanged.

@@ -1,9 +1,12 @@
 'use strict';
 
-const BUILD = '1.4.0';
-let compiled;
-const LOADER_URL = new URL(`./assets/gnugo/gnugo.js?v=${BUILD}`, self.location.href).href;
-const WASM_URL = new URL(`./assets/gnugo/gnugo.wasm?v=${BUILD}`, self.location.href).href;
+const BUILD = '1.4.1';
+let compiled, memory;
+// Pinned binary size must match the precache check in sw.js.
+const BINARY_BYTES = 7136011;
+const repair = new URL(self.location.href).searchParams.has('repair') ? '&repair=1' : '';
+const LOADER_URL = new URL(`./assets/gnugo/gnugo.js?v=${BUILD}${repair}`, self.location.href).href;
+const WASM_URL = new URL(`./assets/gnugo/gnugo.wasm?v=${BUILD}${repair}`, self.location.href).href;
 let loader = null;
 
 function errorPayload(stage, error) {
@@ -37,22 +40,44 @@ function loadClassicLoader() {
   return loader;
 }
 
+async function download() {
+  let bytes;
+  try {
+    const response = await fetch(WASM_URL, repair ? { cache: 'no-store' } : {});
+    if (!response.ok) throw Error('HTTP ' + response.status);
+    bytes = await response.arrayBuffer();
+  } catch (error) {
+    throw Object.assign(Error(String(error)), { stage: 'download' });
+  }
+  if (bytes.byteLength !== BINARY_BYTES || new DataView(bytes).getUint32(0) !== 0x0061736d)
+    throw Object.assign(Error('Incomplete GNU Go binary'), { stage: 'binary' });
+  return bytes;
+}
 async function executeRead(payload) {
   let runtime;
   try {
     const engine = loadClassicLoader();
     if (!compiled) {
-      const response = await fetch(WASM_URL);
-      if (!response.ok) throw Error('HTTP ' + response.status);
-      compiled = await WebAssembly.compile(await response.arrayBuffer());
+      const bytes = await download();
+      compiled = await WebAssembly.compile(bytes);
     }
-    runtime = await engine.get(compiled);
+    // The pinned build needs > 21 MiB even for a one-stone opening. Allocate
+    // its usual post-growth heap up front. Never reuse native globals or data.
+    if (!memory) {
+      try {
+        memory = new WebAssembly.Memory({ initial: 512 });
+      } catch {
+        memory = new WebAssembly.Memory({ initial: 384 });
+      }
+    } else {
+      new Uint8Array(memory.buffer).fill(0);
+    }
+    runtime = await engine.get(compiled, memory);
   } catch (error) {
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), {
-      stage: error?.stage || 'wasm',
+      stage: error?.stage || (error instanceof RangeError ? 'memory' : 'wasm'),
     });
   }
-
   if (!runtime?.ccall) {
     throw Object.assign(new Error('GNU Go runtime did not expose ccall()'), { stage: 'wasm' });
   }
@@ -67,12 +92,26 @@ async function executeRead(payload) {
     );
     return { version, output };
   } catch (error) {
-    throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: 'play' });
+    const text = String(error);
+    const stage = /stack|recursion/i.test(text)
+      ? 'stack'
+      : /out of memory|cannot enlarge|allocation failed/i.test(text)
+        ? 'memory'
+        : /requested exit/.test(text)
+          ? 'exit'
+          : error instanceof WebAssembly.RuntimeError
+            ? 'trap'
+            : 'play';
+    throw Object.assign(Error(text), { stage });
   }
 }
 
+// Only one native invocation may own the memory at a time.
+let busy = false;
 self.onmessage = async (event) => {
   const { id, type, payload } = event.data || {};
+  if (busy) return self.postMessage({ id, ok: false, error: { stage: 'busy' } });
+  busy = true;
   try {
     if (type !== 'read')
       throw Object.assign(new Error(`Unknown GNU Go request: ${type}`), { stage: 'protocol' });
@@ -80,5 +119,7 @@ self.onmessage = async (event) => {
     self.postMessage({ id, ok: true, result });
   } catch (error) {
     self.postMessage({ id, ok: false, error: errorPayload(error?.stage || 'worker', error) });
+  } finally {
+    busy = false;
   }
 };
