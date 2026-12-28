@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.5.1';
-const APP_VERSION = '1.5.1';
+const CACHE_NAME = 'shio-go-v1.6.0';
+const APP_VERSION = '1.6.0';
 const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Исправлены перекрытия на компактных экранах, лупа и анимация хода.'];
+const RELEASE_NOTES = ['Тёмная тема, наклон доски, объёмные башни и кристаллы, новые анимации.'];
 const APP_SHELL = [
   './',
   './index.html',

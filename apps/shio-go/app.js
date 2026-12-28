@@ -19,6 +19,8 @@ let opt = {
     level: 2,
     color: 1,
     theme: 1,
+    dark: matchMedia('(prefers-color-scheme: dark)').matches,
+    tilt: true,
     coords: true,
     confirm: true,
     sound: true,
@@ -59,7 +61,24 @@ try {
 }
 if (opt.gain < 1 || opt.gain > 100) opt.gain = 70;
 volume(opt.gain);
-document.documentElement.classList.toggle('quiet', !opt.motion);
+function appearance() {
+  const html = document.documentElement;
+  html.classList.toggle('quiet', !opt.motion);
+  html.classList.toggle('night', opt.dark);
+  document.querySelector('meta[name=theme-color]').content = opt.dark ? '#131d21' : '#f4f0e6';
+}
+appearance();
+const animate = () => opt.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function enter(node, dy = 5, delay = 0) {
+  if (!node || !animate()) return;
+  node.animate(
+    [
+      { opacity: 0.35, translate: '0 ' + dy + 'px' },
+      { opacity: 1, translate: '0 0' },
+    ],
+    { duration: 215, delay, fill: 'backwards', easing: 'cubic-bezier(.18,.75,.28,1)' },
+  );
+}
 function persist() {
   try {
     localStorage.setItem(key, JSON.stringify({ opt, save, archive }));
@@ -71,7 +90,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.5.1',
+  version: '1.6.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -145,7 +164,9 @@ const sizes = () =>
 function choices(k, items, values = items.map((_, i) => i)) {
   return (
     '<div class="choices">' +
-    items.map((s, i) => btn('set:' + k + ':' + values[i], s, opt[k] === values[i] ? 'on' : '')).join('') +
+    items
+      .map((s, i) => btn('set:' + k + ':' + values[i], s, Number(opt[k]) === values[i] ? 'on' : ''))
+      .join('') +
     '</div>'
   );
 }
@@ -153,6 +174,7 @@ function popup(title, body) {
   $('toast')?.remove();
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   if (!sheet.open) sheet.showModal();
+  else enter(sheet.querySelector('.choices .on'), 2);
   sheet.scrollTop = 0;
 }
 function cancel() {
@@ -246,10 +268,14 @@ function settings() {
   const scroll = sheet.open ? sheet.scrollTop : 0;
   popup(
     'Настройки',
-    '<h3>Доска</h3>' +
+    '<h3>Оформление</h3>' +
+      choices('dark', ['День', 'Ночь'], [0, 1]) +
+      '<h3>Ракурс</h3>' +
+      choices('tilt', ['Сверху', 'С наклоном'], [0, 1]) +
+      '<h3>Доска</h3>' +
       choices('theme', ['Карта', 'Ясень', 'Дуб']) +
       '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
-      choices('pieces', ['Башни', 'Камни', 'Гербы']) +
+      choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
       [
         ['confirm', 'Подтверждать ход'],
         ['coords', 'Координаты'],
@@ -271,6 +297,7 @@ function settings() {
   );
   sheet.append(workshopButton);
   preview($('sample'), opt);
+  $('sample').classList.toggle('angled', opt.tilt);
   sheet.scrollTop = scroll;
   if ($('gain')) {
     $('gain').oninput = (e) => {
@@ -331,7 +358,12 @@ async function think(hint) {
   failed = false;
   render();
   try {
-    const m = await best(game, hint ? 'sharp' : levels[level], ticket.signal);
+    const [m] = await Promise.all([
+      best(game, hint ? 'sharp' : levels[level], ticket.signal),
+      !hint && animate() && game.lastMove && !game.lastMove.pass
+        ? new Promise((resolve) => setTimeout(resolve, 385))
+        : null,
+    ]);
     if (ticket !== task) return;
     task = null;
     if (hint) {
@@ -529,6 +561,11 @@ function render() {
       btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
       '</div>';
   }
+  const lastView = $('goban')?.snapshot;
+  const entering = !lastView;
+  const previousTitle = root.querySelector('aside h2')?.textContent;
+  const previousAction = root.querySelector('.controls button')?.dataset.do;
+  const previousTurn = root.querySelector('.player.active')?.textContent;
   root.className = 'play';
   root.innerHTML =
     '<header>' +
@@ -548,19 +585,32 @@ function render() {
   draw();
   publish();
   const el = $('goban');
-  if (
-    g.lastMove &&
-    !g.lastMove.pass &&
-    g.lastMove.number > (render.last ?? g.lastMove.number) &&
-    opt.motion &&
-    replay === null &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
+  let pointer, prior;
+  const changed = g.moves.length !== render.last;
+  const position =
+    replay === null ? g : { ...g, board: Go.boardAt(g, replay), lastMove: g.moves[replay - 1] };
+  el.snapshot = { position: position.board.slice(), reviewPly: replay, counting };
+  const rewinding =
+    lastView &&
+    ((replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
+      (replay === null && g.moves.length < render.last));
+  const scoring = counting && !lastView?.counting && replay === null;
+  const active = root.querySelector('.player.active');
+  if (entering) enter(el, 9);
+  if (active && active.textContent !== previousTurn) enter(active, -3);
+  if (previousTitle !== root.querySelector('aside h2').textContent)
+    enter(root.querySelector('aside section'), 4);
+  if (previousAction !== root.querySelector('.controls button')?.dataset.do)
+    enter(root.querySelector('.controls'), 4);
+  const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
+  if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
+    const selection = ghost;
+    const duration = rewinding ? 205 : scoring ? 460 : selection ? 155 : 385;
     const started = performance.now();
     function settle(time) {
-      if (!el.isConnected || ghost) return;
-      const t = Math.min(1, (time - started) / 310);
-      paint(el, g, opt, null, false, Math.max(0, t));
+      if (!el.isConnected || ghost !== selection || pointer != null) return;
+      const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
+      paint(el, position, opt, selection, scoring, t, rewinding ? lastView.position : null);
       if (t < 1) requestAnimationFrame(settle);
     }
     settle(started);
@@ -585,7 +635,7 @@ function render() {
       render();
     } else act('place', p);
   }
-  let pointer, prior;
+
   function drag(e) {
     if (e.pointerId !== pointer || !playing || blocked) return;
     const p = locate(el, n, e);
@@ -794,17 +844,18 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'rules') rules();
   if (a === 'set') {
-    opt[k] = Number(v);
+    opt[k] = ['dark', 'tilt'].includes(k) ? v === '1' : Number(v);
     persist();
-    if (k === 'theme' || k === 'pieces') {
+    if (['dark', 'tilt', 'theme', 'pieces'].includes(k)) {
       settings();
+      enter($('sample'), 3);
       draw();
     } else mode === 'online' ? lobby() : setup();
   }
   if (a === 'toggle') {
     opt[k] = !opt[k];
     persist();
-    document.documentElement.classList.toggle('quiet', !opt.motion);
+    appearance();
     if (k === 'sound') {
       if (opt.sound) {
         unlock();
