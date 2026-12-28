@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.5.0';
-const APP_VERSION = '1.5.0';
+const CACHE_NAME = 'shio-go-v1.5.1';
+const APP_VERSION = '1.5.1';
 const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Нейросеть KataGo на устройстве, три уровня поиска, подсказки и автономная игра.'];
+const RELEASE_NOTES = ['Исправлены перекрытия на компактных экранах, лупа и анимация хода.'];
 const APP_SHELL = [
   './',
   './index.html',

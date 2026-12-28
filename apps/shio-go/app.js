@@ -3,7 +3,7 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { paint, spacing, locate, pointName, onChartReady, preview } from './board.js';
+import { paint, locate, pointName, onChartReady, preview } from './board.js';
 import { best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
@@ -37,7 +37,6 @@ let game,
   failed,
   failureText,
   replay = null,
-  toastTimer,
   net,
   room,
   uid,
@@ -72,7 +71,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.5.0',
+  version: '1.5.1',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -82,13 +81,27 @@ createWorkshopMode({
   },
 });
 function toast(msg) {
-  const out = $('toast') || document.createElement('output');
+  const info = !sheet.open && root.querySelector('aside section small');
+  if (info) {
+    info.dataset.original ??= info.textContent;
+    info.textContent = msg;
+    info.classList.add('notice');
+    clearTimeout(info.noticeTimer);
+    info.noticeTimer = setTimeout(() => {
+      info.textContent = info.dataset.original;
+      info.classList.remove('notice');
+      delete info.dataset.original;
+    }, 3000);
+    return;
+  }
+  $('toast')?.remove();
+  const out = document.createElement('output');
   out.id = 'toast';
   out.setAttribute('role', 'status');
   (sheet.open ? sheet : document.body).append(out);
   out.textContent = msg;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (out.textContent = ''), 3000);
+  if (sheet.open) out.scrollIntoView({ block: 'nearest' });
+  setTimeout(() => out.remove(), 3000);
 }
 function fx(type) {
   if (opt.sound) sound(type);
@@ -137,7 +150,7 @@ function choices(k, items, values = items.map((_, i) => i)) {
   );
 }
 function popup(title, body) {
-  if ($('toast')) document.body.append($('toast'));
+  $('toast')?.remove();
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
@@ -166,7 +179,7 @@ function disconnect(leave) {
   offline = locked = false;
 }
 sheet.onclose = () => {
-  if ($('toast')) document.body.append($('toast'));
+  $('toast')?.remove();
 };
 function home() {
   cancel();
@@ -206,14 +219,17 @@ function setup() {
   const ai = mode === 'bot';
   popup(
     ai ? 'С компьютером' : 'Вдвоём',
-    '<h3>Размер доски</h3>' +
+    '<div class="setup-fields"><h3>Размер доски</h3>' +
       sizes() +
       (ai
         ? '<h3>Ваши камни</h3>' +
           choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2]) +
           '<h3>KataGo · на устройстве</h3>' +
-          choices('level', names) +
-          '<p>' +
+          choices('level', names)
+        : '') +
+      '</div><div class="setup-summary">' +
+      (ai
+        ? '<p>' +
           [
             'Выбирает из нескольких ходов нейросети.',
             'Проверяет ответы соперника.',
@@ -222,7 +238,8 @@ function setup() {
           '</p>'
         : '<p>Ходите по очереди. Чёрные начинают.</p>') +
       '<p>Подсчёт по площади · коми 6,5</p>' +
-      btn('start', 'Начать партию', 'primary'),
+      btn('start', 'Начать партию', 'primary') +
+      '</div>',
   );
 }
 function settings() {
@@ -324,7 +341,7 @@ async function think(hint) {
       toast(label + ' · ' + (m.pass ? 'пас' : pointName(game.size, m.x, m.y)));
     } else {
       act(m.pass ? 'pass' : 'place', m);
-      if (m.tactical) toast('KataGo недоступна. Ход сделал локальный бот.');
+      if (m.tactical) toast('KataGo недоступна · ход резерва');
     }
   } catch (error) {
     if (task !== ticket) return;
@@ -539,20 +556,6 @@ function render() {
     replay === null &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   ) {
-    const flash = document.createElement('i'),
-      { s, pad } = spacing(el.clientWidth, n);
-    flash.className = 'pulse';
-    flash.style.cssText =
-      'left:' +
-      (el.offsetLeft + pad + s * g.lastMove.x) +
-      'px;top:' +
-      (el.offsetTop + pad + s * g.lastMove.y) +
-      'px;width:' +
-      s +
-      'px;height:' +
-      s +
-      'px';
-    root.append(flash);
     const started = performance.now();
     function settle(time) {
       if (!el.isConnected || ghost) return;
@@ -561,7 +564,6 @@ function render() {
       if (t < 1) requestAnimationFrame(settle);
     }
     settle(started);
-    flash.onanimationend = () => flash.remove();
   }
   render.last = g.moves.length;
   function select(p) {
