@@ -2,7 +2,7 @@
   "id": "/apps/shio-go/",
   "name": "Shio Go",
   "short_name": "Shio Go",
-  "description": "Го на походной карте у стен крепости. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
+  "description": "Го на объёмной доске из дерева и камня. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#f4f0e6",
-  "theme_color": "#f4f0e6",
+  "background_color": "#253e34",
+  "theme_color": "#253e34",
   "icons": [
     {
       "src": "./icons/icon.svg",

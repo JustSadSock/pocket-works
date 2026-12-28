@@ -3,13 +3,13 @@
   "status": "ready",
   "product": "shio-go",
   "direction": {
-    "premise": "A European castle print and a light ash Go board on ivory paper.",
-    "composition": "An arched monochrome castle print anchors a pair of stones. On wide screens it sits beside the title.",
-    "shapeLanguage": "The round arch echoes the two stones and the gate in the launcher icon.",
-    "surfaceAndMaterial": "Pale ash grain behind a fine grid and matte slate and shell counters.",
-    "paletteLogic": "Forest green marks the current action against warm ivory.",
+    "premise": "A carved Go set on a felt table with movable light.",
+    "composition": "A staged position on a walnut board sits beneath the title or to the left on wide screens.",
+    "shapeLanguage": "Beveled keys and an inlaid border surround circular stones, low crenellated towers and cut quartz.",
+    "surfaceAndMaterial": "Six wood and mineral surfaces on woven felt. A soft contact shadow anchors each piece.",
+    "paletteLogic": "Warm ash keys mark the main action. The table picks up the hues of the selected playing surface.",
     "typography": "Serif display title with tight tracking and system sans for small counts.",
-    "signature": "A circular lens rides above the finger before a stone leaves an expanding ring.",
+    "signature": "Slide the lamp around the table to catch the edges of the merlons and the facets of the quartz.",
     "distinction": "Unlike the mobile formations of Banners of War, territorial lines emerge from static counters."
   },
   "architecture": {
@@ -24,27 +24,27 @@
     "comparisons": [
       {
         "slug": "banners-of-war",
-        "spatialDifference": "A continuous tactical map leaves orders in a folding sheet. Here the single grid retains fixed spacing until a resize.",
+        "spatialDifference": "A continuous tactical map leaves orders in a folding sheet. Here the grid follows a user-controlled camera.",
         "interactionDifference": "Reserve the whole board for legible intersections. Shio places discrete stones after a snapped preview."
       },
       {
         "slug": "pendulum-room",
-        "spatialDifference": "A central rotating disc has two columns of controls underneath. Here the single grid retains fixed spacing until a resize.",
+        "spatialDifference": "A central rotating disc has two columns of controls underneath. Here the grid follows a user-controlled camera.",
         "interactionDifference": "Keep frequent verbs reachable with one thumb. Shio places discrete stones after a snapped preview."
       },
       {
         "slug": "ice-channel",
-        "spatialDifference": "Square sea chart with compass shifting to a side strip on desktop. Here the single grid retains fixed spacing until a resize.",
+        "spatialDifference": "Square sea chart with compass shifting to a side strip on desktop. Here the grid follows a user-controlled camera.",
         "interactionDifference": "Move game actions to the side only when width permits. Shio places discrete stones after a snapped preview."
       },
       {
         "slug": "silent-type",
-        "spatialDifference": "A wooden press shares space with a pale strip of movable type. Here the single grid retains fixed spacing until a resize.",
+        "spatialDifference": "A wooden press shares space with a pale strip of movable type. Here the grid follows a user-controlled camera.",
         "interactionDifference": "Maintain distinct value ranges for parchment and iron. Shio places discrete stones after a snapped preview."
       },
       {
         "slug": "oblique-light",
-        "spatialDifference": "Mirrors and live beams share a nearly square plate. Here the single grid retains fixed spacing until a resize.",
+        "spatialDifference": "Mirrors and live beams share a nearly square plate. Here the grid follows a user-controlled camera.",
         "interactionDifference": "Provide immediate optical feedback on the target point. Shio places discrete stones after a snapped preview."
       }
     ]
@@ -58,9 +58,9 @@
     "action": "Confirm an intersection to stamp a stone.",
     "anticipation": "A transparent stone tracks the nearest legal or occupied point.",
     "response": "The chosen position fills and a short foley transient plays.",
-    "followThrough": "The piece drops, prisoners lift and vanish, and a ring identifies the last move.",
+    "followThrough": "The piece drops, prisoners lift and vanish, and four inlaid corners identify the last move.",
     "interruption": "Pointer cancellation restores the previous choice immediately.",
-    "reducedMotion": "Retain the ring and suppress the animated ripple and sheet arrival."
+    "reducedMotion": "Keep the corner marks and suppress landing and sheet animations."
   },
   "evidence": {
     "entry": "./",
