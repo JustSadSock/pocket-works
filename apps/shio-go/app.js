@@ -72,7 +72,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.4.0',
+  version: '1.4.1',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -100,8 +100,16 @@ document.addEventListener(
   },
   { passive: true },
 );
+// Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hush();
+  if (document.hidden) {
+    hush();
+    cancel();
+  } else if (botTurn() && !failed && !task) {
+    think(false);
+  } else if (game && mode === 'bot' && !task) {
+    render();
+  }
 });
 const btn = (action, label, cls = '', disabled = false) =>
   '<button data-native-press data-do="' +
@@ -281,6 +289,7 @@ function commit(cue) {
   failed = false;
   if (game.phase === 'scoring' && cue === 'pass' && mode !== 'online') game.dead = suggestDeadGroups(game);
   if (game.phase === 'finished') {
+    stop();
     if (!archive.some((a) => a.id === moveId)) {
       const recorded = Go.serializeGame(game);
       delete recorded.history; // Review reconstructs each position from captures.
@@ -301,6 +310,7 @@ const botTurn = () => game?.phase === 'playing' && mode === 'bot' && game.turn !
 async function think(hint) {
   const ticket = new AbortController();
   task = ticket;
+  failureText = undefined;
   failed = false;
   render();
   try {
@@ -319,7 +329,14 @@ async function think(hint) {
     const reason =
       {
         timeout: 'Истекло время расчёта',
-        wasm: 'Не загрузился движок',
+        wasm: 'Ошибка запуска WebAssembly',
+        memory: 'Недостаточно памяти',
+        stack: 'Превышена глубина расчёта',
+        trap: 'Ошибка выполнения WebAssembly',
+        exit: 'Движок прервал расчёт',
+        worker: 'Не запустился рабочий поток',
+        download: 'Не удалось скачать движок',
+        binary: 'Повреждён файл движка',
         protocol: 'Получен недопустимый ход',
         play: 'Сбой расчёта',
         loader: 'Не загрузился модуль',

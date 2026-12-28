@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.4.0';
-const APP_VERSION = '1.4.0';
-const RELEASE_DATE = '2026-12-27';
+const CACHE_NAME = 'shio-go-v1.4.1';
+const APP_VERSION = '1.4.1';
+const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Светлое оформление с аркой, матовые камни и ясеневая доска. Сохранённые партии и выбор фишек остаются на месте.'];
+const RELEASE_NOTES = ['GNU Go повторно использует память для расчётов, восстанавливает повреждённый кэш и уточняет причину ошибки.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -68,6 +68,14 @@ async function fetchFresh(input) {
     redirect: 'follow',
   }).finally(() => clearTimeout(timeout));
 
+  if (buildNetworkUrl(input).pathname.endsWith('/gnugo.wasm') && response.ok) {
+    // Consume the network stream once. Cloning before reading a large body
+    // caused WebKit to close the client during cache recovery.
+    const data = await response.arrayBuffer();
+    if (data.byteLength !== 7136011 || new DataView(data).getUint32(0) !== 0x0061736d)
+      throw Error('Incomplete engine download');
+    return new Response(data, { headers: { 'content-type': 'application/wasm' } });
+  }
   if (!response || !response.ok) {
     throw new Error(`Fresh application request failed: ${response?.status || 'network'}`);
   }
@@ -144,6 +152,12 @@ self.addEventListener('fetch', (event) => {
   const canonicalUrl = SHELL_KEYS.get(requestUrl.pathname);
   if (!canonicalUrl) return;
 
+  // A second attempt must not keep returning a broken cached engine.
+  if (requestUrl.searchParams.has('repair') &&
+      (requestUrl.pathname.includes('/assets/gnugo/') || requestUrl.pathname.endsWith('/worker.js'))) {
+    event.respondWith(networkFirstFresh(requestUrl.href, canonicalUrl));
+    return;
+  }
   if (requestUrl.pathname.includes('/assets/') || requestUrl.pathname.endsWith('/worker.js')) {
     event.respondWith(
       caches
