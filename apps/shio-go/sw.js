@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.6.0';
-const APP_VERSION = '1.6.0';
+const CACHE_NAME = 'shio-go-v1.7.0';
+const APP_VERSION = '1.7.0';
 const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Тёмная тема, наклон доски, объёмные башни и кристаллы, новые анимации.'];
+const RELEASE_NOTES = ['Игровой стол, шесть материалов, объёмные фигуры, поворот камеры и настройка освещения.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const APP_SHELL = [
   './styles.css',
   './app.js',
   './board.js',
+  './sculpt.js',
   './sound.js',
   './bot.js',
   './kata-worker.js',
@@ -19,8 +20,13 @@ const APP_SHELL = [
   './katago.js',
   './assets/stones.wav',
   './assets/bell.wav',
-  './assets/vale.webp',
-  './assets/map.webp',
+  './assets/ash.webp',
+  './assets/slate.webp',
+  './assets/walnut.webp',
+  './assets/marble.webp',
+  './assets/ebony.webp',
+  './assets/cherry.webp',
+  './assets/cloth.webp',
   './assets/kata/eval.wasm',
   './assets/kata/scalar.wasm',
   './assets/kata/g170.bin',

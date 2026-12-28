@@ -18,9 +18,12 @@ let opt = {
     size: 9,
     level: 2,
     color: 1,
-    theme: 1,
+    theme: 2,
+    yaw: 0,
+    pitch: 29,
+    sun: 222,
     dark: matchMedia('(prefers-color-scheme: dark)').matches,
-    tilt: true,
+
     coords: true,
     confirm: true,
     sound: true,
@@ -50,7 +53,15 @@ try {
   const data = JSON.parse(localStorage.getItem(key) || '{}');
   for (const k of Object.keys(opt)) if (typeof data.opt?.[k] === typeof opt[k]) opt[k] = data.opt[k];
   if (![9, 13, 19].includes(opt.size)) opt.size = 9;
-  for (const k of ['theme', 'level', 'pieces']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  if (!Number.isInteger(opt.theme) || opt.theme < 0 || opt.theme > 5) opt.theme = 2;
+  if (data.opt?.pitch === undefined) {
+    if (data.opt?.tilt === false) opt.pitch = 0;
+    if (data.opt?.theme === 1) opt.theme = 2;
+  }
+  opt.pitch = Math.max(0, Math.min(41, opt.pitch));
+  opt.yaw %= 360;
+  opt.sun %= 360;
+  for (const k of ['level', 'pieces']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
     save = data.save;
@@ -65,7 +76,11 @@ function appearance() {
   const html = document.documentElement;
   html.classList.toggle('quiet', !opt.motion);
   html.classList.toggle('night', opt.dark);
-  document.querySelector('meta[name=theme-color]').content = opt.dark ? '#131d21' : '#f4f0e6';
+  html.dataset.material = ['slate', 'ash', 'walnut', 'marble', 'ebony', 'cherry'][opt.theme];
+  html.style.setProperty('--surface', 'url(./assets/' + html.dataset.material + '.webp)');
+  html.style.setProperty('--lamp-x', 50 + 43 * Math.cos((opt.sun * Math.PI) / 180) + '%');
+  html.style.setProperty('--lamp-y', 50 + 43 * Math.sin((opt.sun * Math.PI) / 180) + '%');
+  document.querySelector('meta[name=theme-color]').content = opt.dark ? '#101a19' : '#253e34';
 }
 appearance();
 const animate = () => opt.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,7 +105,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.6.0',
+  version: '1.7.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -203,7 +218,21 @@ function disconnect(leave) {
 sheet.onclose = () => {
   $('toast')?.remove();
 };
+let orbit = false,
+  lightMode = false,
+  moving = false,
+  pendingFrame = 0;
+function redraw() {
+  if (pendingFrame) return;
+  pendingFrame = requestAnimationFrame(() => {
+    pendingFrame = 0;
+    draw();
+  });
+}
 function home() {
+  orbit = false;
+  moving = false;
+  lightMode = false;
   cancel();
   disconnect(false);
   sheet.close();
@@ -214,10 +243,7 @@ function home() {
   root.className = 'home';
   root.innerHTML =
     exit +
-    '<h1>Shio Go</h1><div class="arch" aria-hidden="true">' +
-    disk(2) +
-    disk(1) +
-    '</div><section class="menu">' +
+    '<h1>Shio Go</h1><div class="arch" aria-hidden="true"><canvas id="still"></canvas></div><section class="menu">' +
     (save
       ? btn(
           'continue',
@@ -235,6 +261,7 @@ function home() {
     btn('rules', 'Правила') +
     btn('settings', 'Настройки') +
     '</footer></section>';
+  draw();
   publish();
 }
 function setup() {
@@ -271,9 +298,11 @@ function settings() {
     '<h3>Оформление</h3>' +
       choices('dark', ['День', 'Ночь'], [0, 1]) +
       '<h3>Ракурс</h3>' +
-      choices('tilt', ['Сверху', 'С наклоном'], [0, 1]) +
+      choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
       '<h3>Доска</h3>' +
-      choices('theme', ['Карта', 'Ясень', 'Дуб']) +
+      '<div class="samples">' +
+      choices('theme', ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня']) +
+      '</div>' +
       '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
       choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
       [
@@ -297,7 +326,7 @@ function settings() {
   );
   sheet.append(workshopButton);
   preview($('sample'), opt);
-  $('sample').classList.toggle('angled', opt.tilt);
+
   sheet.scrollTop = scroll;
   if ($('gain')) {
     $('gain').oninput = (e) => {
@@ -316,6 +345,8 @@ function rules() {
   );
 }
 function start() {
+  orbit = false;
+  lightMode = false;
   cancel();
   sheet.close();
   ghost = null;
@@ -462,20 +493,87 @@ function publish() {
     replay,
   };
 }
-onChartReady(draw);
+onChartReady(redraw);
+const exhibition = Array(81).fill(0);
+for (const [x, y, c] of [
+  [4, 4, 1],
+  [2, 2, 2],
+  [3, 2, 1],
+  [6, 6, 2],
+  [6, 5, 1],
+  [1, 6, 1],
+  [2, 6, 2],
+  [7, 2, 2],
+  [3, 5, 1],
+  [5, 5, 2],
+  [6, 2, 1],
+  [1, 3, 2],
+  [2, 5, 2],
+  [4, 2, 2],
+  [5, 3, 1],
+  [7, 6, 1],
+])
+  exhibition[y * 9 + x] = c;
+
 function draw() {
+  if ($('still'))
+    paint(
+      $('still'),
+      { size: 9, board: exhibition },
+      { ...opt, coords: false, yaw: -7, pitch: 31 },
+      null,
+      false,
+    );
   if (!$('goban') || !game) return;
   const g =
     replay === null ? game : { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
   paint(
     $('goban'),
     g,
-    opt,
+    { ...opt, moving },
     ghost,
     replay === null && (game.phase === 'scoring' || game.result?.black != null),
   );
 }
-window.addEventListener('resize', () => requestAnimationFrame(draw));
+window.addEventListener('resize', () => {
+  redraw();
+  if (sheet.open && $('sample')) preview($('sample'), opt);
+});
+function cameraHeader() {
+  return orbit
+    ? btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
+        btn('light', lightMode ? '☀ Свет  ⇄' : '⤢ Камера  ⇄', 'light') +
+        btn('done-view', 'Готово', 'done')
+    : btn('home', '← Меню') + exit + btn('orbit', '3D', 'orbit') + btn('settings', 'Настройки');
+}
+function cameraInfo() {
+  const header = root.querySelector('header');
+  header.innerHTML = cameraHeader();
+  root.classList.toggle('orbiting', orbit);
+  const title = root.querySelector('aside h2'),
+    info = root.querySelector('aside section small');
+  if (orbit) {
+    header.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс и свет');
+    header.querySelector('.light').setAttribute('aria-label', 'Переключить камеру и свет');
+    title.textContent = lightMode ? 'Освещение' : 'Поворот доски';
+    info.textContent = lightMode
+      ? 'Проведите по доске для смены света'
+      : 'Ведите по доске для поворота и наклона';
+  } else header.querySelector('.orbit').setAttribute('aria-label', '3D · повернуть доску и свет');
+}
+function changeView(yaw, pitch, sun) {
+  opt.yaw = (yaw + 360) % 360;
+  opt.pitch = Math.max(0, Math.min(41, pitch));
+  opt.sun = (sun + 360) % 360;
+  if (lightMode) appearance();
+  redraw();
+}
+function endViewDrag() {
+  moving = false;
+  persist();
+  redraw();
+}
+
 function render() {
   const g = game,
     online = mode === 'online',
@@ -569,9 +667,7 @@ function render() {
   root.className = 'play';
   root.innerHTML =
     '<header>' +
-    btn('home', '← Меню') +
-    exit +
-    btn('settings', 'Настройки') +
+    cameraHeader() +
     '</header>' +
     (replay !== null ? '' : '<div class="players">' + player(1) + player(2) + '</div>') +
     '<canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
@@ -582,6 +678,8 @@ function render() {
     '</small></section><div class="controls">' +
     controls +
     '</div></aside>';
+  moving = false;
+  cameraInfo();
   draw();
   publish();
   const el = $('goban');
@@ -636,21 +734,42 @@ function render() {
     } else act('place', p);
   }
 
+  let startView;
   function drag(e) {
+    if (orbit) {
+      if (e.pointerId === pointer && startView) {
+        const dx = (e.clientX - startView.x) / el.clientWidth,
+          dy = (e.clientY - startView.y) / el.clientWidth;
+        if (lightMode) changeView(opt.yaw, opt.pitch, startView.sun + dx * 360 + dy * 100);
+        else changeView(startView.yaw + dx * 180, startView.pitch + dy * 65, opt.sun);
+      }
+      return;
+    }
     if (e.pointerId !== pointer || !playing || blocked) return;
     const p = locate(el, n, e);
     ghost = p ? { ...p, drag: true } : null;
     draw();
   }
   el.onpointerdown = (e) => {
-    if (pointer != null || replay !== null || !e.isPrimary) return;
+    if (pointer != null || (!orbit && replay !== null) || !e.isPrimary) return;
     pointer = e.pointerId;
     prior = ghost;
     el.setPointerCapture(pointer);
+    if (orbit) {
+      moving = true;
+      startView = { x: e.clientX, y: e.clientY, yaw: opt.yaw, pitch: opt.pitch, sun: opt.sun };
+      return;
+    }
     drag(e);
   };
   el.onpointermove = drag;
-  el.onpointercancel = () => {
+  el.onpointercancel = (e) => {
+    if (pointer !== e.pointerId) return;
+    if (orbit) {
+      pointer = null;
+      endViewDrag();
+      return;
+    }
     pointer = null;
     ghost = prior;
     draw();
@@ -658,11 +777,27 @@ function render() {
   el.onpointerup = (e) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    if (orbit) {
+      endViewDrag();
+      return;
+    }
     ghost = prior;
     draw();
     select(locate(el, n, e));
   };
   el.onkeydown = (e) => {
+    if (orbit) {
+      if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const dx = (e.key === 'ArrowRight') - (e.key === 'ArrowLeft'),
+          dy = (e.key === 'ArrowDown') - (e.key === 'ArrowUp');
+        if (lightMode) changeView(opt.yaw, opt.pitch, opt.sun + 10 * (dx + dy));
+        else changeView(opt.yaw + dx * 5, opt.pitch + dy * 3, opt.sun);
+        endViewDrag();
+      }
+      if (e.key === 'Escape') root.querySelector('.done').click();
+      return;
+    }
     if (!playing || blocked || replay !== null) return;
     if (e.key === 'Enter' && ghost) {
       root.querySelector('[data-do=place]')?.click();
@@ -837,6 +972,27 @@ document.addEventListener('click', async (e) => {
     sheet.close();
     return;
   }
+  if (a === 'orbit' || a === 'done-view') {
+    orbit = a === 'orbit';
+    lightMode = false;
+    moving = false;
+    persist();
+    render();
+    if (orbit) $('goban').focus({ preventScroll: true });
+    return;
+  }
+  if (a === 'reset-view') {
+    changeView(0, 29, 222);
+    appearance();
+    endViewDrag();
+    return;
+  }
+  if (a === 'light') {
+    lightMode = !lightMode;
+    cameraInfo();
+    $('goban').focus({ preventScroll: true });
+    return;
+  }
   if (a === 'settings') settings();
   if (a === 'listen') {
     await unlock();
@@ -844,9 +1000,11 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'rules') rules();
   if (a === 'set') {
-    opt[k] = ['dark', 'tilt'].includes(k) ? v === '1' : Number(v);
+    opt[k] = k === 'dark' ? v === '1' : Number(v);
+    if (k === 'pitch') opt.yaw = 0;
     persist();
-    if (['dark', 'tilt', 'theme', 'pieces'].includes(k)) {
+    if (['dark', 'pitch', 'theme', 'pieces'].includes(k)) {
+      appearance();
       settings();
       enter($('sample'), 3);
       draw();
