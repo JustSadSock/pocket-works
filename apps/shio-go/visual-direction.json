@@ -9,7 +9,7 @@
     "surfaceAndMaterial": "Six wood and mineral surfaces on woven felt. A soft contact shadow anchors each piece.",
     "paletteLogic": "Warm ash keys mark the main action. The table picks up the hues of the selected playing surface.",
     "typography": "Serif display title with tight tracking and system sans for small counts.",
-    "signature": "Slide the lamp around the table to catch the edges of the merlons and the facets of the quartz.",
+    "signature": "Turn the tabletop set directly and hold to aim. A stone arcs from the last preview to its new intersection.",
     "distinction": "Unlike the mobile formations of Banners of War, territorial lines emerge from static counters."
   },
   "architecture": {
@@ -19,7 +19,7 @@
     "chromeTopology": "single-surface",
     "dominantMotion": "immediate",
     "primaryVerb": "Pin a stone on the intersection of two hairlines.",
-    "physicalFeedback": "Drag the magnified ghost, release and hear slate when the position is committed.",
+    "physicalFeedback": "Hold and drag the magnified ghost, release and hear slate when the position is committed.",
     "spatialRationale": "The lens frees the covered point even on a narrow nineteen-line grid.",
     "comparisons": [
       {
@@ -56,7 +56,7 @@
   "motion": {
     "character": "Quiet and precise to make consecutive placements readable.",
     "action": "Confirm an intersection to stamp a stone.",
-    "anticipation": "A transparent stone tracks the nearest legal or occupied point.",
+    "anticipation": "A lifted stone follows the chosen intersection while the marks sit beneath it.",
     "response": "The chosen position fills and a short foley transient plays.",
     "followThrough": "The piece drops, prisoners lift and vanish, and four inlaid corners identify the last move.",
     "interruption": "Pointer cancellation restores the previous choice immediately.",

@@ -59,11 +59,48 @@ function camera(w, n, opt) {
       y: Math.round(mid + (w * (v * cos - u * sin)) / s),
     };
   }
-  function plane(c) {
-    c.transform(cos, sin * tilt, -sin, cos * tilt, w / 2, cy);
+  // Invert the same projection as the grid, advancing along one row at a time.
+  function projectMaterial(c, opt) {
+    const img = textures[opt.theme];
+    if (!img.naturalWidth) {
+      c.fillStyle = materials[opt.theme][1];
+      c.fillRect(0, 0, w, w);
+      return;
+    }
+    if (material !== img) {
+      const scratch = document.createElement('canvas');
+      scratch.width = scratch.height = 1024;
+      const ctx = scratch.getContext('2d');
+      ctx.drawImage(img, 0, 0, 1024, 1024);
+      texels = new Uint32Array(ctx.getImageData(0, 0, 1024, 1024).data.buffer);
+      material = img;
+    }
+    const size = Math.min(1024, w);
+    if (!grain || grain.width !== size) {
+      grain = document.createElement('canvas');
+      grain.width = grain.height = size;
+      frame = new ImageData(size, size);
+    }
+    const pixels = new Uint32Array(frame.data.buffer),
+      factor = (1024 * w) / side;
+    for (let y = 0; y < size; y++) {
+      const d = ((y + 0.5) / size - cy / w) / tilt,
+        v = (d * (1 + k * 0.5)) / (1 + d * k),
+        start = 1 + k * (0.5 - v);
+      const dx = (factor * start * cos) / size,
+        dy = (-factor * start * sin) / size;
+      let u = 512 + factor * v * sin + (0.5 - size / 2) * dx,
+        b = 512 + factor * v * cos + (0.5 - size / 2) * dy;
+      for (let i = y * size, end = i + size; i < end; i++, u += dx, b += dy) {
+        pixels[i] = texels[(Math.max(0, Math.min(1023, b)) << 10) + (Math.max(0, Math.min(1023, u)) | 0)];
+      }
+    }
+    grain.getContext('2d').putImageData(frame, 0, 0);
+    c.drawImage(grain, 0, 0, w, w);
   }
-  return { side, s, mid, thick, point, inverse, plane, tilt };
+  return { side, s, mid, thick, point, inverse, projectMaterial, tilt };
 }
+let material, texels, grain, frame;
 export function locate(el, n, e) {
   const b = el.getBoundingClientRect(),
     p = el.view.inverse(e.clientX - b.left, ((e.clientY - b.top) * b.width) / b.height);
@@ -83,7 +120,7 @@ function table(w, n, opt, cam) {
   if (!surface) surface = document.createElement('canvas');
   if (surface.width !== w) surface.width = surface.height = w;
   const c = surface.getContext('2d'),
-    { s, mid, side, thick, point, plane } = cam;
+    { s, mid, side, thick, point, projectMaterial } = cam;
   const [, , ink, rail] = materials[opt.theme],
     r = side / 2;
   c.clearRect(0, 0, w, w);
@@ -133,8 +170,7 @@ function table(w, n, opt, cam) {
   c.save();
   c.clip(path);
   c.save();
-  plane(c);
-  skin(c, opt, -r * 1.15, -r * 1.15, side * 1.15, side * 1.15);
+  projectMaterial(c, opt);
   c.restore();
   const beam = c.createLinearGradient(
     w * (0.5 + dx * 0.55),
@@ -154,19 +190,12 @@ function table(w, n, opt, cam) {
   c.strokeStyle = '#ffefd590';
   c.lineWidth = side * 0.005;
   c.stroke(path);
-  c.lineWidth = side * 0.00155;
-  c.strokeStyle = '#c79e5d';
-  for (const d of [0.957, 0.943]) c.stroke(outline(d));
-  for (const a of [-1, 1])
-    for (const b of [-1, 1]) {
-      const p = point(mid + (a * r * 0.946) / s, mid + (b * r * 0.946) / s);
-      c.save();
-      c.translate(p.x, p.y);
-      c.rotate(Math.PI / 4 + opt.yaw * rad);
-      c.fillStyle = '#bf955c';
-      c.fillRect(-side * 0.006, -side * 0.006, side * 0.012, side * 0.012);
-      c.restore();
-    }
+  c.lineWidth = side * 0.0022;
+  c.strokeStyle = '#1711086b';
+  c.stroke(outline(0.949));
+  c.lineWidth = side * 0.0014;
+  c.strokeStyle = '#fff4dd52';
+  c.stroke(outline(0.944));
   c.strokeStyle = ink;
   function line(p, q) {
     c.moveTo(p.x, p.y);
@@ -189,15 +218,26 @@ function table(w, n, opt, cam) {
   c.restore();
   if (opt.coords) {
     c.fillStyle = ink;
-    c.font = '500 ' + Math.min(s * 0.41, side * 0.028) + 'px system-ui';
+    c.font = '600 ' + Math.min(s * 0.414, side * 0.0285) + 'px Georgia,serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
+    function engrave(text, x, y) {
+      const o = point(x, y),
+        u = point(x + 0.01, y),
+        v = point(x, y + 0.01),
+        unit = s * 0.01;
+      c.save();
+      c.transform((u.x - o.x) / unit, (u.y - o.y) / unit, (v.x - o.x) / unit, (v.y - o.y) / unit, o.x, o.y);
+      c.globalAlpha = 0.88;
+      c.shadowOffsetY = 0.8;
+      c.shadowColor = '#ffffff68';
+      c.fillText(text, 0, 0);
+      c.restore();
+    }
     for (let i = 0; i < n; i++) {
-      const offset = (r / s - mid) * 0.61,
-        a = point(i, n - 1 + offset),
-        b = point(-offset, i);
-      c.fillText(pointName(n, i, 0)[0], a.x, a.y);
-      c.fillText(n - i, b.x, b.y);
+      const offset = (r / s - mid) * 0.62;
+      engrave(pointName(n, i, 0)[0], i, n - 1 + offset);
+      engrave(n - i, -offset, i);
     }
   }
   key = id;
@@ -226,7 +266,7 @@ function shadow(opt, res) {
 }
 let shade, shadeKey;
 function painter(c, opt, s) {
-  const res = opt.moving ? 42 : Math.min(180, Math.max(64, Math.ceil(s * 0.92)));
+  const res = Math.min(176, Math.max(84, Math.ceil(c.canvas.width / 9)));
   const pair = pieces(opt, res),
     id = [opt.pitch, opt.sun, opt.pieces, res].join('/');
   if (shadeKey !== id) {
@@ -298,6 +338,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   const draw = painter(c, opt, s),
     dark = [0, 4, 5].includes(opt.theme);
   if (m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
+  const occupied = ghost && g.board[ghost.y * n + ghost.x];
+  if (ghost) marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
   const order = [];
   for (let i = 0; i < n * n; i++)
     if (g.board[i] || previous?.[i] || score?.ownership[i])
@@ -351,14 +393,27 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     c.globalAlpha = 1;
   }
   if (ghost) {
-    const { x, y } = point(ghost.x, ghost.y),
-      occupied = g.board[ghost.y * n + ghost.x];
+    const { x, y, scale } = point(ghost.x, ghost.y);
     if (!occupied) {
-      c.globalAlpha = 0.55 + 0.25 * progress;
-      draw(x, y, s * point(ghost.x, ghost.y).scale, g.turn, s * 0.08);
-      c.globalAlpha = 1;
+      const from = ghost.from?.screen
+        ? { x: ghost.from.x * w, y: ghost.from.y * w, scale: ghost.from.scale }
+        : ghost.from
+          ? point(ghost.from.x, ghost.from.y)
+          : { x: w * 0.54, y: w + s, scale };
+      const t = progress * progress * (3 - 2 * progress);
+      const xNow = from.x + (x - from.x) * t,
+        yNow = from.y + (y - from.y) * t;
+      const arc =
+        Math.sin(Math.PI * progress) * Math.min(s * 1.24, Math.hypot(x - from.x, y - from.y) * 0.27);
+      const size = from.scale + (scale - from.scale) * t;
+      const lift = arc + s * 0.052 + (ghost.from?.lift || 0) * w * (1 - t);
+      if (el.snapshot)
+        el.snapshot.target =
+          progress < 1
+            ? { screen: true, x: xNow / w, y: yNow / w, scale: size, lift: lift / w }
+            : { x: ghost.x, y: ghost.y };
+      draw(xNow, yNow, s * size, g.turn, lift);
     }
-    marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
     if (ghost.drag && (s / w) * width < 36) {
       const r = w * 0.135,
         inset = r + w * 0.009,

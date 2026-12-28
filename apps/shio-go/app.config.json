@@ -5,11 +5,11 @@
   "name": "Shio Go",
   "shortName": "Shio Go",
   "description": "Го на объёмной доске из дерева и камня. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "releaseDate": "2026-12-28",
-  "releaseDateTime": "2026-12-28T21:55:00.000Z",
+  "releaseDateTime": "2026-12-28T23:29:00.000Z",
   "changelog": [
-    "Игровой стол, шесть материалов, объёмные фигуры, поворот камеры и настройка освещения."
+    "Три мелодии, свободное вращение доски, объёмные клавиши и плавный выбор хода."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#253e34",
   "themeColor": "#253e34",
   "orientation": "any",
-  "cacheName": "shio-go-v1.7.0",
+  "cacheName": "shio-go-v1.8.0",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",

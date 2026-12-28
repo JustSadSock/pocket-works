@@ -1256,3 +1256,345 @@ dialog .samples .choices button {
     font-size: 13px;
   }
 }
+
+:root .menu,
+.play .controls {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(150deg, #ffffff10, #0d090975),
+    linear-gradient(#28170e82, #160e07a8),
+    var(--surface) center/cover;
+  border: 1px solid #b09468;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 2px 1px #fff5c745,
+    inset 0 0 0 4px #17090466,
+    0 3px #553523,
+    0 6px #251b12,
+    0 14px 18px #06050385;
+  padding: 15px;
+  transform: perspective(840px) rotateX(19deg);
+  transform-origin: center 62%;
+}
+:root .menu button,
+:root .controls button,
+:root .primary {
+  --rim: #332515;
+  --lip: #64442c;
+  position: relative;
+  border-radius: 7px;
+  border: 1px solid #241911;
+  box-shadow:
+    inset 0 2px 1px #fff8cf52,
+    inset 0 -2px 1px #14090257,
+    inset 0 0 0 2px #c3ad773d,
+    0 3px var(--lip),
+    0 5px var(--rim),
+    0 6px 0 2px #120d0cdb,
+    0 7px 4px #0008;
+  transform: translateY(-4px);
+  transition:
+    transform 0.1s ease-out,
+    box-shadow 0.1s ease-out;
+}
+:root .menu > button:first-child,
+:root .controls .primary,
+:root .primary {
+  background:
+    linear-gradient(165deg, #fff3dca1, #9a623a4a),
+    url(assets/ash.webp) center/cover;
+  --lip: #b27e4c;
+  --rim: #794f2c;
+}
+:root .menu .duel button,
+:root .menu footer button,
+:root .controls > div button {
+  background:
+    linear-gradient(170deg, #fffdeb17, #1408029c),
+    linear-gradient(#2a140e75, #26100775),
+    var(--surface) center/cover;
+  text-shadow: 0 2px 1px #0009;
+}
+:root .menu footer {
+  margin-top: 10px;
+  padding: 0;
+  gap: 9px;
+}
+:root .menu .duel {
+  margin-top: 11px;
+}
+:root .menu > button:first-child:before,
+:root .menu > button:first-child:after {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #745638;
+  outline: 1px solid #fff1c794;
+}
+:root .menu button:active,
+:root .controls button:active,
+:root .primary:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 5px #100a069e,
+    0 1px 0 2px #110907e0;
+  filter: brightness(0.93);
+}
+:root:is([data-material='slate'], [data-material='ebony']) .menu {
+  background:
+    linear-gradient(140deg, #06181664, #011009cf),
+    url(assets/slate.webp) center/cover;
+  border-color: #bdaa79;
+  box-shadow:
+    inset 0 2px 2px #e3f6dd4d,
+    inset 0 0 0 5px #1a2627,
+    inset 0 0 0 6px #c2aa7163,
+    0 4px #2d393a,
+    0 7px #131819,
+    0 16px 25px #0008;
+}
+:root:is([data-material='slate'], [data-material='ebony']) .menu .duel button,
+:root:is([data-material='slate'], [data-material='ebony']) .menu footer button {
+  background:
+    linear-gradient(#3a55526e, #041417b3),
+    url(assets/slate.webp) center/cover;
+  --rim: #111819;
+  --lip: #273435;
+}
+:root:is([data-material='slate'], [data-material='ebony']) .menu > button:first-child {
+  background:
+    linear-gradient(#edc4803d, #2717137a),
+    url(assets/walnut.webp) center/cover;
+  color: #fff4d9;
+  text-shadow: 0 2px 2px #170c07;
+}
+:root .play .controls {
+  transform: perspective(1100px) rotateX(16deg);
+  padding: 11px 12px 9px;
+}
+:root .play .controls > div {
+  padding-top: 10px;
+}
+:root .play .controls > .primary {
+  margin-top: 0;
+}
+:root .menu {
+  width: min(96%, 410px);
+  margin-bottom: 8px;
+}
+:root .menu footer button {
+  padding-inline: 2px;
+}
+:root .play header .reset,
+.home-reset {
+  font: 24px/1 Georgia;
+  min-width: 36px;
+  min-height: 36px;
+}
+.home-reset {
+  position: absolute;
+  top: max(var(--app-safe-top), 1.6dvh, 7px);
+  right: var(--edge);
+  color: #f8eacb;
+  border: 1px solid #d0af7582;
+  border-radius: 50%;
+  background: #111a1666;
+  z-index: 2;
+}
+#still,
+canvas#goban {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+canvas#goban {
+  cursor: crosshair;
+}
+#still.turning,
+canvas#goban.turning {
+  cursor: grabbing;
+}
+:root .choices:not(.samples .choices) {
+  --pad-x: 4px;
+  position: relative;
+  isolation: isolate;
+  gap: 0;
+  touch-action: pan-y;
+}
+:root .choices:not(.samples .choices):before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: var(--pad-x);
+  top: 4px;
+  bottom: 5px;
+  width: calc((100% - 2 * var(--pad-x)) / var(--count));
+  transform: translateX(calc(100% * var(--active)));
+  transition: transform 0.21s cubic-bezier(0.16, 0.76, 0.24, 1);
+  border-radius: 5px;
+  background:
+    linear-gradient(#ffefca94, #99603936),
+    url(assets/ash.webp) center/cover;
+  box-shadow:
+    inset 0 2px 1px #fff4d3,
+    0 2px #865433,
+    0 4px 5px #0006;
+}
+:root .choices:not(.samples .choices) button {
+  background: none;
+  box-shadow: none;
+  cursor: ew-resize;
+  transform: none;
+  transition: color 0.17s;
+  user-select: none;
+}
+:root .choices:not(.samples .choices) button.on {
+  color: #271809;
+  text-shadow: 0 1px #fff5cf77;
+}
+:root .choices:not(.samples .choices):active:before {
+  transition: none;
+}
+:root.quiet .choices:before {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .choices:before {
+    transition: none !important;
+  }
+}
+.tune {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font: 17px Georgia;
+  color: #efd29d;
+}
+.tune button {
+  font-size: 14px;
+}
+.options section {
+  min-width: 0;
+}
+#sun {
+  width: 100%;
+  height: 36px;
+}
+.options input[type='range'] {
+  cursor: pointer;
+}
+.options .sound-line input {
+  min-width: 0;
+  flex: 1;
+}
+.options .sound-line output {
+  font-size: 14px;
+}
+:root dialog:has(.options) {
+  width: min(94vw, 470px);
+}
+@media (min-width: 760px) {
+  :root dialog:has(.options) {
+    width: min(900px, 94vw);
+    padding: 20px 32px 28px;
+    max-height: 94dvh;
+  }
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+  .options .sample {
+    height: 106px;
+  }
+  :root dialog:has(.options) h3 {
+    font: normal 18px Georgia;
+    margin: 16px 0 8px;
+  }
+  :root dialog:has(.options) .row {
+    min-height: 51px;
+  }
+  :root dialog:has(.options) .choices button {
+    font-size: 16px;
+  }
+  :root dialog:has(.setup-fields) {
+    width: min(94vw, 760px);
+    padding: 18px 25px 26px;
+  }
+  dialog[open]:has(.setup-fields) {
+    display: grid;
+    grid-template-columns: 1.18fr 1fr;
+    align-items: center;
+    column-gap: 35px;
+  }
+  dialog:has(.setup-fields) header {
+    grid-column: 1/-1;
+  }
+  .setup-summary {
+    padding-top: 14px;
+  }
+}
+@media (max-height: 660px), (max-width: 370px) {
+  :root .menu {
+    padding: 9px;
+    margin-bottom: 6px;
+    transform: perspective(880px) rotateX(14deg);
+  }
+  :root .menu .duel,
+  :root .menu footer {
+    margin-top: 8px;
+  }
+  :root .menu footer button {
+    font-size: 13px;
+  }
+  :root .play .controls {
+    padding: 7px 8px 5px;
+  }
+  :root .play .controls > div {
+    padding-top: 8px;
+  }
+  .play .controls button {
+    min-height: 38px;
+  }
+  .play .controls > .primary {
+    min-height: 42px;
+  }
+}
+@media (max-height: 560px) and (orientation: portrait) {
+  :root .menu button {
+    min-height: 37px;
+  }
+  :root .menu > button:first-child {
+    min-height: 42px;
+  }
+  :root .home {
+    grid-template-rows: auto minmax(87px, 1fr) auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .home-reset {
+    left: calc(var(--edge) + 120px);
+    right: auto;
+  }
+  :root .menu {
+    width: min(100%, 380px);
+    padding: 8px;
+  }
+  :root .menu button {
+    min-height: 34px;
+  }
+  :root .menu > .resume + .battle {
+    min-height: 32px;
+  }
+  :root .menu > button:first-child {
+    font-size: 17px;
+    min-height: 39px;
+  }
+  :root .controls .primary {
+    font-size: 17px;
+  }
+}
