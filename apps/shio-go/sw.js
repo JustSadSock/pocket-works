@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.4.2';
-const APP_VERSION = '1.4.2';
+const CACHE_NAME = 'shio-go-v1.5.0';
+const APP_VERSION = '1.5.0';
 const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Оптимизирован поиск GNU Go для мобильных браузеров. Если стек переполнится дважды, один ход рассчитает локальный бот.'];
+const RELEASE_NOTES = ['Нейросеть KataGo на устройстве, три уровня поиска, подсказки и автономная игра.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,18 +13,17 @@ const APP_SHELL = [
   './board.js',
   './sound.js',
   './bot.js',
-  './worker.js',
+  './kata-worker.js',
   './go-engine.js',
   './dead-groups.js',
-  './gnugo-protocol.js',
+  './katago.js',
   './assets/stones.wav',
   './assets/bell.wav',
   './assets/vale.webp',
   './assets/map.webp',
-  './assets/gnugo/gnugo.wasm',
-  './assets/gnugo/gnugo.js',
-  './assets/gnugo/COPYING.txt',
-  './assets/gnugo/SOURCE.txt',
+  './assets/kata/eval.wasm',
+  './assets/kata/scalar.wasm',
+  './assets/kata/g170.bin',
   '../../shared/capabilities/net.js',
   './manifest.webmanifest',
   './icons/icon.svg',
@@ -68,13 +67,13 @@ async function fetchFresh(input) {
     redirect: 'follow',
   }).finally(() => clearTimeout(timeout));
 
-  if (buildNetworkUrl(input).pathname.endsWith('/gnugo.wasm') && response.ok) {
+  if (buildNetworkUrl(input).pathname.endsWith('/g170.bin') && response.ok) {
     // Consume the network stream once. Cloning before reading a large body
     // caused WebKit to close the client during cache recovery.
     const data = await response.arrayBuffer();
-    if (data.byteLength !== 6230776 || new DataView(data).getUint32(0) !== 0x0061736d)
+    if (data.byteLength !== 4113804)
       throw Error('Incomplete engine download');
-    return new Response(data, { headers: { 'content-type': 'application/wasm' } });
+    return new Response(data, { headers: { 'content-type': 'application/octet-stream' } });
   }
   if (!response || !response.ok) {
     throw new Error(`Fresh application request failed: ${response?.status || 'network'}`);
@@ -154,11 +153,11 @@ self.addEventListener('fetch', (event) => {
 
   // A second attempt must not keep returning a broken cached engine.
   if (requestUrl.searchParams.has('repair') &&
-      (requestUrl.pathname.includes('/assets/gnugo/') || requestUrl.pathname.endsWith('/worker.js'))) {
+      (requestUrl.pathname.includes('/assets/kata/') || requestUrl.pathname.endsWith('/kata-worker.js'))) {
     event.respondWith(networkFirstFresh(requestUrl.href, canonicalUrl));
     return;
   }
-  if (requestUrl.pathname.includes('/assets/') || requestUrl.pathname.endsWith('/worker.js')) {
+  if (requestUrl.pathname.includes('/assets/') || requestUrl.pathname.endsWith('/kata-worker.js')) {
     event.respondWith(
       caches
         .open(CACHE_NAME)

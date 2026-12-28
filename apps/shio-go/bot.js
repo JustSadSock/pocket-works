@@ -1,11 +1,9 @@
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
-import { buildSgf, chooseConsensus, gameSeed, makeReadPlan, parseGeneratedMove } from './gnugo-protocol.js';
-
-const BUILD = '1.4.2';
-const WORKER_URL = new URL(`./worker.js?v=${BUILD}`, import.meta.url).href;
+const BUILD = '1.5.0';
+const WORKER_URL = new URL(`./kata-worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();
-const now = () => performance.now();
+export let engineInfo = null;
 let idle, expiry;
 
 function releaseIdle() {
@@ -47,7 +45,7 @@ function session(signal) {
   function request(payload) {
     if (signal?.aborted) throw Error('cancel');
     try {
-      worker ??= new Worker(WORKER_URL + (refresh ? '&repair=1' : ''));
+      worker ??= new Worker(WORKER_URL + (refresh ? '&repair=1' : ''), { type: 'module' });
     } catch {
       throw Error('worker');
     }
@@ -62,7 +60,7 @@ function session(signal) {
         if (error) reject(error);
         else resolve(result);
       };
-      const timer = setTimeout(() => finish(Error('timeout')), 12500);
+      const timer = setTimeout(() => finish(Error('timeout')), 7000);
       rejectPending = finish;
       worker.onmessage = ({ data }) => {
         if (data?.id !== id) return;
@@ -74,7 +72,7 @@ function session(signal) {
       };
       worker.onmessageerror = () => finish(Error('protocol'));
       try {
-        worker.postMessage({ id, type: 'read', payload });
+        worker.postMessage({ id, payload });
       } catch {
         finish(Error('worker'));
       }
@@ -82,7 +80,7 @@ function session(signal) {
   }
   function retry(reason) {
     reset();
-    refresh = ['loader', 'worker', 'download', 'binary', 'wasm', 'timeout'].includes(reason);
+    refresh = reason !== 'cancel';
   }
   return { request, reset, retry, close, park };
 }
@@ -109,75 +107,33 @@ export function replyScore(g, choice, reply) {
   const loss = reply.pass ? 0 : playMove(child, reply.x, reply.y).captured.length;
   return hit.captured.length - loss - 0.55 * threat - 0.25 * risk(child, own) + 0.25 * risk(child, 3 - own);
 }
-async function read(engine, game, plan) {
-  const result = await engine.request({ seed: plan.seed, input: buildSgf(game, plan.transform) });
-  const move = parseGeneratedMove(result.output, game.turn, game.size, plan.transform);
-  if (!move || (!move.pass && !inspectMove(game, move.x, move.y).legal)) throw Error('protocol');
-  return move;
-}
+// Discard failed sessions, including incompatible module workers. An aborted
+// ticket must never turn into a local move on a different position.
 export async function best(game, level, signal = {}) {
+  if (signal.aborted) throw Error('cancel');
   const engine = session(signal);
+  engineInfo = null;
   try {
-    const result = await calculate(engine, game, level, signal);
-    if (signal.aborted) throw Error('cancel');
-    engine.park();
-    return result;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const { move, visits, backend } = await engine.request({ game, level });
+        if (signal.aborted) throw Error('cancel');
+        if (!move || (!move.pass && !inspectMove(game, move.x, move.y).legal)) throw Error('protocol');
+        engineInfo = { name: 'KataGo', visits, backend };
+        engine.park();
+        return move;
+      } catch (err) {
+        if (signal.aborted || err.message === 'cancel') throw err;
+        engine.retry(err.message);
+        if (attempt || err.message === 'timeout') {
+          engineInfo = { name: 'local', reason: err.message };
+          return { ...reserveMove(game), tactical: true };
+        }
+      }
+    }
   } finally {
     engine.close();
   }
-}
-async function calculate(engine, game, level, signal) {
-  const seed = gameSeed(game),
-    plan = makeReadPlan(level, game.size, seed),
-    votes = [];
-  const deadline = now() + 11000;
-  for (const spec of plan) {
-    if (signal.aborted) throw Error('cancel');
-    try {
-      votes.push({ ...spec, index: votes.length, move: await read(engine, game, spec) });
-    } catch (e) {
-      engine.retry(e.message);
-      if (signal.aborted) throw e;
-      if (votes.length) break;
-      // Retry even at beginner level, with another symmetry and seed.
-      const retry = { transform: (spec.transform + 1) % 8, seed: spec.seed ^ 0x1f73251 || 1 };
-      try {
-        votes.push({ ...retry, index: 0, move: await read(engine, game, retry) });
-      } catch (again) {
-        engine.reset();
-        if (signal.aborted || e.message !== 'stack' || again.message !== 'stack') throw again;
-        // Two independent calls exhausted the browser stack. Limit this turn
-        // to an iterative local search. The next turn starts GNU Go normally.
-        return { ...reserveMove(game), tactical: true };
-      }
-      break;
-    }
-    if (now() > deadline) break;
-  }
-  const pick = chooseConsensus(votes, level, seed);
-  if (level !== 'sharp' || pick.move.pass || game.moves.length < 4) return pick.move;
-  // Compare the top two patterns after an independent opponent search.
-  const options = pick.alternatives.filter((o) => !o.move.pass).slice(0, 2);
-  if (options.length < 2) return pick.move;
-  let winner = pick.move,
-    high = -Infinity;
-  for (const option of options) {
-    if (signal.aborted || now() > deadline) return pick.move;
-    const next = cloneGame(game);
-    playMove(next, option.move.x, option.move.y);
-    try {
-      const reply = await read(engine, next, plan.at(-1));
-      const value = replyScore(game, option.move, reply) + 0.85 * option.count;
-      if (value > high) {
-        high = value;
-        winner = option.move;
-      }
-    } catch {
-      engine.reset();
-      return pick.move;
-    }
-  }
-  return winner;
 }
 // Rank legal candidates without recursive reading.
 // Favor rescue and capture, then expansion. Never play inside a surrounded eye.

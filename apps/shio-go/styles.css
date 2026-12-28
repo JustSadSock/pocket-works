@@ -734,3 +734,26 @@ aside small {
     margin-top: 36px;
   }
 }
+
+@media (max-height: 620px) {
+  dialog:has([data-do='start']) {
+    max-height: 95dvh;
+    padding: 8px 16px 14px;
+  }
+  dialog:has([data-do='start']) h3 {
+    margin: 8px 0 4px;
+  }
+  dialog:has([data-do='start']) p {
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  dialog:has([data-do='start']) header {
+    padding-bottom: 3px;
+  }
+  dialog [data-do='start'] {
+    margin-top: 4px;
+    position: sticky;
+    bottom: 0;
+    box-shadow: 0 10px 0 5px var(--paper);
+  }
+}
