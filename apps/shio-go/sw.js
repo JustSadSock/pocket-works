@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.7.0';
-const APP_VERSION = '1.7.0';
+const CACHE_NAME = 'shio-go-v1.8.0';
+const APP_VERSION = '1.8.0';
 const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Игровой стол, шесть материалов, объёмные фигуры, поворот камеры и настройка освещения.'];
+const RELEASE_NOTES = ['Три мелодии, свободное вращение доски, объёмные клавиши и плавный выбор хода.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,6 +13,9 @@ const APP_SHELL = [
   './board.js',
   './sculpt.js',
   './sound.js',
+  './assets/gate.mp3',
+  './assets/mist.mp3',
+  './assets/hall.mp3',
   './bot.js',
   './kata-worker.js',
   './go-engine.js',
