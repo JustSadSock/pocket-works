@@ -170,3 +170,44 @@ test('Real GNU Go answers through ply four on one heap when growth is unavailabl
   assert.equal(ctx.allocations, 1);
   assert.equal(fetches, 1);
 });
+
+test('9x9 Master at E5 recovers two stack overflows, then returns to GNU Go', async (t) => {
+  const { best, stop } = await import('./bot.js');
+  const g = G.createGame({ size: 9 });
+  for (const point of [
+    [2, 6],
+    [6, 5],
+    [6, 6],
+    [5, 5],
+    [4, 4],
+  ])
+    assert.ok(G.playMove(g, ...point).legal);
+  const before = G.serializeGame(g);
+  const original = globalThis.Worker;
+  stop();
+  t.after(() => {
+    stop();
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+  let calls = 0;
+  globalThis.Worker = class {
+    terminate() {}
+    postMessage({ id }) {
+      calls++;
+      const data =
+        calls <= 2
+          ? { id, ok: false, error: { stage: 'stack' } }
+          : { id, ok: true, result: { output: '(;W[])' } };
+      queueMicrotask(() => this.onmessage({ data }));
+    }
+  };
+  const reply = await best(g, 'sharp');
+  assert.equal(reply.tactical, true);
+  assert.equal(calls, 2);
+  assert.deepEqual(G.serializeGame(g), before);
+  assert.ok(G.playMove(g, reply.x, reply.y).legal);
+  G.passTurn(g);
+  assert.deepEqual(await best(g, 'calm'), { pass: true });
+  assert.equal(calls, 3);
+});

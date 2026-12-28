@@ -72,7 +72,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.4.1',
+  version: '1.4.2',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -318,10 +318,14 @@ async function think(hint) {
     if (ticket !== task) return;
     task = null;
     if (hint) {
-      ghost = m.pass ? null : m;
+      ghost = m.pass ? null : { x: m.x, y: m.y };
       render();
-      toast(m.pass ? 'Совет — пас' : 'Совет · ' + pointName(game.size, m.x, m.y));
-    } else act(m.pass ? 'pass' : 'place', m);
+      const label = m.tactical ? 'Совет локального бота' : 'Совет';
+      toast(label + ' · ' + (m.pass ? 'пас' : pointName(game.size, m.x, m.y)));
+    } else {
+      act(m.pass ? 'pass' : 'place', m);
+      if (m.tactical) toast('Лимит GNU Go. Этот ход сделал локальный бот.');
+    }
   } catch (error) {
     if (task !== ticket) return;
     task = null;

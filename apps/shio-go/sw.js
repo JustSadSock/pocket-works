@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.4.1';
-const APP_VERSION = '1.4.1';
+const CACHE_NAME = 'shio-go-v1.4.2';
+const APP_VERSION = '1.4.2';
 const RELEASE_DATE = '2026-12-28';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['GNU Go повторно использует память для расчётов, восстанавливает повреждённый кэш и уточняет причину ошибки.'];
+const RELEASE_NOTES = ['Оптимизирован поиск GNU Go для мобильных браузеров. Если стек переполнится дважды, один ход рассчитает локальный бот.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -72,7 +72,7 @@ async function fetchFresh(input) {
     // Consume the network stream once. Cloning before reading a large body
     // caused WebKit to close the client during cache recovery.
     const data = await response.arrayBuffer();
-    if (data.byteLength !== 7136011 || new DataView(data).getUint32(0) !== 0x0061736d)
+    if (data.byteLength !== 6230776 || new DataView(data).getUint32(0) !== 0x0061736d)
       throw Error('Incomplete engine download');
     return new Response(data, { headers: { 'content-type': 'application/wasm' } });
   }
