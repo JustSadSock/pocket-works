@@ -208,7 +208,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.3.0',
+  version: '2.4.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -463,9 +463,9 @@ function home() {
     btn('online', 'Онлайн') +
     '</div>' +
     '<footer>' +
-    btn('archive', 'Партии') +
-    btn('rules', 'Школа го') +
-    btn('settings', 'Настройки') +
+    btn('archive', navIcon('M3 4h18v16H3z M8 4v16 M16 4v16 M3 9h18 M3 15h18', 'Партии')) +
+    btn('rules', navIcon('M2 5Q7 3 12 6Q17 3 22 5v14Q17 17 12 20Q7 17 2 19z M12 6v14', 'Школа го')) +
+    btn('settings', navIcon('M4 7h4m4 0h8M4 17h8m4 0h4 M8 4v6h4V4z M12 14v6h4v-6z', 'Настройки')) +
     '</footer></section></div></div>';
   music();
   draw();
