@@ -5,11 +5,11 @@
   "name": "Го",
   "shortName": "Го",
   "description": "Го на объёмной доске из дерева и камня. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "releaseDate": "2026-12-29",
-  "releaseDateTime": "2026-12-29T19:27:04.000Z",
+  "releaseDateTime": "2026-12-29T22:33:49.000Z",
   "changelog": [
-    "Общая перспектива и свет для доски и чаш. Девять вариантов отделки чаш в тон доске."
+    "Сравнение продолжений KataGo на доске, отражения материалов, взаимные тени камней, новые траектории захвата и объёмные клавиши меню."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#253e34",
   "themeColor": "#253e34",
   "orientation": "any",
-  "cacheName": "shio-go-v2.7.0",
+  "cacheName": "shio-go-v2.8.0",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",

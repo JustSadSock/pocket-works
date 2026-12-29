@@ -41,6 +41,15 @@ export function recordAnalysis(record, rows) {
     +r.before.toFixed(4),
     +r.after.toFixed(4),
     r.loss,
+    ...(r.bestLine
+      ? [
+          r.playedForecast,
+          r.bestForecast,
+          ...[r.playedLine, r.bestLine].flatMap((line) =>
+            [1, 2].map((i) => (line[i] ? encode(record.game.size, line[i]) : -2)),
+          ),
+        ]
+      : []),
   ]);
   record.insights = [1, 2].map((c) => {
     const m = metrics(rows, c);
@@ -70,7 +79,10 @@ export function restoreAnalysis(record, game) {
     !data.every(
       (r) =>
         Array.isArray(r) &&
-        r.length === 4 &&
+        (r.length === 4 ||
+          (r.length === 10 &&
+            r.slice(4, 6).every((v) => v >= 0 && v <= 100) &&
+            r.slice(6).every((v) => Number.isInteger(v) && v >= -2 && v < game.size ** 2))) &&
         r.every(Number.isFinite) &&
         Number.isInteger(r[0]) &&
         r[0] >= -1 &&
@@ -78,7 +90,27 @@ export function restoreAnalysis(record, game) {
     )
   )
     return null;
-  return data.map(([b, before, after, loss], i) => ({
+  return data.map(([b, before, after, loss, playedForecast, bestForecast, ...tail], i) => ({
+    ...(tail.length
+      ? {
+          playedForecast,
+          bestForecast,
+          playedLine: [
+            game.moves[i],
+            ...tail
+              .slice(0, 2)
+              .filter((v) => v !== -2)
+              .map((v) => decode(game.size, v)),
+          ],
+          bestLine: [
+            decode(game.size, b),
+            ...tail
+              .slice(2)
+              .filter((v) => v !== -2)
+              .map((v) => decode(game.size, v)),
+          ],
+        }
+      : {}),
     best: decode(game.size, b),
     actual: game.moves[i],
     color: game.moves[i].color,

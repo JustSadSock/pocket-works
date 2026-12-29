@@ -375,6 +375,7 @@ function shadow(opt, res) {
   c.restore();
   const contact = c.createRadialGradient(0, 0, 0.25, 0, 0, 0.51);
   contact.addColorStop(0, '#0a0604d4');
+  contact.addColorStop(0.45, '#0a06047a');
   contact.addColorStop(1, '#0a060400');
   disc(c, 0, 0, 0.51, contact);
   return el;
@@ -424,6 +425,36 @@ function jade(mesh) {
   jewels.set(mesh, jewel);
   return jewel;
 }
+// Cache the four nearest occluders as a mask on the two shared piece meshes.
+const contactMeshes = new WeakMap();
+function shaded(mesh, mask, opt) {
+  if (!mask || opt.moving) return mesh;
+  let variants = contactMeshes.get(mesh);
+  if (!variants) contactMeshes.set(mesh, (variants = []));
+  if (variants[mask]) return variants[mask];
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = mesh.width;
+  const ctx = tile.getContext('2d');
+  ctx.drawImage(mesh, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  const half = tile.width / 2,
+    tilt = Math.cos(opt.pitch * rad);
+  ctx.translate(half, half);
+  ctx.scale(half, half * tilt);
+  for (let i = 0; i < 4; i++)
+    if (mask & (1 << i)) {
+      const a = opt.yaw * rad + (i * Math.PI) / 2,
+        x = 0.54 * Math.cos(a),
+        y = 0.54 * Math.sin(a);
+      const shade = ctx.createRadialGradient(x, y, 0.03, x, y, 0.4);
+      const light = Math.max(0, Math.cos(a - opt.sun * rad));
+      shade.addColorStop(0, 'rgba(10,7,6,' + (0.23 + 0.24 * light) + ')');
+      shade.addColorStop(1, 'rgba(10,7,6,0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(x - 0.41, y - 0.41, 0.82, 0.82);
+    }
+  return (variants[mask] = tile);
+}
 function painter(c, opt, s) {
   const res = meshSize(s, opt);
   const pair = pieces(opt, res),
@@ -433,9 +464,9 @@ function painter(c, opt, s) {
     shade = shadow(opt, res);
     shadeKey = id;
   }
-  return (x, y, size, color, lift = 0, grounded = false) => {
+  return (x, y, size, color, lift = 0, grounded = false, mask = 0) => {
     if (!grounded) cast(c, x, y, size, lift, opt);
-    c.drawImage(pair[color - 1], x - size, y - size - lift, size * 2, size * 2);
+    c.drawImage(shaded(pair[color - 1], mask, opt), x - size, y - size - lift, size * 2, size * 2);
   };
 }
 export function preview(el, opt) {
@@ -584,7 +615,20 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       const last = !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x;
       const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
       const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
-      draw(x, y, s * scale * (1 + 0.09 * lift - 0.04 * bounce), color, lift * s * 0.28, true);
+      const mask =
+        (i % n < n - 1 && g.board[i + 1] ? 1 : 0) |
+        (g.board[i + n] ? 2 : 0) |
+        (i % n && g.board[i - 1] ? 4 : 0) |
+        (g.board[i - n] ? 8 : 0);
+      draw(
+        x,
+        y,
+        s * scale * (1 + 0.09 * lift - 0.04 * bounce),
+        color,
+        lift * s * 0.28,
+        true,
+        lift > 0.3 ? 0 : mask,
+      );
       c.globalAlpha = 1;
     }
     if (i === recommended || i === played) {
@@ -609,6 +653,22 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.fillStyle = star ? (suggestion ? '#efffe9' : '#56efc3') : '#ffcc75';
       c.fill();
       c.restore();
+    }
+    if (color && review?.line) {
+      const j = review.line.findLastIndex((m) => square(m) === i);
+      if (j >= 0) {
+        const radius = s * scale;
+        c.save();
+        c.translate(x, y - Math.sin(opt.pitch * rad) * radius * (opt.pieces === 0 ? 0.54 : 0.26));
+        c.font = 'bold ' + radius * 0.47 + 'px Georgia';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = color === 1 ? '#ffefd3' : '#161917';
+        c.shadowColor = color === 1 ? '#000' : '#fff';
+        c.shadowBlur = radius * 0.06;
+        c.fillText(String(j + 1), 0, 0);
+        c.restore();
+      }
     }
     if (score?.ownership[i]) {
       c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';

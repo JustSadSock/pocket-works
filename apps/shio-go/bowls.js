@@ -297,7 +297,7 @@ let pair, pairKey;
 function sprites(opt) {
   const shared = document.getElementById('goban')?.view?.sprites;
   if (shared && (opt.moving || shared[0].width >= 192)) return shared;
-  const key = [opt.pieces, opt.pitch, opt.sun, opt.yaw].join('/');
+  const key = [opt.theme, opt.pieces, opt.pitch, opt.sun, opt.yaw].join('/');
   if (key !== pairKey) {
     pair = pieces({ ...opt, moving: false }, 112);
     pairKey = key;
@@ -434,10 +434,26 @@ function moveToken(f, cup, now) {
     Math.hypot(x - tx, y - ty) * 0.26,
     Math.max(0, Math.min(y, ty) - Math.max(d, scale * p.scale * bowl.width) * 0.6 - 6),
   );
-  const arc = 4 * u * (1 - u) * high;
+  const arc = 4 * u * (1 - u) * high * (0.76 + 0.2 * f.variation) * (0.84 + 0.32 * u);
   const size = d + (scale * p.scale * bowl.width - d) * eased + Math.sin(Math.PI * u) * 0.1 * d;
-  const xx = x + (tx - x) * eased + arc * (noise(f.body.i) - 0.5) * 0.46;
+  const xx = clamp(
+    x + (tx - x) * eased + arc * (f.variation - 0.5) * 0.68,
+    size * 0.46,
+    innerWidth - size * 0.46,
+  );
   const yy = y + (ty - y) * eased - arc;
+  const light = (options.sun * Math.PI) / 180,
+    reach = 3 + arc * 0.32;
+  f.el.style.filter =
+    'drop-shadow(' +
+    -Math.cos(light) * reach +
+    'px ' +
+    -Math.sin(light) * reach * Math.cos((options.pitch * Math.PI) / 180) +
+    'px ' +
+    (4 + arc * 0.17) +
+    'px rgba(10,6,4,' +
+    0.44 / (1 + arc * 0.035) +
+    '))';
   f.el.style.transform =
     'translate3d(' +
     (xx - 128) +
@@ -501,7 +517,17 @@ function launch(cup, pos, body, back, start, n, sprite) {
   document.body.append(token);
   const index = pos.y * n + pos.x;
   if (back) hidden.add(index);
-  const f = { el: token, body, pos, start, duration: back ? 490 : 498, index, back };
+  const variation = noise(index + body.i * 31);
+  const f = {
+    el: token,
+    body,
+    pos,
+    start,
+    duration: (back ? 455 : 475) + variation * 58,
+    variation,
+    index,
+    back,
+  };
   cup.flights.push(f);
   moveToken(f, cup, performance.now());
 }

@@ -118,7 +118,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 let cacheKey, cache;
 export function pieces(opt, res) {
   const { yaw, pitch, sun, pieces: type } = opt;
-  const key = [yaw, pitch, sun, type, opt.towerHeight, res, opt.moving].join('/');
+  const key = [opt.theme, yaw, pitch, sun, type, opt.towerHeight, res, opt.moving].join('/');
   if (key === cacheKey) return cache;
   // Resolve a 2x2 coverage mask per sprite pixel once per view, not per stone.
   const output = res;
@@ -148,6 +148,17 @@ export function pieces(opt, res) {
     eye = [0, st, ct];
   const half = unit([light[0], light[1] + st, light[2] + ct]);
   const rim = unit([-0.32, -0.86 + st, ct + 0.36]);
+  const reflected = [
+    [-3, 6, 7],
+    [17, 10, -2],
+    [19, 6, -5],
+    [13, 12, 10],
+    [5, 1, -3],
+    [18, 0, -5],
+    [18, 11, -1],
+    [-4, 13, 9],
+    [2, 4, 8],
+  ][opt.theme] ?? [0, 0, 0];
   const points = new Map();
   const get = (p) => {
     if (!points.has(p)) points.set(p, screen(p));
@@ -205,11 +216,16 @@ export function pieces(opt, res) {
           w = 43;
           b = 7;
         }
+        // Grazing reflections of the table, strongest near the foot of the piece.
+        const bounce = Math.max(0, 1 - Z / 0.46) * (0.16 + 0.84 * edge * edge);
         const off = index * 4;
         for (let channel = 0; channel < 3; channel++) {
           const brass = (channel === 0 ? 208 : channel === 1 ? 167 : 102) * k;
-          black.data[off + channel] = finish === 1 ? brass : b + channel * 3;
-          white.data[off + channel] = finish === 1 ? brass : w - (channel === 2 ? 16 : channel * 5);
+          black.data[off + channel] = finish === 1 ? brass : b + channel * 3 + reflected[channel] * bounce;
+          white.data[off + channel] =
+            finish === 1
+              ? brass
+              : w - (channel === 2 ? 16 : channel * 5) + reflected[channel] * bounce * 0.72;
         }
         white.data[off + 3] = black.data[off + 3] = 255;
       }

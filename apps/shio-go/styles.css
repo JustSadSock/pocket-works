@@ -2421,11 +2421,12 @@ canvas#goban.turning {
     calc(var(--x) * 0.75) calc(var(--y) * 0.75) 0.65px color-mix(in srgb, var(--wall), black 14%),
     var(--x) var(--y) 0.7px color-mix(in srgb, var(--wall), black 32%),
     var(--x) calc(var(--y) + 1px) 1px #101012,
-    var(--x) calc(var(--y) + 5px) 8px #03040999,
-    var(--x) calc(var(--y) + 10px) 16px #0004;
+    calc(var(--x) + var(--cast-x) * var(--rise)) calc(var(--y) + var(--cast-y) * var(--rise))
+      calc(var(--rise) * 0.56px) #03040989,
+    var(--x) calc(var(--y) + 3px) 6px #0006;
   transition:
-    transform 0.11s ease-out,
-    box-shadow 0.11s ease-out,
+    transform 0.18s cubic-bezier(0.2, 1.35, 0.3, 1),
+    box-shadow 0.18s ease-out,
     filter 0.14s;
 }
 :root #tray .menu > button:first-child {
@@ -2477,7 +2478,7 @@ canvas#goban.turning {
 }
 @media (hover: hover) {
   :root #tray .menu button:enabled:hover:not(:active) {
-    filter: brightness(1.085);
+    filter: brightness(1.055);
   }
 }
 @media (max-width: 750px), (max-height: 540px) {
@@ -2616,7 +2617,7 @@ canvas#goban.turning {
 }
 :root .studying .controls .turnKeys {
   display: grid;
-  grid-template-columns: 1fr 1fr 38px;
+  grid-template-columns: 1fr 1fr 1.2fr 34px;
   gap: 10px;
   padding-top: 5px;
 }
@@ -3490,5 +3491,157 @@ canvas#goban.turning {
   }
   .captureBowl.smallCup {
     max-width: 30px;
+  }
+}
+
+:root #tray .menu button {
+  position: relative;
+}
+:root #tray .menu button::after {
+  display: block;
+  content: '';
+  width: auto;
+  height: auto;
+  outline: none;
+  transform: none;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--key-light), #06090b22, transparent 38%, #fff1 88%, #fff3);
+  box-shadow:
+    inset 0 0 0 1px #0004,
+    inset 0 0 0 2px #ffffff18;
+}
+:root #tray .menu button:active {
+  transition-duration: 0.065s;
+  filter: brightness(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root #tray .menu button {
+    transition: none;
+  }
+}
+
+.studying .lines button {
+  background: linear-gradient(165deg, #46726480, #23463e80);
+  box-shadow:
+    inset 0 1px #ffffff23,
+    0 2px 3px #040b0a70;
+  border-radius: 7px;
+  color: #e1fff0;
+  font: 500 14px system-ui;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.studying .lines {
+  display: grid;
+  gap: 6px;
+}
+.lines small {
+  text-align: center;
+  color: #d4d9cd;
+  font-size: 13px;
+}
+.lines .lineTabs,
+.lines .lineSteps,
+.studying .reviewFoot.lines {
+  display: flex;
+  gap: 7px;
+}
+.studying .lines button {
+  flex: 1;
+  min-width: 0;
+}
+.lines .lineTabs button {
+  flex-direction: column;
+  gap: 0;
+}
+.lines .lineTabs b {
+  font: 22px Georgia;
+}
+.lines .lineSteps button {
+  font: 16px Georgia;
+}
+.lines .disk {
+  display: grid;
+  place-items: center;
+  font: bold 13px Georgia;
+  color: #fff;
+  width: 23px;
+  height: 23px;
+  flex: none;
+}
+.lines .disk.c2 {
+  color: #211d18;
+  text-shadow: none;
+}
+.studying .lines button[aria-pressed='true'] {
+  background: linear-gradient(150deg, #a3e1c5, #6baf9a);
+  color: #122922;
+  text-shadow: 0 1px #ffffff38;
+  box-shadow:
+    inset 0 1px 1px #ebfff699,
+    0 2px #285744,
+    0 4px 6px #03060966;
+}
+:root .studying [data-do='line-close'] {
+  width: 100%;
+  min-height: 39px;
+  font-size: 15px;
+}
+@media (max-width: 420px), (max-height: 500px) {
+  .studying .lines button {
+    font-size: 12px;
+    padding: 3px;
+    gap: 4px;
+    min-height: 32px;
+  }
+  .studying .lines small {
+    font-size: 11px;
+  }
+  .lines .lineTabs b {
+    font-size: 17px;
+  }
+
+  .studying .odds {
+    gap: 4px;
+  }
+}
+
+:root .play.studying .controls .turnKeys button.seeLine {
+  background: linear-gradient(#bce3ce, #76b59e);
+  color: #0e322b;
+  --lip: #387966;
+  --rim: #142e27;
+  text-shadow: 0 1px #ffffff59;
+}
+:root .play.studying .controls .turnKeys {
+  gap: 6px;
+}
+:root .play.studying .turnKeys button {
+  padding-inline: 3px;
+  font-size: clamp(13px, 1.1vw, 16px);
+}
+.studying .history.lines {
+  grid-template-columns: 1fr;
+  align-content: center;
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  .studying .history.lines {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  :root .play.studying .turnKeys button {
+    font-size: 12px;
+  }
+  :root .play.studying .controls .turnKeys {
+    gap: 4px;
+    grid-template-columns: 1fr 1fr 1.3fr 29px;
   }
 }

@@ -9,7 +9,7 @@ import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
 import { resetBowls, syncBowls, returning, fitBowls } from './bowls.js';
 import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
-import { best, stop, reserveMove, engineInfo } from './bot.js';
+import { evaluatePly, best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
 installMobileRuntime();
@@ -209,7 +209,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.7.0',
+  version: '2.8.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -257,6 +257,10 @@ document.addEventListener(
 document.addEventListener('visibilitychange', () => {
   document.documentElement.dataset.sleep = document.hidden;
   if (document.hidden) {
+    if (branch?.playing) {
+      stopLine();
+      render();
+    }
     hush();
     autoResume = analysis && !analysis.paused;
     analysis?.pause();
@@ -362,6 +366,10 @@ sheet.addEventListener('pointercancel', () => {
 });
 
 function popup(title, body) {
+  if (branch?.playing) {
+    stopLine();
+    render();
+  }
   $('toast')?.remove();
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   for (const button of sheet.querySelectorAll('.choices button'))
@@ -441,6 +449,7 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  exitLine();
   resetBowls();
   resetMap();
   if (analysis) analysis.pause();
@@ -857,6 +866,10 @@ function homeLayout(view) {
     y = frame('y', H);
   const lift = Math.sin((view.pitch * Math.PI) / 180);
   const angle = (view.yaw * Math.PI) / 180;
+  const lamp = (opt.sun * Math.PI) / 180;
+  tray.style.setProperty('--cast-x', -Math.cos(lamp) * 0.53 + 'px');
+  tray.style.setProperty('--cast-y', -Math.sin(lamp) * 0.53 + 'px');
+  tray.style.setProperty('--key-light', opt.sun + 90 + 'deg');
   tray.style.setProperty('--along', Math.sin(angle) * lift + 'px');
   tray.style.setProperty('--across', Math.cos(angle) * lift + 'px');
   canvas.style.left = tray.style.left = x + 'px';
@@ -890,9 +903,11 @@ function scene(el, view) {
   plane.style.top = rect.top + lens.cy + lens.thick + 'px';
   plane.style.transform = lens.matrix;
   const review =
-    analysis && replay
-      ? { actual: game.moves[replay - 1], best: analysis.rows[replay - 1]?.best, preview: compare }
-      : null;
+    branch && el.id === 'goban'
+      ? { line: branch.moves.slice(0, branch.step) }
+      : analysis && replay
+        ? { actual: game.moves[replay - 1], best: analysis.rows[replay - 1]?.best, preview: compare }
+        : null;
   return {
     ...opt,
     ...view,
@@ -1110,6 +1125,7 @@ function render() {
       '<div class="turnKeys">' +
       btn('prev', '‹ Назад', '', !replay) +
       btn('next', 'Далее ›', '', replay === g.moves.length) +
+      btn('line-open', 'Варианты', 'seeLine', !analysis.rows[replay - 1]) +
       '<button class="export" data-do="sgf" aria-label="Скачать SGF" title="Скачать SGF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>';
   } else if (playing) {
     title = offline
@@ -1169,6 +1185,10 @@ function render() {
       btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
       '</div>';
   }
+  if (branch) {
+    title = 'Варианты · ход ' + replay;
+    controls = btn('line-close', 'Вернуться к разбору');
+  }
   const lastView = $('goban')?.snapshot;
   const entering = !lastView;
   const previousTitle = root.querySelector('aside h2')?.textContent;
@@ -1186,13 +1206,15 @@ function render() {
     '</h2><small>' +
     info +
     '</small></section>' +
-    (analysis
-      ? '<div class="history"><div class="balance"><span><i class="disk c1"></i><b id="blackOdds"></b></span><span><i class="disk c2"></i><b id="whiteOdds"></b></span></div>' +
-        graph() +
-        '</div><div id="eval">' +
-        analysis.panel(replay, compare) +
-        '</div>'
-      : '') +
+    (branch
+      ? lineUI()
+      : analysis
+        ? '<div class="history"><div class="balance"><span><i class="disk c1"></i><b id="blackOdds"></b></span><span><i class="disk c2"></i><b id="whiteOdds"></b></span></div>' +
+          graph() +
+          '</div><div id="eval">' +
+          analysis.panel(replay, compare) +
+          '</div>'
+        : '') +
     '<div class="controls">' +
     controls +
     '</div></aside>';
@@ -1214,7 +1236,8 @@ function render() {
   };
   const rewinding =
     lastView &&
-    ((replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
+    (branch ||
+      (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
   const scoring = counting && !lastView?.counting && replay === null;
   if (entering) enter(el, 9);
@@ -1222,7 +1245,7 @@ function render() {
     enter(root.querySelector('aside section'), 4);
   if (previousAction !== root.querySelector('.controls button')?.dataset.do)
     enter(root.querySelector('.controls'), 4);
-  if (analysis) readChance();
+  if (analysis && !branch) readChance();
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
   if (replay === null) syncBowls(moveId, g, opt, animate(), fx, draw);
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
@@ -1247,6 +1270,7 @@ function render() {
   render.last = g.moves.length;
   function select(p, aimed = false) {
     if (!p) return;
+    if (branch) return;
     if (analysis) {
       const row = analysis.rows[replay - 1];
       const other = compare ? row?.actual : row?.best;
@@ -1314,6 +1338,7 @@ function render() {
   if (slider) {
     slider.oninput = () => {
       compare = false;
+      stopLine();
       replay = Number(slider.value);
       analysis.select(replay);
       $('needle').style.left = (100 * replay) / (g.moves.length || 1) + '%';
@@ -1447,6 +1472,7 @@ async function connect(op) {
   }
 }
 function readChance() {
+  root.querySelector('[data-do=line-open]').disabled = !analysis.rows[replay - 1];
   const r = analysis.rows[Math.max(0, replay - 1)];
   const v = replay ? r?.after : r?.before;
   const black = r ? Math.round(10 * (r.color === 1 ? v : 100 - v)) : null;
@@ -1484,7 +1510,128 @@ function updateStudy(completed) {
     sheet.scrollTop = scroll;
   }
 }
+let branch = null,
+  branchTimer,
+  lineRequest;
+function stopLine() {
+  clearTimeout(branchTimer);
+  lineRequest?.abort();
+  lineRequest = null;
+  if (branch) branch.playing = false;
+}
+function exitLine() {
+  stopLine();
+  branch = null;
+}
+function branchPosition() {
+  const alt = beforePly(game, replay - 1);
+  for (const step of branch.moves.slice(0, branch.step)) {
+    if (step.pass) Go.passTurn(alt);
+    else Go.playMove(alt, step.x, step.y);
+  }
+  return alt;
+}
+function lineUI() {
+  const { row, kind, step, moves, playing } = branch;
+  const odds = (x) => x.toFixed(1).replace('.', ',') + '%';
+  const same = row.actual.pass ? row.best.pass : row.actual.x === row.best.x && row.actual.y === row.best.y;
+  const tab = (key, name, chance) =>
+    '<button data-do="line-side:' +
+    key +
+    '" aria-pressed="' +
+    (kind === key) +
+    '">' +
+    name +
+    ' <b>' +
+    odds(chance) +
+    '</b></button>';
+  const nodes = moves
+    .map(
+      (m, j) =>
+        '<button data-do="line-at:' +
+        (j + 1) +
+        '" aria-pressed="' +
+        (step === j + 1) +
+        '"><i class="disk c' +
+        (j % 2 ? 3 - row.color : row.color) +
+        '">' +
+        (j + 1) +
+        '</i>' +
+        (m.pass ? 'Пас' : pointName(game.size, m.x, m.y)) +
+        '</button>',
+    )
+    .join('');
+  const tabs = same
+    ? tab('best', 'Лучший ход', row.bestForecast)
+    : tab('played', 'Сыграно', row.playedForecast) + tab('best', 'KataGo', row.bestForecast);
+  const text =
+    step === 0
+      ? 'Исходная позиция'
+      : step === 1
+        ? kind === 'best'
+          ? 'Рекомендация'
+          : 'Сыгранный ход'
+        : step === 2
+          ? 'Ответ соперника'
+          : 'Возможное продолжение';
+  const taken = step ? branchPosition().moves.at(-1)?.captured?.length : 0;
+  return (
+    '<div class="moveView lines"><div class="lineTabs">' +
+    tabs +
+    '</div><small>Шанс ' +
+    (row.color === 1 ? 'чёрных' : 'белых') +
+    ' после ответа' +
+    (same ? '' : ' · Δ ' + row.loss.toFixed(1).replace('.', ',') + ' п. п.') +
+    '</small></div>' +
+    '<div class="history lines"><div class="lineSteps">' +
+    nodes +
+    '</div><small aria-live="polite">' +
+    text +
+    (taken ? ' · снято ' + taken : '') +
+    '</small></div>' +
+    '<div class="reviewFoot lines"><button data-do="line-at:0">К началу</button><button data-do="line-play">' +
+    (playing ? 'Ⅱ Пауза' : step === moves.length ? '↻ Повторить' : '▶ Смотреть') +
+    '</button></div>'
+  );
+}
+function stepLine(step, play) {
+  stopLine();
+  branch.step = step;
+  branch.playing = play && step < branch.moves.length;
+  render();
+  if (step) fx(branch.moves[step - 1].pass ? 'pass' : step % 2 ? branch.row.color : 3 - branch.row.color);
+  if (branch.playing) branchTimer = setTimeout(() => stepLine(step + 1, true), step ? 1280 : 620);
+}
+function pickLine(row, kind) {
+  if (row.actual.pass ? row.best.pass : row.actual.x === row.best.x && row.actual.y === row.best.y)
+    kind = 'best';
+  branch = { row, kind, moves: kind === 'best' ? row.bestLine : row.playedLine };
+  stepLine(0, animate());
+}
+async function openLine() {
+  const r = analysis?.rows[replay - 1];
+  if (!r || lineRequest) return;
+  if (r.bestLine) return pickLine(r, 'best');
+  // Older archives contain the summary only. Re-evaluate this one position on demand.
+  const req = (lineRequest = new AbortController()),
+    index = replay,
+    owner = analysis;
+  toast('KataGo рассчитывает варианты…');
+  try {
+    const row = await evaluatePly(beforePly(game, index - 1), game.moves[index - 1], req.signal);
+    if (!req.signal.aborted && owner === analysis && index === replay && !sheet.open) {
+      $('toast')?.remove();
+      pickLine(row, 'best');
+    }
+  } catch {
+    if (!req.signal.aborted) toast('Не удалось рассчитать варианты. Попробуйте ещё раз.');
+  } finally {
+    if (lineRequest === req) lineRequest = null;
+  }
+}
+
 function currentPosition() {
+  if (branch) return branchPosition();
   if (replay === null) return game;
   const row = analysis?.rows[replay - 1];
   if (compare && row) {
@@ -1569,6 +1716,22 @@ document.addEventListener('click', async (e) => {
     );
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+  }
+  if (a === 'line-open') return openLine();
+  if (a === 'line-close') {
+    exitLine();
+    render();
+    return;
+  }
+  if (a === 'line-side') return pickLine(branch.row, k);
+  if (a === 'line-at') return stepLine(Number(k), false);
+  if (a === 'line-play') {
+    if (branch.playing) {
+      stopLine();
+      render();
+    } else if (branch.step === branch.moves.length) stepLine(0, true);
+    else stepLine(branch.step + 1, true);
+    return;
   }
   if (a === 'report') popup('Разбор · KataGo', '<div id="report">' + analysis.report() + '</div>');
   if (a === 'jump') {
@@ -1720,6 +1883,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'review') review();
   if (a === 'prev' || a === 'next') {
     compare = false;
+    stopLine();
     replay += a === 'prev' ? -1 : 1;
     render();
   }
