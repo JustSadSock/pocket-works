@@ -1,16 +1,16 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.2.0';
-const APP_VERSION = '2.2.0';
+const CACHE_NAME = 'shio-go-v2.3.0';
+const APP_VERSION = '2.3.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Общий график шансов чёрных и белых. Вариант KataGo отмечен нефритовым камнем.'];
+const RELEASE_NOTES = ['Карта влияния, тренер по вашим партиям, прогресс, три материала и живое освещение.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
   './app.js',
-  './study.js',
+  './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',
   './assets/harbor.mp3',

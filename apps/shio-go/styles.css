@@ -2922,3 +2922,425 @@ canvas#goban.turning {
     gap: 2px;
   }
 }
+
+[data-do='set:theme:6'] {
+  --swatch: url(assets/maple.webp);
+}
+[data-do='set:theme:7'] {
+  --swatch: url(assets/jade.webp);
+}
+[data-do='set:theme:8'] {
+  --swatch: url(assets/basalt.webp);
+}
+:root[data-material='maple'] {
+  --paper: #63513f;
+  --shade: #34201272;
+}
+:root[data-material='jade'] {
+  --paper: #18312c;
+  --shade: #0011147a;
+}
+:root[data-material='basalt'] {
+  --paper: #313440;
+  --shade: #100f2077;
+}
+:root[data-mood='2'] #felt {
+  background: #362219;
+}
+:root[data-mood='2'] #felt div {
+  background:
+    linear-gradient(#22130844, #160f1188),
+    url(assets/walnut.webp) center/680px;
+}
+:root:not([data-mood='0']) body:after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  inset: -15%;
+  z-index: 2;
+  background: linear-gradient(
+    119deg,
+    transparent 20%,
+    #fff4cf12 31%,
+    #fff7e103 34%,
+    #fff3dc12 37%,
+    #fff3dc0b 49%,
+    transparent 56%
+  );
+  transform: translateX(-6%);
+}
+:root[data-mood='2'] body:after {
+  background: radial-gradient(ellipse at var(--lamp-x) var(--lamp-y), #ffac4c36, transparent 60%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-mood='1']:not(.quiet) body:after {
+    animation: sunroom 34s ease-in-out infinite alternate;
+  }
+  :root[data-mood='2']:not(.quiet) body:after {
+    animation: embers 6.7s ease-in-out infinite alternate;
+  }
+  :root body:has(dialog[open]):after,
+  :root[data-sleep='true'] body:after {
+    animation-play-state: paused !important;
+  }
+}
+@keyframes sunroom {
+  to {
+    transform: translateX(12%);
+    opacity: 0.55;
+  }
+}
+@keyframes embers {
+  0%,
+  65% {
+    opacity: 0.46;
+  }
+  23%,
+  100% {
+    opacity: 0.93;
+  }
+  45% {
+    opacity: 0.76;
+  }
+}
+:root .play header [data-do='field'][aria-pressed='true'] {
+  background: #18372e;
+  box-shadow: 0 0 0 1px #cdb37c88;
+  border-radius: 7px;
+}
+@media (max-width: 740px) {
+  .play header [data-do='field'] span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  :root .play header a span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+:root dialog:has(.studyTabs) {
+  width: min(570px, 96vw);
+}
+.studyTabs,
+.figures,
+.spread,
+.phase,
+.match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.studyTabs {
+  margin: 8px 0 14px;
+  padding: 4px;
+  background: #07171180;
+  border-radius: 10px;
+  box-shadow: inset 0 2px 4px #0006;
+}
+:root dialog .studyTabs button {
+  flex: 1;
+  padding: 4px;
+  min-height: 36px;
+  font-size: clamp(13px, 3.7vw, 16px);
+  background: none;
+  box-shadow: none;
+  color: #ebdec7;
+}
+:root dialog .studyTabs .selected {
+  background:
+    linear-gradient(#ffe7bdcb, #cdab7ce6),
+    var(--surface) center/cover;
+  color: #241a12;
+  box-shadow: 0 2px 3px #0008;
+  border-radius: 6px;
+}
+.studyTabs.narrow {
+  margin-top: 0;
+  background: none;
+  box-shadow: none;
+}
+:root dialog .narrow button {
+  font-size: 14px;
+  min-height: 31px;
+}
+.match {
+  border-bottom: 1px solid #fff2;
+  padding: 7px 0;
+  flex-wrap: wrap;
+}
+:root dialog .matchLink,
+:root dialog .drillRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  text-align: left;
+  font-size: 14px;
+  background: none;
+  box-shadow: none;
+  color: #fff1da;
+  padding: 6px 4px;
+}
+.matchLink b,
+.figures b,
+.drillRow b {
+  font: normal 20px Georgia;
+  color: #ffe0af;
+}
+.matchLink small {
+  display: block;
+  opacity: 0.72;
+}
+.match label,
+.mySide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #e9d5ad;
+}
+.match select {
+  color: #fff4da;
+  background: #12231f;
+  border: 1px solid #efcc8738;
+  border-radius: 6px;
+  padding: 8px 2px;
+  font-size: 14px;
+}
+.figures {
+  margin: 14px 0;
+  text-align: center;
+  font-size: 13px;
+}
+.figures div {
+  flex: 1;
+}
+.figures b {
+  display: block;
+  font-size: clamp(22px, 6vw, 32px);
+  margin-bottom: 3px;
+}
+:root dialog .fine,
+.spread small {
+  color: #d2d5c8;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.trend {
+  height: 128px;
+  display: flex;
+  gap: 5px;
+  align-items: stretch;
+  padding: 5px 6px 22px;
+  background:
+    linear-gradient(#0b151966, transparent), repeating-linear-gradient(#fff2 0 1px, transparent 1px 25%);
+  border-radius: 6px;
+}
+:root dialog .trend .bar {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  box-shadow: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  height: 100%;
+}
+.trend i {
+  display: block;
+  width: min(100%, 36px);
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#e7b678, #9c7049);
+  box-shadow: inset 0 1px #fff6;
+}
+.trend .won i {
+  background: linear-gradient(#a2e3cb, #438674);
+}
+.trend small {
+  position: absolute;
+  bottom: -19px;
+  font-size: 12px;
+  color: #ffefd1;
+}
+.phase {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.phase span {
+  width: 80px;
+}
+.phase b {
+  min-width: 4ch;
+  text-align: right;
+}
+.phase div,
+.meter {
+  flex: 1;
+  background: #06161088;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.phase i,
+.meter i {
+  display: block;
+  height: 7px;
+  background: linear-gradient(90deg, #6eaf9e, #edd19a);
+  border-radius: 10px;
+}
+.meter {
+  margin: 10px 0;
+}
+:root dialog .drillRow {
+  width: 100%;
+  border-bottom: 1px solid #fff2;
+  border-radius: 0;
+  padding-block: 13px;
+}
+.drillRow b {
+  font-size: 17px;
+}
+.drillRow small {
+  color: #efc98c;
+}
+#practice {
+  width: min(100%, 64dvh);
+  aspect-ratio: 1;
+  justify-self: center;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+#coachNote {
+  min-height: 4em;
+  color: #fbdfac;
+}
+:root #sheet .exercise :is(#practiceKeys, #assist) button {
+  padding-inline: 9px;
+  flex: auto;
+  font-size: 16px;
+}
+#assist {
+  margin-top: 12px;
+}
+@media (max-width: 460px) {
+  .match label {
+    font-size: 0;
+  }
+  :root dialog .matchLink {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .matchLink b {
+    font-size: 16px;
+  }
+  .match select {
+    width: 86px;
+  }
+  .spread small {
+    font-size: 11px;
+  }
+  :root dialog .drillRow {
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+
+:root .play header {
+  container-type: inline-size;
+}
+@container (max-width:465px) {
+  :root .play header [data-do='field'] span,
+  :root .play header a span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@container (max-width:315px) {
+  :root .play header [data-do='home'] span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  :root .play header :is(button, a) {
+    min-width: 28px;
+    font-size: 13px;
+    padding: 2px;
+  }
+}
+#practice {
+  touch-action: none;
+}
+:root #sheet .exercise :is(#practiceKeys, #assist) button {
+  width: auto;
+  white-space: nowrap;
+}
+@media (min-width: 760px) and (max-height: 960px) {
+  :root dialog:has(.options) h3 {
+    margin: 9px 0 4px;
+  }
+  .options .sample {
+    height: 86px;
+  }
+  :root dialog:has(.options) .choices button {
+    min-height: 39px;
+  }
+}
+@media (max-height: 650px) {
+  :root #sheet:has(#practice) {
+    padding: 8px 12px;
+    max-height: 96dvh;
+  }
+  :root #sheet:has(#practice) header {
+    padding: 0 0 5px;
+    margin: 0 0 4px;
+  }
+  .exercise:has(#practice) h3,
+  .exercise #coachNote {
+    margin: 3px 0;
+  }
+  .exercise:has(#practice) h3 {
+    font-size: 18px;
+  }
+  .exercise #coachNote {
+    min-height: 2.4em;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  :root #sheet .exercise :is(#practiceKeys, #assist) button {
+    font-size: 14px;
+    padding: 4px 7px;
+    min-height: 34px;
+    margin: 0;
+  }
+  #assist {
+    margin-top: 5px;
+  }
+  #practice {
+    width: min(100%, calc(95dvh - 224px));
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .exercise:has(#practice) {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #practice {
+    width: min(100%, calc(95dvh - 78px));
+  }
+  .exercise #coachNote {
+    min-height: 4em;
+  }
+}

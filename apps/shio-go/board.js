@@ -8,6 +8,9 @@ const materials = [
   ['marble', '#e0dacb', '#514839', '#625c54'],
   ['ebony', '#3d2e29', '#d4bc91', '#271e1b'],
   ['cherry', '#9e4837', '#ffe1ae', '#521f1a'],
+  ['maple', '#e8c892', '#523622', '#a97746'],
+  ['jade', '#26564d', '#ecdaba', '#113932'],
+  ['basalt', '#3a3d43', '#dfd6bf', '#24242a'],
 ];
 let surface, key, redraw;
 const textures = materials.map(([name]) => {
@@ -390,7 +393,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     opt = { ...opt, towerHeight: 1 - 0.52 * f * f * (3 - 2 * f) };
   }
   const draw = painter(c, opt, s),
-    dark = [0, 4, 5].includes(opt.theme);
+    dark = [0, 4, 5, 7, 8].includes(opt.theme);
+  if (opt.field && !score) overlay(c, cam, g, opt.field);
   if (!opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
   if (ghost) marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
@@ -550,4 +554,89 @@ export function collect(el, move, options, target) {
     [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', color: '#ffe2a2' }, { transform: 'scale(1)' }],
     { duration: 290, delay: 485 },
   );
+}
+
+// Diffusion with stones held at opposite potentials. Unsettled space fades to neutral.
+export function influence(board, n) {
+  let field = Float32Array.from(board, (v) => (v === 1 ? 1 : v === 2 ? -1 : 0)),
+    next = field.slice();
+  for (let k = 0; k < 14; k++) {
+    for (let i = 0; i < board.length; i++) {
+      if (board[i]) continue;
+      let sum = 0,
+        degree = 0;
+      if (i % n) {
+        sum += field[i - 1];
+        degree++;
+      }
+      if (i % n < n - 1) {
+        sum += field[i + 1];
+        degree++;
+      }
+      if (i >= n) {
+        sum += field[i - n];
+        degree++;
+      }
+      if (i + n < board.length) {
+        sum += field[i + n];
+        degree++;
+      }
+      next[i] = (0.89 * sum) / degree;
+    }
+    [field, next] = [next, field];
+  }
+  return field;
+}
+function overlay(c, cam, g, alpha) {
+  const { point, s } = cam,
+    n = g.size,
+    values = influence(g.board, n);
+  c.save();
+  c.globalAlpha = alpha;
+  c.beginPath();
+  for (const [x, y] of [
+    [-0.43, -0.43],
+    [n - 0.57, -0.43],
+    [n - 0.57, n - 0.57],
+    [-0.43, n - 0.57],
+  ]) {
+    const p = point(x, y);
+    c.lineTo(p.x, p.y);
+  }
+  c.clip();
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i],
+      a = Math.abs(v);
+    if (a < 0.042) continue;
+    const { x, y, scale } = point(i % n, Math.floor(i / n)),
+      r = s * scale * 1.22;
+    const grad = c.createRadialGradient(x, y, 0, x, y, r);
+    const rgb = v > 0 ? '10,19,33' : '255,249,222';
+    grad.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(0.61, a * 0.86) + ')');
+    grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+    c.fillStyle = grad;
+    c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (g.board[i] || Math.abs(v) < 0.13) continue;
+    const d = 0.06 + 0.12 * Math.abs(v);
+    c.beginPath();
+    for (const [dx, dy] of [
+      [0, -d],
+      [d, 0],
+      [0, d],
+      [-d, 0],
+    ]) {
+      const p = point((i % n) + dx, Math.floor(i / n) + dy);
+      c.lineTo(p.x, p.y);
+    }
+    c.closePath();
+    c.fillStyle = v > 0 ? '#121922' : '#fff9e7';
+    c.strokeStyle = v > 0 ? '#fdf6dcaa' : '#282421aa';
+    c.lineWidth = Math.max(1, s * 0.016);
+    c.stroke();
+    c.fill();
+  }
+  c.restore();
 }

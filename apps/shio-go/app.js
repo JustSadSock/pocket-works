@@ -1,3 +1,4 @@
+import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
 import { school } from './school.js';
 import { study, position as beforePly } from './study.js';
@@ -22,6 +23,7 @@ let opt = {
     level: 2,
     color: 1,
     theme: 2,
+    mood: 1,
     yaw: 0,
     pitch: 29,
     sun: 222,
@@ -63,7 +65,7 @@ try {
   const data = await storage.read();
   for (const k of Object.keys(opt)) if (typeof data.opt?.[k] === typeof opt[k]) opt[k] = data.opt[k];
   if (![9, 13, 19].includes(opt.size)) opt.size = 9;
-  if (!Number.isInteger(opt.theme) || opt.theme < 0 || opt.theme > 5) opt.theme = 2;
+  if (!Number.isInteger(opt.theme) || opt.theme < 0 || opt.theme > 8) opt.theme = 2;
   if (data.opt?.pitch === undefined) {
     if (data.opt?.tilt === false) opt.pitch = 0;
     if (data.opt?.theme === 1) opt.theme = 2;
@@ -71,7 +73,7 @@ try {
   opt.pitch = Math.max(0, Math.min(41, opt.pitch));
   opt.yaw %= 360;
   opt.sun %= 360;
-  for (const k of ['level', 'pieces']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  for (const k of ['level', 'pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
     save = data.save;
@@ -177,7 +179,11 @@ function appearance() {
   const html = document.documentElement;
   html.classList.toggle('quiet', !opt.motion);
   html.classList.toggle('night', opt.dark);
-  html.dataset.material = ['slate', 'ash', 'walnut', 'marble', 'ebony', 'cherry'][opt.theme];
+  html.dataset.mood = opt.mood;
+  html.dataset.sleep = document.hidden;
+  html.dataset.material = ['slate', 'ash', 'walnut', 'marble', 'ebony', 'cherry', 'maple', 'jade', 'basalt'][
+    opt.theme
+  ];
   html.style.setProperty('--surface', 'url(./assets/' + html.dataset.material + '.webp)');
   html.style.setProperty('--lamp-x', 50 + 43 * Math.cos((opt.sun * Math.PI) / 180) + '%');
   html.style.setProperty('--lamp-y', 50 + 43 * Math.sin((opt.sun * Math.PI) / 180) + '%');
@@ -202,7 +208,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.2.0',
+  version: '2.3.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -248,6 +254,7 @@ document.addEventListener(
 );
 // Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
+  document.documentElement.dataset.sleep = document.hidden;
   if (document.hidden) {
     hush();
     autoResume = analysis && !analysis.paused;
@@ -402,11 +409,36 @@ function compactTable(stage) {
 const stageObserver = new ResizeObserver(() => {
   if ($('table')) redraw();
 });
+let mapOn = false,
+  mapAmount = 0,
+  mapFrame = 0;
+function resetMap() {
+  cancelAnimationFrame(mapFrame);
+  mapOn = false;
+  mapAmount = 0;
+}
+function toggleMap() {
+  mapOn = !mapOn;
+  const b = root.querySelector('[data-do="field"]');
+  b.setAttribute('aria-pressed', String(mapOn));
+  if (mapOn) toast('Ромбы — влияние камней, без подсчёта очков');
+  cancelAnimationFrame(mapFrame);
+  const began = performance.now(),
+    from = mapAmount;
+  function step(t) {
+    const f = animate() ? Math.min(1, (t - began) / 245) : 1;
+    mapAmount = from + (Number(mapOn) - from) * f * (2 - f);
+    draw();
+    if (f < 1) mapFrame = requestAnimationFrame(step);
+  }
+  step(began);
+}
 function home() {
-  analysis?.pause();
+  resetMap();
+  if (analysis) analysis.pause();
+  else cancel();
   analysis = null;
   compare = false;
-  cancel();
   disconnect(false);
   sheet.close();
   game = null;
@@ -476,10 +508,12 @@ function settings() {
       choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
       '<h3>Доска</h3>' +
       '<div class="samples">' +
-      choices('theme', ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня']) +
+      choices('theme', ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня', 'Клён', 'Нефрит', 'Базальт']) +
       '</div>' +
       '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
       choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
+      '<h3>Освещение</h3>' +
+      choices('mood', ['Ровное', 'Окно', 'Огонь']) +
       '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
       opt.sun +
       '"></section><section><h3>Музыка</h3>' +
@@ -570,6 +604,7 @@ function settings() {
     $('gain').onchange = () => fx(1);
   }
 }
+const notebook = journal({ records: () => archive, opt, popup, btn, persist, fx, sheet });
 const course = school({ opt, popup, fx, persist, btn, rules });
 function rules() {
   popup(
@@ -598,7 +633,7 @@ function commit(cue) {
     stop();
     if (!archive.some((a) => a.id === moveId)) {
       const recorded = Go.serializeGame(game, false);
-      archive.unshift({ id: moveId, date: Date.now(), game: recorded });
+      archive.unshift({ id: moveId, date: Date.now(), game: recorded, me: me || 0, fixed: !!me });
       archive.length = Math.min(16, archive.length);
       fx('end');
     }
@@ -847,7 +882,18 @@ function scene(el, view) {
     analysis && replay
       ? { actual: game.moves[replay - 1], best: analysis.rows[replay - 1]?.best, preview: compare }
       : null;
-  return { ...opt, ...view, layout, span, review, sun: (opt.sun + view.yaw) % 360 };
+  return {
+    ...opt,
+    ...view,
+    layout,
+    span,
+    review,
+    field:
+      el.id === 'goban' && (replay !== null || (mode !== 'online' && game?.phase === 'playing'))
+        ? mapAmount
+        : 0,
+    sun: (opt.sun + view.yaw) % 360,
+  };
 }
 function draw() {
   if ($('still'))
@@ -870,6 +916,7 @@ function draw() {
 }
 window.addEventListener('resize', () => {
   redraw();
+  if (sheet.open && $('practice')) notebook.draw();
   if (sheet.open && $('problem')) course.resize();
   if (sheet.open && $('sample')) preview($('sample'), opt);
 });
@@ -992,6 +1039,11 @@ function cameraHeader() {
   return (
     btn('home', navIcon('M10 5l-7 7 7 7M4 12h17', 'Меню')) +
     exit +
+    (replay !== null || (mode !== 'online' && game.phase === 'playing')
+      ? '<button data-do="field" aria-pressed="' +
+        mapOn +
+        '" aria-label="Карта влияния" title="Карта влияния"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg><span>Влияние</span></button>'
+      : '') +
     btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
     btn('settings', 'Настройки')
   );
@@ -1405,6 +1457,7 @@ function updateStudy(completed) {
     return;
   }
   if (!analysis) return;
+  if (completed && analysis.count() === analysis.rows.length) register();
   if ($('plot')) {
     if (completed) $('plot').innerHTML = analysis.chart();
     readChance();
@@ -1433,14 +1486,32 @@ function currentPosition() {
   }
   return { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
 }
+function register() {
+  if (
+    recordAnalysis(
+      archive.find((r) => r.id === moveId),
+      analysis.rows,
+    )
+  )
+    persist();
+}
 function review() {
+  resetMap();
   if (net) disconnect(true);
   if (game.history.length !== game.moves.length + 1) {
     game = Go.hydrateGame(Go.serializeGame(game, false));
   }
   analysis?.pause();
   compare = false;
-  analysis = study(game, updateStudy);
+  analysis = study(
+    game,
+    updateStudy,
+    restoreAnalysis(
+      archive.find((r) => r.id === moveId),
+      game,
+    ),
+  );
+  register();
   replay = game.moves.length;
   sheet.close();
   render();
@@ -1477,6 +1548,8 @@ document.addEventListener('click', async (e) => {
     await unlock();
     if (opt.sound && sheet.open) fx('demo');
   }
+  if (a === 'field') toggleMap();
+  notebook.action(a, k);
   course.action(a, k);
   if (a === 'backup') {
     const link = document.createElement('a');
@@ -1515,7 +1588,7 @@ document.addEventListener('click', async (e) => {
     }
     if (k === 'pieces') fx(1);
     if (k === 'level') sheet.querySelector('.setup-summary p').textContent = levelNotes[opt.level];
-    if (['dark', 'pitch', 'theme', 'pieces'].includes(k)) {
+    if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
       appearance();
       preview($('sample'), opt);
       draw();
@@ -1640,29 +1713,9 @@ document.addEventListener('click', async (e) => {
     render();
   }
   if (a === 'sgf') download();
-  if (a === 'archive')
-    popup(
-      'Партии',
-      archive.length
-        ? archive
-            .map((r, i) =>
-              btn(
-                'load:' + i,
-                r.game.size +
-                  '×' +
-                  r.game.size +
-                  ' · ' +
-                  result(r.game) +
-                  '<small>' +
-                  new Date(r.date).toLocaleDateString('ru') +
-                  '</small>',
-                'row',
-              ),
-            )
-            .join('')
-        : '<p>Здесь появятся последние 16 завершённых партий. Их можно разобрать по ходам или скачать в SGF.</p>',
-    );
   if (a === 'load') {
+    moveId = archive[k].id;
+    me = archive[k].me || 0;
     game = Go.hydrateGame(archive[k].game);
     mode = 'archive';
     review();
