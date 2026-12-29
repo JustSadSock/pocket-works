@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.3.0';
-const APP_VERSION = '2.3.0';
+const CACHE_NAME = 'shio-go-v2.4.0';
+const APP_VERSION = '2.4.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Карта влияния, тренер по вашим партиям, прогресс, три материала и живое освещение.'];
+const RELEASE_NOTES = ['Отдельные объёмные клавиши главного меню для всех девяти материалов доски.'];
 const APP_SHELL = [
   './',
   './index.html',

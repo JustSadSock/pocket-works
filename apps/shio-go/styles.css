@@ -1337,34 +1337,6 @@ dialog .samples .choices button {
     0 1px 0 2px #110907e0;
   filter: brightness(0.93);
 }
-:root:is([data-material='slate'], [data-material='ebony']) .menu {
-  background:
-    linear-gradient(140deg, #06181664, #011009cf),
-    url(assets/slate.webp) center/cover;
-  border-color: #bdaa79;
-  box-shadow:
-    inset 0 2px 2px #e3f6dd4d,
-    inset 0 0 0 5px #1a2627,
-    inset 0 0 0 6px #c2aa7163,
-    0 4px #2d393a,
-    0 7px #131819,
-    0 16px 25px #0008;
-}
-:root:is([data-material='slate'], [data-material='ebony']) .menu .duel button,
-:root:is([data-material='slate'], [data-material='ebony']) .menu footer button {
-  background:
-    linear-gradient(#3a55526e, #041417b3),
-    url(assets/slate.webp) center/cover;
-  --rim: #111819;
-  --lip: #273435;
-}
-:root:is([data-material='slate'], [data-material='ebony']) .menu > button:first-child {
-  background:
-    linear-gradient(#edc4803d, #2717137a),
-    url(assets/walnut.webp) center/cover;
-  color: #fff4d9;
-  text-shadow: 0 2px 2px #170c07;
-}
 :root .play .controls {
   transform: perspective(1100px) rotateX(16deg);
   padding: 11px 12px 9px;
@@ -1881,32 +1853,6 @@ canvas#goban.turning {
     font-size: 18px;
   }
 }
-/* Study and school share the tabletop materials. */
-:root #tray .menu button {
-  --lip: #715033;
-  transform: translateY(-3px);
-  box-shadow:
-    inset 0 1.5px 1px #fff8d16b,
-    inset 0 -1.5px 1px #1f0b045c,
-    0 2px var(--lip),
-    0 4px var(--rim),
-    0 6px 5px #090504aa;
-  transition:
-    transform 0.09s,
-    box-shadow 0.09s,
-    filter 0.14s;
-}
-:root #tray .menu button:active {
-  transform: translateY(0.5px);
-  box-shadow:
-    inset 0 2px 4px #11070377,
-    0 1px var(--rim);
-}
-:root #tray .menu button:first-child.battle,
-:root #tray .menu .resume {
-  --lip: #9c7048;
-  --rim: #593519;
-}
 .backup {
   display: flex;
   align-items: center;
@@ -2357,39 +2303,194 @@ canvas#goban.turning {
   }
 }
 
-/* A raised lip and a cast shadow projected down the table, even at a half turn. */
+/* Material pairs for the free-standing keys. Coordinates follow the camera. */
+:root {
+  --cap: linear-gradient(155deg, #ffe9c914, #1d090557), var(--surface) center/cover;
+  --light-cap: linear-gradient(158deg, #fff6d7af, #efcc9f57), url(assets/maple.webp) center/cover;
+  --cap-side: #653f29;
+  --light-side: #b48b5c;
+  --letter: #fff2db;
+  --engraving: #382112;
+}
+:root[data-material='walnut'] {
+  --cap: linear-gradient(158deg, #662c1344, #331708a1), var(--surface) center/cover;
+}
+:root[data-material='cherry'] {
+  --cap: linear-gradient(165deg, #692e203d, #39170cb8), var(--surface) center/cover;
+  --cap-side: #642e21;
+  --light-side: #ad7850;
+  --light-cap: linear-gradient(160deg, #fff5e8bd, #d8b28782), url(assets/marble.webp) center/cover;
+}
+:root[data-material='ebony'] {
+  --cap: linear-gradient(165deg, #fff8e60d, #0f070667), var(--surface) center/cover;
+  --cap-side: #2e211f;
+  --light-cap:
+    linear-gradient(128deg, #c29865b3, #ffedc5cf 35%, #d6b681ba 70%, #ebce9abf),
+    url(assets/marble.webp) center/cover;
+  --light-side: #8d693d;
+}
+:root:is([data-material='ash'], [data-material='maple']) {
+  --cap: linear-gradient(155deg, #fff7e01c, #8c673e40), var(--surface) center/cover;
+  --cap-side: #926941;
+  --light-side: #35241a;
+  --light-cap: linear-gradient(160deg, #ffcf9817, #21120e70), url(assets/ebony.webp) center/cover;
+  --letter: #342012;
+  --engraving: #fff3da;
+}
+:root[data-material='maple'] {
+  --cap-side: #b28e66;
+  --light-cap: linear-gradient(160deg, #685c4d66, #29212366), url(assets/basalt.webp) center/cover;
+}
+:root:is(
+  [data-material='basalt'],
+  [data-material='slate'],
+  [data-material='jade'],
+  [data-material='marble']
+) {
+  --cap: linear-gradient(155deg, #82889532, #0c0e144f), var(--surface) center/cover;
+  --light-cap: linear-gradient(166deg, #fff9, #d9dcdea3), url(assets/marble.webp) center/cover;
+  --light-side: #999c9e;
+  --cap-side: #34363c;
+  --letter: #eff0ee;
+  --engraving: #21252a;
+}
+:root[data-material='basalt'] {
+  --paper: #34363b;
+  --shade: #1214176e;
+}
+:root[data-material='slate'] {
+  --cap-side: #203134;
+  --light-side: #8b999c;
+  --light-cap:
+    linear-gradient(141deg, #a1afb6aa, #f0f4f5bb 40%, #bbc4caa8), url(assets/marble.webp) center/cover;
+}
+:root[data-material='jade'] {
+  --cap: linear-gradient(160deg, #145c5030, #012720a6), var(--surface) center/cover;
+  --cap-side: #163d35;
+  --light-side: #91a79a;
+  --light-cap: linear-gradient(160deg, #f5fff1b0, #b8dec48f), url(assets/marble.webp) center/cover;
+}
+:root[data-material='marble'] {
+  --cap: linear-gradient(155deg, #fff8, #c2bbaf40), var(--surface) center/cover;
+  --light-cap: linear-gradient(160deg, #81868f44, #12151a66), url(assets/basalt.webp) center/cover;
+  --light-side: #313236;
+  --cap-side: #989287;
+  --letter: #26262b;
+  --engraving: #f1f1e9;
+}
+:root:is([data-material='slate'], [data-material='basalt'], [data-material='jade'], [data-material='marble'])
+  :is(.home > a, .home > a svg, .home-reset) {
+  color: #e4e7e7;
+}
 #tray h1 {
-  letter-spacing: -0.045em;
-  color: #f6e4c4;
+  letter-spacing: -0.055em;
+  color: var(--letter);
   text-shadow:
-    0 -1px #fff6dc,
-    calc(var(--along) * 2) calc(var(--across) * 2) #a98255,
-    calc(var(--along) * 4) calc(var(--across) * 4) #8d633b,
-    calc(var(--along) * 6) calc(var(--across) * 6) #4d3424,
-    calc(var(--along) * 8) calc(var(--across) * 8) #231710,
-    calc(var(--along) * 14) calc(var(--across) * 14) 7px #0009;
+    0 -1px #fff7,
+    calc(var(--along) * 3) calc(var(--across) * 3) var(--cap-side),
+    calc(var(--along) * 6) calc(var(--across) * 6) #202024,
+    calc(var(--along) * 9) calc(var(--across) * 9) #15151a,
+    calc(var(--along) * 14) calc(var(--across) * 14) 7px #000a;
+}
+:root:is([data-material='maple'], [data-material='ash'], [data-material='marble']) #tray h1 {
+  color: var(--engraving);
+}
+:root #tray .menu {
+  padding: 5px;
+  background: none;
+  box-shadow: none;
+  border: none;
 }
 :root #tray .menu button {
-  --rise: 9;
+  --rise: 11;
   --x: calc(var(--along) * var(--rise));
   --y: calc(var(--across) * var(--rise));
+  --wall: var(--cap-side);
   transform: translate(calc(-1 * var(--x)), calc(-1 * var(--y)));
+  border: 0;
+  border-radius: clamp(7px, 1.1vw, 11px);
+  background: var(--cap);
+  color: var(--letter);
+  text-shadow: 0 1px 2px #101114;
+  letter-spacing: 0.01em;
   box-shadow:
-    inset 0 2px 1px #fff8cc73,
-    inset 0 -2px 2px #39251480,
-    calc(var(--x) * 0.3) calc(var(--y) * 0.3) var(--lip),
-    calc(var(--x) * 0.55) calc(var(--y) * 0.55) var(--lip),
-    calc(var(--x) * 0.8) calc(var(--y) * 0.8) var(--rim),
-    var(--x) var(--y) #1b1009,
-    var(--x) var(--y) 0 2px #21160fa8,
-    calc(var(--x) * 1.6) calc(var(--y) * 1.6) 7px #0d0603bc;
+    inset 0 1.5px 1px #fff6,
+    inset 0 -2px 2px #0003,
+    calc(var(--x) * 0.25) calc(var(--y) * 0.25) var(--wall),
+    calc(var(--x) * 0.5) calc(var(--y) * 0.5) var(--wall),
+    calc(var(--x) * 0.75) calc(var(--y) * 0.75) color-mix(in srgb, var(--wall), black 14%),
+    var(--x) var(--y) color-mix(in srgb, var(--wall), black 32%),
+    var(--x) calc(var(--y) + 1px) #101012,
+    var(--x) calc(var(--y) + 5px) 8px #03040999,
+    var(--x) calc(var(--y) + 10px) 16px #0004;
+  transition:
+    transform 0.11s ease-out,
+    box-shadow 0.11s ease-out,
+    filter 0.14s;
+}
+:root #tray .menu > button:first-child {
+  --wall: var(--light-side);
+  color: var(--engraving);
+  background: var(--light-cap);
+  text-shadow: 0 1px #fff9;
+  outline-color: #2223;
+}
+:root #tray .menu button:before,
+:root #tray .menu button:after {
+  display: none;
+}
+:root #tray .menu footer {
+  border: none;
+}
+:root #tray .menu footer button {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0;
+  font-weight: 500;
+  gap: 5px;
+}
+:root #tray .menu footer svg {
+  width: 1.21em;
+  height: 1.21em;
+  opacity: 0.84;
+  flex: none;
+}
+:root:is([data-material='ash'], [data-material='maple'], [data-material='marble']) #tray .menu button {
+  text-shadow: 0 1px #fff8;
+}
+:root:is([data-material='ash'], [data-material='maple'], [data-material='marble'])
+  #tray
+  .menu
+  > button:first-child {
+  text-shadow: 0 1px 2px #0008;
+  outline-color: #fff3;
 }
 :root #tray .menu button:active {
-  --rise: 1;
+  --rise: 1.5;
   box-shadow:
-    inset 0 3px 4px #170d0677,
-    0 1px #21160f;
+    inset 0 2px 4px #0005,
+    0 1px var(--wall),
+    0 3px 4px #0009;
 }
+:root #tray .menu button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+@media (hover: hover) {
+  :root #tray .menu button:enabled:hover:not(:active) {
+    filter: brightness(1.085);
+  }
+}
+@media (max-width: 750px), (max-height: 540px) {
+  :root #tray .menu footer svg {
+    display: none;
+  }
+}
+@media (min-width: 940px) and (min-height: 535px) {
+  :root #tray .menu footer button {
+    gap: calc(6px * var(--key-scale));
+  }
+}
+
 :root #table.turning .menu button {
   transition: none;
 }
@@ -2398,12 +2499,12 @@ canvas#goban.turning {
     font-size: calc(min(8vw, 9vh, 86px) * var(--key-scale));
   }
   :root #tray .menu {
-    padding: calc(15px * var(--key-scale));
+    padding: 5px;
   }
   :root #tray .menu button {
     min-height: calc(48px * var(--key-scale));
     font-size: calc(16px * var(--key-scale));
-    --rise: 13;
+    --rise: 15;
   }
   :root #tray .menu button:active {
     --rise: 1.5;
@@ -2413,10 +2514,10 @@ canvas#goban.turning {
     font-size: calc(21px * var(--key-scale));
   }
   :root #tray .menu footer button {
-    font-size: calc(15px * var(--key-scale));
+    font-size: calc(13px * var(--key-scale));
   }
   :root #tray .menu :is(.duel, footer) {
-    gap: calc(10px * var(--key-scale));
+    gap: calc(11px * var(--key-scale));
     margin-top: calc(14px * var(--key-scale));
   }
 }
