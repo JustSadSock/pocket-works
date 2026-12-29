@@ -36,7 +36,8 @@ function camera(w, n, opt) {
     sin = Math.sin(a),
     tilt = Math.cos(t),
     height = Math.sin(t);
-  const side = (w * 0.973) / (Math.abs(cos) + Math.abs(sin)),
+  // Reserve the diagonal once. Orbiting must never change the camera distance.
+  const side = (w * 0.974) / Math.SQRT2,
     s = side / (n - 1 + (n === 19 ? 2.56 : 2.22)),
     mid = (n - 1) / 2;
   const thick = side * 0.069 * height,
@@ -190,12 +191,6 @@ function table(w, n, opt, cam) {
   c.strokeStyle = '#ffefd590';
   c.lineWidth = side * 0.005;
   c.stroke(path);
-  c.lineWidth = side * 0.0022;
-  c.strokeStyle = '#1711086b';
-  c.stroke(outline(0.949));
-  c.lineWidth = side * 0.0014;
-  c.strokeStyle = '#fff4dd52';
-  c.stroke(outline(0.944));
   c.strokeStyle = ink;
   function line(p, q) {
     c.moveTo(p.x, p.y);
@@ -248,7 +243,7 @@ function shadow(opt, res) {
   el.width = el.height = 2 * res;
   const c = el.getContext('2d'),
     l = opt.sun * rad,
-    h = opt.pieces === 0 ? 0.167 : 0.094;
+    h = opt.pieces === 0 ? 0.167 * (opt.towerHeight ?? 1) : 0.094;
   c.translate(res, res);
   c.scale(res, res * Math.cos(opt.pitch * rad));
   for (const [d, r, color] of [
@@ -268,7 +263,7 @@ let shade, shadeKey;
 function painter(c, opt, s) {
   const res = Math.min(176, Math.max(84, Math.ceil(c.canvas.width / 9)));
   const pair = pieces(opt, res),
-    id = [opt.pitch, opt.sun, opt.pieces, res].join('/');
+    id = [opt.pitch, opt.sun, opt.pieces, opt.towerHeight, res].join('/');
   if (shadeKey !== id) {
     shade = shadow(opt, res);
     shadeKey = id;
@@ -335,6 +330,11 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   c.drawImage(table(w, n, opt, cam), 0, 0);
   const score = showScore ? scoreGame(g) : null,
     m = g.lastMove;
+  if (opt.pieces === 0) {
+    const density = g.board.reduce((count, stone) => count + Number(!!stone), 0) / (n * n);
+    const f = Math.max(0, Math.min(1, (density - 0.1) / 0.45));
+    opt = { ...opt, towerHeight: 1 - 0.52 * f * f * (3 - 2 * f) };
+  }
   const draw = painter(c, opt, s),
     dark = [0, 4, 5].includes(opt.theme);
   if (m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);

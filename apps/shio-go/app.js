@@ -176,7 +176,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.8.0',
+  version: '1.9.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -209,7 +209,7 @@ function toast(msg) {
   setTimeout(() => out.remove(), 3000);
 }
 function fx(type) {
-  if (opt.sound) sound(type);
+  if (opt.sound) sound(type, opt.pieces);
 }
 document.addEventListener(
   'pointerdown',
@@ -239,7 +239,19 @@ const btn = (action, label, cls = '', disabled = false) =>
   '>' +
   label +
   '</button>';
-const exit = '<a href="../../">← Pocket Works</a>';
+function navIcon(path, label) {
+  return (
+    '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
+    path +
+    '"/></svg><span>' +
+    label +
+    '</span>'
+  );
+}
+const exit =
+  '<a href="../../" aria-label="Pocket Works">' +
+  navIcon('M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z', 'Pocket Works') +
+  '</a>';
 const disk = (c) => '<i class="disk c' + c + '"></i>';
 const sizes = () =>
   choices(
@@ -308,12 +320,27 @@ sheet.addEventListener('pointercancel', () => {
   slide = null;
 });
 
+const wideTable = matchMedia('(min-width: 900px) and (min-height: 590px) and (min-aspect-ratio: 11/10)');
+function dockSetup() {
+  if (sheet.open) sheet.close();
+  if (wideTable.matches) sheet.show();
+  else sheet.showModal();
+}
+wideTable.addEventListener('change', () => {
+  if (sheet.open && sheet.querySelector('.setup-fields')) dockSetup();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sheet.open && !sheet.matches(':modal')) sheet.close();
+});
 function popup(title, body) {
   $('toast')?.remove();
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   for (const button of sheet.querySelectorAll('.choices button'))
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
-  if (!sheet.open) sheet.showModal();
+  if (!sheet.open) {
+    if (sheet.querySelector('.setup-fields')) dockSetup();
+    else sheet.showModal();
+  }
 
   sheet.scrollTop = 0;
 }
@@ -444,20 +471,38 @@ function settings() {
         ['motion', 'Анимация'],
         ['sound', 'Звуки ходов'],
       ]
-        .map(([k, v]) => btn('toggle:' + k, v + '<b>' + (opt[k] ? 'Вкл' : 'Выкл') + '</b>', 'row'))
+        .map(
+          ([k, v]) =>
+            '<button class="row switch" data-do="toggle:' +
+            k +
+            '" role="switch" aria-checked="' +
+            opt[k] +
+            '">' +
+            v +
+            '<i aria-hidden="true"></i></button>',
+        )
         .join('') +
-      (opt.sound
-        ? '<div class="sound-line"><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
-          opt.gain +
-          '"><output id="percent">' +
-          opt.gain +
-          '%</output>' +
-          btn('listen', 'Послушать') +
-          '</div>'
-        : '') +
+      '<div class="sound-line" id="effects" ' +
+      (opt.sound ? '' : 'hidden') +
+      '><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
+      opt.gain +
+      '"><output id="percent">' +
+      opt.gain +
+      '%</output>' +
+      btn('listen', 'Послушать') +
+      '</div>' +
       '<small>Музыка и эффекты · OpenAI Sound</small></section></div>',
   );
   sheet.querySelector('.options section:last-child').append(workshopButton);
+  for (const slider of sheet.querySelectorAll('input[type=range]')) {
+    const fill = () =>
+      slider.style.setProperty(
+        '--fill',
+        (100 * (slider.value - slider.min)) / (slider.max - slider.min) + '%',
+      );
+    fill();
+    slider.addEventListener('input', fill);
+  }
   updatePlayer();
   $('musicGain').oninput = (e) => {
     opt.musicGain = Number(e.target.value);
@@ -661,16 +706,48 @@ for (const [x, y, c] of [
 ])
   exhibition[y * 9 + x] = c;
 
+// Project the felt from the same pivot as the board, down at the foot of its bevel.
+function scene(el, view) {
+  const rect = el.getBoundingClientRect(),
+    w = rect.width;
+  const rad = Math.PI / 180,
+    h = Math.sin(view.pitch * rad);
+  const plane = $('felt').firstElementChild;
+  const scale = 1 / (1 + 0.136 * h);
+  plane.style.left = rect.left + w / 2 + 'px';
+  plane.style.top = rect.top + w * (0.5 + h * ((0.0345 * 0.974) / Math.SQRT2 - 0.272 * 0.19)) + 'px';
+  plane.style.transform =
+    'translate(-50%,-50%) perspective(' +
+    Math.max(1, w / 0.272) +
+    'px) rotateX(' +
+    view.pitch +
+    'deg) rotateZ(' +
+    view.yaw +
+    'deg) scale(' +
+    scale +
+    ')';
+  if (el.id === 'still') {
+    sheet.style.setProperty('--lean', view.pitch * 0.41 + 'deg');
+    sheet.style.setProperty('--swing', 8 * Math.sin(view.yaw * rad) + 'px');
+  }
+  return { ...opt, ...view, sun: (opt.sun + view.yaw) % 360 };
+}
 function draw() {
   if ($('still'))
-    paint($('still'), { size: 9, board: exhibition }, { ...opt, coords: false, ...menuView }, null, false);
+    paint(
+      $('still'),
+      { size: 9, board: exhibition },
+      { ...scene($('still'), menuView), coords: false },
+      null,
+      false,
+    );
   if (!$('goban') || !game) return;
   const g =
     replay === null ? game : { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
   paint(
     $('goban'),
     g,
-    opt,
+    scene($('goban'), opt),
     ghost,
     replay === null && (game.phase === 'scoring' || game.result?.black != null),
   );
@@ -755,7 +832,7 @@ function attachBoard(el, select, n) {
 }
 function cameraHeader() {
   return (
-    btn('home', '← Меню') +
+    btn('home', navIcon('M10 5l-7 7 7 7M4 12h17', 'Меню')) +
     exit +
     btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
     btn('settings', 'Настройки')
@@ -912,7 +989,7 @@ function render() {
     function settle(time) {
       if (!el.isConnected || ghost !== selection || el.classList.contains('turning')) return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
-      paint(el, position, opt, selection, scoring, t, rewinding ? lastView.position : null);
+      paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
       if (t < 1) requestAnimationFrame(settle);
     }
     settle(started);
@@ -1152,6 +1229,7 @@ document.addEventListener('click', async (e) => {
     const group = e.target.closest('.choices');
     if (group) highlight(group, Array.from(group.children).indexOf(e.target.closest('button')));
     if (k === 'music') music();
+    if (k === 'pieces') fx(1);
     if (k === 'level') sheet.querySelector('.setup-summary p').textContent = levelNotes[opt.level];
     if (['dark', 'pitch', 'theme', 'pieces'].includes(k)) {
       appearance();
@@ -1169,7 +1247,8 @@ document.addEventListener('click', async (e) => {
         fx(1);
       } else hush();
     }
-    settings();
+    e.target.closest('button').setAttribute('aria-checked', String(opt[k]));
+    $('effects').hidden = !opt.sound;
     draw();
   }
   if (a === 'bot' || a === 'local') {

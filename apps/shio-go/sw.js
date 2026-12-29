@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.8.0';
-const APP_VERSION = '1.8.0';
-const RELEASE_DATE = '2026-12-28';
+const CACHE_NAME = 'shio-go-v1.9.0';
+const APP_VERSION = '1.9.0';
+const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Три мелодии, свободное вращение доски, объёмные клавиши и плавный выбор хода.'];
+const RELEASE_NOTES = ['Вращение стола без скачков масштаба, новая панель партии, переключатели и отдельные звуки фигур.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,6 +22,8 @@ const APP_SHELL = [
   './dead-groups.js',
   './katago.js',
   './assets/stones.wav',
+  './assets/tower.wav',
+  './assets/crystal.wav',
   './assets/bell.wav',
   './assets/ash.webp',
   './assets/slate.webp',

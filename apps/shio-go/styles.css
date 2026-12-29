@@ -55,12 +55,7 @@ button:disabled {
   opacity: 0.48;
   cursor: default;
 }
-@media (hover: hover) {
-  button:hover:not(:disabled),
-  a:hover {
-    opacity: 0.77;
-  }
-}
+
 html.quiet * {
   animation: none !important;
   transition: none !important;
@@ -828,17 +823,7 @@ html.quiet dialog::backdrop {
 .notice {
   animation: arrive 0.17s ease-out;
 }
-@media (hover: hover) {
-  button:not(:disabled):hover {
-    filter: brightness(1.09);
-  }
-  .menu footer button:hover,
-  header button:hover,
-  .controls > div button:hover {
-    text-decoration: underline;
-    text-underline-offset: 5px;
-  }
-}
+
 /* A continuous felt playing surface and raised, book-matched keys. */
 :root,
 :root.night {
@@ -873,21 +858,32 @@ body {
   background: transparent;
   color: var(--ink);
 }
-body:before {
-  content: '';
+#felt {
   position: fixed;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: -1;
+  background: var(--paper);
+}
+#felt div {
+  position: absolute;
+  width: 260vmax;
+  height: 260vmax;
+  background:
+    linear-gradient(var(--shade), var(--shade)),
+    url(assets/cloth.webp) center/342px 342px var(--paper);
+  background-blend-mode: normal, luminosity;
+}
+#felt:after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background:
     radial-gradient(ellipse at var(--lamp-x) var(--lamp-y), #e9cd8821, transparent 79%),
-    radial-gradient(ellipse, #0000 16%, #0308076e 100%),
-    linear-gradient(var(--shade), var(--shade)),
-    url(assets/cloth.webp) center/342px 342px;
-  background-color: var(--paper);
-  background-blend-mode: normal, normal, normal, luminosity;
+    radial-gradient(ellipse, #0000 16%, #0308076e);
 }
-:root.night body:before {
+:root.night #felt {
   filter: brightness(0.61) saturate(0.78);
 }
 h1,
@@ -1596,5 +1592,280 @@ canvas#goban.turning {
   }
   :root .controls .primary {
     font-size: 17px;
+  }
+}
+
+:root .play header :is(button, a),
+:root .home > a,
+:root .home-reset {
+  gap: 6px;
+  color: #f6ecd5;
+  background: none;
+  box-shadow: none;
+  border: none;
+  text-shadow: 0 1px 3px #0009;
+  font-family: inherit;
+  padding-inline: 5px;
+}
+:root .play header svg,
+:root .home > a svg {
+  color: #e4c697;
+}
+:root .play header {
+  justify-content: space-between;
+}
+:root .play header [data-do='home'] span,
+:root .play header a span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (min-width: 1100px), (orientation: portrait) and (min-width: 400px) {
+  :root .play header [data-do='home'] span,
+  :root .play header a span {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+}
+:root dialog:has(.options),
+:root dialog:has(.setup-fields) {
+  border: 0;
+  background:
+    linear-gradient(135deg, #182a28ef, #0f1d1bef),
+    var(--surface) center/cover;
+  box-shadow:
+    inset 0 2px 2px #fffcd638,
+    inset 0 -2px 2px #0005,
+    0 5px #1b1813,
+    0 19px 34px #0807059e;
+}
+:root #sheet .switch {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0 2px;
+  gap: 8px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  transform: none;
+}
+.switch i {
+  width: 50px;
+  height: 26px;
+  flex: none;
+  border-radius: 20px;
+  background: #111918;
+  box-shadow:
+    inset 0 2px 5px #000d,
+    0 1px 1px #fff3;
+  transition: background 0.19s;
+}
+.switch[aria-checked='true'] i {
+  background: #987345;
+}
+.switch i:before {
+  content: '';
+  display: block;
+  margin: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 26%, #fff6db, #d0af80 65%, #966837);
+  box-shadow:
+    inset 0 1px #fffb,
+    0 2px 1px #533b23,
+    0 3px 5px #0009;
+  transition: transform 0.2s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.switch[aria-checked='true'] i:before {
+  transform: translateX(24px);
+}
+.switch:active i:before {
+  filter: brightness(0.88);
+}
+#effects[hidden] {
+  display: none;
+}
+:root #sheet .options input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  height: 40px;
+  padding: 0 9px;
+  margin: 0;
+  min-height: 36px;
+}
+
+:root #sheet .options input[type='range']::-webkit-slider-runnable-track {
+  height: 7px;
+  border: 0;
+  border-radius: 7px;
+  background: linear-gradient(to right, #c79859 var(--fill), #0b1312 var(--fill));
+  box-shadow:
+    inset 0 2px 2px #000a,
+    0 1px 1px #fff3;
+}
+:root #sheet .options input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 25px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, transparent 40%, #5531166b 45%, #fff7 50%, transparent 56%),
+    linear-gradient(#fff2ce, #d1a76c);
+  box-shadow:
+    inset 0 1px 1px #fffc,
+    0 2px #805633,
+    0 4px 5px #000a;
+}
+
+:root #sheet .options input[type='range']::-moz-range-track {
+  height: 7px;
+  border: 0;
+  border-radius: 7px;
+  background: linear-gradient(to right, #c79859 var(--fill), #0b1312 var(--fill));
+  box-shadow:
+    inset 0 2px 2px #000a,
+    0 1px 1px #fff3;
+}
+:root #sheet .options input[type='range']::-moz-range-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 25px;
+  border: 0;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, transparent 40%, #5531166b 45%, #fff7 50%, transparent 56%),
+    linear-gradient(#fff2ce, #d1a76c);
+  box-shadow:
+    inset 0 1px 1px #fffc,
+    0 2px #805633,
+    0 4px 5px #000a;
+}
+
+@media (hover: hover) {
+  :root body :is(button:enabled, a):hover:not(:active) {
+    filter: brightness(1.075) drop-shadow(0 -1px 3px #ffda8b38);
+    text-decoration: none;
+  }
+  :root body :is(button, a) {
+    transition:
+      filter 0.17s,
+      transform 0.12s,
+      box-shadow 0.12s,
+      color 0.15s;
+  }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  :root canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      max(210px, calc(100dvh - 284px - var(--app-safe-top) - var(--app-safe-bottom)))
+    );
+  }
+}
+@media (min-width: 900px) and (min-height: 590px) and (min-aspect-ratio: 11/10) {
+  :root .home {
+    grid-template-columns: minmax(0, 1fr) min(40vw, 440px);
+    gap: 0 18px;
+    padding-inline: max(var(--edge), calc(50vw - 625px));
+    padding-block: max(40px, var(--app-safe-top)) max(25px, var(--app-safe-bottom));
+  }
+  .home > .arch {
+    max-width: none;
+  }
+  #still {
+    width: min(100cqw, 100cqh);
+  }
+  body:has(#sheet[open] .setup-fields) .home :is(.menu, h1) {
+    visibility: hidden;
+  }
+  .home .arch:before,
+  .home .arch:after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    width: 66%;
+    height: 16px;
+    top: calc(50% + 64px);
+    z-index: -1;
+    background:
+      linear-gradient(
+        #f7d998 0%,
+        #ad8552 10%,
+        #533718 19%,
+        transparent 23% 79%,
+        #2b1e10 82%,
+        #b78b56 88%,
+        #543b20
+      ),
+      var(--surface) center/cover;
+    box-shadow:
+      0 4px #312113,
+      0 8px 10px #000a;
+  }
+  .home .arch:after {
+    top: calc(50% + 112px);
+  }
+  body:has(#sheet[open] .setup-fields) .arch:before {
+    top: 40%;
+  }
+  body:has(#sheet[open] .setup-fields) .arch:after {
+    top: 60%;
+  }
+  :root .setup-fields .choices button {
+    margin-inline: 2px;
+  }
+  @media (max-height: 690px) {
+    .home .arch:before {
+      top: calc(50% + 46px);
+    }
+    .home .arch:after {
+      top: calc(50% + 87px);
+    }
+  }
+  :root #sheet[open]:has(.setup-fields) {
+    display: block;
+    position: fixed;
+    inset: 50% max(5vw, var(--app-safe-left), var(--app-safe-right), calc(50vw - 625px)) auto auto;
+    transform: translateY(calc(-50% + var(--swing))) rotateX(var(--lean));
+    margin: 0;
+    width: min(40vw, 440px);
+    max-height: 88dvh;
+    padding: 22px 24px 26px;
+    background:
+      linear-gradient(150deg, #201910aa, #130f0ced),
+      var(--surface) center/cover;
+    box-shadow:
+      inset 0 2px #fff5,
+      0 4px #513d29,
+      0 8px #271a10,
+      0 18px 20px #0009;
+  }
+  :root #sheet .setup-fields h3 {
+    margin: 16px 0 8px;
+  }
+  .setup-summary p {
+    margin: 0 0 10px;
+    font-size: 15px;
+  }
+  :root .play {
+    padding-block: max(10px, var(--app-safe-top)) max(10px, var(--app-safe-bottom));
+  }
+  :root canvas#goban {
+    width: min(
+      calc(100dvh - 32px - var(--app-safe-top) - var(--app-safe-bottom)),
+      calc(100vw - 418px - 2 * var(--pad))
+    );
   }
 }
