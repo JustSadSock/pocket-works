@@ -23,37 +23,40 @@ function medallion(rows, color) {
 }
 // Keep gaps for positions KataGo has not evaluated yet.
 function chart(rows) {
-  const total = rows.length || 1;
-  let last = null,
-    paths = '',
-    dots = '';
-  const x = (i) => (i * 400) / total;
+  const x = (i) => (400 * i) / (rows.length || 1);
+  const black = (r, v) => (r.color === 1 ? v : 100 - v);
+  let start = 0,
+    edge = '',
+    areas = '';
+  // A continuous run uses one ivory base and one black silhouette to avoid seams.
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    if (!r) {
-      last = null;
-      continue;
+    if (!r) continue;
+    if (!edge) {
+      start = x(i);
+      edge = 'M' + start + ' ' + black(r, r.before);
     }
-    const a = r.color === 1 ? 100 - r.before : r.before,
-      b = r.color === 1 ? 100 - r.after : r.after;
-    const path = 'M' + x(i) + ' ' + (last ?? a) + 'L' + x(i + 1) + ' ' + b;
-    paths +=
-      '<path fill="url(#advantage)" d="' +
-      path +
-      'V100H' +
-      x(i) +
-      'Z"/><path d="' +
-      path +
-      '" stroke="#f4d193" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>';
-    if (r.loss >= 10) dots += '<circle cx="' + x(i + 1) + '" cy="' + b + '" r="3.5" fill="#fa9579"/>';
-    last = b;
+    const prev = rows[i - 1];
+    const a = prev ? black(prev, prev.after) : black(r, r.before);
+    const b = black(r, r.after);
+    edge += 'C' + x(i + 0.34) + ' ' + a + ' ' + x(i + 0.66) + ' ' + b + ' ' + x(i + 1) + ' ' + b;
+    if (!rows[i + 1]) {
+      areas +=
+        '<path fill="#f3ecdd" d="M' +
+        start +
+        ' 0H' +
+        x(i + 1) +
+        'V100H' +
+        start +
+        'Z"/><path fill="#131518" d="' +
+        edge +
+        'V0H' +
+        start +
+        'Z"/>';
+      edge = '';
+    }
   }
-  return (
-    '<svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="advantage" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3c77a" stop-opacity=".45"/><stop offset="1" stop-color="#efbf76" stop-opacity=".04"/></linearGradient></defs><path stroke="#fff5" stroke-dasharray="4 4" d="M0 50H400"/>' +
-    paths +
-    dots +
-    '</svg>'
-  );
+  return '<svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">' + areas + '</svg>';
 }
 export function metrics(rows, color) {
   const seen = rows.filter((r) => r?.color === color);
@@ -274,7 +277,7 @@ export function study(game, update) {
         ' ходов</p><div class="ratings">' +
         cards +
         '</div>' +
-        '<details><summary>Как считается оценка</summary><p>Локальная сеть KataGo оценивает позицию до и после хода со стороны ходившего. Ничья даёт половину. Это прогноз сети, а не результат партии.</p><p>Сравниваем сыгранный ход, пас и три кандидата сети с учётом захватов и спасений. Для каждого проверяем до двух ответов соперника. Берём худшую оценку после ответа. Лучший вариант имеет наибольшую из этих оценок. На графике отмечены ошибки от 10 п. п. Точными считаются ходы с потерей не более 3 п. п. Потеря — отставание от него в процентных пунктах. Два паса оцениваются по площади на доске без ручной разметки. Поиск ограничен.</p><p>60% оценки даёт среднее качество (100 минус 4 за каждый потерянный пункт, минимум 0). Ещё 25% — доля ходов с потерей до 3 пунктов включительно. 15% — доля ходов с потерей меньше 10 пунктов. Учитываем только проверенные ходы, включая пасы.</p></details>' +
+        '<details><summary>Как считается оценка</summary><p>Локальная сеть KataGo оценивает позицию до и после хода со стороны ходившего. Ничья даёт половину. Это прогноз сети, а не результат партии.</p><p>Сравниваем сыгранный ход, пас и три кандидата сети с учётом захватов и спасений. Для каждого проверяем до двух ответов соперника. Берём худшую оценку после ответа. Лучший вариант имеет наибольшую из этих оценок. Высота каждой заливки показывает шанс победы соответствующего цвета. Точка отмечает выбранный ход. Нефритовый камень показывает вариант KataGo. Точными считаются ходы с потерей не более 3 п. п. Потеря — отставание от него в процентных пунктах. Два паса оцениваются по площади на доске без ручной разметки. Поиск ограничен.</p><p>60% оценки даёт среднее качество (100 минус 4 за каждый потерянный пункт, минимум 0). Ещё 25% — доля ходов с потерей до 3 пунктов включительно. 15% — доля ходов с потерей меньше 10 пунктов. Учитываем только проверенные ходы, включая пасы.</p></details>' +
         '<div class="record legend"><span>Ход</span><span>Сыгран</span><span>Лучший</span><span>− п. п.</span></div>' +
         entries
       );
