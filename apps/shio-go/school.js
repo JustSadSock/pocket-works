@@ -129,7 +129,8 @@ export function school({ opt, popup, fx, persist, btn, rules }) {
   function menu() {
     popup(
       'Школа го',
-      '<div class="course"><p>От первого камня до подсчёта · ' +
+      btn('train', 'Тренер · Мои ошибки', 'primary') +
+        '<div class="course"><p>От первого камня до подсчёта · ' +
         lessons.filter((_, j) => opt.learned & (1 << j)).length +
         ' из ' +
         lessons.length +

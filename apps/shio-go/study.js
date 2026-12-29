@@ -100,9 +100,9 @@ export function position(g, index) {
   };
 }
 let lastRecord, lastRows;
-export function study(game, update) {
+export function study(game, update, saved) {
   const record = JSON.stringify([game.size, game.komi, game.moves]);
-  const rows = lastRecord === record ? lastRows : Array(game.moves.length).fill(null);
+  const rows = saved ?? (lastRecord === record ? lastRows : Array(game.moves.length).fill(null));
   lastRecord = record;
   lastRows = rows;
   let cursor = 0,

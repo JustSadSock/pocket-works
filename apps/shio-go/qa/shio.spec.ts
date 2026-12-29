@@ -57,3 +57,32 @@ test('KataGo review grades only analysed moves and opens the report', async ({ p
   await page.locator('[data-do="jump:1"]').click();
   await expect(page.locator('#ply')).toHaveValue('1');
 });
+
+test('Review overlays and personal records survive a reload', async ({ page }) => {
+  test.setTimeout(90000);
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .last()
+      .click();
+  await page.goto('/apps/shio-go/');
+  await click('local');
+  await click('start');
+  await page.locator('#goban').click();
+  await click('place');
+  await click('field');
+  await expect(page.locator('[data-do="field"]')).toHaveAttribute('aria-pressed', 'true');
+  for (const id of ['pass', 'pass', 'accept', 'finish', 'review']) await click(id);
+  await expect(page.locator('#eval')).toContainText('3/3', { timeout: 50000 });
+  await click('home');
+  await click('archive');
+  await page.locator('[data-side]').selectOption('1');
+  await click('progress');
+  await expect(page.locator('.trend .bar')).toHaveCount(1);
+  await page.reload();
+  await click('archive');
+  await click('progress');
+  await expect(page.locator('.trend .bar')).toHaveCount(1);
+  await click('scope:19');
+  await expect(page.locator('.trend .bar')).toHaveCount(0);
+});
