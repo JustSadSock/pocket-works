@@ -3445,3 +3445,50 @@ canvas#goban.turning {
     min-height: 4em;
   }
 }
+
+/* Bowls share the free space beside the board. The counter stays legible at any size. */
+.play .player {
+  position: relative;
+}
+.captureBowl {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 3px 2px #0007) drop-shadow(5px 9px 7px #06050488);
+}
+.captureBowl.above {
+  bottom: calc(100% + 3px);
+}
+.captureBowl.below {
+  top: calc(100% + 3px);
+}
+.captureBowl.smallCup {
+  position: relative;
+  left: auto;
+  transform: none;
+  flex: none;
+  margin: 0 -3px;
+  filter: drop-shadow(1px 2px 2px #0009);
+}
+.flight {
+  top: 0;
+  left: 0;
+  width: 256px;
+  height: 256px;
+  will-change: transform;
+}
+@media (max-width: 899px), (max-aspect-ratio: 1099/1000), (pointer: coarse) {
+  :root .play:not(.studying) .controls {
+    transform: none;
+  }
+}
+@media (max-width: 600px), (max-height: 540px) {
+  .play .player {
+    gap: 5px;
+  }
+  .captureBowl.smallCup {
+    max-width: 30px;
+  }
+}
