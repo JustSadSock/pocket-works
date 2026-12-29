@@ -50,12 +50,24 @@ export function hydrateGame(raw) {
   game.history = Array.isArray(raw.history) && raw.history.length
     ? raw.history.filter((item) => Array.isArray(item) && item.length === expected).map((item) => [...item])
     : [snapshotBoard(game.board)];
+  if(!raw.history && game.moves.length){
+    const frames=[Array(expected).fill(0)];
+    for(const m of game.moves){
+      const next=frames.at(-1).slice();
+      if(!m.pass){
+        next[m.y*game.size+m.x]=m.color;
+        for(const point of m.captured||[]) next[point.y*game.size+point.x]=0;
+      }
+      frames.push(next);
+    }
+    if(frames.at(-1).every((c,i)=>c===game.board[i]))game.history=frames;
+  }
   game.hashes = game.history.map((item) => hashBoard(Uint8Array.from(item)));
   game.dead = Array.isArray(raw.dead) ? raw.dead.filter(Number.isInteger) : [];
   return game;
 }
 
-export function serializeGame(game) {
+export function serializeGame(game, includeHistory = true) {
   return {
     size: game.size,
     komi: game.komi,
@@ -68,7 +80,7 @@ export function serializeGame(game) {
     result: game.result ? { ...game.result } : null,
     phase: game.phase,
     moves: game.moves.map((move) => ({ ...move })),
-    history: game.history.map((board) => [...board]),
+    ...(includeHistory ? {history: game.history.map((board) => [...board])} : {}),
     dead: [...game.dead]
   };
 }
@@ -337,7 +349,7 @@ export function toSgf(game) {
     const side = game.result.winner === BLACK ? 'B' : 'W';
     result = game.result.resigned ? `${side}+R` : `${side}+${Number(game.result.margin || 0).toFixed(1)}`;
   }
-  return `(;GM[1]FF[4]CA[UTF-8]AP[Shio Go:1.9.0]SZ[${size}]KM[${game.komi}]${result ? `RE[${result}]` : ''}${moves})`;
+  return `(;GM[1]FF[4]CA[UTF-8]AP[Shio Go:2.0.0]SZ[${size}]KM[${game.komi}]${result ? `RE[${result}]` : ''}${moves})`;
 }
 
 export function hashBoard(board) {

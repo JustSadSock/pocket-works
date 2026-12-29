@@ -43,3 +43,17 @@ test('Real worker reads both atari directions', async ({ page }) => {
     { x: 4, y: 5 },
   ]);
 });
+
+test('KataGo review grades only analysed moves and opens the report', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  for (const action of ['local', 'start']) await page.locator('[data-do="' + action + '"]').click();
+  await page.locator('#goban').click();
+  for (const action of ['place', 'pass', 'pass', 'accept', 'finish', 'review'])
+    await page.locator('[data-do="' + action + '"]').click();
+  await expect(page.locator('#eval')).toContainText('3/3', { timeout: 50000 });
+  await page.locator('[data-do=report]').click();
+  await expect(page.locator('#report .rating strong')).toHaveCount(2);
+  await page.locator('[data-do="jump:1"]').click();
+  await expect(page.locator('#ply')).toHaveValue('1');
+});

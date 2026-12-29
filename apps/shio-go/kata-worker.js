@@ -1,4 +1,4 @@
-import { createNetwork, search } from './katago.js';
+import { createNetwork, search, evaluateMove } from './katago.js';
 
 const repair = new URL(self.location.href).searchParams.has('repair');
 let network, backend;
@@ -17,7 +17,9 @@ async function load() {
 self.onmessage = async ({ data: { id, payload } }) => {
   try {
     network ??= await load();
-    const result = search(payload.game, payload.level, network);
+    const result = payload.actual
+      ? evaluateMove(payload.game, payload.actual, network)
+      : search(payload.game, payload.level, network);
     self.postMessage({ id, ok: true, result: { ...result, backend } });
   } catch (error) {
     self.postMessage({ id, ok: false, error: { stage: error.message === 'binary' ? 'binary' : 'model' } });
