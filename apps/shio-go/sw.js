@@ -3,7 +3,7 @@ const CACHE_NAME = 'shio-go-v1.9.0';
 const APP_VERSION = '1.9.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Вращение стола без скачков масштаба, новая панель партии, переключатели и отдельные звуки фигур.'];
+const RELEASE_NOTES = ['Вращение стола без скачков масштаба, меню на столе, переключатели и отдельные звуки фигур.'];
 const APP_SHELL = [
   './',
   './index.html',

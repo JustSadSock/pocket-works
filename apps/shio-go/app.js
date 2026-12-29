@@ -3,7 +3,7 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { paint, locate, pointName, onChartReady, preview } from './board.js';
+import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
 import { best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
@@ -320,28 +320,12 @@ sheet.addEventListener('pointercancel', () => {
   slide = null;
 });
 
-const wideTable = matchMedia('(min-width: 900px) and (min-height: 590px) and (min-aspect-ratio: 11/10)');
-function dockSetup() {
-  if (sheet.open) sheet.close();
-  if (wideTable.matches) sheet.show();
-  else sheet.showModal();
-}
-wideTable.addEventListener('change', () => {
-  if (sheet.open && sheet.querySelector('.setup-fields')) dockSetup();
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && sheet.open && !sheet.matches(':modal')) sheet.close();
-});
 function popup(title, body) {
   $('toast')?.remove();
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   for (const button of sheet.querySelectorAll('.choices button'))
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
-  if (!sheet.open) {
-    if (sheet.querySelector('.setup-fields')) dockSetup();
-    else sheet.showModal();
-  }
-
+  if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
 function cancel() {
@@ -370,7 +354,7 @@ function disconnect(leave) {
 sheet.onclose = () => {
   $('toast')?.remove();
 };
-const menuView = { yaw: -7, pitch: 31 };
+const menuView = { yaw: 0, pitch: 29 };
 let pendingFrame = 0;
 function redraw() {
   if (pendingFrame) return;
@@ -379,6 +363,12 @@ function redraw() {
     draw();
   });
 }
+function compactTable(stage) {
+  return stage.clientWidth < 620 || stage.clientHeight < 460;
+}
+const stageObserver = new ResizeObserver(() => {
+  if ($('table')) redraw();
+});
 function home() {
   cancel();
   disconnect(false);
@@ -391,7 +381,7 @@ function home() {
   root.innerHTML =
     exit +
     btn('reset-view', '↺', 'home-reset') +
-    '<h1>Shio Go</h1><div class="arch" aria-hidden="true"><canvas id="still"></canvas></div><section class="menu">' +
+    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray"><h1>Shio Go</h1><section class="menu">' +
     (save
       ? btn(
           'continue',
@@ -408,10 +398,11 @@ function home() {
     btn('archive', 'Партии') +
     btn('rules', 'Правила') +
     btn('settings', 'Настройки') +
-    '</footer></section>';
+    '</footer></section></div></div>';
   music();
   draw();
-  attachBoard($('still'));
+  attachBoard($('table'));
+  stageObserver.observe($('table'));
   root.querySelector('.home-reset').setAttribute('aria-label', 'Сбросить ракурс');
   publish();
 }
@@ -706,31 +697,81 @@ for (const [x, y, c] of [
 ])
   exhibition[y * 9 + x] = c;
 
+// Both objects use the same tabletop coordinates in CSS pixels. The canvas
+// rasterizes the board, while the browser projects the accessible menu keys.
+function homeLayout(view) {
+  const stage = $('table'),
+    tray = $('tray'),
+    canvas = $('still');
+  const W = stage.clientWidth,
+    H = stage.clientHeight;
+  const compact = compactTable(stage);
+  if (compact) {
+    const limit = W < H ? 5.5 : 11;
+    view.yaw = Math.min(limit, Math.max(-limit, ((view.yaw + 540) % 360) - 180));
+  }
+  const wide = (W > H * 1.04 && W >= 460) || !compact;
+  const width = wide
+    ? Math.min(460, Math.max(242, Math.min(W * 0.423, H * (compact ? 0.64 : 0.467))))
+    : Math.min(435, W * 0.835);
+  tray.style.width = width + 'px';
+  const height = tray.offsetHeight;
+  const gap = Math.min(48, width * 0.106);
+  const side = wide
+    ? Math.min(530, W - width - gap - 24, H * (compact ? 0.715 : 0.512))
+    : Math.max(96, Math.min(W * 0.802, 530, H * 1.08 - height - gap));
+  const bx = wide ? -(width + gap) / 2 : 0,
+    by = wide ? 0 : -(height + gap) / 2;
+  const tx = wide ? (side + gap) / 2 : 0,
+    ty = wide ? 0 : (side + gap) / 2;
+  const radius = Math.max(
+    Math.hypot(Math.abs(bx) + side / 2, Math.abs(by) + side / 2),
+    Math.hypot(Math.abs(tx) + width / 2, Math.abs(ty) + height / 2),
+  );
+  const w = Math.ceil(radius * 2.13);
+  canvas.style.width = w + 'px';
+  const layout = { span: side / w, offsetX: bx / w, offsetY: by / w };
+  const lens = camera(w, 9, { ...view, layout });
+  // Track the keys on narrow screens without changing focal length or scale.
+  const corners = [
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+    [1, 1],
+  ];
+  function bounds(cx, cy, a, b) {
+    return corners.map(([i, j]) => lens.project(cx + (i * a) / 2, cy + (j * b) / 2));
+  }
+  const keys = bounds(tx, ty, width, height),
+    all = keys.concat(bounds(bx, by, side, side));
+  function frame(axis, limit) {
+    const values = all.map((p) => p[axis] - w / 2);
+    const menu = keys.map((p) => p[axis] - w / 2);
+    const low = 12 - Math.min(...values),
+      high = limit - 12 - Math.max(...values);
+    const center = low <= high ? Math.min(high, Math.max(low, limit / 2)) : (low + high) / 2;
+    const min = 12 - Math.min(...menu),
+      max = limit - 12 - Math.max(...menu);
+    return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, center));
+  }
+  const x = frame('x', W),
+    y = frame('y', H);
+  canvas.style.left = tray.style.left = x + 'px';
+  canvas.style.top = tray.style.top = y + 'px';
+  tray.style.transform = lens.matrix + ' translate(' + tx + 'px,' + ty + 'px)';
+  return layout;
+}
 // Project the felt from the same pivot as the board, down at the foot of its bevel.
 function scene(el, view) {
+  const layout = el.id === 'still' ? homeLayout(view) : null;
   const rect = el.getBoundingClientRect(),
     w = rect.width;
-  const rad = Math.PI / 180,
-    h = Math.sin(view.pitch * rad);
+  const lens = camera(w, 9, { ...view, layout });
   const plane = $('felt').firstElementChild;
-  const scale = 1 / (1 + 0.136 * h);
   plane.style.left = rect.left + w / 2 + 'px';
-  plane.style.top = rect.top + w * (0.5 + h * ((0.0345 * 0.974) / Math.SQRT2 - 0.272 * 0.19)) + 'px';
-  plane.style.transform =
-    'translate(-50%,-50%) perspective(' +
-    Math.max(1, w / 0.272) +
-    'px) rotateX(' +
-    view.pitch +
-    'deg) rotateZ(' +
-    view.yaw +
-    'deg) scale(' +
-    scale +
-    ')';
-  if (el.id === 'still') {
-    sheet.style.setProperty('--lean', view.pitch * 0.41 + 'deg');
-    sheet.style.setProperty('--swing', 8 * Math.sin(view.yaw * rad) + 'px');
-  }
-  return { ...opt, ...view, sun: (opt.sun + view.yaw) % 360 };
+  plane.style.top = rect.top + lens.cy + lens.thick + 'px';
+  plane.style.transform = lens.matrix;
+  return { ...opt, ...view, layout, sun: (opt.sun + view.yaw) % 360 };
 }
 function draw() {
   if ($('still'))
@@ -758,8 +799,21 @@ window.addEventListener('resize', () => {
 });
 // Direct manipulation is shared by the menu and every position, including replay.
 function attachBoard(el, select, n) {
-  let press, hold;
-  const current = () => (el.id === 'still' ? menuView : opt);
+  let press,
+    hold,
+    suppressClick = false;
+  if (!select)
+    el.addEventListener(
+      'click',
+      (e) => {
+        if (!suppressClick || !e.detail) return;
+        e.stopPropagation();
+        e.preventDefault();
+        suppressClick = false;
+      },
+      true,
+    );
+  const current = () => (el.id === 'table' ? menuView : opt);
   const paintAim = (e) => {
     const p = locate(el, n, e);
     ghost = p ? { ...p, drag: true } : null;
@@ -782,6 +836,7 @@ function attachBoard(el, select, n) {
     if (!cancelled) select(locate(el, n, e), q.mode === 'aim');
   }
   el.onpointerdown = (e) => {
+    suppressClick = false;
     if (press || !e.isPrimary || e.button !== 0) return;
     const r = el.getBoundingClientRect(),
       view = current();
@@ -789,14 +844,15 @@ function attachBoard(el, select, n) {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      w: r.width,
+      w: select ? r.width : Math.min(r.width, r.height * 1.3),
       cx: r.x + r.width / 2,
       cy: r.y + r.height / 2,
       yaw: view.yaw,
       pitch: view.pitch,
       prior: ghost,
     };
-    el.setPointerCapture(e.pointerId);
+    // Preserve native clicks until a drag actually starts on a key.
+    if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
     if (select && replay === null && game?.phase === 'playing' && !task && !locked && !offline)
       hold = setTimeout(() => {
         if (press && el.isConnected && !press.mode) {
@@ -816,6 +872,10 @@ function attachBoard(el, select, n) {
     if (!press.mode) {
       if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 5 : 9)) return;
       clearTimeout(hold);
+      if (!select) {
+        suppressClick = true;
+        el.setPointerCapture(e.pointerId);
+      }
       press.mode = 'turn';
       el.classList.add('turning');
     }
@@ -823,11 +883,14 @@ function attachBoard(el, select, n) {
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
     view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
-    view.pitch = Math.max(0, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
+    view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
     redraw();
   };
   el.onpointerup = (e) => finish(e, false);
-  el.onpointercancel = el.onlostpointercapture = (e) => finish(e, true);
+  el.onpointercancel = (e) => finish(e, true);
+  el.onlostpointercapture = (e) => {
+    if (e.target === el) finish(e, true);
+  };
   el.oncontextmenu = (e) => e.preventDefault();
 }
 function cameraHeader() {
@@ -839,7 +902,7 @@ function cameraHeader() {
   );
 }
 function resetView() {
-  if ($('still')) Object.assign(menuView, { yaw: -7, pitch: 31 });
+  if ($('still')) Object.assign(menuView, { yaw: 0, pitch: 29 });
   else {
     opt.yaw = 0;
     opt.pitch = 29;
@@ -938,6 +1001,7 @@ function render() {
   const previousTitle = root.querySelector('aside h2')?.textContent;
   const previousAction = root.querySelector('.controls button')?.dataset.do;
   const previousTurn = root.querySelector('.player.active')?.textContent;
+  stageObserver.disconnect();
   root.className = 'play';
   root.innerHTML =
     '<header>' +

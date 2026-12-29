@@ -29,7 +29,7 @@ function disc(c, x, y, r, color) {
   c.arc(x, y, r, 0, Math.PI * 2);
   c.fill();
 }
-function camera(w, n, opt) {
+export function camera(w, n, opt) {
   const a = opt.yaw * rad,
     t = opt.pitch * rad,
     cos = Math.cos(a),
@@ -37,27 +37,39 @@ function camera(w, n, opt) {
     tilt = Math.cos(t),
     height = Math.sin(t);
   // Reserve the diagonal once. Orbiting must never change the camera distance.
-  const side = (w * 0.974) / Math.SQRT2,
+  const { offsetX = 0, offsetY = 0, span = 0.974 / Math.SQRT2 } = opt.layout ?? {};
+  const side = w * span,
     s = side / (n - 1 + (n === 19 ? 2.56 : 2.22)),
     mid = (n - 1) / 2;
   const thick = side * 0.069 * height,
     k = height * 0.272,
-    cy = (w - thick) / 2 - w * k * 0.19;
+    cy = opt.layout ? w / 2 : (w - thick) / 2 - w * k * 0.19;
+  const matrix =
+    'translate(-50%,-50%) perspective(' +
+    w / 0.272 +
+    'px) rotateX(' +
+    opt.pitch +
+    'deg) rotateZ(' +
+    opt.yaw +
+    'deg) scale(' +
+    1 / (1 + k / 2) +
+    ')';
   function point(x, y, z = 0) {
-    x -= mid;
-    y -= mid;
-    const v = ((x * sin + y * cos) * s) / w,
-      u = ((x * cos - y * sin) * s) / w;
-    const scale = 1 / (1 + k * (0.5 - v) - (z * s * 0.272 * tilt) / w);
-    return { x: w * (0.5 + u * scale), y: cy + (v * w * tilt - z * s * height) * scale, scale };
+    return project((x - mid) * s + offsetX * w, (y - mid) * s + offsetY * w, z * s);
+  }
+  function project(x, y, z = 0) {
+    const v = (x * sin + y * cos) / w,
+      u = (x * cos - y * sin) / w;
+    const scale = 1 / (1 + k * (0.5 - v) - (z * 0.272 * tilt) / w);
+    return { x: w * (0.5 + u * scale), y: cy + (v * w * tilt - z * height) * scale, scale };
   }
   function inverse(x, y) {
     const d = (y - cy) / (w * tilt),
       v = (d * (1 + k * 0.5)) / (1 + d * k),
       u = (x / w - 0.5) * (1 + k * (0.5 - v));
     return {
-      x: Math.round(mid + (w * (u * cos + v * sin)) / s),
-      y: Math.round(mid + (w * (v * cos - u * sin)) / s),
+      x: Math.round(mid + (w * (u * cos + v * sin - offsetX)) / s),
+      y: Math.round(mid + (w * (v * cos - u * sin - offsetY)) / s),
     };
   }
   // Invert the same projection as the grid, advancing along one row at a time.
@@ -90,8 +102,8 @@ function camera(w, n, opt) {
         start = 1 + k * (0.5 - v);
       const dx = (factor * start * cos) / size,
         dy = (-factor * start * sin) / size;
-      let u = 512 + factor * v * sin + (0.5 - size / 2) * dx,
-        b = 512 + factor * v * cos + (0.5 - size / 2) * dy;
+      let u = 512 + factor * (v * sin - offsetX) + (0.5 - size / 2) * dx,
+        b = 512 + factor * (v * cos - offsetY) + (0.5 - size / 2) * dy;
       for (let i = y * size, end = i + size; i < end; i++, u += dx, b += dy) {
         pixels[i] = texels[(Math.max(0, Math.min(1023, b)) << 10) + (Math.max(0, Math.min(1023, u)) | 0)];
       }
@@ -99,7 +111,7 @@ function camera(w, n, opt) {
     grain.getContext('2d').putImageData(frame, 0, 0);
     c.drawImage(grain, 0, 0, w, w);
   }
-  return { side, s, mid, thick, point, inverse, projectMaterial, tilt };
+  return { matrix, project, cy, side, s, mid, thick, point, inverse, projectMaterial, tilt };
 }
 let material, texels, grain, frame;
 export function locate(el, n, e) {
@@ -116,7 +128,19 @@ function skin(c, opt, x, y, w, h) {
   }
 }
 function table(w, n, opt, cam) {
-  const id = [w, n, opt.yaw, opt.pitch, opt.theme, opt.coords, opt.sun, opt.dark].join('/');
+  const id = [
+    w,
+    n,
+    opt.yaw,
+    opt.pitch,
+    opt.theme,
+    opt.coords,
+    opt.sun,
+    opt.dark,
+    cam.side,
+    opt.layout?.offsetX,
+    opt.layout?.offsetY,
+  ].join('/');
   if (id === key) return surface;
   if (!surface) surface = document.createElement('canvas');
   if (surface.width !== w) surface.width = surface.height = w;
