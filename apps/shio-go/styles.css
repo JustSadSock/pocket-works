@@ -2416,11 +2416,11 @@ canvas#goban.turning {
   box-shadow:
     inset 0 1.5px 1px #fff6,
     inset 0 -2px 2px #0003,
-    calc(var(--x) * 0.25) calc(var(--y) * 0.25) var(--wall),
-    calc(var(--x) * 0.5) calc(var(--y) * 0.5) var(--wall),
-    calc(var(--x) * 0.75) calc(var(--y) * 0.75) color-mix(in srgb, var(--wall), black 14%),
-    var(--x) var(--y) color-mix(in srgb, var(--wall), black 32%),
-    var(--x) calc(var(--y) + 1px) #101012,
+    calc(var(--x) * 0.25) calc(var(--y) * 0.25) 0.65px var(--wall),
+    calc(var(--x) * 0.5) calc(var(--y) * 0.5) 0.65px var(--wall),
+    calc(var(--x) * 0.75) calc(var(--y) * 0.75) 0.65px color-mix(in srgb, var(--wall), black 14%),
+    var(--x) var(--y) 0.7px color-mix(in srgb, var(--wall), black 32%),
+    var(--x) calc(var(--y) + 1px) 1px #101012,
     var(--x) calc(var(--y) + 5px) 8px #03040999,
     var(--x) calc(var(--y) + 10px) 16px #0004;
   transition:

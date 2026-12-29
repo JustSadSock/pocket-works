@@ -86,3 +86,37 @@ test('Review overlays and personal records survive a reload', async ({ page }) =
   await click('scope:19');
   await expect(page.locator('.trend .bar')).toHaveCount(0);
 });
+
+test('Board shadow extends beyond the canvas and turns away from the lamp', async ({ page }) => {
+  await page.goto('/apps/shio-go/');
+  const click = (a: string) =>
+    page
+      .locator('[data-do="' + a + '"]')
+      .first()
+      .click();
+  await click('local');
+  await click('start');
+  await click('settings');
+  for (const angle of [0, 180]) {
+    await page.locator('#sun').evaluate((el: HTMLInputElement, angle) => {
+      el.value = String(angle);
+      el.dispatchEvent(new Event('input'));
+    }, angle);
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    const info = await page.locator('#goban').evaluate((el: HTMLCanvasElement) => {
+      const ctx = el.getContext('2d')!,
+        w = el.width;
+      const edgeAlpha = (x: number) => ctx.getImageData(x, 0, 1, w).data.some((v, i) => i % 4 === 3 && v > 0);
+      return { shadow: el.style.filter, clipped: edgeAlpha(0) || edgeAlpha(w - 1) };
+    });
+    expect(info.clipped).toBe(false);
+    expect(info.shadow).toContain('drop-shadow');
+    expect(
+      info.shadow
+        .split('drop-shadow(')[2]
+        .replace(/rgba?\([^)]+\)/g, '')
+        .trim()
+        .startsWith('-'),
+    ).toBe(angle === 0);
+  }
+});

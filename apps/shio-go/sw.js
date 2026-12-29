@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.4.0';
-const APP_VERSION = '2.4.0';
+const CACHE_NAME = 'shio-go-v2.5.0';
+const APP_VERSION = '2.5.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Отдельные объёмные клавиши главного меню для всех девяти материалов доски.'];
+const RELEASE_NOTES = ['Сглаживание фигур, фильтрация текстур при вращении и мягкая тень по форме доски.'];
 const APP_SHELL = [
   './',
   './index.html',
