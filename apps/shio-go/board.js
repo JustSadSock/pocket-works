@@ -22,6 +22,7 @@ const textures = materials.map(([name]) => {
   img.src = new URL('./assets/' + name + '.webp', import.meta.url).href;
   return img;
 });
+export const boardTexture = (theme) => textures[theme];
 export function onChartReady(draw) {
   redraw = draw;
 }
@@ -33,6 +34,7 @@ function disc(c, x, y, r, color) {
   c.fill();
 }
 export function camera(w, n, opt) {
+  const focal = w / 0.272;
   const a = opt.yaw * rad,
     t = opt.pitch * rad,
     cos = Math.cos(a),
@@ -49,11 +51,11 @@ export function camera(w, n, opt) {
     s = side / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
     mid = (n - 1) / 2;
   const thick = side * 0.069 * height,
-    k = height * 0.272,
+    k = (height * w) / focal,
     cy = opt.layout ? w / 2 : (w - thick) / 2 - w * k * 0.19;
   const matrix =
     'translate(-50%,-50%) perspective(' +
-    w / 0.272 +
+    focal +
     'px) rotateX(' +
     opt.pitch +
     'deg) rotateZ(' +
@@ -67,7 +69,7 @@ export function camera(w, n, opt) {
   function project(x, y, z = 0) {
     const v = (x * sin + y * cos) / w,
       u = (x * cos - y * sin) / w;
-    const scale = 1 / (1 + k * (0.5 - v) - (z * 0.272 * tilt) / w);
+    const scale = 1 / (1 + k * (0.5 - v) - (z * tilt) / focal);
     return { x: w * (0.5 + u * scale), y: cy + (v * w * tilt - z * height) * scale, scale };
   }
   function inverse(x, y) {
@@ -145,7 +147,21 @@ export function camera(w, n, opt) {
     grain.getContext('2d').putImageData(frame, 0, 0);
     c.drawImage(grain, left, top, span, span);
   }
-  return { matrix, project, cy, side, s, mid, thick, point, inverse, projectMaterial, tilt };
+  return {
+    focal,
+    sinPitch: height,
+    matrix,
+    project,
+    cy,
+    side,
+    s,
+    mid,
+    thick,
+    point,
+    inverse,
+    projectMaterial,
+    tilt,
+  };
 }
 // Fixed point lerp of the three colour channels of an opaque texel.
 function mixRGB(a, b, f) {
@@ -412,6 +428,7 @@ function painter(c, opt, s) {
   const res = meshSize(s, opt);
   const pair = pieces(opt, res),
     id = [opt.pitch, opt.sun, opt.pieces, opt.towerHeight, res].join('/');
+  if (c.canvas.id === 'goban') c.canvas.view.sprites = pair;
   if (shadeKey !== id) {
     shade = shadow(opt, res);
     shadeKey = id;

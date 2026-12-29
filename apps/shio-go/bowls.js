@@ -1,3 +1,4 @@
+import { boardTexture } from './board.js';
 import { pieces } from './sculpt.js';
 
 // Projection in units of the radius of a bowl. Z is measured from its floor.
@@ -27,100 +28,169 @@ const surface = (w) => {
   el.width = el.height = w;
   return el;
 };
-function frame(opt) {
-  const a = (opt.sun * Math.PI) / 180,
-    t = ((17 + opt.pitch * 0.54) * Math.PI) / 180;
-  return {
-    lx: Math.cos(a),
-    ly: Math.sin(a),
-    c: Math.cos(t),
-    s: Math.sin(t),
-    origin: 0.5 + 0.12 * Math.sin(t),
-  };
-}
 function ellipse(c, x, y, w, h, style) {
   c.beginPath();
   c.ellipse(x, y, w, h, 0, 0, TAU);
   c.fillStyle = style;
   c.fill();
 }
-let skin, skinKey;
-function vessel(opt) {
-  const key = [opt.theme, opt.sun, opt.pitch, opt.dark].join('/');
-  if (key === skinKey) return skin;
-  skinKey = key;
-  const N = 768,
-    scale = N * 0.463,
-    el = surface(N),
+const unit = 0.443;
+function frame(cup, opt) {
+  const board = document.getElementById('goban'),
+    rect = board.getBoundingClientRect(),
+    box = cup.el.getBoundingClientRect();
+  const lens = board.view;
+  const a = (opt.sun * Math.PI) / 180;
+  // Express the camera relative to the rim. The bottom is 0.94 radii below it,
+  // on the same plane as the felt. The two screen anchors follow the score bar.
+  const s = lens.sinPitch,
+    c = lens.tilt,
+    radius = box.width * unit;
+  const ax = (box.left + box.width / 2 - rect.left - rect.width / 2) / lens.focal;
+  const origin = 0.5 - 0.12 * s;
+  const ay = (box.top + box.height * origin - rect.top - lens.cy - lens.thick) / lens.focal;
+  const turn = (opt.yaw * Math.PI) / 180;
+  return {
+    cs: Math.cos(turn),
+    sn: Math.sin(turn),
+    lx: Math.cos(a),
+    ly: Math.sin(a),
+    s,
+    c,
+    origin,
+    ax,
+    ay,
+    zoom: radius / lens.focal,
+  };
+}
+function stoneInView(p, f) {
+  return { ...p, x: p.x * f.cs - p.y * f.sn, y: p.x * f.sn + p.y * f.cs };
+}
+function project(p, f) {
+  const z = p.z - 0.5,
+    depth = p.y * f.s + z * f.c,
+    scale = 1 / (1 - depth * f.zoom);
+  return {
+    x: 0.5 + unit * (p.x + depth * f.ax) * scale,
+    y: f.origin + unit * (p.y * f.c - z * f.s + depth * f.ay) * scale,
+    scale,
+  };
+}
+let sample, sampled;
+function pattern(theme) {
+  const image = boardTexture(theme);
+  if (!image.naturalWidth) return null;
+  if (image !== sampled) {
+    const ctx = surface(384).getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0, 384, 384);
+    sample = ctx.getImageData(0, 0, 384, 384).data;
+    sampled = image;
+  }
+  return sample;
+}
+// Specular exponent, highlight strength, texture mix and grain of each finish.
+const finishes = [
+  [16, 20, 0.7, 0.025],
+  [29, 29, 0.78, 0.026],
+  [38, 43, 0.72, 0.036],
+  [48, 66, 0.93, 0],
+  [54, 52, 0.64, 0.021],
+  [42, 54, 0.71, 0.026],
+  [26, 31, 0.76, 0.018],
+  [64, 86, 0.85, 0],
+  [12, 15, 0.82, 0],
+];
+function vessel(cup, opt, f) {
+  const N = opt.moving ? 136 : Math.min(640, Math.max(192, cup.el.width)),
+    texture = pattern(opt.theme);
+  const key = [opt.theme, opt.sun, opt.yaw, opt.pitch, opt.dark, N, f.ax, f.ay, f.zoom, !!texture].join('/');
+  if (key === cup.skinKey) return cup.skin;
+  const el = surface(N),
     ctx = el.getContext('2d'),
     buf = ctx.createImageData(N, N);
-  const { lx, ly, c, s, origin } = frame(opt),
-    color = palette[opt.theme],
-    wood = [1, 2, 4, 5, 6].includes(opt.theme);
-  // Intersect each orthographic ray with the inner paraboloid or outer ellipsoid.
+  const { lx, ly, c, s, origin, ax, ay, zoom } = f,
+    color = palette[opt.theme];
+  const [gloss, shine, mix, grain] = finishes[opt.theme];
   const k = 0.5 / (inset * inset),
-    a = (k * s * s) / (c * c),
-    A = 1 / 0.94 ** 2 + (s * s) / (c * c);
+    outer = 1 / 0.94 ** 2;
+  const rotation = (opt.yaw * Math.PI) / 180 + (cup.side === 1 ? 0 : grain ? 0.19 : 1.82),
+    cs = Math.cos(rotation),
+    sn = Math.sin(rotation);
+  // Intersect the perspective ray through each pixel with the turned surfaces.
+  // h measures distance below the rim, in bowl radii.
   for (let j = 0; j < N; j++) {
-    const v = (j - N * origin) / scale,
-      b = 1 - (2 * k * v * s) / (c * c),
-      B = 1 / 0.94 ** 2 - (2 * v * s) / (c * c),
-      rimY = (v + s * 0.5) / c;
+    const v = ((j + 0.5) / N - origin) / unit,
+      by = ay + v * zoom,
+      den = c + s * by;
+    const ry = v / den,
+      dy = (s - c * by) / den;
     for (let i = 0; i < N; i++) {
-      const x = (i - N * 0.5) / scale,
-        d = x * x + rimY * rimY;
-      if (d > inset * inset && d <= 1) {
-        const slope = ((Math.sqrt(d) - inset) / (1 - inset) - 0.5) * Math.PI;
-        const lit = Math.max(0, 0.8 * Math.cos(slope) + 0.56 * Math.sin(slope) * (lx * x + ly * rimY));
-        const idx = (j * N + i) * 4;
-        for (let q = 0; q < 3; q++) buf.data[idx + q] = color[q] * (0.59 + 0.77 * lit) + lit ** 10 * 46;
-        buf.data[idx + 3] = 255;
-        continue;
+      const u = ((i + 0.5) / N - 0.5) / unit,
+        bx = ax + u * zoom;
+      const rx = u - bx * s * ry,
+        dx = -bx / den;
+      const d = rx * rx + ry * ry,
+        inside = d <= inset * inset,
+        rim = !inside && d <= 1;
+      let h = 0;
+      if (!rim) {
+        const dot = rx * dx + ry * dy,
+          q = dx * dx + dy * dy;
+        const A = inside ? k * q : q + outer,
+          B = inside ? 1 - 2 * k * dot : -2 * dot,
+          C = inside ? k * d - 0.5 : d - 1;
+        const D = B * B - 4 * A * C;
+        if (D < 0 || (!inside && B >= 0)) continue;
+        h = inside ? (-2 * C) / (B + Math.sqrt(D)) : (2 * C) / (-B + Math.sqrt(D));
       }
-      const inside = d <= inset * inset,
-        base = x * x + (v * v) / (c * c);
-      const D = inside ? b * b - 4 * a * k * base : B * B - 4 * A * (base - 1 + 0.25 / 0.94 ** 2);
-      if (D < 0) continue;
-      const z = inside ? (b - Math.sqrt(D)) / (2 * a) : (B + Math.sqrt(D)) / (2 * A);
-      if (!inside && z > 0.5) continue;
-      const y = (v + s * z) / c;
+      const x = rx - dx * h,
+        y = ry - dy * h;
       let nx = inside ? -2 * k * x : x,
         ny = inside ? -2 * k * y : y,
-        nz = inside ? 1 : (z - 0.5) / 0.94 ** 2;
-      const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
-      nx /= len;
-      ny /= len;
-      nz /= len;
+        nz = inside ? 1 : -h * outer;
+      if (rim) {
+        const slope = ((Math.sqrt(d) - inset) / (1 - inset) - 0.5) * Math.PI;
+        nx *= Math.sin(slope);
+        ny *= Math.sin(slope);
+        nz = Math.cos(slope);
+      }
+      const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      nx /= length;
+      ny /= length;
+      nz /= length;
       const light = Math.max(0, (nx * lx + ny * ly + 1.4 * nz) / 1.72);
+      const hx = lx - bx * 1.72,
+        hy = ly + (s - c * by) * 1.72,
+        hz = 1.4 + den * 1.72;
       const spec = Math.pow(
-        Math.max(
-          0,
-          (nx * lx + ny * (ly + s * 1.72) + nz * (1.4 + c * 1.72)) /
-            Math.sqrt(lx * lx + (ly + s * 1.72) ** 2 + (1.4 + c * 1.72) ** 2),
-        ),
-        27,
+        clamp((nx * hx + ny * hy + nz * hz) / Math.sqrt(hx * hx + hy * hy + hz * hz), 0, 1),
+        gloss,
       );
-      const grain = wood
-        ? Math.sin(z * 177 + 2 * Math.sin(x * 5 + y * 4) + 0.85 * Math.sin(z * 37 + x * 13)) * 0.039 +
-          Math.sin(z * 379 + 3 * y) * 0.016
-        : 0.014 * Math.cos(68 * x + 45 * y + Math.sin(31 * y) * 2);
-      const ao = inside ? 0.49 + 0.46 * z : 0.95;
-      const reflected = inside ? 0 : Math.pow(1 - clamp(ny * s + nz * c, 0, 1), 3) * 30;
-      const strength = (0.52 + 0.71 * light + 0.19 * nz + grain) * ao * (opt.dark ? 0.9 : 1);
-      const sparkle =
-        spec * 43 * ao +
-        reflected +
-        ((Math.imul(i + N * j, 1597334677) >>> 24) / 255 - 0.5) * (wood ? 4 : 11);
+      const ao = inside ? 0.8 - 0.61 * h : 1;
+      const X = x * cs + y * sn,
+        Y = y * cs - x * sn;
+      const rings = grain * Math.sin(h * 146 + 2 * Math.sin(X * 6 + Y * 3) + Math.sin(h * 32 + X * 11));
+      const strength = (0.54 + 0.67 * light + 0.14 * nz + rings) * ao * (opt.dark ? 0.91 : 1);
+      const reflected = inside
+        ? 0
+        : Math.pow(1 - clamp(nx * -bx + ny * (s - c * by) + nz * den, 0, 1), 3) * 18;
+      const bounce = inside && color[0] < 84 ? (13 * h) / 0.5 : 0;
+      const sparkle = spec * shine * ao + reflected + bounce;
       const idx = (j * N + i) * 4;
-      for (let q = 0; q < 3; q++) buf.data[idx + q] = color[q] * strength + sparkle;
+      const tx = Math.floor(192 + X * 174),
+        ty = Math.floor(192 + (grain ? Y * 0.55 + h * 0.46 : Y) * 174);
+      const offset = (ty * 384 + tx) * 4;
+      for (let q = 0; q < 3; q++)
+        buf.data[idx + q] =
+          (texture ? color[q] * (1 - mix) + texture[offset + q] * mix : color[q]) * strength + sparkle;
       buf.data[idx + 3] = 255;
     }
   }
   ctx.putImageData(buf, 0, 0);
-  skin = el;
-  return skin;
+  cup.skin = el;
+  cup.skinKey = key;
+  return el;
 }
-
 // Fixed steps, gravity, damped wall contacts and pairwise impulses. Use an
 // oblate collision volume to keep the stones low and let them settle in layers.
 function stone(i, z = 1) {
@@ -225,36 +295,53 @@ function restore(n) {
 
 let pair, pairKey;
 function sprites(opt) {
+  const shared = document.getElementById('goban')?.view?.sprites;
+  if (shared && (opt.moving || shared[0].width >= 192)) return shared;
   const key = [opt.pieces, opt.pitch, opt.sun, opt.yaw].join('/');
   if (key !== pairKey) {
-    pair = pieces({ ...opt, pitch: 17 + opt.pitch * 0.54, moving: false }, 112);
+    pair = pieces({ ...opt, moving: false }, 112);
     pairKey = key;
   }
   return pair;
 }
-function project(p, f) {
-  return { x: 0.5 + 0.463 * p.x, y: f.origin + 0.463 * (p.y * f.c - (p.z - 0.09) * f.s) };
-}
-const scale = (0.463 * r) / 0.434;
+const scale = (unit * r) / 0.434;
 function paintCup(cup, opt) {
   const { el, pile, side } = cup;
   const n = el.width,
     ctx = el.getContext('2d'),
-    f = frame(opt);
+    f = frame(cup, opt);
+  const radius = el.getBoundingClientRect().width * unit,
+    reach = radius * 0.17;
+  el.style.filter =
+    'drop-shadow(0 ' +
+    radius * 0.025 +
+    'px ' +
+    radius * 0.024 +
+    'px #08060275) drop-shadow(' +
+    -reach * f.lx +
+    'px ' +
+    -reach * f.ly * f.c +
+    'px ' +
+    radius * 0.089 +
+    'px #08050378)';
   ctx.setTransform(n, 0, 0, n, 0, 0);
   ctx.clearRect(0, 0, 1, 1);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(vessel(opt), 0, 0, 1, 1);
+  ctx.drawImage(vessel(cup, opt, f), 0, 0, 1, 1);
   if (!pile.length) return;
   const sprite = sprites(opt)[2 - side];
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(0.5, f.origin - 0.5 * f.s * 0.463, 0.463 * inset, 0.463 * inset * f.c, 0, 0, Math.PI);
-  ctx.lineTo(1, -1);
-  ctx.lineTo(0, -1);
+  for (let i = 0; i <= 64; i++) {
+    const theta = (i * Math.PI) / 64;
+    const v = project({ x: inset * Math.cos(theta), y: inset * Math.sin(theta), z: 0.5 }, f);
+    ctx.lineTo(v.x, v.y);
+  }
+  ctx.lineTo(-1, -1);
+  ctx.lineTo(2, -1);
   ctx.clip();
-  const sorted = pile.slice().sort((a, b) => (a.y - b.y) * f.s + (a.z - b.z) * f.c);
+  const sorted = pile.map((p) => stoneInView(p, f)).sort((a, b) => (a.y - b.y) * f.s + (a.z - b.z) * f.c);
   for (const p of sorted) {
     const q = project(p, f),
       rho = p.x * p.x + p.y * p.y,
@@ -271,6 +358,7 @@ function paintCup(cup, opt) {
     ctx.restore();
     ctx.save();
     ctx.translate(q.x, q.y);
+    ctx.scale(q.scale, q.scale);
     ctx.rotate(p.angle * 0.35);
     ctx.drawImage(sprite, -scale, -scale, scale * 2, scale * 2);
     ctx.restore();
@@ -315,8 +403,11 @@ function layout(cup) {
   const res = Math.min(768, Math.round(size * Math.min(5, 2 * devicePixelRatio)));
   if (cup.el.width !== res) cup.el.width = cup.el.height = res;
 }
+function lighting(opt) {
+  return { ...opt, sun: (opt.sun + opt.yaw) % 360 };
+}
 export function fitBowls(opt) {
-  options = { ...opt };
+  options = lighting(opt);
   if (!cups[0]?.el.isConnected) return;
   for (const cup of cups) {
     layout(cup);
@@ -328,7 +419,8 @@ function moveToken(f, cup, now) {
     board = el.getBoundingClientRect(),
     bowl = cup.el.getBoundingClientRect();
   const o = el.view.point(f.pos.x, f.pos.y),
-    p = project(f.body, frame(options));
+    camera = frame(cup, options),
+    p = project(stoneInView(f.body, camera), camera);
   const x = board.x + o.x,
     y = board.y + o.y,
     d = o.scale * el.view.s;
@@ -340,10 +432,10 @@ function moveToken(f, cup, now) {
   const high = Math.min(
     110,
     Math.hypot(x - tx, y - ty) * 0.26,
-    Math.max(0, Math.min(y, ty) - Math.max(d, scale * bowl.width) * 0.6 - 6),
+    Math.max(0, Math.min(y, ty) - Math.max(d, scale * p.scale * bowl.width) * 0.6 - 6),
   );
   const arc = 4 * u * (1 - u) * high;
-  const size = d + (scale * bowl.width - d) * eased + Math.sin(Math.PI * u) * 0.1 * d;
+  const size = d + (scale * p.scale * bowl.width - d) * eased + Math.sin(Math.PI * u) * 0.1 * d;
   const xx = x + (tx - x) * eased + arc * (noise(f.body.i) - 0.5) * 0.46;
   const yy = y + (ty - y) * eased - arc;
   f.el.style.transform =
@@ -422,7 +514,7 @@ export function syncBowls(id, game, opt, animate, fx, draw) {
     moves = game.moves;
   play = fx;
   refresh = draw;
-  options = { ...opt };
+  options = lighting(opt);
   const back = moves.length < previous.length;
   const diff = back ? previous.slice(moves.length).reverse() : moves.slice(previous.length);
   const parents = document.querySelectorAll('.player');
