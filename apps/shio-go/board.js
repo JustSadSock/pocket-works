@@ -288,6 +288,32 @@ function shadow(opt, res) {
   return el;
 }
 let shade, shadeKey;
+const jewels = new WeakMap();
+function jade(mesh) {
+  let jewel = jewels.get(mesh);
+  if (jewel) return jewel;
+  jewel = document.createElement('canvas');
+  jewel.width = mesh.width;
+  jewel.height = mesh.height;
+  const j = jewel.getContext('2d');
+  j.drawImage(mesh, 0, 0);
+  j.globalCompositeOperation = 'source-atop';
+  const tint = j.createRadialGradient(
+    mesh.width * 0.41,
+    mesh.width * 0.36,
+    0,
+    mesh.width * 0.49,
+    mesh.width * 0.46,
+    mesh.width * 0.28,
+  );
+  tint.addColorStop(0, '#87ffdb90');
+  tint.addColorStop(0.56, '#0fa07ec0');
+  tint.addColorStop(1, '#013d37ee');
+  j.fillStyle = tint;
+  j.fillRect(0, 0, mesh.width, mesh.height);
+  jewels.set(mesh, jewel);
+  return jewel;
+}
 function painter(c, opt, s) {
   const res = Math.min(176, Math.max(84, Math.ceil(c.canvas.width / 9)));
   const pair = pieces(opt, res),
@@ -368,9 +394,13 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   if (!opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
   if (ghost) marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
+  const review = opt.review;
+  const square = (m) => (m && !m.pass ? m.y * n + m.x : -1);
+  const recommended = square(review?.best),
+    played = square(review?.actual);
   const order = [];
   for (let i = 0; i < n * n; i++)
-    if (g.board[i] || previous?.[i] || score?.ownership[i])
+    if (g.board[i] || previous?.[i] || score?.ownership[i] || i === recommended || i === played)
       order.push({ ...point(i % n, Math.floor(i / n)), i });
   order.sort((a, b) => a.y - b.y);
   for (const { x, y, i, scale } of order) {
@@ -381,6 +411,16 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
       c.globalAlpha = 1;
     }
+    const suggestion = i === recommended && !color;
+    if (suggestion) {
+      // Reuse the piece mesh, illumination and shadow, tinting only its opaque pixels.
+      const size = s * scale * 0.94;
+      const res = Math.min(176, Math.max(84, Math.ceil(w / 9)));
+      const mesh = pieces(opt, res)[0];
+      const jewel = jade(mesh);
+      c.drawImage(shade, x - size, y - size, 2 * size, 2 * size);
+      c.drawImage(jewel, x - size, y - size, 2 * size, 2 * size);
+    }
     if (color) {
       c.globalAlpha = score && g.dead.includes(i) ? 0.32 : 1;
       if (previous && prior !== color) c.globalAlpha *= 1 - (1 - progress) ** 3;
@@ -390,45 +430,34 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(x, y, s * scale * (1 + 0.09 * lift - 0.04 * bounce), color, lift * s * 0.28);
       c.globalAlpha = 1;
     }
+    if (i === recommended || i === played) {
+      const star = i === recommended;
+      const size = s * scale;
+      c.save();
+      c.translate(x, y - (color || star ? Math.sin(opt.pitch * rad) * size * 0.24 : 0));
+      c.scale(1, Math.cos(opt.pitch * rad));
+      c.beginPath();
+      if (star) {
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4,
+            r = size * (k % 2 ? 0.09 : 0.265);
+          c.lineTo(r * Math.cos(a), r * Math.sin(a));
+        }
+        c.closePath();
+      } else c.arc(0, 0, size * 0.15, 0, 2 * Math.PI);
+      c.lineJoin = 'round';
+      c.lineWidth = Math.max(1.6, size * 0.055);
+      c.strokeStyle = star ? '#004b40' : '#382318';
+      c.stroke();
+      c.fillStyle = star ? (suggestion ? '#efffe9' : '#56efc3') : '#ffcc75';
+      c.fill();
+      c.restore();
+    }
     if (score?.ownership[i]) {
       c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';
       const reveal = Math.max(0, Math.min(1, progress * 2.4 - (1.35 * i) / (n * n))),
         half = s * 0.134 * (1 - (1 - reveal) ** 2);
       c.fillRect(x - half, y - half, 2 * half, 2 * half);
-    }
-  }
-  if (opt.review) {
-    const { actual, best, preview } = opt.review;
-    const same = best && actual.x === best.x && actual.y === best.y;
-    for (const [m, isBest] of [
-      [actual, false],
-      [best, true],
-    ]) {
-      if (!m || m.pass || (same && !isBest)) continue;
-      const o = point(m.x, m.y);
-      const radius = o.scale * s * (isBest ? 0.28 : 0.15);
-      const solid = isBest === preview || same;
-      const y = o.y - (solid ? Math.sin(opt.pitch * rad) * s * o.scale * 0.24 : 0);
-      c.save();
-      c.translate(o.x, y);
-      c.lineWidth = Math.max(2, radius * 0.18);
-      c.strokeStyle = '#382318';
-      c.fillStyle = isBest ? '#0d6753' : '#ffcc75';
-      c.beginPath();
-      c.arc(0, 0, radius, 0, Math.PI * 2);
-      c.fill();
-      if (isBest) c.strokeStyle = '#c9ffe0';
-      c.stroke();
-      if (isBest) {
-        c.fillStyle = '#efffde';
-        c.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = radius * (i % 2 ? 0.29 : 0.82);
-          c.lineTo(r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4));
-        }
-        c.fill();
-      }
-      c.restore();
     }
   }
   if (ghost) {

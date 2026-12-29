@@ -202,7 +202,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.1.0',
+  version: '2.2.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -1121,7 +1121,7 @@ function render() {
     info +
     '</small></section>' +
     (analysis
-      ? '<div class="history"><div class="plotCaption"><span>Шанс чёрных</span><b id="chance"></b></div>' +
+      ? '<div class="history"><div class="balance"><span><i class="disk c1"></i><b id="blackOdds"></b></span><span><i class="disk c2"></i><b id="whiteOdds"></b></span></div>' +
         graph() +
         '</div><div id="eval">' +
         analysis.panel(replay, compare) +
@@ -1388,7 +1388,16 @@ async function connect(op) {
 function readChance() {
   const r = analysis.rows[Math.max(0, replay - 1)];
   const v = replay ? r?.after : r?.before;
-  $('chance').textContent = r ? (r.color === 1 ? v : 100 - v).toFixed(1).replace('.', ',') + '%' : '…';
+  const black = r ? Math.round(10 * (r.color === 1 ? v : 100 - v)) : null;
+  const pct = (t) => (t / 10).toFixed(1).replace('.', ',') + '%';
+  $('blackOdds').textContent = r ? pct(black) : '…';
+  $('whiteOdds').textContent = r ? pct(1000 - black) : '…';
+  $('needle').hidden = !r;
+  if (r) $('needle').style.top = black / 10 + '%';
+  $('ply').setAttribute(
+    'aria-valuetext',
+    'Ход ' + replay + (r ? ', чёрные ' + pct(black) + ', белые ' + pct(1000 - black) : ', идёт расчёт'),
+  );
 }
 function updateStudy(completed) {
   if (sheet.open && $('report') && sheet.querySelector(':active')) {

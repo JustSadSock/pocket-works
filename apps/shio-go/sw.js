@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.1.0';
-const APP_VERSION = '2.1.0';
+const CACHE_NAME = 'shio-go-v2.2.0';
+const APP_VERSION = '2.2.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Визуальный разбор ходов, плавные захваты, объёмное меню и управление музыкой.'];
+const RELEASE_NOTES = ['Общий график шансов чёрных и белых. Вариант KataGo отмечен нефритовым камнем.'];
 const APP_SHELL = [
   './',
   './index.html',
