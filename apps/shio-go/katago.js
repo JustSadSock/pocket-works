@@ -219,24 +219,35 @@ export function evaluateMove(game, actual, net) {
   const played = root.edges.find((e) => same(e.move, actual));
   if (!played) throw Error('illegal replay');
   const candidates = new Set([played, ...root.edges.slice(0, 3), root.edges.find((e) => e.move.pass)]);
-  let best, actualScore, after;
+  let best, actualScore, after, playedLine;
   for (const { move } of candidates) {
     const node = descend(root, move);
     const raw = -expand(node, net);
     let value = raw;
-    if (node.edges.length) {
-      value = Math.min(...node.edges.slice(0, 2).map((e) => expand(descend(node, e.move), net)));
+    // Preserve the exact reply that determined the minimax score. The third
+    // move is the top policy continuation, not another searched ply.
+    let line = [move];
+    for (const edge of node.edges.slice(0, 2)) {
+      const reply = descend(node, edge.move);
+      const score = expand(reply, net);
+      if (line.length > 1 && score >= value) continue;
+      value = score;
+      line = [move, edge.move];
+      if (reply.edges.length) line.push(reply.edges[0].move);
     }
     if (move === played.move) {
       actualScore = value;
+      playedLine = line;
       after = raw;
     }
-    if (!best || value > best.value) best = { move, value };
+    if (!best || value > best.value) best = { move, value, line };
   }
   return {
     color: game.turn,
     actual: played.move,
     best: best.move,
+    playedLine,
+    bestLine: best.line,
     before: 50 * (1 + before),
     after: 50 * (1 + after),
     loss: 50 * (best.value - actualScore),

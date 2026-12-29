@@ -186,7 +186,35 @@ test('Study compares a played move outside the shortlist and takes the opponent 
   const result = evaluateMove(game, { x: 5, y: 5 }, net);
   assert.deepEqual(result.best, { x: 0, y: 0 });
   assert.equal(result.loss, 50);
+  for (const [first, line] of [
+    [result.best, result.bestLine],
+    [result.actual, result.playedLine],
+  ]) {
+    assert.deepEqual(line[0], first);
+    assert.equal(line.length, 3);
+    const branch = G.cloneGame(game);
+    for (const move of line)
+      assert.ok((move.pass ? G.passTurn(branch) : G.playMove(branch, move.x, move.y)).legal);
+  }
+  assert.equal(result.bestForecast - result.playedForecast, result.loss);
   assert.equal(result.before, 60);
   assert.equal(result.after, 30);
   assert.equal(game.moves.length, 0);
+});
+
+test('Review chooses the strongest reply and stops the line at two passes', async () => {
+  const { evaluateMove } = await import('./katago.js');
+  const g = G.createGame();
+  const result = evaluateMove(g, { x: 4, y: 4 }, (game) => {
+    const policy = new Float32Array(82);
+    policy[0] = 4;
+    policy[1] = 3;
+    return { policy, value: game.lastMove?.x === 1 ? -0.6 : 0.2 };
+  });
+  assert.deepEqual(result.playedLine[1], { x: 1, y: 0 });
+  assert.equal(result.playedForecast, 20);
+  G.passTurn(g);
+  const end = evaluateMove(g, { pass: true }, () => ({ policy: new Float32Array(82), value: 0 }));
+  assert.deepEqual(end.playedLine, [{ pass: true }]);
+  assert.equal(g.moves.length, 1);
 });
