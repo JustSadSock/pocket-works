@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.0.0';
-const APP_VERSION = '2.0.0';
+const CACHE_NAME = 'shio-go-v2.1.0';
+const APP_VERSION = '2.1.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Разбор с KataGo, школа го, крупная доска, компактные сохранения и три новые мелодии.'];
+const RELEASE_NOTES = ['Визуальный разбор ходов, плавные захваты, объёмное меню и управление музыкой.'];
 const APP_SHELL = [
   './',
   './index.html',

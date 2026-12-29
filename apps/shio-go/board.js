@@ -365,7 +365,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   }
   const draw = painter(c, opt, s),
     dark = [0, 4, 5].includes(opt.theme);
-  if (m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
+  if (!opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
   if (ghost) marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
   const order = [];
@@ -397,28 +397,39 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.fillRect(x - half, y - half, 2 * half, 2 * half);
     }
   }
-  if (!score && !previous && !ghost && progress < 1 && m && !m.pass) {
-    const fade = Math.max(0, (progress - 0.24) / 0.76);
-    const taken = g.moves.at(-1)?.captured || [];
-    for (const p of taken) {
-      const v = point(p.x, p.y),
-        target = point(m.x, m.y),
-        dx = target.x - v.x,
-        dy = target.y - v.y,
-        k = (s * 0.38 * fade) / Math.max(1, Math.hypot(dx, dy));
-      const x = v.x + dx * k,
-        y = v.y + dy * k - s * Math.sin(Math.PI * fade) * 0.35;
-      c.globalAlpha = 1 - fade;
-      draw(x, y, s * v.scale * (1 - 0.78 * fade), 3 - m.color);
-      if (taken.length <= 10) {
-        c.globalAlpha = 0.86 * Math.sin(Math.PI * fade);
-        for (let j = 0; j < 3; j++) {
-          const a = 2.094 * j + p.x + p.y;
-          disc(c, x + s * 0.52 * Math.cos(a) * fade, y + s * 0.52 * Math.sin(a) * fade, s * 0.044, '#fff1c7');
+  if (opt.review) {
+    const { actual, best, preview } = opt.review;
+    const same = best && actual.x === best.x && actual.y === best.y;
+    for (const [m, isBest] of [
+      [actual, false],
+      [best, true],
+    ]) {
+      if (!m || m.pass || (same && !isBest)) continue;
+      const o = point(m.x, m.y);
+      const radius = o.scale * s * (isBest ? 0.28 : 0.15);
+      const solid = isBest === preview || same;
+      const y = o.y - (solid ? Math.sin(opt.pitch * rad) * s * o.scale * 0.24 : 0);
+      c.save();
+      c.translate(o.x, y);
+      c.lineWidth = Math.max(2, radius * 0.18);
+      c.strokeStyle = '#382318';
+      c.fillStyle = isBest ? '#0d6753' : '#ffcc75';
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+      if (isBest) c.strokeStyle = '#c9ffe0';
+      c.stroke();
+      if (isBest) {
+        c.fillStyle = '#efffde';
+        c.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = radius * (i % 2 ? 0.29 : 0.82);
+          c.lineTo(r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4));
         }
+        c.fill();
       }
+      c.restore();
     }
-    c.globalAlpha = 1;
   }
   if (ghost) {
     const { x, y, scale } = point(ghost.x, ghost.y);
@@ -460,4 +471,54 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.stroke();
     }
   }
+}
+
+// Project the captured sprites from the old position, then collect them at the player's counter.
+export function collect(el, move, options, target) {
+  const board = el.getBoundingClientRect(),
+    counter = target.getBoundingClientRect();
+  const sprites = pieces(options, 112);
+  const count = move.captured.length;
+  const destination = { x: counter.left + counter.width / 2, y: counter.top + counter.height / 2 };
+  const travel = el.view.s;
+  for (const [i, p] of move.captured.entries()) {
+    const o = el.view.point(p.x, p.y),
+      d = o.scale * travel;
+    const x = board.left + o.x,
+      y = board.top + o.y;
+    const dx = destination.x - x,
+      dy = destination.y - y;
+    const token = document.createElement('canvas');
+    token.className = 'flight';
+    token.width = token.height = 144;
+    token.style.cssText =
+      'width:' + d * 2 + 'px;height:' + d * 2 + 'px;left:' + (x - d) + 'px;top:' + (y - d) + 'px';
+    token.getContext('2d').drawImage(sprites[2 - move.color], 0, 0, 144, 144);
+    document.body.append(token);
+    const duration = 455,
+      delay = 112 + i * Math.min(38, 150 / count);
+    const arc = Math.min(76, Math.hypot(dx, dy) * 0.22);
+    const frames = Array.from({ length: 17 }, (_, j) => {
+      const t = j / 16,
+        f = t * t * (3 - 2 * t),
+        lift = Math.sin(t * Math.PI);
+      return {
+        transform:
+          'translate(' +
+          (dx * f + lift * arc * 0.28) +
+          'px,' +
+          (dy * f - lift * arc) +
+          'px) scale(' +
+          (1 + lift * 0.12 - f * 0.78) +
+          ')',
+        opacity: Math.min(1, 4 * (1 - t)),
+      };
+    });
+    const anim = token.animate(frames, { duration, delay, fill: 'both' });
+    anim.onfinish = anim.oncancel = () => token.remove();
+  }
+  target.animate(
+    [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', color: '#ffe2a2' }, { transform: 'scale(1)' }],
+    { duration: 290, delay: 485 },
+  );
 }

@@ -6,6 +6,55 @@ const label = (size, m) => (m.pass ? 'Пас' : pointName(size, m.x, m.y));
 const side = (c) => (c === 1 ? 'Чёрные' : 'Белые');
 const fmt = (x) => x.toFixed(1).replace('.', ',');
 
+const glyph = { played: '<i class="playedDot"></i>', best: '<i class="bestStar">✦</i>' };
+function medallion(rows, color) {
+  const m = metrics(rows, color);
+  return (
+    '<span class="medal"><i class="disk c' +
+    color +
+    '"></i>' +
+    side(color) +
+    '<strong style="--rating:' +
+    (m?.score ?? 0) +
+    '%">' +
+    (m?.score ?? '–') +
+    '</strong></span>'
+  );
+}
+// Keep gaps for positions KataGo has not evaluated yet.
+function chart(rows) {
+  const total = rows.length || 1;
+  let last = null,
+    paths = '',
+    dots = '';
+  const x = (i) => (i * 400) / total;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r) {
+      last = null;
+      continue;
+    }
+    const a = r.color === 1 ? 100 - r.before : r.before,
+      b = r.color === 1 ? 100 - r.after : r.after;
+    const path = 'M' + x(i) + ' ' + (last ?? a) + 'L' + x(i + 1) + ' ' + b;
+    paths +=
+      '<path fill="url(#advantage)" d="' +
+      path +
+      'V100H' +
+      x(i) +
+      'Z"/><path d="' +
+      path +
+      '" stroke="#f4d193" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>';
+    if (r.loss >= 10) dots += '<circle cx="' + x(i + 1) + '" cy="' + b + '" r="3.5" fill="#fa9579"/>';
+    last = b;
+  }
+  return (
+    '<svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="advantage" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3c77a" stop-opacity=".45"/><stop offset="1" stop-color="#efbf76" stop-opacity=".04"/></linearGradient></defs><path stroke="#fff5" stroke-dasharray="4 4" d="M0 50H400"/>' +
+    paths +
+    dots +
+    '</svg>'
+  );
+}
 export function metrics(rows, color) {
   const seen = rows.filter((r) => r?.color === color);
   if (!seen.length) return null;
@@ -80,103 +129,120 @@ export function study(game, update) {
       run();
     },
     count: () => rows.filter(Boolean).length,
-    summary() {
-      return [1, 2]
-        .map((c) => {
-          const m = metrics(rows, c);
-          return side(c) + ' ' + (m ? m.score + '/100' : '—');
-        })
-        .join(' · ');
-    },
+
     panel(ply, preview) {
       const r = rows[ply - 1],
+        actual = game.moves[ply - 1],
         count = api.count(),
         done = count === rows.length;
-      const status = error ? 'Расчёт прерван' : paused ? 'Пауза' : done ? 'Готово' : 'Считаю';
-      let line = r
-        ? '<b>' +
-          side(r.color) +
-          ' · ' +
-          label(game.size, r.actual) +
-          '</b> · ' +
-          (r.loss === 0 ? 'Лучший из проверенных' : 'Потеря ' + fmt(r.loss) + ' п. п.')
-        : '';
-      if (!ply) line = 'Начальная позиция';
-      if (preview && r)
-        line =
-          '<b>' +
-          side(r.color) +
-          ' · ' +
-          label(game.size, r.best) +
-          '</b> вместо ' +
-          label(game.size, r.actual);
+      const same = r && (r.actual.pass ? r.best.pass : r.actual.x === r.best.x && r.actual.y === r.best.y);
+      const tone = !r ? 'pending' : r.loss <= 3 ? 'good' : r.loss < 10 ? 'fair' : 'miss';
+      const grade = !r
+        ? actual
+          ? 'Расчёт…'
+          : 'Начало'
+        : same
+          ? 'Лучший'
+          : r.loss <= 3
+            ? 'Точно'
+            : r.loss < 10
+              ? 'Неточность'
+              : 'Ошибка';
       return (
-        '<div class="evalLine">' +
-        line +
-        '</div>' +
+        '<div class="moveView ' +
+        tone +
+        '"><div class="movePair"><span class="actual">' +
+        (actual
+          ? (same || preview ? glyph.best : glyph.played) +
+            (preview ? 'Вариант' : 'Ход') +
+            ' <b>' +
+            label(game.size, preview ? r.best : actual) +
+            '</b>'
+          : 'До первого хода') +
+        '</span>' +
+        (r && !same
+          ? '<button class="bestMove" aria-pressed="' +
+            preview +
+            '" data-do="compare">' +
+            (preview ? glyph.played : glyph.best) +
+            (preview ? 'Вернуть' : 'Лучше') +
+            ' <b>' +
+            label(game.size, preview ? r.actual : r.best) +
+            '</b></button>'
+          : '') +
+        '<span class="quality" title="Потеря шанса против лучшего проверенного хода">' +
+        grade +
+        (r && r.loss >= 0.05 ? '<small>−' + fmt(r.loss) + ' п. п.</small>' : '') +
+        '</span></div>' +
         (r
-          ? '<div class="evalLine">' +
-            (preview
-              ? 'Партия / вариант · ' + fmt(r.playedForecast) + '% / ' + fmt(r.bestForecast) + '%'
-              : 'Шанс на победу · ' + fmt(r.before) + ' → ' + fmt(r.after) + '%') +
-            '</div>'
+          ? '<div class="odds"><small>' +
+            (preview ? 'В партии' : side(r.color)) +
+            '</small><span>' +
+            fmt(r.before) +
+            '%</span><i style="--old:' +
+            r.before +
+            '%;--now:' +
+            r.after +
+            '%"></i><b>' +
+            fmt(r.after) +
+            '%</b></div>'
           : '') +
-        '<div class="evalActions">' +
-        (r && r.loss > 0
-          ? '<button data-do="compare">' +
-            (preview ? 'Вернуть ход' : 'Лучший · ' + label(game.size, r.best)) +
-            '</button>'
-          : '') +
-        '<button data-do="report">Оценки · ' +
+        '</div>' +
+        '<div class="reviewFoot"><button data-do="report" aria-label="Оценки игроков и список ходов">' +
+        medallion(rows, 1) +
+        medallion(rows, 2) +
+        '<span>›</span></button>' +
+        (done
+          ? ''
+          : '<button data-do="study-run" aria-label="' +
+            (error ? 'Повторить' : paused ? 'Продолжить' : 'Пауза') +
+            '">' +
+            (error ? '↻' : paused ? '▶' : 'Ⅱ') +
+            '</button>') +
+        '<small class="progressNote">' +
+        (error ? 'Сбой · ' : paused ? 'Пауза · ' : '') +
         count +
         '/' +
         rows.length +
-        '</button>' +
-        (done
-          ? ''
-          : '<button data-do="study-run">' +
-            (error ? 'Повторить' : paused ? 'Продолжить' : 'Пауза') +
-            '</button>') +
-        '</div>' +
-        '<small>' +
-        (done ? api.summary() : status + ' · KataGo · ' + count + '/' + rows.length) +
-        '</small>'
+        '</small></div>'
       );
     },
+    chart: () => chart(rows),
     report() {
       const count = api.count();
       const cards = [1, 2]
         .map((c) => {
           const m = metrics(rows, c);
           return (
-            '<div class="rating"><h3>' +
-            side(c) +
-            '</h3>' +
+            '<div class="rating">' +
+            medallion(rows, c) +
             (m
-              ? '<strong>' +
-                m.score +
-                '<small> / 100</small></strong><p>Ходов · ' +
+              ? [
+                  [m.quality, 'Качество'],
+                  [m.close, 'Точные'],
+                  [m.steady, 'Без ошибок'],
+                ]
+                  .map(
+                    ([v, name]) =>
+                      '<div class="metric">' +
+                      name +
+                      '<b>' +
+                      Math.round(v) +
+                      (name === 'Качество' ? '' : '%') +
+                      '</b><i style="--value:' +
+                      v +
+                      '%"></i></div>',
+                  )
+                  .join('') +
+                '<small>' +
                 m.count +
-                '<br>В среднем · ' +
+                ' ход. · −' +
                 fmt(m.loss) +
-                ' п. п.</p><p>Качество · ' +
-                fmt(m.quality) +
-                '<br>В пределах 3 п. п. · ' +
-                Math.round(m.close) +
-                '%<br>Потеря меньше 10 п. п. · ' +
-                Math.round(m.steady) +
-                '%</p>'
-              : 'Нет оценённых ходов') +
+                ' п. п. в среднем</small>'
+              : '<small>Пока нет ходов</small>') +
             '</div>'
           );
         })
-        .join('');
-      const graph = rows
-        .map((r, i) =>
-          r
-            ? '<i style="height:' + (r.color === 1 ? r.after : 100 - r.after) + '%"></i>'
-            : '<i class="pending"></i>',
-        )
         .join('');
       const entries = rows
         .map(
@@ -207,10 +273,8 @@ export function study(game, update) {
         rows.length +
         ' ходов</p><div class="ratings">' +
         cards +
-        '</div><h3>Шанс чёрных · 0–100%</h3><div class="curve">' +
-        graph +
         '</div>' +
-        '<details><summary>Как считается оценка</summary><p>Локальная сеть KataGo оценивает позицию до и после хода со стороны ходившего. Ничья даёт половину. Это прогноз сети, а не результат партии.</p><p>Сравниваем сыгранный ход, пас и три кандидата сети с учётом захватов и спасений. Для каждого проверяем до двух ответов соперника. Берём худшую оценку после ответа. Лучший вариант имеет наибольшую из этих оценок. Потеря — отставание от него в процентных пунктах. Два паса оцениваются по площади на доске без ручной разметки. Поиск ограничен.</p><p>60% оценки даёт среднее качество (100 минус 4 за каждый потерянный пункт, минимум 0). Ещё 25% — доля ходов с потерей до 3 пунктов включительно. 15% — доля ходов с потерей меньше 10 пунктов. Учитываем только проверенные ходы, включая пасы.</p></details>' +
+        '<details><summary>Как считается оценка</summary><p>Локальная сеть KataGo оценивает позицию до и после хода со стороны ходившего. Ничья даёт половину. Это прогноз сети, а не результат партии.</p><p>Сравниваем сыгранный ход, пас и три кандидата сети с учётом захватов и спасений. Для каждого проверяем до двух ответов соперника. Берём худшую оценку после ответа. Лучший вариант имеет наибольшую из этих оценок. На графике отмечены ошибки от 10 п. п. Точными считаются ходы с потерей не более 3 п. п. Потеря — отставание от него в процентных пунктах. Два паса оцениваются по площади на доске без ручной разметки. Поиск ограничен.</p><p>60% оценки даёт среднее качество (100 минус 4 за каждый потерянный пункт, минимум 0). Ещё 25% — доля ходов с потерей до 3 пунктов включительно. 15% — доля ходов с потерей меньше 10 пунктов. Учитываем только проверенные ходы, включая пасы.</p></details>' +
         '<div class="record legend"><span>Ход</span><span>Сыгран</span><span>Лучший</span><span>− п. п.</span></div>' +
         entries
       );

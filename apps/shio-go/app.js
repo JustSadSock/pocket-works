@@ -6,7 +6,7 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
+import { collect, camera, paint, locate, pointName, onChartReady, preview } from './board.js';
 import { best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
@@ -89,14 +89,20 @@ let musicEl,
   bus,
   musicContext,
   index = 0,
+  musicPaused = false,
   allowed = false;
 function updatePlayer() {
   const label = $('track');
-  if (label) label.textContent = opt.music === 0 ? 'Выключена' : titles[index];
+  if (!label) return;
+  label.value = String(index);
+  const pause = $('pauseTrack');
+  const off = musicPaused || !opt.music || (game && opt.music === 1);
+  pause.setAttribute('aria-label', off ? 'Воспроизвести' : 'Пауза');
+  pause.innerHTML = off ? '▶' : 'Ⅱ';
 }
 function music() {
   updatePlayer();
-  if (!allowed || document.hidden || opt.music === 0 || (game && opt.music === 1)) {
+  if (musicPaused || !allowed || document.hidden || opt.music === 0 || (game && opt.music === 1)) {
     musicEl?.pause();
     return;
   }
@@ -128,11 +134,27 @@ function music() {
     musicEl.play().catch((error) => {
       if (error.name === 'AbortError') return;
       if (error.name === 'NotAllowedError') allowed = false;
-      else if ($('track')) $('track').textContent = 'Аудио недоступно';
+      else toast('Аудио недоступно');
     });
 }
 function nextTrack() {
   index = (index + 1) % tracks.length;
+  music();
+}
+function musicControl(action, value) {
+  if (!opt.music || (game && opt.music === 1)) {
+    opt.music = 2;
+    highlight(sheet.querySelector('[data-field=music]'), 2);
+    persist();
+    musicPaused = false;
+  } else musicPaused = action === 'pause-track' ? !musicPaused : false;
+  if (action === 'next-track') index = (index + 1) % tracks.length;
+  if (action === 'prev-track') index = (index + tracks.length - 1) % tracks.length;
+  if (action === 'choose') index = Number(value);
+  if (bus && musicEl?.dataset.track !== tracks[index]) {
+    bus.gain.cancelScheduledValues(musicContext.currentTime);
+    bus.gain.setValueAtTime(0, musicContext.currentTime);
+  }
   music();
 }
 for (const event of ['pointerup', 'keydown', 'click'])
@@ -179,8 +201,8 @@ function persist() {
 const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
-  appName: 'Shio Go',
-  version: '2.0.0',
+  appName: 'Го',
+  version: '2.1.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -395,7 +417,7 @@ function home() {
   root.innerHTML =
     exit +
     btn('reset-view', '↺', 'home-reset') +
-    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray"><h1>Shio Go</h1><section class="menu">' +
+    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray"><h1>Го</h1><section class="menu">' +
     (save
       ? btn(
           'continue',
@@ -462,9 +484,10 @@ function settings() {
       opt.sun +
       '"></section><section><h3>Музыка</h3>' +
       choices('music', ['Выкл', 'В меню', 'Всегда']) +
-      '<div class="tune"><span id="track"></span>' +
-      btn('next-track', 'Дальше →') +
-      '</div>' +
+      '<div class="tune"><select id="track" aria-label="Список мелодий">' +
+      titles.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') +
+      '</select>' +
+      '<button data-do="prev-track" aria-label="Предыдущая мелодия">❮</button><button id="pauseTrack" data-do="pause-track">Ⅱ</button><button data-do="next-track" aria-label="Следующая мелодия">❯</button></div>' +
       '<div class="sound-line"><input type="range" id="musicGain" min="1" max="100" aria-label="Громкость музыки" value="' +
       opt.musicGain +
       '"><output id="musicLevel">' +
@@ -519,6 +542,7 @@ function settings() {
     slider.addEventListener('input', fill);
   }
   updatePlayer();
+  $('track').onchange = (e) => musicControl('choose', e.target.value);
   $('musicGain').oninput = (e) => {
     opt.musicGain = Number(e.target.value);
     $('musicLevel').textContent = opt.musicGain + '%';
@@ -735,14 +759,17 @@ function homeLayout(view) {
     view.yaw = Math.min(limit, Math.max(-limit, ((view.yaw + 540) % 360) - 180));
   }
   const wide = (W > H * 1.04 && W >= 460) || !compact;
+  const wideDesk = wide && !compact && W >= 940;
+  const factor = wideDesk ? Math.min(1.5, (W - 54) / (H * 1.065)) : 1;
+  tray.style.setProperty('--key-scale', factor);
   const width = wide
-    ? Math.min(460, Math.max(242, Math.min(W * 0.423, H * (compact ? 0.64 : 0.467))))
+    ? Math.min(460 * factor, Math.max(242, Math.min(W * 0.423, H * (compact ? 0.64 : 0.467) * factor)))
     : Math.min(435, W * 0.835);
   tray.style.width = width + 'px';
   const height = tray.offsetHeight;
   const gap = Math.min(48, width * 0.106);
   const side = wide
-    ? Math.min(530, W - width - gap - 24, H * (compact ? 0.715 : 0.512))
+    ? Math.min(530 * factor, W - width - gap - 24, H * (compact ? 0.715 : 0.512) * factor)
     : Math.max(96, Math.min(W * 0.802, 530, H * 1.08 - height - gap));
   const bx = wide ? -(width + gap) / 2 : 0,
     by = wide ? 0 : -(height + gap) / 2;
@@ -753,7 +780,6 @@ function homeLayout(view) {
     Math.hypot(Math.abs(tx) + width / 2, Math.abs(ty) + height / 2),
   );
   const w = Math.ceil(radius * 2.13);
-  canvas.style.width = w + 'px';
   const layout = { span: side / w, offsetX: bx / w, offsetY: by / w };
   const lens = camera(w, 9, { ...view, layout });
   // Track the keys on narrow screens without changing focal length or scale.
@@ -769,20 +795,33 @@ function homeLayout(view) {
   const keys = bounds(tx, ty, width, height),
     all = keys.concat(bounds(bx, by, side, side));
   function frame(axis, limit) {
-    const values = all.map((p) => p[axis] - w / 2);
-    const menu = keys.map((p) => p[axis] - w / 2);
+    const values = all.map((p) => (p[axis] - w / 2) * fit);
+    const menu = keys.map((p) => (p[axis] - w / 2) * fit);
     const low = 12 - Math.min(...values),
-      high = limit - 12 - Math.max(...values);
+      high = limit - (wideDesk && axis === 'y' ? 30 : 12) - Math.max(...values);
     const center = low <= high ? Math.min(high, Math.max(low, limit / 2)) : (low + high) / 2;
     const min = 12 - Math.min(...menu),
       max = limit - 12 - Math.max(...menu);
     return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, center));
   }
+  const extent = (axis) => Math.max(...all.map((p) => p[axis])) - Math.min(...all.map((p) => p[axis]));
+  const fit = wideDesk ? Math.min(1, (H - 52) / extent('y'), (W - 32) / extent('x')) : 1;
+  canvas.style.width = w * fit + 'px';
   const x = frame('x', W),
     y = frame('y', H);
+  const lift = Math.sin((view.pitch * Math.PI) / 180);
+  const angle = (view.yaw * Math.PI) / 180;
+  tray.style.setProperty('--along', Math.sin(angle) * lift + 'px');
+  tray.style.setProperty('--across', Math.cos(angle) * lift + 'px');
   canvas.style.left = tray.style.left = x + 'px';
   canvas.style.top = tray.style.top = y + 'px';
-  tray.style.transform = lens.matrix + ' translate(' + tx + 'px,' + ty + 'px)';
+  tray.style.transform =
+    lens.matrix.replace('perspective(', 'scale(' + fit + ') perspective(') +
+    ' translate(' +
+    tx +
+    'px,' +
+    ty +
+    'px)';
   return layout;
 }
 // Project the felt from the same pivot as the board, down at the foot of its bevel.
@@ -804,7 +843,11 @@ function scene(el, view) {
   plane.style.left = rect.left + w / 2 + 'px';
   plane.style.top = rect.top + lens.cy + lens.thick + 'px';
   plane.style.transform = lens.matrix;
-  return { ...opt, ...view, layout, span, sun: (opt.sun + view.yaw) % 360 };
+  const review =
+    analysis && replay
+      ? { actual: game.moves[replay - 1], best: analysis.rows[replay - 1]?.best, preview: compare }
+      : null;
+  return { ...opt, ...view, layout, span, review, sun: (opt.sun + view.yaw) % 360 };
 }
 function draw() {
   if ($('still'))
@@ -964,6 +1007,20 @@ function resetView() {
   redraw();
 }
 
+function graph() {
+  const n = game.moves.length;
+  return (
+    '<div class="timeline"><div id="plot">' +
+    analysis.chart() +
+    '</div><i id="needle" style="left:' +
+    (100 * replay) / (n || 1) +
+    '%"></i><input type="range" aria-label="Номер хода" min="0" id="ply" max="' +
+    n +
+    '" value="' +
+    replay +
+    '"></div>'
+  );
+}
 function render() {
   const g = game,
     online = mode === 'online',
@@ -981,17 +1038,12 @@ function render() {
   };
   if (replay !== null) {
     analysis.select(replay);
-    title = (compare ? 'Вариант · ' : 'Ход ') + replay + ' из ' + g.moves.length;
+    title = 'Ход ' + replay + ' / ' + g.moves.length;
     controls =
-      '<input aria-label="Номер хода" id="ply" type="range" min="0" max="' +
-      g.moves.length +
-      '" value="' +
-      replay +
-      '"><div>' +
-      btn('prev', '← Назад', '', !replay) +
-      btn('next', 'Далее →', '', replay === g.moves.length) +
-      btn('sgf', 'SGF') +
-      '</div>';
+      '<div class="turnKeys">' +
+      btn('prev', '‹ Назад', '', !replay) +
+      btn('next', 'Далее ›', '', replay === g.moves.length) +
+      '<button class="export" data-do="sgf" aria-label="Скачать SGF" title="Скачать SGF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>';
   } else if (playing) {
     title = offline
       ? 'Нет связи'
@@ -1068,7 +1120,13 @@ function render() {
     '</h2><small>' +
     info +
     '</small></section>' +
-    (analysis ? '<div id="eval">' + analysis.panel(replay, compare) + '</div>' : '') +
+    (analysis
+      ? '<div class="history"><div class="plotCaption"><span>Шанс чёрных</span><b id="chance"></b></div>' +
+        graph() +
+        '</div><div id="eval">' +
+        analysis.panel(replay, compare) +
+        '</div>'
+      : '') +
     '<div class="controls">' +
     controls +
     '</div></aside>';
@@ -1100,13 +1158,25 @@ function render() {
     enter(root.querySelector('aside section'), 4);
   if (previousAction !== root.querySelector('.controls button')?.dataset.do)
     enter(root.querySelector('.controls'), 4);
+  if (analysis) readChance();
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
+  const capture = g.moves.at(-1);
+  if (animate() && placing && replay === null && capture?.captured?.length) {
+    collect(el, capture, scene(el, opt), root.querySelectorAll('.player small')[capture.color - 1]);
+  }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
     const duration = rewinding ? 205 : scoring ? 460 : selection ? 265 : 385;
     const started = performance.now();
+    const settlingPly = replay;
     function settle(time) {
-      if (!el.isConnected || ghost !== selection || el.classList.contains('turning')) return;
+      if (
+        replay !== settlingPly ||
+        !el.isConnected ||
+        ghost !== selection ||
+        el.classList.contains('turning')
+      )
+        return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
       paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
       if (t < 1) requestAnimationFrame(settle);
@@ -1115,7 +1185,22 @@ function render() {
   }
   render.last = g.moves.length;
   function select(p, aimed = false) {
-    if (!p || replay !== null || locked || offline) return;
+    if (!p) return;
+    if (analysis) {
+      const row = analysis.rows[replay - 1];
+      const other = compare ? row?.actual : row?.best;
+      if (
+        other &&
+        (row.actual.x !== row.best.x || row.actual.y !== row.best.y) &&
+        other.x === p.x &&
+        other.y === p.y
+      ) {
+        compare = !compare;
+        render();
+      }
+      return;
+    }
+    if (locked || offline) return;
     if (counting) {
       if (g.board[p.y * n + p.x]) act('mark', p);
       return;
@@ -1164,12 +1249,24 @@ function render() {
     render();
     $('goban').focus();
   };
-  if ($('ply'))
-    $('ply').onchange = (e) => {
+  const slider = $('ply');
+  if (slider) {
+    slider.oninput = () => {
       compare = false;
-      replay = Number(e.target.value);
-      render();
+      replay = Number(slider.value);
+      analysis.select(replay);
+      $('needle').style.left = (100 * replay) / (g.moves.length || 1) + '%';
+      root.querySelector('aside h2').textContent = 'Ход ' + replay + ' / ' + g.moves.length;
+      root.querySelector('[data-do=prev]').disabled = !replay;
+      root.querySelector('[data-do=next]').disabled = replay === g.moves.length;
+      el.snapshot.position = Go.boardAt(g, replay);
+      el.snapshot.reviewPly = replay;
+      updateStudy();
+      publish();
+      redraw();
     };
+    slider.onchange = slider.oninput;
+  }
 }
 let code = new URLSearchParams(location.search).get('room') || '';
 function client() {
@@ -1288,12 +1385,22 @@ async function connect(op) {
     if (net === c) networkError('Не удалось подключиться к PocketNet');
   }
 }
-function updateStudy() {
+function readChance() {
+  const r = analysis.rows[Math.max(0, replay - 1)];
+  const v = replay ? r?.after : r?.before;
+  $('chance').textContent = r ? (r.color === 1 ? v : 100 - v).toFixed(1).replace('.', ',') + '%' : '…';
+}
+function updateStudy(completed) {
   if (sheet.open && $('report') && sheet.querySelector(':active')) {
-    setTimeout(updateStudy, 250);
+    setTimeout(() => updateStudy(completed), 250);
     return;
   }
   if (!analysis) return;
+  if ($('plot')) {
+    if (completed) $('plot').innerHTML = analysis.chart();
+    readChance();
+    if (completed === replay) redraw();
+  }
   if ($('eval')) {
     const panel = analysis.panel(replay, compare);
     if ($('eval').innerHTML !== panel) $('eval').innerHTML = panel;
@@ -1332,7 +1439,7 @@ function review() {
 function download() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([Go.toSgf(game)], { type: 'application/x-go-sgf' }));
-  a.download = 'Shio-' + game.size + '-' + game.moveNumber + '.sgf';
+  a.download = 'Go-' + game.size + '-' + game.moveNumber + '.sgf';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -1352,13 +1459,8 @@ document.addEventListener('click', async (e) => {
     resetView();
     return;
   }
-  if (a === 'next-track') {
-    if (!opt.music || (game && opt.music === 1)) {
-      opt.music = 2;
-      highlight(sheet.querySelector('[data-field=music]'), 2);
-      persist();
-    }
-    nextTrack();
+  if (['next-track', 'prev-track', 'pause-track'].includes(a)) {
+    musicControl(a);
     return;
   }
   if (a === 'settings') settings();
@@ -1369,7 +1471,7 @@ document.addEventListener('click', async (e) => {
   course.action(a, k);
   if (a === 'backup') {
     const link = document.createElement('a');
-    link.download = 'Shio-Go.json';
+    link.download = 'Go.json';
     link.href = URL.createObjectURL(
       new Blob([JSON.stringify({ opt, save, archive })], { type: 'application/json' }),
     );
@@ -1398,7 +1500,10 @@ document.addEventListener('click', async (e) => {
     persist();
     const group = e.target.closest('.choices');
     if (group) highlight(group, Array.from(group.children).indexOf(e.target.closest('button')));
-    if (k === 'music') music();
+    if (k === 'music') {
+      musicPaused = false;
+      music();
+    }
     if (k === 'pieces') fx(1);
     if (k === 'level') sheet.querySelector('.setup-summary p').textContent = levelNotes[opt.level];
     if (['dark', 'pitch', 'theme', 'pieces'].includes(k)) {
