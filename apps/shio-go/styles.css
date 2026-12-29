@@ -2356,3 +2356,532 @@ canvas#goban.turning {
     );
   }
 }
+
+/* A raised lip and a cast shadow projected down the table, even at a half turn. */
+#tray h1 {
+  letter-spacing: -0.045em;
+  color: #f6e4c4;
+  text-shadow:
+    0 -1px #fff6dc,
+    calc(var(--along) * 2) calc(var(--across) * 2) #a98255,
+    calc(var(--along) * 4) calc(var(--across) * 4) #8d633b,
+    calc(var(--along) * 6) calc(var(--across) * 6) #4d3424,
+    calc(var(--along) * 8) calc(var(--across) * 8) #231710,
+    calc(var(--along) * 14) calc(var(--across) * 14) 7px #0009;
+}
+:root #tray .menu button {
+  --rise: 9;
+  --x: calc(var(--along) * var(--rise));
+  --y: calc(var(--across) * var(--rise));
+  transform: translate(calc(-1 * var(--x)), calc(-1 * var(--y)));
+  box-shadow:
+    inset 0 2px 1px #fff8cc73,
+    inset 0 -2px 2px #39251480,
+    calc(var(--x) * 0.3) calc(var(--y) * 0.3) var(--lip),
+    calc(var(--x) * 0.55) calc(var(--y) * 0.55) var(--lip),
+    calc(var(--x) * 0.8) calc(var(--y) * 0.8) var(--rim),
+    var(--x) var(--y) #1b1009,
+    var(--x) var(--y) 0 2px #21160fa8,
+    calc(var(--x) * 1.6) calc(var(--y) * 1.6) 7px #0d0603bc;
+}
+:root #tray .menu button:active {
+  --rise: 1;
+  box-shadow:
+    inset 0 3px 4px #170d0677,
+    0 1px #21160f;
+}
+:root #table.turning .menu button {
+  transition: none;
+}
+@media (min-width: 940px) and (min-height: 535px) {
+  #tray h1 {
+    font-size: calc(min(8vw, 9vh, 86px) * var(--key-scale));
+  }
+  :root #tray .menu {
+    padding: calc(15px * var(--key-scale));
+  }
+  :root #tray .menu button {
+    min-height: calc(48px * var(--key-scale));
+    font-size: calc(16px * var(--key-scale));
+    --rise: 13;
+  }
+  :root #tray .menu button:active {
+    --rise: 1.5;
+  }
+  :root #tray .menu > button:first-child {
+    min-height: calc(60px * var(--key-scale));
+    font-size: calc(21px * var(--key-scale));
+  }
+  :root #tray .menu footer button {
+    font-size: calc(15px * var(--key-scale));
+  }
+  :root #tray .menu :is(.duel, footer) {
+    gap: calc(10px * var(--key-scale));
+    margin-top: calc(14px * var(--key-scale));
+  }
+}
+.flight {
+  position: fixed;
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(0 4px 3px #0005);
+}
+.player small {
+  display: inline-block;
+}
+.options .tune {
+  background: #0b1514b0;
+  box-shadow:
+    inset 0 2px 5px #0007,
+    0 1px #ffffff21;
+  padding: 5px;
+  gap: 4px;
+  border-radius: 9px;
+}
+.tune select {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  color: #f9e5bc;
+  font: 16px Georgia;
+  border: none;
+  padding: 8px 2px;
+  cursor: pointer;
+}
+.tune option {
+  background: #14211f;
+}
+.tune button {
+  font: 14px system-ui;
+  width: 38px;
+  min-height: 39px;
+  color: #e9d6b9;
+  border-radius: 50%;
+}
+.tune #pauseTrack {
+  background: linear-gradient(#ffebc2, #c79962);
+  color: #312415;
+  box-shadow:
+    inset 0 1px 1px white,
+    0 2px #795435,
+    0 4px 5px #08090880;
+  font-weight: bold;
+}
+#pauseTrack:active {
+  transform: translateY(2px);
+}
+/* The chart itself is the navigation surface. */
+:root .studying aside {
+  --panel: #10201ef5;
+  padding: 16px;
+  background:
+    linear-gradient(140deg, #233832ee, #10201efc),
+    var(--surface) center/cover;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 1px #fff4,
+    0 3px #131815,
+    0 9px 19px #0005;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: 12px;
+  align-content: center;
+}
+:root .studying aside > section {
+  grid-area: 1/1;
+}
+:root .studying aside h2 {
+  font: normal 24px Georgia;
+  letter-spacing: -0.03em;
+}
+:root .studying #eval {
+  display: contents;
+}
+.studying .moveView {
+  grid-area: 2/1;
+}
+.studying .history {
+  grid-area: 3/1;
+}
+.studying .reviewFoot {
+  grid-area: 4/1;
+}
+:root .play.studying aside .controls {
+  grid-area: 5/1;
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+}
+:root .studying .controls .turnKeys {
+  display: grid;
+  grid-template-columns: 1fr 1fr 38px;
+  gap: 10px;
+  padding-top: 5px;
+}
+:root .studying .turnKeys button:not(.export) {
+  color: #332316;
+  background:
+    linear-gradient(#ffeecc9e, #b37f4440),
+    url(assets/ash.webp) center/cover;
+  --lip: #94683e;
+  --rim: #412918;
+  text-shadow: 0 1px #fff6;
+}
+:root .studying .turnKeys button.export {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  color: #dcc7a8;
+  transform: none;
+}
+.movePair,
+.odds,
+.plotCaption,
+.reviewFoot,
+.reviewFoot button,
+.medal,
+.movePair > span,
+.bestMove {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.movePair {
+  font-size: 14px;
+  line-height: 1.15;
+}
+.movePair b {
+  font: 21px Georgia;
+}
+.movePair .quality {
+  display: grid;
+  gap: 3px;
+  text-align: right;
+  color: var(--grade, #d2cbc0);
+  font-size: 13px;
+}
+.movePair .quality small {
+  font-size: 12px;
+  color: inherit;
+}
+.good {
+  --grade: #94d4b2;
+}
+.fair {
+  --grade: #f1c078;
+}
+.miss {
+  --grade: #ff9b80;
+}
+.actual {
+  color: #f7d595;
+}
+.playedDot {
+  width: 10px;
+  height: 10px;
+  background: #ffcc75;
+  box-shadow: 0 0 0 1px #4a2715;
+  border-radius: 50%;
+}
+.bestMove {
+  color: #adf1cf;
+  padding: 0 6px;
+  background: #41755946;
+  border-radius: 6px;
+  min-height: 38px;
+}
+.bestStar {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #0d6753;
+  color: #efffde;
+  font: 18px/1 Georgia;
+  box-shadow: 0 0 0 1px #c9ffe0;
+}
+.odds,
+.plotCaption {
+  font-size: 13px;
+  color: #d3d0bf;
+}
+.odds {
+  margin: 8px 0 2px;
+  gap: 9px;
+}
+.odds i {
+  height: 6px;
+  flex: 1;
+  position: relative;
+  background: #091310;
+  border-radius: 4px;
+}
+.odds i:before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--now);
+  border-radius: 4px;
+  background: #e3c08a;
+}
+.odds i:after {
+  content: '';
+  position: absolute;
+  left: var(--old);
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: white;
+  box-shadow: 0 0 2px black;
+}
+.history {
+  min-width: 0;
+}
+.plotCaption {
+  margin-bottom: 6px;
+}
+.timeline {
+  position: relative;
+  height: 88px;
+  background: linear-gradient(#0a1714, #0f1b19);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 4px #0006,
+    0 1px #fff2;
+}
+#plot,
+#plot svg,
+:root .timeline #ply {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root .timeline #ply {
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: none;
+}
+.timeline:focus-within {
+  outline: 1px solid #efcf8c;
+}
+#needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff5cd;
+  box-shadow: 0 0 4px #130b06;
+}
+#needle:after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: -4px;
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  background: #fff2cb;
+  box-shadow: 0 2px 2px #0006;
+}
+.reviewFoot {
+  position: relative;
+  gap: 4px;
+}
+.reviewFoot button {
+  padding: 0 2px;
+  min-height: 40px;
+}
+.reviewFoot button:first-child {
+  flex: 1;
+  justify-content: space-around;
+}
+.medal {
+  justify-content: flex-start;
+  font: 14px Georgia;
+}
+.medal .disk {
+  font-size: 16px;
+  flex: none;
+}
+.medal strong,
+.rating strong {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font: 17px Georgia;
+  color: #ffebbc;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #192623 82%, transparent 86%),
+    conic-gradient(#dfb879 var(--rating), #ffffff24 0);
+}
+.progressNote {
+  font: 11px system-ui;
+}
+#report .rating .medal {
+  justify-content: space-between;
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+#report .rating strong {
+  margin: 0;
+  font-size: 18px;
+  width: 44px;
+  height: 44px;
+}
+.metric {
+  font-size: 13px;
+  text-align: left;
+  margin: 10px 0;
+}
+.metric b {
+  float: right;
+}
+.metric i {
+  display: block;
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, currentColor var(--value), #8885 var(--value));
+  margin-top: 5px;
+}
+#report .rating small {
+  font-size: 12px;
+}
+#report details {
+  font-size: 14px;
+}
+#report .record b {
+  color: #f7cf93;
+}
+#report .record span:nth-child(3) {
+  color: #99ddba;
+}
+@media (max-width: 599px), (max-height: 610px) {
+  :root .play.studying aside {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  :root .play.studying aside h2 {
+    font-size: 18px;
+  }
+  :root .studying .turnKeys button {
+    min-height: 36px;
+  }
+  .medal {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .medal strong {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+  .movePair,
+  .movePair .quality,
+  .movePair .quality small,
+  .odds,
+  .plotCaption {
+    font-size: 12px;
+  }
+  .movePair b {
+    font-size: 16px;
+  }
+  .movePair .bestMove {
+    min-height: 31px;
+  }
+  .odds {
+    margin: 4px 0 0;
+  }
+  .timeline {
+    height: 44px;
+  }
+  .reviewFoot button {
+    min-height: 34px;
+  }
+  .plotCaption {
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  :root .play.studying canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 321px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root .play.studying aside {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 18px;
+    padding: 10px;
+  }
+  :root .play.studying aside .history {
+    grid-area: 1/2/3/3;
+  }
+  :root .play.studying aside .reviewFoot {
+    grid-area: 3/1;
+  }
+  :root .play.studying aside .controls {
+    grid-area: 3/2;
+  }
+  :root .play.studying aside h2 {
+    font-size: 20px;
+  }
+  .timeline {
+    height: 65px;
+  }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  :root .play.studying aside {
+    gap: 3px;
+    padding: 5px 6px;
+  }
+  .movePair .actual,
+  .movePair .bestMove {
+    font-size: 0;
+    gap: 2px;
+  }
+  .medal {
+    font-size: 0;
+  }
+  .timeline {
+    height: 34px;
+  }
+  .odds small {
+    font-size: 11px;
+  }
+  :root .play.studying aside h2 {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 599px) and (max-height: 590px) and (orientation: portrait) {
+  :root .play.studying canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 275px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  :root .play.studying aside {
+    gap: 3px;
+    padding: 4px 9px;
+  }
+  .moveView .odds {
+    display: none;
+  }
+  .timeline {
+    height: 34px;
+  }
+  .plotCaption {
+    margin-bottom: 1px;
+  }
+}

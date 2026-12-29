@@ -1,7 +1,7 @@
 {
   "id": "/apps/shio-go/",
-  "name": "Shio Go",
-  "short_name": "Shio Go",
+  "name": "Го",
+  "short_name": "Го",
   "description": "Го на объёмной доске из дерева и камня. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
   "start_url": "./",
   "scope": "./",

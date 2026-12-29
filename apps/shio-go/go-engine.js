@@ -349,7 +349,7 @@ export function toSgf(game) {
     const side = game.result.winner === BLACK ? 'B' : 'W';
     result = game.result.resigned ? `${side}+R` : `${side}+${Number(game.result.margin || 0).toFixed(1)}`;
   }
-  return `(;GM[1]FF[4]CA[UTF-8]AP[Shio Go:2.0.0]SZ[${size}]KM[${game.komi}]${result ? `RE[${result}]` : ''}${moves})`;
+  return `(;GM[1]FF[4]CA[UTF-8]AP[Го:2.1.0]SZ[${size}]KM[${game.komi}]${result ? `RE[${result}]` : ''}${moves})`;
 }
 
 export function hashBoard(board) {
