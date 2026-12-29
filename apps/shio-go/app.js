@@ -3,7 +3,7 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { paint, locate, pointName, onChartReady, preview } from './board.js';
+import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
 import { best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
@@ -176,7 +176,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.8.0',
+  version: '1.9.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   onReset() {
@@ -209,7 +209,7 @@ function toast(msg) {
   setTimeout(() => out.remove(), 3000);
 }
 function fx(type) {
-  if (opt.sound) sound(type);
+  if (opt.sound) sound(type, opt.pieces);
 }
 document.addEventListener(
   'pointerdown',
@@ -239,7 +239,19 @@ const btn = (action, label, cls = '', disabled = false) =>
   '>' +
   label +
   '</button>';
-const exit = '<a href="../../">← Pocket Works</a>';
+function navIcon(path, label) {
+  return (
+    '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
+    path +
+    '"/></svg><span>' +
+    label +
+    '</span>'
+  );
+}
+const exit =
+  '<a href="../../" aria-label="Pocket Works">' +
+  navIcon('M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z', 'Pocket Works') +
+  '</a>';
 const disk = (c) => '<i class="disk c' + c + '"></i>';
 const sizes = () =>
   choices(
@@ -314,7 +326,6 @@ function popup(title, body) {
   for (const button of sheet.querySelectorAll('.choices button'))
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
   if (!sheet.open) sheet.showModal();
-
   sheet.scrollTop = 0;
 }
 function cancel() {
@@ -343,7 +354,7 @@ function disconnect(leave) {
 sheet.onclose = () => {
   $('toast')?.remove();
 };
-const menuView = { yaw: -7, pitch: 31 };
+const menuView = { yaw: 0, pitch: 29 };
 let pendingFrame = 0;
 function redraw() {
   if (pendingFrame) return;
@@ -352,6 +363,12 @@ function redraw() {
     draw();
   });
 }
+function compactTable(stage) {
+  return stage.clientWidth < 620 || stage.clientHeight < 460;
+}
+const stageObserver = new ResizeObserver(() => {
+  if ($('table')) redraw();
+});
 function home() {
   cancel();
   disconnect(false);
@@ -364,7 +381,7 @@ function home() {
   root.innerHTML =
     exit +
     btn('reset-view', '↺', 'home-reset') +
-    '<h1>Shio Go</h1><div class="arch" aria-hidden="true"><canvas id="still"></canvas></div><section class="menu">' +
+    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray"><h1>Shio Go</h1><section class="menu">' +
     (save
       ? btn(
           'continue',
@@ -381,10 +398,11 @@ function home() {
     btn('archive', 'Партии') +
     btn('rules', 'Правила') +
     btn('settings', 'Настройки') +
-    '</footer></section>';
+    '</footer></section></div></div>';
   music();
   draw();
-  attachBoard($('still'));
+  attachBoard($('table'));
+  stageObserver.observe($('table'));
   root.querySelector('.home-reset').setAttribute('aria-label', 'Сбросить ракурс');
   publish();
 }
@@ -444,20 +462,38 @@ function settings() {
         ['motion', 'Анимация'],
         ['sound', 'Звуки ходов'],
       ]
-        .map(([k, v]) => btn('toggle:' + k, v + '<b>' + (opt[k] ? 'Вкл' : 'Выкл') + '</b>', 'row'))
+        .map(
+          ([k, v]) =>
+            '<button class="row switch" data-do="toggle:' +
+            k +
+            '" role="switch" aria-checked="' +
+            opt[k] +
+            '">' +
+            v +
+            '<i aria-hidden="true"></i></button>',
+        )
         .join('') +
-      (opt.sound
-        ? '<div class="sound-line"><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
-          opt.gain +
-          '"><output id="percent">' +
-          opt.gain +
-          '%</output>' +
-          btn('listen', 'Послушать') +
-          '</div>'
-        : '') +
+      '<div class="sound-line" id="effects" ' +
+      (opt.sound ? '' : 'hidden') +
+      '><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
+      opt.gain +
+      '"><output id="percent">' +
+      opt.gain +
+      '%</output>' +
+      btn('listen', 'Послушать') +
+      '</div>' +
       '<small>Музыка и эффекты · OpenAI Sound</small></section></div>',
   );
   sheet.querySelector('.options section:last-child').append(workshopButton);
+  for (const slider of sheet.querySelectorAll('input[type=range]')) {
+    const fill = () =>
+      slider.style.setProperty(
+        '--fill',
+        (100 * (slider.value - slider.min)) / (slider.max - slider.min) + '%',
+      );
+    fill();
+    slider.addEventListener('input', fill);
+  }
   updatePlayer();
   $('musicGain').oninput = (e) => {
     opt.musicGain = Number(e.target.value);
@@ -661,16 +697,98 @@ for (const [x, y, c] of [
 ])
   exhibition[y * 9 + x] = c;
 
+// Both objects use the same tabletop coordinates in CSS pixels. The canvas
+// rasterizes the board, while the browser projects the accessible menu keys.
+function homeLayout(view) {
+  const stage = $('table'),
+    tray = $('tray'),
+    canvas = $('still');
+  const W = stage.clientWidth,
+    H = stage.clientHeight;
+  const compact = compactTable(stage);
+  if (compact) {
+    const limit = W < H ? 5.5 : 11;
+    view.yaw = Math.min(limit, Math.max(-limit, ((view.yaw + 540) % 360) - 180));
+  }
+  const wide = (W > H * 1.04 && W >= 460) || !compact;
+  const width = wide
+    ? Math.min(460, Math.max(242, Math.min(W * 0.423, H * (compact ? 0.64 : 0.467))))
+    : Math.min(435, W * 0.835);
+  tray.style.width = width + 'px';
+  const height = tray.offsetHeight;
+  const gap = Math.min(48, width * 0.106);
+  const side = wide
+    ? Math.min(530, W - width - gap - 24, H * (compact ? 0.715 : 0.512))
+    : Math.max(96, Math.min(W * 0.802, 530, H * 1.08 - height - gap));
+  const bx = wide ? -(width + gap) / 2 : 0,
+    by = wide ? 0 : -(height + gap) / 2;
+  const tx = wide ? (side + gap) / 2 : 0,
+    ty = wide ? 0 : (side + gap) / 2;
+  const radius = Math.max(
+    Math.hypot(Math.abs(bx) + side / 2, Math.abs(by) + side / 2),
+    Math.hypot(Math.abs(tx) + width / 2, Math.abs(ty) + height / 2),
+  );
+  const w = Math.ceil(radius * 2.13);
+  canvas.style.width = w + 'px';
+  const layout = { span: side / w, offsetX: bx / w, offsetY: by / w };
+  const lens = camera(w, 9, { ...view, layout });
+  // Track the keys on narrow screens without changing focal length or scale.
+  const corners = [
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+    [1, 1],
+  ];
+  function bounds(cx, cy, a, b) {
+    return corners.map(([i, j]) => lens.project(cx + (i * a) / 2, cy + (j * b) / 2));
+  }
+  const keys = bounds(tx, ty, width, height),
+    all = keys.concat(bounds(bx, by, side, side));
+  function frame(axis, limit) {
+    const values = all.map((p) => p[axis] - w / 2);
+    const menu = keys.map((p) => p[axis] - w / 2);
+    const low = 12 - Math.min(...values),
+      high = limit - 12 - Math.max(...values);
+    const center = low <= high ? Math.min(high, Math.max(low, limit / 2)) : (low + high) / 2;
+    const min = 12 - Math.min(...menu),
+      max = limit - 12 - Math.max(...menu);
+    return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, center));
+  }
+  const x = frame('x', W),
+    y = frame('y', H);
+  canvas.style.left = tray.style.left = x + 'px';
+  canvas.style.top = tray.style.top = y + 'px';
+  tray.style.transform = lens.matrix + ' translate(' + tx + 'px,' + ty + 'px)';
+  return layout;
+}
+// Project the felt from the same pivot as the board, down at the foot of its bevel.
+function scene(el, view) {
+  const layout = el.id === 'still' ? homeLayout(view) : null;
+  const rect = el.getBoundingClientRect(),
+    w = rect.width;
+  const lens = camera(w, 9, { ...view, layout });
+  const plane = $('felt').firstElementChild;
+  plane.style.left = rect.left + w / 2 + 'px';
+  plane.style.top = rect.top + lens.cy + lens.thick + 'px';
+  plane.style.transform = lens.matrix;
+  return { ...opt, ...view, layout, sun: (opt.sun + view.yaw) % 360 };
+}
 function draw() {
   if ($('still'))
-    paint($('still'), { size: 9, board: exhibition }, { ...opt, coords: false, ...menuView }, null, false);
+    paint(
+      $('still'),
+      { size: 9, board: exhibition },
+      { ...scene($('still'), menuView), coords: false },
+      null,
+      false,
+    );
   if (!$('goban') || !game) return;
   const g =
     replay === null ? game : { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
   paint(
     $('goban'),
     g,
-    opt,
+    scene($('goban'), opt),
     ghost,
     replay === null && (game.phase === 'scoring' || game.result?.black != null),
   );
@@ -681,8 +799,21 @@ window.addEventListener('resize', () => {
 });
 // Direct manipulation is shared by the menu and every position, including replay.
 function attachBoard(el, select, n) {
-  let press, hold;
-  const current = () => (el.id === 'still' ? menuView : opt);
+  let press,
+    hold,
+    suppressClick = false;
+  if (!select)
+    el.addEventListener(
+      'click',
+      (e) => {
+        if (!suppressClick || !e.detail) return;
+        e.stopPropagation();
+        e.preventDefault();
+        suppressClick = false;
+      },
+      true,
+    );
+  const current = () => (el.id === 'table' ? menuView : opt);
   const paintAim = (e) => {
     const p = locate(el, n, e);
     ghost = p ? { ...p, drag: true } : null;
@@ -705,6 +836,7 @@ function attachBoard(el, select, n) {
     if (!cancelled) select(locate(el, n, e), q.mode === 'aim');
   }
   el.onpointerdown = (e) => {
+    suppressClick = false;
     if (press || !e.isPrimary || e.button !== 0) return;
     const r = el.getBoundingClientRect(),
       view = current();
@@ -712,14 +844,15 @@ function attachBoard(el, select, n) {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      w: r.width,
+      w: select ? r.width : Math.min(r.width, r.height * 1.3),
       cx: r.x + r.width / 2,
       cy: r.y + r.height / 2,
       yaw: view.yaw,
       pitch: view.pitch,
       prior: ghost,
     };
-    el.setPointerCapture(e.pointerId);
+    // Preserve native clicks until a drag actually starts on a key.
+    if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
     if (select && replay === null && game?.phase === 'playing' && !task && !locked && !offline)
       hold = setTimeout(() => {
         if (press && el.isConnected && !press.mode) {
@@ -739,6 +872,10 @@ function attachBoard(el, select, n) {
     if (!press.mode) {
       if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 5 : 9)) return;
       clearTimeout(hold);
+      if (!select) {
+        suppressClick = true;
+        el.setPointerCapture(e.pointerId);
+      }
       press.mode = 'turn';
       el.classList.add('turning');
     }
@@ -746,23 +883,26 @@ function attachBoard(el, select, n) {
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
     view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
-    view.pitch = Math.max(0, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
+    view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
     redraw();
   };
   el.onpointerup = (e) => finish(e, false);
-  el.onpointercancel = el.onlostpointercapture = (e) => finish(e, true);
+  el.onpointercancel = (e) => finish(e, true);
+  el.onlostpointercapture = (e) => {
+    if (e.target === el) finish(e, true);
+  };
   el.oncontextmenu = (e) => e.preventDefault();
 }
 function cameraHeader() {
   return (
-    btn('home', '← Меню') +
+    btn('home', navIcon('M10 5l-7 7 7 7M4 12h17', 'Меню')) +
     exit +
     btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
     btn('settings', 'Настройки')
   );
 }
 function resetView() {
-  if ($('still')) Object.assign(menuView, { yaw: -7, pitch: 31 });
+  if ($('still')) Object.assign(menuView, { yaw: 0, pitch: 29 });
   else {
     opt.yaw = 0;
     opt.pitch = 29;
@@ -861,6 +1001,7 @@ function render() {
   const previousTitle = root.querySelector('aside h2')?.textContent;
   const previousAction = root.querySelector('.controls button')?.dataset.do;
   const previousTurn = root.querySelector('.player.active')?.textContent;
+  stageObserver.disconnect();
   root.className = 'play';
   root.innerHTML =
     '<header>' +
@@ -912,7 +1053,7 @@ function render() {
     function settle(time) {
       if (!el.isConnected || ghost !== selection || el.classList.contains('turning')) return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
-      paint(el, position, opt, selection, scoring, t, rewinding ? lastView.position : null);
+      paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
       if (t < 1) requestAnimationFrame(settle);
     }
     settle(started);
@@ -1152,6 +1293,7 @@ document.addEventListener('click', async (e) => {
     const group = e.target.closest('.choices');
     if (group) highlight(group, Array.from(group.children).indexOf(e.target.closest('button')));
     if (k === 'music') music();
+    if (k === 'pieces') fx(1);
     if (k === 'level') sheet.querySelector('.setup-summary p').textContent = levelNotes[opt.level];
     if (['dark', 'pitch', 'theme', 'pieces'].includes(k)) {
       appearance();
@@ -1169,7 +1311,8 @@ document.addEventListener('click', async (e) => {
         fx(1);
       } else hush();
     }
-    settings();
+    e.target.closest('button').setAttribute('aria-checked', String(opt[k]));
+    $('effects').hidden = !opt.sound;
     draw();
   }
   if (a === 'bot' || a === 'local') {

@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body data-app-preset="game-2d">
+  <div id="felt" aria-hidden="true"><div></div></div>
   <main id="root" data-app-shell data-keyboard-aware></main>
   <dialog id="sheet"><button data-native-press id="workshop" data-workshop-trigger>Мастерская Pocket Works</button></dialog>
   <output id="toast" role="status"></output>
@@ -26,7 +27,7 @@
     data-update-manager
     data-service-worker="./sw.js"
     data-app-name="Shio Go"
-    data-app-version="1.8.0"
+    data-app-version="1.9.0"
   ></script>
   <script src="./app.js" type="module"></script>
 </body>

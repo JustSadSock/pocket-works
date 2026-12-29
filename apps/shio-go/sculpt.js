@@ -118,7 +118,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 let cacheKey, cache;
 export function pieces(opt, res) {
   const { yaw, pitch, sun, pieces: type } = opt;
-  const key = [yaw, pitch, sun, type, res].join('/');
+  const key = [yaw, pitch, sun, type, opt.towerHeight, res].join('/');
   if (key === cacheKey) return cache;
   const a = (yaw * tau) / 360,
     t = (pitch * tau) / 360,
@@ -128,6 +128,7 @@ export function pieces(opt, res) {
     ct = Math.cos(t),
     st = Math.sin(t);
   const screen = ([x, y, z]) => {
+    z *= opt.towerHeight ?? 1;
     const X = x * co - y * si,
       Y = x * si + y * co;
     return [(1 + X) * res, (1 + Y * ct - z * st) * res, Y * st + z * ct];
