@@ -525,7 +525,10 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     played = square(review?.actual);
   const order = [];
   for (let i = 0; i < n * n; i++)
-    if (g.board[i] || previous?.[i] || score?.ownership[i] || i === recommended || i === played)
+    if (
+      !opt.returning?.has(i) &&
+      (g.board[i] || previous?.[i] || score?.ownership[i] || i === recommended || i === played)
+    )
       order.push({ ...point(i % n, Math.floor(i / n)), i });
   order.sort((a, b) => a.y - b.y);
   // Composite all shadows below all pieces, even on crowded, tilted boards.
@@ -637,56 +640,6 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.stroke();
     }
   }
-}
-
-// Project the captured sprites from the old position, then collect them at the player's counter.
-export function collect(el, move, options, target) {
-  const board = el.getBoundingClientRect(),
-    counter = target.getBoundingClientRect();
-  const sprites = pieces(options, 112);
-  const count = move.captured.length;
-  const destination = { x: counter.left + counter.width / 2, y: counter.top + counter.height / 2 };
-  const travel = el.view.s;
-  for (const [i, p] of move.captured.entries()) {
-    const o = el.view.point(p.x, p.y),
-      d = o.scale * travel;
-    const x = board.left + o.x,
-      y = board.top + o.y;
-    const dx = destination.x - x,
-      dy = destination.y - y;
-    const token = document.createElement('canvas');
-    token.className = 'flight';
-    token.width = token.height = 144;
-    token.style.cssText =
-      'width:' + d * 2 + 'px;height:' + d * 2 + 'px;left:' + (x - d) + 'px;top:' + (y - d) + 'px';
-    token.getContext('2d').drawImage(sprites[2 - move.color], 0, 0, 144, 144);
-    document.body.append(token);
-    const duration = 455,
-      delay = 112 + i * Math.min(38, 150 / count);
-    const arc = Math.min(76, Math.hypot(dx, dy) * 0.22);
-    const frames = Array.from({ length: 17 }, (_, j) => {
-      const t = j / 16,
-        f = t * t * (3 - 2 * t),
-        lift = Math.sin(t * Math.PI);
-      return {
-        transform:
-          'translate(' +
-          (dx * f + lift * arc * 0.28) +
-          'px,' +
-          (dy * f - lift * arc) +
-          'px) scale(' +
-          (1 + lift * 0.12 - f * 0.78) +
-          ')',
-        opacity: Math.min(1, 4 * (1 - t)),
-      };
-    });
-    const anim = token.animate(frames, { duration, delay, fill: 'both' });
-    anim.onfinish = anim.oncancel = () => token.remove();
-  }
-  target.animate(
-    [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', color: '#ffe2a2' }, { transform: 'scale(1)' }],
-    { duration: 290, delay: 485 },
-  );
 }
 
 // Diffusion with stones held at opposite potentials. Unsettled space fades to neutral.

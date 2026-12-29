@@ -99,7 +99,10 @@ export function sound(kind, style) {
     else strike(0.78, 0.24, 0.36, true);
   } else if (kind === 'take') {
     place(0.9, 0.5);
-    strike(0.95, 0.33, 0.36, true);
-    strike(1.12, 0.17, 0.49, true, 4700);
+  } else if (kind === 'clink') {
+    strike(0.88 + Math.random() * 0.23, 0.37, 0, true, 6900);
+    strike(1.05 + Math.random() * 0.18, 0.14, 0.059, true, 4300);
+  } else if (kind === 'land') {
+    place(0.93, 0.39);
   } else place(kind === 1 ? 0.83 : 1.06, 0.66);
 }

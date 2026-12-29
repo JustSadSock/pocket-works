@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.5.0';
-const APP_VERSION = '2.5.0';
+const CACHE_NAME = 'shio-go-v2.6.0';
+const APP_VERSION = '2.6.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Сглаживание фигур, фильтрация текстур при вращении и мягкая тень по форме доски.'];
+const RELEASE_NOTES = ['Объёмные чаши, перелёт и столкновения захваченных камней, возврат при отмене и прямая панель на телефоне.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const APP_SHELL = [
   './assets/harbor.mp3',
   './assets/rain.mp3',
   './assets/snow.mp3',
-  './board.js',
+  './board.js','./bowls.js',
   './sculpt.js',
   './sound.js',
   './assets/gate.mp3',

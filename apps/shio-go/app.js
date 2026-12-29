@@ -7,7 +7,8 @@ import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
-import { collect, camera, paint, locate, pointName, onChartReady, preview } from './board.js';
+import { resetBowls, syncBowls, returning, fitBowls } from './bowls.js';
+import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
 import { best, stop, reserveMove, engineInfo } from './bot.js';
 import { sound, unlock, hush, volume } from './sound.js';
 
@@ -208,7 +209,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.5.0',
+  version: '2.6.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -434,6 +435,7 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  resetBowls();
   resetMap();
   if (analysis) analysis.pause();
   else cancel();
@@ -589,7 +591,10 @@ function settings() {
     redraw();
     preview($('sample'), opt);
   };
-  $('sun').onchange = persist;
+  $('sun').onchange = () => {
+    fitBowls(opt);
+    persist();
+  };
 
   preview($('sample'), opt);
 
@@ -639,7 +644,7 @@ function commit(cue) {
     }
     if (mode !== 'online') save = null;
   } else {
-    if (cue) fx(cue);
+    if (cue) fx(cue === 'take' && !animate() ? 'clink' : cue);
     if (mode !== 'online') save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId };
   }
   persist();
@@ -657,7 +662,7 @@ async function think(hint) {
     const [m] = await Promise.all([
       best(game, hint ? 'sharp' : levels[level], ticket.signal),
       !hint && animate() && game.lastMove && !game.lastMove.pass
-        ? new Promise((resolve) => setTimeout(resolve, 385))
+        ? new Promise((resolve) => setTimeout(resolve, game.lastMove.captured?.length ? 810 : 385))
         : null,
     ]);
     if (ticket !== task) return;
@@ -885,6 +890,7 @@ function scene(el, view) {
   return {
     ...opt,
     ...view,
+    returning: el.id === 'goban' ? returning() : null,
     moving: !!(el.closest('.turning') || el.settling),
     layout,
     span,
@@ -917,6 +923,7 @@ function draw() {
 }
 window.addEventListener('resize', () => {
   redraw();
+  requestAnimationFrame(() => fitBowls(opt));
   if (sheet.open && $('practice')) notebook.draw();
   if (sheet.open && $('problem')) course.resize();
   if (sheet.open && $('sample')) preview($('sample'), opt);
@@ -969,6 +976,7 @@ function attachBoard(el, select, n) {
         settle();
       }
       redraw();
+      fitBowls(opt);
       return;
     }
     if (!select) return;
@@ -1059,6 +1067,7 @@ function resetView() {
     persist();
   }
   redraw();
+  fitBowls(opt);
 }
 
 function graph() {
@@ -1160,7 +1169,6 @@ function render() {
   const entering = !lastView;
   const previousTitle = root.querySelector('aside h2')?.textContent;
   const previousAction = root.querySelector('.controls button')?.dataset.do;
-  const previousTurn = root.querySelector('.player.active')?.textContent;
   stageObserver.disconnect();
   root.className = replay === null ? 'play' : 'play studying';
   root.innerHTML =
@@ -1205,19 +1213,14 @@ function render() {
     ((replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
   const scoring = counting && !lastView?.counting && replay === null;
-  const active = root.querySelector('.player.active');
   if (entering) enter(el, 9);
-  if (active && active.textContent !== previousTurn) enter(active, -3);
   if (previousTitle !== root.querySelector('aside h2').textContent)
     enter(root.querySelector('aside section'), 4);
   if (previousAction !== root.querySelector('.controls button')?.dataset.do)
     enter(root.querySelector('.controls'), 4);
   if (analysis) readChance();
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
-  const capture = g.moves.at(-1);
-  if (animate() && placing && replay === null && capture?.captured?.length) {
-    collect(el, capture, scene(el, opt), root.querySelectorAll('.player small')[capture.color - 1]);
-  }
+  if (replay === null) syncBowls(moveId, g, opt, animate(), fx, draw);
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
     const duration = rewinding ? 205 : scoring ? 460 : selection ? 265 : 385;
@@ -1498,6 +1501,7 @@ function register() {
     persist();
 }
 function review() {
+  resetBowls();
   resetMap();
   if (net) disconnect(true);
   if (game.history.length !== game.moves.length + 1) {
@@ -1594,6 +1598,7 @@ document.addEventListener('click', async (e) => {
       appearance();
       preview($('sample'), opt);
       draw();
+      fitBowls(opt);
     }
   }
   if (a === 'toggle') {
