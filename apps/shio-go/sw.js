@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.6.0';
-const APP_VERSION = '2.6.0';
+const CACHE_NAME = 'shio-go-v2.7.0';
+const APP_VERSION = '2.7.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Объёмные чаши, перелёт и столкновения захваченных камней, возврат при отмене и прямая панель на телефоне.'];
+const RELEASE_NOTES = ['Общая перспектива и свет для доски и чаш. Девять вариантов отделки чаш в тон доске.'];
 const APP_SHELL = [
   './',
   './index.html',

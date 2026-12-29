@@ -209,7 +209,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.6.0',
+  version: '2.7.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -402,6 +402,12 @@ function redraw() {
   pendingFrame = requestAnimationFrame(() => {
     pendingFrame = 0;
     draw();
+    const board = $('goban');
+    if (board)
+      fitBowls({
+        ...opt,
+        moving: board.classList.contains('turning') || (sheet.open && document.activeElement === $('sun')),
+      });
   });
 }
 function compactTable(stage) {
@@ -923,7 +929,6 @@ function draw() {
 }
 window.addEventListener('resize', () => {
   redraw();
-  requestAnimationFrame(() => fitBowls(opt));
   if (sheet.open && $('practice')) notebook.draw();
   if (sheet.open && $('problem')) course.resize();
   if (sheet.open && $('sample')) preview($('sample'), opt);
@@ -972,11 +977,11 @@ function attachBoard(el, select, n) {
           el.settling = f < 1 && !!from;
           draw();
           if (f < 1 && from) requestAnimationFrame(settle);
+          else fitBowls(opt);
         };
         settle();
       }
       redraw();
-      fitBowls(opt);
       return;
     }
     if (!select) return;
@@ -1067,7 +1072,6 @@ function resetView() {
     persist();
   }
   redraw();
-  fitBowls(opt);
 }
 
 function graph() {
