@@ -36,10 +36,14 @@ export function camera(w, n, opt) {
     sin = Math.sin(a),
     tilt = Math.cos(t),
     height = Math.sin(t);
-  // Reserve the diagonal once. Orbiting must never change the camera distance.
-  const { offsetX = 0, offsetY = 0, span = 0.974 / Math.SQRT2 } = opt.layout ?? {};
+  // Fill the canvas head-on. The drag handler reserves space for corners.
+  const {
+    offsetX = 0,
+    offsetY = 0,
+    span = opt.span ?? 0.977 / (Math.abs(cos) + Math.abs(sin)),
+  } = opt.layout ?? {};
   const side = w * span,
-    s = side / (n - 1 + (n === 19 ? 2.56 : 2.22)),
+    s = side / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
     mid = (n - 1) / 2;
   const thick = side * 0.069 * height,
     k = height * 0.272,
@@ -237,7 +241,7 @@ function table(w, n, opt, cam) {
   c.restore();
   if (opt.coords) {
     c.fillStyle = ink;
-    c.font = '600 ' + Math.min(s * 0.414, side * 0.0285) + 'px Georgia,serif';
+    c.font = '600 ' + Math.min(s * 0.45, side * 0.0285) + 'px Georgia,serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     function engrave(text, x, y) {
@@ -439,7 +443,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(xNow, yNow, s * size, g.turn, lift);
     }
     if (ghost.drag && (s / w) * width < 36) {
-      const r = w * 0.135,
+      const r = w * 0.154,
         inset = r + w * 0.009,
         X = Math.min(w - inset, Math.max(inset, x)),
         Y = y < inset + r * 1.7 ? y + r * 1.7 : y - r * 1.7;
@@ -449,7 +453,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.clip();
       c.fillStyle = materials[opt.theme][1];
       c.fillRect(X - r, Y - r, 2 * r, 2 * r);
-      c.drawImage(el, x - r / 2, y - r / 2, r, r, X - r, Y - r, 2 * r, 2 * r);
+      c.drawImage(el, x - r / 2.6, y - r / 2.6, (2 * r) / 2.6, (2 * r) / 2.6, X - r, Y - r, 2 * r, 2 * r);
       c.restore();
       c.strokeStyle = '#221b16';
       c.lineWidth = w * 0.007;

@@ -42,6 +42,7 @@ export function hush() {
   for (const v of voices) v.stop();
   voices = [];
 }
+let timbre = 0;
 export function sound(kind, style) {
   if (!bank || document.hidden) return;
   function strike(rate, volume, delay = 0, bowl = false, low = 12500, chime = false, sample = null) {
@@ -67,7 +68,18 @@ export function sound(kind, style) {
   }
   function place(rate, gain, delay = 0) {
     const sample = style === 0 ? tower : style === 2 ? crystal : null;
-    strike(sample ? Math.sqrt(rate) : rate, gain, delay, false, 12500, false, sample);
+    // Change contact hardness and resonance independently without repeating the last attack.
+    timbre = (timbre + 1 + Math.floor(Math.random() * 4)) % 5;
+    const [speed, level, cutoff] = [
+      [0.96, 0.94, 7300],
+      [1.03, 0.97, 10500],
+      [0.99, 1, 12200],
+      [1.06, 0.91, 8800],
+      [0.94, 1, 9800],
+    ][timbre];
+    strike((sample ? Math.sqrt(rate) : rate) * speed, gain * level, delay, false, cutoff, false, sample);
+    if (timbre === 1 || timbre === 3)
+      strike(0.55 * speed, gain * 0.15, delay + 0.012, false, 1400, false, sample);
   }
   if (kind === 'demo') {
     hush();

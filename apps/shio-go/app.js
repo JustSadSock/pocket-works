@@ -1,3 +1,6 @@
+import { vault } from './vault.js';
+import { school } from './school.js';
+import { study, position as beforePly } from './study.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { PocketNet } from '../../shared/capabilities/net.js';
@@ -32,6 +35,7 @@ let opt = {
     gain: 70,
     music: 2,
     musicGain: 32,
+    learned: 0,
   },
   save = null,
   archive = [];
@@ -51,8 +55,12 @@ let game,
   offline,
   timer,
   moveId;
+let analysis = null,
+  compare = false,
+  autoResume = false;
+const storage = vault(key, toast);
 try {
-  const data = JSON.parse(localStorage.getItem(key) || '{}');
+  const data = await storage.read();
   for (const k of Object.keys(opt)) if (typeof data.opt?.[k] === typeof opt[k]) opt[k] = data.opt[k];
   if (![9, 13, 19].includes(opt.size)) opt.size = 9;
   if (!Number.isInteger(opt.theme) || opt.theme < 0 || opt.theme > 5) opt.theme = 2;
@@ -75,8 +83,8 @@ try {
 if (opt.gain < 1 || opt.gain > 100) opt.gain = 70;
 if (![0, 1, 2].includes(opt.music)) opt.music = 2;
 if (opt.musicGain < 1 || opt.musicGain > 100) opt.musicGain = 32;
-const titles = ['У ворот', 'Туман над рекой', 'Старый зал'];
-const tracks = ['gate', 'mist', 'hall'];
+const titles = ['У ворот', 'Туман над рекой', 'Старый зал', 'Гавань', 'Дождь на воде', 'Первый снег'];
+const tracks = ['gate', 'mist', 'hall', 'harbor', 'rain', 'snow'];
 let musicEl,
   bus,
   musicContext,
@@ -166,22 +174,20 @@ function enter(node, dy = 5, delay = 0) {
   );
 }
 function persist() {
-  try {
-    localStorage.setItem(key, JSON.stringify({ opt, save, archive }));
-  } catch {
-    toast('Нет места для сохранения');
-  }
+  storage.write({ opt, save, archive });
 }
 const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Shio Go',
-  version: '1.9.0',
+  version: '2.0.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
-  onReset() {
-    localStorage.removeItem(key);
-    sessionStorage.removeItem(key + ':net');
+  async onReset() {
+    await storage.reset();
+    try {
+      sessionStorage.removeItem(key + ':net');
+    } catch {}
     location.reload();
   },
 });
@@ -222,7 +228,12 @@ document.addEventListener(
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     hush();
+    autoResume = analysis && !analysis.paused;
+    analysis?.pause();
     cancel();
+  } else if (analysis) {
+    if (autoResume) analysis.resume();
+    autoResume = false;
   } else if (botTurn() && !failed && !task) {
     think(false);
   } else if (game && mode === 'bot' && !task) {
@@ -370,6 +381,9 @@ const stageObserver = new ResizeObserver(() => {
   if ($('table')) redraw();
 });
 function home() {
+  analysis?.pause();
+  analysis = null;
+  compare = false;
   cancel();
   disconnect(false);
   sheet.close();
@@ -396,7 +410,7 @@ function home() {
     '</div>' +
     '<footer>' +
     btn('archive', 'Партии') +
-    btn('rules', 'Правила') +
+    btn('rules', 'Школа го') +
     btn('settings', 'Настройки') +
     '</footer></section></div></div>';
   music();
@@ -482,8 +496,18 @@ function settings() {
       '%</output>' +
       btn('listen', 'Послушать') +
       '</div>' +
-      '<small>Музыка и эффекты · OpenAI Sound</small></section></div>',
+      '<small>Музыка и эффекты · OpenAI Sound</small><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></section></div>',
   );
+  const status = $('storageStatus');
+  status.textContent = 'Сохранение · ' + storage.report();
+  navigator.storage
+    ?.estimate?.()
+    .then(({ usage, quota }) => {
+      if (Number.isFinite(usage) && quota)
+        status.textContent +=
+          ' · Сайт использует ' + Math.ceil(usage / 1048576) + ' из ~' + Math.round(quota / 1048576) + ' МБ';
+    })
+    .catch(() => {});
   sheet.querySelector('.options section:last-child').append(workshopButton);
   for (const slider of sheet.querySelectorAll('input[type=range]')) {
     const fill = () =>
@@ -522,6 +546,7 @@ function settings() {
     $('gain').onchange = () => fx(1);
   }
 }
+const course = school({ opt, popup, fx, persist, btn, rules });
 function rules() {
   popup(
     'Как играть',
@@ -548,8 +573,7 @@ function commit(cue) {
   if (game.phase === 'finished') {
     stop();
     if (!archive.some((a) => a.id === moveId)) {
-      const recorded = Go.serializeGame(game);
-      delete recorded.history; // Review reconstructs each position from captures.
+      const recorded = Go.serializeGame(game, false);
       archive.unshift({ id: moveId, date: Date.now(), game: recorded });
       archive.length = Math.min(16, archive.length);
       fx('end');
@@ -557,7 +581,7 @@ function commit(cue) {
     if (mode !== 'online') save = null;
   } else {
     if (cue) fx(cue);
-    if (mode !== 'online') save = { game: Go.serializeGame(game), mode, me, level, id: moveId };
+    if (mode !== 'online') save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId };
   }
   persist();
   if (botTurn() && !task) think(false);
@@ -766,12 +790,21 @@ function scene(el, view) {
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const rect = el.getBoundingClientRect(),
     w = rect.width;
-  const lens = camera(w, 9, { ...view, layout });
+  let span;
+  if (!layout) {
+    // Pull back only as far as needed on the first diagonal. Do not pump the
+    // camera at each quadrant of an uninterrupted drag.
+    const a = (view.yaw * Math.PI) / 180;
+    const fit = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+    if (el.classList.contains('turning')) el.orbitSpan = Math.min(el.orbitSpan ?? 1, fit);
+    span = el.orbitSpan ?? fit;
+  }
+  const lens = camera(w, 9, { ...view, layout, span });
   const plane = $('felt').firstElementChild;
   plane.style.left = rect.left + w / 2 + 'px';
   plane.style.top = rect.top + lens.cy + lens.thick + 'px';
   plane.style.transform = lens.matrix;
-  return { ...opt, ...view, layout, sun: (opt.sun + view.yaw) % 360 };
+  return { ...opt, ...view, layout, span, sun: (opt.sun + view.yaw) % 360 };
 }
 function draw() {
   if ($('still'))
@@ -783,8 +816,7 @@ function draw() {
       false,
     );
   if (!$('goban') || !game) return;
-  const g =
-    replay === null ? game : { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
+  const g = currentPosition();
   paint(
     $('goban'),
     g,
@@ -795,6 +827,7 @@ function draw() {
 }
 window.addEventListener('resize', () => {
   redraw();
+  if (sheet.open && $('problem')) course.resize();
   if (sheet.open && $('sample')) preview($('sample'), opt);
 });
 // Direct manipulation is shared by the menu and every position, including replay.
@@ -826,7 +859,23 @@ function attachBoard(el, select, n) {
     press = null;
     el.classList.remove('turning');
     if (q.mode === 'turn') {
-      if (select) persist();
+      if (select && Math.abs(opt.yaw - Math.round(opt.yaw / 90) * 90) < 6)
+        opt.yaw = (Math.round(opt.yaw / 90) * 90) % 360;
+      if (select) {
+        persist();
+        const start = performance.now(),
+          from = el.orbitSpan;
+        const settle = () => {
+          if (!el.isConnected || el.classList.contains('turning')) return;
+          const f = animate() ? Math.min(1, (performance.now() - start) / 190) : 1;
+          const a = (opt.yaw * Math.PI) / 180;
+          const target = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+          el.orbitSpan = f < 1 && from ? from + (target - from) * (1 - (1 - f) ** 3) : null;
+          draw();
+          if (f < 1 && from) requestAnimationFrame(settle);
+        };
+        settle();
+      }
       redraw();
       return;
     }
@@ -854,12 +903,15 @@ function attachBoard(el, select, n) {
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
     if (select && replay === null && game?.phase === 'playing' && !task && !locked && !offline)
-      hold = setTimeout(() => {
-        if (press && el.isConnected && !press.mode) {
-          press.mode = 'aim';
-          paintAim(e);
-        }
-      }, 320);
+      hold = setTimeout(
+        () => {
+          if (press && el.isConnected && !press.mode) {
+            press.mode = 'aim';
+            paintAim(e);
+          }
+        },
+        n >= 13 ? 215 : 300,
+      );
   };
   el.onpointermove = (e) => {
     if (!press || e.pointerId !== press.id) return;
@@ -905,6 +957,7 @@ function resetView() {
   if ($('still')) Object.assign(menuView, { yaw: 0, pitch: 29 });
   else {
     opt.yaw = 0;
+    if ($('goban')) $('goban').orbitSpan = null;
     opt.pitch = 29;
     persist();
   }
@@ -927,7 +980,8 @@ function render() {
     return 'Чёрные ' + r.black + ' · Белые ' + r.white;
   };
   if (replay !== null) {
-    title = 'Ход ' + replay + ' из ' + g.moves.length;
+    analysis.select(replay);
+    title = (compare ? 'Вариант · ' : 'Ход ') + replay + ' из ' + g.moves.length;
     controls =
       '<input aria-label="Номер хода" id="ply" type="range" min="0" max="' +
       g.moves.length +
@@ -1002,7 +1056,7 @@ function render() {
   const previousAction = root.querySelector('.controls button')?.dataset.do;
   const previousTurn = root.querySelector('.player.active')?.textContent;
   stageObserver.disconnect();
-  root.className = 'play';
+  root.className = replay === null ? 'play' : 'play studying';
   root.innerHTML =
     '<header>' +
     cameraHeader() +
@@ -1013,7 +1067,9 @@ function render() {
     title +
     '</h2><small>' +
     info +
-    '</small></section><div class="controls">' +
+    '</small></section>' +
+    (analysis ? '<div id="eval">' + analysis.panel(replay, compare) + '</div>' : '') +
+    '<div class="controls">' +
     controls +
     '</div></aside>';
   if (entering) music();
@@ -1025,8 +1081,7 @@ function render() {
   const changed = g.moves.length !== render.last;
   if (ghost && !ghost.drag) ghost.from = lastView?.target;
 
-  const position =
-    replay === null ? g : { ...g, board: Go.boardAt(g, replay), lastMove: g.moves[replay - 1] };
+  const position = currentPosition();
   el.snapshot = {
     target: ghost ? { x: ghost.x, y: ghost.y } : null,
     position: position.board.slice(),
@@ -1111,6 +1166,7 @@ function render() {
   };
   if ($('ply'))
     $('ply').onchange = (e) => {
+      compare = false;
       replay = Number(e.target.value);
       render();
     };
@@ -1232,18 +1288,43 @@ async function connect(op) {
     if (net === c) networkError('Не удалось подключиться к PocketNet');
   }
 }
+function updateStudy() {
+  if (sheet.open && $('report') && sheet.querySelector(':active')) {
+    setTimeout(updateStudy, 250);
+    return;
+  }
+  if (!analysis) return;
+  if ($('eval')) {
+    const panel = analysis.panel(replay, compare);
+    if ($('eval').innerHTML !== panel) $('eval').innerHTML = panel;
+  }
+  if (sheet.open && $('report')) {
+    const scroll = sheet.scrollTop,
+      open = sheet.querySelector('details')?.open;
+    $('report').innerHTML = analysis.report();
+    if (open) sheet.querySelector('details').open = true;
+    sheet.scrollTop = scroll;
+  }
+}
+function currentPosition() {
+  if (replay === null) return game;
+  const row = analysis?.rows[replay - 1];
+  if (compare && row) {
+    const alt = beforePly(game, replay - 1);
+    if (row.best.pass) Go.passTurn(alt);
+    else Go.playMove(alt, row.best.x, row.best.y);
+    return alt;
+  }
+  return { ...game, board: Go.boardAt(game, replay), lastMove: game.moves[replay - 1] };
+}
 function review() {
   if (net) disconnect(true);
-  const history = [Array(game.size ** 2).fill(0)];
-  for (const m of game.moves) {
-    const b = history.at(-1).slice();
-    if (!m.pass) {
-      b[m.y * game.size + m.x] = m.color;
-      for (const p of m.captured || []) b[p.y * game.size + p.x] = 0;
-    }
-    history.push(b);
+  if (game.history.length !== game.moves.length + 1) {
+    game = Go.hydrateGame(Go.serializeGame(game, false));
   }
-  game.history = history;
+  analysis?.pause();
+  compare = false;
+  analysis = study(game, updateStudy);
   replay = game.moves.length;
   sheet.close();
   render();
@@ -1285,7 +1366,32 @@ document.addEventListener('click', async (e) => {
     await unlock();
     if (opt.sound && sheet.open) fx('demo');
   }
-  if (a === 'rules') rules();
+  course.action(a, k);
+  if (a === 'backup') {
+    const link = document.createElement('a');
+    link.download = 'Shio-Go.json';
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ opt, save, archive })], { type: 'application/json' }),
+    );
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+  }
+  if (a === 'report') popup('Разбор · KataGo', '<div id="report">' + analysis.report() + '</div>');
+  if (a === 'jump') {
+    sheet.close();
+    replay = Number(k);
+    compare = false;
+    render();
+  }
+  if (a === 'study-run') {
+    if (analysis.paused || analysis.error) analysis.resume();
+    else analysis.pause();
+    updateStudy();
+  }
+  if (a === 'compare') {
+    compare = !compare;
+    render();
+  }
   if (a === 'set') {
     opt[k] = k === 'dark' ? v === '1' : Number(v);
     if (k === 'pitch') opt.yaw = 0;
@@ -1415,6 +1521,7 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'review') review();
   if (a === 'prev' || a === 'next') {
+    compare = false;
     replay += a === 'prev' ? -1 : 1;
     render();
   }

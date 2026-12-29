@@ -1881,3 +1881,478 @@ canvas#goban.turning {
     font-size: 18px;
   }
 }
+/* Study and school share the tabletop materials. */
+:root #tray .menu button {
+  --lip: #715033;
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 1.5px 1px #fff8d16b,
+    inset 0 -1.5px 1px #1f0b045c,
+    0 2px var(--lip),
+    0 4px var(--rim),
+    0 6px 5px #090504aa;
+  transition:
+    transform 0.09s,
+    box-shadow 0.09s,
+    filter 0.14s;
+}
+:root #tray .menu button:active {
+  transform: translateY(0.5px);
+  box-shadow:
+    inset 0 2px 4px #11070377,
+    0 1px var(--rim);
+}
+:root #tray .menu button:first-child.battle,
+:root #tray .menu .resume {
+  --lip: #9c7048;
+  --rim: #593519;
+}
+.backup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 13px/1.4 system-ui;
+  margin-top: 10px;
+  color: #d6c8ad;
+}
+.backup button {
+  flex: none;
+  color: #ffdba1;
+}
+:root #sheet:has(.exercise) {
+  width: min(850px, 95vw);
+}
+.exercise {
+  display: grid;
+  align-items: center;
+  gap: 20px;
+  grid-template-columns: 1.15fr 1fr;
+}
+#problem {
+  width: 100%;
+  max-width: min(100%, 60dvh);
+  aspect-ratio: 1;
+  cursor: crosshair;
+  justify-self: center;
+  touch-action: manipulation;
+  filter: drop-shadow(0 8px 6px #0007);
+}
+.exercise #response {
+  color: #eed099;
+  line-height: 1.35;
+}
+.exercise section > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.exercise h3 {
+  font: normal 25px Georgia;
+}
+.exercise p {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.exercise #challenge button {
+  flex: 1;
+}
+.course .chapter {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 16px;
+  border-bottom: 1px solid #ffdfa324;
+  min-height: 46px;
+}
+.chapter small,
+.chapter b {
+  color: #edc483;
+}
+.chapter b {
+  margin-left: auto;
+}
+:root #sheet:has(#report) {
+  width: min(660px, 96vw);
+}
+.ratings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rating {
+  background:
+    linear-gradient(140deg, #483420db, #120e09e6),
+    var(--surface) center/cover;
+  box-shadow:
+    inset 0 1px #fff3,
+    0 4px 7px #0005;
+  border-radius: 8px;
+  padding: 12px;
+}
+.rating:nth-child(2) {
+  background:
+    linear-gradient(140deg, #fcf2d6d9, #deb987dc),
+    url(assets/ash.webp) center/cover;
+  color: #2b1b11;
+}
+#report .rating :is(h3, p, small) {
+  color: inherit;
+  margin: 0 0 6px;
+}
+.rating strong {
+  display: block;
+  font: 34px Georgia;
+}
+#report p,
+.rating p {
+  font: 14px/1.42 system-ui;
+}
+#report details {
+  margin: 14px 0;
+}
+#report summary {
+  cursor: pointer;
+  color: #ead09d;
+}
+.curve {
+  position: relative;
+  height: 80px;
+  display: flex;
+  gap: 0;
+  background: #070f0e;
+  align-items: end;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.curve i {
+  flex: 1;
+  background: linear-gradient(#e9c991, #835b32);
+}
+.curve .pending {
+  background: #ffffff09;
+  height: 100%;
+}
+.curve:after {
+  position: absolute;
+  content: '';
+  top: 50%;
+  width: 100%;
+  border-bottom: 1px dashed #fff6;
+}
+#report .record {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1.65fr 1fr 1fr 0.88fr;
+  align-items: center;
+  gap: 3px;
+  text-align: left;
+  min-height: 42px;
+  border-bottom: 1px solid #ffffff15;
+  padding: 0;
+  font: 14px system-ui;
+}
+#report .severe {
+  color: #ffa683;
+}
+#report .legend {
+  color: #e6c892;
+  font-size: 13px;
+}
+#eval {
+  min-height: 120px;
+  line-height: 1.45;
+  font-size: 16px;
+}
+.evalActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.evalActions button {
+  flex: 1;
+  border-radius: 5px;
+  background: #101c19b0;
+  color: #ffdda5;
+  box-shadow:
+    0 1px 1px #0008,
+    inset 0 1px #fff2;
+  min-height: 38px;
+  padding: 2px 5px;
+  font-size: 14px;
+}
+.evalActions button:first-child {
+  flex: 1.35;
+}
+#ply {
+  cursor: pointer;
+  width: 100%;
+}
+.play.studying aside {
+  gap: 10px;
+}
+.play.studying aside section h2 {
+  font-size: 25px;
+}
+:root .studying .controls {
+  transform: none;
+}
+@media (max-width: 679px) {
+  .exercise {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    text-align: center;
+  }
+  .exercise #problem {
+    max-width: min(100%, 39dvh);
+  }
+  .exercise h3,
+  .exercise p {
+    margin: 5px 0;
+  }
+  .exercise p {
+    font-size: 15px;
+  }
+  .exercise h3 {
+    font-size: 20px;
+  }
+  .rating {
+    padding: 8px;
+  }
+  #report .rating p,
+  #report .record,
+  #report .legend {
+    font-size: 12px;
+  }
+  #report .rating h3 {
+    font-size: 16px;
+  }
+  .rating strong {
+    font-size: 28px;
+  }
+  .curve {
+    height: 62px;
+  }
+}
+@media (min-width: 600px) and (min-aspect-ratio: 11/10), (orientation: landscape) and (max-height: 540px) {
+  :root .play.studying aside {
+    grid-row: 2/4;
+    align-self: center;
+    margin-top: 0;
+  }
+  :root .play.studying #goban {
+    grid-row: 1/4;
+  }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) and (min-height: 590px) {
+  :root .play {
+    column-gap: clamp(18px, 4vw, 76px);
+    grid-template-columns: auto minmax(288px, 380px);
+  }
+  :root .play canvas#goban {
+    width: min(
+      calc(100dvh - 22px - var(--app-safe-top) - var(--app-safe-bottom)),
+      calc(96vw - 308px - 2 * var(--pad))
+    );
+  }
+}
+@media (max-aspect-ratio: 1099/1000) and (min-height: 541px), (max-width: 599px) and (orientation: portrait) {
+  :root .play {
+    --pad: max(5px, var(--app-safe-left), var(--app-safe-right));
+    gap: 4px;
+    grid-template-rows: 38px 34px 1fr auto;
+    padding-block: max(4px, var(--app-safe-top)) max(9px, var(--app-safe-bottom));
+  }
+  :root .play .players {
+    margin: 0;
+  }
+  :root .play .player {
+    min-height: 32px;
+  }
+  :root .play aside {
+    padding: 0 5px;
+    gap: 7px;
+    margin: 0;
+  }
+  :root .play aside h2 {
+    font-size: clamp(20px, 3vh, 27px);
+    margin: 0;
+  }
+  :root .play canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 264px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  :root .play.studying {
+    grid-template-rows: 38px 1fr auto;
+  }
+  :root .play.studying #goban {
+    grid-row: 2;
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 315px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  :root .play.studying aside {
+    grid-row: 3;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root .play aside {
+    grid-template-columns: 1fr 1.35fr;
+    width: 100%;
+    max-width: 810px;
+  }
+  :root .play canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 220px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  :root .play.studying #goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 218px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  .studying #eval {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  :root .play.studying aside {
+    gap: 2px;
+  }
+}
+@media (max-height: 670px) {
+  #eval {
+    min-height: 0;
+    font-size: 13px;
+    line-height: 1.18;
+  }
+  #eval small {
+    font-size: 12px;
+  }
+  .evalActions {
+    gap: 4px;
+    margin: 3px 0;
+  }
+  .evalActions button {
+    font-size: 12px;
+    min-height: 32px;
+  }
+  :root .play.studying aside h2 {
+    font-size: 17px;
+  }
+  :root .play.studying aside {
+    gap: 4px;
+  }
+  :root .play.studying .controls {
+    padding: 5px;
+  }
+  #ply {
+    height: 24px;
+    min-height: 24px;
+  }
+}
+@media (max-height: 560px) and (orientation: portrait) {
+  :root .play canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 230px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  :root .play.studying #goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 260px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+}
+
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root .play.studying aside .controls {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  :root .play.studying aside {
+    grid-template-columns: 1.16fr 1fr;
+  }
+  :root .play.studying #eval {
+    font-size: 14px;
+    min-height: 0;
+  }
+  :root .play.studying #goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 250px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+  :root .play:not(.studying) .controls {
+    display: flex;
+    align-items: stretch;
+    gap: 7px;
+    transform: none;
+    padding: 9px;
+  }
+  :root .play:not(.studying) .controls > .primary {
+    flex: 1;
+    width: auto;
+    font-size: 16px;
+  }
+  :root .play:not(.studying) .controls > div {
+    padding: 0;
+    flex: 2;
+    gap: 7px;
+  }
+  :root .play:not(.studying) .controls > div button {
+    font-size: 14px;
+  }
+  :root .play:not(.studying) canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 173px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+}
+@media (max-height: 560px) and (orientation: portrait) {
+  :root .play:not(.studying) .controls {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    transform: none;
+    padding: 6px;
+  }
+  :root .play:not(.studying) .controls > .primary {
+    flex: 1;
+    width: auto;
+    font-size: 15px;
+    padding: 0 3px;
+    min-height: 40px;
+  }
+  :root .play:not(.studying) .controls > div {
+    padding: 0;
+    flex: 2;
+    gap: 6px;
+  }
+  :root .play:not(.studying) .controls > div button {
+    font-size: 13px;
+    padding: 0 2px;
+  }
+  :root .play:not(.studying) aside {
+    gap: 6px;
+  }
+  :root .play:not(.studying) aside h2 {
+    font-size: 18px;
+  }
+  :root .play:not(.studying) aside section small {
+    font-size: 12px;
+  }
+  :root .play:not(.studying) canvas#goban {
+    width: min(
+      calc(100vw - 2 * var(--pad)),
+      calc(100dvh - 213px - var(--app-safe-top) - var(--app-safe-bottom))
+    );
+  }
+}

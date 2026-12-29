@@ -210,3 +210,37 @@ export function search(game, level, net) {
   choices.sort((a, b) => (b.child?.visits || 0) - (a.child?.visits || 0));
   return { move: choices[0].move, visits: root.visits };
 }
+
+// All candidates get the same reply budget, including the move actually played.
+export function evaluateMove(game, actual, net) {
+  const root = { game };
+  const before = expand(root, net);
+  const same = (a, b) => (a.pass && b.pass) || (!a.pass && !b.pass && a.x === b.x && a.y === b.y);
+  const played = root.edges.find((e) => same(e.move, actual));
+  if (!played) throw Error('illegal replay');
+  const candidates = new Set([played, ...root.edges.slice(0, 3), root.edges.find((e) => e.move.pass)]);
+  let best, actualScore, after;
+  for (const { move } of candidates) {
+    const node = descend(root, move);
+    const raw = -expand(node, net);
+    let value = raw;
+    if (node.edges.length) {
+      value = Math.min(...node.edges.slice(0, 2).map((e) => expand(descend(node, e.move), net)));
+    }
+    if (move === played.move) {
+      actualScore = value;
+      after = raw;
+    }
+    if (!best || value > best.value) best = { move, value };
+  }
+  return {
+    color: game.turn,
+    actual: played.move,
+    best: best.move,
+    before: 50 * (1 + before),
+    after: 50 * (1 + after),
+    loss: 50 * (best.value - actualScore),
+    playedForecast: 50 * (1 + actualScore),
+    bestForecast: 50 * (1 + best.value),
+  };
+}

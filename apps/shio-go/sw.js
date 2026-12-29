@@ -1,15 +1,21 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v1.9.0';
-const APP_VERSION = '1.9.0';
+const CACHE_NAME = 'shio-go-v2.0.0';
+const APP_VERSION = '2.0.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Вращение стола без скачков масштаба, меню на столе, переключатели и отдельные звуки фигур.'];
+const RELEASE_NOTES = ['Разбор с KataGo, школа го, крупная доска, компактные сохранения и три новые мелодии.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
   './app.js',
+  './study.js',
+  './school.js',
+  './vault.js',
+  './assets/harbor.mp3',
+  './assets/rain.mp3',
+  './assets/snow.mp3',
   './board.js',
   './sculpt.js',
   './sound.js',

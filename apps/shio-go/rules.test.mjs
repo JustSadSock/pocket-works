@@ -148,3 +148,45 @@ test('A broken model retries, reports local play and respects abort', async (t) 
   assert.equal(urls.length, 3);
   assert.equal(g.moves.length, 0);
 });
+
+test('Compact roundtrip restores captures, history, ko hashes and undo on 19x19', () => {
+  const game = G.createGame({ size: 19 });
+  for (const [x, y] of [
+    [1, 0],
+    [0, 0],
+    [0, 1],
+    [18, 18],
+    [9, 9],
+  ])
+    assert.equal(G.playMove(game, x, y).legal, true);
+  G.passTurn(game);
+  const record = G.serializeGame(game, false);
+  assert.equal('history' in record, false);
+  const restored = G.hydrateGame(JSON.parse(JSON.stringify(record)));
+  assert.deepEqual(restored.history, game.history);
+  assert.deepEqual(restored.hashes, game.hashes);
+  assert.deepEqual(restored.captures, game.captures);
+  G.undo(restored, 4);
+  G.undo(game, 4);
+  assert.deepEqual(restored, game);
+});
+test('Study compares a played move outside the shortlist and takes the opponent perspective', async () => {
+  const { evaluateMove } = await import('./katago.js');
+  const game = G.createGame();
+  const net = (g) => {
+    const policy = new Float32Array(82);
+    policy[0] = 3;
+    policy[1] = 2;
+    policy[2] = 1;
+    return {
+      policy,
+      value: g.moves.length === 0 ? 0.2 : (g.moves[0].x === 0 ? 0.6 : -0.4) * (g.turn === 1 ? 1 : -1),
+    };
+  };
+  const result = evaluateMove(game, { x: 5, y: 5 }, net);
+  assert.deepEqual(result.best, { x: 0, y: 0 });
+  assert.equal(result.loss, 50);
+  assert.equal(result.before, 60);
+  assert.equal(result.after, 30);
+  assert.equal(game.moves.length, 0);
+});
