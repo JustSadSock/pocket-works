@@ -87,39 +87,73 @@ export function camera(w, n, opt) {
       c.fillRect(0, 0, w, w);
       return;
     }
+    // Project only the rectangle containing the slab, including a small bleed.
+    const corners = [-1, 1].flatMap((i) =>
+      [-1, 1].map((j) => project((i * side) / 2 + offsetX * w, (j * side) / 2 + offsetY * w)),
+    );
+    const min = (axis) => Math.floor(Math.min(...corners.map((q) => q[axis]))) - 2;
+    const left = min('x'),
+      top = min('y');
+    const span = Math.ceil(Math.max(...corners.map((q) => Math.max(q.x - left, q.y - top)))) + 2;
+    const size = Math.min(span, opt.moving ? 448 : 1240);
+    const step = span / size;
+    // Low-pass each source level before reducing it, to avoid sparkling wood grain.
     if (material !== img) {
-      const scratch = document.createElement('canvas');
-      scratch.width = scratch.height = 1024;
-      const ctx = scratch.getContext('2d');
-      ctx.drawImage(img, 0, 0, 1024, 1024);
-      texels = new Uint32Array(ctx.getImageData(0, 0, 1024, 1024).data.buffer);
       material = img;
+      const tile = document.createElement('canvas');
+      const ctx = tile.getContext('2d', { willReadFrequently: true });
+      texels = [];
+      for (let n = 1024; n >= 64; n /= 2) {
+        tile.width = tile.height = n;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, n, n);
+        texels.push(new Uint32Array(ctx.getImageData(0, 0, n, n).data.buffer));
+      }
     }
-    const size = Math.min(1024, w);
     if (!grain || grain.width !== size) {
       grain = document.createElement('canvas');
       grain.width = grain.height = size;
       frame = new ImageData(size, size);
     }
-    const pixels = new Uint32Array(frame.data.buffer),
-      factor = (1024 * w) / side;
+    const pixels = new Uint32Array(frame.data.buffer);
+    const level = Math.min(4, Math.max(0, Math.round(Math.log2((1024 * step) / side)))),
+      dim = 1024 >> level;
+    const src = texels[level],
+      factor = (dim * w) / side,
+      high = dim - 1.001;
     for (let y = 0; y < size; y++) {
-      const d = ((y + 0.5) / size - cy / w) / tilt,
+      const d = (top + (y + 0.5) * step - cy) / (w * tilt),
         v = (d * (1 + k * 0.5)) / (1 + d * k),
         start = 1 + k * (0.5 - v);
-      const dx = (factor * start * cos) / size,
-        dy = (-factor * start * sin) / size;
-      let u = 512 + factor * (v * sin - offsetX) + (0.5 - size / 2) * dx,
-        b = 512 + factor * (v * cos - offsetY) + (0.5 - size / 2) * dy;
-      for (let i = y * size, end = i + size; i < end; i++, u += dx, b += dy) {
-        pixels[i] = texels[(Math.max(0, Math.min(1023, b)) << 10) + (Math.max(0, Math.min(1023, u)) | 0)];
+      const dx = (dim * start * cos) / side,
+        dy = (-dim * start * sin) / side;
+      let u = (dim - 1) * 0.5 + factor * (v * sin - offsetX) + (left + step * 0.5 - w * 0.5) * dx;
+      let b = (dim - 1) * 0.5 + factor * (v * cos - offsetY) + (left + step * 0.5 - w * 0.5) * dy;
+      for (let i = y * size, end = i + size; i < end; i++, u += dx * step, b += dy * step) {
+        const X = Math.max(0, Math.min(high, u)),
+          Y = Math.max(0, Math.min(high, b));
+        const ix = X | 0,
+          iy = Y | 0,
+          at = iy * dim + ix,
+          fx = ((X - ix) * 256) | 0,
+          fy = ((Y - iy) * 256) | 0;
+        const a = mixRGB(src[at], src[at + 1], fx),
+          z = mixRGB(src[at + dim], src[at + dim + 1], fx);
+        pixels[i] = mixRGB(a, z, fy) | 0xff000000;
       }
     }
     grain.getContext('2d').putImageData(frame, 0, 0);
-    c.drawImage(grain, 0, 0, w, w);
+    c.drawImage(grain, left, top, span, span);
   }
   return { matrix, project, cy, side, s, mid, thick, point, inverse, projectMaterial, tilt };
 }
+// Fixed point lerp of the three colour channels of an opaque texel.
+function mixRGB(a, b, f) {
+  const rb = ((a & 0xff00ff) * (256 - f) + (b & 0xff00ff) * f + 0x800080) >>> 8;
+  const g = ((a & 0xff00) * (256 - f) + (b & 0xff00) * f + 0x8000) >>> 8;
+  return (rb & 0xff00ff) | (g & 0xff00);
+}
+
 let material, texels, grain, frame;
 export function locate(el, n, e) {
   const b = el.getBoundingClientRect(),
@@ -144,6 +178,7 @@ function table(w, n, opt, cam) {
     opt.coords,
     opt.sun,
     opt.dark,
+    opt.moving,
     cam.side,
     opt.layout?.offsetX,
     opt.layout?.offsetY,
@@ -177,14 +212,10 @@ function table(w, n, opt, cam) {
     return path;
   }
   const path = outline(1);
-  c.save();
-  c.shadowColor = '#090500aa';
-  c.shadowBlur = side * 0.032;
-  c.shadowOffsetX = -dx * side * 0.021;
-  c.shadowOffsetY = -dy * side * 0.025;
-  c.fillStyle = '#210f09';
+  // Keep the cached layer opaque only inside the board silhouette.
+  // The compositor casts the table shadow outside the canvas bounds.
+  c.fillStyle = rail;
   c.fill(outline(1, thick));
-  c.restore();
   const sideLight = c.createLinearGradient(0, 0, w, 0);
   sideLight.addColorStop(0, rail);
   sideLight.addColorStop(0.32, materials[opt.theme][1]);
@@ -269,27 +300,87 @@ function table(w, n, opt, cam) {
   key = id;
   return surface;
 }
+// Project the piece profile onto the wood under the same light as the mesh.
+// The soft penumbra hides fine crenellations but preserves the taller crown.
 function shadow(opt, res) {
   const el = document.createElement('canvas');
-  el.width = el.height = 2 * res;
+  el.width = el.height = res * 2;
   const c = el.getContext('2d'),
     l = opt.sun * rad,
-    h = opt.pieces === 0 ? 0.167 * (opt.towerHeight ?? 1) : 0.094;
+    ct = Math.cos(opt.pitch * rad);
+  const profile = [
+    [
+      [0.41, 0.04],
+      [0.39, 0.52],
+      [0.37, 0.62],
+    ],
+    [
+      [0.32, 0.05],
+      [0.434, 0.169],
+      [0.365, 0.28],
+      [0.18, 0.345],
+    ],
+    [
+      [0.31, 0],
+      [0.421, 0.2],
+      [0.219, 0.38],
+    ],
+  ][opt.pieces];
   c.translate(res, res);
-  c.scale(res, res * Math.cos(opt.pitch * rad));
-  for (const [d, r, color] of [
-    [h, 0.67, '#110b0878'],
-    [0.023, 0.495, '#0a0706c6'],
-  ]) {
-    const x = -Math.cos(l) * d,
-      y = -Math.sin(l) * d,
-      g = c.createRadialGradient(x, y, 0.26, x, y, r);
-    g.addColorStop(0, color);
-    g.addColorStop(1, '#0b060200');
-    disc(c, x, y, r, g);
+  c.scale(res, res * ct);
+  const path = new Path2D();
+  for (let i = 0; i < 64; i++) {
+    const a = (i * Math.PI) / 32,
+      x = Math.cos(a),
+      y = Math.sin(a);
+    let extent = -Infinity,
+      px,
+      py;
+    for (const [radius, h] of profile) {
+      const reach = (h * (opt.towerHeight ?? 1)) / 1.42;
+      const u = radius * x - Math.cos(l) * reach,
+        v = radius * y - Math.sin(l) * reach;
+      if (u * x + v * y > extent) {
+        extent = u * x + v * y;
+        px = u;
+        py = v;
+      }
+    }
+    path.lineTo(px, py);
   }
+  path.closePath();
+  c.save();
+  // Draw only the blurred shadow, with the source outside this tile.
+  c.translate(-3, 0);
+  c.shadowOffsetX = res * 3;
+  c.shadowBlur = res * (opt.pieces === 0 ? 0.105 : 0.079);
+  c.shadowColor = '#0c07058a';
+  c.fill(path);
+  c.restore();
+  const contact = c.createRadialGradient(0, 0, 0.25, 0, 0, 0.51);
+  contact.addColorStop(0, '#0a0604d4');
+  contact.addColorStop(1, '#0a060400');
+  disc(c, 0, 0, 0.51, contact);
   return el;
 }
+function meshSize(s, opt) {
+  return Math.min(opt.moving ? 128 : 196, Math.max(44, Math.ceil(s * 1.07)));
+}
+function cast(c, x, y, size, lift, opt) {
+  const l = opt.sun * rad;
+  const d = lift * 0.66;
+  const alpha = c.globalAlpha;
+  c.globalAlpha *= 1 / (1 + (lift * 3) / size);
+  c.drawImage(
+    shade,
+    x - size - Math.cos(l) * d,
+    y - size - Math.sin(l) * Math.cos(opt.pitch * rad) * d,
+    size * 2,
+    size * 2,
+  );
+  c.globalAlpha = alpha;
+}
+
 let shade, shadeKey;
 const jewels = new WeakMap();
 function jade(mesh) {
@@ -318,15 +409,15 @@ function jade(mesh) {
   return jewel;
 }
 function painter(c, opt, s) {
-  const res = Math.min(176, Math.max(84, Math.ceil(c.canvas.width / 9)));
+  const res = meshSize(s, opt);
   const pair = pieces(opt, res),
     id = [opt.pitch, opt.sun, opt.pieces, opt.towerHeight, res].join('/');
   if (shadeKey !== id) {
     shade = shadow(opt, res);
     shadeKey = id;
   }
-  return (x, y, size, color, lift = 0) => {
-    c.drawImage(shade, x - size, y - size, size * 2, size * 2);
+  return (x, y, size, color, lift = 0, grounded = false) => {
+    if (!grounded) cast(c, x, y, size, lift, opt);
     c.drawImage(pair[color - 1], x - size, y - size - lift, size * 2, size * 2);
   };
 }
@@ -376,7 +467,35 @@ function marker(c, cam, p, color, progress) {
 export function paint(el, g, opt, ghost, showScore, progress = 1, previous = null) {
   const width = el.getBoundingClientRect().width;
   if (!width) return;
-  const w = Math.min(1800, Math.round(width * Math.max(2, Math.min(2.6, devicePixelRatio))));
+  const dpr = Math.max(1, devicePixelRatio || 1);
+  // Keep the lattice dense while moving. Restore full subpixel coverage on release.
+  const ratio = opt.moving ? Math.min(2.6, Math.max(1.5, dpr)) : Math.min(4, Math.max(2, dpr * 1.28));
+  const w = Math.min(opt.moving ? 1344 : 2560, Math.round(width * ratio));
+  const projected = width * (opt.layout?.span ?? opt.span ?? 0.977);
+  const l = opt.sun * rad,
+    reach = projected * 0.022;
+  if (el.id === 'goban' || el.id === 'still') {
+    const dx = (-Math.cos(l) * reach).toFixed(2),
+      dy = (-Math.sin(l) * Math.cos(opt.pitch * rad) * reach).toFixed(2);
+    const blur = Math.max(3, projected * 0.018).toFixed(2);
+    const contact = Math.max(1.8, projected * 0.005).toFixed(2);
+    const filter =
+      'drop-shadow(0 ' +
+      contact +
+      'px ' +
+      contact +
+      'px #08060270) drop-shadow(' +
+      dx +
+      'px ' +
+      dy +
+      'px ' +
+      blur +
+      'px #08050380)';
+    if (el.castKey !== filter) {
+      el.style.filter = filter;
+      el.castKey = filter;
+    }
+  }
   if (el.width !== w) el.width = el.height = w;
   const n = g.size,
     cam = camera(w, n, opt),
@@ -384,6 +503,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     c = el.getContext('2d');
   el.view = camera(width, n, opt);
   c.clearRect(0, 0, w, w);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
   c.drawImage(table(w, n, opt, cam), 0, 0);
   const score = showScore ? scoreGame(g) : null,
     m = g.lastMove;
@@ -407,6 +528,18 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     if (g.board[i] || previous?.[i] || score?.ownership[i] || i === recommended || i === played)
       order.push({ ...point(i % n, Math.floor(i / n)), i });
   order.sort((a, b) => a.y - b.y);
+  // Composite all shadows below all pieces, even on crowded, tilted boards.
+  for (const { x, y, i, scale } of order) {
+    if (!g.board[i]) continue;
+    c.globalAlpha = score && g.dead.includes(i) ? 0.32 : 1;
+    if (previous && previous[i] !== g.board[i]) c.globalAlpha *= 1 - (1 - progress) ** 3;
+    const lift =
+      !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x
+        ? Math.max(0, 1 - progress * 2.9) ** 2
+        : 0;
+    cast(c, x, y, s * scale, lift * s * 0.28, opt);
+  }
+  c.globalAlpha = 1;
   for (const { x, y, i, scale } of order) {
     const color = g.board[i],
       prior = previous?.[i];
@@ -419,7 +552,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     if (suggestion) {
       // Reuse the piece mesh, illumination and shadow, tinting only its opaque pixels.
       const size = s * scale * 0.94;
-      const res = Math.min(176, Math.max(84, Math.ceil(w / 9)));
+      const res = meshSize(s, opt);
       const mesh = pieces(opt, res)[0];
       const jewel = jade(mesh);
       c.drawImage(shade, x - size, y - size, 2 * size, 2 * size);
@@ -431,7 +564,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       const last = !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x;
       const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
       const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
-      draw(x, y, s * scale * (1 + 0.09 * lift - 0.04 * bounce), color, lift * s * 0.28);
+      draw(x, y, s * scale * (1 + 0.09 * lift - 0.04 * bounce), color, lift * s * 0.28, true);
       c.globalAlpha = 1;
     }
     if (i === recommended || i === played) {

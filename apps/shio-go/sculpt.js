@@ -10,7 +10,7 @@ function geometry(type) {
   function vertex(r, z, t) {
     return [r * Math.cos(t), r * Math.sin(t), z];
   }
-  function revolve(rows, n = 48) {
+  function revolve(rows, n = 72) {
     for (let j = 1; j < rows.length; j++) {
       const [r, z] = rows[j - 1],
         [R, Z, f = 0] = rows[j];
@@ -118,8 +118,11 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 let cacheKey, cache;
 export function pieces(opt, res) {
   const { yaw, pitch, sun, pieces: type } = opt;
-  const key = [yaw, pitch, sun, type, opt.towerHeight, res].join('/');
+  const key = [yaw, pitch, sun, type, opt.towerHeight, res, opt.moving].join('/');
   if (key === cacheKey) return cache;
+  // Resolve a 2x2 coverage mask per sprite pixel once per view, not per stone.
+  const output = res;
+  if (!opt.moving) res *= 2;
   const a = (yaw * tau) / 360,
     t = (pitch * tau) / 360,
     l = (sun * tau) / 360;
@@ -213,6 +216,16 @@ export function pieces(opt, res) {
   }
   canvases.forEach((el, i) => el.getContext('2d').putImageData(i ? white : black, 0, 0));
   cacheKey = key;
-  cache = canvases;
+  cache =
+    res === output
+      ? canvases
+      : canvases.map((src) => {
+          const dest = document.createElement('canvas');
+          dest.width = dest.height = output * 2;
+          const ctx = dest.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(src, 0, 0, dest.width, dest.height);
+          return dest;
+        });
   return cache;
 }

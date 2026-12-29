@@ -208,7 +208,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.4.0',
+  version: '2.5.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -885,6 +885,7 @@ function scene(el, view) {
   return {
     ...opt,
     ...view,
+    moving: !!(el.closest('.turning') || el.settling),
     layout,
     span,
     review,
@@ -961,6 +962,7 @@ function attachBoard(el, select, n) {
           const a = (opt.yaw * Math.PI) / 180;
           const target = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
           el.orbitSpan = f < 1 && from ? from + (target - from) * (1 - (1 - f) ** 3) : null;
+          el.settling = f < 1 && !!from;
           draw();
           if (f < 1 && from) requestAnimationFrame(settle);
         };
