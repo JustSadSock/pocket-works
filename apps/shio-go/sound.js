@@ -1,5 +1,6 @@
 let context,
   bank,
+  contacts,
   bell,
   tower,
   crystal,
@@ -25,6 +26,9 @@ export function unlock() {
     return context.decodeAudioData(await response.arrayBuffer());
   };
   loading ??= Promise.all([
+    load('contacts')
+      .then((b) => (contacts = b))
+      .catch(() => {}),
     load('stones').then((b) => (bank = b)),
     load('tower')
       .then((b) => (tower = b))
@@ -43,31 +47,70 @@ export function hush() {
   voices = [];
 }
 let timbre = 0;
-export function sound(kind, style) {
+const previous = new Map();
+export function sound(kind, style, theme = 2, pan = 0, offset = 0) {
+  const hard = [0, 8].includes(theme),
+    bright = [3, 7].includes(theme);
+  function contact(first, count, rate, gain, delay = 0) {
+    const last = previous.get(first);
+    const slot =
+      last === undefined
+        ? first + Math.floor(Math.random() * count)
+        : first + ((last - first + 1 + Math.floor(Math.random() * (count - 1))) % count);
+    previous.set(first, slot);
+    strike(rate, gain, delay, false, 10400, false, null, slot);
+  }
   if (!bank || document.hidden) return;
-  function strike(rate, volume, delay = 0, bowl = false, low = 12500, chime = false, sample = null) {
-    if (voices.length >= 5) voices.shift().stop();
+  function strike(
+    rate,
+    volume,
+    delay = 0,
+    bowl = false,
+    low = 12500,
+    chime = false,
+    sample = null,
+    slot = -1,
+  ) {
+    if (voices.length >= 8) voices.shift().stop();
     const v = context.createBufferSource(),
       filter = context.createBiquadFilter(),
       gain = context.createGain();
-    v.buffer = sample || (chime ? bell : bank);
+    v.buffer = slot >= 0 ? contacts : sample || (chime ? bell : bank);
     v.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
     filter.frequency.value = low;
-    v.connect(filter).connect(gain).connect(master);
-    const t = context.currentTime + delay;
+    v.connect(filter).connect(gain);
+    if (pan && context.createStereoPanner) {
+      const stereo = context.createStereoPanner();
+      stereo.pan.value = Math.max(-0.76, Math.min(0.76, pan));
+      gain.connect(stereo).connect(master);
+    } else gain.connect(master);
+    const t = context.currentTime + delay + offset;
     gain.gain.setValueAtTime(volume * (0.94 + Math.random() * 0.06), t);
     gain.gain.setTargetAtTime(
       0,
-      t + (sample ? 0.22 : chime ? 1.4 : bowl ? 0.26 : 0.105) / rate,
+      t + (slot >= 0 ? 0.275 : sample ? 0.22 : chime ? 1.4 : bowl ? 0.26 : 0.105) / rate,
       chime ? 0.15 : 0.023,
     );
     voices.push(v);
     v.onended = () => (voices = voices.filter((x) => x !== v));
-    if (chime || sample) v.start(t);
+    if (slot >= 0) v.start(t, slot * 0.36, 0.36);
+    else if (chime || sample) v.start(t);
     else v.start(t, bowl ? 1.73 : 0.037, bowl ? 0.48 : 0.23);
   }
   function place(rate, gain, delay = 0) {
     const sample = style === 0 ? tower : style === 2 ? crystal : null;
+    if (contacts) {
+      const pitch = [0.97, 1.08, 0.96, 1, 0.85, 1.02, 1.14, 0.91, 0.88][theme] ?? 1;
+      contact(
+        hard ? 2 : bright ? 5 : 0,
+        hard ? 3 : bright ? 4 : 2,
+        pitch * Math.sqrt(rate),
+        gain * (sample ? 0.48 : 0.91),
+        delay,
+      );
+      if (sample) strike(Math.sqrt(rate), gain * 0.66, delay, false, 9100, false, sample);
+      return;
+    }
     // Change contact hardness and resonance independently without repeating the last attack.
     timbre = (timbre + 1 + Math.floor(Math.random() * 4)) % 5;
     const [speed, level, cutoff] = [
@@ -81,11 +124,18 @@ export function sound(kind, style) {
     if (timbre === 1 || timbre === 3)
       strike(0.55 * speed, gain * 0.15, delay + 0.012, false, 1400, false, sample);
   }
-  if (kind === 'demo') {
+  function bowl(delay = 0) {
+    if (contacts) contact(hard || bright ? 17 : 14, hard || bright ? 2 : 3, 0.96, 0.34, delay);
+    else strike(0.94, 0.38, delay, true);
+  }
+  if (kind === 'button') {
+    if (contacts) contact(9, 5, 0.96, 0.23);
+    else strike(0.77, 0.13);
+  } else if (kind === 'demo') {
     hush();
     place(0.82, 0.64);
     place(1.08, 0.6, 0.34);
-    strike(0.94, 0.5, 0.69, true);
+    bowl(0.69);
     if (bell) strike(0.64, 0.38, 1.18, false, 5500, true);
   } else if (kind === 'bad') strike(0.6, 0.43, 0, false, 900);
   else if (kind === 'undo') {
@@ -100,8 +150,7 @@ export function sound(kind, style) {
   } else if (kind === 'take') {
     place(0.9, 0.5);
   } else if (kind === 'clink') {
-    strike(0.88 + Math.random() * 0.23, 0.37, 0, true, 6900);
-    strike(1.05 + Math.random() * 0.18, 0.14, 0.059, true, 4300);
+    bowl();
   } else if (kind === 'land') {
     place(0.93, 0.39);
   } else place(kind === 1 ? 0.83 : 1.06, 0.66);

@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.11.1';
-const APP_VERSION = '2.11.1';
+const CACHE_NAME = 'shio-go-v2.12.0';
+const APP_VERSION = '2.12.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Матовые поверхности и тёплый свет огня. Подписи остаются на кнопках при прокрутке.'];
+const RELEASE_NOTES = ['Новые звуки материалов и чаш, плавная камера, обновлённые захваты, подсчёт и режим погружения.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const APP_SHELL = [
   './dead-groups.js',
   './katago.js',
   './assets/stones.wav',
+  './assets/contacts.wav',
   './assets/tower.wav',
   './assets/crystal.wav',
   './assets/bell.wav',
