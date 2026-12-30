@@ -1,0 +1,367 @@
+// The camera and the DOM share the original tabletop projection. World units
+// are tenths of the board width, with the top of the board at y = .89.
+import * as T from './three.min.js';
+import { build, dispose, pose } from './studio.js';
+import { boardTexture } from './board.js';
+import { liveCups } from './bowls.js';
+const rad = Math.PI / 180;
+const cloth = new Image();
+cloth.src = new URL('./assets/cloth.webp', import.meta.url).href;
+
+function fillBatch(batch, poses, teeth = false) {
+  let i = 0;
+  for (const p of poses) {
+    p.updateMatrix();
+    if (!teeth) batch.setMatrixAt(i++, p.matrix);
+    else
+      for (let j = 0; j < 8; j++) {
+        const local = batch.userData.crown[j];
+        batch.setMatrixAt(i++, local.matrixWorld.multiplyMatrices(p.matrix, local.matrix));
+      }
+  }
+  batch.count = i;
+  batch.instanceMatrix.needsUpdate = true;
+}
+function positionTable(world, g, opt, ghost, showScore, progress, previous, layout) {
+  const { groups, contacts, cups, base } = world.userData;
+  const n = g.size,
+    step = 10 / (n - 1 + (n >= 13 ? 2.14 : 2.22));
+  const radius = step * (opt.pieces === 0 ? 0.431 : 0.467);
+  const x = (i) => base.position.x + (i - (n - 1) / 2) * step,
+    z = (i) => base.position.z + (i - (n - 1) / 2) * step;
+  const sets = [[], []],
+    shades = [];
+  const tower = opt.pieces === 0 ? opt.towerHeight : 1;
+  function contact(X, Y, Z, r) {
+    const o = pose(X, Y + 0.006, Z, r);
+    o.rotation.x = -Math.PI / 2;
+    shades.push(o);
+  }
+  g.board.forEach((v, i) => {
+    if (opt.returning?.has(i)) return;
+    const color = v || previous?.[i];
+    if (!color) return;
+    const a = i % n,
+      b = Math.floor(i / n);
+    const last = !previous && !ghost && !showScore && g.lastMove?.x === a && g.lastMove?.y === b;
+    const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
+    const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
+    const factor =
+      showScore && g.dead.includes(i)
+        ? 0.55
+        : previous && v !== previous[i]
+          ? v
+            ? 1 - (1 - progress) ** 3
+            : (1 - progress) ** 2
+          : 1;
+    if (factor < 0.001) return;
+    const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
+    p.rotation.y = (i * 1.93) % Math.PI;
+    p.scale.y *= tower * (1 - 0.074 * bounce);
+    sets[color - 1].push(p);
+    contact(x(a), 0.89, z(b), step * 1.61 * factor);
+  });
+  if (ghost && !g.board[ghost.x + n * ghost.y]) {
+    const t = progress * progress * (3 - 2 * progress),
+      from = ghost.from || { x: n * 0.54, y: n + 0.4 };
+    const X = from.x + (ghost.x - from.x) * t,
+      Y = from.y + (ghost.y - from.y) * t;
+    const arc =
+      Math.sin(Math.PI * progress) * Math.min(1.9, Math.hypot(ghost.x - from.x, ghost.y - from.y) * 0.41);
+    const p = pose(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
+    p.scale.y *= tower;
+    sets[g.turn - 1].push(p);
+    contact(x(X), 0.89, z(Y), step * 1.56);
+    if (layout.snapshot) layout.snapshot.target = { x: X, y: Y };
+  }
+  marks(world, x, z, step, ghost || (!showScore && !opt.review && g.lastMove), opt.theme, !!ghost);
+  const live = opt.tabletop ? liveCups() : [];
+  for (const [i, cup] of cups.entries()) {
+    const loc = layout.bowls?.[i];
+    cup.visible = !!loc;
+    if (!loc) continue;
+    const { cx, cz, r } = loc;
+    cup.position.set(cx, 0, cz);
+    cup.scale.setScalar(r / 1.32);
+    contact(cx, 0, cz, r * 2.62);
+    function resting(p) {
+      const body = pose(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
+      body.rotation.y = p.angle * 0.35;
+      body.scale.y *= opt.pieces === 0 ? 0.8 : 1;
+      return body;
+    }
+    for (const p of live[i]?.pile || []) sets[1 - i].push(resting(p));
+    for (const f of live[i]?.flights || []) {
+      const q = resting(f.body),
+        t = f.phase || 0,
+        k = t * t * (3 - 2 * t);
+      const p = pose(x(f.pos.x), 0.89, z(f.pos.y), radius);
+      p.position.lerp(q.position, k);
+      p.scale.lerp(q.scale, k);
+      p.position.y += 4 * t * (1 - t) * (1.7 + f.variation * 0.6);
+      p.rotation.y = k * q.rotation.y;
+      sets[1 - i].push(p);
+    }
+  }
+  groups.forEach((batches, i) => batches.forEach((batch, j) => fillBatch(batch, sets[i], j === 1)));
+  fillBatch(contacts, shades);
+}
+export async function liveTable(lost) {
+  await cloth.decode();
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  if (!gl) throw Error('WebGL 2');
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
+  const scene = new T.Scene(),
+    world = new T.Group(),
+    camera = new T.PerspectiveCamera(26, 1, 0.5, 220);
+  const sun = new T.DirectionalLight(0xfff5eb, 2.22);
+  const sky = new T.HemisphereLight(0xfff8f0, 0xd4dcee, 1.29);
+  scene.add(world, sky, sun);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.VSMShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 4;
+  sun.shadow.blurSamples = 10;
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 58 });
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.00015;
+  let key,
+    shadowKey,
+    lastFrame,
+    closed = false;
+  canvas.id = 'scene3d';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.querySelector('#felt').append(canvas);
+  canvas.addEventListener('webglcontextlost', () => {
+    if (!closed) lost(new Error('WebGL context lost'));
+  });
+  return {
+    canvas,
+    close() {
+      closed = true;
+      canvas.remove();
+      dispose(world);
+      sun.shadow.dispose();
+      renderer.dispose();
+      if (!gl.isContextLost()) renderer.forceContextLoss();
+    },
+    render(el, g, opt, ghost, showScore, progress, previous) {
+      const rect = el.getBoundingClientRect(),
+        cam = el.view;
+      if (!boardTexture(opt.theme).naturalWidth || !rect.width || !cam.side) return false;
+      const W = innerWidth,
+        H = innerHeight,
+        unit = cam.side / 10;
+      const ratio = Math.min(2, Math.max(devicePixelRatio, 1), Math.sqrt(3000000 / (W * H)));
+      if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
+        renderer.setSize(W * ratio, H * ratio, false);
+      const layout = { snapshot: el.snapshot, bowls: opt.tabletop ? el.cupLayout : null };
+      const id = [g.size, opt.theme, opt.pieces, opt.coords].join('/');
+      if (id !== key) {
+        dispose(world);
+        world.userData = {};
+        build(
+          world,
+          { n: g.size, theme: opt.theme, style: opt.pieces, coords: opt.coords, live: true },
+          cloth,
+        );
+        key = id;
+        shadowKey = null;
+      }
+      const base = world.userData.base;
+      base.position.set(
+        ((opt.layout?.offsetX || 0) * rect.width) / unit,
+        0,
+        ((opt.layout?.offsetY || 0) * rect.width) / unit,
+      );
+      positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
+      const a = opt.yaw * rad,
+        t = opt.pitch * rad;
+      const f = cam.focal / unit,
+        distance = f + Math.sin(t) * (opt.tabletop ? 5 : rect.width / (2 * unit));
+      const theta = (opt.sun - opt.yaw) * rad;
+      sun.position.set(
+        Math.cos(theta) * (opt.mood === 0 ? 6 : 11),
+        23,
+        Math.sin(theta) * (opt.mood === 0 ? 6 : 11),
+      );
+      sun.color.set(opt.mood === 2 ? 0xffd5a0 : 0xfff5eb);
+      sun.intensity = opt.dark ? 1.56 : 2.22;
+      sky.intensity = opt.dark ? 0.96 : 1.29;
+      const target = new T.Vector3(0, 0.89, 0);
+      camera.position.set(
+        distance * Math.sin(t) * Math.sin(a),
+        0.89 + distance * Math.cos(t),
+        distance * Math.sin(t) * Math.cos(a),
+      );
+      camera.up.set(-Math.sin(a), 0, -Math.cos(a));
+      camera.lookAt(target);
+      camera.fov = (Math.atan(H / (2 * cam.focal)) * 360) / Math.PI;
+      camera.aspect = W / H;
+      camera.updateProjectionMatrix();
+      camera.projectionMatrix.elements[8] = 1 - (2 * (rect.x + rect.width / 2)) / W;
+      camera.projectionMatrix.elements[9] = (2 * (rect.y + cam.cy)) / H - 1;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      camera.updateMatrixWorld();
+      const keysMoved = projectKeys(world, camera, el, opt, W, H);
+      const stamp = [
+        id,
+        world.userData.keySignature,
+        theta,
+        opt.mood,
+        base.position.x,
+        base.position.z,
+        g.board.join(''),
+        showScore && g.dead,
+        ghost?.x,
+        ghost?.y,
+        progress,
+        JSON.stringify(layout.bowls),
+      ].join('|');
+      const moving = opt.tabletop && liveCups().some((c) => c.flights.length || c.until >= performance.now());
+      const frame = [
+        stamp,
+        W,
+        H,
+        ratio,
+        rect.x,
+        rect.y,
+        rect.width,
+        cam.side,
+        opt.yaw,
+        opt.pitch,
+        opt.dark,
+        opt.review?.actual?.x,
+        opt.review?.actual?.y,
+        !!opt.review,
+        showScore,
+        g.lastMove?.x,
+        g.lastMove?.y,
+        world.userData.keyGroup.children.map((k) => k.material.emissive.getHex() + ':' + k.scale.y),
+        liveCups().map((c) => c.pile.length),
+      ].join('/');
+      if (!moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
+      renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
+      lastFrame = moving ? null : frame;
+      shadowKey = stamp;
+      renderer.render(scene, camera);
+      return canvas;
+    },
+  };
+}
+
+// Render the key bodies under the native labels. Fit each cap against
+// the same camera ray as its accessible hit target.
+function projectKeys(world, camera, el, opt, W, H) {
+  const data = world.userData;
+  const panel = opt.layout
+    ? document.getElementById('tray')
+    : opt.tabletop
+      ? el.parentElement.querySelector('.controls')
+      : null;
+  const keys = panel ? [...panel.querySelectorAll('button')] : [];
+  const density = 10 / (el.view.side / (el.keyFit || 1));
+  const signature =
+    keys.map((b) => [b.offsetWidth, b.offsetHeight, b.disabled, b.classList.contains('primary')]).join('|') +
+    ':' +
+    density;
+  if (signature !== data.keySignature) {
+    if (data.keyGroup) {
+      dispose(data.keyGroup);
+      world.remove(data.keyGroup);
+    }
+    const group = (data.keyGroup = new T.Group());
+    world.add(group);
+    data.keySignature = signature;
+    const texture = new T.Texture(boardTexture(opt.theme));
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    const light = [1, 2, 3, 6].includes(opt.theme);
+    keys.forEach((b, i) => {
+      const primary = b.classList.contains('primary') || (!!opt.layout && !i);
+      const h = density * b.offsetHeight,
+        depth = Math.min(0.4, h * 0.265);
+      const main = primary && ![1, 3, 6].includes(opt.theme);
+      const color = main ? 0xfff6e7 : primary ? 0x634d39 : light ? 0x997d6c : 0xe2ded8;
+      let finish = texture;
+      if (primary) {
+        const skin = document.createElement('canvas');
+        skin.width = 768;
+        skin.height = 192;
+        const c = skin.getContext('2d');
+        c.fillStyle = main ? '#ead4b4' : '#b8a188';
+        c.fillRect(0, 0, 768, 192);
+        c.globalAlpha = 0.32;
+        c.drawImage(boardTexture([0, 3, 7, 8].includes(opt.theme) ? opt.theme : 1), 0, 0, 768, 192);
+        c.globalAlpha = 0.5;
+        c.lineWidth = 2;
+        c.strokeStyle = main ? '#8a6643' : '#efe4cb';
+        c.beginPath();
+        c.roundRect(15, 14, 738, 164, 12);
+        c.stroke();
+        finish = new T.CanvasTexture(skin);
+        finish.colorSpace = T.SRGBColorSpace;
+        finish.anisotropy = 4;
+      }
+      const m = new T.MeshStandardMaterial({ color, map: finish, roughness: 0.48 });
+      if (b.disabled) m.color.multiplyScalar(0.65);
+      const cap = new T.Mesh(
+        new T.RoundedBoxGeometry(density * b.offsetWidth, depth, h, 3, Math.min(h * 0.14, depth * 0.38)),
+        m,
+      );
+      cap.userData.depth = depth;
+      cap.castShadow = cap.receiveShadow = true;
+      group.add(cap);
+    });
+  }
+  const ray = new T.Vector3();
+  let changed = false;
+  keys.forEach((b, i) => {
+    const cap = data.keyGroup.children[i],
+      depth = cap.userData.depth;
+    const down = b.matches(':active:enabled'),
+      hover = b.matches(':hover:enabled');
+    const elevation = down ? 0.38 : 1;
+    if (cap.scale.y !== elevation) changed = true;
+    cap.scale.y = elevation;
+    cap.material.emissive.setHex(hover && !down ? 0x13100b : 0);
+    const r = b.getBoundingClientRect();
+    ray
+      .set(((r.x + r.width / 2) * 2) / W - 1, 1 - ((r.y + r.height / 2) * 2) / H, 0.5)
+      .unproject(camera)
+      .sub(camera.position);
+    const top = depth * elevation;
+    const length = (top - camera.position.y) / ray.y;
+    cap.position.copy(camera.position).addScaledVector(ray, length);
+    cap.position.y = top / 2;
+    cap.scale.x = down ? 0.97 : 1;
+    cap.scale.z = down ? 0.94 : 1;
+  });
+  return changed;
+}
+function marks(world, x, z, step, m, theme, selection) {
+  const data = world.userData;
+  if (!data.marks) {
+    const group = (data.marks = new T.Group());
+    world.add(group);
+    const mat = new T.MeshBasicMaterial();
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        for (const side of [0, 1]) {
+          const bar = new T.Mesh(new T.BoxGeometry(side ? 0.16 : 0.045, 0.006, side ? 0.045 : 0.16), mat);
+          bar.position.set(a * (side ? 0.404 : 0.459), 0, b * (side ? 0.459 : 0.404));
+          group.add(bar);
+        }
+  }
+  const group = data.marks;
+  group.visible = !!m && !m.pass;
+  if (!group.visible) return;
+  group.position.set(x(m.x), 0.9, z(m.y));
+  group.scale.setScalar(step);
+  const dark = [0, 4, 5, 7, 8].includes(theme);
+  group.children[0].material.color.set(selection ? (dark ? 0xffebad : 0x11332e) : dark ? 0xbffce6 : 0x761e1a);
+}

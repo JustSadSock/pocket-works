@@ -99,7 +99,7 @@ test('Review overlays and personal records survive a reload', async ({ page }) =
   await expect(page.locator('.trend .bar')).toHaveCount(0);
 });
 
-test('Board shadow extends beyond the canvas and turns away from the lamp', async ({ page }) => {
+test('Canvas fallback shadow extends beyond the canvas and turns away from the lamp', async ({ page }) => {
   await page.goto('/apps/shio-go/');
   const click = (a: string) =>
     page
@@ -109,6 +109,9 @@ test('Board shadow extends beyond the canvas and turns away from the lamp', asyn
   await click('local');
   await click('start');
   await click('settings');
+  if ((await page.locator('[data-do="toggle:three"]').getAttribute('aria-checked')) === 'true')
+    await click('toggle:three');
+  await expect(page.locator('#scene3d')).toHaveCount(0);
   for (const angle of [0, 180]) {
     await page.locator('#sun').evaluate((el: HTMLInputElement, angle) => {
       el.value = String(angle);
@@ -134,6 +137,14 @@ test('Board shadow extends beyond the canvas and turns away from the lamp', asyn
 });
 
 test('Closing the optional table without WebGL leaves a playable match', async ({ page }) => {
+  await page.addInitScript(() => {
+    const proto = HTMLCanvasElement.prototype;
+    proto.getContext = new Proxy(proto.getContext, {
+      apply(target, self, args) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(target, self, args);
+      },
+    });
+  });
   await page.goto('/apps/shio-go/');
   const click = (action: string) =>
     page
@@ -143,14 +154,7 @@ test('Closing the optional table without WebGL leaves a playable match', async (
   await click('local');
   await click('start');
   await click('settings');
-  await page.evaluate(() => {
-    const proto = HTMLCanvasElement.prototype;
-    proto.getContext = new Proxy(proto.getContext, {
-      apply(target, self, args) {
-        return args[0] === 'webgl2' ? null : Reflect.apply(target, self, args);
-      },
-    });
-  });
+  await expect(page.locator('#scene3d')).toHaveCount(0);
   await click('studio');
   await expect(page.locator('#studio p')).toContainText('WebGL 2');
   await page.locator('#studio button').first().click();
@@ -158,5 +162,35 @@ test('Closing the optional table without WebGL leaves a playable match', async (
   await click('close');
   await page.locator('#goban').click();
   await click('place');
+  await expect(page.locator('[data-do=undo]')).toBeEnabled();
+});
+
+test('19×19 keeps the selected intersection through zoom and reset', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (key: string) =>
+    page
+      .locator('[data-do="' + key + '"]')
+      .first()
+      .click();
+  for (const key of ['local', 'set:size:19', 'start']) await click(key);
+  const board = page.locator('#goban');
+  const target = () =>
+    board.evaluate((el: any) => {
+      const rect = el.getBoundingClientRect(),
+        p = el.view.point(8, 9);
+      return { x: p.x + rect.x, y: p.y + rect.y, w: rect.width };
+    });
+  const a = await target();
+  // Mobile WebKit lacks a native wheel driver. Dispatch the same CSS-pixel
+  // delta on each device and check projection, selection and reset together.
+  await board.dispatchEvent('wheel', { clientX: a.x, clientY: a.y, deltaY: -250 });
+  await expect.poll(async () => (await target()).w).toBeGreaterThan(a.w * 1.15);
+  const b = await target();
+  await page.mouse.click(b.x, b.y);
+  await expect(page.locator('[data-do=place]')).toContainText('J10');
+  await expect.poll(async () => (await target()).w).toBeCloseTo(a.w, 0);
+  await click('place');
+  await click('reset-view');
   await expect(page.locator('[data-do=undo]')).toBeEnabled();
 });

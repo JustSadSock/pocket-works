@@ -1,5 +1,5 @@
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
-const BUILD = '2.10.0';
+const BUILD = '2.11.0';
 const WORKER_URL = new URL(`./kata-worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();
@@ -60,10 +60,18 @@ function session(signal) {
         if (error) reject(error);
         else resolve(result);
       };
-      const timer = setTimeout(() => finish(Error('timeout')), 7000);
+      // Initial model load can overlap the first GPU shader compilation.
+      // Once the worker acknowledges the position, bound the search separately.
+      const expire = () => finish(Error('timeout'));
+      let timer = setTimeout(expire, 12000);
       rejectPending = finish;
       worker.onmessage = ({ data }) => {
-        if (data?.id !== id) return;
+        if (done || data?.id !== id) return;
+        if (data.stage === 'search') {
+          clearTimeout(timer);
+          timer = setTimeout(expire, 7000);
+          return;
+        }
         finish(data.ok ? null : Error(data.error?.stage || 'worker'), data.result);
       };
       worker.onerror = (e) => {

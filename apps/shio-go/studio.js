@@ -1,4 +1,4 @@
-// Isolated, on-demand WebGL2 preview. Coordinates: y up, z toward the front edge.
+// Shared table models and an isolated WebGL2 material preview. Coordinates: y up, z toward the front edge.
 import * as T from './three.min.js';
 import { boardTexture } from './board.js';
 
@@ -36,9 +36,9 @@ function grid(c, n, ink, coords) {
   c.strokeStyle = c.fillStyle = ink;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = '600 ' + Math.min(49, s * 0.39) + 'px Georgia,serif';
+  c.font = '600 ' + Math.min(49, s * 0.45) + 'px Georgia,serif';
   for (let i = 0; i < n; i++) {
-    c.lineWidth = (i === 0 || i === n - 1 ? 1.55 : 1) * Math.min(3.6, s * 0.023);
+    c.lineWidth = (i === 0 || i === n - 1 ? 1.55 : 1) * Math.min(4, s * 0.033);
     c.beginPath();
     c.moveTo(p(i), p(0));
     c.lineTo(p(i), p(n - 1));
@@ -73,7 +73,7 @@ function mesh(parent, geometry, material, x, y, z) {
   parent.add(obj);
   return obj;
 }
-function dispose(group) {
+export function dispose(group) {
   const resources = new Set();
   group.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
@@ -119,7 +119,16 @@ function polish(m, strength) {
 }
 function instances(parent, g, m, poses, shadow = true) {
   if (!poses.length) return;
-  const batch = new T.InstancedMesh(g, m, poses.length);
+  const live = parent.userData.live;
+  const batch = new T.InstancedMesh(g, m, live ? poses.length * 512 : poses.length);
+  if (live) {
+    batch.frustumCulled = false;
+    if (!shadow) parent.userData.contacts = batch;
+    else {
+      parent.userData.groups[parent.userData.side].push(batch);
+      if (poses.length === 8) batch.userData.crown = poses;
+    }
+  }
   batch.castShadow = batch.receiveShadow = shadow;
   poses.forEach((pose, i) => {
     pose.updateMatrix();
@@ -127,7 +136,7 @@ function instances(parent, g, m, poses, shadow = true) {
   });
   parent.add(batch);
 }
-function pose(x, y, z, s = 1) {
+export function pose(x, y, z, s = 1) {
   const o = new T.Object3D();
   o.position.set(x, y, z);
   o.scale.setScalar(s);
@@ -135,12 +144,13 @@ function pose(x, y, z, s = 1) {
 }
 function pieces(parent, style, stoneSets) {
   for (let i = 0; i < 2; i++) {
+    parent.userData.side = i;
     const poses = stoneSets[i];
     if (!poses.length) continue;
     const color = i ? '#f1e9d9' : '#101017';
     const m = polish(material(color, i ? 0.41 : 0.36), i ? 0.6 : 0.92);
     if (style === 1) {
-      const g = new T.SphereGeometry(1, 44, 24);
+      const g = new T.SphereGeometry(1, parent.userData.dense ? 28 : 44, parent.userData.dense ? 16 : 24);
       g.scale(1, 0.49, 1);
       g.translate(0, 0.49, 0);
       instances(parent, g, m, poses);
@@ -204,7 +214,7 @@ function pieces(parent, style, stoneSets) {
     }
   }
 }
-function build(parent, state, cloth) {
+export function build(parent, state, cloth) {
   const { n, theme, style, portrait, position, coords } = state;
   const light = [1, 2, 3, 6].includes(theme),
     wood = [1, 2, 4, 5, 6].includes(theme);
@@ -298,8 +308,8 @@ function build(parent, state, cloth) {
     contacts.push(o);
   }
   const step = 10 / (n - 1 + (n >= 13 ? 2.14 : 2.22));
-  const cells = position?.size === n ? position.board : Array(n * n).fill(0);
-  if (cells !== position?.board) {
+  const cells = state.live ? [] : position?.size === n ? position.board : Array(n * n).fill(0);
+  if (!state.live && cells !== position?.board) {
     demo.forEach((index, i) => {
       const k = (n - 9) / 2;
       cells[(Math.floor(index / 9) + k) * n + (index % 9) + k] = 1 + (i % 2);
@@ -365,6 +375,8 @@ function build(parent, state, cloth) {
     ],
     96,
   );
+  if (state.live)
+    Object.assign(parent.userData, { base, live: true, dense: n >= 13, cups: [], groups: [[], []] });
   const ring = lathe(
     [
       [1.314, 1.042],
@@ -380,6 +392,10 @@ function build(parent, state, cloth) {
     cup.position.set(x, 0, z);
     mesh(cup, vessel, bowlMat, 0, 0, 0);
     mesh(cup, ring, trim, 0, 0, 0);
+    if (state.live) {
+      parent.userData.cups.push(cup);
+      continue;
+    }
     contact(x, 0, z, 3.45);
     const count = position?.size === n ? position.captures[i + 1] : [10, 14][i];
     const r = Math.min(step * 0.455, 0.351);
@@ -398,8 +414,14 @@ function build(parent, state, cloth) {
       sets[1 - i].push(stone);
     }
   }
+  if (state.live) {
+    sets[0].push(pose(0, 0, 0));
+    sets[1].push(pose(0, 0, 0));
+    contacts.push(pose(0, 0, 0));
+  }
   pieces(parent, style, sets);
   instances(parent, new T.PlaneGeometry(1, 1), shade, contacts, false);
+  if (state.live) return;
   const keys = [];
   for (let i = 0; i < 2; i++) {
     const w = portrait ? 3.46 : 4.86,

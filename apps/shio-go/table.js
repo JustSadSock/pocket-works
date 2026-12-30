@@ -2,7 +2,7 @@ import { camera } from './board.js';
 
 // World coordinates in CSS pixels at the default zoom, relative to the board.
 // Project the rim at its actual height. Only the score text faces the reader.
-export function arrange(el, view) {
+export function arrange(el, view, zoom) {
   const root = el.parentElement,
     keys = root.querySelector('.controls'),
     header = root.querySelector('header');
@@ -78,17 +78,32 @@ export function arrange(el, view) {
     include(rim, rim.size * 0.49, 18);
     return rim;
   });
+  el.cupLayout = show
+    ? [-1, 1].map((sign) => ({
+        cx: (10 * (panelX + sign * spread)) / side,
+        cz: (10 * bowlY) / side,
+        r: (4.43 * diameter) / side,
+      }))
+    : null;
   const bounds = [0, 1].map((axis) => {
     const values = points.map((p) => p[axis]);
     return { lo: Math.min(...values), hi: Math.max(...values) };
   });
-  const fit = Math.min(
+  let fit = Math.min(
     1.06,
     (W - 7) / (bounds[0].hi - bounds[0].lo),
     (H - (show ? 8 : 38)) / (bounds[1].hi - bounds[1].lo),
   );
-  const cx = pad + (W - (bounds[0].lo + bounds[0].hi) * fit) / 2;
-  const cy = top + (H - (bounds[1].lo + bounds[1].hi) * fit) / 2 + (show ? 0 : 17);
+  let cx = pad + (W - (bounds[0].lo + bounds[0].hi) * fit) / 2;
+  let cy = top + (H - (bounds[1].lo + bounds[1].hi) * fit) / 2 + (show ? 0 : 17);
+  root.classList.toggle('magnified', zoom.k > 1);
+  const reach = side * fit * (zoom.k - 1) * 0.55;
+  zoom.x = Math.min(reach, Math.max(-reach, zoom.x));
+  zoom.y = Math.min(reach, Math.max(-reach, zoom.y));
+  cx += zoom.x;
+  cy += zoom.y;
+  fit *= zoom.k;
+  el.keyFit = fit;
   el.style.width = w * fit + 'px';
   el.style.left = cx - (w * fit) / 2 + 'px';
   el.style.top = cy - (cam.cy + cam.thick) * fit + 'px';

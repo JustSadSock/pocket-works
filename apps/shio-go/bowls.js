@@ -305,7 +305,11 @@ function sprites(opt) {
   return pair;
 }
 const scale = (unit * r) / 0.434;
+export function liveCups() {
+  return cups;
+}
 function paintCup(cup, opt) {
+  if (document.documentElement.classList.contains('glTable')) return;
   const { el, pile, side } = cup;
   const n = el.width,
     ctx = el.getContext('2d'),
@@ -421,6 +425,7 @@ function moveToken(f, cup, now) {
     ty = bowl.y + bowl.width * p.y;
   const t = clamp((now - f.start) / f.duration, 0, 1),
     u = f.back ? 1 - t : t;
+  f.phase = u;
   const eased = u * u * (3 - 2 * u);
   const high = Math.min(
     110,
@@ -500,6 +505,8 @@ function advance(now) {
     if (cup.flights.length || cup.until > now) work = true;
   }
   if (changed) refresh();
+  else if (document.documentElement.classList.contains('glTable'))
+    document.getElementById('goban')?.updatePile?.();
   if (work) raf = requestAnimationFrame(advance);
 }
 function launch(cup, pos, body, back, start, n, sprite) {
