@@ -1,9 +1,10 @@
+import { carvedKey, legend } from './keys.js';
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
 import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
-import { boardTexture, inkMark, inkPose } from './board.js';
+import { boardTexture, inkMark, inkPose, scoreReveal } from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
 const cloth = new Image();
@@ -40,6 +41,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
+  counters(world, opt.score, g, opt, x, z, step, contact);
   const held = opt.liberties;
   positionPins(world, held, x, z, step, opt.theme);
   g.board.forEach((v, i) => {
@@ -314,6 +316,7 @@ export async function liveTable(lost) {
         base.position.z,
         g.board.join(''),
         showScore && g.dead,
+        showScore && opt.countTime,
         ghost?.x,
         ghost?.y,
         progress,
@@ -383,7 +386,10 @@ function projectKeys(world, camera, el, opt, W, H) {
       : null;
   const keys = panel ? [...panel.querySelectorAll('button')] : [];
   const density = 10 / (el.view.side / (el.keyFit || 1));
+  const labels = keys.map(legend);
   const signature =
+    JSON.stringify(labels) +
+    ':' +
     keys.map((b) => [b.offsetWidth, b.offsetHeight, b.disabled, b.classList.contains('primary')]).join('|') +
     ':' +
     density;
@@ -395,17 +401,22 @@ function projectKeys(world, camera, el, opt, W, H) {
     const group = (data.keyGroup = new T.Group());
     world.add(group);
     data.keySignature = signature;
-    const texture = new T.Texture(boardTexture(opt.theme));
-    texture.colorSpace = T.SRGBColorSpace;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-    const light = [1, 2, 3, 6].includes(opt.theme);
+    const texture = boardTexture(opt.theme);
+    const pale = [1, 3, 6].includes(opt.theme);
     keys.forEach((b, i) => {
       const primary = b.classList.contains('primary') || (!!opt.layout && !i);
       const h = density * b.offsetHeight,
-        depth = Math.min(0.4, h * 0.265);
-      const main = primary && ![1, 3, 6].includes(opt.theme);
-      const color = main ? 0xfff6e7 : primary ? 0x634d39 : light ? 0x997d6c : 0xe2ded8;
+        depth = Math.min(0.43, h * 0.292);
+      const main = primary && !pale;
+      const color = main
+        ? 0xfff6e7
+        : primary
+          ? 0x634d39
+          : pale
+            ? 0x71584a
+            : opt.theme === 2
+              ? 0x997d6c
+              : 0xe2ded8;
       let finish = texture;
       if (primary) {
         const skin = document.createElement('canvas');
@@ -416,22 +427,9 @@ function projectKeys(world, camera, el, opt, W, H) {
         c.fillRect(0, 0, 768, 192);
         c.globalAlpha = 0.32;
         c.drawImage(boardTexture([0, 3, 7, 8].includes(opt.theme) ? opt.theme : 1), 0, 0, 768, 192);
-        c.globalAlpha = 0.5;
-        c.lineWidth = 2;
-        c.strokeStyle = main ? '#8a6643' : '#efe4cb';
-        c.beginPath();
-        c.roundRect(15, 14, 738, 164, 12);
-        c.stroke();
-        finish = new T.CanvasTexture(skin);
-        finish.colorSpace = T.SRGBColorSpace;
-        finish.anisotropy = 4;
+        finish = skin;
       }
-      const m = new T.MeshStandardMaterial({ color, map: finish, roughness: 0.83 });
-      if (b.disabled) m.color.multiplyScalar(0.65);
-      const cap = new T.Mesh(
-        new T.RoundedBoxGeometry(density * b.offsetWidth, depth, h, 3, Math.min(h * 0.14, depth * 0.38)),
-        m,
-      );
+      const cap = carvedKey(b, density * b.offsetWidth, h, depth, primary, main, finish, color, labels[i]);
       cap.userData.depth = depth;
       cap.castShadow = cap.receiveShadow = true;
       group.add(cap);
@@ -460,11 +458,11 @@ function projectKeys(world, camera, el, opt, W, H) {
       .unproject(camera)
       .sub(camera.position);
     const top = depth * elevation;
-    const length = (top - camera.position.y) / ray.y;
+    // Anchor the footprint at the resting elevation. Only the travel along
+    // the table normal changes during a press.
+    const length = (depth - camera.position.y) / ray.y;
     cap.position.copy(camera.position).addScaledVector(ray, length);
     cap.position.y = top / 2;
-    cap.scale.x = 1 - 0.045 * (1 - elevation);
-    cap.scale.z = 1 - 0.085 * (1 - elevation);
   });
   return changed;
 }
@@ -520,4 +518,57 @@ function positionPins(world, group, x, z, step, theme) {
       return d;
     }),
   );
+}
+
+// Independent of the player's chosen piece style, score counters are always
+// small round stones. Use one pair of instanced meshes per colour.
+function counters(world, score, g, opt, x, z, step, contact) {
+  const data = world.userData;
+  if (!score) {
+    if (data.counters) for (const { stone, foot } of data.counters) stone.visible = foot.visible = false;
+    return;
+  }
+  if (!data.counters) {
+    const batch = (geometry, color, roughness, metalness) => {
+      const m = new T.MeshStandardMaterial({ color, roughness, metalness });
+      const mesh = new T.InstancedMesh(geometry, m, 361);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      world.add(mesh);
+      return mesh;
+    };
+    data.counters = [0, 1].map((white) => {
+      const bead = new T.SphereGeometry(0.96, 24, 14);
+      bead.scale(1, 0.71, 1);
+      bead.translate(0, 0.72, 0);
+      const rim = new T.CylinderGeometry(1, 0.94, 0.23, 28);
+      rim.translate(0, 0.34, 0);
+      return {
+        stone: batch(bead, white ? 0xfff6e3 : 0x242228, 0.51, 0.025),
+        foot: batch(rim, white ? 0x735335 : 0xd5ac6e, 0.58, 0.37),
+      };
+    });
+  }
+  const n = g.size,
+    sets = [[], []];
+  for (let i = 0; i < score.ownership.length; i++) {
+    const side = score.ownership[i];
+    if (!side) continue;
+    const t = scoreReveal(i, n, opt.countTime);
+    if (!t) continue;
+    const X = x(i % n),
+      Z = z(Math.floor(i / n));
+    const radius = step * (n === 19 ? 0.18 : 0.165) * (1 - (1 - t) ** 3);
+    // Rest the counter on the shrunken dead piece, leaving its colour visible.
+    const height =
+      0.89 + (g.board[i] ? step * 0.55 * (opt.pieces === 0 ? 0.431 * 1.235 * opt.towerHeight : 0.46) : 0);
+    sets[side - 1].push(pose(X, height, Z, radius));
+    contact(X, height, Z, radius * 3.5);
+  }
+  data.counters.forEach(({ stone, foot }, i) => {
+    stone.visible = foot.visible = sets[i].length > 0;
+    fillBatch(stone, sets[i]);
+    fillBatch(foot, sets[i]);
+  });
 }

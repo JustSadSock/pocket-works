@@ -472,3 +472,23 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
   await expect(page.locator('#sum1')).toHaveText('0');
   await expect(page.locator('#sum2')).toHaveText('3,5');
 });
+
+test('Go has an unlabelled tabletop and accessible changing inscriptions', async ({ page }) => {
+  await page.goto('/apps/shio-go/');
+  await expect(page).toHaveTitle('Go');
+  const menu = page.getByRole('group', { name: 'Главное меню' });
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('h1')).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Вдвоём' }).click();
+  await page.locator('[data-do=start]').first().click();
+  await expect(page.getByRole('button', { name: 'Пас', exact: true })).toBeVisible();
+  await page.locator('#goban').click();
+  await expect(page.getByRole('button', { name: /Поставить/ })).toBeEnabled();
+  await page.locator('[data-do=clear]').click();
+  await page.locator('[data-do=pass]').click();
+  await expect(page.getByRole('button', { name: 'Пас и подсчёт' })).toBeVisible();
+  await page.locator('[data-do=pass]').click();
+  await expect(page.getByRole('button', { name: 'Принять счёт' })).toBeEnabled();
+  await page.locator('[data-do=resume]').click();
+  await expect(page.locator('.scorePlate')).toHaveCount(0);
+});

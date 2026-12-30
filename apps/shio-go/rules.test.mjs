@@ -75,6 +75,7 @@ test('Resume, undo and SGF after consecutive passes', () => {
   G.playMove(g, 2, 2);
   G.undo(g);
   assert.equal(g.board[20], 1);
+  assert.match(G.toSgf(g), /AP\[Go:/);
   assert.match(G.toSgf(g), /;B\[\];W\[\];B\[bb\]/);
 });
 test('Opt-in reserve captures the threatened stone, leaving the source unchanged', async () => {
