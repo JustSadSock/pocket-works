@@ -213,8 +213,17 @@ export function search(game, level, net) {
 
 // All candidates get the same reply budget, including the move actually played.
 export function evaluateMove(game, actual, net) {
+  const steps = evaluateSteps(game, actual, net);
+  let result;
+  do result = steps.next(); while (!result.done);
+  return result.value;
+}
+
+// On browsers unable to start a module worker offline, yield between inferences.
+export function* evaluateSteps(game, actual, net) {
   const root = { game };
   const before = expand(root, net);
+  yield;
   const same = (a, b) => (a.pass && b.pass) || (!a.pass && !b.pass && a.x === b.x && a.y === b.y);
   const played = root.edges.find((e) => same(e.move, actual));
   if (!played) throw Error('illegal replay');
@@ -223,6 +232,7 @@ export function evaluateMove(game, actual, net) {
   for (const { move } of candidates) {
     const node = descend(root, move);
     const raw = -expand(node, net);
+    yield;
     let value = raw;
     // Preserve the exact reply that determined the minimax score. The third
     // move is the top policy continuation, not another searched ply.
@@ -230,6 +240,7 @@ export function evaluateMove(game, actual, net) {
     for (const edge of node.edges.slice(0, 2)) {
       const reply = descend(node, edge.move);
       const score = expand(reply, net);
+      yield;
       if (line.length > 1 && score >= value) continue;
       value = score;
       line = [move, edge.move];
