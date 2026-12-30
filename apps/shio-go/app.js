@@ -234,8 +234,8 @@ function persist() {
 const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
-  appName: 'Го',
-  version: '2.15.0',
+  appName: 'Go',
+  version: '2.16.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -552,7 +552,7 @@ function home() {
   root.innerHTML =
     exit +
     btn('reset-view', '↺', 'home-reset') +
-    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray"><h1>Го</h1><section class="menu">' +
+    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray" role="group" aria-label="Главное меню"><section class="menu">' +
     (save
       ? btn(
           'continue',

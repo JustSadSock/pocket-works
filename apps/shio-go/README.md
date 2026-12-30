@@ -1,10 +1,10 @@
-# Го
+# Go
 
 Russian Pocket Works Go client. Play locally, against a beginner or KataGo, or in a two-seat PocketNet room. Tap to select, drag to orbit or hold to aim with the lens. Confirm it or disable confirmation in settings. Two passes open area scoring with simple ko and no suicide. Hold a stone to see the liberties of its chain. The plan menu keeps three numbered variations until the position changes, with local branches saved on the device. Mark dead groups by hand, resume disputes or agree on the score. Local scoring suggests dead groups. Online marking starts empty and every edit clears both votes.
 
 The browser keeps one local match and sixteen results under pocket-works:shio-go. Online seats use sessionStorage in the same tab. Return from Online after reload. Closing a socket preserves the seat under PocketNet retention limits. Opening another room releases the previous seat. Archive offers replay and SGF download.
 
-Rules and dead group estimator adapted from Pocket Works SENTE 2.2. Го 1.5 runs the KataGo g170 b6c96 policy and value network entirely on the device. The inference kernels, feature encoder and iterative PUCT tree search are specific to Го. This is not the upstream C++ search executable. The app uses simple ko, area scoring, bounded straight ladders and approximate territory planes. It does not use the model's auxiliary score or ownership heads. Levels use policy sampling, up to 12 visits in 650 ms or up to 64 in 1850 ms. The budget is checked between evaluations. Strength is not rank calibrated.
+Rules and dead group estimator adapted from Pocket Works SENTE 2.2. Go 1.5 runs the KataGo g170 b6c96 policy and value network entirely on the device. The inference kernels, feature encoder and iterative PUCT tree search are specific to Go. This is not the upstream C++ search executable. The app uses simple ko, area scoring, bounded straight ladders and approximate territory planes. It does not use the model's auxiliary score or ownership heads. Levels use policy sampling, up to 12 visits in 650 ms or up to 64 in 1850 ms. The budget is checked between evaluations. Strength is not rank calibrated.
 
 server/module.ts embeds the matching rule subset for immutable snapshots, retaining only the latest two hashes and the move list in rooms. After changing the server, snapshot through the repository build script and run pocketnet:check. Run node --test apps/shio-go/rules.test.mjs and qa/shio.spec.ts against a prepared site.
 
