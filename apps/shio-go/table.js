@@ -1,7 +1,7 @@
 import { camera } from './board.js';
 
 // World coordinates in CSS pixels at the default zoom, relative to the board.
-// Project the rim at its actual height. Only the score text faces the reader.
+// Project the rim at its actual height. The capture counts face the reader.
 export function arrange(el, view, zoom, live) {
   const root = el.parentElement,
     keys = root.querySelector('.controls'),
@@ -23,13 +23,19 @@ export function arrange(el, view, zoom, live) {
         : width >= 354 && room >= width + 368);
   clocks?.classList.toggle('onTable', !!physical);
   el.clockLayout = null;
+  el.scoreLayout = null;
+  const plate = root.querySelector('.scorePlate');
+  const tableScore = live && plate?.querySelector('#sum1') && landscape && width >= 760 && room >= 415;
+  plate?.classList.toggle('onTable', !!tableScore);
   const pad = parseFloat(style.paddingLeft),
     top =
       header.offsetTop +
       header.offsetHeight +
       (physical ? 0 : clocks?.offsetHeight || 0) +
       5 +
-      (root.classList.contains('notice') ? root.querySelector('aside section').offsetHeight + 5 : 0);
+      (!tableScore && root.classList.contains('notice')
+        ? root.querySelector('aside section').offsetHeight + 5
+        : 0);
   const W = root.clientWidth - 2 * pad,
     H = root.clientHeight - top - parseFloat(style.paddingBottom);
   const wide = W > H * 1.14 && W >= 485;
@@ -59,7 +65,9 @@ export function arrange(el, view, zoom, live) {
   const row = show ? diameter + 34 : 43;
   const panelX = wide ? side / 2 + gap + kw / 2 : 0;
   const clockWidth = physical ? Math.min(wide ? kw * 0.87 : side * 0.72, wide ? 344 : 282) : 0;
-  const shift = physical && wide ? clockWidth * 0.175 + 25 : 0;
+  const boardDepth = tableScore ? kw * 0.257 : 0;
+  const scoreRoom = tableScore ? boardDepth + kw * 0.094 : 0;
+  const shift = (physical && wide ? clockWidth * 0.175 + 25 : 0) + scoreRoom * 0.46;
   const panelY = wide ? shift + (show ? row / 2 + 10 : 0) : side / 2 + kh / 2 + Math.max(28, side * 0.055);
   const bowlY = wide
     ? shift - (kh + 26) / 2 - 12
@@ -104,10 +112,28 @@ export function arrange(el, view, zoom, live) {
         r: (4.43 * diameter) / side,
       }))
     : null;
+  if (tableScore) {
+    const y = bowlY - diameter * 0.48 - boardDepth / 2 - kw * 0.102;
+    const factor = 10 / side;
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        include(project(panelX + i * kw * 0.5, y + j * boardDepth * 0.5, kw * 0.055), 7, 5);
+      }
+    el.scoreLayout = {
+      x: panelX * factor,
+      z: y * factor,
+      width: kw * factor,
+      black: plate.querySelector('#sum1').textContent,
+      white: plate.querySelector('#sum2').textContent,
+      note: plate.querySelector('small').textContent,
+    };
+  }
   if (physical) {
     const x = wide ? panelX : 0;
     const y =
-      (strip ? -side / 2 - 20 - side * 0.069 : bowlY - diameter / 2 - (wide ? 54 : 42)) - clockWidth * 0.26;
+      (strip ? -side / 2 - 20 - side * 0.069 : bowlY - diameter / 2 - (wide ? 54 : 42)) -
+      clockWidth * 0.26 -
+      scoreRoom;
     for (const i of [-1, 1])
       for (const j of [-1, 1]) {
         include(project(x + i * clockWidth * 0.5, y + j * clockWidth * 0.24, 0), 6, 10);

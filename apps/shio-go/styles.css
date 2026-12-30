@@ -4241,7 +4241,7 @@ canvas#goban.turning {
 }
 
 :root.glTable #root.live .controls,
-:root.glTable #tray .menu button,
+:root.glTable #root #tray .menu button,
 :root.glTable #root.live .controls button {
   background: transparent !important;
   box-shadow: none !important;
@@ -4707,4 +4707,18 @@ canvas#goban.turning {
   :root #root.live.notice aside section.scorePlate .sum {
     width: auto;
   }
+}
+
+:root:not(.glTable) .keyFinish {
+  display: none;
+}
+:root.glTable #root.live.notice aside section.scorePlate.onTable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }

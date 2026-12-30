@@ -1,3 +1,4 @@
+import { positionPlaque } from './scoreboard.js';
 import { carvedKey, legend } from './keys.js';
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
@@ -285,6 +286,8 @@ export async function liveTable(lost) {
       positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
       const timer = opt.tabletop ? el.clockLayout : null;
       const reading = positionClock(world, timer, opt);
+      const plate = opt.tabletop ? el.scoreLayout : null;
+      const inscription = positionPlaque(world, plate, opt.theme);
       const a = opt.yaw * rad,
         t = opt.pitch * rad;
       const f = cam.focal / unit,
@@ -322,6 +325,9 @@ export async function liveTable(lost) {
         progress,
         JSON.stringify(layout.bowls),
         JSON.stringify(timer),
+        plate?.x,
+        plate?.z,
+        plate?.width,
         opt.liberties?.stones[0].x,
         opt.liberties?.stones[0].y,
         opt.liberties?.depth,
@@ -333,6 +339,7 @@ export async function liveTable(lost) {
         stamp,
         opt.liberties?.phase,
         reading,
+        inscription,
         W,
         H,
         ratio,
@@ -388,6 +395,8 @@ function projectKeys(world, camera, el, opt, W, H) {
   const density = 10 / (el.view.side / (el.keyFit || 1));
   const labels = keys.map(legend);
   const signature =
+    opt.fittings +
+    ':' +
     JSON.stringify(labels) +
     ':' +
     keys.map((b) => [b.offsetWidth, b.offsetHeight, b.disabled, b.classList.contains('primary')]).join('|') +
@@ -429,7 +438,18 @@ function projectKeys(world, camera, el, opt, W, H) {
         c.drawImage(boardTexture([0, 3, 7, 8].includes(opt.theme) ? opt.theme : 1), 0, 0, 768, 192);
         finish = skin;
       }
-      const cap = carvedKey(b, density * b.offsetWidth, h, depth, primary, main, finish, color, labels[i]);
+      const cap = carvedKey(
+        b,
+        density * b.offsetWidth,
+        h,
+        depth,
+        primary,
+        main,
+        finish,
+        color,
+        labels[i],
+        opt.fittings,
+      );
       cap.userData.depth = depth;
       cap.castShadow = cap.receiveShadow = true;
       group.add(cap);

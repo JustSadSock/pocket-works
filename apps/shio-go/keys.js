@@ -1,3 +1,4 @@
+import { finishBrass } from './candles.js';
 import * as T from './three.min.js';
 
 // Both the colour and the recessed strokes are sampled in object space.
@@ -82,7 +83,7 @@ function inscribe(face, bump, label, primary, foot, light) {
 
 // A turned bevel made from successive inset copies of a single profile.
 // Coordinates are in units of button height. The top grain remains planar.
-export function carvedKey(b, width, h, depth, primary, light, source, tint, label) {
+export function carvedKey(b, width, h, depth, primary, light, source, tint, label, style) {
   const foot = b.closest('footer'),
     aspect = width / h,
     half = aspect / 2;
@@ -165,31 +166,6 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   outline(c, 0.089, 0.027, dark + 'bc');
   outline(c, 0.104, 0.011, brass);
   outline(bump, 0.089, 0.024, '#484848');
-  if (primary) {
-    for (const a of [-1, 1]) {
-      for (const [offset, r] of [
-        [0.45, 0.082],
-        [0.263, 0.029],
-      ]) {
-        for (const ctx of [c, bump]) {
-          ctx.save();
-          ctx.translate(a * (half - offset), 0);
-          ctx.rotate(Math.PI / 4);
-          const metal = ctx.createLinearGradient(-r, -r, r, r);
-          metal.addColorStop(0, '#fff0b2');
-          metal.addColorStop(0.46, '#e1b56d');
-          metal.addColorStop(0.5, '#966130');
-          metal.addColorStop(1, '#edc483');
-          ctx.fillStyle = ctx === c ? metal : '#aaa';
-          ctx.fillRect(-r, -r, 2 * r, 2 * r);
-          ctx.lineWidth = 0.016;
-          ctx.strokeStyle = ctx === c ? dark : '#262626';
-          ctx.strokeRect(-r, -r, 2 * r, 2 * r);
-          ctx.restore();
-        }
-      }
-    }
-  }
   c.restore();
   bump.restore();
   inscribe(c, bump, label, primary, foot, light);
@@ -201,5 +177,92 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
     vertexColors: true,
   });
   if (b.disabled) m.color.multiplyScalar(0.61);
-  return new T.Mesh(g, m);
+  const key = new T.Mesh(g, m);
+  if (primary) fittings(key, width, h, depth, style);
+  return key;
+}
+
+// Profiles use a unit radius. A dark rebated seat meets the face of the
+// key, so both the rim and the crown respond to the table light and press.
+function fittings(key, width, h, depth, style) {
+  const unit = h * (style === 1 ? 0.162 : 0.128);
+  const dark = new T.MeshStandardMaterial({ color: 0x2a1b14, roughness: 0.74 });
+  const brass = finishBrass(
+    new T.MeshStandardMaterial({ color: 0xe6b465, roughness: 0.37, metalness: 0.62 }),
+  );
+  const diamond = style === 1;
+  const segments = diamond ? 4 : 40;
+  function part(points, m) {
+    const g = new T.LatheGeometry(
+      points.map(([x, y]) => new T.Vector2(x, y)),
+      segments,
+    );
+    if (diamond) m.flatShading = true;
+    for (const side of [-1, 1]) {
+      const piece = new T.Mesh(g, Array.isArray(m) ? m[side === 1 ? 1 : 0] : m);
+      piece.scale.setScalar(unit);
+      piece.position.set(side * (width / 2 - h * 0.415), depth / 2, 0);
+      piece.castShadow = piece.receiveShadow = true;
+      key.add(piece);
+    }
+  }
+  part(
+    [
+      [1.05, -0.048],
+      [1.04, 0.018],
+      [0.976, 0.054],
+      [0.79, 0.067],
+      [0, 0.061],
+    ],
+    dark,
+  );
+  part(
+    [
+      [0.98, 0.026],
+      [0.943, 0.078],
+      [0.9, 0.105],
+      [0.81, 0.107],
+      [0.785, 0.058],
+    ],
+    brass,
+  );
+  if (style === 2) {
+    const stone = (colour) => new T.MeshStandardMaterial({ color: colour, roughness: 0.47 });
+    part(
+      [
+        [0.757, 0.057],
+        [0.744, 0.145],
+        [0.69, 0.22],
+        [0.57, 0.303],
+        [0.42, 0.365],
+        [0.21, 0.4],
+        [0, 0.407],
+      ],
+      [stone(0x181923), stone(0xfff3d9)],
+    );
+  } else if (diamond) {
+    part(
+      [
+        [0.76, 0.06],
+        [0.749, 0.124],
+        [0.463, 0.314],
+        [0.337, 0.363],
+        [0, 0.37],
+      ],
+      brass,
+    );
+  } else {
+    part(
+      [
+        [0.73, 0.055],
+        [0.714, 0.135],
+        [0.65, 0.215],
+        [0.54, 0.285],
+        [0.36, 0.345],
+        [0.18, 0.371],
+        [0, 0.379],
+      ],
+      brass,
+    );
+  }
 }
