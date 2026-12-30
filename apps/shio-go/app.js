@@ -235,7 +235,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.14.3',
+  version: '2.14.4',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -816,6 +816,11 @@ function clockFace() {
     '</div>'
   );
 }
+// The animator samples the same monotonic timestamp as debit(), without
+// charging time, changing a save or waking the match timer.
+function elapsedSinceDebit(now) {
+  return stamp === null ? 0 : Math.max(0, now - stamp);
+}
 function debit() {
   if (stamp === null || !clock || game?.phase !== 'playing') return true;
   const now = performance.now(),
@@ -1342,6 +1347,7 @@ function scene(el, view) {
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
     liberties: el.held,
     clock,
+    elapsedSinceDebit,
     render3d,
     redraw,
     ease: animate(),
@@ -2653,6 +2659,10 @@ document.addEventListener('click', async (e) => {
   if (a === 'continue') {
     ({ mode, me, level, id: moveId } = save);
     clock = save.clock || null;
+    if (clock) {
+      clock.initial ??= Math.max(opt.minutes * 60000, clock[1].main, clock[2].main);
+      clock.initialPeriods ??= Math.max(opt.periods, clock[1].periods, clock[2].periods);
+    }
     lines =
       Array.isArray(save.lines) && save.lines.length === 3 && save.lines.every(Array.isArray)
         ? save.lines

@@ -316,7 +316,7 @@ export async function liveTable(lost) {
         opt.liberties?.stones[0].y,
         opt.liberties?.depth,
         timer && g.turn,
-        timer && world.userData.timepiece?.displays.map((d) => Math.floor(d.candle.scale.y * 24)).join(),
+        timer && world.userData.timepiece?.displays.map((d) => Math.floor(d.height * 24)).join(),
       ].join('|');
       const moving = opt.tabletop && liveCups().some((c) => c.flights.length || c.until >= performance.now());
       const frame = [

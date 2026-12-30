@@ -1,4 +1,5 @@
 import * as T from './three.min.js';
+import { waxFraction } from './match.js';
 function buildClock(world, theme) {
   const body = new T.Group();
   world.add(body);
@@ -245,8 +246,7 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
     // vertices move with the wick, so the top stays sealed as the candle burns.
     const h = 1.75,
       base = 0.612;
-    const candle = group(o, 0, base, 0);
-    const tube = group(candle, 0, -base, 0);
+    const tube = group(o, 0, 0, 0);
     const tip = group(o, 0, 0, 0);
     const waxSkin = wax.clone();
     // Preserve fine ridges in the wax right beside the source.
@@ -332,7 +332,34 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
     waxSkin.map.colorSpace = T.SRGBColorSpace;
     waxSkin.emissive.setHex(0xff9226);
     waxSkin.emissiveMap = waxSkin.map;
-    for (let y = 0.757; y < 1.39; y += 0.3) tor(tube, 0.244, y, 0.0045, old);
+    // Keep the plinth and scale fixed. Move the lip and pool together;
+    // only the straight part of the pillar shortens until the last stump.
+    const marks = [0.757, 1.057, 1.357].map((y) => ({ y, ring: tor(tube, 0.249, y, 0.005, old) }));
+    const original = pos.array.slice();
+    const rows = profile.length;
+    const travel = h - base;
+    const lip = h - 1.34;
+    function melt(height) {
+      const length = travel * height;
+      const top = base + length;
+      const cap = Math.min(lip, length * 0.81);
+      const stem = length - cap;
+      for (let row = 0; row < rows; row++) {
+        const y = profile[row][1];
+        const line = base + (stem * (y - base)) / (travel - lip);
+        for (let k = 3 * row + 1; k < original.length; k += 3 * rows) {
+          pos.array[k] = y < 1.34 ? line : top + ((original[k] - h) * cap) / lip;
+        }
+      }
+      pos.needsUpdate = true;
+      tip.position.y = top - h;
+      for (const { ring, y } of marks) {
+        const fade = Math.max(0, Math.min(1, (top - y - 0.055) / 0.11));
+        ring.visible = fade > 0;
+        ring.scale.set(1, fade, 1);
+        ring.position.y = y * (1 - fade);
+      }
+    }
     const pool = cyl(tip, 0, h - 0.053, 0, 0.129, 0.008, M(0xe5aa50, 0.24));
     pool.material.emissive.setHex(0xff8e16);
     cyl(tip, 0, h + 0.014, 0, 0.014, 0.141, ink).rotation.z = 0.18;
@@ -445,7 +472,7 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
       }
     });
     fire.traverse((n) => (n.castShadow = false));
-    displays.push({ print, fire, gases, tip, candle, halo, heart, plume, coal, light, pool, waxSkin, x });
+    displays.push({ print, fire, gases, tip, melt, halo, heart, plume, coal, light, pool, waxSkin, x });
   }
   const spark = group(body, 0, 0, 0);
   bead(spark, 0, 0, 0, 0.031, new T.MeshBasicMaterial({ color: 0xfff5b6 })).castShadow = false;
@@ -489,8 +516,10 @@ export function positionClock(world, loc, opt) {
   if (clock.active !== next) {
     clock.began = opt.ease && clock.active != null && clock.match === opt.clock ? now : null;
     clock.active = next;
+    for (const d of displays) d.beforeTurn = clock.began == null ? null : d.height;
   }
   clock.match = opt.clock;
+  clock.elapsed = opt.elapsedSinceDebit;
   clock.animate = opt.ease;
   clock.brightness = opt.mood === 2 ? 6.2 : opt.dark ? 5.2 : 4.7;
   const t = clock.began != null && opt.ease ? Math.min(1, (now - clock.began) / 910) : 1;
@@ -515,12 +544,6 @@ export function positionClock(world, loc, opt) {
       if (d.id !== id) {
         d.id = id;
         d.print(text, urgent, flip);
-        const remaining = side.main
-          ? side.main / Math.max(1, opt.clock.initial || opt.minutes * 60000)
-          : side.left / Math.max(1, opt.clock.period);
-        const height = 0.27 + 0.73 * Math.min(1, remaining);
-        d.candle.scale.y = height;
-        d.tip.position.y = (height - 1) * (1.75 - 0.612);
       }
       const strength = active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2);
       const settle = active ? Math.sin(13 * (t - 0.26)) * Math.sin(Math.PI * t) * 0.13 : 0;
@@ -544,6 +567,7 @@ export function positionClock(world, loc, opt) {
       return id;
     })
     .join('|');
+  meltWax(clock, now);
   // A single ember carries the light across the two wicks.
   const u = smooth((t - 0.05) / 0.32);
   clock.spark.visible = u > 0 && u < 1;
@@ -557,7 +581,7 @@ export function positionClock(world, loc, opt) {
     );
     face(clock.bloom);
   }
-  burn(clock, now);
+  burn(clock, now, false);
   return reading + '/' + t + '/' + clock.animate;
 }
 
@@ -577,7 +601,25 @@ function wickLight() {
   });
   return lamp;
 }
-export function burn(clock, now) {
+function meltWax(clock, now) {
+  const elapsed = clock.elapsed(now);
+  for (const [i, d] of clock.displays.entries()) {
+    const active = i === clock.active;
+    let level = 0.27 + 0.73 * waxFraction(clock.match, i + 1, active ? elapsed : 0);
+    // Only a legal move in overtime can restore time. Ease that credit
+    // into the outgoing candle while the ember crosses to the other wick.
+    if (!active && clock.began != null && d.beforeTurn != null && level > d.beforeTurn) {
+      const u = Math.max(0, Math.min(1, (now - clock.began) / 780));
+      level = d.beforeTurn + (level - d.beforeTurn) * u * u * (3 - 2 * u);
+    }
+    if (level !== d.height) {
+      d.melt(level);
+      d.height = level;
+    }
+  }
+}
+export function burn(clock, now, updateWax = true) {
+  if (updateWax) meltWax(clock, now);
   const { lamp, body, displays, active } = clock;
   const time = clock.animate ? now * 0.001 : 0;
   const gust = Math.sin(1.83 * time + 0.63 * Math.sin(time * 0.95));

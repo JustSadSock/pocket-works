@@ -3,7 +3,15 @@ import { cloneGame, passTurn, playMove } from './go-engine.js';
 export function createClock(minutes, periods, seconds) {
   if (!minutes && !periods) return null;
   const side = () => ({ main: minutes * 60000, periods, left: seconds * 1000 });
-  return { initial: minutes * 60000, period: seconds * 1000, 1: side(), 2: side() };
+  return { initial: minutes * 60000, initialPeriods: periods, period: seconds * 1000, 1: side(), 2: side() };
+}
+// The candle represents the time available before a loss, including
+// unused periods. Crossing a period boundary must not refill the wax.
+export function waxFraction(clock, color, elapsed = 0) {
+  const side = clock[color];
+  const reserve = side.periods ? side.left + (side.periods - 1) * clock.period : 0;
+  const budget = clock.initial + clock.initialPeriods * clock.period;
+  return Math.max(0, Math.min(1, (side.main + reserve - elapsed) / Math.max(1, budget)));
 }
 // Debit full elapsed time, including several periods if a frame is late.
 export function charge(clock, color, elapsed) {

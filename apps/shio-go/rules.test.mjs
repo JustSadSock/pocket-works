@@ -219,7 +219,7 @@ test('Review chooses the strongest reply and stops the line at two passes', asyn
   assert.equal(g.moves.length, 1);
 });
 
-import { createClock, charge, nextTurn, clockText, variation } from './match.js';
+import { createClock, charge, nextTurn, clockText, variation, waxFraction } from './match.js';
 import { beginner } from './bot.js';
 
 test('Handicap is setup, not moves, survives compact storage, SGF, undo and analysis', () => {
@@ -275,4 +275,21 @@ test('Beginner makes legal local choices without loading a worker, hints or sear
     const m = i % 2 ? beginner(g, () => 0.51) : await best(g, 'beginner');
     assert.ok((m.pass ? G.passTurn(g) : G.playMove(g, m.x, m.y)).legal);
   }
+});
+
+test('Wax follows fractional seconds without mutating clocks or jumping at period boundaries', () => {
+  const c = createClock(1, 2, 10);
+  const snapshot = JSON.stringify(c);
+  for (let i = 0; i <= 80000; i += 40) assert.equal(waxFraction(c, 1, i), (80000 - i) / 80000);
+  assert.equal(JSON.stringify(c), snapshot);
+  for (const ms of [59999, 1, 9999, 1, 500]) {
+    const before = waxFraction(c, 1, ms);
+    charge(c, 1, ms);
+    assert.equal(waxFraction(c, 1), before);
+    assert.equal(waxFraction(c, 2), 1);
+  }
+  nextTurn(c, 1);
+  assert.equal(waxFraction(c, 1), 0.125);
+  assert.equal(waxFraction(createClock(0, 1, 10), 1, 1250), 0.875);
+  assert.equal(waxFraction(createClock(1, 0, 30), 2, 90000), 0);
 });
