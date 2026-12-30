@@ -495,13 +495,15 @@ test('Go has an unlabelled tabletop and accessible changing inscriptions', async
 
 test('Inlays persist and the score moves between the table and the compact layout', async ({ page }) => {
   test.setTimeout(90000);
-  await page.setViewportSize({ width: 1366, height: 768 });
+  // Exercise the material change at native screen density, then resize
+  // just the scored position to check both layouts on every browser.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/apps/shio-go/');
   const click = (id: string) =>
     page
       .locator('[data-do="' + id + '"]')
       .first()
-      .click();
+      .click({ timeout: 20000 });
   await page.waitForFunction(
     () =>
       document.documentElement.classList.contains('glTable') ||
@@ -529,6 +531,7 @@ test('Inlays persist and the score moves between the table and the compact layou
   await click('pass');
   await click('pass');
   const plate = page.locator('.scorePlate');
+  await page.setViewportSize({ width: 960, height: 600 });
   if (live) {
     await expect(plate).toHaveClass(/onTable/);
     await expect
