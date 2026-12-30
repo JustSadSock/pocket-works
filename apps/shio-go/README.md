@@ -16,3 +16,9 @@ The app caches the weights and both SIMD and scalar WebAssembly kernels for offl
 The study worker evaluates the actual move, pass and three policy candidates against up to two policy replies each, with the same capture and rescue priors as the live search. Win estimates give half credit for draws. Loss measures the difference between the best and played worst-reply evaluations in percentage points. Raw before/after values are a separate measure. The score weights clipped per-move quality (60%), losses at most 3 pp (25%) and losses below 10 pp (15%). No rating is assigned without samples. It is a limited local analysis, not a rank. School uses five-line positions and the live move validator.
 
 Active saves omit redundant board snapshots and reconstruct them from ordered captures on load. A revision selects the newest localStorage or IndexedDB record. A storage failure never triggers eviction. The original 16-game archive limit remains.
+
+## 2.10 — optional 3D table
+
+Settings → 3D-стол opens a WebGL2 snapshot, isolated from ongoing games, history and settings. Drag to orbit, pinch or wheel to zoom. Select a physical key to cycle finishes and pieces. Previewing a different size loads a study arrangement. The preview allocates a renderer only on entry, batches stones by colour, updates the shadow map only for geometry and light changes, and releases its context on exit. Captured pieces are illustrative, capped at two visible layers. The production board still uses the original renderer.
+
+Original procedural models and existing Go textures. three.min.js is a local ESM subset bundled from npm three@0.167.1 including examples/jsm/geometries/RoundedBoxGeometry.js with esbuild 0.25.12 (bundle, minify, format esm). MIT, see THREE-LICENSE.txt.

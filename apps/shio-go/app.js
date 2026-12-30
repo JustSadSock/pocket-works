@@ -210,7 +210,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.9.1',
+  version: '2.10.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -522,6 +522,8 @@ function settings() {
     'Настройки',
     '<div class="options"><section><h3>Оформление</h3>' +
       choices('dark', ['День', 'Ночь'], [0, 1]) +
+      btn('studio', '3D-стол · Предпросмотр', 'studioLink') +
+      '<small class="studioHint">Поверните стол пальцем. Для приближения разведите два пальца или прокрутите колесо мыши.</small>' +
       '<h3>Ракурс</h3>' +
       choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
       '<h3>Доска</h3>' +
@@ -1742,6 +1744,52 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (a === 'settings') settings();
+  if (a === 'studio') {
+    const d = document.createElement('dialog');
+    d.id = 'studio';
+    d.setAttribute('aria-label', 'Предпросмотр 3D-стола');
+    d.innerHTML = `<div class="studioBar"><button>‹ Назад</button><strong>3D-стол</strong><button class="homeView" aria-label="Сбросить ракурс">↺</button></div>
+    <canvas tabindex="0" aria-label="Вращайте стол перетаскиванием или стрелками. Приближайте щипком или колесом"></canvas>
+    <p role="status">Подготовка стола…</p>
+    <div class="studioBar"><div>${[9, 13, 19].map((n) => '<button data-n="' + n + '">' + n + '×' + n + '</button>').join('')}</div>
+    <label>Свет<input type="range" aria-label="Свет" min="0" max="360"></label></div>
+    <span aria-live="polite"></span><button data-key="0">Сменить доску</button><button data-key="1">Сменить фишки</button>`;
+    document.body.append(d);
+    d.querySelector('button').onclick = () => d.close();
+    d.addEventListener('close', () => d.remove(), { once: true });
+    d.showModal();
+    try {
+      const { studio } = await import('./studio.js');
+      if (d.open) {
+        const position = $('goban') && game ? currentPosition() : null;
+        const snapshot = position
+          ? { size: position.size, board: Array.from(position.board), captures: { ...position.captures } }
+          : null;
+        if (snapshot && replay !== null) {
+          // During analysis use the captures at the displayed move, including a branch.
+          const count = { 1: 0, 2: 0 };
+          for (const m of game.moves.slice(0, branch || compare ? Math.max(0, replay - 1) : replay))
+            count[m.color] += m.captured?.length || 0;
+          const extra = branch ? branch.step : compare ? 1 : 0;
+          if (extra) for (const m of position.moves.slice(-extra)) count[m.color] += m.captured?.length || 0;
+          snapshot.captures = count;
+        }
+        await studio(d, opt, snapshot, (style) => {
+          if (opt.sound) sound(1, style);
+        });
+      }
+    } catch (err) {
+      console.warn('Go 3D', err);
+      const p = d.querySelector('p');
+      p.hidden = false;
+      p.textContent = 'Не удалось открыть 3D-стол. Проверьте поддержку WebGL 2 и загрузку материалов.';
+      d.querySelector('.homeView').hidden = true;
+      d.querySelector('canvas').hidden = true;
+      d.querySelector('.studioBar:last-of-type').remove();
+      d.querySelectorAll('[data-key]').forEach((el) => el.remove());
+    }
+    return;
+  }
   if (a === 'listen') {
     await unlock();
     if (opt.sound && sheet.open) fx('demo');
