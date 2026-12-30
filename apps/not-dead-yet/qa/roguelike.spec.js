@@ -1,27 +1,37 @@
 import {test,expect} from '@playwright/test';
 
+// Software WebGL on hosted runners can spend seconds on a frame during shader compilation.
+test.describe.configure({timeout:90000});
+test.use({actionTimeout:20000});
+
 const path='/apps/not-dead-yet/?classic=1&qa=1';
 async function boot(page){
  await page.goto(path,{waitUntil:'domcontentloaded'});
  await expect(page.locator('#start')).toBeVisible({timeout:20000});
- await page.waitForFunction(()=>window.__PW_ROGUE_QA__&&window.__PW_TEST_STATE__?.renderer3D,{timeout:20000});
+ await page.waitForFunction(()=>window.__PW_ROGUE_QA__&&window.__PW_TEST_STATE__?.renderer3D,undefined,{timeout:20000});
  await page.locator('#start').click();
- await page.waitForFunction(()=>window.__PW_TEST_STATE__?.phase==='play',{timeout:20000});
+ await page.waitForFunction(()=>window.__PW_TEST_STATE__?.phase==='play',undefined,{timeout:20000});
+}
+async function waitForWalk(page,from){
+ await page.waitForFunction(p=>{
+  const q=window.__PW_TEST_STATE__.position;
+  return Math.hypot(q.x-p.x,q.z-p.z)>.5;
+ },from);
 }
 const state=page=>page.evaluate(()=>structuredClone(window.__PW_TEST_STATE__));
 
-test('default entry is a genuinely endless first-person game with survival, input and save',async({page})=>{
+test('archived classic mode is a genuinely endless first-person game with survival, input and save',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await boot(page);
  const a=await state(page);
  expect(a.endless).toBe(true);expect(a.sovietInterior).toBe(true);
- await page.keyboard.down('w');await page.waitForTimeout(650);await page.keyboard.up('w');
+ await page.keyboard.down('w');await waitForWalk(page,a.position);await page.keyboard.up('w');
  const b=await state(page);
  expect(Math.hypot(b.position.x-a.position.x,b.position.z-a.position.z)).toBeGreaterThan(.5);
  await page.keyboard.press('Space');
  await expect.poll(async()=>(await state(page)).ammo).toBe(5);
  await page.keyboard.press('r');
- await expect.poll(async()=>(await state(page)).ammo,{timeout:3500}).toBe(6);
+ await expect.poll(async()=>(await state(page)).ammo,{timeout:15000}).toBe(6);
  await page.locator('#pause').click();await expect(page.locator('#pauseOverlay')).toBeVisible();
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#continue')).toBeVisible();
@@ -32,7 +42,6 @@ test('default entry is a genuinely endless first-person game with survival, inpu
 });
 
 test('finding a recognizable thing offers three functional upgrades and saves the selection',async({page})=>{
- test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await boot(page);
  const found=await page.evaluate(()=>{
@@ -86,7 +95,7 @@ test('desktop layout-independent FPS controls, arrow-turn, Tab and Esc work with
  const initial=await state(page);
  expect(await page.locator('#view').evaluate(el=>document.activeElement===el)).toBe(true);
  await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,code:'KeyW',key:'ц'})));
- await page.waitForTimeout(520);
+ await waitForWalk(page,initial.position);
  await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true,code:'KeyW',key:'ц'})));
  const walking=await state(page);
  expect(Math.hypot(walking.position.x-initial.position.x,walking.position.z-initial.position.z)).toBeGreaterThan(.5);
@@ -187,7 +196,7 @@ test('a real closed interior door opens with E, animates, and remains open after
  expect((await isOpen()).open).toBe(false);
  await page.keyboard.press('e');
  await expect.poll(async()=>(await isOpen())?.open).toBe(true);
- await expect.poll(async()=>(await isOpen())?.angle,{timeout:3000}).toBeGreaterThan(1.30);
+ await expect.poll(async()=>(await isOpen())?.angle,{timeout:15000}).toBeGreaterThan(1.30);
  await expect(page.locator('#interact')).toHaveText('Закрыть');
  await page.locator('#pause').click();
  await expect(page.locator('#pauseOverlay')).toBeVisible();

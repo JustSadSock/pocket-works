@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+// Wait for the interaction and animation even when WebGL is software-rendered.
+test.describe.configure({ timeout: 90000 })
+test.use({ actionTimeout: 20000 })
 const path = '/apps/not-dead-yet/?qa=1'
 async function begin(page) {
   await page.goto(path)
@@ -10,9 +13,13 @@ test('new night, live interaction, save, body and restored state', async ({ page
   page.on('pageerror', (e) => errors.push(e.message))
   await begin(page)
   await page.keyboard.down('w')
-  await page.waitForFunction(() => window.__night.game.p.z < -0.85)
+  await page.waitForFunction(() => {
+    const g = window.__night.game
+    return g.p.z < -0.85 && g.target() === g.world.current.door[0]
+  })
   await page.keyboard.up('w')
   await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__night.game.world.current.door[0].open)
   await page.waitForFunction(() => window.__night.game.world.current.door[0].t > 0.8)
   await page.keyboard.press('i')
   await expect(page.locator('[data-slot]')).toHaveCount(12)
