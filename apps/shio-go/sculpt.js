@@ -201,12 +201,12 @@ export function pieces(opt, res) {
         if (type === 1) N = unit([X, Y, (Z - 0.169) * 5.1]);
         const lit = Math.max(0, dot(N, light)),
           edge = 1 - Math.abs(dot(N, eye));
-        const spec = Math.pow(Math.max(0, dot(N, half)), type === 1 ? 19 : 36);
+        const spec = Math.pow(Math.max(0, dot(N, half)), type === 1 ? 8 : 14);
         const soft = Math.pow(Math.max(0, dot(N, rim)), 24);
         const occlusion = type === 0 && Z > 0.39 && Z < 0.426 && X * X + Y * Y < 0.058 ? 0.78 : 1;
         const k = (0.6 + 0.45 * lit + 0.063 * N[2]) * occlusion;
-        let b = 10 + lit * 18 + edge ** 3 * 21 + spec * 103 + soft * 39 + N[2] * 5,
-          w = 224 * k + spec * 25 + soft * 10;
+        let b = 10 + lit * 18 + edge ** 3 * 21 + spec * 32 + soft * 12 + N[2] * 5,
+          w = 224 * k + spec * 9 + soft * 4;
         if (type === 0) b += 15;
         if (finish === 3) {
           b += 43;

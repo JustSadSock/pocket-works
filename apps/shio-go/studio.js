@@ -98,24 +98,16 @@ function tex(image, repeat = 1) {
 }
 const material = (color, roughness, extra = {}) => new T.MeshStandardMaterial({ color, roughness, ...extra });
 
-// A broad window and a softer opposing strip, reflected in the polished pieces.
-function polish(m, strength) {
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.glaze = { value: strength };
-    shader.fragmentShader =
-      'uniform float glaze;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
- vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
- float windowLight=pow(max(dot(ray,normalize(vec3(-.5,.82,-.38))),0.),9.);
- float edgeLight=pow(max(dot(ray,normalize(vec3(.7,.28,.8))),0.),16.);
- float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
- outgoingLight+=vec3(.96,.984,1.)*glaze*(windowLight*.115+edgeLight*.06+rim*.12);
- #include <opaque_fragment>`,
-      );
-  };
-  return m;
+// A low, warm key produces longer shadows. Cool fill keeps the dark side legible.
+export function lightTable(sun, sky, opt, angle) {
+  const fire = opt.mood === 2;
+  const reach = fire ? 18 : 10;
+  sun.position.set(reach * Math.cos(angle), fire ? 16 : 23, reach * Math.sin(angle));
+  sun.color.setHex(fire ? 0xffb46a : 0xfff6ed);
+  sky.color.setHex(fire ? 0xd4ddff : 0xfffaf5);
+  sky.groundColor.setHex(fire ? 0xa97e67 : 0xd4dcee);
+  sun.intensity = (fire ? 2.85 : 2.1) * (opt.dark ? 0.72 : 1);
+  sky.intensity = (fire ? 0.96 : 1.35) * (opt.dark ? 0.77 : 1);
 }
 function instances(parent, g, m, poses, shadow = true) {
   if (!poses.length) return;
@@ -147,8 +139,19 @@ function pieces(parent, style, stoneSets) {
     parent.userData.side = i;
     const poses = stoneSets[i];
     if (!poses.length) continue;
-    const color = i ? '#f1e9d9' : '#101017';
-    const m = polish(material(color, i ? 0.41 : 0.36), i ? 0.6 : 0.92);
+    const color = i ? '#f1e9d9' : '#20212a';
+    const m = material(color, i ? 0.81 : 0.72);
+    // Broad cool bounce on charcoal keeps the silhouette visible on dark stone.
+    if (!i)
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)),0.,1.);
+        outgoingLight += vec3(.024,.031,.043) * grazing * grazing;
+        #include <opaque_fragment>`,
+        );
+      };
     if (style === 1) {
       const g = new T.SphereGeometry(1, parent.userData.dense ? 28 : 44, parent.userData.dense ? 16 : 24);
       g.scale(1, 0.49, 1);
@@ -193,7 +196,7 @@ function pieces(parent, style, stoneSets) {
     } else {
       m.flatShading = true;
       m.color.set(i ? '#dceaea' : '#203346');
-      m.roughness = 0.26;
+      m.roughness = 0.58;
       instances(
         parent,
         lathe(
@@ -227,10 +230,10 @@ export function build(parent, state, cloth) {
       grid(c, n, ink, coords);
     }),
   );
-  const slab = material(0xb9aba1, 0.54, { map: grain, bumpMap: grain, bumpScale: 0.015 });
-  const top = material(0xf2e9da, 0.57, { map: face, bumpMap: grain, bumpScale: wood ? 0.021 : 0.009 });
-  const edge = material(0x735e4d, 0.62, { map: grain });
-  const trim = material(wood ? 0xb08957 : 0x998e79, 0.42, { metalness: 0.38 });
+  const slab = material(0xb9aba1, 0.88, { map: grain, bumpMap: grain, bumpScale: 0.015 });
+  const top = material(0xf2e9da, 0.86, { map: face, bumpMap: grain, bumpScale: wood ? 0.021 : 0.009 });
+  const edge = material(0x735e4d, 0.86, { map: grain });
+  const trim = material(wood ? 0xb08957 : 0x998e79, 0.69, { metalness: 0.21 });
   const fabric = tex(
     canvas(768, 768, (c) => {
       c.drawImage(cloth, 0, 0, 768, 768);
@@ -343,10 +346,11 @@ export function build(parent, state, cloth) {
     sets[v - 1].push(o);
     contact(x, 0.89, z, step * 1.61);
   });
-  const bowlMat = polish(
-    material(light ? 0xab9990 : 0xe2d9ce, 0.39, { map: grain, bumpMap: grain, bumpScale: 0.012 }),
-    0.19,
-  );
+  const bowlMat = material(light ? 0xab9990 : 0xe2d9ce, 0.85, {
+    map: grain,
+    bumpMap: grain,
+    bumpScale: 0.014,
+  });
   const vessel = lathe(
     [
       [0, 0],
@@ -445,7 +449,7 @@ export function build(parent, state, cloth) {
         c.fillText('›', W * 0.9, H * 0.49);
       }),
     );
-    const faceMat = material(0xffedd9, 0.54, { map: label });
+    const faceMat = material(0xffedd9, 0.84, { map: label });
     box(cap, w - 0.04, 0.28, h - 0.025, 0.09, [slab, slab, faceMat, slab, slab, slab], 0.258);
     keys.push(cap);
   }
@@ -475,7 +479,8 @@ export async function studio(d, opt, game, fx) {
     world = new T.Group(),
     camera = new T.PerspectiveCamera(26, 1, 0.5, 115);
   const sun = new T.DirectionalLight(0xfff5eb, 2.22);
-  scene.add(world, new T.HemisphereLight(0xfff8f0, 0xd4dcee, 1.29), sun);
+  const sky = new T.HemisphereLight();
+  scene.add(world, sky, sun);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.VSMShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -522,7 +527,9 @@ export async function studio(d, opt, game, fx) {
         b.setAttribute('aria-pressed', Number(b.dataset.n) === state.n);
     }
     const a = Number(light.value) * rad;
-    sun.position.set(11 * Math.cos(a), 23, 11 * Math.sin(a));
+    lightTable(sun, sky, opt, a);
+    d.style.setProperty('--fire-x', 50 + 48 * Math.cos(a - yaw * rad) + '%');
+    d.style.setProperty('--fire-y', 50 + 48 * Math.sin(a - yaw * rad) + '%');
     const dist = 31,
       t = tilt * rad,
       y = yaw * rad;

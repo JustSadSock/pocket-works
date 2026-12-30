@@ -1,7 +1,7 @@
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
-import { build, dispose, pose } from './studio.js';
+import { build, dispose, pose, lightTable } from './studio.js';
 import { boardTexture } from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
@@ -183,14 +183,7 @@ export async function liveTable(lost) {
       const f = cam.focal / unit,
         distance = f + Math.sin(t) * (opt.tabletop ? 5 : rect.width / (2 * unit));
       const theta = (opt.sun - opt.yaw) * rad;
-      sun.position.set(
-        Math.cos(theta) * (opt.mood === 0 ? 6 : 11),
-        23,
-        Math.sin(theta) * (opt.mood === 0 ? 6 : 11),
-      );
-      sun.color.set(opt.mood === 2 ? 0xffd5a0 : 0xfff5eb);
-      sun.intensity = opt.dark ? 1.56 : 2.22;
-      sky.intensity = opt.dark ? 0.96 : 1.29;
+      lightTable(sun, sky, opt, theta);
       const target = new T.Vector3(0, 0.89, 0);
       camera.position.set(
         distance * Math.sin(t) * Math.sin(a),
@@ -307,7 +300,7 @@ function projectKeys(world, camera, el, opt, W, H) {
         finish.colorSpace = T.SRGBColorSpace;
         finish.anisotropy = 4;
       }
-      const m = new T.MeshStandardMaterial({ color, map: finish, roughness: 0.48 });
+      const m = new T.MeshStandardMaterial({ color, map: finish, roughness: 0.83 });
       if (b.disabled) m.color.multiplyScalar(0.65);
       const cap = new T.Mesh(
         new T.RoundedBoxGeometry(density * b.offsetWidth, depth, h, 3, Math.min(h * 0.14, depth * 0.38)),

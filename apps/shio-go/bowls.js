@@ -175,7 +175,7 @@ function vessel(cup, opt, f) {
         ? 0
         : Math.pow(1 - clamp(nx * -bx + ny * (s - c * by) + nz * den, 0, 1), 3) * 18;
       const bounce = inside && color[0] < 84 ? (13 * h) / 0.5 : 0;
-      const sparkle = spec * shine * ao + reflected + bounce;
+      const sparkle = spec * shine * ao * 0.24 + reflected * 0.45 + bounce;
       const idx = (j * N + i) * 4;
       const tx = Math.floor(192 + X * 174),
         ty = Math.floor(192 + (grain ? Y * 0.55 + h * 0.46 : Y) * 174);
@@ -467,14 +467,17 @@ function moveToken(f, cup, now) {
 function advance(now) {
   raf = 0;
   if (!cups[0]?.el.isConnected || !document.getElementById('goban')) return;
-  const steps = Math.min(9, Math.max(0, Math.floor((now - tick) / (dt * 1000))));
-  tick = now - tick > 100 ? now : tick + steps * dt * 1000;
+  // Catch up after slow frames, bounded by the duration of one settling animation.
+  const steps = Math.min(138, Math.max(0, Math.floor((now - tick) / (dt * 1000))));
+  const start = tick;
+  tick = now - tick > 1150 ? now : tick + steps * dt * 1000;
   let work = false,
     changed = false;
   for (const cup of cups) {
     let dirty = false;
-    if (cup.until > now && steps) {
-      for (let j = 0; j < steps; j++) {
+    if (cup.until > start && steps) {
+      const count = Math.min(steps, Math.ceil((cup.until - start) / (dt * 1000)));
+      for (let j = 0; j < count; j++) {
         const impact = step(cup.pile);
         if (impact > 1.35 && now - lastHit > 66) {
           play('clink');
