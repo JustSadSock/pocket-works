@@ -34,8 +34,23 @@
       "kind": "visual",
       "tier": "smoke",
       "viewports": [
-        "mobile",
         "desktop"
+      ],
+      "ready": "#start",
+      "steps": [
+        { "action": "screenshot" },
+        { "action": "click", "selector": "#start" },
+        { "action": "visible", "selector": "#view" },
+        { "action": "visible", "selector": "#hud" },
+        { "action": "screenshot" }
+      ]
+    },
+    {
+      "id": "visual-touch",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile"
       ],
       "ready": "#start",
       "steps": [

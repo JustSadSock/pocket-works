@@ -279,6 +279,20 @@ body {
   padding: 8px 11px;
   font-size: 14px;
 }
+#shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 7px;
+  font-size: 13px;
+}
+#shortcuts kbd {
+  margin-left: 6px;
+  padding: 3px 5px;
+  background: #16120cc9;
+  border-bottom: 2px solid #ffe1a993;
+  color: #ffdeb2;
+}
 #hud button:active,
 #hud button.down {
   background: var(--red);

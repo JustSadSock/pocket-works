@@ -47,7 +47,7 @@ main.id = 'flat'
 main.className = touch ? 'touch' : ''
 main.innerHTML = `<canvas id="view" data-gesture-surface tabindex="0" aria-label="Квартира"></canvas>
 <div id="hud" hidden><div id="stats"><b></b><small></small></div>
-<div id="actions"><button id="torch">Свет</button><button id="pack">Тело</button><button id="pause" aria-label="Пауза">Ⅱ</button></div>
+<div id="actions"><span id="shortcuts" hidden><kbd>T</kbd><span id="lampKey"></span><kbd>I</kbd>Тело<kbd>Esc</kbd>Пауза</span><button id="torch">Свет</button><button id="pack">Тело</button><button id="pause" aria-label="Пауза">Ⅱ</button></div>
 <div id="vitals"><em>✚</em> <b></b><i></i></div><div id="rounds"><b></b> <small></small></div>
 <div id="direction"></div><div id="dot"></div><div id="near"></div><div id="text" role="status"></div><div id="tags"></div>
 <div id="stick" aria-label="Движение"><i></i></div>
@@ -543,6 +543,9 @@ canvas.onwheel = (e) => {
   if (phase === 'play') game.action('next')
 }
 document.addEventListener('pointerlockchange', () => {
+  const captured = document.pointerLockElement === canvas
+  $('shortcuts').hidden = !captured
+  for (const button of $('actions').querySelectorAll('button')) button.hidden = captured
   if (!document.pointerLockElement && phase === 'play' && !touch) pause()
 })
 document.addEventListener('keydown', (e) => {
@@ -606,6 +609,7 @@ function ui() {
   $('dot').className = gun.hit ? 'hit' : ''
   $('dot').style.color = gun.killed ? '#ff431f' : 'white'
   write($('torch'), p.torch ? 'Фонарь ◉' : 'Фонарь ○')
+  write($('lampKey'), $('torch').textContent)
   let label =
     a &&
     {

@@ -33,6 +33,26 @@ test('new night, live interaction, save, body and restored state', async ({ page
   expect(await page.evaluate(() => window.__night.game.p.arms.index)).toBe(4)
   expect(errors).toEqual([])
 })
+test('pause, release mouse and return to the room', async ({ page, isMobile }, info) => {
+  await begin(page)
+  if (isMobile) {
+    await page.locator('#pause').tap()
+  } else {
+    await expect(page.locator('#shortcuts')).toBeVisible()
+    await expect(page.locator('#pause')).toBeHidden()
+    await page.keyboard.press('p')
+  }
+  await expect(page.locator('#pauseOverlay')).toBeVisible()
+  await page.waitForFunction(() => !document.pointerLockElement)
+  await info.attach('pause', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.locator('#resume').click()
+  await expect(page.locator('#hud')).toBeVisible()
+  if (!isMobile) {
+    await expect(page.locator('#shortcuts')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#pauseOverlay')).toBeVisible()
+  }
+})
 test('unseen memory mutates only after combat and loss of sight', async ({ page }) => {
   await begin(page)
   const result = await page.evaluate(() => {
