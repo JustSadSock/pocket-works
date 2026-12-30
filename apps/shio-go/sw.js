@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.14.5';
-const APP_VERSION = '2.14.5';
+const CACHE_NAME = 'shio-go-v2.15.0';
+const APP_VERSION = '2.15.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Быстрый старт с «Новичком», отдельная настройка правил, дышащие мазки туши на свободных пересечениях и свечные часы с меняющимся краем воска и потёками, живым пламенем и динамическим освещением. Три ветки плана, фора, коми и бёёми.'];
+const RELEASE_NOTES = ['У камней появился собственный рисунок. При захвате группы камни каскадом падают в чашу, а звук меняется с её наполнением. После двух пасов свеча гаснет, и на доске проступает территория с последовательным подсчётом очков.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const APP_SHELL = [
   './assets/harbor.mp3',
   './assets/rain.mp3',
   './assets/snow.mp3',
-  './board.js','./bowls.js','./table.js',
+  './board.js','./bowls.js','./pile.js','./table.js',
   './sculpt.js',
   './sound.js',
   './assets/gate.mp3',

@@ -1,7 +1,7 @@
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
-import { build, dispose, pose, lightTable } from './studio.js';
+import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
 import { boardTexture, inkMark, inkPose } from './board.js';
 import { liveCups } from './bowls.js';
@@ -13,6 +13,7 @@ function fillBatch(batch, poses, teeth = false) {
   let i = 0;
   for (const p of poses) {
     p.updateMatrix();
+    if (batch.instanceColor && !teeth) seedPiece(batch, i, p.grain ?? i);
     if (!teeth) batch.setMatrixAt(i++, p.matrix);
     else
       for (let j = 0; j < 8; j++) {
@@ -21,6 +22,7 @@ function fillBatch(batch, poses, teeth = false) {
       }
   }
   batch.count = i;
+  if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
   batch.instanceMatrix.needsUpdate = true;
 }
 function positionTable(world, g, opt, ghost, showScore, progress, previous, layout) {
@@ -60,6 +62,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     if (factor < 0.001) return;
     const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
     if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
+    p.grain = i;
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
     if (last && progress > 0.34 && progress < 1) {
@@ -83,6 +86,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     const arc =
       Math.sin(Math.PI * progress) * Math.min(1.9, Math.hypot(ghost.x - from.x, ghost.y - from.y) * 0.41);
     const p = pose(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
+    p.grain = ghost.x + n * ghost.y;
+    p.rotation.y = (p.grain * 1.93) % Math.PI;
     p.scale.y *= tower;
     sets[g.turn - 1].push(p);
     contact(x(X), 0.89, z(Y), step * 1.56);
@@ -100,8 +105,9 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     contact(cx, 0, cz, r * 2.62);
     function resting(p) {
       const body = pose(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
-      body.rotation.y = p.angle * 0.35;
-      body.rotation.z = 0.024 * Math.sin(p.angle) * p.spin;
+      body.grain = p.grain ?? p.i;
+      body.rotation.set(p.tiltX, p.angle * 0.35, p.tiltZ, 'XZY');
+      body.position.y += r * 0.055 * (p.tiltX ** 2 + p.tiltZ ** 2);
       body.scale.y *= opt.pieces === 0 ? 0.8 : 1;
       return body;
     }
@@ -118,8 +124,9 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       p.position.y += arc * (1.56 + f.variation * 0.97);
       p.position.z += bend * 0.85;
       p.position.x += bend * 0.36 * (i ? 1 : -1);
-      p.rotation.y = k * q.rotation.y + arc * f.body.spin * 0.18;
-      p.rotation.x = bend * 0.85;
+      p.grain = f.index;
+      p.rotation.y = (1 - k) * ((f.index * 1.93) % Math.PI) + k * q.rotation.y + arc * f.body.spin * 0.18;
+      p.rotation.x = k * q.rotation.x + bend * 0.85;
       p.rotation.z = k * q.rotation.z + arc * 0.26 * Math.sin(t * 5);
       sets[1 - i].push(p);
     }
@@ -345,6 +352,7 @@ export async function liveTable(lost) {
       const clock = world.userData.timepiece;
       if (
         timer &&
+        !opt.extinguish &&
         opt.ease &&
         clock?.body.visible &&
         clock.began === null &&

@@ -1,5 +1,6 @@
 // Shared table models and an isolated WebGL2 material preview. Coordinates: y up, z toward the front edge.
 import * as T from './three.min.js';
+import { patina } from './candles.js';
 import { boardTexture } from './board.js';
 
 const names = ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня', 'Клён', 'Нефрит', 'Базальт'];
@@ -109,6 +110,13 @@ export function lightTable(sun, sky, opt, angle) {
   sun.intensity = (fire ? 2.85 : 2.1) * (opt.dark ? 0.72 : 1);
   sky.intensity = (fire ? 0.96 : 1.35) * (opt.dark ? 0.77 : 1);
 }
+// Store the grain phase independently of draw order. Captures reorder
+// the instance buffers, and a moving stone must keep its own pattern.
+const dye = new T.Color();
+export function seedPiece(batch, index, id) {
+  const phase = (id + 1) * 0.61803398875;
+  batch.setColorAt(index, dye.setRGB(phase - Math.floor(phase), 1, 1));
+}
 function instances(parent, g, m, poses, shadow = true) {
   if (!poses.length) return;
   const live = parent.userData.live;
@@ -125,6 +133,7 @@ function instances(parent, g, m, poses, shadow = true) {
   poses.forEach((pose, i) => {
     pose.updateMatrix();
     batch.setMatrixAt(i, pose.matrix);
+    if (shadow) seedPiece(batch, i, pose.grain ?? i);
   });
   parent.add(batch);
 }
@@ -152,6 +161,39 @@ function pieces(parent, style, stoneSets) {
         #include <opaque_fragment>`,
         );
       };
+    const rim = m.onBeforeCompile.bind(m);
+    m.customProgramCacheKey = () => 'veins-' + i;
+    m.onBeforeCompile = (shader) => {
+      rim(shader);
+      shader.vertexShader =
+        'varying vec3 cut;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n cut=position;');
+      shader.fragmentShader =
+        'varying vec3 cut;\n' +
+        shader.fragmentShader
+          .replace(
+            '#include <color_fragment>',
+            `
+     float phase=vColor.r;
+     float a=phase*6.283;
+     vec2 xy=mat2(cos(a),sin(a),-sin(a),cos(a))*cut.xz;
+     float band=xy.y + .19*cut.y + (.28+.19*phase)*xy.x*xy.x + .025*sin(5.*xy.x+a);
+     float rib=band*(25.+phase*18.)+a;
+     float grain=sin(rib+.67*sin(rib*.48))*.68+sin(2.13*rib)*.32;
+     grain*=1.-smoothstep(1.,3.,fwidth(rib));
+     float gleam=sin(band*6.+a);
+     diffuseColor.rgb*=1.+(phase-.5)*.055+gleam*.026+grain*.042;
+     diffuseColor.rgb+=vec3(.0021,.0024,.003)*(.58+.42*grain);
+   `,
+          )
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+grain*.058+gleam*.023,.47,.9);
+   `,
+          );
+    };
     if (style === 1) {
       const g = new T.SphereGeometry(1, parent.userData.dense ? 28 : 44, parent.userData.dense ? 16 : 24);
       g.scale(1, 0.49, 1);
@@ -227,19 +269,40 @@ export function build(parent, state, cloth) {
   const face = tex(
     canvas(2048, 2048, (c) => {
       c.drawImage(source, 0, 0, 2048, 2048);
+      if (wood) {
+        // Short, pale fibres exposed at the bevel. Leave the playing grid intact.
+        for (let side = 0; side < 4; side++) {
+          c.save();
+          c.translate(1024, 1024);
+          c.rotate((side * Math.PI) / 2);
+          for (let i = 0; i < 540; i++) {
+            const j = side * 540 + i,
+              x = 1018 * Math.sin(53 * j);
+            const y = 1019 - 31 * Math.pow(0.5 + 0.5 * Math.sin(j * 13.1), 4);
+            c.fillStyle = i % 4 ? '#ffe4b11a' : '#3b190e14';
+            c.fillRect(x, y, 4 + 12 * Math.sin(j * 3.71), 0.7 + (i % 3) * 0.4);
+          }
+          c.restore();
+        }
+      }
       grid(c, n, ink, coords);
     }),
   );
   const slab = material(0xb9aba1, 0.88, { map: grain, bumpMap: grain, bumpScale: 0.015 });
   const top = material(0xf2e9da, 0.86, { map: face, bumpMap: grain, bumpScale: wood ? 0.021 : 0.009 });
   const edge = material(0x735e4d, 0.86, { map: grain });
-  const trim = material(wood ? 0xb08957 : 0x998e79, 0.69, { metalness: 0.21 });
+  const trim = material(wood ? 0xb08957 : 0x998e79, 0.69, { metalness: 0.28, ...patina() });
   const fabric = tex(
     canvas(768, 768, (c) => {
       c.drawImage(cloth, 0, 0, 768, 768);
       const data = c.getImageData(0, 0, 768, 768),
         d = data.data;
-      for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 199 + (d[i + 1] - 60) * 3;
+      for (let i = 0; i < d.length; i += 4) {
+        const x = (i / 4) % 768,
+          y = Math.floor(i / 3072);
+        const nap = Math.sin(((x + y) * Math.PI) / 4) * Math.cos(((x - y) * Math.PI) / 6);
+        d[i] = d[i + 1] = d[i + 2] = 199 + (d[i + 1] - 60) * 2.85 + nap * 13;
+      }
       c.putImageData(data, 0, 0);
     }),
     13,
@@ -342,14 +405,32 @@ export function build(parent, state, cloth) {
     const x = boardX + ((i % n) - (n - 1) / 2) * step,
       z = boardZ + (Math.floor(i / n) - (n - 1) / 2) * step;
     const o = pose(x, 0.89, z, step * (style === 0 ? 0.431 : 0.467));
+    o.grain = i;
     o.rotation.y = (i * 1.93) % pi;
     sets[v - 1].push(o);
     contact(x, 0.89, z, step * 1.61);
   });
+  // The lathe's last UV rows run from the lip to the foot. Bake the
+  // recessed shadow and concentric tool marks into that part only.
+  const turned = tex(
+    canvas(1024, 512, (c) => {
+      c.drawImage(source, 0, 0, 1024, 512);
+      const depth = c.createLinearGradient(0, 0, 0, 224);
+      depth.addColorStop(0, '#10090665');
+      depth.addColorStop(0.58, '#1a110c40');
+      depth.addColorStop(1, '#170d0800');
+      c.fillStyle = depth;
+      c.fillRect(0, 0, 1024, 224);
+      for (let i = 2; i < 220; i += 3) {
+        c.fillStyle = i % 2 ? '#ffebbb19' : '#24171418';
+        c.fillRect(0, i + Math.sin(i * 0.16), 1024, 0.8);
+      }
+    }),
+  );
   const bowlMat = material(light ? 0xab9990 : 0xe2d9ce, 0.85, {
-    map: grain,
-    bumpMap: grain,
-    bumpScale: 0.014,
+    map: turned,
+    bumpMap: turned,
+    bumpScale: 0.023,
   });
   const vessel = lathe(
     [

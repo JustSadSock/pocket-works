@@ -1,12 +1,9 @@
+import { r, height, inset, limit, dt, noise, stone, step, restore } from './pile.js';
 import { boardTexture } from './board.js';
 import { pieces } from './sculpt.js';
 
 // Projection in units of the radius of a bowl. Z is measured from its floor.
-const TAU = 2 * Math.PI,
-  r = 0.221,
-  height = 0.109,
-  limit = 28,
-  inset = 0.89;
+const TAU = 2 * Math.PI;
 const palette = [
   [63, 91, 93],
   [187, 133, 77],
@@ -19,10 +16,6 @@ const palette = [
   [80, 83, 91],
 ];
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const noise = (i) => {
-  const t = Math.sin(i * 132.7 + 2.32) * 43758.5453;
-  return t - Math.floor(t);
-};
 const surface = (w) => {
   const el = document.createElement('canvas');
   el.width = el.height = w;
@@ -193,108 +186,6 @@ function vessel(cup, opt, f) {
 }
 // Fixed steps, gravity, damped wall contacts and pairwise impulses. Use an
 // oblate collision volume to keep the stones low and let them settle in layers.
-function stone(i, z = 1) {
-  const phi = i * 2.39996 + 0.8 + noise(i) * 0.64,
-    d = 0.25 + 0.29 * noise(i + 12);
-  return {
-    i,
-    x: d * Math.cos(phi),
-    y: d * Math.sin(phi),
-    z,
-    vx: 0.66 * Math.sin(phi),
-    vy: -0.83 * Math.cos(phi),
-    vz: -2.7,
-    angle: noise(i + 1) * 0.65 - 0.32,
-    spin: (noise(i + 4) - 0.5) * 9,
-  };
-}
-const dt = 1 / 120;
-function step(pile) {
-  for (const p of pile) {
-    p.vz -= 14 * dt;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.z += p.vz * dt;
-    p.angle += p.spin * dt;
-  }
-  let impulse = 0;
-  for (let iter = 0; iter < 3; iter++) {
-    for (let j = 0; j < pile.length; j++) {
-      const p = pile[j];
-      for (let h = 0; h < j; h++) {
-        const q = pile[h],
-          dx = p.x - q.x,
-          dy = p.y - q.y,
-          dz = ((p.z - q.z) * r) / height;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= 4 * r * r || d2 < 1e-12) continue;
-        const d = Math.sqrt(d2),
-          nx = dx / d,
-          ny = dy / d,
-          nz = dz / d,
-          push = (2 * r - d) * 0.501;
-        p.x += nx * push;
-        p.y += ny * push;
-        p.z += (nz * push * height) / r;
-        q.x -= nx * push;
-        q.y -= ny * push;
-        q.z -= (nz * push * height) / r;
-        const hit =
-          Math.max(0, -(nx * (p.vx - q.vx) + ny * (p.vy - q.vy) + (nz * (p.vz - q.vz) * r) / height)) * 0.655;
-        p.vx += nx * hit;
-        p.vy += ny * hit;
-        p.vz += (nz * hit * height) / r;
-        q.vx -= nx * hit;
-        q.vy -= ny * hit;
-        q.vz -= (nz * hit * height) / r;
-        const shear = nx * (p.vy - q.vy) - ny * (p.vx - q.vx);
-        const twist = Math.max(-2, Math.min(2, shear * Math.min(1, hit) * 0.65));
-        p.spin = p.spin * 0.9 - twist;
-        q.spin = q.spin * 0.9 - twist;
-        impulse = Math.max(hit, impulse);
-      }
-      const radius = Math.hypot(p.x, p.y);
-      if (radius > inset - r) {
-        const nx = p.x / radius,
-          ny = p.y / radius,
-          v = 1.32 * Math.max(0, p.vx * nx + p.vy * ny);
-        p.x = nx * (inset - r);
-        p.y = ny * (inset - r);
-        p.vx -= v * nx;
-        p.vy -= v * ny;
-      }
-      const rho = radius * radius,
-        floor = height + 0.14 * rho + 0.91 * rho * rho;
-      if (p.z < floor) {
-        p.z = floor;
-        const nx = -(0.28 + 3.64 * rho) * p.x,
-          ny = -(0.28 + 3.64 * rho) * p.y;
-        const v = Math.max(0, -(p.vx * nx + p.vy * ny + p.vz)) / (1 + nx * nx + ny * ny);
-        impulse = Math.max(impulse, v);
-        p.vx = (p.vx + 1.31 * v * nx) * 0.925;
-        p.vy = (p.vy + 1.31 * v * ny) * 0.925;
-        p.vz += 1.31 * v;
-        p.spin *= 0.84;
-        if (Math.hypot(p.vx, p.vy) < 0.084 && Math.abs(p.vz) < 0.09 && radius < 0.55)
-          p.vx = p.vy = p.vz = p.spin = 0;
-      }
-      p.vx *= 0.992;
-      p.vy *= 0.992;
-    }
-  }
-  return impulse;
-}
-function restore(n) {
-  const pile = [];
-  for (let i = Math.max(0, n - limit); i < n; i++) {
-    const p = stone(i, 0.63 + pile.length * 0.024);
-    pile.push(p);
-    for (let j = 0; j < 10; j++) step(pile);
-  }
-  if (n) for (let i = 0; i < 85; i++) step(pile);
-  return pile;
-}
-
 let pair, pairKey;
 function sprites(opt) {
   const shared = document.getElementById('goban')?.view?.sprites;
@@ -366,6 +257,7 @@ function paintCup(cup, opt) {
     ctx.translate(q.x, q.y);
     ctx.scale(q.scale, q.scale);
     ctx.rotate(p.angle * 0.35);
+    ctx.scale(1, Math.cos(p.tiltX || 0));
     ctx.drawImage(sprite, -scale, -scale, scale * 2, scale * 2);
     ctx.restore();
   }
@@ -480,9 +372,15 @@ function advance(now) {
     if (cup.until > start && steps) {
       const count = Math.min(steps, Math.ceil((cup.until - start) / (dt * 1000)));
       for (let j = 0; j < count; j++) {
-        const impact = step(cup.pile);
-        if (impact > 1.35 && now - lastHit > 66) {
-          play('clink', cup.el, 0, Math.min(1, impact / 5));
+        const impact = step(cup.pile, cup);
+        if (impact > 1.15 && now - lastHit > 54) {
+          play(
+            cup.paired ? 'rattle' : 'clink',
+            cup.el,
+            0,
+            Math.min(1, impact / 5),
+            Math.min(1, (cup.pile.length - 1) / 12),
+          );
           lastHit = now;
         }
       }
@@ -523,6 +421,7 @@ function launch(cup, pos, body, back, start, n, sprite) {
   const index = pos.y * n + pos.x;
   if (back) hidden.add(index);
   const variation = noise(index + body.i * 31);
+  body.grain = index;
   const f = {
     el: token,
     body,
@@ -582,7 +481,9 @@ export function syncBowls(id, game, opt, animate, fx, draw) {
             pos,
             body,
             back,
-            now + (back ? 0 : 115) + j * Math.min(108, 415 / dest.length),
+            now +
+              (back ? 0 : 115) +
+              (j + Math.floor(j / 4) * 0.48) * Math.min(back ? 92 : 143, (back ? 600 : 1250) / dest.length),
             game.size,
             sprite,
           );

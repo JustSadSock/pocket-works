@@ -4647,3 +4647,81 @@ canvas#goban.turning {
     margin: 8px 0 4px;
   }
 }
+
+.matchClocks.spent:not(.onTable) {
+  display: none;
+}
+:root #root.live.notice aside section.scorePlate {
+  --plate: #48372a;
+  --vein: #856041;
+  width: min(316px, 94%);
+  padding: 6px 21px 7px;
+  color: #fff1d5;
+  background:
+    radial-gradient(circle at 12px 50%, #e4c48c 1px, #937041 2px, #241c15 3px, transparent 3.8px),
+    radial-gradient(
+      circle at calc(100% - 12px) 50%,
+      #e4c48c 1px,
+      #937041 2px,
+      #241c15 3px,
+      transparent 3.8px
+    ),
+    linear-gradient(164deg, #ffffff0f, transparent 50%, #09050028),
+    repeating-linear-gradient(2deg, #13070104 0 1px, transparent 2px 4px),
+    linear-gradient(3deg, var(--plate), var(--vein) 150%);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 1px #ffe6b67a,
+    inset 0 -2px 2px #130e0966,
+    0 3px 0 #211c16,
+    0 6px 9px #09050366;
+  text-shadow: 0 1px 2px #120d08;
+  z-index: 3;
+}
+:root #root.live.notice aside section.scorePlate[data-finish='slate'] {
+  --plate: #222a2a;
+  --vein: #3e514e;
+}
+:root #root.live.notice aside section.scorePlate h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.scorePlate .sum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 4.2em;
+}
+.scorePlate .sum b {
+  font-weight: normal;
+}
+.scorePlate .sum .disk {
+  width: 0.82em;
+  height: 0.82em;
+}
+.scorePlate i {
+  color: #dfc59c;
+}
+:root #root.live.notice aside section.scorePlate small {
+  color: #f1ddbb;
+  display: block;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+@media (max-height: 480px) {
+  :root #root.live.notice aside section.scorePlate {
+    display: flex;
+    width: fit-content;
+    max-width: 98%;
+    gap: 8px;
+    align-items: center;
+    padding: 4px 20px;
+  }
+  :root #root.live.notice aside section.scorePlate .sum {
+    width: auto;
+  }
+}

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { restore, step, stone, limit, inset, r, height } from './pile.js';
+import { tally } from './match.js';
 import { waxSurface } from './candles.js';
 import * as G from './go-engine.js';
 import { replyScore } from './bot.js';
@@ -329,4 +331,54 @@ test('Wax has a changing rim and restores exactly at a given burn depth', () => 
   sample(0.27);
   assert.deepEqual(position.array, stump);
   geometry.dispose();
+});
+
+test('Area sweep counts real ownership, excludes dead stones and adds komi once', () => {
+  for (const size of [9, 13, 19]) {
+    const game = G.createGame({ size, komi: 3.5 });
+    for (let x = 0; x < size; x++) {
+      assert.ok(G.playMove(game, x, 4).legal);
+      assert.ok(G.playMove(game, x, 3).legal);
+    }
+    G.passTurn(game);
+    G.passTurn(game);
+    for (const dead of [[], [4 * size + 2]]) {
+      game.dead = dead;
+      const result = G.scoreGame(game);
+      let previous = tally(result, 0);
+      for (let i = 1; i <= 100; i++) {
+        const next = tally(result, i / 100);
+        assert.ok(next.white >= previous.white && next.black >= previous.black);
+        if (i < 90) assert.ok(Number.isInteger(next.white));
+        previous = next;
+      }
+      assert.equal(previous.black, result.black);
+      assert.equal(previous.white, result.white);
+      assert.equal(tally(result, 0.895).white, result.white - game.komi);
+    }
+  }
+});
+test('Vessel resolves rim, floor and paired impacts and settles a cascade', () => {
+  const pile = [],
+    contact = {};
+  let roll = 0,
+    floor = false,
+    pair = false;
+  for (let frame = 0; frame < 270; frame++) {
+    if (frame % 18 === 0 && pile.length < 6) pile.push(stone(pile.length));
+    const impulse = step(pile, contact);
+    if (impulse > 1.15) {
+      if (contact.paired) pair = true;
+      else floor = true;
+    }
+    for (const p of pile) {
+      roll = Math.max(roll, Math.abs(p.tiltX), Math.abs(p.tiltZ));
+      assert.ok(Math.hypot(p.x, p.y) <= inset - r + 1e-6);
+      assert.ok(Number.isFinite(p.angle) && p.z >= height);
+    }
+  }
+  assert.ok(floor && pair && roll > 0.075);
+  for (const p of pile) assert.ok(Math.abs(p.vz) < 0.25);
+  assert.equal(restore(99).length, limit);
+  assert.deepEqual(restore(5), restore(5));
 });

@@ -45,3 +45,14 @@ export function variation(base, line) {
   }
   return g;
 }
+
+// Chinese area scoring. Count live stones and owned intersections in the
+// same sweep used by the ink wash. Apply komi only after the last point.
+export function tally(score, t) {
+  const length = score.board.length,
+    through = Math.min(length, Math.floor(length * Math.max(0, (t - 0.17) / 0.72)));
+  const totals = [0, 0, 0];
+  for (let i = 0; i < through; i++) totals[score.board[i] || score.ownership[i]]++;
+  if (t >= 0.9) totals[2] += score.white - score.whiteStones - score.whiteTerritory;
+  return { black: totals[1], white: totals[2], through };
+}

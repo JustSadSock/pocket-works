@@ -129,6 +129,29 @@ export function waxSurface(side) {
   return { geometry, sculpt };
 }
 
+// A seamless tarnish map shared by the castings in each model.
+export function patina() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d'),
+    img = ctx.createImageData(128, 128);
+  let seed = 7;
+  for (let i = 0; i < 16384; i++) {
+    const u = ((i % 128) * Math.PI) / 64,
+      v = ((i >> 7) * Math.PI) / 64;
+    const vein =
+      Math.sin(3 * u + Math.sin(v * 5)) + Math.cos(v * 2 + Math.sin(u * 7)) + 0.43 * Math.cos(9 * u + v * 11);
+    const pit = Math.max(0, vein - 0.45) * 0.5;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const base = 254 - 14 * (seed / 4294967296);
+    img.data.set([base - pit * 82, base - pit * 35, base - pit * 20, 255], i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  return { map, bumpMap: map, bumpScale: 0.012 };
+}
 function buildClock(world, theme) {
   const body = new T.Group();
   world.add(body);
@@ -139,7 +162,9 @@ function buildClock(world, theme) {
     ebony = M(0x241d1a),
     wax = M(0xfff4dc, 0.71),
     ink = M(0x19191a);
+  const finish = patina();
   for (const m of [gold, old]) {
+    Object.assign(m, finish);
     m.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -565,6 +590,7 @@ export function positionClock(world, loc, opt) {
     if (data.timepiece) {
       data.timepiece.body.visible = false;
       data.timepiece.active = null;
+      data.timepiece.out = false;
     }
     return '';
   }
@@ -576,9 +602,11 @@ export function positionClock(world, loc, opt) {
   const clock = data.timepiece;
   const now = performance.now(),
     next = document.getElementById('clock1').parentElement.classList.contains('ticking') ? 0 : 1;
-  if (clock.active !== next) {
+  const snuff = !!opt.extinguish;
+  if ((!snuff && clock.active !== next) || clock.active == null || snuff !== !!clock.out) {
     clock.began = opt.ease && clock.active != null && clock.match === opt.clock ? now : null;
-    clock.active = next;
+    if (!snuff || clock.active == null) clock.active = next;
+    clock.out = snuff;
     for (const d of displays) d.beforeTurn = clock.began == null ? null : d.height;
   }
   clock.match = opt.clock;
@@ -599,7 +627,8 @@ export function positionClock(world, loc, opt) {
       const el = document.getElementById('clock' + (i + 1)),
         side = opt.clock[i + 1],
         text = el.textContent;
-      const active = i === next;
+      const active = !snuff && i === next;
+      const outgoing = !snuff || clock.active === i;
       const urgent = side.main
         ? !side.periods && side.main <= 10000
         : side.periods === 1 && side.left <= 10000;
@@ -608,7 +637,7 @@ export function positionClock(world, loc, opt) {
         d.id = id;
         d.print(text, urgent, flip);
       }
-      const strength = active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2);
+      const strength = !outgoing ? 0 : active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2);
       const settle = active ? Math.sin(13 * (t - 0.26)) * Math.sin(Math.PI * t) * 0.13 : 0;
       d.strength = strength;
       d.fire.visible = strength > 0;
@@ -616,10 +645,10 @@ export function positionClock(world, loc, opt) {
       d.fire.rotation.z = settle;
       d.light.material.opacity = 0.48 * strength;
 
-      d.coal.material.emissiveIntensity = active ? strength : 1 - t;
+      d.coal.material.emissiveIntensity = !outgoing ? 0 : active ? strength : 1 - t;
       face(d.halo);
       face(d.heart);
-      d.plume.visible = !active && t < 1;
+      d.plume.visible = outgoing && !active && t < 1;
       if (d.plume.visible) {
         face(d.plume);
         d.plume.scale.setScalar(0.35 + 0.81 * t);
@@ -633,7 +662,7 @@ export function positionClock(world, loc, opt) {
   meltWax(clock, now);
   // A single ember carries the light across the two wicks.
   const u = smooth((t - 0.05) / 0.32);
-  clock.spark.visible = u > 0 && u < 1;
+  clock.spark.visible = !snuff && u > 0 && u < 1;
   if (clock.spark.visible) {
     const a = displays[1 - next],
       b = displays[next];
@@ -733,7 +762,8 @@ export function burn(clock, now, updateWax = true) {
     );
   }
   clock.spill.position.set(lamp.position.x, 0.014, lamp.position.z);
-  clock.spill.material.opacity = 0.097 * clock.brightness * power * (clock.spark.visible ? 0.77 : 1);
+  clock.spill.material.opacity =
+    0.097 * clock.brightness * power * (clock.spark.visible ? 0.77 : Math.max(a.strength, d.strength));
   const scale = body.scale.x;
   lamp.distance = scale * 4.6;
   lamp.intensity =

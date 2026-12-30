@@ -440,3 +440,35 @@ test('Inspecting a position returns to the chosen pitch without placing a stone'
     await expect(page.locator('[data-do=place]')).toHaveCount(0);
   }
 });
+
+test('Timed scoring stops the clock and can resume or finish without waiting', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .first()
+      .click();
+  await click('local');
+  await click('advanced');
+  await page.locator('[data-rule=minutes]').selectOption('5');
+  await page.locator('[data-rule=komi]').selectOption('3.5');
+  await page.locator('[data-do=setup-back].primary').click();
+  await click('start');
+  await click('pass');
+  await click('pass');
+  await expect(page.locator('.matchClocks.spent')).toHaveCount(1);
+  const time = await page.locator('#clock1').textContent();
+  await expect(page.locator('#sum2')).toHaveText('3,5', { timeout: 15000 });
+  expect(await page.locator('#clock1').textContent()).toBe(time);
+  await click('resume');
+  await expect(page.locator('.scorePlate')).toHaveCount(0);
+  await expect(page.locator('.matchClocks:not(.spent)')).toHaveCount(1);
+  await click('pass');
+  await click('pass');
+  await click('accept');
+  await click('finish');
+  await expect(page.locator('.scorePlate small')).toContainText('Белые +3,5');
+  await expect(page.locator('#sum1')).toHaveText('0');
+  await expect(page.locator('#sum2')).toHaveText('3,5');
+});

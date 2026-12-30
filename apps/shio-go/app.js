@@ -1,4 +1,4 @@
-import { createClock, charge, nextTurn, clockText, variation } from './match.js';
+import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
 import { arrange } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
@@ -235,7 +235,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.14.5',
+  version: '2.15.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -269,7 +269,7 @@ function toast(msg) {
   if (sheet.open) out.scrollIntoView({ block: 'nearest' });
   setTimeout(() => out.remove(), 3000);
 }
-function fx(type, source, delay = 0, strength = 1) {
+function fx(type, source, delay = 0, strength = 1, fill = 0) {
   if (!opt.sound) return;
   const board = $('goban');
   let x = innerWidth / 2;
@@ -279,7 +279,7 @@ function fx(type, source, delay = 0, strength = 1) {
   } else if (board?.view && Number.isFinite(source?.x)) {
     x = board.getBoundingClientRect().left + board.view.point(source.x, source.y).x;
   }
-  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay, strength);
+  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay, strength, fill);
 }
 let idle;
 function wake() {
@@ -796,9 +796,11 @@ function rules() {
   );
 }
 function clockFace() {
-  if (!clock || game.phase !== 'playing' || replay !== null) return '';
+  if (!clock || replay !== null) return '';
   return (
-    '<div class="matchClocks">' +
+    '<div class="matchClocks' +
+    (game.phase === 'playing' ? '' : ' spent') +
+    '">' +
     [1, 2]
       .map(
         (c) =>
@@ -1094,7 +1096,7 @@ function result(g) {
   const r = g.result;
   return (
     Go.colorName(r.winner) +
-    (r.timeout ? ' · победа по времени' : r.resigned ? ' · сдача соперника' : ' +' + r.margin)
+    (r.timeout ? ' · победа по времени' : r.resigned ? ' · сдача соперника' : ' +' + decimal(r.margin))
   );
 }
 function player(c) {
@@ -1347,6 +1349,8 @@ function scene(el, view) {
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
     liberties: el.held,
     clock,
+    extinguish: fixed && game?.phase !== 'playing',
+    countTime: el.countTime,
     elapsedSinceDebit,
     render3d,
     redraw,
@@ -1758,10 +1762,19 @@ function render() {
     info = '',
     controls = '';
   const taken = g.moves.at(-1)?.captured?.length;
-  const score = () => {
-    const r = Go.scoreGame(g);
-    return 'Чёрные ' + r.black + ' · Белые ' + r.white;
-  };
+  const plaque = replay === null && !playing && !offline;
+  const totals =
+    replay === null && !playing && (counting || g.result?.black != null) ? Go.scoreGame(g) : null;
+  const score = () =>
+    '<span class="sum">' +
+    disk(1) +
+    '<b id="sum1">' +
+    totals.black +
+    '</b></span><i>·</i><span class="sum">' +
+    disk(2) +
+    '<b id="sum2">' +
+    decimal(totals.white) +
+    '</b></span>';
   if (replay !== null) {
     analysis.select(replay);
     title = 'Ход ' + replay + ' / ' + g.moves.length;
@@ -1838,8 +1851,8 @@ function render() {
       btn('accept', voted ? 'Ждём соперника' : 'Принять счёт', 'primary', voted || locked || offline) +
       btn('resume', 'Продолжить игру', '', locked || offline);
   } else {
-    title = result(g);
-    info = g.result.timeout ? 'Время истекло' : g.result.resigned ? 'Партия завершена' : score();
+    title = totals ? score() : result(g);
+    info = g.result.timeout ? 'Время истекло' : g.result.resigned ? 'Партия завершена' : result(g);
     controls =
       (g.moves.length || online
         ? btn('review', 'Разобрать партию', 'primary')
@@ -1890,6 +1903,17 @@ function render() {
     '<div class="controls">' +
     controls +
     '</div></aside>';
+  if (plaque) {
+    const panel = root.querySelector('aside section');
+    panel.className = 'scorePlate';
+    panel.dataset.finish = [1, 2, 4, 5, 6].includes(opt.theme) ? 'wood' : 'slate';
+    if (totals) {
+      panel.setAttribute('aria-live', 'off');
+      panel
+        .querySelector('h2')
+        .setAttribute('aria-label', 'Чёрные ' + totals.black + ', белые ' + totals.white);
+    }
+  }
   if (live && playing && !failed && !offline) {
     const main = root.querySelector('.controls>.primary');
     if (!plan && (task || locked || (me && g.turn !== me))) main.textContent = title;
@@ -1899,12 +1923,12 @@ function render() {
       main.replaceChildren(main.firstChild, document.createTextNode('Пас и подсчёт'));
   }
   wake();
-  if (counting && replay === null)
-    $('goban').scorePitch = lastView?.counting
-      ? lastView.pitch
-      : animate()
-        ? opt.pitch
-        : Math.min(opt.pitch, 12);
+  const scoring = counting && !lastView?.counting && replay === null;
+  if (plaque) {
+    const board = $('goban');
+    board.scorePitch = scoring && animate() ? opt.pitch : totals ? Math.min(opt.pitch, 9) : opt.pitch;
+    if (scoring && animate()) board.countTime = 0;
+  }
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
   draw();
@@ -1929,7 +1953,6 @@ function render() {
     (branch ||
       (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
-  const scoring = counting && !lastView?.counting && replay === null;
   if (entering && !live) enter(el, 9);
   if (previousTitle !== root.querySelector('aside h2').textContent)
     enter(root.querySelector('aside section'), 4);
@@ -1946,22 +1969,40 @@ function render() {
   }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
-    const duration = rewinding ? 205 : scoring ? 760 : selection ? 265 : 385;
+    const duration = rewinding ? 205 : scoring ? 3200 : selection ? 265 : 385;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
       el.dropping = false;
-      if (
-        replay !== settlingPly ||
-        !el.isConnected ||
-        ghost !== selection ||
-        el.classList.contains('turning')
-      )
-        return;
+      if (replay !== settlingPly || !el.isConnected || ghost !== selection) return;
+      if (el.classList.contains('turning') && !scoring) return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
-      if (scoring && el.scorePitch != null)
-        el.scorePitch = opt.pitch - (opt.pitch - Math.min(opt.pitch, 12)) * t * t * (3 - 2 * t);
-      paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
+      if (scoring) {
+        const u = Math.min(1, t * 2.5);
+        el.countTime = t;
+        if (el.scorePitch != null)
+          el.scorePitch = opt.pitch - (opt.pitch - Math.min(opt.pitch, 9)) * u * u * (3 - 2 * u);
+        const counted = tally(totals, t);
+        const note = root.querySelector('.scorePlate small');
+        const message = t < 0.88 ? 'Камни и территория' : t < 1 ? 'Коми белых +' + decimal(g.komi) : info;
+        if (note && note.textContent !== message) note.textContent = message;
+        for (const [id, value] of [
+          ['sum1', counted.black],
+          ['sum2', counted.white],
+        ]) {
+          const node = $(id);
+          if (node && node.textContent !== decimal(value)) node.textContent = decimal(value);
+        }
+      }
+      paint(
+        el,
+        position,
+        scene(el, opt),
+        selection,
+        scoring,
+        scoring ? 1 : t,
+        rewinding ? lastView.position : null,
+      );
       if (t < 1) {
         el.dropping = true;
         requestAnimationFrame(settle);

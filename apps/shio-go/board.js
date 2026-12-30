@@ -516,6 +516,74 @@ function marker(c, cam, p, color, progress) {
     }
   c.restore();
 }
+// One continuous wash per colour. Join the wet edges in board space,
+// then project the outline so the paper grain and the ink turn together.
+function territoryWash(c, cam, score, g, time) {
+  const n = g.size;
+  const swept = ((time - 0.17) / 0.72) * n * n;
+  const inside = (x, y, side) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < n &&
+    y < n &&
+    y * n + x < swept &&
+    !g.board[y * n + x] &&
+    score.ownership[y * n + x] === side;
+  c.save();
+  for (const side of [1, 2]) {
+    c.fillStyle = side === 1 ? '#100e12' : '#fff8de';
+    for (const bleed of [0.026, 0, -0.027]) {
+      c.globalAlpha = bleed === 0 ? 0.125 : 0.072;
+      c.beginPath();
+      for (let i = 0; i < Math.min(swept, n * n); i++) {
+        const x = i % n,
+          y = Math.floor(i / n);
+        if (!inside(x, y, side)) continue;
+        const point = (a, b) => cam.point(x + a, y + b);
+        const size = (0.335 + bleed) * Math.min(1, 0.35 + (swept - i) * 0.42);
+        const top = inside(x, y - 1, side) ? -0.5 : -size,
+          bottom = inside(x, y + 1, side) ? 0.5 : size,
+          left = inside(x - 1, y, side) ? -0.5 : -size,
+          right = inside(x + 1, y, side) ? 0.5 : size;
+        const r = (0.19 * size) / 0.335;
+        const first = point(0, top);
+        c.moveTo(first.x, first.y);
+        for (const [u, v, dx, dy] of [
+          [right, top, 1, 0],
+          [right, bottom, 0, 1],
+          [left, bottom, -1, 0],
+          [left, top, 0, -1],
+        ]) {
+          const radius = Math.abs(u) < 0.5 && Math.abs(v) < 0.5 ? r : 0;
+          const a = point(u - dx * radius, v - dy * radius),
+            b = point(u, v),
+            d = point(u - dy * radius, v + dx * radius);
+          // Small irregularities on exposed edges only.
+          const sx = dx ? 0 : u,
+            sy = dy ? 0 : v;
+          if (Math.abs(sx + sy) < 0.5) {
+            for (let k = 1; k <= 4; k++) {
+              const w = 0.012 * Math.sin(k * 4.13 + i * 7.154 + dx * 4.7 + bleed * 48);
+              const f = k * 0.2;
+              const t = point(
+                sx + (u - dx * radius - sx) * f + w * dy,
+                sy + (v - dy * radius - sy) * f - w * dx,
+              );
+              c.lineTo(t.x, t.y);
+            }
+          }
+          c.lineTo(a.x, a.y);
+          c.quadraticCurveTo(b.x, b.y, d.x, d.y);
+          const end = point(dx ? u : 0, dy ? v : 0);
+          c.lineTo(end.x, end.y);
+        }
+        c.closePath();
+      }
+      c.fill();
+    }
+  }
+  c.restore();
+}
 export function paint(el, g, opt, ghost, showScore, progress = 1, previous = null) {
   const width = el.getBoundingClientRect().width;
   if (!width) return;
@@ -569,6 +637,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
+  if (score) territoryWash(c, cam, score, g, opt.countTime ?? 1);
   if (opt.field && !score) overlay(c, cam, g, opt.field);
   if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
@@ -680,26 +749,30 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       }
     }
     if (score?.ownership[i]) {
-      c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';
-      const reveal = Math.max(0, Math.min(1, progress * 2.4 - (1.35 * i) / (n * n))),
-        half = s * 0.134 * (1 - (1 - reveal) ** 2);
-      if (!g.board[i] && reveal > 0) {
-        c.save();
-        c.globalAlpha *= 0.17 * reveal;
-        c.beginPath();
-        for (const [dx, dy] of [
-          [-0.5, -0.5],
-          [0.5, -0.5],
-          [0.5, 0.5],
-          [-0.5, 0.5],
-        ]) {
-          const q = point((i % n) + dx, Math.floor(i / n) + dy);
-          c.lineTo(q.x, q.y);
-        }
-        c.fill();
-        c.restore();
+      const side = score.ownership[i];
+      const sweep = (((opt.countTime ?? 1) - 0.17) / 0.72) * n * n;
+      const reveal = Math.max(0, Math.min(1, 0.5 + (sweep - i - 1) / (0.58 * n)));
+      if (reveal <= 0) continue;
+      c.save();
+      // The brush deposits a denser grain at each counted intersection.
+      c.fillStyle = side === 1 ? '#101319' : '#fff9e7';
+      c.globalAlpha = 0.95 * reveal;
+      c.translate(x, y);
+      c.scale(1, Math.cos(opt.pitch * rad));
+      c.rotate(opt.yaw * rad + i * 2.4);
+      const d = s * scale * 0.137 * (1 - (1 - reveal) ** 3);
+      c.beginPath();
+      for (let k = 0; k < 22; k++) {
+        const a = (Math.PI * k) / 11,
+          r = d * (1 + 0.07 * Math.sin(k * 9 + i));
+        c.lineTo(1.08 * r * Math.cos(a), r * Math.sin(a));
       }
-      c.fillRect(x - half, y - half, 2 * half, 2 * half);
+      c.closePath();
+      c.strokeStyle = side === 1 ? '#fff7db80' : '#20171088';
+      c.lineWidth = Math.max(1, d * 0.14);
+      c.stroke();
+      c.fill();
+      c.restore();
     }
   }
   if (opt.liberties && !gl) {
