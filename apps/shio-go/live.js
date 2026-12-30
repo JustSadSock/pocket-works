@@ -1,8 +1,9 @@
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
-import { build, dispose, pose, lightTable } from './studio.js';
-import { boardTexture } from './board.js';
+import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
+import { burn, positionClock } from './candles.js';
+import { boardTexture, inkMark, inkPose } from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
 const cloth = new Image();
@@ -12,6 +13,7 @@ function fillBatch(batch, poses, teeth = false) {
   let i = 0;
   for (const p of poses) {
     p.updateMatrix();
+    if (batch.instanceColor && !teeth) seedPiece(batch, i, p.grain ?? i);
     if (!teeth) batch.setMatrixAt(i++, p.matrix);
     else
       for (let j = 0; j < 8; j++) {
@@ -20,6 +22,7 @@ function fillBatch(batch, poses, teeth = false) {
       }
   }
   batch.count = i;
+  if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
   batch.instanceMatrix.needsUpdate = true;
 }
 function positionTable(world, g, opt, ghost, showScore, progress, previous, layout) {
@@ -37,6 +40,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
+  const held = opt.liberties;
+  positionPins(world, held, x, z, step, opt.theme);
   g.board.forEach((v, i) => {
     if (opt.returning?.has(i)) return;
     const color = v || previous?.[i];
@@ -56,6 +61,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
           : 1;
     if (factor < 0.001) return;
     const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
+    if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
+    p.grain = i;
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
     if (last && progress > 0.34 && progress < 1) {
@@ -79,6 +86,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     const arc =
       Math.sin(Math.PI * progress) * Math.min(1.9, Math.hypot(ghost.x - from.x, ghost.y - from.y) * 0.41);
     const p = pose(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
+    p.grain = ghost.x + n * ghost.y;
+    p.rotation.y = (p.grain * 1.93) % Math.PI;
     p.scale.y *= tower;
     sets[g.turn - 1].push(p);
     contact(x(X), 0.89, z(Y), step * 1.56);
@@ -96,8 +105,9 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     contact(cx, 0, cz, r * 2.62);
     function resting(p) {
       const body = pose(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
-      body.rotation.y = p.angle * 0.35;
-      body.rotation.z = 0.024 * Math.sin(p.angle) * p.spin;
+      body.grain = p.grain ?? p.i;
+      body.rotation.set(p.tiltX, p.angle * 0.35, p.tiltZ, 'XZY');
+      body.position.y += r * 0.055 * (p.tiltX ** 2 + p.tiltZ ** 2);
       body.scale.y *= opt.pieces === 0 ? 0.8 : 1;
       return body;
     }
@@ -114,8 +124,9 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       p.position.y += arc * (1.56 + f.variation * 0.97);
       p.position.z += bend * 0.85;
       p.position.x += bend * 0.36 * (i ? 1 : -1);
-      p.rotation.y = k * q.rotation.y + arc * f.body.spin * 0.18;
-      p.rotation.x = bend * 0.85;
+      p.grain = f.index;
+      p.rotation.y = (1 - k) * ((f.index * 1.93) % Math.PI) + k * q.rotation.y + arc * f.body.spin * 0.18;
+      p.rotation.x = k * q.rotation.x + bend * 0.85;
       p.rotation.z = k * q.rotation.z + arc * 0.26 * Math.sin(t * 5);
       sets[1 - i].push(p);
     }
@@ -126,7 +137,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
 export async function liveTable(lost) {
   await cloth.decode();
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
   const scene = new T.Scene(),
@@ -149,6 +160,79 @@ export async function liveTable(lost) {
     shadowKey,
     lastFrame,
     closed = false;
+  let flickerTimer = 0,
+    flickerFrame = 0;
+  function stopFlame() {
+    clearTimeout(flickerTimer);
+    cancelAnimationFrame(flickerFrame);
+    flickerTimer = flickerFrame = 0;
+  }
+  // No layout reads, stone updates or new shadow maps between clock ticks.
+  // Bound the redraw by the projected light volume, including the cup rims.
+  function animateWick(el, clock) {
+    const w = canvas.width,
+      h = canvas.height;
+    const s = clock.body.scale.x,
+      x = clock.body.position.x + clock.displays[clock.active].x * s,
+      z = clock.body.position.z - 0.35 * s;
+    let l = w,
+      r = 0,
+      b = h,
+      t = 0;
+    for (const i of [-1, 1])
+      for (const j of [-1, 1])
+        for (const y of [0, Math.max(1.1, 3.4 * s)]) {
+          const q = new T.Vector3(x + i * 4.81 * s, y, z + j * 4.81 * s).project(camera);
+          const u = (q.x + 1) * w * 0.5,
+            v = (q.y + 1) * h * 0.5;
+          l = Math.min(l, u);
+          r = Math.max(r, u);
+          b = Math.min(b, v);
+          t = Math.max(t, v);
+        }
+    l = Math.max(0, Math.floor(l) - 2);
+    r = Math.min(w, Math.ceil(r) + 2);
+    b = Math.max(0, Math.floor(b) - 2);
+    t = Math.min(h, Math.ceil(t) + 2);
+    if (l >= r || b >= t) return;
+    // Target 24 fps for the small flame. Back off on slow devices so
+    // taps, game animations and AI analysis have room to run.
+    let previous = performance.now(),
+      interval = 1000 / 24;
+    function schedule() {
+      flickerTimer = setTimeout(
+        () => {
+          flickerFrame = requestAnimationFrame(tick);
+        },
+        Math.max(0, interval - 5 - (performance.now() - previous)),
+      );
+    }
+    function tick(now) {
+      flickerTimer = flickerFrame = 0;
+      if (
+        closed ||
+        !el.isConnected ||
+        document.hidden ||
+        document.getElementById('sheet')?.open ||
+        gl.isContextLost()
+      )
+        return;
+      interval =
+        now - previous > interval + 32 ? Math.min(84, interval + 12) : Math.max(1000 / 24, interval - 1);
+      previous = now;
+      burn(clock, performance.now());
+      renderer.setScissor(l, b, r - l, t - b);
+      renderer.setScissorTest(true);
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        renderer.setScissorTest(false);
+      }
+      schedule();
+    }
+    schedule();
+  }
+
   canvas.id = 'scene3d';
   canvas.setAttribute('aria-hidden', 'true');
   document.querySelector('#felt').append(canvas);
@@ -159,6 +243,7 @@ export async function liveTable(lost) {
     canvas,
     close() {
       closed = true;
+      stopFlame();
       canvas.remove();
       dispose(world);
       sun.shadow.dispose();
@@ -166,6 +251,7 @@ export async function liveTable(lost) {
       if (!gl.isContextLost()) renderer.forceContextLoss();
     },
     render(el, g, opt, ghost, showScore, progress, previous) {
+      stopFlame();
       const rect = el.getBoundingClientRect(),
         cam = el.view;
       if (!boardTexture(opt.theme).naturalWidth || !rect.width || !cam.side) return false;
@@ -195,6 +281,8 @@ export async function liveTable(lost) {
         ((opt.layout?.offsetY || 0) * rect.width) / unit,
       );
       positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
+      const timer = opt.tabletop ? el.clockLayout : null;
+      const reading = positionClock(world, timer, opt);
       const a = opt.yaw * rad,
         t = opt.pitch * rad;
       const f = cam.focal / unit,
@@ -230,10 +318,18 @@ export async function liveTable(lost) {
         ghost?.y,
         progress,
         JSON.stringify(layout.bowls),
+        JSON.stringify(timer),
+        opt.liberties?.stones[0].x,
+        opt.liberties?.stones[0].y,
+        opt.liberties?.depth,
+        timer && g.turn,
+        timer && world.userData.timepiece?.displays.map((d) => Math.floor(d.height * 24)).join(),
       ].join('|');
       const moving = opt.tabletop && liveCups().some((c) => c.flights.length || c.until >= performance.now());
       const frame = [
         stamp,
+        opt.liberties?.phase,
+        reading,
         W,
         H,
         ratio,
@@ -253,6 +349,19 @@ export async function liveTable(lost) {
         world.userData.keyGroup.children.map((k) => k.material.emissive.getHex() + ':' + k.scale.y),
         liveCups().map((c) => c.pile.length),
       ].join('/');
+      const clock = world.userData.timepiece;
+      if (
+        timer &&
+        !opt.extinguish &&
+        opt.ease &&
+        clock?.body.visible &&
+        clock.began === null &&
+        !opt.moving &&
+        !opt.liberties &&
+        !moving &&
+        !ghost?.drag
+      )
+        animateWick(el, clock);
       if (!moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
       renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
       lastFrame = moving ? null : frame;
@@ -380,4 +489,35 @@ function marks(world, x, z, step, m, theme, selection) {
   group.scale.setScalar(step);
   const dark = [0, 4, 5, 7, 8].includes(theme);
   group.children[0].material.color.set(selection ? (dark ? 0xffebad : 0x11332e) : dark ? 0xbffce6 : 0x761e1a);
+}
+
+function positionPins(world, group, x, z, step, theme) {
+  let batch = world.userData.pins;
+  if (!group) {
+    if (batch) batch.visible = false;
+    return;
+  }
+  if (!batch) {
+    const map = new T.CanvasTexture(inkMark(theme));
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    batch = new T.InstancedMesh(
+      new T.PlaneGeometry(1, 1),
+      new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+      361,
+    );
+    batch.frustumCulled = false;
+    world.add(batch);
+    world.userData.pins = batch;
+  }
+  batch.visible = true;
+  fillBatch(
+    batch,
+    group.liberties.map((p) => {
+      const { size, angle } = inkPose(group, p);
+      const d = pose(x(p.x), 0.902, z(p.y), step * size);
+      d.rotation.set(-Math.PI / 2, 0, -angle);
+      return d;
+    }),
+  );
 }

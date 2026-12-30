@@ -1,3 +1,4 @@
+import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
 import { arrange } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
@@ -18,12 +19,17 @@ const $ = (id) => document.getElementById(id),
   root = $('root'),
   sheet = $('sheet');
 const key = 'pocket-works:shio-go:state',
-  levels = ['calm', 'steady', 'sharp'],
-  names = ['Ученик', 'Клуб', 'Мастер'];
+  levels = ['calm', 'steady', 'sharp', 'beginner'],
+  names = ['Ученик', 'Клуб', 'Мастер', 'Новичок'];
 const zoom = { k: 1, x: 0, y: 0 };
 let opt = {
     size: 9,
-    level: 2,
+    level: 3,
+    handicap: 0,
+    komi: -1,
+    minutes: 0,
+    periods: 0,
+    seconds: 30,
     color: 1,
     theme: 2,
     mood: 0,
@@ -46,7 +52,12 @@ let opt = {
   },
   save = null,
   archive = [];
-let plan = null;
+let plan = null,
+  lines = [[], [], []],
+  slot = 0,
+  clock = null,
+  stamp = null,
+  pulse;
 let game,
   mode,
   me,
@@ -77,9 +88,18 @@ try {
     if (data.opt?.theme === 1) opt.theme = 2;
   }
   opt.pitch = Math.max(0, Math.min(41, opt.pitch));
-  opt.yaw %= 360;
+  opt.yaw = 0; // A dragged viewpoint is temporary, including in older saves.
   opt.sun %= 360;
-  for (const k of ['level', 'pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  for (const [k, allowed] of Object.entries({
+    level: [0, 1, 2, 3],
+    handicap: [0, 2, 3, 4, 5, 6, 7, 8, 9],
+    komi: [-1, 0.5, 3.5, 5.5, 6.5, 7.5, 9.5],
+    minutes: [0, 1, 3, 5, 10, 15, 30, 60],
+    periods: [0, 1, 3, 5],
+    seconds: [10, 20, 30, 60],
+  }))
+    if (!allowed.includes(opt[k])) opt[k] = allowed[0];
+  for (const k of ['pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
   if (opt.mood === 1) opt.mood = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
@@ -215,7 +235,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.13.0',
+  version: '2.15.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -249,7 +269,7 @@ function toast(msg) {
   if (sheet.open) out.scrollIntoView({ block: 'nearest' });
   setTimeout(() => out.remove(), 3000);
 }
-function fx(type, source, delay = 0, strength = 1) {
+function fx(type, source, delay = 0, strength = 1, fill = 0) {
   if (!opt.sound) return;
   const board = $('goban');
   let x = innerWidth / 2;
@@ -259,7 +279,7 @@ function fx(type, source, delay = 0, strength = 1) {
   } else if (board?.view && Number.isFinite(source?.x)) {
     x = board.getBoundingClientRect().left + board.view.point(source.x, source.y).x;
   }
-  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay, strength);
+  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay, strength, fill);
 }
 let idle;
 function wake() {
@@ -301,6 +321,8 @@ document.addEventListener(
 // Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
   document.documentElement.dataset.sleep = document.hidden;
+  if (document.hidden) freezeClock();
+  else runClock();
   if (document.hidden) {
     if (branch?.playing) {
       stopLine();
@@ -465,7 +487,11 @@ function redraw() {
     if (board)
       fitBowls({
         ...opt,
-        moving: board.classList.contains('turning') || (sheet.open && document.activeElement === $('sun')),
+        ...board.orbit,
+        moving:
+          !!board.orbit ||
+          board.classList.contains('turning') ||
+          (sheet.open && document.activeElement === $('sun')),
       });
   });
 }
@@ -500,6 +526,10 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  freezeClock();
+  clock = null;
+  lines = [[], [], []];
+  slot = 0;
   plan = null;
   if (analysis) register();
   cancelCamera();
@@ -548,28 +578,101 @@ function home() {
   publish();
 }
 const levelNotes = [
-  'Выбирает из нескольких ходов нейросети.',
-  'Проверяет ответы соперника.',
-  'Сравнивает продолжения на несколько ходов вперёд.',
+  'KataGo выбирает из нескольких ходов',
+  'KataGo проверяет ответ соперника',
+  'KataGo просчитывает продолжения',
+  'Для первых партий',
 ];
+function matchField(k, label, values, format) {
+  return (
+    '<label>' +
+    label +
+    '<select data-rule="' +
+    k +
+    '">' +
+    values
+      .map(
+        (v) =>
+          '<option value="' + v + '" ' + (v === opt[k] ? 'selected' : '') + '>' + format(v) + '</option>',
+      )
+      .join('') +
+    '</select></label>'
+  );
+}
+const compensation = () => (opt.komi === -1 ? (opt.handicap ? 0.5 : 6.5) : opt.komi);
+const decimal = (v) => String(v).replace('.', ',');
+function matchSummary() {
+  const tags = [];
+  if (mode === 'bot' && opt.color === 2) tags.push('Вы за белых');
+  if (opt.handicap) tags.push('Фора ' + opt.handicap);
+  if (opt.komi !== -1) tags.push('Коми ' + decimal(compensation()));
+  if (opt.minutes) tags.push(opt.minutes + ' мин');
+  if (opt.periods) tags.push(opt.periods + ' × ' + opt.seconds + ' с');
+  return tags.join(' · ');
+}
+function matchOptions() {
+  return (
+    '<div class="matchFields">' +
+    matchField('handicap', 'Фора чёрных', [0, 2, 3, 4, 5, 6, 7, 8, 9], (v) => v || 'Нет') +
+    matchField('komi', 'Коми белым', [-1, 0.5, 3.5, 5.5, 6.5, 7.5, 9.5], (v) =>
+      v < 0 ? 'Авто' : decimal(v),
+    ) +
+    matchField('minutes', 'На игрока', [0, 1, 3, 5, 10, 15, 30, 60], (v) => (v ? v + ' мин' : 'Без лимита')) +
+    matchField('periods', 'Бёёми · периоды', [0, 1, 3, 5], (v) => v || 'Нет') +
+    matchField('seconds', 'На период', [10, 20, 30, 60], (v) => v + ' сек') +
+    '</div><small>Бёёми даёт время на каждый ход после основного. Последний период истёк — вы проиграли.</small>'
+  );
+}
 function setup() {
   const ai = mode === 'bot';
+  const custom = matchSummary();
   popup(
     ai ? 'С компьютером' : 'Вдвоём',
-    '<div class="setup-fields"><h3>Размер доски</h3>' +
+    '<div class="quickMatch"><h3>Доска</h3>' +
       sizes() +
       (ai
-        ? '<h3>Ваши камни</h3>' +
-          choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2]) +
-          '<h3>KataGo · на устройстве</h3>' +
-          choices('level', names)
+        ? '<h3>Соперник</h3>' +
+          choices('level', [names[3], ...names.slice(0, 3)], [3, 0, 1, 2]) +
+          '<p id="rivalNote">' +
+          levelNotes[opt.level] +
+          '</p>'
         : '') +
-      '</div><div class="setup-summary">' +
-      (ai ? '<p>' + levelNotes[opt.level] + '</p>' : '<p>Ходите по очереди. Чёрные начинают.</p>') +
-      '<p>Подсчёт по площади · коми 6,5</p>' +
       btn('start', 'Начать партию', 'primary') +
+      btn('advanced', '<span>Настроить партию</span><span aria-hidden="true">›</span>', 'moreMatch') +
+      (custom ? '<small>' + custom + '</small>' : '') +
       '</div>',
   );
+}
+function advanced() {
+  popup(
+    'Настройки партии',
+    '<div class="advancedMatch">' +
+      (mode === 'bot'
+        ? '<h3>Ваши камни</h3>' + choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2])
+        : '') +
+      '<h3>Правила и время</h3>' +
+      matchOptions() +
+      '<p class="ruleSummary"></p>' +
+      btn('setup-back', 'Готово', 'primary') +
+      btn('standard', 'Стандартные правила', 'standard') +
+      '</div>',
+  );
+  const close = sheet.querySelector('header button');
+  close.dataset.do = 'setup-back';
+  close.textContent = 'Назад';
+  const sync = () => {
+    sheet.querySelector('.ruleSummary').textContent =
+      (opt.handicap ? 'Ход белых' : 'Ход чёрных') + ' · коми ' + decimal(compensation());
+    sheet.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
+    sheet.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
+  };
+  sync();
+  for (const sel of sheet.querySelectorAll('[data-rule]'))
+    sel.onchange = () => {
+      opt[sel.dataset.rule] = Number(sel.value);
+      sync();
+      persist();
+    };
 }
 function settings() {
   const scroll = sheet.open ? sheet.scrollTop : 0;
@@ -689,9 +792,86 @@ const course = school({ opt, popup, fx, persist, btn, rules });
 function rules() {
   popup(
     'Как играть',
-    '<p>Нажмите «План», чтобы разыграть продолжение за обе стороны. «Назад» убирает пробный ход, «Сначала» сбрасывает вариант, «К партии» возвращает исходную позицию.</p><p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте точку, чтобы вызвать лупу и уточнить выбор. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. У белых ещё 6,5 очка за второй ход.</p>',
+    '<p>Нажмите «План», чтобы разыграть продолжение за обе стороны. «Назад» убирает пробный ход, «Сначала» сбрасывает вариант, «К партии» возвращает исходную позицию.</p><p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте пустую точку для лупы, а камень — чтобы увидеть свободы всей группы. В плане нажмите «План А» для выбора и копирования веток. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. Белые получают коми. По умолчанию это 6,5 очка, с форой — 0,5. Часы идут и во время планирования. В меню игры и при сворачивании приложения местные часы останавливаются.</p>',
   );
 }
+function clockFace() {
+  if (!clock || replay !== null) return '';
+  return (
+    '<div class="matchClocks' +
+    (game.phase === 'playing' ? '' : ' spent') +
+    '">' +
+    [1, 2]
+      .map(
+        (c) =>
+          '<span class="' +
+          (game.turn === c ? 'ticking' : '') +
+          '">' +
+          disk(c) +
+          '<b id="clock' +
+          c +
+          '">' +
+          clockText(clock[c]) +
+          '</b></span>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
+// The animator samples the same monotonic timestamp as debit(), without
+// charging time, changing a save or waking the match timer.
+function elapsedSinceDebit(now) {
+  return stamp === null ? 0 : Math.max(0, now - stamp);
+}
+function debit() {
+  if (stamp === null || !clock || game?.phase !== 'playing') return true;
+  const now = performance.now(),
+    elapsed = now - stamp;
+  stamp = now;
+  if (charge(clock, game.turn, elapsed)) return true;
+  clearInterval(pulse);
+  stamp = null;
+  cancel();
+  sheet.close();
+  game.result = { winner: 3 - game.turn, timeout: game.turn, margin: null, black: null, white: null };
+  game.phase = 'finished';
+  commit();
+  return false;
+}
+function freezeClock() {
+  clearInterval(pulse);
+  if (!debit()) return;
+  stamp = null;
+  if (clock && save?.id === moveId) persist();
+}
+function runClock() {
+  clearInterval(pulse);
+  if (!clock || document.hidden || game?.phase !== 'playing' || replay !== null) {
+    stamp = null;
+    return;
+  }
+  stamp = performance.now();
+  pulse = setInterval(() => {
+    if (!debit()) return;
+    const side = clock[game.turn],
+      el = $('clock' + game.turn);
+    if (el) {
+      const text = clockText(side);
+      if (el.textContent !== text) {
+        el.textContent = text;
+        if ($('goban')?.clockLayout) redraw();
+      }
+      el.classList.toggle(
+        'urgent',
+        (!side.main && side.periods === 1 && side.left <= 10000) || (!side.periods && side.main <= 10000),
+      );
+    }
+  }, 150);
+}
+window.addEventListener('pagehide', freezeClock);
+window.addEventListener('pageshow', () => {
+  if (stamp === null) runClock();
+});
 function start() {
   cancel();
   sheet.close();
@@ -702,10 +882,18 @@ function start() {
   level = opt.level;
   moveId = Date.now();
   render.last = 0;
-  game = Go.createGame({ size: opt.size });
+  clock = createClock(opt.minutes, opt.periods, opt.seconds);
+  lines = [[], [], []];
+  slot = 0;
+  game = Go.createGame({ size: opt.size, handicap: opt.handicap, komi: compensation() });
   commit();
 }
 function commit(cue) {
+  if (cue) {
+    lines = [[], [], []];
+    slot = 0;
+  }
+  runClock();
   plan = null;
   ghost = null;
   failed = false;
@@ -728,7 +916,8 @@ function commit(cue) {
         landing && animate() ? 0.12 : 0,
       );
     }
-    if (mode !== 'online') save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId };
+    if (mode !== 'online')
+      save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId, clock, lines, slot };
   }
   persist();
   if (botTurn() && !task) think(false);
@@ -770,6 +959,71 @@ async function think(hint) {
   }
 }
 // A variation has its own board, ko history and prisoners. It never reaches commit or PocketNet.
+const letters = ['А', 'Б', 'В'];
+function saveLine() {
+  if (!plan) return;
+  lines[slot] = plan.moves.slice(game.moves.length).map((m) => (m.pass ? -1 : m.y * game.size + m.x));
+  if (mode !== 'online' && save?.id === moveId) {
+    save.lines = lines;
+    save.slot = slot;
+    persist();
+  }
+}
+function switchLine(i, copy = false) {
+  if (![0, 1, 2].includes(i)) return;
+  const line = copy && !lines[i].length ? lines[slot].slice() : lines[i];
+  try {
+    plan = variation(game, line);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  slot = i;
+  ghost = null;
+  saveLine();
+  sheet.close();
+  resetBowls();
+  render.last = plan.moves.length;
+  render();
+}
+function lineShelf() {
+  const rows = lines
+    .map((line, i) => {
+      const trail = line
+        .slice(0, 5)
+        .map(
+          (v, j) =>
+            disk(j % 2 ? 3 - game.turn : game.turn) +
+            (v < 0 ? 'Пас' : pointName(game.size, v % game.size, Math.floor(v / game.size))),
+        )
+        .join(' ');
+      return (
+        '<section>' +
+        btn(
+          'slot:' + i,
+          '<strong>' +
+            letters[i] +
+            '</strong><span>' +
+            (trail || 'Новая ветка') +
+            (line.length > 5 ? ' …' : '') +
+            '</span><small>' +
+            (slot === i ? '✓ ' : '') +
+            line.length +
+            '</small>',
+          i === slot ? 'selected' : '',
+        ) +
+        (slot !== i && !line.length && lines[slot].length ? btn('fork:' + i, 'Копия ' + letters[slot]) : '') +
+        '</section>'
+      );
+    })
+    .join('');
+  popup(
+    'Ветки плана',
+    '<div class="lineShelf">' +
+      rows +
+      '</div><p>Выберите ветку или скопируйте текущие ходы в пустую. Ветки хранятся до следующего хода в партии.</p>',
+  );
+}
 function tryPlan(type, p) {
   const g = plan;
   if (type === 'place') {
@@ -792,10 +1046,12 @@ function tryPlan(type, p) {
     plan = type === 'plan-reset' ? Go.cloneGame(game) : null;
     resetBowls();
   } else return;
+  saveLine();
   ghost = null;
   render();
 }
 function act(type, p = {}) {
+  if (!debit()) return;
   if (plan) return tryPlan(type, p);
   if (mode === 'online') {
     if (locked || offline) return;
@@ -833,11 +1089,15 @@ function act(type, p = {}) {
     Go.undo(game, mode === 'bot' && !botTurn() ? 2 : 1);
     cue = 'undo';
   }
+  if (type === 'place' || type === 'pass') nextTurn(clock, c);
   commit(cue);
 }
 function result(g) {
   const r = g.result;
-  return Go.colorName(r.winner) + (r.resigned ? ' · сдача соперника' : ' +' + r.margin);
+  return (
+    Go.colorName(r.winner) +
+    (r.timeout ? ' · победа по времени' : r.resigned ? ' · сдача соперника' : ' +' + decimal(r.margin))
+  );
 }
 function player(c) {
   const g = plan || game;
@@ -867,8 +1127,8 @@ window.render_game_to_text = () =>
     ...window.__AI_TEST_STATE__,
     renderer: document.documentElement.classList.contains('glTable') ? 'WebGL2' : 'Canvas',
     zoom: zoom.k,
-    yaw: opt.yaw,
-    pitch: opt.pitch,
+    yaw: ($('goban') || $('table'))?.orbit?.yaw ?? opt.yaw,
+    pitch: ($('goban') || $('table'))?.orbit?.pitch ?? opt.pitch,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -877,7 +1137,9 @@ function publish() {
     size: game?.size,
     ply: game?.moves.length,
     turn: game?.turn,
-    planning: plan ? { steps: plan.moves.length - game.moves.length, turn: plan.turn } : null,
+    planning: plan ? { slot, steps: plan.moves.length - game.moves.length, turn: plan.turn } : null,
+    handicap: game?.handicap,
+    komi: game?.komi,
     thinking: !!task,
     engine: mode === 'bot' ? engineInfo : null,
     failed,
@@ -1049,9 +1311,11 @@ function render3d(...args) {
 }
 function scene(el, view) {
   if (el.scorePitch != null) view = { ...view, pitch: el.scorePitch };
+  const orbit = (el.id === 'still' ? $('table') : el)?.orbit;
+  if (orbit) view = { ...view, ...orbit };
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
-  let span = fixed ? arrange(el, view, zoom) : undefined;
+  let span = fixed ? arrange(el, view, zoom, !!renderer3d && opt.three) : undefined;
   const rect = el.getBoundingClientRect(),
     w = rect.width;
   if (!layout && !fixed) {
@@ -1082,11 +1346,17 @@ function scene(el, view) {
     ...opt,
     ...view,
     tabletop: fixed,
+    numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
+    liberties: el.held,
+    clock,
+    extinguish: fixed && game?.phase !== 'playing',
+    countTime: el.countTime,
+    elapsedSinceDebit,
     render3d,
     redraw,
     ease: animate(),
     returning: el.id === 'goban' ? returning() : null,
-    moving: !!(el.closest('.turning') || el.settling),
+    moving: !!orbit,
     layout,
     span,
     review,
@@ -1171,7 +1441,40 @@ function attachBoard(el, select, n) {
       },
       true,
     );
-  const current = () => (el.id === 'table' ? menuView : opt);
+  // Keep inspection angles out of the match, settings and persisted camera.
+  const resting = () => (el.id === 'table' ? menuView : { yaw: opt.yaw, pitch: el.scorePitch ?? opt.pitch });
+  const current = () => el.orbit || resting();
+  const releaseOrbit = () => {
+    if (!el.orbit) return;
+    const from = { ...el.orbit },
+      target = resting();
+    const delta = ((target.yaw - from.yaw + 540) % 360) - 180;
+    const start = performance.now(),
+      duration = 285 + Math.min(170, Math.abs(delta) * 1.75);
+    const span = el.orbitSpan;
+    const returnStep = () => {
+      if (!el.isConnected || !el.orbit) return;
+      const t = animate() ? Math.min(1, (performance.now() - start) / duration) : 1;
+      // Fast approach and a soft stop. No overshoot, even across zero degrees.
+      const f = 1 - (1 + 4 * t) * (1 - t) ** 4;
+      el.orbit.yaw = (360 + from.yaw + delta * f) % 360;
+      el.orbit.pitch = from.pitch + (target.pitch - from.pitch) * f;
+      if (span) {
+        const a = (el.orbit.yaw * Math.PI) / 180;
+        const fit = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+        el.orbitSpan = Math.min(fit, span + (fit - span) * f);
+      }
+      if (t < 1) el.returnFrame = requestAnimationFrame(returnStep);
+      else {
+        el.orbit = null;
+        el.orbitSpan = null;
+        el.returnFrame = 0;
+      }
+      redraw();
+    };
+    cancelAnimationFrame(el.returnFrame);
+    returnStep();
+  };
   const paintAim = (e) => {
     const p = locate(el, n, e);
     ghost = p ? { ...p, drag: true } : null;
@@ -1183,44 +1486,13 @@ function attachBoard(el, select, n) {
     const q = press;
     press = null;
     el.classList.remove('turning');
-    if (q.mode === 'turn') {
-      if (select && zoom.k > 1) return;
-      if (!select || root.classList.contains('live')) {
-        const view = current();
-        const drift =
-          !cancelled && animate() && e.timeStamp - q.time < 75
-            ? Math.max(-10, Math.min(10, (q.speed || 0) * 55))
-            : 0;
-        let target = view.yaw + drift;
-        const axis = Math.round(target / 90) * 90;
-        if (select && Math.abs(target - axis) < 5) target = axis;
-        if (target !== view.yaw) glide(view, target, view.pitch, 235);
-        else {
-          if (select) persist();
-          redraw();
-        }
-        return;
-      }
-      if (select) {
-        persist();
-        const start = performance.now(),
-          from = el.orbitSpan;
-        const settle = () => {
-          if (!el.isConnected || el.classList.contains('turning')) return;
-          const f = animate() ? Math.min(1, (performance.now() - start) / 190) : 1;
-          const a = (opt.yaw * Math.PI) / 180;
-          const target = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
-          el.orbitSpan = f < 1 && from ? from + (target - from) * (1 - (1 - f) ** 3) : null;
-          el.settling = f < 1 && !!from;
-          draw();
-          if (f < 1 && from) requestAnimationFrame(settle);
-          else fitBowls(opt);
-        };
-        settle();
-      }
-      redraw();
+    releaseOrbit();
+    if (q.mode === 'group') {
+      el.held = null;
+      draw();
       return;
     }
+    if (q.mode === 'turn') return;
     if (!select) return;
     ghost = q.prior;
     if (q.mode === 'aim') draw();
@@ -1281,9 +1553,14 @@ function attachBoard(el, select, n) {
         if (touches.size >= 2) {
           clearTimeout(hold);
           if (press?.mode === 'aim') ghost = press.prior;
+          if (press?.mode === 'group') {
+            el.held = null;
+            draw();
+          }
           press = null;
           el.classList.remove('turning');
           el.setPointerCapture(e.pointerId);
+          releaseOrbit();
           pinch = fingers();
           e.stopImmediatePropagation();
         }
@@ -1318,6 +1595,7 @@ function attachBoard(el, select, n) {
     cancelCamera();
     wheelGoal = null;
     if (press || !e.isPrimary || e.button !== 0) return;
+    cancelAnimationFrame(el.returnFrame);
     const r = el.getBoundingClientRect(),
       view = current();
     press = {
@@ -1332,15 +1610,37 @@ function attachBoard(el, select, n) {
       yaw: view.yaw,
       pitch: view.pitch,
       prior: ghost,
-      time: e.timeStamp,
-      lastX: e.clientX,
     };
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
-    if (select && replay === null && game?.phase === 'playing' && !task && !locked && !offline)
+    if (select && (replay !== null || (game?.phase === 'playing' && !task && !locked && !offline)))
       hold = setTimeout(
         () => {
           if (press && el.isConnected && !press.mode) {
+            const p = locate(el, n, e),
+              g = currentPosition();
+            if (p && g.board[p.y * n + p.x]) {
+              press.mode = 'group';
+              el.held = Go.getGroup(g.board, n, p.x, p.y);
+              const group = el.held,
+                start = performance.now();
+              const reveal = () => {
+                if (!el.isConnected || el.held !== group) return;
+                const moving = animate(),
+                  elapsed = performance.now() - start;
+                if (!moving || !group.lastFrame || elapsed - group.lastFrame >= 32) {
+                  const t = moving ? Math.min(1, elapsed / 175) : 1;
+                  group.depth = 1 - (1 - t) ** 3;
+                  group.phase = moving ? (elapsed * Math.PI) / 1650 : 0;
+                  group.lastFrame = elapsed;
+                  draw();
+                }
+                if (moving) requestAnimationFrame(reveal);
+              };
+              reveal();
+              return;
+            }
+            if (replay !== null) return;
             press.mode = 'aim';
             paintAim(e);
           }
@@ -1350,6 +1650,7 @@ function attachBoard(el, select, n) {
   };
   el.onpointermove = (e) => {
     if (!press || e.pointerId !== press.id) return;
+    if (press.mode === 'group') return;
     if (press.mode === 'aim') {
       paintAim(e);
       return;
@@ -1366,7 +1667,6 @@ function attachBoard(el, select, n) {
       press.mode = 'turn';
       el.classList.add('turning');
     }
-    const view = current();
     if (select && zoom.k > 1) {
       zoom.x = press.panX + dx;
       zoom.y = press.panY + dy;
@@ -1375,14 +1675,7 @@ function attachBoard(el, select, n) {
     }
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
-    if (el.scorePitch != null) {
-      press.pitch = el.scorePitch;
-      delete el.scorePitch;
-    }
-    press.speed =
-      (direction * (e.clientX - press.lastX) * 175) / press.w / Math.max(12, e.timeStamp - press.time);
-    press.lastX = e.clientX;
-    press.time = e.timeStamp;
+    const view = (el.orbit ??= { yaw: press.yaw, pitch: press.pitch });
     view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
     view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
     redraw();
@@ -1411,13 +1704,16 @@ function cameraHeader() {
     !offline &&
     (plan || !me || me === game.turn)
       ? '<button class="planKey" data-do="' +
-        (plan ? 'plan-exit' : 'plan') +
+        (plan ? 'branches' : 'plan') +
         '" aria-pressed="' +
         !!plan +
         '" aria-label="' +
-        (plan ? 'Вернуться к партии' : 'Планировать ходы') +
+        (plan ? 'Ветки плана' : 'Планировать ходы') +
         '">' +
-        navIcon('M5 19v-7c0-5 12-1 12-7M14 5l3-3 3 3M5 12l5-6M6 6h4v4', plan ? 'План ✓' : 'План') +
+        navIcon(
+          'M5 19v-7c0-5 12-1 12-7M14 5l3-3 3 3M5 12l5-6M6 6h4v4',
+          plan ? 'План ' + letters[slot] + ' ▾' : 'План',
+        ) +
         '</button>'
       : '') +
     btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
@@ -1425,6 +1721,12 @@ function cameraHeader() {
   );
 }
 function resetView() {
+  const stage = $('goban') || $('table');
+  if (stage?.orbit) {
+    cancelAnimationFrame(stage.returnFrame);
+    Object.assign($('goban') ? opt : menuView, stage.orbit);
+    stage.orbit = null;
+  }
   const el = $('goban');
   if (el) {
     el.orbitSpan = null;
@@ -1460,10 +1762,19 @@ function render() {
     info = '',
     controls = '';
   const taken = g.moves.at(-1)?.captured?.length;
-  const score = () => {
-    const r = Go.scoreGame(g);
-    return 'Чёрные ' + r.black + ' · Белые ' + r.white;
-  };
+  const plaque = replay === null && !playing && !offline;
+  const totals =
+    replay === null && !playing && (counting || g.result?.black != null) ? Go.scoreGame(g) : null;
+  const score = () =>
+    '<span class="sum">' +
+    disk(1) +
+    '<b id="sum1">' +
+    totals.black +
+    '</b></span><i>·</i><span class="sum">' +
+    disk(2) +
+    '<b id="sum2">' +
+    decimal(totals.white) +
+    '</b></span>';
   if (replay !== null) {
     analysis.select(replay);
     title = 'Ход ' + replay + ' / ' + g.moves.length;
@@ -1479,7 +1790,7 @@ function render() {
     title = 'План · ' + (over ? 'Два паса' : Go.colorName(g.turn));
     controls =
       (ghost
-        ? btn('place', 'План · ' + pointName(n, ghost.x, ghost.y), 'primary')
+        ? btn('place', 'План ' + letters[slot] + ' · ' + pointName(n, ghost.x, ghost.y), 'primary')
         : btn('plan-exit', 'К партии' + (steps ? ' · +' + steps : ''), 'primary')) +
       '<div>' +
       (ghost
@@ -1507,7 +1818,11 @@ function render() {
       'Ход ' +
       (g.moves.length + 1) +
       ' · ' +
-      (g.passes ? 'Пас соперника' : taken ? 'Снято камней: ' + taken : n + ' × ' + n + ' · коми 6,5');
+      (g.passes
+        ? 'Пас соперника'
+        : taken
+          ? 'Снято камней: ' + taken
+          : n + ' × ' + n + ' · коми ' + decimal(g.komi));
     if (failed) info = failureText + ' · ход ' + (g.moves.length + 1);
     controls =
       (failed
@@ -1520,7 +1835,7 @@ function render() {
         ? btn('clear', 'Снять выбор')
         : online
           ? ''
-          : btn('undo', 'Отменить', '', g.moves.length <= (me === 2 ? 1 : 0)) +
+          : btn('undo', 'Отменить', '', g.moves.length <= (me && me !== (g.handicap ? 2 : 1) ? 1 : 0)) +
             (failed
               ? btn('reserve', 'Запасной ход')
               : mode === 'bot'
@@ -1536,10 +1851,12 @@ function render() {
       btn('accept', voted ? 'Ждём соперника' : 'Принять счёт', 'primary', voted || locked || offline) +
       btn('resume', 'Продолжить игру', '', locked || offline);
   } else {
-    title = result(g);
-    info = g.result.resigned ? 'Партия завершена' : score();
+    title = totals ? score() : result(g);
+    info = g.result.timeout ? 'Время истекло' : g.result.resigned ? 'Партия завершена' : result(g);
     controls =
-      btn('review', 'Разобрать партию', 'primary') +
+      (g.moves.length || online
+        ? btn('review', 'Разобрать партию', 'primary')
+        : btn('home', 'В меню', 'primary')) +
       '<div>' +
       btn('sgf', 'Скачать SGF') +
       btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
@@ -1566,6 +1883,7 @@ function render() {
     '<header>' +
     cameraHeader() +
     '</header>' +
+    clockFace() +
     (replay !== null ? '' : '<div class="players">' + player(1) + player(2) + '</div>') +
     '<canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
     '<section aria-live="polite"><h2>' +
@@ -1585,6 +1903,17 @@ function render() {
     '<div class="controls">' +
     controls +
     '</div></aside>';
+  if (plaque) {
+    const panel = root.querySelector('aside section');
+    panel.className = 'scorePlate';
+    panel.dataset.finish = [1, 2, 4, 5, 6].includes(opt.theme) ? 'wood' : 'slate';
+    if (totals) {
+      panel.setAttribute('aria-live', 'off');
+      panel
+        .querySelector('h2')
+        .setAttribute('aria-label', 'Чёрные ' + totals.black + ', белые ' + totals.white);
+    }
+  }
   if (live && playing && !failed && !offline) {
     const main = root.querySelector('.controls>.primary');
     if (!plan && (task || locked || (me && g.turn !== me))) main.textContent = title;
@@ -1594,12 +1923,12 @@ function render() {
       main.replaceChildren(main.firstChild, document.createTextNode('Пас и подсчёт'));
   }
   wake();
-  if (counting && replay === null)
-    $('goban').scorePitch = lastView?.counting
-      ? lastView.pitch
-      : animate()
-        ? opt.pitch
-        : Math.min(opt.pitch, 12);
+  const scoring = counting && !lastView?.counting && replay === null;
+  if (plaque) {
+    const board = $('goban');
+    board.scorePitch = scoring && animate() ? opt.pitch : totals ? Math.min(opt.pitch, 9) : opt.pitch;
+    if (scoring && animate()) board.countTime = 0;
+  }
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
   draw();
@@ -1624,7 +1953,6 @@ function render() {
     (branch ||
       (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
-  const scoring = counting && !lastView?.counting && replay === null;
   if (entering && !live) enter(el, 9);
   if (previousTitle !== root.querySelector('aside h2').textContent)
     enter(root.querySelector('aside section'), 4);
@@ -1641,22 +1969,40 @@ function render() {
   }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
-    const duration = rewinding ? 205 : scoring ? 760 : selection ? 265 : 385;
+    const duration = rewinding ? 205 : scoring ? 3200 : selection ? 265 : 385;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
       el.dropping = false;
-      if (
-        replay !== settlingPly ||
-        !el.isConnected ||
-        ghost !== selection ||
-        el.classList.contains('turning')
-      )
-        return;
+      if (replay !== settlingPly || !el.isConnected || ghost !== selection) return;
+      if (el.classList.contains('turning') && !scoring) return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
-      if (scoring && el.scorePitch != null)
-        el.scorePitch = opt.pitch - (opt.pitch - Math.min(opt.pitch, 12)) * t * t * (3 - 2 * t);
-      paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
+      if (scoring) {
+        const u = Math.min(1, t * 2.5);
+        el.countTime = t;
+        if (el.scorePitch != null)
+          el.scorePitch = opt.pitch - (opt.pitch - Math.min(opt.pitch, 9)) * u * u * (3 - 2 * u);
+        const counted = tally(totals, t);
+        const note = root.querySelector('.scorePlate small');
+        const message = t < 0.88 ? 'Камни и территория' : t < 1 ? 'Коми белых +' + decimal(g.komi) : info;
+        if (note && note.textContent !== message) note.textContent = message;
+        for (const [id, value] of [
+          ['sum1', counted.black],
+          ['sum2', counted.white],
+        ]) {
+          const node = $(id);
+          if (node && node.textContent !== decimal(value)) node.textContent = decimal(value);
+        }
+      }
+      paint(
+        el,
+        position,
+        scene(el, opt),
+        selection,
+        scoring,
+        scoring ? 1 : t,
+        rewinding ? lastView.position : null,
+      );
       if (t < 1) {
         el.dropping = true;
         requestAnimationFrame(settle);
@@ -1821,6 +2167,10 @@ async function connect(op) {
     }
     if (!game || state.phase !== old?.phase) sheet.close();
     const fresh = state.game.moves.length > (old?.game.moves.length ?? Infinity);
+    if (state.rev !== old?.rev) {
+      lines = [[], [], []];
+      slot = 0;
+    }
     game = Go.hydrateGame(state.game);
     game.hashes = state.game.hashes;
     moveId = c.roomId;
@@ -2120,6 +2470,13 @@ document.addEventListener('click', async (e) => {
   const value = e.target.closest('[data-do]')?.dataset.do;
   if (!value) return;
   const [a, k, v] = value.split(':');
+  if (a === 'advanced') return advanced();
+  if (a === 'setup-back') return setup();
+  if (a === 'standard') {
+    Object.assign(opt, { color: 1, komi: -1, handicap: 0, minutes: 0, periods: 0, seconds: 30 });
+    persist();
+    return setup();
+  }
   if (a === 'close') {
     if (net && !game) disconnect(true);
     sheet.close();
@@ -2135,10 +2492,16 @@ document.addEventListener('click', async (e) => {
     !offline &&
     (!me || me === game.turn)
   ) {
-    plan = Go.cloneGame(game);
-    ghost = null;
-    render();
-    toast('Пробные ходы за обе стороны');
+    switchLine(slot);
+    toast('План ' + letters[slot] + ' · нажмите сверху для выбора ветки');
+    return;
+  }
+  if (plan && a === 'branches') {
+    lineShelf();
+    return;
+  }
+  if (plan && (a === 'fork' || a === 'slot')) {
+    switchLine(Number(k), a === 'fork');
     return;
   }
   if (a === 'plan-reset' || a === 'plan-exit') {
@@ -2262,7 +2625,7 @@ document.addEventListener('click', async (e) => {
       music();
     }
     if (k === 'pieces') fx(1);
-    if (k === 'level') sheet.querySelector('.setup-summary p').textContent = levelNotes[opt.level];
+    if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
     if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
       appearance();
       preview($('sample'), opt);
@@ -2336,6 +2699,16 @@ document.addEventListener('click', async (e) => {
   if (a === 'new') start();
   if (a === 'continue') {
     ({ mode, me, level, id: moveId } = save);
+    clock = save.clock || null;
+    if (clock) {
+      clock.initial ??= Math.max(opt.minutes * 60000, clock[1].main, clock[2].main);
+      clock.initialPeriods ??= Math.max(opt.periods, clock[1].periods, clock[2].periods);
+    }
+    lines =
+      Array.isArray(save.lines) && save.lines.length === 3 && save.lines.every(Array.isArray)
+        ? save.lines
+        : [[], [], []];
+    slot = [0, 1, 2].includes(save.slot) ? save.slot : 0;
     game = Go.hydrateGame(save.game);
     commit();
   }

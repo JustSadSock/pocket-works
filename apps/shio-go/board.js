@@ -516,6 +516,74 @@ function marker(c, cam, p, color, progress) {
     }
   c.restore();
 }
+// One continuous wash per colour. Join the wet edges in board space,
+// then project the outline so the paper grain and the ink turn together.
+function territoryWash(c, cam, score, g, time) {
+  const n = g.size;
+  const swept = ((time - 0.17) / 0.72) * n * n;
+  const inside = (x, y, side) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < n &&
+    y < n &&
+    y * n + x < swept &&
+    !g.board[y * n + x] &&
+    score.ownership[y * n + x] === side;
+  c.save();
+  for (const side of [1, 2]) {
+    c.fillStyle = side === 1 ? '#100e12' : '#fff8de';
+    for (const bleed of [0.026, 0, -0.027]) {
+      c.globalAlpha = bleed === 0 ? 0.125 : 0.072;
+      c.beginPath();
+      for (let i = 0; i < Math.min(swept, n * n); i++) {
+        const x = i % n,
+          y = Math.floor(i / n);
+        if (!inside(x, y, side)) continue;
+        const point = (a, b) => cam.point(x + a, y + b);
+        const size = (0.335 + bleed) * Math.min(1, 0.35 + (swept - i) * 0.42);
+        const top = inside(x, y - 1, side) ? -0.5 : -size,
+          bottom = inside(x, y + 1, side) ? 0.5 : size,
+          left = inside(x - 1, y, side) ? -0.5 : -size,
+          right = inside(x + 1, y, side) ? 0.5 : size;
+        const r = (0.19 * size) / 0.335;
+        const first = point(0, top);
+        c.moveTo(first.x, first.y);
+        for (const [u, v, dx, dy] of [
+          [right, top, 1, 0],
+          [right, bottom, 0, 1],
+          [left, bottom, -1, 0],
+          [left, top, 0, -1],
+        ]) {
+          const radius = Math.abs(u) < 0.5 && Math.abs(v) < 0.5 ? r : 0;
+          const a = point(u - dx * radius, v - dy * radius),
+            b = point(u, v),
+            d = point(u - dy * radius, v + dx * radius);
+          // Small irregularities on exposed edges only.
+          const sx = dx ? 0 : u,
+            sy = dy ? 0 : v;
+          if (Math.abs(sx + sy) < 0.5) {
+            for (let k = 1; k <= 4; k++) {
+              const w = 0.012 * Math.sin(k * 4.13 + i * 7.154 + dx * 4.7 + bleed * 48);
+              const f = k * 0.2;
+              const t = point(
+                sx + (u - dx * radius - sx) * f + w * dy,
+                sy + (v - dy * radius - sy) * f - w * dx,
+              );
+              c.lineTo(t.x, t.y);
+            }
+          }
+          c.lineTo(a.x, a.y);
+          c.quadraticCurveTo(b.x, b.y, d.x, d.y);
+          const end = point(dx ? u : 0, dy ? v : 0);
+          c.lineTo(end.x, end.y);
+        }
+        c.closePath();
+      }
+      c.fill();
+    }
+  }
+  c.restore();
+}
 export function paint(el, g, opt, ghost, showScore, progress = 1, previous = null) {
   const width = el.getBoundingClientRect().width;
   if (!width) return;
@@ -569,6 +637,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
+  if (score) territoryWash(c, cam, score, g, opt.countTime ?? 1);
   if (opt.field && !score) overlay(c, cam, g, opt.field);
   if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
@@ -662,13 +731,14 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.fill();
       c.restore();
     }
-    if (color && review?.line) {
-      const j = review.line.findLastIndex((m) => square(m) === i);
+    const sequence = opt.numbers || review?.line;
+    if (color && sequence) {
+      const j = sequence.findLastIndex((m) => square(m) === i);
       if (j >= 0) {
         const radius = s * scale;
         c.save();
         c.translate(x, y - Math.sin(opt.pitch * rad) * radius * (opt.pieces === 0 ? 0.54 : 0.26));
-        c.font = 'bold ' + radius * 0.47 + 'px Georgia';
+        c.font = 'bold ' + radius * (j >= 99 ? 0.32 : 0.47) + 'px Georgia';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = color === 1 ? '#ffefd3' : '#161917';
@@ -679,26 +749,45 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       }
     }
     if (score?.ownership[i]) {
-      c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';
-      const reveal = Math.max(0, Math.min(1, progress * 2.4 - (1.35 * i) / (n * n))),
-        half = s * 0.134 * (1 - (1 - reveal) ** 2);
-      if (!g.board[i] && reveal > 0) {
-        c.save();
-        c.globalAlpha *= 0.17 * reveal;
-        c.beginPath();
-        for (const [dx, dy] of [
-          [-0.5, -0.5],
-          [0.5, -0.5],
-          [0.5, 0.5],
-          [-0.5, 0.5],
-        ]) {
-          const q = point((i % n) + dx, Math.floor(i / n) + dy);
-          c.lineTo(q.x, q.y);
-        }
-        c.fill();
-        c.restore();
+      const side = score.ownership[i];
+      const sweep = (((opt.countTime ?? 1) - 0.17) / 0.72) * n * n;
+      const reveal = Math.max(0, Math.min(1, 0.5 + (sweep - i - 1) / (0.58 * n)));
+      if (reveal <= 0) continue;
+      c.save();
+      // The brush deposits a denser grain at each counted intersection.
+      c.fillStyle = side === 1 ? '#101319' : '#fff9e7';
+      c.globalAlpha = 0.95 * reveal;
+      c.translate(x, y);
+      c.scale(1, Math.cos(opt.pitch * rad));
+      c.rotate(opt.yaw * rad + i * 2.4);
+      const d = s * scale * 0.137 * (1 - (1 - reveal) ** 3);
+      c.beginPath();
+      for (let k = 0; k < 22; k++) {
+        const a = (Math.PI * k) / 11,
+          r = d * (1 + 0.07 * Math.sin(k * 9 + i));
+        c.lineTo(1.08 * r * Math.cos(a), r * Math.sin(a));
       }
-      c.fillRect(x - half, y - half, 2 * half, 2 * half);
+      c.closePath();
+      c.strokeStyle = side === 1 ? '#fff7db80' : '#20171088';
+      c.lineWidth = Math.max(1, d * 0.14);
+      c.stroke();
+      c.fill();
+      c.restore();
+    }
+  }
+  if (opt.liberties && !gl) {
+    const group = opt.liberties;
+    for (const liberty of group.liberties) {
+      const p = point(liberty.x, liberty.y),
+        { size, angle } = inkPose(group, liberty),
+        w = s * p.scale * size;
+      if (!w) continue;
+      c.save();
+      c.translate(p.x, p.y);
+      c.scale(1, Math.cos(opt.pitch * rad));
+      c.rotate(angle + opt.yaw * rad);
+      c.drawImage(inkMark(opt.theme), -w / 2, -w / 2, w, w);
+      c.restore();
     }
   }
   if (ghost) {
@@ -842,4 +931,35 @@ function overlay(c, cam, g, alpha) {
     c.fill();
   }
   c.restore();
+}
+
+// A tapered brush with separated bristles, shared by Canvas and WebGL.
+const marks = new Map();
+export function inkMark(theme) {
+  const dark = [0, 4, 5, 7, 8].includes(theme);
+  if (marks.has(dark)) return marks.get(dark);
+  const el = document.createElement('canvas');
+  el.width = el.height = 192;
+  const c = el.getContext('2d');
+  c.translate(96, 96);
+  c.strokeStyle = dark ? 'rgba(255,230,185,.32)' : 'rgba(57,23,8,.32)';
+  for (let i = 0; i < 94; i++) {
+    const r = 46 + 30 * (0.5 + 0.5 * Math.sin(i * 45.81));
+    c.lineWidth = 1.1 + 1.5 * (0.5 + 0.5 * Math.cos(i * 8.76));
+    c.beginPath();
+    for (let t = 0; t < 5.56 + 0.27 * Math.sin(i * 2.85); t += 0.055) {
+      const d = r + Math.sin(t * 3) * 1.55 - (r - 53) * t * 0.165;
+      c.lineTo(d * Math.cos(t - 0.83), d * Math.sin(t - 0.83));
+    }
+    c.stroke();
+  }
+  marks.set(dark, el);
+  return el;
+}
+export function inkPose(group, p) {
+  const phase = group.phase || 0;
+  return {
+    size: 0.65 * group.depth * (1 + 0.062 * Math.sin(phase)),
+    angle: 0.31 * Math.sin(p.x * 8 + p.y) + 0.75 * phase,
+  };
 }

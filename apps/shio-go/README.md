@@ -1,6 +1,6 @@
 # Го
 
-Russian Pocket Works Go client. Play locally, against KataGo, or in a two-seat PocketNet room. Tap to select, drag to orbit or hold to aim with the lens. Confirm it or disable confirmation in settings. Two passes open area scoring with 6.5 komi, simple ko and no suicide. Mark dead groups by hand, resume disputes or agree on the score. Local scoring suggests dead groups. Online marking starts empty and every edit clears both votes.
+Russian Pocket Works Go client. Play locally, against a beginner or KataGo, or in a two-seat PocketNet room. Tap to select, drag to orbit or hold to aim with the lens. Confirm it or disable confirmation in settings. Two passes open area scoring with simple ko and no suicide. Hold a stone to see the liberties of its chain. The plan menu keeps three numbered variations until the position changes, with local branches saved on the device. Mark dead groups by hand, resume disputes or agree on the score. Local scoring suggests dead groups. Online marking starts empty and every edit clears both votes.
 
 The browser keeps one local match and sixteen results under pocket-works:shio-go. Online seats use sessionStorage in the same tab. Return from Online after reload. Closing a socket preserves the seat under PocketNet retention limits. Opening another room releases the previous seat. Archive offers replay and SGF download.
 
@@ -26,3 +26,5 @@ Original procedural models and existing Go textures. three.min.js is a local ESM
 ## 2.11 — live table
 
 Home, play, counting and review use the same models as the material preview. The accessible controls and tap targets use the board projection. The WebGL2 layer draws the key caps, bowls, pile physics, capture flights and pieces. The original Canvas renderer remains selectable in Settings and takes over if WebGL2 or the context is unavailable. Pinch or wheel during play to examine a position, drag to pan, then tap to return to normal framing for confirmation.
+
+Local games support 2–9 setup stones, optional komi overrides, sudden death and Japanese byo-yomi. White opens with handicap. Automatic komi is 0.5 with handicap and 6.5 otherwise. Local clocks charge the active player during planning and stop in the main menu, during counting and when hidden. The beginner uses stochastic local choices without engine evaluation. Online rooms retain server rules with 6.5 komi, no handicap and no clock.

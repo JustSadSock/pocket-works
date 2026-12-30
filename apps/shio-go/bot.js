@@ -1,6 +1,6 @@
 import { createNetwork, evaluateSteps } from './katago.js';
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
-const BUILD = '2.13.0';
+const BUILD = '2.15.0';
 const WORKER_URL = new URL(`./kata-worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();
@@ -120,6 +120,10 @@ export function replyScore(g, choice, reply) {
 // ticket must never turn into a local move on a different position.
 export async function best(game, level, signal = {}) {
   if (signal.aborted) throw Error('cancel');
+  if (level === 'beginner') {
+    engineInfo = { name: 'Новичок', visits: 0 };
+    return beginner(game);
+  }
   const engine = session(signal);
   engineInfo = null;
   try {
@@ -265,4 +269,27 @@ export async function evaluatePly(game, actual, signal) {
   } finally {
     engine.close();
   }
+}
+
+// A weak player sees neighbouring stones, sometimes spots atari, and never searches replies.
+export function beginner(g, random = Math.random) {
+  const n = g.size;
+  const pool = [];
+  for (const m of legalMoves(g)) {
+    const around = getNeighbors(n, m.x, m.y).map((p) => g.board[p.y * n + p.x]);
+    if (!m.captured.length && around.every((c) => c === g.turn)) continue;
+    if (!m.captured.length && m.ownLiberties === 1 && random() < 0.88) continue;
+    const adjacent = around.filter(Boolean).length;
+    const line = Math.min(m.x, m.y, n - 1 - m.x, n - 1 - m.y);
+    const score =
+      random() * 5 +
+      (line === 2 || line === 3 ? 1 : line === 0 ? -1 : 0) +
+      (adjacent ? 1.2 : 0) +
+      (m.captured.length && random() < 0.52 ? 5 : 0);
+    pool.push({ x: m.x, y: m.y, score, capture: !!m.captured.length });
+  }
+  if (!pool.length || (g.passes && g.moveNumber > n * n * 0.45 && !pool.some((m) => m.capture)))
+    return { pass: true };
+  const { x, y } = pool.sort((a, b) => b.score - a.score)[0];
+  return { x, y };
 }

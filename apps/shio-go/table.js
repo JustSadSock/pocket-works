@@ -2,15 +2,32 @@ import { camera } from './board.js';
 
 // World coordinates in CSS pixels at the default zoom, relative to the board.
 // Project the rim at its actual height. Only the score text faces the reader.
-export function arrange(el, view, zoom) {
+export function arrange(el, view, zoom, live) {
   const root = el.parentElement,
     keys = root.querySelector('.controls'),
     header = root.querySelector('header');
   const style = getComputedStyle(root);
+  const clocks = root.querySelector('.matchClocks');
+  const room =
+    root.clientHeight - header.offsetTop - header.offsetHeight - parseFloat(style.paddingBottom) - 5;
+  const width = root.clientWidth - parseFloat(style.paddingLeft) * 2;
+  const landscape = width > room * 1.14;
+  const physical =
+    clocks &&
+    live &&
+    zoom.k === 1 &&
+    (landscape
+      ? room >= 500 && width >= 850
+      : width >= 560
+        ? room >= width + 12
+        : width >= 354 && room >= width + 368);
+  clocks?.classList.toggle('onTable', !!physical);
+  el.clockLayout = null;
   const pad = parseFloat(style.paddingLeft),
     top =
       header.offsetTop +
       header.offsetHeight +
+      (physical ? 0 : clocks?.offsetHeight || 0) +
       5 +
       (root.classList.contains('notice') ? root.querySelector('aside section').offsetHeight + 5 : 0);
   const W = root.clientWidth - 2 * pad,
@@ -41,9 +58,11 @@ export function arrange(el, view, zoom) {
   root.classList.toggle('noCups', !show);
   const row = show ? diameter + 34 : 43;
   const panelX = wide ? side / 2 + gap + kw / 2 : 0;
-  const panelY = wide ? (show ? row / 2 + 10 : 0) : side / 2 + kh / 2 + Math.max(28, side * 0.055);
+  const clockWidth = physical ? Math.min(wide ? kw * 0.87 : side * 0.72, wide ? 344 : 282) : 0;
+  const shift = physical && wide ? clockWidth * 0.175 + 25 : 0;
+  const panelY = wide ? shift + (show ? row / 2 + 10 : 0) : side / 2 + kh / 2 + Math.max(28, side * 0.055);
   const bowlY = wide
-    ? -(kh + 26) / 2 - 12
+    ? shift - (kh + 26) / 2 - 12
     : strip
       ? panelY - 10
       : -side / 2 - (show ? diameter / 2 + 42 : 33);
@@ -85,6 +104,17 @@ export function arrange(el, view, zoom) {
         r: (4.43 * diameter) / side,
       }))
     : null;
+  if (physical) {
+    const x = wide ? panelX : 0;
+    const y =
+      (strip ? -side / 2 - 20 - side * 0.069 : bowlY - diameter / 2 - (wide ? 54 : 42)) - clockWidth * 0.26;
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        include(project(x + i * clockWidth * 0.5, y + j * clockWidth * 0.24, 0), 6, 10);
+        include(project(x + i * clockWidth * 0.325, y - clockWidth * 0.09, clockWidth * 0.665), 8, 8);
+      }
+    el.clockLayout = { x: (x * 10) / side, z: (y * 10) / side, width: (clockWidth * 10) / side };
+  }
   const bounds = [0, 1].map((axis) => {
     const values = points.map((p) => p[axis]);
     return { lo: Math.min(...values), hi: Math.max(...values) };

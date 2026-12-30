@@ -101,7 +101,7 @@ export function position(g, index) {
 }
 let lastRecord, lastRows;
 export function study(game, update, saved) {
-  const record = JSON.stringify([game.size, game.komi, game.moves]);
+  const record = JSON.stringify([game.size, game.komi, game.handicap, game.moves]);
   const rows = saved ?? (lastRecord === record ? lastRows : Array(game.moves.length).fill(null));
   lastRecord = record;
   lastRows = rows;

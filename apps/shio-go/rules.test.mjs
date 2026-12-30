@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { restore, step, stone, limit, inset, r, height } from './pile.js';
+import { tally } from './match.js';
+import { waxSurface } from './candles.js';
 import * as G from './go-engine.js';
 import { replyScore } from './bot.js';
 const source = await readFile(new URL('./server/module.ts', import.meta.url), 'utf8');
@@ -217,4 +220,165 @@ test('Review chooses the strongest reply and stops the line at two passes', asyn
   const end = evaluateMove(g, { pass: true }, () => ({ policy: new Float32Array(82), value: 0 }));
   assert.deepEqual(end.playedLine, [{ pass: true }]);
   assert.equal(g.moves.length, 1);
+});
+
+import { createClock, charge, nextTurn, clockText, variation, waxFraction } from './match.js';
+import { beginner } from './bot.js';
+
+test('Handicap is setup, not moves, survives compact storage, SGF, undo and analysis', () => {
+  for (const size of [9, 13, 19])
+    for (let handicap = 2; handicap <= 9; handicap++) {
+      const g = G.createGame({ size, handicap });
+      assert.equal(g.board.filter(Boolean).length, handicap);
+      assert.equal(g.turn, 2);
+      assert.equal(g.moves.length, 0);
+      assert.equal(g.komi, 0.5);
+      const m = G.playMove(g, 0, 0);
+      assert.equal(m.legal, true);
+      const saved = G.hydrateGame(G.serializeGame(g, false));
+      assert.deepEqual(saved.history, g.history);
+      assert.ok(G.toSgf(saved).includes('HA[' + handicap + ']AB'));
+      assert.ok(G.toSgf(saved).includes('PL[W];W[aa]'));
+      G.undo(saved);
+      assert.deepEqual(saved, G.createGame({ size, handicap }));
+    }
+  const g = G.createGame({ size: 13, handicap: 3, komi: 7.5 });
+  assert.equal(G.scoreGame(g).white, 7.5);
+  assert.equal(G.hydrateGame(G.serializeGame(g, false)).komi, 7.5);
+});
+test('Byo-yomi consumes expired periods only, resets the current period, and times out at the deadline', () => {
+  assert.equal(createClock(0, 0, 30), null);
+  const c = createClock(1, 3, 10);
+  assert.equal(charge(c, 1, 60000), true);
+  assert.equal(clockText(c[1]), '3 × 10 с');
+  assert.equal(charge(c, 1, 11250), true);
+  assert.equal(c[1].left, 8750);
+  assert.equal(c[1].periods, 2);
+  nextTurn(c, 1);
+  assert.equal(c[1].left, 10000);
+  assert.equal(charge(c, 1, 19999), true);
+  assert.equal(charge(c, 1, 1), false);
+  assert.equal(clockText(c[2]), '1:00');
+  assert.equal(charge(createClock(1, 0, 30), 1, 60000), false);
+  assert.equal(charge(createClock(0, 3, 30), 1, 90001), false);
+});
+test('Separate numbered sequences handle captures, duplicates and passes', () => {
+  const base = G.createGame();
+  const a = variation(base, [1, 0, 9]),
+    b = variation(base, [1, 0, -1, 8]);
+  assert.equal(a.captures[1], 1);
+  assert.equal(b.captures[1], 0);
+  assert.equal(base.moves.length, 0);
+  assert.throws(() => variation(base, [1, 1]));
+  assert.equal(variation(base, [-1, -1]).phase, 'scoring');
+});
+test('Beginner makes legal local choices without loading a worker, hints or search', async () => {
+  const g = G.createGame({ size: 9, handicap: 3 });
+  for (let i = 0; i < 90 && g.phase === 'playing'; i++) {
+    const m = i % 2 ? beginner(g, () => 0.51) : await best(g, 'beginner');
+    assert.ok((m.pass ? G.passTurn(g) : G.playMove(g, m.x, m.y)).legal);
+  }
+});
+
+test('Wax follows fractional seconds without mutating clocks or jumping at period boundaries', () => {
+  const c = createClock(1, 2, 10);
+  const snapshot = JSON.stringify(c);
+  for (let i = 0; i <= 80000; i += 40) assert.equal(waxFraction(c, 1, i), (80000 - i) / 80000);
+  assert.equal(JSON.stringify(c), snapshot);
+  for (const ms of [59999, 1, 9999, 1, 500]) {
+    const before = waxFraction(c, 1, ms);
+    charge(c, 1, ms);
+    assert.equal(waxFraction(c, 1), before);
+    assert.equal(waxFraction(c, 2), 1);
+  }
+  nextTurn(c, 1);
+  assert.equal(waxFraction(c, 1), 0.125);
+  assert.equal(waxFraction(createClock(0, 1, 10), 1, 1250), 0.875);
+  assert.equal(waxFraction(createClock(1, 0, 30), 2, 90000), 0);
+});
+
+test('Wax has a changing rim and restores exactly at a given burn depth', () => {
+  const { sculpt, geometry } = waxSurface(1);
+  const { position, normal } = geometry.attributes;
+  const rows = geometry.parameters.points.length,
+    segments = geometry.parameters.segments;
+  function sample(level) {
+    const radius = sculpt(level);
+    assert.ok(radius > 0 && radius < 0.2);
+    assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
+    for (let i = 0; i < rows; i++) {
+      const k = segments * rows + i;
+      assert.equal(position.getY(i), position.getY(k));
+      assert.equal(normal.getX(i), normal.getX(k));
+    }
+    // Subtract the mean to distinguish changing shape from simple translation.
+    const peaks = Array.from({ length: segments }, (_, j) => {
+      let top = -Infinity;
+      for (let i = 0; i < rows; i++) top = Math.max(top, position.getY(j * rows + i));
+      return top;
+    });
+    const avg = peaks.reduce((sum, y) => sum + y, 0) / segments;
+    return peaks.map((y) => y - avg);
+  }
+  let previous = sample(1);
+  for (const level of [0.88, 0.76, 0.62, 0.5, 0.38, 0.27]) {
+    const curve = sample(level);
+    assert.ok(curve.some((y, j) => Math.abs(y - previous[j]) > 0.01));
+    previous = curve;
+  }
+  const stump = position.array.slice();
+  sample(0.94);
+  sample(0.27);
+  assert.deepEqual(position.array, stump);
+  geometry.dispose();
+});
+
+test('Area sweep counts real ownership, excludes dead stones and adds komi once', () => {
+  for (const size of [9, 13, 19]) {
+    const game = G.createGame({ size, komi: 3.5 });
+    for (let x = 0; x < size; x++) {
+      assert.ok(G.playMove(game, x, 4).legal);
+      assert.ok(G.playMove(game, x, 3).legal);
+    }
+    G.passTurn(game);
+    G.passTurn(game);
+    for (const dead of [[], [4 * size + 2]]) {
+      game.dead = dead;
+      const result = G.scoreGame(game);
+      let previous = tally(result, 0);
+      for (let i = 1; i <= 100; i++) {
+        const next = tally(result, i / 100);
+        assert.ok(next.white >= previous.white && next.black >= previous.black);
+        if (i < 90) assert.ok(Number.isInteger(next.white));
+        previous = next;
+      }
+      assert.equal(previous.black, result.black);
+      assert.equal(previous.white, result.white);
+      assert.equal(tally(result, 0.895).white, result.white - game.komi);
+    }
+  }
+});
+test('Vessel resolves rim, floor and paired impacts and settles a cascade', () => {
+  const pile = [],
+    contact = {};
+  let roll = 0,
+    floor = false,
+    pair = false;
+  for (let frame = 0; frame < 270; frame++) {
+    if (frame % 18 === 0 && pile.length < 6) pile.push(stone(pile.length));
+    const impulse = step(pile, contact);
+    if (impulse > 1.15) {
+      if (contact.paired) pair = true;
+      else floor = true;
+    }
+    for (const p of pile) {
+      roll = Math.max(roll, Math.abs(p.tiltX), Math.abs(p.tiltZ));
+      assert.ok(Math.hypot(p.x, p.y) <= inset - r + 1e-6);
+      assert.ok(Number.isFinite(p.angle) && p.z >= height);
+    }
+  }
+  assert.ok(floor && pair && roll > 0.075);
+  for (const p of pile) assert.ok(Math.abs(p.vz) < 0.25);
+  assert.equal(restore(99).length, limit);
+  assert.deepEqual(restore(5), restore(5));
 });

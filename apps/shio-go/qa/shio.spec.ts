@@ -240,7 +240,7 @@ test('Table and labels remain registered when the page grows and a dialog scroll
   expect(await drift('pass')).toBe(0);
 });
 
-test('Planning alternates sides without playing or saving the variation', async ({ page }) => {
+test('Planning saves independent branches without changing the real position', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto('/apps/shio-go/');
   const click = (id: string) =>
@@ -273,8 +273,17 @@ test('Planning alternates sides without playing or saving the variation', async 
   const state = () => page.evaluate(() => (window as any).__AI_TEST_STATE__);
   expect(await state()).toMatchObject({ ply: 0, turn: 1, thinking: false, planning: { steps: 3, turn: 2 } });
   expect(await saved()).toEqual(initial);
+  await click('branches');
+  await click('fork:1');
   await click('undo');
   expect((await state()).planning.steps).toBe(2);
+  await page.reload();
+  await click('continue');
+  await click('plan');
+  expect((await state()).planning).toMatchObject({ slot: 1, steps: 2 });
+  await click('branches');
+  await click('slot:0');
+  expect((await state()).planning.steps).toBe(3);
   await click('plan-reset');
   await click('pass');
   await click('plan-exit');
@@ -334,4 +343,132 @@ test('A cached KataGo model grades both passes without a module worker', async (
   await expect(page.locator('.studyError')).toHaveCount(0);
   await click('report');
   await expect(page.locator('#report .rating strong')).toHaveCount(2);
+});
+
+test('Handicap, liberties and custom komi survive a scored local match', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) => page.locator('[data-do="' + id + '"]').click();
+  await click('local');
+  await click('advanced');
+  await page.locator('[data-rule=handicap]').selectOption('2');
+  await page.locator('[data-rule=komi]').selectOption('3.5');
+  await page.locator('[data-do=setup-back].primary').click();
+  await click('start');
+  const q = await page.locator('#goban').evaluate((el: any) => {
+    const p = el.view.point(6, 2),
+      r = el.getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  });
+  await page.mouse.move(q.x, q.y);
+  await page.mouse.down();
+  await expect.poll(() => page.locator('#goban').evaluate((el: any) => el.held?.liberties.length)).toBe(4);
+  const phase = () => page.locator('#goban').evaluate((el: any) => el.held?.phase);
+  const first = await phase();
+  if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    expect(first).toBe(0);
+  } else {
+    await expect.poll(phase).toBeGreaterThan(first);
+  }
+  await expect(page.locator('.groupCount')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await page.locator('#goban').evaluate((el: any) => el.held)).toBeNull();
+  await expect(page.locator('[data-do=place]')).toHaveCount(0);
+  await page.reload();
+  await click('continue');
+  expect(await page.evaluate(() => (window as any).__AI_TEST_STATE__)).toMatchObject({
+    turn: 2,
+    komi: 3.5,
+    handicap: 2,
+    ply: 0,
+  });
+  for (const id of ['pass', 'pass', 'accept', 'finish', 'review']) await click(id);
+  await expect(page.locator('.studyMeter progress')).toHaveAttribute('value', '2', { timeout: 50000 });
+});
+
+test('Timed local game switches sides and restores the time control', async ({ page }) => {
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) => page.locator('[data-do="' + id + '"]').click();
+  await click('local');
+  await click('advanced');
+  await page.locator('[data-rule=minutes]').selectOption('5');
+  await page.locator('[data-do=setup-back].primary').click();
+  await click('start');
+  await expect(page.locator('.ticking b')).toHaveId('clock1');
+  await expect(page.locator('#clock1')).toHaveText(/^4:/, { timeout: 15000 });
+  await click('pass');
+  await expect(page.locator('.ticking b')).toHaveId('clock2');
+  await page.reload();
+  await click('continue');
+  await expect(page.locator('.ticking b')).toHaveId('clock2');
+  await expect(page.locator('#clock1')).toHaveText(/^4:/);
+  await expect(page.locator('#clock2')).toHaveText(/^4:/, { timeout: 15000 });
+});
+
+test('Inspecting a position returns to the chosen pitch without placing a stone', async ({ page }) => {
+  test.setTimeout(70000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .first()
+      .click();
+  await click('local');
+  await click('start');
+  await click('settings');
+  await click('set:pitch:16');
+  await click('close');
+  const board = page.locator('#goban');
+  const pos = () =>
+    board.evaluate((el: any) => {
+      const p = el.view.point(4, 6),
+        r = el.getBoundingClientRect();
+      return { x: p.x + r.left, y: p.y + r.top };
+    });
+  const pose = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
+  await expect.poll(async () => (await pose()).pitch).toEqual(16);
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion: motion });
+    const { x, y } = await pos();
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 77, y - 24);
+    expect((await pose()).yaw).not.toBe(0);
+    await page.mouse.up();
+    await expect.poll(pose).toMatchObject({ yaw: 0, pitch: 16, ply: 0 });
+    await expect.poll(async () => Math.abs((await pos()).x - x)).toBeLessThan(1);
+    await expect(page.locator('[data-do=place]')).toHaveCount(0);
+  }
+});
+
+test('Timed scoring stops the clock and can resume or finish without waiting', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .first()
+      .click();
+  await click('local');
+  await click('advanced');
+  await page.locator('[data-rule=minutes]').selectOption('5');
+  await page.locator('[data-rule=komi]').selectOption('3.5');
+  await page.locator('[data-do=setup-back].primary').click();
+  await click('start');
+  await click('pass');
+  await click('pass');
+  await expect(page.locator('.matchClocks.spent')).toHaveCount(1);
+  const time = await page.locator('#clock1').textContent();
+  await expect(page.locator('#sum2')).toHaveText('3,5', { timeout: 15000 });
+  expect(await page.locator('#clock1').textContent()).toBe(time);
+  await click('resume');
+  await expect(page.locator('.scorePlate')).toHaveCount(0);
+  await expect(page.locator('.matchClocks:not(.spent)')).toHaveCount(1);
+  await click('pass');
+  await click('pass');
+  await click('accept');
+  await click('finish');
+  await expect(page.locator('.scorePlate small')).toContainText('Белые +3,5');
+  await expect(page.locator('#sum1')).toHaveText('0');
+  await expect(page.locator('#sum2')).toHaveText('3,5');
 });

@@ -5,16 +5,29 @@ export const WHITE = 2;
 const other = (color) => color === BLACK ? WHITE : BLACK;
 const indexOf = (size, x, y) => y * size + x;
 
+export function handicapPoints(size, count) {
+  if (!Number.isInteger(count) || count < 2 || count > 9) return [];
+  const a = size === 9 ? 2 : 3, b = size - 1 - a, mid = (size - 1) / 2;
+  const points = [[b,a],[a,b],[b,b],[a,a],[a,mid],[b,mid],[mid,a],[mid,b]];
+  const center = [5,7,9].includes(count);
+  const setup = points.slice(0, count - Number(center));
+  if (center) setup.push([mid,mid]);
+  return setup;
+}
+
 export function createGame(options = {}) {
   const size = [9, 13, 19].includes(options.size) ? options.size : 9;
-  const komi = Number.isFinite(options.komi) ? options.komi : 6.5;
+  const setup = handicapPoints(size, options.handicap);
+  const komi = Number.isFinite(options.komi) ? options.komi : setup.length ? 0.5 : 6.5;
   const board = new Uint8Array(size * size);
+  for (const [x,y] of setup) board[y*size+x] = BLACK;
   const initial = snapshotBoard(board);
   return {
     size,
     komi,
     board,
-    turn: BLACK,
+    handicap: setup.length,
+    turn: setup.length ? WHITE : BLACK,
     captures: { [BLACK]: 0, [WHITE]: 0 },
     passes: 0,
     moveNumber: 0,
@@ -32,7 +45,8 @@ export function hydrateGame(raw) {
   if (!raw || ![9, 13, 19].includes(raw.size)) return null;
   const expected = raw.size * raw.size;
   if (!Array.isArray(raw.board) || raw.board.length !== expected) return null;
-  const game = createGame({ size: raw.size, komi: Number(raw.komi) || 6.5 });
+  const game = createGame({ size: raw.size, komi: raw.komi, handicap: raw.handicap });
+  const initial=game.history[0];
   game.board = Uint8Array.from(raw.board.map((value) => value === BLACK || value === WHITE ? value : EMPTY));
   game.turn = raw.turn === WHITE ? WHITE : BLACK;
   game.captures = {
@@ -51,7 +65,7 @@ export function hydrateGame(raw) {
     ? raw.history.filter((item) => Array.isArray(item) && item.length === expected).map((item) => [...item])
     : [snapshotBoard(game.board)];
   if(!raw.history && game.moves.length){
-    const frames=[Array(expected).fill(0)];
+    const frames=[initial];
     for(const m of game.moves){
       const next=frames.at(-1).slice();
       if(!m.pass){
@@ -71,6 +85,7 @@ export function serializeGame(game, includeHistory = true) {
   return {
     size: game.size,
     komi: game.komi,
+    handicap: game.handicap || 0,
     board: snapshotBoard(game.board),
     turn: game.turn,
     captures: { ...game.captures },
@@ -313,7 +328,7 @@ export function resignGame(game, color = game.turn) {
 export function undo(game, count = 1) {
   if (game.moves.length === 0 || count < 1) return false;
   const nextCount = Math.max(0, game.moves.length - count);
-  const base = createGame({ size: game.size, komi: game.komi });
+  const base = createGame({ size: game.size, komi: game.komi, handicap:game.handicap });
   for (const move of game.moves.slice(0, nextCount)) {
     if (base.phase === 'scoring') resumeFromScoring(base);
     if (move.pass) passTurn(base);
@@ -344,12 +359,14 @@ export function toSgf(game) {
   const size = game.size;
   const coord = (x, y) => `${String.fromCharCode(97 + x)}${String.fromCharCode(97 + y)}`;
   const moves = game.moves.map((move) => `;${move.color === BLACK ? 'B' : 'W'}[${move.pass ? '' : coord(move.x, move.y)}]`).join('');
+  const setup=handicapPoints(size, game.handicap);
+  const extra=setup.length ? 'HA['+setup.length+']AB'+setup.map(([x,y])=>'['+coord(x,y)+']').join('')+'PL[W]' : '';
   let result = '';
   if (game.result?.winner) {
     const side = game.result.winner === BLACK ? 'B' : 'W';
-    result = game.result.resigned ? `${side}+R` : `${side}+${Number(game.result.margin || 0).toFixed(1)}`;
+    result = game.result.timeout ? side+"+T" : game.result.resigned ? `${side}+R` : `${side}+${Number(game.result.margin || 0).toFixed(1)}`;
   }
-  return `(;GM[1]FF[4]CA[UTF-8]AP[Го:2.13.0]SZ[${size}]KM[${game.komi}]${result ? `RE[${result}]` : ''}${moves})`;
+  return `(;GM[1]FF[4]CA[UTF-8]AP[Го:2.15.0]SZ[${size}]KM[${game.komi}]${extra}${result ? `RE[${result}]` : ''}${moves})`;
 }
 
 export function hashBoard(board) {

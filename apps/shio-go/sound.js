@@ -48,7 +48,7 @@ export function hush() {
 }
 let timbre = 0;
 const previous = new Map();
-export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1) {
+export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1, fill = 0) {
   const hard = [0, 8].includes(theme),
     bright = [3, 7].includes(theme);
   function contact(first, count, rate, gain, delay = 0) {
@@ -93,8 +93,13 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1)
     const t = context.currentTime + delay + offset;
     gain.gain.setValueAtTime(volume * (0.94 + Math.random() * 0.06), t);
     const short = woodCup || bowl;
+    const damping = slot >= 14 || bowl ? 1 - 0.52 * fill : 1;
     const sustain = short ? 0.041 : slot >= 0 ? 0.275 : sample ? 0.22 : chime ? 1.4 : 0.105;
-    gain.gain.setTargetAtTime(0, t + sustain / rate, short ? 0.005 : chime ? 0.15 : 0.023);
+    gain.gain.setTargetAtTime(
+      0,
+      t + (sustain * damping) / rate,
+      short ? 0.005 : chime ? 0.15 : 0.023 * damping,
+    );
     voices.push(v);
     v.onended = () => (voices = voices.filter((x) => x !== v));
     if (short) v.start(t, woodCup ? slot * 0.36 : 1.73, 0.085);
@@ -130,9 +135,11 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1)
       strike(0.55 * speed, gain * 0.15, delay + 0.012, false, 1400, false, sample);
   }
   function bowl(delay = 0) {
-    if (!contacts) strike(1.4, 0.24 * strength, delay, true);
-    else if (hard || bright) contact(17, 2, 1, 0.19 * strength, delay);
-    else contact(14, 3, 1.42, 0.31 * strength, delay);
+    const resonance = strength * (1 - 0.39 * fill);
+    const speed = 1 + 0.1 * fill;
+    if (!contacts) strike(1.4 * speed, 0.24 * resonance, delay, true);
+    else if (hard || bright) contact(17, 2, speed, 0.19 * resonance, delay);
+    else contact(14, 3, 1.42 * speed, 0.31 * resonance, delay);
   }
   if (kind === 'button') {
     if (contacts) contact(9, 5, 0.96, 0.23);
@@ -155,6 +162,11 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1)
     else strike(0.78, 0.24, 0.36, true);
   } else if (kind === 'take') {
     place(0.9, 0.5);
+  } else if (kind === 'rattle') {
+    // Short, higher stone-on-stone contact with the vessel mostly damped.
+    if (contacts) contact(17, 2, 1.36 + 0.12 * fill, 0.158 * strength);
+    else strike(1.68, 0.18 * strength, 0, true);
+    if (fill > 0.35) strike(1.78, 0.07 * fill * strength, 0.023, true);
   } else if (kind === 'clink') {
     bowl();
   } else if (kind === 'land') {

@@ -1,22 +1,22 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.13.0';
-const APP_VERSION = '2.13.0';
+const CACHE_NAME = 'shio-go-v2.15.0';
+const APP_VERSION = '2.15.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Планируйте ходы за обе стороны. Разбор показывает прогресс, сохраняет готовые оценки и повторяет расчёт при сбое.'];
+const RELEASE_NOTES = ['У камней появился собственный рисунок. При захвате группы камни каскадом падают в чашу, а звук меняется с её наполнением. После двух пасов свеча гаснет, и на доске проступает территория с последовательным подсчётом очков.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './app.js', './studio.js','./live.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',
   './assets/harbor.mp3',
   './assets/rain.mp3',
   './assets/snow.mp3',
-  './board.js','./bowls.js','./table.js',
+  './board.js','./bowls.js','./pile.js','./table.js',
   './sculpt.js',
   './sound.js',
   './assets/gate.mp3',
