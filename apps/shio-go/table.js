@@ -11,6 +11,7 @@ export function arrange(el, view, zoom) {
     top =
       header.offsetTop +
       header.offsetHeight +
+      (root.querySelector('.matchClocks')?.offsetHeight || 0) +
       5 +
       (root.classList.contains('notice') ? root.querySelector('aside section').offsetHeight + 5 : 0);
   const W = root.clientWidth - 2 * pad,

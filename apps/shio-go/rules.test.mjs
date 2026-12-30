@@ -218,3 +218,61 @@ test('Review chooses the strongest reply and stops the line at two passes', asyn
   assert.deepEqual(end.playedLine, [{ pass: true }]);
   assert.equal(g.moves.length, 1);
 });
+
+import { createClock, charge, nextTurn, clockText, variation } from './match.js';
+import { beginner } from './bot.js';
+
+test('Handicap is setup, not moves, survives compact storage, SGF, undo and analysis', () => {
+  for (const size of [9, 13, 19])
+    for (let handicap = 2; handicap <= 9; handicap++) {
+      const g = G.createGame({ size, handicap });
+      assert.equal(g.board.filter(Boolean).length, handicap);
+      assert.equal(g.turn, 2);
+      assert.equal(g.moves.length, 0);
+      assert.equal(g.komi, 0.5);
+      const m = G.playMove(g, 0, 0);
+      assert.equal(m.legal, true);
+      const saved = G.hydrateGame(G.serializeGame(g, false));
+      assert.deepEqual(saved.history, g.history);
+      assert.ok(G.toSgf(saved).includes('HA[' + handicap + ']AB'));
+      assert.ok(G.toSgf(saved).includes('PL[W];W[aa]'));
+      G.undo(saved);
+      assert.deepEqual(saved, G.createGame({ size, handicap }));
+    }
+  const g = G.createGame({ size: 13, handicap: 3, komi: 7.5 });
+  assert.equal(G.scoreGame(g).white, 7.5);
+  assert.equal(G.hydrateGame(G.serializeGame(g, false)).komi, 7.5);
+});
+test('Byo-yomi consumes expired periods only, resets the current period, and times out at the deadline', () => {
+  assert.equal(createClock(0, 0, 30), null);
+  const c = createClock(1, 3, 10);
+  assert.equal(charge(c, 1, 60000), true);
+  assert.equal(clockText(c[1]), '3 × 10 с');
+  assert.equal(charge(c, 1, 11250), true);
+  assert.equal(c[1].left, 8750);
+  assert.equal(c[1].periods, 2);
+  nextTurn(c, 1);
+  assert.equal(c[1].left, 10000);
+  assert.equal(charge(c, 1, 19999), true);
+  assert.equal(charge(c, 1, 1), false);
+  assert.equal(clockText(c[2]), '1:00');
+  assert.equal(charge(createClock(1, 0, 30), 1, 60000), false);
+  assert.equal(charge(createClock(0, 3, 30), 1, 90001), false);
+});
+test('Separate numbered sequences handle captures, duplicates and passes', () => {
+  const base = G.createGame();
+  const a = variation(base, [1, 0, 9]),
+    b = variation(base, [1, 0, -1, 8]);
+  assert.equal(a.captures[1], 1);
+  assert.equal(b.captures[1], 0);
+  assert.equal(base.moves.length, 0);
+  assert.throws(() => variation(base, [1, 1]));
+  assert.equal(variation(base, [-1, -1]).phase, 'scoring');
+});
+test('Beginner makes legal local choices without loading a worker, hints or search', async () => {
+  const g = G.createGame({ size: 9, handicap: 3 });
+  for (let i = 0; i < 90 && g.phase === 'playing'; i++) {
+    const m = i % 2 ? beginner(g, () => 0.51) : await best(g, 'beginner');
+    assert.ok((m.pass ? G.passTurn(g) : G.playMove(g, m.x, m.y)).legal);
+  }
+});

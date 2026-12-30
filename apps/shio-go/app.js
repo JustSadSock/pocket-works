@@ -1,3 +1,4 @@
+import { createClock, charge, nextTurn, clockText, variation } from './match.js';
 import { arrange } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
@@ -18,12 +19,17 @@ const $ = (id) => document.getElementById(id),
   root = $('root'),
   sheet = $('sheet');
 const key = 'pocket-works:shio-go:state',
-  levels = ['calm', 'steady', 'sharp'],
-  names = ['Ученик', 'Клуб', 'Мастер'];
+  levels = ['calm', 'steady', 'sharp', 'beginner'],
+  names = ['Ученик', 'Клуб', 'Мастер', 'Новичок'];
 const zoom = { k: 1, x: 0, y: 0 };
 let opt = {
     size: 9,
     level: 2,
+    handicap: 0,
+    komi: -1,
+    minutes: 0,
+    periods: 0,
+    seconds: 30,
     color: 1,
     theme: 2,
     mood: 0,
@@ -46,7 +52,12 @@ let opt = {
   },
   save = null,
   archive = [];
-let plan = null;
+let plan = null,
+  lines = [[], [], []],
+  slot = 0,
+  clock = null,
+  stamp = null,
+  pulse;
 let game,
   mode,
   me,
@@ -79,7 +90,16 @@ try {
   opt.pitch = Math.max(0, Math.min(41, opt.pitch));
   opt.yaw %= 360;
   opt.sun %= 360;
-  for (const k of ['level', 'pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  for (const [k, allowed] of Object.entries({
+    level: [0, 1, 2, 3],
+    handicap: [0, 2, 3, 4, 5, 6, 7, 8, 9],
+    komi: [-1, 0.5, 3.5, 5.5, 6.5, 7.5, 9.5],
+    minutes: [0, 1, 3, 5, 10, 15, 30, 60],
+    periods: [0, 1, 3, 5],
+    seconds: [10, 20, 30, 60],
+  }))
+    if (!allowed.includes(opt[k])) opt[k] = allowed[0];
+  for (const k of ['pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
   if (opt.mood === 1) opt.mood = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
@@ -215,7 +235,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.13.0',
+  version: '2.14.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -301,6 +321,8 @@ document.addEventListener(
 // Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
   document.documentElement.dataset.sleep = document.hidden;
+  if (document.hidden) freezeClock();
+  else runClock();
   if (document.hidden) {
     if (branch?.playing) {
       stopLine();
@@ -500,6 +522,10 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  freezeClock();
+  clock = null;
+  lines = [[], [], []];
+  slot = 0;
   plan = null;
   if (analysis) register();
   cancelCamera();
@@ -548,10 +574,57 @@ function home() {
   publish();
 }
 const levelNotes = [
-  'Выбирает из нескольких ходов нейросети.',
-  'Проверяет ответы соперника.',
-  'Сравнивает продолжения на несколько ходов вперёд.',
+  'KataGo выбирает из нескольких вероятных ходов.',
+  'KataGo проверяет ответы соперника.',
+  'KataGo сравнивает продолжения на несколько ходов вперёд.',
+  'Смотрит на соседние камни и иногда упускает захваты. Играет без нейросети.',
 ];
+function matchField(k, label, values, format) {
+  return (
+    '<label>' +
+    label +
+    '<select data-rule="' +
+    k +
+    '">' +
+    values
+      .map(
+        (v) =>
+          '<option value="' + v + '" ' + (v === opt[k] ? 'selected' : '') + '>' + format(v) + '</option>',
+      )
+      .join('') +
+    '</select></label>'
+  );
+}
+const compensation = () => (opt.komi === -1 ? (opt.handicap ? 0.5 : 6.5) : opt.komi);
+const decimal = (v) => String(v).replace('.', ',');
+function matchSummary() {
+  const first = opt.handicap ? 'Фора ' + opt.handicap + ' · ход белых' : 'Чёрные начинают';
+  const overtime = opt.periods ? opt.periods + ' × ' + opt.seconds + ' с' : '';
+  return (
+    first +
+    ' · коми ' +
+    decimal(compensation()) +
+    '<br>' +
+    (opt.minutes
+      ? opt.minutes + ' мин' + (overtime ? ' + ' + overtime : '')
+      : overtime
+        ? 'Бёёми ' + overtime
+        : 'Без часов')
+  );
+}
+function matchOptions() {
+  return (
+    '<details class="rulesMore"><summary>Правила и время</summary><div class="matchFields">' +
+    matchField('handicap', 'Фора чёрных', [0, 2, 3, 4, 5, 6, 7, 8, 9], (v) => v || 'Нет') +
+    matchField('komi', 'Коми белым', [-1, 0.5, 3.5, 5.5, 6.5, 7.5, 9.5], (v) =>
+      v < 0 ? 'Авто' : decimal(v),
+    ) +
+    matchField('minutes', 'На игрока', [0, 1, 3, 5, 10, 15, 30, 60], (v) => (v ? v + ' мин' : 'Без лимита')) +
+    matchField('periods', 'Периоды', [0, 1, 3, 5], (v) => v || 'Нет') +
+    matchField('seconds', 'На период', [10, 20, 30, 60], (v) => v + ' сек') +
+    '</div><small>Бёёми даёт время на каждый ход после основного. Последний период истёк — вы проиграли.</small></details>'
+  );
+}
 function setup() {
   const ai = mode === 'bot';
   popup(
@@ -561,15 +634,30 @@ function setup() {
       (ai
         ? '<h3>Ваши камни</h3>' +
           choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2]) +
-          '<h3>KataGo · на устройстве</h3>' +
-          choices('level', names)
+          '<h3>Соперник</h3>' +
+          choices('level', [names[3], ...names.slice(0, 3)], [3, 0, 1, 2])
         : '') +
       '</div><div class="setup-summary">' +
-      (ai ? '<p>' + levelNotes[opt.level] + '</p>' : '<p>Ходите по очереди. Чёрные начинают.</p>') +
-      '<p>Подсчёт по площади · коми 6,5</p>' +
+      (ai ? '<p>' + levelNotes[opt.level] + '</p>' : '<p>Ходите по очереди на одном экране.</p>') +
+      matchOptions() +
+      '<p class="ruleSummary">' +
+      matchSummary() +
+      '</p>' +
       btn('start', 'Начать партию', 'primary') +
       '</div>',
   );
+  const sync = () => {
+    sheet.querySelector('.ruleSummary').innerHTML = matchSummary();
+    sheet.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
+    sheet.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
+  };
+  sync();
+  for (const sel of sheet.querySelectorAll('[data-rule]'))
+    sel.onchange = () => {
+      opt[sel.dataset.rule] = Number(sel.value);
+      sync();
+      persist();
+    };
 }
 function settings() {
   const scroll = sheet.open ? sheet.scrollTop : 0;
@@ -689,9 +777,76 @@ const course = school({ opt, popup, fx, persist, btn, rules });
 function rules() {
   popup(
     'Как играть',
-    '<p>Нажмите «План», чтобы разыграть продолжение за обе стороны. «Назад» убирает пробный ход, «Сначала» сбрасывает вариант, «К партии» возвращает исходную позицию.</p><p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте точку, чтобы вызвать лупу и уточнить выбор. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. У белых ещё 6,5 очка за второй ход.</p>',
+    '<p>Нажмите «План», чтобы разыграть продолжение за обе стороны. «Назад» убирает пробный ход, «Сначала» сбрасывает вариант, «К партии» возвращает исходную позицию.</p><p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте пустую точку для лупы, а камень — чтобы увидеть свободы всей группы. В плане нажмите «План А» для выбора и копирования веток. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. Белые получают коми. По умолчанию это 6,5 очка, с форой — 0,5. Часы идут и во время планирования. В меню игры и при сворачивании приложения местные часы останавливаются.</p>',
   );
 }
+function clockFace() {
+  if (!clock || game.phase !== 'playing' || replay !== null) return '';
+  return (
+    '<div class="matchClocks">' +
+    [1, 2]
+      .map(
+        (c) =>
+          '<span class="' +
+          (game.turn === c ? 'ticking' : '') +
+          '">' +
+          disk(c) +
+          '<b id="clock' +
+          c +
+          '">' +
+          clockText(clock[c]) +
+          '</b></span>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
+function debit() {
+  if (stamp === null || !clock || game?.phase !== 'playing') return true;
+  const now = performance.now(),
+    elapsed = now - stamp;
+  stamp = now;
+  if (charge(clock, game.turn, elapsed)) return true;
+  clearInterval(pulse);
+  stamp = null;
+  cancel();
+  sheet.close();
+  game.result = { winner: 3 - game.turn, timeout: game.turn, margin: null, black: null, white: null };
+  game.phase = 'finished';
+  commit();
+  return false;
+}
+function freezeClock() {
+  clearInterval(pulse);
+  if (!debit()) return;
+  stamp = null;
+  if (clock && save?.id === moveId) persist();
+}
+function runClock() {
+  clearInterval(pulse);
+  if (!clock || document.hidden || game?.phase !== 'playing' || replay !== null) {
+    stamp = null;
+    return;
+  }
+  stamp = performance.now();
+  pulse = setInterval(() => {
+    if (!debit()) return;
+    const side = clock[game.turn],
+      el = $('clock' + game.turn);
+    if (el) {
+      const text = clockText(side);
+      if (el.textContent !== text) el.textContent = text;
+      el.classList.toggle(
+        'urgent',
+        (!side.main && side.periods === 1 && side.left <= 10000) || (!side.periods && side.main <= 10000),
+      );
+    }
+  }, 150);
+}
+window.addEventListener('pagehide', freezeClock);
+window.addEventListener('pageshow', () => {
+  if (stamp === null) runClock();
+});
 function start() {
   cancel();
   sheet.close();
@@ -702,10 +857,18 @@ function start() {
   level = opt.level;
   moveId = Date.now();
   render.last = 0;
-  game = Go.createGame({ size: opt.size });
+  clock = createClock(opt.minutes, opt.periods, opt.seconds);
+  lines = [[], [], []];
+  slot = 0;
+  game = Go.createGame({ size: opt.size, handicap: opt.handicap, komi: compensation() });
   commit();
 }
 function commit(cue) {
+  if (cue) {
+    lines = [[], [], []];
+    slot = 0;
+  }
+  runClock();
   plan = null;
   ghost = null;
   failed = false;
@@ -728,7 +891,8 @@ function commit(cue) {
         landing && animate() ? 0.12 : 0,
       );
     }
-    if (mode !== 'online') save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId };
+    if (mode !== 'online')
+      save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId, clock, lines, slot };
   }
   persist();
   if (botTurn() && !task) think(false);
@@ -770,6 +934,71 @@ async function think(hint) {
   }
 }
 // A variation has its own board, ko history and prisoners. It never reaches commit or PocketNet.
+const letters = ['А', 'Б', 'В'];
+function saveLine() {
+  if (!plan) return;
+  lines[slot] = plan.moves.slice(game.moves.length).map((m) => (m.pass ? -1 : m.y * game.size + m.x));
+  if (mode !== 'online' && save?.id === moveId) {
+    save.lines = lines;
+    save.slot = slot;
+    persist();
+  }
+}
+function switchLine(i, copy = false) {
+  if (![0, 1, 2].includes(i)) return;
+  const line = copy && !lines[i].length ? lines[slot].slice() : lines[i];
+  try {
+    plan = variation(game, line);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  slot = i;
+  ghost = null;
+  saveLine();
+  sheet.close();
+  resetBowls();
+  render.last = plan.moves.length;
+  render();
+}
+function lineShelf() {
+  const rows = lines
+    .map((line, i) => {
+      const trail = line
+        .slice(0, 5)
+        .map(
+          (v, j) =>
+            disk(j % 2 ? 3 - game.turn : game.turn) +
+            (v < 0 ? 'Пас' : pointName(game.size, v % game.size, Math.floor(v / game.size))),
+        )
+        .join(' ');
+      return (
+        '<section>' +
+        btn(
+          'slot:' + i,
+          '<strong>' +
+            letters[i] +
+            '</strong><span>' +
+            (trail || 'Новая ветка') +
+            (line.length > 5 ? ' …' : '') +
+            '</span><small>' +
+            (slot === i ? '✓ ' : '') +
+            line.length +
+            '</small>',
+          i === slot ? 'selected' : '',
+        ) +
+        (slot !== i && !line.length && lines[slot].length ? btn('fork:' + i, 'Копия ' + letters[slot]) : '') +
+        '</section>'
+      );
+    })
+    .join('');
+  popup(
+    'Ветки плана',
+    '<div class="lineShelf">' +
+      rows +
+      '</div><p>Выберите ветку или скопируйте текущие ходы в пустую. Ветки хранятся до следующего хода в партии.</p>',
+  );
+}
 function tryPlan(type, p) {
   const g = plan;
   if (type === 'place') {
@@ -792,10 +1021,12 @@ function tryPlan(type, p) {
     plan = type === 'plan-reset' ? Go.cloneGame(game) : null;
     resetBowls();
   } else return;
+  saveLine();
   ghost = null;
   render();
 }
 function act(type, p = {}) {
+  if (!debit()) return;
   if (plan) return tryPlan(type, p);
   if (mode === 'online') {
     if (locked || offline) return;
@@ -833,11 +1064,15 @@ function act(type, p = {}) {
     Go.undo(game, mode === 'bot' && !botTurn() ? 2 : 1);
     cue = 'undo';
   }
+  if (type === 'place' || type === 'pass') nextTurn(clock, c);
   commit(cue);
 }
 function result(g) {
   const r = g.result;
-  return Go.colorName(r.winner) + (r.resigned ? ' · сдача соперника' : ' +' + r.margin);
+  return (
+    Go.colorName(r.winner) +
+    (r.timeout ? ' · победа по времени' : r.resigned ? ' · сдача соперника' : ' +' + r.margin)
+  );
 }
 function player(c) {
   const g = plan || game;
@@ -877,7 +1112,9 @@ function publish() {
     size: game?.size,
     ply: game?.moves.length,
     turn: game?.turn,
-    planning: plan ? { steps: plan.moves.length - game.moves.length, turn: plan.turn } : null,
+    planning: plan ? { slot, steps: plan.moves.length - game.moves.length, turn: plan.turn } : null,
+    handicap: game?.handicap,
+    komi: game?.komi,
     thinking: !!task,
     engine: mode === 'bot' ? engineInfo : null,
     failed,
@@ -1082,6 +1319,8 @@ function scene(el, view) {
     ...opt,
     ...view,
     tabletop: fixed,
+    numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
+    liberties: el.held,
     render3d,
     redraw,
     ease: animate(),
@@ -1183,6 +1422,12 @@ function attachBoard(el, select, n) {
     const q = press;
     press = null;
     el.classList.remove('turning');
+    if (q.mode === 'group') {
+      el.held = null;
+      root.querySelector('.groupCount')?.remove();
+      draw();
+      return;
+    }
     if (q.mode === 'turn') {
       if (select && zoom.k > 1) return;
       if (!select || root.classList.contains('live')) {
@@ -1281,6 +1526,11 @@ function attachBoard(el, select, n) {
         if (touches.size >= 2) {
           clearTimeout(hold);
           if (press?.mode === 'aim') ghost = press.prior;
+          if (press?.mode === 'group') {
+            el.held = null;
+            root.querySelector('.groupCount')?.remove();
+            draw();
+          }
           press = null;
           el.classList.remove('turning');
           el.setPointerCapture(e.pointerId);
@@ -1337,10 +1587,24 @@ function attachBoard(el, select, n) {
     };
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
-    if (select && replay === null && game?.phase === 'playing' && !task && !locked && !offline)
+    if (select && (replay !== null || (game?.phase === 'playing' && !task && !locked && !offline)))
       hold = setTimeout(
         () => {
           if (press && el.isConnected && !press.mode) {
+            const p = locate(el, n, e),
+              g = currentPosition();
+            if (p && g.board[p.y * n + p.x]) {
+              press.mode = 'group';
+              el.held = Go.getGroup(g.board, n, p.x, p.y);
+              const note = document.createElement('output');
+              note.className = 'groupCount';
+              note.textContent =
+                'Свободы · ' + el.held.liberties.length + (el.held.liberties.length === 1 ? ' · Атари' : '');
+              root.append(note);
+              draw();
+              return;
+            }
+            if (replay !== null) return;
             press.mode = 'aim';
             paintAim(e);
           }
@@ -1350,6 +1614,7 @@ function attachBoard(el, select, n) {
   };
   el.onpointermove = (e) => {
     if (!press || e.pointerId !== press.id) return;
+    if (press.mode === 'group') return;
     if (press.mode === 'aim') {
       paintAim(e);
       return;
@@ -1411,13 +1676,16 @@ function cameraHeader() {
     !offline &&
     (plan || !me || me === game.turn)
       ? '<button class="planKey" data-do="' +
-        (plan ? 'plan-exit' : 'plan') +
+        (plan ? 'branches' : 'plan') +
         '" aria-pressed="' +
         !!plan +
         '" aria-label="' +
-        (plan ? 'Вернуться к партии' : 'Планировать ходы') +
+        (plan ? 'Ветки плана' : 'Планировать ходы') +
         '">' +
-        navIcon('M5 19v-7c0-5 12-1 12-7M14 5l3-3 3 3M5 12l5-6M6 6h4v4', plan ? 'План ✓' : 'План') +
+        navIcon(
+          'M5 19v-7c0-5 12-1 12-7M14 5l3-3 3 3M5 12l5-6M6 6h4v4',
+          plan ? 'План ' + letters[slot] + ' ▾' : 'План',
+        ) +
         '</button>'
       : '') +
     btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
@@ -1479,7 +1747,7 @@ function render() {
     title = 'План · ' + (over ? 'Два паса' : Go.colorName(g.turn));
     controls =
       (ghost
-        ? btn('place', 'План · ' + pointName(n, ghost.x, ghost.y), 'primary')
+        ? btn('place', 'План ' + letters[slot] + ' · ' + pointName(n, ghost.x, ghost.y), 'primary')
         : btn('plan-exit', 'К партии' + (steps ? ' · +' + steps : ''), 'primary')) +
       '<div>' +
       (ghost
@@ -1507,7 +1775,11 @@ function render() {
       'Ход ' +
       (g.moves.length + 1) +
       ' · ' +
-      (g.passes ? 'Пас соперника' : taken ? 'Снято камней: ' + taken : n + ' × ' + n + ' · коми 6,5');
+      (g.passes
+        ? 'Пас соперника'
+        : taken
+          ? 'Снято камней: ' + taken
+          : n + ' × ' + n + ' · коми ' + decimal(g.komi));
     if (failed) info = failureText + ' · ход ' + (g.moves.length + 1);
     controls =
       (failed
@@ -1520,7 +1792,7 @@ function render() {
         ? btn('clear', 'Снять выбор')
         : online
           ? ''
-          : btn('undo', 'Отменить', '', g.moves.length <= (me === 2 ? 1 : 0)) +
+          : btn('undo', 'Отменить', '', g.moves.length <= (me && me !== (g.handicap ? 2 : 1) ? 1 : 0)) +
             (failed
               ? btn('reserve', 'Запасной ход')
               : mode === 'bot'
@@ -1537,9 +1809,11 @@ function render() {
       btn('resume', 'Продолжить игру', '', locked || offline);
   } else {
     title = result(g);
-    info = g.result.resigned ? 'Партия завершена' : score();
+    info = g.result.timeout ? 'Время истекло' : g.result.resigned ? 'Партия завершена' : score();
     controls =
-      btn('review', 'Разобрать партию', 'primary') +
+      (g.moves.length || online
+        ? btn('review', 'Разобрать партию', 'primary')
+        : btn('home', 'В меню', 'primary')) +
       '<div>' +
       btn('sgf', 'Скачать SGF') +
       btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
@@ -1566,6 +1840,7 @@ function render() {
     '<header>' +
     cameraHeader() +
     '</header>' +
+    clockFace() +
     (replay !== null ? '' : '<div class="players">' + player(1) + player(2) + '</div>') +
     '<canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
     '<section aria-live="polite"><h2>' +
@@ -1821,6 +2096,10 @@ async function connect(op) {
     }
     if (!game || state.phase !== old?.phase) sheet.close();
     const fresh = state.game.moves.length > (old?.game.moves.length ?? Infinity);
+    if (state.rev !== old?.rev) {
+      lines = [[], [], []];
+      slot = 0;
+    }
     game = Go.hydrateGame(state.game);
     game.hashes = state.game.hashes;
     moveId = c.roomId;
@@ -2135,10 +2414,16 @@ document.addEventListener('click', async (e) => {
     !offline &&
     (!me || me === game.turn)
   ) {
-    plan = Go.cloneGame(game);
-    ghost = null;
-    render();
-    toast('Пробные ходы за обе стороны');
+    switchLine(slot);
+    toast('План ' + letters[slot] + ' · нажмите сверху для выбора ветки');
+    return;
+  }
+  if (plan && a === 'branches') {
+    lineShelf();
+    return;
+  }
+  if (plan && (a === 'fork' || a === 'slot')) {
+    switchLine(Number(k), a === 'fork');
     return;
   }
   if (a === 'plan-reset' || a === 'plan-exit') {
@@ -2336,6 +2621,12 @@ document.addEventListener('click', async (e) => {
   if (a === 'new') start();
   if (a === 'continue') {
     ({ mode, me, level, id: moveId } = save);
+    clock = save.clock || null;
+    lines =
+      Array.isArray(save.lines) && save.lines.length === 3 && save.lines.every(Array.isArray)
+        ? save.lines
+        : [[], [], []];
+    slot = [0, 1, 2].includes(save.slot) ? save.slot : 0;
     game = Go.hydrateGame(save.game);
     commit();
   }

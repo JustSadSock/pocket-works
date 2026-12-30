@@ -662,13 +662,14 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.fill();
       c.restore();
     }
-    if (color && review?.line) {
-      const j = review.line.findLastIndex((m) => square(m) === i);
+    const sequence = opt.numbers || review?.line;
+    if (color && sequence) {
+      const j = sequence.findLastIndex((m) => square(m) === i);
       if (j >= 0) {
         const radius = s * scale;
         c.save();
         c.translate(x, y - Math.sin(opt.pitch * rad) * radius * (opt.pieces === 0 ? 0.54 : 0.26));
-        c.font = 'bold ' + radius * 0.47 + 'px Georgia';
+        c.font = 'bold ' + radius * (j >= 99 ? 0.32 : 0.47) + 'px Georgia';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = color === 1 ? '#ffefd3' : '#161917';
@@ -700,6 +701,30 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       }
       c.fillRect(x - half, y - half, 2 * half, 2 * half);
     }
+  }
+  if (opt.liberties) {
+    const group = opt.liberties;
+    c.save();
+    for (const stone of group.stones) {
+      const p = point(stone.x, stone.y);
+      c.beginPath();
+      c.arc(p.x, p.y, s * p.scale * 0.46, 0, Math.PI * 2);
+      c.strokeStyle = group.color === 1 ? '#ffe1a3' : '#633811';
+      c.lineWidth = Math.max(1.5, s * p.scale * 0.049);
+      c.stroke();
+    }
+    for (const liberty of group.liberties) {
+      const p = point(liberty.x, liberty.y),
+        size = s * p.scale;
+      c.beginPath();
+      c.ellipse(p.x, p.y, size * 0.204, size * 0.204 * Math.cos(opt.pitch * rad), 0, 0, Math.PI * 2);
+      c.fillStyle = group.liberties.length === 1 ? '#ff9e7c' : '#ffda89';
+      c.strokeStyle = '#382411';
+      c.lineWidth = Math.max(1.8, size * 0.057);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
   }
   if (ghost) {
     const { x, y, scale } = point(ghost.x, ghost.y);

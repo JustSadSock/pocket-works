@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.13.0';
-const APP_VERSION = '2.13.0';
+const CACHE_NAME = 'shio-go-v2.14.0';
+const APP_VERSION = '2.14.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Планируйте ходы за обе стороны. Разбор показывает прогресс, сохраняет готовые оценки и повторяет расчёт при сбое.'];
+const RELEASE_NOTES = ['Три ветки плана, номера ходов и просмотр свобод. Для местных партий добавлены фора, коми, часы с бёёми и уровень «Новичок».'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './app.js', './studio.js','./live.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',

@@ -240,7 +240,7 @@ test('Table and labels remain registered when the page grows and a dialog scroll
   expect(await drift('pass')).toBe(0);
 });
 
-test('Planning alternates sides without playing or saving the variation', async ({ page }) => {
+test('Planning saves independent branches without changing the real position', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto('/apps/shio-go/');
   const click = (id: string) =>
@@ -273,8 +273,17 @@ test('Planning alternates sides without playing or saving the variation', async 
   const state = () => page.evaluate(() => (window as any).__AI_TEST_STATE__);
   expect(await state()).toMatchObject({ ply: 0, turn: 1, thinking: false, planning: { steps: 3, turn: 2 } });
   expect(await saved()).toEqual(initial);
+  await click('branches');
+  await click('fork:1');
   await click('undo');
   expect((await state()).planning.steps).toBe(2);
+  await page.reload();
+  await click('continue');
+  await click('plan');
+  expect((await state()).planning).toMatchObject({ slot: 1, steps: 2 });
+  await click('branches');
+  await click('slot:0');
+  expect((await state()).planning.steps).toBe(3);
   await click('plan-reset');
   await click('pass');
   await click('plan-exit');
@@ -334,4 +343,36 @@ test('A cached KataGo model grades both passes without a module worker', async (
   await expect(page.locator('.studyError')).toHaveCount(0);
   await click('report');
   await expect(page.locator('#report .rating strong')).toHaveCount(2);
+});
+
+test('Handicap, liberties and custom komi survive a scored local match', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) => page.locator('[data-do="' + id + '"]').click();
+  await click('local');
+  await page.locator('.rulesMore summary').click();
+  await page.locator('[data-rule=handicap]').selectOption('2');
+  await page.locator('[data-rule=komi]').selectOption('3.5');
+  await click('start');
+  const q = await page.locator('#goban').evaluate((el: any) => {
+    const p = el.view.point(6, 2),
+      r = el.getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  });
+  await page.mouse.move(q.x, q.y);
+  await page.mouse.down();
+  await expect(page.locator('.groupCount')).toContainText('4');
+  await page.mouse.up();
+  await expect(page.locator('.groupCount')).toHaveCount(0);
+  await expect(page.locator('[data-do=place]')).toHaveCount(0);
+  await page.reload();
+  await click('continue');
+  expect(await page.evaluate(() => (window as any).__AI_TEST_STATE__)).toMatchObject({
+    turn: 2,
+    komi: 3.5,
+    handicap: 2,
+    ply: 0,
+  });
+  for (const id of ['pass', 'pass', 'accept', 'finish', 'review']) await click(id);
+  await expect(page.locator('.studyMeter progress')).toHaveAttribute('value', '2', { timeout: 50000 });
 });
