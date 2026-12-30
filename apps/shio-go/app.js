@@ -37,6 +37,7 @@ let opt = {
     confirm: true,
     sound: true,
     motion: true,
+    immersive: true,
     pieces: 1,
     gain: 70,
     music: 2,
@@ -213,7 +214,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.11.1',
+  version: '2.12.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -247,13 +248,52 @@ function toast(msg) {
   if (sheet.open) out.scrollIntoView({ block: 'nearest' });
   setTimeout(() => out.remove(), 3000);
 }
-function fx(type) {
-  if (opt.sound) sound(type, opt.pieces);
+function fx(type, source, delay = 0) {
+  if (!opt.sound) return;
+  const board = $('goban');
+  let x = innerWidth / 2;
+  if (source?.getBoundingClientRect) {
+    const r = source.getBoundingClientRect();
+    if (r.width) x = r.left + r.width / 2;
+  } else if (board?.view && Number.isFinite(source?.x)) {
+    x = board.getBoundingClientRect().left + board.view.point(source.x, source.y).x;
+  }
+  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay);
 }
+let idle;
+function wake() {
+  root.classList.remove('immersed');
+  clearTimeout(idle);
+  if (!opt.immersive || !root.classList.contains('live')) return;
+  idle = setTimeout(() => {
+    if (
+      !sheet.open &&
+      !document.hidden &&
+      game?.phase === 'playing' &&
+      !ghost &&
+      !failed &&
+      !offline &&
+      !root.querySelector('.turning, header :focus-visible')
+    )
+      root.classList.add('immersed');
+  }, 16000);
+}
+for (const event of ['pointermove', 'pointerdown', 'keydown', 'focusin', 'visibilitychange'])
+  document.addEventListener(event, wake, { capture: true, passive: true });
+sheet.addEventListener('close', wake);
 document.addEventListener(
   'pointerdown',
-  () => {
-    if (opt.sound) unlock();
+  (e) => {
+    if (opt.sound) {
+      const key = e.target.closest?.('#tray button:enabled,.live .controls button:enabled');
+      const ready = unlock();
+      if (key && e.isPrimary && e.button === 0) {
+        const start = performance.now();
+        ready?.then(() => {
+          if (performance.now() - start < 105) fx('button', key);
+        });
+      }
+    }
   },
   { passive: true },
 );
@@ -413,8 +453,10 @@ function redraw() {
   if (pendingFrame) return;
   pendingFrame = requestAnimationFrame(() => {
     pendingFrame = 0;
-    draw();
     const board = $('goban');
+    // The landing loop already paints the keys. A second pass here would
+    // briefly show the stone at rest between two frames of its flight.
+    if (!board?.dropping || board.classList.contains('turning')) draw();
     if (board)
       fitBowls({
         ...opt,
@@ -453,6 +495,8 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  cancelCamera();
+  clearTimeout(idle);
   unzoom();
   exitLine();
   resetBowls();
@@ -556,6 +600,7 @@ function settings() {
         ['three', '3D-стол'],
         ['coords', 'Координаты'],
         ['motion', 'Анимация'],
+        ['immersive', 'Скрывать меню при паузе'],
         ['sound', 'Звуки ходов'],
       ]
         .map(
@@ -667,7 +712,14 @@ function commit(cue) {
     }
     if (mode !== 'online') save = null;
   } else {
-    if (cue) fx(cue === 'take' && !animate() ? 'clink' : cue);
+    if (cue) {
+      const landing = cue === 'take' || cue === 1 || cue === 2;
+      fx(
+        cue === 'take' && !animate() ? 'clink' : cue,
+        landing ? game.lastMove : null,
+        landing && animate() ? 0.12 : 0,
+      );
+    }
     if (mode !== 'online') save = { game: Go.serializeGame(game, false), mode, me, level, id: moveId };
   }
   persist();
@@ -959,6 +1011,7 @@ function render3d(...args) {
   return result;
 }
 function scene(el, view) {
+  if (el.scorePitch != null) view = { ...view, pitch: el.scorePitch };
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
   let span = fixed ? arrange(el, view, zoom) : undefined;
@@ -993,6 +1046,8 @@ function scene(el, view) {
     ...view,
     tabletop: fixed,
     render3d,
+    redraw,
+    ease: animate(),
     returning: el.id === 'goban' ? returning() : null,
     moving: !!(el.closest('.turning') || el.settling),
     layout,
@@ -1032,7 +1087,36 @@ window.addEventListener('resize', () => {
 });
 // Direct manipulation is shared by the menu and every position, including replay.
 
+let cameraFrame = 0;
+function cancelCamera() {
+  cancelAnimationFrame(cameraFrame);
+  cameraFrame = 0;
+}
+function glide(view, yaw, pitch, duration, reset = false) {
+  cancelCamera();
+  const start = performance.now(),
+    from = { yaw: view.yaw, pitch: view.pitch, ...zoom };
+  const delta = ((yaw - from.yaw + 540) % 360) - 180;
+  function step() {
+    const u = animate() ? Math.min(1, (performance.now() - start) / duration) : 1;
+    const f = 1 - (1 - u) ** 3;
+    view.yaw = (360 + from.yaw + delta * f) % 360;
+    view.pitch = from.pitch + (pitch - from.pitch) * f;
+    if (reset)
+      Object.assign(zoom, { k: 1 + (from.k - 1) * (1 - f), x: from.x * (1 - f), y: from.y * (1 - f) });
+    if (u < 1) cameraFrame = requestAnimationFrame(step);
+    else {
+      cameraFrame = 0;
+      view.yaw = (yaw + 360) % 360;
+      view.pitch = pitch;
+      if (view === opt) persist();
+    }
+    redraw();
+  }
+  step();
+}
 function unzoom() {
+  cancelCamera();
   Object.assign(zoom, { k: 1, x: 0, y: 0 });
 }
 function attachBoard(el, select, n) {
@@ -1064,11 +1148,20 @@ function attachBoard(el, select, n) {
     el.classList.remove('turning');
     if (q.mode === 'turn') {
       if (select && zoom.k > 1) return;
-      if (select && Math.abs(opt.yaw - Math.round(opt.yaw / 90) * 90) < 6)
-        opt.yaw = (Math.round(opt.yaw / 90) * 90) % 360;
-      if (select && root.classList.contains('live')) {
-        persist();
-        redraw();
+      if (!select || root.classList.contains('live')) {
+        const view = current();
+        const drift =
+          !cancelled && animate() && e.timeStamp - q.time < 75
+            ? Math.max(-10, Math.min(10, (q.speed || 0) * 55))
+            : 0;
+        let target = view.yaw + drift;
+        const axis = Math.round(target / 90) * 90;
+        if (select && Math.abs(target - axis) < 5) target = axis;
+        if (target !== view.yaw) glide(view, target, view.pitch, 235);
+        else {
+          if (select) persist();
+          redraw();
+        }
         return;
       }
       if (select) {
@@ -1119,11 +1212,29 @@ function attachBoard(el, select, n) {
       d: Math.max(5, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
     };
   }
+  let wheelGoal;
   if (select) {
     el.onwheel = (e) => {
       if (!canZoom()) return;
       e.preventDefault();
-      magnify(zoom.k * Math.exp(-0.0015 * e.deltaY), e.clientX, e.clientY);
+      const start = performance.now(),
+        from = zoom.k;
+      const goal = Math.min(
+        2.4,
+        Math.max(1, ((cameraFrame && wheelGoal) || from) * Math.exp(-0.0015 * e.deltaY)),
+      );
+      cancelCamera();
+      wheelGoal = goal;
+      function roll() {
+        const t = animate() ? Math.min(1, (performance.now() - start) / 145) : 1;
+        magnify(goal + (from - goal) * (1 - t) ** 3, e.clientX, e.clientY);
+        if (t < 1) cameraFrame = requestAnimationFrame(roll);
+        else {
+          cameraFrame = 0;
+          wheelGoal = null;
+        }
+      }
+      roll();
     };
     el.addEventListener(
       'pointerdown',
@@ -1167,6 +1278,8 @@ function attachBoard(el, select, n) {
   }
   el.onpointerdown = (e) => {
     suppressClick = false;
+    cancelCamera();
+    wheelGoal = null;
     if (press || !e.isPrimary || e.button !== 0) return;
     const r = el.getBoundingClientRect(),
       view = current();
@@ -1182,6 +1295,8 @@ function attachBoard(el, select, n) {
       yaw: view.yaw,
       pitch: view.pitch,
       prior: ghost,
+      time: e.timeStamp,
+      lastX: e.clientX,
     };
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
@@ -1223,6 +1338,14 @@ function attachBoard(el, select, n) {
     }
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
+    if (el.scorePitch != null) {
+      press.pitch = el.scorePitch;
+      delete el.scorePitch;
+    }
+    press.speed =
+      (direction * (e.clientX - press.lastX) * 175) / press.w / Math.max(12, e.timeStamp - press.time);
+    press.lastX = e.clientX;
+    press.time = e.timeStamp;
     view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
     view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
     redraw();
@@ -1248,15 +1371,13 @@ function cameraHeader() {
   );
 }
 function resetView() {
-  unzoom();
-  if ($('still')) Object.assign(menuView, { yaw: 0, pitch: 29 });
-  else {
-    opt.yaw = 0;
-    if ($('goban')) $('goban').orbitSpan = null;
-    opt.pitch = 29;
-    persist();
+  const el = $('goban');
+  if (el) {
+    el.orbitSpan = null;
+    if (el.scorePitch != null) opt.pitch = el.scorePitch;
+    delete el.scorePitch;
   }
-  redraw();
+  glide($('still') ? menuView : opt, 0, 29, 375, true);
 }
 
 function graph() {
@@ -1404,6 +1525,13 @@ function render() {
     if (g.passes && !task && !ghost && !locked && (!me || g.turn === me))
       main.replaceChildren(main.firstChild, document.createTextNode('Пас и подсчёт'));
   }
+  wake();
+  if (counting && replay === null)
+    $('goban').scorePitch = lastView?.counting
+      ? lastView.pitch
+      : animate()
+        ? opt.pitch
+        : Math.min(opt.pitch, 12);
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
   draw();
@@ -1419,6 +1547,9 @@ function render() {
     position: position.board.slice(),
     reviewPly: replay,
     counting,
+    get pitch() {
+      return el.scorePitch ?? opt.pitch;
+    },
   };
   const rewinding =
     lastView &&
@@ -1442,7 +1573,7 @@ function render() {
   }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
-    const duration = rewinding ? 205 : scoring ? 460 : selection ? 265 : 385;
+    const duration = rewinding ? 205 : scoring ? 760 : selection ? 265 : 385;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
@@ -1455,6 +1586,8 @@ function render() {
       )
         return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
+      if (scoring && el.scorePitch != null)
+        el.scorePitch = opt.pitch - (opt.pitch - Math.min(opt.pitch, 12)) * t * t * (3 - 2 * t);
       paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
       if (t < 1) {
         el.dropping = true;
@@ -1948,7 +2081,7 @@ document.addEventListener('click', async (e) => {
           snapshot.captures = count;
         }
         await studio(d, opt, snapshot, (style) => {
-          if (opt.sound) sound(1, style);
+          if (opt.sound) sound(1, style, opt.theme);
         });
       }
     } catch (err) {
@@ -2032,6 +2165,7 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'toggle') {
     opt[k] = k === 'three' && unavailable ? true : !opt[k];
+    if (k === 'immersive') wake();
     if (k === 'three') unavailable = false;
     persist();
     appearance();

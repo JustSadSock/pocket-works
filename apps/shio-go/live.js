@@ -58,6 +58,16 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
+    if (last && progress > 0.34 && progress < 1) {
+      const u = (progress - 0.34) / 0.66,
+        a = i * 2.4 + color;
+      const lean = (opt.pieces === 0 ? 0.055 : 0.105) * Math.sin(u * 10) * (1 - u) ** 3;
+      p.rotation.x = lean * Math.cos(a);
+      p.rotation.z = lean * Math.sin(a);
+      p.position.y += Math.abs(lean) * radius * (opt.pieces === 0 ? 0.7 : 0.18);
+      p.position.x += lean * step * 0.29 * Math.sin(a);
+      p.position.z -= lean * step * 0.29 * Math.cos(a);
+    }
     sets[color - 1].push(p);
     contact(x(a), 0.89, z(b), step * 1.61 * factor);
   });
@@ -87,6 +97,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     function resting(p) {
       const body = pose(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
       body.rotation.y = p.angle * 0.35;
+      body.rotation.z = 0.024 * Math.sin(p.angle) * p.spin;
       body.scale.y *= opt.pieces === 0 ? 0.8 : 1;
       return body;
     }
@@ -98,8 +109,14 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       const p = pose(x(f.pos.x), 0.89, z(f.pos.y), radius);
       p.position.lerp(q.position, k);
       p.scale.lerp(q.scale, k);
-      p.position.y += 4 * t * (1 - t) * (1.7 + f.variation * 0.6);
-      p.rotation.y = k * q.rotation.y;
+      const arc = 4 * t * (1 - t),
+        bend = (f.variation - 0.5) * arc;
+      p.position.y += arc * (1.56 + f.variation * 0.97);
+      p.position.z += bend * 0.85;
+      p.position.x += bend * 0.36 * (i ? 1 : -1);
+      p.rotation.y = k * q.rotation.y + arc * f.body.spin * 0.18;
+      p.rotation.x = bend * 0.85;
+      p.rotation.z = k * q.rotation.z + arc * 0.26 * Math.sin(t * 5);
       sets[1 - i].push(p);
     }
   }
@@ -318,7 +335,13 @@ function projectKeys(world, camera, el, opt, W, H) {
       depth = cap.userData.depth;
     const down = b.matches(':active:enabled'),
       hover = b.matches(':hover:enabled');
-    const elevation = down ? 0.38 : 1;
+    const target = down ? 0.38 : 1,
+      now = performance.now();
+    const dt = Math.min(30, now - (cap.userData.time ?? now - 16));
+    cap.userData.time = now;
+    const diff = (cap.scale.y - target) * Math.exp(-dt / (down ? 24 : 43));
+    const elevation = opt.ease && Math.abs(diff) > 0.009 ? target + diff : target;
+    if (elevation !== target) opt.redraw();
     if (cap.scale.y !== elevation) changed = true;
     cap.scale.y = elevation;
     cap.material.emissive.setHex(hover && !down ? 0x13100b : 0);
@@ -331,8 +354,8 @@ function projectKeys(world, camera, el, opt, W, H) {
     const length = (top - camera.position.y) / ray.y;
     cap.position.copy(camera.position).addScaledVector(ray, length);
     cap.position.y = top / 2;
-    cap.scale.x = down ? 0.97 : 1;
-    cap.scale.z = down ? 0.94 : 1;
+    cap.scale.x = 1 - 0.045 * (1 - elevation);
+    cap.scale.z = 1 - 0.085 * (1 - elevation);
   });
   return changed;
 }

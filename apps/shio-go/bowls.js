@@ -247,8 +247,10 @@ function step(pile) {
         q.vx -= nx * hit;
         q.vy -= ny * hit;
         q.vz -= (nz * hit * height) / r;
-        p.spin *= 0.9;
-        q.spin *= 0.9;
+        const shear = nx * (p.vy - q.vy) - ny * (p.vx - q.vx);
+        const twist = Math.max(-2, Math.min(2, shear * Math.min(1, hit) * 0.65));
+        p.spin = p.spin * 0.9 - twist;
+        q.spin = q.spin * 0.9 - twist;
         impulse = Math.max(hit, impulse);
       }
       const radius = Math.hypot(p.x, p.y);
@@ -480,7 +482,7 @@ function advance(now) {
       for (let j = 0; j < count; j++) {
         const impact = step(cup.pile);
         if (impact > 1.35 && now - lastHit > 66) {
-          play('clink');
+          play('clink', cup.el);
           lastHit = now;
         }
       }
@@ -493,7 +495,7 @@ function advance(now) {
         hidden.delete(f.index);
         changed = true;
         if (now - lastHit > 52) {
-          play('land');
+          play('land', f.pos);
           lastHit = now;
         }
       } else {

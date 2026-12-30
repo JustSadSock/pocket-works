@@ -682,6 +682,22 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.fillStyle = score.ownership[i] === 1 ? '#16191c' : '#fffdf0';
       const reveal = Math.max(0, Math.min(1, progress * 2.4 - (1.35 * i) / (n * n))),
         half = s * 0.134 * (1 - (1 - reveal) ** 2);
+      if (!g.board[i] && reveal > 0) {
+        c.save();
+        c.globalAlpha *= 0.17 * reveal;
+        c.beginPath();
+        for (const [dx, dy] of [
+          [-0.5, -0.5],
+          [0.5, -0.5],
+          [0.5, 0.5],
+          [-0.5, 0.5],
+        ]) {
+          const q = point((i % n) + dx, Math.floor(i / n) + dy);
+          c.lineTo(q.x, q.y);
+        }
+        c.fill();
+        c.restore();
+      }
       c.fillRect(x - half, y - half, 2 * half, 2 * half);
     }
   }

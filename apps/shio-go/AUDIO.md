@@ -4,3 +4,6 @@
 Звук отключается вместе с предпрослушиванием. Оригинал колокола создан OpenAI Sound, укорочен до двух секунд и сведён в моно.
 
 Версия 2.0. Оригинальные инструментальные записи OpenAI Sound «Гавань», «Дождь на воде», «Первый снег». Убрана тишина в конце, выровнена громкость. Пять вариантов атаки и резонанса для хода с исключением повтора последнего варианта.
+
+## contacts.wav
+Original effects generated with OpenAI Sound for this game. Trimmed, level-matched and packed as 19 mono PCM clips (24 kHz, 360 ms each). Zero-based slots 0–1 wood, 2–4 slate, 5–8 marble, 9–13 switches, 14–16 wooden bowls, 17–18 ceramic bowls.

@@ -4311,3 +4311,13 @@ canvas#goban.turning {
 #root.live.magnified .players .player small {
   visibility: hidden;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.quiet) #root.live header {
+    transition: opacity 0.24s ease;
+  }
+}
+:root #root.live.immersed:not(.notice) header:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
