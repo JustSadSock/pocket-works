@@ -182,8 +182,9 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
       return { x: p.x + rect.x, y: p.y + rect.y, w: rect.width };
     });
   const a = await target();
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.wheel(0, -250);
+  // Mobile WebKit lacks a native wheel driver. Dispatch the same CSS-pixel
+  // delta on each device and check projection, selection and reset together.
+  await board.dispatchEvent('wheel', { clientX: a.x, clientY: a.y, deltaY: -250 });
   await expect.poll(async () => (await target()).w).toBeGreaterThan(a.w * 1.15);
   const b = await target();
   await page.mouse.click(b.x, b.y);
