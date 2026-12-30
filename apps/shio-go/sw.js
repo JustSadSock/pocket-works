@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.9.0';
-const APP_VERSION = '2.9.0';
-const RELEASE_DATE = '2026-12-29';
+const CACHE_NAME = 'shio-go-v2.9.1';
+const APP_VERSION = '2.9.1';
+const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Доска, чаши и кнопки вращаются вместе. Счёт под чашами и компактное сравнение вариантов с прогнозом победы.'];
+const RELEASE_NOTES = ['Панель разбора, доска и кнопки остаются на месте при смене ходов, расчёте и просмотре вариантов.'];
 const APP_SHELL = [
   './',
   './index.html',

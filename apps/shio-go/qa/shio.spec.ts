@@ -56,6 +56,18 @@ test('KataGo review grades only analysed moves and opens the report', async ({ p
   await expect(page.locator('#report .rating strong')).toHaveCount(2);
   await page.locator('[data-do="jump:1"]').click();
   await expect(page.locator('#ply')).toHaveValue('1');
+  const bounds = () =>
+    page.evaluate(() =>
+      ['aside', '#goban'].map((selector) => {
+        const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+        return [x, y, width, height];
+      }),
+    );
+  const original = await bounds();
+  for (const action of ['prev', 'next', 'line-open', 'line-close']) {
+    await page.locator('[data-do="' + action + '"]').click();
+    expect(await bounds()).toEqual(original);
+  }
 });
 
 test('Review overlays and personal records survive a reload', async ({ page }) => {
