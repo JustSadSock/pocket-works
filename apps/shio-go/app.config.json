@@ -5,11 +5,11 @@
   "name": "Го",
   "shortName": "Го",
   "description": "Го на объёмной доске из дерева и камня. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "2.14.0",
+  "version": "2.14.1",
   "releaseDate": "2026-12-30",
-  "releaseDateTime": "2026-12-30T17:06:53.000Z",
+  "releaseDateTime": "2026-12-30T18:11:14.000Z",
   "changelog": [
-    "Три ветки плана, номера ходов и просмотр свобод. Для местных партий добавлены фора, коми, часы с бёёми и уровень «Новичок»."
+    "Быстрый старт с «Новичком», отдельная настройка правил, объёмные метки свобод и настольные часы. Три ветки плана, фора, коми и бёёми."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#253e34",
   "themeColor": "#253e34",
   "orientation": "any",
-  "cacheName": "shio-go-v2.14.0",
+  "cacheName": "shio-go-v2.14.1",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",

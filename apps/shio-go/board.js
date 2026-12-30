@@ -702,29 +702,28 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.fillRect(x - half, y - half, 2 * half, 2 * half);
     }
   }
-  if (opt.liberties) {
+  if (opt.liberties && !gl) {
     const group = opt.liberties;
-    c.save();
-    for (const stone of group.stones) {
-      const p = point(stone.x, stone.y);
-      c.beginPath();
-      c.arc(p.x, p.y, s * p.scale * 0.46, 0, Math.PI * 2);
-      c.strokeStyle = group.color === 1 ? '#ffe1a3' : '#633811';
-      c.lineWidth = Math.max(1.5, s * p.scale * 0.049);
-      c.stroke();
-    }
     for (const liberty of group.liberties) {
       const p = point(liberty.x, liberty.y),
-        size = s * p.scale;
+        r = s * p.scale * 0.157 * group.depth;
+      if (!r) continue;
+      c.save();
+      c.translate(p.x, p.y);
+      c.scale(1, Math.cos(opt.pitch * rad));
+      c.shadowColor = '#140e08a6';
+      c.shadowBlur = 0.45 * r;
+      c.shadowOffsetY = 0.25 * r;
+      const patina = c.createRadialGradient(-r * 0.34, -r * 0.43, 0.08 * r, 0, 0, r);
+      patina.addColorStop(0, '#fff1c2');
+      patina.addColorStop(0.48, group.liberties.length === 1 ? '#c27b53' : '#b5996a');
+      patina.addColorStop(1, '#493220');
+      c.fillStyle = patina;
       c.beginPath();
-      c.ellipse(p.x, p.y, size * 0.204, size * 0.204 * Math.cos(opt.pitch * rad), 0, 0, Math.PI * 2);
-      c.fillStyle = group.liberties.length === 1 ? '#ff9e7c' : '#ffda89';
-      c.strokeStyle = '#382411';
-      c.lineWidth = Math.max(1.8, size * 0.057);
+      c.arc(0, 0, r, 0, Math.PI * 2);
       c.fill();
-      c.stroke();
+      c.restore();
     }
-    c.restore();
   }
   if (ghost) {
     const { x, y, scale } = point(ghost.x, ghost.y);

@@ -24,7 +24,7 @@ const key = 'pocket-works:shio-go:state',
 const zoom = { k: 1, x: 0, y: 0 };
 let opt = {
     size: 9,
-    level: 2,
+    level: 3,
     handicap: 0,
     komi: -1,
     minutes: 0,
@@ -235,7 +235,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.14.0',
+  version: '2.14.1',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -574,10 +574,10 @@ function home() {
   publish();
 }
 const levelNotes = [
-  'KataGo выбирает из нескольких вероятных ходов.',
-  'KataGo проверяет ответы соперника.',
-  'KataGo сравнивает продолжения на несколько ходов вперёд.',
-  'Смотрит на соседние камни и иногда упускает захваты. Играет без нейросети.',
+  'KataGo выбирает из нескольких ходов',
+  'KataGo проверяет ответ соперника',
+  'KataGo просчитывает продолжения',
+  'Для первых партий',
 ];
 function matchField(k, label, values, format) {
   return (
@@ -598,56 +598,67 @@ function matchField(k, label, values, format) {
 const compensation = () => (opt.komi === -1 ? (opt.handicap ? 0.5 : 6.5) : opt.komi);
 const decimal = (v) => String(v).replace('.', ',');
 function matchSummary() {
-  const first = opt.handicap ? 'Фора ' + opt.handicap + ' · ход белых' : 'Чёрные начинают';
-  const overtime = opt.periods ? opt.periods + ' × ' + opt.seconds + ' с' : '';
-  return (
-    first +
-    ' · коми ' +
-    decimal(compensation()) +
-    '<br>' +
-    (opt.minutes
-      ? opt.minutes + ' мин' + (overtime ? ' + ' + overtime : '')
-      : overtime
-        ? 'Бёёми ' + overtime
-        : 'Без часов')
-  );
+  const tags = [];
+  if (mode === 'bot' && opt.color === 2) tags.push('Вы за белых');
+  if (opt.handicap) tags.push('Фора ' + opt.handicap);
+  if (opt.komi !== -1) tags.push('Коми ' + decimal(compensation()));
+  if (opt.minutes) tags.push(opt.minutes + ' мин');
+  if (opt.periods) tags.push(opt.periods + ' × ' + opt.seconds + ' с');
+  return tags.join(' · ');
 }
 function matchOptions() {
   return (
-    '<details class="rulesMore"><summary>Правила и время</summary><div class="matchFields">' +
+    '<div class="matchFields">' +
     matchField('handicap', 'Фора чёрных', [0, 2, 3, 4, 5, 6, 7, 8, 9], (v) => v || 'Нет') +
     matchField('komi', 'Коми белым', [-1, 0.5, 3.5, 5.5, 6.5, 7.5, 9.5], (v) =>
       v < 0 ? 'Авто' : decimal(v),
     ) +
     matchField('minutes', 'На игрока', [0, 1, 3, 5, 10, 15, 30, 60], (v) => (v ? v + ' мин' : 'Без лимита')) +
-    matchField('periods', 'Периоды', [0, 1, 3, 5], (v) => v || 'Нет') +
+    matchField('periods', 'Бёёми · периоды', [0, 1, 3, 5], (v) => v || 'Нет') +
     matchField('seconds', 'На период', [10, 20, 30, 60], (v) => v + ' сек') +
-    '</div><small>Бёёми даёт время на каждый ход после основного. Последний период истёк — вы проиграли.</small></details>'
+    '</div><small>Бёёми даёт время на каждый ход после основного. Последний период истёк — вы проиграли.</small>'
   );
 }
 function setup() {
   const ai = mode === 'bot';
+  const custom = matchSummary();
   popup(
     ai ? 'С компьютером' : 'Вдвоём',
-    '<div class="setup-fields"><h3>Размер доски</h3>' +
+    '<div class="quickMatch"><h3>Доска</h3>' +
       sizes() +
       (ai
-        ? '<h3>Ваши камни</h3>' +
-          choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2]) +
-          '<h3>Соперник</h3>' +
-          choices('level', [names[3], ...names.slice(0, 3)], [3, 0, 1, 2])
+        ? '<h3>Соперник</h3>' +
+          choices('level', [names[3], ...names.slice(0, 3)], [3, 0, 1, 2]) +
+          '<p id="rivalNote">' +
+          levelNotes[opt.level] +
+          '</p>'
         : '') +
-      '</div><div class="setup-summary">' +
-      (ai ? '<p>' + levelNotes[opt.level] + '</p>' : '<p>Ходите по очереди на одном экране.</p>') +
-      matchOptions() +
-      '<p class="ruleSummary">' +
-      matchSummary() +
-      '</p>' +
       btn('start', 'Начать партию', 'primary') +
+      btn('advanced', '<span>Настроить партию</span><span aria-hidden="true">›</span>', 'moreMatch') +
+      (custom ? '<small>' + custom + '</small>' : '') +
       '</div>',
   );
+}
+function advanced() {
+  popup(
+    'Настройки партии',
+    '<div class="advancedMatch">' +
+      (mode === 'bot'
+        ? '<h3>Ваши камни</h3>' + choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2])
+        : '') +
+      '<h3>Правила и время</h3>' +
+      matchOptions() +
+      '<p class="ruleSummary"></p>' +
+      btn('setup-back', 'Готово', 'primary') +
+      btn('standard', 'Стандартные правила', 'standard') +
+      '</div>',
+  );
+  const close = sheet.querySelector('header button');
+  close.dataset.do = 'setup-back';
+  close.textContent = 'Назад';
   const sync = () => {
-    sheet.querySelector('.ruleSummary').innerHTML = matchSummary();
+    sheet.querySelector('.ruleSummary').textContent =
+      (opt.handicap ? 'Ход белых' : 'Ход чёрных') + ' · коми ' + decimal(compensation());
     sheet.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
     sheet.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
   };
@@ -835,7 +846,10 @@ function runClock() {
       el = $('clock' + game.turn);
     if (el) {
       const text = clockText(side);
-      if (el.textContent !== text) el.textContent = text;
+      if (el.textContent !== text) {
+        el.textContent = text;
+        if ($('goban')?.clockLayout) redraw();
+      }
       el.classList.toggle(
         'urgent',
         (!side.main && side.periods === 1 && side.left <= 10000) || (!side.periods && side.main <= 10000),
@@ -1288,7 +1302,7 @@ function scene(el, view) {
   if (el.scorePitch != null) view = { ...view, pitch: el.scorePitch };
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
-  let span = fixed ? arrange(el, view, zoom) : undefined;
+  let span = fixed ? arrange(el, view, zoom, !!renderer3d && opt.three) : undefined;
   const rect = el.getBoundingClientRect(),
     w = rect.width;
   if (!layout && !fixed) {
@@ -1424,7 +1438,6 @@ function attachBoard(el, select, n) {
     el.classList.remove('turning');
     if (q.mode === 'group') {
       el.held = null;
-      root.querySelector('.groupCount')?.remove();
       draw();
       return;
     }
@@ -1528,7 +1541,6 @@ function attachBoard(el, select, n) {
           if (press?.mode === 'aim') ghost = press.prior;
           if (press?.mode === 'group') {
             el.held = null;
-            root.querySelector('.groupCount')?.remove();
             draw();
           }
           press = null;
@@ -1596,12 +1608,16 @@ function attachBoard(el, select, n) {
             if (p && g.board[p.y * n + p.x]) {
               press.mode = 'group';
               el.held = Go.getGroup(g.board, n, p.x, p.y);
-              const note = document.createElement('output');
-              note.className = 'groupCount';
-              note.textContent =
-                'Свободы · ' + el.held.liberties.length + (el.held.liberties.length === 1 ? ' · Атари' : '');
-              root.append(note);
-              draw();
+              const group = el.held,
+                start = performance.now();
+              const reveal = () => {
+                if (!el.isConnected || el.held !== group) return;
+                const t = animate() ? Math.min(1, (performance.now() - start) / 150) : 1;
+                group.depth = 1 - (1 - t) ** 3;
+                draw();
+                if (t < 1) requestAnimationFrame(reveal);
+              };
+              reveal();
               return;
             }
             if (replay !== null) return;
@@ -2399,6 +2415,13 @@ document.addEventListener('click', async (e) => {
   const value = e.target.closest('[data-do]')?.dataset.do;
   if (!value) return;
   const [a, k, v] = value.split(':');
+  if (a === 'advanced') return advanced();
+  if (a === 'setup-back') return setup();
+  if (a === 'standard') {
+    Object.assign(opt, { color: 1, komi: -1, handicap: 0, minutes: 0, periods: 0, seconds: 30 });
+    persist();
+    return setup();
+  }
   if (a === 'close') {
     if (net && !game) disconnect(true);
     sheet.close();
@@ -2547,7 +2570,7 @@ document.addEventListener('click', async (e) => {
       music();
     }
     if (k === 'pieces') fx(1);
-    if (k === 'level') sheet.querySelector('.setup-summary p').textContent = levelNotes[opt.level];
+    if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
     if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
       appearance();
       preview($('sample'), opt);

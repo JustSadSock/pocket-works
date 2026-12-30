@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.14.0';
-const APP_VERSION = '2.14.0';
+const CACHE_NAME = 'shio-go-v2.14.1';
+const APP_VERSION = '2.14.1';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Три ветки плана, номера ходов и просмотр свобод. Для местных партий добавлены фора, коми, часы с бёёми и уровень «Новичок».'];
+const RELEASE_NOTES = ['Быстрый старт с «Новичком», отдельная настройка правил, объёмные метки свобод и настольные часы. Три ветки плана, фора, коми и бёёми.'];
 const APP_SHELL = [
   './',
   './index.html',

@@ -37,6 +37,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
+  const held = opt.liberties;
+  positionPins(world, held, x, z, step, contact);
   g.board.forEach((v, i) => {
     if (opt.returning?.has(i)) return;
     const color = v || previous?.[i];
@@ -56,6 +58,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
           : 1;
     if (factor < 0.001) return;
     const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
+    if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
     if (last && progress > 0.34 && progress < 1) {
@@ -195,6 +198,8 @@ export async function liveTable(lost) {
         ((opt.layout?.offsetY || 0) * rect.width) / unit,
       );
       positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
+      const timer = opt.tabletop ? el.clockLayout : null;
+      const reading = positionClock(world, timer, opt);
       const a = opt.yaw * rad,
         t = opt.pitch * rad;
       const f = cam.focal / unit,
@@ -230,10 +235,16 @@ export async function liveTable(lost) {
         ghost?.y,
         progress,
         JSON.stringify(layout.bowls),
+        JSON.stringify(timer),
+        opt.liberties?.stones[0].x,
+        opt.liberties?.stones[0].y,
+        opt.liberties?.depth,
+        timer && g.turn,
       ].join('|');
       const moving = opt.tabletop && liveCups().some((c) => c.flights.length || c.until >= performance.now());
       const frame = [
         stamp,
+        reading,
         W,
         H,
         ratio,
@@ -380,4 +391,138 @@ function marks(world, x, z, step, m, theme, selection) {
   group.scale.setScalar(step);
   const dark = [0, 4, 5, 7, 8].includes(theme);
   group.children[0].material.color.set(selection ? (dark ? 0xffebad : 0x11332e) : dark ? 0xbffce6 : 0x761e1a);
+}
+
+// Lentil-shaped counters share the stones' coordinates, contact shadows and light.
+function positionPins(world, group, x, z, step, contact) {
+  let batch = world.userData.pins;
+  if (!group) {
+    if (batch) batch.visible = false;
+    return;
+  }
+  if (!batch) {
+    const shape = [
+      [0, 0],
+      [0.78, 0],
+      [0.97, 0.13],
+      [1, 0.25],
+      [0.97, 0.33],
+      [0.86, 0.4],
+      [0.78, 0.38],
+      [0.73, 0.43],
+      [0.6, 0.61],
+      [0.34, 0.74],
+      [0, 0.78],
+    ];
+    batch = new T.InstancedMesh(
+      new T.LatheGeometry(
+        shape.map((p) => new T.Vector2(...p)),
+        36,
+      ),
+      new T.MeshStandardMaterial({ roughness: 0.39, metalness: 0.32 }),
+      361,
+    );
+    batch.receiveShadow = batch.castShadow = true;
+    batch.frustumCulled = false;
+    world.add(batch);
+    world.userData.pins = batch;
+  }
+  batch.visible = true;
+  const r = step * 0.161 * group.depth;
+  batch.material.color.setHex(group.liberties.length === 1 ? 0xcd7041 : 0xe3b771);
+  fillBatch(
+    batch,
+    group.liberties.map((p) => {
+      contact(x(p.x), 0.89, z(p.y), r * 3.6);
+      return pose(x(p.x), 0.894, z(p.y), r);
+    }),
+  );
+}
+
+function clockModel(world, theme) {
+  const body = new T.Group();
+  world.add(body);
+  const texture = new T.Texture(boardTexture(theme));
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  const casing = new T.MeshStandardMaterial({ map: texture, roughness: 0.76, color: 0xd9cec0 });
+  const foot = new T.MeshStandardMaterial({ color: 0x201d18, roughness: 0.7 });
+  const brass = new T.MeshStandardMaterial({ color: 0xc7a068, roughness: 0.45, metalness: 0.38 });
+  function part(x, y, z, w, h, d, r, m) {
+    const piece = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 4, r), m);
+    piece.position.set(x, y, z);
+    piece.receiveShadow = piece.castShadow = true;
+    body.add(piece);
+    return piece;
+  }
+  part(0, 0.05, 0, 3.88, 0.1, 1.06, 0.045, foot);
+  part(0, 0.21, 0, 4, 0.336, 1.13, 0.09, casing);
+  const displays = [-1, 1].map((sign, i) => {
+    const x = sign * 0.94;
+    const swatch = new T.MeshStandardMaterial({ color: i ? 0xeee2c8 : 0x292927, roughness: 0.6 });
+    part(x, 0.38, -0.405, 0.83, 0.04, 0.205, 0.02, brass);
+    const key = part(x, 0.44, -0.405, 0.76, 0.14, 0.168, 0.035, swatch);
+    part(x, 0.38, 0.082, 1.807, 0.05, 0.723, 0.024, brass);
+    part(x, 0.406, 0.082, 1.765, 0.032, 0.683, 0.015, foot);
+    const face = document.createElement('canvas');
+    face.width = 720;
+    face.height = 260;
+    const map = new T.CanvasTexture(face);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 8;
+    const panel = new T.Mesh(new T.PlaneGeometry(1.716, 0.625), new T.MeshBasicMaterial({ map }));
+    panel.rotation.x = -Math.PI / 2;
+    panel.position.set(x, 0.424, 0.082);
+    body.add(panel);
+    const lamp = part(x, 0.394, 0.491, 0.44, 0.026, 0.044, 0.012, brass.clone());
+    return { key, map, lamp };
+  });
+  return { body, displays };
+}
+function positionClock(world, loc, opt) {
+  const data = world.userData;
+  if (!loc) {
+    if (data.timepiece) data.timepiece.body.visible = false;
+    return '';
+  }
+  const { body, displays } = (data.timepiece ??= clockModel(world, opt.theme));
+  body.visible = true;
+  body.position.set(loc.x, 0, loc.z);
+  body.scale.setScalar(loc.width / 4);
+  const flip = Math.cos(opt.yaw * rad) < 0;
+  return displays
+    .map((display, i) => {
+      const el = document.getElementById('clock' + (i + 1)),
+        text = el.textContent;
+      const active = el.parentElement.classList.contains('ticking'),
+        warning = el.classList.contains('urgent');
+      const id = [text, active, warning, flip].join();
+      if (id === display.id) return id;
+      display.id = id;
+      display.key.position.y = active ? 0.498 : 0.369;
+      display.lamp.material.emissive.setHex(active ? (warning ? 0xe43c0b : 0xeab260) : 0);
+      display.lamp.material.color.setHex(active ? 0xbb8c4a : 0x443625);
+      const c = display.map.image.getContext('2d');
+      c.save();
+      c.translate(360, 130);
+      if (flip) c.rotate(Math.PI);
+      const base = c.createLinearGradient(0, -130, 0, 130);
+      base.addColorStop(0, i ? '#c8b697' : '#100f0e');
+      base.addColorStop(0.22, i ? '#f3e8ce' : '#242525');
+      base.addColorStop(1, i ? '#dfcfaf' : '#171817');
+      c.fillStyle = base;
+      c.fillRect(-360, -130, 720, 260);
+      c.fillStyle = i ? '#574732' : '#debc8b';
+      for (let j = -15; j <= 15; j++) c.fillRect(j * 21 - 1, -130, 3, j % 5 ? 12 : 26);
+      c.fillStyle = warning ? (i ? '#9d3219' : '#ff9263') : i ? '#221f1a' : '#ffefd4';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '600 178px Georgia, serif';
+      c.fillText(text.replace(' с', ''), 0, 15, 640);
+      c.restore();
+      display.map.needsUpdate = true;
+      return id;
+    })
+    .join('|');
 }

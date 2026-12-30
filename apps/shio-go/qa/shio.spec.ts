@@ -350,9 +350,10 @@ test('Handicap, liberties and custom komi survive a scored local match', async (
   await page.goto('/apps/shio-go/');
   const click = (id: string) => page.locator('[data-do="' + id + '"]').click();
   await click('local');
-  await page.locator('.rulesMore summary').click();
+  await click('advanced');
   await page.locator('[data-rule=handicap]').selectOption('2');
   await page.locator('[data-rule=komi]').selectOption('3.5');
+  await page.locator('[data-do=setup-back].primary').click();
   await click('start');
   const q = await page.locator('#goban').evaluate((el: any) => {
     const p = el.view.point(6, 2),
@@ -361,9 +362,10 @@ test('Handicap, liberties and custom komi survive a scored local match', async (
   });
   await page.mouse.move(q.x, q.y);
   await page.mouse.down();
-  await expect(page.locator('.groupCount')).toContainText('4');
-  await page.mouse.up();
+  await expect.poll(() => page.locator('#goban').evaluate((el: any) => el.held?.liberties.length)).toBe(4);
   await expect(page.locator('.groupCount')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await page.locator('#goban').evaluate((el: any) => el.held)).toBeNull();
   await expect(page.locator('[data-do=place]')).toHaveCount(0);
   await page.reload();
   await click('continue');
