@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.9.1';
-const APP_VERSION = '2.9.1';
+const CACHE_NAME = 'shio-go-v2.10.0';
+const APP_VERSION = '2.10.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Панель разбора, доска и кнопки остаются на месте при смене ходов, расчёте и просмотре вариантов.'];
+const RELEASE_NOTES = ['В настройках появился экспериментальный 3D-стол. Вращайте доску, приближайте фишки и меняйте освещение.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './app.js',
+  './app.js', './studio.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',

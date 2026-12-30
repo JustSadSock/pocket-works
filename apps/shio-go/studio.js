@@ -1,0 +1,685 @@
+// Isolated, on-demand WebGL2 preview. Coordinates: y up, z toward the front edge.
+import * as T from './three.min.js';
+import { boardTexture } from './board.js';
+
+const names = ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня', 'Клён', 'Нефрит', 'Базальт'];
+const styles = ['Башни', 'Камни', 'Кристаллы'];
+const felt = [
+  '#405052',
+  '#424c42',
+  '#304338',
+  '#47494a',
+  '#43363b',
+  '#462e32',
+  '#36473e',
+  '#183f39',
+  '#333840',
+];
+const pi = Math.PI,
+  rad = pi / 180;
+const demo = [
+  20, 21, 29, 30, 38, 39, 48, 49, 57, 50, 58, 59, 66, 67, 42, 41, 33, 32, 24, 23, 15, 14, 16, 55, 46, 64, 65,
+  19, 11, 10,
+];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+function canvas(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  return c;
+}
+function grid(c, n, ink, coords) {
+  const s = 2048 / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
+    p = (i) => 1024 + (i - (n - 1) / 2) * s;
+  c.strokeStyle = c.fillStyle = ink;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = '600 ' + Math.min(49, s * 0.39) + 'px Georgia,serif';
+  for (let i = 0; i < n; i++) {
+    c.lineWidth = (i === 0 || i === n - 1 ? 1.55 : 1) * Math.min(3.6, s * 0.023);
+    c.beginPath();
+    c.moveTo(p(i), p(0));
+    c.lineTo(p(i), p(n - 1));
+    c.moveTo(p(0), p(i));
+    c.lineTo(p(n - 1), p(i));
+    c.stroke();
+    if (coords) {
+      c.fillText('ABCDEFGHJKLMNOPQRST'[i], p(i), p(n - 0.51));
+      c.fillText(String(n - i), p(-0.5), p(i));
+    }
+  }
+  const k = n === 19 ? 3 : 2,
+    mid = (n - 1) / 2;
+  for (const x of [k, mid, n - 1 - k])
+    for (const y of [k, mid, n - 1 - k]) {
+      if (n === 9 && (x === mid) !== (y === mid)) continue;
+      c.beginPath();
+      c.arc(p(x), p(y), s * 0.086, 0, 2 * pi);
+      c.fill();
+    }
+}
+function lathe(profile, count = 64) {
+  return new T.LatheGeometry(
+    profile.map(([r, h]) => new T.Vector2(r, h)),
+    count,
+  );
+}
+function mesh(parent, geometry, material, x, y, z) {
+  const obj = new T.Mesh(geometry, material);
+  obj.position.set(x, y, z);
+  obj.castShadow = obj.receiveShadow = true;
+  parent.add(obj);
+  return obj;
+}
+function dispose(group) {
+  const resources = new Set();
+  group.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry) resources.add(o.geometry);
+    for (const m of [o.material].flat())
+      if (m) {
+        resources.add(m);
+        for (const t of [m.map, m.bumpMap, m.alphaMap]) if (t) resources.add(t);
+      }
+  });
+  for (const item of resources) item.dispose();
+  group.clear();
+}
+function tex(image, repeat = 1) {
+  const t = new T.Texture(image);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.needsUpdate = true;
+  return t;
+}
+const material = (color, roughness, extra = {}) => new T.MeshStandardMaterial({ color, roughness, ...extra });
+
+// A broad window and a softer opposing strip, reflected in the polished pieces.
+function polish(m, strength) {
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.glaze = { value: strength };
+    shader.fragmentShader =
+      'uniform float glaze;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+ vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+ float windowLight=pow(max(dot(ray,normalize(vec3(-.5,.82,-.38))),0.),9.);
+ float edgeLight=pow(max(dot(ray,normalize(vec3(.7,.28,.8))),0.),16.);
+ float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
+ outgoingLight+=vec3(.96,.984,1.)*glaze*(windowLight*.115+edgeLight*.06+rim*.12);
+ #include <opaque_fragment>`,
+      );
+  };
+  return m;
+}
+function instances(parent, g, m, poses, shadow = true) {
+  if (!poses.length) return;
+  const batch = new T.InstancedMesh(g, m, poses.length);
+  batch.castShadow = batch.receiveShadow = shadow;
+  poses.forEach((pose, i) => {
+    pose.updateMatrix();
+    batch.setMatrixAt(i, pose.matrix);
+  });
+  parent.add(batch);
+}
+function pose(x, y, z, s = 1) {
+  const o = new T.Object3D();
+  o.position.set(x, y, z);
+  o.scale.setScalar(s);
+  return o;
+}
+function pieces(parent, style, stoneSets) {
+  for (let i = 0; i < 2; i++) {
+    const poses = stoneSets[i];
+    if (!poses.length) continue;
+    const color = i ? '#f1e9d9' : '#101017';
+    const m = polish(material(color, i ? 0.41 : 0.36), i ? 0.6 : 0.92);
+    if (style === 1) {
+      const g = new T.SphereGeometry(1, 44, 24);
+      g.scale(1, 0.49, 1);
+      g.translate(0, 0.49, 0);
+      instances(parent, g, m, poses);
+    } else if (style === 0) {
+      const g = lathe(
+        [
+          [0, 0],
+          [0.87, 0],
+          [0.96, 0.05],
+          [0.98, 0.14],
+          [0.94, 0.21],
+          [0.79, 0.28],
+          [0.68, 0.7],
+          [0.71, 0.78],
+          [0.88, 0.85],
+          [0.89, 0.99],
+          [0.82, 1.03],
+          [0.59, 1.03],
+          [0.56, 0.94],
+          [0, 0.94],
+        ],
+        40,
+      );
+      instances(parent, g, m, poses);
+      const teeth = [];
+      for (const p of poses)
+        for (let j = 0; j < 8; j++) {
+          const a = (pi * j) / 4 + p.rotation.y,
+            r = p.scale.x;
+          const t = pose(
+            p.position.x + 0.732 * r * Math.sin(a),
+            p.position.y + r * 1.115,
+            p.position.z + 0.732 * r * Math.cos(a),
+            r,
+          );
+          t.rotation.y = a;
+          teeth.push(t);
+        }
+      instances(parent, new T.RoundedBoxGeometry(0.35, 0.24, 0.308, 1, 0.035), m, teeth);
+    } else {
+      m.flatShading = true;
+      m.color.set(i ? '#dceaea' : '#203346');
+      m.roughness = 0.26;
+      instances(
+        parent,
+        lathe(
+          [
+            [0, 0],
+            [0.73, 0],
+            [1, 0.31],
+            [1, 0.43],
+            [0.61, 0.92],
+            [0.48, 0.99],
+            [0, 0.99],
+          ],
+          9,
+        ),
+        m,
+        poses,
+      );
+    }
+  }
+}
+function build(parent, state, cloth) {
+  const { n, theme, style, portrait, position, coords } = state;
+  const light = [1, 2, 3, 6].includes(theme),
+    wood = [1, 2, 4, 5, 6].includes(theme);
+  const source = boardTexture(theme);
+  const ink = light ? '#3b2419' : '#eee0bf';
+  const grain = tex(source);
+  const face = tex(
+    canvas(2048, 2048, (c) => {
+      c.drawImage(source, 0, 0, 2048, 2048);
+      grid(c, n, ink, coords);
+    }),
+  );
+  const slab = material(0xb9aba1, 0.54, { map: grain, bumpMap: grain, bumpScale: 0.015 });
+  const top = material(0xf2e9da, 0.57, { map: face, bumpMap: grain, bumpScale: wood ? 0.021 : 0.009 });
+  const edge = material(0x735e4d, 0.62, { map: grain });
+  const trim = material(wood ? 0xb08957 : 0x998e79, 0.42, { metalness: 0.38 });
+  const fabric = tex(
+    canvas(768, 768, (c) => {
+      c.drawImage(cloth, 0, 0, 768, 768);
+      const data = c.getImageData(0, 0, 768, 768),
+        d = data.data;
+      for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 199 + (d[i + 1] - 60) * 3;
+      c.putImageData(data, 0, 0);
+    }),
+    13,
+  );
+  const floor = mesh(
+    parent,
+    new T.PlaneGeometry(120, 120),
+    material(felt[theme], 0.96, { map: fabric, bumpMap: fabric, bumpScale: 0.026 }),
+    0,
+    0,
+    0,
+  );
+  floor.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+ float dist=length((vMapUv-vec2(6.5))*vec2(1.,1.1));
+ outgoingLight*=1.22-smoothstep(.14,1.83,dist)*.91;
+ #include <opaque_fragment>`,
+    );
+  };
+  floor.rotation.x = -pi / 2;
+  floor.castShadow = false;
+  const boardX = portrait ? 0 : -2.72,
+    boardZ = portrait ? -1.72 : 0;
+  const base = new T.Group();
+  parent.add(base);
+  base.position.set(boardX, 0, boardZ);
+  const box = (p, w, h, d, r, m, y) => mesh(p, new T.RoundedBoxGeometry(w, h, d, 3, r), m, 0, y, 0);
+  box(base, 9.64, 0.17, 9.64, 0.07, edge, 0.085);
+  box(base, 9.98, 0.17, 9.98, 0.065, slab, 0.215);
+  box(base, 9.93, 0.036, 9.93, 0.014, trim, 0.309);
+  box(base, 10, 0.56, 10, 0.096, [slab, slab, top, edge, slab, slab], 0.61);
+  const ao = tex(
+    canvas(128, 128, (c) => {
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, '#000c');
+      g.addColorStop(0.48, '#0006');
+      g.addColorStop(1, '#0000');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    }),
+  );
+  const shade = new T.MeshBasicMaterial({ map: ao, transparent: true, depthWrite: false });
+  const pad = tex(
+    canvas(512, 512, (c) => {
+      c.shadowColor = 'black';
+      c.shadowBlur = 29;
+      c.fillRect(36, 36, 440, 440);
+      c.shadowBlur = 13;
+      c.fillRect(36, 36, 440, 440);
+    }),
+  );
+  const footprint = mesh(
+    base,
+    new T.PlaneGeometry(11.4, 11.4),
+    new T.MeshBasicMaterial({ map: pad, transparent: true, opacity: 0.77, depthWrite: false }),
+    0,
+    0.009,
+    0,
+  );
+  footprint.rotation.x = -pi / 2;
+  footprint.castShadow = footprint.receiveShadow = false;
+  const contacts = [],
+    sets = [[], []];
+  function contact(x, y, z, r) {
+    const o = pose(x, y + 0.006, z, r);
+    o.rotation.x = -pi / 2;
+    contacts.push(o);
+  }
+  const step = 10 / (n - 1 + (n >= 13 ? 2.14 : 2.22));
+  const cells = position?.size === n ? position.board : Array(n * n).fill(0);
+  if (cells !== position?.board) {
+    demo.forEach((index, i) => {
+      const k = (n - 9) / 2;
+      cells[(Math.floor(index / 9) + k) * n + (index % 9) + k] = 1 + (i % 2);
+    });
+    if (n > 9) {
+      for (let j = 0; j < 4; j++) {
+        for (const [i, [x, y]] of [
+          [3, 3],
+          [4, 3],
+          [4, 2],
+          [5, 3],
+          [3, 4],
+          [4, 4],
+          [4, 5],
+        ]
+          .slice(0, n === 13 ? 2 : 7)
+          .entries()) {
+          const dx = n === 13 ? x - 1 : x,
+            dy = n === 13 ? y - 1 : y;
+          cells[(j > 1 ? n - 1 - dy : dy) * n + (j % 2 ? n - 1 - dx : dx)] = 1 + ((j + i) % 2);
+        }
+      }
+    }
+  }
+  cells.forEach((v, i) => {
+    if (!v) return;
+    const x = boardX + ((i % n) - (n - 1) / 2) * step,
+      z = boardZ + (Math.floor(i / n) - (n - 1) / 2) * step;
+    const o = pose(x, 0.89, z, step * (style === 0 ? 0.431 : 0.467));
+    o.rotation.y = (i * 1.93) % pi;
+    sets[v - 1].push(o);
+    contact(x, 0.89, z, step * 1.61);
+  });
+  const bowlMat = polish(
+    material(light ? 0xab9990 : 0xe2d9ce, 0.39, { map: grain, bumpMap: grain, bumpScale: 0.012 }),
+    0.19,
+  );
+  const vessel = lathe(
+    [
+      [0, 0],
+      [0.61, 0],
+      [0.68, 0.035],
+      [0.7, 0.11],
+      [0.77, 0.145],
+      [0.96, 0.23],
+      [1.13, 0.37],
+      [1.25, 0.54],
+      [1.31, 0.75],
+      [1.32, 0.97],
+      [1.305, 1.12],
+      [1.275, 1.18],
+      [1.22, 1.205],
+      [1.17, 1.19],
+      [1.14, 1.15],
+      [1.14, 1.05],
+      [1.15, 0.89],
+      [1.11, 0.72],
+      [1.04, 0.57],
+      [0.91, 0.43],
+      [0.72, 0.33],
+      [0.49, 0.28],
+      [0, 0.255],
+    ],
+    96,
+  );
+  const ring = lathe(
+    [
+      [1.314, 1.042],
+      [1.312, 1.065],
+    ],
+    96,
+  );
+  for (let i = 0; i < 2; i++) {
+    const x = portrait ? (i ? 3.35 : -3.35) : 5.55 + (i ? 1.49 : -1.49),
+      z = portrait ? 5.16 : -1.81;
+    const cup = new T.Group();
+    parent.add(cup);
+    cup.position.set(x, 0, z);
+    mesh(cup, vessel, bowlMat, 0, 0, 0);
+    mesh(cup, ring, trim, 0, 0, 0);
+    contact(x, 0, z, 3.45);
+    const count = position?.size === n ? position.captures[i + 1] : [10, 14][i];
+    const r = Math.min(step * 0.455, 0.351);
+    const ringCount = Math.floor(pi / Math.asin(r / (1.08 - r)));
+    const layer = ringCount + 1;
+    for (let j = 0; j < Math.min(count, layer * 2); j++) {
+      const a = ((j % layer) * 2 * pi) / ringCount + 0.49 * i + Math.floor(j / layer) * 0.53,
+        dist = j % layer === 0 ? 0 : 1.065 - r;
+      const stone = pose(
+        x + dist * Math.sin(a),
+        0.268 + dist * 0.228 + Math.floor(j / layer) * r * (style === 0 ? 1.27 : 1.08),
+        z + dist * Math.cos(a),
+        r,
+      );
+      stone.rotation.set(Math.cos(a) * 0.24, a, Math.sin(a) * -0.24);
+      sets[1 - i].push(stone);
+    }
+  }
+  pieces(parent, style, sets);
+  instances(parent, new T.PlaneGeometry(1, 1), shade, contacts, false);
+  const keys = [];
+  for (let i = 0; i < 2; i++) {
+    const w = portrait ? 3.46 : 4.86,
+      h = portrait ? 1.18 : 1.22;
+    const group = new T.Group();
+    parent.add(group);
+    group.position.set(portrait ? 0 : 5.55, 0, (portrait ? 4.48 : 1.03) + i * (h + 0.19));
+    box(group, w, 0.135, h, 0.061, edge, 0.068);
+    box(group, w - 0.06, 0.045, h - 0.035, 0.021, trim, 0.134);
+    const cap = new T.Group();
+    group.add(cap);
+    const label = tex(
+      canvas(768, 192, (c, W, H) => {
+        c.drawImage(source, 0, 0, W, H);
+        c.fillStyle = ink;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = 'bold ' + (portrait ? 68 : 71) + 'px Georgia,serif';
+        c.fillText(i ? styles[style] : names[theme], W * 0.48, H * 0.51);
+        c.font = '58px Georgia';
+        c.fillText('›', W * 0.9, H * 0.49);
+      }),
+    );
+    const faceMat = material(0xffedd9, 0.54, { map: label });
+    box(cap, w - 0.04, 0.28, h - 0.025, 0.09, [slab, slab, faceMat, slab, slab, slab], 0.258);
+    keys.push(cap);
+  }
+  return keys;
+}
+
+export async function studio(d, opt, game, fx) {
+  const find = (s) => d.querySelector(s);
+  const view = find('canvas'),
+    status = find('p'),
+    light = find('input');
+  const cloth = new Image();
+  cloth.src = new URL('./assets/cloth.webp', import.meta.url).href;
+  const state = {
+    n: game?.size || opt.size,
+    position: game,
+    theme: opt.theme,
+    style: opt.pieces,
+    coords: opt.coords,
+  };
+  await Promise.all([cloth, boardTexture(state.theme)].map((img) => img.decode()));
+  if (!d.open) return;
+  const gl = view.getContext('webgl2', { antialias: true, alpha: false });
+  if (!gl) throw Error('WebGL2');
+  const renderer = new T.WebGLRenderer({ canvas: view, context: gl, antialias: true });
+  const scene = new T.Scene(),
+    world = new T.Group(),
+    camera = new T.PerspectiveCamera(26, 1, 0.5, 115);
+  const sun = new T.DirectionalLight(0xfff5eb, 2.22);
+  scene.add(world, new T.HemisphereLight(0xfff8f0, 0xd4dcee, 1.29), sun);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.VSMShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.setClearColor(0x19231f);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 4;
+  sun.shadow.blurSamples = 10;
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 2, far: 50 });
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.00015;
+  let keys = [],
+    yaw = 0,
+    tilt = 29,
+    zoom = 1,
+    frame = 0,
+    pushed = -1,
+    offset = 0,
+    dirty = true,
+    closed = false;
+  let observer;
+  const pointers = new Map(),
+    ray = new T.Raycaster();
+  function render() {
+    frame = 0;
+    if (closed || !d.open) return;
+    const w = view.clientWidth,
+      h = view.clientHeight;
+    if (!w || !h) return;
+    const portrait = w / h < 1.18;
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(3200000 / (w * h)));
+    if (view.width !== Math.floor(w * scale) || view.height !== Math.floor(h * scale))
+      renderer.setSize(w * scale, h * scale, false);
+    if (portrait !== state.portrait || dirty) {
+      state.portrait = portrait;
+      dispose(world);
+      keys = build(world, state, cloth);
+      renderer.shadowMap.needsUpdate = true;
+      dirty = false;
+      status.hidden = true;
+      find('strong').textContent = game && state.n === game.size ? 'Позиция · 3D' : 'Образец · 3D';
+      find('[aria-live]').textContent = names[state.theme] + ' · ' + styles[state.style];
+      for (const b of d.querySelectorAll('[data-n]'))
+        b.setAttribute('aria-pressed', Number(b.dataset.n) === state.n);
+    }
+    const a = Number(light.value) * rad;
+    sun.position.set(11 * Math.cos(a), 23, 11 * Math.sin(a));
+    const dist = 31,
+      t = tilt * rad,
+      y = yaw * rad;
+    camera.position.set(
+      -dist * Math.sin(t) * Math.sin(y),
+      0.54 + dist * Math.cos(t),
+      dist * Math.sin(t) * Math.cos(y),
+    );
+    camera.up.set(Math.sin(y), 0, -Math.cos(y));
+    camera.lookAt(0, 0.54, 0);
+    camera.aspect = w / h;
+    camera.updateMatrixWorld();
+    // Fit the complete set, including the near lip, before applying the user's zoom.
+    const point = new T.Vector3();
+    let extent = 0;
+    for (const x of [-1, 1])
+      for (const z of [-1, 1])
+        for (const height of [0, 1.25]) {
+          point
+            .set(x * (portrait ? 5 : 8.53), height, z * (portrait ? 6.74 : 5))
+            .applyMatrix4(camera.matrixWorldInverse);
+          extent = Math.max(
+            extent,
+            Math.max(Math.abs(point.x) / camera.aspect, Math.abs(point.y)) / -point.z,
+          );
+        }
+    camera.fov = (Math.atan((extent * 1.038) / zoom) * 360) / pi;
+    camera.updateProjectionMatrix();
+    const target = pushed < 0 ? 0 : -0.115;
+    offset = opt.motion ? offset + (target - offset) * 0.54 : target;
+    if (Math.abs(offset - target) < 0.005) offset = target;
+    if (offset !== 0 || keys.some((k) => k.position.y)) renderer.shadowMap.needsUpdate = true;
+    keys.forEach((k, i) => (k.position.y = pushed === i || (pushed < 0 && k.position.y < 0) ? offset : 0));
+    renderer.render(scene, camera);
+    if (offset !== target) draw();
+  }
+  function draw() {
+    if (!frame && !closed) frame = requestAnimationFrame(render);
+  }
+  function reset() {
+    yaw = 0;
+    tilt = 29;
+    zoom = 1;
+    draw();
+  }
+  function pick(e) {
+    const r = view.getBoundingClientRect();
+    ray.setFromCamera(
+      new T.Vector2(((e.clientX - r.left) * 2) / r.width - 1, 1 - ((e.clientY - r.top) * 2) / r.height),
+      camera,
+    );
+    return keys.findIndex((k) => ray.intersectObject(k, true).length > 0);
+  }
+  let origin, span, direction;
+  function distance() {
+    const [a, b] = pointers.values();
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+  view.onpointerdown = (e) => {
+    view.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, e);
+    if (pointers.size === 1) {
+      origin = e;
+      direction = e.clientY < view.getBoundingClientRect().top + view.clientHeight * 0.5 ? -1 : 1;
+      pushed = pick(e);
+    } else {
+      span = distance();
+      pushed = -1;
+    }
+    draw();
+  };
+  view.onpointermove = (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    pointers.set(e.pointerId, e);
+    if (pointers.size > 1) {
+      const v = distance();
+      zoom = clamp((zoom * v) / Math.max(1, span), 0.8, 2.4);
+      span = v;
+    } else {
+      if (Math.hypot(e.clientX - origin.clientX, e.clientY - origin.clientY) < 5 && pushed >= 0) return;
+      yaw += direction * (e.clientX - prev.clientX) * 0.27;
+      tilt = clamp(tilt - (e.clientY - prev.clientY) * 0.24, 0, 66);
+    }
+    pushed = -1;
+    draw();
+  };
+  async function choose(i) {
+    const next = (state.theme + 1) % names.length;
+    if (!i) {
+      try {
+        await boardTexture(next).decode();
+      } catch {
+        status.hidden = false;
+        status.textContent = 'Материал недоступен';
+        return;
+      }
+      state.theme = next;
+    } else state.style = (state.style + 1) % styles.length;
+    if (closed) return;
+    fx(state.style);
+    dirty = true;
+    draw();
+  }
+  view.onpointerup = (e) => {
+    pointers.delete(e.pointerId);
+    if (pushed >= 0 && pick(e) === pushed) choose(pushed);
+    pushed = -1;
+    draw();
+  };
+  view.onpointercancel = (e) => {
+    pointers.delete(e.pointerId);
+    pushed = -1;
+    draw();
+  };
+  view.onwheel = (e) => {
+    e.preventDefault();
+    zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.8, 2.4);
+    draw();
+  };
+  view.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft') yaw -= 6;
+    else if (e.key === 'ArrowRight') yaw += 6;
+    else if (e.key === 'ArrowUp') tilt = clamp(tilt + 4, 0, 66);
+    else if (e.key === 'ArrowDown') tilt = clamp(tilt - 4, 0, 66);
+    else if (e.key === 'Home') reset();
+    else return;
+    e.preventDefault();
+    draw();
+  };
+  light.value = opt.sun;
+  light.oninput = () => {
+    renderer.shadowMap.needsUpdate = true;
+    draw();
+  };
+  find('.homeView').onclick = reset;
+  for (const b of d.querySelectorAll('[data-n]'))
+    b.onclick = () => {
+      state.n = Number(b.dataset.n);
+      dirty = true;
+      draw();
+    };
+  for (const b of d.querySelectorAll('[data-key]')) b.onclick = () => choose(Number(b.dataset.key));
+  const oldText = window.render_game_to_text;
+  window.render_game_to_text = () =>
+    JSON.stringify({
+      screen: '3D',
+      ...state,
+      position: state.n === game?.size ? 'match' : 'sample',
+      yaw,
+      tilt,
+      zoom,
+      light: light.value,
+    });
+  d.addEventListener(
+    'close',
+    () => {
+      closed = true;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      dispose(world);
+      sun.shadow.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      window.render_game_to_text = oldText;
+    },
+    { once: true },
+  );
+  view.addEventListener('webglcontextlost', () => {
+    if (!closed) {
+      d.querySelectorAll('.homeView,[data-n],input,[data-key]').forEach((el) => (el.disabled = true));
+      status.hidden = false;
+      status.textContent = 'Графика приостановлена. Откройте 3D-стол ещё раз.';
+      closed = true;
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    }
+  });
+  observer = new ResizeObserver(draw);
+  render();
+  observer.observe(view);
+}

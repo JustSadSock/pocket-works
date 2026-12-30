@@ -132,3 +132,31 @@ test('Board shadow extends beyond the canvas and turns away from the lamp', asyn
     ).toBe(angle === 0);
   }
 });
+
+test('Closing the optional table without WebGL leaves a playable match', async ({ page }) => {
+  await page.goto('/apps/shio-go/');
+  const click = (action: string) =>
+    page
+      .locator('[data-do="' + action + '"]')
+      .first()
+      .click();
+  await click('local');
+  await click('start');
+  await click('settings');
+  await page.evaluate(() => {
+    const proto = HTMLCanvasElement.prototype;
+    proto.getContext = new Proxy(proto.getContext, {
+      apply(target, self, args) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(target, self, args);
+      },
+    });
+  });
+  await click('studio');
+  await expect(page.locator('#studio p')).toContainText('WebGL 2');
+  await page.locator('#studio button').first().click();
+  await expect(page.locator('#studio')).toHaveCount(0);
+  await click('close');
+  await page.locator('#goban').click();
+  await click('place');
+  await expect(page.locator('[data-do=undo]')).toBeEnabled();
+});
