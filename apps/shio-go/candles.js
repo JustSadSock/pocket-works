@@ -249,6 +249,15 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
     const tube = group(candle, 0, -base, 0);
     const tip = group(o, 0, 0, 0);
     const waxSkin = wax.clone();
+    // Preserve fine ridges in the wax right beside the source.
+    waxSkin.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      outgoingLight *= 1.16 / (vec3(1.) + outgoingLight * vec3(.55,1.05,1.94));
+      #include <opaque_fragment>`,
+      );
+    };
     const profile = [
       [0, base],
       [0.226, base],
@@ -329,48 +338,98 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
     cyl(tip, 0, h + 0.014, 0, 0.014, 0.141, ink).rotation.z = 0.18;
     const coal = bead(tip, -0.012, h + 0.076, 0, 0.018, M(0x412b1c));
     coal.material.emissive.setHex(0xff5c0a);
-    const fire = group(tip, -0.01, h + 0.059, 0);
-    const flame = new T.MeshBasicMaterial({ color: 0xffffff });
-    const flameSkin = document.createElement('canvas');
-    flameSkin.width = 256;
-    flameSkin.height = 256;
-    const fc = flameSkin.getContext('2d');
-    const flameG = fc.createLinearGradient(0, 0, 0, 256);
-    for (const [t, v] of [
-      [0, '#ff7021'],
-      [0.32, '#ffaa2e'],
-      [0.64, '#fff598'],
-      [0.79, '#fffcd8'],
-      [1, '#a59afa'],
-    ])
-      flameG.addColorStop(t, v);
-    fc.fillStyle = flameG;
-    fc.fillRect(0, 0, 256, 256);
-    flame.map = new T.CanvasTexture(flameSkin);
-    flame.map.colorSpace = T.SRGBColorSpace;
-    const f = turn(
-      fire,
-      flame,
-      [
-        [0, 0],
-        [0.046, 0.022],
-        [0.073, 0.054],
-        [0.092, 0.105],
-        [0.091, 0.15],
-        [0.077, 0.195],
-        [0.058, 0.247],
-        [0.037, 0.302],
-        [0.018, 0.36],
-        [0, 0.45],
-      ],
-      0,
-      0,
-      40,
-    );
-    const p = f.geometry.attributes.position;
-    for (let a = 0; a < p.count; a++) p.setX(a, p.getX(a) + 0.52 * (p.getY(a) - 0.08) ** 2);
-    const halo = shade(fire, 0, 0.154, 0, 1.35, 1.35, '#ff8728ad');
-    const heart = shade(fire, 0, 0.125, 0.093, 0.19, 0.285, '#fffdddff');
+    // Keep the wick anchored. Each ring of hot gas follows the draft a
+    // little later than the one below it, including when viewed from the side.
+    const fire = group(tip, -0.012, h + 0.055, 0);
+    function gas(profile, colors, opacity) {
+      const skin = document.createElement('canvas');
+      skin.width = 4;
+      skin.height = 128;
+      const c = skin.getContext('2d'),
+        gradient = c.createLinearGradient(0, 128, 0, 0);
+      for (const [stop, color] of colors) gradient.addColorStop(stop, color);
+      c.fillStyle = gradient;
+      c.fillRect(0, 0, 4, 128);
+      const map = new T.CanvasTexture(skin);
+      map.colorSpace = T.SRGBColorSpace;
+      const m = new T.MeshBasicMaterial({ map, transparent: true, opacity, depthWrite: false });
+      const mesh = turn(fire, m, profile, 0, 0, 32);
+      mesh.frustumCulled = false;
+      const vertices = mesh.geometry.attributes.position;
+      mesh.renderOrder = opacity === 1 ? 1 : 2;
+      return { vertices, rest: vertices.array.slice(), stride: profile.length };
+    }
+    const gases = [
+      gas(
+        [
+          [0, 0.013],
+          [0.036, 0.031],
+          [0.061, 0.064],
+          [0.068, 0.11],
+          [0.061, 0.147],
+          [0.045, 0.198],
+          [0.022, 0.263],
+          [0, 0.337],
+        ],
+        [
+          [0, '#363480'],
+          [0.18, '#93bdff'],
+          [0.34, '#fffbd3'],
+          [0.62, '#fffff2'],
+          [1, '#ffca49'],
+        ],
+        1,
+      ),
+      gas(
+        [
+          [0, 0],
+          [0.049, 0.012],
+          [0.082, 0.051],
+          [0.101, 0.119],
+          [0.097, 0.164],
+          [0.074, 0.225],
+          [0.047, 0.294],
+          [0.026, 0.368],
+          [0.009, 0.444],
+          [0, 0.5],
+        ],
+        [
+          [0, '#6a6dff8a'],
+          [0.12, '#b191ff8c'],
+          [0.22, '#ff971042'],
+          [0.42, '#ffcd36ce'],
+          [0.67, '#ff9824ed'],
+          [0.86, '#ff790bb0'],
+          [1, '#ff3c0000'],
+        ],
+        0.84,
+      ),
+    ];
+    function aura(size, stops) {
+      const plane = paint(fire, 0, 0.16, 0, size, size, (c) => {
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 500);
+        for (const [stop, color] of stops) g.addColorStop(stop, color);
+        c.fillStyle = g;
+        c.fillRect(-500, -500, 1000, 1000);
+      });
+      plane.material.blending = 2; // Three.js AdditiveBlending
+      plane.renderOrder = 3;
+      return plane;
+    }
+    const halo = aura(2.25, [
+      [0, '#ffab45ab'],
+      [0.14, '#ff8d2781'],
+      [0.42, '#f46a1733'],
+      [0.75, '#ff5b0009'],
+      [1, '#ff510000'],
+    ]);
+    const heart = aura(0.58, [
+      [0, '#fffddbff'],
+      [0.25, '#ffda7dbb'],
+      [0.59, '#ff902150'],
+      [1, '#ff5a0000'],
+    ]);
+    heart.position.z = 0.093;
     const light = shade(o, 0, 0.017, 0, 1.97, 1.45, '#ff9c433d');
     const plume = paint(tip, 0, h + 0.31, 0, 0.61, 0.93, (c) => {
       c.lineCap = 'round';
@@ -386,12 +445,29 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
       }
     });
     fire.traverse((n) => (n.castShadow = false));
-    displays.push({ print, fire, tip, candle, halo, heart, plume, coal, light, pool, waxSkin, x });
+    displays.push({ print, fire, gases, tip, candle, halo, heart, plume, coal, light, pool, waxSkin, x });
   }
   const spark = group(body, 0, 0, 0);
   bead(spark, 0, 0, 0, 0.031, new T.MeshBasicMaterial({ color: 0xfff5b6 })).castShadow = false;
   const bloom = shade(spark, 0, 0, 0, 0.56, 0.56, '#ff9919df');
-  return { body, displays, spark, bloom };
+  const lamp = wickLight();
+  body.add(lamp);
+  // Low, warm bounce off the fabric under the brass and bowls.
+  const spill = paint(body, 0, 0.014, 0, 7.9, 7.9, (c) => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 500);
+    for (const [r, color] of [
+      [0, '#ff9d39a5'],
+      [0.27, '#ff90364d'],
+      [0.54, '#f8751e24'],
+      [0.83, '#d5631307'],
+      [1, '#df610000'],
+    ])
+      g.addColorStop(r, color);
+    c.fillStyle = g;
+    c.fillRect(-500, -500, 1000, 1000);
+  });
+  spill.material.blending = 2;
+  return { body, displays, spark, bloom, lamp, spill };
 }
 export function positionClock(world, loc, opt) {
   const data = world.userData;
@@ -415,6 +491,8 @@ export function positionClock(world, loc, opt) {
     clock.active = next;
   }
   clock.match = opt.clock;
+  clock.animate = opt.ease;
+  clock.brightness = opt.mood === 2 ? 6.2 : opt.dark ? 5.2 : 4.7;
   const t = clock.began != null && opt.ease ? Math.min(1, (now - clock.began) / 910) : 1;
   if (t < 1) opt.redraw();
   else clock.began = null;
@@ -446,12 +524,12 @@ export function positionClock(world, loc, opt) {
       }
       const strength = active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2);
       const settle = active ? Math.sin(13 * (t - 0.26)) * Math.sin(Math.PI * t) * 0.13 : 0;
+      d.strength = strength;
       d.fire.visible = strength > 0;
       d.fire.scale.set(strength, strength * (1 + settle), strength);
       d.fire.rotation.z = settle;
       d.light.material.opacity = 0.48 * strength;
-      d.waxSkin.emissiveIntensity = 0.32 * strength;
-      d.pool.material.emissiveIntensity = 0.89 * strength;
+
       d.coal.material.emissiveIntensity = active ? strength : 1 - t;
       face(d.halo);
       face(d.heart);
@@ -466,7 +544,7 @@ export function positionClock(world, loc, opt) {
       return id;
     })
     .join('|');
-  // A single ember carries the turn across the two wicks. At rest there is no animation loop.
+  // A single ember carries the light across the two wicks.
   const u = smooth((t - 0.05) / 0.32);
   clock.spark.visible = u > 0 && u < 1;
   if (clock.spark.visible) {
@@ -479,5 +557,83 @@ export function positionClock(world, loc, opt) {
     );
     face(clock.bloom);
   }
-  return reading + '/' + t;
+  burn(clock, now);
+  return reading + '/' + t + '/' + clock.animate;
+}
+
+// The compact Three build includes the point-light shader and uniforms,
+// but does not export its convenience constructor. Only an unshadowed
+// point source is needed; the table keeps its existing sun shadow map.
+function wickLight() {
+  const lamp = new T.Object3D();
+  Object.assign(lamp, {
+    type: 'PointLight',
+    isLight: true,
+    isPointLight: true,
+    color: new T.Color(0xffa047),
+    distance: 0,
+    decay: 1.2,
+    intensity: 0,
+  });
+  return lamp;
+}
+export function burn(clock, now) {
+  const { lamp, body, displays, active } = clock;
+  const time = clock.animate ? now * 0.001 : 0;
+  const gust = Math.sin(1.83 * time + 0.63 * Math.sin(time * 0.95));
+  const breath =
+    0.52 * Math.sin(6.37 * time) + 0.29 * Math.sin(10.83 * time + 0.6 * gust) + 0.19 * Math.cos(17.7 * time);
+  const dip = Math.max(0, Math.sin(3.25 * time) * Math.cos(5.68 * time)) ** 4;
+  const power = 1 + 0.105 * breath + 0.04 * gust - 0.16 * dip;
+  const height = 1 + 0.125 * breath - 0.23 * dip + 0.047 * gust;
+  const draft = (y) => {
+    const t = time - y * 0.34;
+    return 0.17 * gust + 0.21 * Math.sin(t * 4.11) + 0.054 * Math.sin(t * 11.2) - 0.18 * dip;
+  };
+  for (const d of displays) {
+    d.waxSkin.emissiveIntensity = 0.32 * d.strength * power;
+    d.pool.material.emissiveIntensity = 0.55 * d.strength * power;
+    if (!d.fire.visible) continue;
+    for (const { vertices, rest, stride } of d.gases) {
+      for (let ring = 0; ring < stride; ring++) {
+        const y = rest[ring * 3 + 1],
+          k = y * 2,
+          bend = 0.73 * draft(y) * k * k;
+        const depth = 0.079 * k * k * Math.sin(4.8 * time - y * 3.2);
+        const width = 1 - 0.06 * breath + 0.06 * Math.sin(time * 8.22 - y * 8);
+        for (let j = ring * 3; j < rest.length; j += 3 * stride) {
+          vertices.array[j] = rest[j] * width + bend;
+          vertices.array[j + 1] = y * (1 + (height - 1) * k);
+          vertices.array[j + 2] = rest[j + 2] * width + depth;
+        }
+      }
+      vertices.needsUpdate = true;
+    }
+    d.halo.position.x = draft(0.2) * 0.19;
+    d.heart.position.x = draft(0.13) * 0.085;
+    d.heart.position.y = 0.136 * height;
+    d.halo.scale.setScalar(0.95 + 0.065 * breath);
+    d.halo.material.opacity = 0.51 * power;
+    d.heart.material.opacity = 0.57 * power;
+  }
+  const d = displays[active],
+    a = displays[1 - active];
+  if (clock.spark.visible) lamp.position.copy(clock.spark.position);
+  else {
+    const source = d.strength >= a.strength ? d : a;
+    lamp.position.set(
+      source.x + draft(0.25) * 0.33,
+      2.25 + source.tip.position.y + 0.171 * height,
+      -0.35 + 0.053 * Math.sin(5 * time),
+    );
+  }
+  clock.spill.position.set(lamp.position.x, 0.014, lamp.position.z);
+  clock.spill.material.opacity = 0.097 * clock.brightness * power * (clock.spark.visible ? 0.77 : 1);
+  const scale = body.scale.x;
+  lamp.distance = scale * 4.6;
+  lamp.intensity =
+    clock.brightness *
+    scale ** lamp.decay *
+    power *
+    (clock.spark.visible ? 0.74 : Math.max(a.strength, d.strength));
 }

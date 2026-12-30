@@ -2,7 +2,7 @@
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
 import { build, dispose, pose, lightTable } from './studio.js';
-import { positionClock } from './candles.js';
+import { burn, positionClock } from './candles.js';
 import { boardTexture, inkMark, inkPose } from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
@@ -130,7 +130,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
 export async function liveTable(lost) {
   await cloth.decode();
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
   const scene = new T.Scene(),
@@ -153,6 +153,79 @@ export async function liveTable(lost) {
     shadowKey,
     lastFrame,
     closed = false;
+  let flickerTimer = 0,
+    flickerFrame = 0;
+  function stopFlame() {
+    clearTimeout(flickerTimer);
+    cancelAnimationFrame(flickerFrame);
+    flickerTimer = flickerFrame = 0;
+  }
+  // No layout reads, stone updates or new shadow maps between clock ticks.
+  // Bound the redraw by the projected light volume, including the cup rims.
+  function animateWick(el, clock) {
+    const w = canvas.width,
+      h = canvas.height;
+    const s = clock.body.scale.x,
+      x = clock.body.position.x + clock.displays[clock.active].x * s,
+      z = clock.body.position.z - 0.35 * s;
+    let l = w,
+      r = 0,
+      b = h,
+      t = 0;
+    for (const i of [-1, 1])
+      for (const j of [-1, 1])
+        for (const y of [0, Math.max(1.1, 3.4 * s)]) {
+          const q = new T.Vector3(x + i * 4.81 * s, y, z + j * 4.81 * s).project(camera);
+          const u = (q.x + 1) * w * 0.5,
+            v = (q.y + 1) * h * 0.5;
+          l = Math.min(l, u);
+          r = Math.max(r, u);
+          b = Math.min(b, v);
+          t = Math.max(t, v);
+        }
+    l = Math.max(0, Math.floor(l) - 2);
+    r = Math.min(w, Math.ceil(r) + 2);
+    b = Math.max(0, Math.floor(b) - 2);
+    t = Math.min(h, Math.ceil(t) + 2);
+    if (l >= r || b >= t) return;
+    // Target 24 fps for the small flame. Back off on slow devices so
+    // taps, game animations and AI analysis have room to run.
+    let previous = performance.now(),
+      interval = 1000 / 24;
+    function schedule() {
+      flickerTimer = setTimeout(
+        () => {
+          flickerFrame = requestAnimationFrame(tick);
+        },
+        Math.max(0, interval - 5 - (performance.now() - previous)),
+      );
+    }
+    function tick(now) {
+      flickerTimer = flickerFrame = 0;
+      if (
+        closed ||
+        !el.isConnected ||
+        document.hidden ||
+        document.getElementById('sheet')?.open ||
+        gl.isContextLost()
+      )
+        return;
+      interval =
+        now - previous > interval + 32 ? Math.min(84, interval + 12) : Math.max(1000 / 24, interval - 1);
+      previous = now;
+      burn(clock, performance.now());
+      renderer.setScissor(l, b, r - l, t - b);
+      renderer.setScissorTest(true);
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        renderer.setScissorTest(false);
+      }
+      schedule();
+    }
+    schedule();
+  }
+
   canvas.id = 'scene3d';
   canvas.setAttribute('aria-hidden', 'true');
   document.querySelector('#felt').append(canvas);
@@ -163,6 +236,7 @@ export async function liveTable(lost) {
     canvas,
     close() {
       closed = true;
+      stopFlame();
       canvas.remove();
       dispose(world);
       sun.shadow.dispose();
@@ -170,6 +244,7 @@ export async function liveTable(lost) {
       if (!gl.isContextLost()) renderer.forceContextLoss();
     },
     render(el, g, opt, ghost, showScore, progress, previous) {
+      stopFlame();
       const rect = el.getBoundingClientRect(),
         cam = el.view;
       if (!boardTexture(opt.theme).naturalWidth || !rect.width || !cam.side) return false;
@@ -267,6 +342,18 @@ export async function liveTable(lost) {
         world.userData.keyGroup.children.map((k) => k.material.emissive.getHex() + ':' + k.scale.y),
         liveCups().map((c) => c.pile.length),
       ].join('/');
+      const clock = world.userData.timepiece;
+      if (
+        timer &&
+        opt.ease &&
+        clock?.body.visible &&
+        clock.began === null &&
+        !opt.moving &&
+        !opt.liberties &&
+        !moving &&
+        !ghost?.drag
+      )
+        animateWick(el, clock);
       if (!moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
       renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
       lastFrame = moving ? null : frame;
