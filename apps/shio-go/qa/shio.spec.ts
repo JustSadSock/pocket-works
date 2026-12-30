@@ -492,3 +492,67 @@ test('Go has an unlabelled tabletop and accessible changing inscriptions', async
   await page.locator('[data-do=resume]').click();
   await expect(page.locator('.scorePlate')).toHaveCount(0);
 });
+
+test('Inlays persist and the score moves between the table and the compact layout', async ({ page }) => {
+  test.setTimeout(90000);
+  // Exercise the material change at native screen density, then resize
+  // just the scored position to check both layouts on every browser.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .first()
+      .click({ timeout: 20000 });
+  await page.waitForFunction(
+    () =>
+      document.documentElement.classList.contains('glTable') ||
+      document.querySelector('#toast')?.textContent?.includes('3D'),
+    null,
+    { timeout: 30000 },
+  );
+  const live = await page.locator('html').evaluate((el) => el.classList.contains('glTable'));
+  if (live) {
+    await click('settings');
+    await expect(page.locator('[data-field=fittings] button')).toHaveCount(3);
+    await click('set:theme:1');
+    await click('set:fittings:1');
+    await click('set:fittings:2');
+    await click('close');
+    await page.reload();
+    await page.waitForSelector('html.glTable');
+    await expect(page.locator('#tray [data-do=bot]')).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+    await click('settings');
+    await expect(page.locator('[data-do="set:fittings:2"]')).toHaveClass(/\bon\b/);
+    await click('close');
+  }
+  await click('local');
+  await click('start');
+  await click('pass');
+  await click('pass');
+  const plate = page.locator('.scorePlate');
+  await page.setViewportSize({ width: 960, height: 600 });
+  if (live) {
+    await expect(plate).toHaveClass(/onTable/);
+    await expect
+      .poll(() =>
+        page.locator('#goban').evaluate((el: any) => {
+          const s = el.scoreLayout,
+            [left, right] = el.cupLayout ?? [];
+          return (
+            !!s &&
+            s.z < left.cz - left.r &&
+            Math.abs(s.x - (left.cx + right.cx) / 2) < 0.001 &&
+            s.white === document.querySelector('#sum2')?.textContent
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(plate).not.toHaveClass(/onTable/);
+  await expect(plate).toBeVisible();
+  await expect(page.locator('#sum2')).toBeInViewport();
+  await click('resume');
+  await expect(plate).toHaveCount(0);
+});
