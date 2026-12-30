@@ -34,7 +34,6 @@ function disc(c, x, y, r, color) {
   c.fill();
 }
 export function camera(w, n, opt) {
-  const focal = w / 0.272;
   const a = opt.yaw * rad,
     t = opt.pitch * rad,
     cos = Math.cos(a),
@@ -50,6 +49,10 @@ export function camera(w, n, opt) {
   const side = w * span,
     s = side / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
     mid = (n - 1) / 2;
+  // The live canvas grows to contain the diagonal. Its transparent margins
+  // must not change the lens, the felt scale, or the hit-test inverse.
+  const focal = opt.tabletop ? side / 0.21 : w / 0.272;
+  const pivot = opt.tabletop ? span * 0.5 : 0.5;
   const thick = side * 0.069 * height,
     k = (height * w) / focal,
     cy = opt.layout ? w / 2 : (w - thick) / 2 - w * k * 0.19;
@@ -61,7 +64,7 @@ export function camera(w, n, opt) {
     'deg) rotateZ(' +
     opt.yaw +
     'deg) scale(' +
-    1 / (1 + k / 2) +
+    1 / (1 + k * pivot) +
     ')';
   function point(x, y, z = 0) {
     return project((x - mid) * s + offsetX * w, (y - mid) * s + offsetY * w, z * s);
@@ -69,13 +72,13 @@ export function camera(w, n, opt) {
   function project(x, y, z = 0) {
     const v = (x * sin + y * cos) / w,
       u = (x * cos - y * sin) / w;
-    const scale = 1 / (1 + k * (0.5 - v) - (z * tilt) / focal);
+    const scale = 1 / (1 + k * (pivot - v) - (z * tilt) / focal);
     return { x: w * (0.5 + u * scale), y: cy + (v * w * tilt - z * height) * scale, scale };
   }
   function inverse(x, y) {
     const d = (y - cy) / (w * tilt),
-      v = (d * (1 + k * 0.5)) / (1 + d * k),
-      u = (x / w - 0.5) * (1 + k * (0.5 - v));
+      v = (d * (1 + k * pivot)) / (1 + d * k),
+      u = (x / w - 0.5) * (1 + k * (pivot - v));
     return {
       x: Math.round(mid + (w * (u * cos + v * sin - offsetX)) / s),
       y: Math.round(mid + (w * (v * cos - u * sin - offsetY)) / s),
@@ -125,8 +128,8 @@ export function camera(w, n, opt) {
       high = dim - 1.001;
     for (let y = 0; y < size; y++) {
       const d = (top + (y + 0.5) * step - cy) / (w * tilt),
-        v = (d * (1 + k * 0.5)) / (1 + d * k),
-        start = 1 + k * (0.5 - v);
+        v = (d * (1 + k * pivot)) / (1 + d * k),
+        start = 1 + k * (pivot - v);
       const dx = (dim * start * cos) / side,
         dy = (-dim * start * sin) / side;
       let u = (dim - 1) * 0.5 + factor * (v * sin - offsetX) + (left + step * 0.5 - w * 0.5) * dx;
@@ -196,6 +199,7 @@ function table(w, n, opt, cam) {
     opt.dark,
     opt.moving,
     cam.side,
+    cam.focal,
     opt.layout?.offsetX,
     opt.layout?.offsetY,
   ].join('/');

@@ -42,7 +42,7 @@ function frame(cup, opt) {
   const lens = board.view;
   const a = (opt.sun * Math.PI) / 180;
   // Express the camera relative to the rim. The bottom is 0.94 radii below it,
-  // on the same plane as the felt. The two screen anchors follow the score bar.
+  // on the same plane as the felt. The rim centers are projected in table.js.
   const s = lens.sinPitch,
     c = lens.tilt,
     radius = box.width * unit;
@@ -390,17 +390,10 @@ export function returning() {
 }
 function layout(cup) {
   const player = cup.el.parentNode;
-  const bar = player.parentNode.getBoundingClientRect();
-  const head = document.querySelector('.play header').getBoundingClientRect(),
-    board = document.getElementById('goban').getBoundingClientRect();
-  const vertical = board.top >= bar.bottom - 2;
-  const free = vertical ? board.top - bar.bottom : bar.top - head.bottom;
-  const d = Math.floor(Math.min(192, bar.width * 0.511, free - 5));
-  const compact = d < 58;
-  cup.el.className = 'captureBowl ' + (compact ? 'smallCup' : vertical ? 'below' : 'above');
-  const size = compact ? Math.min(43, Math.max(26, bar.width * 0.093)) : d;
+  const size = player.closest('.noCups') ? 22 : player.getBoundingClientRect().width;
+  cup.el.className = 'captureBowl';
   cup.el.style.width = size + 'px';
-  const res = Math.min(768, Math.round(size * Math.min(5, 2 * devicePixelRatio)));
+  const res = Math.max(48, Math.min(768, Math.round(size * Math.min(5, 2 * devicePixelRatio))));
   if (cup.el.width !== res) cup.el.width = cup.el.height = res;
 }
 function lighting(opt) {

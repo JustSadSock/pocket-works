@@ -1,3 +1,4 @@
+import { arrange } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
 import { school } from './school.js';
@@ -209,7 +210,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.8.0',
+  version: '2.9.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -758,8 +759,10 @@ function player(c) {
     (game.turn === c && game.phase === 'playing' && replay === null ? 'active' : '') +
     '">' +
     disk(c) +
+    '<span class="playerTitle">' +
     title +
-    '<small>× ' +
+    '</span>' +
+    '<small>×' +
     game.captures[c] +
     '</small></span>'
   );
@@ -886,10 +889,11 @@ function homeLayout(view) {
 // Project the felt from the same pivot as the board, down at the foot of its bevel.
 function scene(el, view) {
   const layout = el.id === 'still' ? homeLayout(view) : null;
+  const fixed = el.id === 'goban' && root.classList.contains('live');
+  let span = fixed ? arrange(el, view) : undefined;
   const rect = el.getBoundingClientRect(),
     w = rect.width;
-  let span;
-  if (!layout) {
+  if (!layout && !fixed) {
     // Pull back only as far as needed on the first diagonal. Do not pump the
     // camera at each quadrant of an uninterrupted drag.
     const a = (view.yaw * Math.PI) / 180;
@@ -897,7 +901,7 @@ function scene(el, view) {
     if (el.classList.contains('turning')) el.orbitSpan = Math.min(el.orbitSpan ?? 1, fit);
     span = el.orbitSpan ?? fit;
   }
-  const lens = camera(w, 9, { ...view, layout, span });
+  const lens = camera(w, 9, { ...view, layout, span, tabletop: fixed });
   const plane = $('felt').firstElementChild;
   plane.style.left = rect.left + w / 2 + 'px';
   plane.style.top = rect.top + lens.cy + lens.thick + 'px';
@@ -911,6 +915,7 @@ function scene(el, view) {
   return {
     ...opt,
     ...view,
+    tabletop: fixed,
     returning: el.id === 'goban' ? returning() : null,
     moving: !!(el.closest('.turning') || el.settling),
     layout,
@@ -979,6 +984,11 @@ function attachBoard(el, select, n) {
     if (q.mode === 'turn') {
       if (select && Math.abs(opt.yaw - Math.round(opt.yaw / 90) * 90) < 6)
         opt.yaw = (Math.round(opt.yaw / 90) * 90) % 360;
+      if (select && root.classList.contains('live')) {
+        persist();
+        redraw();
+        return;
+      }
       if (select) {
         persist();
         const start = performance.now(),
@@ -1187,14 +1197,21 @@ function render() {
   }
   if (branch) {
     title = 'Варианты · ход ' + replay;
-    controls = btn('line-close', 'Вернуться к разбору');
+    controls = '';
   }
   const lastView = $('goban')?.snapshot;
   const entering = !lastView;
   const previousTitle = root.querySelector('aside h2')?.textContent;
   const previousAction = root.querySelector('.controls button')?.dataset.do;
   stageObserver.disconnect();
-  root.className = replay === null ? 'play' : 'play studying';
+  const live = replay === null;
+  root.className = live
+    ? playing && !failed && !offline
+      ? 'play live'
+      : 'play live notice'
+    : branch
+      ? 'play studying variants'
+      : 'play studying';
   root.innerHTML =
     '<header>' +
     cameraHeader() +
@@ -1218,6 +1235,14 @@ function render() {
     '<div class="controls">' +
     controls +
     '</div></aside>';
+  if (live && playing && !failed && !offline) {
+    const main = root.querySelector('.controls>.primary');
+    if (task || locked || (me && g.turn !== me)) main.textContent = title;
+    main.insertAdjacentHTML('afterbegin', disk(g.turn));
+    main.title = title;
+    if (g.passes && !task && !ghost && !locked && (!me || g.turn === me))
+      main.replaceChildren(main.firstChild, document.createTextNode('Пас и подсчёт'));
+  }
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
   draw();
@@ -1240,10 +1265,10 @@ function render() {
       (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
   const scoring = counting && !lastView?.counting && replay === null;
-  if (entering) enter(el, 9);
+  if (entering && !live) enter(el, 9);
   if (previousTitle !== root.querySelector('aside h2').textContent)
     enter(root.querySelector('aside section'), 4);
-  if (previousAction !== root.querySelector('.controls button')?.dataset.do)
+  if (!live && previousAction !== root.querySelector('.controls button')?.dataset.do)
     enter(root.querySelector('.controls'), 4);
   if (analysis && !branch) readChance();
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
@@ -1533,65 +1558,80 @@ function branchPosition() {
 }
 function lineUI() {
   const { row, kind, step, moves, playing } = branch;
-  const odds = (x) => x.toFixed(1).replace('.', ',') + '%';
   const same = row.actual.pass ? row.best.pass : row.actual.x === row.best.x && row.actual.y === row.best.y;
-  const tab = (key, name, chance) =>
-    '<button data-do="line-side:' +
-    key +
-    '" aria-pressed="' +
-    (kind === key) +
-    '">' +
-    name +
-    ' <b>' +
-    odds(chance) +
-    '</b></button>';
+  const name = (m) => (m.pass ? 'Пас' : pointName(game.size, m.x, m.y));
+  function tab(key, label, m, chance) {
+    const percent = chance.toFixed(1).replace('.', ',') + '%';
+    return (
+      '<button data-do="line-side:' +
+      key +
+      '" aria-pressed="' +
+      (kind === key) +
+      '"><span>' +
+      label +
+      ' · ' +
+      name(m) +
+      '</span><b>' +
+      percent +
+      '</b></button>'
+    );
+  }
+  const tabs = same
+    ? tab('best', 'Лучший ход', row.best, row.bestForecast)
+    : tab('played', 'Сыграно', row.actual, row.playedForecast) +
+      tab('best', 'Лучший', row.best, row.bestForecast);
   const nodes = moves
-    .map(
-      (m, j) =>
+    .map((m, j) => {
+      const side = j % 2 ? 3 - row.color : row.color;
+      return (
         '<button data-do="line-at:' +
         (j + 1) +
         '" aria-pressed="' +
         (step === j + 1) +
+        '" aria-label="' +
+        (j + 1) +
+        '. ' +
+        Go.colorName(side) +
+        ' · ' +
+        name(m) +
         '"><i class="disk c' +
-        (j % 2 ? 3 - row.color : row.color) +
+        side +
         '">' +
         (j + 1) +
         '</i>' +
-        (m.pass ? 'Пас' : pointName(game.size, m.x, m.y)) +
-        '</button>',
-    )
+        name(m) +
+        '</button>'
+      );
+    })
     .join('');
-  const tabs = same
-    ? tab('best', 'Лучший ход', row.bestForecast)
-    : tab('played', 'Сыграно', row.playedForecast) + tab('best', 'KataGo', row.bestForecast);
-  const text =
-    step === 0
-      ? 'Исходная позиция'
-      : step === 1
-        ? kind === 'best'
-          ? 'Рекомендация'
-          : 'Сыгранный ход'
-        : step === 2
-          ? 'Ответ соперника'
-          : 'Возможное продолжение';
-  const taken = step ? branchPosition().moves.at(-1)?.captured?.length : 0;
+  const end = step === moves.length;
+  const label = playing ? 'Пауза' : end ? 'Повторить' : 'Воспроизвести';
+  const icon = playing
+    ? '<path d="M8 6v12m8-12v12" stroke-width="3"/>'
+    : end
+      ? '<path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/>'
+      : '<path d="M8 5v14l11-7z" fill="currentColor"/>';
   return (
-    '<div class="moveView lines"><div class="lineTabs">' +
-    tabs +
-    '</div><small>Шанс ' +
+    '<div class="lineCompare"><div class="lineHead"><button data-do="line-close" aria-label="Вернуться к разбору"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>Разбор</button><strong>Ход ' +
+    replay +
+    ' из ' +
+    game.moves.length +
+    '</strong></div>' +
+    '<div class="lineLabel">Шанс победы ' +
     (row.color === 1 ? 'чёрных' : 'белых') +
-    ' после ответа' +
-    (same ? '' : ' · Δ ' + row.loss.toFixed(1).replace('.', ',') + ' п. п.') +
-    '</small></div>' +
-    '<div class="history lines"><div class="lineSteps">' +
+    (row.playedLine.length > 1 && row.bestLine.length > 1 ? ' после ответа' : '') +
+    '</div>' +
+    '<div class="lineTabs">' +
+    tabs +
+    '</div><div class="lineSteps"><button data-do="line-play" aria-label="' +
+    label +
+    '" title="' +
+    label +
+    '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">' +
+    icon +
+    '</svg></button>' +
     nodes +
-    '</div><small aria-live="polite">' +
-    text +
-    (taken ? ' · снято ' + taken : '') +
-    '</small></div>' +
-    '<div class="reviewFoot lines"><button data-do="line-at:0">К началу</button><button data-do="line-play">' +
-    (playing ? 'Ⅱ Пауза' : step === moves.length ? '↻ Повторить' : '▶ Смотреть') +
-    '</button></div>'
+    '</div></div>'
   );
 }
 function stepLine(step, play) {

@@ -3459,20 +3459,6 @@ canvas#goban.turning {
   aspect-ratio: 1;
   filter: drop-shadow(0 3px 2px #0007) drop-shadow(5px 9px 7px #06050488);
 }
-.captureBowl.above {
-  bottom: calc(100% + 3px);
-}
-.captureBowl.below {
-  top: calc(100% + 3px);
-}
-.captureBowl.smallCup {
-  position: relative;
-  left: auto;
-  transform: none;
-  flex: none;
-  margin: 0 -3px;
-  filter: drop-shadow(1px 2px 2px #0009);
-}
 .flight {
   top: 0;
   left: 0;
@@ -3488,9 +3474,6 @@ canvas#goban.turning {
 @media (max-width: 600px), (max-height: 540px) {
   .play .player {
     gap: 5px;
-  }
-  .captureBowl.smallCup {
-    max-width: 30px;
   }
 }
 
@@ -3523,104 +3506,6 @@ canvas#goban.turning {
   }
 }
 
-.studying .lines button {
-  background: linear-gradient(165deg, #46726480, #23463e80);
-  box-shadow:
-    inset 0 1px #ffffff23,
-    0 2px 3px #040b0a70;
-  border-radius: 7px;
-  color: #e1fff0;
-  font: 500 14px system-ui;
-  gap: 6px;
-  min-height: 38px;
-  padding: 4px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.studying .lines {
-  display: grid;
-  gap: 6px;
-}
-.lines small {
-  text-align: center;
-  color: #d4d9cd;
-  font-size: 13px;
-}
-.lines .lineTabs,
-.lines .lineSteps,
-.studying .reviewFoot.lines {
-  display: flex;
-  gap: 7px;
-}
-.studying .lines button {
-  flex: 1;
-  min-width: 0;
-}
-.lines .lineTabs button {
-  flex-direction: column;
-  gap: 0;
-}
-.lines .lineTabs b {
-  font: 22px Georgia;
-}
-.lines .lineSteps button {
-  font: 16px Georgia;
-}
-.lines .disk {
-  display: grid;
-  place-items: center;
-  font: bold 13px Georgia;
-  color: #fff;
-  width: 23px;
-  height: 23px;
-  flex: none;
-}
-.lines .disk.c2 {
-  color: #211d18;
-  text-shadow: none;
-}
-.studying .lines button[aria-pressed='true'] {
-  background: linear-gradient(150deg, #a3e1c5, #6baf9a);
-  color: #122922;
-  text-shadow: 0 1px #ffffff38;
-  box-shadow:
-    inset 0 1px 1px #ebfff699,
-    0 2px #285744,
-    0 4px 6px #03060966;
-}
-:root .studying [data-do='line-close'] {
-  width: 100%;
-  min-height: 39px;
-  font-size: 15px;
-}
-@media (max-width: 420px), (max-height: 500px) {
-  .studying .lines button {
-    font-size: 12px;
-    padding: 3px;
-    gap: 4px;
-    min-height: 32px;
-  }
-  .studying .lines small {
-    font-size: 11px;
-  }
-  .lines .lineTabs b {
-    font-size: 17px;
-  }
-
-  .studying .odds {
-    gap: 4px;
-  }
-}
-
-:root .play.studying .controls .turnKeys button.seeLine {
-  background: linear-gradient(#bce3ce, #76b59e);
-  color: #0e322b;
-  --lip: #387966;
-  --rim: #142e27;
-  text-shadow: 0 1px #ffffff59;
-}
 :root .play.studying .controls .turnKeys {
   gap: 6px;
 }
@@ -3628,20 +3513,394 @@ canvas#goban.turning {
   padding-inline: 3px;
   font-size: clamp(13px, 1.1vw, 16px);
 }
-.studying .history.lines {
-  grid-template-columns: 1fr;
-  align-content: center;
-}
 @media (max-height: 470px) and (orientation: landscape) {
-  .studying .history.lines {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
   :root .play.studying .turnKeys button {
     font-size: 12px;
   }
   :root .play.studying .controls .turnKeys {
     gap: 4px;
     grid-template-columns: 1fr 1fr 1.3fr 29px;
+  }
+}
+
+/* The game uses one camera. Projection owns the transforms of all three objects. */
+:root #root.play.live {
+  display: block;
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  width: 100%;
+  overflow: clip;
+  padding: max(5px, var(--app-safe-top)) max(5px, var(--app-safe-left), var(--app-safe-right))
+    max(9px, var(--app-safe-bottom));
+}
+:root #root.live header {
+  position: relative;
+  margin: 0 auto;
+  width: min(100%, 700px);
+  height: 42px;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+}
+:root #root.live canvas#goban {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  margin: 0;
+  transform: none;
+}
+:root #root.live aside,
+:root #root.live:not(.noCups) .players {
+  display: contents;
+}
+#root.live:not(.notice) aside section {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+:root #root.live .controls {
+  position: absolute;
+  transform-origin: 50% 50%;
+  display: block;
+  z-index: 3;
+  max-width: none;
+  margin: 0;
+  padding: 12px 12px 10px;
+  transition: none;
+}
+:root #root.live .controls > div {
+  display: flex;
+  gap: 8px;
+  padding-top: 11px;
+}
+:root #root.live .controls button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  min-height: 46px;
+  font-size: clamp(14px, 1.15vw, 18px);
+  line-height: 1.12;
+}
+:root #root.live .controls > .primary {
+  width: 100%;
+  margin: 0;
+  font-size: clamp(18px, 1.65vw, 24px);
+  min-height: 53px;
+  gap: 9px;
+}
+:root #root.live.compactKeys .controls {
+  padding: 8px;
+}
+:root #root.live.compactKeys .controls > div {
+  gap: 5px;
+  padding-top: 9px;
+}
+:root #root.live.compactKeys .controls button {
+  font-size: 13px;
+  min-height: 36px;
+}
+:root #root.live.compactKeys .controls > .primary {
+  font-size: 16px;
+  min-height: 37px;
+}
+#root.live .primary .disk {
+  font-size: 17px;
+  flex: none;
+}
+:root #root.live:not(.noCups) .player {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  min-height: 0;
+  border: none;
+  padding: 0;
+  opacity: 1;
+  font-size: 0;
+  z-index: 2;
+}
+#root.live:not(.noCups) .player > .disk {
+  display: none;
+}
+#root.live:not(.noCups) .player small {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 98%;
+  font: 500 14px/1.15 system-ui;
+  color: #f5ead5;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 4px #000;
+  white-space: nowrap;
+}
+#root.live .captureBowl {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  max-width: none;
+  margin: 0;
+}
+:root #root.live.noCups .players {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  z-index: 3;
+  max-width: 92%;
+  gap: 10px;
+}
+#root.live.noCups .player {
+  min-height: 27px;
+}
+#root.live.noCups .captureBowl {
+  opacity: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+@media (max-height: 465px) {
+  :root #root.live header {
+    height: 35px;
+  }
+}
+
+:root #root.play.studying.variants aside {
+  display: block;
+  padding: 10px 16px 14px;
+  width: 100%;
+  max-width: 505px;
+  background:
+    linear-gradient(155deg, #38352ff7, #211f1dfc),
+    var(--surface) center/cover;
+  border-radius: 14px;
+}
+:root #root.variants aside > section,
+:root #root.variants aside .controls {
+  display: none;
+}
+.lineCompare {
+  color: #f9f0df;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.lineCompare button {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  font: 500 14px/1.2 system-ui;
+  background: none;
+  box-shadow: none;
+  min-height: 40px;
+  text-shadow: none;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.lineHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+}
+.lineHead strong {
+  font: 21px/1.1 Georgia;
+}
+.lineHead button {
+  position: absolute;
+  left: -4px;
+  color: #dfc69e;
+  font-size: 14px;
+}
+.lineLabel {
+  font-size: 14px;
+  letter-spacing: 0.005em;
+  color: #e1d7c8;
+  line-height: 1.25;
+}
+.lineTabs,
+.lineSteps {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.lineTabs {
+  padding: 4px;
+  border-radius: 10px;
+  background: #100e0c69;
+  box-shadow: inset 0 2px 3px #0005;
+}
+.lineTabs button {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  color: #d6cdbc;
+  padding: 7px 0;
+  border-radius: 7px;
+  font-weight: 400;
+}
+.lineTabs b {
+  font: 25px/1.1 Georgia;
+  color: #fff6e6;
+  font-variant-numeric: tabular-nums;
+}
+.lineTabs [aria-pressed='true'] {
+  color: #422f1e;
+  background:
+    linear-gradient(#ffeacbdb, #cfa876bc),
+    url(assets/ash.webp) center/cover;
+  box-shadow:
+    inset 0 1px #fff9,
+    0 2px 4px #0007;
+}
+.lineTabs [aria-pressed='true'] b {
+  color: #221710;
+}
+.lineSteps button {
+  flex: 1;
+  gap: 6px;
+  border-radius: 7px;
+  font: 16px Georgia;
+}
+.lineSteps .disk {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  font: bold 13px Georgia;
+  color: white;
+}
+.lineSteps .c2 {
+  color: #25190d;
+}
+.lineSteps [aria-pressed='true'] {
+  background: #ffffff14;
+  box-shadow: inset 0 -2px #dab379;
+}
+.lineSteps [data-do='line-play'] {
+  flex: 0 0 42px;
+  color: #ffda9d;
+  background: #ffffff0c;
+}
+.lineCompare button:focus-visible {
+  outline: 2px solid #ffe1b0;
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .lineCompare button:hover {
+    background-color: #fff1;
+  }
+}
+@media (max-width: 400px), (max-height: 510px) {
+  :root #root.play.studying.variants aside {
+    padding: 4px 9px 9px;
+  }
+  .lineCompare {
+    gap: 5px;
+  }
+  .lineHead strong {
+    font-size: 18px;
+  }
+  .lineTabs button {
+    font-size: 13px;
+    padding: 4px 0;
+  }
+  .lineTabs b {
+    font-size: 21px;
+  }
+  .lineSteps button {
+    gap: 3px;
+    font-size: 14px;
+  }
+  .lineSteps .disk {
+    width: 20px;
+    height: 20px;
+  }
+  .lineSteps {
+    gap: 3px;
+  }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .lineLabel {
+    font-size: 12px;
+  }
+  .lineTabs span {
+    font-size: 12px;
+  }
+  .lineHead button {
+    font-size: 0;
+    width: 36px;
+  }
+  .lineSteps [data-do='line-play'] {
+    flex-basis: 30px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root #root.play.studying.variants aside {
+    max-width: 810px;
+  }
+  .lineCompare {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    column-gap: 20px;
+  }
+  .lineLabel {
+    grid-area: 1/2;
+  }
+  .lineTabs {
+    grid-area: 2/2;
+  }
+  .lineSteps {
+    grid-area: 2/1;
+  }
+}
+:root .play.studying .controls .turnKeys button.seeLine {
+  background:
+    linear-gradient(#634c39aa, #362719c9),
+    var(--surface) center/cover;
+  color: #fff2d9;
+  --lip: #5c3f2b;
+  --rim: #2c1c13;
+  text-shadow: 0 1px 1px #20150d;
+}
+
+:root #root.live.notice aside section {
+  position: relative;
+  line-height: 1.25;
+  margin: 4px auto 0;
+  text-align: center;
+}
+:root #root.live.notice aside section h2 {
+  font: 21px Georgia;
+  margin: 0;
+}
+:root #root.live.notice aside section small {
+  font-size: 13px;
+}
+:root #root.live.notice .controls > button:not(.primary) {
+  width: 100%;
+  margin-top: 10px;
+}
+:root #root.live:not(.noCups) .playerTitle {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (max-width: 450px), (max-height: 500px) {
+  :root #root.live.notice aside section h2 {
+    font-size: 17px;
+  }
+  :root #root.live.notice aside section small {
+    font-size: 12px;
+  }
+  :root #root.live.notice .controls > .primary {
+    font-size: 16px;
   }
 }

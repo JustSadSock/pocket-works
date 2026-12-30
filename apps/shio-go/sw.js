@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.8.0';
-const APP_VERSION = '2.8.0';
+const CACHE_NAME = 'shio-go-v2.9.0';
+const APP_VERSION = '2.9.0';
 const RELEASE_DATE = '2026-12-29';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Сравнение продолжений KataGo на доске, отражения материалов, взаимные тени камней, новые траектории захвата и объёмные клавиши меню.'];
+const RELEASE_NOTES = ['Доска, чаши и кнопки вращаются вместе. Счёт под чашами и компактное сравнение вариантов с прогнозом победы.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const APP_SHELL = [
   './assets/harbor.mp3',
   './assets/rain.mp3',
   './assets/snow.mp3',
-  './board.js','./bowls.js',
+  './board.js','./bowls.js','./table.js',
   './sculpt.js',
   './sound.js',
   './assets/gate.mp3',
