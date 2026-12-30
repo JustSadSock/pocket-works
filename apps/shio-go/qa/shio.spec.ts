@@ -363,6 +363,13 @@ test('Handicap, liberties and custom komi survive a scored local match', async (
   await page.mouse.move(q.x, q.y);
   await page.mouse.down();
   await expect.poll(() => page.locator('#goban').evaluate((el: any) => el.held?.liberties.length)).toBe(4);
+  const phase = () => page.locator('#goban').evaluate((el: any) => el.held?.phase);
+  const first = await phase();
+  if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    expect(first).toBe(0);
+  } else {
+    await expect.poll(phase).toBeGreaterThan(first);
+  }
   await expect(page.locator('.groupCount')).toHaveCount(0);
   await page.mouse.up();
   expect(await page.locator('#goban').evaluate((el: any) => el.held)).toBeNull();
@@ -377,4 +384,59 @@ test('Handicap, liberties and custom komi survive a scored local match', async (
   });
   for (const id of ['pass', 'pass', 'accept', 'finish', 'review']) await click(id);
   await expect(page.locator('.studyMeter progress')).toHaveAttribute('value', '2', { timeout: 50000 });
+});
+
+test('Timed local game switches sides and restores the time control', async ({ page }) => {
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) => page.locator('[data-do="' + id + '"]').click();
+  await click('local');
+  await click('advanced');
+  await page.locator('[data-rule=minutes]').selectOption('5');
+  await page.locator('[data-do=setup-back].primary').click();
+  await click('start');
+  await expect(page.locator('.ticking b')).toHaveId('clock1');
+  await expect(page.locator('#clock1')).toHaveText(/^4:/, { timeout: 15000 });
+  await click('pass');
+  await expect(page.locator('.ticking b')).toHaveId('clock2');
+  await page.reload();
+  await click('continue');
+  await expect(page.locator('.ticking b')).toHaveId('clock2');
+  await expect(page.locator('#clock1')).toHaveText(/^4:/);
+  await expect(page.locator('#clock2')).toHaveText(/^4:/, { timeout: 15000 });
+});
+
+test('Inspecting a position returns to the chosen pitch without placing a stone', async ({ page }) => {
+  test.setTimeout(70000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .first()
+      .click();
+  await click('local');
+  await click('start');
+  await click('settings');
+  await click('set:pitch:16');
+  await click('close');
+  const board = page.locator('#goban');
+  const pos = () =>
+    board.evaluate((el: any) => {
+      const p = el.view.point(4, 6),
+        r = el.getBoundingClientRect();
+      return { x: p.x + r.left, y: p.y + r.top };
+    });
+  const pose = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
+  await expect.poll(async () => (await pose()).pitch).toEqual(16);
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion: motion });
+    const { x, y } = await pos();
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 77, y - 24);
+    expect((await pose()).yaw).not.toBe(0);
+    await page.mouse.up();
+    await expect.poll(pose).toMatchObject({ yaw: 0, pitch: 16, ply: 0 });
+    await expect.poll(async () => Math.abs((await pos()).x - x)).toBeLessThan(1);
+    await expect(page.locator('[data-do=place]')).toHaveCount(0);
+  }
 });

@@ -706,22 +706,14 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     const group = opt.liberties;
     for (const liberty of group.liberties) {
       const p = point(liberty.x, liberty.y),
-        r = s * p.scale * 0.157 * group.depth;
-      if (!r) continue;
+        { size, angle } = inkPose(group, liberty),
+        w = s * p.scale * size;
+      if (!w) continue;
       c.save();
       c.translate(p.x, p.y);
       c.scale(1, Math.cos(opt.pitch * rad));
-      c.shadowColor = '#140e08a6';
-      c.shadowBlur = 0.45 * r;
-      c.shadowOffsetY = 0.25 * r;
-      const patina = c.createRadialGradient(-r * 0.34, -r * 0.43, 0.08 * r, 0, 0, r);
-      patina.addColorStop(0, '#fff1c2');
-      patina.addColorStop(0.48, group.liberties.length === 1 ? '#c27b53' : '#b5996a');
-      patina.addColorStop(1, '#493220');
-      c.fillStyle = patina;
-      c.beginPath();
-      c.arc(0, 0, r, 0, Math.PI * 2);
-      c.fill();
+      c.rotate(angle + opt.yaw * rad);
+      c.drawImage(inkMark(opt.theme), -w / 2, -w / 2, w, w);
       c.restore();
     }
   }
@@ -866,4 +858,35 @@ function overlay(c, cam, g, alpha) {
     c.fill();
   }
   c.restore();
+}
+
+// A tapered brush with separated bristles, shared by Canvas and WebGL.
+const marks = new Map();
+export function inkMark(theme) {
+  const dark = [0, 4, 5, 7, 8].includes(theme);
+  if (marks.has(dark)) return marks.get(dark);
+  const el = document.createElement('canvas');
+  el.width = el.height = 192;
+  const c = el.getContext('2d');
+  c.translate(96, 96);
+  c.strokeStyle = dark ? 'rgba(255,230,185,.32)' : 'rgba(57,23,8,.32)';
+  for (let i = 0; i < 94; i++) {
+    const r = 46 + 30 * (0.5 + 0.5 * Math.sin(i * 45.81));
+    c.lineWidth = 1.1 + 1.5 * (0.5 + 0.5 * Math.cos(i * 8.76));
+    c.beginPath();
+    for (let t = 0; t < 5.56 + 0.27 * Math.sin(i * 2.85); t += 0.055) {
+      const d = r + Math.sin(t * 3) * 1.55 - (r - 53) * t * 0.165;
+      c.lineTo(d * Math.cos(t - 0.83), d * Math.sin(t - 0.83));
+    }
+    c.stroke();
+  }
+  marks.set(dark, el);
+  return el;
+}
+export function inkPose(group, p) {
+  const phase = group.phase || 0;
+  return {
+    size: 0.65 * group.depth * (1 + 0.062 * Math.sin(phase)),
+    angle: 0.31 * Math.sin(p.x * 8 + p.y) + 0.75 * phase,
+  };
 }

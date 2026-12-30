@@ -3,7 +3,7 @@ import { cloneGame, passTurn, playMove } from './go-engine.js';
 export function createClock(minutes, periods, seconds) {
   if (!minutes && !periods) return null;
   const side = () => ({ main: minutes * 60000, periods, left: seconds * 1000 });
-  return { period: seconds * 1000, 1: side(), 2: side() };
+  return { initial: minutes * 60000, period: seconds * 1000, 1: side(), 2: side() };
 }
 // Debit full elapsed time, including several periods if a frame is late.
 export function charge(clock, color, elapsed) {

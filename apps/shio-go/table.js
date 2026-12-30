@@ -107,10 +107,12 @@ export function arrange(el, view, zoom, live) {
   if (physical) {
     const x = wide ? panelX : 0;
     const y =
-      (strip ? -side / 2 - 20 - side * 0.069 : bowlY - diameter / 2 - (wide ? 54 : 42)) - clockWidth * 0.16;
+      (strip ? -side / 2 - 20 - side * 0.069 : bowlY - diameter / 2 - (wide ? 54 : 42)) - clockWidth * 0.26;
     for (const i of [-1, 1])
-      for (const j of [-1, 1])
-        include(project(x + (i * clockWidth) / 2, y + j * clockWidth * 0.15, clockWidth * 0.115), 6, 10);
+      for (const j of [-1, 1]) {
+        include(project(x + i * clockWidth * 0.5, y + j * clockWidth * 0.24, 0), 6, 10);
+        include(project(x + i * clockWidth * 0.325, y - clockWidth * 0.09, clockWidth * 0.665), 8, 8);
+      }
     el.clockLayout = { x: (x * 10) / side, z: (y * 10) / side, width: (clockWidth * 10) / side };
   }
   const bounds = [0, 1].map((axis) => {

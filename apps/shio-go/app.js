@@ -88,7 +88,7 @@ try {
     if (data.opt?.theme === 1) opt.theme = 2;
   }
   opt.pitch = Math.max(0, Math.min(41, opt.pitch));
-  opt.yaw %= 360;
+  opt.yaw = 0; // A dragged viewpoint is temporary, including in older saves.
   opt.sun %= 360;
   for (const [k, allowed] of Object.entries({
     level: [0, 1, 2, 3],
@@ -235,7 +235,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.14.1',
+  version: '2.14.2',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -487,7 +487,11 @@ function redraw() {
     if (board)
       fitBowls({
         ...opt,
-        moving: board.classList.contains('turning') || (sheet.open && document.activeElement === $('sun')),
+        ...board.orbit,
+        moving:
+          !!board.orbit ||
+          board.classList.contains('turning') ||
+          (sheet.open && document.activeElement === $('sun')),
       });
   });
 }
@@ -1116,8 +1120,8 @@ window.render_game_to_text = () =>
     ...window.__AI_TEST_STATE__,
     renderer: document.documentElement.classList.contains('glTable') ? 'WebGL2' : 'Canvas',
     zoom: zoom.k,
-    yaw: opt.yaw,
-    pitch: opt.pitch,
+    yaw: ($('goban') || $('table'))?.orbit?.yaw ?? opt.yaw,
+    pitch: ($('goban') || $('table'))?.orbit?.pitch ?? opt.pitch,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -1300,6 +1304,8 @@ function render3d(...args) {
 }
 function scene(el, view) {
   if (el.scorePitch != null) view = { ...view, pitch: el.scorePitch };
+  const orbit = (el.id === 'still' ? $('table') : el)?.orbit;
+  if (orbit) view = { ...view, ...orbit };
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
   let span = fixed ? arrange(el, view, zoom, !!renderer3d && opt.three) : undefined;
@@ -1335,11 +1341,12 @@ function scene(el, view) {
     tabletop: fixed,
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
     liberties: el.held,
+    clock,
     render3d,
     redraw,
     ease: animate(),
     returning: el.id === 'goban' ? returning() : null,
-    moving: !!(el.closest('.turning') || el.settling),
+    moving: !!orbit,
     layout,
     span,
     review,
@@ -1424,7 +1431,40 @@ function attachBoard(el, select, n) {
       },
       true,
     );
-  const current = () => (el.id === 'table' ? menuView : opt);
+  // Keep inspection angles out of the match, settings and persisted camera.
+  const resting = () => (el.id === 'table' ? menuView : { yaw: opt.yaw, pitch: el.scorePitch ?? opt.pitch });
+  const current = () => el.orbit || resting();
+  const releaseOrbit = () => {
+    if (!el.orbit) return;
+    const from = { ...el.orbit },
+      target = resting();
+    const delta = ((target.yaw - from.yaw + 540) % 360) - 180;
+    const start = performance.now(),
+      duration = 285 + Math.min(170, Math.abs(delta) * 1.75);
+    const span = el.orbitSpan;
+    const returnStep = () => {
+      if (!el.isConnected || !el.orbit) return;
+      const t = animate() ? Math.min(1, (performance.now() - start) / duration) : 1;
+      // Fast approach and a soft stop. No overshoot, even across zero degrees.
+      const f = 1 - (1 + 4 * t) * (1 - t) ** 4;
+      el.orbit.yaw = (360 + from.yaw + delta * f) % 360;
+      el.orbit.pitch = from.pitch + (target.pitch - from.pitch) * f;
+      if (span) {
+        const a = (el.orbit.yaw * Math.PI) / 180;
+        const fit = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+        el.orbitSpan = Math.min(fit, span + (fit - span) * f);
+      }
+      if (t < 1) el.returnFrame = requestAnimationFrame(returnStep);
+      else {
+        el.orbit = null;
+        el.orbitSpan = null;
+        el.returnFrame = 0;
+      }
+      redraw();
+    };
+    cancelAnimationFrame(el.returnFrame);
+    returnStep();
+  };
   const paintAim = (e) => {
     const p = locate(el, n, e);
     ghost = p ? { ...p, drag: true } : null;
@@ -1436,49 +1476,13 @@ function attachBoard(el, select, n) {
     const q = press;
     press = null;
     el.classList.remove('turning');
+    releaseOrbit();
     if (q.mode === 'group') {
       el.held = null;
       draw();
       return;
     }
-    if (q.mode === 'turn') {
-      if (select && zoom.k > 1) return;
-      if (!select || root.classList.contains('live')) {
-        const view = current();
-        const drift =
-          !cancelled && animate() && e.timeStamp - q.time < 75
-            ? Math.max(-10, Math.min(10, (q.speed || 0) * 55))
-            : 0;
-        let target = view.yaw + drift;
-        const axis = Math.round(target / 90) * 90;
-        if (select && Math.abs(target - axis) < 5) target = axis;
-        if (target !== view.yaw) glide(view, target, view.pitch, 235);
-        else {
-          if (select) persist();
-          redraw();
-        }
-        return;
-      }
-      if (select) {
-        persist();
-        const start = performance.now(),
-          from = el.orbitSpan;
-        const settle = () => {
-          if (!el.isConnected || el.classList.contains('turning')) return;
-          const f = animate() ? Math.min(1, (performance.now() - start) / 190) : 1;
-          const a = (opt.yaw * Math.PI) / 180;
-          const target = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
-          el.orbitSpan = f < 1 && from ? from + (target - from) * (1 - (1 - f) ** 3) : null;
-          el.settling = f < 1 && !!from;
-          draw();
-          if (f < 1 && from) requestAnimationFrame(settle);
-          else fitBowls(opt);
-        };
-        settle();
-      }
-      redraw();
-      return;
-    }
+    if (q.mode === 'turn') return;
     if (!select) return;
     ghost = q.prior;
     if (q.mode === 'aim') draw();
@@ -1546,6 +1550,7 @@ function attachBoard(el, select, n) {
           press = null;
           el.classList.remove('turning');
           el.setPointerCapture(e.pointerId);
+          releaseOrbit();
           pinch = fingers();
           e.stopImmediatePropagation();
         }
@@ -1580,6 +1585,7 @@ function attachBoard(el, select, n) {
     cancelCamera();
     wheelGoal = null;
     if (press || !e.isPrimary || e.button !== 0) return;
+    cancelAnimationFrame(el.returnFrame);
     const r = el.getBoundingClientRect(),
       view = current();
     press = {
@@ -1594,8 +1600,6 @@ function attachBoard(el, select, n) {
       yaw: view.yaw,
       pitch: view.pitch,
       prior: ghost,
-      time: e.timeStamp,
-      lastX: e.clientX,
     };
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
@@ -1612,10 +1616,16 @@ function attachBoard(el, select, n) {
                 start = performance.now();
               const reveal = () => {
                 if (!el.isConnected || el.held !== group) return;
-                const t = animate() ? Math.min(1, (performance.now() - start) / 150) : 1;
-                group.depth = 1 - (1 - t) ** 3;
-                draw();
-                if (t < 1) requestAnimationFrame(reveal);
+                const moving = animate(),
+                  elapsed = performance.now() - start;
+                if (!moving || !group.lastFrame || elapsed - group.lastFrame >= 32) {
+                  const t = moving ? Math.min(1, elapsed / 175) : 1;
+                  group.depth = 1 - (1 - t) ** 3;
+                  group.phase = moving ? (elapsed * Math.PI) / 1650 : 0;
+                  group.lastFrame = elapsed;
+                  draw();
+                }
+                if (moving) requestAnimationFrame(reveal);
               };
               reveal();
               return;
@@ -1647,7 +1657,6 @@ function attachBoard(el, select, n) {
       press.mode = 'turn';
       el.classList.add('turning');
     }
-    const view = current();
     if (select && zoom.k > 1) {
       zoom.x = press.panX + dx;
       zoom.y = press.panY + dy;
@@ -1656,14 +1665,7 @@ function attachBoard(el, select, n) {
     }
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
-    if (el.scorePitch != null) {
-      press.pitch = el.scorePitch;
-      delete el.scorePitch;
-    }
-    press.speed =
-      (direction * (e.clientX - press.lastX) * 175) / press.w / Math.max(12, e.timeStamp - press.time);
-    press.lastX = e.clientX;
-    press.time = e.timeStamp;
+    const view = (el.orbit ??= { yaw: press.yaw, pitch: press.pitch });
     view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
     view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
     redraw();
@@ -1709,6 +1711,12 @@ function cameraHeader() {
   );
 }
 function resetView() {
+  const stage = $('goban') || $('table');
+  if (stage?.orbit) {
+    cancelAnimationFrame(stage.returnFrame);
+    Object.assign($('goban') ? opt : menuView, stage.orbit);
+    stage.orbit = null;
+  }
   const el = $('goban');
   if (el) {
     el.orbitSpan = null;

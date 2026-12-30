@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.14.1';
-const APP_VERSION = '2.14.1';
+const CACHE_NAME = 'shio-go-v2.14.2';
+const APP_VERSION = '2.14.2';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Быстрый старт с «Новичком», отдельная настройка правил, объёмные метки свобод и настольные часы. Три ветки плана, фора, коми и бёёми.'];
+const RELEASE_NOTES = ['Быстрый старт с «Новичком», отдельная настройка правил, дышащие мазки туши на свободных пересечениях и свечные часы. Три ветки плана, фора, коми и бёёми.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',
