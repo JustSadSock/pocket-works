@@ -1,5 +1,5 @@
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
-const BUILD = '2.9.0';
+const BUILD = '2.9.1';
 const WORKER_URL = new URL(`./kata-worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();

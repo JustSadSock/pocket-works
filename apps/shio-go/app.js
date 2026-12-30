@@ -210,7 +210,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.9.0',
+  version: '2.9.1',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -1528,11 +1528,12 @@ function updateStudy(completed) {
     if ($('eval').innerHTML !== panel) $('eval').innerHTML = panel;
   }
   if (sheet.open && $('report')) {
-    const scroll = sheet.scrollTop,
+    const report = $('report');
+    const scroll = report.scrollTop,
       open = sheet.querySelector('details')?.open;
-    $('report').innerHTML = analysis.report();
+    report.innerHTML = analysis.report();
     if (open) sheet.querySelector('details').open = true;
-    sheet.scrollTop = scroll;
+    report.scrollTop = scroll;
   }
 }
 let branch = null,

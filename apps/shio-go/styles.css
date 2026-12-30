@@ -3904,3 +3904,168 @@ canvas#goban.turning {
     font-size: 16px;
   }
 }
+/* Keep the board, graph and navigation stationary while estimates arrive. */
+:root #root.play.studying {
+  --review-height: 368px;
+  --review-rows: 28px 71px 98px 40px 49px;
+}
+:root #root.play.studying aside {
+  height: var(--review-height);
+  width: 100%;
+  max-width: 450px;
+  min-width: 0;
+  grid-template-rows: var(--review-rows);
+  container-type: inline-size;
+}
+:root #root.studying:not(.variants) aside {
+  align-items: center;
+}
+:root #root.studying .moveView {
+  align-self: start;
+  min-width: 0;
+}
+.studying .movePair {
+  min-height: 40px;
+  white-space: nowrap;
+}
+:root #root.studying.variants aside {
+  display: grid;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lineCompare {
+  align-content: space-evenly;
+  height: 100%;
+}
+@container (max-width: 320px) {
+  .movePair,
+  .movePair .quality,
+  .movePair .quality small {
+    font-size: 12px;
+  }
+  .movePair b {
+    font-size: 16px;
+  }
+  .movePair,
+  .movePair > span,
+  .movePair .bestMove {
+    gap: 4px;
+  }
+  .movePair .bestMove {
+    padding-inline: 4px;
+  }
+  .medal {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@container (max-width: 284px) {
+  .movePair .actual,
+  .movePair .bestMove {
+    font-size: 0;
+    gap: 2px;
+  }
+  .medal {
+    font-size: 0;
+  }
+  .lineHead button {
+    font-size: 0;
+    width: 36px;
+  }
+}
+@media (max-width: 599px), (max-height: 610px) {
+  :root #root.play.studying {
+    --review-height: 248px;
+    --review-rows: 21px 57px 54px 34px 41px;
+  }
+  .studying .movePair {
+    min-height: 32px;
+  }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  :root #root.play.studying {
+    --review-height: 216px;
+    --review-rows: 19px 54px 44px 34px 41px;
+  }
+}
+@media (max-width: 599px) and (max-height: 590px) and (orientation: portrait) {
+  :root #root.play.studying {
+    --review-height: 198px;
+    --review-rows: 21px 34px 44px 34px 41px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root #root.play.studying {
+    --review-height: 176px;
+    --review-rows: 23px 71px 49px;
+  }
+  :root #root.play.studying aside {
+    max-width: 810px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) and (max-height: 610px) {
+  :root #root.play.studying {
+    --review-height: 154px;
+    --review-rows: 22px 57px 41px;
+  }
+}
+:root #sheet[open]:has(#report) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(88dvh, 740px);
+  overflow: hidden;
+}
+#report {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+#report .ratings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#report .rating {
+  min-width: 0;
+}
+@media (max-width: 450px) {
+  :root #sheet[open]:has(#report) {
+    padding: 12px 11px 15px;
+    max-width: 96vw;
+  }
+  #report .ratings {
+    gap: 6px;
+  }
+  #report .rating {
+    padding: 8px 6px;
+  }
+  #report .rating .medal {
+    font-size: 14px;
+    gap: 3px;
+  }
+  #report .rating strong {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+  #report .rating .disk {
+    font-size: 14px;
+  }
+  #report .metric {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    font-size: 12px;
+    gap: 2px;
+  }
+  #report .metric i {
+    grid-column: 1/-1;
+  }
+  #report .record {
+    font-size: 12px;
+    grid-template-columns: 1.55fr 1fr 1fr 0.85fr;
+  }
+  #report .rating small {
+    display: block;
+    line-height: 1.35;
+  }
+}
