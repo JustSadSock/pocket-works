@@ -33,24 +33,36 @@ const own = (r) => r.me === 1 || r.me === 2;
 const encode = (n, p) => (p.pass ? -1 : p.x + n * p.y);
 const decode = (n, i) => (i < 0 ? { pass: true } : { x: i % n, y: Math.floor(i / n) });
 
-// Only complete analyses enter the journal. Archive entries never hold duplicate boards.
+// Keep partial rows for resuming. Only complete analyses contribute to player statistics.
 export function recordAnalysis(record, rows) {
-  if (!record || record.insights || !rows.length || rows.some((r) => !r)) return false;
-  record.evals = rows.map((r) => [
-    encode(record.game.size, r.best),
-    +r.before.toFixed(4),
-    +r.after.toFixed(4),
-    r.loss,
-    ...(r.bestLine
-      ? [
-          r.playedForecast,
-          r.bestForecast,
-          ...[r.playedLine, r.bestLine].flatMap((line) =>
-            [1, 2].map((i) => (line[i] ? encode(record.game.size, line[i]) : -2)),
-          ),
-        ]
-      : []),
-  ]);
+  if (!record || record.insights || !rows.some(Boolean)) return false;
+  const partial = rows.some((r) => !r);
+  const packed = rows.map((r) =>
+    !r
+      ? null
+      : [
+          encode(record.game.size, r.best),
+          +r.before.toFixed(4),
+          +r.after.toFixed(4),
+          r.loss,
+          ...(r.bestLine
+            ? [
+                r.playedForecast,
+                r.bestForecast,
+                ...[r.playedLine, r.bestLine].flatMap((line) =>
+                  [1, 2].map((i) => (line[i] ? encode(record.game.size, line[i]) : -2)),
+                ),
+              ]
+            : []),
+        ],
+  );
+  if (partial) {
+    if (record.pending?.filter(Boolean).length >= rows.filter(Boolean).length) return false;
+    record.pending = packed;
+    return true;
+  }
+  delete record.pending;
+  record.evals = packed;
   record.insights = [1, 2].map((c) => {
     const m = metrics(rows, c);
     if (!m) return null;
@@ -72,52 +84,57 @@ export function recordAnalysis(record, rows) {
   return true;
 }
 export function restoreAnalysis(record, game) {
-  const data = record?.evals;
+  const data = record?.evals ?? record?.pending;
   if (
     !Array.isArray(data) ||
     data.length !== game.moves.length ||
     !data.every(
       (r) =>
-        Array.isArray(r) &&
-        (r.length === 4 ||
-          (r.length === 10 &&
-            r.slice(4, 6).every((v) => v >= 0 && v <= 100) &&
-            r.slice(6).every((v) => Number.isInteger(v) && v >= -2 && v < game.size ** 2))) &&
-        r.every(Number.isFinite) &&
-        Number.isInteger(r[0]) &&
-        r[0] >= -1 &&
-        r[0] < game.size * game.size,
+        (r === null && data === record?.pending) ||
+        (Array.isArray(r) &&
+          (r.length === 4 ||
+            (r.length === 10 &&
+              r.slice(4, 6).every((v) => v >= 0 && v <= 100) &&
+              r.slice(6).every((v) => Number.isInteger(v) && v >= -2 && v < game.size ** 2))) &&
+          r.every(Number.isFinite) &&
+          Number.isInteger(r[0]) &&
+          r[0] >= -1 &&
+          r[0] < game.size * game.size),
     )
   )
     return null;
-  return data.map(([b, before, after, loss, playedForecast, bestForecast, ...tail], i) => ({
-    ...(tail.length
-      ? {
-          playedForecast,
-          bestForecast,
-          playedLine: [
-            game.moves[i],
-            ...tail
-              .slice(0, 2)
-              .filter((v) => v !== -2)
-              .map((v) => decode(game.size, v)),
-          ],
-          bestLine: [
-            decode(game.size, b),
-            ...tail
-              .slice(2)
-              .filter((v) => v !== -2)
-              .map((v) => decode(game.size, v)),
-          ],
-        }
-      : {}),
-    best: decode(game.size, b),
-    actual: game.moves[i],
-    color: game.moves[i].color,
-    before,
-    after,
-    loss,
-  }));
+  return data.map((entry, i) => {
+    if (!entry) return null;
+    const [b, before, after, loss, playedForecast, bestForecast, ...tail] = entry;
+    return {
+      ...(tail.length
+        ? {
+            playedForecast,
+            bestForecast,
+            playedLine: [
+              game.moves[i],
+              ...tail
+                .slice(0, 2)
+                .filter((v) => v !== -2)
+                .map((v) => decode(game.size, v)),
+            ],
+            bestLine: [
+              decode(game.size, b),
+              ...tail
+                .slice(2)
+                .filter((v) => v !== -2)
+                .map((v) => decode(game.size, v)),
+            ],
+          }
+        : {}),
+      best: decode(game.size, b),
+      actual: game.moves[i],
+      color: game.moves[i].color,
+      before,
+      after,
+      loss,
+    };
+  });
 }
 export function journal({ records, opt, popup, btn, persist, fx, sheet }) {
   let task,

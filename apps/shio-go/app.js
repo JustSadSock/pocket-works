@@ -46,6 +46,7 @@ let opt = {
   },
   save = null,
   archive = [];
+let plan = null;
 let game,
   mode,
   me,
@@ -214,7 +215,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.12.1',
+  version: '2.13.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -264,7 +265,7 @@ let idle;
 function wake() {
   root.classList.remove('immersed');
   clearTimeout(idle);
-  if (!opt.immersive || !root.classList.contains('live')) return;
+  if (plan || !opt.immersive || !root.classList.contains('live')) return;
   idle = setTimeout(() => {
     if (
       !sheet.open &&
@@ -306,11 +307,15 @@ document.addEventListener('visibilitychange', () => {
       render();
     }
     hush();
-    autoResume = analysis && !analysis.paused;
+    autoResume = analysis && !analysis.paused && !analysis.error;
+    if (analysis) register();
     analysis?.pause();
     cancel();
   } else if (analysis) {
-    if (autoResume) analysis.resume();
+    if (autoResume) {
+      analysis.resume();
+      updateStudy();
+    }
     autoResume = false;
   } else if (botTurn() && !failed && !task) {
     think(false);
@@ -495,6 +500,8 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  plan = null;
+  if (analysis) register();
   cancelCamera();
   clearTimeout(idle);
   unzoom();
@@ -682,7 +689,7 @@ const course = school({ opt, popup, fx, persist, btn, rules });
 function rules() {
   popup(
     'Как играть',
-    '<p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте точку, чтобы вызвать лупу и уточнить выбор. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. У белых ещё 6,5 очка за второй ход.</p>',
+    '<p>Нажмите «План», чтобы разыграть продолжение за обе стороны. «Назад» убирает пробный ход, «Сначала» сбрасывает вариант, «К партии» возвращает исходную позицию.</p><p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте точку, чтобы вызвать лупу и уточнить выбор. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. У белых ещё 6,5 очка за второй ход.</p>',
   );
 }
 function start() {
@@ -699,11 +706,12 @@ function start() {
   commit();
 }
 function commit(cue) {
+  plan = null;
   ghost = null;
   failed = false;
   if (game.phase === 'scoring' && cue === 'pass' && mode !== 'online') game.dead = suggestDeadGroups(game);
   if (game.phase === 'finished') {
-    stop();
+    stop(true);
     if (!archive.some((a) => a.id === moveId)) {
       const recorded = Go.serializeGame(game, false);
       archive.unshift({ id: moveId, date: Date.now(), game: recorded, me: me || 0, fixed: !!me });
@@ -726,7 +734,7 @@ function commit(cue) {
   if (botTurn() && !task) think(false);
   else render();
 }
-const botTurn = () => game?.phase === 'playing' && mode === 'bot' && game.turn !== me;
+const botTurn = () => !plan && game?.phase === 'playing' && mode === 'bot' && game.turn !== me;
 async function think(hint) {
   const ticket = new AbortController();
   task = ticket;
@@ -761,7 +769,34 @@ async function think(hint) {
     if (hint) toast(reason);
   }
 }
+// A variation has its own board, ko history and prisoners. It never reaches commit or PocketNet.
+function tryPlan(type, p) {
+  const g = plan;
+  if (type === 'place') {
+    const r = Go.playMove(g, p.x, p.y);
+    if (!r.legal) {
+      toast(r.reason);
+      fx('bad');
+      return;
+    }
+    fx(r.captured.length ? 'take' : r.color, p, animate() ? 0.12 : 0);
+  } else if (type === 'pass') {
+    Go.passTurn(g);
+    fx('pass');
+  } else if (type === 'undo') {
+    if (g.moves.length <= game.moves.length) return;
+    Go.undo(g);
+    if (g.moves.length === game.moves.length) plan = Go.cloneGame(game);
+    fx('undo');
+  } else if (type === 'plan-reset' || type === 'plan-exit') {
+    plan = type === 'plan-reset' ? Go.cloneGame(game) : null;
+    resetBowls();
+  } else return;
+  ghost = null;
+  render();
+}
 function act(type, p = {}) {
+  if (plan) return tryPlan(type, p);
   if (mode === 'online') {
     if (locked || offline) return;
     try {
@@ -805,6 +840,7 @@ function result(g) {
   return Go.colorName(r.winner) + (r.resigned ? ' · сдача соперника' : ' +' + r.margin);
 }
 function player(c) {
+  const g = plan || game;
   const title =
     mode === 'local' || replay !== null
       ? Go.colorName(c)
@@ -815,14 +851,14 @@ function player(c) {
           : names[level];
   return (
     '<span class="player ' +
-    (game.turn === c && game.phase === 'playing' && replay === null ? 'active' : '') +
+    (g.turn === c && g.phase === 'playing' && replay === null ? 'active' : '') +
     '">' +
     disk(c) +
     '<span class="playerTitle">' +
     title +
     '</span>' +
     '<small>×' +
-    game.captures[c] +
+    g.captures[c] +
     '</small></span>'
   );
 }
@@ -841,6 +877,7 @@ function publish() {
     size: game?.size,
     ply: game?.moves.length,
     turn: game?.turn,
+    planning: plan ? { steps: plan.moves.length - game.moves.length, turn: plan.turn } : null,
     thinking: !!task,
     engine: mode === 'bot' ? engineInfo : null,
     failed,
@@ -1366,6 +1403,23 @@ function cameraHeader() {
         mapOn +
         '" aria-label="Карта влияния" title="Карта влияния"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg><span>Влияние</span></button>'
       : '') +
+    (replay === null &&
+    game.phase === 'playing' &&
+    !task &&
+    !failed &&
+    !locked &&
+    !offline &&
+    (plan || !me || me === game.turn)
+      ? '<button class="planKey" data-do="' +
+        (plan ? 'plan-exit' : 'plan') +
+        '" aria-pressed="' +
+        !!plan +
+        '" aria-label="' +
+        (plan ? 'Вернуться к партии' : 'Планировать ходы') +
+        '">' +
+        navIcon('M5 19v-7c0-5 12-1 12-7M14 5l3-3 3 3M5 12l5-6M6 6h4v4', plan ? 'План ✓' : 'План') +
+        '</button>'
+      : '') +
     btn('reset-view', '<span aria-hidden="true">↺</span>', 'reset') +
     btn('settings', 'Настройки')
   );
@@ -1396,12 +1450,12 @@ function graph() {
 }
 function render() {
   unzoom();
-  const g = game,
+  const g = plan || game,
     online = mode === 'online',
     n = g.size,
-    playing = g.phase === 'playing',
-    counting = g.phase === 'scoring';
-  const blocked = locked || offline || !!task || (me && me !== g.turn) || failed;
+    playing = !!plan || g.phase === 'playing',
+    counting = !plan && g.phase === 'scoring';
+  const blocked = locked || offline || !!task || (!plan && me && me !== g.turn) || failed;
   let title,
     info = '',
     controls = '';
@@ -1419,6 +1473,20 @@ function render() {
       btn('next', 'Далее ›', '', replay === g.moves.length) +
       btn('line-open', 'Варианты', 'seeLine', !analysis.rows[replay - 1]) +
       '<button class="export" data-do="sgf" aria-label="Скачать SGF" title="Скачать SGF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div>';
+  } else if (plan && !offline) {
+    const steps = g.moves.length - game.moves.length;
+    const over = g.phase === 'scoring';
+    title = 'План · ' + (over ? 'Два паса' : Go.colorName(g.turn));
+    controls =
+      (ghost
+        ? btn('place', 'План · ' + pointName(n, ghost.x, ghost.y), 'primary')
+        : btn('plan-exit', 'К партии' + (steps ? ' · +' + steps : ''), 'primary')) +
+      '<div>' +
+      (ghost
+        ? btn('clear', 'Снять выбор')
+        : btn('undo', 'Назад', '', !steps) + btn('pass', 'Пас', '', over)) +
+      (ghost ? btn('plan-exit', 'К партии') : btn('plan-reset', 'Сначала', '', !steps)) +
+      '</div>';
   } else if (playing) {
     title = offline
       ? 'Нет связи'
@@ -1519,10 +1587,10 @@ function render() {
     '</div></aside>';
   if (live && playing && !failed && !offline) {
     const main = root.querySelector('.controls>.primary');
-    if (task || locked || (me && g.turn !== me)) main.textContent = title;
+    if (!plan && (task || locked || (me && g.turn !== me))) main.textContent = title;
     main.insertAdjacentHTML('afterbegin', disk(g.turn));
     main.title = title;
-    if (g.passes && !task && !ghost && !locked && (!me || g.turn === me))
+    if (!plan && g.passes && !task && !ghost && !locked && (!me || g.turn === me))
       main.replaceChildren(main.firstChild, document.createTextNode('Пас и подсчёт'));
   }
   wake();
@@ -1568,7 +1636,7 @@ function render() {
     if (renderer3d && el.isConnected && replay === null && !el.dropping) draw();
   };
   if (replay === null) {
-    syncBowls(moveId, g, opt, animate(), fx, draw);
+    syncBowls(plan ? 'plan-' + moveId : moveId, g, opt, animate(), fx, draw);
     if (renderer3d && g.moves.length !== render.last) draw();
   }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
@@ -1775,8 +1843,13 @@ async function connect(op) {
   c.on('disconnected', () => {
     if (net === c) {
       offline = true;
-      if (game) render();
-      else toast('Восстанавливаем соединение…');
+      if (game) {
+        if (plan) {
+          plan = null;
+          ghost = null;
+        }
+        render();
+      } else toast('Восстанавливаем соединение…');
     }
   });
   c.on('room_closed', () => {
@@ -1816,16 +1889,26 @@ function readChance() {
   if (r) $('needle').style.top = black / 10 + '%';
   $('ply').setAttribute(
     'aria-valuetext',
-    'Ход ' + replay + (r ? ', чёрные ' + pct(black) + ', белые ' + pct(1000 - black) : ', идёт расчёт'),
+    'Ход ' +
+      replay +
+      (r ? ', чёрные ' + pct(black) + ', белые ' + pct(1000 - black) : ', ' + analysis.status),
   );
 }
 function updateStudy(completed) {
-  if (sheet.open && $('report') && sheet.querySelector(':active')) {
+  if (
+    completed &&
+    (root.querySelector('#eval button:active') ||
+      (sheet.open && $('report') && sheet.querySelector(':active')))
+  ) {
     setTimeout(() => updateStudy(completed), 250);
     return;
   }
   if (!analysis) return;
-  if (completed && analysis.count() === analysis.rows.length) register();
+  if (
+    analysis.error ||
+    (completed && (analysis.count() % 5 === 0 || analysis.count() === analysis.rows.length))
+  )
+    register();
   if ($('plot')) {
     if (completed) $('plot').innerHTML = analysis.chart();
     readChance();
@@ -1980,6 +2063,7 @@ async function openLine() {
 }
 
 function currentPosition() {
+  if (plan) return plan;
   if (branch) return branchPosition();
   if (replay === null) return game;
   const row = analysis?.rows[replay - 1];
@@ -2039,6 +2123,26 @@ document.addEventListener('click', async (e) => {
   if (a === 'close') {
     if (net && !game) disconnect(true);
     sheet.close();
+    return;
+  }
+  if (
+    a === 'plan' &&
+    !plan &&
+    game?.phase === 'playing' &&
+    replay === null &&
+    !task &&
+    !locked &&
+    !offline &&
+    (!me || me === game.turn)
+  ) {
+    plan = Go.cloneGame(game);
+    ghost = null;
+    render();
+    toast('Пробные ходы за обе стороны');
+    return;
+  }
+  if (a === 'plan-reset' || a === 'plan-exit') {
+    if (plan) tryPlan(a);
     return;
   }
   if (a === 'reset-view') {
@@ -2137,7 +2241,10 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'study-run') {
     if (analysis.paused || analysis.error) analysis.resume();
-    else analysis.pause();
+    else {
+      analysis.pause();
+      register();
+    }
     updateStudy();
   }
   if (a === 'compare') {
@@ -2242,7 +2349,7 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'park') home();
   if (a === 'place' && ghost) {
-    const r = Go.inspectMove(game, ghost.x, ghost.y);
+    const r = Go.inspectMove(plan || game, ghost.x, ghost.y);
     if (r.legal) act('place', ghost);
     else {
       fx('bad');

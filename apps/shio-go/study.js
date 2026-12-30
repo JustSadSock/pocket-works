@@ -108,11 +108,33 @@ export function study(game, update, saved) {
   let cursor = 0,
     worker,
     error = false,
+    failedPly = 0,
     paused = false;
   const api = {
     rows,
     get error() {
       return error;
+    },
+    get status() {
+      if (error)
+        return (
+          {
+            download: 'Модель недоступна',
+            binary: 'Модель повреждена',
+            model: 'Ошибка модели',
+            worker: 'KataGo не запустился',
+            timeout: 'Превышено время',
+            illegal: 'Проверьте запись',
+            search: 'Ошибка расчёта',
+          }[error] || 'Ошибка разбора'
+        );
+      return paused
+        ? 'На паузе'
+        : api.count() === rows.length
+          ? 'Готово'
+          : api.count()
+            ? 'Анализ'
+            : 'Запуск KataGo';
     },
     get paused() {
       return paused;
@@ -142,7 +164,11 @@ export function study(game, update, saved) {
       const tone = !r ? 'pending' : r.loss <= 3 ? 'good' : r.loss < 10 ? 'fair' : 'miss';
       const grade = !r
         ? actual
-          ? 'Расчёт…'
+          ? error
+            ? 'Нет оценки'
+            : paused
+              ? 'Пауза'
+              : 'Расчёт…'
           : 'Начало'
         : same
           ? 'Лучший'
@@ -177,19 +203,21 @@ export function study(game, update, saved) {
         grade +
         (r && r.loss >= 0.05 ? '<small>−' + fmt(r.loss) + ' п. п.</small>' : '') +
         '</span></div>' +
-        (r
-          ? '<div class="odds"><small>' +
-            (preview ? 'В партии' : side(r.color)) +
-            '</small><span>' +
-            fmt(r.before) +
-            '%</span><i style="--old:' +
-            r.before +
-            '%;--now:' +
-            r.after +
-            '%"></i><b>' +
-            fmt(r.after) +
-            '%</b></div>'
-          : '') +
+        (error
+          ? '<div class="studyError" role="alert">' + api.status + ' · ход ' + failedPly + '</div>'
+          : r
+            ? '<div class="odds"><small>' +
+              (preview ? 'В партии' : side(r.color)) +
+              '</small><span>' +
+              fmt(r.before) +
+              '%</span><i style="--old:' +
+              r.before +
+              '%;--now:' +
+              r.after +
+              '%"></i><b>' +
+              fmt(r.after) +
+              '%</b></div>'
+            : '') +
         '</div>' +
         '<div class="reviewFoot"><button data-do="report" aria-label="Оценки игроков и список ходов">' +
         medallion(rows, 1) +
@@ -201,13 +229,21 @@ export function study(game, update, saved) {
             (error ? 'Повторить' : paused ? 'Продолжить' : 'Пауза') +
             '">' +
             (error ? '↻' : paused ? '▶' : 'Ⅱ') +
-            '</button>') +
-        '<small class="progressNote">' +
-        (error ? 'Сбой · ' : paused ? 'Пауза · ' : '') +
+            '') +
+        '<span class="studyMeter" role="status"><small class="progressNote">' +
+        (error ? 'Повторить' : api.status) +
+        ' <b>' +
         count +
         '/' +
         rows.length +
-        '</small></div>'
+        '</b></small>' +
+        '<progress aria-label="Разобрано ходов" value="' +
+        count +
+        '" max="' +
+        Math.max(1, rows.length) +
+        '"></progress></span>' +
+        (done ? '' : '</button>') +
+        '</div>'
       );
     },
     chart: () => chart(rows),
@@ -290,15 +326,17 @@ export function study(game, update, saved) {
       while (!control.signal.aborted) {
         const i = rows[cursor] ? rows.indexOf(null) : cursor;
         if (i < 0 || !rows.length) break;
+        failedPly = i + 1;
+        if (game.history[i]?.length !== game.size ** 2) throw Error('illegal');
         const r = await evaluatePly(position(game, i), game.moves[i], control.signal);
         if (control.signal.aborted) return;
         rows[i] = r;
         update(i + 1);
         await new Promise((resolve) => setTimeout(resolve, 35));
       }
-    } catch {
+    } catch (reason) {
       if (!control.signal.aborted) {
-        error = true;
+        error = reason.message || 'unknown';
         update();
       }
     } finally {

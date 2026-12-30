@@ -1,5 +1,6 @@
+import { createNetwork, evaluateSteps } from './katago.js';
 import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
-const BUILD = '2.12.1';
+const BUILD = '2.13.0';
 const WORKER_URL = new URL(`./kata-worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();
@@ -195,17 +196,72 @@ export function reserveMove(g) {
   }
   return winner;
 }
-export function stop() {
-  releaseIdle();
+export function stop(keepReady = false) {
+  if (!keepReady) releaseIdle();
   for (const close of sessions) close();
 }
 
+// WebKit may refuse to fetch a module worker when offline even though the
+// service worker controls this page and its CacheStorage is intact.
+// Scope the network to one review run, so pausing releases the WASM heap.
+const direct = new WeakMap();
+async function cachedNetwork(reason) {
+  async function read(name) {
+    const url = new URL('./assets/kata/' + name, import.meta.url);
+    const response = await caches.match(url.href, { cacheName: 'shio-go-v' + BUILD }).catch(() => null);
+    if (!response?.ok) throw reason;
+    return response.arrayBuffer();
+  }
+  const [code, weights] = await Promise.all([read('eval.wasm'), read('g170.bin')]);
+  return createNetwork(WebAssembly.validate(code) ? code : await read('scalar.wasm'), weights);
+}
+
+async function onPage(game, actual, signal) {
+  const steps = evaluateSteps(game, actual, direct.get(signal));
+  let started = performance.now();
+  while (!signal.aborted) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (performance.now() - started >= 10) {
+      await new Promise((resolve) => setTimeout(resolve, 8));
+      started = performance.now();
+    }
+  }
+  throw Error('cancel');
+}
+
 export async function evaluatePly(game, actual, signal) {
+  if (direct.has(signal)) return onPage(game, actual, signal);
+  if (!idle && signal && globalThis.navigator?.onLine === false && globalThis.caches) {
+    // Avoid WebKit's module-loader error when the app already has a complete offline install.
+    const network = await cachedNetwork(Error('download')).catch(() => null);
+    if (signal.aborted) throw Error('cancel');
+    if (network) {
+      direct.set(signal, network);
+      return onPage(game, actual, signal);
+    }
+  }
   const engine = session(signal);
   try {
-    const result = await engine.request({ game, actual });
-    engine.park();
-    return result;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = await engine.request({ game, actual });
+        engine.park();
+        return result;
+      } catch (error) {
+        if (signal?.aborted || ['illegal', 'cancel'].includes(error.message)) throw error;
+        if (attempt || (globalThis.navigator?.onLine === false && error.message === 'worker')) {
+          engine.reset();
+          if (!signal || !globalThis.caches) throw error;
+          const network = await cachedNetwork(error);
+          if (signal.aborted) throw Error('cancel');
+          direct.set(signal, network);
+          return onPage(game, actual, signal);
+        }
+        if (error.message === 'binary' || error.message === 'model') engine.retry(error.message);
+        else engine.reset();
+      }
+    }
   } finally {
     engine.close();
   }

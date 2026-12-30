@@ -16,13 +16,35 @@ async function load() {
 }
 self.onmessage = async ({ data: { id, payload } }) => {
   try {
-    network ??= await load();
+    if (!network) {
+      try {
+        network = await load();
+      } catch (error) {
+        self.postMessage({
+          id,
+          ok: false,
+          error: {
+            stage:
+              error.message === 'binary'
+                ? 'binary'
+                : error instanceof WebAssembly.CompileError
+                  ? 'model'
+                  : 'download',
+          },
+        });
+        return;
+      }
+    }
     self.postMessage({ id, stage: 'search' });
     const result = payload.actual
       ? evaluateMove(payload.game, payload.actual, network)
       : search(payload.game, payload.level, network);
     self.postMessage({ id, ok: true, result: { ...result, backend } });
   } catch (error) {
-    self.postMessage({ id, ok: false, error: { stage: error.message === 'binary' ? 'binary' : 'model' } });
+    self.postMessage({
+      id,
+      ok: false,
+      error: { stage: error.message === 'illegal replay' ? 'illegal' : 'search' },
+    });
   }
 };

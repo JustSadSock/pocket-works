@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.12.1';
-const APP_VERSION = '2.12.1';
+const CACHE_NAME = 'shio-go-v2.13.0';
+const APP_VERSION = '2.13.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Камни падают в чашу с более высоким и лёгким звуком. Громкость отскока зависит от силы удара.'];
+const RELEASE_NOTES = ['Планируйте ходы за обе стороны. Разбор показывает прогресс, сохраняет готовые оценки и повторяет расчёт при сбое.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -175,7 +175,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirstFresh(requestUrl.href, canonicalUrl));
     return;
   }
-  if (requestUrl.pathname.includes('/assets/') || requestUrl.pathname.endsWith('/kata-worker.js')) {
+  // Workers import both modules before acknowledging their first position.
+  if (requestUrl.pathname.includes('/assets/') ||
+      ['/kata-worker.js', '/katago.js', '/go-engine.js'].some((file) => requestUrl.pathname.endsWith(file))) {
     event.respondWith(
       caches
         .open(CACHE_NAME)

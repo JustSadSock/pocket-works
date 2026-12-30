@@ -201,8 +201,13 @@ test('Table and labels remain registered when the page grows and a dialog scroll
   const action = (key: string) => page.locator('[data-do="' + key + '"]').first();
   // The first WebGL frame replaces CSS relief. Start measuring once the
   // active renderer is known and the initial layout has settled.
-  await page.waitForFunction(() => document.documentElement.classList.contains('glTable') ||
-    document.querySelector('#toast')?.textContent?.includes('3D'), null, {timeout:30000});
+  await page.waitForFunction(
+    () =>
+      document.documentElement.classList.contains('glTable') ||
+      document.querySelector('#toast')?.textContent?.includes('3D'),
+    null,
+    { timeout: 30000 },
+  );
   const drift = async (key: string) =>
     action(key).evaluate(async (button) => {
       const table = document.querySelector('#felt')!;
@@ -233,4 +238,100 @@ test('Table and labels remain registered when the page grows and a dialog scroll
   });
   await action('close').click();
   expect(await drift('pass')).toBe(0);
+});
+
+test('Planning alternates sides without playing or saving the variation', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) =>
+    page
+      .locator('[data-do="' + id + '"]')
+      .last()
+      .click();
+  await click('bot');
+  await click('start');
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:shio-go:state')!).save.game);
+  const initial = await saved();
+  await click('plan');
+  for (const [x, y] of [
+    [1, 0],
+    [0, 0],
+    [0, 1],
+  ]) {
+    const q = await page.locator('#goban').evaluate(
+      (el: any, [x, y]) => {
+        const p = el.view.point(x, y),
+          r = el.getBoundingClientRect();
+        return { x: p.x + r.left, y: p.y + r.top };
+      },
+      [x, y],
+    );
+    await page.mouse.click(q.x, q.y);
+    await click('place');
+  }
+  const state = () => page.evaluate(() => (window as any).__AI_TEST_STATE__);
+  expect(await state()).toMatchObject({ ply: 0, turn: 1, thinking: false, planning: { steps: 3, turn: 2 } });
+  expect(await saved()).toEqual(initial);
+  await click('undo');
+  expect((await state()).planning.steps).toBe(2);
+  await click('plan-reset');
+  await click('pass');
+  await click('plan-exit');
+  expect((await state()).planning).toBeNull();
+  expect(await saved()).toEqual(initial);
+});
+
+test('A failed engine launch shows a retry instead of an endless calculation', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (id: string) => page.locator('[data-do="' + id + '"]').click();
+  for (const id of ['local', 'start', 'pass', 'pass', 'accept', 'finish']) await click(id);
+  await page.evaluate(() => {
+    // Simulate a missing local model as well as a worker startup failure.
+    const lookup = CacheStorage.prototype.match;
+    CacheStorage.prototype.match = async function (request, options) {
+      if (String(request).includes('/assets/kata/')) return undefined;
+      return lookup.call(this, request, options);
+    };
+    const Native = window.Worker;
+    let attempts = 0;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes('kata-worker') && attempts++ < 2) throw Error('test launch failure');
+        super(url, options);
+      }
+    };
+  });
+  await click('review');
+  await expect(page.locator('.studyError')).toContainText('KataGo');
+  await expect(page.locator('#eval')).not.toContainText('Расчёт…');
+  await expect(page.locator('.studyMeter progress')).toHaveAttribute('value', '0');
+  await click('study-run');
+  await expect(page.locator('.studyMeter progress')).toHaveAttribute('value', '2', { timeout: 50000 });
+  await expect(page.locator('.studyError')).toHaveCount(0);
+});
+
+test('A cached KataGo model grades both passes without a module worker', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (action: string) => page.locator('[data-do="' + action + '"]').click();
+  for (const action of ['local', 'start', 'pass', 'pass', 'accept', 'finish']) await click(action);
+  await page.evaluate(async () => {
+    const { version } = await (await fetch('./app.config.json')).json();
+    const cache = await caches.open('shio-go-v' + version);
+    await cache.addAll(['eval.wasm', 'scalar.wasm', 'g170.bin'].map((file) => './assets/kata/' + file));
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes('kata-worker')) throw Error('worker unavailable');
+        super(url, options);
+      }
+    };
+  });
+  await click('review');
+  await expect(page.locator('.studyMeter progress')).toHaveAttribute('value', '2', { timeout: 50000 });
+  await expect(page.locator('.studyError')).toHaveCount(0);
+  await click('report');
+  await expect(page.locator('#report .rating strong')).toHaveCount(2);
 });
