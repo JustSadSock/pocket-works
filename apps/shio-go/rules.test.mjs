@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { waxSurface } from './candles.js';
 import * as G from './go-engine.js';
 import { replyScore } from './bot.js';
 const source = await readFile(new URL('./server/module.ts', import.meta.url), 'utf8');
@@ -292,4 +293,40 @@ test('Wax follows fractional seconds without mutating clocks or jumping at perio
   assert.equal(waxFraction(c, 1), 0.125);
   assert.equal(waxFraction(createClock(0, 1, 10), 1, 1250), 0.875);
   assert.equal(waxFraction(createClock(1, 0, 30), 2, 90000), 0);
+});
+
+test('Wax has a changing rim and restores exactly at a given burn depth', () => {
+  const { sculpt, geometry } = waxSurface(1);
+  const { position, normal } = geometry.attributes;
+  const rows = geometry.parameters.points.length,
+    segments = geometry.parameters.segments;
+  function sample(level) {
+    const radius = sculpt(level);
+    assert.ok(radius > 0 && radius < 0.2);
+    assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
+    for (let i = 0; i < rows; i++) {
+      const k = segments * rows + i;
+      assert.equal(position.getY(i), position.getY(k));
+      assert.equal(normal.getX(i), normal.getX(k));
+    }
+    // Subtract the mean to distinguish changing shape from simple translation.
+    const peaks = Array.from({ length: segments }, (_, j) => {
+      let top = -Infinity;
+      for (let i = 0; i < rows; i++) top = Math.max(top, position.getY(j * rows + i));
+      return top;
+    });
+    const avg = peaks.reduce((sum, y) => sum + y, 0) / segments;
+    return peaks.map((y) => y - avg);
+  }
+  let previous = sample(1);
+  for (const level of [0.88, 0.76, 0.62, 0.5, 0.38, 0.27]) {
+    const curve = sample(level);
+    assert.ok(curve.some((y, j) => Math.abs(y - previous[j]) > 0.01));
+    previous = curve;
+  }
+  const stump = position.array.slice();
+  sample(0.94);
+  sample(0.27);
+  assert.deepEqual(position.array, stump);
+  geometry.dispose();
 });

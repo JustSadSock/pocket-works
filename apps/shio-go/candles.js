@@ -1,5 +1,134 @@
 import * as T from './three.min.js';
 import { waxFraction } from './match.js';
+// Sample the same surface at any remaining time, including after restoring a
+// match. The rim erodes locally. Cooled trails stay at fixed table heights.
+export function waxSurface(side) {
+  const base = 0.612,
+    h = 1.75,
+    segments = 80,
+    wall = 48;
+  const smooth = (x) => {
+    x = Math.min(1, Math.max(0, x));
+    return x * x * (3 - 2 * x);
+  };
+  const profile = [new T.Vector2(0, base), new T.Vector2(0.224, base)];
+  for (let j = 0; j <= wall; j++) profile.push(new T.Vector2(0.244, base + 0.02 + (1.09 * j) / wall));
+  for (let j = 0; j < 8; j++) profile.push(new T.Vector2(0.24 - 0.03 * j, h - 0.009 * j));
+  const rows = profile.length,
+    geometry = new T.LatheGeometry(profile, segments);
+  const pos = geometry.attributes.position;
+  // A spill starts at a weak point in the hot wall. Its leading bead
+  // travels down, then solidifies at a depth independent of the flame.
+  const spills = [
+    // age, angle, fall, angular spread
+    [0.046, -0.36, 0.32, 0.146],
+    [0.143, 2.18, 0.29, 0.115],
+    [0.21, 0.84, 0.426, 0.167],
+    [0.32, -1.31, 0.29, 0.128],
+    [0.41, 3.4, 0.39, 0.19],
+    [0.49, 0.16, 0.52, 0.14],
+    [0.605, 1.55, 0.26, 0.19],
+    [0.68, -0.81, 0.36, 0.186],
+    [0.78, 2.62, 0.22, 0.168],
+    [0.86, 0.57, 0.34, 0.15],
+  ].map(([start, angle, fall, width], k) => ({
+    start: start + side * 0.021 * Math.sin(k + 1),
+    angle: side ? 0.38 - angle : angle,
+    fall,
+    width,
+  }));
+  const slices = Array.from({ length: segments + 1 }, (_, i) => {
+    const a = ((i % segments) * 2 * Math.PI) / segments;
+    const nearby = [];
+    for (const event of spills) {
+      const d = (2 * Math.sin(0.5 * (a - event.angle))) / event.width;
+      if (Math.abs(d) < 5) nearby.push({ event, d, notch: Math.exp(-0.19 * d * d) });
+    }
+    return { a, s: Math.sin(a), c: Math.cos(a), nearby };
+  });
+  function sculpt(level) {
+    const age = (1 - level) / 0.73,
+      hot = smooth(age / 0.16);
+    const top = base + (h - base) * level,
+      liquid = top - 0.05;
+    let drain = 0;
+    for (const e of spills) {
+      const dt = age - e.start;
+      e.open = smooth(dt / 0.053) * (1 - smooth((dt - 0.065) / 0.145));
+      e.flow = smooth((dt - 0.021) / 0.057);
+      e.front =
+        h - 0.73 * (h - base) * e.start - 0.027 - e.fall * smooth((dt - 0.027) / (0.07 + 0.19 * e.fall));
+      drain += e.open;
+    }
+    const radius = 0.091 + 0.063 * hot - 0.018 * drain + 0.008 * Math.sin(age * 22 + side);
+    let p = 0;
+    for (const { a, s, c, nearby } of slices) {
+      // Fixed azimuths soften at different rates as successive layers are exposed.
+      const seed = side * 1.7;
+      const crest =
+        0.029 * Math.cos(2 * a + seed) * Math.sin(11 * age + 1) +
+        0.028 * Math.cos(3 * a - 1.5 + seed) * Math.sin(16 * age + 0.4) +
+        0.023 * Math.sin(4 * a + 0.65) * Math.cos(20 * age + seed) +
+        0.017 * Math.cos(7 * a + 1.7) * Math.sin(23 * age + 1.3) +
+        0.008 * Math.sin(11 * a + seed) * Math.cos(13 * age);
+      let breach = 0;
+      for (const { event, notch } of nearby) breach += notch * event.open;
+      const rim =
+        liquid + Math.max(0.009, 0.059 + 0.026 * hot + (0.09 + 0.91 * hot) * crest - 0.093 * breach);
+      const r = 0.244 + hot * (0.005 * Math.sin(5 * a + 0.6) + 0.082 * crest) - 0.016 * breach;
+      const inner = radius + 0.007 + 0.008 * hot * Math.cos(3 * a + age * 5);
+      const edge = rim - 0.022;
+      function put(rad, y) {
+        pos.setXYZ(p++, s * rad, y, c * rad);
+      }
+      put(0, base);
+      put(0.226, base);
+      for (let j = 0; j <= wall; j++) {
+        const y = base + 0.021 + ((edge - base - 0.021) * j) / wall;
+        const blend = smooth(1 - (edge - y) / 0.14);
+        let relief = 0;
+        for (const { event, d } of nearby) {
+          if (!event.flow || y < event.front - 0.022) continue;
+          const u = (y - event.front) / 0.042;
+          const head = Math.max(0, 1 - Math.abs(u - 0.58));
+          const across = (d + 0.25 * Math.sin(17 * y + event.angle)) / (1 + 0.31 * head);
+          const section = Math.max(0, 1 - across * across * 0.44);
+          relief += 0.038 * event.flow * section * section * smooth(u + 0.38) * (0.72 + 0.58 * head);
+        }
+        const raw = 0.244 + 0.0018 * Math.sin(a * 8 + y * 7);
+        put(raw + (r - raw) * blend + relief * smooth((edge - y) / 0.028) * smooth((y - base) / 0.036), y);
+      }
+      put(r - 0.002, rim - 0.009);
+      put(r - 0.014, rim);
+      put(r - 0.03, rim + 0.002);
+      put(inner + (r - 0.03 - inner) * 0.52, rim - 0.002);
+      put(inner, liquid + (rim - liquid) * 0.58);
+      put(radius - 0.004, liquid - 0.005);
+      put(radius * 0.57, liquid - 0.012);
+      put(0, liquid - 0.013);
+    }
+    pos.needsUpdate = true;
+    geometry.computeVertexNormals();
+    // The UV seam duplicates the first column. Give both the same normal.
+    const n = geometry.attributes.normal;
+    for (let j = 0; j < rows; j++) {
+      const k = segments * rows + j;
+      const x = n.getX(j) + n.getX(k),
+        y = n.getY(j) + n.getY(k),
+        z = n.getZ(j) + n.getZ(k);
+      const l = Math.hypot(x, y, z) || 1;
+      n.setXYZ(j, x / l, y / l, z / l);
+      n.setXYZ(k, x / l, y / l, z / l);
+    }
+    return radius;
+  }
+  // An old save may first be displayed at stump height, then earn time.
+  geometry.boundingSphere = null;
+  sculpt(1);
+  geometry.computeBoundingSphere();
+  return { geometry, sculpt };
+}
+
 function buildClock(world, theme) {
   const body = new T.Group();
   world.add(body);
@@ -242,8 +371,6 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
       [0.171, 0.379],
       [0.157, 0.316],
     ]);
-    // Sculpt one continuous lip and the rivulets flowing down its sides. The
-    // vertices move with the wick, so the top stays sealed as the candle burns.
     const h = 1.75,
       base = 0.612;
     const tube = group(o, 0, 0, 0);
@@ -258,57 +385,8 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
       #include <opaque_fragment>`,
       );
     };
-    const profile = [
-      [0, base],
-      [0.226, base],
-      [0.242, base + 0.03],
-      [0.241, 0.93],
-      [0.243, 1.11],
-      [0.242, 1.27],
-      [0.244, 1.34],
-    ];
-    for (let j = 0; j <= 28; j++) profile.push([0.245, 1.38 + (0.35 * j) / 28]);
-    profile.push(
-      [0.239, 1.755],
-      [0.211, 1.769],
-      [0.177, 1.759],
-      [0.154, 1.732],
-      [0.128, 1.699],
-      [0.083, 1.689],
-      [0, 1.687],
-    );
-    const pillar = turn(tube, waxSkin, profile, 0, 0, 100);
-    const pos = pillar.geometry.attributes.position;
-    const streams = Array.from({ length: 10 }, (_, j) => [
-      0.628 * j + 0.3 * rand() + i * 0.28,
-      0.05 + 0.282 * rand() ** 2,
-      0.08 + 0.095 * rand(),
-    ]);
-    for (let k = 0; k < pos.count; k++) {
-      const a = Math.atan2(pos.getX(k), pos.getZ(k)),
-        r = Math.hypot(pos.getX(k), pos.getZ(k)),
-        y = pos.getY(k);
-      if (!r) continue;
-      const rim = 0.023 * Math.cos(3 * a + i) + 0.015 * Math.sin(5 * a) + 0.011 * Math.cos(8 * a + i);
-      let relief = 0.0025 * Math.sin(9 * a + y * 3) + 0.002 * Math.cos(a * 5 - y * 2);
-      if (y > 1.34 && r > 0.23)
-        for (const [angle, len, width] of streams) {
-          const lateral = (Math.sin((a - angle + 0.16 * (h - y)) * 0.5) * 2) / width;
-          const u = (y - h + len) / 0.028;
-          relief +=
-            0.035 *
-            Math.exp(-lateral * lateral) *
-            Math.max(0, Math.min(1, 1 + u)) *
-            (0.75 + 0.45 * Math.exp(-u * u));
-        }
-      pos.setXYZ(
-        k,
-        (r + relief) * Math.sin(a),
-        y + rim * Math.max(0, Math.min(1, (y - 1.37) * 3)) * Math.min(1, r * 5),
-        (r + relief) * Math.cos(a),
-      );
-    }
-    pillar.geometry.computeVertexNormals();
+    const { geometry, sculpt } = waxSurface(i);
+    mesh(tube, geometry, waxSkin, 0, 0, 0);
     const skin = document.createElement('canvas');
     skin.width = 256;
     skin.height = 256;
@@ -332,26 +410,11 @@ outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
     waxSkin.map.colorSpace = T.SRGBColorSpace;
     waxSkin.emissive.setHex(0xff9226);
     waxSkin.emissiveMap = waxSkin.map;
-    // Keep the plinth and scale fixed. Move the lip and pool together;
-    // only the straight part of the pillar shortens until the last stump.
     const marks = [0.757, 1.057, 1.357].map((y) => ({ y, ring: tor(tube, 0.249, y, 0.005, old) }));
-    const original = pos.array.slice();
-    const rows = profile.length;
-    const travel = h - base;
-    const lip = h - 1.34;
     function melt(height) {
-      const length = travel * height;
-      const top = base + length;
-      const cap = Math.min(lip, length * 0.81);
-      const stem = length - cap;
-      for (let row = 0; row < rows; row++) {
-        const y = profile[row][1];
-        const line = base + (stem * (y - base)) / (travel - lip);
-        for (let k = 3 * row + 1; k < original.length; k += 3 * rows) {
-          pos.array[k] = y < 1.34 ? line : top + ((original[k] - h) * cap) / lip;
-        }
-      }
-      pos.needsUpdate = true;
+      const top = base + (h - base) * height;
+      const radius = sculpt(height);
+      pool.scale.set(radius / 0.129, 1, radius / 0.129);
       tip.position.y = top - h;
       for (const { ring, y } of marks) {
         const fade = Math.max(0, Math.min(1, (top - y - 0.055) / 0.11));
