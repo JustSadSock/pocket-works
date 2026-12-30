@@ -73,7 +73,7 @@ let game,
   dirty = true
 const button = (id, text, cls = '') => '<button id="' + id + '" class="' + cls + '">' + text + '</button>'
 const back = button('back', 'Назад')
-const exit = '<a href="../../" data-app-control>В Pocket Works ↗</a>'
+const exit = '<a href="../../" data-app-control>В Pocket Works</a>'
 const input = { x: 0, y: 0, fire: false, run: false },
   keys = new Set(),
   stick = { x: 0, y: 0 }
@@ -247,7 +247,7 @@ function archive() {
       meta.wins +
       '</p><small>Оружие следующей ночи</small><div class="row">' +
       starts.map((i) => button('kit' + i, weapons[i].name, meta.start === i ? 'on' : '')).join('') +
-      '</div><p>Четыре убийства открывают револьвер. Рассвет открывает обрез и «Плаценту».</p><div class="row"><a href="?chapter=1">Глава I · Квартира №17 ↗</a><a href="?classic=1">Версия 2.2 ↗</a></div>' +
+      '</div><p>Четыре убийства открывают револьвер. Рассвет открывает обрез и «Плаценту».</p><div class="row"><a href="?chapter=1">Глава I · Квартира №17</a><a href="?classic=1">Версия 2.2</a></div>' +
       button('home', 'Назад'),
   )
 }
@@ -583,7 +583,7 @@ canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
   save()
   active = false
-  show('lost', '<h2>Потерян видеоконтекст</h2><a href="./">Вернуться в квартиру ↗</a>')
+  show('lost', '<h2>Потерян видеоконтекст</h2><a href="./">Вернуться в квартиру</a>')
 })
 function ui() {
   let { p, world, gun, has } = game,
@@ -720,6 +720,7 @@ if (new URLSearchParams(location.search).has('qa'))
   }
 await loaded
 home()
-document.body.classList.remove('loading')
 fx.resize()
+frame(0,performance.now()/1000)
+document.body.classList.remove('loading')
 requestAnimationFrame(loop)
