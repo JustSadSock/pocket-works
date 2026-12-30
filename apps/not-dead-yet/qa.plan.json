@@ -25,7 +25,8 @@
         "tests/architecture-cache.test.mjs",
         "tests/viewmodel-visual.test.mjs",
         "tests/hall-fixtures.test.mjs",
-        "tests/spatial-lighting.test.mjs"
+        "tests/spatial-lighting.test.mjs",
+        "tests/recall.test.mjs"
       ]
     },
     {
@@ -71,7 +72,8 @@
       "tier": "smoke",
       "files": [
         "qa/journey.spec.js",
-        "qa/roguelike.spec.js"
+        "qa/roguelike.spec.js",
+        "qa/night.spec.js"
       ]
     },
     {

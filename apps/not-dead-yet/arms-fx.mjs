@@ -1,0 +1,256 @@
+import * as T from './three.mjs'
+const V = T.Vector3,
+  tau = Math.PI * 2,
+  up = new V(0, 1, 0),
+  axis = new V(0, 0, 1)
+const random = () => Math.random() - 0.5
+
+// A fixed budget regardless of the weapon, target count or run duration.
+export function createEffects(scene, sound, ray) {
+  const flash = new T.PointLight(0xffb054, 0, 4.7, 2)
+  scene.add(flash)
+  const temp = new T.Object3D()
+  const color = new T.Color()
+  function batch(shape, capacity, glow = false) {
+    const colors = [],
+      positions = shape.getAttribute('position')
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getY(i),
+        z = positions.getZ(i)
+      const value = glow
+        ? Math.max(0.045, 1 - z * z)
+        : 0.18 + 0.82 * clamp01(0.38 + 0.53 * y - 0.43 * x + 0.1 * z)
+      colors.push(value, value, value)
+    }
+    shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    const mat = new T.MeshBasicMaterial({
+      vertexColors: true,
+      ...(glow
+        ? { blending: T.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }
+        : {}),
+    })
+    const mesh = new T.InstancedMesh(shape, mat, capacity)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.frustumCulled = false
+    mesh.count = 0
+    mesh.visible = false
+    scene.add(mesh)
+    const pool = Array.from({ length: capacity }, () => ({
+      pos: new V(),
+      dir: new V(),
+      spin: new T.Quaternion(),
+      size: new V(),
+      life: 0,
+    }))
+    let cursor = 0,
+      check = 0
+    function add(pos, velocity, shade, life, w, h, d, kind = '') {
+      const p = pool[cursor]
+      cursor = (cursor + 1) % capacity
+      p.pos.copy(pos)
+      if (velocity) p.dir.copy(velocity)
+      else p.dir.setScalar(0)
+      p.size.set(w, h, d)
+      p.spin.identity()
+      p.shade = shade
+      p.life = p.max = life
+      p.kind = kind
+      return p
+    }
+    function tick(dt) {
+      let count = 0
+      check -= dt
+      for (const p of pool) {
+        if (p.life <= 0) continue
+        if (p.kind === 'hole' && check < 0) {
+          const hit = ray(p.pos, p.dir, 0.016)
+          if (!hit || hit.distance > 0.01) {
+            p.life = 0
+            continue
+          }
+        }
+        p.life -= dt
+        if (p.life <= 0) continue
+        const brass = p.kind === 'brass'
+        if (brass || p.kind === 'blood' || p.kind === 'chip') {
+          p.dir.y -= dt * 9.1
+          p.pos.addScaledVector(p.dir, dt)
+          if (p.pos.y < 0.012) {
+            if (brass && p.dir.y < -1.2) {
+              sound('brass', p.pos, 0.23)
+              p.dir.multiplyScalar(0.47)
+              p.dir.y *= -0.68
+              p.pos.y = 0.013
+            } else if (brass) {
+              p.pos.y = 0.007
+              p.dir.setScalar(0)
+              p.spin.setFromAxisAngle(axis, 1.57)
+            } else {
+              if (p.kind === 'blood' && p.size.x > 0.021) stain(p.pos, up, true)
+              p.life = 0
+              continue
+            }
+          }
+          if (brass && p.pos.y > 0.01) p.spin.setFromAxisAngle(axis, p.life * 19)
+        }
+        temp.position.copy(p.pos)
+        temp.quaternion.copy(p.spin)
+        const f = p.life / p.max
+        temp.scale.copy(p.size).multiplyScalar(glow ? 1 : Math.min(1, f * 5))
+        if (glow) {
+          temp.scale.x *= f
+          temp.scale.y *= f
+        }
+        temp.updateMatrix()
+        mesh.setMatrixAt(count, temp.matrix)
+        color.setHex(p.shade)
+        mesh.setColorAt(count, color.multiplyScalar(glow ? f : 1))
+        count++
+      }
+      if (check < 0) check = 0.16
+      mesh.count = count
+      mesh.visible = !!count
+      if (count) {
+        mesh.instanceMatrix.needsUpdate = true
+        mesh.instanceColor.needsUpdate = true
+      }
+    }
+    return {
+      add,
+      tick,
+      dispose() {
+        scene.remove(mesh)
+        shape.dispose()
+        mat.dispose()
+        mesh.dispose()
+      },
+    }
+  }
+  function clamp01(x) {
+    return Math.max(0, Math.min(1, x))
+  }
+  const drop = new T.IcosahedronGeometry(1)
+  const verts = drop.getAttribute('position')
+  for (let i = 0; i < verts.count; i++) {
+    const z = verts.getZ(i),
+      s = 0.71 - 0.35 * z
+    verts.setXYZ(i, verts.getX(i) * s, verts.getY(i) * s, z)
+  }
+  const debris = batch(drop, 104)
+  const profile = [
+    [0, -0.5],
+    [1, -0.5],
+    [1, -0.45],
+    [0.8, -0.43],
+    [0.8, -0.38],
+    [0.94, -0.37],
+    [0.92, 0.5],
+    [0.69, 0.5],
+    [0.68, 0.21],
+    [0, 0.2],
+  ]
+  const cases = batch(
+    new T.LatheGeometry(
+      profile.map((p) => new T.Vector2(...p)),
+      9,
+    ),
+    18,
+  )
+  const marks = batch(new T.CylinderGeometry(1, 0.86, 1, 8), 80)
+  const beams = batch(new T.OctahedronGeometry(1), 34, true)
+  let ttl = 0,
+    power = 0
+  function tracer(a, b, c, radius, duration) {
+    const dir = new V().subVectors(b, a)
+    const p = beams.add(a.clone().lerp(b, 0.5), null, c, duration, radius, radius, dir.length() * 0.5)
+    p.spin.setFromUnitVectors(axis, dir.normalize())
+  }
+  function stain(pos, normal, blood) {
+    const pt = pos.clone().addScaledVector(normal, 0.004)
+    if (pt.y < 0.022) pt.y = 0.005
+    const n = blood ? 0.022 + Math.random() * 0.069 : 0.017
+    const p = marks.add(
+      pt,
+      blood ? null : normal.clone().negate(),
+      blood ? (Math.random() < 0.5 ? 0x750c0a : 0x630d0e) : 0x241e1a,
+      blood ? 6 : 4,
+      n,
+      0.005,
+      n * 0.86,
+      blood ? 'stain' : 'hole',
+    )
+    p.spin.setFromUnitVectors(up, normal)
+  }
+  function spray(pos, dir, blood, n, normal) {
+    if (!blood && normal?.isVector3) stain(pos, normal, false)
+    for (let i = 0; i < n; i++) {
+      const v = dir.clone().multiplyScalar(blood ? random() * 2 : -1.16)
+      v.x += random() * 3.4
+      v.z += random() * 3.4
+      v.y += random() * 3.8 + 1.4
+      const r = Math.random() * (blood ? 0.022 : 0.013) + 0.003
+      const shade = blood ? (i % 2 ? 0x940607 : 0xdf291b) : i % 2 ? 0x9e856c : 0xffb35c
+      const p = debris.add(pos, v, shade, blood ? 0.86 : 0.34, r, r, r * 2.1, blood ? 'blood' : 'chip')
+      p.spin.setFromUnitVectors(axis, v.normalize())
+      if (!blood && i % 2) tracer(pos, pos.clone().addScaledVector(v, 0.13), 0xffba67, 0.007, 0.068)
+    }
+  }
+  function launch(pos, dir, flame, bio, index) {
+    power = flame ? 7 : bio ? 4 : index === 2 ? 15 : 8
+    ttl = 0.083
+    flash.intensity = power
+    flash.color.setHex(bio ? 0xff2b16 : 0xffbc70)
+    flash.position.copy(pos).addScaledVector(dir, -0.25)
+    if (index !== 5 && index !== 1) {
+      const side = dir.clone().cross(up).normalize()
+      const v = side
+        .clone()
+        .multiplyScalar(2 + random())
+        .addScaledVector(up, 1.42 + random())
+      const point = pos.clone().addScaledVector(dir, -0.21)
+      const hull = cases.add(
+        point,
+        v,
+        index === 2 ? 0xb9290c : 0xffc250,
+        1.6,
+        0.006,
+        index === 2 ? 0.053 : 0.022,
+        0.006,
+        'brass',
+      )
+      hull.spin.setFromAxisAngle(axis, Math.random() * tau)
+    }
+    for (let i = 0; i < 8; i++) {
+      const end = pos.clone().addScaledVector(dir, 0.06 + Math.random() * 0.16)
+      end.x += random() * 0.24
+      end.y += random() * 0.24
+      end.z += random() * 0.24
+      tracer(
+        pos,
+        end,
+        bio ? 0xff4a34 : i % 2 ? 0xff941b : 0xffe495,
+        0.012 + Math.random() * 0.015,
+        0.054 + Math.random() * 0.043,
+      )
+    }
+    beams.tick(0)
+    cases.tick(0)
+  }
+  const batches = [debris, cases, marks, beams]
+  return {
+    spray,
+    tracer,
+    launch,
+    tick(dt) {
+      ttl = Math.max(0, ttl - dt)
+      flash.intensity = power * (ttl / 0.083) ** 2
+      for (const b of batches) b.tick(dt)
+    },
+    dispose() {
+      scene.remove(flash)
+      flash.dispose()
+      for (const b of batches) b.dispose()
+    },
+  }
+}

@@ -2,9 +2,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#171918"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="NOT DEAD YET">
 <title>NOT DEAD YET — Бесконечный хоррор-рогалик</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
-<link rel="stylesheet" href="../../shared/mobile-runtime.css"><link rel="stylesheet" href="../../shared/update-manager.css"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="../../shared/workshop-mode.css">
-</head>
-<body><main class="app-shell" data-app-shell data-fullscreen-app>
+<link rel="stylesheet" href="../../shared/mobile-runtime.css"><link rel="stylesheet" href="../../shared/update-manager.css"><link id="app-skin" rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="../../shared/workshop-mode.css">
+<link id="night-skin" rel="preload" as="style" href="./wake.css"><style>body.loading{background:#11110f}.loading main>*:not(#fatal){visibility:hidden}.loading:before{content: "Загрузка квартиры…";position:absolute;font:16px Arial;color:#edd4ad;z-index:2;top:45%;width:100%;text-align:center}</style></head>
+<body><script>if(!/[?&](chapter|classic)(=|&|$)/.test(location.search)) document.body.className="loading"</script><main class="app-shell" data-app-shell data-fullscreen-app>
 <canvas id="view" tabindex="0" data-gesture-surface data-block-callout aria-label="Меняющаяся хрущёвка от первого лица"></canvas>
 <div class="grain" aria-hidden="true"></div><div id="perception" class="perception" aria-hidden="true"></div><div class="reticle" aria-hidden="true"></div>
 <header class="hud" data-ui>
@@ -60,5 +60,5 @@
 </div></section>
 <div id="fatal" hidden role="alert"><strong>Квартира не открылась</strong><span>WebGL недоступен. Обнови страницу или выбери другой браузер.</span><a href="../../">Вернуться в Pocket Works</a></div>
 </main>
-<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="NOT DEAD YET" data-app-version="2.2.3"></script>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="NOT DEAD YET" data-app-version="3.0.0"></script>
 <script type="module" src="./app.js"></script></body></html>

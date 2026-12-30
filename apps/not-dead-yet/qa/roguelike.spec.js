@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-const path='/apps/not-dead-yet/?qa=1';
+const path='/apps/not-dead-yet/?classic=1&qa=1';
 async function boot(page){
  await page.goto(path,{waitUntil:'domcontentloaded'});
  await expect(page.locator('#start')).toBeVisible({timeout:20000});

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 // Run with the app's regular Playwright harness, not in normal user mode.
 // Captures artifacts for real browser review; does not claim phone GPU validation.
-const origin='/apps/not-dead-yet/?qa=1';
+const origin='/apps/not-dead-yet/?classic=1&qa=1';
 test('five reproducible visual reference seeds render in Chromium/WebKit',async({page})=>{
  // Twenty genuine WebGL screenshots per project can take over 45s under
  // software GPU emulation; only the screenshot matrix needs a longer budget.

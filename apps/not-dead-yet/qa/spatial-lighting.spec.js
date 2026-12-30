@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-const origin='/apps/not-dead-yet/?qa=1';
+const origin='/apps/not-dead-yet/?classic=1&qa=1';
 test('five new apartment variants render physical alcoves and fixture-bound lights',async({page})=>{
  test.setTimeout(240000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
