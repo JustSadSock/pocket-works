@@ -48,7 +48,7 @@ export function hush() {
 }
 let timbre = 0;
 const previous = new Map();
-export function sound(kind, style, theme = 2, pan = 0, offset = 0) {
+export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1) {
   const hard = [0, 8].includes(theme),
     bright = [3, 7].includes(theme);
   function contact(first, count, rate, gain, delay = 0) {
@@ -77,7 +77,13 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0) {
       gain = context.createGain();
     v.buffer = slot >= 0 ? contacts : sample || (chime ? bell : bank);
     v.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
-    filter.frequency.value = low;
+    // The wooden takes contain a second, low thud. Physics supplies the bounce.
+    const woodCup = slot >= 14 && slot <= 16;
+    if (woodCup || bowl) {
+      filter.type = 'highpass';
+      filter.Q.value = -3;
+      filter.frequency.value = 720;
+    } else filter.frequency.value = low;
     v.connect(filter).connect(gain);
     if (pan && context.createStereoPanner) {
       const stereo = context.createStereoPanner();
@@ -86,16 +92,15 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0) {
     } else gain.connect(master);
     const t = context.currentTime + delay + offset;
     gain.gain.setValueAtTime(volume * (0.94 + Math.random() * 0.06), t);
-    gain.gain.setTargetAtTime(
-      0,
-      t + (slot >= 0 ? 0.275 : sample ? 0.22 : chime ? 1.4 : bowl ? 0.26 : 0.105) / rate,
-      chime ? 0.15 : 0.023,
-    );
+    const short = woodCup || bowl;
+    const sustain = short ? 0.041 : slot >= 0 ? 0.275 : sample ? 0.22 : chime ? 1.4 : 0.105;
+    gain.gain.setTargetAtTime(0, t + sustain / rate, short ? 0.005 : chime ? 0.15 : 0.023);
     voices.push(v);
     v.onended = () => (voices = voices.filter((x) => x !== v));
-    if (slot >= 0) v.start(t, slot * 0.36, 0.36);
+    if (short) v.start(t, woodCup ? slot * 0.36 : 1.73, 0.085);
+    else if (slot >= 0) v.start(t, slot * 0.36, 0.36);
     else if (chime || sample) v.start(t);
-    else v.start(t, bowl ? 1.73 : 0.037, bowl ? 0.48 : 0.23);
+    else v.start(t, 0.037, 0.23);
   }
   function place(rate, gain, delay = 0) {
     const sample = style === 0 ? tower : style === 2 ? crystal : null;
@@ -125,8 +130,9 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0) {
       strike(0.55 * speed, gain * 0.15, delay + 0.012, false, 1400, false, sample);
   }
   function bowl(delay = 0) {
-    if (contacts) contact(hard || bright ? 17 : 14, hard || bright ? 2 : 3, 0.96, 0.34, delay);
-    else strike(0.94, 0.38, delay, true);
+    if (!contacts) strike(1.4, 0.24 * strength, delay, true);
+    else if (hard || bright) contact(17, 2, 1, 0.19 * strength, delay);
+    else contact(14, 3, 1.42, 0.31 * strength, delay);
   }
   if (kind === 'button') {
     if (contacts) contact(9, 5, 0.96, 0.23);

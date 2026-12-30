@@ -214,7 +214,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.12.0',
+  version: '2.12.1',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -248,7 +248,7 @@ function toast(msg) {
   if (sheet.open) out.scrollIntoView({ block: 'nearest' });
   setTimeout(() => out.remove(), 3000);
 }
-function fx(type, source, delay = 0) {
+function fx(type, source, delay = 0, strength = 1) {
   if (!opt.sound) return;
   const board = $('goban');
   let x = innerWidth / 2;
@@ -258,7 +258,7 @@ function fx(type, source, delay = 0) {
   } else if (board?.view && Number.isFinite(source?.x)) {
     x = board.getBoundingClientRect().left + board.view.point(source.x, source.y).x;
   }
-  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay);
+  sound(type, opt.pieces, opt.theme, 1.65 * (x / innerWidth - 0.5), delay, strength);
 }
 let idle;
 function wake() {

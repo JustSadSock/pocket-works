@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.12.0';
-const APP_VERSION = '2.12.0';
+const CACHE_NAME = 'shio-go-v2.12.1';
+const APP_VERSION = '2.12.1';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Новые звуки материалов и чаш, плавная камера, обновлённые захваты, подсчёт и режим погружения.'];
+const RELEASE_NOTES = ['Камни падают в чашу с более высоким и лёгким звуком. Громкость отскока зависит от силы удара.'];
 const APP_SHELL = [
   './',
   './index.html',

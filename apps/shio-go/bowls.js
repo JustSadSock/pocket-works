@@ -482,7 +482,7 @@ function advance(now) {
       for (let j = 0; j < count; j++) {
         const impact = step(cup.pile);
         if (impact > 1.35 && now - lastHit > 66) {
-          play('clink', cup.el);
+          play('clink', cup.el, 0, Math.min(1, impact / 5));
           lastHit = now;
         }
       }
