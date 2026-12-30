@@ -394,7 +394,13 @@ body {
 }
 #tags {
   top: 18%;
-  color: #ffc694;
+  color: #ffdda8;
+  background: #140e08c9;
+  padding: 4px 9px;
+  font-size: 14px;
+}
+#tags:empty {
+  display: none;
 }
 #near {
   top: 63%;

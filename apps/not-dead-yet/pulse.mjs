@@ -232,6 +232,7 @@ export function createPulse() {
   let volume = 0.86,
     music = 0.74,
     paused = false,
+    choosing = false,
     mix = 0,
     update = 0,
     queued = ''
@@ -242,9 +243,9 @@ export function createPulse() {
   function levels() {
     if (!context) return
     const t = context.currentTime
-    master.gain.setTargetAtTime(paused ? 0 : volume, t, 0.025)
-    ambient.gain.setTargetAtTime(music * (1.04 - 0.89 * mix), t, 0.18)
-    combatBus.gain.setTargetAtTime(music * 0.32 * mix, t, 0.12)
+    master.gain.setTargetAtTime(paused && !choosing ? 0 : volume, t, 0.05)
+    ambient.gain.setTargetAtTime(music * (choosing ? 0.66 : 1.04 - 0.89 * mix), t, 0.24)
+    combatBus.gain.setTargetAtTime(music * (choosing ? 0.035 : 0.32) * mix, t, 0.18)
   }
   async function fetchTrack(name, bus) {
     try {
@@ -297,7 +298,7 @@ export function createPulse() {
     }
   }
   function sound(id, pos, level = 1) {
-    // Inventory and reward panels suspend the audio clock. Confirm only the
+    // Stop new effects while the player is making a choice. Confirm the
     // last fitting, when play resumes and iOS has actually unlocked the device.
     if (context && paused && ['rack', 'implant', 'equip'].includes(id)) queued = id
     if (!context || paused || volume <= 0 || level <= 0 || context.state !== 'running') return
@@ -396,11 +397,12 @@ export function createPulse() {
     music = clamp(m)
     levels()
   }
-  function pause(b) {
+  function pause(b, reward = false) {
     paused = b
+    choosing = b && reward
     levels()
     if (!context) return
-    if (b) context.suspend().catch(() => {})
+    if (b && !choosing) context.suspend().catch(() => {})
     else if (context.state !== 'running') context.resume().catch(() => {})
   }
   return { unlock, set, pause, sound, tick }

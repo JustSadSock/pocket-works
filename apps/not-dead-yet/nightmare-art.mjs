@@ -1079,11 +1079,16 @@ export function pose(e, time, focus, truth) {
       )
       map['fist' + i].rotation.set(-0.8 - 0.57 * sin(idle * 4 + i), 0, PI - a)
     }
-    map.needle0.rotation.z = (-Math.floor(age * 2) * PI) / 6
-    map.needle1.rotation.z = -age * 3 - 0.65 * wind
+    const turn = e.phase === 'rewind' ? 1 - max(0, e.timer / e.duration) : 0
+    const curl = sin(turn * PI)
+    map.head.rotation.z += curl * 0.64
+    for (let i = 0; i < 8; i++) map['reach' + i].rotation.z += curl * 1.42
+    map.needle0.rotation.z = (-Math.floor(age * 2) * PI) / 6 + tau * turn
+    map.needle1.rotation.z = -age * 3 - 0.65 * wind + tau * turn * 5
   }
   const color = skin.material.emissive
-  if (e.illusion && truth) color.setRGB(0.026, 0.253, 0.372)
+  if (e.phase === 'rewind') color.setRGB(0.07, 0.36, 0.48)
+  else if (e.illusion && truth) color.setRGB(0.026, 0.253, 0.372)
   else if (focus && !e.illusion) color.setRGB(0.74, 0.129, 0.014)
   else if (e.burn > 0) color.setRGB(0.27, 0.037 + 0.028 * sin(time * 33), 0)
   else color.setRGB(0.125 * wind, 0.009 * wind, 0.003 * wind)

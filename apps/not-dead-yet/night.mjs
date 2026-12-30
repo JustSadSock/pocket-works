@@ -104,8 +104,8 @@ export function night(host, saved, start = 0) {
     p.alarm = Math.min(p.alarm, p.time + 3.5)
     p.guard = has('shield') ? 1 : 0
     if (p.rooms === 2) p.teach = true
-    if (p.rooms % 3 === 0) {
-      p.rewards++
+    if (p.rooms % 4 === 0) {
+      p.rewards = Math.max(1, p.rewards)
       p.arms.reserve += 6
     }
     if (p.rooms === 2) p.alarm = Math.min(p.alarm, p.time + 1.4)
@@ -152,7 +152,11 @@ export function night(host, saved, start = 0) {
           n.vz = (n.z - p.z) * 3
         }
     p.arms.reserve += e.type >= 8 ? 10 : 3
-    p.rewards++
+    // A multi-kill leaves one choice and supplies, never a stack of modal screens.
+    if (p.kills === 1 || p.kills % 2 === 0 || e.type >= 8) {
+      if (p.rewards) p.arms.reserve += 6
+      else p.rewards = 1
+    }
     host.vibrate(16)
   }
   function ray(o, d, range) {
@@ -266,7 +270,7 @@ export function night(host, saved, start = 0) {
       p.hp = Math.min(100, p.hp + 14 * n)
       p.arms.reserve += 9 * n
       sound('pickup')
-      p.rewards++
+      p.rewards = Math.max(1, p.rewards)
       message('Перевязка · патроны +' + 9 * n)
     }
     if ((a.kind === 'tv' || a.kind === 'radio') && a.on) {
@@ -380,6 +384,7 @@ export function night(host, saved, start = 0) {
       p.arms.reserve += 18
     }
     p.rewards--
+    p.nextOffer = p.time + 4.5
     p.offers = null
     sound('implant')
     message(o.name)
@@ -479,6 +484,8 @@ export function night(host, saved, start = 0) {
     if (p.hp <= 0 || p.bosses >= 2) host.end(p.hp > 0)
     else if (
       p.rewards &&
+      p.time >= (p.nextOffer || 0) &&
+      !enemies().some((e) => e.type >= 8 && !e.illusion) &&
       !enemies().some((e) => !e.illusion && dist(e, p) < 6 && clear(p.x, p.z, e.x, e.z)) &&
       p.time >= p.rest - 2.75
     ) {

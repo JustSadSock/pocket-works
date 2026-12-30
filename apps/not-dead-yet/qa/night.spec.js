@@ -95,6 +95,14 @@ test('death and a second boss kill lead to distinct results', async ({ page }) =
     const g = window.__night.game
     g.p.bosses = 1
     g.foes.hit(g.foes.spawn(9, 0, -1), 1000)
+    const clock = g.foes.list.find(e => e.type === 9)
+    if (clock.phase !== 'rewind' || g.p.bosses !== 1 || !g.foes.save().find(e => e.rewound))
+      throw Error('The clock must wind back once before dawn')
+  })
+  await page.waitForFunction(() => window.__night.game.foes.list.some(e => e.rewound && e.phase !== 'rewind'))
+  await page.evaluate(() => {
+    const g = window.__night.game
+    g.foes.hit(g.foes.list.find(e => e.rewound), 1000)
   })
   await expect(page.locator('#panel h2')).toHaveText('За окном рассвет')
   await page.locator('#home').click()

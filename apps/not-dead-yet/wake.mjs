@@ -105,7 +105,7 @@ function show(mode, html = '', wide = false) {
   panel.dataset.mode = mode
   panel.hidden = mode === 'play'
   hud.hidden = !panel.hidden
-  pulse.pause(!panel.hidden)
+  pulse.pause(!panel.hidden, mode === 'choice' && !document.hidden)
   if (mode !== 'play') {
     if (document.pointerLockElement) document.exitPointerLock?.()
     panel.className = mode === 'home' ? 'home' : ''
@@ -576,6 +576,7 @@ addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && phase === 'play') pause()
+  if (phase === 'choice') pulse.pause(true, !document.hidden)
 })
 addEventListener('pagehide', save)
 addEventListener('resize', () => {

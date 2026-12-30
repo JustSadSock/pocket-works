@@ -113,7 +113,9 @@ const smooth = (x, target, dt, rate = 12) => x + (target - x) * (1 - Math.exp(-d
 // follows the trajectory; each step tests the entire swept segment for cover.
 function shards(ctx) {
   const geo = new T.OctahedronGeometry(1)
-  const mats = [0x9cefff, 0xffad45, 0xbfe34f].map((color) => new T.MeshBasicMaterial({ color }))
+  const mats = [0x9cefff, 0xffad45, 0xbfe34f].map((color) =>
+    new T.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.45, flatShading: true, shininess: 18 }),
+  )
   const pool = []
   let serial = 0,
     volley = 0
@@ -135,7 +137,7 @@ function shards(ctx) {
     bolt.position.set(e.x, e.type === 3 ? 0.747 : 1.448, e.z)
     bolt.vx = sin(angle) * speed
     bolt.vz = cos(angle) * speed
-    bolt.rotation.y = angle
+    bolt.rotation.set(0, angle, e.age, 'YXZ')
     bolt.scale.set(0.052, 0.069, 0.204)
   }
   function tick(dt) {
@@ -145,6 +147,7 @@ function shards(ctx) {
         x1 = x + b.vx * dt,
         z1 = z + b.vz * dt
       b.ttl -= dt
+      b.rotation.z += dt * 9
       if (b.ttl < 0 || !ctx.clear(x, z, x1, z1, y)) {
         b.visible = false
         if (b.ttl > 0) ctx.sound('glass', b.position, 0.22)
@@ -288,6 +291,17 @@ export function createNightmares(ctx) {
     e.timer = e.duration = duration
   }
   function kill(e) {
+    // The clock gets exactly one second wind. This also handles bleed and fire.
+    if (e.type === 9 && !e.illusion && !e.rewound) {
+      e.rewound = true
+      e.hp = types[9].hp * 0.72
+      e.bleed = e.burn = e.vx = e.vz = 0
+      e.bout = 2
+      state(e, 'rewind', 1.45)
+      sound('ring', e, 0.9)
+      ctx.message?.('Стрелки идут назад · уйдите с пути рывка')
+      return false
+    }
     e.hp = 0
     e.dead = 0.001
     state(e, 'dead')
@@ -301,6 +315,7 @@ export function createNightmares(ctx) {
   function hit(e, amount, dir = {}, flags = {}) {
     if (!e || e.hp <= 0 || !(amount > 0)) return false
     if (e.illusion) return kill(e)
+    if (e.phase === 'rewind') return false
     const armor = e.type === 8 && e.open < 0.51
     const def = types[e.type]
     e.awake = true
@@ -375,7 +390,7 @@ export function createNightmares(ctx) {
   function pursue(e, dt, dist, straight) {
     const t = e.type,
       def = types[t],
-      speed = def.speed * (e.hp < def.hp * 0.45 && boss(e) ? 1.32 : 1)
+      speed = def.speed * ((e.rewound || e.hp < def.hp * 0.45) && boss(e) ? 1.32 : 1)
     let tx = p.x,
       tz = p.z
     if (!straight || e.stall > 0.16 || (e.waypoint && e.route > 0)) {
@@ -470,7 +485,7 @@ export function createNightmares(ctx) {
       sound(t === 8 ? 'impact' : def.sound, e, 0.63)
     } else {
       shots.begin()
-      const count = t === 3 ? 1 : t === 5 ? 3 : t === 9 ? (e.hp < def.hp * 0.5 ? 7 : 5) : 1
+      const count = t === 3 ? 1 : t === 5 ? 3 : t === 9 ? (e.rewound || e.hp < def.hp * 0.5 ? 7 : 5) : 1
       for (let j = 0; j < count; j++)
         shots.launch(
           e,
@@ -539,6 +554,14 @@ export function createNightmares(ctx) {
       e.yaw += angleDelta(angle, e.yaw) * min(1, dt * (boss(e) ? 6 : 11))
       e.aim = angle
     }
+    if (e.phase === 'rewind') {
+      if (e.timer <= 0) {
+        // Wind up only with a clear line and give the player time to sidestep.
+        if (clear(e.x, e.z, p.x, p.z, 1.1)) windUp(e)
+        else state(e, 'hunt')
+      }
+      return
+    }
     if (e.phase === 'recover') {
       if (e.timer <= 0) state(e, 'hunt')
       return
@@ -589,7 +612,9 @@ export function createNightmares(ctx) {
   function save() {
     return list
       .filter((e) => e.hp > 0 && !e.illusion)
-      .map(({ x, z, type, hp, awake, burn, bleed, bout }) => ({ x, z, type, hp, awake, burn, bleed, bout }))
+      .map(({ x, z, type, hp, awake, burn, bleed, bout, rewound, phase, timer }) => ({
+        x, z, type, hp, awake, burn, bleed, bout, rewound, rewindTime: phase === 'rewind' ? timer : 0,
+      }))
   }
   function restore(entry) {
     if (!entry || !Number.isInteger(entry.type) || !(entry.hp > 0)) return
@@ -600,6 +625,11 @@ export function createNightmares(ctx) {
     e.burn = max(0, min(1, +entry.burn || 0))
     e.bleed = max(0, min(3, +entry.bleed || 0))
     e.bout = entry.bout | 0
+    e.rewound = e.type === 9 && !!entry.rewound
+    if (e.rewound && entry.rewindTime > 0) {
+      state(e, 'rewind', 1.45)
+      e.timer = min(e.duration, entry.rewindTime)
+    }
     return e
   }
   function dispose() {
