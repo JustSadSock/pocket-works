@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.17.0';
-const APP_VERSION = '2.17.0';
+const CACHE_NAME = 'shio-go-v2.18.0';
+const APP_VERSION = '2.18.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['На широком экране счёт появляется на объёмной табличке над чашами. В настройках можно выбрать вставки на кнопках — латунные заклёпки, гранёные ромбы или пару камней.'];
+const RELEASE_NOTES = ['Табло плавно опускается на стол, а чаши и кнопки освобождают для него место. Обновлены переходы между меню, подсчётом, игрой и разбором партии.'];
 const APP_SHELL = [
   './',
   './index.html',

@@ -106,8 +106,25 @@ export function positionPlaque(world, loc, theme) {
     return '';
   }
   const plate = (data.plaque ??= makePlaque(world, theme));
-  plate.body.visible = true;
-  plate.body.position.set(loc.x, 0, loc.z);
+  // Lower the near edge onto the felt as the bowls make room.
+  const q = loc.amount;
+  plate.body.visible = q > 0;
+  const lift = (1 - q) * loc.width;
+  plate.body.position.set(loc.x, lift * 0.105, loc.z - lift * 0.055);
+  plate.body.rotation.x = (1 - q) * 0.115;
+  if (q !== plate.opacity) {
+    plate.opacity = q;
+    let order = 0;
+    plate.body.traverse((part) => {
+      if (!part.material) return;
+      part.renderOrder = 20 + order++;
+      part.material.transparent = q < 1;
+      part.material.opacity = q;
+      // Variance shadow maps also render receivers into the depth pass.
+      part.receiveShadow = q > 0.65;
+      part.castShadow = q > 0.65 && part.geometry.type !== 'PlaneGeometry';
+    });
+  }
   plate.body.scale.setScalar(loc.width);
   const { black, white, note } = loc;
   const value = [black, white, note].join('/');
