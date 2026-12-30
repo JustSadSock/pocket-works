@@ -20,6 +20,7 @@ const $ = (id) => document.getElementById(id),
 const key = 'pocket-works:shio-go:state',
   levels = ['calm', 'steady', 'sharp'],
   names = ['Ученик', 'Клуб', 'Мастер'];
+const zoom = { k: 1, x: 0, y: 0 };
 let opt = {
     size: 9,
     level: 2,
@@ -31,6 +32,7 @@ let opt = {
     sun: 222,
     dark: matchMedia('(prefers-color-scheme: dark)').matches,
 
+    three: true,
     coords: true,
     confirm: true,
     sound: true,
@@ -210,7 +212,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.10.0',
+  version: '2.11.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -450,6 +452,7 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  unzoom();
   exitLine();
   resetBowls();
   resetMap();
@@ -522,7 +525,7 @@ function settings() {
     'Настройки',
     '<div class="options"><section><h3>Оформление</h3>' +
       choices('dark', ['День', 'Ночь'], [0, 1]) +
-      btn('studio', '3D-стол · Предпросмотр', 'studioLink') +
+      btn('studio', 'Образцы материалов · 3D', 'studioLink') +
       '<small class="studioHint">Поверните стол пальцем. Для приближения разведите два пальца или прокрутите колесо мыши.</small>' +
       '<h3>Ракурс</h3>' +
       choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
@@ -549,6 +552,7 @@ function settings() {
       '%</output></div><h3>Партия</h3>' +
       [
         ['confirm', 'Подтверждать ход'],
+        ['three', '3D-стол'],
         ['coords', 'Координаты'],
         ['motion', 'Анимация'],
         ['sound', 'Звуки ходов'],
@@ -558,7 +562,7 @@ function settings() {
             '<button class="row switch" data-do="toggle:' +
             k +
             '" role="switch" aria-checked="' +
-            opt[k] +
+            (k === 'three' && unavailable ? false : opt[k]) +
             '">' +
             v +
             '<i aria-hidden="true"></i></button>',
@@ -769,6 +773,14 @@ function player(c) {
     '</small></span>'
   );
 }
+window.render_game_to_text = () =>
+  JSON.stringify({
+    ...window.__AI_TEST_STATE__,
+    renderer: document.documentElement.classList.contains('glTable') ? 'WebGL2' : 'Canvas',
+    zoom: zoom.k,
+    yaw: opt.yaw,
+    pitch: opt.pitch,
+  });
 function publish() {
   window.__AI_TEST_STATE__ = {
     phase: game?.phase || 'home',
@@ -866,6 +878,7 @@ function homeLayout(view) {
   }
   const extent = (axis) => Math.max(...all.map((p) => p[axis])) - Math.min(...all.map((p) => p[axis]));
   const fit = wideDesk ? Math.min(1, (H - 52) / extent('y'), (W - 32) / extent('x')) : 1;
+  canvas.keyFit = fit;
   canvas.style.width = w * fit + 'px';
   const x = frame('x', W),
     y = frame('y', H);
@@ -889,10 +902,65 @@ function homeLayout(view) {
   return layout;
 }
 // Project the felt from the same pivot as the board, down at the foot of its bevel.
+let renderer3d,
+  launching = false,
+  unavailable = false;
+function drop3d() {
+  renderer3d?.close();
+  renderer3d = null;
+  document.documentElement.classList.remove('glTable');
+}
+function fallback3d(error) {
+  console.warn('Go 3D', error);
+  unavailable = true;
+  drop3d();
+  redraw();
+  sheet.querySelector('[data-do="toggle:three"]')?.setAttribute('aria-checked', 'false');
+  toast('3D недоступно. Включена обычная доска.');
+}
+for (const event of ['pointerdown', 'pointerup', 'pointercancel', 'pointerover', 'pointerout']) {
+  document.addEventListener(
+    event,
+    (e) => {
+      if (renderer3d && e.target.closest?.('#tray button,.live .controls button')) redraw();
+    },
+    true,
+  );
+}
+function render3d(...args) {
+  let result;
+  if (!opt.three) {
+    if (renderer3d) drop3d();
+    return;
+  }
+  if (unavailable) return;
+  if (!renderer3d && !launching) {
+    launching = true;
+    import('./live.js')
+      .then((mod) => mod.liveTable(fallback3d))
+      .then((instance) => {
+        renderer3d = instance;
+        launching = false;
+        if (opt.three) redraw();
+        else drop3d();
+      })
+      .catch((err) => {
+        launching = false;
+        fallback3d(err);
+      });
+  }
+  try {
+    result = renderer3d?.render(...args);
+  } catch (err) {
+    fallback3d(err);
+  }
+  document.documentElement.classList.toggle('glTable', !!result);
+  return result;
+}
 function scene(el, view) {
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
-  let span = fixed ? arrange(el, view) : undefined;
+  let span = fixed ? arrange(el, view, zoom) : undefined;
   const rect = el.getBoundingClientRect(),
     w = rect.width;
   if (!layout && !fixed) {
@@ -918,6 +986,7 @@ function scene(el, view) {
     ...opt,
     ...view,
     tabletop: fixed,
+    render3d,
     returning: el.id === 'goban' ? returning() : null,
     moving: !!(el.closest('.turning') || el.settling),
     layout,
@@ -956,6 +1025,10 @@ window.addEventListener('resize', () => {
   if (sheet.open && $('sample')) preview($('sample'), opt);
 });
 // Direct manipulation is shared by the menu and every position, including replay.
+
+function unzoom() {
+  Object.assign(zoom, { k: 1, x: 0, y: 0 });
+}
 function attachBoard(el, select, n) {
   let press,
     hold,
@@ -984,6 +1057,7 @@ function attachBoard(el, select, n) {
     press = null;
     el.classList.remove('turning');
     if (q.mode === 'turn') {
+      if (select && zoom.k > 1) return;
       if (select && Math.abs(opt.yaw - Math.round(opt.yaw / 90) * 90) < 6)
         opt.yaw = (Math.round(opt.yaw / 90) * 90) % 360;
       if (select && root.classList.contains('live')) {
@@ -1016,6 +1090,75 @@ function attachBoard(el, select, n) {
     if (q.mode === 'aim') draw();
     if (!cancelled) select(locate(el, n, e), q.mode === 'aim');
   }
+  // Zoom about the pointer. A crop only lasts until a point is chosen, so
+  // the confirmation keys always return into view.
+  const touches = new Map();
+  let pinch;
+  const canZoom = () =>
+    select && root.classList.contains('live') && game?.phase === 'playing' && (!ghost || ghost.drag);
+  function magnify(scale, cx, cy, dx = 0, dy = 0) {
+    const r = el.getBoundingClientRect();
+    const next = Math.min(2.4, Math.max(1, scale));
+    const k = next / zoom.k - 1;
+    zoom.x += k * (r.x + r.width / 2 - cx) + dx;
+    zoom.y += k * (r.y + r.height / 2 - cy) + dy;
+    zoom.k = next;
+    redraw();
+  }
+  function fingers() {
+    const [a, b] = touches.values();
+    return {
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+      d: Math.max(5, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+    };
+  }
+  if (select) {
+    el.onwheel = (e) => {
+      if (!canZoom()) return;
+      e.preventDefault();
+      magnify(zoom.k * Math.exp(-0.0015 * e.deltaY), e.clientX, e.clientY);
+    };
+    el.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!canZoom() || e.pointerType !== 'touch') return;
+        touches.set(e.pointerId, e);
+        if (touches.size >= 2) {
+          clearTimeout(hold);
+          if (press?.mode === 'aim') ghost = press.prior;
+          press = null;
+          el.classList.remove('turning');
+          el.setPointerCapture(e.pointerId);
+          pinch = fingers();
+          e.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+    el.addEventListener(
+      'pointermove',
+      (e) => {
+        if (!touches.has(e.pointerId)) return;
+        touches.set(e.pointerId, e);
+        if (!pinch || touches.size < 2) return;
+        const pair = fingers();
+        magnify((zoom.k * pair.d) / pinch.d, pinch.x, pinch.y, pair.x - pinch.x, pair.y - pinch.y);
+        pinch = pair;
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      el.addEventListener(
+        event,
+        (e) => {
+          touches.delete(e.pointerId);
+          if (touches.size < 2) pinch = null;
+        },
+        true,
+      );
+  }
   el.onpointerdown = (e) => {
     suppressClick = false;
     if (press || !e.isPrimary || e.button !== 0) return;
@@ -1026,6 +1169,8 @@ function attachBoard(el, select, n) {
       x: e.clientX,
       y: e.clientY,
       w: select ? r.width : Math.min(r.width, r.height * 1.3),
+      panX: zoom.x,
+      panY: zoom.y,
       cx: r.x + r.width / 2,
       cy: r.y + r.height / 2,
       yaw: view.yaw,
@@ -1064,6 +1209,12 @@ function attachBoard(el, select, n) {
       el.classList.add('turning');
     }
     const view = current();
+    if (select && zoom.k > 1) {
+      zoom.x = press.panX + dx;
+      zoom.y = press.panY + dy;
+      redraw();
+      return;
+    }
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
     view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
@@ -1091,6 +1242,7 @@ function cameraHeader() {
   );
 }
 function resetView() {
+  unzoom();
   if ($('still')) Object.assign(menuView, { yaw: 0, pitch: 29 });
   else {
     opt.yaw = 0;
@@ -1116,6 +1268,7 @@ function graph() {
   );
 }
 function render() {
+  unzoom();
   const g = game,
     online = mode === 'online',
     n = g.size,
@@ -1274,13 +1427,20 @@ function render() {
     enter(root.querySelector('.controls'), 4);
   if (analysis && !branch) readChance();
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
-  if (replay === null) syncBowls(moveId, g, opt, animate(), fx, draw);
+  el.updatePile = () => {
+    if (renderer3d && el.isConnected && replay === null && !el.dropping) draw();
+  };
+  if (replay === null) {
+    syncBowls(moveId, g, opt, animate(), fx, draw);
+    if (renderer3d && g.moves.length !== render.last) draw();
+  }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
     const duration = rewinding ? 205 : scoring ? 460 : selection ? 265 : 385;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
+      el.dropping = false;
       if (
         replay !== settlingPly ||
         !el.isConnected ||
@@ -1290,12 +1450,19 @@ function render() {
         return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
       paint(el, position, scene(el, opt), selection, scoring, t, rewinding ? lastView.position : null);
-      if (t < 1) requestAnimationFrame(settle);
+      if (t < 1) {
+        el.dropping = true;
+        requestAnimationFrame(settle);
+      }
     }
     settle(started);
   }
   render.last = g.moves.length;
   function select(p, aimed = false) {
+    if (zoom.k > 1 && p) {
+      unzoom();
+      redraw();
+    }
     if (!p) return;
     if (branch) return;
     if (analysis) {
@@ -1858,7 +2025,8 @@ document.addEventListener('click', async (e) => {
     }
   }
   if (a === 'toggle') {
-    opt[k] = !opt[k];
+    opt[k] = k === 'three' && unavailable ? true : !opt[k];
+    if (k === 'three') unavailable = false;
     persist();
     appearance();
     if (k === 'sound') {
@@ -1870,6 +2038,7 @@ document.addEventListener('click', async (e) => {
     e.target.closest('button').setAttribute('aria-checked', String(opt[k]));
     $('effects').hidden = !opt.sound;
     draw();
+    if (k === 'three') fitBowls(opt);
   }
   if (a === 'bot' || a === 'local') {
     mode = a;

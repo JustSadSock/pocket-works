@@ -22,3 +22,7 @@ Active saves omit redundant board snapshots and reconstruct them from ordered ca
 Settings → 3D-стол opens a WebGL2 snapshot, isolated from ongoing games, history and settings. Drag to orbit, pinch or wheel to zoom. Select a physical key to cycle finishes and pieces. Previewing a different size loads a study arrangement. The preview allocates a renderer only on entry, batches stones by colour, updates the shadow map only for geometry and light changes, and releases its context on exit. Captured pieces are illustrative, capped at two visible layers. The production board still uses the original renderer.
 
 Original procedural models and existing Go textures. three.min.js is a local ESM subset bundled from npm three@0.167.1 including examples/jsm/geometries/RoundedBoxGeometry.js with esbuild 0.25.12 (bundle, minify, format esm). MIT, see THREE-LICENSE.txt.
+
+## 2.11 — live table
+
+Home, play, counting and review use the same models as the material preview. The accessible controls and tap targets use the board projection. The WebGL2 layer draws the key caps, bowls, pile physics, capture flights and pieces. The original Canvas renderer remains selectable in Settings and takes over if WebGL2 or the context is unavailable. Pinch or wheel during play to examine a position, drag to pan, then tap to return to normal framing for confirmation.

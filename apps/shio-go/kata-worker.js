@@ -17,6 +17,7 @@ async function load() {
 self.onmessage = async ({ data: { id, payload } }) => {
   try {
     network ??= await load();
+    self.postMessage({ id, stage: 'search' });
     const result = payload.actual
       ? evaluateMove(payload.game, payload.actual, network)
       : search(payload.game, payload.level, network);

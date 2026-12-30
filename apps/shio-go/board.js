@@ -557,7 +557,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   c.clearRect(0, 0, w, w);
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
-  c.drawImage(table(w, n, opt, cam), 0, 0);
+
   const score = showScore ? scoreGame(g) : null,
     m = g.lastMove;
   if (opt.pieces === 0) {
@@ -565,12 +565,15 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     const f = Math.max(0, Math.min(1, (density - 0.1) / 0.45));
     opt = { ...opt, towerHeight: 1 - 0.52 * f * f * (3 - 2 * f) };
   }
-  const draw = painter(c, opt, s),
+  const gl = opt.render3d?.(el, g, opt, ghost, showScore, progress, previous);
+  if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
+  const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
   if (opt.field && !score) overlay(c, cam, g, opt.field);
-  if (!opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
+  if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
-  if (ghost) marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
+  if (ghost && (!gl || occupied))
+    marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
   const review = opt.review;
   const square = (m) => (m && !m.pass ? m.y * n + m.x : -1);
   const recommended = square(review?.best),
@@ -585,6 +588,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   order.sort((a, b) => a.y - b.y);
   // Composite all shadows below all pieces, even on crowded, tilted boards.
   for (const { x, y, i, scale } of order) {
+    if (gl) break;
     if (!g.board[i]) continue;
     c.globalAlpha = score && g.dead.includes(i) ? 0.32 : 1;
     if (previous && previous[i] !== g.board[i]) c.globalAlpha *= 1 - (1 - progress) ** 3;
@@ -598,7 +602,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   for (const { x, y, i, scale } of order) {
     const color = g.board[i],
       prior = previous?.[i];
-    if (prior && prior !== color && progress < 1) {
+    if (!gl && prior && prior !== color && progress < 1) {
       c.globalAlpha = (1 - progress) ** 2;
       draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
       c.globalAlpha = 1;
@@ -613,7 +617,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.drawImage(shade, x - size, y - size, 2 * size, 2 * size);
       c.drawImage(jewel, x - size, y - size, 2 * size, 2 * size);
     }
-    if (color) {
+    if (color && !gl) {
       c.globalAlpha = score && g.dead.includes(i) ? 0.32 : 1;
       if (previous && prior !== color) c.globalAlpha *= 1 - (1 - progress) ** 3;
       const last = !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x;
@@ -683,7 +687,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   }
   if (ghost) {
     const { x, y, scale } = point(ghost.x, ghost.y);
-    if (!occupied) {
+    if (!occupied && !gl) {
       const from = ghost.from?.screen
         ? { x: ghost.from.x * w, y: ghost.from.y * w, scale: ghost.from.scale }
         : ghost.from
@@ -704,7 +708,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(xNow, yNow, s * size, g.turn, lift);
     }
     if (ghost.drag && (s / w) * width < 36) {
-      const r = w * 0.154,
+      const r = Math.min(w * 0.154, (72 * w) / width),
         inset = r + w * 0.009,
         X = Math.min(w - inset, Math.max(inset, x)),
         Y = y < inset + r * 1.7 ? y + r * 1.7 : y - r * 1.7;
@@ -714,6 +718,22 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.clip();
       c.fillStyle = materials[opt.theme][1];
       c.fillRect(X - r, Y - r, 2 * r, 2 * r);
+      if (gl) {
+        const b = el.getBoundingClientRect(),
+          sx = gl.width / innerWidth,
+          sy = gl.height / innerHeight;
+        c.drawImage(
+          gl,
+          (b.left + ((x - r / 2.6) * width) / w) * sx,
+          (b.top + ((y - r / 2.6) * width) / w) * sy,
+          ((((2 * r) / 2.6) * width) / w) * sx,
+          ((((2 * r) / 2.6) * width) / w) * sy,
+          X - r,
+          Y - r,
+          2 * r,
+          2 * r,
+        );
+      }
       c.drawImage(el, x - r / 2.6, y - r / 2.6, (2 * r) / 2.6, (2 * r) / 2.6, X - r, Y - r, 2 * r, 2 * r);
       c.restore();
       c.strokeStyle = '#221b16';

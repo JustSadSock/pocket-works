@@ -4216,3 +4216,75 @@ canvas#goban.turning {
     width: 59px;
   }
 }
+
+#scene3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+}
+.glTable #scene3d {
+  display: block;
+}
+.glTable #felt div,
+.glTable #felt:after {
+  display: none;
+}
+:root.glTable #felt {
+  filter: none;
+}
+:root.glTable #root :is(#goban, #still) {
+  filter: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none;
+}
+.glTable #root:not(.noCups) .captureBowl,
+.glTable:has(#root.live:not(.noCups)) .flight {
+  visibility: hidden;
+}
+
+:root.glTable #root.live .controls,
+:root.glTable #tray .menu button,
+:root.glTable #root.live .controls button {
+  background: transparent !important;
+  box-shadow: none !important;
+  outline-color: transparent;
+  border-color: transparent;
+}
+:root.glTable #tray .menu button,
+:root.glTable #root.live .controls button {
+  color: #fff1d8;
+  text-shadow: 0 1px 2px #130d06;
+  transform: none;
+  transition: color 0.15s;
+}
+:root.glTable #tray .menu > button:first-child,
+:root.glTable #root.live .controls .primary {
+  color: #382519;
+  text-shadow: 0 1px #fff5;
+}
+:root.glTable:is([data-material='maple'], [data-material='ash'], [data-material='marble'])
+  #tray
+  .menu
+  > button:first-child,
+:root.glTable:is([data-material='maple'], [data-material='ash'], [data-material='marble'])
+  #root.live
+  .controls
+  .primary {
+  color: #ffebca;
+  text-shadow: none;
+}
+:root.glTable #root :is(#tray .menu, .controls) button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -6px;
+}
+
+#root.live.magnified header {
+  background: #14221fec;
+  border-radius: 9px;
+}
+#root.live.magnified .players .player small {
+  visibility: hidden;
+}
