@@ -26,7 +26,7 @@ let opt = {
     level: 2,
     color: 1,
     theme: 2,
-    mood: 1,
+    mood: 0,
     yaw: 0,
     pitch: 29,
     sun: 222,
@@ -78,6 +78,7 @@ try {
   opt.yaw %= 360;
   opt.sun %= 360;
   for (const k of ['level', 'pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  if (opt.mood === 1) opt.mood = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
     save = data.save;
@@ -212,7 +213,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Го',
-  version: '2.11.0',
+  version: '2.11.1',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -536,7 +537,7 @@ function settings() {
       '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
       choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
       '<h3>Освещение</h3>' +
-      choices('mood', ['Ровное', 'Окно', 'Огонь']) +
+      choices('mood', ['Ровное', 'Огонь'], [0, 2]) +
       '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
       opt.sun +
       '"></section><section><h3>Музыка</h3>' +
@@ -972,6 +973,11 @@ function scene(el, view) {
     span = el.orbitSpan ?? fit;
   }
   const lens = camera(w, 9, { ...view, layout, span, tabletop: fixed });
+  if (opt.mood === 2) {
+    const angle = ((opt.sun + view.yaw) * Math.PI) / 180;
+    $('playSurface').style.setProperty('--fire-x', 50 + 48 * Math.cos(angle) + '%');
+    $('playSurface').style.setProperty('--fire-y', 50 + 48 * Math.sin(angle) + '%');
+  }
   const plane = $('felt').firstElementChild;
   plane.style.left = rect.left + w / 2 + 'px';
   plane.style.top = rect.top + lens.cy + lens.thick + 'px';

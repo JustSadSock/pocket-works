@@ -19,8 +19,26 @@ h2,
 h3 {
   margin: 0;
 }
+html,
 body {
-  overflow: auto;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#playSurface {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: clip;
+}
+#playSurface #felt {
+  position: absolute;
+}
+#playSurface :is(#table, #root.home) {
+  overflow: clip;
+}
+#sheet,
+#report {
+  overscroll-behavior: contain;
 }
 main {
   min-height: 100dvh;
@@ -3054,55 +3072,60 @@ canvas#goban.turning {
     linear-gradient(#22130844, #160f1188),
     url(assets/walnut.webp) center/680px;
 }
-:root:not([data-mood='0']) body:after {
+
+/* Only the composited pool of light moves at rest. The 3D renderer stays idle. */
+:root[data-mood='2'] :is(#playSurface, #studio[open])::after {
   content: '';
-  position: fixed;
+  position: absolute;
+  inset: 0;
   pointer-events: none;
-  inset: -15%;
-  z-index: 2;
-  background: linear-gradient(
-    119deg,
-    transparent 20%,
-    #fff4cf12 31%,
-    #fff7e103 34%,
-    #fff3dc12 37%,
-    #fff3dc0b 49%,
-    transparent 56%
+  z-index: 1;
+  background: radial-gradient(
+    ellipse 90% 100% at var(--fire-x) var(--fire-y),
+    #ff862832,
+    #ff78240b 46%,
+    transparent 78%
   );
-  transform: translateX(-6%);
+  opacity: 0.77;
 }
-:root[data-mood='2'] body:after {
-  background: radial-gradient(ellipse at var(--lamp-x) var(--lamp-y), #ffac4c36, transparent 60%);
+:root[data-mood='2'] #studio[open]::after {
+  inset: 54px 0;
+}
+:root[data-mood='2'] #sample {
+  filter: sepia(0.42) saturate(1.4) brightness(0.92);
+}
+:root[data-mood='2']:not(.glTable) #goban,
+:root[data-mood='2']:not(.glTable) #still {
+  filter: sepia(0.34) saturate(1.35) brightness(0.93) drop-shadow(6px 9px 12px #06050591) !important;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-mood='1']:not(.quiet) body:after {
-    animation: sunroom 34s ease-in-out infinite alternate;
+  :root[data-mood='2']:not(.quiet) :is(#playSurface, #studio[open])::after {
+    animation: hearth 5.9s ease-in-out infinite alternate;
   }
-  :root[data-mood='2']:not(.quiet) body:after {
-    animation: embers 6.7s ease-in-out infinite alternate;
-  }
-  :root body:has(dialog[open]):after,
-  :root[data-sleep='true'] body:after {
+  :root[data-sleep='true'] :is(#playSurface, #studio[open])::after,
+  :root:has(dialog[open]) #playSurface::after {
     animation-play-state: paused !important;
   }
 }
-@keyframes sunroom {
-  to {
-    transform: translateX(12%);
-    opacity: 0.55;
-  }
-}
-@keyframes embers {
+@keyframes hearth {
   0%,
-  65% {
-    opacity: 0.46;
+  53%,
+  87% {
+    opacity: 0.59;
   }
-  23%,
+  12%,
+  38%,
+  78%,
   100% {
-    opacity: 0.93;
+    opacity: 0.94;
   }
-  45% {
-    opacity: 0.76;
+  20%,
+  65% {
+    opacity: 0.74;
+  }
+  32%,
+  73% {
+    opacity: 0.51;
   }
 }
 :root .play header [data-do='field'][aria-pressed='true'] {

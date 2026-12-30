@@ -194,3 +194,43 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
   await click('reset-view');
   await expect(page.locator('[data-do=undo]')).toBeEnabled();
 });
+
+test('Table and labels remain registered when the page grows and a dialog scrolls', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const action = (key: string) => page.locator('[data-do="' + key + '"]').first();
+  // The first WebGL frame replaces CSS relief. Start measuring once the
+  // active renderer is known and the initial layout has settled.
+  await page.waitForFunction(() => document.documentElement.classList.contains('glTable') ||
+    document.querySelector('#toast')?.textContent?.includes('3D'), null, {timeout:30000});
+  const drift = async (key: string) =>
+    action(key).evaluate(async (button) => {
+      const table = document.querySelector('#felt')!;
+      const offset = () => button.getBoundingClientRect().top - table.getBoundingClientRect().top;
+      await document.fonts.ready;
+      await Promise.allSettled(button.getAnimations().map((animation) => animation.finished));
+      const extra = document.createElement('div');
+      extra.style.height = 'calc(100vh + 200px)';
+      document.body.append(extra);
+      const before = offset();
+      window.scrollTo(0, 86);
+      document.querySelector('#table')?.scrollTo(0, 60);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const delta = offset() - before;
+      extra.remove();
+      return delta;
+    });
+  expect(await drift('local')).toBe(0);
+  await action('local').click();
+  await action('start').click();
+  expect(await drift('pass')).toBe(0);
+  await action('settings').click();
+  await expect(page.locator('[data-field=mood] button')).toHaveCount(2);
+  await action('set:mood:2').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mood', '2');
+  await page.locator('#sheet').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await action('close').click();
+  expect(await drift('pass')).toBe(0);
+});
