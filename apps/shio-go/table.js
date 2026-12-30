@@ -1,0 +1,115 @@
+import { camera } from './board.js';
+
+// World coordinates in CSS pixels at the default zoom, relative to the board.
+// Project the rim at its actual height. Only the score text faces the reader.
+export function arrange(el, view) {
+  const root = el.parentElement,
+    keys = root.querySelector('.controls'),
+    header = root.querySelector('header');
+  const style = getComputedStyle(root);
+  const pad = parseFloat(style.paddingLeft),
+    top =
+      header.offsetTop +
+      header.offsetHeight +
+      5 +
+      (root.classList.contains('notice') ? root.querySelector('aside section').offsetHeight + 5 : 0);
+  const W = root.clientWidth - 2 * pad,
+    H = root.clientHeight - top - parseFloat(style.paddingBottom);
+  const wide = W > H * 1.14 && W >= 485;
+  const strip = !wide && W >= 560 && H < W + 265;
+  const tight = wide ? H < 244 : !strip && H - W < 158;
+  const compact = wide ? H < 325 : !strip && H - W < 215;
+  root.classList.toggle('compactKeys', compact);
+  root.classList.toggle('noCups', tight);
+  const kw = wide
+    ? Math.max(210, Math.min(416, W * 0.35))
+    : strip
+      ? Math.min(410, W * 0.56)
+      : Math.min(W * 0.89, 420);
+  keys.style.width = kw + 'px';
+  const kh = keys.offsetHeight;
+  const gap = Math.min(56, Math.max(20, W * 0.042));
+  const side = wide
+    ? Math.min(H - 10, W - kw - gap)
+    : Math.min(W - 6, Math.max(180, H - kh - (strip ? 34 : tight ? 56 : 94)));
+  const diameter = wide
+    ? Math.min(kw * 0.49, (H - kh - 42) * 0.91)
+    : strip
+      ? Math.min((W - kw) * 0.45, kh * 0.91)
+      : Math.min(148, side * 0.36, Math.max(72, H - side - kh - 55));
+  const show = !tight && diameter >= 64;
+  root.classList.toggle('noCups', !show);
+  const row = show ? diameter + 34 : 43;
+  const panelX = wide ? side / 2 + gap + kw / 2 : 0;
+  const panelY = wide ? (show ? row / 2 + 10 : 0) : side / 2 + kh / 2 + Math.max(28, side * 0.055);
+  const bowlY = wide
+    ? -(kh + 26) / 2 - 12
+    : strip
+      ? panelY - 10
+      : -side / 2 - (show ? diameter / 2 + 42 : 33);
+  const spread = wide ? kw * 0.26 : strip ? kw / 2 + diameter * 0.65 : side * 0.254;
+  const a = (view.yaw * Math.PI) / 180;
+  const w = (side * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)))) / 0.977;
+  const span = side / w;
+  const cam = camera(w, 9, { ...view, span, tabletop: true });
+  const points = [];
+  // The CSS ground plane and the projected bottom edge of the board coincide.
+  const project = (x, y, z = 0) => {
+    const p = cam.project(x, y, z);
+    return { x: p.x - w / 2, y: p.y - cam.cy, scale: p.scale };
+  };
+  const include = (p, r = 0, extra = 0) => {
+    points.push([p.x - r, p.y - r], [p.x + r, p.y + r + extra]);
+  };
+  for (const i of [-1, 1])
+    for (const j of [-1, 1]) {
+      const corner = project((i * side) / 2, (j * side) / 2);
+      points.push([corner.x, corner.y - cam.thick], [corner.x, corner.y + 9]);
+      include(project(panelX + (i * kw) / 2, panelY + (j * kh) / 2), 7, 7);
+    }
+  const cups = [-1, 1].map((sign) => {
+    const x = panelX + sign * spread;
+    if (!show) {
+      return null;
+    }
+    const rim = project(x, bowlY, 0.94 * 0.443 * diameter);
+    rim.size = diameter * rim.scale;
+    rim.y += 0.12 * cam.sinPitch * rim.size;
+    include(rim, rim.size * 0.49, 18);
+    return rim;
+  });
+  const bounds = [0, 1].map((axis) => {
+    const values = points.map((p) => p[axis]);
+    return { lo: Math.min(...values), hi: Math.max(...values) };
+  });
+  const fit = Math.min(
+    1.06,
+    (W - 7) / (bounds[0].hi - bounds[0].lo),
+    (H - (show ? 8 : 38)) / (bounds[1].hi - bounds[1].lo),
+  );
+  const cx = pad + (W - (bounds[0].lo + bounds[0].hi) * fit) / 2;
+  const cy = top + (H - (bounds[1].lo + bounds[1].hi) * fit) / 2 + (show ? 0 : 17);
+  el.style.width = w * fit + 'px';
+  el.style.left = cx - (w * fit) / 2 + 'px';
+  el.style.top = cy - (cam.cy + cam.thick) * fit + 'px';
+  keys.style.left = cx + 'px';
+  keys.style.top = cy + 'px';
+  keys.style.transform =
+    cam.matrix.replace('perspective(', 'scale(' + fit + ') perspective(') +
+    ' translate(' +
+    panelX +
+    'px,' +
+    panelY +
+    'px)';
+  const players = root.querySelector('.players');
+  players.style.top = !show ? top + 'px' : '';
+  for (const [i, label] of [...players.children].entries()) {
+    const p = cups[i];
+    if (show) {
+      label.style.left = cx + p.x * fit + 'px';
+      label.style.top = cy + p.y * fit + 'px';
+      label.style.width = label.style.height = p.size * fit + 'px';
+    } else label.removeAttribute('style');
+  }
+  return span;
+}
