@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "product": "airmail-year",
+  "captures": [
+    {
+      "id": "efcfd4a05f83e7bbd599894df05783df093c41ad55e8d88427d374bce9c859f5",
+      "recordedAt": "2026-12-31T15:25:42.759Z",
+      "commit": "b33b8f044fd9dbeb75a22f096203aba4a72dd83e",
+      "viewport": [
+        390,
+        664
+      ],
+      "state": "First run. Empty ticket and file selection dialog",
+      "engine": "webkit",
+      "action": "Tap Получить билет. Device scale 3 for stills, video ends before neighbor comparisons.",
+      "files": [
+        {
+          "path": "587e594e1782706acd6216c7f51d8ca7b590c962d09cfe3ebf2836a310cf6cf6.webp",
+          "sha256": "587e594e1782706acd6216c7f51d8ca7b590c962d09cfe3ebf2836a310cf6cf6"
+        },
+        {
+          "path": "2b4bba973c3c91249b7b451896ea0c80f26843435382487ef3a0003047559ffe.webp",
+          "sha256": "2b4bba973c3c91249b7b451896ea0c80f26843435382487ef3a0003047559ffe"
+        },
+        {
+          "path": "cacc03993c9d8f1495ff68b3eaf51be8ead3bbe111941d1dab53c64a1b0b1c5f.webp",
+          "sha256": "cacc03993c9d8f1495ff68b3eaf51be8ead3bbe111941d1dab53c64a1b0b1c5f"
+        },
+        {
+          "path": "35ab0364709ad9fc16515de44b4f5042f703e6cec13a197cd6559f378887efc5.webm",
+          "sha256": "35ab0364709ad9fc16515de44b4f5042f703e6cec13a197cd6559f378887efc5"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
