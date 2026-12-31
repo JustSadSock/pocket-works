@@ -191,6 +191,40 @@
           "sha256": "27204e31edb4047f5a9449faee00b8d76b6b6731f70b28782804fbb291a77f9f"
         }
       ]
+    },
+    {
+      "id": "b04233bae51e1e0aed07a262104252f2bc1cb4b4b2cc3069263290c1e485568a",
+      "recordedAt": "2026-12-31T18:41:49.676Z",
+      "commit": "576006a0bbf06f1acb8c1ac168f8ecb9dce993b2",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "Вечерняя пристань, первое письмо и меню с сохранением",
+      "engine": "webkit",
+      "action": "Коснуться Луши и Тюка. Переместить ленту на настройки, вернуться, выйти на первый причал и через паузу вернуться в меню.",
+      "files": [
+        {
+          "path": "d5bc06bb99a0630134283da847cee4da8aa9f681a4436b3166b4924b42a4a5c9.jpg",
+          "sha256": "d5bc06bb99a0630134283da847cee4da8aa9f681a4436b3166b4924b42a4a5c9"
+        },
+        {
+          "path": "aa18841f086dd1cba9495bdbf6047b3ec393f657e3f90801a19ca08591cd91b8.jpg",
+          "sha256": "aa18841f086dd1cba9495bdbf6047b3ec393f657e3f90801a19ca08591cd91b8"
+        },
+        {
+          "path": "79f348c825a9a052d10a5216afb9e0e129085822473a54f2cba97fb9ca6e86ec.jpg",
+          "sha256": "79f348c825a9a052d10a5216afb9e0e129085822473a54f2cba97fb9ca6e86ec"
+        },
+        {
+          "path": "62484c6770b3a2a231b098b2c7bdb8b7a775fc576d9d5fe9b8c1f3abc2a94409.jpg",
+          "sha256": "62484c6770b3a2a231b098b2c7bdb8b7a775fc576d9d5fe9b8c1f3abc2a94409"
+        },
+        {
+          "path": "17b8a00a23ede5da653ecc3b0834db73a1f41985583319b4902b8df9af4ac496.webm",
+          "sha256": "17b8a00a23ede5da653ecc3b0834db73a1f41985583319b4902b8df9af4ac496"
+        }
+      ]
     }
   ],
   "feedback": []
