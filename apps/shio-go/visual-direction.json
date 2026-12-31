@@ -23,6 +23,11 @@
     "spatialRationale": "The lens frees the covered point even on a narrow nineteen-line grid.",
     "comparisons": [
       {
+        "slug": "perekos",
+        "spatialDifference": "Perekos keeps both pixel-art mages in a fixed overhead courtyard with input at its perimeter. Go places the board, bowls, tactile menu keys and analysis notebook on one carved tabletop that the camera can orbit or pan across.",
+        "interactionDifference": "Perekos uses continuous real-time movement, spell steering and three evolving seals. Go uses discrete alternating stone placements on snapped intersections, a magnified preview for precise touch input, then deliberate scoring and move-by-move review."
+      },
+      {
         "slug": "shelltide",
         "spatialDifference": "Shelltide follows two travellers along a pier. Go keeps the stones fixed on a tabletop as a single camera orbits the lattice or pans to the album.",
         "interactionDifference": "The two travellers coordinate their movement to carry a letter. Go players take turns aiming at intersections, placing stones and examining captured groups."
