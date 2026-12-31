@@ -7,7 +7,10 @@
       "tier": "smoke",
       "files": [
         "tests/journey.test.mjs",
-        "tests/systems.test.mjs"
+        "tests/systems.test.mjs",
+        "tests/grade.test.mjs",
+        "tests/survival.test.mjs",
+        "tests/landing.test.mjs"
       ]
     },
     {

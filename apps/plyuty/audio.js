@@ -116,7 +116,7 @@ export class Soundscape {
     this.abort = new AbortController();
     document.addEventListener('visibilitychange', this.visibility);
     this.sync();
-    this.ready = Promise.all(['foley', 'side-a', 'pines', 'rain', 'idle', 'still', 'side-b'].map(async name => {
+    this.ready = Promise.all(['foley', 'sortie', 'side-a', 'pines', 'rain', 'idle', 'still', 'side-b'].map(async name => {
       try {
         const url = new URL('./sounds/' + name + '.mp3', import.meta.url);
         const res = await fetch(url, {signal: this.abort.signal});
@@ -128,7 +128,7 @@ export class Soundscape {
           if (name === this.tapeName) this.cueTape();
           return;
         }
-        if (name === 'foley' || name === 'still') return;
+        if (name === 'foley' || name === 'still' || name === 'sortie') return;
         const motor = name === 'idle';
         const pan = motor ? spot(ctx, 0, 0, this.bus) : null;
         const tone = motor ? filter(ctx, 6800, pan) : null;
@@ -161,6 +161,54 @@ export class Soundscape {
 
   pause(value) { this.paused = !!value; this.sync(); }
 
+  // One atlas, six independent tracks. Enter a late-loading radio call at its
+  // current phrase. The aircraft and the wind can outlast any single sample.
+  sortie(name, level, elapsed = 0) {
+    const ctx = this.ctx, buffer = this.buffers.sortie;
+    if (!ctx || !buffer || this.disposed) return;
+    const [offset, duration, loop, speech] = {
+      hull:[.1,8,true], air:[8.35,6,true], lines:[14.6,3], gear:[17.85,1.75],
+      command:[19.9,7.5,false,true], marta:[27.7,14.3,false,true]
+    }[name];
+    const now = ctx.currentTime;
+    const playing = this.aircraft ??= {};
+    let row = playing[name];
+    if (row) {
+      if (level <= 0) {
+        approach(row.amp.gain, 0, now, .045);
+        row.source.stop(now + .25);
+        delete playing[name];
+      } else if (loop && Math.abs(level-row.level) > .008) {
+        row.level = level;
+        approach(row.amp.gain, level, now, .12);
+      }
+      return;
+    }
+    if (level <= 0 || (!loop && elapsed >= duration)) return;
+    const source = ctx.createBufferSource();
+    const amp = gain(ctx, 0, speech ? this.speaker : this.bus);
+    row = playing[name] = {source, amp, level};
+    source.buffer = buffer;
+    source.connect(amp);
+    approach(amp.gain, level, now, loop ? .08 : .007);
+    source.onended = () => {
+      amp.disconnect();
+      source.disconnect();
+      if (playing[name] === row) delete playing[name];
+    };
+    if (loop) {
+      source.loop = true;
+      source.loopStart = offset;
+      source.loopEnd = offset + duration;
+      source.start(now, offset);
+    } else {
+      const tail = duration - elapsed;
+      approach(amp.gain, 0, now + Math.max(.01,tail-.03), .008);
+      source.start(now, offset + elapsed, tail);
+    }
+    return now;
+  }
+
   // Side A runs while the letter is open. Side B uses the game's countdown,
   // so a new session or a delayed download joins the transmission in progress.
   tape(side = null, offset = 0) {
@@ -175,6 +223,7 @@ export class Soundscape {
       this.tapeSource = null;
     }
     this.tapeName = name;
+    if (side) this.sortie('marta', 0);
     approach(this.field.gain, 1, t, .12);
     this.cueTape();
   }

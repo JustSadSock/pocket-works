@@ -34,13 +34,15 @@
 </button>
 <button id="credits">О местности</button>
 </section>
-<section id="loading" hidden><span>Плюти</span><progress max="100"></progress><small>Настраиваем приёмник…</small></section>
+<section id="loading" hidden><span>Плюти</span><progress max="100"></progress><small>Загружаем местность…</small></section>
 <section id="hud" hidden>
+<div id="radioLine"></div><div id="placement"></div>
+<button type="button" id="skip" hidden><span>Enter · </span>Пропустить</button>
 <div id="dot"></div><div id="near"></div><div id="notice" role="status"></div>
 <button class="symbol" id="pause" aria-label="Пауза">Ⅱ</button>
 <div id="touch">
 <div id="stick"><i></i></div>
-<div class="row"><button data-do="map">Карта</button><button data-do="light">Свет</button><button data-do="watch">Часы</button></div>
+<div class="row"><button data-do="map">Карта</button><button id="gear" data-do="gear">Рюкзак</button><button data-do="light">Свет</button><button data-do="watch">Часы</button></div>
 <button id="strike" data-do="attack">Удар</button>
 <button id="swap" data-do="switch" aria-label="Сменить оружие">⇄</button>
 <button id="reload" data-do="reload">R</button>
@@ -48,10 +50,11 @@
 <button id="brace" data-do="brace">Доска</button>
 <button id="take" data-do="use">Взять</button>
 <button id="throw" data-do="throw" hidden>Бросок</button>
+<div id="construct"><button data-do="rotate">Повернуть</button><button data-do="cancel">Отмена</button></div>
 <button id="duck" data-do="crouch">Ниже</button>
 </div></section>
 <section id="overlay" hidden><article id="sheet"></article></section>
 </main>
-<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="PLYUTY — After the Silence" data-app-version="1.0.0"></script>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="PLYUTY — After the Silence" data-app-version="1.1.0"></script>
 <script type="module" src="./app.js"></script>
 </body></html>

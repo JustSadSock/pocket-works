@@ -1,5 +1,5 @@
 import {height,roadX,fenceX} from './terrain.js'
-import {PI,V,rng} from './materials.js'
+import {Kit,PI,V,rng} from './materials.js'
 import * as T from './three.js'
 import {roadY,lipX,width,west,entrances,driveway} from './street.js'
 import {segment} from './physics.js'
@@ -12,14 +12,11 @@ const sheetColors={tin:0xaaa99b,sheet:0xa3947f,brown:0x7b5447,umber:0x764e40,blu
 
 export function pier(k,b){
  const s=b.style
- if(['tin','umber','green','blue','pale','oldGate','greyGate','plaster'].includes(s))return
+ if(!b.posts)return
  const pale=s==='lime'||s==='cream',wood=s==='larch',red=s==='honey'||s==='ironwork'
- const w=red?.34:pale?.315:wood?.37:.418
- const h=pale?2.07:wood?2.135:2.23
  const mat=red?'brick':pale||wood?'lime':'cobble'
- const hue=red?0xe7b19a:s==='cream'?0xffe3bf:pale?0xf0eddb:wood?0xd9c8ab:granite
- function post(offset,lantern){
-  const x=b.x+b.cos*offset,z=b.z-b.sin*offset,y=height(x,z)
+ const hue=red?0xe7b19a:s==='cream'?0xffe3bf:pale?0xf0eddb:wood?0xdbc9ac:granite
+ function post({x,y,z,w,h},lantern){
   const seed=rng(Math.round(131*x+2039*z))
   const u=seed(),v=seed(),age=.88+seed()*.16
   const start=new Map()
@@ -31,7 +28,7 @@ export function pier(k,b){
   block(h-.006,w+.086,.079,'stone',red?0xb86a51:cap)
   if(pale||red){
    for(const side of [-1,1])k.box(x+b.cos*side*w*.31,y+h+.08,z-b.sin*side*w*.31,w*.69,.031,w+.113,'brass',red?0x974b36:0x554f48,b.yaw,0,-side*.41)
-  }else if(wood)block(h+.045,w+.098,.032,'brass',0x68594b)
+  }else if(wood)block(h+.045,w+.098,.051,'stone',0xdac3a5)
   else block(h+.049,w+.042,.044,'stone',0xd4c0a9)
   // Keep the courses level. Offset stonework along each pier so successive
   // posts don't share identical cracks, including the two faces by the leaf.
@@ -55,10 +52,7 @@ export function pier(k,b){
   k.rod(V(X,y+1.66,z),V(X,y+1.683,z),.135,'brass',iron,.142,6)
   k.rod(V(X,y+1.41,z),V(X,y+1.48,z),.023,'brass',iron,.09,6)
  }
- post(-b.w/2,b.side===1&&['solid','coach','arch'].includes(s))
- // The pedestrian leaf swings in the gap between the two fixed wall runs.
- const end=b.z-b.sin*b.w/2
- if(s==='solid'&&entrances.some(([side,a,c])=>side===b.side&&end>a&&end<(a+c)/2))post(b.w/2-.167,false)
+ b.posts.forEach((p,i)=>post(p,i===0&&b.side===1&&['solid','coach','arch'].includes(s)))
 }
 
 export function fencePanel(a,b){
@@ -85,7 +79,7 @@ export function fencePanel(a,b){
    uv[j+1]=(m==='lime'?0:v0)+(cross?-u:v)+grain
    const damp=patina*(.65+.35*Math.max(0,Math.min(1,alt*1.65)))
    // Neutralise the dark green tint of the painted-metal scan in linear space.
-   const light=sheet?(profile==='fold'?1.62:1.23):1
+   const light=sheet?(profile==='fold'?1.62:1.23):s==='larch'&&wood?1.86:1
    colors[i]*=damp*light*(sheet?5.55:1)
    colors[i+1]*=damp*light*(sheet?4.5:1)
    colors[i+2]*=damp*light*(sheet?10.9:1)
@@ -155,14 +149,19 @@ export function fencePanel(a,b){
    }
   }
  }else if(s==='granite'||s==='larch'){
-  const main=s==='granite',foot=main?.494:.421
+  const main=s==='granite',foot=main?.494:.35
   const top=main?1.956:2.031
   box(0,foot*.5-.18,0,w,foot+.34,.26,main?'cobble':'lime',main?granite:0xd3bd9b)
   box(0,foot,0,w,.069,.284,'stone',cap)
-  const pitch=(top-foot)/9
-  for(let i=0;i<9;i++){
-   const c=main?pick([0xa17359,0x976b54,0x946650,0x906450]):pick([0xb99c83,0x9f816b,0xa58c73,0xc5a788])
+  const count=main?9:5,pitch=(top-foot)/count
+  for(let i=0;i<count;i++){
+   const c=main?pick([0xa17359,0x976b54,0x946650,0x906450]):pick([0xd0c4ad,0xbfb2a5,0xd2bda7,0xcdbaa4])
    box(0,foot+(i+.5)*pitch,0,w+.012,pitch+.012,.115,'wood',c,(roll()-.5)*.001,'lap')
+   if(!main){
+    const t=foot+(i+1)*pitch
+    box(0,t-.006,0,w,.014,.138,'wood',0x77665a)
+    for(const side of [-1,1])for(const e of [-1,1])box(e*(w*.5-.33),t-.056,.066*side,.021,.021,.013,'brass',0x8a7767,PI/4)
+   }
   }
   for(const f of [-1,1]){
    box(f*(w*.5-.23),(top+foot)*.5,0,.073,top-foot+.008,.163,'wood',main?0x815844:0x6f5646)
@@ -197,7 +196,7 @@ export function fencePanel(a,b){
   if(gate){
    for(const l of [.18,h-.12])box(0,l,0,w,.073,.134,finish,c)
    box(0,h*.5,0,.043,h,.137,finish,0x4d4236)
-   box(.23,1.19,.089*side,.14,.247,.083,finish,0x4a4842)
+   if(w>1)box(.23,1.19,.089*side,.14,.247,.083,finish,0x4a4842)
   }
  }else{
   const old=s==='pale'||s==='oldGate',wave=s==='honey',n=Math.ceil(w/(wave?.114:.151))
@@ -306,5 +305,197 @@ export function kerbs(k){
    strip(x,z+j*l,x1,z+(j+1)*l,.007+rand()*.009,.004,.003,'plain',0x423d37,roadY)
    x=x1
   }
+ }
+}
+
+// Gate vertices are local to a rotating leaf. The posts are baked at its
+// closed transform even when the player resumes with the gate already open.
+export function pedestrianGate(a,k,b){
+ const {w,angle,ground:y,gateStyle:style}=b,h=b.hi-y
+ const face=b.key==='home'?1:b.side, metal=b.material==='metal'
+ const picket=style==='oldGate',dark=picket?0x756452:metal?0x565957:0x69513f
+ const c=Math.cos(angle),s=Math.sin(angle),yaw=angle
+ const latch=w/2-(b.key==='home'?.292:style==='coach'||style==='slats'?.307:.212)
+ const post=(u,h,v)=>V(b.hinge.x+c*u+s*v,y+h,b.hinge.z-s*u+c*v)
+ const ref={x:b.hinge.x+c*w*.5,z:b.hinge.z-s*w*.5,cos:c,sin:s}
+ if(style==='wicket')fencePanel(a,{...b,...ref,style:'wicket'})
+ else{
+  for(const end of [-.052,w+.052]){
+   const p=post(end,0,0)
+   k.box(p.x,y+h*.5-.067,p.z,.135,h+.212,.17,'wood',dark,yaw)
+   k.box(p.x,y+h+.06,p.z,.177,.044,.219,'brass',iron,yaw)
+  }
+  const ground=u=>{const p=post(u+w/2,0,0);return height(p.x,p.z)-y}
+  const bottom=Math.max(.084,ground(-w/2)+.035,ground(w/2)+.035)
+  const N=Math.round(w/(metal?.134:picket?.148:.119))
+  const random=rng(style.length*4861+Math.floor(b.hi*10))
+  const palette=style==='slats'?[0xa17f66,0x866750,0x9a8264]:picket?faded:timber
+  const ring=(x,t,z,width,l,d,m,color,tilt=0)=>a.box(x,y+t,z*face,width,l,d,m,color,0,0,tilt)
+  if(!picket)ring(0,(h+bottom)*.5,0,w-.02,h-bottom,.067,metal?'plain':'oak',metal?0x888d86:0x55382a)
+  for(let i=0;i<N;i++){
+   const u=w*((i+.5)/N-.5),color=palette[Math.floor(random()*palette.length)]
+   const top=picket?h+.103*(random()-.53):h
+   ring(u,(top+bottom)*.5,metal?.012:picket?.052:.028,w/N-(picket?.019:.003),
+     top-bottom,.053,metal?'plain':'wood',metal?0x839399:color,picket?.012*(random()-.5):0)
+   if(metal)ring(u,(h+bottom)*.5,.047,.028,h-bottom,.031,'plain',0x8e9e9d)
+  }
+  for(const f of [-1,1]){
+   if(picket&&f>0)continue
+   for(const z of [bottom+.173,h-.265])ring(0,z,.071*f,w-.017,.109,.057,metal?'brass':'wood',dark)
+   if(!picket)for(const x of [-1,1])ring(x*(w-.112)/2,(h+bottom)*.5,.071*f,.092,h-bottom,.057,metal?'brass':'wood',dark)
+  }
+  const l=w-.17,t=h-bottom-.56
+  ring(0,(h+bottom)*.5-.058,-.083,Math.hypot(l,t),.098,.052,metal?'brass':'wood',dark,Math.atan2(t,l))
+  if(!picket)ring(0,h,0,w-.008,.041,.166,metal?'brass':'oak',dark)
+  for(const alt of [bottom+.173,h-.265]){
+   ring(-w/2+.227,alt,.113,.446,.043,.024,'brass',iron)
+   for(const x of [.078,.286,.418])ring(x-w/2,alt,.129,.022,.022,.014,'brass',0xa69775,PI/4)
+   const at=t=>V(-w/2+.009,y+alt+t,.116*face)
+   a.rod(at(-.085),at(.085),.031,'brass',iron)
+  }
+  for(const f of [-1,1]){
+   ring(latch-.06,1.06,.116*f,.099,.261,.03,'brass',iron)
+   const pt=(x,z)=>V(latch+x,y+1.018,z*f*face)
+   a.rod(pt(-.06,.12),pt(-.06,.195),.023,'brass',0x978465)
+   a.rod(pt(-.06,.195),pt(-.227,.195),.019,'brass',0x9b896e)
+  }
+ }
+ // Latch plate, eye and shackle fit the same local area as the strike test.
+ a.box(latch+.049,y+1.222,.128*face,.243,.076,.052,'brass',iron)
+ a.box(latch,y+1.216,.162*face,.032,.042,.064,'brass',0xae9d82)
+ const lock=new T.Group(),l=new Kit(lock,a.m)
+ a.root.add(lock)
+ lock.position.set(latch,y+1.22,face*.202)
+ const arc=i=>V(.049*Math.cos(i*PI/8),-.049+.05*Math.sin(i*PI/8),0)
+ for(let i=0;i<8;i++)l.rod(arc(i),arc(i+1),.013,'brass',0xc8cbc7)
+ for(const side of [-1,1]){
+  l.rod(V(side*.049,-.051,0),V(side*.049,-.11,0),.014,'brass',0xbcbdb0)
+  l.box(0,-.155,side*.037,.022,.05,.01,'plain',0x2f241f)
+  l.rod(V(0,-.131,side*.029),V(0,-.131,side*.047),.019,'plain',0x1e1b15)
+ }
+ l.box(0,-.151,0,.148,.123,.074,'brass',0xe7b36a)
+ for(const e of [-.206,-.095])l.box(0,e,0,.151,.018,.081,'brass',0x997035)
+ l.finish()
+ return lock
+}
+
+// Secondary boundaries occupy one batch per material per small yard.
+// Only the damaged span changes visibility, keeping intact neighbours.
+export function partitions(scene,m,parts){
+ const groups=new Map(),spans=[]
+ for(const b of parts){
+  if(!b.partition)continue
+  const id=b.id.split('_')[1]
+  if(!groups.has(id))groups.set(id,new Kit(scene,m))
+  const k=groups.get(id),metal=b.style==='zinc',old=b.style==='reed'
+  const mat=metal?'iron':'wood',h=b.hi-height(b.x,b.z)
+  const start=k.batches.get(mat)?.p.length||0
+  const random=rng(Math.round(172*b.x+619*b.z))
+  function plank(u,v,z,w,l,d,col,roll=0){
+   k.box(b.x+b.cos*u+b.sin*z,v,b.z-b.sin*u+b.cos*z,w,l,d,mat,col,b.yaw,0,roll)
+  }
+  const y=height(b.x,b.z),sill=u=>height(b.x+b.cos*u,b.z-b.sin*u)-.066
+  const N=Math.ceil(b.w/(metal?.83:old?.166:.14))
+  for(let i=0;i<N;i++){
+   const u=b.w*((i+.5)/N-.5),base=sill(u)
+   const t=y+h+(old?.124:.027)*(random()-.5),shade=old?faded:timber
+   plank(u,(base+t)*.5,0,b.w/N-(metal?-.006:old?.022:.002),t-base,.071,
+    metal?0x9aafae:shade[Math.floor(random()*shade.length)],old?.024*(random()-.5):0)
+   if(metal)plank(u+b.w/(2*N),y+h*.46,0,.056,h+.043,.113,0x778a86)
+  }
+  for(const t of [.235,h-.214])plank(0,y+t,.056,b.w,.095,.056,metal?0x6c7872:0x715d4c)
+  plank(-b.w/2+.045,y+h*.47,0,.108,h+.126,.164,metal?0x4b5355:0x6c584b)
+  if(!old)plank(0,y+h+.026,0,b.w+.003,.053,.145,metal?0x82918b:0x735c4a)
+  spans.push({b,k,start,mat,end:k.batches.get(mat).p.length,broken:false})
+ }
+ for(const k of groups.values()){
+  const offset=scene.children.length
+  const names=[...k.batches.keys()]
+  k.finish()
+  for(const q of spans)if(q.k===k){
+   q.geom=scene.children[offset+names.indexOf(q.mat)].geometry
+   if(!q.geom.boundingSphere)q.geom.computeBoundingSphere()
+   delete q.k
+  }
+ }
+ return ()=>{
+  for(const q of spans){
+   const broken=!!q.b.broken
+   if(broken===q.broken)continue
+   const p=q.geom.attributes.position
+   if(broken){
+    q.original=p.array.slice(q.start,q.end)
+    p.array.fill(0,q.start,q.end)
+   }else{
+    p.array.set(q.original,q.start);q.original=null
+   }
+   p.needsUpdate=true;q.broken=broken
+  }
+ }
+}
+
+// Damage is generated only upon impact and rebuilt from local strike
+// coordinates on load. Broken leaves leave traversable piles of debris.
+export function scars(scene,m){
+ const debris=new Map()
+ return (b,owner)=>{
+  const prev=debris.get(b)
+  if(b.hp===b.max&&!prev)return
+  const hits=b.hits||[],last=hits[hits.length-1]
+  if(prev&&prev.hp===b.hp&&prev.last===last)return
+  if(prev){
+   prev.g.removeFromParent()
+   for(const child of prev.g.children)child.geometry.dispose()
+   debris.delete(b)
+  }
+  if(b.hp===b.max)return
+  const g=new T.Group(),k=new Kit(g,m),low=height(b.x,b.z)
+  const wood=b.material!=='metal'&&b.kind!=='metal',glass=b.kind==='glass'
+  const stone=['lime','solid','cream','ironwork'].includes(b.style)
+  const r=rng(Math.floor(b.x*7919+b.z*131))
+  if(!b.broken){
+   if(owner)owner.add(g)
+   else{scene.add(g);g.position.set(b.x,0,b.z);g.rotation.y=b.yaw}
+   const thickness=b.key?.109:stone?.126:b.partition?.057:.082
+   for(const hit of hits){
+    if(![hit.u,hit.y].every(Number.isFinite))continue
+    const side=Math.sign(hit.v)||1
+    const u=Math.max(-b.w/2+.026,Math.min(b.w/2-.026,hit.u))
+    const depth=side*thickness
+    const splinter=(x,y,angle,w,h,d,z,c)=>k.box(u+x,hit.y+y,depth+side*z,w,h,d,'plain',c,0,0,angle)
+    splinter(0,0,.6,.053,.064,.079,0,0x24170f)
+    for(let j=0;j<8;j++){
+     const angle=j*.785+r()*.32,w=.04+r()*(stone?.139:.092)
+     const edge=stone?0xb7a797:wood?0xbb8f61:0x999993
+     splinter(Math.cos(angle)*w*.38,Math.sin(angle)*w*.38,angle,w,.006+r()*.013,.026,.016,j%2?edge:0x352a21)
+    }
+   }
+  }else{
+   scene.add(g)
+   g.position.set(b.x,0,b.z);g.rotation.y=b.yaw
+   const panel=glass?'glass':stone?'stone':wood?'wood':'iron'
+   const ground=(u,v)=>height(b.x+b.cos*u+b.sin*v,b.z-b.sin*u+b.cos*v)
+   const tone=glass?0x9dced0:stone?0xb7aa9b:wood?0xaa7854:0x81867a
+   for(let i=0;i<(glass?24:stone?16:11);i++){
+    const u=(r()-.5)*b.w*.93,v=(r()-.5)*(glass?1.72:1.22)
+    const y=ground(u,v)+(glass?.143:.085)+r()*.046
+    const w=glass?.06:stone?.14:wood?.097:.171
+    k.box(u,y,v,w*(.7+r()),glass?.007:stone?.128:.047,w*(1.3+r()*(wood?7:2)),panel,tone,
+     r()*PI,.03+(r()-.5)*.19,(r()-.5)*.4)
+   }
+   if(!glass&&!stone){
+    for(const side of [-1,1]){
+     const u=side*(b.w*.5-.115),n=wood?4:2
+     for(let j=0;j<n;j++){
+      const h=.14+r()*.52
+      k.box(u+side*(j/n-.5)*.18,ground(u,0)+h*.45,.021,.066,h,.053,panel,tone,0,r()-.5,-side*r()*.25)
+     }
+    }
+    const u=(r()-.5)*b.w*.4
+    k.box(u,low+.13,.47,b.w*.76,.082,wood?.099:.39,panel,tone,.23,.13,.016)
+   }
+  }
+  k.finish()
+  debris.set(b,{g,hp:b.hp,last})
  }
 }

@@ -215,6 +215,12 @@ export const trees = [
 // GEDTM30, Ho & Hengl (CC BY 4.0). Filtered and graded relative elevation in cm.
 // 80 x 80 samples at 5 m intervals. The source resolution is about 30 m.
 export const waterY = -5.2;
+// Approximate public crossing. Keep the deck distinct from the channel floor.
+export const crossingZ=x=>46+(x-76)*.082
+export function bridgeFloor(x,z){
+ if(x<75.4||x>112.7||Math.abs(z-crossingZ(x))>.92)return null
+ return waterY+.89+.28*Math.sin(Math.PI*(x-75.4)/37.3)
+}
 const surface = [
   [-163,-161,-155,-146,-134,-118,-98,-72,-42,-8,29,68,109,151,193,237,280,323,365,406,447,487,526,566,603,636,663,682,692,694,689,679,666,655,645,639,634,630,625,618,609,599,588,577,566,555,543,529,513,493,470,445,418,391,362,332,302,269,232,188,134,69,-3,-77,-145,-208,-264,-317,-367,-415,-440,-438,-435,-431,-429,-427,-425,-424,-426,-450],
   [-162,-160,-154,-144,-132,-115,-94,-68,-37,-2,36,76,116,158,200,243,285,327,369,409,450,490,530,569,606,639,666,684,693,694,688,677,664,651,641,634,629,624,619,612,604,594,583,572,562,550,538,523,506,486,463,438,411,384,356,327,297,264,227,182,127,62,-10,-83,-152,-215,-271,-324,-375,-424,-437,-434,-430,-426,-423,-429,-453,-479,-505,-531],
@@ -345,10 +351,13 @@ export const route=Array.from({length:229},(_,i)=>[roadX(i*2-228),i*2-228])
 // centre and distinct rises in the GEDTM30 transect before blending it
 // into the confidence-filtered terrain. Intervening grades, lateral fall
 // and local banks are an interpretation, not a survey.
+// The street-level sequence shows one continuous descent on the return
+// from the pine. Suppress the false sag in the coarse DTM at the gate.
+// These intermediate offsets are visual estimates, not surveyed heights.
 const grade=profile([
- [-241,1.2],[-152,1.47],[-129,2.15],[-117,1.59],[-104,.76],
- [-88,.67],[-76,.60],[-56,-.09],[-46,.02],[-28,.51],
- [-19,.42],[-6,.11],[3,-.045],[15,-.41],[31,-1.01],
+ [-241,1.2],[-152,1.47],[-129,2.15],[-117,1.69],[-104,1.43],
+ [-89,1.36],[-77,1.30],[-68,1.18],[-57,1.01],[-46,.88],
+ [-35,.68],[-26,.42],[-16,.15],[-6,.065],[3,-.045],[15,-.41],[31,-1.01],
  [41,-.80],[57,.14],[69,.34],[82,.78],[104,.98],[119,.75],
  [138,-.65],[167,-.4],[230,.05]
 ])
