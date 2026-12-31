@@ -140,7 +140,7 @@
       "source": "cast.js",
       "output": "world.js",
       "role": "Articulated carriers with detachable houses.",
-      "acceptance": "Eyes and the house silhouette must read at board scale.",
+      "acceptance": "The painted shell and postbox remain distinct while the two characters run in different directions.",
       "integration": "Instantiate the same rig in close-ups and in play.",
       "provenance": "Original joint geometry authored for Shelltide.",
       "maxBytes": 150000
@@ -155,15 +155,37 @@
       "integration": "Static illustrated menu background with native controls.",
       "provenance": "Original generated artwork directed from the top study.",
       "maxBytes": 500000
+    },
+    {
+      "id": "sky",
+      "tool": "imagegen",
+      "source": "assets/studies.webp",
+      "output": "assets/horizon.webp",
+      "role": "Stacked houses recede through marine mist under a monumental claw.",
+      "acceptance": "Mist must join the sea without covering the landing points.",
+      "integration": "Distant texture behind a full navigable 3D space, with separate lighting per district.",
+      "provenance": "Original images directed and generated for this production.",
+      "maxBytes": 600000
+    },
+    {
+      "id": "climates",
+      "tool": "imagegen",
+      "source": "assets/studies.webp",
+      "output": "assets/distance.webp",
+      "role": "An ice shelf, the drowned post office and the exodus under a burning sky.",
+      "acceptance": "Mist must join the sea without covering the landing points.",
+      "integration": "Distant texture behind a full navigable 3D space, with separate lighting per district.",
+      "provenance": "Original images directed and generated for this production.",
+      "maxBytes": 600000
     }
   ],
   "constraints": {
     "viewport": [
-      390,
-      844
+      1366,
+      768
     ],
     "textureBytes": 16777216,
-    "triangles": 330000,
+    "triangles": 520000,
     "targetFps": 60
   },
   "verification": {

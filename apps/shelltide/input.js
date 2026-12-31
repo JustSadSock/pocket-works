@@ -2,14 +2,20 @@ const commands=[
   {KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyE:'act',KeyQ:'alt'},
   {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'act',NumpadEnter:'act',ShiftRight:'alt',ShiftLeft:'alt'}
 ]
+const running=[
+  {KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',Space:'jump',KeyE:'act',KeyQ:'dash',ShiftLeft:'dash'},
+  {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'jump',NumpadEnter:'jump',ShiftRight:'act',Numpad0:'act',Slash:'dash',NumpadDecimal:'dash',ControlRight:'dash'}
+]
 const $=id=>document.getElementById(id)
 export function controllers({press,mode,paused,changed,disconnected,slow}){
   const held=new Map(),pads=new Map(),direction=['left','right','up','down']
-  const views=[]
+  const views=[],sticks=[{x:0,z:0},{x:0,z:0}],analog=[{x:0,z:0},{x:0,z:0}],taps=[{},{}]
+  const roam=()=>mode()==='roam'
   function start(key,i,cmd){
     if(held.has(key))return
     const el=views[i]?.[cmd]
     held.set(key,{i,cmd,el,wait:.34})
+    if(roam()&&!paused()&&!direction.includes(cmd))taps[i][cmd]=true
     el?.classList.add('held')
     press(i,cmd,true)
   }
@@ -19,20 +25,58 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     held.delete(key);item.el?.classList.remove('held')
     press(item.i,item.cmd,false)
   }
-  function release(){for(const k of held.keys())end(k)}
+  function release(){
+    for(const k of held.keys())end(k)
+    for(let j=0;j<2;j++){
+      sticks[j].x=sticks[j].z=analog[j].x=analog[j].z=0;taps[j]={}
+      if(views[j])views[j].stick.firstElementChild.style.transform=''
+    }
+  }
+  function read(i){
+    const a=analog[i],s=sticks[i],m={x:a.x+s.x,z:a.z+s.z,...taps[i]}
+    taps[i]={}
+    for(const [key,v] of held)if(v.i===i){
+      if(!direction.includes(v.cmd)){m[v.cmd]=true;continue}
+      if(key.startsWith('g'))continue
+      if(v.cmd==='left')m.x--
+      if(v.cmd==='right')m.x++
+      if(v.cmd==='up')m.z--
+      if(v.cmd==='down')m.z++
+    }
+    const len=Math.max(1,Math.hypot(m.x,m.z))
+    m.x/=len;m.z/=len
+    return m
+  }
   for(let i=0;i<2;i++){
     const root=document.createElement('section')
     root.className='pad '+(i?'blue':'red')
     root.innerHTML='<strong></strong><div class="cross"></div>'
-    const view={label:root.firstChild}
-    for(const cmd of [...direction,'act','alt']){
+    const stick=document.createElement('div')
+    stick.className='stick';stick.innerHTML='<i></i>'
+    root.append(stick)
+    const view={label:root.firstChild,stick,root}
+    let pointer=null
+    const drag=e=>{
+      if(e.pointerId!==pointer)return
+      const r=stick.getBoundingClientRect(),rad=r.width*.39
+      const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,k=Math.max(rad,Math.hypot(x,y))
+      sticks[i].x=x/k;sticks[i].z=y/k
+      stick.firstElementChild.style.transform='translate('+rad*x/k+'px,'+rad*y/k+'px)'
+    }
+    stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);drag(e)}
+    stick.onpointermove=drag
+    stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{
+      if(e.pointerId!==pointer)return
+      pointer=null;sticks[i].x=sticks[i].z=0;stick.firstElementChild.style.transform=''
+    }
+    for(const cmd of [...direction,'act','alt','jump','dash']){
       const b=document.createElement('button')
       view[cmd]=b
       b.className=cmd
       if(direction.includes(cmd)){
         b.textContent=['‹','›','↑','↓'][direction.indexOf(cmd)]
         b.setAttribute('aria-label',(i?'Тюк ':'Луша ')+['влево','вправо','вверх','вниз'][direction.indexOf(cmd)])
-        root.lastChild.append(b)
+        root.querySelector('.cross').append(b)
       }else root.append(b)
       b.addEventListener('pointerdown',e=>{
         e.preventDefault();b.setPointerCapture(e.pointerId)
@@ -46,6 +90,7 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
   const lobby=()=>paused()||mode()==='home'
   function navigate(cmd){
     if(cmd==='pause'||cmd==='back'){press(0,'pause',true);return}
+    if(cmd!=='act'&&!direction.includes(cmd))return
     const parent=paused()?'paper':'home'
     const list=Array.from($(parent).querySelectorAll('button:not([disabled]),a')).filter(e=>e.offsetWidth&&e.offsetHeight)
     if(!list.length)return
@@ -69,7 +114,8 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
       else if(code==='Enter'&&!document.activeElement?.matches('a,button')){e.preventDefault();navigate('act')}
       return
     }
-    const i=commands[1][code]?1:0,cmd=commands[i][code]||({Space:'next',KeyZ:'undo',KeyH:'help',KeyP:'pause'})[code]
+    const mapping=roam()?running:commands
+    const i=mapping[1][code]?1:0,cmd=mapping[i][code]||({Space:'next',KeyZ:'undo',KeyH:'help',KeyP:'pause'})[code]
     if(cmd){e.preventDefault();start(code,i,cmd)}
   })
   window.addEventListener('keyup',e=>end(e.code))
@@ -87,13 +133,21 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
         pads.set(pad.index,{i:padBy(0)?1:0,was:{}})
         changed()
       }
-      const {i,was}=pads.get(pad.index),x=pad.axes[0]||0,y=pad.axes[1]||0
+      const seat=pads.get(pad.index),{i,was}=seat,x=pad.axes[0]||0,y=pad.axes[1]||0
+      // A jump held during a disconnect must never confirm the pause menu.
+      // Consume the current physical state when the controls change meaning.
+      const inMenu=lobby(),entering=inMenu&&!seat.inMenu&&mode()!=='home'
+      seat.inMenu=inMenu
       const hit=j=>pad.buttons[j]?.pressed
-      const now={up:hit(12)||y<-.52,down:hit(13)||y>.52,left:hit(14)||x<-.52,right:hit(15)||x>.52,act:hit(0),alt:hit(2),back:hit(1),undo:hit(3),help:hit(4),pause:hit(9)}
+      const len=Math.hypot(x,y),gain=len>.18?Math.min(1,(len-.18)/.76)/len:0
+      analog[i].x=roam()?((hit(15)?1:0)-(hit(14)?1:0)||x*gain):0
+      analog[i].z=roam()?((hit(13)?1:0)-(hit(12)?1:0)||y*gain):0
+      const now=roam()&&!lobby()?{up:false,down:false,left:false,right:false,jump:hit(0),act:hit(2),dash:hit(1)||hit(5),help:hit(4),pause:hit(9)}:{up:hit(12)||y<-.52,down:hit(13)||y>.52,left:hit(14)||x<-.52,right:hit(15)||x>.52,act:hit(0),alt:hit(2),back:hit(1),undo:hit(3),help:hit(4),pause:hit(9)}
+      for(const cmd of Object.keys(was))if(!(cmd in now)){end('g'+i+cmd);delete was[cmd]}
       for(const [cmd,value] of Object.entries(now)){
         const key='g'+i+cmd
-        if(value&&!was[cmd]){
-          if(lobby())navigate(cmd)
+        if(value&&!was[cmd]&&!entering&&inMenu===lobby()){
+          if(inMenu)navigate(cmd)
           else start(key,i,cmd)
         }else if(!value&&was[cmd])end(key)
         was[cmd]=value
@@ -107,6 +161,19 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
   }
   function labels(i,name,action){
     const view=views[i],pad=padBy(i)
+    view.root.classList.toggle('free',roam())
+    view.jump.hidden=view.dash.hidden=!roam()
+    if(roam()){
+      view.alt.hidden=true;view.act.hidden=false
+      const keys=pad?['A','X','B']:i?['Enter','R Shift','/']:['Пробел','E','Q']
+      const line=name+' <kbd>'+(pad?'P'+(i+1):i?'← ↑ ↓ →':'W A S D')+'</kbd>'
+      if(view.label.innerHTML!==line)view.label.innerHTML=line
+      for(const [k,id] of ['jump','act','dash'].entries()){
+        const html='<kbd>'+keys[k]+'</kbd><span>'+action[id]+'</span>'
+        if(view[id].innerHTML!==html)view[id].innerHTML=html
+      }
+      return
+    }
     const label=name+' <kbd>'+(pad?'P'+(i+1):i?'← ↑ ↓ →':'W A S D')+'</kbd>'
     if(view.label.innerHTML!==label)view.label.innerHTML=label
     for(const k of ['act','alt']){
@@ -120,5 +187,5 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     const id=Array.from(pads).find(([,p])=>p.i===i)?.[0]
     if(id!=null)try{navigator.getGamepads()[id]?.vibrationActuator?.playEffect('dual-rumble',{duration:strong?147:39,weakMagnitude:.25,strongMagnitude:strong?.46:.095})?.catch(()=>{})}catch{}
   }
-  return {poll,release,labels,rumble,count:()=>pads.size}
+  return {poll,read,release,labels,rumble,count:()=>pads.size}
 }

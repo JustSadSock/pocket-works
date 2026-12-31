@@ -3,44 +3,44 @@
   "status": "ready",
   "product": "shelltide",
   "direction": {
-    "premise": "One home is a fragile object that two former enemies can hand across the water.",
-    "composition": "A raised ceramic footpath floats between two piers. Reversed thumb controls flank it below the waterline.",
+    "premise": "Two enemies on a moulting island must trust each other to steer a letter through a storm.",
+    "composition": "Painted piers recede towards an open sea channel. Each side of the foreground belongs to one resident.",
     "shapeLanguage": "A long ivory spiral faces a short postbox with a brass crown. Eye stalks extend the silhouettes over the rim.",
     "surfaceAndMaterial": "Iron specks under cobalt petals, warm glazed edges, soft shadows at contact and caustics on sea jade.",
     "paletteLogic": "Red legs stay distinct from dark blue legs. Gold belongs to mail, bonuses and the next step.",
     "typography": "Italic Cyrillic Lora brings a sloping handwritten address to the title. Commissioner carries the two concise control legends.",
-    "signature": "A walking cork-yellow postal box can detach, float and become a bridge for the owner of the porcelain spiral.",
-    "distinction": "The twins appear together in an overhead miniature. The players move two residents between the painted edges of a shared town."
+    "signature": "A spiral with a little chimney and a walking postbox unfold a giant sealed envelope in the air between them.",
+    "distinction": "The lens follows their footsteps into the city, opens up for a fork and settles in closer when they carry a parcel together."
   },
   "architecture": {
-    "spatialLayout": "map-table",
-    "controlLocation": "perimeter",
-    "navigation": "scene-zoom",
+    "spatialLayout": "full-bleed-world",
+    "controlLocation": "bottom-deck",
+    "navigation": "world-travel",
     "chromeTopology": "unframed-scene",
     "dominantMotion": "elastic",
-    "primaryVerb": "Leave a ceramic home at the waterline for the other crab to cross.",
-    "physicalFeedback": "Feet plant with two shell ticks. The body rises and lands at its destination. Releasing clears repeated input.",
-    "spatialRationale": "The raised island keeps both players in a single sightline while the outer piers reserve thumb room.",
+    "primaryVerb": "Run, jump and catch the same gust with the other player.",
+    "physicalFeedback": "A push off the wood raises dust. A stretched fold of paper billows between two moving shells.",
+    "spatialRationale": "Both players navigate the same space. Camera distance responds to their spread and the heights of their landings.",
     "comparisons": [
       {
         "slug": "not-dead-yet",
-        "spatialDifference": "The overhead pier holds two moving characters clear of the edges, without a first-person vanishing point.",
-        "interactionDifference": "Two thumb banks send independent walking impulses, one per resident."
+        "spatialDifference": "The low travelling camera frames two figures at different depths and keeps the whole harbour in view.",
+        "interactionDifference": "Two independent analogue sticks or two sets of keys steer along the same corridor."
       },
       {
         "slug": "plyuty",
         "spatialDifference": "Frontal close-ups give way to an elevated stage shared by the two protagonists.",
-        "interactionDifference": "Coordinating house weight replaces the use of carried navigation tools."
+        "interactionDifference": "Both travellers commit to the jump before a shared glider will open."
       },
       {
         "slug": "shio-go",
         "spatialDifference": "A narrow moving archipelago is surrounded by modeled moorings and pennants.",
-        "interactionDifference": "A step can set another player afloat or block a moving gull."
+        "interactionDifference": "A jump can carry a parcel over the flooded roofs or take a friend to a higher landing."
       },
       {
         "slug": "banners-of-war",
         "spatialDifference": "A ceramic bridge floats in the centre with a clean rim for two sets of inputs.",
-        "interactionDifference": "The residents cross independently and can meet for an exchange on adjacent tiles."
+        "interactionDifference": "The residents can separate vertically and reach out to pull the second player up."
       },
       {
         "slug": "pendulum-room",
@@ -54,13 +54,13 @@
     "focalAsset": "Parametric painted shells and separate leg, eye, jaw and claw pivots are built from the local cast module."
   },
   "motion": {
-    "character": "Short sideways steps and ceramic weight with delayed claw movement.",
-    "action": "Step into the shallows with a house to leave it under the other player.",
+    "character": "A skittering run, distinct anticipation before landing, wrist recoil and a long airborne arc.",
+    "action": "Both players hold the jump button together to stretch an envelope into a glider.",
     "anticipation": "The eye stalks lead the turn while the feet move into the new stance.",
     "response": "The crab pivots at once, its shadow tracks the landing place.",
-    "followThrough": "A ripple of bright droplets follows the newly placed house.",
-    "interruption": "A fresh direction takes over from the interpolated position without enqueuing a second hop.",
-    "reducedMotion": "The actor snaps to the position, retaining speech and the change of costume."
+    "followThrough": "Bright droplets follow the landing and the shell compresses under its own weight.",
+    "interruption": "Air steering and a directional dash allow course correction mid-jump.",
+    "reducedMotion": "Disable incidental camera shake, keep essential travel, still the harbour and freeze prop drift."
   },
   "evidence": {
     "entry": "./",

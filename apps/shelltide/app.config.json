@@ -4,7 +4,7 @@
   "slug": "shelltide",
   "name": "Квартирный прилив",
   "shortName": "Прилив",
-  "description": "Кооперативное 3D-приключение для двоих на одном экране. Луша и Тюк спасают город на спине краба, меняясь домами.",
+  "description": "Свободное 3D-приключение вдвоём на одном экране. Прыгайте по крышам, ныряйте за голосами и ловите ветер письмом-парусом.",
   "version": "1.0.0",
   "releaseDate": "2026-12-31",
   "releaseDateTime": "2026-12-31T11:13:03.454Z",
@@ -16,7 +16,7 @@
   "accent": "#d75227",
   "backgroundColor": "#fff1d5",
   "themeColor": "#12475a",
-  "orientation": "any",
+  "orientation": "landscape",
   "cacheName": "shelltide-v1.0.0",
   "storageNamespace": "pocket-works:shelltide",
   "tags": [

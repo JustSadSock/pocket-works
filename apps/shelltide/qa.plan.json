@@ -5,6 +5,7 @@
       "id": "campaign",
       "kind": "node-test",
       "files": [
+        "tests/freedom.test.mjs",
         "tests/campaign.test.mjs"
       ],
       "tier": "smoke"

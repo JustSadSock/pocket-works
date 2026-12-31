@@ -5,6 +5,18 @@ const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = ["Восемь глав о Луше и Тюке. Локальная игра вдвоём, русская озвучка, главы и сохранения."];
 const APP_SHELL = [
+  './tideview.js',
+  './letter.js',
+  './lifeboat.js',
+  './flock.js',
+  './beacon.js',
+  './dive.js',
+  './flight.js',
+  './atolls.js',
+  './freedom.js',
+  './voyages.js',
+  './assets/horizon.webp',
+  './assets/distance.webp',
   './cast.js',
   './direction.js',
   './duet.js',

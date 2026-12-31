@@ -4,6 +4,7 @@ import {create,step,actions,help} from './game.js'
 import {makeWorld} from './world.js'
 import {scenes,banter,voices} from './story.js'
 import {sound} from './sound.js'
+import {expedition} from './tideview.js'
 import {controllers} from './input.js'
 
 // Service worker registration is owned by shared/update-manager.js.
@@ -15,14 +16,18 @@ const names=['Луша','Тюк'],chapters=['До первого удара','Ц
 const intro=$('primary-action'),paper=$('paper'),hud=$('hud'),dim=$('dim'),canvas=$('sea')
 let settings={music:true,fx:true,voice:true,auto:true,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,touch:matchMedia('(pointer:coarse)').matches,slow:false}
 let save={reached:0,stars:[],current:null,complete:false,seconds:0}
-let bossKey=null
+let bossKey=null,walk,acc=0,autosave=0,spoken=[],lastPrompt='',freeStart=0,noticeUntil=0
+const staged=new Set([0,5,12,21,24,31,35,36,41,43,48,53,59,60,66,72,77,83,84,90,94,95])
+const duels=[35,59,94]
+const landing={8:'К лодке',15:'На рынок',50:'Нырнуть',70:'Зажечь маяк',82:'Взлететь'}
+const specials={8:()=>import('./lifeboat.js').then(m=>m.lifeboat),15:()=>import('./flock.js').then(m=>m.flock),70:()=>import('./beacon.js').then(m=>m.beacon),50:()=>import('./dive.js').then(m=>m.dive),82:()=>import('./flight.js').then(m=>m.flight)}
 let mode='home',state,world,line=0,history=[],active=null,age=0,live=0,guest,noticeTimer,last=0,sceneNo=0,lock=false,run
 function toast(text){
   $('toast').textContent=text
   clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{$('toast').textContent=''},2650)
 }
 try{
-  const raw=JSON.parse(localStorage.getItem(ns+':1'))
+  const raw=JSON.parse(localStorage.getItem(ns+':2'))
   if(raw){
     for(const key in settings)if(typeof raw.settings?.[key]==='boolean')settings[key]=raw.settings[key]
     const p=raw.save
@@ -30,7 +35,7 @@ try{
       save={...save,...p}
       if(save.current){
         const c=save.current
-        if(!Number.isInteger(c.index)||c.index<0||c.index>p.reached||!Array.isArray(c.moves)||!['cut','play','win','end','cross','duet'].includes(c.mode))save.current=null
+        if(!Number.isInteger(c.index)||c.index<0||c.index>p.reached||!Array.isArray(c.moves)||!['cut','roam','end','cross','duet','special'].includes(c.mode))save.current=null
       }
     }
   }
@@ -38,15 +43,21 @@ try{
 const audio=sound(settings)
 const input=controllers({press,paused:()=>!dim.hidden,mode:()=>mode,slow:()=>settings.slow,changed:()=>{if(state)update();if(!dim.hidden&&paper.dataset.view==='settings')options()},disconnected:()=>{pause();toast('Геймпад отключён. Можно продолжить с клавиатуры.')}})
 function persist(){
-  try{localStorage.setItem(ns+':1',JSON.stringify({save,settings}))}
+  try{localStorage.setItem(ns+':2',JSON.stringify({save,settings}))}
   catch{toast('Запись недоступна. Не закрывайте игру до конца сеанса.')}
 }
 function record(){
-  if(mode==='home'||mode==='credits')return
-  save.current={index:state.index,moves:history.map(h=>h.command),mode,line,checkpoint:run?.save?.(),bossKey}
+  if(['home','credits','play','win'].includes(mode)||lock&&!run)return
+  save.current={index:state.index,moves:[],mode,line,checkpoint:walk?.sim.save()||run?.save?.(),bossKey,spoken:spoken.filter(l=>l.src).map(l=>l.src)}
   persist()
 }
+function releaseJourney(){
+  run?.dispose();run=null
+  walk?.dispose();walk=null
+  spoken=[]
+}
 function menu(){
+  releaseJourney()
   stopLine();mode='home';input.release();audio.pause(true)
   $('home').hidden=false;hud.hidden=dim.hidden=true
   intro.textContent=save.current?'Продолжить':save.complete?'Сыграть снова':'Играть вдвоём'
@@ -73,20 +84,28 @@ function resume(){
 function back(){
   if(dim.hidden){pause();return}
   if(mode==='credits'){menu();return}
-  if(mode==='home'||['pause','cross','duet'].includes(paper.dataset.view))resume()
+  if(paper.dataset.view==='retry'){menu();return}
+  if(mode==='home'||['pause','cross','duet','special'].includes(paper.dataset.view))resume()
   else pause()
 }
 function pause(){
-  if(mode==='home'||mode==='credits')return
+  if(mode==='home'||mode==='credits'||lock)return
   record()
   sheet(state.title,'pause','<small>Глава '+(Math.floor(state.index/12)+1)+' · '+chapters[Math.floor(state.index/12)]+'</small>')
   option('Продолжить',resume,'primary')
-  if(mode==='play'||mode==='cross'||mode==='duet'){
+  if(['roam','play','cross','duet','special'].includes(mode)){
     option('Подсказки и управление',guide)
-    if(mode==='play')option('Начать причал заново',()=>confirm('Вернуть оба дома на старт?',()=>enter(state.index,{mode:'play',moves:[]})),'',!history.length)
+    if(mode==='roam'){
+      option('Вернуться на берег',()=>confirm('Начать этот участок с берега?',()=>enter(state.index,{mode:'roam'})))
+      option('Сыграть в «Два дома»',mini)
+    }
+    if(mode==='play'){
+      option('Вернуться в приключение',exitMini)
+      option('Начать партию заново',()=>confirm('Вернуть оба дома на старт?',mini),'',!history.length)
+    }
   }
   option('Настройки',options)
-  option('К выбору глав',list)
+  if(mode!=='play')option('К выбору глав',list)
   option('Главное меню',menu)
   leave()
 }
@@ -124,15 +143,25 @@ function chapter(i){
     const idx=j
     option((j%12+1)+'. '+create(j).title+(save.stars.includes(j)?' ★':''),()=>{
       const fn=()=>enter(idx)
-      if(save.current?.mode==='play'&&save.current.moves.length)confirm('Начать с этой улицы?',fn)
+      if(save.current&&mode!=='home')confirm('Начать с этой улицы?',fn)
       else fn()
     })
   }
   option('Все главы',list,'back')
 }
 function guide(){
+  if(mode==='roam'){
+    sheet(walk.map.title,'help','<p>'+walk.sim.goal+'</p>')
+    const tips=document.createElement('div')
+    tips.innerHTML='<p><b>Луша</b> · WASD, пробел для прыжка, E для действия, Q для рывка.</p><p><b>Тюк</b> · стрелки, Enter для прыжка, правый Shift для действия, / для рывка.</p><p><b>Геймпад</b> · левый стик, A для прыжка, X для действия, B для рывка. У каждого героя свой геймпад.</p><p>Вместе доберитесь до флагов. Прыгните вдвоём и удерживайте прыжок, чтобы планировать на письме. Подойдите к товарищу и нажмите действие, чтобы помочь, подбросить его или передать посылку. Покажите цель касанием экрана.</p>'
+    paper.append(tips)
+    option('Подсказка для этого участка',e=>{const p=document.createElement('p');p.textContent=walk.map.hint;e.target.replaceWith(p)})
+    option('Продолжить',resume,'primary')
+    return
+  }
   sheet('На этом причале','help','<p>'+(run?.goal||state.goal)+'</p>')
   option('Вернуться',resume,'primary')
+  if(run){const p=document.createElement('p');p.textContent=run.hint;paper.append(p);return}
   if(!run)option('Дать подсказку',e=>{
     const p=document.createElement('p');p.textContent=run?.hint||state.hint;e.target.replaceWith(p)
   })
@@ -142,7 +171,8 @@ function guide(){
   option('Продолжить',resume,'primary')
 }
 function credits(){
-  stopLine();mode='credits';save.complete=true;save.current=null;persist()
+  releaseJourney()
+  hud.hidden=true;stopLine();mode='credits';save.complete=true;save.current=null;persist()
   sheet('Улица Навстречу','credits','<p>По обе стороны моря</p><p>Луша и Тюк · в главных ролях<br>Фая, Мотя, Шпиль и Нерпа Палыч<br>Донна Динь и Семён Сборщик</p><p>Сценарий, постановка и разработка<br>Pocket Works · Codex</p><p>Музыка и море · OpenAI Sound<br>Русские голоса · Piper<br>Иллюстрации · OpenAI ImageGen<br>Графика · Three.js</p><p>Все 96 причалов пройдены вдвоём.<br>Звёзд найдено · '+save.stars.length+'</p><p>Спасибо, что донесли оба дома.</p>')
   audio.cue(96);audio.pause(false)
   option('В главное меню',menu,'primary');leave()
@@ -156,7 +186,7 @@ function say(l){
   $('speech').firstElementChild.textContent=l.who
   $('speech').lastElementChild.textContent=l.text
   $('speech').classList.add('visible')
-  const imminent=scenes[sceneNo]?.[line+1]
+  const imminent=mode==='roam'?spoken[0]:scenes[sceneNo]?.[line+1]
   if(mode!=='play'&&settings.voice&&imminent)audio.prepare(imminent.src)
   if(mode==='cut'||mode==='end'){
     const v=voices[l.who]
@@ -170,96 +200,130 @@ function update(){
   hud.classList.toggle('touch',settings.touch)
   hud.classList.toggle('victory',mode==='win')
   $('won').hidden=mode!=='win'
-  $('task').firstElementChild.textContent=(state.index+1)+' · '+(run?.title||state.title)
-  $('task').lastElementChild.textContent=run?.goal||state.goal
+  hud.classList.toggle('roam',mode==='roam')
+  $('task').firstElementChild.textContent=mode==='roam'?walk.map.title:(state.index+1)+' · '+(run?.title||state.title)
+  $('task').lastElementChild.textContent=mode==='roam'?walk.sim.goal:run?.goal||state.goal
   $('undo').disabled=!history.length
-  $('undo').hidden=mode==='cross'||mode==='duet'
-  for(let i=0;i<2;i++)input.labels(i,names[i],run||actions(state,i))
+  $('undo').hidden=mode!=='play'
+  for(let i=0;i<2;i++)input.labels(i,names[i],mode==='roam'?walk.sim.actions(i):run||actions(state,i))
 }
 function enter(index,c){
-  input.release();stopLine();run?.dispose();run=null
+  input.release();stopLine();releaseJourney()
   state=create(index);history=[];live=0;line=c?.line||0;guest=null
-  mode=c?.mode||'cut'
-  for(const command of c?.moves||[]){
-    if(!Array.isArray(command)||command.length!==2||!['up','down','left','right','alt','act'].includes(command[1]))break
-    const n=step(state,...command)
-    if(state===n)break
-    history.push({state,command});state=n
-  }
-  if(mode==='win'&&!state.won)mode='play'
+  mode=c?.mode||(staged.has(index)?'cut':'roam')
   $('home').hidden=dim.hidden=true;canvas.hidden=hud.hidden=false
   audio.pause(false)
   sceneNo=mode==='end'?96:index
-  audio.cue(sceneNo,state.enemies.some(e=>['collector','bell','seal'].includes(e.kind)))
+  audio.cue(sceneNo,duels.includes(index))
+  world.resize()
   if(mode==='cut'||mode==='end'){
     world.mount(state,true)
     if(!Number.isInteger(line)||!scenes[sceneNo][line])line=0
     guest=scenes[sceneNo].map(l=>voices[l.who]).find(v=>v!=='1'&&v!=='0')
     if(scenes[sceneNo].length)say(scenes[sceneNo][line])
     else play()
-  }else{
-    world.mount(state)
-    if(mode==='cross')cross(c.checkpoint)
-    if(mode==='duet')duel(c.bossKey,c.checkpoint)
-  }
+  }else if(mode==='roam'){
+    play(c)
+    return
+  }else if(mode==='cross')return cross(c.checkpoint)
+  else if(mode==='duet'||mode==='special')return duel(c.checkpoint)
   update();record()
 }
-function play(){
+function effects(e){
+  audio.fx(e.type,e.i,e.enemy||e.material)
+  if(!settings.reduced&&['land','dash','hit','fight','attack','rescue','win','switch'].includes(e.type))
+    input.rumble(e.i,e.type==='win'||e.type==='hit')
+}
+function play(c){
+  const cut=mode==='cut'
   stopLine();line=0
   if(mode==='end'){credits();return}
-  mode='play';world.mount(state);input.release()
+  mode='roam';input.release()
+  walk=expedition(state.index,c?.checkpoint,effects)
+  acc=0;autosave=0;freeStart=walk.sim.time
+  const lines=[...(cut?[]:scenes[state.index]),...banter[state.index]]
+  spoken=c?.spoken?lines.filter(l=>c.spoken.includes(l.src)):lines
+  if(spoken.length&&!cut)say(spoken.shift())
+  lastPrompt=''
   update();record()
-  if(state.index===0&&banter[0].length)say(banter[0][live++])
+}
+function adventure(){
+  if(walk.sim.star&&!save.stars.includes(state.index))save.stars.push(state.index)
+  if(duels.includes(state.index)||specials[state.index]){
+    stopLine();input.release();releaseJourney()
+    duel()
+    return
+  }
+  proceed()
+}
+function rollForward(){
+  const i=state.index+1
+  save.reached=Math.max(i,save.reached)
+  if(walk&&!staged.has(i)&&i%12){
+    walk.onward()
+    sceneNo=i;state=create(i);live=line=0;history=[];freeStart=walk.sim.time
+    audio.cue(i,duels.includes(i))
+    spoken.push(...scenes[i],...banter[i])
+    if(!active&&spoken.length)say(spoken.shift())
+    update();record()
+  }else enter(i)
+}
+function mini(){
+  if(mode==='roam')record()
+  stopLine();history=[];input.release();state=create(state.index)
+  mode='play';live=0;world.mount(state);resume()
+}
+function exitMini(){
+  state=create(state.index);history=[];mode='roam';input.release()
+  stopLine();resume();update()
 }
 function next(){
-  if(mode==='win'){proceed();return}
+  if(mode==='win'){exitMini();return}
   if(!['cut','end'].includes(mode))return
   if(++line>=scenes[sceneNo].length)play()
   else{say(scenes[sceneNo][line]);record()}
 }
 async function cross(checkpoint){
   if(lock)return
-  lock=true;stopLine()
+  lock=true;stopLine();mode='cross'
   try{
     const {crossing}=await import('./crossing.js')
     mode='cross';input.release()
     run=crossing(Math.floor(state.index/12),audio.fx,()=>{queueMicrotask(()=>{if(mode==='cross'){save.reached=Math.max(save.reached,state.index+1);enter(state.index+1)}})},checkpoint)
     update();record()
     sheet(run.title,'cross','<p>'+run.hint+'</p>');option('К переправе',resume,'primary')
-  }catch(err){console.error(err);mode='win';toast('Не удалось загрузить переправу. Повторите попытку.')}
+  }catch(err){console.error(err);retryScene('Переправа',()=>cross(checkpoint))}
   finally{lock=false}
 }
 function proceed(){
-  if(state.index===95)enter(95,{mode:'end',moves:[]})
-  else if(state.index%12===5&&world.draw)cross()
-  else enter(state.index+1)
+  if(state.index===95)enter(95,{mode:'end'})
+  else if(state.index%12===5){
+    releaseJourney();input.release();cross()
+  }else rollForward()
 }
-async function duel(i,checkpoint){
+async function duel(checkpoint){
   lock=true;stopLine()
   try{
-    mode='duet';input.release()
-    const {duet}=await import('./duet.js')
-    bossKey=i
+    const extra=specials[state.index]
+    mode=extra?'special':'duet';input.release()
+    const duet=extra?await extra():(await import('./duet.js')).duet
     run=duet(state.index,audio.fx,()=>queueMicrotask(()=>{
-      if(mode!=='duet')return
-      input.release();run.dispose();run=null;mode='play'
-      command(bossKey,'alt',false,true)
-      audio.cue(state.index)
-      bossKey=null
+      if(mode!=='duet'&&mode!=='special')return
+      input.release();releaseJourney();proceed()
     }),checkpoint)
     update();record()
-    sheet(run.title,'duet','<p>'+run.hint+'</p>');option('Вступить в дуэт',resume,'primary')
-  }catch(e){mode='play';update();toast('Не удалось загрузить дуэт. Попробуйте ещё раз.');console.error(e)}
+    sheet(run.title,mode,'<p>'+run.hint+'</p>');option(extra?landing[state.index]:'Вступить в дуэт',resume,'primary')
+  }catch(e){console.error(e);retryScene('Дуэт',()=>duel(checkpoint))}
   finally{lock=false}
 }
-function command(i,key,repeat,resolved=false){
+function retryScene(title,fn){
+  sheet(title,'retry','<p>Сцена не загрузилась. Проверьте соединение.</p>')
+  option('Повторить',fn,'primary');option('В главное меню',menu)
+}
+function command(i,key,repeat){
   const n=step(state,i,key)
   if(n===state){
     if(!repeat)audio.fx('no',i)
-    return
-  }
-  if(!resolved&&key==='alt'&&[35,59,94].includes(state.index)&&state.enemies.some(e=>['seal','bell','collector'].includes(e.kind)&&!n.enemies.some(a=>a.id===e.id))){
-    duel(i)
     return
   }
   history.push({state,command:[i,key]})
@@ -267,9 +331,8 @@ function command(i,key,repeat,resolved=false){
   state=n
   if(n.won){
     mode='win';input.release();stopLine()
-    if(state.secret&&!save.stars.includes(state.index))save.stars.push(state.index)
-    if(state.index%12!==5)save.reached=Math.max(save.reached,Math.min(state.index+1,95))
     $('won').firstElementChild.textContent=n.secret?'Вместе ★':'Вместе!'
+    $('sail').textContent='К приключению'
   }else if(!active&&banter[n.index][live]&&(n.turn===1||n.event!=='move'||n.turn>3)){
     say(banter[n.index][live++])
   }
@@ -288,7 +351,12 @@ function press(i,key,down,repeat){
   if(key==='pause'){back();return}
   if(key==='full'){full().catch(()=>toast('Полный экран недоступен'));return}
   if(!dim.hidden)return
-  if(mode==='play'||mode==='cross'||mode==='duet'){
+  if(mode==='roam'){
+    if(key==='help')guide()
+    else if(key==='back')pause()
+    return
+  }
+  if(['play','cross','duet','special'].includes(mode)){
     if(key==='help')guide()
     else if(key==='undo')undo()
     else if(key==='back')pause()
@@ -305,7 +373,7 @@ $('pause').onclick=pause;$('help').onclick=guide;$('undo').onclick=undo
 $('next').onclick=next;$('skip').onclick=play;$('sail').onclick=next
 let timer
 canvas.onpointerdown=e=>{
-  if(mode!=='play')return
+  if(mode!=='play'&&mode!=='roam')return
   const node=$('mark')
   node.style.left=e.clientX+'px';node.style.top=e.clientY+'px'
   node.hidden=false;audio.fx('mark')
@@ -313,7 +381,7 @@ canvas.onpointerdown=e=>{
 }
 function frame(dt,real=dt,paint=true){
   input.poll(dt)
-  if(mode==='home'||document.hidden||(!dim.hidden&&mode!=='credits'))return
+  if(lock||mode==='home'||document.hidden||(!dim.hidden&&mode!=='credits'))return
   if(mode!=='credits')save.seconds+=real
   audio.mix(dt)
   if(active){
@@ -321,14 +389,40 @@ function frame(dt,real=dt,paint=true){
     const clip=audio.actor
     const duration=settings.voice&&Number.isFinite(clip.duration)?clip.duration+.17:Math.max(2.2,active.text.length/14+.54)
     if(age>duration&&(!settings.voice||clip.ended||clip.error||age>duration+.7)){
-      if(mode==='play')stopLine()
+      if(mode==='play'||mode==='roam')stopLine()
       else if(settings.auto)next()
     }
   }
-  if(run){
+  if(mode==='roam'){
+    acc+=Math.min(.125,real)
+    while(acc>=1/60-1e-9){
+      walk.tick(1/60,[input.read(0),input.read(1)])
+      acc-=1/60
+      if(walk.sim.won){
+        adventure()
+        if(mode!=='roam')return
+        break
+      }
+    }
+    const sim=walk.sim
+    if(!active&&spoken.length&&sim.time-freeStart>.93)say(spoken.shift())
+    const prompt=sim.goal+sim.actions(0).act+sim.actions(1).act
+    if(!sim.sailing&&sim.index===0&&sim.time>4&&sim.time<10&&noticeUntil===0){
+      toast('Прыгните вместе и удерживайте прыжок, чтобы раскрыть письмо-парус');noticeUntil=1
+    }
+    if(prompt!==lastPrompt){lastPrompt=prompt;update()}
+    if(paint){
+      walk.view(dt,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced,voices[active?.who])
+      world.draw(walk.scene,walk.camera,real)
+    }
+    autosave+=real
+    if(autosave>3){autosave=0;record()}
+  }else if(run){
     run.tick(dt,canvas.clientWidth/canvas.clientHeight,settings.reduced)
     if(paint)world.draw(run.scene,run.camera)
-    if($('task').lastElementChild.textContent!==run.goal){update();record()}
+    autosave+=real
+    if($('task').lastElementChild.textContent!==run.goal){update();record();autosave=0}
+    else if(autosave>3){record();autosave=0}
   }else world.tick(dt,settings.reduced,real)
 }
 function animation(t){
@@ -349,7 +443,7 @@ window.addEventListener('pagehide',suspend)
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspend();toast('Потерян доступ к графике. Прогресс сохранён.')})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 window.addEventListener('resize',()=>{if(mode!=='home')world?.resize()})
-const status=()=>({mode:dim.hidden?mode:paper.dataset.view,gameMode:mode,crossing:run?.snapshot(),index:state?.index,reached:save.reached,stars:save.stars,pads:input.count(),line,dialog:active,steps:history.length,coords:'x right y down, origin top left',state,run:run?.goal,render:world?.stats?.()})
+const status=()=>({mode:dim.hidden?mode:paper.dataset.view,gameMode:mode,crossing:run?.snapshot(),index:state?.index,reached:save.reached,stars:save.stars,pads:input.count(),line,dialog:active,steps:history.length,coords:mode==='roam'?'x right, y up, -z forward in metres':'x right y down, origin top left',state:mode==='roam'?walk?.sim:state,run:run?.goal,render:world?.stats?.()})
 window.render_game_to_text=()=>JSON.stringify(status())
 Object.defineProperty(window,'__AI_TEST_STATE__',{get:status})
 window.advanceTime=ms=>{for(let n=0;n<ms;n+=1000/60)frame(1/60,1/60,false)}

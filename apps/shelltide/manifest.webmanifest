@@ -2,7 +2,7 @@
   "id": "/apps/shelltide/",
   "name": "Квартирный прилив",
   "short_name": "Прилив",
-  "description": "Кооперативное 3D-приключение для двоих на одном экране. Луша и Тюк спасают город на спине краба, меняясь домами.",
+  "description": "Свободное 3D-приключение вдвоём на одном экране. Прыгайте по крышам, ныряйте за голосами и ловите ветер письмом-парусом.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,7 +11,7 @@
     "fullscreen",
     "minimal-ui"
   ],
-  "orientation": "any",
+  "orientation": "landscape",
   "background_color": "#fff1d5",
   "theme_color": "#12475a",
   "icons": [

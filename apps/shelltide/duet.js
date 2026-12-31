@@ -369,7 +369,7 @@ export function duet(index,fx,done,checkpoint){
     for(let i=0;i<2;i++){
       const a=pair[i]
       a.position.y=.197+(data.finished&&!reduced?.13*abs(sin(t*9)):0)
-      a.userData.pose({time:t,speed:0,action:max(hands[i],pulse),house:mode===0?1-i:-1,mood:data.finished||pulse?'happy':'calm'})
+      a.userData.pose({time:t,speed:0,action:max(hands[i],pulse),house:mode===0?i:-1,mood:data.finished||pulse?'happy':'calm'})
     }
     confetti.forEach((bead,i)=>{
       bead.visible=pulse>0&&!reduced

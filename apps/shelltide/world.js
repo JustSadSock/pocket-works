@@ -129,7 +129,7 @@ export async function makeWorld(canvas,options){
       resize()
     }
   }
-  let water,town,width,height,level,script,speaker,other,stage,focusX=0,time=0,W=0,H=0,dpr=1,chapter
+  let water,town,width=6,height=6,level,script,speaker,other,stage,focusX=0,time=0,W=0,H=0,dpr=1,chapter
   const details=sceneDetails(scene)
   const avenue=new T.Group()
   // The two houses become the first span of the street in the epilogue.
@@ -374,5 +374,18 @@ export async function makeWorld(canvas,options){
     const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
     if(p)return {x:Math.round(p.x+(width-1)/2),y:Math.round(p.z+(height-1)/2)}
   }
-  return {draw:(scene,camera)=>{still=false;nextShadow=0;r.shadowMap.autoUpdate=true;r.render(scene,camera)},mount,tick,sync,audioCue,ping,resize,stats:()=>({...r.info.render,...r.info.memory})}
+  return {draw:(scene,camera,elapsed)=>{
+    if(W!==canvas.clientWidth||H!==canvas.clientHeight)resize()
+    if(elapsed){
+      budget(elapsed)
+      time+=Math.min(.15,elapsed)
+    }
+    still=false
+    r.shadowMap.autoUpdate=!lightFrame
+    if(!elapsed||time>=nextShadow){
+      r.shadowMap.needsUpdate=true
+      nextShadow=time+.11
+    }
+    r.render(scene,camera)
+  },mount,tick,sync,audioCue,ping,resize,stats:()=>({...r.info.render,...r.info.memory})}
 }

@@ -83,15 +83,24 @@ export function sound(settings){
     const p=.963+Math.random()*.074
     const click=(f,t,v,a=0)=>{shape(f*p,t,v,false,.97,a);shape(f*p*2.64,t*.58,v*.38,false,.94,a);shape(f*1.6,.062,v*.72,true,1,a)}
     switch(event){
+      case 'foot':
+        if(enemy==='ice'||enemy==='wind')shape(2750,.14,.074,true)
+        else click((enemy==='wood'||enemy==='bridge'?285:530)*(i?.89:1.14),.06,.096)
+        break
+      case 'jump':case 'bounce':shape(355,.145,.19,false,event==='bounce'?3.1:1.87);shape(910,.129,.21,true);break
+      case 'sail':shape(630,.6,.22,true);shape(1310,.3,.23,true,1,.07);click(732,.22,.16,.06);break
+      case 'dash':shape(1440,.23,.39,true);shape(430,.22,.15,false,.41);break
+      case 'land':shape(187,.16,.23,false,.36);shape(940,.11,.2,true);break
+      case 'fall':shape(875,.44,.46,true);shape(245,.24,.27,false,.52);break
       case 'move':click(i?464:761,.074,.18);shape(i?3200:1420,.088,.16,true,1,.038);break
       case 'slide':shape(1765,.4,.4,true);shape(540*p,.19,.18,false,1.63);break
-      case 'hit':case 'fight':
+      case 'attack':case 'hit':case 'fight':
         shape(120,.4,.6,false,.45);shape(690,.42,.56,true)
         if(enemy==='eel')shape(4300,.42,.58,true)
         else if(enemy==='gull')shape(962,.33,.24,false,1.67)
         else for(let k=0;k<4;k++)click((enemy==='urchin'?736:201)+k*80,.117,.19,k*.04)
         break
-      case 'gate':case 'mirror':case 'swap':
+      case 'switch':case 'gate':case 'mirror':case 'swap':
         click(315,.28,.42);click(690,.23,.31,.098);shape(1550,.32,.43,true);break
       case 'pearl':case 'secret':case 'rescue':case 'win':
         click(825,.42,.31);click(1235,.45,.24,.095);shape(360,.37,.25,true);break

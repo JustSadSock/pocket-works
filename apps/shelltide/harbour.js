@@ -686,7 +686,37 @@ export function harbour(width,height,chapter,location,theatre=false){
   }
   const back=theatre?-5.52:-height*.5-4.35,far=width*.5+1.68
   const offset=(location%7-3)*.151
-  if(chapter===4){
+  if(theatre==='coast'){
+    // An entire waterfront is one atlas mesh. Leave the channel between the quays open.
+    const side=location%2?1:-1
+    const yaw=-side*pi/2
+    for(let j=0;j<6;j++){
+      const z=5.3-j*2.18+rand()*.26
+      const x=side*(1.62+rand()*.87+Math.abs(j-2)*.18)
+      hills(x,-.12+z,2.1,j%2?roof:0xc5916e)
+      if(chapter===4){
+        if(j%3===0)belfry(x,.14,z,1.14+rand())
+        else if(j%3===1)shop(x,z,1.76,2.21+rand(),j+chapter,yaw)
+        else for(let k=-2;k<=2;k++){
+          const qx=x+.34*k,h=1.47+rand()*1.9
+          tube(qx,h*.5,z,.092,.142,h,0x31546f,10)
+          fruit(qx,h,z,.22,.39,.22,k%2?0xd9526f:0xe59738,.52*k)
+        }
+      }else if((chapter===1||chapter===7)&&j%3===1)at(x,0,z,yaw,()=>freighter(0,0))
+      else if((chapter===2||chapter===6)&&j%3===2)at(x,0,z,yaw,()=>winch(0,0))
+      else if(chapter===5&&j%2===1)light(x,z,3.55+1.37*rand())
+      else if(chapter===3&&j%2===0)hills(x,z,3.55,0x94d8f4)
+      else if(chapter===6&&j===3)at(x,0,z+6.5,.1,headland)
+      else if(j===2&&location%3===0)light(x,z,3.76)
+      else if(j===2&&location%3===1)winch(x,z)
+      else shop(x,z,1.85+rand()*.19,1.51+rand()*1.95,j+chapter,yaw+rand()*.25-.12)
+      if(j%2===0)pot(x-side*1.37,.01,z,.63+rand()*.6,j)
+      if(chapter===3)for(let a=0;a<4;a++)part(tubeForm(.02,6),a%2?0xe5f9ff:0x90c9df,x-side*(1.08+rand()*.55),.325,z+rand(),.56,rand()*2+.86,.51,0,.18,-.17,.38*side)
+      if((j===1||j===4)&&chapter!==4&&chapter!==3)spareBoat(x-2.75*side,z,yaw+(j===1?.8:-.4),j===1?red:iron)
+      if(chapter===1||chapter===2)for(let b=0;b<3;b++)barrel(x-side*(1.61+b*.28),z+.41,.71+rand()*.45)
+    }
+    if(chapter!==4)ribbons(side*.55,4.36,side*.792,-4.07,2.62,2.86,13)
+  }else if(chapter===4){
     drownedPost()
   }else if(theatre){
     landmark()
