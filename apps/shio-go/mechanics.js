@@ -107,6 +107,7 @@ function controlBank(station, r, pane) {
   const themeChips = [...pane.querySelectorAll('[data-field=theme] button')].map((el, i) => ({
     el,
     mat: wood(i, 0xf5eedf),
+    chip: Math.max(12, parseFloat(getComputedStyle(el, '::before').width) - 5 || 18),
   }));
   const choices = [...pane.querySelectorAll('.choices:not([data-field=theme])')];
   const switches = [...pane.querySelectorAll('.switch')];
@@ -123,14 +124,14 @@ function controlBank(station, r, pane) {
       bottom = top + rect.h - 2;
       count = 0;
       motion = false;
-      for (const { el, mat } of themeChips) {
+      for (const { el, mat, chip } of themeChips) {
         const { x, z, w, h } = point(el);
         const on = el.classList.contains('on');
         const level = el.matches(':active') ? 3 : on ? 5 : 8;
         box(x, z, w - 1, h - 1, 0.2, level + 3, capMat(on ? walnut : black), 'cut');
-        const X = x - w * 0.3;
-        box(X, z + 3, w * 0.31, h - 13, level + 2, 2, on ? gold : brushed, 1);
-        box(X, z + 3, w * 0.31 - 2, h - 15, level + 3.8, 3.6, mat, 1.7);
+        const X = x - w / 2 + 6 + chip / 2;
+        box(X, z + 3, chip, h - 13, level + 2, 2, on ? gold : brushed, 1);
+        box(X, z + 3, chip - 2, h - 15, level + 3.8, 3.6, mat, 1.7);
       }
       for (const el of choices) {
         const { x, z, w, h } = point(el);
