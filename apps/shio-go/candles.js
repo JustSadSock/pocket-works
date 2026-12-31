@@ -130,7 +130,8 @@ export function waxSurface(side) {
 }
 
 // A seamless tarnish map shared by the castings in each model.
-export function patina() {
+let tarnish;
+function millBrass() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d'),
@@ -163,7 +164,10 @@ export function patina() {
       ctx.stroke();
     }
   }
-  const map = new T.CanvasTexture(canvas);
+  return canvas;
+}
+export function patina() {
+  const map = new T.CanvasTexture((tarnish ??= millBrass()));
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
   return { map, bumpMap: map, bumpScale: 0.018 };

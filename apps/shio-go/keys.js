@@ -200,6 +200,13 @@ function fittings(key, width, h, depth, style) {
   const brass = finishBrass(
     new T.MeshStandardMaterial({ color: 0xe6b465, roughness: 0.37, metalness: 0.62 }),
   );
+  if (style === 0) {
+    // One peened dome with a rolled lip. Sub-pixel gaps between
+    // concentric metal shells shimmered whenever the camera turned.
+    brass.bumpScale = 0.005;
+    brass.color.setHex(0xd5a364);
+    brass.roughness = 0.49;
+  }
   const diamond = style === 1;
   const segments = diamond ? 4 : 40;
   function part(points, m) {
@@ -226,6 +233,22 @@ function fittings(key, width, h, depth, style) {
     ],
     dark,
   );
+  if (style === 0) {
+    part(
+      [
+        [0.949, 0.051],
+        [0.907, 0.106],
+        [0.8, 0.121],
+        [0.734, 0.149],
+        [0.62, 0.237],
+        [0.45, 0.294],
+        [0.23, 0.334],
+        [0, 0.347],
+      ],
+      brass,
+    );
+    return;
+  }
   part(
     [
       [0.98, 0.026],
@@ -250,7 +273,7 @@ function fittings(key, width, h, depth, style) {
       ],
       [stone(0x181923), stone(0xfff3d9)],
     );
-  } else if (diamond) {
+  } else {
     part(
       [
         [0.76, 0.06],
@@ -258,19 +281,6 @@ function fittings(key, width, h, depth, style) {
         [0.463, 0.314],
         [0.337, 0.363],
         [0, 0.37],
-      ],
-      brass,
-    );
-  } else {
-    part(
-      [
-        [0.73, 0.055],
-        [0.714, 0.135],
-        [0.65, 0.215],
-        [0.54, 0.285],
-        [0.36, 0.345],
-        [0.18, 0.371],
-        [0, 0.379],
       ],
       brass,
     );

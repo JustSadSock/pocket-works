@@ -4250,11 +4250,16 @@ canvas#goban.turning {
 }
 /* The 3D surface includes its own inscription. Keep native buttons for
    input, accessible names and keyboard focus. Canvas keeps the DOM labels. */
+:root.warming #tray .menu button,
+:root.glTable #tray .menu button,
+:root.glTable #root.live .controls button {
+  transition: none;
+  transform: none;
+}
 :root.glTable #tray .menu button,
 :root.glTable #root.live .controls button {
   color: transparent !important;
   text-shadow: none !important;
-  transform: none;
 }
 :root.glTable #tray .menu button::after,
 :root.glTable #root.live .controls button::before,
