@@ -14,7 +14,7 @@ export function startLayout(el, previous, kind, pitch, animated) {
   el.shift = {
     pose: previous.pose,
     start: performance.now(),
-    duration: kind === 'count' ? 680 : kind === 'play' ? 420 : 360,
+    duration: kind === 'end' ? 1020 : kind === 'count' ? 680 : kind === 'play' ? 420 : 360,
   };
 }
 export function layoutStep(el, pitch, animated) {
@@ -63,7 +63,12 @@ export function arrange(el, view, zoom, live) {
   el.clockLayout = null;
   el.scoreLayout = null;
   const plate = root.querySelector('.scorePlate');
-  const tableScore = live && plate?.querySelector('#sum1') && landscape && width >= 760 && room >= 415;
+  const tableScore =
+    live &&
+    (plate?.querySelector('#sum1') || plate?.dataset.winner) &&
+    landscape &&
+    width >= 760 &&
+    room >= 415;
   plate?.classList.toggle('onTable', !!tableScore);
   const old = el.shift?.pose;
   const blend = (name, value) => (old ? old[name] + (value - old[name]) * el.shift.mix : value);
@@ -172,12 +177,14 @@ export function arrange(el, view, zoom, live) {
     : null;
   const text = tableScore
     ? {
-        black: plate.querySelector('#sum1').textContent,
-        white: plate.querySelector('#sum2').textContent,
+        black: plate.querySelector('#sum1')?.textContent,
+        white: plate.querySelector('#sum2')?.textContent,
+        result: plate.querySelector('#sum1') ? null : plate.querySelector('h2').textContent,
         note: plate.querySelector('small').textContent,
       }
     : old?.text;
-  el.pose = { kh, banner, roomForScore, text, pitch: view.pitch, W: innerWidth, H: innerHeight };
+  const finale = blend('finale', el.stageKind === 'end' ? 1 : 0);
+  el.pose = { kh, banner, roomForScore, finale, text, pitch: view.pitch, W: innerWidth, H: innerHeight };
   if (tableScore || (roomForScore > 0 && text && live)) {
     const y = bowlY - diameter * 0.48 - boardDepth / 2 - kw * 0.102;
     const factor = 10 / side;
@@ -222,7 +229,7 @@ export function arrange(el, view, zoom, live) {
     (W - 7) / (bounds[0].hi - bounds[0].lo),
     (H - (show ? 8 : 38)) / (bounds[1].hi - bounds[1].lo),
   );
-  fit = frameFit(el, fit);
+  fit = frameFit(el, fit) * (1 - 0.045 * finale);
   let cx = pad + (W - (bounds[0].lo + bounds[0].hi) * fit) / 2;
   let cy = top + (H - (bounds[1].lo + bounds[1].hi) * fit) / 2 + (show ? 0 : 17);
   root.classList.toggle('magnified', zoom.k > 1);

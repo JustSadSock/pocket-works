@@ -5873,3 +5873,608 @@ canvas#goban.turning {
 :root #root.live.arranging .controls button {
   pointer-events: none;
 }
+
+/* The tray supplies the perspective. Its control surfaces retain native
+   focus, switch roles and select popovers in both renderers. */
+#tray[data-match] {
+  container-type: inline-size;
+  pointer-events: auto;
+}
+#matchCase,
+#ruleCase {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  color: #ffeccd;
+  text-shadow: 0 1px 2px #170b04;
+  font:
+    500 4.25cqw Georgia,
+    serif;
+  background: linear-gradient(#2d1c1359, #19100e96), var(--cap);
+  border-radius: 3cqw;
+  box-shadow:
+    inset 0 0 0 1px #efca8480,
+    inset 0 0 4px #000,
+    0 2cqw var(--cap-side),
+    0 4cqw 4cqw #0007;
+}
+#tray[data-match] button {
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  border: none;
+  box-shadow: none;
+  background: none;
+  text-shadow: inherit;
+  transform: none;
+  transition: filter 0.12s;
+}
+#tray[data-match] button::before,
+#tray[data-match] button::after {
+  display: none;
+}
+#tray[data-match] button:active {
+  filter: brightness(0.83);
+}
+#tray[data-match] button:disabled {
+  opacity: 0.38;
+}
+#tray[data-match] button:focus-visible {
+  outline: 2px solid #ffefbf;
+  outline-offset: -3px;
+}
+#matchCase .caseHead,
+#matchCase .rackSize,
+#matchCase .caseRivals,
+#matchCase .caseSummary,
+#matchCase .primary {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#matchCase .caseHead {
+  inset: 1cqw 3cqw auto;
+  height: 14cqw;
+  justify-content: space-between;
+}
+#tray .caseHead button {
+  height: 100%;
+  width: 22cqw;
+  font-size: 3.95cqw;
+}
+#matchCase .rackSize {
+  inset: 16cqw 6cqw auto;
+  height: 14cqw;
+  background: #150c097a;
+  border-radius: 2cqw;
+  box-shadow: inset 0 2px 4px #140b08;
+}
+#matchCase .rackSize button {
+  height: 100%;
+  width: 33.333%;
+  font-size: 5cqw;
+}
+#matchCase .rackSize [aria-pressed='true'],
+#tray[data-match] button.primary {
+  background: var(--light-cap);
+  color: var(--engraving);
+  border-radius: 2cqw;
+  text-shadow: 0 1px 1px #fcf2da70;
+  box-shadow: 0 1cqw 1cqw #0e070660;
+}
+#matchCase .caseRivals {
+  inset: 31cqw 4cqw auto;
+  height: 27cqw;
+  gap: 1cqw;
+}
+.caseRivals .seatControl {
+  width: 29cqw;
+}
+.caseRivals .dialControl {
+  width: 62cqw;
+  padding-left: 22cqw;
+  box-sizing: border-box;
+}
+.caseRivals span {
+  font-size: 4cqw;
+  color: #e4c9a2;
+}
+.caseRivals div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+}
+#tray .caseRivals button {
+  height: 14cqw;
+  width: 11cqw;
+  font-size: 7cqw;
+}
+#tray .seatControl button {
+  width: 14cqw;
+  display: grid;
+  place-items: center;
+}
+#tray .seatControl i {
+  height: 9cqw;
+  width: 9cqw;
+}
+#tray .seatControl [aria-pressed='true'] i {
+  outline: 2px solid #e6bf79;
+  outline-offset: 2px;
+}
+#tray #knob {
+  position: absolute;
+  top: 4cqw;
+  left: 3cqw;
+  width: 19cqw;
+  height: 19cqw;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 15%, #ffe4ae 0 4%, transparent 5%),
+    radial-gradient(#624330, #342215 60%, #e6b373 62% 66%, #412916 69%);
+  transform: rotate(var(--rotation));
+  transition: transform 0.24s;
+  touch-action: none;
+}
+#matchCase .caseSummary {
+  bottom: 19cqw;
+  width: 100%;
+  height: 6cqw;
+  font-size: 3.85cqw;
+}
+#tray #matchCase button.primary {
+  bottom: 5cqw;
+  left: 6%;
+  width: 88%;
+  height: 14cqw;
+  font-size: 5.2cqw;
+}
+#ruleCase {
+  padding: 5cqw 7cqw;
+  font-size: 4.7cqw;
+}
+#ruleCase .matchFields {
+  margin: 2cqw auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25cqw;
+}
+#ruleCase .matchFields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 11cqw;
+  white-space: nowrap;
+  gap: 0;
+  font:
+    400 4.3cqw Georgia,
+    serif;
+  color: #ffefd3;
+}
+#ruleCase .matchFields label[hidden] {
+  display: none;
+}
+#ruleCase select {
+  box-sizing: border-box;
+  font:
+    500 max(16px, 4.2cqw) Georgia,
+    serif;
+  width: 42cqw;
+  min-width: 0;
+  max-width: 42cqw;
+  flex: 0 0 42cqw;
+  height: 100%;
+  min-height: 0;
+  padding: 0 2cqw;
+  border-radius: 1.6cqw;
+  border: none;
+  color: #342215;
+  background: #f3ddba;
+  box-shadow:
+    inset 0 2px 3px #17100ea1,
+    0 1px 0 #fff4;
+}
+#ruleCase small {
+  display: none;
+}
+#ruleCase .matchFields:has(label[hidden]) + small {
+  display: flex;
+  height: 11cqw;
+  margin: 1.25cqw 0 0;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.14;
+  font:
+    400 3.7cqw/1.14 Georgia,
+    serif;
+  color: #f3dbb6;
+  text-wrap: balance;
+}
+#ruleCase .ruleSummary {
+  font-size: 3.9cqw;
+  margin: 1.8cqw auto;
+  color: #f6dbb6;
+}
+#ruleCase footer {
+  display: flex;
+  gap: 3cqw;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#tray #ruleCase button {
+  height: 11.5cqw;
+  width: 50%;
+  font-size: 4.7cqw;
+}
+.glTable #tray[data-match] #ruleCase,
+.glTable #tray[data-match] #matchCase {
+  background: none;
+  box-shadow: none;
+}
+.glTable #tray[data-match] #matchCase > * {
+  opacity: 0;
+}
+.glTable #tray[data-match] #matchCase:has(:focus-visible) > * {
+  opacity: 1;
+}
+.glTable #tray[data-match] #matchCase:has(:focus-visible) {
+  background: linear-gradient(#37241999, #251911ac), var(--cap);
+}
+
+/* Match record: linen over a milled case, brass rail and a strip of paper. */
+:root #root.play.studying aside {
+  --case-tone: #38291e;
+  --case-side: #3b2317;
+  --paper: #f4e3bf;
+  --reading: #faeacc;
+  color: var(--reading);
+  border: 1px solid #f6d49585;
+  border-radius: 10px;
+  background:
+    linear-gradient(135deg, #ffffff0b, transparent 35%, #08070548),
+    linear-gradient(
+      color-mix(in srgb, var(--case-tone) 76%, transparent),
+      color-mix(in srgb, var(--case-tone) 87%, transparent)
+    ),
+    var(--surface) center / cover;
+  box-shadow:
+    inset 0 2px 1px #fff3,
+    inset 0 -2px 1px #0005,
+    0 2px var(--case-side),
+    0 3px #bf925e,
+    0 6px var(--case-side),
+    0 7px #1b120d,
+    0 10px 12px #09070570,
+    0 18px 32px #08050340;
+}
+:root:is([data-material='slate'], [data-material='jade'], [data-material='marble'], [data-material='basalt'])
+  #root.play.studying
+  aside {
+  --case-tone: #192322;
+  --case-side: #161d1d;
+}
+#root.studying:not(.variants) aside > section {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  isolation: isolate;
+}
+#root.studying aside > section h2 {
+  color: var(--reading);
+  text-shadow: 0 -1px 1px #160e0a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.transport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#root .transport button {
+  pointer-events: auto;
+  min-width: 40px;
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: #f3d5a1;
+  font:
+    16px Georgia,
+    serif;
+  border: 0;
+}
+#root .transport button[hidden] {
+  display: none;
+}
+#root .transport button:enabled:hover {
+  color: #fff2d7;
+}
+#root .transport button#playRecord {
+  height: 100%;
+  background: radial-gradient(
+    circle at 50% 47%,
+    #765137 0,
+    #452d1e 39%,
+    #281709 42%,
+    #edc68a 44%,
+    #976334 50%,
+    #150e08 52%,
+    transparent 58%
+  );
+}
+#playRecord::before {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 12px;
+  background: #f8dfb0;
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+  filter: drop-shadow(0 -1px 1px #0008);
+}
+#playRecord[data-playing='true']::before {
+  clip-path: none;
+  background: transparent;
+  border-inline: 3px solid;
+}
+#root .transport button:active {
+  filter: brightness(0.75);
+}
+#root.studying aside .movePair .bestMove {
+  color: #ffdfac;
+  background: #120f0c55;
+  border: 0;
+  box-shadow:
+    inset 0 1px 3px #0f09077a,
+    0 1px #ffdea12e;
+}
+#root.studying .history {
+  position: relative;
+  isolation: isolate;
+  align-items: stretch;
+  gap: 11px;
+  padding: 6px 12px 13px 8px;
+  border-radius: 5px;
+  background:
+    linear-gradient(100deg, #92683b32, transparent 30%, #fef1da49 76%, #9f763526),
+    linear-gradient(#f5e9cfff, #e5cea6e8),
+    url(assets/cloth.webp) center/300px;
+  box-shadow:
+    0 -1px #0e0805,
+    0 1px #ffeac04f,
+    inset 0 2px 4px #4b230c95;
+  color: #483020;
+  text-shadow: 0 1px 0 #fff7;
+}
+#root.studying .balance {
+  font:
+    600 13px Georgia,
+    serif;
+  padding: 0;
+  min-width: 0;
+  line-height: 1.1;
+}
+#root.studying .balance b {
+  min-width: 6ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+#root.studying .history .timeline {
+  height: 76px;
+  margin: 0;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #a7844c1a 0 1px, transparent 1px 5%), #be9c696e;
+  box-shadow:
+    0 0 0 1px #93663c88,
+    inset 0 2px 4px #3a1a0630;
+}
+#root.studying #plot path[fill='#f7e7c6'] {
+  fill: #fff;
+}
+#root.studying #plot {
+  mix-blend-mode: normal;
+  opacity: 0.96;
+}
+#root.studying #plot:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url(assets/cloth.webp) center/260px;
+  mix-blend-mode: multiply;
+  opacity: 0.11;
+}
+#root .timeline #ply {
+  height: calc(100% + 16px);
+  top: -3px;
+  z-index: 1;
+}
+#brassRail {
+  height: 4px;
+  position: absolute;
+  inset: auto -1px -8px;
+  background: #67432b;
+  box-shadow:
+    inset 0 2px 2px #180903,
+    0 1px #fff9;
+  border-radius: 3px;
+  pointer-events: none;
+}
+#brassRail::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0 auto;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, #502c1499 0 1px, transparent 1px 5%);
+}
+#brassRail::after {
+  content: '';
+  position: absolute;
+  left: var(--ply);
+  top: 2px;
+  width: 15px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 1px #fffac6,
+    0 1px 1px #201309,
+    0 2px 2px #2b1308ab;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 30%,
+      #613616a6 33%,
+      transparent 38% 46%,
+      #613616a6 50%,
+      transparent 54% 62%,
+      #613616a6 66%,
+      transparent 70%
+    ),
+    linear-gradient(#c8934e, #ffe1a4 38%, #b77e37 85%, #81552f);
+  border: 1px solid #76512d;
+}
+#brassRail i {
+  position: absolute;
+  top: calc(-1 * var(--mark-h, 76px) - 4px);
+  width: 10px;
+  height: 10px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, #752217, #cb5840, #883225);
+}
+#root.studying .odds {
+  color: #f5dfc1;
+}
+#root.studying .medal strong {
+  background:
+    radial-gradient(closest-side, var(--case-tone) 80%, transparent 85%),
+    conic-gradient(#e2ba77 var(--rating), #fff3 0);
+}
+#root.studying.beforeMoment .moveView {
+  align-self: center;
+}
+#root.studying.beforeMoment .moveView > * {
+  display: none;
+}
+#root.studying.beforeMoment .moveView:after {
+  content: 'Исходная позиция';
+  display: block;
+  text-align: center;
+  color: #f4dba8;
+  font:
+    italic 17px Georgia,
+    serif;
+}
+#root.studying .reviewFoot button {
+  color: #f7dfbe;
+}
+#root.studying:not(.variants) aside .turnKeys {
+  gap: 8px;
+}
+@media (min-width: 980px) and (min-aspect-ratio: 11/10) and (min-height: 650px) {
+  :root #root.studying aside {
+    transform: perspective(1600px) rotateX(8deg);
+    transform-origin: 50% 50%;
+  }
+}
+@media (max-width: 599px), (max-height: 610px) {
+  #root.studying .history {
+    gap: 6px;
+    padding: 5px 10px 12px 6px;
+  }
+  #root.studying .history .timeline {
+    height: 39px;
+    --mark-h: 39px;
+  }
+  #root.studying .balance {
+    font-size: 11.5px;
+  }
+  #root .transport button {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  #root.studying aside > section h2 {
+    font-size: 17px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  #root.studying .history .timeline {
+    height: 60px;
+    --mark-h: 60px;
+  }
+}
+@media (max-height: 470px) and (orientation: landscape),
+  (max-width: 599px) and (max-height: 590px) and (orientation: portrait) {
+  #root.studying .history .timeline {
+    height: 30px;
+    --mark-h: 30px;
+  }
+  #root.studying .balance {
+    font-size: 10px;
+  }
+  #root.studying .history {
+    padding-block: 4px 10px;
+  }
+}
+@container (max-width:315px) {
+  #root .transport button#episodes {
+    font-size: 12px;
+  }
+  #root.studying:not(.variants) aside h2 {
+    font-size: 15px;
+  }
+  #root .transport button#playRecord {
+    min-width: 34px;
+  }
+}
+
+#root.studying .reviewFoot {
+  min-width: 0;
+}
+#root.studying .reviewFoot .studyMeter {
+  min-width: 86px;
+}
+#root.studying .reviewFoot .medal {
+  white-space: nowrap;
+}
+@container (max-width:385px) {
+  #root.studying .reviewFoot .medal {
+    font-size: 0;
+    gap: 6px;
+  }
+  #root.studying .reviewFoot .medal strong {
+    font-size: 15px;
+  }
+  #root.studying .reviewFoot .studyMeter {
+    min-width: 90px;
+  }
+}
+#root.studying aside .reviewFoot .progressNote {
+  font-size: 11px;
+}
+#root.studying .reviewFoot .studyMeter progress {
+  min-width: 0;
+}
+
+#root.studying .reviewFoot .medal .disk {
+  font-size: 15px;
+}
+#ruleCase .matchFields select {
+  margin-top: 0;
+}
+#root.studying .transport #episodes[aria-pressed='true'] {
+  font-variant-numeric: tabular-nums;
+}

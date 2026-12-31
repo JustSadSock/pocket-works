@@ -566,6 +566,20 @@ export function landing(n, m, opt, t) {
     settle: Math.max(0, (t - 0.64) / 0.36),
   };
 }
+// Retrace the near/far hand path on undo. Keep the original diameter
+// until the stone reaches the edge of the board.
+export function withdraw(n, i, color, seat, t) {
+  const from = reach(n, color, seat);
+  const u = Math.min(1, Math.max(0, (t - (color === 1 ? 0.04 : 0)) / 0.94));
+  const k = u * u * (3 - 2 * u);
+  const a = Math.sin(Math.PI * u);
+  return {
+    x: (i % n) * (1 - k) + from.x * k + (color === 1 ? -0.24 : 0.24) * a,
+    y: Math.floor(i / n) * (1 - k) + from.y * k,
+    lift: a * Math.min(1.85, 0.18 * n) + k * 0.42,
+    scale: 1 - Math.max(0, (u - 0.76) / 0.24) ** 2,
+  };
+}
 export function scoreReveal(i, n, time = 1) {
   const sweep = ((time - 0.17) / 0.72) * n * n;
   return Math.max(0, Math.min(1, 0.5 + (sweep - i - 1) / (0.58 * n)));
@@ -742,8 +756,15 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     const color = g.board[i],
       prior = previous?.[i];
     if (!gl && prior && prior !== color && progress < 1) {
-      c.globalAlpha = (1 - progress) ** 2;
-      draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
+      if (opt.takeBack && !color) {
+        const leave = withdraw(n, i, prior, opt.seat, progress);
+        const p = point(leave.x, leave.y);
+        c.globalAlpha = leave.scale;
+        if (leave.scale > 0.001) draw(p.x, p.y, s * p.scale * leave.scale, prior, s * leave.lift);
+      } else {
+        c.globalAlpha = (1 - progress) ** 2;
+        draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
+      }
       c.globalAlpha = 1;
     }
     const suggestion = i === recommended && !color && !review.holding;

@@ -1,3 +1,4 @@
+import { instrument } from './instrument.js';
 import { rememberTable, beginTable, openingFrame, clearStones, arrive, trackTable } from './opening.js';
 import { mountDesk } from './furniture.js';
 import { eye, neutralBox } from './desk.js';
@@ -8,7 +9,16 @@ import { carvedKey, legend } from './keys.js';
 import * as T from './three.min.js';
 import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
-import { boardTexture, brushCorners, markScale, inkMark, inkPose, landing, reach } from './board.js';
+import {
+  boardTexture,
+  brushCorners,
+  markScale,
+  inkMark,
+  inkPose,
+  landing,
+  reach,
+  withdraw,
+} from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
 const cloth = new Image();
@@ -27,11 +37,25 @@ function fillBatch(batch, poses, teeth = false) {
       }
   }
   batch.count = i;
+  if (!i) return;
   if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
   batch.instanceMatrix.needsUpdate = true;
 }
 function positionTable(world, g, opt, ghost, showScore, progress, previous, layout) {
   const { groups, contacts, cups, base } = world.userData;
+  // The opening borrows the lobby poses while the match draws. Distinct
+  // pools keep those coordinates immutable, and avoid building a pair
+  // of Object3Ds per occupied point on each frame of a camera gesture.
+  const pool = (world.userData[opt.layout ? 'menuObjects' : 'matchObjects'] ??= []);
+  let used = 0;
+  function place(x, y, z, r = 1) {
+    const p = (pool[used++] ??= pose(0, 0, 0));
+    p.position.set(x, y, z);
+    p.rotation.set(0, 0, 0, 'XYZ');
+    p.scale.setScalar(r);
+    p.grain = undefined;
+    return p;
+  }
   const n = g.size,
     step = 10 / (n - 1 + (n >= 13 ? 2.14 : 2.22));
   const radius = step * (opt.pieces === 0 ? 0.431 : 0.467);
@@ -41,7 +65,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     shades = [];
   const tower = opt.pieces === 0 ? opt.towerHeight : 1;
   function contact(X, Y, Z, r) {
-    const o = pose(X, Y + 0.006, Z, r);
+    const o = place(X, Y + 0.006, Z, r);
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
@@ -55,6 +79,19 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     if (!color) return;
     const a = i % n,
       b = Math.floor(i / n);
+    if (opt.takeBack && previous && !v) {
+      const q = withdraw(n, i, color, opt.seat, progress);
+      if (q.scale > 0.001) {
+        const p = place(x(q.x), 0.89 + step * q.lift, z(q.y), radius * q.scale);
+        p.grain = i;
+        p.rotation.y = (i * 1.93) % Math.PI;
+        p.rotation.x = (color === 1 ? -1 : 1) * 0.22 * Math.sin(Math.PI * progress);
+        p.scale.y *= tower;
+        sets[color - 1].push(p);
+        if (q.lift < 0.42) contact(p.position.x, 0.89, p.position.z, step * 1.55 * (1 - q.lift / 0.42));
+      }
+      return;
+    }
     const last = !previous && !ghost && !showScore && g.lastMove?.x === a && g.lastMove?.y === b;
     const travel = last && opt.reaching && progress < 1 ? landing(n, g.lastMove, opt, progress) : null;
     const lift = travel?.lift ?? (last ? Math.max(0, 1 - progress * 2.9) ** 2 * 0.13 : 0);
@@ -69,7 +106,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
           : (1 - progress) ** 2
         : 1;
     if (factor < 0.001) return;
-    const p = pose(
+    const p = place(
       x(travel?.x ?? a),
       0.89 + step * (lift + bounce * 0.026),
       z(travel?.y ?? b),
@@ -96,7 +133,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     if (last && progress > (travel ? 0.64 : 0.34) && progress < 1) {
       const u = travel?.settle ?? (progress - 0.34) / 0.66,
         a = i * 2.4 + color;
-      const lean = (opt.pieces === 0 ? 0.055 : 0.105) * Math.sin(u * 10) * (1 - u) ** 3;
+      const lean =
+        (opt.pieces === 0 ? 0.045 : 0.115) * Math.sin(u * (12 + 0.8 * Math.sin(a))) * (1 - u) ** 2.2;
       p.rotation.x = lean * Math.cos(a);
       p.rotation.z = lean * Math.sin(a);
       p.position.y += Math.abs(lean) * radius * (opt.pieces === 0 ? 0.7 : 0.18);
@@ -114,7 +152,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       Y = from.y + (ghost.y - from.y) * t;
     const arc =
       Math.sin(Math.PI * progress) * Math.min(1.9, Math.hypot(ghost.x - from.x, ghost.y - from.y) * 0.41);
-    const p = pose(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
+    const p = place(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
     p.grain = ghost.x + n * ghost.y;
     p.rotation.y = (p.grain * 1.93) % Math.PI;
     p.scale.y *= tower;
@@ -144,7 +182,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
         const t = Math.min(1, (f.phase || 0) * 1.4);
         if (t >= 1) continue;
         const s = 1 - t * t * (3 - 2 * t);
-        const p = pose(
+        const p = place(
           x(f.pos.x) + (i ? 1 : -1) * 0.77 * t * t,
           0.89 + 1.55 * t,
           z(f.pos.y) - 0.88 * t * t,
@@ -162,7 +200,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     cup.scale.setScalar(r / 1.32);
     contact(cx, 0, cz, r * 2.62);
     function resting(p) {
-      const body = pose(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
+      const body = place(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
       body.grain = p.grain ?? p.i;
       body.rotation.set(p.tiltX, p.angle * 0.35, p.tiltZ, 'XZY');
       body.position.y += r * 0.055 * (p.tiltX ** 2 + p.tiltZ ** 2);
@@ -174,7 +212,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       const q = resting(f.body),
         t = f.phase || 0,
         k = t * t * (3 - 2 * t);
-      const p = pose(x(f.pos.x), 0.89, z(f.pos.y), radius);
+      const p = place(x(f.pos.x), 0.89, z(f.pos.y), radius);
       p.position.lerp(q.position, k);
       p.scale.lerp(q.scale, k);
       const arc = 4 * t * (1 - t),
@@ -496,6 +534,8 @@ export async function liveTable(lost, initial) {
       const stamp = [
         id,
         arrival?.t,
+        opt.layout?.tx,
+        opt.layout?.ty,
         world.userData.keySignature,
         theta,
         opt.mood,
@@ -518,6 +558,8 @@ export async function liveTable(lost, initial) {
         plate?.width,
         plate?.amount,
         plate?.accent,
+        plate?.winner,
+        plate?.celebration,
         opt.liberties?.stones[0].x,
         opt.liberties?.stones[0].y,
         opt.liberties?.depth,
@@ -555,6 +597,7 @@ export async function liveTable(lost, initial) {
         timer &&
         opt.opening === 1 &&
         !opt.extinguish &&
+        !opt.adjudicating &&
         opt.ease &&
         clock?.body.visible &&
         clock.began === null &&
@@ -600,6 +643,7 @@ function projectKeys(world, camera, el, opt, W, H) {
       : null;
   const keys = panel ? [...panel.querySelectorAll('button')] : [];
   const density = el.keyDensity ?? 10 / el.view.side;
+  if (opt.layout && panel?.dataset.match) return instrument(world, panel, opt, density);
   const actions = opt.tabletop ? keys.map((b) => b.dataset.do).join('/') : '';
   const removeKeys = (group) => {
     dispose(group);
