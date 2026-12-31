@@ -37,12 +37,12 @@ function create(root){
     origin:new Vector3(),goal:new Vector3(),prevGoal:new Vector3(),basis:new Quaternion(),
     r:radius[i],weight:mobility[i]
   }))
-  return {mesh,nodes,links:[],initialized:false,sleep:null,settling:0}
+  return {mesh,nodes,links:[],near:[],initialized:false,sleep:null,settling:0}
 }
 
 function sample(body,root,fromRest=false){
   const {nodes,links}=body
-  if(!fromRest)for(const [i] of drives)nodes[i].bone.updateMatrix()
+  if(!fromRest)for(const i of saved)nodes[i].bone.updateMatrix()
   root.updateMatrixWorld(true)
   for(const p of nodes){
     p.prevGoal.copy(p.goal)
@@ -178,6 +178,7 @@ function advance(body,dt,dead,ground,boxes){
     }
     for(let k=0;k<6;k++){
       for(const link of links)project(link)
+      if(body.near.length&&(k===0||k===4))for(const p of nodes)catchBody(p,body.near)
       for(const p of nodes)contact(p,boxes)
     }
     for(const p of nodes){
@@ -222,7 +223,101 @@ function kneeTarget(nodes,i,origin){
   knee.local.copy(origin).addScaledVector(axis,along).add(pole)
 }
 
-function retarget(body,mix,save,dt){
+// The solver's wrist and ankle particles are not the ends of the rendered
+// hands and boots. After angular limiting, project the actual skinned limb
+// onto the contact plane at constant length. Work in mesh space so even the
+// nonuniform build scale on a breaker preserves the correct plane normal.
+const pivot=new Vector3(),tipWorld=new Vector3(),normal=new Vector3()
+const priorN=new Vector3(),sideAxis=new Vector3(),prevTip=new Vector3()
+let priorLimit=0
+const ray=new Vector3(),bent=new Vector3(),arc=new Quaternion()
+function clearPlane(matrix,q,dx,dy,dz,distance){
+  const m=matrix.elements
+  normal.set(m[0]*dx+m[1]*dy+m[2]*dz,m[4]*dx+m[5]*dy+m[6]*dz,m[8]*dx+m[9]*dy+m[10]*dz)
+  const scale=normal.length(),length=ray.length()
+  normal.multiplyScalar(1/scale)
+  const above=ray.dot(normal)
+  const required=clamp(above+distance/scale,-length,length*.99998)
+  if(required<=above)return
+  bent.copy(ray).addScaledVector(normal,-above)
+  if(bent.lengthSq()<1e-9){
+    if(Math.abs(normal.z)<.8)bent.set(0,0,1)
+    else bent.set(1,0,0)
+    bent.projectOnPlane(normal)
+  }
+  bent.setLength(Math.sqrt(length*length-required*required)).addScaledVector(normal,required)
+  const dot=normal.dot(priorN)
+  if(Math.abs(dot)<.999&&bent.dot(priorN)<priorLimit){
+    // Two simultaneous contacts (the toe is in a corner). Alternate
+    // projections there can flip the foot from one plane to the other.
+    const a=(required-dot*priorLimit)/(1-dot*dot)
+    const b=priorLimit-dot*a
+    sideAxis.crossVectors(priorN,normal).normalize()
+    const sign=Math.sign(sideAxis.dot(prevTip))||Math.sign(sideAxis.dot(ray))||1
+    bent.copy(normal).multiplyScalar(a).addScaledVector(priorN,b)
+    bent.addScaledVector(sideAxis,sign*Math.sqrt(Math.max(0,length*length-bent.lengthSq())))
+  }
+  priorN.copy(normal)
+  priorLimit=required
+  arc.setFromUnitVectors(ray.normalize(),delta.copy(bent).normalize())
+  q.premultiply(arc)
+  ray.copy(bent).setLength(length)
+}
+
+// At most three projections for a corner between a panel and a slope.
+// The elbow remains on its side of even a narrow fence after a hard stop.
+function clearance(matrix,origin,q,end,r,ground,boxes,previous){
+  priorN.set(0,0,0);priorLimit=-1
+  pivot.copy(origin).applyMatrix4(matrix)
+  ray.copy(end).applyQuaternion(q)
+  prevTip.copy(previous||ray)
+  for(let k=0;k<3;k++){
+    tipWorld.copy(origin).add(ray).applyMatrix4(matrix)
+    const {x,y,z}=tipWorld
+    const below=ground(x,z)+r-y
+    if(below>.0001){
+      clearPlane(matrix,q,0,1,0,below+.001)
+      continue
+    }
+    let hit=false
+    for(const b of boxes){
+      if(y+r<=b.lo||y-r>=b.hi)continue
+      const [u,v]=local(b,x,z)
+      const w=b.w*.5+r,d=b.d*.5+r
+      if(Math.abs(u)>=w+.05||Math.abs(v)>=d+.05)continue
+      const [a,c]=local(b,pivot.x,pivot.z)
+      const sx=Math.sign(Math.abs(a)>=w-.01?a:u)||1
+      const sz=Math.sign(Math.abs(c)>=d-.01?c:v)||1
+      const du=w-sx*u,dv=d-sz*v,dy=b.hi+r-y
+      if(Math.min(du,dv)<.0001)continue
+      if(dy<Math.min(du,dv))clearPlane(matrix,q,0,1,0,dy+.001)
+      else if(du<dv)clearPlane(matrix,q,sx*b.cos,0,-sx*b.sin,du+.001)
+      else clearPlane(matrix,q,sz*b.sin,0,sz*b.cos,dv+.001)
+      hit=true
+      break
+    }
+    if(!hit)break
+  }
+  if(previous)previous.copy(ray)
+}
+
+const finger=new Vector3(0,-.171,.031),toe=new Vector3(0,-.068,.149)
+function extremities(body,save,ground,boxes){
+  const {mesh,nodes}=body
+  for(const i of tips){
+    const {origin,bone,basis}=nodes[i],joint=nodes[i-1],palm=i<=9
+    origin.copy(bone.position).applyQuaternion(joint.basis).add(joint.origin)
+    basis.multiplyQuaternions(joint.basis,bone.quaternion)
+    finger.x=i===6?.015:-.015
+    const previous=nodes[i].tip??=new Vector3()
+    clearance(mesh.matrixWorld,origin,basis,palm?finger:toe,palm?.038:.052,ground,boxes,previous)
+    localQ.copy(joint.basis).invert().multiply(basis)
+    setMatrix(bone,bone.position,localQ)
+    if(save)localQ.toArray(save,save.length)
+  }
+}
+
+function retarget(body,mix,save,dt,ground,boxes){
   const {nodes,mesh}=body
   invMesh.copy(mesh.matrixWorld).invert()
   for(const p of nodes)p.local.copy(p.pos).applyMatrix4(invMesh)
@@ -276,17 +371,83 @@ function retarget(body,mix,save,dt){
       localQ.copy(joint.rotation)
     }else joint.rotation=localQ.clone()
     basis.multiplyQuaternions(parent,localQ)
+    // Keep ankles driven by the knee pole. Projecting a vertical shin
+    // against the floor here can flip its bend as the leg straightens.
+    const shin=tip===12||tip===15
+    if(mix>=.999&&(i===1||i>=4&&!shin)){
+      clearance(mesh.matrixWorld,origin,basis,end.bone.position,end.r,ground,boxes)
+      localQ.copy(parent).invert().multiply(basis)
+      joint.rotation.copy(localQ)
+    }
     setMatrix(bone,i?bone.position:pelvis,localQ)
     if(save)localQ.toArray(save,save.length)
   }
-  if(save)for(const i of tips)nodes[i].bone.quaternion.toArray(save,save.length)
+  if(mix>=.999)extremities(body,save,ground,boxes)
 }
 
 function nearby(root,space){
   return space?.near(root.position.x,root.position.z,2).filter(b=>!b.pass&&!b.ghost)??[]
 }
 
-function restore(body,data,boxes){
+// A sleeping actor supplies a small fixed set of world-space capsules.
+// They come from the final skin (including a restored save), not from the
+// approximate simulation particles. Only a newly falling actor queries them.
+const rested=new WeakMap()
+const spans=[[0,1,.143],[1,2,.151],[2,3,.11],[4,7,.114],
+  [4,5,.072],[5,6,.055],[7,8,.072],[8,9,.055],
+  [10,11,.103],[11,12,.078],[13,14,.103],[14,15,.078]]
+function freezeSupport(root,a,body){
+  root.updateMatrixWorld(true)
+  const points=body.nodes.map(({bone})=>bone&&new Vector3().setFromMatrixPosition(bone.matrixWorld))
+  points[3]=new Vector3(0,.105,.032).applyMatrix4(body.nodes[2].bone.matrixWorld)
+  const shape=spans.map(([i,j,r])=>{
+    const start=points[i],end=points[j],axis=new Vector3().subVectors(end,start)
+    return {start,axis,r,inverse:1/Math.max(1e-8,axis.lengthSq()),
+      low:start.clone().min(end).addScalar(-r),high:start.clone().max(end).addScalar(r)}
+  })
+  rested.set(a,{actor:a,pose:a.ragdoll,center:points[0],shape})
+}
+
+function neighbours(root,a,crowd,result){
+  result.length=0
+  for(const other of crowd){
+    if(other===a||!other.ragdoll)continue
+    const rest=rested.get(other)
+    if(!rest||rest.pose!==other.ragdoll)continue
+    const {center}=rest
+    if(center.distanceToSquared(root.position)<8.5)result.push(rest)
+  }
+  // Bound narrow phase cost even in a crowded doorway.
+  if(result.length>3){
+    result.sort((a,b)=>a.center.distanceToSquared(root.position)-b.center.distanceToSquared(root.position))
+    result.length=3
+  }
+}
+
+// Unilateral contacts. Existing bodies stay asleep. A skewed impact slides
+// sideways along a torso instead of lifting the entire skeleton as one block.
+const nearest=new Vector3()
+function catchBody(p,supports){
+  const {pos,r}=p
+  for(const support of supports)for(const c of support.shape){
+    const {low,high}=c
+    if(pos.x<low.x-r||pos.x>high.x+r||pos.z<low.z-r||pos.z>high.z+r||
+       pos.y<low.y-r||pos.y>high.y+r)continue
+    const along=clamp(delta.subVectors(pos,c.start).dot(c.axis)*c.inverse)
+    nearest.copy(c.start).addScaledVector(c.axis,along)
+    delta.subVectors(pos,nearest)
+    const length=delta.length(),margin=r+c.r
+    if(length>=margin)continue
+    // Allow soft clothing to compress and bleed off tangential speed.
+    if(delta.y>-.035){
+      delta.y=Math.max(delta.y,.055)
+      p.floor=true
+    }
+    pos.addScaledVector(delta.normalize(),Math.min(.023,(margin-length)*.82))
+  }
+}
+
+function restore(body,data,boxes,root,a){
   let index=3
   for(const i of saved){
     const {bone}=body.nodes[i]
@@ -294,6 +455,7 @@ function restore(body,data,boxes){
     index+=4
   }
   body.sleep=data
+  freezeSupport(root,a,body)
   // Doors and furniture keep their collider identity as they move. Watching
   // those references is much cheaper than solving every resting body.
   body.supports=boxes.map(box=>({box,x:box.x,z:box.z,cos:box.cos,sin:box.sin}))
@@ -305,11 +467,11 @@ function shifted({box,x,z,cos,sin}){
 
 // Called immediately after animation and before rendering. No skeleton and
 // terrain queries for undisturbed actors or already sleeping bodies.
-export function driveBody(root,a,dt,ground,space){
+export function driveBody(root,a,dt,ground,space,crowd=[]){
   const dead=a.dead||0
   let body=bodies.get(root)
   if(body?.sleep&&body.sleep===a.ragdoll&&dead>=1){
-    if(!body.supports.some(shifted))return
+    if(!body.supports.some(shifted)&&!body.near.some(b=>b.actor.ragdoll!==b.pose))return
     // A resting pose may come straight from a save. Seed particles from
     // its matrices before sampling the authored fall again.
     if(!body.initialized)sample(body,root,true)
@@ -329,7 +491,7 @@ export function driveBody(root,a,dt,ground,space){
     bodies.set(root,body)
   }
   if(dead>=1&&a.ragdoll&&validRagdoll(a.ragdoll)){
-    restore(body,a.ragdoll,nearby(root,space))
+    restore(body,a.ragdoll,nearby(root,space),root,a)
     return
   }
   const first=!body.initialized
@@ -341,17 +503,18 @@ export function driveBody(root,a,dt,ground,space){
   const boxes=nearby(root,space)
   if(first&&boxes.length)seed(body.nodes,boxes,root.position)
   dt=clamp(dt,0,.08)
+  if(dead)neighbours(root,a,crowd,body.near)
   if(dt)advance(body,dt,dead,ground,boxes)
   else for(const p of body.nodes)p.support=p.pos.y
   if(dead>=1)body.settling+=dt
   const save=body.settling>.64?[]:null
   const weight=dead?1:.72*clamp(a.hit*3)
-  retarget(body,weight,save,dt)
+  retarget(body,weight,save,dt,ground,boxes)
   if(save){
     const packed=save.map(n=>Math.round(n*1e5)/1e5)
     if(validRagdoll(packed)){
       a.ragdoll=packed
-      restore(body,packed,boxes)
+      restore(body,packed,boxes,root,a)
     }
   }
 }

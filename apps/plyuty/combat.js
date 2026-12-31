@@ -1,3 +1,5 @@
+import {gaze,surface} from './cover.js'
+import {driveLeaf,canDrive} from './hinges.js'
 import {impulse} from './momentum.js'
 import {height} from './terrain.js'
 import {clamp,dist,damp} from './physics.js'
@@ -47,7 +49,7 @@ function wound(g,e,{damage,head,leg,arm,side,y},force,stun){
 function shoot(g){
  const {p,infected}=g.s,h=g.hand,sp=g.layout.space
  const double=p.weapon==='shotgun',range=double?37:72
- const y=ground(g,p)+p.eye, victims=new Map(), surfaces=new Map()
+ const eye=gaze(g),y=surface(g,p.x,p.z)+eye.eye, victims=new Map(), surfaces=new Map()
  const spread=(.002+.0022*p.speed+.019*h.heat)*(1-.86*h.aim)*(p.crouch?.69:1)
  const spin=(p.fired||0)*2.39996
  const candidates=infected.filter(e=>e.hp>0&&dist(e,p)<range+1)
@@ -58,12 +60,12 @@ function shoot(g){
   const pitch=clamp(p.pitch+Math.sin(arc)*r,-1.53,1.53),sy=Math.tan(pitch)
   let t=range*Math.cos(pitch),target,injury
   for(const e of candidates){
-   const x=e.x-p.x,z=e.z-p.z,mid=x*dx+z*dz,off=Math.abs(dx*z-dz*x)
+   const x=e.x-eye.x,z=e.z-eye.z,mid=x*dx+z*dz,off=Math.abs(dx*z-dz*x)
    if(mid<-.55||mid>t+.55||off>.86)continue
    const sin=Math.sin(e.angle),cos=Math.cos(e.angle)
    const lead=headLead(e)
    const neck=mid+lead*(sin*dx+cos*dz),width=dx*(z+cos*lead)-dz*(x+sin*lead)
-   const floor=ground(g,e),cranial=headY(e)
+   const floor=surface(g,e.x,e.z),cranial=headY(e)
    const head=neck>0&&neck<t&&(width/.19)**2+((y+sy*neck-.000065*neck*neck-floor-cranial)/.229)**2<=1
    const d=head?neck:mid
    if(d<=0||d>=t)continue
@@ -75,11 +77,11 @@ function shoot(g){
    const damage=double?(head?.82:leg?.21:arm?.18:.355)*clamp((32-d)/20,.4,1):head?3:leg?.72:arm?.56:g.story?1.8:1.04
    t=d;target=e;injury={damage,head,leg,arm,side,y:level}
   }
-  let impact=sp.ray(p,dx,dz,t,y,sy)
+  let impact=sp.ray(eye,dx,dz,t,y,sy)
   const stop=impact?.t??t
   let dirt
   for(let s=Math.min(.85,stop);s<=stop;s=Math.min(stop,s+1.15)){
-   const x=p.x+dx*s,z=p.z+dz*s,level=height(x,z)
+   const x=eye.x+dx*s,z=eye.z+dz*s,level=height(x,z)
    if(y+sy*s-.000065*s*s<=level){dirt={x,z,y:level};break}
    if(s===stop)break
   }
@@ -90,7 +92,7 @@ function shoot(g){
    if(prev)prev.count++
    else surfaces.set(b,{impact,count:1})
    // A round can pierce a single unboarded pane, never a second obstacle.
-   if(!target||b.kind!=='glass'||b.boards||b.hp>29||sp.ray(p,dx,dz,t,y,sy,false,b))continue
+   if(!target||b.kind!=='glass'||b.boards||b.hp>29||sp.ray(eye,dx,dz,t,y,sy,false,b))continue
    injury.damage*=.72
   }
   if(target){
@@ -110,8 +112,8 @@ function shoot(g){
 
 // Each candidate needs its own unobstructed path. A central ray alone
 // lets a wide swing clip through posts and closed gates at the arc's edge.
-function push(g){
- const {p,infected}=g.s,h=g.hand,sp=g.layout.space
+function shoveTargets(g){
+ const {p,infected}=g.s,sp=g.layout.space
  const y=ground(g,p)+p.eye,range=1.86*Math.cos(p.pitch*.86)
  const block=sp.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),range,y,Math.tan(p.pitch))
  const hits=[]
@@ -123,7 +125,17 @@ function push(g){
   if(sp.ray(p,(e.x-p.x)/d,(e.z-p.z)/d,d,y,(level-y)/d))continue
   hits.push({e,score:d-dot*1.13,y:level})
  }
+ return {block,hits}
+}
+export function shoveLeaf(g){
+ const {block,hits}=shoveTargets(g)
+ return !hits.length&&canDrive(block?.b,g.s.p)?block.b:null
+}
+function push(g){
+ const {p}=g.s,h=g.hand
+ const {block,hits}=shoveTargets(g)
  hits.sort((a,b)=>a.score-b.score)
+ if(!hits.length&&block?.b.hinge&&driveLeaf(g,block.b))return
  g.noise(p,13)
  if(!hits.length&&!block)return
  const metal=!hits.length&&!block.b.boards&&(block.b.material==='metal'||block.b.kind==='metal')

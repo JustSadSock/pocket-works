@@ -274,7 +274,7 @@ export function world(root,m,layout,low){
  riverbank(scene,m,low,water)
  kerbs(k)
  const panes=housesAndYard(scene,k,layout)
- dressYards(k,layout.walk,low)
+ const yardWind=dressYards(k,layout.walk,low)
  const panelsUpdate=panels(scene,m,k,layout),lamps=utilities(scene,k,layout.walk)
  k.finish()
  const gates=wickets(root,m,layout)
@@ -287,6 +287,7 @@ export function world(root,m,layout,low){
   water.material.normalMap.offset.x=time*.016
   if(!scene.visible)return
   panes(s.minutes,rain)
+  yardWind?.(time,p,rain,s)
   plants(time,p.x,p.z,rain);panelsUpdate(p,time,hand);home(s,hand)
   asphalt.roughness=s.walk?.95:.59-rain*.33
   if(s.walk)asphalt.color.setScalar(1.08)

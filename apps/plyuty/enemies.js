@@ -1,3 +1,4 @@
+import {gaze,surface} from './cover.js'
 import {tryGrab,tickPosture} from './contact.js'
 import {impulse,stepImpulse} from './momentum.js'
 import {clamp, damp, dist, overlap, at, local} from './physics.js'
@@ -105,8 +106,11 @@ function trace(game,e,q,vision) {
 // The collision index contains walls and trees but no terrain. Check the
 // slope too, using a shorter sightline when the player is crouching.
 function visible(game,e,p,d) {
-  const y0=height(e.x,e.z)+headY(e)
-  const y1=(game.floorY?.(p.x,p.z)??height(p.x,p.z))+(p.eye??(p.crouch?1.06:1.57))
+  const origin=p
+  p=gaze(game)
+  if(p!==origin)d=dist(e,p)
+  const y0=surface(game,e.x,e.z)+headY(e)
+  const y1=surface(game,origin.x,origin.z)+(p.eye??(p.crouch?1.06:1.57))
   const dx=(p.x-e.x)/(d||1),dz=(p.z-e.z)/(d||1),slope=(y1-y0)/(d||1)
   if(game.layout.space.ray(e,dx,dz,d,y0,slope,true))return false
   for(let t=1.8;t<d-.45;t+=1.8) {

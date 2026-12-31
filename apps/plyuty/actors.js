@@ -302,16 +302,22 @@ function fitSleeve(sleeve,upper,hand,side,lean,reach,watch=0) {
 
 // The pelvis faces +Z in model space, the view looks down -Z. Plant each
 // sole in world space so pitching the camera never lifts the player's feet.
+// Two overlapping swing phases share a clock. At walking pace one leg always
+// bears the load. A sprint shortens contact, not the whole stride. This gives
+// the unloaded boot time to tuck under the hip instead of skating backwards.
 function footwork({mesh,hips,legs},camera){
   const feet=legs.map(({thigh,knee,ankle},i)=>({
-    thigh,knee,ankle,side:i?1:-1,at:V(),from:V(),stance:V(),end:V(),target:V(),
+    thigh,knee,ankle,side:i?1:-1,at:V(),stance:V(),target:V(),lift:0,
     upper:knee.position.clone().normalize(),lower:ankle.position.clone().normalize(),
     a:knee.position.length(),b:ankle.position.length()
   }))
   const origin=V(),hip=V(),cap=V(),normal=V(),inverse=new T.Quaternion()
   const frame=new T.Quaternion(),unturn=new T.Quaternion()
-  let planted=false,moving=null,last=null,t=0,duration=.2,lean=0,drop=0
-  return (dt,ground,x,z,baseY,yaw,eye,vx,vz,grip)=>{
+  let ready=false,phase=0,lean=0,drop=0,lastX=0,lastZ=0,lastYaw=0
+  let dx=0,dz=0,angular=0,rest=1,strain=0
+  const bounded=(n,r)=>T.MathUtils.clamp(n,-r,r)
+  const turn=d=>Math.atan2(sin(d),cos(d))
+  return (dt,ground,x,z,baseY,yaw,eye,grip,peek)=>{
     const c=cos(yaw),s=sin(yaw),crouch=clamp((1.59-eye)/.49)
     const depth=.219+.044*crouch
     origin.set(x+depth*s,baseY,z+depth*c)
@@ -321,85 +327,126 @@ function footwork({mesh,hips,legs},camera){
     mesh.quaternion.multiplyQuaternions(inverse,frame)
     mesh.position.copy(origin).sub(camera.position).applyQuaternion(inverse)
     mesh.scale.y=1
-    const speed=Math.hypot(vx,vz),stride=clamp(speed/3)
-    const strafe=clamp(abs(vx*c-vz*s)/2.8)
-    const width=.122+.037*crouch+.046*grip+.055*strafe
+    // Use real displacement after the collision solver. Pushing against a
+    // wall must not keep the legs running while the character is stationary.
+    const reset=!ready||dt>.19||Math.hypot(x-lastX,z-lastZ)>.96
+    if(reset){
+      dx=dz=angular=phase=lean=drop=strain=0
+      rest=1
+    }else if(dt>0){
+      const weight=1-Math.exp(-dt*35)
+      dx=mix(dx,bounded((x-lastX)/dt,6),weight)
+      dz=mix(dz,bounded((z-lastZ)/dt,6),weight)
+      angular=mix(angular,bounded(turn(yaw-lastYaw)/dt,6),weight)
+    }
+    lastX=x;lastZ=z;lastYaw=yaw;ready=true
+    const speed=Math.hypot(dx,dz),stride=clamp(speed/3)
+    const sideSpeed=dx*c-dz*s
+    const sideRate=abs(sideSpeed)
+    const flying=smooth((speed-3.15)/1.9)
+    const pace=max(speed,abs(angular)*.26)
+    const walkTime=min(.269-.021*stride,.55/max(.01,pace),(.318+.06*flying)/max(.01,sideRate),
+      .704/max(.01,abs(angular)))
+    const duration=mix(walkTime,.225-.044*clamp(sideRate/4.6),flying)
+    const contact=walkTime/duration
+    const width=.122+.037*crouch+.042*grip+.45*sideRate*walkTime
+    const activity=pace>.045||!reset&&abs((feet[1].stance.x-feet[0].stance.x)*c-(feet[1].stance.z-feet[0].stance.z)*s+width*2)>.045
+    const airborne=feet[0].air||feet[1].air
+    if(activity||rest<.392||airborne){
+      if(rest>=.392&&!airborne)phase=sideSpeed>=0?1:0
+      rest=activity?0:rest+dt
+      phase=(phase+dt/duration)%2
+    }
+    const liftScale=.072+.032*stride+.075*flying
+    let support=0
     for(const f of feet){
-      const spread=f.side*width,lead=.077+f.side*(.049+.094*grip)
+      const spread=f.side*width,lead=.077*(1-.82*stride)+f.side*(.048*(1-.81*stride)+.094*grip)
       f.stance.set(origin.x-spread*c-lead*s,0,origin.z+spread*s-lead*c)
-      f.error=f.at.distanceTo(f.stance)
-      if(f.error>1.3)planted=false
-    }
-    if(!planted){
-      for(const f of feet)f.at.copy(f.stance)
-      moving=last=null
-      planted=true
-    }else if(!moving){
-      const [a,b]=feet
-      const next=last===a?b:last===b?a:a.error>=b.error?a:b
-      const lagging=a.error>=b.error?a:b
-      const candidate=lagging.error>next.error+.14?lagging:next
-      const threshold=speed<.12?.048:.1+.075*stride
-      if(candidate.error>threshold||lagging.error>threshold+.056){
-        moving=candidate.error>threshold?candidate:lagging
-        moving.from.copy(moving.at)
-        duration=.21-.066*stride+.023*crouch-.025*strafe
-        t=0
+      if(reset){
+        f.at.copy(f.stance);f.previous=0
+        f.heading=yaw+f.side*(.087+.088*crouch);f.air=false;f.lift=0
       }
-    }
-    if(moving){
-      const first=t===0
-      t=min(1,t+dt/duration)
-      const f=moving
-      // Update the landing point until the last third of the arc so a
-      // sudden stop or reversal doesn't force a switch to the other foot.
-      if(t<.72||first){
-        const look=Math.min(.31/max(.01,speed),duration*.56)+duration*(1-t)
-        f.end.copy(f.stance)
-        f.end.x+=vx*look
-        f.end.z+=vz*look
+      // A planted sole keeps its own heading through a turn. In swing,
+      // interpolate relative to the hip with zero ground speed on landing.
+      const u=(phase+(f.side>0?1:0))%2
+      const wrapped=u<(f.previous??0)
+      // Changes in cadence can expand the contact window behind a moving
+      // boot. Finish its arc at the next crossing instead of snapping back.
+      const air=!reset&&(f.air?!wrapped:u>=contact&&rest<.392)
+      f.previous=u
+      const footVX=dx+angular*(f.stance.z-z)
+      const footVZ=dz-angular*(f.stance.x-x)
+      const targetYaw=yaw+angular*walkTime*.5-bounded(sideSpeed*.076,.39)+f.side*(.087+.088*crouch)
+      if(air&&!f.air){
+        f.fromX=f.at.x-f.stance.x+footVX*dt;f.fromZ=f.at.z-f.stance.z+footVZ*dt
+        f.fromYaw=f.heading
+        f.vx=footVX;f.vz=footVZ
+        f.swing=max(.07,2-u+dt/duration)
       }
-      f.at.lerpVectors(f.from,f.end,smooth(t))
-      if(t>=1){last=moving;moving=null}
-    }
-    const lift=moving?sin(PI*t):0
-    lean=mix(lean,moving?-moving.side*.035*lift:0,1-Math.exp(-dt*16))
-    let ceiling=.874-.348*crouch-.082*grip
-    for(const f of feet){
-      const d=f.at.distanceTo(f.stance)
-      // Fast pivots, sprints and sidesteps may outrun the support leg.
-      if(d>.39)f.at.lerp(f.stance,1-.39/d)
-      // Prevent crossed shins on a sidestep before sampling the ground.
+      if(air||f.air){
+        const q=air?clamp(1-(2-u)/f.swing):1
+        const blend=smooth(q),span=duration*f.swing
+        const up=span*q*(1-q)*(1-q),down=span*q*q*(1-q)
+        const end=.5*walkTime*blend+down-(air?0:u*duration)
+        const tx=f.stance.x+f.fromX*(1-blend)-f.vx*up+footVX*end
+        const tz=f.stance.z+f.fromZ*(1-blend)-f.vz*up+footVZ*end
+        const move=min(1,dt*11.4/max(.0001,Math.hypot(tx-f.at.x,tz-f.at.z)))
+        f.at.x+=move*(tx-f.at.x);f.at.z+=move*(tz-f.at.z)
+        f.heading=f.fromYaw+turn(targetYaw-f.fromYaw)*blend
+        f.lift=sin(q*PI)
+        f.pitch=f.lift*(.34-.49*q+.37*flying*(1-q))
+      }else{
+        f.lift=f.pitch=0
+        support+=f.side*sin(PI*u/contact)
+      }
+      f.air=air
       const p=f.target.copy(f.at).sub(origin)
-      p.y=0
-      p.applyQuaternion(unturn)
-      if(p.x*f.side<.069){
-        p.x=f.side*.069
-        f.at.copy(p).applyQuaternion(frame).add(origin)
-        f.at.y=0
+      p.y=0;p.applyQuaternion(unturn)
+      // Restrict the swing envelope before solving the knee. Only a forced
+      // turn, wall slide or abrupt reversal may exhaust a bearing leg's reach.
+      const spreadX=p.x-f.side*.102
+      const span=Math.hypot(spreadX,p.z),limit=.467-.098*f.lift
+      if(span>limit){
+        p.x=f.side*.102+spreadX*limit/span;p.z*=limit/span
       }
-      f.surface=ground(f.at.x,f.at.z)??baseY
-      p.y=T.MathUtils.clamp(f.surface-baseY,-.26,.26)+.098
-      p.y+=moving===f?lift*(.064+.062*stride):0
-      const span=(p.x-lean-f.thigh.position.x)**2+p.z*p.z
-      ceiling=min(ceiling,p.y+Math.sqrt(max(.24,(f.a+f.b-.006)**2-span)))
     }
-    drop=min(ceiling,mix(drop||ceiling,ceiling,1-Math.exp(-dt*13)))
+    // Avoid crossed shins by steering the free leg. Projecting both boots
+    // onto their side of the midline used to drag the supporting foot.
+    const left=feet[1],right=feet[0]
+    const crossed=.145-left.target.x+right.target.x
+    if(crossed>0){
+      const share=left.air===right.air?left.lift/(left.lift+right.lift||1):left.air?1:0
+      left.target.x+=crossed*share
+      right.target.x-=crossed*(1-share)
+    }
+    lean=mix(lean,support*.043-bounded(sideSpeed*.009,.035)-.071*peek,1-Math.exp(-dt*17))
+    strain=mix(strain,clamp((speed-1.1)/2.5),1-Math.exp(-dt*8))
+    let ceiling=.874-.348*crouch-.082*grip-.027*strain
+    for(const f of feet){
+      const p=f.target
+      f.at.copy(p).applyQuaternion(frame).add(origin)
+      f.at.y=0
+      f.surface=ground(f.at.x,f.at.z)??baseY
+      p.y=bounded(f.surface-baseY,.26)+.098+f.lift*liftScale
+      const span=(p.x-lean-f.thigh.position.x)**2+p.z*p.z
+      ceiling=min(ceiling,p.y+Math.sqrt(max(.18,(f.a+f.b-.008)**2-span)))
+    }
+    drop=min(ceiling,mix(drop||ceiling,ceiling,1-Math.exp(-dt*12)))
     hips.position.set(lean,drop,0)
     for(const f of feet){
       const {thigh,knee,ankle,target:p,side}=f
       hip.addVectors(hips.position,thigh.position)
-      bendJoint(cap,hip,p,f.a,f.b,side*(.16+.28*crouch),0,1)
+      bendJoint(cap,hip,p,f.a,f.b,side*(.16+.28*crouch)-.053*sideSpeed,0,1)
       thigh.quaternion.setFromUnitVectors(f.upper,boneDir.subVectors(cap,hip).normalize())
       inverse.copy(thigh.quaternion).invert()
       knee.quaternion.setFromUnitVectors(f.lower,boneDir.subVectors(p,cap).normalize().applyQuaternion(inverse))
-      const {x,z}=f.at, h=f.surface
+      const {x,z}=f.at,h=f.surface
       const dx=((ground(x-.11*c,z+.11*s)??h)-h)/.11
       const dz=((ground(x-.16*s,z-.16*c)??h)-h)/.16
-      normal.set(T.MathUtils.clamp(-dx,-.32,.32),1,T.MathUtils.clamp(-dz,-.38,.38)).normalize()
+      normal.set(bounded(-dx,.32),1,bounded(-dz,.38)).normalize()
       ankle.quaternion.setFromUnitVectors(up,normal)
-      if(f===moving)ankle.rotateX(.27*lift*(1-1.45*t))
-      ankle.rotateY(side*(.087+.088*crouch))
+      ankle.rotateY(turn(f.heading-yaw))
+      if(f.air)ankle.rotateX(f.pitch)
       ankle.quaternion.premultiply(inverse).premultiply(inverse.copy(knee.quaternion).invert())
     }
     return lean
@@ -468,7 +515,7 @@ export function createBody(camera) {
     dt=.016,time=0,speed=0,attack=0,reload=0,aim=0,weapon='axe',
     interact=0,pitch=0,yaw=0,eye=1.63,recoil=0,inspect=0,minutes=0,
     guard=0,heavy=false,counter=false,shove=0,riposte=0,stock=false,wrap=false,
-    ground,x:px=0,z:pz=0,baseY=0,grab:gripped=0,gripSide=0,struggle=0,wrenched=0,
+    ground,x:px=0,z:pz=0,baseY=0,grab:gripped=0,gripSide=0,lean:peek=0,struggle=0,wrenched=0,
     contact,obstruction=0,impact=0,bandaged=false,health=1,stamina=1,vx=0,vz=0,rounds=0,reserve=0,hidden=false,empty=false
   }) {
     body.visible=!hidden
@@ -497,7 +544,7 @@ export function createBody(camera) {
     const pinned=smooth(caught)
     let lean=0
     if(lower.mesh.visible&&ground){
-      lean=plantFeet(dt,ground,px,pz,baseY,yaw,eye,vx,vz,pinned)
+      lean=plantFeet(dt,ground,px,pz,baseY,yaw,eye,pinned,peek)
     }else if(lower.mesh.visible){
       lower.hips.position.set(0,.89,0)
       lower.mesh.rotation.set(-pitch,PI+drift*.092,0,'XYZ')

@@ -3,6 +3,7 @@
  * the decoded atlas. Keep the silent guards between clips for MP3 padding.
  */
 const clips = {
+  latch: [[0,.31],[.41,.365]], hinge: [[.875,.389],[1.364,.471]], slam: [[1.935,.954],[2.989,.934]],
   shotgun: [[.05,2.1]], howl: [[2.30,2.90]], parry: [[5.35,.69],[6.15,.74]],
   stepWood: [[0.1, 0.445], [0.645, 0.447], [1.192, 0.345], [1.637, 0.404], [2.141, 0.287]],
   stepGrass: [[2.528, 0.545], [3.173, 0.58], [3.853, 0.54], [4.493, 0.414], [5.007, 0.556]],
@@ -30,6 +31,7 @@ const clips = {
   power: [[57.527, 4.415]],
 };
 const volumes = {
+  latch: .26, hinge: .21, slam: .78,
   stepWood: .32, stepGrass: .2, stepRoad: .29, pickup: .29, page: .24, click: .16,
   door: .43, doorClose: .5, glass: .53, metal: .44, wood: .45, twig: .28,
   shotgun: 1.16, parry: .64, howl: .78, empty: .25, reload: .34, gun: .95, swing: .4, hit: .62, hurt: .56, growl: .69,
@@ -117,7 +119,7 @@ export class Soundscape {
     this.abort = new AbortController();
     document.addEventListener('visibilitychange', this.visibility);
     this.sync();
-    this.ready = Promise.all(['foley', 'combat', 'sortie', 'side-a', 'pines', 'rain', 'idle', 'still', 'side-b'].map(async name => {
+    this.ready = Promise.all(['foley', 'wicket', 'combat', 'sortie', 'side-a', 'pines', 'rain', 'idle', 'still', 'side-b'].map(async name => {
       try {
         const url = new URL('./sounds/' + name + '.mp3', import.meta.url);
         const res = await fetch(url, {signal: this.abort.signal});
@@ -129,7 +131,7 @@ export class Soundscape {
           if (name === this.tapeName) this.cueTape();
           return;
         }
-        if (name === 'foley' || name === 'combat' || name === 'still' || name === 'sortie') return;
+        if (name === 'wicket' || name === 'foley' || name === 'combat' || name === 'still' || name === 'sortie') return;
         const motor = name === 'idle';
         const pan = motor ? spot(ctx, 0, 0, this.bus) : null;
         const tone = motor ? filter(ctx, 6800, pan) : null;
@@ -248,6 +250,8 @@ export class Soundscape {
 
   play(name, x, z, volume = 1, occluded = false) {
     const ctx = this.ctx;
+    const wicket = name === 'latch' || name === 'hinge' || name === 'slam';
+    if (wicket && !this.buffers.wicket) name = {latch:'click', hinge:'door', slam:'doorClose'}[name];
     const combat = name === 'shotgun' || name === 'parry' || name === 'howl';
     if (combat && !this.buffers.combat) name = {shotgun:'gun', parry:'metal', howl:'growl'}[name];
     const list = clips[name];
@@ -263,7 +267,7 @@ export class Soundscape {
     this.previous[name] = index;
     const [offset, duration] = list[index];
     const source = ctx.createBufferSource();
-    source.buffer = (combat && this.buffers.combat) || this.buffers.foley;
+    source.buffer = (wicket && this.buffers.wicket) || (combat && this.buffers.combat) || this.buffers.foley;
     const rate = vary(.041);
     source.playbackRate.value = rate;
     const pan = local ? null : spot(ctx, x, z, this.bus);
