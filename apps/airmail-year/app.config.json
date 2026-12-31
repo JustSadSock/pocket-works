@@ -5,11 +5,11 @@
   "name": "Два места у окна",
   "shortName": "Два места",
   "description": "Путешествие по году вдвоём на основе локального экспорта Telegram.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "releaseDate": "2026-12-31",
-  "releaseDateTime": "2026-12-31T14:56:52.266Z",
+  "releaseDateTime": "2026-12-31T17:26:14.114Z",
   "changelog": [
-    "Двенадцать месяцев, личные рекорды и диалоги в окне поезда."
+    "Новые переходы, поезд на виадуке, фортепиано и просмотр фильма с локального билета."
   ],
   "status": "active",
   "preset": "interactive",
@@ -17,7 +17,7 @@
   "backgroundColor": "#122d33",
   "themeColor": "#122d33",
   "orientation": "any",
-  "cacheName": "airmail-year-v0.1.0",
+  "cacheName": "airmail-year-v0.2.0",
   "storageNamespace": "pocket-works:airmail-year",
   "tags": [
     "interactive",

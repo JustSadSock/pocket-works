@@ -1,43 +1,42 @@
-let ctx, group;
-export function play(kind, enabled) {
-  if (group && ctx) {
-    group.gain.setTargetAtTime(0, ctx.currentTime, .009);
-    group = null;
-  }
-  if (!enabled || document.hidden) return;
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
-  try {
-    ctx ??= new Audio();
-    ctx.resume().catch(() => {});
-    group = ctx.createGain();
-    group.connect(ctx.destination);
-    const at = ctx.currentTime;
-    function burst(delay, hz, seconds, peak, q) {
-      const length = seconds * (.94 + Math.random() * .12);
-      const sound = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
-      const samples = sound.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      const source = ctx.createBufferSource(), band = ctx.createBiquadFilter(), env = ctx.createGain();
-      source.buffer = sound;
-      band.type = 'bandpass';
-      band.Q.value = q;
-      band.frequency.value = hz * (.965 + Math.random() * .07);
-      env.gain.setValueAtTime(0, at + delay);
-      env.gain.linearRampToValueAtTime(peak, at + delay + length * .13);
-      env.gain.exponentialRampToValueAtTime(.0001, at + delay + length);
-      source.connect(band).connect(env).connect(group);
-      source.start(at + delay);
-    }
-    burst(0, 2400, .18, .07, .75);
-    burst(.04, 960, .22, .085, 1);
-    if (kind !== 'paper') {
-      for (const t of [.11, .235]) {
-        burst(t, 180, .19, .44, 2.1);
-        burst(t, 570, .067, .105, 1.2);
-      }
-    }
-    if (kind === 'end') burst(.48, 490, .35, .15, .9);
-  } catch { /* Sound is optional on older web views. */ }
+// The continuous score and the foley have separate transports. Page turns never restart the music.
+const score = new Audio('./assets/journey.mp3');
+score.preload = 'none';
+score.loop = true;
+let enabled = false, cinema = false, cue, fade;
+const silence = () => {
+  cancelAnimationFrame(fade);
+  score.pause();
+  cue?.pause();
+};
+function transport() {
+  if (!enabled || cinema || document.hidden) { silence(); return; }
+  if (!score.paused) return;
+  score.volume = 0;
+  score.play().then(() => {
+    cancelAnimationFrame(fade);
+    const start = performance.now();
+    const ramp = now => {
+      const p = Math.min(1, Math.max(0,(now-start)/580));
+      score.volume = p * .82;
+      if (p < 1 && !score.paused) fade = requestAnimationFrame(ramp);
+    };
+    fade = requestAnimationFrame(ramp);
+  }).catch(err => {
+    if (err.name !== 'AbortError' && enabled && !cinema && !document.hidden)
+      window.dispatchEvent(new Event('score-unavailable'));
+  });
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) play('', false); });
+export function watchFilm(active) { cinema = active; transport(); }
+export function play(kind, loud) {
+  enabled = loud;
+  transport();
+  if (!enabled || document.hidden || cinema || kind === 'resume') return;
+  const clip = kind === 'end' ? 'stamp' : kind === 'paper' ? 'slide' : 'turn';
+  cue?.pause();
+  cue = new Audio('./assets/' + clip + '.mp3');
+  cue.volume = .43;
+  cue.play().catch(() => {});
+}
+document.addEventListener('visibilitychange',transport);
+window.addEventListener('pagehide',silence);
+window.addEventListener('pageshow',transport);

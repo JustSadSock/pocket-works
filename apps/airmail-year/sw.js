@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'airmail-year-';
-const CACHE_NAME = 'airmail-year-v0.1.0';
-const APP_VERSION = '0.1.0';
+const CACHE_NAME = 'airmail-year-v0.2.0';
+const APP_VERSION = '0.2.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Двенадцать месяцев, личные рекорды и диалоги в окне поезда."];
+const RELEASE_NOTES = ["Новые переходы, поезд на виадуке, фортепиано и просмотр фильма с локального билета."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,18 @@ const APP_SHELL = [
   './app.js',
   './story.js',
   './train.js',
+  './assets/journey.mp3',
+  './assets/slide.mp3',
+  './assets/turn.mp3',
+  './assets/stamp.mp3',
+  './assets/express.svg',
+  './assets/viaduct.svg',
+  './assets/caveat-latin-500-normal.woff2',
+  './assets/manrope-latin-500-normal.woff2',
+  './assets/cormorant-garamond-latin-600-italic.woff2',
+  './assets/caveat-cyrillic-500-normal.woff2',
+  './assets/manrope-cyrillic-500-normal.woff2',
+  './assets/cormorant-garamond-cyrillic-600-italic.woff2',
   './assets/0.webp',
   './assets/1.webp',
   './assets/2.webp',

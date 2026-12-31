@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 826 64">
+<defs><radialGradient id="h"><stop stop-color="#fff9cf"/><stop offset="1" stop-color="#ffac5800"/></radialGradient>
+<g id="v"><rect y="9" width="162" height="46" rx="5" fill="#122639"/><path fill="#952f28" d="M1 16h160v22H1z"/><path d="M1 15h160M1 39h160M1 50h160" stroke="#d6aa68" stroke-width="2"/>
+<path d="M13 28h14m6 0h14m6 0h14m6 0h14m26 0h14m6 0h14" stroke="#ffda86" stroke-width="14" fill="none"/>
+<rect x="96" y="21" width="13" height="14" fill="#355068"/>
+<path d="M14 58h26m82 0h26" stroke="#0a1b2f" stroke-width="10"/></g></defs>
+<use href="#v"/><use href="#v" x="164"/><use href="#v" x="328"/><use href="#v" x="492"/>
+<path fill="#bf4932" d="M657 51V11Q659 4 665 6H742L772 29V54Z"/><path d="M665 12h22v14h-22zm65 0h13l17 14h-30z" fill="#ffdf99"/>
+<path d="M657 38H772M657 48L772 47" stroke="#ffbf64" stroke-width="4"/><path d="M669 58h28m32 0h31" stroke="#0c162b" stroke-width="10"/>
+<circle cx="771" cy="34" r="29" fill="url(#h)"/><circle cx="771" cy="34" r="6" fill="#fffce1"/></svg>

@@ -3,7 +3,7 @@ import { createVersionedStore } from '../../shared/capabilities/storage.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import { watchConnectivity } from '../../shared/pwa-utils.js';
 import { availableYears, telegram, ticket } from './story.js';
-import { play } from './train.js';
+import { play, watchFilm } from './train.js';
 
 // serviceWorker.register('./sw.js') is owned by shared/update-manager.js.
 installMobileRuntime();
@@ -15,6 +15,7 @@ const prefs = createVersionedStore({ namespace, version:1, defaults:{}, onError(
 const monthNames = 'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split(' ');
 const start = {label:'Telegram · Итоги года', title:'Два места\nу окна',value:'01 + 02',note:'Билет на двоих',mon:1,
   body:'Откройте экспорт личного чата из Telegram, чтобы проехать ваш год от первой переписки до последней.', facts:[]};
+let hasFilm = false, revealTimer;
 let album, current = 0, loud = prefs.get('sound') === true, timer, scrollTimer, gesture, flashTimer, meter;
 const make = (tag, text, cls) => {
   const el = document.createElement(tag);
@@ -41,6 +42,7 @@ for (let i=0;i<66;i++) {
 }
 function halt() {
   clearTimeout(timer);
+  clearTimeout(revealTimer);
   timer = null;
   meter?.cancel();
   clearTimeout(scrollTimer);
@@ -52,8 +54,11 @@ function schedule() {
   $('auto').setAttribute('aria-pressed','true');
   $('auto').setAttribute('aria-label','Остановить автопоказ');
   const read = $('reading');
-  reveal();
   const duration = Math.max(8000,read.textContent.length * 78);
+  if ($('reveal')) revealTimer = setTimeout(() => {
+    reveal();
+    read.scrollTo({top:read.scrollHeight,behavior:reduced.matches?'instant':'smooth'});
+  },Math.min(3200,duration*.38));
   if (!reduced.matches) meter = $('meter').animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration});
   if (read.scrollHeight > read.clientHeight + 2) {
     clearTimeout(scrollTimer);
@@ -65,7 +70,6 @@ function schedule() {
     timer = null;
     meter?.cancel();
     go(current + 1, true);
-    schedule();
   },duration);
 }
 function openBox(title, cls = '') {
@@ -114,9 +118,10 @@ function choose() {
   button('Открыть result.json',() => $('file').click(),'solid');
   content.append(make('small','Можно выбрать и готовый билет JSON. Файл обрабатывается на устройстве. Чтобы продолжить поездку, снова откройте тот же файл.'));
 }
-function readAlbum(book) {
+function readAlbum(book,withFilm=false) {
   const loaded = ticket(book);
   const stored = prefs.get('last');
+  hasFilm=withFilm;
   album = loaded;
   const index = stored?.key === album.key && Number.isInteger(stored.index) ? stored.index : 0;
   current = index >= 0 && index < album.pages.length ? index : 0;
@@ -151,10 +156,12 @@ $('file').onchange = async e => {
   }
 };
 function route() {
-  openBox('Маршрут · ' + album.year);
+  openBox('Маршрут · ' + album.year,'itinerary');
+  if (hasFilm) button('Смотреть фильм',showMovie,'solid');
   album.pages.forEach((p,i) => {
     const b = button(i ? p.title : 'На первую станцию',() => { box.close(); go(i); },current===i?'current':'');
     b.prepend(make('em',String(i+1).padStart(2,'0')));
+    b.append(make('span',monthNames[p.mon-1].slice(0,3)));
   });
   button('Открыть другой билет',choose,'solid');
   content.append(make('small','Номер остановки сохранится на этом устройстве. Иллюстрации за окном — воображаемый маршрут.'));
@@ -174,6 +181,12 @@ function reveal() {
 function draw() {
   const p = album?.pages[current] || start;
   const last = album && current === album.pages.length-1;
+  $('watch').hidden = !hasFilm || (current !== 0 && !last);
+  document.body.classList.toggle('opening', !album || !current || last);
+  document.body.classList.toggle('left-print', !!p.photo && current > 0 && !last && [2,7,10,16,19].includes(current%23));
+  document.body.classList.toggle('vista', !p.photo && !!album);
+  document.body.dataset.season = p.mon === 12 ? 0 : Math.floor(p.mon/3);
+  $('snapshot').style.setProperty('--tilt', (current%3===1?-4:current%3===2?3:4)+'deg');
   const season = p.mon === 12 ? 0 : Math.floor(p.mon/3);
   $('glass').style.setProperty('--focus', [0,62,46,23,54,78,21,55,88,17,58,84,69][p.mon]+'%');
   [...$('views').children].forEach((img,i) => img.classList.toggle('on',i === season));
@@ -196,7 +209,7 @@ function draw() {
   for (const [speaker,text] of p.quotes || []) {
     const line = make('p',undefined,speaker !== p.quotes[0][0]?'alt':'');
     line.append(make('b',speaker),document.createTextNode(text));
-    if (p.reveal && !timer && $('dialogue').childElementCount >= p.reveal[1]) line.hidden = true;
+    if (p.reveal && $('dialogue').childElementCount >= p.reveal[1]) line.hidden = true;
     $('dialogue').append(line);
   }
   if ($('dialogue').querySelector('[hidden]')) {
@@ -216,24 +229,100 @@ function draw() {
   if (album) prefs.set('last',{ key:album.key, index:current });
   window.__AI_TEST_STATE__ = {stage:album ? last ? 'arrival' : 'journey' : 'boarding',index:current};
 }
-function go(index,automatic=false) {
+let transition;
+function go(index,automatic=false,dragFrom='') {
   if (!automatic) halt();
   if (!album || index < 0 || index >= album.pages.length) return;
   const dir = index > current ? 1 : -1;
-  current = index;
-  draw();
-  play(index === album.pages.length-1 ? 'end' : 'move',loud);
-  if (reduced.matches) return;
-  const animate = (id,from,to,duration) => {
-    const el = $(id);
-    el.getAnimations().forEach(a => a.cancel());
-    el.animate([from,to],{duration,easing:'cubic-bezier(.18,.76,.22,1)'});
+  const old = album.pages[current];
+  const changed = old.mon !== album.pages[index].mon;
+  const commit = () => {
+    current = index;
+    $('paper').style.removeProperty('transform');
+    draw();
+    if (automatic) schedule();
   };
-  animate('paper',{opacity:.35,transform:'translateX('+ dir*24 +'%) rotateY('+dir*16+'deg) rotateZ(3deg)'},{opacity:1,transform:'none'},440);
-  animate('title',{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'},520);
-  animate('post',{left:dir>0?'115%':'-15%'},{left:dir>0?'-15%':'115%'},720);
-  animate('snapshot',{opacity:.05,rotate:'-12deg',scale:'.88'},{opacity:1,rotate:'0deg',scale:'1'},590);
+  play(index === album.pages.length-1 ? 'end' : 'move',loud);
+  if (transition) transition.skipTransition();
+  if (reduced.matches || document.hidden) return commit();
+  const root = document.documentElement;
+  root.style.setProperty('--dir',dir);
+  if (dragFrom) $('paper').style.transform=dragFrom;
+  if (document.startViewTransition) {
+    const vt = document.startViewTransition(commit);
+    transition = vt;
+    vt.ready.catch(()=>{});
+    vt.finished.finally(()=>{ if(transition===vt) transition=null; });
+  } else {
+    commit();
+    const rise = (el,from,duration) => {
+      el.getAnimations().forEach(a=>a.cancel());
+      el.animate([from,{opacity:1,translate:'0 0',rotate:'0deg'}],
+        {duration,easing:'cubic-bezier(.17,.76,.2,1)'});
+    };
+    rise($('paper'),{opacity:0,translate:dir*28+'% 4%',rotate:dir*3+'deg'},510);
+    rise($('heading'),{opacity:0,translate:'0 17px'},510);
+    rise($('snapshot'),{opacity:0,translate:dir*53+'% 24%',rotate:dir*11+'deg'},650);
+  }
+  if (changed) {
+    const post=$('post');
+    post.getAnimations().forEach(a=>a.cancel());
+    post.animate([{left:dir>0?'114%':'-14%'},{left:dir>0?'-14%':'114%'}],
+                 {duration:680,easing:'linear'});
+  }
 }
+let moviePlayer;
+function showMovie() {
+  if (!hasFilm) return;
+  watchFilm(true);
+  openBox('Смотреть фильм','cinema');
+  const movie = make('video');
+  moviePlayer = movie;
+  movie.controls = true;
+  movie.playsInline = true;
+  movie.preload = 'metadata';
+  movie.setAttribute('aria-label','Два места у окна');
+  const mp4 = './private-film.mp4';
+  const webm = './private-film.webm';
+  const native = movie.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"');
+  const formats = native ? [mp4,webm] : [webm,mp4];
+  movie.src = formats.shift();
+  movie.onerror = () => {
+    if (movie !== moviePlayer) return;
+    if (formats.length) {
+      movie.src = formats.shift();
+      movie.play().catch(()=>{});
+      return;
+    }
+    const file = make('a','Сохранить фильм в MP4','solid');
+    file.download = 'Два места у окна.mp4';
+    file.href = mp4;
+    content.replaceChildren(make('p','Браузер не смог воспроизвести видео. Откройте MP4 рядом с билетом или сохраните копию.'),file);
+  };
+  content.append(movie);
+  movie.play().catch(()=>{ /* Native controls remain available. */ });
+}
+$('watch').onclick = showMovie;
+box.addEventListener('close',()=>{
+  if (!moviePlayer) return;
+  const old=moviePlayer;
+  moviePlayer=null;
+  old.pause();
+  old.removeAttribute('src');
+  old.load();
+  watchFilm(false);
+});
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) moviePlayer?.pause(); });
+window.addEventListener('score-unavailable',()=>{
+  loud = false;
+  prefs.set('sound',false);
+  $('sound').setAttribute('aria-pressed','false');
+  play('',false);
+  notify('Музыка недоступна. Нажмите на динамик, чтобы попробовать снова.');
+});
+document.addEventListener('pointerdown',()=>{
+  if (loud) play('resume',true);
+},{once:true});
 $('primary-action').onclick = () => album ? go((current+1)%album.pages.length) : choose();
 $('prev').onclick = () => go(current-1);
 $('details').onclick = facts;
@@ -291,7 +380,7 @@ for (const surface of [pagesHost,$('glass')]) {
       const from=$('paper').style.transform;
       cancelDrag();
       const dest=current-Math.sign(dx);
-      if (skip && dest>=0 && dest<album.pages.length) go(dest);
+      if (skip && dest>=0 && dest<album.pages.length) go(dest,false,from);
       else if (from && !reduced.matches) $('paper').animate([{transform:from},{transform:'none'}],{duration:170,easing:'ease-out'});
     },
     onCancel:cancelDrag
@@ -309,13 +398,13 @@ document.addEventListener('visibilitychange',() => {
   document.body.classList.toggle('paused',document.hidden);
   if (document.hidden) { halt();cancelDrag(); }
 });
-createWorkshopMode({appName:'Два места у окна',version:'0.1.0',cachePrefix:'airmail-year-',storageNamespace:namespace,
+createWorkshopMode({appName:'Два места у окна',version:'0.2.0',cachePrefix:'airmail-year-',storageNamespace:namespace,
   onReset(){prefs.reset(); location.reload();}});
 watchConnectivity(online=>{document.documentElement.dataset.network=online?'online':'offline';});
 draw();
 const local = document.getElementById('local-diary');
 if (local && location.hostname === '127.0.0.1') {
-  try { readAlbum(JSON.parse(local.textContent)); }
+  try { readAlbum(JSON.parse(local.textContent),local.dataset.film==='yes'); }
   catch { readFailed('Выберите заново сохранённый билет.'); }
   local.remove();
 }
