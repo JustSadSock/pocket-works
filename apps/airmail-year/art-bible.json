@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "product": "airmail-year",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "plyuty",
+      "evidence": "apps/plyuty/visual-direction.json",
+      "lesson": "The carriage stays still as the countryside travels."
+    },
+    {
+      "slug": "shelltide",
+      "evidence": "apps/shelltide/visual-memory/memory.json",
+      "lesson": "Give the viewer a clear horizon without a cast menu."
+    },
+    {
+      "slug": "shio-go",
+      "evidence": "apps/shio-go/visual-direction.json",
+      "lesson": "Use table space for reading the ticket."
+    },
+    {
+      "slug": "not-dead-yet",
+      "evidence": "apps/not-dead-yet/visual-direction.json",
+      "lesson": "Use the room to frame the story without a walking avatar."
+    },
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json",
+      "lesson": "Separate the scene from small numerals on a light surface."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://www.nga.gov/artworks/106384-open-window-collioure",
+      "inspectedAt": "2026-12-31",
+      "observation": "Pink and green trade places along the open shutters.",
+      "principle": "Let a near frame echo the far view.",
+      "application": "A warm lip against deep petrol surrounds the valley.",
+      "avoid": "Avoid copying the harbor and boats."
+    },
+    {
+      "url": "https://www.nga.gov/artworks/61374-bridge-argenteuil",
+      "inspectedAt": "2026-12-31",
+      "observation": "The bridge narrows away above horizontal ripples.",
+      "principle": "Orient marks by depth and by surface.",
+      "application": "Fast upright poles divide depth against a low bridge.",
+      "avoid": "Avoid the exact alignment of masts."
+    },
+    {
+      "url": "https://www.nga.gov/artworks/46726-letter",
+      "inspectedAt": "2026-12-31",
+      "observation": "The letter rests between a dark cuff and intricate print.",
+      "principle": "Let a blank margin hold the gaze.",
+      "application": "A cream ticket sits against the shaded cabin.",
+      "avoid": "Leave the sitter and patterned costume out of the scenery."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "carriage",
+      "medium": "Layered gouache with cut paper typography",
+      "composition": "Cabin window over a pair of seats printed on one ticket",
+      "interaction": "Advance the ticket by one station at a time",
+      "motion": "A paper flick and a near pole across a distant valley",
+      "rationale": "The view changes as two people go through the seasons."
+    },
+    {
+      "id": "water",
+      "medium": "Ink washed into watercolor on rice paper",
+      "composition": "A meandering river crossing a vertical scroll",
+      "interaction": "Tap one of the banks to send a boat across",
+      "motion": "Ripples spread and dissolve at the bank",
+      "rationale": "Takes column width away from long quotations."
+    },
+    {
+      "id": "letter",
+      "medium": "Drypoint linework over printed cloth",
+      "composition": "Top down study of an envelope on a writing desk",
+      "interaction": "Pinch an envelope open at its corner",
+      "motion": "A folded letter hinges towards the camera",
+      "rationale": "Contact targets would be too small on a phone."
+    }
+  ],
+  "selection": {
+    "concept": "carriage",
+    "reason": "The glass carries a season while the ticket stays still enough to read.",
+    "rejected": [
+      {
+        "concept": "water",
+        "reason": "River bends leave short and unpredictable lines of dialogue."
+      },
+      {
+        "concept": "letter",
+        "reason": "Pinching tiny corners competes with zoom and reading."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "imagegen",
+      "availability": "available",
+      "reason": "Compose each season as an original painted panorama."
+    }
+  ],
+  "assets": [
+    {
+      "id": "season0",
+      "source": "ART.md",
+      "output": "assets/0.webp",
+      "tool": "imagegen",
+      "maxBytes": 950000,
+      "role": "Window background for Winter travel scenes.",
+      "integration": "Cropped behind the fixed window frame.",
+      "provenance": "Original generated scenery prompted for the carriage.",
+      "acceptance": "Sky, valley and silhouette survive a narrow portrait crop."
+    },
+    {
+      "id": "season1",
+      "source": "ART.md",
+      "output": "assets/1.webp",
+      "tool": "imagegen",
+      "maxBytes": 950000,
+      "role": "Window background for Spring travel scenes.",
+      "integration": "Cropped behind the fixed window frame.",
+      "provenance": "Original generated scenery prompted for the carriage.",
+      "acceptance": "Sky, valley and silhouette survive a narrow portrait crop."
+    },
+    {
+      "id": "season2",
+      "source": "ART.md",
+      "output": "assets/2.webp",
+      "tool": "imagegen",
+      "maxBytes": 950000,
+      "role": "Window background for Summer travel scenes.",
+      "integration": "Cropped behind the fixed window frame.",
+      "provenance": "Original generated scenery prompted for the carriage.",
+      "acceptance": "Sky, valley and silhouette survive a narrow portrait crop."
+    },
+    {
+      "id": "season3",
+      "source": "ART.md",
+      "output": "assets/3.webp",
+      "tool": "imagegen",
+      "maxBytes": 950000,
+      "role": "Window background for Autumn travel scenes.",
+      "integration": "Cropped behind the fixed window frame.",
+      "provenance": "Original generated scenery prompted for the carriage.",
+      "acceptance": "Sky, valley and silhouette survive a narrow portrait crop."
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 4500000,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Small ticket in short landscape",
+      "Loss of horizon on wide screens"
+    ],
+    "comparisons": [
+      "shelltide",
+      "shio-go"
+    ]
+  }
+}

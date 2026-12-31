@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122d33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Два места">
+  <title>Два места у окна</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="../../shared/mobile-runtime.css">
+  <link rel="stylesheet" href="../../shared/update-manager.css">
+  <link rel="stylesheet" href="../../shared/workshop-mode.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-app-preset="interactive">
+  <main class="app-shell" data-app-shell data-fullscreen-app>
+    <header data-ui>
+      <a data-app-control href="../../" id="exit">‹ &nbsp; Pocket Works</a>
+      <button id="route" hidden><svg viewBox="0 0 28 17"><path d="M3 9h22M3 6v6m11-6v6m11-6v6"/></svg> <span>Маршрут</span></button>
+      <div>
+        <button id="auto" hidden aria-label="Автопоказ" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 4l12 8L7 20Z"/><path d="M8 5v14m8-14v14"/></svg></button>
+        <button id="sound" aria-label="Звук" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="M16 9l6 6m0-6l-6 6"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+      </div>
+    </header>
+    <section id="glass" aria-label="Вид из купе" data-touch-action="pan-y">
+      <div id="views" aria-hidden="true"><img src="./assets/0.webp" class="on" alt=""><img src="./assets/1.webp" alt=""><img src="./assets/2.webp" alt=""><img src="./assets/3.webp" alt=""></div>
+      <div id="wire" aria-hidden="true"></div>
+      <div id="post" aria-hidden="true"><i></i><b></b></div>
+      <div id="snow" aria-hidden="true"></div>
+      <div id="heading"><span class="tag" id="label">TELEGRAM &nbsp; / &nbsp; 2026</span><h1 id="title">Два места<br>у окна</h1></div>
+      <button id="snapshot" aria-label="Увеличить фотографию" hidden><img id="print" alt=""><span id="caption"></span></button>
+      <div class="sill"></div>
+    </section>
+    <section id="desk">
+      <div id="paper">
+        <article id="leaf" data-touch-action="pan-y" aria-live="polite">
+          <div class="strip"><span id="line"></span><span id="serial"></span></div>
+          <div id="reading" tabindex="0" data-selectable>
+            <div id="intro"><div id="value"></div><div id="note"></div></div>
+            <div id="story"><p id="body"></p><div id="dialogue"></div></div>
+          </div>
+          <div id="actions" data-ui>
+            <button id="prev" aria-label="Назад" hidden>←</button>
+            <button id="details" hidden>В цифрах</button>
+            <button id="open" hidden>Другой чат</button>
+            <button id="primary-action" class="solid" disabled>Загрузка…</button>
+          </div>
+        </article>
+        <aside aria-hidden="true"><div class="stamp"><span>★ 02 ★</span><svg viewBox="0 0 60 34"><path d="M1 8h20L30 1l9 7h20M4 13h14m24 0h14M7 18h13m20 0h13M11 23h13m12 0h13"/><path fill="currentColor" d="M30 27C9 13 27 6 30 14C34 6 51 13 30 27Z"/></svg><span id="sealYear">2026</span></div><span class="code"></span></aside>
+      </div>
+    </section>
+    <div id="meter"></div>
+    <dialog id="box" aria-labelledby="boxTitle">
+      <div id="sheet"><div class="bar"><h2 id="boxTitle"></h2><button id="close" aria-label="Закрыть">×</button></div>
+      <div id="content"></div></div>
+    </dialog>
+    <input id="file" hidden type="file" accept=".json,application/json">
+    <output id="notice" role="status" hidden></output>
+  </main>
+
+  <script
+    type="module"
+    src="../../shared/update-manager.js"
+    data-update-manager
+    data-service-worker="./sw.js"
+    data-app-name="Два места у окна"
+    data-app-version="0.1.0"
+  ></script>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>

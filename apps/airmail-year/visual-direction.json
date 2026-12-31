@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "airmail-year",
+  "direction": {
+    "premise": "A private compartment at dusk. Two people can rediscover a year of conversation at the pace of a local train.",
+    "composition": "A deep railway window with a changing horizon occupies the upper half. A small taped print leans towards the large title. The ticket is the only reading surface.",
+    "shapeLanguage": "Radiused railway glass, narrow brass seating, a perforated edge and the two punched semicircles of the ticket.",
+    "surfaceAndMaterial": "Soft gouache ridges and layered pine trees behind a hard metal rim, a slightly skewed paper print, pale buff ticket and shaded wood grain.",
+    "paletteLogic": "Ink green is reserved for the carriage and the primary action. Warm cream stays readable in every season. Pink paper marks a personal highlight.",
+    "typography": "Lora bold italic for destination names, Plex Mono for ticket numbers, Commissioner for controls and a book serif for quotations.",
+    "signature": "The train passes a telegraph pole as a fresh ticket comes down on the sill. A date-stamped photo remains on the window until the passenger moves on.",
+    "distinction": "Shelltide puts its travelers on a pier and Shio Go places pieces across the tabletop. Here the passenger sits still with a perforated ticket and a landscape that moves past them."
+  },
+  "architecture": {
+    "spatialLayout": "document-spread",
+    "controlLocation": "direct-on-object",
+    "navigation": "page-turn",
+    "chromeTopology": "framed-stage",
+    "dominantMotion": "sliding",
+    "primaryVerb": "Pull the paper to advance a stop or tap the dated photograph to see the full print.",
+    "physicalFeedback": "The ticket follows a drag, resists at the last station, and settles while a pair of quiet low rail impacts play if enabled.",
+    "spatialRationale": "The upper pane reserves an uninterrupted view for the photo. On a phone the ticket is almost full width, so the user's thumb can reach both the dialogue and the next stop.",
+    "comparisons": [
+      {
+        "slug": "plyuty",
+        "spatialDifference": "The horizon is bounded by brass and the full lower third belongs to a detachable paper ticket, unlike a first-person street.",
+        "interactionDifference": "Dragging changes the dated passage in a fixed order instead of steering through a village."
+      },
+      {
+        "slug": "shelltide",
+        "spatialDifference": "One cabin window and a physical printed document occupy the screen where Shelltide presents an open diorama.",
+        "interactionDifference": "A single reader can choose any month or examine a print without simultaneous inputs from two players."
+      },
+      {
+        "slug": "shio-go",
+        "spatialDifference": "A window is set above a stub, while the Go stones occupy the whole surface.",
+        "interactionDifference": "Each gesture brings another passage into view, with no rule about which intersection can be selected."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "DOM type preserves exact punctuation and text selection. CSS perspective moves the ticket independently of the layered panoramic images.",
+    "focalAsset": "Four original panoramic gouaches in WebP sit behind the inset rail. Each has a clear middle distance so the portrait crop reads."
+  },
+  "motion": {
+    "character": "Quick near objects slide across a nearly motionless far valley, like riding a train through hills.",
+    "action": "Pull a ticket left or tap the next station to turn the page.",
+    "anticipation": "The ticket begins moving as the hand crosses a small threshold to separate a drag from selection.",
+    "response": "The text changes immediately on release. The ticket rotates in perspective while a pole crosses the glass.",
+    "followThrough": "The title settles first and the photograph tilts back under the tape over a little more than half a second.",
+    "interruption": "Every new navigation cancels obsolete animations and pauses automatic advance. Losing a pointer restores the page.",
+    "reducedMotion": "Disable snow, parallax and travelling paper. Each new headline and exact position remain immediately readable."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#primary-action"
+    },
+    "expectedChange": "A pale paper panel appears showing export directions and the local file picker button.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

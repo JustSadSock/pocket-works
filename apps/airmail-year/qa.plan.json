@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "diary",
+      "kind": "node-test",
+      "files": [
+        "story.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "boarding",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#primary-action:enabled",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "#primary-action"
+        },
+        {
+          "action": "visible",
+          "selector": "#box[open]"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}
