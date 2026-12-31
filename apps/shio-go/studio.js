@@ -424,16 +424,19 @@ export function build(parent, state, cloth) {
     0,
     0,
   );
+  parent.userData.felt = floor;
+  const feltCentre = (parent.userData.feltCentre = new T.Vector2());
   const lampSpot = (parent.userData.lampSpot = new T.Vector3());
   floor.material.onBeforeCompile = (shader) => {
     shader.uniforms.deskSpot = { value: lampSpot };
-    shader.fragmentShader = 'uniform vec3 deskSpot;\n' + shader.fragmentShader;
+    shader.uniforms.centreXZ = { value: feltCentre };
+    shader.fragmentShader = 'uniform vec2 centreXZ; uniform vec3 deskSpot;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
  vec2 uvTable=vMapUv-vec2(6.5);
  ${keyDirection}
- vec2 pool = uvTable - across*.34;
+ vec2 pool = uvTable - vec2(centreXZ.x,-centreXZ.y)*(13./120.) - across*.34;
  vec2 shape = vec2(.92,1.09);
  float nearBoard = length(pool*shape);
  float nearDesk = length((pool-deskSpot.xy)*shape);

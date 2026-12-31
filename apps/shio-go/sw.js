@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.22.0';
-const APP_VERSION = '2.22.0';
+const CACHE_NAME = 'shio-go-v2.23.0';
+const APP_VERSION = '2.23.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['У сукна и доски появился мягкий направленный свет, у камней — матовая фактура. Последний ход отмечают четыре мазка туши. Стол плавнее поворачивается и сразу реагирует на обратный жест, а вкладки настроек открываются быстрее.'];
+const RELEASE_NOTES = ['Выбранная сетка видна уже на столе в меню. В начале партии камни и кнопки освобождают место, камера плавно приближается к доске. Касание пропускает анимацию, часы ждут её окончания. В альбоме сглажен изгиб листа у корешка.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./mechanics.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./opening.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./mechanics.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',

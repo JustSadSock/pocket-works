@@ -1,3 +1,4 @@
+import { rememberTable, beginTable, openingFrame, clearStones, arrive, trackTable } from './opening.js';
 import { mountDesk } from './furniture.js';
 import { eye, neutralBox } from './desk.js';
 import { positionPlaque } from './scoreboard.js';
@@ -44,6 +45,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
+  if (layout.arrival) clearStones(layout.arrival, sets, step, contact);
   counters(world, opt.markers, g, opt, x, z, step, contact);
   const held = opt.liberties;
   positionPins(world, held, x, z, step, opt.theme);
@@ -74,6 +76,12 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       radius * factor,
     );
     if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
+    if (layout.arrival && !last) {
+      const k = Math.min(1, Math.max(0, (layout.arrival.t - 0.59 - (i % 7) * 0.016) / 0.23));
+      if (k === 0) return;
+      p.position.y += step * 2.6 * (1 - k) ** 2;
+      p.scale.multiplyScalar(1 - (1 - k) ** 4);
+    }
     p.grain = i;
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
@@ -96,7 +104,8 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       p.position.z -= lean * step * 0.29 * Math.cos(a);
     }
     sets[color - 1].push(p);
-    if (lift < 0.52) contact(p.position.x, 0.89, p.position.z, step * 1.55 * factor * (1 - lift / 0.52));
+    if (p.position.y < 0.89 + step * 0.52 && lift < 0.52)
+      contact(p.position.x, 0.89, p.position.z, step * 1.55 * factor * (1 - lift / 0.52));
   });
   if (ghost && !g.board[ghost.x + n * ghost.y]) {
     const t = progress * progress * (3 - 2 * progress),
@@ -183,6 +192,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
   }
   groups.forEach((batches, i) => batches.forEach((batch, j) => fillBatch(batch, sets[i], j === 1)));
   fillBatch(contacts, shades);
+  return sets;
 }
 // Keep the initial Canvas table fully interactive while starting the GPU.
 // Let the browser present it before context creation, model construction
@@ -390,6 +400,9 @@ export async function liveTable(lost, initial) {
   }
   return {
     canvas,
+    begin(size) {
+      return beginTable(world.userData, size);
+    },
     travel(px) {
       if (closed || !neutralDistance || gl.isContextLost()) return;
       stopFlame();
@@ -418,9 +431,23 @@ export async function liveTable(lost, initial) {
         0,
         opt.layout ? (10 * opt.layout.offsetY) / opt.layout.span : 0,
       );
-      positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
-      const timer = opt.tabletop ? el.clockLayout : null;
-      const reading = positionClock(world, timer, opt);
+      const data = world.userData;
+      data.felt.position.set(base.position.x, 0, base.position.z);
+      data.feltCentre.set(-base.position.x, -base.position.z);
+      const arrival = (layout.arrival = openingFrame(world, el, opt));
+      if (arrival && layout.bowls)
+        layout.bowls = layout.bowls.map((b, i) => {
+          const p = arrive(arrival, b.cx, b.cz, 0.295 + i * 0.037, 0.81 + i * 0.04);
+          return { ...b, cx: p.x, cz: p.z };
+        });
+      const sets = positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
+      let timer = opt.tabletop ? el.clockLayout : null;
+      if (arrival && timer) timer = { ...timer, ...arrive(arrival, timer.x, timer.z, 0.39, 0.92) };
+      const reading = positionClock(
+        world,
+        timer,
+        arrival ? { ...opt, opening: Math.max(0, (arrival.t - 0.57) / 0.43) } : opt,
+      );
       const plate = opt.tabletop ? el.scoreLayout : null;
       const inscription = positionPlaque(world, plate, opt.theme);
       const a = opt.yaw * rad,
@@ -451,8 +478,24 @@ export async function liveTable(lost, initial) {
         map.updateProjectionMatrix();
       }
       const keysMoved = projectKeys(world, camera, el, opt, W, H);
+      if (opt.layout || arrival) {
+        const lens = {
+          cx: rect.x + rect.width / 2,
+          cy: rect.y + cam.cy,
+          focal: cam.focal,
+          distance,
+          a,
+          pitch: t,
+          n: g.size,
+          W,
+          H,
+        };
+        if (opt.layout) rememberTable(data, lens, sets);
+        else trackTable(arrival, data, camera, el, lens);
+      } else data.menuPose = null;
       const stamp = [
         id,
+        arrival?.t,
         world.userData.keySignature,
         theta,
         opt.mood,

@@ -774,6 +774,7 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  if ($('goban')?.openingAt != null) finishOpening($('goban'));
   releaseComparison();
   mapRequest?.controller.abort();
   if ($('goban')) changeScene();
@@ -1191,7 +1192,14 @@ function freezeClock() {
 }
 function runClock() {
   clearInterval(pulse);
-  if (!clock || document.hidden || game?.phase !== 'playing' || replay !== null) {
+  if (
+    startFlight ||
+    $('goban')?.openingAt != null ||
+    !clock ||
+    document.hidden ||
+    game?.phase !== 'playing' ||
+    replay !== null
+  ) {
     stamp = null;
     return;
   }
@@ -1218,11 +1226,22 @@ window.addEventListener('pageshow', () => {
   if (stamp === null) runClock();
 });
 let startFlight = false;
+function finishOpening(el) {
+  el.openingAt = null;
+  el.joined = false;
+  el.pickDuringMove = null;
+  el.arrived?.();
+  el.arrived = null;
+  root.classList.remove('arranging');
+  root.style.removeProperty('--arrival');
+  if (clock && stamp === null) runClock();
+}
 function skipOpening(e) {
   const el = $('goban');
   if (el?.openingAt == null) return;
-  if (e.target === el && e.type === 'pointerdown') el.firstAim = locate(el, game.size, e);
-  el.openingAt = null;
+  if (e.target === el && e.type === 'pointerdown')
+    el.firstAim = el.pickDuringMove ? (el.pickDuringMove(e) ?? { miss: true }) : locate(el, game.size, e);
+  finishOpening(el);
   redraw();
 }
 for (const event of ['keydown', 'pointerdown', 'wheel'])
@@ -1297,6 +1316,7 @@ async function think(hint) {
   try {
     const [m] = await Promise.all([
       best(game, hint ? 'sharp' : levels[level], ticket.signal),
+      $('goban')?.opened,
       !hint && animate() && game.lastMove && !game.lastMove.pass
         ? new Promise((resolve) => setTimeout(resolve, game.lastMove.captured?.length ? 810 : 385))
         : null,
@@ -1516,26 +1536,53 @@ function publish() {
 onChartReady((theme) => {
   if (theme === opt.theme) redraw();
 });
-const exhibition = Array(81).fill(0);
-for (const [x, y, c] of [
-  [4, 4, 1],
-  [2, 2, 2],
-  [3, 2, 1],
-  [6, 6, 2],
-  [6, 5, 1],
-  [1, 6, 1],
-  [2, 6, 2],
-  [7, 2, 2],
-  [3, 5, 1],
-  [5, 5, 2],
-  [6, 2, 1],
-  [1, 3, 2],
-  [2, 5, 2],
-  [4, 2, 2],
-  [5, 3, 1],
-  [7, 6, 1],
-])
-  exhibition[y * 9 + x] = c;
+// Use the selected lattice at the table, including before a match.
+const arrangements = new Map();
+function exhibition(size) {
+  if (arrangements.has(size)) return arrangements.get(size);
+  const stones = Array(size * size).fill(0);
+  const d = (size - 9) / 2;
+  for (const [x, y, c] of [
+    [4, 4, 1],
+    [2, 2, 2],
+    [3, 2, 1],
+    [6, 6, 2],
+    [6, 5, 1],
+    [1, 6, 1],
+    [2, 6, 2],
+    [7, 2, 2],
+    [3, 5, 1],
+    [5, 5, 2],
+    [6, 2, 1],
+    [1, 3, 2],
+    [2, 5, 2],
+    [4, 2, 2],
+    [5, 3, 1],
+    [7, 6, 1],
+  ])
+    stones[(y + d) * size + x + d] = c;
+  if (d) {
+    const corner = size === 19 ? 3 : 2;
+    for (const i of [0, 1])
+      for (const j of [0, 1]) {
+        for (const [x, y, v] of [
+          [0, 0, 1],
+          [1, 0, 2],
+          [0, 1, 1],
+          [1, -1, 2],
+          [-1, 1, 1],
+        ]) {
+          const px = i ? size - 1 - corner - x : corner + x,
+            py = j ? size - 1 - corner - y : corner + y;
+          const at = py * size + px;
+          if (!stones[at]) stones[at] = i === j ? v : 3 - v;
+        }
+      }
+  }
+  const display = { size, board: stones };
+  arrangements.set(size, display);
+  return display;
+}
 
 // Both objects use the same tabletop coordinates in CSS pixels. The canvas
 // rasterizes the board, while the browser projects the accessible menu keys.
@@ -1698,11 +1745,21 @@ function scene(el, view) {
   const fixed = el.id === 'goban' && root.classList.contains('live');
   let opening = 1;
   if (fixed && el.openingAt != null) {
-    opening = animate() ? Math.min(1, (performance.now() - el.openingAt) / 1160) : 1;
-    if (opening === 1) el.openingAt = null;
+    opening = animate() ? Math.min(1, (performance.now() - el.openingAt) / (el.joined ? 1480 : 1160)) : 1;
+    if (opening === 1) finishOpening(el);
     else {
-      const sweep = opening * opening * (3 - 2 * opening);
-      view = { ...view, pitch: view.pitch - Math.min(view.pitch, 6) * (1 - sweep), opening };
+      if (el.joined) {
+        const u = Math.max(0, Math.min(1, (opening - 0.73) / 0.24));
+        root.classList.add('arranging');
+        root.style.setProperty('--arrival', u * u * (3 - 2 * u));
+        if (opening > 0.76 && !el.docked) {
+          el.docked = true;
+          fx('dock', null, 0, 0.32);
+        }
+      } else {
+        const sweep = opening * opening * (3 - 2 * opening);
+        view = { ...view, pitch: view.pitch - Math.min(view.pitch, 6) * (1 - sweep), opening };
+      }
       redraw();
     }
   }
@@ -1781,14 +1838,7 @@ function scene(el, view) {
   };
 }
 function draw() {
-  if ($('still'))
-    paint(
-      $('still'),
-      { size: 9, board: exhibition },
-      { ...scene($('still'), menuView), coords: false },
-      null,
-      false,
-    );
+  if ($('still')) paint($('still'), exhibition(opt.size), scene($('still'), menuView), null, false);
   if (!$('goban') || !game) return;
   const g = currentPosition();
   paint(
@@ -1950,7 +2000,8 @@ function attachBoard(el, select, n) {
     if (!cancelled) {
       let p = locate(el, n, e);
       if (p && q.mode === 'aim') p = q.aim;
-      else if (p && q.firstAim && Math.hypot(q.x - e.clientX, q.y - e.clientY) < 5) p = q.firstAim;
+      else if (q.firstAim && Math.hypot(q.x - e.clientX, q.y - e.clientY) < 5)
+        p = q.firstAim.miss ? null : q.firstAim;
       let cautious = false;
       if (p && !q.mode && n >= 13 && e.pointerType === 'touch' && !opt.confirm && !q.firstAim) {
         const a = el.view.point(p.x, p.y),
@@ -2360,7 +2411,8 @@ function render() {
   const live = replay === null;
   const differentScene = !!$('still') || (!!lastView && (lastView.reviewPly === null) !== live);
   const variantChange = !live && root.classList.contains('variants') !== !!branch;
-  if (differentScene) changeScene();
+  const joined = !!(startFlight && $('still') && renderer3d?.begin(g.size));
+  if (differentScene && !joined) changeScene();
   if (live && !plaque) leaveBanner(root.querySelector('.scorePlate'));
   const headerBefore = live && !differentScene && measureHeader(root.querySelector('header'));
   root.className = live
@@ -2418,8 +2470,20 @@ function render() {
   const scoring = counting && !lastView?.counting && replay === null;
   if (live) {
     const board = $('goban');
-    if (startFlight) board.openingAt = performance.now();
-    else if (playing && prior?.openingAt != null) board.openingAt = prior.openingAt;
+    if (startFlight) {
+      board.openingAt = performance.now();
+      board.joined = joined;
+      board.opened = new Promise((resolve) => {
+        board.arrived = resolve;
+      });
+      if (joined) fx('drawer', null, 0, 0.52);
+    } else if (playing && prior?.openingAt != null) {
+      board.openingAt = prior.openingAt;
+      board.joined = prior.joined;
+      board.docked = prior.docked;
+      board.opened = prior.opened;
+      board.arrived = prior.arrived;
+    }
     const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
     startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
     if (scoring && animate()) board.countTime = 0;
@@ -2460,10 +2524,10 @@ function render() {
     (branch ||
       (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
-  if (differentScene) {
+  if (differentScene && !joined) {
     enter(root.querySelector('header'), -5, 50);
     if (live) enter(root.querySelector('.players'), 0, 65);
-  } else if (live) moveHeader(headerBefore, root.querySelector('header'));
+  } else if (live && !joined) moveHeader(headerBefore, root.querySelector('header'));
   if (!live && (entering || differentScene || variantChange)) enter(root.querySelector('aside'), 0, 45);
   else if (
     live &&
@@ -3284,6 +3348,7 @@ document.addEventListener('click', async (e) => {
     }
     if (changed && k === 'pieces') fx('land', e.target.closest('button'));
     else if (changed) fx(k === 'theme' ? 'dock' : 'slide', e.target.closest('button'));
+    if (k === 'size' && changed && $('still')) draw();
     if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
     if (k === 'fittings') {
       redraw();
