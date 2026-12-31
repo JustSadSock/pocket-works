@@ -1,8 +1,9 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('v0.9 visual pass: six equipped mage costumes, expressive casts, actual spell choreography',async({page},info)=>{
+test('Historical engine / v0.9 visual pass: six equipped mage costumes, expressive casts, actual spell choreography',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#choose-mage').click();
  await expect(page.locator('#mage-options .mage-option')).toHaveCount(6);
  const sprites=await page.evaluate(async()=>{
@@ -51,9 +52,9 @@ test('v0.9 visual pass: six equipped mage costumes, expressive casts, actual spe
  expect(errors).toEqual([]);
 });
 
-test('v0.9 accessibility: reduced motion causes no time-dependent flicker in stage effects',async({page})=>{
+test('Historical engine / v0.9 accessibility: reduced motion causes no time-dependent flicker in stage effects',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const state=await page.evaluate(async()=>{
   const {SpellChoreography,drawSpellProjectiles,drawSpellActors,drawSpellGround,drawSpellForeground}=
    await import('/apps/perekos/spell-choreography.mjs');

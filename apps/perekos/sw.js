@@ -1,8 +1,58 @@
-const APP_VERSION="0.29.2";const VERSION=APP_VERSION;
-const RELEASE_DATE="2026-10-24";
-const RELEASE_NOTES=["Честное истощение щита: электрическая сеть, импульсы шаровой молнии и цепной разряд больше не обходят общий лимит вторичного воздействия 12 очков за секунду.","Снятие щита и последующий урон теперь проходят одной атомарной серверной операцией; если у цели нет щита, урон не расходует фиктивные очки на его снятие.","Первичные выстрелы и прямое попадание снаряда не ослаблены. PocketNet v20 сохраняет исторические v9–v19 без изменений, включая баланс v19."];
-const PREFIX='perekos-';const CACHE='perekos-v0.29.2';
-const FILES=["../../shared/capabilities/motion.js","../../shared/capabilities/storage.js","../../shared/capabilities/transfer.js","../../shared/capabilities/audio.js","../../shared/capabilities/device.js","../../shared/capabilities/diagnostics.js","../../shared/workshop-mode.js","../../shared/workshop-mode.css","../../shared/pwa-utils.js","./workshop.js",'./','./signature-art.mjs','./index.html','./app.config.json','./app.js','./core.mjs','./magic-v2-data.mjs','./magic-v2-rules.mjs','./magic-v2-lab-ui.mjs','./runes.mjs','./rune-seals.mjs','./mages.mjs','./elements.mjs','./avatar-profile.mjs','./mage-art.mjs','./mage-pixel.mjs','./forge-court.mjs','./forge-spells.mjs','./assets/court-tiles.png','./assets/court-tiles.json','./assets/spell-frames.png','./assets/spell-frames.json','./assets/mages.png','./assets/mages.json','./assets/forge-index.json','./mage-regalia.mjs','./mage-facing.mjs','./mage-motion.mjs','./court-art.mjs','./court-materials.mjs','./combat-presentation.mjs','./combat-readability.mjs','./spell-choreography.mjs','./spell-kinetics.mjs','./aim-geometry.mjs','./duel-feedback.mjs','./net-client.mjs','../../shared/capabilities/net.js','./styles.css','./manifest.webmanifest','./icons/icon.svg','../../shared/mobile-runtime.css','../../shared/mobile-runtime.js','../../shared/update-manager.js','../../shared/update-manager.css','../../shared/capabilities/identity.js','../../shared/capabilities/maskot.js','../../shared/capabilities/zamazka-achievements.js'];
+const APP_VERSION="0.33.0";const VERSION=APP_VERSION;
+const RELEASE_DATE="2026-12-31";
+const RELEASE_NOTES=["Напор, Перехват и Гряда меняют ход дуэли. Продави поток соперника, верни залп или пробей брешь в стене.","Удары оставляют следы на арене. Прорыв защиты виден по реакции мага и слышен даже сквозь шум потока.","Обновлены меню и управление на двух экранах iPhone Duo. В разделе «Как играть» появились пять тренировок."];
+const PREFIX='perekos-';const CACHE='perekos-v0.33.0';
+const FILES=[
+ "./tide-play.mjs",
+ "./tide-art.mjs",
+ "./tide-materials.mjs",
+ "./tide-traces.mjs",
+ "./tide-sound.mjs",
+ "./soundfield.mjs",
+ "./atlas.mjs",
+ "./living-art.mjs",
+ "./scenes.mjs",
+ "./fork.mjs",
+ "./confluence.mjs",
+ "./assets/maple-court.png",
+ "../../shared/capabilities/motion.js",
+ "../../shared/capabilities/storage.js",
+ "../../shared/capabilities/transfer.js",
+ "../../shared/capabilities/audio.js",
+ "../../shared/capabilities/device.js",
+ "../../shared/capabilities/diagnostics.js",
+ "../../shared/workshop-mode.js",
+ "../../shared/workshop-mode.css",
+ "../../shared/pwa-utils.js",
+ "./workshop.js",
+ "./",
+ "./index.html",
+ "./app.config.json",
+ "./app.js",
+ "./avatar-profile.mjs",
+ "./mage-pixel.mjs",
+ "./mage-costume.mjs",
+ "./forge-spells.mjs",
+ "./assets/spell-frames.png",
+ "./assets/mages.png",
+ "./mage-facing.mjs",
+ "./net-client.mjs",
+ "../../shared/capabilities/net.js",
+ "./styles.css",
+ "./manifest.webmanifest",
+ "./icons/icon.svg",
+ "../../shared/mobile-runtime.css",
+ "../../shared/mobile-runtime.js",
+ "../../shared/update-manager.js",
+ "../../shared/update-manager.css",
+ "../../shared/capabilities/identity.js",
+ "../../shared/capabilities/maskot.js",
+ "../../shared/capabilities/zamazka-achievements.js",
+ "../../shared/capabilities/cantica-achievements.js",
+ "../../shared/capabilities/blockies-achievements.js",
+ "./valley.mjs",
+ "./tide-ui.mjs"
+];
 const ROOT=new URL('./',self.registration.scope);const KEYS=new Map(FILES.map(p=>{const u=new URL(p,ROOT);return[u.pathname,u.href]}));
 async function live(request){const url=new URL(request instanceof Request?request.url:request,ROOT);url.searchParams.set('__pw_build',VERSION);const r=await fetch(url,{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('HTTP '+r.status);return r}
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await Promise.all([...new Set(KEYS.values())].map(async url=>cache.put(url,await live(url))))})()));

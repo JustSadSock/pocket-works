@@ -26,6 +26,10 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
 const STYLE_PIVOT=112,IMPACT_PIVOT=133,REACTION_PIVOT=145;
 const toneOrigins={K:'#142724',D:'#563a30',B:'#945a3e',M:'#df9660',H:'#ffcc82',W:'#fff2bf',S:'#b4d4c5',C:'#5e9d91',T:'#315b59'};
 const elementColors={
+ tide:{K:'#102b31',D:'#204655',B:'#33768e',M:'#5cabc4',H:'#9fe4ea',W:'#ecffef',S:'#94c8cb',C:'#4a899d',T:'#214151'},
+ frost:{K:'#202e45',D:'#394d70',B:'#637fa0',M:'#a5c5e3',H:'#e5f4f2',W:'#ffffff',S:'#89a8c0',C:'#6986a0',T:'#374f68'},
+ leaf:{K:'#192f28',D:'#365733',B:'#718b4c',M:'#99c469',H:'#d6e892',W:'#fbffcd',S:'#aecb97',C:'#699261',T:'#2f4d40'},
+ wind:{K:'#162d2c',D:'#2d564a',B:'#53967b',M:'#83cfa6',H:'#c3f7c9',W:'#ffffdf',S:'#8fdcb6',C:'#4c8c75',T:'#2f564d'},
  fire:{K:'#142724',D:'#563a30',B:'#945a3e',M:'#df9660',H:'#ffcc82',W:'#fff2bf',S:'#d5c4a0',C:'#ab7753',T:'#5d4033'},
  storm:{K:'#102b2e',D:'#28585b',B:'#3c7d85',M:'#6dc6c2',H:'#b1efe4',W:'#f1fff0',S:'#82c9d0',C:'#50959c',T:'#234e57'},
  stone:{K:'#182820',D:'#384a3c',B:'#5b715a',M:'#8caa83',H:'#c4d2ad',W:'#f1edcc',S:'#a4ae94',C:'#728875',T:'#314339'}
@@ -162,4 +166,11 @@ export function drawForgeForeground(ctx,motifs,reduced=false,{impacts=true}={}){
   }
  }
  return true;
+}
+
+// Confluence also stamps individual oriented bodies, traps and contact phases.
+export function drawForgeParticle(ctx,frame,x,y,school,opacity=1,scale=1){
+ if(!isCanvas(ctx))return false
+ stamp(ctx,frame,x,y,school,opacity,scale)
+ return true
 }

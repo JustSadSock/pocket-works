@@ -1,6 +1,7 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
-test('rupture defaults to ten minutes and evolves without resetting time or points',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / rupture defaults to ten minutes and evolves without resetting time or points',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#mode-rupture')).toHaveAttribute('aria-pressed','true');
  await page.locator('#primary-action').click();
  await expect(page.locator('#round-number')).toContainText('ЭВОЛЮЦИЯ');

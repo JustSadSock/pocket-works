@@ -1,8 +1,9 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('art pass: stage geometry, animated sprites, effects and mobile bounds',async({page},info)=>{
+test('Historical engine / art pass: stage geometry, animated sprites, effects and mobile bounds',async({page},info)=>{
  const errors=[];page.on('pageerror',err=>errors.push(err.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#menu')).toBeVisible();
  await page.evaluate(()=>new Promise(requestAnimationFrame));
  const snapshot=await page.evaluate(()=>{
@@ -45,8 +46,8 @@ test('art pass: stage geometry, animated sprites, effects and mobile bounds',asy
  expect(errors).toEqual([]);
 });
 
-test('art pass: six unique costumes and weapon stance on mobile and desktop',async({page},info)=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / art pass: six unique costumes and weapon stance on mobile and desktop',async({page},info)=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#choose-mage').click();
  await expect(page.locator('#mage-options .mage-option')).toHaveCount(6);
  const shapes=await page.evaluate(async()=>{
@@ -59,8 +60,8 @@ test('art pass: six unique costumes and weapon stance on mobile and desktop',asy
  await info.attach('six-fighter-materials',{body:await page.screenshot(),contentType:'image/png'});
 });
 
-test('v0.8 danger guides are visible and align with existing projectile hitboxes',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / v0.8 danger guides are visible and align with existing projectile hitboxes',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const data=await page.evaluate(async()=>{
   const {combatCues,drawGroundCues}=await import('/apps/perekos/combat-readability.mjs');
   const s={phase:'fight',actors:[{x:180,y:310},{x:335,y:310}],barriers:[],
@@ -74,8 +75,8 @@ test('v0.8 danger guides are visible and align with existing projectile hitboxes
  expect(data.isDanger).toBe(true);expect(data.painted).toBe(true);
 });
 
-test('v0.9: the six signature spells are genuinely different drawn geometry',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / v0.9: the six signature spells are genuinely different drawn geometry',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const shapes=await page.evaluate(async()=>{
   const {MAGE_SIGNS,SpellChoreography,drawSpellGround}=
    await import('/apps/perekos/spell-choreography.mjs');

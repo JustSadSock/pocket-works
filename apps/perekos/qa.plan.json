@@ -7,6 +7,7 @@
       "tier": "smoke",
       "files": [
         "tests/core.test.mjs",
+        "tests/confluence.test.mjs",
         "tests/aim-precision.test.mjs",
         "tests/duel-feedback.test.mjs",
         "tests/spell-kinetics.test.mjs",
@@ -54,14 +55,25 @@
         "chromium",
         "webkit"
       ],
-      "ready": "#primary-action",
+      "ready": "#open-tide",
       "steps": [
         {
           "action": "screenshot"
         },
         {
           "action": "click",
-          "selector": "#primary-action"
+          "selector": "#open-tide"
+        },
+        {
+          "action": "visible",
+          "selector": "#draft"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": ".option[data-index=\"1\"]"
         },
         {
           "action": "visible",
@@ -110,7 +122,9 @@
         "qa/character-overhaul.spec.js",
         "qa/eight-direction.spec.js",
         "qa/art-direction.spec.js",
-        "qa/forge-pixel.spec.js"
+        "qa/forge-pixel.spec.js",
+        "qa/hud-arena.spec.js",
+        "qa/aim-precision.spec.js"
       ]
     },
     {
@@ -126,7 +140,8 @@
       "kind": "playwright",
       "tier": "smoke",
       "files": [
-        "qa/magic-v2-lab.spec.js"
+        "qa/magic-v2-lab.spec.js",
+        "qa/confluence.spec.js"
       ]
     }
   ]

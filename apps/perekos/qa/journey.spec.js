@@ -1,7 +1,8 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
-test('start, move, cast, pause, resume, pick rune and finish complete 1v1 training match',async({page})=>{
+test('Historical engine / start, move, cast, pause, resume, pick rune and finish complete 1v1 training match',async({page})=>{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#primary-action')).toBeVisible();
  await page.locator('#mode-duel').click();await page.locator('#primary-action').click();
  await expect(page.locator('#hud')).toBeVisible();
@@ -37,9 +38,9 @@ test('start, move, cast, pause, resume, pick rune and finish complete 1v1 traini
  await page.locator('#again').click();await expect(page.locator('#hud')).toBeVisible();
  expect(errors).toEqual([]);
 });
-test('portrait controls and explicit PocketWorks return',async({browser})=>{
+test('Historical engine / portrait controls and explicit PocketWorks return',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});const page=await context.newPage();
- try{await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});await page.locator('#mode-duel').click();await page.locator('#primary-action').click();await expect(page.locator('#controls')).toBeVisible();const joy=await page.locator('#stick').boundingBox();expect(joy).toBeTruthy();
+ try{await openHistory(page,'',{waitUntil:'domcontentloaded'});await page.locator('#mode-duel').click();await page.locator('#primary-action').click();await expect(page.locator('#controls')).toBeVisible();const joy=await page.locator('#stick').boundingBox();expect(joy).toBeTruthy();
  const before=await page.evaluate(()=>window.__perekosTest.state.actors[0].y);
  const x=joy.x+joy.width/2,y=joy.y+joy.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-joy.height*.28,{steps:7});await page.waitForTimeout(350);await page.mouse.up();
  const after=await page.evaluate(()=>window.__perekosTest.state.actors[0].y);expect(after).toBeLessThan(before);
@@ -48,8 +49,8 @@ test('portrait controls and explicit PocketWorks return',async({browser})=>{
 });
 
 
-test('grimoire saves a real five-slot chain and can replay it in solo practice',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / grimoire saves a real five-slot chain and can replay it in solo practice',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#mode-duel').click();await page.locator('#primary-action').click();
  await page.evaluate(()=>{
   for(let i=0;i<2000&&window.__perekosTest.state.phase==='fight';i++)window.__perekosTest.step()
@@ -77,10 +78,10 @@ test('grimoire saves a real five-slot chain and can replay it in solo practice',
  await expect(page.locator('.book-row')).toHaveCount(0);
 });
 
-test('desktop arena hides mobile controls, shows genuine rune/cooldown dossiers and remembers panel preference',async({browser})=>{
+test('Historical engine / desktop arena hides mobile controls, shows genuine rune/cooldown dossiers and remembers panel preference',async({browser})=>{
  const context=await browser.newContext({viewport:{width:1440,height:900},isMobile:false,hasTouch:false,serviceWorkers:'block'});const page=await context.newPage();
  try{
-  await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+  await openHistory(page,'',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#primary-action')).toBeVisible();
   await page.locator('#mode-duel').click();await page.locator('#primary-action').click();
   await expect(page.locator('#hud')).toBeVisible();
@@ -102,3 +103,35 @@ test('desktop arena hides mobile controls, shows genuine rune/cooldown dossiers 
   await expect(page.locator('#desktop-dashboard')).toBeHidden();
  }finally{await context.close()}
 });
+
+test('Current menu goes directly into choices, exit confirmation and replay',async({page})=>{
+ const errors=[]
+ page.on('pageerror',err=>errors.push(err.message))
+ await page.goto('/apps/perekos/')
+ await expect(page.locator('#menu nav button')).toHaveCount(2)
+ await expect(page.locator('#menu')).not.toContainText(/Разлом|Кузница|Лаборатория|режим/i)
+ await expect(page.locator('#menu .return')).toHaveAttribute('href','../../')
+ await page.click('#tips')
+ await page.click('#help-back')
+ await page.click('#menu-audio')
+ await page.reload()
+ await expect(page.locator('#menu-audio')).toHaveAttribute('aria-pressed','false')
+ await page.click('#open-tide')
+ await expect(page.locator('.option')).toHaveCount(3)
+ await page.locator('.option').nth(1).click()
+ await page.click('#pause-btn')
+ await expect(page.locator('#pause .return')).toHaveAttribute('href','../../')
+ const time=()=>page.evaluate(()=>JSON.parse(render_game_to_text()).ticks)
+ const before=await time()
+ await page.evaluate(()=>advanceTime(650))
+ expect(await time()).toBe(before)
+ await page.click('#pause-audio')
+ await page.click('#to-menu')
+ await page.click('#quit-no')
+ await page.click('#resume')
+ await page.click('#pause-btn')
+ await page.click('#to-menu')
+ await page.click('#quit-yes')
+ await expect(page.locator('#menu-audio')).toHaveAttribute('aria-pressed','true')
+ expect(errors).toEqual([])
+})

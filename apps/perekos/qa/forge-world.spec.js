@@ -1,8 +1,9 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
-test('Forge arena and spells are real online/offline-owned pixel assets',async({page},info)=>{
+test('Historical engine / Forge arena and spells are real online/offline-owned pixel assets',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const data=await page.evaluate(async()=>{
   const {forgeCourtReady,forgeCourtStatus}=await import('/apps/perekos/forge-court.mjs');
   const {forgeSpellsReady,forgeSpellsStatus}=await import('/apps/perekos/forge-spells.mjs');
@@ -35,9 +36,9 @@ test('Forge arena and spells are real online/offline-owned pixel assets',async({
  await info.attach('v017-forged-pixel-arena',{body:await page.screenshot(),contentType:'image/png'});
  expect(errors).toEqual([]);
 });
-test('all seven pixel spells distinguish direction and element and do not alter authoritative shots',async({page},info)=>{
+test('Historical engine / all seven pixel spells distinguish direction and element and do not alter authoritative shots',async({page},info)=>{
  await page.setViewportSize({width:1280,height:900});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const result=await page.evaluate(async()=>{
   const {forgeSpellsReady}=await import('/apps/perekos/forge-spells.mjs');
   const {drawKineticProjectiles,ContactTheater}=await import('/apps/perekos/spell-kinetics.mjs');
@@ -93,9 +94,9 @@ test('all seven pixel spells distinguish direction and element and do not alter 
  await info.attach('v017-forged-spell-catalog',{body:await page.screenshot(),contentType:'image/png'});
 });
 
-test('chosen overgrown rune garden is a real, authored, bright pixel battlefield with unchanged collisions',async({page},info)=>{
+test('Historical engine / chosen overgrown rune garden is a real, authored, bright pixel battlefield with unchanged collisions',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const sample=await page.evaluate(async()=>{
   const {forgeCourtReady,renderForgeCourt}=await import('/apps/perekos/forge-court.mjs');
   const {WALLS}=await import('/apps/perekos/core.mjs');

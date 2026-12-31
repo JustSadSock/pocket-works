@@ -1,9 +1,38 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('six Forge pixel fighters load offline-ready exports and retain 48 directional identities',async({page},info)=>{
+test('Historical engine / MASKOT faces, backs, eight preset badges and cast poses remain distinct on a single pixel grid',async({page})=>{
+ await openHistory(page);
+ const result=await page.evaluate(async()=>{
+  const {forgeMageReady,renderForgeMage}=await import('/apps/perekos/mage-pixel.mjs');
+  const {normalizeAppearance,COLORSETS}=await import('/apps/perekos/avatar-profile.mjs');
+  await forgeMageReady();
+  const canvas=document.createElement('canvas');canvas.width=24;canvas.height=32;
+  const c=canvas.getContext('2d'),id='11111111-1111-4111-8111-111111111111';
+  const views=(face,animal,avatar='clay',casting=0)=>{
+   const look=normalizeAppearance({id,complete:true,avatar},animal?{profile:{id,maskot:{animal}}}:null);
+   c.clearRect(0,0,24,32);
+   renderForgeMage(c,look,{x:12,y:23,face,casting});
+   return canvas.toDataURL();
+  };
+  const animals=['cat','black-cat','rabbit','frog','fox'];
+  const distinct=face=>new Set(animals.map(a=>views(face,a))).size;
+  const badges=Object.keys(COLORSETS).map(key=>{
+   views(-Math.PI/2,null,key);
+   const trim=Number.parseInt(COLORSETS[key][1].slice(1),16);
+   const data=c.getImageData(9,18,5,5).data;
+   return Array.from({length:25},(_,i)=>(data[i*4]*65536+data[i*4+1]*256+data[i*4+2]===trim)?1:0).join('');
+  });
+  return [distinct(Math.PI/2),distinct(-Math.PI/2),new Set(badges).size,
+   animals.every(a=>views(0,a)!==views(0,a,'clay',.4))];
+ });
+ expect(result).toEqual([5,5,8,true]);
+});
+
+test('Historical engine / six Forge pixel fighters load offline-ready exports and retain 48 directional identities',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const checks=await page.evaluate(async()=>{
   const {MAGE_PIXEL_CLASSES,forgeMageReady,forgeMageStatus,renderForgeMage}=
    await import('/apps/perekos/mage-pixel.mjs');
@@ -42,8 +71,8 @@ test('six Forge pixel fighters load offline-ready exports and retain 48 directio
  expect(errors).toEqual([]);
 });
 
-test('native pixel blocks are exact 3x3 squares without smoothing in real browser Canvas',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / native pixel blocks are exact 3x3 squares without smoothing in real browser Canvas',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const result=await page.evaluate(async()=>{
   const {forgeMageReady,renderForgeMage}=await import('/apps/perekos/mage-pixel.mjs');
   if(!(await forgeMageReady()))return {available:false};

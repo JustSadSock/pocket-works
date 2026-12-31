@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "product": "perekos",
+  "captures": [
+    {
+      "id": "77f909fe751da6836ff4e51b147b88e3addd56ab1b2820fd7170ba79c52c350e",
+      "recordedAt": "2026-12-31T12:52:18.581Z",
+      "commit": "c1c1c0af8456b9a9e0fa96389560d84572b93eae",
+      "viewport": [
+        360,
+        640
+      ],
+      "state": "Confluence, first spell and first exchange with a simulated Pocket ID fox wearing the crown",
+      "engine": "Chromium",
+      "action": "Select fire, move and cast using pointer input. Local replay on the real 720x1280 game canvas.",
+      "files": [
+        {
+          "path": "45c66ed60d4b9226b6c44f9ec1f7c78da0abb94a7d117b257ccb1a0de2c54e40.jpg",
+          "sha256": "45c66ed60d4b9226b6c44f9ec1f7c78da0abb94a7d117b257ccb1a0de2c54e40"
+        },
+        {
+          "path": "bb0ffd3b55d2c207c005add0b9806a97392dc7878d6dc21d6664f7467ca2ffd3.jpg",
+          "sha256": "bb0ffd3b55d2c207c005add0b9806a97392dc7878d6dc21d6664f7467ca2ffd3"
+        },
+        {
+          "path": "e1eb80dc63f0c3a0e65a148b0e1cbec9fcfb6e16071ab14088e163856969eeb2.mp4",
+          "sha256": "e1eb80dc63f0c3a0e65a148b0e1cbec9fcfb6e16071ab14088e163856969eeb2"
+        }
+      ]
+    },
+    {
+      "id": "c6def70a851a6150fed84c150cd3badb0c0f7435522dabdaecfe6b14bdbfe851",
+      "recordedAt": "2026-12-31T14:46:24.632Z",
+      "commit": "9466c89499eec6559522732e8f72f809ab0a7ab3",
+      "viewport": [
+        360,
+        640
+      ],
+      "state": "Confluence in 0.31.0, a first release and follow-up exchange. Test profile and local opponent.",
+      "engine": "Chromium",
+      "action": "Select fire, move while casting from the staff. Real pointer replay, excerpt of 60 Hz simulation.",
+      "files": [
+        {
+          "path": "6a1bfa2d6da1e7dd542ca2c77bee43e5bd076c045a25c7e93a4c214f3567dd9d.jpg",
+          "sha256": "6a1bfa2d6da1e7dd542ca2c77bee43e5bd076c045a25c7e93a4c214f3567dd9d"
+        },
+        {
+          "path": "cc5ada1ce8c2f96f16dcbf43e80f4fc41e72f3e4fed96b2a0e619d1aee5cc2a4.jpg",
+          "sha256": "cc5ada1ce8c2f96f16dcbf43e80f4fc41e72f3e4fed96b2a0e619d1aee5cc2a4"
+        },
+        {
+          "path": "761095f9812fe8a52ca163cd0f41fe22f612ac1778c9bb24598526273ebcef99.mp4",
+          "sha256": "761095f9812fe8a52ca163cd0f41fe22f612ac1778c9bb24598526273ebcef99"
+        }
+      ]
+    },
+    {
+      "id": "125c0f5ecc071ccf44a4214492253a014715a7e1baec484fb318c0f8500f6ec8",
+      "recordedAt": "2026-12-31T15:25:10.536Z",
+      "commit": "ea158358a2659811e4f20798832d4c17efe8a046",
+      "viewport": [
+        382,
+        580
+      ],
+      "state": "menu and pick",
+      "engine": "Chromium",
+      "action": "Выбор одиночной игры, просмотр трёх стихий и первое применение огня.",
+      "files": [
+        {
+          "path": "708bc51d82d063689d48ac191bcfd14bbb67658efb5def48faddace62a70138a.jpg",
+          "sha256": "708bc51d82d063689d48ac191bcfd14bbb67658efb5def48faddace62a70138a"
+        },
+        {
+          "path": "3dc5c68582429eb1331d383aa6da213c01fe58d8c018afbf53e758e5a12cef83.jpg",
+          "sha256": "3dc5c68582429eb1331d383aa6da213c01fe58d8c018afbf53e758e5a12cef83"
+        },
+        {
+          "path": "e96bef1a47cbb3d5bf65b7ae6fff1573102e993c1da43208d36263ba2458649c.mp4",
+          "sha256": "e96bef1a47cbb3d5bf65b7ae6fff1573102e993c1da43208d36263ba2458649c"
+        }
+      ]
+    },
+    {
+      "id": "c08e0b40e34bf92c6f689b60e37640296387409d0bb870675f751b929167dc09",
+      "recordedAt": "2026-12-31T15:25:10.727Z",
+      "commit": "ea158358a2659811e4f20798832d4c17efe8a046",
+      "viewport": [
+        951,
+        585
+      ],
+      "state": "fight",
+      "engine": "Chromium",
+      "action": "Удержание печати после эволюции веера на развёрнутом экране.",
+      "files": [
+        {
+          "path": "874ff4d8940d192b959a91e5487ff4afec98efeca1b1549f10351102f1b91d22.jpg",
+          "sha256": "874ff4d8940d192b959a91e5487ff4afec98efeca1b1549f10351102f1b91d22"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

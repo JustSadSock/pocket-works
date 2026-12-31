@@ -1,6 +1,6 @@
 import {PocketNet} from '../../shared/capabilities/net.js';
 import {getPocketIdentity,pocketIdentitySessionKey} from '../../shared/capabilities/identity.js';
-const GAME='perekos',RULES=20,COMPATIBLE_RULES=new Set([9,10,11,12,13,14,15,16,17,18,19,20]);
+const GAME='perekos',RULES=24,COMPATIBLE_RULES=new Set([9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]);
 const CODE=/^[0-9a-f]{8}$/i;
 const FULL=/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i;
 const scopedStorage={getItem:k=>{try{return localStorage.getItem('perekos-net:'+k)}catch{return null}},setItem:(k,v)=>{try{localStorage.setItem('perekos-net:'+k,v)}catch{}}};
@@ -17,7 +17,9 @@ export class OnlineDuel {
   if(this.client){this.client.close();this.client=null}
   this.room=null;this.view=null;this.connected=false;this.intent=kind;this.desiredMode=null;
   this.onStatus('Подключаемся к PocketNet…');
+  const request=this.connectRequest={};
   const profile=await getPocketIdentity().catch(()=>null);
+  if(request!==this.connectRequest)return false;
   const name=profile?.complete?profile.nickname||'Маг':'Гость · Маг';
   const client=new PocketNet({serverUrl:location.origin+'/pocketnet',name,identityKey:pocketIdentitySessionKey(profile),storage:scopedStorage});
   this.client=client;
@@ -41,7 +43,7 @@ export class OnlineDuel {
    this.onPresence(packet.players||[]);
    if(this.connected)this.send({type:'sync'});
    this.onView(packet.state);
-   this.onStatus('В комнате');
+   if(this.client===client)this.onStatus('В комнате');
   });
   client.on('game_event',packet=>{
    if(packet.roomId!==this.room)return;
@@ -57,10 +59,10 @@ export class OnlineDuel {
    }
   });
   client.on('presence',packet=>{if(packet.roomId===this.room)this.onPresence(packet.players||[],packet.disconnected)});
-  client.on('disconnected',()=>{this.connected=false;this.onStatus('Связь потеряна. Переподключаемся…')});
-  client.on('error',msg=>this.onError(msg.code?'Ошибка сети: '+msg.code:String(msg)));
-  client.on('room_closed',()=>{this.room=null;this.view=null;this.onError('Комната закрыта.');});
-  client.on('room_kicked',()=>{this.room=null;this.view=null;this.onError('Вы вышли из комнаты.');});
+  client.on('disconnected',()=>{if(this.client!==client)return;this.connected=false;this.onStatus('Связь потеряна. Переподключаемся…')});
+  client.on('error',msg=>this.client===client&&this.onError(msg.code?'Ошибка сети: '+msg.code:String(msg)));
+  client.on('room_closed',()=>{if(this.client!==client)return;this.room=null;this.view=null;this.onError('Комната закрыта.');});
+  client.on('room_kicked',()=>{if(this.client!==client)return;this.room=null;this.view=null;this.onError('Вы вышли из комнаты.');});
   try{await client.connect();return true}catch(error){if(this.client===client){this.onError(error.message||'Не удалось подключиться');client.close();this.client=null}return false}
  }
  send(payload){
@@ -81,12 +83,13 @@ export class OnlineDuel {
  editMagic(command){return this.view?.rulesVersion>=10&&this.send({type:'magic-edit',command})}
  readyMagic(){return this.view?.rulesVersion>=10&&this.send({type:'magic-ready'})}
  pickMagic(index,stage){return this.view?.rulesVersion>=13&&this.send({type:'magic-pick',index,stage})}
- chooseMode(gameMode){if(!['duel','rupture','magic-v2'].includes(gameMode)||gameMode==='magic-v2'&&this.view?.rulesVersion<10)return false;const sent=this.send({type:'mode',gameMode});if(sent)this.desiredMode=gameMode;return sent}
+ chooseMode(gameMode){if(!['duel','rupture','magic-v2','confluence'].includes(gameMode)||gameMode==='confluence'&&this.view?.rulesVersion<21||gameMode==='magic-v2'&&this.view?.rulesVersion<10)return false;const sent=this.send({type:'mode',gameMode});if(sent)this.desiredMode=gameMode;return sent}
  pick(rune,replace){return this.send({type:'pick',rune,replace})}
  order(runes){return this.send({type:'order',runes})}
  ready(runes){return this.send({type:'ready',runes})}
  sync(){return this.send({type:'sync'})}
  leave(){
+  this.connectRequest=null;
   if(this.client){try{if(this.connected&&this.room)this.client.leaveRoom()}catch{}this.client.close()}
   this.client=null;this.room=null;this.view=null;this.connected=false;this.intent=null;this.seq=0;this.onRoom(null);
  }

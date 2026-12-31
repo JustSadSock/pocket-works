@@ -1,9 +1,10 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('six-class aiming: touch-style drag preserves the ray near the arena corner',async({page})=>{
+test('Historical engine / six-class aiming: touch-style drag preserves the ray near the arena corner',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#primary-action').click();
  await expect(page.locator('#hud')).toBeVisible();
  await page.evaluate(()=>{
@@ -26,8 +27,8 @@ test('six-class aiming: touch-style drag preserves the ray near the arena corner
  expect(errors).toEqual([]);
 });
 
-test('impact residue and class cast accents render without changing the combat snapshot',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / impact residue and class cast accents render without changing the combat snapshot',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const seen=await page.evaluate(async()=>{
   const {DuelFeedback}=await import('/apps/perekos/duel-feedback.mjs');
   const f=new DuelFeedback(),s={phase:'fight',round:1,serial:4,
@@ -47,3 +48,28 @@ test('impact residue and class cast accents render without changing the combat s
  expect(seen.scars).toBe(3);
  expect(seen.opaque).toBe(true);
 });
+
+test('Duo changing size cancels both captured gestures without resetting the duel',async({page})=>{
+ await page.setViewportSize({width:382,height:580})
+ await page.goto('/apps/perekos/')
+ await page.click('#open-tide')
+ await page.locator('.option').first().click()
+ await expect(page.locator('#stick')).toBeVisible()
+ await page.evaluate(()=>{
+  function send(target,id,type,dx,dy){
+   const el=document.querySelector(target),r=el.getBoundingClientRect()
+   el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:id,clientX:r.x+r.width/2+dx,clientY:r.y+r.height/2+dy}))
+  }
+  send('#stick',1,'pointerdown',20,0)
+  send('.skill',2,'pointerdown',0,0)
+  send('.skill',2,'pointermove',0,-90)
+ })
+ const state=()=>page.evaluate(()=>JSON.parse(render_game_to_text()))
+ const w=await state()
+ expect(w.held.aim).toBeCloseTo(-Math.PI/2)
+ expect(w.move.x).toBeGreaterThan(.5)
+ await page.setViewportSize({width:951,height:585})
+ await expect.poll(async()=>(await state()).held).toBeNull()
+ expect((await state()).move.x).toEqual(0)
+ expect((await state()).seed).toBe(w.seed)
+})

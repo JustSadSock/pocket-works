@@ -1,7 +1,7 @@
 // The user's Pocket ID is the ONLY identity source. The social record is used
 // solely when it belongs to that same authenticated account. Never store artwork
 // in match saves, a grimoire, localStorage or an opponent's client state.
-import {safeMascot,mascotPublicUnlocks} from '../../shared/capabilities/maskot.js';
+import {safeMascot,mascotPublicUnlocks,mascotSvg} from '../../shared/capabilities/maskot.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ART=/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -11,7 +11,7 @@ export const COLORSETS=Object.freeze({
  wave:['#4b8794','#c1ead7','#366978'],ember:['#b55a40','#ffd09a','#8c3838'],
  plum:['#88628a','#e8c7dd','#634866'],stone:['#787f74','#e8e5d2','#585d59']
 });
-const mascotPalette={cat:['#996c55','#f6dbb8'],rabbit:['#cfad9f','#fff0dc'],frog:['#649c65','#e3eda9']};
+const mascotPalette={cat:['#d78b5b','#ffdea1'],'black-cat':['#3b4553','#ffcd72'],fox:['#c55c35','#ffe3b5'],rabbit:['#cfad9f','#fff0dc'],frog:['#649c65','#e3eda9']};
 export const DEFAULT_APPEARANCE=Object.freeze({
  source:'guest',accountId:'',name:'Гостевой маг',preset:'clay',colors:COLORSETS.clay,
  mascot:null,artwork:'',artCanvas:null,pattern:'clay'
@@ -59,6 +59,15 @@ export function paintingPigments(data,width,height){
  return colors.length?[hex(colors[0]),hex(colors[1]||[225,194,150])]:null;
 }
 export async function decodeAppearance(appearance,{imageFactory=()=>new Image(),canvasFactory=()=>document.createElement('canvas')}={}){
+ if(appearance.source==='maskot'&&appearance.mascot&&typeof Image!=='undefined'){
+  // Only render the platform's own verified catalogue. No arbitrary profile SVG.
+  const icon=new Image();
+  try{
+   icon.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(mascotSvg(appearance.mascot,{unlocks:mascotPublicUnlocks,size:112}));
+   await icon.decode();
+   return {...appearance,icon};
+  }catch{return appearance}
+ }
  if(appearance.source!=='drawing'||!appearance.artwork)return appearance;
  try{
   const img=imageFactory(),decoded=await new Promise((resolve,reject)=>{

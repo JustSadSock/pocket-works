@@ -1,9 +1,10 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('v0.12: seven directional projectile silhouettes and seven distinct real impacts',async({page},info)=>{
+test('Historical engine / v0.12: seven directional projectile silhouettes and seven distinct real impacts',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const output=await page.evaluate(async()=>{
   const {drawKineticProjectiles,ContactTheater,MAX_KINETIC_SHOTS}=
    await import('/apps/perekos/spell-kinetics.mjs');
@@ -53,12 +54,12 @@ test('v0.12: seven directional projectile silhouettes and seven distinct real im
  expect(bound.page).toBeLessThanOrEqual(bound.screen+1);
  expect(errors).toEqual([]);
 });
-test('v0.12: no duplicated renderer and proper reduced-motion result at desktop scale',async({page},info)=>{
+test('Historical engine / v0.12: no duplicated renderer and proper reduced-motion result at desktop scale',async({page},info)=>{
  await page.setViewportSize({width:1440,height:900});
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const audit=await page.evaluate(async()=>{
-  const source=await (await fetch('/apps/perekos/app.js')).text();
+  const source=await (await fetch('/apps/perekos/historical.js')).text();
   const {drawKineticProjectiles,ContactTheater}=await import('/apps/perekos/spell-kinetics.mjs');
   const state={phase:'fight',shots:[{owner:0,x:180,y:270,vx:300,vy:40,style:'arc',element:'storm',r:5,life:1}]};
   const canvas=document.createElement('canvas');canvas.width=400;canvas.height=620;
