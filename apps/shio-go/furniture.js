@@ -35,6 +35,9 @@ function build(group, r, cam, keys) {
   function place(geo, mat, x, y, z) {
     const mesh = new T.Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
+    // Draw the visible upper layers first so hidden wood and paper do
+    // not run the fragment shader under the entire face of the panel.
+    mesh.renderOrder = -y;
     mesh.position.set(x, y, z);
     group.add(mesh);
     return mesh;
@@ -194,15 +197,22 @@ export function mountDesk(world, cam, sun, renderer) {
     map.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
   }
+  let hoverChanged = false;
   keys.forEach(({ el }, i) => {
     const { cap, depth } = data.station.caps[i];
     const pressed = el.matches(':active');
     const amount = pressed ? 0.31 : 1;
-    cap.material.emissive.setHex(el.matches(':hover') && !pressed ? 0x110e08 : 0);
+    const hover = el.matches(':hover') && !pressed;
+    if (cap.userData.hover !== hover) {
+      hoverChanged = true;
+      cap.userData.hover = hover;
+      cap.material.emissive.setHex(hover ? 0x110e08 : 0);
+    }
     if (cap.scale.y !== amount) renderer.shadowMap.needsUpdate = true;
     cap.scale.y = amount;
     cap.position.y = r.height + depth * amount * 0.5;
   });
   if (r.side > 0) adjustControls(data.station, r, renderer, cam.redraw);
   if (r.sheet.dataset.solid !== 'true') r.sheet.dataset.solid = 'true';
+  return hoverChanged;
 }

@@ -180,6 +180,12 @@ export async function liveTable(lost) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
+  // A CPU rasterizer shades every sample in software. Retain MSAA and the
+  // full geometry, but avoid multiplying the work by the screen's DPR.
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = debug && /SwiftShader|llvmpipe|softpipe|WARP|Microsoft Basic Render/i.test(
+    gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+  );
   const scene = new T.Scene(),
     world = new T.Group(),
     camera = new T.PerspectiveCamera(26, 1, 0.5, 220);
@@ -190,9 +196,10 @@ export async function liveTable(lost) {
   renderer.shadowMap.type = T.VSMShadowMap;
   renderer.shadowMap.autoUpdate = false;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 4;
-  sun.shadow.blurSamples = 10;
+  const shadowSize = software ? 512 : 1024;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
+  sun.shadow.radius = software ? 2 : 4;
+  sun.shadow.blurSamples = software ? 5 : 10;
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 58 });
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00015;
@@ -309,8 +316,14 @@ export async function liveTable(lost) {
   }
   let neutralDistance = 0,
     projection;
-  function viewFrom(px) {
-    mountDesk(world, projection, sun, renderer);
+  let lastEye;
+  function viewFrom(px, reuse = false) {
+    const hover = mountDesk(world, projection, sun, renderer);
+    // Pointer and scroll events can arrive together with a camera frame.
+    // Reuse the preserved buffer only when both the scene and the controls
+    // still match. The hit plane above was refreshed even on a cache hit.
+    if (reuse && lastEye === px && !hover && !renderer.shadowMap.needsUpdate) return;
+    lastEye = px;
     const origin = camera.position.clone();
     if (px)
       camera.translateX((2 * px * neutralDistance) / (innerWidth * camera.projectionMatrix.elements[0]));
@@ -326,7 +339,7 @@ export async function liveTable(lost) {
     travel(px) {
       if (closed || !neutralDistance || gl.isContextLost()) return;
       stopFlame();
-      viewFrom(px);
+      viewFrom(px, true);
       return true;
     },
     close() {
@@ -346,7 +359,9 @@ export async function liveTable(lost) {
       const W = innerWidth,
         H = innerHeight,
         unit = cam.side / 10;
-      const ratio = Math.min(2, Math.max(devicePixelRatio, 1), Math.sqrt(3000000 / (W * H)));
+      const ratio = software
+        ? Math.min(1, Math.sqrt(840000 / (W * H)))
+        : Math.min(2, Math.max(devicePixelRatio, 1), Math.sqrt(3000000 / (W * H)));
       if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
         renderer.setSize(W * ratio, H * ratio, false);
       const layout = { snapshot: el.snapshot, bowls: opt.tabletop ? el.cupLayout : null };
@@ -471,7 +486,8 @@ export async function liveTable(lost) {
         !ghost?.drag
       )
         animateWick(el, clock);
-      if (!eye && !moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
+      const reuse = !moving && !ghost?.drag && !keysMoved && lastFrame === frame;
+      if (!eye && reuse && lastEye === 0 && !world.userData.station) return canvas;
       renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
       lastFrame = moving ? null : frame;
       shadowKey = stamp;
@@ -489,7 +505,7 @@ export async function liveTable(lost) {
         redraw: opt.redraw,
       };
       neutralDistance = distance;
-      viewFrom(eye);
+      viewFrom(eye, reuse);
       return canvas;
     },
   };

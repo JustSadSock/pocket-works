@@ -91,6 +91,7 @@ function controlBank(station, r, pane) {
     obj.visible = visible;
     if (!visible) return;
     obj.material = mat;
+    obj.renderOrder = -r.height - 1 - y - depth / 2;
     obj.position.set(x - r.w / 2, r.height + 1 + y + depth / 2, (a + b - r.h) / 2);
     obj.scale.set(w / obj.userData.w, depth / obj.userData.depth, (b - a) / obj.userData.h);
   }
@@ -208,13 +209,14 @@ export function adjustControls(station, r, renderer, next) {
     pane.clientHeight +
     ':' +
     (pane.querySelector('#effects')?.hidden ?? false);
-  if (station.controls?.id !== id) {
+  if (station.controls?.id !== id || station.controls.pane !== pane) {
     if (station.controls) {
       station.group.remove(station.controls.root);
       dispose(station.controls.root);
     }
     station.controls = controlBank(station, r, pane);
     station.controls.id = id;
+    station.controls.pane = pane;
   }
   const { changed, motion } = station.controls.update();
   if (changed) renderer.shadowMap.needsUpdate = true;
