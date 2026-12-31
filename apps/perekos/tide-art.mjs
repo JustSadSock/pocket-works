@@ -25,11 +25,6 @@ function glow(p,k,r,alpha=.5){
  }
  c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=alpha;c.drawImage(lights[k],p.x-r,p.y-r,2*r,2*r);c.restore()
 }
-function arc(a,b,k,w=2,seed=0){
- let ps=[a],n=max(2,round(D(a,b)/9))
- for(let j=1;j<n;j++)ps.push(off(mix(a,b,j/n),min(10,n*.92)*sin(seed+j*13.43+floor(clock*22)*7.56),dir(a,b)+1.57))
- ps.push(b);line(ps,K[k],w+3);line(ps,C[k],w+1);line(ps,'#fffef2',max(1,w-1))
-}
 function rune(p,r,k){
  dot(p.x,p.y,r,K[k],3,.58);dot(p.x,p.y,r,H[k],1,.58)
  for(let j=0;j<8;j++){let a=clock*2+j*.785;gem(p.x+r*cos(a),p.y+.58*r*sin(a),2,H[k])}
@@ -45,108 +40,151 @@ function icon(p,k,r=18){
  if(k===3){dot(x,y,r*.59,H[k],2);dot(x,y,r*.37,dark);line([pos(x-r,y+5),pos(x+r,y-5)],H[k],2)}
  if(k===4){dot(x-3,y+4,r*.52,H[k]);line([pos(x-3,y+4),pos(x+r*.66,y-r)],H[k],6)}
 }
+import {renderForgeMage} from './mage-pixel.mjs'
+import {drawForgeParticle,forgeProjectileFrame,forgeImpactFrame,forgeReactionFrame} from './forge-spells.mjs'
 import {flow} from './confluence.mjs'
-const C=['#38c9f3','#ff622d','#bf88ff','#93e4ff','#ffab55','#85fdd4','#a3da5f','#ffc66a']
-const H=['#a5ffff','#ffe278','#f7dcff','#fffafa','#ffe4ad','#ebfff0','#f1ff92','#fff8cf']
-const K=['#0b5495','#b13039','#6f3bee','#4898d2','#944644','#0c917e','#498547','#98532c']
+const C=['#65b8d0','#ec9856','#76cbc9','#aaccea','#a6b989','#9bd7af','#b0d173','#ffc66a']
+const H=['#c3f5f7','#ffe4a2','#eaffee','#f6faff','#ebe7c5','#e1ffde','#e3f3ad','#fff8cf']
+const K=['#25566d','#924432','#285b60','#425982','#465b46','#376653','#435e3c','#98532c']
+const schools=['tide','fire','storm','frost','stone','wind','leaf']
+const baseStyles=['orb','flame','bolt','arc','rock','wave','echo']
 const ink='#10162b',dark='#101f31',cream='#fff0d2',gold='#ffc374'
-const court=new Image(),art=new Image()
+const court=new Image()
 court.src=new URL('./assets/maple-court.png',import.meta.url).href
-art.src=new URL('./assets/maple-mages.png',import.meta.url).href
+
 const cache=document.createElement('canvas');cache.width=720;cache.height=1280
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 let c,clock=0,low=false
-const paths=new Map()
-function path(s,color,border=0){
- if(!paths.has(s))paths.set(s,new Path2D(s))
- let p=paths.get(s);c.fillStyle=color;c.fill(p)
- if(border){c.strokeStyle=ink;c.lineWidth=border;c.stroke(p)}
+let portraits=['kindle','wire'],seat=0,looks=[]
+export function castPortraits(ids,me,own,rival){
+ portraits=ids;seat=me;looks=me?[rival,own]:[own,rival]
 }
-// Reuse the eight hand-plotted scarf/stride phases of the original courtyard study.
 function mage(a,scale=1,ghost=-1){
- const {x,y,id,face,flash=0,cast=0}=a,k=ghost<0?id:ghost
- if(!a.hp){gem(x,y,7,cream);gem(x,y,5,C[k]);return}
- const stride=min(1,hypot(a.vx||0,a.vy||0)/2),ix=reduced?0:floor(clock*(3+stride*12))%8
- if(a.shield>0)rune(a,23+a.shield*.28,3)
- dot(x,y+13,16*scale,'#060e2588',0,.35)
- c.save();c.translate(round(x),round(y));c.scale((cos(face)>0?1:-1)*scale,scale)
- if(ghost>=0)c.globalAlpha=.69
- const kick=cast?sin(PI*cast/16)*3:0
- c.translate(-kick,flash*.52-kick*.58+(reduced?0:sin(clock*5)+stride*sin(clock*17)*1.6))
- if(art.naturalWidth)c.drawImage(art,ix*90,(id+2*+(cast>0))*90,90,90,-45,-47,90,90)
- else gem(0,0,14,C[k])
+ const {x,y,id,face,flash=0,cast=0}=a,player=id===seat
+ if(!a.hp){gem(x,y,5,cream);gem(x,y,3,C[id]);return}
+ const speed=min(1,hypot(a.vx||0,a.vy||0)/2),stride=reduced?0:sin(clock*14)*speed
+ const recoil=reduced?0:sin(cast*PI/16)*2.5
+ c.save()
+ c.translate(round(2*(x-cos(face)*recoil))/2,round(2*(y+6+stride-sin(face)*recoil+flash*.29))/2)
+ c.scale(scale,scale)
+ renderForgeMage(c,looks[id],{mageId:portraits[id],enemy:!player,face,casting:cast/38,
+  time:clock,moving:reduced?0:speed,flash:flash/40,shield:a.shield,alpha:ghost>=0?.58:1})
+ if(ghost<0){
+  rect(-7,7,14,2,'#101c20');rect(-6,7,12,1,player?'#9ae9e6':'#ffaf6e')
+  if(player){rect(-2,-25,5,1,'#fff0c0');rect(-1,-24,3,1,'#fff0c0');rect(0,-23,1,1,'#fff0c0')}
+ }
  c.restore()
- if(cast)glow(off(a,21,face),k,23,.47)
- if(flash){dot(x,y,29-flash,H[k],.8);glow(a,7,38,flash*.055)}
- if(ghost<0){line([pos(x-9,y+17),pos(x+9,y+17)],ink,2);line([pos(x-8,y+17),pos(x+8,y+17)],H[id],1)}
+ if(cast&&!low)glow(off(a,11,face),a.id,13,.31)
+}
+function speck(p,col,size=1){
+ c.fillStyle=col
+ c.fillRect(round(p.x*2)*.5,round(p.y*2)*.5,size,size)
+}
+function filament(p,q,k,seed){
+ const t=reduced?0:floor(clock*21),n=max(2,round(D(p,q)*1.5)),th=dir(p,q)+1.57
+ let prev=p
+ for(let i=1;i<=n;i++){
+  let u=i/n,jitter=sin(u*14+t+seed)*2+sin(u*37+seed*7)*1.24
+  let v=off(mix(p,q,u),jitter*sin(PI*u),th)
+  speck(v,K[k],1.6);speck(prev,H[k],.85)
+  if(!low&&i%9===0)speck(off(v,3+cos(seed+i)*2,th*(i%2?1:-1)),C[k])
+  prev=v
+ }
+}
+function dustRing(p,r,k,phase,ratio=1,portion=U,start=0){
+ const n=max(7,min(86,round(r*portion*.63)))
+ for(let j=0;j<=n;j++){
+  const t=start+j/n*portion,rad=r+sin(phase*3+j*.77)*.83
+  speck(pos(p.x+cos(t)*rad,p.y+sin(t)*rad*ratio),j%4?C[k]:H[k],j%5?1:1.5)
+ }
 }
 function entity(o,w){
- const {x,y,r,f,k,th,age}=o,t=age/60
- if(f===3){mage({...o,face:th,hp:1,flash:0},1,k);rune(o,17,k);return}
+ const {x,y,r,f,k,th,age,uid}=o,t=age/60,school=schools[k]
+ if(f===3){mage({...o,face:th,hp:1,flash:0},1,k);dustRing(o,13,k,t,.56);return}
  if(f===2){
-  let pts=Array.from({length:14},(_,j)=>off(o,r,th+(j-6.5)*.169))
-  line(pts,ink,7);line(pts,K[k],5);line(pts,C[k],3);line(pts,H[k],1)
-  for(let i of [0,6,13])gem(pts[i].x,pts[i].y,4,H[k])
-  for(let i=0;i<o.stamina;i++)gem(x-5+i*5,y,2,gold)
-  return
- }
- if(f===1){rune(o,r+5*sin(t*6),k);gem(x,y,r,ink);gem(x,y,r*.75,C[k]);gem(x,y,r*.4,H[k]);return}
- if(f===4){
-  glow(o,k,3.8*r,.5)
-  for(let j=0;j<(low?7:17);j++){
-   let a=j*2.41+t*2.9,b=r*(1.26+(j%5)*.34)
-   line(Array.from({length:10},(_,i)=>off(o,b-i*.81,a+i*.079)),j%3?C[k]:H[k],1)
-  }
-  dot(x,y,r,ink);dot(x,y,r,H[k],2);dot(x,y,r+3,K[k],1.5)
-  for(let j=0;j<o.energy;j++){let q=off(o,r*1.53,clock*4+j*U/o.energy);gem(q.x,q.y,4,gold)}
-  return
- }
- if(o.charge!=null)for(let j of [-1,1]){
-  let u=off(o,j*(r+5),clock*7)
-  gem(u.x,u.y,3.2,K[o.charge]);gem(u.x,u.y,2,H[o.charge])
- }
- let tail=o.tail||[]
- if(f===5){rune(o.q,17+19*(1-age/o.life),k);dot(o.q.x,o.q.y,18*age/o.life,H[k],1,.62)}
- if(!tail.length&&o.v&&age>2)tail=Array.from({length:min(age,9)},(_,i)=>off(o,-(min(age,9)-i)*o.v,th))
- if(tail.length){
-  let pts=[...tail,o]
-  if(k===2)arc(pts[0],o,k,3,o.uid)
-  else{
-   for(let i=1;i<pts.length;i++)line([pts[i-1],pts[i]],i<pts.length/2?K[k]:C[k],i*r*1.27/pts.length)
-   line(pts.slice(-4),H[k],r*.42)
-   if(!low)for(let j=0;j<pts.length-1;j++){
-    let q=off(pts[j],r*(.66+.78*sin(t*7+j)),th+(j%2?1.57:-1.57))
-    dot(q.x,q.y,j%2?.72:1.15,H[k])
+  // The intercept surface is a layered, chipped pixel arc.
+  for(let l=-2;l<=2;l++){
+   for(let j=-28;j<=28;j++){
+    const u=j/28,a=th+u*1.24
+    speck(off(o,r+l,a),abs(l)===2?ink:l===1?H[k]:C[k],1.1)
+    if(l===2&&j%4===0)speck(off(o,r+4+2*sin(j+t*6),a),H[k],.8)
    }
   }
+  for(let i=0;i<o.stamina;i++)rect(x-4+i*3,y,1.6,1.6,gold)
+  return
  }
- if(!low)glow(o,k,r*3.4,.44)
- c.save();c.translate(x,y);c.rotate(th);c.scale(r/10,r/10)
- if((f===6||f===5||k===4&&f===0)&&art.naturalWidth){
-  const wing=f===6,size=wing?54:32
-  c.rotate(wing?PI/2:t*4-th)
-  c.drawImage(art,floor(clock*13)%8*90,360+(wing?0:104),90,104,-size*.44,-size*.5,size*.88,size)
-  gem(0,0,6,K[k]);gem(0,0,4,C[k]);gem(0,0,2,H[k])
- }else if(f===7){  path('M-8 -26Q26 0 -8 26L1 1Z',C[k],2)
-  path('M-2 -17Q16 0 -2 17L5 0Z',H[k])
- }else if(f===5||k===4){
-  c.rotate(t*6)
-  path('M-11 -4L-4 -11L6 -9L11 1L6 10L-6 8Z',K[k],1.5)
-  path('M-9 -4L-4 -10L4 -8L7 -3L-3 1Z',C[k])
-  path('M-10 -2L-1 1L3 -3L0 2L7 8L-2 3Z',H[k])
- }else if(k===3){
-  path('M17 0L-5 -8L-14 0L-5 8Z',C[k],2);path('M16 0L-6 -6L-10 0Z',cream)
- }else if(k===1){
-  path('M-21 -6L-8 -4L-16 -12L5 -8L12 0L5 8L-16 10L-9 4L-22 5Z',C[k],1);gem(2,0,7,H[k])
- }else{
-  dot(0,0,11,K[k]);dot(0,0,9.5,C[k]);dot(1,-2,6.5,H[k]);dot(2,-3,3.5,'#fff')
-  if(!k)dot(0,0,12,H[k],.8)
-  for(let j=0;j<(k===6?6:3);j++){let a=clock*6+U*j/(k===6?6:3);gem(cos(a)*12,sin(a)*12,k===6?5:2,H[k])}
+ if(f===1){
+  dustRing(o,r+sin(t*5)*2,k,t,.55)
+  drawForgeParticle(c,forgeProjectileFrame({style:'orb'},clock,reduced),x,y,school)
+  return
  }
+ if(f===4){
+  if(!low)glow(o,k,r*2,.23)
+  for(let j=0;j<(low?52:124);j++){
+   const v=(j*.618-t*.83+5)%1,a=j*2.41+t*4+v*2.3
+   const p=off(o,r*(.48+v*1.73),a)
+   speck(p,j%4?C[k]:H[k],v>.7?.75:1.45)
+   if(j%4===0)speck(off(p,2,a+1.57),H[k],.85)
+  }
+  for(let j=-9;j<=9;j++){
+   let h=round(Math.sqrt(85-j*j))
+   rect(x-h,y+j,h*2,1,ink)
+  }
+  dustRing(o,10,k,t)
+  for(let j=0;j<o.energy;j++)speck(off(o,14,t*4+j*U/o.energy),gold,2.5)
+  return
+ }
+ if(f===5){dustRing(o.q,17+19*(1-age/o.life),k,t,.64);dustRing(o.q,18*age/o.life,k,t,.64)}
+ const tail=o.tail?.length?o.tail:Array.from({length:min(age,8)},(_,i)=>off(o,-(min(age,8)-i)*o.v,th))
+ const style=f===5?'rock':f===6?'echo':f===7?'wave':baseStyles[k]
+ if(k===2&&tail.length>1)filament(tail[0],o,k,uid)
+ // Trails are sampled from the actual curved trajectory. Older motes slip sideways.
+ let count=low?10:26
+ for(let j=0;tail.length&&j<count;j++){
+  const u=(j*.618033+uid*.01+t*.45)%1,z=u*tail.length,i=floor(z)
+  const center=mix(tail[i],tail[i+1]||o,z-i)
+  const d=sin(j*57.13+uid)*(.7+(1-u)*r*.86)
+  const p=off(center,d,th+1.57)
+  if(k===1)p.y-=(1-u)**2*7
+  if(k===4)p.y+=(1-u)**2*8
+  c.globalAlpha=.26+.74*u
+  speck(p,j%5===0?H[k]:j%3?C[k]:K[k],j%3?.8:1.55)
+ }
+ c.globalAlpha=1
+ if(!low&&o.slot>=0)glow(o,k,r*1.65,.29)
+ const frame=forgeProjectileFrame({style,vx:cos(th),vy:sin(th),owner:o.id},clock,reduced)
+ const size=o.slot<0?.65:f===5?2:f===7?1.5:r>=12?1.5:1
+ c.save();c.translate(round(x*2)*.5,round(y*2)*.5);c.scale(size,size)
+ if(!drawForgeParticle(c,frame,0,0,school))rect(-2,-2,4,4,H[k])
  c.restore()
- if(o.m.includes('burst'))dot(x,y,r+4,H[k],1)
+ if(o.charge!=null)for(let j of [-1,1]){
+  let u=off(o,j*(r+3),clock*7);speck(u,K[o.charge],2.5);speck(u,H[o.charge],1.5)
+ }
+ if(o.m.includes('burst'))dustRing(o,r+2,k,t)
 }
 // Rasterize the detailed original once. Combat still operates on the 360 x 640 court.
+let coalSheet
+function coals(){
+ if(coalSheet)return coalSheet
+ coalSheet=document.createElement('canvas');coalSheet.width=64*32;coalSheet.height=44
+ const g=coalSheet.getContext('2d')
+ for(let n=0;n<64;n++){
+  const time=n/64
+  const x=n*32+16
+  for(let i=0;i<15;i++){
+   const phi=i*5.377,xx=round(x+10*sin(phi)+2*cos(time*U+phi))
+   const y=round(29+sin(i*34.71)*6)
+   g.fillStyle=i%3?'#6d392679':'#d3643138'
+   g.fillRect(xx-3,y-3,7,5)
+   const t=(time*(i%3+2)+i*.618)%1
+   const z=round(xx+sin(t*5+phi)*2),h=y-round(t*t*21)
+   g.fillStyle=t<.33?'#ffdc84':t<.58?'#ff994b':'#da5425'
+   g.fillRect(z,h,t>.66?1:2,t>.75?2:3)
+   if(t<.42){g.fillStyle='#ffe5a5';g.fillRect(z,h+2,2,1)}
+  }
+ }
+ return coalSheet
+}
 let ground
 function world(w,mini=false){
  c=cache.getContext('2d');c.setTransform(2,0,0,2,0,0);c.imageSmoothingEnabled=false
@@ -175,21 +213,11 @@ function world(w,mini=false){
   const right=w.tiles[+j+1]?.[0]===k,down=w.tiles[+j+36]?.[0]===k
   const color=hot?'#8f5ed3':wet?(k===3?'#659bd4':'#146696'):K[k]
   if(k===1){
-   // One bed of coal. The moving edge sheds irregular tongues and fine embers.
-   const phase=+j*19.413,heat=sat((end-w.ticks)/170),z=(clock*1.52+j*.426)%1
-   const h=sin(phase+clock*6),wisp=cos(phase*7.9-clock*9),ox=x+sin(phase*2)*3,oy=y+cos(phase*113)*3
-   c.globalAlpha=a*(.3+.19*heat)
-   dot(x,y,6.7,'#692331',0,.83)
-   c.globalAlpha=a*(.39+.27*heat)
-   dot(ox,oy,4.3+wisp,'#d53b1d',0,.68)
-   c.globalAlpha=a*.89
-   let length=(up?4:7)+5*h+heat*3
-   if(length>4){
-    const lean=wisp*3,mid=oy-length*.51
-    poly([pos(ox-3,oy+2),pos(ox-2,mid),pos(ox+lean,mid+1),pos(ox+lean*1.7,oy-length),pos(ox+3,mid),pos(ox+3,oy+1),pos(ox,oy+3)],C[1])
-    poly([pos(ox-1.6,oy+1),pos(ox+lean*.74,mid),pos(ox+1.6,oy+1)],H[1])
-   }
-   if(wisp>0)rect(ox+3*h,oy-z*17,1,1.5,H[1])
+   // Cached cinders are offset within each active cell. Only heat and age control opacity.
+   const heat=sat((end-w.ticks)/165)
+   c.globalAlpha=a*(.56+.44*heat)
+   const n=(+j*53+floor(clock*14))%64
+   c.drawImage(coals(),n*32,0,32,44,x-8+round(1.7*sin(j*12.52)),y-15+round(1.5*cos(j*27.19)),16,22)
   }else{
    if(up&&left&&right&&down)rect(x-5,y-5,10,10,color)
    else{
@@ -215,28 +243,29 @@ function world(w,mini=false){
   c.globalAlpha=1
  }
  for(let o of w.shots)entity(o,w)
- for(let a of w.actors)mage(a,mini?1.46:1)
+ for(let a of w.actors)mage(a,mini?2:1)
  for(let e of w.fx){
-  let k=e.k,f=sat((w.ticks-e.t)/32),r=e.r*(1-(1-f)**3)
-  c.globalAlpha=sat(1.46-f*1.8)*(w.fx.length>25?.74:1)
+  const k=e.k,f=sat((w.ticks-e.t)/32),r=e.r*(1-(1-f)**3),blast=e.type==='blast'
+  if(e.type==='arc'){if(f<.65)filament(e,pos(e.ex,e.ey),2,e.id);continue}
   if(e.type==='cast'&&w.shots.length>12)continue
-  if(e.type==='imprint'){for(let i=0;i<6;i++){let p=off(e,r,i*1.047+f);gem(p.x,p.y,3-2*f,H[k])}}
-  else if(e.type==='arc'){if(f<.72)arc(e,pos(e.ex,e.ey),2,e.r,e.id)}
-  else if(e.type==='steam'){for(let j=0;j<4;j++)dot(e.x+sin(j*8+e.id)*r*.61,e.y-27*f+6*cos(j),r*.58,'#bbd8dba6')}
-  else{
-   if(f<.69)dot(e.x,e.y,r,H[k],max(.5,2.2-f*4),.86)
-   if(f<.4&&!low)glow(e,k,r*1.53,.37)
-   if(e.type==='blast'){
-    dot(e.x,e.y,r*.75,C[k],3*(1-f))
-    for(let j=0;j<16;j++){
-     let p=off(e,r*(1.2+.44*sin(j*19)),j*.393+e.id)
-     gem(p.x,p.y+f*f*12,3.6*(1-f),j%2?C[k]:H[k])
-    }
-   }
-   for(let j=0;j<(low?5:12);j++){
-    let a=e.id+j*2.4,l=r*(1+.33*sin(j*42))
-    line([off(e,l,a),off(e,l*(.47+.52*f),a)],j%2?C[k]:H[k],j%3?.7:1.6)
-   }
+  const steam=e.type==='steam',hit=e.type==='hurt'
+  if(!low&&f<.32&&!steam)glow(e,k,min(43,r*1.44),.26)
+  if(e.type!=='cast'){
+   const stamp=steam?forgeReactionFrame('steam',f,reduced):forgeImpactFrame(baseStyles[k],f,1,reduced)
+   drawForgeParticle(c,stamp,e.x,e.y,schools[k],1-f,blast?2:1)
+  }
+  if(blast||e.type==='block'||e.type==='imprint'){
+   c.globalAlpha=(1-f)*.85
+   dustRing(e,r,k,f,.85)
+  }
+  const amount=(low?6:12)*(blast?5:steam||hit?2:1)
+  for(let j=0;j<amount;j++){
+   const th=e.id+j*2.399,v=.26+.7*abs(sin(j*17.13+e.id))
+   const p=off(e,r*v,th)
+   p.y+=steam?-f*27:k===4?f*f*22:k===1?-12*f:f*f*6
+   c.globalAlpha=(1-f)*.97
+   speck(p,steam?'#d3e4dc':j%3?C[k]:H[k],j%3?.9:steam?2.2:1.5)
+   if(!low&&j%4===0)speck(off(p,-3,th),H[k],.75)
   }
   c.globalAlpha=1
  }
@@ -266,7 +295,7 @@ function button(y,v){
 }
 export function render(g,ui){
  let {w,me,previews,choices,slot,move,held,online,paused,pending,press}=ui
- clock=ui.clock;low=ui.low||reduced
+ clock=reduced?w.ticks/60:ui.clock;low=ui.low||reduced
  world(w)
  c=g;c.setTransform(2,0,0,2,0,0);c.imageSmoothingEnabled=false
  rect(0,0,360,640,dark);c.drawImage(cache,0,0,360,640)
@@ -276,7 +305,7 @@ export function render(g,ui){
   let b=w.actors[j],x=12+j*198
   txt(me===j?'ВЫ':online?'СОПЕРНИК':'ЗАРЯ',x+31,17,10,H[j])
   txt(Math.ceil(b.hp),x+124,17,13,cream,800,'monospace')
-  rect(x,31,137,7,'#4c3d46');rect(x,31,b.hp*1.37,7,C[j]);rect(x,31,b.hp*1.37,2,H[j])
+  rect(x,31,137,7,'#4c3d46');rect(x,31,b.hp*1.37,7,j===me?C[0]:C[1]);rect(x,31,b.hp*1.37,2,j===me?H[0]:H[1])
   if(b.shield)rect(x,39,b.shield*4,2,cream)
   b.spells.forEach((sp,i)=>gem(x+i*13+5,51,4,C[sp.k]))
  }
@@ -331,7 +360,7 @@ export function render(g,ui){
   txt(end?w.champion===null?'Ничья':w.champion===me?'Победа':'Поражение':online?'Покинуть бой?':'Пауза',180,147,32,cream,700,'Georgia')
   if(end){
    let winner=w.actors[w.champion??me]
-   mage({...winner,x:180,y:274,cast:0,flash:0},2.58)
+   mage({...winner,x:180,y:274,cast:0,flash:0},4)
    txt('Вы   '+Math.ceil(a.hp)+'    /    '+Math.ceil(w.actors[1-me].hp)+'   Соперник',180,350,15)
    a.spells.forEach((sp,i)=>seal(pos(180+(i-(a.spells.length-1)/2)*68,416),sp,26))
    if(!online)button(494,'Снова')

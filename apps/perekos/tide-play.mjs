@@ -1,5 +1,5 @@
 import {flow} from './confluence.mjs'
-import {render,pads} from './tide-art.mjs'
+import {render,pads,castPortraits} from './tide-art.mjs'
 import {sound,unlock} from './tide-sound.mjs'
 const canvas=document.querySelector('#tide-view'),root=document.querySelector('#tide'),context=canvas.getContext('2d',{alpha:false})
 let u=null,previous=0,debt=0,exit,net,lastSend=0,selection='',moveId=-1,keys=new Set(),tap=-1,lastFx=0,tails=new Map(),frameID,seq=0
@@ -50,10 +50,12 @@ function boot(w,me,online){
  u={w,me,online,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[]}
  syncMode();root.hidden=false;canvas.focus({preventScroll:true});cancelAnimationFrame(frameID);frameID=requestAnimationFrame(loop)
 }
-export function openTide(back){
+export function openTide(back,mage='kindle',look){
+ castPortraits([mage,mage==='wire'?'cinder':'wire'],0,look)
  exit=back;net=null;unlock();boot(flow.fresh(Date.now()),0,false)
 }
-export function receiveTide(view,client,back){
+export function receiveTide(view,client,back,look,rival){
+ castPortraits(view.mages,view.me,look,rival)
  net=client;exit=back
  if(!u||!u.online||u.w.seed!==view.match.seed)boot(view.match,view.me,true)
  if(u.w.phase==='fight'&&view.phase==='fight'){

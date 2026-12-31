@@ -1074,7 +1074,7 @@ function onlineView(view){
  if(!online?.active||!view)return;
  if(debugSession){online.view=view;return}
  if(view.gameMode==='confluence'&&view.match&&view.phase!=='lobby'){
-  online.view=view;receiveTide(view,online,tideBack);return
+  online.view=view;receiveTide(view,online,tideBack,appearance,rivalAppearance);return
  }
  void refreshRival(view);
  online.view=view;active=view.match||null;
@@ -1191,4 +1191,4 @@ setTideAudio({get:()=>sound,set:v=>{if(sound!==v)setAudio()}})
 function tideBack(){
  active=null;onlinePhase='';show('menu');$('open-tide').focus({preventScroll:true})
 }
-$('open-tide').addEventListener('click',()=>{if(online?.active)online.leave();openTide(tideBack)})
+$('open-tide').addEventListener('click',()=>{if(online?.active)online.leave();openTide(tideBack,selectedMage,appearance)})

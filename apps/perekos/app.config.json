@@ -19,7 +19,7 @@
   "backgroundColor": "#151e1d",
   "themeColor": "#151e1d",
   "orientation": "portrait",
-  "cacheName": "perekos-v0.29.2",
+  "cacheName": "perekos-v0.30.0",
   "storageNamespace": "pocket-works:perekos",
   "tags": [
     "PWA",
