@@ -1,3 +1,4 @@
+import {fittings} from './props.js'
 import * as T from './three.js'
 import {houses,roadX,height,waterY} from './terrain.js'
 import {Kit,sign,V,PI,rng,halo} from './materials.js'
@@ -116,7 +117,19 @@ function panels(scene,m,k,layout){
     for(let j=0;j<3;j++)a.box(0,.27+j*(h-.36)/2,f*.069,w,.124,.04,'wood',0x806344)
     for(let j=0;j<2;j++)for(const s of [-1,1])a.box(w*.19*s,.76+j*.95,.064*f,w*.314,.68,.045,'wood',0x93633e)
     a.box(w*.36,1.16,.097*f,.102,.23,.058,'brass',dark)
-    a.box(w*.36-.055,1.19,.156*f,.212,.034,.044,'brass',0xe5bc7b)
+    const spindle=V(w*.36,1.09,.126*f)
+    a.rod(spindle,V(spindle.x,1.09,.143*f),.026,'brass',0xbd8846,.024,16)
+    a.box(spindle.x,1.088,.145*f,.007,.022,.003,'plain',0x251e17)
+    for(const j of [-1,1]){
+     const x=w*.36+j*.033
+     for(const t of [1.061,1.254])a.rod(V(x,t,.125*f),V(x,t,.132*f),.006,'brass',0xb69976)
+    }
+    for(const j of [-1,1])for(const y of [.76,1.71]){
+     for(const i of [-1,1]){
+      a.box(w*.19*j,y+.35*i,.091*f,w*.35,.024,.02,'oak',0xad8460)
+      a.box(w*(.19*j+.172*i),y,.091*f,.024,.72,.02,'oak',0xb0906c)
+     }
+    }
    }
   }else if(b.kind==='glass'){
    a.box(0,1.68,0,w,1.47,.014,'glass',0x9cacac)
@@ -124,32 +137,53 @@ function panels(scene,m,k,layout){
    a.box(0,2.1,0,w,.053,.13,'plain',cream)
   }
   else if(b.kind==='chair'){
-   for(const i of [-1,1])for(const j of [-1,1])a.box(.23*i,j<0?.56:.31,.23*j,.048,j<0?1:.48,.048,'oak',paper)
-   for(let l=0;l<3;l++)a.box(0,.83+l*.1,-.23,.46,.068,.03,'wood',rust)
-   a.box(0,.56,0,.55,.081,.55,'wood',rust)
+   // Turned chair rails carry the seat above the room's floor level.
+   for(const i of [-1,1]){
+    for(const j of [-1,1]){
+     const x=.224*i,z=.224*j
+     a.rod(V(x,.12,z),V(x,.486,z),.018,'oak',paper,.031,12)
+     a.box(x,.518,z,.058,.092,.058,'wood',rust)
+     for(const h of [.149,.28,.446])a.rod(V(x,h,z),V(x,h+.024,z),.03,'oak',0xc5a97e,.026,12)
+    }
+    a.rod(V(.224*i,.275,-.224),V(.224*i,.275,.224),.019,'wood',rust)
+    a.rod(V(.224*i,.571,-.224),V(.224*i,1.126,-.295),.031,'wood',rust,.025,12)
+    a.box(.224*i,.523,0,.055,.092,.442,'wood',rust)
+   }
+   a.rod(V(-.224,.299,0),V(.224,.299,0),.019,'wood',rust)
+   a.box(0,1.088,-.29,.502,.107,.057,'wood',0xb88c5d,0,-.127)
+   for(let i=-2;i<=2;i++)a.rod(V(i*.074,.57,-.224),V(i*.074,1.061,-.284),.015,'oak',paper,.021,12)
+   a.box(0,.571,0,.546,.059,.546,'wood',rust)
+   for(let i=-2;i<=2;i++)a.box(i*.105,.608,0,.102,.027,.53,'oak',0xc09762)
   }else{
    fencePanel(a,b)
   }
   a.finish()
-  const boards=[]
-  if(b.boards!==undefined)for(let i=0;i<3;i++){
-   const plank=new T.Mesh(new T.BoxGeometry(w+.21,.157,.073),m.wood)
-   plank.position.set(0,(b.ground||0)+(b.gateStyle==='oldGate'?.67:1.16)+i*.37,-.19);plank.rotation.z=i===1?-.167:.093;plank.castShadow=true
-   g.add(plank);boards.push(plank)
-  }
-  dynamic.push({g,b,boards,lock})
+  const motion=b.boards!==undefined?fittings(g,m,b,lock):null
+  dynamic.push({g,b,motion,fromX:b.x,fromZ:b.z})
  }
- return p=>{
+ return (p,time,hand)=>{
   backyards()
   for(const b of returns)damage(b)
-  for(const {g,b,boards,lock} of dynamic){
+  for(const layer of dynamic){
+   const {g,b,motion}=layer
    damage(b,g)
    g.visible=!b.broken&&Math.abs(b.z-p.z)<165
    if(!g.visible)continue
-   if(lock){lock.visible=!!b.locked;lock.rotation.z=(b.shake||0)*.56}
    g.position.set(b.x,b.movable?height(b.x,b.z):0,b.z)
    g.rotation.y=b.yaw;g.rotation.z=(b.shake||0)*.038
-   boards.forEach((q,i)=>{q.visible=b.boards>i;q.rotation.z=(i===1?-.167:.093)+(i===b.boards-1?(b.boardDamage||0)*.006:0)})
+   if(motion)motion(time,hand)
+   if(b.movable){
+    if(hand?.contact?.id===b.id&&hand.interact>0){
+     const u=clamp((hand.interact-.28)/.65)
+     const slide=u*u*(3-2*u),rock=Math.sin(2*Math.PI*u)*(1-u)
+     g.position.x=layer.fromX+(b.x-layer.fromX)*slide
+     g.position.z=layer.fromZ+(b.z-layer.fromZ)*slide
+     g.position.y+=.041*Math.abs(rock)
+     g.rotation.x=.104*rock
+    }else{
+     layer.fromX=b.x;layer.fromZ=b.z;g.rotation.x=0
+    }
+   }
   }
  }
 }
@@ -206,10 +240,10 @@ export function world(scene,m,layout,low){
  const panelsUpdate=panels(scene,m,k,layout),lamps=utilities(scene,k,layout.walk)
  k.finish()
  const plants=forest(scene,m,low),home=furnish(scene,m)
- return s=>{
+ return (s,hand)=>{
   const {p,time,rain}=s
   panes(s.minutes,rain)
-  plants(time,p.x,p.z,rain);panelsUpdate(p);home(s)
+  plants(time,p.x,p.z,rain);panelsUpdate(p,time,hand);home(s,hand)
   water.material.normalMap.offset.x=time*.016
   asphalt.roughness=s.walk?.95:.59-rain*.33
   if(s.walk)asphalt.color.setScalar(1.08)

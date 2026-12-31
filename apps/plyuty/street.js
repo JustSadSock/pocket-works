@@ -98,11 +98,15 @@ export function streetPlan(add,panel,barriers){
     const w=clay?.34:lime?.315:wood?.37:.418,h=lime?2.07:wood?2.135:2.23
     const ends=[-part.w/2],z=part.z-part.sin*part.w/2
     if(style==='solid'&&entrances.some(([s,a,b])=>s===side&&z>a&&z<(a+b)/2))ends.push(part.w/2-.167)
-    part.posts=ends.map(u=>{
+    part.posts=ends.map((u,i)=>{
      const x=part.x+part.cos*u,z=part.z-part.sin*u,y=height(x,z)
      // The decorative coping overhangs the solid core at the hinge.
      add(box(x,z,w*.82,w*.82,part.yaw,{hi:y+h}))
-     return {x,y,z,w,h}
+     // The light projects beyond the masonry at eye height. Keep the collision
+     // envelope narrower than the post so the existing opening remains clear.
+     const lantern=i===0&&side===1&&['solid','coach','arch'].includes(style)
+     if(lantern)add(box(x-.39,z,.314,.304,0,{lo:y+1.41,hi:y+1.84,fixture:true}))
+     return {x,y,z,w,h,lantern}
     })
    }
    barriers.push(part)

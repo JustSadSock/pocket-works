@@ -363,3 +363,53 @@ test('Moving to the settings and back preserves a pending point', async ({ page 
   await click('place');
   await expect(page.locator('[data-do=undo]')).toBeEnabled();
 });
+
+test('Turn both sides of an archive leaf, cancel a drag and restore the recorded position', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  await page.locator('[data-do=archive]').first().waitFor();
+  await page.evaluate(async () => {
+    const go = await import('/apps/shio-go/go-engine.js');
+    const archive = Array.from({ length: 5 }, (_, i) => {
+      const g = go.createGame({ size: 9 });
+      go.playMove(g, 2 + i, 4);
+      go.passTurn(g);
+      go.passTurn(g);
+      go.finishScoring(g);
+      return {
+        id: 100 + i,
+        date: Date.now() - i * 86400000,
+        game: go.serializeGame(g, false),
+        me: 0,
+        fixed: false,
+      };
+    });
+    localStorage.setItem('pocket-works:shio-go:state', JSON.stringify({ archive, opt: { music: 0 } }));
+  });
+  await page.reload();
+  await page.locator('[data-do=archive]').first().click();
+  const book = page.locator('.spread');
+  const current = page.locator('.spread > .leaf canvas').first();
+  await expect(current).toHaveAttribute('data-index', '0');
+  await page.locator('.album footer button').last().hover();
+  const count = Number(await book.getAttribute('data-pages'));
+  const area = (await book.boundingBox())!;
+  const x = area.x + area.width * 0.83,
+    y = area.y + area.height * 0.58;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 25, y, { steps: 3 });
+  await expect(page.locator('.leafMotion')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(current).toHaveAttribute('data-index', '0');
+  await page.locator('.album footer button').last().click();
+  await expect(current).toHaveAttribute('data-index', String(count));
+  await expect(page.locator('.leafMotion')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('.album footer button').first().click();
+  await expect(current).toHaveAttribute('data-index', '0');
+  await expect(page.locator('.leafMotion')).toHaveCount(0);
+  await expect(page.locator('.spread [data-side]')).toHaveCount(count);
+});

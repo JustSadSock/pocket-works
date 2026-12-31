@@ -1,3 +1,4 @@
+import {collect} from './props.js'
 import * as T from './three.js'
 import {Kit,V,rng} from './materials.js'
 import {dist} from './physics.js'
@@ -78,10 +79,11 @@ function prop(type,m){
  return k.finish()
 }
 
-function structure(m,floor){
- const root=new T.Group(),k=new Kit(root,m),rand=rng(456)
+function structure(m,floor,loose=false){
+ const root=new T.Group(),frame=new Kit(root,m),rand=rng(456)
  const n=floor?11:13,step=2.2/n
  for(let j=0;j<n;j++){
+  const k=loose?new Kit(new T.Group(),m):frame
   const x=-1.1+(j+.5)*step,shade=[0xdab187,0xd0a881,0xefcea4,0x947857][j%4]
   if(floor)k.box(x,.116,0,step-.005,.048,2.2,'wood',shade)
   else {
@@ -92,7 +94,9 @@ function structure(m,floor){
    if(floor)k.box(x,.141,s*.913,.013,.004,.013,'plain',0x382d23)
    else k.box(x,1.06+s*.767,.037,.013,.013,.005,'plain',0x25231d)
   }
+  if(loose)root.add(k.finish())
  }
+ const k=frame
  for(const i of [-1,0,1]){
   if(floor)k.box(0,.022,i*.917,2.2,.14,.09,'oak',0xa48259)
   else k.box(0,1.06+i*.767,-.062,2.196,.125,.054,'oak',0xb08051)
@@ -108,34 +112,65 @@ export function fieldGear(scene,m,game){
   mesh.position.set(a.x,Math.max(a.y,height(a.x,a.z)+.027),a.z)
   mesh.rotation.y=Math.sin(a.z*.61)*.26
   scene.add(mesh)
-  return [a,mesh]
+  const lift=collect(a.id,mesh,({axe:.33,key:.025,timber:.53,bag:.315,scrap:.19})[a.type]??.31)
+  return {lift,range:a.type==='key'?14:36}
  })
- const structures={},built=new Map()
- const ghost=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.31}))
- const line=new T.LineSegments(new T.EdgesGeometry(ghost.geometry),new T.LineBasicMaterial())
- ghost.add(line);ghost.visible=false;scene.add(ghost)
+ // Use the same geometry for the placement guide and the actual shelter.
+ // Only the currently assembled section needs separately movable planks.
+ const structures={},built=new Map(),ghosts={},loose={}
+ const model=kind=>structures[kind]??=structure(m,kind==='floor')
+ const guide=new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.24})
+ const edge=new T.LineBasicMaterial({transparent:true,depthWrite:false,opacity:.6})
+ function outline(kind){
+  const ghost=new T.Group()
+  for(const q of model(kind).children){
+   const panel=new T.Mesh(q.geometry,guide)
+   if(q.material===m.wood||q.material===m.oak)panel.add(new T.LineSegments(new T.EdgesGeometry(q.geometry),edge))
+   ghost.add(panel)
+  }
+  scene.add(ghost);return ghost
+ }
  const mark=new T.Mesh(new T.DodecahedronGeometry(.084,0),new T.MeshBasicMaterial({color:0x422e1e}))
- return ({p,taken})=>{
-  for(const [a,mesh] of loot)mesh.visible=!taken[a.id]&&dist(p,a)<(a.type==='key'?14:36)
+ return (state,hand=game.hand)=>{
+  const {p}=state
+  for(const {lift,range} of loot)lift(state,hand,range)
   const preview=game.preview()
-  ghost.visible=!!preview
+  for(const ghost of Object.values(ghosts))ghost.visible=false
+  for(const group of Object.values(loose))group.visible=false
   if(preview){
-   const {x,y,z,w,d,yaw,h,valid}=preview
-   ghost.scale.set(w,h,d)
-   ghost.position.set(x,y+h/2,z);ghost.rotation.y=yaw
-   ghost.material.color.set(valid?0xccddb1:0xab3926)
-   line.material.color.set(valid?0xffefbe:0xef7640)
+   const {x,y,z,kind,yaw,valid}=preview
+   const ghost=ghosts[kind]??=outline(kind)
+   ghost.visible=true;ghost.position.set(x,y,z);ghost.rotation.y=yaw
+   guide.color.set(valid?0xc4d1a3:0xab3926)
+   edge.color.set(valid?0xe7dbb4:0xf16c4a)
   }
   for(const b of game.built){
    if(!built.has(b)){
     if(b.broken)continue
-    const part=(structures[b.kind]??=structure(m,b.kind==='floor')).clone()
+    const part=model(b.kind).clone()
     part.position.set(b.x,b.y,b.z);part.rotation.y=b.yaw
     scene.add(part);built.set(b,{part,hits:[]})
    }
    const {part,hits}=built.get(b)
    part.visible=!b.broken&&dist(p,b)<84
    if(!part.visible)continue
+   if(hand?.contact?.kind==='brace'&&hand.contact.id===b.id&&hand.interact>0&&hand.interact<.83){
+    const floor=b.kind==='floor',count=floor?11:13
+    const assembly=loose[b.kind]??=structure(m,floor,true)
+    if(!assembly.parent)scene.add(assembly)
+    assembly.visible=true;part.visible=false
+    assembly.position.copy(part.position);assembly.rotation.y=b.yaw
+    for(let j=0;j<count;j++){
+     const plank=assembly.children[j]
+     const t=Math.min(1,Math.max(0,(hand.interact-.54*j/count)*3.7))
+     const travel=1-t*t*(3-2*t)
+     plank.position.y=travel*(floor?.39:.16)
+     plank.position.z=travel*(floor?.12:.32)
+     plank.rotation.x=travel*(floor?.12:-.095)
+     plank.visible=t>0
+    }
+    continue
+   }
    part.rotation.z=.035*(b.shake||0)+.022*(1-b.hp/b.max)
    const impact=b.hits||[]
    for(let i=0;i<Math.max(hits.length,impact.length);i++){

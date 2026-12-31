@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.1.0';
-const APP_VERSION = '1.1.0';
+const CACHE_NAME = 'plyuty-v1.2.0';
+const APP_VERSION = '1.2.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Высадка с борта, новая озвучка, шесть калиток с ключами, поиск припасов и крафт. Изменились дворы, поворот и берег. После эфира можно остаться в Плютах."];
+const RELEASE_NOTES = ["Новые движения рук, перезарядка и отдача. Шесть обликов заражённых с разными походками и реакциями на удары. Подвижные замки, двери, магнитофон и генератор."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,10 @@ const APP_SHELL = [
   './icons/icon.svg',
   './GEOGRAPHY.txt',
   './actors.js',
+  './rig.js',
+  './weapons.js',
+  './infected.js',
+  './props.js',
   './descent.js',
   './gear.js',
   './banks.js',

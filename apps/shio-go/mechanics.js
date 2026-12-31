@@ -65,7 +65,21 @@ function controlBank(station, r, pane) {
     return { x: x + w / 2, z: z + h / 2, w, h };
   }
   const scroll = pane.parentElement;
-  let top, bottom;
+  let top, bottom, left, right;
+  // Clamp only the vertices past the jamb. Scaling the whole control
+  // would make knobs and keys shrink as they slide out of the opening.
+  function crop(obj, x, w) {
+    const lo = (left - x) / obj.scale.x,
+      hi = (right - x) / obj.scale.x;
+    const pos = obj.geometry.attributes.position;
+    const d = obj.userData;
+    if (x - w / 2 >= left && x + w / 2 <= right && !d.cropped) return;
+    d.original ??= Float32Array.from({ length: pos.count }, (_, i) => pos.getX(i));
+    for (let i = 0; i < pos.count; i++) pos.setX(i, Math.max(lo, Math.min(hi, d.original[i])));
+    pos.needsUpdate = true;
+    d.cropped = x - w / 2 < left || x + w / 2 > right;
+    obj.frustumCulled = !d.cropped;
+  }
   function box(x, z, w, h, y, depth, mat, bevel = 2) {
     const i = count++;
     let obj = parts[i];
@@ -83,7 +97,8 @@ function controlBank(station, r, pane) {
     }
     const a = Math.max(top, z - h / 2),
       b = Math.min(bottom, z + h / 2);
-    const visible = b - a > 0.4 && w > 0;
+    x += pane.travelX || 0;
+    const visible = b - a > 0.4 && w > 0 && x + w / 2 > left && x - w / 2 < right;
     const pose = [x, a, b, w, y, depth, mat.id, visible].join('/');
     if (obj.userData.pose === pose) return;
     dirty = true;
@@ -94,6 +109,7 @@ function controlBank(station, r, pane) {
     obj.renderOrder = -r.height - 1 - y - depth / 2;
     obj.position.set(x - r.w / 2, r.height + 1 + y + depth / 2, (a + b - r.h) / 2);
     obj.scale.set(w / obj.userData.w, depth / obj.userData.depth, (b - a) / obj.userData.h);
+    crop(obj, x, w);
   }
   function rail(x, z, w, h, dark = inset) {
     box(x, z, w, h, 0.05, 2.15, capMat(brushed), 'cut');
@@ -121,6 +137,8 @@ function controlBank(station, r, pane) {
     pane,
     update() {
       const rect = point(scroll);
+      left = rect.x - rect.w / 2 + 1;
+      right = left + rect.w - 2;
       top = rect.z - rect.h / 2 + scroll.scrollTop + 1;
       bottom = top + rect.h - 2;
       count = 0;
@@ -217,6 +235,17 @@ export function adjustControls(station, r, renderer, next) {
     station.controls = controlBank(station, r, pane);
     station.controls.id = id;
     station.controls.pane = pane;
+  }
+  const old = pane.parentElement.querySelector('[data-leaving]');
+  if (station.outgoing && station.outgoing.pane !== old) {
+    station.group.remove(station.outgoing.root);
+    dispose(station.outgoing.root);
+    station.outgoing = null;
+    renderer.shadowMap.needsUpdate = true;
+  }
+  if (old) {
+    station.outgoing ??= controlBank(station, r, old);
+    if (station.outgoing.update().changed) renderer.shadowMap.needsUpdate = true;
   }
   const { changed, motion } = station.controls.update();
   if (changed) renderer.shadowMap.needsUpdate = true;

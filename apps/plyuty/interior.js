@@ -1,3 +1,4 @@
+import {collect} from './props.js'
 import * as T from './three.js'
 import {Kit,sign,halo,V,PI} from './materials.js'
 import {items,engine,front} from './layout.js'
@@ -305,13 +306,49 @@ function cassette(parent,k) {
  b(.058,.111,.115,.133,.078,.013,ebony)
  b(.058,.112,.123,.121,.067,.004,0xd1b983)
  b(.058,.111,.126,.094,.033,.004,ink)
+ const wheels=[]
  for(const s of [-1,1]){
-  dial(.058+s*.029,.112,.128,.013,.004,ivory)
-  dial(.058+s*.029,.112,.132,.006,.002,ebony)
+  dial(.058+s*.029,.112,.128,.015,.003,ebony)
+  const wheel=new T.Group(),reel=new Kit(wheel,k.m)
+  wheel.position.set(.058+s*.029,.112,.132)
+  for(let i=0;i<6;i++){
+   const a=PI*i/3
+   reel.box(.009*Math.cos(a),.009*Math.sin(a),0,.009,.006,.004,'plain',ivory,0,0,a)
+   reel.box(.012*Math.cos(a),.012*Math.sin(a),0,.003,.014,.003,'plain',ivory,0,0,a)
+  }
+  reel.finish();parent.add(wheel);wheels.push(wheel)
+ }
+ // The sound level indicator sits behind a raised lip on the tuning panel.
+ b(.063,.27,.099,.143,.028,.007,ebony)
+ for(let j=0;j<=12;j++)b(.006+j*.009,.269,.104,.005,.001+(j%3?.009:.016),.003,j<9?ivory:red)
+ const meter=new T.Group(),needle=new Kit(meter,k.m)
+ needle.box(0,.016,0,.003,.032,.003,'lit',0xff4713)
+ meter.position.set(.064,.25,.107);needle.finish();parent.add(meter)
+ for(const side of [-1,1]){
+  for(const h of [.046,.26])dial(side*.248,h,.098,.004,.004,steel)
+  for(let n=0;n<11;n++)b(.278*side,.105+n*.012,-.006,.012,.004,.079,steel)
  }
  b(.058,.136,.126,.121,.007,.002,red)
  b(.058,.084,.127,.065,.004,.003,red)
- for(let j=0;j<6;j++)b(-.002+j*.024,.304,.058,.019,.025,.038,j===5?red:steel)
+ const play=new T.Group(),button=new Kit(play,k.m)
+ play.position.set(.046,.307,.046)
+ button.box(0,0,.005,.023,.027,.058,'plain',0xd9ceb3)
+ for(let i=0;i<6;i++)button.box(i*.002-.005,.014,.012,.002,.002,.014-i*.0022,'plain',ink)
+ button.finish();parent.add(play)
+ b(.059,.299,.045,.168,.009,.076,ebony)
+ for(let j=0;j<6;j++){
+  if(j===2)continue
+  const x=.046+(j-2)*.026
+  b(x,.306,.05,.022,.027,.055,j===5?red:steel)
+  b(x,.32,.061,.01,.001,.01,j===5?ivory:ink)
+ }
+ for(let i=0;i<20;i++)b(-.22+i*.008,.299,.024,.003,.004,.081,panel)
+ for(const x of [-.205,-.132]){
+  k.rod(V(x,.304,-.034),V(x,.329,-.034),.022,'plain',ebony,.021,16)
+  k.rod(V(x,.33,-.034),V(x,.331,-.034),.019,'brass',steel,.019,16)
+  b(x,.332,-.023,.002,.001,.013,ink)
+ }
+ sign(parent,'СТОП    ПУСК    ПАУЗА',.054,.298,-.026,.164,.029,0,'#191818','#dbcea8',-PI/2)
  for(let j=0;j<2;j++){
   dial(.188,.088+.061*j,.098,.027,.019,ebony)
   dial(.188,.088+.061*j,.117,.021,.008,steel)
@@ -321,7 +358,19 @@ function cassette(parent,k) {
  k.box(.225,.271,.098,.019,.008,.005,'lit',0xff6237)
  const pilot=halo(parent,.225,.271,.106,.111,0xff5626)
  pilot.material.opacity=.54
- return (t,on,broadcast)=>{
+ let last=null,spin=0,played=false,previewEnd=0
+ return (t,on,broadcast,touch,state)=>{
+  const dt=Math.max(0,t-(last??t))
+  if(state.tape&&!played&&touch)previewEnd=t+7
+  if(on)previewEnd=0
+  played=state.tape;last=t
+  const active=broadcast||t<previewEnd
+  const pressing=active?1:Math.sin(touch*PI)**4
+  play.rotation.x=.19*pressing
+  play.position.y=.307-.013*pressing
+  if(active)spin+=dt*3.79
+  wheels[0].rotation.z=spin;wheels[1].rotation.z=spin*.81
+  meter.rotation.z=active?.18+.57*Math.sin(15*t)*Math.sin(t*5.3)+.24*Math.sin(7*t):1.27
   pilot.material.color.set(broadcast?0xff3815:on?0x82efad:0xff5626)
   pilot.material.opacity=broadcast?.82+.17*Math.sin(16*t):.35+.25*Math.cos(3*t)
  }
@@ -366,18 +415,74 @@ function generator(parent,k) {
   for(const s of [-1,1])tube([x+s*.014,.35,.32],[x+s*.014,.35,.324],.007,ebony)
  }
  b(-.119,.348,.306,.065,.112,.043,ebony)
- b(-.119,.348,.335,.049,.086,.024,red)
+ const toggle=new T.Group(),switchKit=new Kit(toggle,k.m)
+ toggle.position.set(-.119,.348,.337)
+ switchKit.box(0,0,0,.049,.086,.028,'plain',red)
+ switchKit.box(0,.023,.016,.004,.015,.004,'plain',ivory)
+ for(let i=0;i<8;i++){
+  const a=i*PI/4
+  switchKit.box(Math.cos(a)*.008,-.02+Math.sin(a)*.008,.016,.003,.008,.003,'plain',ivory,0,0,a)
+ }
+ switchKit.finish();parent.add(toggle)
+ for(const x of [-.41,-.074])for(const y of [.257,.498])tube([x,y,.301],[x,y,.308],.008,steel)
+ // The retaining ring is fixed to the motor housing over the fan.
+ for(const radius of [.061,.107,.137]){
+  const pt=i=>[.166+radius*Math.cos(i*PI/14),.361+radius*Math.sin(i*PI/14),.318]
+  for(let i=0;i<28;i++)tube(pt(i),pt(i+1),.004,0x54534a)
+ }
+ for(let i=0;i<6;i++){
+  const a=i*PI/3
+  tube([.166,.361,.319],[.166+.137*Math.cos(a),.361+.137*Math.sin(a),.319],.004,ebony)
+ }
+ tube([.166,.361,.316],[.166,.361,.327],.024,steel)
+ for(const cy of [.217,.268,.318,.368,.418,.468,.518])b(.381,cy,.027,.049,.023,.265,steel,'brass')
+ for(let i=0;i<16;i++){
+  const a=PI*i/8
+  k.box(-.197+.075*Math.sin(a),.826,.08+.075*Math.cos(a),.014,.029,.01,'brass',0x696457,a)
+ }
+ b(-.197,.848,.08,.099,.017,.017,steel,'brass')
+ // Recoil starter. The free length of cable is driven by the actual handle travel.
+ const starter=new T.Group(),grip=new Kit(starter,k.m)
+ starter.position.set(.322,.544,.246);parent.add(starter)
+ grip.rod(V(-.085,.026,0),V(.085,.026,0),.024,'plain',0x242425,.024,14)
+ for(let i=-4;i<=4;i++)grip.rod(V(i*.016,.026,0),V(i*.016+.004,.026,0),.025,'plain',0x403e38,.025,12)
+ grip.rod(V(0,-.031,0),V(0,.019,0),.019,'plain',ink,.022,12)
+ grip.finish()
+ const cord=new T.Mesh(new T.CylinderGeometry(.006,.006,1,6),new T.MeshStandardMaterial({color:0xaba18b,roughness:.93}))
+ parent.add(cord)
+ const socket=V(.322,.432,.246),axis=V(0,1,0),dir=V()
+ tube([.322,.38,.246],[.322,.436,.246],.025,0x403d38)
+ // Worn safety strip, tank seams and the connector running out of the front socket.
+ sign(parent,'БЕНЗИН    А-95',-.216,.655,.271,.241,.051,0,'#6f231a','#f4daa3')
+ sign(parent,'ПОЖЕЖОНЕБЕЗПЕЧНО',.147,.803,.076,.293,.064,0,'#dbb35d','#2d2620',-PI/2)
+ const hose=new T.CatmullRomCurve3([V(-.359,.35,.339),V(-.36,.285,.393),V(-.39,.078,.386),V(-.555,-.002,.417),V(-.694,.004,.197),V(-.695,.004,-.05),V(-.431,0,-.174)])
+ for(let i=0;i<22;i++)k.rod(hose.getPoint(i/22),hose.getPoint((i+1)/22),.012,'plain',ebony)
+ tube([-.359,.35,.322],[-.359,.35,.358],.046,ebony)
  sign(parent,'230 V   ~   50 Hz',-.27,.468,.303,.261,.043,0,'#232728','#e2daad')
  sign(parent,'ПУСК',.289,.649,.272,.141,.055,0,'#292929','#eac37c')
  for(let i=0;i<4;i++) b(.394,.649+i*.021,.273,.026,.009,.004,ivory)
  const bulb=new T.Mesh(new T.SphereGeometry(.018,10,8),new T.MeshBasicMaterial({toneMapped:false}))
  bulb.position.set(-.108,.466,.312);parent.add(bulb)
  const bloom=halo(parent,-.108,.466,.323,.422,0x92ffa8)
- return (t,on)=>{
-  if(on)rotor.rotation.z=t*26
+ let previous=null,spin=0,velocity=0,lastPower,start=0
+ return (t,on,broadcast,touch)=>{
+  const dt=Math.max(0,t-(previous??t));previous=t
+  if(on&&!lastPower&&touch)start=t
+  lastPower=on
+  const pull=touch?Math.max(0,Math.sin(PI*Math.max(0,(touch-.22)/.78)))**2:0
+  starter.position.set(.322-.119*pull,.544+.261*pull,.246+.431*pull)
+  starter.rotation.x=pull*.63
+  dir.copy(starter.position).sub(socket)
+  cord.position.copy(socket).addScaledVector(dir,.5)
+  cord.scale.y=dir.length()
+  cord.quaternion.setFromUnitVectors(axis,dir.normalize())
+  velocity+=((on?28:0)-velocity)*(1-Math.exp(-dt*(on?6.1:3.2)))
+  rotor.rotation.z=spin+=velocity*dt
+  toggle.rotation.x=(on?-.32:.32)+pull*.135
+  const kick=start?.023*Math.exp(-(t-start)*4)*Math.sin((t-start)*24):0
   bulb.material.color.set(on?0x9aff8d:0x761e13);bloom.visible=!!on
   parent.position.y=height(engine.x,engine.z)+(on?.024+.004*Math.sin(t*40):.024)
-  parent.rotation.z=on?.005*Math.sin(t*46):0
+  parent.rotation.z=kick+(on?.005*Math.sin(t*46):0)
  }
 }
 
@@ -530,14 +635,15 @@ export function furnish(scene,m) {
   const sizes={can:[.58,.47],pack:[.95,.55],engine:[1.72,1.15],tools:[.86,.54],radio:[.786,.276],med:[.584,.315],food:[.311,.311],ammo:[.348,.242],water:[.17,.17]}
   if(sizes[id])contact(root,m,[[0,.003,0,...sizes[id]]])
   scene.add(root)
-  layers.push({root,id,update})
+  layers.push({root,id,update,lift:update?null:collect(id,root,sizes[id]?.[1])})
  }
- return state=>{
+ return (state,hand)=>{
   const p=state.p
   shell.visible=!p||Math.hypot(p.x-15,p.z)<38
-  for(const {root,id,update} of layers){
+  for(const {root,id,update,lift} of layers){
+   if(lift){lift(state,hand,34);continue}
    root.visible=!state.taken[id]&&(!p||Math.hypot(p.x-root.position.x,p.z-root.position.z)<(id==='engine'?72:34))
-   if(root.visible&&update)update(state.time??0,state.power,state.broadcast)
+   if(root.visible&&update)update(state.time??0,state.power,state.broadcast,hand?.contact?.id===id?hand.interact:0,state)
   }
  }
 }

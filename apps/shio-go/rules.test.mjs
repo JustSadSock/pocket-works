@@ -429,3 +429,12 @@ test('Turning points separate large swings and lead changes', async () => {
     [1, 4],
   );
 });
+
+test('The cached inference fallback and SGF use the installed release', async () => {
+  const config = JSON.parse(await readFile(new URL('./app.config.json', import.meta.url), 'utf8'));
+  const sw = await readFile(new URL('./sw.js', import.meta.url), 'utf8');
+  assert.equal(G.BUILD, config.version);
+  assert.equal(config.cacheName, 'shio-go-v' + G.BUILD);
+  assert.ok(sw.includes("const CACHE_NAME = '" + config.cacheName + "'"));
+  assert.ok(G.toSgf(G.createGame()).includes('AP[Go:' + config.version + ']'));
+});
