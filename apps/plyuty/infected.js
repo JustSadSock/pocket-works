@@ -533,103 +533,186 @@ function setLeg(leg,pelvis,spread,collapse,land,sign){
     s*(.045+.23*collapse),s*(.036+.22*collapse))
 }
 
+// Interrupted attacks keep the pose and angular velocity on the last
+// rendered frame. Each joint has its own release time. A short Hermite
+// bridge returns control to the moving target, including a second impact
+// arriving during the first recovery. Offsets are local bone angles.
+function followThrough(bone,duration){
+  const pose=new T.Vector3(),velocity=new T.Vector3(),from=new T.Vector3(),tangent=new T.Vector3()
+  const r=bone.rotation
+  let elapsed=duration,initial=true
+  return (dt,interrupt,landed)=>{
+    if(interrupt){
+      from.copy(pose)
+      tangent.copy(velocity).clampLength(0,7.8)
+      elapsed=0
+    }
+    const x=pose.x,y=pose.y,z=pose.z
+    pose.set(r.x,r.y,r.z)
+    if(!landed&&elapsed<duration){
+      elapsed=min(elapsed+dt,duration)
+      const u=elapsed/duration
+      pose.lerp(from,1-smooth(u)).addScaledVector(tangent,elapsed*(1-u)**2)
+      r.set(pose.x,pose.y,pose.z)
+    }
+    if(!initial&&dt>0)velocity.set((pose.x-x)/dt,(pose.y-y)/dt,(pose.z-z)/dt)
+    initial=false
+  }
+}
+
 export function createInfected(variant=0) {
   const id=abs(Math.trunc(variant)),v=id%3
   const root=new T.Group()
   const {mesh,sides,hips,spine,head,jaw}=rigInstance(id%6)
   root.add(mesh)
   mesh.scale.set([1,.948,1.08,.935,1.01,1.04][id%6],[1,.987,1.035][v],1)
-  let phase=(id*.371)%1, motion=0, lastYaw=null,follow=0, previousHit=0, stagger=0
+  let phase=(id*.371)%1, motion=0, lastYaw=null,follow=0, previousHit=0, release=0
   let prevAttack=0,lead=id%2===1?1:-1
   const kind=id%6,heavy=kind===2
   let rush=0,howl=0,shield=0,stoop=0,coil=0,flank=0,listen=0,pursuit=0
+  const torso=followThrough(spine,.112),neck=followThrough(head,.094),chin=followThrough(jaw,.14)
+  const arms=sides.map(({shoulder,elbow,hand})=>[
+    followThrough(shoulder,heavy?.266:.214),followThrough(elbow,.247),followThrough(hand,.273)
+  ])
+  let chase=0,scan=0,limping=0,drive=0,hitAge=2,lastSerial=0,wasFalling=false
+  let attitude=0,breathPhase=id*1.7,yawLag=0
+  let previousWind=0,previousSwing=0,previousExtension=0
   function update({dt=.016,time=0,speed=0,attack=0,hit=0,dead=0,impactSide=0,
-                   impactHigh=false,mode='roam',barrier=false,reach=1.05,
+                   impactHigh=false,impactZone='',impactPower=.72,hitSerial=0,
+                   mode='roam',barrier=false,reach=1.05,
                    windup=0,rushing=0,calling=0,blinded=0,stun=0,limp=0,sidestep=0,pack=false}={}) {
     const t=time+id*11.74
-    const hunting=mode==='hunt',listening=mode==='investigate'||mode==='search'
-    const speedMix=clamp(speed/2.8)
-    const injured=id%4===2||limp>0,falling=dead>0
-    // Damped transitions let the performance continue briefly into recovery.
+    const falling=dead>0,landed=dead>=1
+    // State changes should affect posture, not teleport it. The feet
+    // continue at the actual pace while shoulders and breathing catch up.
+    const searching=mode==='investigate'||mode==='search'
+    const interrupted=prevAttack>.01&&prevAttack<.91&&attack===0
+    const hitNow=hit>previousHit+.15||hitSerial!==lastSerial&&hit>0
+    const interrupt=hitNow||interrupted||falling&&!wasFalling&&hitAge>.05
+    lastSerial=hitSerial
+    previousHit=hit
+    wasFalling=falling
+    hitAge=hitNow?dt:hitAge+dt
+    const force=clamp(impactPower)
+    const parried=impactZone==='parry',pushed=impactZone==='push',legHit=impactZone==='leg'
+    const struckHead=impactZone==='head'||impactHigh
     const ease=1-Math.exp(-16*dt)
+    chase=mix(chase,+(mode==='hunt'),1-Math.exp(-dt*10))
+    scan=mix(scan,+searching,1-Math.exp(-dt*9))
+    limping=mix(limping,+!!limp,1-Math.exp(-dt*9))
+    drive=mix(drive,clamp(speed/2.8),1-Math.exp(-dt*17))
+    breathPhase+=dt*(2.1+2.7*chase)
+    const hunting=chase,speedMix=drive,injury=id%4===2?1:limping
     rush=mix(rush,+!!rushing,ease)
     howl=mix(howl,smooth(calling/.71),ease)
     shield=mix(shield,smooth(blinded/.28),ease)
     stoop=mix(stoop,smooth(stun/.46),ease)
     coil=mix(coil,smooth(windup),ease)
     flank=mix(flank,sidestep,ease)
-    listen=mix(listen,kind===5&&listening&&!attack?1:0,ease*.53)
+    listen=mix(listen,kind===5&&searching&&!attack?1:0,ease*.53)
     pursuit=mix(pursuit,+!!pack,ease*.66)
     const yaw=root.rotation.y
     const delta=yaw-(lastYaw??yaw)
     lastYaw=yaw
-    const yawSpeed=Math.atan2(sin(delta),cos(delta))/max(dt,.003)
+    // The AI can redirect its target by half a turn at once. Follow the
+    // shortest arc through north, letting the face lead the mass of the
+    // torso and both legs catch up without rotating the collision root.
+    const turn=Math.atan2(sin(delta),cos(delta))
+    const yawSpeed=turn/max(dt,.003)
+    yawLag=T.MathUtils.clamp((yawLag-turn)*Math.exp(-dt*(heavy?11:16)),-.67,.67)
+    mesh.rotation.y=yawLag*(1-smooth(dead/.42))
     follow=mix(follow,T.MathUtils.clamp(yawSpeed*.154,-.48,.48),1-Math.exp(-dt*9))
     const pivot=abs(follow)*.52
     const pace=max(speed,pivot)
-    const span=([.138,.118,.11][v]+speedMix*[.134,.152,.122][v]+.124*rush)*(limp>0?.74:1)
-    motion=mix(motion,clamp(pace*2.3)*(falling?0:1),1-Math.exp(-dt*13))
+    const span=([.138,.118,.11][v]+speedMix*[.134,.152,.122][v]+.124*rush)*(1-.26*limping)
+    motion=mix(motion,clamp(pace*2.3)*(falling?0:1),1-Math.exp(-dt*(pace<.171?8:13)))
     phase=(phase+dt*pace/(4*span))%1
     const sway=sin(phase*tau),weight=motion*sway
-    const slump=smooth(dead/.32),drop=smooth((dead-.18)/.50)
-    const sprawl=smooth((dead-.38)/.42)
-    const settle=smooth((dead-.52)/.48)
-    const relax=1-smooth(dead/.23)
-    const rebound=sin(PI*clamp((dead-.68)/.22))
+    // Retain lateral momentum through the fall. Knees fold early on
+    // a leg wound, the pelvis contacts first and the shoulders follow.
+    const fallBias=(legHit?.074:struckHead?.045:heavy?-.041:.008)+.016*sin(id*4.8)
+    const fall=dead+fallBias*sin(PI*dead)
+    const slump=smooth(fall/.32),drop=smooth((fall-.18)/.50)
+    const sprawl=smooth((fall-.38)/.42)
+    const settle=smooth((fall-.52)/.48)
+    const relax=1-smooth(fall/.23)
+    const rebound=sin(PI*clamp((fall-.68)/.22))
     const alive=1-slump
     const side=abs(impactSide)>.08?Math.sign(impactSide):id%2===0?1:-1
-    if(hit>previousHit+.15)stagger=1
-    previousHit=hit
-    stagger=max(0,stagger-dt*2.04)
-    const recoil=hit*(1-.6*slump)
-    const recoilHead=impactHigh?1.48:.78
-    const brace=sin(PI*stagger)*relax
-    if(attack>0&&prevAttack<=0)lead=-lead
+    // Impulse builds over a few frames. The neck leads a head hit, a
+    // shove first displaces the chest, and a knee gives way under load.
+    const response=smooth(hitAge/(struckHead?.054:pushed?.122:.086))
+    const weightHit=(.54+.58*force)*(heavy?.86:1)
+    const pulse=response*(1-smooth((hitAge-.09)/.36))*weightHit
+    const recoil=pulse*(1-.6*slump)*(legHit?.15:parried?.56:1)
+    const recoilHead=struckHead?1.53:pushed?.34:.68
+    const brace=sin(PI*clamp((hitAge-.074)/.45))*weightHit*relax
+    const buckleKnee=legHit?smooth(hitAge/.132)*(1-smooth((hitAge-.18)/.44))*relax:0
+    const regain=(pushed||parried)?smooth(hitAge/.19)*(1-smooth((hitAge-.22)/.37))*relax:0
+    attitude=mix(attitude,side,1-Math.exp(-dt*22))
+    const twist=attitude*(.33+.67*abs(impactSide))
+    if(attack>0&&prevAttack<=0){lead=-lead;release=0}
     prevAttack=attack
     // Damage is resolved at .50. Thrust must crest on that frame, even
     // when the obstacle is close enough to reach with the elbow bent.
-    const wind=sin(PI*clamp(attack/.35))**2
+    if(interrupted)release=1
+    release=max(0,release-dt/.218)
+    const wind=sin(PI*clamp(attack/.35))**2+smooth(release)*previousWind
     const heave=heavy?smooth(attack/.265)-smooth((attack-.318)/.177):0
-    const swing=smooth((attack-.22)/.28)-smooth((attack-.5)/.43)
+    const swing=smooth((attack-.22)/.28)-smooth((attack-.5)/.43)+smooth(release)*previousSwing
+    if(attack){
+      previousWind=wind
+      previousSwing=swing
+      previousExtension=clamp((reach-.36)/.76)
+    }
     const retract=sin(PI*clamp((attack-.5)/.49))
-    const extension=clamp((reach-.36)/.76)
-    const breath=sin(t*(hunting?4.8:2.1))
+    const extension=mix(clamp((reach-.36)/.76),previousExtension,smooth(release))
+    const breath=sin(breathPhase)
     const idle=1-motion
     const hipZ=.082*swing*extension-.049*wind-.065*recoil-.067*coil-.039*shield+.06*rush
-    const staggerLeg=injured?max(0,sway)*(limp>0?.083:.041)*motion:0
-    const spread=.036+.046*idle+.078*swing+.055*slump+.089*(stoop+coil+howl)*relax
+    const staggerLeg=injury*max(0,sway)*(.041+.042*limping)*motion
+    const stance=.036+.046*idle+.078*swing+.089*(stoop+coil+howl)*relax
+    const spread=mix(stance,.133+.022*cos(id),sprawl)+.055*(slump-sprawl)
     hips.rotation.set(-1.35*drop-.05*slump,
-      (-.105*motion*cos(phase*tau)+.12*lead*(wind-swing)+side*.08*recoil)*relax,
-      (.044*weight-.02+side*.075*brace)*relax)
-    hips.position.set((-.031*weight-.031*side*brace-.045*flank)*relax+.053*side*drop,
+      (-.105*motion*cos(phase*tau)+.12*lead*(wind-swing)+twist*.116*recoil)*relax,
+      (.044*weight-.02+twist*(.088*brace+.102*buckleKnee))*relax)
+    hips.position.set((-.031*weight-twist*(.031*brace+.054*buckleKnee)-.045*flank)*relax+(.058+.066*force+.041*legHit)*side*drop,
       0,hipZ*relax-.282*drop+.018*rebound)
     let support=.892
     for(const leg of sides){
       const s=leg.s
       footPath(leg,phase+(s===1?.5:0),span*motion,
-        (.067+.103*speedMix)*motion*(injured&&s===1?.37:1),s*(.055*idle+.096*swing+.144*coil))
+        (.067+.103*speedMix)*motion*(s===1?1-.63*injury:1),s*(.055*idle+.096*swing+.144*coil))
+      if(s===side){
+        leg.z-=.21*regain+.128*buckleKnee
+        leg.y+=.083*sin(PI*clamp((hitAge-.046)/.177))*regain+.095*buckleKnee
+        leg.pitch+=.34*buckleKnee
+      }
       const dz=leg.z-hips.position.z+s*.102*sin(hips.rotation.y)
       const height=leg.y+Math.sqrt(max(.16,.785**2-dz**2))+.008
       support=min(support,height-s*.102*sin(hips.rotation.z))
     }
     const fatigue=.006*v+.009*idle+.011*(1-hunting)*idle
     const crouch=.115*coil+.069*stoop+.035*abs(flank)+.027*shield
-    hips.position.y=mix(support-fatigue-staggerLeg-.045*wind-.04*swing-.04*brace-.105*slump-crouch,
-      .169+.029*rebound,drop)
+    hips.position.y=mix(support-fatigue-staggerLeg-.045*wind-.04*swing-.04*brace-.105*slump-crouch-.103*buckleKnee,
+      .174+.018*rebound,drop)
     const lean=.088+.081*v+speedMix*.185+.274*coil+.167*rush+.455*stoop-.235*howl-.171*heave
-    const torsoPitch=lean+.026*breath+(.17+.285*extension)*swing-.155*wind-.33*recoil+.215*brace
-    const buckle=.48*sin(PI*clamp((dead-.08)/.48))
-    const torsoWorld=mix(torsoPitch,-1.583-.093*sin(PI*settle),smooth((dead-.08)/.71))+buckle*.41
+    const torsoPitch=lean+.026*breath+(.17+.285*extension)*swing-.155*wind-.33*recoil+.215*brace+.159*buckleKnee
+    const buckle=(legHit?.87:struckHead?.22:.48)*sin(PI*clamp((fall-.08)/.48))
+    const torsoWorld=mix(torsoPitch,-1.64-.057*sin(PI*settle),smooth((fall-.08)/.71))+buckle*.41
     spine.rotation.set(torsoWorld-hips.rotation.x,
-      (-.186*weight+lead*(-.31*swing+.34*wind+.13*retract)-.34*side*recoil)*relax+side*.13*sin(sprawl*PI),
-      (.044*weight+.074*sin(t*.81)+side*.26*recoil-.052*v+.168*flank-.114*shield)*relax+.062*side*drop)
-    const glance=sin(1.55*t)*.143*(hunting?.13:1)+(listening?.21*sin(t*3.1):0)
-    const look=follow+glance+.28*side*recoil*recoilHead+.46*listen*sin(t*2.2)-.33*flank+.52*shield+.064*howl*sin(39*t)
+      (-.186*weight+lead*(-.31*swing+.34*wind+.13*retract)-.414*twist*recoil)*relax+side*(.143+.19*force)*sin(sprawl*PI)+.067*side*settle,
+      (.044*weight+.074*sin(t*.81)+twist*.23*recoil-.052*v+.168*flank-.114*shield)*relax+(.075+.092*struckHead+.052*legHit)*side*drop)
+    const glance=sin(1.55*t)*.143*(1-.87*hunting)+scan*.21*sin(t*3.1)
+    const look=follow+glance+.28*twist*recoil*recoilHead+.46*listen*sin(t*2.2)-.33*flank+.52*shield+.064*howl*sin(39*t)
     head.rotation.set(mix(-torsoPitch*.73+.061*sin(t*2.88)-.406*recoil*recoilHead+
-        (hunting?-.061:.121*idle)+.084*wind+.09*swing+.43*stoop-.61*howl+.26*shield,.21,slump)-.42*sin(sprawl*PI)+.078*rebound,
-      mix(look,.49*side,slump),mix(.153-.146*v+.05*sin(2.31*t)+side*.15*recoil-.24*listen,.123*side,slump))
+        mix(.121*idle,-.061,hunting)+.084*wind+.09*swing+.43*stoop-.61*howl+.26*shield,.21,slump)-.42*sin(sprawl*PI)+.078*rebound,
+      mix(look,(.43+.23*struckHead+.11*force)*side,slump),mix(.153-.146*v+.05*sin(2.31*t)+side*.15*recoil-.24*listen,.123*side,slump))
     const gape=.012+.029*(breath+1)+.068*hunting+.15*wind+.261*swing+.12*recoil+.39*howl+.11*rush
     jaw.rotation.set(mix(gape,.074,settle),0,side*(.029+.062*recoil)*alive)
+    torso(dt,interrupt,landed)
+    neck(dt,interrupt,landed)
+    chin(dt,interrupt,landed)
     for(const leg of sides){
       const {s,shoulder,elbow,hand}=leg
       setLeg(leg,hips,spread,sprawl,settle,side)
@@ -640,7 +723,7 @@ export function createInfected(variant=0) {
       const lift=(.26+hunting*.4+.28*speedMix)*(v===2&&s>0?.56:1)
       const gaitArm=-lift+.31*motion*drag+.126*sin(t*2.6+s)-.082*s
       const toPitch=driving?-reachAngle-.46*barrier*(1-extension):-1.06
-      const flail=sin(PI*clamp((dead-.09)/.69))
+      const flail=sin(PI*clamp((fall-.09)/.69))
       let ready=gaitArm
       ready=mix(ready,-.42+drag*.797,rush)
       ready=mix(ready,-1.17+drag*.43,pursuit)
@@ -649,13 +732,15 @@ export function createInfected(variant=0) {
       ready=mix(ready,-1.2+.029*sin(t*27),howl)
       ready=mix(ready,s>0?-1.53:.14,shield)
       ready=mix(ready,-.11+.14*s,stoop)
-      const absolute=mix(mix(ready,toPitch,lunge)+wind*(driving?-.54:.38),-2.64,heave)+.33*recoil-.18*retract
-      const droop=s===side?.344:.263
-      shoulder.rotation.set(mix(absolute-torsoWorld,droop,smooth(dead/.60))-.86*flail,
+      const deflect=parried&&driving?smooth(hitAge/.18)*(1-smooth((hitAge-.21)/.42))*relax:0
+      const reachBack=s===side?regain:0
+      const absolute=mix(mix(ready,toPitch,lunge)+wind*(driving?-.54:.38),-2.64,heave)+.33*recoil-.18*retract-.83*deflect+.34*reachBack
+      const droop=(s===side?.305:.285)-.072*sin(PI*clamp((fall-.79)/.19))
+      shoulder.rotation.set(mix(absolute-torsoWorld,droop,smooth(fall/.60))-.86*flail,
         (-.12*lead*swing-.72*s*howl-.81*(s>0)*shield-.38*s*heave-.34*(s>0)*listen)*alive,
-        s*mix(.047+.073*(1+sin(t+s))+.52*wind+.155*recoil-.203*lunge+.3*coil-.13*heave+.19*abs(flank),
-          .19+(s===side?.43:.12)+.49*flail,slump))
-      let crook=-.24-.19*cos(t*2.2+s)-.187*speedMix-.696*wind-.35*retract
+        s*mix(.047+.073*(1+sin(t+s))+.52*wind+.155*recoil+.54*deflect+.38*reachBack+.396*buckleKnee-.203*lunge+.3*coil-.13*heave+.19*abs(flank),
+          .19+(s===side?.31+.24*force:.09)+.08*sin(id*7)*s+.49*flail,slump))
+      let crook=-.24-.19*cos(t*2.2+s)-.187*speedMix-.696*wind-.35*retract-.69*deflect-.27*reachBack
       crook=mix(crook,-1.18,rush)
       crook=mix(crook,-2.33,listen*(s>0))
       crook=mix(crook,-2.37,howl)
@@ -663,6 +748,7 @@ export function createInfected(variant=0) {
       crook=mix(crook,-.8,heave)
       elbow.rotation.x=mix(mix(crook,-.14-.69*(1-extension),swing),-.065-.33*flail,slump)
       hand.rotation.set(mix(.32+.18*sin(t*2+s)-.411*swing-.23*heave+.27*rush,.18,slump),s*.173,.23*s)
+      for(const joint of arms[s===1?1:0])joint(dt,interrupt,landed)
     }
   }
   update()

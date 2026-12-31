@@ -15,6 +15,9 @@
         "tests/hands.test.mjs",
         "tests/village.test.mjs",
         "tests/combat.test.mjs",
+        "tests/momentum.test.mjs",
+        "tests/reaction.test.mjs",
+        "tests/transitions.test.mjs",
         "tests/arms.test.mjs",
         "tests/threats.test.mjs",
         "tests/workshop.test.mjs"

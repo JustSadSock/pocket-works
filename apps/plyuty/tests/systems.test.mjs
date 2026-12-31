@@ -162,6 +162,8 @@ test('A shot respects the nearest solid cover and a deliberate head hit is letha
   const ammo = p.ammo
   game.command('gun')
   game.command('attack')
+  assert.equal(game.hand.next,'attack')
+  step(20)
   assert.equal(enemy.hp, health)
   assert.ok(find('entry').hp < find('entry').max)
   assert.equal(p.ammo, ammo-1)
@@ -182,6 +184,8 @@ test('Reload is delayed, blocks attacks and never creates rounds', () => {
   p.reserve = 3
   game.command('gun')
   game.command('attack')
+  assert.equal(game.hand.next,'attack')
+  step(20)
   assert.ok(events.some(e => e.type === 'sound' && e.data.name === 'empty'))
   game.command('reload')
   step(60)
