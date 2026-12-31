@@ -12,7 +12,7 @@ export function volume(value) {
   level = value / 100;
   if (master) master.gain.setTargetAtTime(level, context.currentTime, 0.015);
 }
-export function unlock() {
+export function voiceContext() {
   if (!window.AudioContext) return;
   if (!context) {
     context = new AudioContext();
@@ -21,6 +21,10 @@ export function unlock() {
     master.connect(context.destination);
   }
   context.resume().catch(() => {});
+  return context;
+}
+export function unlock() {
+  if (!voiceContext()) return;
   const load = async (name) => {
     const response = await fetch('./assets/' + name + '.wav');
     return context.decodeAudioData(await response.arrayBuffer());

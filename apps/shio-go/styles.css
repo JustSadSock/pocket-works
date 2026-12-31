@@ -4965,6 +4965,6 @@ canvas#goban.turning {
 @keyframes raiseSeal {
   50% {
     transform: translateY(-4px) scale(1.06);
-    filter: drop-shadow(0 2px 5px #ffce7688);
+    color: #ffdb97;
   }
 }

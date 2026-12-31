@@ -13,7 +13,7 @@ import { suggestDeadGroups } from './dead-groups.js';
 import { resetBowls, syncBowls, returning, fitBowls } from './bowls.js';
 import { camera, paint, locate, pointName, onChartReady, preview, specimens } from './board.js';
 import { evaluatePly, best, stop, reserveMove, engineInfo } from './bot.js';
-import { sound, unlock, hush, volume } from './sound.js';
+import { sound, unlock, hush, volume, voiceContext } from './sound.js';
 
 installMobileRuntime();
 const $ = (id) => document.getElementById(id),
@@ -132,8 +132,22 @@ function updatePlayer() {
   pause.innerHTML = off ? '▶' : 'Ⅱ';
 }
 // Use the existing music mixer, including mute, pause and background rules.
-let cadence, ending, endingLoad, cadenceGain;
+let cadence, ending, endingLoad, cadenceGain, recoverMusic;
+function mixMusic() {
+  const level = (opt.musicGain / 100) * (game ? 0.56 : 1);
+  if (bus) {
+    const gain = bus.gain,
+      now = musicContext.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(recoverMusic ? level * 0.23 : level, now, recoverMusic ? 0.08 : 0.2);
+  } else if (musicEl) musicEl.volume = level;
+}
 function stopEnding() {
+  if (recoverMusic) {
+    clearTimeout(recoverMusic);
+    recoverMusic = null;
+    mixMusic();
+  }
   if (ending) {
     ending.stop();
     ending = null;
@@ -151,22 +165,26 @@ function cadenceAtEnd() {
   )
     return false;
   stopEnding();
-  const now = musicContext.currentTime,
-    level = opt.musicGain / 100;
-  const player = musicContext.createBufferSource(),
-    gain = musicContext.createGain();
+  // Leave the streaming context connected only to its media element.
+  // One-shot sounds use a separate output with an independent music level.
+  const ctx = voiceContext();
+  if (ctx?.state !== 'running') return false;
+  const player = ctx.createBufferSource(),
+    gain = ctx.createGain();
   player.buffer = cadence;
   cadenceGain = gain.gain;
-  gain.gain.setValueAtTime(level * 0.9, now);
-  player.connect(gain).connect(musicContext.destination);
-  bus.gain.cancelScheduledValues(now);
-  bus.gain.setTargetAtTime(level * 0.13, now, 0.06);
-  bus.gain.setTargetAtTime(level * 0.56, now + 2.1, 0.56);
+  cadenceGain.value = opt.musicGain * 0.009;
+  player.connect(gain).connect(ctx.destination);
+  recoverMusic = setTimeout(() => {
+    recoverMusic = null;
+    mixMusic();
+  }, 2250);
+  mixMusic();
   player.onended = () => {
     if (ending === player) ending = null;
   };
   ending = player;
-  player.start(now + 0.14);
+  player.start(ctx.currentTime + 0.14);
   return true;
 }
 function music() {
@@ -193,22 +211,21 @@ function music() {
     }
   }
   if (musicContext?.state === 'suspended') musicContext.resume().catch(() => {});
-  if (bus && !endingLoad)
+  if (bus && !endingLoad && opt.music === 2) {
+    const ctx = voiceContext();
     endingLoad = fetch('./assets/cadence.mp3')
       .then((r) => r.arrayBuffer())
-      .then((b) => musicContext.decodeAudioData(b))
+      .then((b) => ctx.decodeAudioData(b))
       .then((track) => {
         cadence = track;
       })
       .catch(() => {
         endingLoad = null;
       });
+  }
   if (ending && game?.phase !== 'finished') stopEnding();
-  if (ending) cadenceGain.setTargetAtTime(opt.musicGain * 0.009, musicContext.currentTime, 0.04);
-  if (bus) bus.gain.cancelScheduledValues(musicContext.currentTime);
-  const volume = (opt.musicGain / 100) * (game ? 0.56 : 1);
-  if (bus) bus.gain.setTargetAtTime(volume, musicContext.currentTime, 0.18);
-  else musicEl.volume = volume;
+  if (ending) cadenceGain.setTargetAtTime(opt.musicGain * 0.009, ending.context.currentTime, 0.04);
+  mixMusic();
   if (musicEl.dataset.track !== tracks[index]) {
     musicEl.dataset.track = tracks[index];
     musicEl.src = './assets/' + tracks[index] + '.mp3';
@@ -670,7 +687,7 @@ function disconnect(leave) {
   offline = locked = false;
 }
 sheet.onclose = () => {
-  redraw();
+  if ($('goban')?.clockLayout) redraw();
   $('toast')?.remove();
 };
 const menuView = { yaw: 0, pitch: 29 };
