@@ -24,7 +24,42 @@ function ribbon(scene,mat,start,end,steps,len,position,repeat,shade,alongRoad=fa
  const m=mat.clone();m.vertexColors=true
  const ground=new T.Mesh(geo,m);ground.receiveShadow=true;scene.add(ground);return m
 }
+// Creased leaf litter gathers at the asphalt lip below the crowns.
+// A separate random stream leaves every prop and loot spawn in place.
+function litter(scene,low){
+ const r=rng(71423),pos=[],rgb=[],color=new T.Color()
+ const ochre=[0xad7529,0x785339,0x73412b,0x674d2c,0xb77a30,0x857632,0x584637]
+ for(let i=0;i<(low?290:600);i++){
+  const bank=r()<.5?1:-1,z0=342*r()-171,spread=r()**2*1.33
+  const count=1+Math.floor(11*r()**2)
+  for(let j=0;j<count;j++){
+   const z=z0+(r()-.5)*1.7
+   const x=lipX(bank,z)-(spread+r()*.46+.02)*bank
+   const theta=r()*PI*2,c=Math.cos(theta),s=Math.sin(theta)
+   const length=.033+r()*.044,w=length*(.25+.44*r()),curl=r()**2*.022
+   color.set(ochre[Math.floor(r()*ochre.length)]).multiplyScalar(.42+r()*.61)
+   const base=roadY(x,z)+.005+r()*.004
+   const vertex=(u,v,up,shade)=>{
+    const dx=u*length*c-v*w*s,dz=v*w*c+u*length*s
+    pos.push(x+dx,base+up,z+dz)
+    rgb.push(color.r*shade,color.g*shade,color.b*shade)
+   }
+   for(const side of [-1,1]){
+    vertex(-1,0,.003,.38);vertex(0,0,0,.92);vertex(-.22,side,.008,1.1)
+    vertex(0,0,0,.92);vertex(-.22,side,.008,1.1);vertex(.43,.72*side,.006+curl*.32,.82)
+    vertex(0,0,0,.92);vertex(.43,.72*side,.006+curl*.32,.82);vertex(1,0,curl,1.24)
+   }
+  }
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ geo.computeVertexNormals()
+ const layer=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.73,side:T.DoubleSide}))
+ layer.receiveShadow=true;scene.add(layer)
+}
 function landscape(scene,m,low,k){
+ litter(scene,low)
  const tone=(x,z)=>.94+.15*Math.sin(z*.3+x*.4)+.08*Math.sin(z*1.2-x)
  // Build across the verge in road coordinates, preserving the camber at
  // the edges of the dips. The shoulder wraps down the side of the asphalt.
@@ -64,6 +99,10 @@ function landscape(scene,m,low,k){
    float track=abs(abs(p.x-1.2+.052*sin(.48*p.y))-.46);
    float dark=smoothstep(.03,.32,track);
    float fade=smoothstep(.008,.036,seam)*.2+.80;
+   float fracture=abs(p.y+sin(p.x*5.4+floor(p.y/6.4))*.082+gravel.r*.26+gray*.142-floor(p.y/6.4)*6.4-3.1);
+   float edgeAA=clamp(fwidth(fracture),.001,.05);
+   float split=1.-smoothstep(.002,.006+edgeAA,fracture);
+   fade*=1.-split*(1.-smoothstep(.1,.84,track))*.48*(1.-smoothstep(.012,.05,edgeAA));
    float ledge=1.-smoothstep(.02,.12+.106*wear,verge+grit*.2);
    float asphaltPatch=length(vec2(1.58,.66)*(fract(vec2(p.x*.31+.71*sin(floor(p.y/4.85)*27.),p.y/4.85))-.5));
    float bitumen=1.-smoothstep(.092,.109,asphaltPatch+dust.r*.55+gray*.142);

@@ -491,7 +491,10 @@ function rigInstance(v) {
   const joint = name => mesh.skeleton.getBoneByName(name);
   const sides=[-1,1].map(s=>({
     s,thigh:joint('Thigh'+s),knee:joint('Knee'+s),ankle:joint('Ankle'+s),
-    shoulder:joint('Shoulder'+s),elbow:joint('Elbow'+s),hand:joint('Wrist'+s)
+    shoulder:joint('Shoulder'+s),elbow:joint('Elbow'+s),hand:joint('Wrist'+s),
+    planted:false,anchor:new T.Vector3(),biasX:0,biasZ:0,
+    sample:new T.Vector3(Infinity,0,0),sampleCos:1,sampleSin:0,slope:0,bank:0,
+    wall:new T.Vector3(),touch:0,hurt:0
   }));
   const low=new T.SkinnedMesh(distant[v]??=simplify(mesh.geometry),mesh.material);
   low.bind(mesh.skeleton,mesh.bindMatrix);
@@ -505,9 +508,9 @@ function rigInstance(v) {
 
 // A half cycle on the ground covers the exact distance travelled by the
 // pelvis. The return cubic matches ground velocity at both ends of the step.
-function footPath(out,phase,span,lift,extension){
+function footPath(out,phase,span,lift,extension,motion){
   const t=phase-Math.floor(phase),u=t*2
-  const q=max(0,u-1),step=sin(q*PI),toe=sin(q*tau)*step
+  const q=max(0,u-1),step=sin(q*PI),toe=sin(q*tau)*step*motion
   out.z=span*(u<=1 ? 1-2*u : -1-2*q+4*smooth(q))+extension
   out.pitch=toe*.57
   out.y=.098+step*step*lift+abs(toe)*.046
@@ -528,9 +531,78 @@ function setLeg(leg,pelvis,spread,collapse,land,sign){
       (dy*dy+dz*dz-thighLen*thighLen-shinLen*shinLen)/(2*thighLen*shinLen),-.999,.999))
   const thighAngle=-Math.atan2(dz,dy)-Math.atan2(shinLen*sin(bend),thighLen+shinLen*cos(bend))
   thigh.rotation.set(thighAngle+thighOffset-pelvis.rotation.x,0,s*(spread+.2*collapse))
-  knee.rotation.x=bend-thighOffset-shinOffset
+  knee.rotation.set(bend-thighOffset-shinOffset,0,0)
   ankle.rotation.set(foot-thighAngle-bend+shinOffset,
     s*(.045+.23*collapse),s*(.036+.22*collapse))
+}
+
+// Solve in unscaled character space. A pole chooses the plane of the bend,
+// so an outstretched arm still has an elbow and a folded leg keeps its length.
+// All scratch objects are reused across the crowd.
+const goal=new T.Vector3(),pole=new T.Vector3(),axis=new T.Vector3()
+const bendDir=new T.Vector3(),bind=new T.Vector3(),chest=new T.Vector3()
+const upperQ=new T.Quaternion(),lowerQ=new T.Quaternion(),localQ=new T.Quaternion()
+const chestQ=new T.Quaternion(),endAngles=new T.Euler()
+function solveLimb(origin,frame,upper,lower,end,weight){
+  if(weight<=.0001)return
+  const a=lower.position.length(),b=end.position.length()
+  axis.copy(upper.position).applyQuaternion(frame).add(origin).sub(goal).negate()
+  const distance=T.MathUtils.clamp(axis.length(),abs(a-b)+.003,a+b-.001)
+  if(axis.lengthSq()<1e-10)axis.set(0,-1,0)
+  else axis.normalize()
+  const along=(distance*distance+a*a-b*b)/(2*distance)
+  const radius=Math.sqrt(max(0,a*a-along*along))
+  bendDir.copy(pole).addScaledVector(axis,-axis.dot(pole)).normalize()
+    .multiplyScalar(radius).addScaledVector(axis,along)
+  axis.multiplyScalar(distance).sub(bendDir)
+  upperQ.setFromUnitVectors(bind.copy(lower.position).normalize(),bendDir.normalize())
+  lowerQ.setFromUnitVectors(bind.copy(end.position).normalize(),axis.normalize())
+  upper.quaternion.slerp(localQ.copy(frame).invert().multiply(upperQ),weight)
+  lower.quaternion.slerp(localQ.copy(upperQ).invert().multiply(lowerQ),weight)
+  end.quaternion.slerp(lowerQ.invert().multiply(localQ.setFromEuler(endAngles)),weight)
+}
+
+// Preserve the contact in world coordinates until toe-off. If the simulation
+// redirects or pushes the body out of reach, release the boot progressively.
+function plantBoot(leg,root,scale,c,s,ground,stance,dt){
+  const x=leg.x*scale.x,z=leg.z
+  const idealX=root.x+c*x+s*z,idealZ=root.z-s*x+c*z
+  const a=leg.anchor
+  if(!stance)leg.planted=false
+  else if(!leg.planted){
+    a.set(idealX+leg.biasX,0,idealZ+leg.biasZ)
+    leg.planted=true
+  }
+  if(leg.planted){
+    const drift=Math.hypot(idealX-a.x,idealZ-a.z)
+    const hold=1-smooth((drift-.045)/.13)
+    leg.biasX=(a.x-idealX)*hold
+    leg.biasZ=(a.z-idealZ)*hold
+    if(drift>.18)leg.planted=false
+  }else{
+    const release=Math.exp(-dt*21)
+    leg.biasX*=release
+    leg.biasZ*=release
+  }
+  const wx=idealX+leg.biasX,wz=idealZ+leg.biasZ
+  leg.x=(c*(wx-root.x)-s*(wz-root.z))/scale.x
+  leg.z=s*(wx-root.x)+c*(wz-root.z)
+  const floor=ground(wx,wz)
+  // Reuse the normal on a stationary boot. A floor being removed under
+  // the actor invalidates the contact even if the ankle has not moved.
+  const sample=leg.sample
+  if(abs(sample.x-wx)+abs(sample.z-wz)>.008||sample.y!==floor||
+    abs(leg.sampleCos-c)>.01||abs(leg.sampleSin-s)>.01){
+    sample.set(wx,floor,wz)
+    leg.sampleCos=c
+    leg.sampleSin=s
+    const dx=(ground(wx+.09*c*scale.x,wz-.09*s*scale.x)-floor)/(.09*scale.y)
+    const dz=(ground(wx+.15*s,wz+.15*c)-floor)/(.15*scale.y)
+    leg.slope=T.MathUtils.clamp(Math.atan2(-dz,Math.hypot(1,dx)),-.32,.32)
+    leg.bank=T.MathUtils.clamp(Math.atan(dx),-.29,.29)
+  }
+  leg.y+=T.MathUtils.clamp((floor-root.y)/scale.y,-.27,.27)
+  leg.pitch+=leg.slope
 }
 
 // Interrupted attacks keep the pose and angular velocity on the last
@@ -577,9 +649,12 @@ export function createInfected(variant=0) {
   let chase=0,scan=0,limping=0,drive=0,hitAge=2,lastSerial=0,wasFalling=false
   let attitude=0,breathPhase=id*1.7,yawLag=0
   let previousWind=0,previousSwing=0,previousExtension=0
+  let hold=0,prone=0,down=0,wounded=lead,stanceHeight=.892
   function update({dt=.016,time=0,speed=0,attack=0,hit=0,dead=0,impactSide=0,
                    impactHigh=false,impactZone='',impactPower=.72,hitSerial=0,
                    mode='roam',barrier=false,reach=1.05,
+                   ground=null,kneel=0,crawl=0,grab=0,legSide=0,armSide=0,armHurt=0,
+                   braceSide=0,bracePoint=null,
                    windup=0,rushing=0,calling=0,blinded=0,stun=0,limp=0,sidestep=0,pack=false}={}) {
     const t=time+id*11.74
     const falling=dead>0,landed=dead>=1
@@ -591,12 +666,26 @@ export function createInfected(variant=0) {
     const interrupt=hitNow||interrupted||falling&&!wasFalling&&hitAge>.05
     lastSerial=hitSerial
     previousHit=hit
-    wasFalling=falling
     hitAge=hitNow?dt:hitAge+dt
     const force=clamp(impactPower)
     const parried=impactZone==='parry',pushed=impactZone==='push',legHit=impactZone==='leg'
     const struckHead=impactZone==='head'||impactHigh
     const ease=1-Math.exp(-16*dt)
+    if(!falling||(!wasFalling&&(kneel||crawl))){
+      // Keep the supporting foot when a second strike hits the other leg.
+      // Exchanging the knees mid-fall would teleport both boots.
+      if(down<.12&&prone<.1){
+        if(legSide)wounded=legSide
+        else if(legHit&&impactSide)wounded=Math.sign(impactSide)
+      }
+      down=mix(clamp(kneel),smooth(kneel),.65)
+      prone=mix(clamp(crawl),smooth(crawl),.65)
+    }
+    wasFalling=falling
+    const fallsForward=prone>.29||down>.64
+    const low=down*(fallsForward?1:1-smooth(dead/.51))
+    const belly=mix(prone,fallsForward?1:0,smooth(dead/.56))
+    hold=mix(hold,falling?0:clamp(grab),ease)
     chase=mix(chase,+(mode==='hunt'),1-Math.exp(-dt*10))
     scan=mix(scan,+searching,1-Math.exp(-dt*9))
     limping=mix(limping,+!!limp,1-Math.exp(-dt*9))
@@ -621,12 +710,14 @@ export function createInfected(variant=0) {
     const yawSpeed=turn/max(dt,.003)
     yawLag=T.MathUtils.clamp((yawLag-turn)*Math.exp(-dt*(heavy?11:16)),-.67,.67)
     mesh.rotation.y=yawLag*(1-smooth(dead/.42))
+    const c=cos(yaw+mesh.rotation.y),sn=sin(yaw+mesh.rotation.y)
+    const {position:base}=root,{scale}=mesh
     follow=mix(follow,T.MathUtils.clamp(yawSpeed*.154,-.48,.48),1-Math.exp(-dt*9))
     const pivot=abs(follow)*.52
     const pace=max(speed,pivot)
     const span=([.138,.118,.11][v]+speedMix*[.134,.152,.122][v]+.124*rush)*(1-.26*limping)
     motion=mix(motion,clamp(pace*2.3)*(falling?0:1),1-Math.exp(-dt*(pace<.171?8:13)))
-    phase=(phase+dt*pace/(4*span))%1
+    phase=(phase+dt*pace/(4*mix(span,.173,belly)))%1
     const sway=sin(phase*tau),weight=motion*sway
     // Retain lateral momentum through the fall. Knees fold early on
     // a leg wound, the pelvis contacts first and the shoulders follow.
@@ -651,7 +742,10 @@ export function createInfected(variant=0) {
     const regain=(pushed||parried)?smooth(hitAge/.19)*(1-smooth((hitAge-.22)/.37))*relax:0
     attitude=mix(attitude,side,1-Math.exp(-dt*22))
     const twist=attitude*(.33+.67*abs(impactSide))
-    if(attack>0&&prevAttack<=0){lead=-lead;release=0}
+    if(attack>0&&prevAttack<=0){
+      lead=armHurt&&armSide?-armSide:-lead
+      release=0
+    }
     prevAttack=attack
     // Damage is resolved at .50. Thrust must crest on that frame, even
     // when the obstacle is close enough to reach with the elbow bent.
@@ -669,6 +763,13 @@ export function createInfected(variant=0) {
     const extension=mix(clamp((reach-.36)/.76),previousExtension,smooth(release))
     const breath=sin(breathPhase)
     const idle=1-motion
+    const pull=hold*(1-belly)*relax
+    const strain=sin(5.3*t+id)*low*(1-belly)
+    const shift=belly*(1-.78*swing)*weight*relax
+    const floorAt=(x,z)=>ground?T.MathUtils.clamp(
+      (ground(base.x+c*x*scale.x+sn*z,base.z-sn*x*scale.x+c*z)-base.y)/scale.y,-.32,.32):0
+    const rearFloor=belly?floorAt(0,-.14):0
+    const rise=belly?floorAt(0,.48)-rearFloor:0
     const hipZ=.082*swing*extension-.049*wind-.065*recoil-.067*coil-.039*shield+.06*rush
     const staggerLeg=injury*max(0,sway)*(.041+.042*limping)*motion
     const stance=.036+.046*idle+.078*swing+.089*(stoop+coil+howl)*relax
@@ -678,28 +779,50 @@ export function createInfected(variant=0) {
       (.044*weight-.02+twist*(.088*brace+.102*buckleKnee))*relax)
     hips.position.set((-.031*weight-twist*(.031*brace+.054*buckleKnee)-.045*flank)*relax+(.058+.066*force+.041*legHit)*side*drop,
       0,hipZ*relax-.282*drop+.018*rebound)
+    hips.position.z+=pull*(.073+.018*breath)
     let support=.892
     for(const leg of sides){
       const s=leg.s
-      footPath(leg,phase+(s===1?.5:0),span*motion,
-        (.067+.103*speedMix)*motion*(s===1?1-.63*injury:1),s*(.055*idle+.096*swing+.144*coil))
+      const cycle=(phase+(s===1?.5:0))%1
+      footPath(leg,cycle,span*motion,
+        (.067+.103*speedMix)*motion*(s===1?1-.63*injury:1),s*(.055*idle+.096*swing+.144*coil),motion)
       if(s===side){
         leg.z-=.21*regain+.128*buckleKnee
         leg.y+=.083*sin(PI*clamp((hitAge-.046)/.177))*regain+.095*buckleKnee
         leg.pitch+=.34*buckleKnee
       }
+      leg.x=s*(.102+.66*spread)
+      if(ground&&!falling&&belly<.99)plantBoot(leg,base,scale,c,sn,ground,
+        (cycle<.5||motion<.08)&&low+belly<.01&&(s!==side||regain+buckleKnee<.01),dt)
       const dz=leg.z-hips.position.z+s*.102*sin(hips.rotation.y)
-      const height=leg.y+Math.sqrt(max(.16,.785**2-dz**2))+.008
+      const dx=leg.x-hips.position.x-s*.102
+      const height=leg.y+Math.sqrt(max(.16,.785**2-dz**2-dx**2))+.008
       support=min(support,height-s*.102*sin(hips.rotation.z))
     }
+    // Let the pelvis lag the rising boot, without ever stretching the
+    // leg below it. Otherwise the free knee snaps straight at toe-off.
+    stanceHeight=mix(min(stanceHeight,support),support,1-Math.exp(-dt*19))
+    if(ground&&!falling)support=stanceHeight
     const fatigue=.006*v+.009*idle+.011*(1-hunting)*idle
     const crouch=.115*coil+.069*stoop+.035*abs(flank)+.027*shield
     hips.position.y=mix(support-fatigue-staggerLeg-.045*wind-.04*swing-.04*brace-.105*slump-crouch-.103*buckleKnee,
       .174+.018*rebound,drop)
+    // Shift the load onto the opposite boot. The wounded knee rests on the
+    // ground, then the healthy leg draws under the body to get up.
+    hips.position.x=mix(mix(hips.position.x,-wounded*.048,low),.036*shift+.076*side*settle,belly)
+    hips.position.y=mix(mix(hips.position.y,.432+.017*strain-.021*brace,low),
+      .185+.024*abs(shift)+.032*swing-.062*drop+.009*breath*relax+rearFloor,belly)
+    hips.position.z=mix(mix(hips.position.z,-.052+.038*strain,low),-.146+.039*abs(shift)+.044*swing,belly)
+    hips.rotation.x=mix(mix(hips.rotation.x,.155,low),1.32-.85*rise+.14*drop,belly)
+    hips.rotation.y=mix(hips.rotation.y,.12*shift,belly)
+    hips.rotation.z=mix(mix(hips.rotation.z,.057*wounded,low),.077*shift,belly)
     const lean=.088+.081*v+speedMix*.185+.274*coil+.167*rush+.455*stoop-.235*howl-.171*heave
     const torsoPitch=lean+.026*breath+(.17+.285*extension)*swing-.155*wind-.33*recoil+.215*brace+.159*buckleKnee
     const buckle=(legHit?.87:struckHead?.22:.48)*sin(PI*clamp((fall-.08)/.48))
-    const torsoWorld=mix(torsoPitch,-1.64-.057*sin(PI*settle),smooth((fall-.08)/.71))+buckle*.41
+    const standing=mix(torsoPitch,-1.64-.057*sin(PI*settle),smooth((fall-.08)/.71))+buckle*.41
+    const torsoWorld=mix(mix(mix(standing,.42+.078*breath,pull),
+      .432+.108*strain+.145*brace-.1*recoil,low),
+      1.335-1.65*rise-.214*swing+.04*weight*relax+.238*drop,belly)
     spine.rotation.set(torsoWorld-hips.rotation.x,
       (-.186*weight+lead*(-.31*swing+.34*wind+.13*retract)-.414*twist*recoil)*relax+side*(.143+.19*force)*sin(sprawl*PI)+.067*side*settle,
       (.044*weight+.074*sin(t*.81)+twist*.23*recoil-.052*v+.168*flank-.114*shield)*relax+(.075+.092*struckHead+.052*legHit)*side*drop)
@@ -709,15 +832,39 @@ export function createInfected(variant=0) {
         mix(.121*idle,-.061,hunting)+.084*wind+.09*swing+.43*stoop-.61*howl+.26*shield,.21,slump)-.42*sin(sprawl*PI)+.078*rebound,
       mix(look,(.43+.23*struckHead+.11*force)*side,slump),mix(.153-.146*v+.05*sin(2.31*t)+side*.15*recoil-.24*listen,.123*side,slump))
     const gape=.012+.029*(breath+1)+.068*hunting+.15*wind+.261*swing+.12*recoil+.39*howl+.11*rush
-    jaw.rotation.set(mix(gape,.074,settle),0,side*(.029+.062*recoil)*alive)
+    spine.rotation.y=mix(spine.rotation.y,-.209*shift-.086*lead*swing,belly)
+    spine.rotation.z=mix(spine.rotation.z,.094*shift+.082*twist*recoil,belly)
+    head.rotation.x=mix(mix(mix(head.rotation.x,-.21+.14*breath,pull),-.28+.18*strain-.21*recoil,low),
+      -.966-.162*swing-.19*recoil+.044*breath*relax+.789*drop,belly)
+    head.rotation.y=mix(head.rotation.y,.116*shift+look*.44*relax+.8*side*drop,belly)
+    head.rotation.z=mix(head.rotation.z,-.121*shift+.46*side*drop,belly)
+    jaw.rotation.set(mix(gape+.16*pull,.074,settle),0,side*(.029+.062*recoil)*alive)
     torso(dt,interrupt,landed)
     neck(dt,interrupt,landed)
     chin(dt,interrupt,landed)
+    chest.copy(spine.position).applyQuaternion(hips.quaternion).add(hips.position)
+    chestQ.copy(hips.quaternion).multiply(spine.quaternion)
     for(const leg of sides){
       const {s,shoulder,elbow,hand}=leg
       setLeg(leg,hips,spread,sprawl,settle,side)
-      const driving=s===lead || heavy
+      const tucked=s===wounded
       const drag=sin(phase*tau+(s===1?PI:0))
+      if((ground&&!landed)||low||belly){
+        const step=drag*motion*relax
+        const x=mix(mix(leg.x,s*(tucked?.126:.197),low),s*(.178+.064*step),belly)
+        const z=mix(mix(leg.z,tucked?-.425:.421,low),-.86+.048*step+.039*abs(shift),belly)
+        const floor=low||belly?floorAt(x,z):0
+        const y=mix(mix(leg.y,(tucked?.196:.099)+floor,low),.17+.018*step+floor,belly)
+        goal.set(x,y,z)
+        pole.set(s*mix(.13+(tucked?.32:0)*low,1,belly),
+          mix((tucked?-.24:.14)*low,-.43,belly),1-.96*belly)
+        endAngles.set(mix(mix(leg.pitch,tucked?1.4:0,low),1.92+.19*step,belly),
+          s*(.056+.23*low+.2*belly),mix(mix(leg.bank,s*.08,low),s*.14,belly),'ZXY')
+        solveLimb(hips.position,hips.quaternion,leg.thigh,leg.knee,leg.ankle,
+          max(1-smooth(dead/.36),belly))
+        endAngles.order='XYZ'
+      }
+      const driving=s===lead || heavy
       const reachAngle=barrier?1.19:1.60
       const lunge=swing*(driving?1:.62)
       const lift=(.26+hunting*.4+.28*speedMix)*(v===2&&s>0?.56:1)
@@ -746,9 +893,58 @@ export function createInfected(variant=0) {
       crook=mix(crook,-2.37,howl)
       crook=mix(crook,-2.22,(s>0)*shield)
       crook=mix(crook,-.8,heave)
-      elbow.rotation.x=mix(mix(crook,-.14-.69*(1-extension),swing),-.065-.33*flail,slump)
+      elbow.rotation.set(mix(mix(crook,-.14-.69*(1-extension),swing),-.065-.33*flail,slump),0,0)
       hand.rotation.set(mix(.32+.18*sin(t*2+s)-.411*swing-.23*heave+.27*rush,.18,slump),s*.173,.23*s)
+      // A damaged arm hangs from the shoulder, still moving with each stride.
+      const hurt=armSide===s?smooth(armHurt/.36):0
+      leg.hurt=mix(leg.hurt,hurt,1-Math.exp(-dt*10))
+      const weak=leg.hurt*relax
+      shoulder.rotation.x=mix(shoulder.rotation.x,.038-torsoWorld+.19*motion*drag,weak)
+      shoulder.rotation.z=mix(shoulder.rotation.z,.073*s,weak)
+      elbow.rotation.x=mix(elbow.rotation.x,-.33+.106*sin(t*3+s),weak)
+      hand.rotation.x+=.35*weak
       for(const joint of arms[s===1?1:0])joint(dt,interrupt,landed)
+      // Keep the wall contact fixed while the torso moves. Save the last
+      // point for the release even after the AI has dropped the contact.
+      const bracing=braceSide===s&&bracePoint
+      if(bracing)leg.wall.copy(bracePoint)
+      leg.touch=mix(leg.touch,+!!bracing,1-Math.exp(-dt*(bracing?19:12)))
+      if(leg.touch>.001){
+        const dx=leg.wall.x-base.x,dz=leg.wall.z-base.z
+        goal.set((c*dx-sn*dz)/scale.x,(leg.wall.y-base.y)/scale.y,sn*dx+c*dz)
+        pole.set(.51*s,-.56,-1)
+        endAngles.set(-.64,.28*s,-.18*s)
+        solveLimb(chest,chestQ,shoulder,elbow,hand,leg.touch*(1-weak)*relax)
+      }
+      if(pull>.001){
+        const tug=.5+.5*sin(8*t+s*.45)
+        const contact=T.MathUtils.clamp(reach-.144,.46,.815)
+        goal.set(s*(.188+.046*tug),1.39+.063*s-.053*tug,contact-.082*tug)
+        pole.set(.79*s,-1,-.22)
+        endAngles.set(-1.24,-s*.48,-s*.17)
+        solveLimb(chest,chestQ,shoulder,elbow,hand,pull*(1-weak))
+      }
+      if(low>.001&&tucked){
+        goal.set(s*.351,.089+.03*strain,.342+.015*breath)
+        goal.y+=floorAt(goal.x,goal.z)
+        pole.set(.89*s,-.27,-1)
+        endAngles.set(-1.24,-s*.19,0)
+        solveLimb(chest,chestQ,shoulder,elbow,hand,low*(1-leg.touch)*(1-.72*weak))
+      }
+      if(belly>.001){
+        // Opposite hand and knee advance together. Recover the hand off
+        // the floor, keeping the other palm planted during the lunge.
+        const cycle=(phase+(s===1?0:.5))%1
+        const q=max(0,2*cycle-1)
+        const stride=cycle<.5?1-4*cycle:-1-2*q+4*smooth(q)
+        const swipe=swing*(s===lead?1:0)*(1-weak)
+        const x=s*(.328-.095*swipe+.097*drop)
+        const z=mix(.473+.173*stride*motion*relax-.27*weak-.34*drop,.891,swipe)
+        goal.set(x,.071+.117*sin(q*PI)**2*motion*relax+.328*swipe+floorAt(x,z),z)
+        pole.set(.88*s,-.13,-1+.83*drop)
+        endAngles.set(-1.314+.57*swipe,-s*(.27+.37*swipe),-.093*s)
+        solveLimb(chest,chestQ,shoulder,elbow,hand,belly)
+      }
     }
   }
   update()

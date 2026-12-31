@@ -5,6 +5,7 @@ import {headY,roleOf} from './enemies.js'
 
 export const firearm=w=>w==='gun'||w==='shotgun'
 const ground=(g,p)=>g.floorY(p.x,p.z)??height(p.x,p.z)
+const headLead=e=>.21*(e.kneel||0)+.5*(e.crawl||0)+.3*(e.grab||0)
 const forward=(p,e,d)=>((p.x-e.x)*Math.sin(p.yaw)+(p.z-e.z)*Math.cos(p.yaw))/d
 const ammo=p=>p.weapon==='shotgun'?['loaded','shells',2]:['ammo','reserve',8]
 
@@ -27,12 +28,17 @@ function stagger(g,e,time,force,zone){
    .165+Math.min(.16,distance*.16))
  e.walkX=e.walkZ=0
 }
-function wound(g,e,{damage,head,leg,y},force,stun){
+function wound(g,e,{damage,head,leg,arm,side,y},force,stun){
  e.hp-=damage
  e.impactHigh=head
- if(leg)e.limp=Math.max(e.limp||0,6.5)
+ if(leg){
+  e.limp=Math.max(e.limp||0,6.5);e.legSide=side
+  e.legWounds=(e.legWounds||0)+1;e.kneeTime=1.18
+ }else if(arm){
+  e.armSide=side;e.armHurt=9.5
+ }
  g.emit('chips',{x:e.x,z:e.z,y,mat:'blood',count:head?13:7})
- stagger(g,e,stun,force,head?'head':leg?'leg':'torso')
+ stagger(g,e,stun,force,head?'head':leg?'leg':arm?'arm':'torso')
  g.sound(e.hp<=0?'death':'hit',e)
 }
 
@@ -52,14 +58,22 @@ function shoot(g){
   const pitch=clamp(p.pitch+Math.sin(arc)*r,-1.53,1.53),sy=Math.tan(pitch)
   let t=range*Math.cos(pitch),target,injury
   for(const e of candidates){
-   const x=e.x-p.x,z=e.z-p.z,d=x*dx+z*dz,off=Math.abs(dx*z-dz*x)
-   if(d<=0||d>=t||off>.32)continue
-   const level=y+sy*d-.000065*d*d,relative=level-ground(g,e),cranial=headY(e)
-   const head=(off/.19)**2+((relative-cranial)/.229)**2<=1
-   if(!head&&(relative>cranial-.12||relative<.03||off>(relative<.8?.235:.31)))continue
-   const leg=relative<.78
-   const damage=double?(head?.82:leg?.21:.355)*clamp((32-d)/20,.4,1):head?3:leg?.72:g.story?1.8:1.04
-   t=d;target=e;injury={damage,head,leg,y:level}
+   const x=e.x-p.x,z=e.z-p.z,mid=x*dx+z*dz,off=Math.abs(dx*z-dz*x)
+   if(mid<-.55||mid>t+.55||off>.86)continue
+   const sin=Math.sin(e.angle),cos=Math.cos(e.angle)
+   const lead=headLead(e)
+   const neck=mid+lead*(sin*dx+cos*dz),width=dx*(z+cos*lead)-dz*(x+sin*lead)
+   const floor=ground(g,e),cranial=headY(e)
+   const head=neck>0&&neck<t&&(width/.19)**2+((y+sy*neck-.000065*neck*neck-floor-cranial)/.229)**2<=1
+   const d=head?neck:mid
+   if(d<=0||d>=t)continue
+   const level=y+sy*d-.000065*d*d,relative=level-floor
+   const leg=!head&&relative<.78-.29*(e.kneel||0)-.64*(e.crawl||0)
+   if(!head&&(relative>cranial-.12||relative<.03||off>(leg?.235:.31)))continue
+   const side=Math.sign((dx*d-x)*cos-(dz*d-z)*sin)||1
+   const arm=!head&&!leg&&off>.2
+   const damage=double?(head?.82:leg?.21:arm?.18:.355)*clamp((32-d)/20,.4,1):head?3:leg?.72:arm?.56:g.story?1.8:1.04
+   t=d;target=e;injury={damage,head,leg,arm,side,y:level}
   }
   let impact=sp.ray(p,dx,dz,t,y,sy)
   const stop=impact?.t??t
@@ -83,7 +97,7 @@ function shoot(g){
    const hit=victims.get(target)
    if(!hit)victims.set(target,injury)
    else {
-    hit.damage+=injury.damage;hit.leg||=injury.leg
+    hit.damage+=injury.damage;hit.leg||=injury.leg;hit.arm||=injury.arm
     if(injury.head){hit.head=true;hit.y=injury.y}
    }
   }
@@ -96,46 +110,93 @@ function shoot(g){
 
 // Each candidate needs its own unobstructed path. A central ray alone
 // lets a wide swing clip through posts and closed gates at the arc's edge.
-function swing(g,shove){
- const {p,infected}=g.s,h=g.hand,club=p.weapon==='club',sp=g.layout.space
- const y=ground(g,p)+p.eye,range=(shove?1.86:club?2.34:2.09)*Math.cos(p.pitch*.86)
+function push(g){
+ const {p,infected}=g.s,h=g.hand,sp=g.layout.space
+ const y=ground(g,p)+p.eye,range=1.86*Math.cos(p.pitch*.86)
  const block=sp.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),range,y,Math.tan(p.pitch))
  const hits=[]
  for(const e of infected){
   if(e.hp<=0)continue
   const d=dist(p,e)||.001,dot=forward(p,e,d)
-  if(d>range||dot<(shove?.36:h.heavy?.47:.62))continue
+  if(d>range||dot<.36||e.crawl>.5)continue
   const level=ground(g,e)+1.17
   if(sp.ray(p,(e.x-p.x)/d,(e.z-p.z)/d,d,y,(level-y)/d))continue
   hits.push({e,score:d-dot*1.13,y:level})
  }
  hits.sort((a,b)=>a.score-b.score)
- g.noise(p,shove?13:h.heavy?18:9)
+ g.noise(p,13)
  if(!hits.length&&!block)return
  const metal=!hits.length&&!block.b.boards&&(block.b.material==='metal'||block.b.kind==='metal')
  h.impact=metal?1:hits.length?.59:.81
- if(!shove)h.contactHold=metal?.061:h.heavy?.05:.029
- if(shove){
-  for(const {e} of hits.slice(0,3)){
-   const large=roleOf(e.id)==='breaker'
-   stagger(g,e,large?.37:.92,large?.33:1.19,'push')
-  }
-  g.sound(hits.length?'hit':metal?'metal':'wood',null,.76);g.emit('rumble',35)
-  return
+ for(const {e} of hits.slice(0,3)){
+  const large=roleOf(e.id)==='breaker'
+  stagger(g,e,large?.37:.92,large?.33:1.19,'push')
  }
- if(club)p.clubWear=clamp(p.clubWear+(metal?.12:.046))
- else p.wear=clamp(p.wear+(metal?.06:.022))
+ g.sound(hits.length?'hit':metal?'metal':'wood',null,.76);g.emit('rumble',35)
+}
+
+// Blade yaw is sampled at the same keyframes as the weapon in actors.js.
+// Subdivide the entire travelled arc, even after a dropped render frame.
+// A stopped blade cannot pass through a post or hit the same victim twice.
+function sweep(g,start,end,arc){
+ if(arc.done||end<=start)return
+ const {p,infected}=g.s,h=g.hand,club=p.weapon==='club',sp=g.layout.space
+ const y=ground(g,p)+p.eye,wide=club||h.heavy
+ const reach=(club?2.34:2.09)*Math.cos(p.pitch*.86)
  const power=h.counter?2.46:h.heavy?1.64:1
- for(const [i,{e,y}] of hits.slice(0,h.heavy?2:1).entries()){
-  const damage=(club?.94:1.14-p.wear*.36)*power*(i?.64:1)
-  wound(g,e,{damage,y,head:false},h.heavy?.84:club?.57:.32,h.heavy?.84:club?.51:.32)
+ const yaw=t=>{
+  const [a,b,c]=wide?[29,10,-21]:[18,6,-13]
+  return (t<.4?a+(b-a)*(t-.3)*10:t<.46?b*(.46-t)/.06:c*(t-.46)/.16)*Math.PI/180
  }
- if(!hits.length)g.damage(block.b,48*power,block,p.weapon)
- if(club&&p.clubWear>=1){
-  p.club=false;p.weapon=p.axe?'axe':'gun';g.note('Дубинка сломалась')
+ const n=Math.max(1,Math.ceil(Math.abs(yaw(start)-yaw(end))/.036))
+ if(!arc.started){arc.started=true;g.noise(p,h.heavy?18:9)}
+ for(let j=0;j<=n&&!arc.done;j++){
+  const t=start+(end-start)*j/n,a=p.yaw-yaw(t)
+  const dx=-Math.sin(a),dz=-Math.cos(a)
+  const sy=Math.tan(clamp(p.pitch-.116*Math.cos(p.pitch)-(t-.46)*(wide?.54:1.35),-1.49,1.4))
+  const length=reach*(t<.46?.28+.72*(t-.30)/.16:1-6.7*(t-.46)**2)
+  const block=sp.ray(p,dx,dz,length,y,sy)
+  let victim,contact,distance=block?.t??length
+  for(const e of infected){
+   if(e.hp<=0||arc.ids.includes(e.id))continue
+   const x=e.x-p.x,z=e.z-p.z,lead=headLead(e)
+   const top=ground(g,e)+headY(e)
+   const hx=x+Math.sin(e.angle)*lead,hz=z+Math.cos(e.angle)*lead
+   const q=(hx*dx+hz*dz+(top-y)*sy)/(1+sy*sy)
+   const skull=q>0&&q<distance&&(hx-dx*q)**2+(hz-dz*q)**2+(top-y-sy*q)**2<.218**2
+   const d=skull?q:x*dx+z*dz
+   if(d<=0||d>distance||!skull&&Math.abs(x*dz-z*dx)>.245)continue
+   const level=y+d*sy,r=level-ground(g,e)
+   if(!skull&&(r<.015||level>top+.18))continue
+   const cx=skull?hx:x,cz=skull?hz:z,len=Math.hypot(cx,cz)||.001
+   if(sp.ray(p,cx/len,cz/len,len,y,((skull?top:level)-y)/len))continue
+   distance=d;victim=e;contact={head:skull,damage:(club?.94:1.14-p.wear*.36)*power*(arc.ids.length?.64:1),
+    y:level,leg:!skull&&r<.75&&!e.crawl,side:Math.sign((dx*d-x)*Math.cos(e.angle)-(dz*d-z)*Math.sin(e.angle))||1}
+  }
+  if(!victim&&!block)continue
+  const metal=!victim&&!block.b.boards&&(block.b.material==='metal'||block.b.kind==='metal')
+  h.impact=metal?1:victim?.59:.81
+  h.contactHold=metal?.061:h.heavy?.05:.029
+  if(!arc.ids.length){
+   if(club)p.clubWear=clamp(p.clubWear+(metal?.12:.046))
+   else p.wear=clamp(p.wear+(metal?.06:.022))
+  }
+  if(victim){
+   const strength=h.heavy?.84:club?.57:.32
+   wound(g,victim,contact,strength,strength)
+   arc.ids.push(victim.id)
+   arc.done=arc.ids.length>=(h.heavy?2:1)
+  }else{
+   g.damage(block.b,48*power*(arc.ids.length?.46:1),block,p.weapon)
+   arc.done=true
+  }
+  if(club&&p.clubWear>=1){
+   arc.done=true;p.club=false;p.weapon=p.axe?'axe':'gun';g.note('Дубинка сломалась')
+  }
  }
 }
-export function strike(g,gun){if(gun)shoot(g);else swing(g,false)}
+export function strike(g,gun){if(gun)shoot(g);else sweep(g,.30,.62,{ids:[]})}
+
 
 export function defend(g,amount,e){
  const p=g.s.p,h=g.hand
@@ -235,12 +296,12 @@ export function advanceFight(g,dt,i){
  h.heat=clamp(h.heat-dt*1.04)
  h.impact=clamp(h.impact-dt*5.4)
  for(const k of ['parry','rest','riposte'])h[k]=Math.max(0,h[k]-dt)
- const free=!h.interact&&!h.shove&&!h.reload&&!g.build&&!g.s.walk
+ const free=!g.s.grapple&&!h.interact&&!h.shove&&!h.reload&&!g.build&&!g.s.walk
  const guard=free&&i.aim&&!gun&&!h.attack&&p.stamina>.045
  if(guard&&!h.raised&&!h.rest){h.parry=.25;h.rest=.69}
  h.raised=!!i.aim
  h.guard=damp(h.guard,guard?1:0,24,dt)
- h.aim=damp(h.aim,!h.shove&&!g.build&&i.aim&&gun?1:0,16,dt)
+ h.aim=damp(h.aim,!g.s.grapple&&!h.shove&&!g.build&&i.aim&&gun?1:0,16,dt)
  h.inspect=damp(h.inspect,free&&i.inspect&&!h.next&&!h.attack&&!i.aim?1:0,12,dt)
  if(h.inspect<.001)h.inspect=0
  if(h.interact&&(h.interact+=dt/contactTime(h))>=1){h.interact=0;h.contact=null}
@@ -258,7 +319,7 @@ export function advanceFight(g,dt,i){
  if(h.shove){
   const pre=h.shove
   h.shove+=dt/.5
-  if(pre<.34&&h.shove>=.34)swing(g,true)
+  if(pre<.34&&h.shove>=.34)push(g)
   if(h.shove>=1)h.shove=0
  }
  if(h.attack){
@@ -266,8 +327,8 @@ export function advanceFight(g,dt,i){
   const hold=Math.min(h.contactHold||0,dt)
   if(hold)h.contactHold-=hold
   h.attack+=(dt-hold)/attackTime(h,w)
-  if(pre<.46&&h.attack>=.46&&!gun)strike(g,false)
-  if(h.attack>=1){h.attack=0;h.heavy=h.counter=false}
+  if(!gun&&h.attack>.30&&pre<.62)sweep(g,Math.max(.30,pre),Math.min(.62,h.attack),h.arc??={ids:[]})
+  if(h.attack>=1){h.arc=null;h.attack=0;h.heavy=h.counter=false}
  }
  if(h.next&&h.inspect<=.12&&!h.attack&&!h.interact&&!h.reload&&!h.shove){
   const command=h.next

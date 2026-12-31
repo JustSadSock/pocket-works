@@ -46,45 +46,118 @@ function frame(k,x,y,z,angle) {
 // a few shared surfaces. UVs on each roof run along its pitch and across its eaves.
 // Painted glazing in the sealed outbuildings reflects the sky and an approximate
 // tree line. The two playable ground-floor panes stay in the interactive layer.
-function sealedGlass() {
-  return new T.ShaderMaterial({
-    uniforms:{lightLevel:{value:1}},
-    vertexColors:true,
-    vertexShader:`
-      varying vec3 P, N, tint;
-      void main(){
-        P=(modelMatrix*vec4(position,1.)).xyz;
-        N=normalize(mat3(modelMatrix)*normal);
-        tint=color;
-        gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 P, N, tint;
-      uniform float lightLevel;
+function sealedGlass(m) {
+  const reflections=`      uniform float lightLevel,wet;
+      uniform sampler2D foliage,residue;
       float seed(float t){return fract(sin(t*13.169)*22345.97);}
       float grain(float x){
         float f=fract(x);
         return mix(seed(floor(x)),seed(floor(x)+1.),f*f*(3.-2.*f));
       }
+      // Rain residue follows the surface. The scale fades before subpixel
+      // droplets could alias across a distant facade.
+      float beads(vec2 uv){
+        vec2 p=uv*vec2(75.,60.);
+        vec2 cell=floor(p);
+        float h=seed(dot(cell,vec2(63.3,1.13)));
+        vec2 d=fract(p)-vec2(.28+.42*h,.47);
+        float bead=1.-smoothstep(.065,.23,length(d));
+        return bead*smoothstep(.52,.82,h)*(1.-smoothstep(.32,.83,length(fwidth(p))));
+      }
+      // A tree line, gaps of sky, and two nearer layers of branches. The
+      // projection is shared by adjacent panes and follows the viewer.
+      vec3 reflection(vec3 r, float along){
+        float x=dot(r.xz,vec2(N.z,-N.x))+.073*along;
+        float y=r.y+.068*P.y;
+        float gap=.18*grain(4.*x)+.13*grain(23.*x)+.055*grain(126.*x+17.*y);
+        float sky=smoothstep(gap-.018,gap+.08,y);
+        vec3 cloud=mix(vec3(.25,.38,.49),vec3(.83,.87,.91),
+          smoothstep(.32,.71,.68*grain(x*7.+y*3.)+.32*grain(x*18.-y*14.)));
+        vec3 light=mix(vec3(.032,.048,.041)*(.42+grain(x*15.)),cloud,sky);
+        vec2 q=vec2(x-.016*y,y)+.058*vec2(along,P.y);
+        float pine=texture2D(foliage,vec2(0.,.5)+.5*fract(.95*q+vec2(.31,-.06))).a;
+        float birch=texture2D(foliage,vec2(.5)+.5*fract(1.34*q+vec2(.8,-.52))).a;
+        float trunk=abs(fract(.83*q.x+.022*grain(6.*y))-.5);
+        float leaf=max(pine,.87*birch);
+        float veil=max(leaf,1.-smoothstep(.008,.015+fwidth(trunk),trunk));
+        return mix(light,vec3(.028,.038,.023),veil*.94);
+      }
+`
+  const uniforms={
+    lightLevel:{value:1},wet:{value:0},
+    foliage:{value:m.branches},residue:{value:m.stone.map}
+  }
+  // Patch only the street-facing surface of the existing moving pane.
+  // Breaking it therefore removes the reflection as well as the glass.
+  m.glass.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,uniforms)
+    shader.vertexShader='varying vec3 P, N;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+        P=(modelMatrix*vec4(position,1.)).xyz;
+        N=normalize(mat3(modelMatrix)*normal);`)
+    shader.fragmentShader='varying vec3 P, N;\n'+reflections+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+        if(N.x<-.75){
+          vec3 gaze=normalize(P-cameraPosition);
+          float span=dot(P.xz,vec2(N.z,-N.x));
+          float fleck=texture2D(residue,vec2(2.6*span,.63*P.y)).r;
+          float drops=wet*beads(vec2(span,P.y));
+          vec3 ray=reflect(gaze,normalize(N+vec3(0.,.18*drops,fleck*(.018+.04*wet))));
+          float rim=pow(1.-clamp(abs(dot(gaze,N)),0.,1.),3.);
+          outgoingLight+=reflection(ray,span)*lightLevel*(.54+.19*wet)+(fleck*.066+.45*drops)*lightLevel;
+          diffuseColor.a+=.068+.48*rim;
+        }
+        #include <opaque_fragment>`)
+  }
+  return new T.ShaderMaterial({
+    uniforms,
+    vertexColors:true,
+    vertexShader:`
+      varying vec3 P, N, tint;
+      varying vec2 panel;
+      void main(){
+        P=(modelMatrix*vec4(position,1.)).xyz;
+        N=normalize(mat3(modelMatrix)*normal);
+        tint=color;
+        panel=uv;
+        gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 P, N, tint;
+      varying vec2 panel;
+      ${reflections}
       void main(){
         vec3 look=normalize(P-cameraPosition);
-        vec3 r=reflect(look,normalize(N));
-        vec2 uv=r.xz+P.xz*.045;
-        float x=uv.x+.71*uv.y, y=r.y+P.y*.036;
-        float edge=.097+.30*grain(x*4.)+.16*grain(x*17.)+.079*grain(x*89.+y*16.);
-        float sky=smoothstep(edge-.032,edge+.036,y);
-        float cloud=.5*grain(x*7.+y*3.)+.3*grain(x*18.-y*12.)+.2*grain(x*42.+y*34.);
-        vec3 light=mix(vec3(.035,.059,.045)*(.37+grain(x*8.)),
-          mix(vec3(.19,.315,.42),vec3(.76,.82,.87),smoothstep(.47,.65,cloud)),sky);
-        float alignment=clamp(abs(dot(normalize(N),look)),0.,1.);
+        vec3 normal=normalize(N);
+        vec3 tangent=vec3(normal.z,0.,-normal.x);
+        float alignment=clamp(abs(dot(normal,look)),0.,1.);
         float fresnel=pow(1.-alignment,3.);
-        // Partly drawn blinds behind the pane, with parallax and filtered weave.
-        float behind=dot(P.xz+.28*look.xz/max(.18,alignment),vec2(-N.z,N.x));
-        float weave=.54+.37*cos(behind*59.)*max(0.,1.-fwidth(behind)*18.);
-        float blind=smoothstep(.46,.6,grain(behind*1.54))*(1.-sky*.62);
-        float dust=grain((P.x+P.z)*52.)*.012;
-        vec3 inside=mix(tint*.5,vec3(.195,.153,.112)*weave,.73*blind);
-        gl_FragColor=vec4((inside*(1.-fresnel)+light*(.32+fresnel*.52)+dust)*lightLevel,1.);
+        float along=dot(P,tangent);
+        vec2 p=vec2(along,P.y);
+        float streak=texture2D(residue,p*vec2(2.6,.63)).r;
+        float drops=wet*beads(p);
+        float fog=texture2D(residue,p*.93).r;
+        float edge=min(min(panel.x,1.-panel.x),min(panel.y,1.-panel.y));
+        float grime=(1.-smoothstep(.0,.074,edge))*.48+smoothstep(.16,.38,streak)*.24;
+        float wave=(grain(15.*along+P.y)+streak-.7)*(.009+.028*wet);
+        vec3 r=reflect(look,normalize(normal+tangent*wave+vec3(.0,.18*drops,.0)));
+        vec3 light=reflection(r,along);
+        // Folds and the lower hem sit behind the glazing, not on its surface.
+        float variant=fract(67.*tint.r);
+        vec2 slip=vec2(dot(look,tangent),look.y)*.17/max(.23,alignment);
+        vec2 back=panel+slip;
+        float fold=(along+slip.x*1.28)*52.+grain(4.*along)*7.+back.y*.42;
+        float weave=.57+(.32*cos(fold)+.1*cos(2.*fold+.3))*max(0.,1.-fwidth(fold)*.27);
+        float openWidth=.078+.23*variant+.057*sin(back.y*3.);
+        float gap=abs(back.x-.46)-openWidth;
+        float blind=smoothstep(-.014,.014,gap)*smoothstep(.056,.071,back.y);
+        float hem=1.-smoothstep(.003,.01,abs(back.y-.1));
+        vec3 cloth=mix(vec3(.15,.104,.067),vec3(.235,.214,.17),variant);
+        vec3 behind=mix(tint*.24,cloth*weave*(1.-.5*hem),blind);
+        behind*=.51+.49*smoothstep(.0,.19,edge);
+        vec3 glass=behind*(1.-fresnel)+light*(.20+.065*wet+fresnel*.56);
+        glass=mix(glass,vec3(.16,.145,.121)*(.58+fog),grime)+drops*.34;
+        gl_FragColor=vec4(glass*lightLevel,1.);
       }`
   })
 }
@@ -111,15 +184,29 @@ function surfaces(scene,m) {
       g.setAttribute('color',new T.Float32BufferAttribute(data.colors,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2))
       g.computeVertexNormals()
-      const mat=key==='pane'?sealedGlass():key==='ivy'
+      const mat=key==='pane'?sealedGlass(m):key==='ivy'
         ?new T.MeshLambertMaterial({map:m.branches,alphaTest:.41})
-        :m[key==='cladding'?'plain':key].clone()
+        :m[key==='cladding'?'plain':key==='plaster'?'stone':key].clone()
       if(key==='iron'){
         // Neutralise rust colour; let painted metal and weathered slate retain their hue.
         mat.onBeforeCompile=shader=>{
           shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             vec3 iron=texture2D(map,vMapUv).rgb;
             diffuseColor.rgb*=.53+iron.r*1.74;
+          `)
+        }
+      }
+      if(key==='plaster'){
+        mat.normalScale.setScalar(.31)
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+            vec3 worn=texture2D(map,vMapUv).rgb;
+            float damp=texture2D(map,vMapUv*vec2(2.31,.73)).r;
+            float base=1.-smoothstep(.12,.41,vMapUv.y+.28*(damp-.22));
+            float edge=1.-smoothstep(.078,.19,worn.r);
+            float flake=edge*smoothstep(.17,.29,damp+.17*base);
+            vec3 chalk=mix(vec3(.76)+worn*.82,vec3(.36,.29,.21)+worn,flake*.71);
+            diffuseColor.rgb*=chalk*(1.-base*.24);
           `)
         }
       }
@@ -140,15 +227,25 @@ function surfaces(scene,m) {
         map.generateMipmaps=true
         map.needsUpdate=true
         mat.map=map
+        mat.onBeforeCompile=shader=>{
+          shader.uniforms.patina={value:m.stone.map}
+          shader.fragmentShader='uniform sampler2D patina;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+            vec3 coat=texture2D(patina,vMapUv*vec2(.24,.045)).rgb;
+            float seal=.79+.27*smoothstep(.04,.27,coat.r);
+            diffuseColor.rgb*=seal*vec3(.975,.967,.951);
+          `)
+        }
       }
       mat.side=T.DoubleSide;mat.vertexColors=true
       const mesh=new T.Mesh(g,mat)
-      if(key==='pane')panes=mat.uniforms.lightLevel
+      if(key==='pane')panes=mat.uniforms
       mesh.castShadow=key!=='ivy'&&key!=='pane';mesh.receiveShadow=true
       scene.add(mesh)
     }
     return (minutes,rain)=>{
-      if(panes)panes.value=Math.max(.09,Math.min(1,.54+.71*Math.sin((minutes-320)/1440*PI*2)))*(1-rain*.42)
+      if(!panes)return
+      panes.wet.value=rain
+      panes.lightLevel.value=Math.max(.09,Math.min(1,.54+.71*Math.sin((minutes-320)/1440*PI*2)))*(1-rain*.42)
     }
   }
   return {face,finish}
@@ -288,22 +385,43 @@ export function housesAndYard(scene,k,layout) {
     const sky=[0x344547,0x283335,0x303a40,0x475450][Math.floor(rand()*4)]
     if(!open) {
       f.box(u,base+h*.5,.03,w+.19,h+.13,.073,'plain',ebony)
-      const p=(a,y)=>[f.at(a,y,.087),a,y]
+      const p=(a,y)=>[f.at(a,y,.087),(a-u+r)/w,(y-base)/h]
       face('pane',sky,p(u-r,base),p(u+r,base),p(u+r,high),p(u-r,high))
       if(rand()>.4) {
         const dw=w*(.19+rand()*.19)
-        f.box(u-r+dw*.5,base+h*.38,.11,dw,h*.76,.016,'wood',0x877668)
+        if(dw>.32*w&&h<1.8){
+          // One mismatched pair of replacement boards under the transom.
+          for(let j=0;j<2;j++){
+            const x=u-r+(j+.5)*dw*.48
+            f.box(x,base+h*.343,.109,dw*.47,h*.68,.018,'wood',j?0x9b907d:0x746658)
+            for(const t of [.14,.62])f.box(x,base+h*t,.124,.018,.018,.009,'brass',lead)
+          }
+        }
       }
     }
     for(const s of [-1,1])f.box(u+r*s,base+h*.5,.13,.115,h+.12,.136,'oak',paint)
     f.box(u,base-.012,.14,w+.14,.13,.168,'oak',paint)
-    f.box(u,base-.103,.146,w+.32,.085,.31,'iron',0x978777)
+    f.box(u,base-.103,.146,w+.32,.085,.31,'stone',0xbaa691)
+    f.box(u,base-.068,.164,w+.34,.024,.34,'brass',0x817568,.055)
+    if(!open&&h>.97) {
+      const side=Math.sin(u*9+base*67)>0?1:-1
+      // Two weathered hinge plates anchored to the outward edge of the sash.
+      const jamb=u+side*(r-.028)
+      for(const t of [.22,.82]){
+        const y=base+h*t
+        f.box(jamb,y,.204,.044,.105,.018,'brass',0x736951)
+        f.box(jamb-side*.027,y,.203,.015,.122,.039,'brass',0x9f8971)
+      }
+      for(const sign of [-1,1]){
+        f.box(u+sign*(r-.059),base+h*.51,.152,.02,h-.075,.043,'wood',0xb8aa8e)
+      }
+    }
     f.box(u,high,.136,w+.15,.088,.15,'oak',paint)
     if(!open)f.box(u,base+h*.67,.15,w,.059,.087,'oak',paint)
     const arc=x=>high+rise*(1-(x/r)**2)
     for(let i=0;i<10;i++){
       const x=-r+w*i/10, v=-r+w*(i+1)/10
-      face('pane',sky,[f.at(u,high,.087),.5,0],[f.at(u+x,arc(x),.087),i/10,1],[f.at(u+v,arc(v),.087),(i+1)/10,1])
+      face('pane',sky,[f.at(u,high,.087),.5,0],[f.at(u+v,arc(v),.087),(i+1)/10,(arc(v)-high)/rise],[f.at(u+x,arc(x),.087),i/10,(arc(x)-high)/rise])
       f.beam(u+x,arc(x)+.03,u+v,arc(v)+.03,.13,.113,.158,paint)
     }
     for(let i=1;i<bars;i++){
@@ -554,6 +672,12 @@ export function housesAndYard(scene,k,layout) {
     body.box(0,-.066,0,w+.095,.62,d+.095,'stone',0x988f7f)
     body.box(0,h-.09,0,w+.17,.18,d+.16,'oak',timber)
     const facade=body.shifted(0,0,d/2)
+    if(mat==='plain'){
+      // Thin render on the road-facing elevations. Use metre-scaled UVs,
+      // including the darker band of splash-back at the base of each wall.
+      const p=(x,y)=>[facade.at(x,y,.009),x/4.17+rect[0]*.46,y/4.17]
+      face('plaster',col,p(-w/2,.08),p(w/2,.08),p(w/2,h-.06),p(-w/2,h-.06))
+    }
     return {body,facade,w,d,h}
   }
   function trim(f,w,h) {
@@ -591,6 +715,7 @@ export function housesAndYard(scene,k,layout) {
     downpipe(f,-2.71,h)
     plantBox(f,-1.54,.939,1.12)
     wallLight(f,2.46,2.24,0x9a8b62)
+    f.box(0,.401,.025,w,.33,.057,'stone',0xccc1ac)
     f.box(0,.54,.027,w,.12,.064,'stone',0xf2debf)
     f.box(0,2.73,.02,w+.06,.125,.16,'stone',paper)
   }
@@ -873,9 +998,15 @@ export function housesAndYard(scene,k,layout) {
     const n=Math.floor(b.w/3.3)
     for(let l=0;l<n;l++)for(let t=0;t<(h>5?2:1);t++){
      const u=(l+.5)*b.w/n-b.w/2,a=y+1.73+t*2.8
-     f(u,a,0,1.47,1.49,.415,'plain',[0x243233,0x303b3c,0x191f21,0x292422][(l+i+t)%4])
-     const curtain=.21+((i+l*7+t*3)%5)*.096
-     if((i+l+t)%4!==0)for(const sign of [-1,1])f(u+sign*(.69-curtain/2),a,0,curtain,1.44,.422,'stone',l%3?0xa7957d:0x988279)
+     const tint=[0x243233,0x303b3c,0x191f21,0x292422][(l+i+t)%4]
+     f(u,a,0,1.47,1.49,.415,'plain',tint)
+     // These wall loops run clockwise. Reuse the shared glazing batch on
+     // the exterior face without creating rooms behind the mapped outline.
+     const pane=(s,h)=>{
+       const x=u+s*.735
+       return [V(b.x+b.cos*x+b.sin*.216,a+h*.745,b.z-b.sin*x+b.cos*.216),.5+.5*s,.5+.5*h]
+     }
+     face('pane',tint,pane(-1,-1),pane(1,-1),pane(1,1),pane(-1,1))
      f(u,a-.83,0,1.73,.06,.75,'iron',0xc9ccba)
      for(const v of [-.75,0,.75])f(u+v,a,0,.069,1.6,.49,'wood',0xbeafa0)
      for(const v of [-.77,.77])f(u,a+v,0,1.59,.088,.52,'plain',cream)

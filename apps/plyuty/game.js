@@ -4,6 +4,8 @@ import {height,roadX,dryLand,bridgeFloor} from './terrain.js'
 import {clamp,dist,damp,turn,overlap,local,at} from './physics.js'
 import {spawn,noise,tickEnemies} from './enemies.js'
 import {impulse,stepImpulse,validImpulse} from './momentum.js'
+import {validRagdoll} from './ragdoll.js'
+import {validPosture,validContact,resist,tickGrip} from './contact.js'
 import * as fight from './combat.js'
 import {population,districtLoot} from './patrols.js'
 import * as bench from './crafting.js'
@@ -37,7 +39,7 @@ export class Game{
   this.built=[];this.loot=walk?[]:[...bench.supplies(yards),...districtLoot()]
   this.build=null;this.rotation=0
   for(const b of this.layout.parts)if(b.key)b.locked=!walk&&!b.quiet&&b.key!=='home'
-  this.hand={guard:0,parry:0,rest:0,riposte:0,heat:0,lift:0,shove:0,contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
+  this.hand={grab:0,struggle:0,gripSide:1,wrenched:0,guard:0,parry:0,rest:0,riposte:0,heat:0,lift:0,shove:0,contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
   this.step=0;this.pulse=0
   if(walk){
    Object.assign(this.s,{walk:true,minutes:607,infected:[]})
@@ -86,13 +88,14 @@ export class Game{
      s.rattle&&(![s.rattle.x,s.rattle.z,s.rattle.y,s.rattle.timer].every(Number.isFinite)||!Number.isInteger(s.rattle.beats)||s.rattle.beats<1||s.rattle.beats>7)||
      s.bottle&&![s.bottle.x,s.bottle.y,s.bottle.z,s.bottle.vx,s.bottle.vy,s.bottle.vz].every(Number.isFinite)||!panels||!s.taken||s.walk||!Array.isArray(s.infected)||s.infected.length!==this.s.infected.length||
      ![s.time,s.minutes,s.left,...Object.keys(this.s.p).filter(k=>typeof this.s.p[k]==='number').map(k=>s.p[k])].every(Number.isFinite)||
-     s.infected.some((a,i)=>a.id!==i||!validImpulse(a)||![a.x,a.z,a.angle,a.hp,a.target?.x,a.target?.z,a.home?.x,a.home?.z].every(Number.isFinite))||
+     !validContact(s)||s.infected.some((a,i)=>a.id!==i||!validPosture(a)||!validRagdoll(a.ragdoll)||!validImpulse(a)||![a.x,a.z,a.angle,a.hp,a.target?.x,a.target?.z,a.home?.x,a.home?.z].every(Number.isFinite))||
      s.outcome&&(!['cut','full'].includes(s.outcome)||!Number.isFinite(s.fuelLeft)||s.fuelLeft<0||s.fuelLeft>300)||
      !inBounds(s.p.x,s.p.z)||s.p.health<=0||s.end||!['gun','axe','club','shotgun'].includes(s.p.weapon)||
      ['axe','club','pry'].some(k=>typeof s.p[k]!=='boolean')||s.p.weapon!=='gun'&&!s.p[s.p.weapon]||
      !Array.isArray(s.p.keys)||s.p.keys.some(k=>typeof k!=='string'||!Object.hasOwn(yards,k))||
      ['planks','scrap','cloth','rations','agua','ammo','reserve','meds','pryUses'].some(k=>!Number.isSafeInteger(s.p[k])||s.p[k]<0))throw Error('save')
   this.s=s
+  if(s.grapple)Object.assign(this.hand,{grab:1,gripSide:s.grapple.side,wrenched:s.grapple.progress})
   if(v>=2)bench.restore(this,buildings)
   for(const b of this.layout.parts){
    // Old numbered fence sections may have moved when a new gate was cut.
@@ -339,7 +342,7 @@ export class Game{
  }
  command(code){
   const {p}=this.s,h=this.hand
-  if(this.s.end)return
+  if(this.s.end||resist(this,code))return
   if(this.s.walk&&!['use','light','crouch'].includes(code))return
   if(this.build){
    if(code==='cancel'){this.build=null;return}
@@ -407,9 +410,10 @@ export class Game{
     }
    }
   }
-  const side=i.x||0,forward=i.z||0,len=Math.max(1,Math.hypot(side,forward))
-  const sprint=i.run&&p.stamina>.025&&!p.crouch&&!i.aim
-  const speed=(p.crouch?1.32:sprint?5.52:i.aim?1.66:3.03)*(p.health<.26?.73:1)/len
+  const side=i.x||0,forward=s.grapple?Math.min(0,i.z||0):i.z||0,len=Math.max(1,Math.hypot(side,forward))
+  tickGrip(this,dt,i)
+  const sprint=!s.grapple&&i.run&&p.stamina>.025&&!p.crouch&&!i.aim
+  const speed=(s.grapple?.18:p.crouch?1.32:sprint?5.52:i.aim?1.66:3.03)*(p.health<.26?.73:1)/len
   const c=Math.cos(p.yaw),u=Math.sin(p.yaw)
   p.vx=damp(p.vx,(side*c-forward*u)*speed,13,dt);p.vz=damp(p.vz,(-side*u-forward*c)*speed,13,dt)
   const [x,z]=[p.x,p.z]

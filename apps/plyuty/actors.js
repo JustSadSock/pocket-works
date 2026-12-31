@@ -57,7 +57,7 @@ function glove(left=false) {
   const mesh=m.finish('cloth')
   if(left)mesh.scale.x=-1
   function pose(flex,trigger=0,free=0){
-    thumb.rotation.set(-.18*(1-flex),.61*(1-flex),.27*free)
+    thumb.rotation.set(-.18*(1-flex),.61*(1-flex),-.49*free)
     for(let i=0;i<4;i++){
       const [a,b,c]=bones[i],f=clamp(flex+.052*i*(1-flex)),press=i===0?trigger:0
       a.rotation.set((1.25-i)*.089*(1-f),mix(.045,1.13,f)-press*.53,0)
@@ -147,13 +147,53 @@ function watch() {
 
 function lowerBody() {
   const m=new Skin(), hips=m.bone('Pelvis',null,0,.89,0);
-  const legs=[-1,1].map(s=>trousers(m,hips,1,s,true));
+  const legs=[-1,1].map(s=>{
+    const leg=trousers(m,hips,1,s,true),x=s*.102
+    // A floating knee cup bisects the hinge, keeping the shell rigid
+    // while the trouser folds and the two straps follow separate bones.
+    leg.pad=m.bone('Kneepad'+s,leg.thigh,x,.485,.015)
+    m.loft(trim,[
+      [.386,.006,.01,x,.067],[.407,.057,.036,x,.062],
+      [.454,.078,.052,x,.061],[.514,.08,.052,x,.061],
+      [.563,.06,.037,x,.059],[.579,.008,.01,x,.057]
+    ],18)
+    m.loft(0x585646,[
+      [.407,.01,.01,x,.087],[.427,.051,.026,x,.092],
+      [.457,.062,.031,x,.094],[.51,.065,.032,x,.094],
+      [.544,.05,.025,x,.088],[.55,.01,.008,x,.081]
+    ],14)
+    for(const y of [.457,.481,.505]){
+      m.cord(trim,[x-.041,y,.115],[x+.041,y,.115],.006)
+      m.cord(cuff,[x-.036,y+.004,.119],[x+.036,y+.004,.119],.002)
+    }
+    for(const dir of [-1,1]){
+      m.oval(0x877957,x+dir*.063,.487,.093,.005,.005,.004,8,5)
+      m.bind(dir<0?leg.knee:leg.thigh)
+      const y=dir<0?.34:.608
+      m.loft(trim,[[y,.091,.102,x,.006],[y+.026,.091,.102,x,.006]],16)
+    }
+    return leg
+  });
   m.bind(hips);
   m.loft(cloth,[[.852,.196,.157],[.876,.213,.158],[.923,.193,.144],
-    [1.047,.185,.151],[1.132,.169,.142],[1.184,.183,.152,.002,0,.77],[1.255,.188,.149],[1.26,0,0]],20,
+    [1.047,.185,.146,0,-.01],[1.132,.169,.135,0,-.03],[1.184,.183,.14,.002,-.057,.77],[1.255,.188,.147,0,-.095],[1.26,0,0,0,-.095]],20,
     (p,a,j)=>pleats(p,a,j,0));
   m.loft(trim,[[.946,.201,.156],[.952,.204,.159],[1,.204,.157],[1.004,.191,.152]],20);
   m.patch(brass,[[-.031,.995,.162],[.031,.995,.162],[.031,.951,.162],[-.031,.951,.162]]);
+  // Centre zip, fastening tabs and a pair of faded webbing straps.
+  m.profile(trim,[[.138,1.01],[.157,1.01],[.11,1.18],[.094,1.18]],.016)
+  for(let i=0;i<18;i++){
+    const y=1.024+i*.0084,z=.155-.00234*i
+    m.cord(0x816949,[-.006,y,z],[.006,y,z],.0018)
+  }
+  for(const s of [-1,1]){
+    const x=s*.102
+    m.profile(0x71674e,[[.097,1.022],[.142,1.022],[.091,1.196],[.079,1.216],[.063,1.197]],.029,x)
+    for(const y of [1.077,1.09]){
+      const z=.145-(y-1.022)*.293
+      m.cord(trim,[x-.031,y,z],[x+.031,y,z],.0045)
+    }
+  }
   // Twin webbing pouches on the belt, with thick flaps and a pull tab.
   for(const s of [-1,1]){
     const x=s*.124
@@ -164,7 +204,7 @@ function lowerBody() {
   }
   const mesh=m.finish('cloth');
   mesh.rotation.y=PI;
-  return {mesh,legs};
+  return {mesh,legs,hips};
 }
 
 const right=V(1,0,0),up=V(0,1,0),wrist=V(),elbow=V()
@@ -215,34 +255,177 @@ export function sightWeight(h,weapon) {
   if(weapon!=='gun'&&weapon!=='shotgun')return 0
   const gesture=h.contact?.kind==='switch'?0:windowed(h.interact||0,0,.36,.54,1)
   const push=windowed(h.shove||0,0,.235,.54,1)
-  return (h.aim||0)*(1-windowed(h.reload||0,0,.21,.79,1))*(1-(h.inspect||0))*(1-gesture)*(1-push)
+  return (h.aim||0)*(1-windowed(h.reload||0,0,.21,.79,1))*(1-(h.inspect||0))*(1-gesture)*(1-push)*(1-clamp(h.grab||0))
 }
 const rot=new T.Euler(), localPt=V(), delta=V()
 const q=new T.Quaternion(), basis=new T.Quaternion()
-function fitSleeve(sleeve,hand,x,y,z,side) {
-  wrist.set(.022*side,-.031,.059).applyQuaternion(hand.quaternion).add(hand.position)
-  sleeve.position.copy(wrist)
-  elbow.set(x,y,z).sub(wrist)
-  sleeve.scale.y=elbow.length()/.37
-  sleeve.quaternion.setFromUnitVectors(up,elbow.normalize())
+// Both arm and leg chains use the same two-link solver. The pole points
+// out of the bend (kneecap or elbow). Never extend past a straight joint.
+const axis=V(),pole=V(),boneDir=V()
+function bendJoint(joint,root,end,a,b,x,y,z) {
+  axis.subVectors(end,root)
+  const d=T.MathUtils.clamp(axis.length(),abs(a-b)+.0001,a+b-.0001)
+  axis.normalize()
+  const along=(a*a+d*d-b*b)/(2*d)
+  pole.set(x,y,z)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  joint.copy(root).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(max(0,a*a-along*along)))
 }
+
+function upperSleeve(side){
+  const m=new Skin()
+  m.loft(cloth,[
+    [-.071,.015,.016],[-.054,.058,.067],[-.021,.085,.089],[.028,.09,.095],
+    [.052,.082,.08,0,0,.67],[.064,.091,.088],[.101,.087,.087],[.156,.097,.1],
+    [.207,.093,.096],[.219,.099,.1,0,0,.67],[.285,.097,.1],[.336,.08,.086],
+    [.379,.05,.05],[.392,.001,.001]
+  ],20,(p,a,j)=>pleats(p,a,j,side,.8))
+  const mesh=m.finish('cloth')
+  mesh.name=side>0?'Right upper sleeve':'Left upper sleeve'
+  return mesh
+}
+
+const shoulder=V()
+function fitSleeve(sleeve,upper,hand,side,lean,reach,watch=0) {
+  wrist.set(.022*side,-.031,.059).applyQuaternion(hand.quaternion).add(hand.position)
+  // Roll the shoulder after the grip when a long reach calls for it.
+  shoulder.set(.207*side+lean,-.19+.043*reach,.09-.086*reach)
+  const over=shoulder.distanceTo(wrist)-.69
+  if(over>0)shoulder.addScaledVector(boneDir.subVectors(wrist,shoulder).normalize(),over)
+  bendJoint(elbow,wrist,shoulder,.36,.341,side*(.56+watch),-1+.75*watch,.24-.81*watch)
+  sleeve.position.copy(wrist)
+  sleeve.scale.y=.36/.37
+  sleeve.quaternion.setFromUnitVectors(up,boneDir.subVectors(elbow,wrist).normalize())
+  upper.position.copy(elbow)
+  upper.quaternion.setFromUnitVectors(up,boneDir.subVectors(shoulder,elbow).normalize())
+}
+
+// The pelvis faces +Z in model space, the view looks down -Z. Plant each
+// sole in world space so pitching the camera never lifts the player's feet.
+function footwork({mesh,hips,legs},camera){
+  const feet=legs.map(({thigh,knee,ankle},i)=>({
+    thigh,knee,ankle,side:i?1:-1,at:V(),from:V(),stance:V(),end:V(),target:V(),
+    upper:knee.position.clone().normalize(),lower:ankle.position.clone().normalize(),
+    a:knee.position.length(),b:ankle.position.length()
+  }))
+  const origin=V(),hip=V(),cap=V(),normal=V(),inverse=new T.Quaternion()
+  const frame=new T.Quaternion(),unturn=new T.Quaternion()
+  let planted=false,moving=null,last=null,t=0,duration=.2,lean=0,drop=0
+  return (dt,ground,x,z,baseY,yaw,eye,vx,vz,grip)=>{
+    const c=cos(yaw),s=sin(yaw),crouch=clamp((1.59-eye)/.49)
+    const depth=.219+.044*crouch
+    origin.set(x+depth*s,baseY,z+depth*c)
+    frame.setFromAxisAngle(up,PI+yaw)
+    unturn.copy(frame).invert()
+    inverse.copy(camera.quaternion).invert()
+    mesh.quaternion.multiplyQuaternions(inverse,frame)
+    mesh.position.copy(origin).sub(camera.position).applyQuaternion(inverse)
+    mesh.scale.y=1
+    const speed=Math.hypot(vx,vz),stride=clamp(speed/3)
+    const strafe=clamp(abs(vx*c-vz*s)/2.8)
+    const width=.122+.037*crouch+.046*grip+.055*strafe
+    for(const f of feet){
+      const spread=f.side*width,lead=.077+f.side*(.049+.094*grip)
+      f.stance.set(origin.x-spread*c-lead*s,0,origin.z+spread*s-lead*c)
+      f.error=f.at.distanceTo(f.stance)
+      if(f.error>1.3)planted=false
+    }
+    if(!planted){
+      for(const f of feet)f.at.copy(f.stance)
+      moving=last=null
+      planted=true
+    }else if(!moving){
+      const [a,b]=feet
+      const next=last===a?b:last===b?a:a.error>=b.error?a:b
+      const lagging=a.error>=b.error?a:b
+      const candidate=lagging.error>next.error+.14?lagging:next
+      const threshold=speed<.12?.048:.1+.075*stride
+      if(candidate.error>threshold||lagging.error>threshold+.056){
+        moving=candidate.error>threshold?candidate:lagging
+        moving.from.copy(moving.at)
+        duration=.21-.066*stride+.023*crouch-.025*strafe
+        t=0
+      }
+    }
+    if(moving){
+      const first=t===0
+      t=min(1,t+dt/duration)
+      const f=moving
+      // Update the landing point until the last third of the arc so a
+      // sudden stop or reversal doesn't force a switch to the other foot.
+      if(t<.72||first){
+        const look=Math.min(.31/max(.01,speed),duration*.56)+duration*(1-t)
+        f.end.copy(f.stance)
+        f.end.x+=vx*look
+        f.end.z+=vz*look
+      }
+      f.at.lerpVectors(f.from,f.end,smooth(t))
+      if(t>=1){last=moving;moving=null}
+    }
+    const lift=moving?sin(PI*t):0
+    lean=mix(lean,moving?-moving.side*.035*lift:0,1-Math.exp(-dt*16))
+    let ceiling=.874-.348*crouch-.082*grip
+    for(const f of feet){
+      const d=f.at.distanceTo(f.stance)
+      // Fast pivots, sprints and sidesteps may outrun the support leg.
+      if(d>.39)f.at.lerp(f.stance,1-.39/d)
+      // Prevent crossed shins on a sidestep before sampling the ground.
+      const p=f.target.copy(f.at).sub(origin)
+      p.y=0
+      p.applyQuaternion(unturn)
+      if(p.x*f.side<.069){
+        p.x=f.side*.069
+        f.at.copy(p).applyQuaternion(frame).add(origin)
+        f.at.y=0
+      }
+      f.surface=ground(f.at.x,f.at.z)??baseY
+      p.y=T.MathUtils.clamp(f.surface-baseY,-.26,.26)+.098
+      p.y+=moving===f?lift*(.064+.062*stride):0
+      const span=(p.x-lean-f.thigh.position.x)**2+p.z*p.z
+      ceiling=min(ceiling,p.y+Math.sqrt(max(.24,(f.a+f.b-.006)**2-span)))
+    }
+    drop=min(ceiling,mix(drop||ceiling,ceiling,1-Math.exp(-dt*13)))
+    hips.position.set(lean,drop,0)
+    for(const f of feet){
+      const {thigh,knee,ankle,target:p,side}=f
+      hip.addVectors(hips.position,thigh.position)
+      bendJoint(cap,hip,p,f.a,f.b,side*(.16+.28*crouch),0,1)
+      thigh.quaternion.setFromUnitVectors(f.upper,boneDir.subVectors(cap,hip).normalize())
+      inverse.copy(thigh.quaternion).invert()
+      knee.quaternion.setFromUnitVectors(f.lower,boneDir.subVectors(p,cap).normalize().applyQuaternion(inverse))
+      const {x,z}=f.at, h=f.surface
+      const dx=((ground(x-.11*c,z+.11*s)??h)-h)/.11
+      const dz=((ground(x-.16*s,z-.16*c)??h)-h)/.16
+      normal.set(T.MathUtils.clamp(-dx,-.32,.32),1,T.MathUtils.clamp(-dz,-.38,.38)).normalize()
+      ankle.quaternion.setFromUnitVectors(up,normal)
+      if(f===moving)ankle.rotateX(.27*lift*(1-1.45*t))
+      ankle.rotateY(side*(.087+.088*crouch))
+      ankle.quaternion.premultiply(inverse).premultiply(inverse.copy(knee.quaternion).invert())
+    }
+    return lean
+  }
+}
+
 
 export function createBody(camera) {
   const body=new T.Group(),hand=new T.Group(),left=new T.Group()
   const axe=hatchet(),club=cudgel(),gun=pistol(),shotgun=scattergun()
   const rightCoat=sleeve(),leftCoat=sleeve()
+  const rightArm=upperSleeve(1),leftArm=upperSleeve(-1)
   const dial=watch(),lower=lowerBody(),offhand=glove(true),gripHand=glove()
   const provisions=supplies(left,rightCoat)
   const viewModel=new T.Group()
   hand.add(axe,club,gun.root,shotgun.root,gripHand.mesh)
   left.add(offhand.mesh)
   viewModel.scale.setScalar(.43)
-  viewModel.add(hand,left,rightCoat,leftCoat,dial.root)
+  viewModel.add(hand,left,rightCoat,leftCoat,dial.root,rightArm,leftArm)
+  const plantFeet=footwork(lower,camera)
   body.add(viewModel,lower.mesh)
   camera.add(body)
 
   let tuck=0,beforeYaw,beforePitch,swayX=0,swayY=0,cycle=0,walk=0,run=0
   let fore=1,lateral=0,drift=0
+  let caught=0,effort=0,gripYaw=0,escape=0
   let shown,stowing=0,drawing=0,heldGuard=0,previousFlex=.34
   const lowerTime=.139,drawTime=.181
   let recoilPulse=0,bracePulse=0,travel=0
@@ -285,10 +468,11 @@ export function createBody(camera) {
     dt=.016,time=0,speed=0,attack=0,reload=0,aim=0,weapon='axe',
     interact=0,pitch=0,yaw=0,eye=1.63,recoil=0,inspect=0,minutes=0,
     guard=0,heavy=false,counter=false,shove=0,riposte=0,stock=false,wrap=false,
+    ground,x:px=0,z:pz=0,baseY=0,grab:gripped=0,gripSide=0,struggle=0,wrenched=0,
     contact,obstruction=0,impact=0,bandaged=false,health=1,stamina=1,vx=0,vz=0,rounds=0,reserve=0,hidden=false,empty=false
   }) {
     body.visible=!hidden
-    hand.visible=rightCoat.visible=!empty
+    hand.visible=rightArm.visible=rightCoat.visible=!empty
     if(hidden)return
     const gunOut=weapon==='gun',short=weapon==='club',scatter=weapon==='shotgun'
     const ranged=gunOut||scatter
@@ -306,7 +490,16 @@ export function createBody(camera) {
     }
     drift=mix(drift,T.MathUtils.clamp(side,-4,4),step)
     lower.mesh.visible=pitch<-.33
-    if(lower.mesh.visible){
+    caught=mix(caught,clamp(gripped),1-Math.exp(-dt*(gripped>caught?15:14)))
+    gripYaw=mix(gripYaw,gripSide,step)
+    effort=mix(effort,struggle,1-Math.exp(-dt*(struggle>effort?35:17)))
+    escape=mix(escape,wrenched,1-Math.exp(-dt*19))
+    const pinned=smooth(caught)
+    let lean=0
+    if(lower.mesh.visible&&ground){
+      lean=plantFeet(dt,ground,px,pz,baseY,yaw,eye,vx,vz,pinned)
+    }else if(lower.mesh.visible){
+      lower.hips.position.set(0,.89,0)
       lower.mesh.rotation.set(-pitch,PI+drift*.092,0,'XYZ')
       lower.mesh.position.set(0,-eye,.295).applyAxisAngle(right,-pitch)
       const bend=clamp((1.59-eye)/.52)
@@ -322,6 +515,7 @@ export function createBody(camera) {
         leg.ankle.rotation.z=-leg.thigh.rotation.z
       })
     }
+    for(const leg of lower.legs)leg.pad.quaternion.identity().slerp(leg.knee.quaternion,.5)
     const same=shown===weapon&&!empty&&!travel
     if(exchange(weapon,dt,!!(shove||attack||reload||recoil),empty))return
     const carry=same&&dt<.125
@@ -341,7 +535,7 @@ export function createBody(camera) {
     const touch=kind==='switch'?0:windowed(interact,0,.36,.54,1)
     const rack=windowed(reload,0,.21,.79,1),out=windowed(reload,.17,.39,.55,.765)
     const hold=inspect*(1-rack)*(1-touch)
-    const ready=sightWeight({aim,reload,inspect,interact,contact,shove},weapon)
+    const ready=sightWeight({aim,reload,inspect,interact,contact,shove,grab:caught},weapon)
     tuck=mix(tuck,obstruction*(1-ready)*(1-rack)*(1-touch)*(1-hold)*(1-windowed(attack,0,.16,.7,1)),step)
     const drink=kind==='drink'||kind==='eat'
     const dressing=heal?windowed(interact,.155,.39,.62,.845):0
@@ -421,6 +615,19 @@ export function createBody(camera) {
       const recover=windowed(attack,.46,.545,.56,.78)*impact
       hand.rotation.z-=.26*recover
       hand.position.y+=.039*recover
+      // Aim the cutting edge, not the wrist. The action clock leads the
+      // filtered grip by one frame. An impact arrests the follow-through.
+      const wide=short||heavy||counter
+      const arc=windowed(attack,counter?.165:.221,.30,.612,.735)
+      const phase=attack-.444
+      const stop=1-impact*ramp(attack,.46,.56)
+      localPt.set(0,short?.477:.285,short?0:-.12).applyQuaternion(hand.quaternion).add(hand.position)
+      const heading=Math.atan2(localPt.x,-localPt.z)
+      const target=-phase*(wide?2.71:1.62)*(1-.72*phase)*stop
+      basis.setFromAxisAngle(up,(heading-target)*arc)
+      hand.position.applyQuaternion(basis)
+      hand.quaternion.premultiply(basis)
+      if(!short)hand.position.y+=.097*windowed(attack,.348,.446,.49,.63)
     }
     if(brace){
       hand.position.lerp(localPt.set(.151-.044*narrow+strafe,-.189+bob+.038*deflect,-distance+.064-.14*narrow+.066*deflect),brace)
@@ -439,6 +646,17 @@ export function createBody(camera) {
     if(dressing){
       hand.position.lerp(localPt.set(-.106*footprint,-.093,-.358),dressing)
       hand.quaternion.slerp(q.setFromEuler(rot.set(.16,1.26,-.33)),dressing)
+    }
+    // The strong hand keeps the weapon close while the free arm checks
+    // the attacker. A resisted grip pushes both shoulders out of phase.
+    const strain=sin(time*23+sin(time*11))*(.003+.006*effort)*pinned
+    if(pinned){
+      localPt.set((.196+.039*gripYaw-.046*effort)*footprint,
+        -.183+.051*effort-.061*escape+strain,-.394+.038*effort-.064*escape-.13*narrow)
+      hand.position.lerp(localPt,pinned)
+      q.setFromEuler(rot.set((ranged?.63:-.055)+.27*effort,
+        .28-.29*gripYaw-.18*effort,-.31-.16*escape+.21*effort+strain*2+.61*narrow,'YXZ'))
+      hand.quaternion.slerp(q,pinned)
     }
     // Give sharp contact reversals a little give at the wrist. The
     // secondary hand still follows the filtered right grip rigidly.
@@ -462,12 +680,12 @@ export function createBody(camera) {
       gun.mag.rotation.set(.23*clear,0,-.38*clear)
       gun.update({dt,time,reload,recoil,rounds,reserve,stock})
     }else if(scatter)shotgun.update({dt,reload,recoil,rounds,reserve})
-    fitSleeve(rightCoat,hand,.262,-.455,.023,1)
+    fitSleeve(rightCoat,rightArm,hand,1,lean,max(cut,ready))
     const support=empty?0:ranged?1:brace
     // Keep a released support hand visible until it drops below frame,
     // even when an interaction is cancelled mid-reach.
     const retreat=following&&offPosition.y>-.47
-    left.visible=leftCoat.visible=retreat||max(hold,touch,support,rack,palm)>.005
+    left.visible=leftArm.visible=leftCoat.visible=retreat||max(hold,touch,support,rack,palm,pinned)>.005
     dial.root.visible=hold>.005
     if(left.visible){
       const grab=windowed(reload,.045,.15,.77,.935)
@@ -544,11 +762,21 @@ export function createBody(camera) {
         left.quaternion.slerp(q,hold)
         flex=mix(flex,.59,hold)
       }
+      if(pinned){
+        const extend=.34*escape+.66*effort
+        localPt.set((-.139+.113*gripYaw+.072*extend)*footprint,
+          -.087+.078*extend+strain*1.5,-.421-.302*extend+strain)
+        left.position.lerp(localPt,pinned)
+        q.setFromEuler(rot.set(.06+.17*extend,1.33+.13*extend-.17*gripYaw,
+          -1.92-.16*effort+.11*escape+strain*3,'ZYX'))
+        left.quaternion.slerp(q,pinned)
+        flex=mix(flex,.19-.133*extend+.036*sin(time*12),pinned)
+      }
       if(following){
         // When the left hand rejoins a stock after reaching for something,
         // let it finish the return path before constraining it to the grip.
         const gap=left.position.distanceTo(offPosition)
-        const couple=attached*(1-palm)*(1-smooth((gap-.055)/.085))
+        const couple=attached*(1-palm)*(1-pinned)*(1-smooth((gap-.055)/.085))
         const spring=Math.exp(-dt*(push||reload?48:29))*(1-.94*couple)
         left.position.lerp(offPosition,spring)
         left.quaternion.slerp(offAngle,spring)
@@ -556,7 +784,7 @@ export function createBody(camera) {
       }
       previousFlex=flex
       offhand.pose(flex,0,1-flex)
-      fitSleeve(leftCoat,left,-.282,-.36+.238*hold,-.027-.231*hold,-1)
+      fitSleeve(leftCoat,leftArm,left,-1,lean,max(push,effort,touch,ready),hold)
       if(dial.root.visible){
         dial.root.position.copy(left.position)
         dial.root.position.x-=.094*footprint

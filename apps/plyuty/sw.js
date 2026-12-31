@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.5.0';
-const APP_VERSION = '1.5.0';
+const CACHE_NAME = 'plyuty-v1.6.0';
+const APP_VERSION = '1.6.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Плавная смена оружия, блок и контрудар. При попадании заражённые теряют равновесие по-разному. Движение продолжается из текущей позы при ранении, падении и прерывании атаки."];
+const RELEASE_NOTES = ["Заражённые хватают за руки, опираются на ограды и ползут после ранений. Вырваться можно серией толчков. Удары теперь следуют за лезвием, а падения зависят от рельефа и препятствий. Обновлены кроны деревьев, окна, тени и лужи."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,9 @@ const APP_SHELL = [
   './icons/icon.svg',
   './GEOGRAPHY.txt',
   './workshop.css',
+  './contact.js',
+  './ragdoll.js',
+  './footprints.js',
   './momentum.js',
   './combat.js',
   './patrols.js',

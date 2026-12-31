@@ -32,3 +32,10 @@ Original prompt: PLYUTY — AFTER THE SILENCE. Build a first-person survival hor
 - Holster the previous weapon, follow the grip with the off hand, ease camera kick, and retain only one late combat input. Clear a pending shot on treatment, menus and pause.
 - Tested contact and recovery at 30/60/120 Hz, playback of three interrupted gestures, direct desktop/touch controls and chapter completion. Captured item crafting and construction separately through the actual UI. Film presets supply parts or lumber and isolate the area from enemies.
 - Follow-up: improve foot planting on steep driveways. Reactions are authored procedural poses, with approximate head volumes and no full ragdoll solver.
+
+## 1.6.0 · 2026-12-31
+
+- Integrated foot planting, a two-hand struggle, wall bracing, directional leg and arm wounds, crawling bites and a swept melee arc. Limited joint simulation resolves impacts against the real collision index. Fallen poses settle into a compact save and reawaken if a support breaks.
+- Added moving canopies and their shadows, layered exterior glazing, folded verge leaves, contact shade, and ripples from footsteps and rain. These are artistic details. No new survey data.
+- Verified a breakaway, an unattended bite and an interrupted grab, leg hits with and without a follow-up, a guard counter and first-person movement. All 130 Node tests passed. Captured a staged 26 s encounter in Chromium with five existing infected and a supplied kit.
+- Remaining limitations include small penetrations in extreme poses, feet sliding during fast lateral transitions and no collision between settled bodies. Device testing used emulation.

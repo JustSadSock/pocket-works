@@ -1,3 +1,5 @@
+import {footprints} from './footprints.js'
+import {driveBody} from './ragdoll.js'
 import {crowns} from './banks.js'
 import {fieldGear} from './gear.js'
 import * as T from './three.js'
@@ -17,6 +19,7 @@ uniform sampler2D frame,depth;
 uniform vec2 px;
 uniform mat4 eye,inv;
 uniform vec3 sunDir,sky;
+uniform vec3 waves[6];
 uniform float time,rain,hurt,life,clearDay,aerial;
 float hash(vec2 p){
  vec3 t=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -25,6 +28,29 @@ float hash(vec2 p){
 float soft(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+// Radial slope, not a painted highlight. Each wave displaces the reflected
+// scene and attenuates towards the waterline and subpixel distances.
+vec2 ripple(vec2 delta,float t,float radius,float freq){
+ float d=length(delta);
+ float w=d-radius*t;
+ float fade=clamp(1.-abs(w)*freq*.31,0.,1.)*(1.-t)*(1.-t);
+ return delta/max(.008,d)*sin(w*freq*3.5)*fade;
+}
+vec2 rings(vec2 p){
+ vec2 slope=vec2(0.);
+ if(rain>.02){
+  vec2 cell=floor(p*1.86);
+  float seed=hash(cell);
+  float age=fract(seed*11.+time*(1.41+seed));
+  vec2 centre=(cell+.5+vec2(seed-.5,hash(cell+13.)-.5)*.28)/1.86;
+  slope+=rain*.139*ripple(p-centre,age,.164,47.);
+ }
+ for(int j=0;j<6;j++){
+  float age=(time-waves[j].z)*1.28;
+  if(age>=0.&&age<1.)slope+=.143*ripple(p-waves[j].xy,age,.54,19.);
+ }
+ return slope;
 }
 float viewDist(vec2 p){return 3.875/(155.-texture2D(depth,p).x*154.975);}
 void main(){
@@ -70,9 +96,13 @@ void main(){
     vec2 p=worldPos.xz;
     float wet=soft(p*.75)+.36*soft(p*2.7)+.14*soft(p*13.);
     if(river)p+=vec2(time*.042,time*.018);
-    float pool=smoothstep(.78-rain*.16,1.06-rain*.16,wet);
+    float pool=smoothstep(.816-rain*.17,1.003-rain*.15,wet);
+    float dampness=smoothstep(.64-rain*.22,.91-rain*.16,wet);
+    if(!river)c*=1.-.15*dampness;
+    vec2 slope=vec2(soft(p*15.)-.5,soft(p*28.)-.5)*mix(.057,.016,pool);
+    if(d<11.&&(pool>.08||river))slope+=rings(worldPos.xz)*(1.-smoothstep(5.,11.,d));
     float f=.13+.87*pow(1.+dir.y,4.);
-    vec3 r=reflect(dir,normalize(vec3((soft(p*15.)-.5)*.032,1.,(soft(p*28.)-.5)*.038)));
+    vec3 r=reflect(dir,normalize(vec3(slope.x,1.,slope.y)));
     vec3 base=ray.xyz*Z;
     vec3 stepDir=transpose(mat3(eye))*r;
     vec3 mirror=haze*.64;
@@ -128,6 +158,7 @@ void main(){
  gl_FragColor.rgb+=(n-.5)*(.023-.013*clearDay);
 }`
 export async function makeView(canvas,game,quality,progress){
+ const ground=(x,z)=>game.floorY(x,z)??(Math.abs(z)<174&&Math.abs(x-roadX(z))<width(z)*.5?roadY(x,z):height(x,z)+(inside(x,z)?.12:.07))
  const low=quality==='low'||(quality==='auto'&&matchMedia('(pointer:coarse)').matches)
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false})
  renderer.shadowMap.enabled=!low;renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -146,10 +177,10 @@ export async function makeView(canvas,game,quality,progress){
  const m=await materials(progress)
  const environment=world(scene,m,game.layout,low),body=createBody(cam),gear=fieldGear(scene,m,game)
  const top=game.drop?crowns(scene,m,low):null
- const infected=new Map()
+ const infected=new Map(),feet=footprints(scene,ground,low)
  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)})
  const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
- const uniforms={}
+ const uniforms={waves:{value:feet.waves}}
  uniforms.aerial={value:0}
  game.drop?.mount(scene,cam,m,low,sun,sky,flash)
  for(const [key,value] of Object.entries({frame:target.texture,depth:target.depthTexture,px:new T.Vector2(),inv:cam.projectionMatrixInverse,eye:cam.matrixWorld,sky:new T.Color(),sunDir:V(),time:0,rain:0,hurt:0,life:1,clearDay:game.s.walk?1:0}))uniforms[key]={value}
@@ -271,6 +302,7 @@ export async function makeView(canvas,game,quality,progress){
    const {pilotX:x,pilotZ:z,t}=game.drop
    environment({...s,time:t,p:{...p,x,z}})
   }else if(game.drop?.phase!=='cabin'||game.drop.jump)environment(s,h)
+  feet.begin(game)
   for(const a of s.infected){
    const d=dist(p,a)
    let rig=infected.get(a.id)
@@ -282,18 +314,20 @@ export async function makeView(canvas,game,quality,progress){
     rig=createInfected(a.id);infected.set(a.id,rig);scene.add(rig.root)
    }
    rig.root.visible=true
-   rig.root.position.set(a.x,height(a.x,a.z)+(Math.abs(a.x-roadX(a.z))<3?.09:0),a.z)
-   rig.root.rotation.y=a.angle;rig.update({...a,dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit,
+   rig.root.position.set(a.x,ground(a.x,a.z),a.z)
+   rig.root.rotation.y=a.angle;rig.update({...a,ground,dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit,
     mode:a.mode,barrier:a.swing>=0,reach:a.swing>=0&&a.contact?dist(a,a.contact):d,
     impactHigh:a.impactHigh,impactSide:a.impactSide})
+   driveBody(rig.root,a,dt,ground,game.layout.space)
+   feet.draw(rig,a,time,d)
   }
+  feet.finish()
   walk+=p.speed*dt*4
   const bounce=still?0:Math.min(1.3,p.speed*.31)
   const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
-  const u=Math.abs(p.z)<174?Math.abs(p.x-roadX(p.z))/width(p.z):1
-  const footing=height(p.x,p.z)+(indoor?.12:.07)
+  const baseY=ground(p.x,p.z)
   if(!game.drop?.active)gear(s,h)
-  const targetY=(game.floorY(p.x,p.z)??(u<.5?roadY(p.x,p.z):footing))+p.eye+(sill?.48:0)
+  const targetY=baseY+p.eye+(sill?.48:0)-(still?0:h.grab*(.081-.045*h.struggle))
   base=Math.abs(base-targetY)>1.1?targetY:damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
   // The weapon drives the shoulder first, then the head. The simulation
@@ -301,7 +335,7 @@ export async function makeView(canvas,game,quality,progress){
   const delta=dt||1/60
   kick=damp(kick,h.recoil*(p.weapon==='shotgun'?.066:p.stock?.021:.039),31,delta)
   jolt=damp(jolt,h.impact*.026,20,delta)
-  roll=damp(roll,h.hurt*(h.hitFrom??.6)*.053+h.impact*.014,17,delta)
+  roll=damp(roll,h.hurt*(h.hitFrom??.6)*.053+h.impact*.014+h.grab*h.gripSide*(.041-.064*h.struggle),17,delta)
   zoom=damp(zoom,sightWeight(h,p.weapon),25,delta)
   cam.rotation.set(p.pitch-(h.kickLag||0)+(still?0:kick-jolt),p.yaw,
    still?0:.007*Math.cos(walk*.5)*bounce+roll,'YXZ')
@@ -309,7 +343,7 @@ export async function makeView(canvas,game,quality,progress){
   const cabin=game.drop?.phase==='cabin'
   const ahead=game.drop?.active||s.walk?null:game.layout.space.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),.77,base-.11,Math.tan(p.pitch))
   const obstruction=ahead?clamp((.77-ahead.t)/.45):0
-  body.update({...h,obstruction,health:p.health,bandaged:p.bandaged,stamina:p.stamina,vx:p.vx,vz:p.vz,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.weapon==='shotgun'?p.loaded:p.ammo,reserve:p.weapon==='shotgun'?p.shells:p.reserve,stock:p.stock,wrap:p.wrap})
+  body.update({...h,ground,x:p.x,z:p.z,baseY,obstruction,health:p.health,bandaged:p.bandaged,stamina:p.stamina,vx:p.vx,vz:p.vz,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.weapon==='shotgun'?p.loaded:p.ammo,reserve:p.weapon==='shotgun'?p.shells:p.reserve,stock:p.stock,wrap:p.wrap})
   uniforms.aerial.value=0
   game.drop?.draw(still,uniforms,sun,sky)
   if(top)top.visible=!!game.drop.active&&cam.position.y>10
