@@ -1,8 +1,9 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('combat v0.8: actual projectile and mine warnings render without changing simulation',async({page},info)=>{
+test('Historical engine / combat v0.8: actual projectile and mine warnings render without changing simulation',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#primary-action').click();
  await expect(page.locator('#hud')).toBeVisible();
  const inspected=await page.evaluate(async()=>{
@@ -34,9 +35,9 @@ test('combat v0.8: actual projectile and mine warnings render without changing s
  expect(errors).toEqual([]);
 });
 
-test('combat v0.8: reduced motion visual cues remain visible without pulsing camera',async({page})=>{
+test('Historical engine / combat v0.8: reduced motion visual cues remain visible without pulsing camera',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const cues=await page.evaluate(async()=>{
   const {combatCues,drawGroundCues,drawActorCues}=await import('/apps/perekos/combat-readability.mjs');
   const s={phase:'fight',actors:[{x:135,y:310,heat:96},{x:300,y:310,heat:20}],

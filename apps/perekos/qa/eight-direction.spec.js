@@ -1,10 +1,11 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
 const DIR=['E','SE','S','SW','W','NW','N','NE'];
-test('v0.14: screenshot 48 directional outfits and verify back/side/front faces',async({page},testInfo)=>{
+test('Historical engine / v0.14: screenshot 48 directional outfits and verify back/side/front faces',async({page},testInfo)=>{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.setViewportSize({width:1440,height:900});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const result=await page.evaluate(async()=>{
   const {drawMage}=await import('/apps/perekos/mage-art.mjs');
   const {MAGES}=await import('/apps/perekos/mages.mjs');
@@ -60,9 +61,9 @@ test('v0.14: screenshot 48 directional outfits and verify back/side/front faces'
  expect(errors).toEqual([]);
 });
 
-test('v0.14: physical projectile rays remain accurate after sprite direction changes',async({page},info)=>{
+test('Historical engine / v0.14: physical projectile rays remain accurate after sprite direction changes',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#primary-action').click();
  await expect(page.locator('#hud')).toBeVisible();
  const results=await page.evaluate(async()=>{
@@ -103,9 +104,9 @@ test('v0.14: physical projectile rays remain accurate after sprite direction cha
  await info.attach('eight-way-combat-mobile',{body:await page.screenshot(),contentType:'image/png'});
 });
 
-test('v0.14: accessibility setting does not drift or tilt behind the aim',async({page})=>{
+test('Historical engine / v0.14: accessibility setting does not drift or tilt behind the aim',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const output=await page.evaluate(async()=>{
   const {MageMotion}=await import('/apps/perekos/mage-motion.mjs');
   const {signedTurn}=await import('/apps/perekos/mage-facing.mjs');

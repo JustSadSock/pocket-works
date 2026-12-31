@@ -1,3 +1,4 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
 const cases=[
@@ -14,7 +15,7 @@ const cases=[
 const intersects=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*
                           Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
 
-test('v0.28: HUD, controls and entire court never overlap across real viewport sizes',async({browser},testInfo)=>{
+test('Historical engine / v0.28: HUD, controls and entire court never overlap across real viewport sizes',async({browser},testInfo)=>{
  for(const size of cases){
   const context=await browser.newContext({
    viewport:{width:size.width,height:size.height},
@@ -24,7 +25,7 @@ test('v0.28: HUD, controls and entire court never overlap across real viewport s
   try{
    const page=await context.newPage(),errors=[];
    page.on('pageerror',err=>errors.push(err.message));
-   await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+   await openHistory(page,'',{waitUntil:'domcontentloaded'});
    // Click the real mode/action handlers even if the compact menu cannot fit every
    // secondary option at once. This suite measures the fight viewport.
    await page.evaluate(()=>{document.getElementById('mode-duel').click();document.getElementById('primary-action').click()});
@@ -92,9 +93,9 @@ test('v0.28: HUD, controls and entire court never overlap across real viewport s
  }
 });
 
-test('v0.28: resizing or changing round text never shifts the view under HUD',async({page})=>{
+test('Historical engine / v0.28: resizing or changing round text never shifts the view under HUD',async({page})=>{
  await page.setViewportSize({width:1280,height:800});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#mode-duel').click();
  await page.locator('#primary-action').click();
  for(const viewport of [{width:390,height:844},{width:320,height:568},{width:1440,height:900}]){
@@ -102,7 +103,7 @@ test('v0.28: resizing or changing round text never shifts the view under HUD',as
   await page.waitForFunction(()=>{
    const arena=document.getElementById('arena').getBoundingClientRect();
    const court=document.getElementById('world').getBoundingClientRect();
-   return court.width>100&&court.width<=arena.width+.8&&court.height<=arena.height+.8;
+   return Math.abs(court.width-Math.min(arena.width,arena.height*400/620))<.8&&court.width>100&&court.width<=arena.width+.8&&court.height<=arena.height+.8;
   });
   const before=await page.locator('#world').boundingBox();
   await page.evaluate(()=>{
@@ -118,3 +119,37 @@ test('v0.28: resizing or changing round text never shifts the view under HUD',as
   expect(after.height).toBeGreaterThan(150);
  }
 });
+
+// https://webkit.org/blog/18486/webkit-features-for-safari-27-1/
+test('Duo outer, inner, two windows and toolbar changes keep both thumbs clear of the same live court',async({page})=>{
+ await page.goto('/apps/perekos/')
+ const sizes=[[382,580],[382,618],[594,368],[594,406],[669,867],[669,902],[951,585],[951,620],[385,571],[385,609],[320,568]]
+ async function layout(width,height,selectors){
+  await page.setViewportSize({width,height})
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  const boxes=await page.evaluate(selectors=>[...document.querySelectorAll(selectors)].map(el=>el.getBoundingClientRect().toJSON()),selectors)
+  for(const b of boxes){
+   expect(b.top).toBeGreaterThanOrEqual(-1)
+   expect(b.bottom).toBeLessThanOrEqual(height+1)
+   expect(b.left).toBeGreaterThanOrEqual(-1)
+   expect(b.right).toBeLessThanOrEqual(width+1)
+   expect(b.width).toBeGreaterThanOrEqual(44)
+   expect(b.height).toBeGreaterThanOrEqual(44)
+  }
+  for(const [i,b] of boxes.entries())for(const q of boxes.slice(i+1))expect(intersects(b,q)).toBeLessThan(1)
+ }
+ for(const [w,h] of sizes)await layout(w,h,'#open-tide,#online-open,#profile-link,#tips')
+ await page.click('#open-tide')
+ for(const [w,h] of sizes)await layout(w,h,'.option,#draft-pause')
+ await page.locator('.option').first().click()
+ await expect(page.locator('#battle')).toBeVisible()
+ const state=()=>page.evaluate(()=>JSON.parse(render_game_to_text()))
+ const initial=await state()
+ for(const [w,h] of sizes){
+  await layout(w,h,'#pause-btn,#tide-view,#stick,.skill')
+  const {width,height}=await page.locator('#tide-view').boundingBox()
+  expect(width/height).toBeCloseTo(9/11,2)
+ }
+ expect((await state()).seed).toBe(initial.seed)
+ expect((await state()).phase).toBe('fight')
+})

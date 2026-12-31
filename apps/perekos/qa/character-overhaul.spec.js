@@ -1,9 +1,10 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('v0.13: full-resolution cast, movement and damage contact sheet for six human-readable silhouettes',async({page},info)=>{
+test('Historical engine / v0.13: full-resolution cast, movement and damage contact sheet for six human-readable silhouettes',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:1280,height:900});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const result=await page.evaluate(async()=>{
   const {drawMage}=await import('/apps/perekos/mage-art.mjs');
   const {MAGES}=await import('/apps/perekos/mages.mjs');
@@ -59,10 +60,10 @@ test('v0.13: full-resolution cast, movement and damage contact sheet for six hum
  await info.attach('v013-class-selection-desktop',{body:await page.screenshot(),contentType:'image/png'});
  expect(errors).toEqual([]);
 });
-test('v0.13: enlarged characters play a complete combat action without breaking small mobile screen',async({page},info)=>{
+test('Historical engine / v0.13: enlarged characters play a complete combat action without breaking small mobile screen',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#primary-action').click();
  await expect(page.locator('#hud')).toBeVisible();
  const metrics=await page.evaluate(async()=>{

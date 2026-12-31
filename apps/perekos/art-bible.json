@@ -43,10 +43,10 @@
   "concepts": [
     {
       "id": "courtyard",
-      "medium": "400x620 low-resolution Canvas art for masonry and animated pixel-sprite-like wizard characters.",
-      "composition": "Overhead rectangular courtyard with tiny opponents and two thumb clusters in the phone corners.",
-      "interaction": "Direct movement stick, hold to fire and tap shield or dash; rune selection sits over the arena.",
-      "motion": "Short projectile trails, fast dodge displacements and impact blocks illustrate every collision.",
+      "medium": "Layered Canvas pixel art, hand-drawn block lettering, an animated Pocket ID sprite and HTML controls.",
+      "composition": "Single figure on a backlit terrace and a cut to three living spell previews followed by a top-down courtyard. Independent thumb rails when wide.",
+      "interaction": "Start directly with a spell, move with one thumb and steer with the other. A choice changes the active spell or opens another seal.",
+      "motion": "Sunlit ash drifts up around the hero. During the fight leaves brush away from the mages and the active seal lifts under the thumb.",
       "rationale": "Selected because arcade mechanics and straightforward collision patterns suit a short deterministic duel."
     },
     {
@@ -111,22 +111,22 @@
     {
       "id": "arena",
       "tool": "canvas2d",
-      "source": "app.js",
+      "source": "valley.mjs",
       "output": "index.html",
-      "role": "The cached masonry composition gives the small courtyard tactile depth during a duel.",
-      "acceptance": "Every obstacle has legible solid walls, top facets, shadow and moss without hiding small projectiles.",
-      "integration": "background() rasterizes a deterministic low-resolution canvas once, then render() reuses it for every frame.",
+      "role": "A pixel-art valley frames the large Pocket ID hero and the launch actions.",
+      "acceptance": "In a 382×580 window and in landscape the title, hero, profile and both starts remain distinct. The lamps hang from maple branches.",
+      "integration": "installValley caches a deterministic scenery layer. A second pass places sparks and the current authenticated sprite.",
       "provenance": "Original in-app authored Canvas paint instructions, not scraped or AI-generated image assets.",
       "maxBytes": 250000
     },
     {
       "id": "wizard",
       "tool": "canvas2d",
-      "source": "core.mjs",
+      "source": "mage-pixel.mjs",
       "output": "app.js",
       "role": "The authenticated PocketWorks account portrait, hat and MASKOT species control the pixel mage, and its rune-specific overlay changes with the equipped build.",
       "acceptance": "Eight standard presets, three official MASKOT animal shapes and a drawn PNG/WebP keep visibly distinct coats and portraits; a profile swap appears between rounds, never inside a live fight.",
-      "integration": "The app uses avatar-profile.mjs for same-account Pocket ID/Pocket Social validation, then mage-art.mjs composes base appearance and rune gear in both menu and battle without changing collision.",
+      "integration": "The same avatar-profile and mage-pixel render paths feed the terrace, three previews, live portraits and result.",
       "provenance": "Original programmatically authored Canvas sprite shapes; existing account images are treated as user-controlled raster data and never injected as SVG or HTML.",
       "maxBytes": 250000
     },
@@ -199,10 +199,13 @@
       "Special rune armor must not conceal an otherwise recognizable animal silhouette."
     ],
     "comparisons": [
+      "Inspect folded 382×580, unfolded 669×867 and 951×585, outer landscape 594×368 and split 385×571. Check the same duel after pointer interruption. Inspect 320×568 and 1366×768 for clipping.",
+      "Compare seven Confluence casts at the same size and angle using alpha only. Look for a breaking edge, flame envelope, branched channel, faceted lance, rolling mass, opposing curls and a branching shoot. Verify connected water and a dry gap separately. Keep secondary particles behind the two combatants.",
+      "Confluence uses the courtyard from the approved demo with the original 24x32 eight-direction Forge mages, 24px spell frames and half-unit cinder particles. Screen-blended light behind fighter silhouettes, ballistic fragments, branching discharges, jade and brass seals with gold modifier inlays. Compare first cast and late-game overlaps on the 720 by 1280 backing canvas. Keep HUD, damage, trajectories and stored element readable.",
       "Compare home and fight screenshots at 390x844: background remains readable, menu hides cleanly.",
       "Compare fight and rune-draft screens: choices appear above scene without vertical overflow.",
       "Compare fight state to not-dead-yet and meat-exe: different view axis, text density and ability placement.",
-      "Compare frog/cat/rabbit profile preview vs combat sprite to verify both identify the same account.",
+      "Compare the official Pocket Works MASKOT icon with the cropped HUD face, front and back of all five 24x32 figures. A simple ear overlay vanishes, and a whole SVG shrunk to 14 pixels loses contrast. Use hand-drawn pixel heads, profile garments, tails, class tools and eight embroidered Pocket ID emblems on the Forge walk cycle.",
       "Compare basic and armor/clone/heat rune builds: each adds features without erasing the original hat and ear outline."
     ]
   }

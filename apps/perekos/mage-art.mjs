@@ -5,7 +5,7 @@ import {DEFAULT_APPEARANCE,cosmeticFeatures} from './avatar-profile.mjs';
 import {mage} from './mages.mjs';
 import {drawGarbBack,drawGarbFront,drawClassHeadgear} from './mage-regalia.mjs';
 import {faceView,directionalOcclusion,weaponRotation} from './mage-facing.mjs';
-import {renderForgeMage} from './mage-pixel.mjs';
+import {renderForgeMage,drawMageBust} from './mage-pixel.mjs';
 
 export function drawMage(ctx,look=DEFAULT_APPEARANCE,{x=0,y=0,enemy=false,alpha=1,scale=1,time=0,shield=0,flash=0,runes=[],mageId='kindle',casting=0,dashing=0,face=0,moving=0,pose=null}={}){
  if(!ctx)return;
@@ -424,17 +424,23 @@ export function drawPortrait(ctx,appearance=DEFAULT_APPEARANCE,size=48){
  ctx.fillStyle='#1c302b';ctx.fillRect(0,0,size,size);
  ctx.fillStyle=c[0];ctx.fillRect(3,3,size-6,size-6);
  ctx.fillStyle=c[2];ctx.fillRect(6,6,size-12,size-12);
- if(appearance.source==='drawing'&&appearance.artCanvas){
-  const pad=Math.max(2,Math.floor(size*.08));
-  ctx.drawImage(appearance.artCanvas,pad,pad,size-2*pad,size-2*pad);
- }else{
-  const k=size/66;drawMage(ctx,appearance,{x:size/2,y:size*.74,scale:k,time:0,face:Math.PI/4});
- }
+ if(appearance.icon){
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(appearance.icon,2,2,size-4,size-4);
+ }else drawMageBust(ctx,appearance,3,3,size-6,size-6);
 }
 export function drawHero(ctx,appearance=DEFAULT_APPEARANCE,time=0,runes=[],mageId='kindle',reduced=false){
  ctx.clearRect(0,0,128,156);ctx.imageSmoothingEnabled=false;
- // An earthbound oval instead of another floating decorative stat panel.
- ctx.fillStyle='#30443b';ctx.beginPath();ctx.ellipse(63,133,48,10,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#8a8c6b';ctx.fillRect(22,137,83,3);
- drawMage(ctx,appearance,{x:64,y:101,scale:1.78,time,runes,shield:0,mageId,face:Math.PI/4,pose:reduced?{still:true}:null});
+ // Narrow stone dais and two planes of cinders frame the readable silhouette.
+ const t=reduced?0:time;
+ ctx.fillStyle='#071a1bb0';ctx.beginPath();ctx.ellipse(64,131,47,9,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#9b774e';ctx.fillRect(24,135,80,2);
+ ctx.fillStyle='#edc988';ctx.fillRect(40,135,48,1);
+ for(let i=0;i<12;i++){
+  const age=(t*.52+i*.37)%1;
+  ctx.fillStyle=i%2?'#ffc879':'#fff2c4';ctx.globalAlpha=.8*Math.sin(age*Math.PI);
+  ctx.fillRect(Math.round(64+(i%2?1:-1)*(39+10*Math.sin(t*2+i*4))),Math.round(132-age*87),2,2);
+ }
+ ctx.globalAlpha=1;
+ drawMage(ctx,appearance,{x:64,y:107,scale:4,time:t,runes,shield:0,mageId,face:Math.PI/2,pose:reduced?{still:true}:null});
 }

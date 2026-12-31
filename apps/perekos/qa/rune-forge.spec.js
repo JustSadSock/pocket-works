@@ -1,8 +1,9 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('backquote atlas previews all twelve existing screens without changing the match',async({page})=>{
+test('Historical engine / backquote atlas previews all twelve existing screens without changing the match',async({page})=>{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#primary-action').click();
  const before=await page.evaluate(()=>{const s=window.__perekosTest.state;window.__atlasOriginalMatch=s;return {score:[...s.score],runes:[...s.actors[0].runes],save:localStorage.getItem('pocket-works:perekos:match'),continueHidden:document.getElementById('continue').hidden}});
  await page.keyboard.press('Backquote');

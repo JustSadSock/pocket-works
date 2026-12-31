@@ -1,7 +1,8 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('v2 new magic is a real class-free school selection, combat and sealed rune editing loop',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / v2 new magic is a real class-free school selection, combat and sealed rune editing loop',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-v2-lab').click();
  await expect(page.locator('#magic-v2')).toBeVisible();
  await expect(page.locator('.v2-school')).toHaveCount(3);
@@ -44,13 +45,13 @@ test('v2 new magic is a real class-free school selection, combat and sealed rune
  await expect(page.locator('.v2-sealed')).toHaveCount(1);
 });
 
-test('v2 mobile scrollport keeps menu, rune lab and physical arena accessible',async({browser},testInfo)=>{
+test('Historical engine / v2 mobile scrollport keeps menu, rune lab and physical arena accessible',async({browser},testInfo)=>{
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){
   const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   try{
    const page=await context.newPage();
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+   await openHistory(page,'',{waitUntil:'domcontentloaded'});
    await page.locator('#open-v2-lab').click();
    await expect(page.locator('#magic-v2')).toBeVisible();
    await page.locator('.v2-school.v2-stone').click();
@@ -72,8 +73,8 @@ test('v2 mobile scrollport keeps menu, rune lab and physical arena accessible',a
  }
 });
 
-test('v2 training save is separate from an unfinished old duel, even after reload',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / v2 training save is separate from an unfinished old duel, even after reload',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const old=await page.evaluate(async()=>{
   const mod=await import('/apps/perekos/core.mjs');
   const state=mod.makeMatch(441,'kindle','pebble','duel');
@@ -95,9 +96,9 @@ test('v2 training save is separate from an unfinished old duel, even after reloa
 });
 
 
-test('the rune forge composes named stone transformations and physical ground waves',async({page})=>{
+test('Historical engine / the rune forge composes named stone transformations and physical ground waves',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-v2-lab').click();
  await page.locator('.v2-school.v2-stone').click();
  await page.locator('.v2-tab').nth(1).click();
@@ -123,8 +124,8 @@ test('the rune forge composes named stone transformations and physical ground wa
  expect(errors).toEqual([]);
 });
 
-test('three newly physical rune families appear in their own offline school only',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / three newly physical rune families appear in their own offline school only',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-v2-lab').click();
  const schoolPicker=page.locator('#magic-v2 > .v2-stage > .v2-schools');
  const cases=[
@@ -146,8 +147,8 @@ test('three newly physical rune families appear in their own offline school only
  }
 });
 
-test('each elemental school offers a live form without granting foreign transformations',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / each elemental school offers a live form without granting foreign transformations',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-v2-lab').click();
  const picker=page.locator('#magic-v2 > .v2-stage > .v2-schools');
  const cases=[
@@ -167,8 +168,8 @@ test('each elemental school offers a live form without granting foreign transfor
  }
 });
 
-test('heavy monolith/comet and conductive node/link cards are visible only in their own schools',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / heavy monolith/comet and conductive node/link cards are visible only in their own schools',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-v2-lab').click();
  const picker=page.locator('#magic-v2 > .v2-stage > .v2-schools');
  for(const [idx,[school,own,foreign]] of [
@@ -187,8 +188,8 @@ test('heavy monolith/comet and conductive node/link cards are visible only in th
  }
 });
 
-test('new contact and orbital aspects are owned by the correct elemental school in the actual rune forge',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / new contact and orbital aspects are owned by the correct elemental school in the actual rune forge',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-v2-lab').click();
  const picker=page.locator('#magic-v2 > .v2-stage > .v2-schools');
  const cases=[
@@ -207,3 +208,33 @@ test('new contact and orbital aspects are owned by the correct elemental school 
   }
  }
 });
+
+test('Current three live previews lead to a real cast, a selectable evolution and a second spell',async({page})=>{
+ await page.goto('/apps/perekos/')
+ await page.click('#open-tide')
+ await expect(page.locator('#choices .film')).toHaveCount(3)
+ await page.locator('.option').nth(1).click()
+ const step=ms=>page.evaluate(ms=>advanceTime(ms),ms)
+ const state=()=>page.evaluate(()=>JSON.parse(render_game_to_text()))
+ await step(600)
+ await page.locator('.skill').first().click()
+ await step(140)
+ expect((await state()).actors[0].cool[0]).toBeGreaterThan(0)
+ for(const n of [1,2,3]){
+  await step(8000)
+  await expect(page.locator('#draft')).toBeVisible()
+  expect((await state()).stage).toEqual(n)
+  if(n===1)expect((await state()).choices.map(c=>c.sp.trait)).toEqual(['feed','bind','link'])
+  if(n===2)expect((await state()).actors[0].spells[0].trait).toBe('feed')
+  if(n===3){
+   await page.locator('#target button').first().click()
+   expect((await state()).slot).toEqual(0)
+  }
+  await page.locator('.option').first().click()
+  await step(600)
+ }
+ const spells=(await state()).actors[0].spells
+ expect(spells).toHaveLength(2)
+ expect(spells.map(sp=>sp.trait)).toEqual(['link','bind'])
+ await expect(page.locator('.skill:enabled')).toHaveCount(2)
+})
