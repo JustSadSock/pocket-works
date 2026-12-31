@@ -34,7 +34,7 @@ export function stepImpulse(game,actor,dt,radius){
    delete actor.impulse
    if(!wet&&actor!==game.s.p&&actor.hp>0&&Math.hypot(v.x,v.z)>.44&&v.age<v.duration*.6){
     actor.stun=Math.max(actor.stun||0,.94)
-    actor.impactPower=1
+    actor.catchTime=.87;actor.impactPower=1
     game.sound('hit',actor,.57)
    }
    return

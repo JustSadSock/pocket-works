@@ -1,3 +1,4 @@
+import {tryGrab,tickPosture} from './contact.js'
 import {impulse,stepImpulse} from './momentum.js'
 import {clamp, damp, dist, overlap, at, local} from './physics.js'
 import {wicket,west,yards} from './street.js'
@@ -9,7 +10,7 @@ import {roadX, fenceX, height, dryLand} from './terrain.js'
 const kinds=['drifter','runner','breaker','caller','flanker','listener']
 export const roleOf=id=>kinds[id%kinds.length]
 export const roles={
-  drifter:{name:'Стайный',tell:'Рыжая куртка. Рядом со своими ускоряется и бьёт чаще.',counter:'Раздели стаю шумом, отступай в узкий проход.'},
+  drifter:{name:'Стайный',tell:'Рыжая куртка. В стае быстрее. Вплотную хватает, как Слухач.',counter:'Держи блок. Если схватили, отступай и несколько раз толкни.'},
   runner:{name:'Спринтер',tell:'Белые полосы. Замирает перед рывком по прямой.',counter:'Шагни вбок после старта или задень ногу.'},
   breaker:{name:'Ломовой',tell:'Жёлтая каска. Поднимает обе руки, быстро ломает преграды.',counter:'Выйди из замаха. После промаха он долго открыт.'},
   caller:{name:'Глашатай',tell:'Красный шарф. Запрокидывает голову перед криком.',counter:'Сбей крик ударом, иначе на звук сбегутся другие.'},
@@ -27,9 +28,12 @@ export function headY(e) {
   const speed=clamp((e.speed||0)/2.8), v=e.id%3
   const hit=e.hit||0
   const dip=e.impactZone==='leg'?.16*clamp((1-hit)*3)*clamp(hit*3):0
-  return (1.609-dip-.017*v-.041*speed-.174*(e.windup||0)-.061*(e.rushing?1:0)
+  const reach=Math.sin(Math.PI*clamp(((e.attack||0)-.31)/.38))
+  const upright=(1.609-dip-.017*v-.041*speed-.174*(e.windup||0)-.061*(e.rushing?1:0)
     -.136*clamp((e.stun||0)*4)-.042*Math.abs(e.sidestep||0)
-    -.135*Math.sin(Math.PI*clamp(((e.attack||0)-.31)/.38)))*[1,.987,1.035][v]
+    -.135*reach-.068*(e.grab||0))*[1,.987,1.035][v]
+  const knee=upright+(1.09-upright)*(e.kneel||0)
+  return knee+(.44+.13*reach-knee)*(e.crawl||0)
 }
 
 // All members of the crowd exist before the first sound. Patrols stay near
@@ -96,7 +100,7 @@ function point(e,q,seconds,mode) {
 function trace(game,e,q,vision) {
   const d=dist(e,q)||.001
   return game.layout.space.ray(e,(q.x-e.x)/d,(q.z-e.z)/d,d,
-    height(e.x,e.z)+1.32,(height(q.x,q.z)-height(e.x,e.z))/d,vision)
+    height(e.x,e.z)+1.32-.93*(e.crawl||0),(height(q.x,q.z)-height(e.x,e.z))/d,vision)
 }
 // The collision index contains walls and trees but no terrain. Check the
 // slope too, using a shorter sightline when the player is crouching.
@@ -154,7 +158,7 @@ function sense(game,e,d,kind) {
         e.fork=Math.abs(lateral)>.11?Math.sign(lateral):(e.id%12===4?1:-1)
       }
     }
-    if(e.special>0 || e.attack>0 || e.hit>.28 || e.limp>0&&kind==='runner')return
+    if(e.crawl||e.kneeTime||e.special>0 || e.attack>0 || e.hit>.28 || e.limp>0&&kind==='runner')return
     if(kind==='runner' && d>3.6 && d<9 && gaze>.8) {
       // Commit to this line now. Dodging later actually works.
       e.line=facing(e,p)
@@ -197,12 +201,12 @@ function strike(game,e) {
   const {p}=game.s
   const heavy=roleOf(e.id)==='breaker'
   if (e.swing===-1) {
-    if (dist(e,p)<(heavy?1.66:1.49) && aim(e,p)>(heavy?.62:.2) && !trace(game,e,p,false))
-      game.hurt(heavy?.32:.15+e.id%4*.029,e)
+    if (dist(e,p)<(heavy?1.66:1.49) && aim(e,p)>(heavy?.62:.2) && !trace(game,e,p,false)&&!tryGrab(game,e))
+      game.hurt((heavy?.32:.15+e.id%4*.029)*(e.armHurt?.55:1)*(e.crawl?.69:1),e)
   } else {
     const b=game.layout.parts[e.swing]
     if (b && !b.broken && !b.open && overlap(b,e.x,e.z,1.19) && overlap(b,e.contact.x,e.contact.z,.15))
-      game.damage(b,heavy?38:10+e.id%7,{x:e.contact.x,z:e.contact.z,y:height(e.x,e.z)+1.17},'infected')
+      game.damage(b,(heavy?38:10+e.id%7)*(e.armHurt||e.crawl?.48:1),{x:e.contact.x,z:e.contact.z,y:height(e.x,e.z)+1.17},'infected')
   }
 }
 function windUp(game,e,panel=null) {
@@ -227,7 +231,7 @@ function move(game,e,dx,dz) {
   return true
 }
 function specialMove(game,e,dt,d) {
-  if(e.stun>0 || e.hit>.56 || e.limp>0 && (e.windup || e.rushing)){
+  if(game.s.grapple?.id===e.id||e.kneeTime||(!e.crawl&&e.kneel>.26)||e.stun>0 || e.hit>.56 || e.limp>0 && (e.windup || e.rushing)){
     e.attack=e.calling=e.windup=e.rushing=e.sidestep=0
     e.cooldown=Math.max(e.cooldown,.16)
     e.speed=damp(e.speed,0,22,dt)
@@ -351,7 +355,7 @@ function walk(game,e,dt,d,kind,active,budget) {
   const aim=bite?p:q
   let angle=Math.atan2(aim.x-e.x,aim.z-e.z)
   const idle=length<.23
-  const orbit=!waypoint && kind==='flanker' && e.mode==='hunt' && e.alert>5.8 && d>2 && d<13
+  const orbit=!e.crawl&&!waypoint && kind==='flanker' && e.mode==='hunt' && e.alert>5.8 && d>2 && d<13
   e.sidestep=damp(e.sidestep||0,orbit?(e.fork||e.turn)*clamp((d-2)*.5):0,9,dt)
   angle+=e.sidestep*.79
   const a=Math.sin(angle), b=Math.cos(angle)
@@ -381,7 +385,7 @@ function walk(game,e,dt,d,kind,active,budget) {
   else turnTo(e,angle-.62*e.sidestep,dt)
   const swinging=e.attack>0
   const limp=e.limp>0 || e.id%4===2 ? .79+.21*Math.sin(game.s.time*6) : 1
-  const pace=pressing?(e.pace||gait[e.id%6])*limp*(e.limp>0?.42:e.hp<.68?.72:e.pack?1.31:1):.49
+  const pace=e.crawl?(pressing?.67:.28):pressing?(e.pace||gait[e.id%6])*limp*(e.limp>0?.42:e.hp<.68?.72:e.pack?1.31:1):.49
   const stop=bite || blocked || idle || swinging || e.hit>.38
   const speed=damp(e.speed,stop?0:pace,stop?15:4.6,dt)
   // Ease the velocity vector as well as the scalar gait. Pivoting and
@@ -433,6 +437,7 @@ export function tickEnemies(game,dt) {
       e.mode='dead'
       continue
     }
+    tickPosture(game,e,dt)
     e.stun=Math.max(0,(e.stun||0)-dt)
     e.limp=Math.max(0,(e.limp||0)-dt)
     e.blinded=Math.max(0,(e.blinded||0)-dt)
@@ -460,11 +465,21 @@ export function tickEnemies(game,dt) {
     if (!specialMove(game,e,dt,d)) {
       if (e.attack>0) {
         const prior=e.attack
-        e.attack+=dt*(kind==='breaker'?.71:1.41-e.id%4*.067)
+        e.attack+=dt*(kind==='breaker'?.71:1.41-e.id%4*.067)*(e.armHurt?.72:1)
         if (prior<.5 && e.attack>=.5) strike(game,e)
         if (e.attack>=1||e.stun>0) e.attack=0
       }
-      if(!e.stun)walk(game,e,dt,d,kind,active,budget)
+      if(!e.stun&&game.s.grapple?.id!==e.id)walk(game,e,dt,d,kind,active,budget)
+    }
+    if(e.crawl>.1){
+      // Project the skull in front of the hips and keep it on the near
+      // side of a panel while the torso lowers and the attack turns.
+      const dx=Math.sin(e.angle),dz=Math.cos(e.angle),reach=.69*e.crawl
+      const obstacle=game.layout.space.ray(e,dx,dz,reach,height(e.x,e.z)+headY(e))
+      if(obstacle){
+        const back=obstacle.t-reach
+        move(game,e,dx*back,dz*back)
+      }
     }
     if(d<13 && (e.x!==x||e.z!==z))footsteps(game,e,Math.hypot(e.x-x,e.z-z),kind)
     danger=Math.max(danger,clamp(1-d/19)*(e.mode==='hunt'?1:.51))

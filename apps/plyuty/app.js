@@ -18,7 +18,7 @@ import {dist,clamp,overlap} from './physics.js'
 installMobileRuntime()
 createWorkshopMode({
  appName:'PLYUTY — After the Silence',
- version:'1.5.0',
+ version:'1.6.0',
  cachePrefix: 'plyuty-',
  storageNamespace: 'pocket-works:plyuty',
  shortcut:false,
@@ -161,8 +161,8 @@ function panel(action){
  case 'go-south':travel(-106,484,[-35,455]);break
  case 'heal':game.command('heal');resume();break
  case 'controls':overlay('controls','Управление',touch?
- '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его.</p><p>⇄ меняет оружие, ⊕ включает прицел, R перезаряжает. Включи блок перед укусом, затем сразу ударь в ответ. Толчок отбрасывает группу. На карте можно перевязать рану. В рюкзаке можно мастерить, есть и пить. Чтобы поставить стену или настил, выбери чертёж, найди место и подтверди. Замки открываются ключом или ломиком. Шум привлекает заражённых.</p>'+back():
- '<p>WASD · шаг &nbsp; Shift · бег &nbsp; C · присесть<br>Мышь или стрелки · обзор<br>E · взять, открыть, прочесть<br>M · карта &nbsp; I · рюкзак и крафт<br>E · прыжок или раскрытие купола<br>Enter · пропустить высадку</p><p>G · бросить приманку или бутылку<br>Левая кнопка · удар или выстрел<br>Правая · прицел или блок &nbsp; R · перезарядка<br>1 / 2 / 3 / 4 · топор / пистолет / дубинка / двустволка<br>V · толчок &nbsp; Блок + удар · сильный замах<br>Подними блок перед укусом и сразу контратакуй.<br>Q · часы и патроны &nbsp; L · фонарь<br>H · перевязка &nbsp; B · укрепить или починить</p><p>Стройка · E поставить, R повернуть, X отменить<br>Замок · ключ, ломик или удар по створке<br>Esc · пауза &nbsp; F · полный экран</p>'+back());break
+ '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его.</p><p>⇄ меняет оружие, ⊕ включает прицел, R перезаряжает. Включи блок перед укусом, затем сразу ударь в ответ. Толчок отбрасывает группу. Если схватили, несколько раз нажми «Вырваться» и отступай. На карте можно перевязать рану. В рюкзаке можно мастерить, есть и пить. Чтобы поставить стену или настил, выбери чертёж, найди место и подтверди. Замки открываются ключом или ломиком. Шум привлекает заражённых.</p>'+back():
+ '<p>WASD · шаг &nbsp; Shift · бег &nbsp; C · присесть<br>Мышь или стрелки · обзор<br>E · взять, открыть, прочесть<br>M · карта &nbsp; I · рюкзак и крафт<br>E · прыжок или раскрытие купола<br>Enter · пропустить высадку</p><p>G · бросить приманку или бутылку<br>Левая кнопка · удар или выстрел<br>Правая · прицел или блок &nbsp; R · перезарядка<br>1 / 2 / 3 / 4 · топор / пистолет / дубинка / двустволка<br>V · толчок &nbsp; Блок + удар · сильный замах<br>Подними блок перед укусом и сразу контратакуй.<br>Если схватили, отступай и несколько раз нажми V или левую кнопку.<br>Q · часы и патроны &nbsp; L · фонарь<br>H · перевязка &nbsp; B · укрепить или починить</p><p>Стройка · E поставить, R повернуть, X отменить<br>Замок · ключ, ломик или удар по створке<br>Esc · пауза &nbsp; F · полный экран</p>'+back());break
  case 'options':
   overlay('options','Настройки',btn('Сложность <b>'+(forgiving?'История':'Выживание')+'</b>','story')+btn('Звук <b>'+(muted?'Выкл':'Вкл')+'</b>','mute')+btn('Качание камеры <b>'+(still?'Выкл':'Вкл')+'</b>','motion')+
    btn('Обзор <b>'+Math.round(sensitivity*100)+'%</b>','sense')+(!game?btn('Графика <b>'+({auto:'Авто',high:'Высокая',low:'Лёгкая'})[quality]+'</b>','quality'):'')+
@@ -210,29 +210,30 @@ function resume(){
 }
 function refresh(){
  const s=game.s,p=s.p,flight=game.drop?.active,placing=!!game.build
- const b=flight||placing?null:game.focus()
- const name=flight?game.drop.label:placing?'Поставить':game.hand.inspect>.2?'':game.actionName(b)
+ const b=flight||placing||s.grapple?null:game.focus()
+ const name=s.grapple?(touch?'Вырваться':'Вырваться · нажимай несколько раз'):flight?game.drop.label:placing?'Поставить':game.hand.inspect>.2?'':game.actionName(b)
  const hud=$('hud')
  hud.classList.toggle('flight',!!flight);hud.classList.toggle('placing',placing)
  $('radioLine').textContent=game.drop?.caption||''
  $('skip').hidden=!flight
- $('gear').hidden=!!s.walk
+ $('gear').hidden=!!s.walk||!!s.grapple
  $('placement').textContent=placing?[(game.preview()?.reason||''),touch?'':'R · поворот    X · отмена'].filter(Boolean).join('    '):''
  $('near').textContent=name?'E  ·  '+name:''
  $('take').hidden=!name;$('take').textContent=name
- $('strike').hidden=$('swap').hidden=!!s.walk
+ $('strike').hidden=!!s.walk;$('swap').hidden=!!s.walk||!!s.grapple
  const gun=firearm(p.weapon)
  $('shove').hidden=!!s.walk
- $('strike').textContent=gun?'Огонь':'Удар'
+ $('strike').textContent=s.grapple?'Толкай':gun?'Огонь':'Удар'
  const fixing=b?.hp<b?.max&&!b.boards
  $('brace').hidden=!(fixing&&(b.material==='metal'||b.kind==='metal')?p.scrap:p.planks)||!(b?.hinge||b?.kind==='glass'||b?.hp<b?.max)||!!b.open||!!s.walk
  $('brace').textContent=fixing?'Ремонт':'Доска'
- $('throw').hidden=!p.bottle&&!p.decoys
+ $('throw').hidden=!!s.grapple||!p.bottle&&!p.decoys
  $('throw').textContent=p.decoys?'Манок':'Бросок'
- $('reload').hidden=!gun||!!s.walk;$('aim').hidden=!!s.walk
+ $('reload').hidden=!gun||!!s.walk||!!s.grapple;$('aim').hidden=!!s.walk||!!s.grapple
  $('aim').classList.toggle('guard',!gun)
  $('aim').textContent=gun?'⊕':'Блок'
  $('aim').ariaLabel=gun?'Прицелиться':'Поднять блок'
+ $('duck').hidden=!!s.grapple
  $('duck').classList.toggle('active',p.crouch)
  $('aim').classList.toggle('active',aim)
  $('dot').style.opacity=aim||b?'1':'.48'
@@ -294,6 +295,7 @@ function actionInWorld(a){
   if(a==='attack')a='use'
   if(!['use','cancel','rotate'].includes(a))return
  }
+ if(game.s.grapple&&(a==='gear'||a==='map'))return
  if(a==='gear'||a==='map'){if(!game.s.walk||a==='map')panel(a);return}
  game.command(a)
  if(['use','eat','drink','brace'].includes(a))save()

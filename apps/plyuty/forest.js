@@ -92,31 +92,50 @@ for(let row=0;row<8;row++)for(let col=0;col<9;col++){
 const skyline=[]
 export function forest(scene, textures, low = false) {
   const ground=soilSampler(scene)
-  const wind = { value: new T.Vector2() }
+  const wind = { value: new T.Vector4() }
   const atlas = textures.branches
   const blades = new T.MeshLambertMaterial({
-    map:atlas, side:T.DoubleSide, alphaTest:.39, vertexColors:true
+    map:atlas, side:T.DoubleSide, alphaTest:.436, vertexColors:true
   })
-  // Bend the tip against the 3D direction of the instance, leaving its base anchored.
-  blades.onBeforeCompile = shader => {
+  // Move all crowns under the same travelling gust. Local flutter dies away at
+  // the stem. The light pass must see the same bent tips and camera LOD.
+  const shade = low ? null : new T.MeshDepthMaterial({
+    map:atlas, side:T.DoubleSide, alphaTest:blades.alphaTest, depthPacking:T.RGBADepthPacking
+  })
+  function bendTips(shader) {
     shader.uniforms.pineWind = wind
-    shader.vertexShader = 'attribute float detailRange; uniform vec2 pineWind;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'attribute float detailRange; uniform vec4 pineWind;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', `
       #include <begin_vertex>
       vec3 base = instanceMatrix[3].xyz;
-      float walk = distance(base.xz,cameraPosition.xz);
+      float walk = distance(base.xz,pineWind.zw);
       float detail = 1. - smoothstep(max(2.,detailRange-10.),detailRange-2.,walk);
+      float wave = dot(base.xz,vec2(.33,.195))-pineWind.x*1.58;
+      float gust = sin(wave)+.43*sin(wave*.53+base.y*.25);
+      float flutter = sin(wave*2.91+base.x*4.7+base.y*5.9+position.x*2.1);
+      float flex = position.y * position.y * (.052+pineWind.y*.093);
+      mat3 axes = mat3(instanceMatrix);
+      float len = length(axes[1]);
+      vec3 offset = vec3(.84,-.13,.53) * ((gust+.46)*flex*min(len,2.12));
+      float span2 = dot(axes[0],axes[0]);
+      vec3 lengths = vec3(span2,len*len,span2);
+      transformed += (offset * axes) / max(lengths,vec3(.0001));
+      transformed.z += flex*.42*flutter + sin(base.x*12.3+base.y*8.)*position.x*position.y*.32;
       transformed *= detail;
-      float seed = dot(base.xz,vec2(.46,.17));
-      float flutter = sin(pineWind.x*2.6+seed+base.y)*.31 + sin(pineWind.x*1.3+seed*.5);
-      float bend = (flutter + .5) * (.048 + pineWind.y*.064) * position.y * position.y;
-      float twist = sin(seed*12.3 + base.y*8.) * position.x * position.y * .29;
-      transformed.x += bend * detail;
-      transformed.z += (bend*.8 + twist) * detail;
       `)
-    // Lift the backlit leaves without making them glow at night.
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight *= 1.08;\n#include <opaque_fragment>')
+  }
+  if(shade)shade.onBeforeCompile=bendTips
+  blades.onBeforeCompile = shader => {
+    bendTips(shader)
+    // Forward scatter behind thin leaves, attenuated by the same light and
+    // shadow as diffuse lighting. Needles transmit less than broad leaves.
+    const foliage=T.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',`
+      float back = saturate(-dot(geometryNormal, directLight.direction));
+      float sun = saturate(-dot(geometryViewDir, directLight.direction));
+      float thin = vMapUv.x < .5 ? .42 : .57;
+      vec3 transmission = vec3(1.08,.96,.68) * thin * (.28+.72*back) * (.72+sun*sun);
+      vec3 irradiance = (vec3(dotNL)+transmission) * directLight.color;`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>',foliage)
   }
   const matrix = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler()
   const color = new T.Color(), pos = new T.Vector3(), scale = new T.Vector3()
@@ -125,6 +144,7 @@ export function forest(scene, textures, low = false) {
   function pool(geo,mat,size,shadow) {
     const mesh = new T.InstancedMesh(geo,mat,size)
     mesh.castShadow = shadow
+    if(shadow&&mat===blades)mesh.customDepthMaterial=shade
     mesh.receiveShadow = true
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -144,11 +164,11 @@ export function forest(scene, textures, low = false) {
       const y = position.getY(i), x=position.getX(i)
       // Fold the sides around a raised midrib to preserve volume when seen edge-on.
       if (branch) {
-        position.setY(i,y*(1-.32*x*x))
-        position.setZ(i,-.55*y*(1-y) + .64*x*x*y)
-        position.setX(i,x*(.73+.38*sin(y*2.8)))
+        position.setY(i,y*(1-.47*x*x))
+        position.setZ(i,-.68*y*(1-y) + (.13+1.09*x*x)*y*y)
+        position.setX(i,x*(.74+.32*sin(y*3.1))-.076*y*y)
       } else if(index===3)position.setZ(i,.66*x*x*y)
-      const light = (.52 + .48*y) * (index===2 ? .84 : 1)
+      const light = (low?.34+.64*y:.46+.68*y) * (index===2 ? .84 : 1)
       colors.push(light, light, light)
       uv.setXY(i, (index%2)*.5+.009+.482*uv.getX(i), (index<2?.5:0)+.008+y*.483)
     }
@@ -159,10 +179,17 @@ export function forest(scene, textures, low = false) {
   }
   const pine = needles(0,low?11200:18500,!low), birch = needles(1,low?8400:14500,!low)
   const stalks = needles(2,low?5200:12500,false), leaves = needles(3,low?4800:10500,false)
-  const bark = new T.CylinderGeometry(.39,1,1,low?7:10,1,true)
+  const bark = new T.CylinderGeometry(.39,1,1,low?7:10,low?1:2,true)
   // Repeat the bark vertically instead of stretching one scan over the full tree.
   const uvBark = bark.attributes.uv
-  for (let i=0; i<uvBark.count; i++) uvBark.setY(i,uvBark.getY(i)*5)
+  for (let i=0; i<uvBark.count; i++) {
+    const t=uvBark.getY(i), a=uvBark.getX(i)*tau, p=bark.attributes.position
+    const k=1+(1-t)*(.068*cos(4*a+t*1.7)+.047*sin(3*a-t*3))
+    p.setX(i,p.getX(i)*k+.16*sin(t*Math.PI))
+    p.setZ(i,p.getZ(i)*k-.09*sin(t*Math.PI))
+    uvBark.setY(i,t*5)
+  }
+  bark.computeVertexNormals()
   const trunk = pool(bark,textures.pine,1150,true), white = pool(bark,textures.birch,850,true)
   const twigs = pool(new T.CylinderGeometry(.19,1,1,5,1,true),textures.pine,6000,!low)
   // Continuous bark follows the S-curve all the way through the fork.
@@ -212,9 +239,18 @@ export function forest(scene, textures, low = false) {
     run(trunk,fork,tip,.06,0xb69d80)
     run(twigs,tip,[3.76,4.45,1.51],.055,0xb79e8a)
     run(twigs,[3.53,4.65,1.4],[4.34,4.77,1.66],.022,0xa8997b)
-    run(twigs,knots[2],[-2.1,4.51,.8],.067,0xb69c87)
+    // Follow the bent shaft to each remaining bough. The thickness and
+    // broken forks are scenic detail within the existing tree envelope.
+    const elbow=[-1.08,3.88,.17], forkLeft=[-1.59,4.16,.56]
+    run(trunk,knots[2],elbow,.097,0xb69c87)
+    run(trunk,elbow,forkLeft,.059,0xaa9275)
+    run(twigs,forkLeft,[-2.1,4.51,.8],.046,0xb69c87)
+    run(twigs,elbow,[-1.35,4.35,-.19],.028,0x907960)
+    run(twigs,elbow,[-1.37,3.83,.32],.027,0xb69c87)
+    run(twigs,knots[1],[-.32,2.49,-.54],.077,0x927557)
+    run(twigs,knots[3],[.86,6.18,-.22],.096,0x937759)
     const r=random(14714)
-    for(const base of [fork,tip,[3.33,4.83,1.27],[-1.59,4.16,.56],[.36,7.6,.13]]){
+    for(const base of [fork,tip,[3.33,4.83,1.27],forkLeft,knots[4]]){
       for(let i=0;i<5;i++){
         const a=i*2.45+r()*.35,l=.51+r()*.92
         const end=[base[0]+sin(a)*l,base[1]+l*(r()-.51),base[2]+cos(a)*l]
@@ -229,7 +265,7 @@ export function forest(scene, textures, low = false) {
     }
   }
   function drawTree(x,z,h,d2,seed,landmark) {
-    const bend=landmark===bendPine
+    const bend=landmark===bendPine, gateTree=landmark===accents[0]
     const r=random(seed), y=ground(x,z)-.13
     const fruit=landmark&&seed>=fruitStart*2309
     const conifer=!fruit&&(h>12 || (seed>accents.length*2309 && r()<.28))
@@ -242,10 +278,10 @@ export function forest(scene, textures, low = false) {
     if(bend)leaningPine(x,y,z)
     else limb(wood,x,y,z,dx*.58,h*.68,dz*.58,radius,hue)
     limb(wood,x+dx*.58,y+h*.673,z+dz*.58,dx*.42,h*.29,dz*.42,radius*.43,hue)
-    const tint=conifer?(r()<.45?0xc6d5c9:0xe2dec7):(r()<.24?0xffbf67:0xc9d5b5)
+    const tint=conifer?(r()<.45?0xc6d5c9:0xe2dec7):(r()<.24?0xffc976:0xc7d6b4)
     const orchard=fruit||!conifer && x>0 && x<6 && z>51 && z<83
-    const start=bend?.51:seed===187?.38:conifer ? .37+r()*.26 : orchard?.32+r()*.07:.17+r()*.17
-    const span=seed===187?1.44:min(h*(conifer?.34:orchard?.35:.44),conifer?3.84:4.25)*(.83+r()*.37)
+    const start=bend?.51:gateTree?.38:conifer ? .37+r()*.26 : orchard?.32+r()*.07:.17+r()*.17
+    const span=gateTree?1.44:min(h*(conifer?.34:orchard?.35:.44),conifer?3.84:4.25)*(.83+r()*.37)
     if (close) {
       const r=random(seed*239+231)
       for(let j=0;j<(bend?0:6);j++){
@@ -260,8 +296,9 @@ export function forest(scene, textures, low = false) {
         limb(wood,x,y+radius*2.6,z,cos(a)*radius*2.3,-radius*2.45,sin(a)*radius*2.3,radius*.57,hue)
       }
     }
-    const count=seed===187?18:close?38:mid?23:12
+    const count=gateTree?18:close?(low||conifer?38:34):mid?23:12
     const crown=conifer?pine:birch
+    const spread=conifer?.82:low?.9:.65, reach=conifer?.92:low?.95:.74
     const azimuth=random(seed*71+4158)()*tau
     const detailed=d2<155 && !low
     for (let i=0;i<count;i++) {
@@ -271,20 +308,22 @@ export function forest(scene, textures, low = false) {
       const width=span*(conifer?.46+.68*sin(.78+f*2.3):.57+.51*sin(f*3.14))*(.67+.52*r())
       const rise=conifer?-.18+r()*.67+f*.56:.22+r()*.83
       const lean=level<.68 ? level*.853 : .58+(level-.673)*1.448
-      const sx=x+dx*lean, sz=z+dz*lean, vx=sin(a)*width,vz=cos(a)*width
-      const bend=conifer?1.28-rise*.73:1.04-rise*.33
+      const along=bend&&level<.68?curve.getPoint(.8+.2*(h*level-knots[4][1])/(knots[5][1]-knots[4][1])):null
+      const sx=x+(along?.x??dx*lean), sz=z+(along?.z??dz*lean), vx=sin(a)*width,vz=cos(a)*width
+      const tilt=conifer?1.28-rise*.73:1.04-rise*.33
       const girth=radius*(.135+.076*r())
       if (close) limb(twigs,sx,elevation,sz,vx*.87,width*rise*.7,vz*.87,girth)
       const length=width*(i<12?1.15:1.04)*(conifer?1:.88)
       const cutoff=i<12?(abs(z)>117?151:104):i<23?(low?37:55):(low?20:35)
-      const light=.8+f*.57+r()*.35
-      card(crown,sx+vx*.09,elevation+width*rise*.06,sz+vz*.09,a,bend,r()*.68-.34,length*1.03,length,tint,light,cutoff)
+      const light=(conifer?.84:.8)+f*.57+r()*.35
+      card(crown,sx+vx*.09,elevation+width*rise*.06,sz+vz*.09,a,tilt,r()*.68-.34,
+        length*spread,length*reach,tint,light,cutoff)
       if (close || i%2===0) {
         const scatter=random(seed*71+Math.imul(i,17653))
         const side = i%2 ? 1 : -1, branchAngle=a+side*(.53+scatter()*.78)
-        const tuft = length*(.58+scatter()*.24)
+        const tuft = length*(.51+scatter()*.21)
         const tx=sx+vx*.47, ty=elevation+width*rise*.38, tz=sz+vz*.47
-        card(crown,tx,ty,tz,branchAngle,bend*.56,side*.42,tuft,tuft*.96,
+        card(crown,tx,ty,tz,branchAngle,tilt*.56,side*.42,tuft,tuft*.96,
           tint,light*.96,i%2===0?cutoff:(low?21:36))
         if(detailed && i%2===0){
           // Split a second shoot from the far end of the woody axis. Different
@@ -295,9 +334,24 @@ export function forest(scene, textures, low = false) {
           card(crown,sx+vx*.76,elevation+width*rise*.61,sz+vz*.76,
             a+scatter()-.5,1.31+scatter()*.87,side*.92,s*.83,s,tint,light,15)
         }
+        // Side branches bow under their own weight. They share the parent
+        // twig and disappear with its LOD instead of floating at a distance.
+        if(!conifer && close && (gateTree||(!low&&i%2===1))){
+          const angle=a-side*(.21+.68*scatter()), spray=length*(.27+scatter()*.21)
+          const ex=sx+vx*.76, ey=elevation+width*rise*.61, ez=sz+vz*.76
+          card(birch,ex,ey,ez,angle,1.09+.68*scatter(),side*(.2+.8*scatter()),
+            spray*.81,spray,tint,light*1.08,min(cutoff,low?23:37))
+          if(gateTree||detailed){
+            card(birch,ex,ey,ez,a+.81,.34+scatter()*.88,-side*.65,
+              spray,spray*1.41,tint,light,gateTree?23:15)
+            const fork=length*(.24+scatter()*.13)
+            card(birch,ex,ey,ez,a+scatter()-.5,.8+scatter()*.96,side*.49,
+               fork,fork*1.18,tint,light*.93,gateTree?23:15)
+          }
+        }
         // Individual tips dip at the lower edge of each whorl.
         if(conifer && close && (i%2===0 || !low)) {
-          const tip=length*(.46+scatter()*.24)
+          const tip=length*(.39+scatter()*.21)
           const tail=i%3===0 ? 1.54 : .62
           card(pine,sx+vx*.69,elevation+width*(rise*.44+.021),sz+vz*.69,
             a-side*.75,tail+scatter()*.52,side*(.25+.64*scatter()),
@@ -397,7 +451,7 @@ export function forest(scene, textures, low = false) {
   }
   let lastX=Infinity,lastZ=Infinity
   function update(time,x,z,rain) {
-    wind.value.set(time,Number(rain)||0)
+    wind.value.set(time,Number(rain)||0,x,z)
     if((x-lastX)**2+(z-lastZ)**2<12.25) return
     lastX=x
     lastZ=z
