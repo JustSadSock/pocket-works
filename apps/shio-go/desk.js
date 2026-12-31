@@ -100,6 +100,7 @@ export function desk(sheet, root, animate, scene) {
     raf = 0;
     side = progress = 0;
     returning = false;
+    sheet.classList.add('travelDone');
     delete sheet.dataset.station;
     delete sheet.dataset.solid;
     sheet.style.transform = '';
@@ -116,8 +117,10 @@ export function desk(sheet, root, animate, scene) {
       progress = from + (end - from) * f;
       if (t === 1) progress = end;
       if (t === 1 && !end) {
-        reset();
+        // The dolly already took the entire control surface offscreen.
+        // Do not crossfade it again in the native dialog's top layer.
         sheet.close();
+        reset();
         return;
       }
       paint();
@@ -143,6 +146,23 @@ export function desk(sheet, root, animate, scene) {
     if (!sheet.open) reset();
   });
   window.addEventListener('resize', refresh);
+  let actionFrame = 0;
+  const repaint = () => {
+    if (side && !actionFrame)
+      actionFrame = requestAnimationFrame(() => {
+        actionFrame = 0;
+        refresh();
+      });
+  };
+  for (const event of ['scroll', 'input', 'change', 'click', 'pointerdown', 'pointerup', 'pointercancel'])
+    sheet.addEventListener(event, repaint, true);
+  sheet.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.buttons) repaint();
+    },
+    true,
+  );
   new ResizeObserver(refresh).observe(sheet);
   for (const action of [
     'pointerdown',
@@ -166,11 +186,13 @@ export function desk(sheet, root, animate, scene) {
     open(direction) {
       if (!direction) {
         reset();
+        sheet.classList.remove('travelDone');
         return;
       }
       const same = direction === side;
       if (!same) reset();
       side = direction;
+      sheet.classList.add('travelDone');
       sheet.dataset.station = direction > 0 ? 'case' : 'book';
       const button = sheet.querySelector('header [data-do="close"]');
       button.textContent = direction > 0 ? '‹ Назад' : 'Назад ›';

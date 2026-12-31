@@ -9,7 +9,7 @@ const APP_SHELL = [
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./mechanics.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',

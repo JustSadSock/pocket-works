@@ -626,6 +626,9 @@ test('Moving to the settings and back preserves a pending point', async ({ page 
   await click('tab:game');
   await click('toggle:intro');
   await click('close');
+  await expect(panel).not.toHaveAttribute('open', '');
+  // A returning camera must not start a second screen-space exit.
+  expect(await panel.evaluate((el) => getComputedStyle(el).display)).toBe('none');
   await expect(panel).not.toBeVisible();
   await expect(pending).toHaveText(name);
   await page.emulateMedia({ reducedMotion: 'reduce' });

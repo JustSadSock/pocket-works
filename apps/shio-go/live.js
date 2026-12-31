@@ -471,7 +471,7 @@ export async function liveTable(lost) {
         !ghost?.drag
       )
         animateWick(el, clock);
-      if (!moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
+      if (!eye && !moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
       renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
       lastFrame = moving ? null : frame;
       shadowKey = stamp;
@@ -486,6 +486,7 @@ export async function liveTable(lost) {
         S: cam.focal / distance,
         theme: opt.theme,
         fittings: opt.fittings,
+        redraw: opt.redraw,
       };
       neutralDistance = distance;
       viewFrom(eye);

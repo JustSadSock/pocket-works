@@ -5497,7 +5497,7 @@ canvas#goban.turning {
   outline-offset: 2px;
 }
 :root #sheet[open][data-station][data-solid] .options {
-  background: linear-gradient(125deg, #09211d47, #0d1511ae);
+  background: none;
 }
 @media (max-width: 759px) {
   :root #sheet[open][data-station='case'] {
@@ -5677,5 +5677,141 @@ canvas#goban.turning {
   :root #sheet[data-station='book'] .studyTabs button {
     min-width: 0;
     font-size: 14px;
+  }
+}
+
+:root:not(.quiet) #sheet.travelDone:not([open]),
+:root:not(.quiet) #sheet.travelDone:not([open])::backdrop {
+  transition: none !important;
+  animation: none !important;
+  display: none !important;
+  visibility: hidden;
+}
+:root #sheet[data-station] {
+  transition: none !important;
+}
+.album .leafMotion {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+.album .paperShade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.album .paperBand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: 0 0;
+  background: #e5cba2;
+  will-change: transform;
+}
+.album .leafMotion .leaf {
+  overflow: hidden;
+  box-shadow: none;
+}
+.album .leafMotion .folioLeft {
+  --edge: linear-gradient(88deg, #81552826, transparent 22% 78%, #795c3926 94%, #3c230977);
+}
+.album .leafMotion .folioRight {
+  --edge: linear-gradient(92deg, #49280c78, #81572a19 9%, transparent 24% 87%, #82511d21);
+}
+
+/* Native controls stay focusable over the carved channels. */
+:root #sheet[open][data-solid] .options {
+  background: none;
+  position: relative;
+}
+:root
+  #sheet[data-solid]
+  .options
+  :is(
+    .choices,
+    .choices button,
+    .tune,
+    .tune button,
+    .switch i,
+    .sample,
+    #timbre,
+    .listenKeys button span,
+    .backup button,
+    #workshop
+  ),
+:root #sheet[data-solid] .options .samples button.on {
+  background: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+:root #sheet[data-solid] .options .switch i:before,
+:root #sheet[data-solid] .options .choices:before {
+  display: none;
+}
+:root #sheet[data-solid] .options .samples button:before {
+  visibility: hidden;
+}
+:root #sheet[data-solid] .options input[type='range'] {
+  opacity: 0;
+}
+:root #sheet[data-solid] .options input[type='range']:focus-visible {
+  opacity: 1;
+}
+:root #sheet[data-solid] .options .choices button {
+  padding-top: 0;
+  padding-bottom: 10px;
+}
+:root #sheet[data-solid] .options .choices[data-field='pieces'] button {
+  padding: 0 2px 7px;
+}
+:root #sheet[data-solid] .options .samples button {
+  padding-top: 1px;
+  padding-bottom: 6px;
+}
+:root #sheet[data-solid] .options .samples button.on {
+  color: #fff4d5;
+}
+:root #sheet[data-solid] .options :is(.sample, #timbre) {
+  transform: translateY(-4px);
+  border-radius: 3px;
+}
+:root #sheet[data-solid] .options .tune button {
+  color: #fff0d2;
+  padding: 0 0 5px;
+}
+:root #sheet[data-solid] .options .tune #pauseTrack {
+  color: #24180c;
+}
+:root #sheet[data-solid] .options :is(.listenKeys span, .backup button, #workshop) {
+  padding-top: 5px;
+  padding-bottom: 14px;
+}
+:root #sheet[data-solid] .options .listenKeys span {
+  display: block;
+}
+
+:root #sheet[data-solid] .options .samples button {
+  padding: 0 4px 10px;
+}
+:root #sheet[data-solid] .options .choices:not([data-field='theme']) button {
+  padding: 0 2px 8px;
+}
+:root #sheet[data-solid] .options .choices:not([data-field='theme']) button.on {
+  translate: 0 -3px;
+}
+:root #sheet[data-solid] .options .choices:not([data-field='theme']):active button.on {
+  translate: 0 -1px;
+}
+:root #sheet[data-solid] .options .samples button.on {
+  color: #fff9d4;
+  text-shadow: 0 1px 2px #1c0f05;
+}
+@media (min-height: 715px) {
+  .album:has(.leafMotion) {
+    overflow: visible;
   }
 }

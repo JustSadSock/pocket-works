@@ -79,22 +79,7 @@ export function album(games, sheet, btn, save, sound, opt) {
     const entries = games.slice(page, page + count);
     const old = spread.children[direction === 1 ? count - 1 : 0];
     const flip = turn && opt.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches && old;
-    const prev = flip ? old.cloneNode(true) : null;
-    if (prev) {
-      prev.inert = true;
-      prev.setAttribute('aria-hidden', 'true');
-      const image = prev.querySelector('canvas');
-      if (image) {
-        const src = old.querySelector('canvas');
-        image.width = src.width;
-        image.height = src.height;
-        image.getContext('2d').drawImage(src, 0, 0);
-      }
-      prev.querySelectorAll('[data-do],[data-side]').forEach((n) => {
-        delete n.dataset.do;
-        delete n.dataset.side;
-      });
-    }
+    const previous = flip ? [...spread.children].slice(0, count) : null;
     spread.dataset.pages = count;
     spread.innerHTML =
       entries.map((r, j) => leaf(r, page + j)).join('') +
@@ -119,21 +104,7 @@ export function album(games, sheet, btn, save, sound, opt) {
         false,
       );
     }
-    if (prev) {
-      spread.append(prev);
-      prev.classList.add('turningLeaf');
-      const left = direction < 0;
-      prev.style[left ? 'left' : 'right'] = '0';
-      prev.style.transformOrigin = (left ? 'right' : 'left') + ' center';
-      const a = prev.animate(
-        [
-          { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
-          { transform: 'rotateY(' + -direction * 94 + 'deg)', filter: 'brightness(.68)' },
-        ],
-        { duration: 370, easing: 'cubic-bezier(.27,.1,.19,1)' },
-      );
-      a.oncancel = a.onfinish = () => prev.remove();
-    }
+    if (previous) turnLeaf(spread, previous, count, direction);
     if (turn) sound('leaf');
     const range = entries.length > 1 ? page + 1 + ' – ' + (page + entries.length) : page + 1;
     foot.innerHTML =
@@ -203,4 +174,121 @@ export function album(games, sheet, btn, save, sound, opt) {
   observer.observe(sheet, { childList: true });
   sheet.addEventListener('close', clear, { once: true });
   show(0);
+}
+
+// Turn a two-sided leaf. Each narrow strip follows the tangent to the
+// paper, so the fold travels from the free edge to the binding. No page
+// content is replaced on the stationary half until it is covered.
+function turnLeaf(spread, previous, count, dir) {
+  const width = spread.clientWidth / count,
+    height = spread.clientHeight;
+  const forward = dir > 0;
+  const front = previous[forward ? count - 1 : 0];
+  const rear = spread.children[forward ? 0 : count - 1];
+  const gutter = forward ? spread.clientWidth - width : width;
+  const frame = document.createElement('div');
+  frame.inert = true;
+  frame.className = 'leafMotion';
+  frame.setAttribute('aria-hidden', 'true');
+  function copy(src, host, offset = 0, side = 0) {
+    const dst = src.cloneNode(true);
+    dst.querySelectorAll('[data-do],[data-side],[id]').forEach((e) => {
+      e.removeAttribute('id');
+      delete e.dataset.do;
+      delete e.dataset.side;
+    });
+    dst.style.cssText =
+      'position:absolute;top:0;left:' +
+      offset +
+      'px;width:' +
+      width +
+      'px;height:' +
+      height +
+      'px;min-height:0;flex:none;box-sizing:border-box;';
+    dst.classList.add(side < 0 ? 'folioLeft' : 'folioRight');
+    const from = src.querySelector('canvas'),
+      to = dst.querySelector('canvas');
+    if (from) {
+      to.width = from.width;
+      to.height = from.height;
+      to.getContext('2d').drawImage(from, 0, 0);
+    }
+    const input = dst.querySelector('select');
+    if (input) input.value = src.querySelector('select').value;
+    host.append(dst);
+    return dst;
+  }
+  if (count === 2) copy(previous[forward ? 0 : 1], frame, forward ? 0 : width, -dir);
+  const shade = document.createElement('div');
+  shade.className = 'paperShade';
+  frame.append(shade);
+  const parts = count === 2 ? 14 : 10,
+    step = width / parts;
+  const bands = Array.from({ length: parts }, (_, i) => {
+    const band = document.createElement('div');
+    band.className = 'paperBand';
+    band.style.width = step + 1.1 + 'px';
+    const face = copy(front, band, -step * (forward ? i : parts - 1 - i), dir);
+    const back = count === 2 ? copy(rear, band, -step * (forward ? parts - 1 - i : i), -dir) : null;
+    frame.append(band);
+    return { band, face, back };
+  });
+  spread.append(frame);
+  const start = performance.now();
+  function draw() {
+    if (!frame.isConnected) return;
+    const p = Math.min(1, (performance.now() - start) / (count === 2 ? 695 : 535));
+    if (p >= 1) {
+      frame.remove();
+      return;
+    }
+    const t = p * p * (3 - 2 * p),
+      arc = Math.sin(Math.PI * t);
+    let x = gutter,
+      y = 0,
+      lift = 0;
+    for (const [i, { band, face, back }] of bands.entries()) {
+      const a = Math.PI * t + arc * 0.66 * ((i + 0.5) / parts - 0.38);
+      const cos = Math.cos(a),
+        sin = Math.sin(a);
+      const dx = dir * step * cos,
+        dy = step * sin;
+      const reverse = cos < 0;
+      const left = dx < 0;
+      const scale = 1 + 0.065 * arc;
+      const skew = (left ? -1 : 1) * sin;
+      const fade = Math.max(0.64, 0.98 - 0.24 * sin * sin + 0.08 * skew);
+      band.style.transform =
+        'matrix(' +
+        [
+          Math.max(0.001, Math.abs(cos)),
+          -skew * 0.21,
+          0,
+          scale,
+          left ? x + dx : x,
+          -(lift + (left ? dy : 0)) * 0.21,
+        ].join(',') +
+        ')';
+      band.style.zIndex = String(2 + i);
+      face.style.visibility = reverse ? 'hidden' : 'visible';
+      if (back) back.style.visibility = reverse ? 'visible' : 'hidden';
+      band.style.filter = 'brightness(' + fade + ')';
+      x += dx;
+      y += dy;
+      lift = y;
+    }
+    const end = Math.max(0, Math.min(100, (100 * x) / spread.clientWidth));
+    shade.style.background =
+      'linear-gradient(90deg,transparent ' +
+      (end - 32) +
+      '%,rgba(56,28,8,' +
+      0.32 * arc +
+      ') ' +
+      end +
+      '%,transparent ' +
+      (end + 32) +
+      '%)';
+    requestAnimationFrame(draw);
+  }
+  draw();
 }

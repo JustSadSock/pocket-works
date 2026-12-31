@@ -1,3 +1,4 @@
+import { adjustControls } from './mechanics.js';
 import * as T from './three.min.js';
 import { boardTexture } from './board.js';
 import { patina } from './candles.js';
@@ -202,5 +203,6 @@ export function mountDesk(world, cam, sun, renderer) {
     cap.scale.y = amount;
     cap.position.y = r.height + depth * amount * 0.5;
   });
-  r.sheet.dataset.solid = 'true';
+  if (r.side > 0) adjustControls(data.station, r, renderer, cam.redraw);
+  if (r.sheet.dataset.solid !== 'true') r.sheet.dataset.solid = 'true';
 }
