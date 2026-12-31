@@ -516,6 +516,25 @@ function marker(c, cam, p, color, progress) {
     }
   c.restore();
 }
+// The local player reaches from the near rail, the rival from the far rail.
+// Both renderers use board intersections as units. A confirmed preview only
+// travels its remaining distance, so a stone never flies in twice.
+export function reach(n, color, seat) {
+  const near = seat ? color === seat : color === 1;
+  return { x: (n - 1) * (near ? 0.77 : 0.23), y: near ? n + 0.14 : -1.14 };
+}
+export function landing(n, m, opt, t) {
+  const u = Math.min(1, t / 0.64),
+    f = u * u * (3 - 2 * u),
+    start = reach(n, m.color, opt.seat);
+  const arc = Math.sin(Math.PI * u);
+  return {
+    x: start.x + (m.x - start.x) * f + arc * (m.color === 1 ? -0.32 : 0.32),
+    y: start.y + (m.y - start.y) * f,
+    lift: Math.min(2.2, n * 0.175) * arc + 0.45 * (1 - u * u),
+    settle: Math.max(0, (t - 0.64) / 0.36),
+  };
+}
 export function scoreReveal(i, n, time = 1) {
   const sweep = ((time - 0.17) / 0.72) * n * n;
   return Math.max(0, Math.min(1, 0.5 + (sweep - i - 1) / (0.58 * n)));
@@ -562,9 +581,9 @@ function stampScore(c, side, size) {
   c.stroke();
 }
 export function paint(el, g, opt, ghost, showScore, progress = 1, previous = null) {
-  const width = el.getBoundingClientRect().width;
+  const width = opt.exportWidth ?? el.getBoundingClientRect().width;
   if (!width) return;
-  const dpr = Math.max(1, devicePixelRatio || 1);
+  const dpr = opt.exportWidth ? 1 : Math.max(1, devicePixelRatio || 1);
   // Keep the lattice dense while moving. Restore full subpixel coverage on release.
   const ratio = opt.moving ? Math.min(2.6, Math.max(1.5, dpr)) : Math.min(4, Math.max(2, dpr * 1.28));
   const w = Math.min(opt.moving ? 1344 : 2560, Math.round(width * ratio));
@@ -593,15 +612,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       el.castKey = filter;
     }
   }
-  if (el.width !== w) el.width = el.height = w;
-  const n = g.size,
-    cam = camera(w, n, opt),
-    { s, point } = cam,
-    c = el.getContext('2d');
+  const n = g.size;
   el.view = camera(width, n, opt);
-  c.clearRect(0, 0, w, w);
-  c.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
 
   const score = showScore ? scoreGame(g) : null,
     m = g.lastMove;
@@ -620,12 +632,33 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     progress,
     previous,
   );
+  // A WebGL frame normally needs only a hit target. Keep a large
+  // overlay exclusively for the loupe, move numbers and annotations.
+  if (
+    gl &&
+    !opt.field &&
+    !opt.review &&
+    !opt.numbers &&
+    !ghost?.drag &&
+    !(ghost && g.board[ghost.y * n + ghost.x])
+  ) {
+    if (el.width !== 32 || el.height !== 32) el.width = el.height = 32;
+    return;
+  }
+  const cam = camera(w, n, opt),
+    { s, point } = cam,
+    c = el.getContext('2d');
+  if (el.width !== w || el.height !== w) el.width = el.height = w;
+  else c.clearRect(0, 0, w, w);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
   if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
 
   if (opt.field && !score) overlay(c, cam, g, opt.field);
   if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
+  const incoming = opt.reaching && m && !m.pass && progress < 1 ? landing(n, m, opt, progress) : null;
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
   if (ghost && (!gl || occupied))
     marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
@@ -639,7 +672,12 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       !opt.returning?.has(i) &&
       (g.board[i] || previous?.[i] || el.markers?.radii[i] || i === recommended || i === played)
     )
-      order.push({ ...point(i % n, Math.floor(i / n)), i });
+      order.push({
+        ...(incoming && i === m.x + m.y * n
+          ? point(incoming.x, incoming.y)
+          : point(i % n, Math.floor(i / n))),
+        i,
+      });
   order.sort((a, b) => a.y - b.y);
   // Composite all shadows below all pieces, even on crowded, tilted boards.
   for (const { x, y, i, scale } of order) {
@@ -649,7 +687,9 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     if (previous && previous[i] !== g.board[i]) c.globalAlpha *= 1 - (1 - progress) ** 3;
     const lift =
       !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x
-        ? Math.max(0, 1 - progress * 2.9) ** 2
+        ? incoming
+          ? incoming.lift * 3
+          : Math.max(0, 1 - progress * 2.9) ** 2
         : 0;
     cast(c, x, y, s * scale, lift * s * 0.28, opt);
   }
@@ -676,8 +716,10 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.globalAlpha = 1 - 0.68 * (el.markers?.removed[i] ?? 0);
       if (previous && prior !== color) c.globalAlpha *= 1 - (1 - progress) ** 3;
       const last = !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x;
-      const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
-      const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
+      const lift = last ? (incoming ? incoming.lift * 3 : Math.max(0, 1 - progress * 2.9) ** 2) : 0;
+      const bounce = last
+        ? Math.sin(Math.PI * (incoming ? incoming.settle : Math.min(1, Math.max(0, (progress - 0.34) * 3.7))))
+        : 0;
       const mask =
         (i % n < n - 1 && g.board[i + 1] ? 1 : 0) |
         (g.board[i + n] ? 2 : 0) |
@@ -686,7 +728,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(
         x,
         y,
-        s * scale * (1 + 0.09 * lift - 0.04 * bounce),
+        s * scale * (1 + 0.09 * Math.min(1, lift) - 0.04 * bounce),
         color,
         lift * s * 0.28,
         true,
@@ -766,7 +808,10 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
         ? { x: ghost.from.x * w, y: ghost.from.y * w, scale: ghost.from.scale }
         : ghost.from
           ? point(ghost.from.x, ghost.from.y)
-          : { x: w * 0.54, y: w + s, scale };
+          : (() => {
+              const start = reach(n, g.turn, opt.seat);
+              return point(start.x, start.y);
+            })();
       const t = progress * progress * (3 - 2 * progress);
       const xNow = from.x + (x - from.x) * t,
         yNow = from.y + (y - from.y) * t;
@@ -931,4 +976,18 @@ export function inkPose(group, p) {
     size: 0.65 * group.depth * (1 + 0.062 * Math.sin(phase)),
     angle: 0.31 * Math.sin(p.x * 8 + p.y) + 0.75 * phase,
   };
+}
+
+// Side by side in the same light, independent of the game camera.
+export function specimens(sheet, opt) {
+  sheet.querySelectorAll('[data-field="pieces"] button').forEach((key, pieces) => {
+    const tile = document.createElement('canvas');
+    tile.width = 176;
+    tile.height = 96;
+    tile.setAttribute('aria-hidden', 'true');
+    const draw = painter(tile.getContext('2d'), { ...opt, pitch: 27, yaw: 0, towerHeight: 1, pieces }, 74);
+    draw(51, 53, 74, 1);
+    draw(125, 53, 74, 2);
+    key.prepend(tile);
+  });
 }

@@ -63,6 +63,7 @@ function makePlaque(world, theme) {
   bg.moveTo(45, 154);
   bg.lineTo(979, 154);
   bg.stroke();
+  const seals = [];
   for (const sign of [-1, 1]) {
     const x = sign * 0.257 - 0.112;
     const z = -0.034;
@@ -76,6 +77,7 @@ function makePlaque(world, theme) {
       z,
     );
     stone.scale.y = 0.55;
+    seals.push(stone);
   }
   function engrave(text, x, y, font, width, ink) {
     c.textAlign = 'center';
@@ -87,8 +89,16 @@ function makePlaque(world, theme) {
     c.fillStyle = ink;
     c.fillText(text, x, baseline, width);
   }
-  function print(a, b, note) {
+  function print(a, b, note, winner) {
     c.drawImage(background, 0, 0);
+    if (winner) {
+      const x = winner === 1 ? 256 : 768;
+      const light = c.createRadialGradient(x, 90, 5, x, 90, 238);
+      light.addColorStop(0, '#efb25c50');
+      light.addColorStop(1, '#edb45c00');
+      c.fillStyle = light;
+      c.fillRect(x - 240, 14, 480, 138);
+    }
     for (const [v, x] of [
       [a, 292],
       [b, 832],
@@ -97,7 +107,7 @@ function makePlaque(world, theme) {
     engrave(note, 512, 195, '500 45px Georgia,serif', 944, '#f1d3a4');
     map.needsUpdate = true;
   }
-  return { body, print };
+  return { body, print, seals };
 }
 export function positionPlaque(world, loc, theme) {
   const data = world.userData;
@@ -127,10 +137,15 @@ export function positionPlaque(world, loc, theme) {
   }
   plate.body.scale.setScalar(loc.width);
   const { black, white, note } = loc;
-  const value = [black, white, note].join('/');
+  const value = [black, white, note, loc.winner].join('/');
+  plate.seals.forEach((s, i) => {
+    const t = loc.winner === i + 1 ? loc.accent || 0 : 0;
+    s.position.y = 0.058 + t * 0.033;
+    s.material.emissive.setRGB(t * 0.22, t * 0.123, t * 0.032);
+  });
   if (value !== plate.value) {
-    plate.print(black, white, note);
+    plate.print(black, white, note, loc.winner);
     plate.value = value;
   }
-  return value;
+  return value + '/' + (loc.accent || 0);
 }

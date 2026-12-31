@@ -182,6 +182,9 @@ function pieces(parent, style, stoneSets) {
      float grain=sin(rib+.67*sin(rib*.48))*.68+sin(2.13*rib)*.32;
      grain*=1.-smoothstep(1.,3.,fwidth(rib));
      float gleam=sin(band*6.+a);
+     float fleck=sin(73.*xy.y+22.*xy.x+phase)*sin(63.*xy.x-42.*xy.y+a);
+     fleck*=1.-smoothstep(.012,.045,length(fwidth(xy)));
+     diffuseColor.rgb*=vec3(1.+.023*(phase-.5),1.,1.-.024*(phase-.5))*(1.+.034*fleck);
      diffuseColor.rgb*=1.+(phase-.5)*.055+gleam*.026+grain*.042;
      diffuseColor.rgb+=vec3(.0021,.0024,.003)*(.58+.42*grain);
    `,
@@ -190,7 +193,7 @@ function pieces(parent, style, stoneSets) {
             '#include <roughnessmap_fragment>',
             `
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+grain*.058+gleam*.023,.47,.9);
+      roughnessFactor=clamp(roughnessFactor+grain*.058+gleam*.023+fleck*.087+(phase-.5)*.06,.47,.9);
    `,
           );
     };
@@ -288,9 +291,31 @@ export function build(parent, state, cloth) {
       grid(c, n, ink, coords);
     }),
   );
-  const slab = material(0xb9aba1, 0.88, { map: grain, bumpMap: grain, bumpScale: 0.015 });
-  const top = material(0xf2e9da, 0.86, { map: face, bumpMap: grain, bumpScale: wood ? 0.021 : 0.009 });
-  const edge = material(0x735e4d, 0.86, { map: grain });
+  // Filter the surface relief separately from the printed grid. The
+  // pores stay attached to the board through every camera angle.
+  const relief = tex(
+    canvas(768, 768, (c) => {
+      c.drawImage(source, 0, 0, 768, 768);
+      const pixels = c.getImageData(0, 0, 768, 768),
+        d = pixels.data;
+      let seed = 913 + theme;
+      const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5;
+      for (let y = 0; y < 768; y++) {
+        let fibre = 0;
+        for (let x = 0; x < 768; x++) {
+          const k = (x + y * 768) * 4;
+          fibre = fibre * 0.84 + rnd() * 0.48;
+          const v = 130 + (d[k + 1] - 126) * 0.59 + (wood ? fibre * 23 + rnd() * 6 : rnd() * 19);
+          d[k] = d[k + 1] = d[k + 2] = v;
+        }
+      }
+      c.putImageData(pixels, 0, 0);
+    }),
+  );
+  relief.colorSpace = T.NoColorSpace ?? '';
+  const slab = material(0xb9aba1, 0.88, { map: grain, bumpMap: relief, bumpScale: wood ? 0.023 : 0.014 });
+  const top = material(0xf2e9da, 0.86, { map: face, bumpMap: relief, bumpScale: wood ? 0.033 : 0.018 });
+  const edge = material(0x735e4d, 0.86, { map: grain, bumpMap: relief, bumpScale: 0.016 });
   const trim = material(wood ? 0xb08957 : 0x998e79, 0.69, { metalness: 0.28, ...patina() });
   const fabric = tex(
     canvas(768, 768, (c) => {
@@ -339,8 +364,10 @@ export function build(parent, state, cloth) {
   const ao = tex(
     canvas(128, 128, (c) => {
       const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-      g.addColorStop(0, '#000c');
-      g.addColorStop(0.48, '#0006');
+      g.addColorStop(0, '#100904e6');
+      g.addColorStop(0.39, '#160c0699');
+      g.addColorStop(0.59, '#180e0738');
+      g.addColorStop(0.82, '#110b050d');
       g.addColorStop(1, '#0000');
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);

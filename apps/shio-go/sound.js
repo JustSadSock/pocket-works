@@ -134,12 +134,13 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1,
     if (timbre === 1 || timbre === 3)
       strike(0.55 * speed, gain * 0.15, delay + 0.012, false, 1400, false, sample);
   }
-  function bowl(delay = 0) {
+  function bowl(delay = 0, rim = false) {
     const resonance = strength * (1 - 0.39 * fill);
-    const speed = 1 + 0.1 * fill;
+    const tone = [1.14, 1.09, 1, 1.25, 0.94, 1.04, 1.12, 1.22, 1.09][theme] ?? 1;
+    const speed = tone * (rim ? 1.15 : 1) * (0.95 + 0.1 * strength + 0.055 * fill);
     if (!contacts) strike(1.4 * speed, 0.24 * resonance, delay, true);
-    else if (hard || bright) contact(17, 2, speed, 0.19 * resonance, delay);
-    else contact(14, 3, 1.42 * speed, 0.31 * resonance, delay);
+    else if (hard || bright) contact(17, 2, speed, 0.185 * resonance, delay);
+    else contact(14, 3, 1.47 * speed, 0.265 * resonance, delay);
   }
   if (kind === 'button') {
     if (contacts) contact(9, 5, 0.96, 0.23);
@@ -164,11 +165,12 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1,
     place(0.9, 0.5);
   } else if (kind === 'rattle') {
     // Short, higher stone-on-stone contact with the vessel mostly damped.
-    if (contacts) contact(17, 2, 1.36 + 0.12 * fill, 0.158 * strength);
+    if (contacts)
+      contact(17, 2, 1.31 + 0.1 * fill + 0.14 * strength + (style === 2 ? 0.12 : 0), 0.158 * strength);
     else strike(1.68, 0.18 * strength, 0, true);
-    if (fill > 0.35) strike(1.78, 0.07 * fill * strength, 0.023, true);
-  } else if (kind === 'clink') {
-    bowl();
+    if (fill < 0.75 && strength > 0.54) bowl(0.011);
+  } else if (kind === 'clink' || kind === 'rim') {
+    bowl(0, kind === 'rim');
   } else if (kind === 'land') {
     place(0.93, 0.39);
   } else place(kind === 1 ? 0.83 : 1.06, 0.66);
