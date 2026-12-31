@@ -1,9 +1,10 @@
+import { glyph, pad } from './hands.mjs'
 import { night, clamp, objective } from './night.mjs'
 import { optics } from './optics.mjs'
-import { weapons, mods } from './arms.mjs'
+import { weapons } from './arms.mjs'
 import { grafts, slots } from './grafts.mjs'
 import { names } from './floor.mjs'
-import { bodyMap } from './body-map.mjs'
+import { bench, socketOf, emblem } from './bench.mjs'
 import { createPulse } from './pulse.mjs'
 import { types } from './nightmare.mjs'
 const $ = (s) => document.getElementById(s),
@@ -29,6 +30,10 @@ const options = {
   music: 0.7,
   sense: 1,
   quality: touch ? 0 : 1,
+  padScale: 1,
+  aimSense: 0.62,
+  floating: true,
+  assist: touch,
   calm: matchMedia('(prefers-reduced-motion:reduce)').matches,
   ...read('options'),
 }
@@ -44,15 +49,15 @@ const loaded = new Promise((resolve, reject) => {
 })
 css.href = $('night-skin').href
 main.id = 'flat'
+main.style.setProperty('--padScale', options.padScale)
 main.className = touch ? 'touch' : ''
 main.innerHTML = `<canvas id="view" data-gesture-surface tabindex="0" aria-label="Квартира"></canvas>
-<div id="hud" hidden><div id="stats"><b></b><small></small></div>
-<div id="actions"><span id="shortcuts" hidden><kbd>T</kbd><span id="lampKey"></span><kbd>I</kbd>Тело<kbd>Esc</kbd>Пауза</span><button id="torch">Свет</button><button id="pack">Тело</button><button id="pause" aria-label="Пауза">Ⅱ</button></div>
-<div id="vitals"><em>✚</em> <b></b><i></i></div><div id="rounds"><b></b> <small></small></div>
+<div id="hud" hidden>
+<div id="actions"><span id="shortcuts" hidden><kbd>T</kbd><span id="lampKey">${glyph('torch')}</span><kbd>I</kbd>${glyph('pack')}<kbd>Esc</kbd>${glyph('pause')}</span>${pad('torch', 'Фонарь')}${pad('pack', 'Снаряжение')}${pad('pause', 'Пауза')}</div>
+<div id="found" hidden></div><div id="vitals"><em>✚</em> <b></b><i></i></div><div id="rounds"><b></b> <small></small></div>
 <div id="direction"></div><div id="dot"></div><div id="near"></div><div id="text" role="status"></div><div id="tags"></div>
 <div id="stick" aria-label="Движение"><i></i></div>
-<div id="pads"><div><button id="dash">Рывок</button><button id="forget">Забыть</button><button id="use">Действие</button><button id="next">Смена</button></div>
-<div><button id="fire">Огонь</button><button id="reload">Зарядить</button></div></div></div>
+<div id="pads">${pad('dash', 'Рывок')}${pad('forget', 'Забыть')}${pad('shove', 'Удар')}${pad('aim', 'Прицел')}${pad('use', 'Взаимодействие')}${pad('next', 'Смена оружия')}${pad('fire', 'Огонь')}${pad('reload', 'Перезарядка')}</div></div>
 <div id="panel" hidden></div>
 <div id="fatal" hidden>Не удалось открыть квартиру. Нужен WebGL 2. <a href="?classic=1">Старая версия</a> · <a href="../../">Pocket Works</a></div>`
 const canvas = $('view'),
@@ -65,6 +70,7 @@ let game,
   previous = 'home',
   slot = 2,
   tab = 0,
+  partSlot = null,
   notice = '',
   until = 0,
   last = performance.now(),
@@ -80,12 +86,21 @@ const input = { x: 0, y: 0, fire: false, run: false },
 let drag = null,
   finger = null,
   firing = null,
-  fireOnce = false
+  fireOnce = false,
+  lastTap = null
+function resetStick() {
+  stick.x = stick.y = 0
+  $('stick').style.removeProperty('left')
+  $('stick').style.removeProperty('top')
+  $('stick').firstChild.style.transform = ''
+  $('stick').classList.remove('pressed')
+}
 function clearInput() {
   keys.clear()
   drag = finger = firing = null
-  stick.x = stick.y = 0
-  input.fire = fireOnce = false
+  resetStick()
+  lastTap = null
+  input.fire = input.aim = fireOnce = false
   $('stick').firstChild.style.transform = ''
   $('fire').classList.remove('down')
 }
@@ -105,7 +120,7 @@ function show(mode, html = '', wide = false) {
   panel.dataset.mode = mode
   panel.hidden = mode === 'play'
   hud.hidden = !panel.hidden
-  pulse.pause(!panel.hidden, mode === 'choice' && !document.hidden)
+  pulse.pause(!panel.hidden)
   if (mode !== 'play') {
     if (document.pointerLockElement) document.exitPointerLock?.()
     panel.className = mode === 'home' ? 'home' : ''
@@ -116,12 +131,34 @@ function show(mode, html = '', wide = false) {
   }
 }
 function lock() {
-  if (!touch && !document.pointerLockElement)
+  if (!touch && !document.pointerLockElement) {
     try {
       canvas.requestPointerLock?.()?.catch(() => {})
     } catch {}
+  }
+}
+function relativeLook(event) {
+  // Pointer lock can emit window-sized deltas on capture AND on button
+  // transitions. Check individual samples so a real, fast swipe can still
+  // cross the full screen in the course of one frame.
+  const samples = event.getCoalescedEvents?.()
+  for (const e of samples?.length ? samples : [event]) {
+    const { movementX: dx, movementY: dy } = e
+    if (!dx && !dy) continue
+    if (Math.abs(dx) > Math.max(280, innerWidth * 0.42) || Math.abs(dy) > Math.max(164, innerHeight * 0.3))
+      continue
+    look(dx, dy)
+  }
 }
 function play() {
+  if (phase === 'inventory') {
+    const p = game.p
+    p.fresh = p.fresh.filter((id) =>
+      tab
+        ? id !== 'gun' + p.arms.index && socketOf(id) !== partSlot
+        : grafts.find((g) => g.id === id)?.slot !== slot,
+    )
+  }
   pulse.unlock()
   show('play')
   canvas.focus({ preventScroll: true })
@@ -140,8 +177,6 @@ function setup(data) {
       camera,
       options,
       sound,
-      message,
-      choose,
       end,
       touch,
       vibrate: (n) => {
@@ -184,13 +219,6 @@ function start(data) {
   }
   active = true
   play()
-  if (data?.p.offers) choose(game.p.offers)
-  else if (!data)
-    message(
-      touch
-        ? 'Идите к двери. Ведите пальцем для обзора.'
-        : 'WASD — ходьба   /   Мышь — обзор   /   E — открыть',
-    )
 }
 const logo = `<svg id="mast" role="img" aria-label="NOT DEAD YET" viewBox="0 0 340 288">
 <defs><filter id="dust"><feTurbulence baseFrequency=".49" numOctaves="3" result="noise"/><feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5 0 0 0 -.25"/><feComposite in="SourceGraphic" operator="in"/></filter></defs>
@@ -224,12 +252,14 @@ function pause() {
     'pause',
     '<div id="pauseOverlay"><small>' +
       names[game.world.current.type] +
-      ' · комната ' +
-      game.p.rooms +
-      '</small><h2>Не закрывай глаза</h2><p>Убейте Управдома и Последний час. Ищите припасы в мебели. Через пять секунд без взгляда квартира меняется.</p>' +
+      ' · ' +
+      (game.p.bosses ? 'Последний час' : 'Управдом') +
+      ' · ' +
+      (objective(game.p) || 'Бой') +
+      '</small><h2>Не закрывай глаза</h2><p>Обыскивайте мебель и подбирайте футляры. Свободный разъём заполняется сразу. Комнаты вне поля зрения меняются через пять секунд.</p>' +
       button('resume', 'Продолжить', 'major') +
       '<div class="row">' +
-      button('pack', 'Тело и оружие') +
+      button('equipment', 'Тело и оружие') +
       button('settings', 'Настройки') +
       button('home', 'В меню') +
       '</div></div>',
@@ -266,10 +296,28 @@ function settings() {
     '" step=".05"></label>'
   show(
     'settings',
-    '<h2>Настройки</h2>' +
+    '<header><h2>Настройки</h2>' +
+      back +
+      '</header>' +
       range('Звук', 'volume') +
       range('Музыка', 'music') +
       range('Чувствительность', 'sense', 2.5, 0.25) +
+      range('В прицеле', 'aimSense', 1, 0.25) +
+      (touch
+        ? range('Размер кнопок', 'padScale', 1.2, 0.9) +
+          ['floating', 'assist']
+            .map(
+              (k, i) =>
+                '<label class="setting">' +
+                ['Подвижный стик', 'Доводка прицела'][i] +
+                '<input type="checkbox" data-setting="' +
+                k +
+                '" ' +
+                (options[k] ? 'checked' : '') +
+                '></label>',
+            )
+            .join('')
+        : '') +
       '<label class="setting">Разрешение<select data-setting="quality">' +
       ['Низкое', 'Среднее', 'Высокое']
         .map(
@@ -282,10 +330,9 @@ function settings() {
       '></label>' +
       '<p>' +
       (touch
-        ? 'Слева ходьба и бег, справа обзор. Удерживайте огонь и ведите пальцем. Направьте прицел на дверь или предмет для действия.'
-        : 'WASD · ходьба, Shift · бег, ЛКМ · огонь, E · действие, R · зарядить, 1–6 · оружие, I · тело, T · свет, F · полный экран, Esc · пауза.') +
-      '</p>' +
-      back,
+        ? 'Слева ходьба и бег. Ведите пальцем по кнопке огня, чтобы целиться. Мишень включает точный прицел, кулак отталкивает врагов. Ладонь открывает двери и поднимает предметы. Двойное касание пустого места справа разворачивает на 180°.'
+        : 'WASD · ходьба, Shift · бег, ЛКМ · огонь, ПКМ · прицел, V · удар, E · действие, R · зарядить, 1–6 · оружие, I · тело, T · свет, F · полный экран, Esc · пауза.') +
+      '</p>',
   )
 }
 function description(o) {
@@ -300,28 +347,6 @@ function description(o) {
           ? ' Нажмите «Рывок».'
           : ' Пробел.'
         : '')
-  )
-}
-function choose(list) {
-  show(
-    'choice',
-    '<small>Выберите одну находку</small><h2>Что оставить себе?</h2><div class="choices">' +
-      list
-        .map(
-          (o, i) =>
-            '<button class="choice" id="take' +
-            i +
-            '"><small>' +
-            { body: slots[o.slot], gun: 'Оружие', part: o.slot, aid: 'Запас' }[o.kind] +
-            '</small><strong>' +
-            o.name +
-            '</strong><span>' +
-            description(o) +
-            '</span></button>',
-        )
-        .join('') +
-      '</div>',
-    true,
   )
 }
 function end(win) {
@@ -363,57 +388,16 @@ function end(win) {
       button('home', 'В меню'),
   )
 }
-function inventory() {
+function inventory(opening = false) {
   const p = game.p
-  function list(rows) {
-    return '<div class="column scroll">' + rows.join('') + '</div>'
+  if (opening) {
+    const newest = p.fresh?.[0],
+      graft = grafts.find((g) => g.id === newest)
+    slot = graft?.slot ?? slot
+    partSlot = socketOf(newest) || null
+    tab = +(!!newest && !graft)
   }
-  const details = grafts.filter((o) => o.slot === slot)
-  const text = details
-    .map(
-      (o) =>
-        '<div><p><b>' +
-        o.name +
-        '</b> · ' +
-        description(o) +
-        '</p>' +
-        (p.bag.includes(o.id)
-          ? button('graft' + o.id, game.has(o.id) ? 'Снять' : 'Установить', game.has(o.id) ? 'on' : '')
-          : '<small>Не найдено</small>') +
-        '</div>',
-    )
-    .join('')
-  const armed = p.arms
-  const controls =
-    '<header>' +
-    button('body', 'Тело', !tab ? 'on' : '') +
-    button('guns', 'Оружие', tab ? 'on' : '') +
-    button('resume', 'К игре') +
-    '</header>'
-  const body = bodyMap(slot, p.body) + '<div class="scroll"><h2>' + slots[slot] + '</h2>' + text + '</div>'
-  const guns =
-    list(
-      armed.owned.map((i) =>
-        button('gun' + i, i + 1 + ' · ' + weapons[i].name, armed.index === i ? 'on' : ''),
-      ),
-    ) +
-    '<div class="scroll"><p>' +
-    weapons[armed.index].desc +
-    '</p><small>Обвес · общий для всех стволов</small>' +
-    (p.parts.length
-      ? list(
-          p.parts.map((id) => {
-            let o = mods.find((m) => m.id === id)
-            return button(
-              'part' + id,
-              '<span>' + o.slot + ' / ' + o.name + '<br>' + o.desc + '</span>',
-              armed.mods.includes(id) ? 'on' : '',
-            )
-          }),
-        )
-      : '<p>Обыщите тумбу или убейте тварь, чтобы найти детали.</p>') +
-    '</div>'
-  show('inventory', controls + '<div class="halves">' + (tab ? guns : body) + '</div>', true)
+  show('inventory', bench({ p, game, tab, slot, description, touch, partSlot }), true)
 }
 main.addEventListener('click', (event) => {
   let b = event.target.closest('button')
@@ -422,8 +406,17 @@ main.addEventListener('click', (event) => {
     p = game.p
   if (phase === 'play') {
     if (id === 'pause') pause()
-    else if (id === 'pack') inventory()
+    else if (id === 'aim') input.aim = !input.aim
+    else if (id === 'pack') inventory(true)
     else if (id !== 'fire') game.action(id)
+    return
+  }
+  const inspected = (key) => {
+    p.fresh = (p.fresh || []).filter((i) => i !== key)
+  }
+  if (b.dataset.socket) {
+    partSlot = b.dataset.socket
+    inventory()
     return
   }
   if (b.dataset.slot != null) {
@@ -447,19 +440,21 @@ main.addEventListener('click', (event) => {
         button('home', 'Отмена'),
     )
   else if (id === 'archive') archive()
-  else if (id === 'pack' || id === 'body' || id === 'guns') {
+  else if (id === 'equipment' || id === 'pack' || id === 'body' || id === 'guns') {
     tab = +(id === 'guns')
-    inventory()
-  } else if (id.startsWith('take')) {
-    game.take(p.offers[+id.at(-1)])
-    play()
+    inventory(id === 'pack' || id === 'equipment')
   } else if (id.startsWith('graft')) {
+    inspected(id.slice(5))
+    sound('implant')
     p.body[slot] = game.has(id.slice(5)) ? null : id.slice(5)
     inventory()
   } else if (id.startsWith('part')) {
+    partSlot = socketOf(id.slice(4))
+    inspected(id.slice(4))
     game.gun.install(id.slice(4))
     inventory()
   } else if (id.startsWith('gun')) {
+    inspected(id)
     game.gun.equip(+id.at(-1))
     inventory()
   } else if (id.startsWith('kit')) {
@@ -471,7 +466,8 @@ main.addEventListener('click', (event) => {
 panel.oninput = (e) => {
   const k = e.target.dataset.setting
   if (!k) return
-  options[k] = k === 'calm' ? e.target.checked : +e.target.value
+  options[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value
+  main.style.setProperty('--padScale', options.padScale)
   store('options', options)
   pulse.set(options.volume, options.music)
   if (k === 'quality') fx.resize()
@@ -480,6 +476,25 @@ panel.oninput = (e) => {
 function look(dx, dy) {
   let f = options.sense * (touch ? (innerHeight > innerWidth ? 0.008 : 0.0052) : 0.0024),
     p = game.p
+  f *= 1 - p.aim * (1 - options.aimSense)
+  if (
+    touch &&
+    options.assist &&
+    game.foes.list.some((e) => {
+      if (e.hp <= 0 || e.illusion) return false
+      const dx = e.x - p.x,
+        dz = e.z - p.z
+      const front = -dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)
+      return (
+        front > 0.3 &&
+        front < 8 &&
+        Math.abs(dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) < e.r + 0.045 * front &&
+        Math.abs(1.54 + front * Math.tan(p.pitch) - 0.65 * e.h) < 0.43 * e.h &&
+        game.world.clear(p.x, p.z, e.x, e.z)
+      )
+    })
+  )
+    f *= 0.71
   p.yaw -= dx * f
   p.pitch = clamp(p.pitch - dy * f, -1.32, 1.32)
 }
@@ -488,8 +503,9 @@ function control(e) {
     x = ((e.clientX - b.left) / b.width) * 2 - 1,
     y = 1 - ((e.clientY - b.top) / b.height) * 2,
     m = Math.max(1, Math.hypot(x, y))
-  stick.x = x / m
-  stick.y = y / m
+  const scale = Math.hypot(x, y) < 0.105 ? 0 : 1 / m
+  stick.x = x * scale
+  stick.y = y * scale
   $('stick').firstChild.style.transform = 'translate(' + stick.x * 65 + '%,' + -stick.y * 65 + '%)'
 }
 main.onpointerdown = (e) => {
@@ -501,7 +517,21 @@ main.onpointerdown = (e) => {
     try {
       e.target.setPointerCapture(e.pointerId)
     } catch {}
-  if (id === 'stick') {
+  if (e.pointerType === 'mouse' && e.button === 2) input.aim = true
+  const floating =
+    id === 'view' &&
+    touch &&
+    options.floating &&
+    e.clientX < innerWidth * 0.4 &&
+    e.clientY > innerHeight * 0.36
+  if ((id === 'stick' || floating) && finger == null) {
+    const base = $('stick')
+    base.classList.add('pressed')
+    if (floating) {
+      const radius = base.offsetWidth / 2
+      base.style.left = clamp(e.clientX - radius, 3, innerWidth * 0.4 - radius) + 'px'
+      base.style.top = clamp(e.clientY - radius, 1, innerHeight - 2 * radius - 2) + 'px'
+    }
     finger = e.pointerId
     control(e)
     return
@@ -512,13 +542,29 @@ main.onpointerdown = (e) => {
     $('fire').classList.add('down')
     if (e.pointerType === 'mouse') lock()
   }
-  if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  if (!drag)
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      tap: touch && id === 'view' && e.clientX > innerWidth * 0.48,
+      t: performance.now(),
+      distance: 0,
+    }
 }
 document.addEventListener('pointermove', (e) => {
   if (phase !== 'play') return
+  if (e.isTrusted && e.pointerType === 'mouse' && e.button !== -1) {
+    // Chorded buttons use pointermove even when the mouse has not moved.
+    if (e.button === 0 && e.buttons & 1) fireOnce = true
+    input.fire = !!(e.buttons & 1)
+    input.aim = !!(e.buttons & 2)
+    return
+  }
   if (e.pointerId === finger) control(e)
-  else if (document.pointerLockElement === canvas) look(e.movementX, e.movementY)
+  else if (document.pointerLockElement === canvas) relativeLook(e)
   else if (drag?.id === e.pointerId) {
+    drag.distance += Math.hypot(e.clientX - drag.x, e.clientY - drag.y)
     look(e.clientX - drag.x, e.clientY - drag.y)
     drag.x = e.clientX
     drag.y = e.clientY
@@ -528,16 +574,34 @@ for (let ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
   document.addEventListener(ev, (e) => {
     if (finger === e.pointerId) {
       finger = null
-      stick.x = stick.y = 0
-      $('stick').firstChild.style.transform = ''
+      resetStick()
     }
     if (firing === e.pointerId) {
       firing = null
       input.fire = false
       $('fire').classList.remove('down')
     }
-    if (drag?.id === e.pointerId) drag = null
+    if (e.pointerType === 'mouse' && ev === 'pointerup') input.aim = false
+    if (drag?.id === e.pointerId) {
+      if (ev === 'pointerup' && drag.tap && drag.distance < 12 && performance.now() - drag.t < 240) {
+        if (lastTap && drag.t - lastTap.t < 320 && Math.hypot(drag.x - lastTap.x, drag.y - lastTap.y) < 50) {
+          game.p.yaw += Math.PI
+          lastTap = null
+        } else lastTap = drag
+      }
+      drag = null
+    }
   })
+// Pointer events alone don't report a second mouse button during a chord.
+canvas.addEventListener('mousedown', (e) => {
+  if (phase !== 'play') return
+  if (e.button === 2) input.aim = true
+  if (e.button === 0) input.fire = fireOnce = true
+})
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 2) input.aim = false
+  if (e.button === 0 && !touch) input.fire = false
+})
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onwheel = (e) => {
   if (phase === 'play') game.action('next')
@@ -556,11 +620,14 @@ document.addEventListener('keydown', (e) => {
     if (c === 'Escape' || c === 'KeyP') pause()
     else if (c === 'KeyI' || c === 'Tab') {
       e.preventDefault()
-      inventory()
+      inventory(true)
     } else if (c === 'KeyF')
       document.fullscreenElement ? document.exitFullscreen() : main.requestFullscreen?.().catch(() => {})
     else if (c.startsWith('Digit')) game.gun.equip(+c.at(-1) - 1)
-    else game.action({ KeyE: 'use', KeyR: 'reload', KeyT: 'torch', KeyQ: 'forget', Space: 'dash' }[c])
+    else
+      game.action(
+        { KeyV: 'shove', KeyE: 'use', KeyR: 'reload', KeyT: 'torch', KeyQ: 'forget', Space: 'dash' }[c],
+      )
   } else if (
     (phase === 'inventory' && ['KeyI', 'Escape', 'Tab'].includes(c)) ||
     (phase === 'pause' && c === 'Escape')
@@ -568,6 +635,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault()
     play()
   } else if (phase === 'settings' && c === 'Escape') $('back').click()
+  else if (c === 'Escape' && ['archive', 'confirm', 'broken', 'end'].includes(phase)) home()
 })
 document.addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => {
@@ -576,7 +644,6 @@ addEventListener('blur', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && phase === 'play') pause()
-  if (phase === 'choice') pulse.pause(true, !document.hidden)
 })
 addEventListener('pagehide', save)
 addEventListener('resize', () => {
@@ -597,39 +664,57 @@ function ui() {
   const write = (el, s) => {
     if (el.textContent !== String(s)) el.textContent = s
   }
-  write($('stats').firstChild, names[r.type] + '  /  ' + (p.bosses ? 'Последний час' : 'Управдом'))
-  const boss = game.foes.list.find((e) => e.hp > 0 && e.type >= 8)
-  write(
-    $('stats').lastChild,
-    boss ? types[boss.type].name : objective(p) || 'Оглянитесь · ' + types[8 + p.bosses].name,
-  )
   write($('vitals').querySelector('b'), Math.ceil(p.hp))
   $('vitals').style.setProperty('--stamina', p.stamina + '%')
   write($('rounds').firstChild, gun.reloading ? '…' : w === 4 ? '∞' : p.arms.mag[w] + ' / ' + p.arms.reserve)
   write($('rounds').lastChild, weapons[w].name)
+  $('rounds').classList.toggle('empty', w !== 4 && !p.arms.mag[w] && !gun.reloading)
   $('dot').className = gun.hit ? 'hit' : ''
   $('dot').style.color = gun.killed ? '#ff431f' : 'white'
-  write($('torch'), p.torch ? 'Фонарь ◉' : 'Фонарь ○')
-  write($('lampKey'), $('torch').textContent)
-  let label =
-    a &&
-    {
-      door: a.open ? 'Закрыть дверь' : 'Открыть дверь',
-      drawer: a.on ? 'Задвинуть' : 'Обыскать ящик',
-      cabinet: a.on ? 'Закрыть' : 'Обыскать шкаф',
-      switch: a.on ? 'Погасить свет' : 'Включить свет',
-      tv: 'Телевизор',
-      radio: 'Радио',
-      glass: 'Разбить',
-    }[a.kind]
-  if (touch) write($('use'), label ? label.split(' ')[0] : 'Действие')
-  write($('near'), label && !touch && p.heat < 0.4 ? 'E  /  ' + label : '')
+  const icon = (el, id) => {
+    if (el.dataset.glyph !== id) {
+      el.dataset.glyph = id
+      el.innerHTML = id ? glyph(id) : ''
+    }
+  }
+  $('torch').classList.toggle('lit', p.torch)
+  $('lampKey').classList.toggle('lit', p.torch)
+  $('aim').classList.toggle('down', !!input.aim)
+  if ($('fire').dataset.glyph !== (w === 4 ? 'axe' : 'fire')) {
+    icon($('fire'), w === 4 ? 'axe' : 'fire')
+    $('fire').setAttribute('aria-label', ($('fire').title = w === 4 ? 'Рубить' : 'Огонь'))
+  }
+  $('aim').hidden = w === 4
+  if (w === 4) input.aim = false
+  $('reload').hidden = w === 4
+  $('reload').classList.toggle('busy', gun.reloading)
+  $('actions').classList.toggle('fresh', !!p.fresh.length)
+  const found = $('found')
+  found.hidden = !(p.time - p.picked < 1.5)
+  if (!found.hidden) {
+    if (found.dataset.item !== p.lastFind) {
+      found.dataset.item = p.lastFind
+      found.innerHTML = emblem(p.lastFind)
+    }
+    found.style.opacity = Math.min(1, (1.5 - p.time + p.picked) * 3)
+  }
+  const key = a?.kind || ''
+  const targetIcon = key === 'loot' ? 'loot' : key
+  icon($('use'), targetIcon || 'use')
+  $('use').disabled = !a
+  $('use').classList.toggle('available', !!a)
+  const near = $('near'),
+    text = key === 'loot' ? a.name : ''
+  const marker = targetIcon + text
+  if (near.dataset.kind !== marker) {
+    near.dataset.kind = marker
+    near.innerHTML = !touch && a ? '<kbd>E</kbd>' + glyph(targetIcon) : ''
+    if (text) near.append(text)
+  }
+  near.hidden = !a || (touch && !text) || p.heat > 0.47 || p.aim > 0.15
   $('direction').style.opacity = Math.min(1, game.flash * 3)
   $('direction').style.transform = 'rotate(' + ((p.bearing || 0) + p.yaw) + 'rad)'
-  write(
-    $('text'),
-    p.time < until && !(a && (notice.startsWith('Идите') || notice.startsWith('WASD'))) ? notice : '',
-  )
+  write($('text'), p.time < until ? notice : '')
   $('forget').hidden = !has('erase')
   $('dash').hidden = !has('dash')
   let rear =
@@ -639,18 +724,8 @@ function ui() {
     )
   let fresh =
     has('finderEye') && r.items.find((o) => ['cabinet', 'drawer'].includes(o.kind) && !r.m.used.includes(o.n))
-  write(
-    $('tags'),
-    p.time - p.recallAt < 1.6
-      ? 'Память · −1 комната'
-      : rear
-        ? 'Шорох за спиной'
-        : fresh
-          ? 'Есть тайник'
-          : p.guard
-            ? 'Щит'
-            : '',
-  )
+  icon($('tags'), rear ? 'rear' : fresh ? 'drawer' : p.guard ? 'shield' : '')
+  $('vitals').classList.toggle('weak', p.hp < 30)
 }
 function frame(dt, now) {
   let menu = phase === 'home'
@@ -706,6 +781,7 @@ function state() {
     doors: r.door.map(({ x, z, open }) => ({ x, z, open })),
     objects: r.items.map(({ x, y, z, kind, on }) => ({ x, y, z, kind, on })),
     target: game.target()?.kind,
+    drops: (r.m.drops || []).map(({ id, x, z, kind }) => ({ id, x, z, kind })),
     enemies: foes.save(),
   }
 }
@@ -726,6 +802,6 @@ if (new URLSearchParams(location.search).has('qa'))
 await loaded
 home()
 fx.resize()
-frame(0,performance.now()/1000)
+frame(0, performance.now() / 1000)
 document.body.classList.remove('loading')
 requestAnimationFrame(loop)

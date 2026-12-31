@@ -59,6 +59,7 @@ test('unseen memory mutates only after combat and loss of sight', async ({ page 
     const { world: w, p, position, foes } = window.__night.game
     let r = w.current,
       d = r.door[0]
+    const drop = window.__night.game.loot.drop(r, { x: 0, z: -1 }, 'body')
     w.interact(d)
     for (let i = 0; i < 30; i++) w.tick(0.016)
     p.z = -4
@@ -78,9 +79,16 @@ test('unseen memory mutates only after combat and loss of sight', async ({ page 
     foes.hit(e, 900)
     p.time += 1
     w.tick(0.016)
-    return [observed, protectedCount, p.shifts, w.rooms.get(r.id).epoch, w.current.id]
+    return [
+      observed,
+      protectedCount,
+      p.shifts,
+      w.rooms.get(r.id).epoch,
+      w.current.id,
+      w.rooms.get(r.id).m.drops.some((item) => item.id === drop.id),
+    ]
   })
-  expect(result).toEqual([0, 0, 1, 1, '0,-1'])
+  expect(result).toEqual([0, 0, 1, 1, '0,-1', true])
 })
 test('death and a second boss kill lead to distinct results', async ({ page }) => {
   const errors = []
@@ -95,14 +103,19 @@ test('death and a second boss kill lead to distinct results', async ({ page }) =
     const g = window.__night.game
     g.p.bosses = 1
     g.foes.hit(g.foes.spawn(9, 0, -1), 1000)
-    const clock = g.foes.list.find(e => e.type === 9)
-    if (clock.phase !== 'rewind' || g.p.bosses !== 1 || !g.foes.save().find(e => e.rewound))
+    const clock = g.foes.list.find((e) => e.type === 9)
+    if (clock.phase !== 'rewind' || g.p.bosses !== 1 || !g.foes.save().find((e) => e.rewound))
       throw Error('The clock must wind back once before dawn')
   })
-  await page.waitForFunction(() => window.__night.game.foes.list.some(e => e.rewound && e.phase !== 'rewind'))
+  await page.waitForFunction(() =>
+    window.__night.game.foes.list.some((e) => e.rewound && e.phase !== 'rewind'),
+  )
   await page.evaluate(() => {
     const g = window.__night.game
-    g.foes.hit(g.foes.list.find(e => e.rewound), 1000)
+    g.foes.hit(
+      g.foes.list.find((e) => e.rewound),
+      1000,
+    )
   })
   await expect(page.locator('#panel h2')).toHaveText('За окном рассвет')
   await page.locator('#home').click()
@@ -114,4 +127,112 @@ test('death and a second boss kill lead to distinct results', async ({ page }) =
   await page.waitForFunction(() => window.__night.game.p.time > 0.11)
   expect(await page.evaluate(() => window.__night.game.p.arms.index)).toBe(5)
   expect(errors).toEqual([])
+})
+
+test('pick up physical loot without stopping the game or replacing an occupied socket', async ({
+  page,
+}, info) => {
+  await begin(page)
+  const before = await page.evaluate(() => {
+    const { p, world, loot, position } = window.__night.game
+    p.pitch = -0.68
+    position()
+    loot.drop(world.current, { x: 0, z: -1.12 }, 'body', { kind: 'body', id: 'memory' })
+    loot.tick()
+    return [p.bag.length, world.current.m.drops.length, loot.target().name]
+  })
+  expect(before).toEqual([0, 1, 'Фиксатор'])
+  await expect(page.locator('#near')).toContainText('Фиксатор')
+  await info.attach('find', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.keyboard.press('e')
+  const after = await page.evaluate(() => {
+    const { p, world, loot } = window.__night.game
+    for (const [kind, id] of [
+      ['part', 'choke'],
+      ['body', 'erase'],
+      ['part', 'torch'],
+    ]) {
+      loot.drop(world.current, p, kind, { kind, id })
+      p.time += 0.6
+      loot.tick()
+    }
+    return [p.body[2], p.bag, p.arms.mods, p.parts, p.loot, world.current.m.drops.length]
+  })
+  expect(after).toEqual(['memory', ['memory', 'erase'], ['choke'], ['choke', 'torch'], 4, 0])
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.keyboard.press('i')
+  await page.locator('#parttorch').click()
+  expect(await page.evaluate(() => window.__night.game.p.arms.mods)).toEqual(['torch'])
+  await page.locator('#body').click()
+  await page.locator('[data-slot="2"]').click()
+  await page.locator('#grafterase').click()
+  await page.reload()
+  await page.locator('#start').click()
+  expect(
+    await page.evaluate(() => {
+      const { p } = window.__night.game
+      return [p.body[2], p.arms.mods, p.bag.length, p.parts.length, p.loot]
+    }),
+  ).toEqual(['erase', ['torch'], 2, 2, 4])
+})
+test('shove, aim, fire and return to hip position', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 844, height: 390 })
+  await begin(page)
+  if (isMobile) await page.tap('#aim')
+  else {
+    await expect(page.locator('#shortcuts')).toBeVisible()
+    const view = await page.evaluate(() => {
+      const { p } = window.__night.game
+      const move = (x, y) =>
+        document.dispatchEvent(
+          new PointerEvent('pointermove', {
+            pointerType: 'mouse',
+            movementX: x,
+            movementY: y,
+            button: -1,
+          }),
+        )
+      move(-228, -533)
+      const captured = [p.yaw, p.pitch]
+      move(12, 0)
+      const moved = p.yaw
+      move(-12, 0)
+      move(-228, -533)
+      return { captured, moved, repeated: [p.yaw, p.pitch] }
+    })
+    expect(view.captured).toEqual([0, -0.085])
+    expect(view.moved).toBeLessThan(0)
+    expect(view.repeated).toEqual(view.captured)
+    await page.mouse.down({ button: 'right' })
+  }
+  await page.waitForFunction(() => window.__night.game.p.aim > 0.9)
+  if (isMobile) await page.tap('#fire')
+  else {
+    // Keep aim fixed while pressing both physical buttons.
+    await page.mouse.down({ button: 'left' })
+    await page.mouse.up({ button: 'left' })
+  }
+  await page.waitForFunction(() => window.__night.game.p.arms.mag[0] < 10)
+  expect(await page.evaluate(() => window.__night.game.p.aim)).toBeGreaterThan(0.85)
+  if (isMobile) await page.tap('#aim')
+  else await page.mouse.up({ button: 'right' })
+  await page.waitForFunction(() => window.__night.game.p.aim < 0.05)
+  await page.evaluate(() => {
+    const { p, position } = window.__night.game
+    p.z = -1.48
+    position()
+    if (window.__night.game.target()?.kind !== 'door') {
+      throw new Error('Lost the target after firing at yaw ' + p.yaw + ' pitch ' + p.pitch)
+    }
+  })
+  if (isMobile) await page.tap('#shove')
+  else await page.keyboard.press('v')
+  await page.waitForFunction(() => window.__night.game.world.current.door[0].open)
+  await expect(page.locator('#text')).toBeEmpty()
+  if (isMobile) {
+    await page.tap('#next')
+    await expect(page.locator('#fire')).toHaveAttribute('aria-label', 'Рубить')
+    await expect(page.locator('#aim')).toBeHidden()
+    await expect(page.locator('#reload')).toBeHidden()
+  }
 })

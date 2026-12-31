@@ -1,5 +1,5 @@
 import * as T from './three.mjs'
-import { makeWorkshop, pose } from './nightmare-art.mjs'
+import { makeWorkshop, pose, missile } from './nightmare-art.mjs'
 
 const { abs, max, min, sin, cos, hypot, atan2 } = Math
 // Height excludes antennae, halos and the edges of wings.
@@ -112,24 +112,22 @@ const smooth = (x, target, dt, rate = 12) => x + (target - x) * (1 - Math.exp(-d
 // Bolts have a bounded shared geometry and material set. The long shard axis
 // follows the trajectory; each step tests the entire swept segment for cover.
 function shards(ctx) {
-  const geo = new T.OctahedronGeometry(1)
-  const mats = [0x9cefff, 0xffad45, 0xbfe34f].map((color) =>
-    new T.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.45, flatShading: true, shininess: 18 }),
-  )
+  const arsenal = [0, 1, 2].map(missile)
   const pool = []
   let serial = 0,
     volley = 0
   function launch(e, angle, speed, damage) {
     if (e.illusion) return
     let bolt = pool.find((b) => !b.visible)
-    const mat = mats[e.type === 3 ? 0 : e.type === 5 ? 2 : 1]
+    const { geo, material } = arsenal[e.type === 3 ? 0 : e.type === 5 ? 2 : 1]
     if (!bolt && pool.length < 36) {
-      bolt = new T.Mesh(geo, mat)
+      bolt = new T.Mesh(geo, material)
       pool.push(bolt)
       ctx.scene.add(bolt)
     }
     if (!bolt) bolt = pool[serial++ % pool.length]
-    bolt.material = mat
+    bolt.geometry = geo
+    bolt.material = material
     bolt.visible = true
     bolt.ttl = 1.89
     bolt.damage = damage
@@ -138,7 +136,6 @@ function shards(ctx) {
     bolt.vx = sin(angle) * speed
     bolt.vz = cos(angle) * speed
     bolt.rotation.set(0, angle, e.age, 'YXZ')
-    bolt.scale.set(0.052, 0.069, 0.204)
   }
   function tick(dt) {
     for (const b of pool) {
@@ -164,8 +161,10 @@ function shards(ctx) {
   }
   function dispose() {
     for (const b of pool) b.removeFromParent()
-    geo.dispose()
-    mats.forEach((m) => m.dispose())
+    for (const { geo, material } of arsenal) {
+      geo.dispose()
+      material.dispose()
+    }
     pool.length = 0
   }
   return {
@@ -219,10 +218,17 @@ export function createNightmares(ctx) {
     shots = shards(ctx)
   let serial = 0,
     time = 0
-  function spawn(type, x, z, illusion = false) {
+  const appearances = new Uint32Array(types.length)
+  function spawn(type, x, z, illusion = false, mould, storedSeed) {
     const def = types[type]
     if (!def || !Number.isFinite(x) || !Number.isFinite(z)) return null
-    const seed = (++serial * 17.839 + abs(x - z) * 0.74) % 10
+    const salt = Math.imul((p.seed | 0) ^ Math.imul(type + 1, 173), 0x9e3779b1) >>> 0
+    const variant = mould === 0 || mould === 1 || mould === 2 ? mould : (salt + appearances[type]) % 3
+    appearances[type]++
+    serial++
+    const seed = Number.isFinite(storedSeed)
+      ? storedSeed
+      : (serial * 17.839 + abs(x - z) * 0.74 + variant) % 10
     const e = {
       type,
       x,
@@ -233,7 +239,8 @@ export function createNightmares(ctx) {
       r: def.r,
       hp: illusion ? 1 : def.hp,
       illusion,
-      ...workshop.instantiate(type),
+      variant,
+      ...workshop.instantiate(type, variant),
       shadow: patch.make(),
       yaw: atan2(p.x - x, p.z - z),
       age: 0,
@@ -246,6 +253,8 @@ export function createNightmares(ctx) {
       burn: 0,
       flash: 0,
       flinch: 0,
+      headKick: 0,
+      follow: 0,
       twist: 0,
       dead: 0,
       open: 0,
@@ -299,7 +308,6 @@ export function createNightmares(ctx) {
       e.bout = 2
       state(e, 'rewind', 1.45)
       sound('ring', e, 0.9)
-      ctx.message?.('Стрелки идут назад · уйдите с пути рывка')
       return false
     }
     e.hp = 0
@@ -320,6 +328,7 @@ export function createNightmares(ctx) {
     const def = types[e.type]
     e.awake = true
     e.flash = 0.059
+    if (flags.head) e.headKick = 1
     const scale = armor ? 0.56 : e.type === 3 && e.phase === 'wind' ? 1.46 : 1
     e.hp -= amount * scale
     e.flinch = min(1, e.flinch + (amount * scale) / (boss(e) ? 116 : 42) + 0.16)
@@ -445,7 +454,7 @@ export function createNightmares(ctx) {
       e.route = 0
     }
     e.walk = smooth(e.walk, min(1, d / (dt * speed)), dt)
-    e.cycle += d * (t === 1 ? 12 : t === 3 ? 9 : t === 4 ? 8 : 5.68)
+    e.cycle += d * (t === 1 ? 12 : t === 3 ? 9 : t === 4 ? 8 : t === 8 ? 6.75 : 5.68)
   }
   function windUp(e) {
     const def = types[e.type],
@@ -466,6 +475,7 @@ export function createNightmares(ctx) {
     else state(e, 'recover', duration)
   }
   function attack(e, dist, visible) {
+    e.follow = 0.31
     const t = e.type,
       def = types[t],
       aim = e.aim
@@ -498,7 +508,7 @@ export function createNightmares(ctx) {
           const x = e.x + side * cos(aim) * 0.768,
             z = e.z - side * sin(aim) * 0.768
           if (clear(e.x, e.z, x, z, 1.1) && clear(e.x, e.z, x, z, 0.29)) {
-            const copy = spawn(7, x, z, true)
+            const copy = spawn(7, x, z, true, e.variant)
             copy.ttl = 2.43
           }
         }
@@ -533,7 +543,9 @@ export function createNightmares(ctx) {
       sound('creak', e, 0.46)
     }
     if (!e.awake) return
-    e.frozen = t === 2 && (seen(e.x, 1.758, e.z) || seen(e.x, 0.961, e.z))
+    const watched = t === 2 && (seen(e.x, 1.758, e.z) || seen(e.x, 0.961, e.z))
+    if (watched && !e.frozen) e.stillAge = e.age
+    e.frozen = watched
     if (e.frozen) {
       e.walk = 0
       if (e.phase === 'wind') state(e, 'hunt')
@@ -586,6 +598,8 @@ export function createNightmares(ctx) {
       e.brace -= dt
       e.route -= dt
       e.flinch *= Math.exp(-dt * 7.1)
+      e.headKick *= Math.exp(-dt * 7.8)
+      e.follow = max(0, e.follow - dt)
       e.flash = max(0, e.flash - dt)
       e.stagger = max(0, e.stagger - dt * 28)
       if (e.dead) {
@@ -612,13 +626,24 @@ export function createNightmares(ctx) {
   function save() {
     return list
       .filter((e) => e.hp > 0 && !e.illusion)
-      .map(({ x, z, type, hp, awake, burn, bleed, bout, rewound, phase, timer }) => ({
-        x, z, type, hp, awake, burn, bleed, bout, rewound, rewindTime: phase === 'rewind' ? timer : 0,
+      .map(({ x, z, type, hp, awake, burn, bleed, bout, rewound, phase, timer, variant, seed }) => ({
+        variant,
+        seed,
+        x,
+        z,
+        type,
+        hp,
+        awake,
+        burn,
+        bleed,
+        bout,
+        rewound,
+        rewindTime: phase === 'rewind' ? timer : 0,
       }))
   }
   function restore(entry) {
     if (!entry || !Number.isInteger(entry.type) || !(entry.hp > 0)) return
-    const e = spawn(entry.type, entry.x, entry.z, !!entry.illusion)
+    const e = spawn(entry.type, entry.x, entry.z, !!entry.illusion, entry.variant, entry.seed)
     if (!e) return
     e.hp = min(e.hp, entry.hp)
     e.awake = e.awake || !!entry.awake

@@ -58,7 +58,7 @@ function builder(parent, material) {
     }
   }
   // Sweep an ellipse along the local Z axis. Thickness, slope and centre can vary per section.
-  function lathe(c, x, y, sections, n = 12) {
+  function lathe(c, x, y, sections, n = 12, close = true) {
     join(
       sections.map(([z, a, b = a, dx = 0, dy = 0]) =>
         Array.from({ length: n }, (_, j) => [
@@ -68,6 +68,7 @@ function builder(parent, material) {
         ]),
       ),
       c,
+      close,
     )
   }
   function rod(c, x, y, z, r, len, n = 12) {
@@ -391,7 +392,7 @@ function attachments(b, index, mods, muzzle, height) {
           ])
     }
   }
-  const top = height + (index === 5 ? 47 : 23)
+  const top = height + (index === 5 ? 56 : index === 3 ? 32 : 27)
   if (has('optic') || has('lens') || has('finder')) {
     block(dark, 0, top, -65, 32, 12, 51)
     if (has('optic')) {
@@ -406,13 +407,37 @@ function attachments(b, index, mods, muzzle, height) {
       rod(strip, 0, top + 16, -52, 1.5, 1)
     } else {
       const length = has('lens') ? 81 : 42
-      rod(steel, 0, top + 16, -61, 19, length)
-      rod(dark, 0, top + 16, -60 + length * 0.5, 18, 6)
-      lathe(has('lens') ? blur : red, 0, top + 16, [
-        [-56 + length * 0.5, 14],
-        [-52 + length * 0.5, 10],
-        [-50 + length * 0.5, 3],
-      ])
+      // Open ocular. The scene behind the sight stays visible when shouldered.
+      const front = -61 - length / 2,
+        back = front + length,
+        y = top + 16
+      const ring = (c, z, r, dz, rim) => {
+        const section = [
+          [z, r],
+          [z + dz, r],
+          [z + dz, r - rim],
+          [z, r - rim],
+          [z, r],
+        ]
+        b.lathe(c, 0, y, section, 24, false)
+      }
+      ring(steel, front, 21, length, 3)
+      ring(dark, back - 7, 23, 9, 6)
+      ring(has('lens') ? blur : red, back + 2, 19, 1.5, 1.4)
+      ring(brass, front + 4, 22, 2, 1.8)
+      for (const s of [-1, 1]) {
+        block(nick, 12 * s, y, front, 11, 0.9, 1)
+        block(nick, 0, y + 12 * s, front, 0.9, 11, 1)
+      }
+      block(dark, 0, y + 23, -55, 13, 6, 12)
+      if (has('finder')) {
+        for (const s of [-1, 1])
+          tube(red, [
+            [18 * s, y - 13, back, 2],
+            [26 * s, y, -61, 3],
+            [10 * s, y + 21, front, 1.5],
+          ])
+      }
     }
   }
   if (has('drum') || has('siphon') || has('spring')) {
@@ -523,6 +548,17 @@ function weapon(b, bolt, feed, index, mods) {
   block(walnut, 0, -56, 0, 36, 113, 54, 6, 0.25)
   block(dark, 0, -53, -1, 39, 92, 49, 4, 0.25)
   block(seam, 0, 4, -32, 36, 24, 157, 3)
+  const scoped = mods.some((id) => ['optic', 'finder', 'lens'].includes(id))
+  if (index === 0 || index === 3) {
+    // A checkered rear face and two slotted screws catch the light under the hammer.
+    block(steel, 0, 4, 46, 33, 21, 4, 2)
+    block(dark, 0, 4, 48, 29, 17, 2, 1)
+    for (let j = 0; j < 5; j++) block(steel, 0, -2 + j * 3, 49, 14, 1.2, 1.7, 0.45)
+    for (const side of [-1, 1]) {
+      rod(nick, side * 11, 4, 49.4, 2.4, 1.6)
+      block(dark, side * 11, 4, 50.2, 3.7, 0.8, 0.5)
+    }
+  }
   tube(steel, [
     [0, 6, -19, 4],
     [0, -29, -25, 4],
@@ -537,7 +573,7 @@ function weapon(b, bolt, feed, index, mods) {
   ])
   if (index === 0) {
     block(dark, 0, 8, -100, 31, 23, 115)
-    rod(nick, 0, h, z + 45, 10, 112)
+    rod(nick, 0, h, z + 45, 10, 90)
     bolt.block(steel, 0, h, -61, 37, 35, 204, 6)
     bolt.lathe(steel, 0, h + 9, [
       [-162, 9, 6],
@@ -565,7 +601,9 @@ function weapon(b, bolt, feed, index, mods) {
       [0, h + 7, 54, 6],
       [0, h + 13, 62, 6],
     ])
-    for (let i = 0; i < 5; i++) block(nick, 0, h + 12, 57 + i * 2.3, 11, 2, 1, 0.2, 0.2)
+    block(steel, 0, h + 12, 60, 12, 6, 12, 1.5)
+    for (let i = 0; i < 5; i++) block(nick, 0, h + 15, 56 + i * 2, 11, 1, 1, 0.2)
+    rod(brass, 0, h + 5, 60, 2.2, 1.4)
     block(strip, -18, 5, -30, 4, 9, 21, 1)
   }
   if (index === 1) {
@@ -636,6 +674,11 @@ function weapon(b, bolt, feed, index, mods) {
       [-104, 28, 12],
     ])
     block(walnut, 0, 1, -2, 56, 38, 110, 7)
+    block(brass, 0, 1, 53, 51, 32, 2, 1)
+    block(walnut, 0, 1, 55, 49, 30, 3, 1)
+    for (let i = -1; i <= 1; i++) rod(i === 0 ? nick : brass, i * 16, 1, 56, i === 0 ? 6 : 2.9, 2)
+    rod(dark, 0, 1, 57, 4.8, 1)
+    block(brass, 0, 1, 58, 2, 7, 1)
     block(brass, 0, h + 13, -7, 14, 10, 103)
     block(steel, 0, h + 21, 22, 11, 9, 43)
     rod(brass, 0, h + 21, 44, 4, 3)
@@ -645,16 +688,17 @@ function weapon(b, bolt, feed, index, mods) {
     }
   }
   if (index === 3) {
-    rod(seam, 0, h, z + 62, 12, 133)
+    rod(seam, 0, h, z + 62, 12, 124)
     rod(steel, 0, h, z + 24, 16, 45)
     for (let i = 0; i < 4; i++) rod(dark, 0, h, z + 8 + 9 * i, 17, 5)
-    tube(seam, [
-      [-8, h, z + 60, 5],
-      [-10, h + 36, z + 60, 4],
-      [0, h + 43, z + 60, 4],
-      [10, h + 36, z + 60, 4],
-      [8, h, z + 60, 5],
-    ])
+    if (!scoped)
+      tube(seam, [
+        [-8, h, z + 60, 5],
+        [-10, h + 36, z + 60, 4],
+        [0, h + 43, z + 60, 4],
+        [10, h + 36, z + 60, 4],
+        [8, h, z + 60, 5],
+      ])
     block(strip, 0, h + 28, z + 61, 3, 16, 7)
     lathe(walnut, 0, h - 7, [
       [-247, 18, 19],
@@ -753,7 +797,7 @@ function weapon(b, bolt, feed, index, mods) {
     feed.tube(bone, [
       [0, h + 14, -104, 6],
       [0, h + 44, -130, 6],
-      [0, h + 63, -171, 3],
+      [0, h + (scoped ? 48 : 63), -171, 3],
     ])
   }
   if (index !== 2 && index !== 5) {
@@ -762,7 +806,9 @@ function weapon(b, bolt, feed, index, mods) {
   }
   if (index !== 0 && index !== 1)
     for (let i = 0; i < 5; i++) block(i === 2 ? strip : dark, 0, 6, -136 + i * 7, 55, 33, 6, 2)
-  return { z: attachments(b, index, mods, z, h), h }
+  const sight = scoped ? (index === 5 ? 72 : index === 3 ? 48 : 43) : [28, 30, 28, 36, 0, 67][index]
+  const sightZ = scoped ? (mods.includes('optic') ? -52 : -61) : [-149, -222, -394, -270, 0, -171][index]
+  return { z: attachments(b, index, mods, z, h), h, sight, sightZ }
 }
 
 function workshop() {
@@ -828,6 +874,7 @@ export function createViewmodel(ctx) {
     feed,
     trigger,
     support,
+    tip,
     spin = 0
   const clear = () => {
     root.traverse((o) => o.geometry?.dispose())
@@ -838,7 +885,7 @@ export function createViewmodel(ctx) {
     const b = builder(root, material),
       boltBuilder = builder(root, material),
       feedBuilder = builder(root, material)
-    const tip = weapon(b, boltBuilder, feedBuilder, index, ctx.p.arms.mods)
+    tip = weapon(b, boltBuilder, feedBuilder, index, ctx.p.arms.mods)
     root.add(muzzle)
     muzzle.position.set(0, tip.h, tip.z)
     const prosthetic = ctx.has('steel')
@@ -872,7 +919,10 @@ export function createViewmodel(ctx) {
     if (index >= 2 && !metal) watch(left, reach)
     support = left.end()
   }
-  function pose(time, step, walk, kick, cycle, load, draw, flame, swipe, reduced) {
+  const shift = new V()
+  let compression = 1
+  const depthRatio = () => Math.tan((camera.fov * PI) / 360) / Math.tan((ctx.camera.fov * PI) / 360)
+  function pose(time, step, walk, kick, cycle, load, draw, flame, swipe, reduced, distance = 3) {
     const a = ctx.p.arms,
       next = [a.index, ...a.mods, ctx.has('steel'), ctx.has('arc'), ctx.has('leech')].join(':')
     if (next !== signature) {
@@ -884,36 +934,61 @@ export function createViewmodel(ctx) {
       ratio = ctx.camera.aspect,
       ease = sin(load * PI)
     const motion = reduced ? 0.15 : 1
-    const breadth = Math.min(1, ratio * 1.28)
-    const x = (index < 2 ? 0.107 : index === 4 ? 0.168 : 0.128) * breadth
-    const y = index === 4 ? -0.184 : index === 5 ? -0.143 : -0.13
-    const pitch = index === 4 ? 0.15 : index < 2 ? 0.122 : 0.083
-    const yaw = (index === 4 ? 0.68 : 0.235) * breadth
+    const breadth = Math.min(1, ratio * 1.08)
+    const axe = index === 4
+    const shoveTime = 1 - Math.min(1, (ctx.p.shove || 0) / 0.4)
+    // Strike quickly and recover more slowly, leading with the fore-end.
+    const shove =
+      shoveTime < 0.36
+        ? sin((PI * 0.5 * shoveTime) / 0.36) ** 2
+        : cos((PI * 0.5 * (shoveTime - 0.36)) / 0.64) ** 2
+    const shoulder = axe ? 0 : (ctx.p.aim || 0) * (1 - Math.max(draw, ease, shove))
+    const hip = 1 - shoulder
     const lunge = sin(swipe * PI)
-    const sway = motion * 0.008 * walk
-    root.position.set(
-      x + sway * cos(step) - 0.069 * ease - 0.254 * lunge,
-      y +
-        sway * sin(step * 2) +
-        0.002 * motion * sin(time * 2) +
-        0.017 * kick -
-        0.107 * draw +
-        0.008 * ease +
-        0.026 * lunge,
-      (index === 4 ? -0.49 : -0.365) + 0.049 * kick - 0.058 * lunge - 0.014 * ease,
-    )
+    const sway = motion * 0.007 * walk * hip
+    const z =
+      (axe ? -0.49 : -0.365) + 0.05 * kick + 0.045 * shoulder - 0.058 * lunge - 0.014 * ease - 0.112 * shove
+    // Calibrate the bore in camera space. A change of FOV scales Z, not the
+    // horizontal angle. Pull the complete virtual assembly back from very close
+    // surfaces along the eye rays, preserving its exact apparent silhouette.
+    const scale = depthRatio()
+    const zero = Math.max(2.15, distance / scale)
+    compression = Math.min(1, distance / (scale * zero))
+    const x =
+      (index < 2 ? 0.102 : axe ? 0.168 : 0.118) * hip * breadth +
+      sway * cos(step) -
+      0.069 * ease -
+      0.254 * lunge -
+      0.194 * shove
+    const atSight = axe ? 0 : (0.001 * tip.sight * (zero + z)) / (zero + z + 0.001 * tip.sightZ)
+    const y =
+      (axe ? -0.184 : index === 5 ? -0.114 : -0.099) * hip -
+      atSight * shoulder +
+      sway * sin(step * 2) +
+      0.002 * hip * motion * sin(time * 2) +
+      0.017 * kick -
+      0.107 * draw +
+      0.008 * ease +
+      0.026 * lunge +
+      0.063 * shove
+    const pitch = axe ? 0.15 : Math.atan2(-y, Math.hypot(x, zero + z))
+    const yaw = axe ? 0.68 * breadth : Math.atan2(x, zero + z)
     root.rotation.set(
-      pitch + 0.24 * kick + 0.034 * ease - 0.35 * draw - 0.56 * lunge,
-      yaw - 0.52 * ease + 0.12 * kick + 0.49 * lunge,
-      -0.048 +
+      pitch + 0.23 * kick + 0.034 * ease - 0.35 * draw - 0.56 * lunge + 0.08 * shove,
+      yaw - 0.52 * ease + 0.055 * kick + 0.49 * lunge - 0.75 * shove,
+      -0.048 * hip +
         0.06 * kick -
         0.72 * ease +
         0.31 * draw +
-        0.018 * walk * cos(step) * motion +
+        0.018 * hip * walk * cos(step) * motion +
         0.18 * lunge -
-        0.57 * sin(2 * swipe * PI),
+        0.57 * sin(2 * swipe * PI) -
+        0.68 * shove,
       'YXZ',
     )
+    // The mesh origin is the grip. Pivot about the bore, including weapon roll.
+    shift.set(0, axe ? 0 : muzzle.position.y * 0.001, 0).applyQuaternion(root.quaternion)
+    root.position.set(x, y, z).sub(shift)
     if (index !== 4) {
       trigger.position.z = 6 * cycle
       bolt.position.set(0, 0, 0)
@@ -939,11 +1014,11 @@ export function createViewmodel(ctx) {
     material.uniforms.flash.value = flame
     material.uniforms.light.value = ctx.light?.() === false ? 0.27 : 0.85
   }
-  function origin() {
-    const pos = muzzle.getWorldPosition(new V())
+  function origin(ejection = false) {
+    const pos = ejection ? root.localToWorld(new V(24, tip.h, -54)) : muzzle.getWorldPosition(new V())
     // Match the world projection, including the wide-eye implant.
-    pos.z *= Math.tan((camera.fov * PI) / 360) / Math.tan((ctx.camera.fov * PI) / 360)
-    return pos.applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position)
+    pos.z *= depthRatio()
+    return pos.multiplyScalar(compression).applyQuaternion(ctx.camera.quaternion).add(ctx.camera.position)
   }
   function render(renderer) {
     if (camera.aspect !== ctx.camera.aspect) {

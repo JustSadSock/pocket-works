@@ -74,8 +74,19 @@ export function optics(canvas, options) {
   function draw(g, menu, time) {
     let { p } = g
     torch.position.copy(camera.position)
-    torch.target.position.copy(camera.getWorldDirection(new T.Vector3())).add(camera.position)
-    torch.intensity = menu || !p.torch ? 0 : 5.4
+    const look = camera.getWorldDirection(torch.target.position)
+    const near = g.world.trace(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      look.x,
+      look.y,
+      look.z,
+      1.6,
+    )
+    torch.target.position.add(camera.position)
+    // Limit glare on doors at arm’s length while keeping distant silhouettes readable.
+    torch.intensity = menu || !p.torch ? 0 : 5.4 * Math.min(1, Math.max(0.048, (near / 1.6) ** 1.72))
     fill.intensity = menu ? 0.24 : 0.44
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)

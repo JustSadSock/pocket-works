@@ -1,3 +1,4 @@
+@import './bench.css';
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -89,7 +90,7 @@ body {
   width: 15px;
   height: 15px;
   background: currentColor;
-  clip-path: polygon(19% 0,100% 0,100% 81%,82% 81%,82% 31%,13% 100%,0 87%,69% 18%,19% 18%);
+  clip-path: polygon(19% 0, 100% 0, 100% 81%, 82% 81%, 82% 31%, 13% 100%, 0 87%, 69% 18%, 19% 18%);
 }
 @media (hover: hover) {
   #flat button:hover,
@@ -175,38 +176,6 @@ body {
 }
 #flat .sheet > header button:last-child {
   margin-left: auto;
-}
-#flat .choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 3vh;
-}
-#flat .choice {
-  align-items: start;
-  flex-direction: column;
-  text-align: left;
-  justify-content: flex-start;
-  padding: 3vh 2vw;
-  color: var(--ink);
-  background: #dfd6ba;
-  box-shadow: inset 0 -5px #30281655;
-  gap: 1em;
-  min-height: clamp(140px, 32vh, 270px);
-}
-#flat .choice small {
-  color: #8b3018;
-}
-#flat .choice strong {
-  font: 900 clamp(19px, 2.5vw, 29px) / 1 Arial;
-  letter-spacing: -0.03em;
-}
-#flat .choice span {
-  font-weight: 400;
-  line-height: 1.35;
-}
-#flat .choice:hover {
-  background: #ff7046;
 }
 #flat .halves {
   display: grid;
@@ -298,7 +267,6 @@ body {
   background: var(--red);
   color: #1a140f;
 }
-#stats,
 #actions,
 #vitals,
 #rounds,
@@ -309,20 +277,6 @@ body {
 #pads,
 #tags {
   position: absolute;
-}
-#stats {
-  top: var(--top);
-  left: var(--edge);
-  display: grid;
-  gap: 2px;
-  padding: 6px 0;
-}
-#stats b {
-  font-size: 18px;
-}
-#flat #stats small {
-  color: #fff1d8;
-  letter-spacing: 0.04em;
 }
 #actions {
   top: var(--top);
@@ -442,40 +396,184 @@ body {
   background: #e1d6c079;
   box-shadow: 0 0 0 1px #13131270;
 }
-.touch #pads {
-  display: flex;
-  bottom: calc(var(--bottom) + 24px);
-  right: var(--edge);
-  align-items: flex-end;
-  gap: 9px;
+#hud svg {
+  width: 23px;
+  height: 23px;
+  pointer-events: none;
+  vertical-align: middle;
 }
-#pads div {
-  display: grid;
-  gap: 7px;
-}
-#hud #fire {
-  border: 2px solid #fbbd9d9e;
-  width: clamp(62px, 16vh, 90px);
-  aspect-ratio: 1;
+#hud button {
+  touch-action: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border-radius: 50%;
-  background: #9230197d;
+  background: #0e0c09a1;
+  border-color: #fbe2be55;
+}
+#actions .lit {
+  color: #ffd286;
+}
+#hud #near {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  padding: 5px 9px;
+}
+#hud #near:empty {
+  display: none;
+}
+#near kbd {
+  border: 1px solid #e5d9be99;
+  padding: 1px 4px;
+}
+#actions.fresh #pack:after,
+#actions.fresh #shortcuts > svg:first-of-type {
+  color: #ffa66c;
+}
+#actions.fresh #pack:after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -26px -26px 0 0;
+  background: currentColor;
+  border: 1px solid #492918;
+  border-radius: 50%;
+}
+#found {
+  position: absolute;
+  top: calc(var(--top) + 48px);
+  right: calc(var(--edge) + 50px);
+  width: 50px;
+  text-align: center;
+  color: #ffdb9d;
+  --blue: #221b18;
+  filter: drop-shadow(0 1px 2px #0e0301);
+}
+#found svg {
+  height: 38px;
+  width: 49px;
+}
+#found[data-item^='gun'] svg {
+  width: 64px;
+}
+#flat.touch #pads {
+  display: block;
+  inset: 0;
+  pointer-events: none;
+  --u: min(max(44px, calc(clamp(46px, 12.5vh, 64px) * var(--padScale))), max(44px, 16vw), max(44px, 16vh));
+  --base: calc(var(--bottom) + 32px);
+}
+#pads button {
+  position: absolute;
+  width: var(--u);
+  height: var(--u);
+  padding: 0;
+  box-shadow: 0 1px 4px #100a0455;
+}
+#pads button svg {
+  width: 53%;
+  height: 53%;
+}
+#pads #fire {
+  right: calc(var(--edge) + 0.8 * var(--u));
+  bottom: calc(var(--base) + 0.77 * var(--u));
+  width: calc(1.5 * var(--u));
+  height: calc(1.5 * var(--u));
+  border: 2px solid #ecc4a2bb;
+  background: #73281596;
+  box-shadow: inset 0 0 0 4px #1c100d4d;
+}
+#aim,
+#reload {
+  right: calc(var(--edge) + 2.36 * var(--u));
+}
+#aim {
+  bottom: calc(var(--base) + 1.85 * var(--u));
+}
+#reload {
+  bottom: var(--base);
+}
+#use,
+#next {
+  right: var(--edge);
+}
+#use {
+  bottom: calc(var(--base) + 2.16 * var(--u));
+}
+#next {
+  bottom: var(--base);
+}
+#shove {
+  right: calc(var(--edge) + 1.2 * var(--u));
+  bottom: calc(var(--base) + 2.43 * var(--u));
+}
+#dash,
+#forget {
+  left: calc(var(--edge) + clamp(104px, 30vh, 154px));
+  bottom: var(--base);
+}
+#forget {
+  bottom: calc(var(--base) + 1.14 * var(--u));
+}
+#hud #use:disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+#hud #use.available {
+  color: #ffeebd;
+  border-color: #ffd191;
+  background: #39200de0;
+  box-shadow: 0 0 12px #ffbd6755;
+}
+#hud #pads .down,
+#hud #pads button:active,
+#hud #reload.busy {
+  background: #df602bcd;
+  color: #fffdf6;
+  border-color: #ffcc97;
+}
+#stick.pressed {
+  border-color: #ffefc6;
+  background: #17151078;
+}
+#stick.pressed[style*='top'] {
+  bottom: auto;
+}
+#stick i {
+  pointer-events: none;
 }
 .touch #rounds,
 .touch #vitals {
-  font-size: 20px;
-}
-.touch #vitals i,
-.touch #rounds small {
-  display: inline-block;
-  margin-left: 9px;
+  font-size: 21px;
 }
 .touch #vitals i {
-  width: 52px;
+  display: inline-block;
+  margin-left: 8px;
+  width: clamp(42px, 8vw, 100px);
+  vertical-align: 5px;
 }
 #flat.touch #text {
   width: 43vw;
   top: 76%;
   font-size: 13px;
+}
+@media (max-width: 510px) {
+  #pads #dash,
+  #pads #forget {
+    left: var(--edge);
+  }
+  #dash {
+    bottom: calc(var(--base) + 2.28 * var(--u));
+  }
+  #forget {
+    bottom: calc(var(--base) + 3.42 * var(--u));
+  }
+  #hud #rounds small {
+    display: none;
+  }
 }
 @media (max-height: 510px) {
   #flat button.major {
@@ -489,18 +587,11 @@ body {
   #flat .home section {
     gap: 4px;
   }
-  #flat .choice {
-    gap: 9px;
-    font-size: 14px;
-  }
   #flat h2 {
     margin-bottom: 8px;
   }
   #flat p {
     font-size: 14px;
-  }
-  #stats b {
-    font-size: 15px;
   }
   #flat .sheet > header {
     margin-bottom: 5px;
@@ -521,20 +612,11 @@ body {
     margin-top: auto;
     margin-bottom: 5vh;
   }
-  #flat .choices,
   #flat .halves {
     grid-template-columns: 1fr;
   }
-  #flat .choice {
-    gap: 7px;
-    min-height: 0;
-    padding: 15px;
-  }
   #flat .scroll {
     max-height: none;
-  }
-  #actions {
-    top: calc(var(--top) + 46px);
   }
   #flat.touch #text {
     width: 88vw;
@@ -545,13 +627,6 @@ body {
   }
   .touch #stick {
     left: 12px;
-  }
-  .touch #pads {
-    right: 10px;
-    gap: 4px;
-  }
-  #hud #pads button {
-    padding: 6px;
   }
   #flat .home .row {
     gap: 0;
@@ -565,19 +640,6 @@ body {
 #flat.touch #rounds small {
   display: inline-block;
   font-size: 11px;
-}
-.touch #pads {
-  bottom: calc(var(--bottom) + 36px);
-}
-.touch #pads button {
-  padding: 6px 8px;
-  min-width: 75px;
-  font-size: 13px;
-}
-.touch #pads #fire {
-  align-self: center;
-  justify-self: center;
-  min-width: 62px;
 }
 @media (max-height: 460px) {
   #mast {
@@ -628,7 +690,51 @@ body {
   #flat .sheet > header button {
     padding: 8px;
   }
-  #stats b {
-    font-size: 16px;
-  }
+}
+
+#vitals.weak,
+#rounds.empty {
+  color: #ff693f;
+}
+
+#flat #panel[data-mode='settings'] header {
+  position: sticky;
+  top: 0;
+  background: #141513;
+  z-index: 2;
+}
+#flat #panel[data-mode='settings'] h2 {
+  margin: 0;
+  font-size: clamp(21px, 5vw, 32px);
+}
+#flat #panel[data-mode='settings'] #back {
+  color: #ffce97;
+}
+
+/* A tacked-on label covered the exposed contents of a case at normal reach. */
+#hud #near[data-kind*='loot'],
+#flat.touch #hud #near {
+  top: auto;
+  bottom: calc(var(--bottom) + 6px);
+  transform: translateX(-50%);
+}
+#flat .setting input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  background: linear-gradient(#a89470, #a89470) center / 100% 2px no-repeat;
+  min-height: 44px;
+}
+#flat .setting input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 23px;
+  background: #ff8956;
+  border: 2px solid #382821;
+}
+#flat .setting input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 23px;
+  background: #ff8956;
+  border: 2px solid #382821;
 }

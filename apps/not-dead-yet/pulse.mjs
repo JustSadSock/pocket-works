@@ -67,6 +67,16 @@ function bake(context, id) {
       if (id === 'vinyl') layer(0.07, 0.11, 0.091, 840, 530, 0.76, 0.025)
       break
     }
+    case 'phone':
+      knock(0, 214, 0.88)
+      knock(0.052, 360, 0.85)
+      layer(0.068, 0.37, 0.076, 1300, 755, 1, 0.022)
+      break
+    case 'tap':
+      layer(0.02, 1.92, 0.102, 1390, 842, 1, 0.13, 1.2, 118)
+      for (let i = 0; i < 9; i++) layer(0.085 + i * 0.174, 0.098, 0.041, 411 + 81 * (i % 3), 877, 0.36, 0.011)
+      break
+    case 'lamp':
     case 'switch':
       knock(0, 960, 0.72)
       knock(0.031, 740, 0.52)
@@ -232,7 +242,6 @@ export function createPulse() {
   let volume = 0.86,
     music = 0.74,
     paused = false,
-    choosing = false,
     mix = 0,
     update = 0,
     queued = ''
@@ -243,9 +252,9 @@ export function createPulse() {
   function levels() {
     if (!context) return
     const t = context.currentTime
-    master.gain.setTargetAtTime(paused && !choosing ? 0 : volume, t, 0.05)
-    ambient.gain.setTargetAtTime(music * (choosing ? 0.66 : 1.04 - 0.89 * mix), t, 0.24)
-    combatBus.gain.setTargetAtTime(music * (choosing ? 0.035 : 0.32) * mix, t, 0.18)
+    master.gain.setTargetAtTime(paused ? 0 : volume, t, 0.05)
+    ambient.gain.setTargetAtTime(music * (1.04 - 0.89 * mix), t, 0.24)
+    combatBus.gain.setTargetAtTime(music * 0.32 * mix, t, 0.18)
   }
   async function fetchTrack(name, bus) {
     try {
@@ -298,7 +307,7 @@ export function createPulse() {
     }
   }
   function sound(id, pos, level = 1) {
-    // Stop new effects while the player is making a choice. Confirm the
+    // Stop new effects in the inventory. Confirm the
     // last fitting, when play resumes and iOS has actually unlocked the device.
     if (context && paused && ['rack', 'implant', 'equip'].includes(id)) queued = id
     if (!context || paused || volume <= 0 || level <= 0 || context.state !== 'running') return
@@ -397,12 +406,11 @@ export function createPulse() {
     music = clamp(m)
     levels()
   }
-  function pause(b, reward = false) {
+  function pause(b) {
     paused = b
-    choosing = b && reward
     levels()
     if (!context) return
-    if (b && !choosing) context.suspend().catch(() => {})
+    if (b) context.suspend().catch(() => {})
     else if (context.state !== 'running') context.resume().catch(() => {})
   }
   return { unlock, set, pause, sound, tick }

@@ -34,7 +34,7 @@ export function apartment(ctx, data = {}) {
   function request(i, j, now = false) {
     const id = key(i, j)
     if (rooms.has(id)) return rooms.get(id)
-    let m = (memo[id] ??= { epoch: 0, states: {}, used: [], seen: p.time })
+    let m = (memo[id] ??= { epoch: 0, states: {}, used: [], drops: [], seen: p.time })
     let r = plan.room(i, j, m.epoch, links)
     const b = buildRoom(r)
     Object.assign(r, { m, b, boxes: shell(r), door: [], items: [] })
@@ -42,7 +42,7 @@ export function apartment(ctx, data = {}) {
     b.group.position.set(r.x, 0, r.z)
     for (let box of b.boxes) r.boxes.push(solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h))
     for (let [n, o] of b.items.entries()) {
-      let on = m.states[n] ?? o.kind === 'switch'
+      let on = m.states[n] ?? (o.kind === 'switch' || o.kind === 'lamp')
       if (m.states[n] != null) o.set(on)
       r.items.push({ ...o, x: o.x + r.x, z: o.z + r.z, n, on, r })
     }
@@ -208,12 +208,12 @@ export function apartment(ctx, data = {}) {
           break
         }
       }
-      memo[r.id] = { epoch: r.m.epoch + 1, states: {}, used: [], seen: p.time }
+      memo[r.id] = { epoch: r.m.epoch + 1, states: {}, used: [], drops: r.m.drops || [], seen: p.time }
       remove(r)
       request(r.i, r.j)
       p.shifts++
       field = null
-      if (has('echo')) ctx.message('Переписано · ' + ctx.label(r))
+      if (has('echo')) sound('creak', r, 0.6)
       break
     }
     forced = false
