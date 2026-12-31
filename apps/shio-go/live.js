@@ -360,6 +360,9 @@ export async function liveTable(lost) {
         ghost?.y,
         progress,
         JSON.stringify(layout.bowls),
+        // Restoring a match populates the piles after the first layout pass.
+        // Refresh the instance transforms and their shadows in the same draw.
+        liveCups().map((c) => c.pile.length),
         JSON.stringify(timer),
         plate?.x,
         plate?.z,
@@ -395,7 +398,6 @@ export async function liveTable(lost) {
         g.lastMove?.x,
         g.lastMove?.y,
         world.userData.keyGroup.children.map((k) => k.material.emissive.getHex() + ':' + k.scale.y),
-        liveCups().map((c) => c.pile.length),
       ].join('/');
       const clock = world.userData.timepiece;
       if (
