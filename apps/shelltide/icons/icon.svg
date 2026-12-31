@@ -1,20 +1,242 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-<defs>
-<radialGradient id="b" cx=".36" cy=".2" r=".85"><stop stop-color="#57bfb8"/><stop offset="1" stop-color="#125976"/></radialGradient>
-<radialGradient id="g" cx=".32" cy=".15" r=".88"><stop stop-color="#fff5dc"/><stop offset=".72" stop-color="#ffe4ad"/><stop offset="1" stop-color="#ca812e"/></radialGradient>
-</defs>
-<rect width="128" height="128" rx="25" fill="url(#b)"/>
-<path d="M0 102Q32 93 49 99T128 96V128H0" fill="#efbd81"/>
-<path fill="url(#g)" stroke="#8a461a" stroke-width="2" d="M13 80Q8 40 37 25T90 46L82 89Q32 112 13 80Z"/>
-<path fill="none" stroke="#ac6928" stroke-linecap="round" stroke-width="5" d="M44 68Q40 58 36 66C28 82 60 83 56 63C52 39 21 48 21 67Q24 89 46 89"/>
-<path d="M45 42Q31 21 52 35Q48 11 59 32Q72 12 66 34Q88 28 69 41Q71 61 59 46L54 40" fill="#224c8b"/>
-<g stroke="#ad3019" fill="#ed4a22" stroke-width="3" stroke-linejoin="round">
-<path d="M64 85Q41 89 46 105L62 94L64 106L77 93L91 103L89 85ZM72 80L68 54L74 56L81 80L92 57H99L96 85"/>
-<ellipse cx="81" cy="84" rx="22" ry="15"/>
-<path d="M72 88Q51 64 48 81L56 85L44 87Q40 102 72 88M99 89Q96 72 108 72L110 81L116 76Q123 90 99 89Z"/>
-</g>
-<g fill="#fff4d6" stroke="#cf361b" stroke-width="3"><circle cx="68" cy="49" r="12"/><circle cx="99" cy="49" r="12"/></g>
-<path d="M74 80Q83 85 91 79Q84 99 74 80" fill="#5c231b"/>
-<g fill="#262235"><circle cx="72" cy="50" r="6"/><circle cx="96" cy="50" r="6"/></g>
-<g fill="white"><circle cx="70" cy="47" r="2"/><circle cx="94" cy="47" r="2"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="name">
+  <title id="name">Квартирный прилив. Луша и Тюк несут письмо</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#fb7675"/>
+      <stop offset=".47" stop-color="#ffb057"/>
+      <stop offset="1" stop-color="#fff5aa"/>
+    </linearGradient>
+    <radialGradient id="sun" cy=".7" r=".73">
+      <stop stop-color="#fffbd3"/>
+      <stop offset=".66" stop-color="#ffec93"/>
+      <stop offset="1" stop-color="#fff173" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sea" x2=".1" y2="1">
+      <stop stop-color="#39ddd2"/>
+      <stop offset=".53" stop-color="#008f9e"/>
+      <stop offset="1" stop-color="#062f58"/>
+    </linearGradient>
+    <radialGradient id="china" cx=".45" cy=".17" r=".75">
+      <stop stop-color="#fff"/>
+      <stop offset=".5" stop-color="#ffedbf"/>
+      <stop offset=".83" stop-color="#ffa961"/>
+      <stop offset="1" stop-color="#b64e46"/>
+    </radialGradient>
+    <radialGradient id="brass" cx=".46" cy=".17" r=".76">
+      <stop stop-color="#fffb9b"/>
+      <stop offset=".3" stop-color="#ffd72e"/>
+      <stop offset=".7" stop-color="#ff8e0d"/>
+      <stop offset="1" stop-color="#b6391d"/>
+    </radialGradient>
+    <radialGradient id="poppy" cx=".56" cy=".36" r=".62">
+      <stop stop-color="#ff8150"/>
+      <stop offset=".4" stop-color="#ff4324"/>
+      <stop offset=".68" stop-color="#f32620"/>
+      <stop offset=".9" stop-color="#b91131"/>
+      <stop offset="1" stop-color="#790e32"/>
+    </radialGradient>
+    <radialGradient id="lapis" cx=".44" cy=".36" r=".62">
+      <stop stop-color="#71edff"/>
+      <stop offset=".35" stop-color="#16bfff"/>
+      <stop offset=".68" stop-color="#0080df"/>
+      <stop offset=".89" stop-color="#1144b3"/>
+      <stop offset="1" stop-color="#152e73"/>
+    </radialGradient>
+    <radialGradient id="white" cy=".34" r=".66">
+      <stop stop-color="#fff"/>
+      <stop offset=".61" stop-color="#fffdee"/>
+      <stop offset=".8" stop-color="#ffe7c5"/>
+      <stop offset=".96" stop-color="#e2a396"/>
+      <stop offset="1" stop-color="#b17987"/>
+    </radialGradient>
+    <radialGradient id="iris" cx=".5" cy=".2" r=".85">
+      <stop stop-color="#59425b"/>
+      <stop offset=".48" stop-color="#1a0e24"/>
+      <stop offset=".79" stop-color="#230f2e"/>
+      <stop offset="1" stop-color="#8c453f"/>
+    </radialGradient>
+    <linearGradient id="lip" x2="0" y2="1">
+      <stop stop-color="#210d2a"/>
+      <stop offset="1" stop-color="#711738"/>
+    </linearGradient>
+    <linearGradient id="cream" x1=".48" y1=".4" x2=".58" y2="1">
+      <stop stop-color="#fffef2"/>
+      <stop offset="1" stop-color="#ffd78d"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".05" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff0c9"/>
+    </linearGradient>
+    <linearGradient id="wax" x2=".1" y2="1">
+      <stop stop-color="#ff8750"/>
+      <stop offset=".28" stop-color="#ff4120"/>
+      <stop offset="1" stop-color="#be1025"/>
+    </linearGradient>
+    <path id="light" d="M0-32C4-6 5-5 25 0 5 5 4 6 0 32-4 6-5 5-25 0-5-5-4-6 0-32" fill="#fffee4"/>
+    <g id="flower" fill="#194fa3">
+      <ellipse cy="-13" rx="7" ry="14"/>
+      <ellipse cy="13" rx="7" ry="14"/>
+      <ellipse cx="-13" rx="14" ry="7"/>
+      <ellipse cx="13" rx="14" ry="7"/>
+      <circle r="6" fill="#ffb605"/>
+    </g>
+    <g id="eye">
+      <path d="M-56-6Q-45-70 27-49C-2-72-53-52-56-6" fill="#ffe479" stroke="none"/>
+      <circle r="51" cy="1" fill="url(#white)" stroke="none"/>
+      <path d="M-47-16Q-27-59 21-43Q-22-64-47-16" fill="#fff"/>
+    </g>
+    <g id="pupil">
+      <ellipse fill="url(#iris)" rx="37" ry="40"/>
+      <path d="M-31 7Q-23 50 20 27Q-19 38-31 7" fill="#e88357"/>
+      <path d="M-28-13Q-11-45 21-26Q-4-37-28-13" fill="#db9893"/>
+      <ellipse cx="-13" cy="-17" rx="13.8" ry="12" fill="#fff" transform="rotate(-31 -13 -17)"/>
+      <circle cx="9" cy="-6" r="5.2" fill="#fffde8"/>
+      <ellipse cx="21" cy="21" rx="7.5" ry="3.4" fill="#ffc481" transform="rotate(-47 21 21)"/>
+    </g>
+    <g id="blush">
+      <ellipse rx="24" ry="14" fill="#ff9291" opacity=".93"/>
+      <circle cx="-9" cy="-3" r="4.1" fill="#fff0bc"/>
+      <circle cx="3" cy="-6" r="3.1" fill="#fff0bc"/>
+    </g>
+  </defs>
+  <!-- A warm strip of sky, then the tide at the bottom of the square. -->
+  <path fill="url(#sky)" d="M0 0H512V257H0Z"/>
+  <ellipse fill="url(#sun)" cx="256" cy="115" rx="217" ry="181"/>
+  <circle cx="254" cy="177" r="96" fill="#fff8bb"/>
+  <path fill="#fff7bf" opacity=".65" d="M0 20Q122 42 200 23Q133 46 0 34M512 0Q402 23 298 26Q332 32 444 18M158 68Q279 100 514 46L517 49Q264 109 158 68"/>
+  <path fill="#fff9b3" d="M0 126L214 143 92 158 0 153M511 100L315 114 365 107 511 99"/>
+  <path fill="url(#sea)" d="M0 235H512V512H0Z"/>
+  <path fill="#5fe6d5" d="M0 396C146 401 207 451 340 425Q479 404 512 431V453Q474 423 293 453T0 423"/>
+  <path fill="#0bafb5" d="M0 425Q120 449 163 475Q73 452 0 454M390 475Q486 427 512 450V479Q464 464 390 475"/>
+  <path fill="#6ae6d5" d="M0 452Q63 457 95 472Q57 465 0 467M512 465Q471 467 436 479Q485 475 512 474"/>
+  <use xlink:href="#light" transform="translate(248 46) scale(.88)"/>
+  <use xlink:href="#light" transform="translate(280 30) scale(.34)"/>
+  <use xlink:href="#light" transform="translate(219 23) scale(.25)"/>
+  <path d="M0 393C91 352 235 477 350 430Q432 414 512 386V401Q441 426 350 439Q209 464 111 417Q45 388 0 406" fill="#7dfce2"/>
+  <path d="M8 451Q44 450 87 470Q35 458 8 458M508 441Q453 443 423 459Q475 446 508 449M144 481Q253 469 365 481Q227 478 184 491M241 493Q370 486 451 469Q367 498 241 493" fill="#16cfd3"/>
+  <g transform="translate(12 4) scale(.953)" stroke-linejoin="round">
+    <!-- The little houses. -->
+    <path fill="url(#china)" stroke="#89384a" stroke-width="6" d="M-40 150C-10 40 133 9 191 129Q224 209 152 288L-29 315Z"/>
+    <path d="M-19 123Q52 25 153 87Q58 37-19 144" fill="#fffeb6"/>
+    <use xlink:href="#flower" transform="translate(53 101) rotate(-27)"/>
+    <use xlink:href="#flower" transform="translate(121 91) rotate(32) scale(.8)"/>
+    <use xlink:href="#flower" transform="translate(3 162) rotate(4) scale(1.2)"/>
+    <path d="M81 69L83 31" stroke="#613140" stroke-width="10"/>
+    <path d="M83 62L83 34" stroke="#ffab29" stroke-width="6"/>
+    <g transform="translate(86 39) rotate(15)">
+      <path fill="#0e3782" d="M0 0H-30L0-30V0H30L0 30Z"/>
+      <path fill="#215acf" d="M0 0L-4-36L34-6L0 2L4 36L-34 6Z"/>
+      <circle fill="#ffac19" stroke="#793930" stroke-width="2" r="7"/>
+    </g>
+    <g transform="rotate(-8 408 145)" stroke-width="6" stroke="#8a341c">
+      <ellipse fill="url(#brass)" cx="416" cy="51" rx="28" ry="18"/>
+      <ellipse fill="#fffad3" stroke="none" cx="410" cy="42" rx="13" ry="4.5"/>
+      <path d="M321 114H528V291H321Z" fill="#f68616"/>
+      <path d="M307 120C307 35 492 32 544 120Q428 151 307 120" fill="url(#brass)"/>
+      <path d="M327 91Q392 31 485 77Q401 48 327 91" stroke="none" fill="#fffba8"/>
+      <path d="M309 115Q429 138 532 107" stroke="#fccc28" fill="none"/>
+      <path d="M312 120Q429 149 532 113" fill="none"/>
+      <path d="M411 160H508V185H411Z" fill="#32192f" stroke="#ffc229"/>
+    </g>
+    <!-- Two overlapping pairs of skittering legs and the tucked-in claws. -->
+    <ellipse cx="256" cy="421" rx="235" ry="48" fill="#073652" opacity=".76"/>
+    <g stroke-width="7">
+      <g fill="url(#poppy)" stroke="#641734">
+        <path d="M115 301Q23 290-12 374Q40 339 89 374M135 331Q7 367 40 444Q66 393 149 396"/>
+        <path d="M119 364Q46 411 100 469Q100 425 161 423"/>
+      </g>
+      <g fill="url(#lapis)" stroke="#142552">
+        <path d="M411 290Q531 278 543 359Q507 330 427 361M403 326Q517 368 475 431Q460 379 370 388"/>
+        <path d="M400 372Q466 421 414 464Q410 425 363 421"/>
+      </g>
+    </g>
+    <!-- Lusha leans into the breeze. -->
+    <g transform="translate(115 278) rotate(7)">
+      <ellipse rx="139" ry="101" fill="url(#poppy)" stroke="#63132d" stroke-width="7"/>
+      <path d="M31-93Q126-77 134 5Q111-74 31-93" fill="#ffeb6c"/>
+      <path d="M-131-18Q-77-100 47-76Q102-66 122-22Q-20-30-94 28Q-127 40-131-18" fill="#ffad57" opacity=".19"/>
+      <path d="M-135-5Q-125-113 34-95Q-110-98-135-5Z" fill="#ffce62"/>
+      <path d="M-98-43Q-50-101 68-66Q-22-19-98-43Z" fill="#8a0f28" opacity=".48"/>
+      <path d="M-56-58L-63-111M52-68L60-110" stroke="#6a1722" stroke-width="34" stroke-linecap="round"/>
+      <path d="M-56-58L-63-111M52-68L60-110" stroke="#ec251c" stroke-width="24" stroke-linecap="round"/>
+      <path d="M-64-60L-70-108M44-66L50-103" stroke="#ff8643" stroke-width="5" stroke-linecap="round"/>
+      <g fill="url(#poppy)" stroke="#64132e" stroke-width="6">
+        <circle cx="-60" cy="-115" r="59"/>
+        <circle cx="61" cy="-112" r="61"/>
+      </g>
+      <use xlink:href="#eye" x="-57" y="-115"/>
+      <use xlink:href="#eye" x="63" y="-112"/>
+      <use xlink:href="#pupil" transform="translate(-45 -109) rotate(-7)"/>
+      <use xlink:href="#pupil" transform="translate(72 -104) rotate(-7)"/>
+      <path d="M-117-147Q-77-213-29-161Q-73-191-117-147M22-164Q51-186 94-163Q56-205 22-164" fill="#44142b"/>
+      <path d="M-95-104L-121-110M-89-119L-116-131M18-110L1-117M21-122L7-130" stroke="#32182d" stroke-width="8" stroke-linecap="round"/>
+      <path d="M-33-18Q-12 3 44-20Q16 51-33-18Z" fill="#ffb069"/>
+      <path d="M-30-21Q10-11 49-26C43 26-14 40-30-21" fill="url(#lip)" stroke="#5b172c" stroke-width="6"/>
+      <path d="M-10 3Q5-11 28-5L34 0Q14 24-10 3" fill="#ff6370"/>
+      <use xlink:href="#blush" transform="translate(-67 -16) rotate(-7)"/>
+      <use xlink:href="#blush" transform="translate(86 -17) scale(.88)"/>
+      <ellipse cx="8" cy="-51" rx="16" ry="7" fill="#ffd28a" opacity=".73"/>
+      <ellipse cx="-17" cy="-48" rx="5" ry="4" fill="#ffe497"/>
+    </g>
+    <!-- Tyuk is already reading the address. -->
+    <g transform="translate(397 267) rotate(-6)">
+      <ellipse rx="140" ry="105" fill="url(#lapis)" stroke="#111f4a" stroke-width="7"/>
+      <path d="M-117-32C-71-104 98-115 132-24Q141 22 96 24Q-1-41-117-32" fill="#b6fdff" opacity=".16"/>
+      <path fill="#93fbee" d="M-133-12Q-118-107 38-98Q-98-118-133-12Z"/>
+      <path d="M-103-48Q-22-102 79-60Q9-25-103-48Z" fill="#062776" opacity=".65"/>
+      <path d="M-54-64L-61-101M50-74L61-104" stroke="#0e2151" stroke-width="34" stroke-linecap="round"/>
+      <path d="M-54-64L-61-101M50-74L61-104" stroke="#0661be" stroke-width="24" stroke-linecap="round"/>
+      <path d="M-62-67L-68-99M42-74L53-99" stroke="#40d6ff" stroke-width="6" stroke-linecap="round"/>
+      <g fill="url(#lapis)" stroke="#13224b" stroke-width="6">
+        <circle cx="-58" cy="-103" r="60"/>
+        <circle cx="64" cy="-104" r="59"/>
+      </g>
+      <use xlink:href="#eye" x="-61" y="-103"/>
+      <use xlink:href="#eye" x="61" y="-104"/>
+      <use xlink:href="#pupil" transform="translate(-71 -95) rotate(6)"/>
+      <use xlink:href="#pupil" transform="translate(49 -97) rotate(6)"/>
+      <path d="M-105-153Q-72-183-42-164M28-166Q55-180 92-157" stroke="#291b2e" stroke-width="13" stroke-linecap="round" fill="none"/>
+      <path d="M-48-18Q-12 0 25-17Q-9 50-48-18Z" fill="#98ecfa"/>
+      <path d="M-47-23Q-12-7 26-24C18 24-29 43-47-23" fill="url(#lip)" stroke="#211635" stroke-width="6"/>
+      <path d="M-30 4Q-14-8 6 1Q-9 22-30 4" fill="#ff6770"/>
+      <use xlink:href="#blush" transform="translate(-86 -13) scale(.84)"/>
+      <use xlink:href="#blush" transform="translate(63 -16) rotate(8)"/>
+      <ellipse cx="-8" cy="-47" rx="16" ry="6.5" fill="#c4ffff" opacity=".88"/>
+      <circle cx="16" cy="-45" r="4" fill="#edffff"/>
+    </g>
+    <!-- The envelope, light catching the folds and the wax. -->
+    <g transform="translate(253 388) rotate(-4)">
+      <rect x="-140" y="-79" width="280" height="174" rx="18" fill="#291739" opacity=".6"/>
+      <rect x="-140" y="-86" width="280" height="172" rx="16" fill="url(#cream)" stroke="#441831" stroke-width="8"/>
+      <path d="M-133 70L-37-14Q-2-42 30-14L133 70" stroke="#da844d" stroke-width="6" fill="url(#fold)"/>
+      <path d="M-134 69L-20-16H20L133 69Q128 78 111 78H-112Q-132 77-134 69" fill="url(#cream)"/>
+      <path d="M-136-66L-22 35Q0 51 22 36L136-65Z" fill="#e69a4a" opacity=".8"/>
+      <path d="M-133-74Q-132-81-120-81H120Q132-81 133-74L17 13Q0 26-17 13Z" fill="url(#fold)"/>
+      <path d="M-134-72L-18 14Q0 27 18 14L134-72" stroke="#8d412e" fill="none" stroke-width="6"/>
+      <g transform="translate(0 13) scale(1.08)">
+        <circle cy="5" r="37" fill="#c9824a"/>
+        <circle r="35" fill="url(#wax)" stroke="#8c2334" stroke-width="5"/>
+        <circle r="26" fill="none" stroke="#ae1531" stroke-width="4"/>
+        <path fill="#fff1af" d="M0 18Q-32-4-16-14Q-7-18 0-9Q8-18 16-14Q32-4 0 18Z"/>
+        <path d="M-24-16Q-13-32 6-29" fill="none" stroke="#ffe3ac" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    </g>
+    <!-- Claws hold the same letter. -->
+    <g stroke-width="7" stroke-linejoin="round">
+      <g transform="translate(99 371) rotate(-8)">
+        <path fill="url(#poppy)" stroke="#50102d" d="M-62 22C-80-30-36-72 23-53Q58-46 68-12Q43-19 13 0Q39 7 65 0C62 34 35 61-9 58Q-52 56-62 22Z"/>
+        <path d="M-60 0Q-48-61 35-44Q-38-72-60 0M-4 4Q30 24 50 9Q26 15-4 4" fill="#ffbc5a"/>
+        <ellipse fill="#ffdf9f" cx="-5" cy="-35" rx="17" ry="7" transform="rotate(-10 -5 -35)"/>
+        <circle fill="#ffe397" cx="-30" cy="-24" r="6"/>
+        <path d="M-44 31Q-10 60 40 32Q15 71-44 31" fill="#ff3b4c" opacity=".68"/>
+      </g>
+      <g transform="translate(410 351) rotate(-3)">
+        <path fill="url(#lapis)" stroke="#0f224a" d="M60 14Q79-18 48-44Q-2-77-50-39Q-66-25-67-4Q-37-12-13 1Q-45 10-68 9C-54 60-24 65 11 58Q51 52 60 14Z"/>
+        <path fill="#afffff" d="M-56-25Q-23-60 37-45Q-23-68-56-25M-48 14Q-23 14 0 4Q-16 26-48 14"/>
+        <ellipse fill="#edffff" cx="6" cy="-34" rx="19" ry="7" transform="rotate(9 6 -34)"/>
+        <circle fill="#afffff" cx="32" cy="-24" r="5"/>
+        <path d="M-26 44Q22 55 56 15Q18 72-26 44" fill="#2cb1fb" opacity=".62"/>
+      </g>
+    </g>
+  </g>
 </svg>

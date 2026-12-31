@@ -1,0 +1,93 @@
+/* One continuous view of the pier. Let the actors take pointer input
+   through the title; only the lettering and the choices are flat artwork. */
+#home{
+  --cream:#fff6d9;
+  --row:clamp(48px,min(8.55dvh,5.65vw),98px);
+  --logo:min(42vw,75dvh);
+  --label:clamp(15px,min(3.28dvh,2.14vw),42px);
+  --rail:min(37vw,max(243px,var(--row)*5.35));
+  display:grid;place-items:center;touch-action:none;color:var(--cream);
+  background:radial-gradient(ellipse 32% 52% at 17% 85%,#041c38d9,#06294371 53%,transparent 100%),
+    linear-gradient(92deg,#042539f2 0%,#08273d99 26%,#10233d33 42%,transparent 55%),
+    linear-gradient(0deg,#310f2433,transparent 16%)
+}
+#title{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:absolute;left:max(calc(var(--edge) + var(--logo)/2),24.5%);top:48%;
+  transform:translate(-50%,-50%);pointer-events:none;gap:clamp(16px,5.8dvh,94px)
+}
+#title h1{
+  width:var(--logo);margin:0;transform:rotate(-4deg);line-height:0;
+  filter:drop-shadow(0 .28dvh .02dvh #091931) drop-shadow(0 .84dvh .96dvh #02112973)
+}
+#title h1 img{width:100%;aspect-ratio:94/41}
+#title .menu{display:grid;justify-items:center;gap:.5dvh}
+#home svg{
+  width:1.09em;height:1.09em;flex:none;fill:none;stroke:currentColor;
+  stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none
+}
+#home .menu button{
+  position:relative;isolation:isolate;width:var(--rail);height:var(--row);min-height:44px;
+  background:none;box-shadow:none;border:0;padding:0 0 .05em 16.25%;
+  font:700 var(--label)/1.08 Com,sans-serif;letter-spacing:.005em;white-space:nowrap;
+  color:var(--cream);justify-content:flex-start;gap:.6em;
+  filter:drop-shadow(0 2px 2px #01132fc9);transform:none;transition:transform .16s;
+  text-shadow:0 2px 1px #071d33
+}
+#home .menu button::before{
+  position:absolute;content:"";inset:-4% 0 -5%;z-index:-1;
+  background:url(assets/ribbon.svg) no-repeat center/100% 100%;
+  opacity:0;transform:scaleX(.86);transition:transform .18s,opacity .11s
+}
+#home .menu button.pointed,#home .menu:not(:has(.pointed)) .primary{
+  color:#232b3e;transform:translateX(.24em);text-shadow:0 1px #fff8d586;
+  filter:drop-shadow(0 .18em .22em #03132f80)
+}
+#home .menu button.pointed::before,#home .menu:not(:has(.pointed)) .primary::before{
+  opacity:1;transform:scaleX(1)
+}
+#home .menu button:focus-visible{outline:none}
+#home .menu button:active{transform:translate(.24em,2px) scale(.965)}
+#home .exit,#home #workshop{
+  position:absolute;bottom:var(--down);color:#fff9e5;
+  text-shadow:0 1px 4px #031a33,0 1px 8px #031a33;gap:8px;
+  font-size:clamp(14px,1.97dvh,22px);border-radius:22px
+}
+#home .exit{left:var(--edge)}
+#home .exit svg{width:1.35em;height:1.35em;filter:drop-shadow(0 2px 3px #001127)}
+#home #workshop{right:var(--right);padding:0;background:#381c2a75;letter-spacing:1px;font-weight:700}
+#home :is(.exit,#workshop):is(:hover,:focus-visible){background:#10324bc7;color:white}
+@media(max-height:610px) and (min-aspect-ratio:26/25){
+  #home{--logo:min(40vw,68dvh);--row:max(44px,8.65dvh);--rail:min(40vw,256px)}
+  #title{top:46%;gap:3.6dvh}
+  #home .exit,#home #workshop{bottom:max(2px,var(--app-safe-bottom))}
+}
+@media(max-height:513px) and (min-aspect-ratio:26/25){
+  #home{--label:clamp(13px,2.76vw,17px);--row:44px}
+  #home:has(#chapters:not([hidden])){--logo:min(38vw,62dvh)}
+  #title{top:49%;gap:2dvh}
+  #home .exit{top:var(--app-safe-top);bottom:auto;padding:0}
+  #home .exit span{display:none}
+}
+@media(max-height:315px) and (min-aspect-ratio:26/25){
+  #home,#home:has(#chapters:not([hidden])){--logo:36dvh;--label:14px}
+}
+@media(aspect-ratio < 26/25){
+  #home{
+    --row:clamp(44px,6.35dvh,78px);--rail:min(84vw,var(--row)*5.7);
+    --label:clamp(17px,min(5.2vw,2.68dvh),32px);--logo:min(88vw,56dvh);
+    background:linear-gradient(#0316338c,transparent 40%,transparent 65%,#072641ed 80%,#07243bfd)
+  }
+  #title{inset:0;transform:none;display:block}
+  #title h1{position:absolute;top:max(6%,var(--up));left:50%;transform:translateX(-50%) rotate(-4deg)}
+  #title .menu{position:absolute;left:50%;transform:translateX(-50%);top:73.3%}
+  #title .menu:has(#chapters:not([hidden])){top:69.3%}
+  #home .exit,#home #workshop{top:var(--app-safe-top);bottom:auto;padding:0}
+  #home .exit span{display:none}
+  #home #workshop{background:none}
+}
+@media(max-height:706px) and (aspect-ratio < 26/25){
+  #home{--logo:min(76vw,52dvh)}
+  #title .menu{top:auto!important;bottom:max(3px,var(--app-safe-bottom));gap:0}
+}
+@media(forced-colors:active){#home .menu button:focus-visible{outline:2px solid Highlight}}

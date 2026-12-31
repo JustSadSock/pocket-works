@@ -2,6 +2,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js'
 import {createWorkshopMode} from '../../shared/workshop-mode.js'
 import {create,step,actions,help} from './game.js'
 import {makeWorld} from './world.js'
+import {titleBay} from './quay.js'
 import {scenes,banter,voices} from './story.js'
 import {sound} from './sound.js'
 import {expedition} from './tideview.js'
@@ -12,8 +13,10 @@ import {controllers} from './input.js'
 // Service worker registration is owned by shared/update-manager.js.
 installMobileRuntime()
 const ns='pocket-works:shelltide'
-createWorkshopMode({appName:'Квартирный прилив',version:'1.3.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
+const workshop=createWorkshopMode({appName:'Квартирный прилив',version:'1.4.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
 const $=id=>document.getElementById(id)
+const home=$('home')
+let returnTo
 const names=['Луша','Тюк'],chapters=['До первого удара','Цены плывут','Опись чужих вещей','Тёплый лёд','До востребования','Кто моргнёт первым','Между ударами','По обе стороны моря']
 const intro=$('primary-action'),paper=$('paper'),hud=$('hud'),dim=$('dim'),canvas=$('sea')
 let settings={music:true,fx:true,chatter:true,voice:true,captions:true,guided:false,auto:true,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,touch:matchMedia('(pointer:coarse)').matches,slow:false}
@@ -24,7 +27,7 @@ const staged=new Set([0,5,12,21,24,31,35,36,41,43,48,53,59,60,66,72,77,83,84,90,
 const duels=[35,59,94]
 const landing={95:'Навстречу',8:'К лодке',15:'На рынок',54:'К колоколам',50:'Нырнуть',70:'Зажечь маяк',82:'Взлететь'}
 const specials={54:()=>import('./chimes.js').then(m=>m.chimes),95:()=>import('./postflight.js').then(m=>m.postflight),8:()=>import('./lifeboat.js').then(m=>m.lifeboat),15:()=>import('./flock.js').then(m=>m.flock),70:()=>import('./beacon.js').then(m=>m.beacon),50:()=>import('./dive.js').then(m=>m.dive),82:()=>import('./flight.js').then(m=>m.flight)}
-let mode='home',state,world,line=0,history=[],active=null,age=0,live=0,guest,noticeTimer,last=0,sceneNo=0,lock=false,run
+let quay,mode='home',state,world,line=0,history=[],active=null,age=0,live=0,guest,noticeTimer,last=0,sceneNo=0,lock=false,run
 function toast(text){
   $('toast').textContent=text
   clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{$('toast').textContent=''},2650)
@@ -74,16 +77,22 @@ function releaseJourney(){
 function menu(){
   releaseJourney();trial=null
   stopLine();mode='home';input.release();audio.pause(true)
-  $('home').hidden=false;hud.hidden=dim.hidden=true
-  intro.textContent=save.current?'Продолжить':save.complete?'Сыграть снова':'Играть вдвоём'
+  home.inert=home.hidden=false;hud.hidden=dim.hidden=true
+  intro.querySelector("span").textContent=save.current?'Продолжить':save.complete?'Сыграть снова':'Играть вдвоём'
   $('chapters').hidden=!save.current&&!save.complete
-  canvas.hidden=true
+  canvas.hidden=false
+  quay?.tick(0,true)
+  pointTo(null);returnTo=null
 }
 function sheet(heading,view,body=''){
   input.release();audio.pause(true);dim.hidden=false
   paper.dataset.view=view
   paper.innerHTML='<h2 id="heading">'+heading+'</h2>'+body
   paper.scrollTop=0
+  if(mode==='home'){
+    home.inert=true
+    paper.focus({preventScroll:true})
+  }
 }
 function option(label,fn,cls='',disabled=false){
   const b=document.createElement('button')
@@ -93,7 +102,11 @@ function option(label,fn,cls='',disabled=false){
 function leave(){const a=document.createElement('a');a.href='../../';a.textContent='← Pocket Works';paper.append(a)}
 function resume(){
   dim.hidden=true
-  if(mode!=='home'){audio.pause(false);world.resize();update();if(active&&settings.voice&&audio.actor.paused){age=0;audio.voice(active)}}
+  if(mode==='home'){
+    home.inert=false
+    returnTo?.focus({preventScroll:true})
+    returnTo=null
+  }else{audio.pause(false);world.resize();update();if(active&&settings.voice&&audio.actor.paused){age=0;audio.voice(active)}}
   input.release()
 }
 function back(){
@@ -280,7 +293,7 @@ function enter(index,c){
   input.release();stopLine();releaseJourney()
   state=create(index);history=[];live=0;line=c?.line||0;guest=null
   mode=c?.mode||(staged.has(index)?'cut':'roam')
-  $('home').hidden=dim.hidden=true;canvas.hidden=hud.hidden=false
+  home.hidden=dim.hidden=true;canvas.hidden=hud.hidden=false
   audio.pause(false)
   sceneNo=mode==='end'?96:index
   audio.cue(sceneNo,duels.includes(index))
@@ -487,6 +500,34 @@ function press(i,key,down,repeat){
   }else if(key==='next'||key==='act')next()
   else if(key==='back'&&(mode==='cut'||mode==='end'))play()
 }
+// Hover and directional controls move the same pennant.
+const choices=intro.closest('.menu')
+choices.addEventListener('click',e=>{returnTo=e.target.closest('button')},true)
+// The shared diagnostics panel sits outside the game and has its own controls.
+const diagnostics=document.querySelector('.workshop-mode')
+if(diagnostics){
+  new MutationObserver(()=>{
+    const open=diagnostics.classList.contains('is-open')
+    $('game').inert=open
+    if(!open)$('workshop').focus({preventScroll:true})
+  }).observe(diagnostics,{attributes:true,attributeFilter:['class']})
+  window.addEventListener('keydown',e=>{
+    if($('game').inert&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();workshop.close()}
+  },true)
+}
+function pointTo(target){
+  choices.querySelector('.pointed')?.classList.remove('pointed')
+  target?.closest('button')?.classList.add('pointed')
+}
+choices.addEventListener('pointerover',e=>{
+  if(e.pointerType==='mouse'&&e.target.closest('button')){
+    if(home.contains(document.activeElement))e.target.closest('button').focus({preventScroll:true})
+    pointTo(e.target)
+  }
+})
+choices.addEventListener('pointerleave',()=>pointTo(choices.contains(document.activeElement)?document.activeElement:null))
+choices.addEventListener('focusin',e=>pointTo(e.target))
+choices.addEventListener('focusout',()=>pointTo(null))
 intro.onclick=()=>enter(save.current?.index||0,save.current)
 $('trials').onclick=practiceMenu
 $('chapters').onclick=list;$('setup').onclick=options
@@ -502,7 +543,11 @@ canvas.onpointerdown=e=>{
 }
 function frame(dt,real=dt,paint=true){
   input.poll(dt)
-  if(lock||mode==='home'||document.hidden)return
+  if(lock||document.hidden)return
+  if(mode==='home'){
+    if(paint&&dim.hidden&&!$('game').inert)quay?.tick(dt)
+    return
+  }
   // A texture can finish loading under the entrance card or while paused.
   // Redraw the composed frame without advancing the challenge clock.
   if(run&&paint){
@@ -572,7 +617,8 @@ window.addEventListener('pagehide',suspend)
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspend();toast('Потерян доступ к графике. Прогресс сохранён.')})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 window.addEventListener('resize',()=>{
-  if(mode!=='home')world?.resize()
+  if(mode==='home')quay?.tick(0,true)
+  else world?.resize()
   if(run&&!dim.hidden){
     run.tick(0,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced)
     world.draw(run.scene,run.camera)
@@ -584,9 +630,10 @@ Object.defineProperty(window,'__AI_TEST_STATE__',{get:status})
 window.advanceTime=ms=>{for(let n=0;n<ms;n+=1000/60)frame(1/60,1/60,false)}
 try{
   world=await makeWorld(canvas,settings)
+  quay=titleBay(world,$('home'),settings)
   menu();intro.disabled=false;$('trials').disabled=false;requestAnimationFrame(animation)
 }catch(err){
-  console.error(err);intro.textContent='Повторить загрузку';intro.disabled=false
+  console.error(err);intro.querySelector("span").textContent='Повторить загрузку';intro.disabled=false
   intro.onclick=()=>location.reload()
   toast(err.message==='WebGL 2'?'Для игры нужен WebGL 2. Включите аппаратное ускорение в браузере.':'Не удалось загрузить пристань. Проверьте подключение.')
 }

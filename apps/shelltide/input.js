@@ -96,6 +96,10 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     const list=Array.from($(parent).querySelectorAll('button:not([disabled]),a')).filter(e=>e.offsetWidth&&e.offsetHeight)
     if(!list.length)return
     let n=list.indexOf(document.activeElement)
+    if(parent==='home'&&(n<0||list[n].closest('.menu'))){
+      const indicated=list.findIndex(el=>el.classList.contains('pointed'))
+      n=indicated>=0?indicated:Math.max(n,0)
+    }
     if(cmd==='act'){
       if(n<0)n=0
       list[n].click()
@@ -105,7 +109,7 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     }
   }
   window.addEventListener('keydown',e=>{
-    if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
+    if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||$('game').inert)return
     const code=e.code
     if(code==='Escape'||code==='KeyF'){
       e.preventDefault();press(0,code==='KeyF'?'full':'pause',true);return
@@ -147,7 +151,7 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
       for(const cmd of Object.keys(was))if(!(cmd in now)){end('g'+i+cmd);delete was[cmd]}
       for(const [cmd,value] of Object.entries(now)){
         const key='g'+i+cmd
-        if(value&&!was[cmd]&&!entering&&inMenu===lobby()){
+        if(value&&!was[cmd]&&!entering&&inMenu===lobby()&&!$('game').inert){
           if(inMenu)navigate(cmd)
           else start(key,i,cmd)
         }else if(!value&&was[cmd])end(key)
