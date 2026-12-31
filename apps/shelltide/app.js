@@ -12,7 +12,7 @@ import {controllers} from './input.js'
 // Service worker registration is owned by shared/update-manager.js.
 installMobileRuntime()
 const ns='pocket-works:shelltide'
-createWorkshopMode({appName:'Квартирный прилив',version:'1.1.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
+createWorkshopMode({appName:'Квартирный прилив',version:'1.2.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
 const $=id=>document.getElementById(id)
 const names=['Луша','Тюк'],chapters=['До первого удара','Цены плывут','Опись чужих вещей','Тёплый лёд','До востребования','Кто моргнёт первым','Между ударами','По обе стороны моря']
 const intro=$('primary-action'),paper=$('paper'),hud=$('hud'),dim=$('dim'),canvas=$('sea')
@@ -243,10 +243,27 @@ function enter(index,c){
   else if(mode==='duet'||mode==='special')return duel(c.checkpoint)
   update();record()
 }
+// Keep ordinary conversation in order. The delivery cue belongs to the
+// period between Lusha lifting the packet and Tyuk taking it.
+const packetCue=banter[3][0]
+function playNextLine(){
+  if(active)return
+  if(spoken[0]===packetCue){
+    const s=walk.sim
+    if(s.index!==3||s.players[1].cargo||s.things.some(t=>t.kind==='socket'&&t.done))spoken.shift()
+    else if(!s.players[0].cargo||s.players.some(p=>p.fallen||p.reel))return
+  }
+  if(spoken.length)say(spoken.shift())
+}
 function effects(e){
-  audio.fx(e.type,e.i,e.enemy||e.material)
-  if(!settings.reduced&&['land','dash','hit','fight','attack','rescue','win','switch'].includes(e.type))
-    input.rumble(e.i,e.type==='win'||e.type==='hit')
+  if(e.type==='swap'&&walk.sim.index===3){
+    spoken=spoken.filter(line=>line!==packetCue)
+    if(active===packetCue)stopLine()
+  }
+  audio.fx(e.type,e.i,e.enemy||e.material,e.intensity)
+  if(!settings.reduced&&['bump','brush','land','dash','hit','fight','attack','rescue','win','switch'].includes(e.type))
+    input.rumble(e.i,e.type==='win'||e.type==='hit',e.intensity)
+  if(!settings.reduced&&['brush','rescue'].includes(e.type))input.rumble(1-e.i,false,e.intensity)
 }
 function play(c){
   const cut=mode==='cut'
@@ -257,7 +274,7 @@ function play(c){
   acc=0;autosave=0;freeStart=walk.sim.time
   const lines=[...(cut?[]:scenes[state.index]),...banter[state.index]]
   spoken=c?.spoken?lines.filter(l=>c.spoken.includes(l.src)):lines
-  if(spoken.length&&!cut)say(spoken.shift())
+  if(!cut)playNextLine()
   lastPrompt=''
   update();record()
 }
@@ -278,7 +295,7 @@ function rollForward(){
     sceneNo=i;state=create(i);live=line=0;history=[];freeStart=walk.sim.time
     audio.cue(i,duels.includes(i))
     spoken.push(...scenes[i],...banter[i])
-    if(!active&&spoken.length)say(spoken.shift())
+    playNextLine()
     update();record()
   }else enter(i)
 }
@@ -459,7 +476,7 @@ function frame(dt,real=dt,paint=true){
       }
     }
     const sim=walk.sim
-    if(!active&&spoken.length&&sim.time-freeStart>.93)say(spoken.shift())
+    if(!active&&spoken.length&&sim.time-freeStart>.93)playNextLine()
     const prompt=sim.goal+sim.actions(0).act+sim.actions(1).act
     if(prompt!==lastPrompt){lastPrompt=prompt;update()}
     if(paint){

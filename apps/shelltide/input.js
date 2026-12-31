@@ -181,9 +181,10 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
       }
     }
   }
-  function rumble(i,strong){
+  function rumble(i,strong,intensity=.68){
+    const k=.33+Math.min(1,intensity)
     const id=Array.from(pads).find(([,p])=>p.i===i)?.[0]
-    if(id!=null)try{navigator.getGamepads()[id]?.vibrationActuator?.playEffect('dual-rumble',{duration:strong?147:39,weakMagnitude:.25,strongMagnitude:strong?.46:.095})?.catch(()=>{})}catch{}
+    if(id!=null)try{navigator.getGamepads()[id]?.vibrationActuator?.playEffect('dual-rumble',{duration:strong?147:Math.round(46*k),weakMagnitude:.25*k,strongMagnitude:strong?.46:.12*k})?.catch(()=>{})}catch{}
   }
   return {poll,read,release,labels,rumble,pad:i=>!!padBy(i),count:()=>pads.size}
 }

@@ -41,22 +41,31 @@ export function flyingLetter(scene){
   const rope=new T.LineSegments(ropes,new T.LineBasicMaterial({color:0x693917}))
   rope.frustumCulled=false
   scene.add(rope,wing);rope.visible=wing.visible=false
-  let open=0
+  let open=0,bank=0,luff=0,inflation=0
   return {
     update(sim,dt,t,reduced){
       open=reduced?Number(!!sim.sailing):Math.min(1,Math.max(0,open+dt*(sim.sailing?8:-10)))
       rope.visible=wing.visible=open>.02
-      if(!wing.visible)return
+      if(!wing.visible){bank=luff=inflation=0;return}
       const [a,b]=sim.players,dx=b.x-a.x,dz=b.z-a.z
       const len=Math.max(.04,Math.hypot(dx,dz)),ux=dx/len,uz=dz/len
+      // Airflow across the seam fills the arch. A difference in the
+      // riders' velocities twists the tips. Keep the cords on the shells.
+      const pressure=((a.vz+b.vz)*ux-(a.vx+b.vx)*uz)/13
+      const yaw=((b.vz-a.vz)*ux-(b.vx-a.vx)*uz)/Math.max(3,len)
+      const kSlow=reduced?1:1-Math.exp(-dt*9)
+      bank+=((reduced?0:Math.tanh(.29*yaw+.12*(a.vy-b.vy)))-bank)*kSlow
+      luff+=((reduced?0:Math.tanh(pressure))-luff)*kSlow
+      inflation+=((sim.sailing?.46+.41*Math.abs(luff):0)-inflation)*kSlow
       const uv=cloth.attributes.uv,p=cloth.attributes.position,r=ropes.attributes.position
       let k=0
       for(let j=0;j<p.count;j++){
         const u=uv.getX(j),v=uv.getY(j),q=u-.5,h=v-.5
-        const reach=q*(len+1.82*open),fold=1-Math.pow(q*2,2),sail=h*1.95*open
+        const reach=q*(len+1.82*open),fold=1-Math.pow(q*2,2),sail=open*(h*1.95-.41*luff*fold+.31*bank*q)
         const x=(a.x+b.x)*.5+ux*reach-uz*sail
         const z=(a.z+b.z)*.5+uz*reach+ux*sail
-        const y=a.y+(b.y-a.y)*u+.8+open*(1.49+fold*.53+.14*Math.cos(16*q+t*4)*h-.31*h)
+        const flutter=reduced?0:Math.cos(17*q+t*6-h*4)*(.045+.17*Math.abs(bank))*h
+        const y=a.y+(b.y-a.y)*u+.8+open*(1.47+fold*(.33+.36*inflation)+flutter+.75*luff*h+bank*q*(.82+h))
         p.setXYZ(j,x,y,z)
         if((u===0||u===1)&&(v===0||v===1)){
           const owner=u?b:a

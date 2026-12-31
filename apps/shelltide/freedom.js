@@ -1,5 +1,6 @@
 // Continuous local co-op. Metric positions, +Y up and -Z forward.
 // Simulation never needs a browser, scene graph, or a rendering clock.
+import {hydrostatics,buoyancy,support,supportStep,depress,floating,dashSpeed,dashTravel,dashTime,steer,sideContact,brush} from './mechanics.js'
 const { PI,sin,cos,hypot,atan2,abs,min,max,sqrt }=Math
 const DT=1/120, GRAVITY=25, JUMP=sqrt(2*GRAVITY*2.15), SPEED=6.5
 const TOGETHER=14.2, WATER=-2.74, FOOT=.16
@@ -34,7 +35,7 @@ export function landingSpot(s,p){
   let result
   for(const a of s.land){
     if(!a.active)continue
-    let h=a.y,t,x,z
+    let h=support(a,p.x,p.z),t,x,z
     const moving=mobile.has(a.kind)&&a.kind!=='wind'
     let dx=0,dz=0
     for(let j=0;j<(moving?3:1);j++){
@@ -51,19 +52,21 @@ export function landingSpot(s,p){
       h=future.y;dx=future.x-a.x;dz=future.z-a.z
     }
     if(!(t>0&&t<=(result?.time||2)))continue
-    const travel=p.dash?(t+min(t,p.dash))*.5:t
-    x=p.x+p.vx*travel;z=p.z+p.vz*travel
+    const travel=p.dash?dashTravel(t,p.dash,p.cargo)/dashSpeed(p.dash,p.cargo):t
+    const rate=p.drag||4.2,drift=(1-Math.exp(-rate*t))/rate
+    x=p.x+p.vx*travel+p.carryX*drift;z=p.z+p.vz*travel+p.carryZ*drift
     if(edge(a,x-dx,z-dz)>FOOT)continue
-    result={x:x-dx,y:a.y,z:z-dz,time:t,id:a.id}
+    result={x:x-dx,y:support(a,x-dx,z-dz),z:z-dz,time:t,id:a.id}
   }
   return result
 }
 
+const kinetics={odometer:0,slip:0,brushed:0,drag:4.2,carryX:0,carryZ:0}
 function player(i) {
   const x=i?1.15:-1.15
   return {
     x,y:0,z:0,vx:0,vy:0,vz:0,grounded:true,ground:0,facing:PI,
-    cargo:null,action:0,hit:0,speed:0,fallen:0,reel:0,stride:0,
+    ...kinetics,cargo:null,action:0,hit:0,speed:0,fallen:0,reel:0,stride:0,
     safe:{x,y:0,z:0,ground:0},coyote:.115,jumpBuffer:0,jumpHeld:0,
     dash:0,dashCD:0,airDash:true,guard:0,swing:0,boost:0,trade:0,
     held:{act:false,jump:false,dash:false},pressed:{act:false,jump:false,dash:false}
@@ -74,6 +77,7 @@ function platform(a,id) {
   const p={...a,id,ox:a.x,oy:a.y,oz:a.z,active:a.kind!=='bridge',
     mx:0,my:0,mz:0,phase:0,riding:0,sinking:0,wait:0,
     crossed:false,returnTrip:false,unloaded:false}
+  if(floating(p))Object.assign(p,hydrostatics)
   if(!p.active)p.y=-3.65
   return p
 }
@@ -119,8 +123,9 @@ function advance(p,s,step) {
       p.active=p.phase<.7
       break
     case 'float':
-      p.y=p.oy+.125*sin(s.time*1.85+p.id*.91)
+      p.y=p.oy
   }
+  if(floating(p))buoyancy(p,s.players,s.time,step)
   p.mx=p.x-x;p.my=p.y-y;p.mz=p.z-z
 }
 
@@ -129,19 +134,20 @@ function anchor(p,a){
   const w=max(0,a.w/2-.48),d=max(0,a.d/2-.48)
   p.safe.x=clamp(p.x,a.x-w,a.x+w)
   p.safe.z=clamp(p.z,a.z-d,a.z+d)
-  p.safe.y=a.y;p.safe.ground=a.id
+  p.safe.y=support(a,p.safe.x,p.safe.z);p.safe.ground=a.id
   p.safe.dx=p.safe.x-a.x;p.safe.dz=p.safe.z-a.z
 }
 function footing(s,base){
   const deck=s.land[base.ground]
   if(base.dx==null)return base
-  return {x:deck.x+base.dx,y:deck.y,z:deck.z+base.dz,ground:base.ground}
+  const x=deck.x+base.dx,z=deck.z+base.dz
+  return {x,y:support(deck,x,z),z,ground:base.ground}
 }
 function stand(p,target){
   p.x=target.x;p.y=target.y;p.z=target.z
   p.ground=target.ground;p.grounded=true;p.coyote=.115
   p.vx=p.vy=p.vz=p.dash=p.jumpBuffer=p.fallen=p.reel=p.speed=0
-  p.guard=1;p.airDash=true
+  p.guard=1;p.airDash=true;p.carryX=p.carryZ=p.slip=0
 }
 
 function onDeck(p,land,oldY) {
@@ -151,9 +157,10 @@ function onDeck(p,land,oldY) {
     // A planted foot can step over the seam between adjacent boards.
     // Once airborne only a descending top-surface crossing may land.
     const old=land[p.ground]
-    const step=p.grounded&&abs(a.y-p.y)<=.24&&
+    const height=support(a,p.x,p.z),delta=supportStep(a,p.x,p.z)
+    const step=p.grounded&&abs(height-p.y)<=.24&&
       abs(a.x-old.x)<=(a.w+old.w)/2+.12&&abs(a.z-old.z)<=(a.d+old.d)/2+.12
-    if(!step&&(p.y>a.y+.004 || oldY<a.y-a.my-.075 || p.vy*DT>a.my+.0001))continue
+    if(!step&&(p.y>height+.004 || oldY<height-delta-.075 || p.vy*DT>delta+.0001))continue
     if(edge(a,p.x,p.z)<=FOOT)deck=a
   }
   return deck
@@ -175,9 +182,11 @@ function unfold(s,emit) {
   if(!open)return
   const [a,b]=s.players,d=distance(a,b)
   if(d>5.8){
-    const force=DT*(d-5.8)*.46/d
-    const dx=(b.x-a.x)*force,dz=(b.z-a.z)*force
-    a.x+=dx;a.z+=dz;b.x-=dx;b.z-=dz
+    const nx=(b.x-a.x)/d,nz=(b.z-a.z)/d
+    const separating=(b.vx+b.carryX-a.vx-a.carryX)*nx+(b.vz+b.carryZ-a.vz-a.carryZ)*nz
+    const tug=DT*clamp((d-5.8)*3.2+separating*1.14,0,14)
+    a.carryX+=nx*tug;a.carryZ+=nz*tug
+    b.carryX-=nx*tug;b.carryZ-=nz*tug
   }
 }
 
@@ -209,7 +218,7 @@ function motion(s,i,input,emit) {
   p.action=max(0,p.action-DT*3.9);p.hit=max(0,p.hit-DT*3.1)
   p.guard=max(0,p.guard-DT);p.swing=max(0,p.swing-DT)
   p.dashCD=max(0,p.dashCD-DT);p.trade=max(0,p.trade-DT)
-  p.boost=max(0,p.boost-DT)
+  p.boost=max(0,p.boost-DT);p.brushed=max(0,p.brushed-DT)
   if(p.fallen>0){
     p.fallen=max(0,p.fallen-DT)
     p.y=WATER+.12+.09*sin(s.time*8)
@@ -232,7 +241,7 @@ function motion(s,i,input,emit) {
   }
   const oldY=p.y,deck=s.land[p.ground]
   if(p.grounded) {
-    p.x+=deck.mx;p.y=deck.y;p.z+=deck.mz
+    p.x+=deck.mx;p.z+=deck.mz;p.y=support(deck,p.x,p.z)
     p.coyote=.115;p.airDash=true
   }else p.coyote=max(0,p.coyote-DT)
   p.jumpBuffer=p.pressed.jump?.17:max(0,p.jumpBuffer-DT)
@@ -240,13 +249,15 @@ function motion(s,i,input,emit) {
     const spring=deck?.kind==='bounce'
     p.vy=JUMP*(spring?Math.SQRT2:p.boost?1.19:1)
     if(deck){
-      p.vx+=clamp(deck.mx/DT,-1.25,1.25)
-      p.vz+=clamp(deck.mz/DT,-1.25,1.25)
+      p.carryX=clamp(deck.mx/DT,-4.5,4.5)
+      p.carryZ=clamp(deck.mz/DT,-4.5,4.5)
+      p.vy+=clamp(supportStep(deck,p.x,p.z)/DT,-1.15,1.75)
+      depress(deck,p,2.3)
     }
     p.grounded=false;p.ground=-1
     p.jumpBuffer=p.coyote=p.boost=0
     p.action=.66
-    emit(spring?'bounce':'jump',i)
+    emit(spring?'bounce':'jump',i,null,{platform:deck?.id,material:deck?.kind,intensity:spring?1:.51})
   }
   if(stride&&!p.dash) {
     const delta=angle(atan2(x,z)-p.facing)
@@ -254,26 +265,26 @@ function motion(s,i,input,emit) {
   }
   if(p.pressed.dash&&!p.dashCD&&(p.grounded||p.airDash)){
     const theta=stride?atan2(x,z):p.facing
-    p.facing=theta;p.dash=.154;p.dashCD=.55;p.action=1
+    p.facing=theta;p.dash=dashTime;p.dashCD=.55;p.action=1
     if(!p.grounded)p.airDash=false
-    p.vx=sin(theta)*13;p.vz=cos(theta)*13
-    emit('dash',i)
+    p.carryX=p.carryZ=0
+    emit('dash',i,null,{material:deck?.kind,intensity:1})
   }
   if(p.dash){
     p.dash=max(0,p.dash-DT)
-    if(!p.dash){p.vx*=.5;p.vz*=.5}
+    const speed=dashSpeed(p.dash,p.cargo)
+    p.vx=sin(p.facing)*speed;p.vz=cos(p.facing)*speed
+    p.slip=0
   }else{
-    const ice=p.grounded&&deck.kind==='ice'
-    const accel=p.grounded ? (ice ? (stride?18:12) : (stride?45:52)) : (stride?31:25)
-    // Vector braking gives analog and keyboard input equal stopping radii.
-    const du=(stride?x*SPEED:0)-p.vx,dv=(stride?z*SPEED:0)-p.vz
-    const factor=min(1,accel*DT*(p.hit>.66?.14:1)/max(.00001,hypot(du,dv)))
-    p.vx+=du*factor;p.vz+=dv*factor
+    steer(p,deck,x,z,SPEED,stride,s.sailing,DT)
   }
   if(p.fromFlags&&(p.ground!==0||z>-.16||p.dash||p.pressed.jump))delete p.fromFlags
   const drift=p.grounded&&deck.kind==='wind'
-  p.x+=(p.vx+(drift?deck.dx||0:0))*DT
-  p.z+=(p.vz+(drift?deck.dz||0:0))*DT
+  p.x+=(p.vx+p.carryX+(drift?deck.dx||0:0))*DT
+  p.z+=(p.vz+p.carryZ+(drift?deck.dz||0:0))*DT
+  p.drag=stride?4.2:2.3
+  const drag=Math.exp(-DT*p.drag)
+  p.carryX*=drag;p.carryZ*=drag
   if(p.fromFlags){
     if(p.z<deck.z-deck.d*.5+.23){p.z=deck.z-deck.d*.5+.23;p.vz=max(p.vz,0)}
     p.x=clamp(p.x,deck.x-deck.w*.5+.23,deck.x+deck.w*.5-.23)
@@ -303,18 +314,25 @@ function motion(s,i,input,emit) {
     }
   }
   if(next) {
-    if(!p.grounded&&p.vy<-2)emit('land',i)
-    p.y=next.y;p.vy=0;p.grounded=true;p.ground=next.id
+    if(!p.grounded){
+      const impact=max(0,supportStep(next,p.x,p.z)/DT-p.vy)
+      if(impact>1.7)emit('land',i,null,{impact,platform:next.id,intensity:unit(impact/13),material:next.kind})
+      depress(next,p,impact)
+      p.carryX=p.carryZ=0
+    }
+    p.y=support(next,p.x,p.z);p.vy=0;p.grounded=true;p.ground=next.id
     // A lift or ferry is the only way across some gaps. Remember a
     // relative point aboard it, even when the other rider has left.
     if(next.kind!=='wind'&&next.kind!=='sink'&&edge(next,p.x,p.z)<-.21)anchor(p,next)
-    p.stride+=hypot(p.vx,p.vz)*DT
-    if(p.stride>.98){p.stride%=.98;emit('move',i)}
-  }else {p.grounded=false;p.ground=-1}
+  }else {
+    p.grounded=false;p.ground=-1
+    sideContact(p,s.land,oldY,emit,i)
+  }
   if(p.y<WATER){
+    const intensity=unit(-p.vy/15)
     p.fallen=1.24;p.hit=1
     p.vx=p.vy=p.vz=p.dash=p.speed=p.coyote=0
-    emit('fall',i)
+    emit('fall',i,null,{intensity})
   }
 }
 
@@ -372,7 +390,7 @@ function strike(s,t,i,emit) {
   // until the crabs actually surround him, even if the first strike lands.
   if(t.marked===1-i&&((t.enemy==='bell'&&t.window>4.22)||
       (t.enemy==='collector'&&!flanked(s,t)))){
-    emit('attack',i,t.enemy)
+    emit('attack',i,t.enemy,{targetId:t.id})
     return
   }
   t.hit=1;t.action=0
@@ -380,11 +398,11 @@ function strike(s,t,i,emit) {
     if(t.marked<0){
       t.marked=i;t.window=4.5
     }
-    emit('attack',i,t.enemy)
+    emit('attack',i,t.enemy,{targetId:t.id})
     return
   }
   t.done=true;t.active=false
-  emit('fight',i,t.enemy)
+  emit('fight',i,t.enemy,{targetId:t.id})
 }
 // Echoes are a call, answer and resolution. Only the indicated hand can
 // advance the sequence. Losing the interval clears the phrase, not the map.
@@ -412,7 +430,8 @@ function act(s,i,emit){
     const offset=q.to.x<a.x?1.12:-1.12
     q.to.dx=clamp((q.to.dx??q.to.x-a.x)+offset,-a.w*.5+.35,a.w*.5-.35)
     q.to.dz=clamp(q.to.dz??q.to.z-a.z,-a.d*.5+.4,a.d*.5-.4)
-    emit('rescue',i)
+    q.vx=q.vy=q.vz=q.dash=q.speed=q.carryX=q.carryZ=0
+    emit('rescue',i,null,{gesture:target})
   }else if(target==='pass'){
     const c=p.cargo;p.cargo=q.cargo;q.cargo=c
     p.trade=q.trade=.32;q.action=1
@@ -420,7 +439,7 @@ function act(s,i,emit){
   }else if(target==='boost'){
     // Let the recipient choose the instant of release with their own jump.
     q.boost=2.15
-    emit('bounce',i)
+    emit('bounce',i,null,{gesture:'boost'})
   }else if(target==='strike')emit('attack',i)
   else{
     const t=target
@@ -435,15 +454,15 @@ function act(s,i,emit){
         if(t.duet)t.window=2.5
         else t.done=true
       }
-      emit('switch',i)
+      emit('switch',i,null,{targetId:t.id,gesture:'lever'})
     }
     if(t.kind==='cargo'){
       p.cargo={kind:'cargo',id:t.id,link:t.link,who:t.who??-1}
-      t.done=true;emit('pickup',i)
+      t.done=true;emit('pickup',i,null,{targetId:t.id,gesture:'grab'})
     }
     if(t.kind==='socket'){
       t.done=t.active=true;p.cargo=null
-      emit('drop',i)
+      emit('drop',i,null,{targetId:t.id,gesture:'socket'})
     }
   }
 }
@@ -501,7 +520,7 @@ function enemy(s,t,emit){
     const impulse=chain?-5.5:kind==='seal'?7.2:4.8
     p.vx=sin(angle)*impulse;p.vz=cos(angle)*impulse
     p.hit=1;p.guard=1.1
-    emit('hit',i,t.enemy)
+    emit('hit',i,t.enemy,{targetId:t.id})
   }
 }
 
@@ -601,7 +620,7 @@ function playLights(s,g,emit){
       // Lead the vessel using its real displacement one second ahead.
       // Freeze both ends so the arc doesn't rubber-band behind the boats.
       const deck=s.land[receiver.base],goal={...deck}
-      advance(goal,{time:s.time+1},1)
+      advance(goal,{time:s.time+1,players:s.players},1)
       sender.toss={...point(sender),to:{x:goal.x,y:goal.y,spot:goal.z+receiver.spot-deck.z}}
     }
     a.notes=b.notes=a.notes+1
@@ -817,6 +836,11 @@ export function freedom(map,checkpoint) {
       return {...deck,...p,kind:deck.kind}
     })}
   }
+  // Extend v1 player and deck data without replacing a legitimate zero.
+  if(Array.isArray(checkpoint?.land)&&Array.isArray(checkpoint.players)){
+    checkpoint={...checkpoint,players:checkpoint.players.map(p=>({...kinetics,...p})),
+      land:checkpoint.land.map(p=>p&&floating(p)?{...hydrostatics,...p}:p)}
+  }
   restore(s,checkpoint)
   const groups=[]
   for(const t of s.things)if(t.link){
@@ -847,8 +871,11 @@ export function freedom(map,checkpoint) {
   s.tick=(dt,inputs=[])=>{
     const events=[]
     if(s.won||!Number.isFinite(dt)||dt<=0)return events
-    function emit(type,i,enemy){
-      events.push(enemy?{type,i,enemy}:{type,i})
+    function emit(type,i,enemy,details){
+      const e={type,i}
+      if(enemy)e.enemy=enemy
+      if(details)Object.assign(e,details)
+      events.push(e)
     }
     for(let i=0;i<2;i++){
       const p=s.players[i]
@@ -865,10 +892,26 @@ export function freedom(map,checkpoint) {
       unfold(s,emit)
       for(let i=0;i<2;i++){
         const p=s.players[i]
-        prior[i].x=p.x;prior[i].z=p.z
+        prior[i].x=p.x;prior[i].z=p.z;prior[i].ground=p.ground
         motion(s,i,inputs[i]||{},emit)
       }
+      brush(...s.players,s.land[s.players[0].ground],emit)
       tether(s,prior)
+      // Count only actual steps relative to the surface, after the camera
+      // leash removes outward travel. A ferry or a skid is not a footstep.
+      for(let i=0;i<2;i++){
+        const p=s.players[i],a=s.land[p.ground],old=prior[i]
+        if(!a||old.ground!==p.ground||p.dash)continue
+        p.y=support(a,p.x,p.z)
+        const dx=p.x-old.x-a.mx-(a.kind==='wind'?a.dx*DT||0:0)
+        const dz=p.z-old.z-a.mz-(a.kind==='wind'?a.dz*DT||0:0)
+        const span=min(.07,hypot(dx,dz))*(1-p.slip*.93)
+        p.odometer+=span;p.stride+=span
+        if(p.stride>=1.41){
+          p.stride%=1.41
+          emit('foot',i,null,{material:a.kind,platform:a.id,intensity:unit(span/.054)})
+        }
+      }
       contacts(s,groups,emit)
       if(s.sailing&&!canSail(s))s.sailing=false
       for(const p of s.players)p.pressed.act=p.pressed.jump=p.pressed.dash=false
