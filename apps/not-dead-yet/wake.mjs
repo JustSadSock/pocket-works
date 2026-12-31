@@ -130,22 +130,25 @@ function show(mode, html = '', wide = false) {
     save()
   }
 }
-let firstMotion = false
 function lock() {
   if (!touch && !document.pointerLockElement) {
-    firstMotion = true
     try {
       canvas.requestPointerLock?.()?.catch(() => {})
     } catch {}
   }
 }
-function relativeLook(dx, dy) {
-  if (!dx && !dy) return
-  // Chromium can report a cursor warp from the menu to the window origin
-  // on pointer capture. It can also be split into several large events.
-  if (firstMotion && (Math.abs(dx) > innerWidth * 0.25 || Math.abs(dy) > innerHeight * 0.25)) return
-  firstMotion = false
-  look(dx, dy)
+function relativeLook(event) {
+  // Pointer lock can emit window-sized deltas on capture AND on button
+  // transitions. Check individual samples so a real, fast swipe can still
+  // cross the full screen in the course of one frame.
+  const samples = event.getCoalescedEvents?.()
+  for (const e of samples?.length ? samples : [event]) {
+    const { movementX: dx, movementY: dy } = e
+    if (!dx && !dy) continue
+    if (Math.abs(dx) > Math.max(280, innerWidth * 0.42) || Math.abs(dy) > Math.max(164, innerHeight * 0.3))
+      continue
+    look(dx, dy)
+  }
 }
 function play() {
   if (phase === 'inventory') {
@@ -559,7 +562,7 @@ document.addEventListener('pointermove', (e) => {
     return
   }
   if (e.pointerId === finger) control(e)
-  else if (document.pointerLockElement === canvas) relativeLook(e.movementX, e.movementY)
+  else if (document.pointerLockElement === canvas) relativeLook(e)
   else if (drag?.id === e.pointerId) {
     drag.distance += Math.hypot(e.clientX - drag.x, e.clientY - drag.y)
     look(e.clientX - drag.x, e.clientY - drag.y)

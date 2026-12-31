@@ -197,10 +197,12 @@ test('shove, aim, fire and return to hip position', async ({ page, isMobile }) =
       move(12, 0)
       const moved = p.yaw
       move(-12, 0)
-      return { captured, moved }
+      move(-228, -533)
+      return { captured, moved, repeated: [p.yaw, p.pitch] }
     })
     expect(view.captured).toEqual([0, -0.085])
     expect(view.moved).toBeLessThan(0)
+    expect(view.repeated).toEqual(view.captured)
     await page.mouse.down({ button: 'right' })
   }
   await page.waitForFunction(() => window.__night.game.p.aim > 0.9)
@@ -219,6 +221,9 @@ test('shove, aim, fire and return to hip position', async ({ page, isMobile }) =
     const { p, position } = window.__night.game
     p.z = -1.48
     position()
+    if (window.__night.game.target()?.kind !== 'door') {
+      throw new Error('Lost the target after firing at yaw ' + p.yaw + ' pitch ' + p.pitch)
+    }
   })
   if (isMobile) await page.tap('#shove')
   else await page.keyboard.press('v')
