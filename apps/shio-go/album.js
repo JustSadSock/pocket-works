@@ -1,3 +1,4 @@
+import { bindPaper, printLeaf } from './paper.js';
 import { paint } from './board.js';
 export function album(games, sheet, btn, save, sound, opt) {
   const book = sheet.querySelector('.album');
@@ -12,6 +13,7 @@ export function album(games, sheet, btn, save, sound, opt) {
   const foot = document.createElement('footer');
   book.append(spread, foot);
   let page = 0;
+  const paper = bindPaper(spread);
   function leaf(r, i) {
     const g = r.game;
     const score = g.result;
@@ -69,17 +71,19 @@ export function album(games, sheet, btn, save, sound, opt) {
       '</article>'
     );
   }
-  function show(next, turn = false) {
+  function show(next, turn = false, drag = null) {
     const count = wide.matches && games.length > 1 ? 2 : 1;
     const last = Math.floor((games.length - 1) / count) * count;
     next = Math.min(last, Math.max(0, Math.floor(next / count) * count));
     if (turn && page === next) return;
+    paper.reset();
     const direction = Math.sign(next - page);
     page = next;
     const entries = games.slice(page, page + count);
     const old = spread.children[direction === 1 ? count - 1 : 0];
     const flip = turn && opt.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches && old;
-    const previous = flip ? [...spread.children].slice(0, count) : null;
+    const previous = flip ? [...spread.children] : null;
+    const face = flip && (count === 2 || direction > 0) ? printLeaf(old, direction) : null;
     spread.dataset.pages = count;
     spread.innerHTML =
       entries.map((r, j) => leaf(r, page + j)).join('') +
@@ -104,8 +108,21 @@ export function album(games, sheet, btn, save, sound, opt) {
         false,
       );
     }
-    if (previous) turnLeaf(spread, previous, count, direction);
-    if (turn) sound('leaf');
+    let motion;
+    if (previous) {
+      const verso = printLeaf(spread.children[direction > 0 ? 0 : count - 1], count === 1 ? 1 : -direction);
+      motion = paper.turn(
+        previous,
+        face || verso,
+        count === 2 ? verso : null,
+        count,
+        direction,
+        drag?.corner ?? 1,
+        () => sound('leafRest', foot),
+      );
+      if (motion && !drag) motion.settle(1);
+    }
+    if (turn) sound('leaf', foot);
     const range = entries.length > 1 ? page + 1 + ' – ' + (page + entries.length) : page + 1;
     foot.innerHTML =
       '<button aria-label="Предыдущая страница" ' +
@@ -119,6 +136,7 @@ export function album(games, sheet, btn, save, sound, opt) {
       '>›</button>';
     foot.firstElementChild.onclick = () => show(page - count, true);
     foot.lastElementChild.onclick = () => show(page + count, true);
+    return motion;
   }
   let start,
     swiped = false;
@@ -135,17 +153,58 @@ export function album(games, sheet, btn, save, sound, opt) {
   );
   book.onpointerdown = (e) => {
     swiped = false;
-    if (e.isPrimary && !e.target.closest('select')) start = { x: e.clientX, y: e.clientY };
+    if (!e.isPrimary || e.button || e.target.closest('select, footer')) return;
+    const bounds = spread.getBoundingClientRect();
+    start = {
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      page,
+      width: bounds.width,
+      corner: e.clientY > bounds.top + bounds.height / 2 ? 1 : -1,
+    };
   };
-  book.onpointercancel = () => (start = null);
-  book.onpointerup = (e) => {
-    const from = start;
+  book.onpointermove = (e) => {
+    if (!start || start.id !== e.pointerId || start.blocked) return;
+    const d = start.x - e.clientX;
+    if (!start.dir) {
+      if (Math.abs(d) < 12) return;
+      if (Math.abs(d) < Math.abs(e.clientY - start.y) * 1.35) {
+        start = null;
+        return;
+      }
+      const dir = Math.sign(d);
+      if ((dir > 0 ? foot.lastElementChild : foot.firstElementChild).disabled) {
+        start.blocked = true;
+        return;
+      }
+      book.setPointerCapture(e.pointerId);
+      start.dir = dir;
+      start.time = performance.now();
+      start.motion = show(page + dir * Number(spread.dataset.pages), true, start);
+      swiped = true;
+    }
+    start.progress = Math.max(0, Math.min(1, (start.dir * d) / (start.width * 0.73)));
+    start.motion?.draw(start.progress);
+  };
+  function release(e, cancel) {
+    const drag = start;
+    if (!drag || e.pointerId !== drag.id) return;
     start = null;
-    if (!from || Math.abs(e.clientX - from.x) < Math.max(41, Math.abs(e.clientY - from.y) * 1.6)) return;
-    const target = e.clientX < from.x ? foot.lastElementChild : foot.firstElementChild;
-    swiped = true;
-    target.click();
+    if (!drag.dir) return;
+    const distance = (drag.x - e.clientX) * drag.dir;
+    const commit =
+      !cancel && (drag.progress > 0.39 || (distance > 41 && performance.now() - drag.time < 380));
+    const restore = () => show(drag.page);
+    if (drag.motion) drag.motion.settle(commit ? 1 : 0, commit ? null : restore);
+    else if (!commit) restore();
+  }
+  book.onpointerup = (e) => release(e, false);
+  book.onpointercancel = (e) => release(e, true);
+  book.onlostpointercapture = (e) => {
+    if (e.target === book) release(e, true);
   };
+  book.ondragstart = () => false;
   book.onchange = (e) => {
     const i = e.target.dataset.side;
     if (i != null) {
@@ -168,127 +227,11 @@ export function album(games, sheet, btn, save, sound, opt) {
   };
   wide.addEventListener('change', change);
   const clear = () => {
+    paper.close();
     wide.removeEventListener('change', change);
     observer.disconnect();
   };
   observer.observe(sheet, { childList: true });
   sheet.addEventListener('close', clear, { once: true });
   show(0);
-}
-
-// Turn a two-sided leaf. Each narrow strip follows the tangent to the
-// paper, so the fold travels from the free edge to the binding. No page
-// content is replaced on the stationary half until it is covered.
-function turnLeaf(spread, previous, count, dir) {
-  const width = spread.clientWidth / count,
-    height = spread.clientHeight;
-  const forward = dir > 0;
-  const front = previous[forward ? count - 1 : 0];
-  const rear = spread.children[forward ? 0 : count - 1];
-  const gutter = forward ? spread.clientWidth - width : width;
-  const frame = document.createElement('div');
-  frame.inert = true;
-  frame.className = 'leafMotion';
-  frame.setAttribute('aria-hidden', 'true');
-  function copy(src, host, offset = 0, side = 0) {
-    const dst = src.cloneNode(true);
-    dst.querySelectorAll('[data-do],[data-side],[id]').forEach((e) => {
-      e.removeAttribute('id');
-      delete e.dataset.do;
-      delete e.dataset.side;
-    });
-    dst.style.cssText =
-      'position:absolute;top:0;left:' +
-      offset +
-      'px;width:' +
-      width +
-      'px;height:' +
-      height +
-      'px;min-height:0;flex:none;box-sizing:border-box;';
-    dst.classList.add(side < 0 ? 'folioLeft' : 'folioRight');
-    const from = src.querySelector('canvas'),
-      to = dst.querySelector('canvas');
-    if (from) {
-      to.width = from.width;
-      to.height = from.height;
-      to.getContext('2d').drawImage(from, 0, 0);
-    }
-    const input = dst.querySelector('select');
-    if (input) input.value = src.querySelector('select').value;
-    host.append(dst);
-    return dst;
-  }
-  if (count === 2) copy(previous[forward ? 0 : 1], frame, forward ? 0 : width, -dir);
-  const shade = document.createElement('div');
-  shade.className = 'paperShade';
-  frame.append(shade);
-  const parts = count === 2 ? 14 : 10,
-    step = width / parts;
-  const bands = Array.from({ length: parts }, (_, i) => {
-    const band = document.createElement('div');
-    band.className = 'paperBand';
-    band.style.width = step + 1.1 + 'px';
-    const face = copy(front, band, -step * (forward ? i : parts - 1 - i), dir);
-    const back = count === 2 ? copy(rear, band, -step * (forward ? parts - 1 - i : i), -dir) : null;
-    frame.append(band);
-    return { band, face, back };
-  });
-  spread.append(frame);
-  const start = performance.now();
-  function draw() {
-    if (!frame.isConnected) return;
-    const p = Math.min(1, (performance.now() - start) / (count === 2 ? 695 : 535));
-    if (p >= 1) {
-      frame.remove();
-      return;
-    }
-    const t = p * p * (3 - 2 * p),
-      arc = Math.sin(Math.PI * t);
-    let x = gutter,
-      y = 0,
-      lift = 0;
-    for (const [i, { band, face, back }] of bands.entries()) {
-      const a = Math.PI * t + arc * 0.66 * ((i + 0.5) / parts - 0.38);
-      const cos = Math.cos(a),
-        sin = Math.sin(a);
-      const dx = dir * step * cos,
-        dy = step * sin;
-      const reverse = cos < 0;
-      const left = dx < 0;
-      const scale = 1 + 0.065 * arc;
-      const skew = (left ? -1 : 1) * sin;
-      const fade = Math.max(0.64, 0.98 - 0.24 * sin * sin + 0.08 * skew);
-      band.style.transform =
-        'matrix(' +
-        [
-          Math.max(0.001, Math.abs(cos)),
-          -skew * 0.21,
-          0,
-          scale,
-          left ? x + dx : x,
-          -(lift + (left ? dy : 0)) * 0.21,
-        ].join(',') +
-        ')';
-      band.style.zIndex = String(2 + i);
-      face.style.visibility = reverse ? 'hidden' : 'visible';
-      if (back) back.style.visibility = reverse ? 'visible' : 'hidden';
-      band.style.filter = 'brightness(' + fade + ')';
-      x += dx;
-      y += dy;
-      lift = y;
-    }
-    const end = Math.max(0, Math.min(100, (100 * x) / spread.clientWidth));
-    shade.style.background =
-      'linear-gradient(90deg,transparent ' +
-      (end - 32) +
-      '%,rgba(56,28,8,' +
-      0.32 * arc +
-      ') ' +
-      end +
-      '%,transparent ' +
-      (end + 32) +
-      '%)';
-    requestAnimationFrame(draw);
-  }
-  draw();
 }

@@ -5064,17 +5064,10 @@ canvas#goban.turning {
 .spread[data-pages='2'] .leaf:nth-child(2) {
   --edge: linear-gradient(92deg, #49280c78, #81572a19 9%, transparent 24% 87%, #82511d21);
 }
-.album .turningLeaf {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  bottom: 0;
-  width: 100%;
-  pointer-events: none;
-  backface-visibility: hidden;
-}
-.spread[data-pages='2'] .turningLeaf {
-  width: 50%;
+.album .leaf {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
 }
 :root #sheet .album h3 {
   font:
@@ -5702,15 +5695,15 @@ canvas#goban.turning {
   inset: 0;
   z-index: 1;
 }
-.album .paperBand {
+:root #sheet .album .curl {
   position: absolute;
-  top: 0;
   left: 0;
-  height: 100%;
-  overflow: hidden;
-  transform-origin: 0 0;
-  background: #e5cba2;
-  will-change: transform;
+  z-index: 2;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  filter: none;
+  border-radius: 0;
 }
 .album .leafMotion .leaf {
   overflow: hidden;
@@ -5814,4 +5807,37 @@ canvas#goban.turning {
   .album:has(.leafMotion) {
     overflow: visible;
   }
+}
+
+/* A narrow burnished edge separates the two trays on the common rail. */
+:root #sheet[open][data-station] .options {
+  position: relative;
+  overflow-x: hidden;
+}
+:root #sheet[open][data-station] .options.movingTray {
+  overflow: hidden;
+  overflow-anchor: none;
+}
+:root #sheet[open][data-station] .options [role='tabpanel'][data-leaving] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 4vw, 60px);
+  pointer-events: none;
+}
+@media (max-width: 759px) {
+  :root #sheet[open][data-station] .options [role='tabpanel'][data-leaving] {
+    display: block;
+  }
+}
+.options .runner {
+  position: absolute;
+  pointer-events: none;
+  left: -4px;
+  width: 8px;
+  background: linear-gradient(90deg, #1c1109, #74512d 15%, #e9c589 29%, #ab7e4b 51%, #714628 72%, #2c1a0e);
+  box-shadow: 0 0 8px 2px #14070199;
+}
+
+.album .spread:has(.leafMotion) .leaf {
+  pointer-events: none;
 }

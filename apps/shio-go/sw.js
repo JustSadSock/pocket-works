@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.20.0';
-const APP_VERSION = '2.20.0';
+const CACHE_NAME = 'shio-go-v2.21.0';
+const APP_VERSION = '2.21.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Справа на столе лежит пульт с вкладками «Вид», «Звук» и «Игра», слева — альбом партий. В разборе появились переломные ходы и прогноз территории KataGo. Улучшены лупа, материалы и начало партии.'];
+const RELEASE_NOTES = ['Потяните лист альбома за угол или перелистните его свайпом. Вкладки настроек движутся по направляющим и запоминают прокрутку. У переключателей, ползунков и клавиш появились свои звуки.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ const APP_SHELL = [
   './assets/snow.mp3',
   './board.js','./bowls.js','./pile.js','./table.js',
   './sculpt.js',
-  './sound.js',
+  './sound.js', './paper.js', './carriage.js', './assets/kit.wav',
   './assets/gate.mp3','./assets/cadence.mp3',
   './assets/mist.mp3',
   './assets/hall.mp3',
