@@ -71,6 +71,8 @@ test('Canvas fallback shadow extends beyond the canvas and turns away from the l
 });
 
 test('Closing the optional table without WebGL leaves a playable match', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
     const proto = HTMLCanvasElement.prototype;
     proto.getContext = new Proxy(proto.getContext, {
@@ -97,6 +99,7 @@ test('Closing the optional table without WebGL leaves a playable match', async (
   await page.locator('#goban').click();
   await click('place');
   await expect(page.locator('[data-do=undo]')).toBeEnabled();
+  expect(errors).toEqual([]);
 });
 
 test('19×19 keeps the selected intersection through zoom and reset', async ({ page }) => {
