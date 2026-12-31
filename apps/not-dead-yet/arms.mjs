@@ -129,7 +129,6 @@ export function createArms(ctx) {
     fx = createEffects(scene, sound, ray)
   const mod = (id) => a.mods.includes(id)
   let time = 0,
-    step = 0,
     kick = 0,
     velocity = 0,
     cycle = 0,
@@ -413,7 +412,6 @@ export function createArms(ctx) {
   }
   function tick(dt, heldFire, walk = 0) {
     time += dt
-    step += dt * 8.8 * walk
     hit = Math.max(0, hit - dt)
     swap = Math.max(0, swap - dt)
     draw = Math.max(0, draw - dt * 4.6)
@@ -481,7 +479,7 @@ export function createArms(ctx) {
     const recovery = firing ? 0 : Math.min(1, (twin || a.cool) / 0.044)
     view.pose(
       time,
-      step,
+      ctx.motion.pace,
       mod('swift') ? 0 : walk,
       kick * recovery * (reduced ? 0.28 : 1),
       cycle,
@@ -502,6 +500,9 @@ export function createArms(ctx) {
     install,
     uninstall(id) {
       return mod(id) && install(id)
+    },
+    get gesture() {
+      return ctx.motion.gesture
     },
     get reloading() {
       return a.loading

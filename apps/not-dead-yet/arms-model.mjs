@@ -1,6 +1,7 @@
 // A one-off repair shop: blued steel and Bakelite, a threadbare cardigan, peeling insulation.
 // All positions in millimetres. Each moving assembly is a single indexed surface.
 import * as T from './three.mjs'
+import { reachRig } from './reach.mjs'
 const V = T.Vector3,
   PI = Math.PI,
   tau = PI * 2
@@ -141,7 +142,10 @@ function builder(parent, material) {
   return { join, lathe, rod, block, tube, end }
 }
 
-function hand(b, s, prosthetic, wrist, palm, trigger, thumb) {
+function hand(b, prosthetic, trigger) {
+  const s = 1,
+    wrist = [44, -76, 93],
+    palm = [0, -53, 1]
   const { tube, lathe } = b
   const skin = prosthetic ? steel : flesh,
     joint = prosthetic ? brass : nail
@@ -187,7 +191,7 @@ function hand(b, s, prosthetic, wrist, palm, trigger, thumb) {
     if (trigger && i === 0) continue
     const off = i === 3 ? 7 : 0,
       yy = 32 - i * 19,
-      t = thumb ? 12 : trigger ? 0 : 7
+      t = trigger ? 0 : 7
     const yy2 = yy + 5
     chain(skin, [
       [33, yy, 12, 11],
@@ -212,29 +216,35 @@ function hand(b, s, prosthetic, wrist, palm, trigger, thumb) {
       5,
     )
   }
-  chain(skin, [
-    [12, 4, 27, 20],
-    [0, 19, 33, 16],
-    [-16, 30, 30, 15],
-    [-24, 38, 14, 13],
-    [-23, 40, -9, 11],
-    [-21, 39, -19, 7],
-  ])
-  chain(joint, [
-    [-33, 44, 4, 5, 2],
-    [-32, 44, -14, 5.5, 2],
-    [-30, 44, -16, 4, 1],
-  ])
-  for (let k = 0; k < 2; k++)
+  chain(
+    skin,
+    [
+      [15, 2, 26, 22],
+      [3, 12, 35, 20],
+      [-11, 20, 35, 17],
+      [-24, 30, 25, 14],
+      [-28, 34, 12, 13],
+      [-29, 36, 2, 12],
+      [-29, 38, -7, 11],
+      [-29, 39, -15, 10],
+      [-29, 39, -20, 7],
+      [-29, 39, -22, 3],
+    ],
+    11,
+  )
+  thumbnail(b, -34.7, -7.9, -9, -1, prosthetic)
+  for (const d of [0, 3]) {
     chain(
-      prosthetic ? brass : 0x835448,
+      prosthetic ? brass : 0x895141,
       [
-        [-32, 43, 10 + k * 3, 0.6],
-        [-24, 50, 10 + k * 3, 0.75],
-        [-18, 47, 9 + k * 3, 0.6],
+        [-39, 34, 8 + d, 0.58],
+        [-37, 42, 6 + d, 0.76],
+        [-31, 47, 5 + d, 0.71],
+        [-24, 47, 4 + d, 0.41],
       ],
       5,
     )
+  }
   if (prosthetic) {
     for (let i = 0; i < 3; i++) {
       const u = 13 - i * 13
@@ -285,41 +295,245 @@ function hand(b, s, prosthetic, wrist, palm, trigger, thumb) {
       )
     }
   }
-  // Wool ribbing and a dark, obstructed fold at the gathered seam.
-  const line = (c, list) =>
-    lathe(
-      c,
-      wx,
-      wy,
-      list.map(([k, r, dx, dy]) => [wz + k, r, r * 0.96, s * dx, dy]),
-      13,
-    )
-  line(prosthetic ? seam : 0x3c4137, [
-    [-17, 31, -3, 3],
-    [-13, 35, -3, 3],
-    [4, 37, 2, -2],
-    [17, 36, 5, -5],
-    [19, 40, 6, -6],
-    [22, 46, 7, -8],
-    [30, 46, 11, -12],
-    [43, 40, 17, -17],
-    [54, 52, 23, -23],
-    [66, 47, 30, -28],
-    [100, 56, 52, -38],
-    [246, 64, 111, -98],
-  ])
-  for (let i = 0; i < 6; i++)
-    line(i === 3 ? (prosthetic ? strip : 0x8a704b) : dark, [
-      [i * 5 - 14, 36 + i * 0.3, i - 3, 3 - i],
-      [i * 5 - 11, 36 + i * 0.35, i - 2, 2 - i],
-    ])
+  sleeve(b, s, wrist, prosthetic)
 }
 
-// A stopped wristwatch on the support arm. Its hands are trapped at twelve past five.
-function watch(b, reach) {
-  const centre = new V(-57, -73, reach + 66)
-  const axis = new V(-0.42, -0.44, 0.79).normalize(),
-    across = new V(1, 0, 0.5316).normalize()
+// The creases and the nail plate share the same tangent plane as the last thumb joint.
+function thumbnail(b, x, y, z, sign, prosthetic) {
+  const plate = prosthetic ? brass : nail
+  const section = (dz, a, h) =>
+    Array.from({ length: 12 }, (_, j) => {
+      const t = (j * tau) / 12
+      const u = Math.cos(t) * a,
+        v = Math.sin(t) * h
+      return [x + sign * (0.67 * u - 0.74 * v), y + 0.74 * u + 0.67 * v, z + dz]
+    })
+  b.join(
+    [
+      section(-9, 0.6, 2.7),
+      section(-7, 1.4, 5.2),
+      section(1, 2.1, 6.6),
+      section(6, 1.45, 5),
+      section(8, 0.8, 2),
+    ],
+    plate,
+  )
+  b.join([section(-9.2, 0.86, 3), section(-7, 1.65, 5.2)], prosthetic ? nick : 0xdac291)
+}
+
+// A gathered wool sleeve. Raised ribs follow the taper of the cuff so that the
+// selvage meets the watch band from both the sighted and the loading poses.
+function sleeve(b, s, [x, y, z], metal) {
+  const stripWidth = metal ? 4 : 2
+  const p = (k, r, a, d) => [z + k, r, r * 0.96, s * a, d]
+  b.lathe(
+    metal ? steel : 0x3c4137,
+    x,
+    y,
+    [
+      p(-23, 35, -7, 7),
+      p(-21, 39, -6, 6),
+      p(16, 40, 5, -5),
+      p(20, 42, 6, -7),
+      p(24, 46, 8, -9),
+      p(29, 47, 10, -12),
+      p(35, 42, 13, -15),
+      p(40, 43, 16, -16),
+      p(50, 51, 22, -22),
+      p(59, 48, 28, -27),
+      p(74, 51, 34, -30),
+      p(96, 51, 49, -39),
+      p(117, 60, 59, -46),
+      p(140, 53, 67, -54),
+      p(231, 62, 105, -92),
+      p(370, 72, 192, -133),
+    ],
+    16,
+  )
+  for (let i = 0; i < 24; i++) {
+    const t = (i * tau) / 24,
+      dx = Math.cos(t),
+      dy = Math.sin(t)
+    b.tube(
+      metal ? seam : i % 3 === 0 ? 0x595641 : 0x2a3027,
+      [
+        [x - s * 6 + dx * 39, y + 6 + dy * 37, z - 21, stripWidth * 0.72],
+        [x + dx * 39.5, y + dy * 38, z - 3, stripWidth],
+        [x + 5 * s + dx * 40, y - 6 + dy * 38, z + 16, stripWidth * 0.87],
+      ],
+      5,
+    )
+  }
+  for (const i of [-20, -15, 12]) {
+    const r = i > 0 ? 41 : 40
+    b.lathe(
+      i === -15 ? (metal ? strip : 0x96714c) : dark,
+      x,
+      y,
+      [p(i, r, (i + 5) * 0.27, -(i + 5) * 0.27), p(i + 2, r, (i + 5) * 0.27, -(i + 5) * 0.27)],
+      16,
+      false,
+    )
+  }
+}
+
+// Forearm and support hand are authored around a socket in the palm.
+// A compact handgun uses a stacked grip. The long gun lies across the palm.
+function cradle(b, metal, compact, wide) {
+  const skin = metal ? steel : flesh,
+    tendon = metal ? brass : 0xbb826b,
+    fold = metal ? seam : 0x8f5849
+  const wrist = [-72, -70, 102],
+    offset = wide ? 7 : 0
+  b.tube(
+    skin,
+    [
+      [...wrist, 33, 30],
+      [-63, -58, 76, 30, 29],
+      [-53, -47, 52, 31, 32],
+      [-42, -32, 26, 31, 30],
+      [-37, -24, -4, 28, 24],
+      [-32, -18, -24, 22, 19],
+      [-27, -17, -35, 13, 12],
+    ],
+    12,
+  )
+  // Thenar pad and the long thumb lying along the side of the fore-end.
+  b.tube(
+    skin,
+    [
+      [-45, -28, 24, 24],
+      [-44, -16, 16, 20],
+      [-42 - offset, -4, 4, 15],
+      [-42 - offset, 4, -16, 13],
+      [-42 - offset, 6, -35, 11],
+      [-42 - offset, 8, -48, 10],
+      [-42 - offset, 8, -55, 6],
+      [-42 - offset, 8, -57, 3],
+    ],
+    10,
+  )
+  thumbnail(b, -47.5 - offset, 14.3, -44, -1, metal)
+  for (let i = 0; i < 4; i++) {
+    const z = -27 + i * 17,
+      s = i === 3 ? 2 : 0
+    if (compact) {
+      const y = 22 - i * 15
+      b.tube(
+        skin,
+        [
+          [-42, y - 21, -4, 10],
+          [-34, y - 6, -28, 10],
+          [-18, y, -44, 9],
+          [6, y, -44, 9],
+          [19 - s * 4, y, -32, 8],
+          [18 - s * 4, y, -25, 5],
+        ],
+        8,
+      )
+    } else {
+      b.tube(
+        skin,
+        [
+          [-40, -22, z, 11],
+          [-25, -27, z, 10],
+          [0, -29, z, 10],
+          [22 + offset, -25, z, 10 - s],
+          [32 + offset, -10 - s * 3, z, 9 - s],
+          [33 + offset, 2 - s * 4, z, 8 - s],
+          [32 + offset, 8 - s * 4, z, 5],
+        ],
+        8,
+      )
+      b.tube(
+        metal ? brass : nail,
+        [
+          [39 + offset, -6 - s * 4, z, 4, 1.4],
+          [39 + offset, 3 - s * 4, z, 4, 1.5],
+        ],
+        6,
+      )
+    }
+  }
+  // The extensor cords taper towards the base of the thumb.
+  for (let i = 0; i < 3; i++) {
+    const a = i * 6
+    b.tube(
+      i === 2 ? fold : tendon,
+      [
+        [-65 - a, -28 - a * 0.6, 69, 1.5],
+        [-56 - a, -17 - a * 0.7, 38, 1.9],
+        [-54 - a * 0.5, -11 - a * 0.8, 21, 1.48],
+        [-51 - a * 0.5, -10 - a * 0.9, 8, 0.67],
+      ],
+      6,
+    )
+  }
+  if (metal)
+    for (const i of [-1, 0, 1]) {
+      const x = -60 + i * 10
+      b.tube(
+        i ? brass : strip,
+        [
+          [-69 + i * 10, -34, 91, 4],
+          [x - 7, -17, 63, 4.5],
+          [x - 3, -9, 39, 5],
+          [x + 3, -7, 17, 4],
+          [-49 + i * 9, -10, 1, 3],
+        ],
+        7,
+      )
+      b.tube(
+        seam,
+        [
+          [x - 5, -12, 54, 6.2],
+          [x - 3, -7, 42, 6.3],
+        ],
+        7,
+      )
+      b.tube(
+        nick,
+        [
+          [x - 3, -7, 43, 6.6],
+          [x - 3, -7, 41, 6.6],
+        ],
+        7,
+      )
+    }
+  if (!metal) {
+    b.tube(
+      0x86665c,
+      [
+        [-77, -37, 58, 0.82],
+        [-75, -31, 45, 1.07],
+        [-65, -24, 36, 1.18],
+        [-62, -14, 29, 0.8],
+        [-50, -11, 6, 0.62],
+      ],
+      6,
+    )
+    for (let i = 0; i < 3; i++) {
+      const z = -24 + 3 * i
+      b.tube(
+        0x995544,
+        [
+          [-52 - offset, 9, z + 1, 0.46],
+          [-50 - offset, 14, z, 0.62],
+          [-45 - offset, 16, z, 0.53],
+        ],
+        5,
+      )
+    }
+  }
+  sleeve(b, -1, wrist, metal)
+  if (!metal) watch(b)
+}
+
+// The brass watch stopped at 05:12. Its hands stay fixed even as the room changes.
+function watch(b) {
+  const centre = new V(-58, -49, 59)
+  const axis = new V(-0.39, -0.43, 0.81).normalize(),
+    across = new V(1, 0, 0.4815).normalize()
   const normal = new V().crossVectors(axis, across).normalize()
   const at = (x, z, y, r) => [
     ...centre
@@ -330,18 +544,40 @@ function watch(b, reach) {
       .toArray(),
     r,
   ]
-  b.tube(0x45281f, [at(0, -10, 0, 32), at(0, 10, 0, 32)], 13)
-  b.tube(brass, [at(0, 0, 26, 18), at(0, 0, 32, 20), at(0, 0, 36, 19)], 18)
-  b.tube(seam, [at(0, 0, 36, 16), at(0, 0, 37, 16)], 18)
-  for (let i = 0; i < 12; i++) {
-    const a = (i * tau) / 12,
-      x = Math.cos(a),
-      z = Math.sin(a)
-    b.tube(ivory, [at(x * 12, z * 12, 37, 0.74), at(x * 15, z * 15, 37, 0.74)], 4)
+  b.tube(0x542b20, [at(0, -11, 0, 33), at(0, 11, 0, 33)], 18)
+  for (const sign of [-1, 1]) {
+    b.tube(0x2f1813, [at(0, sign * 9, 0, 34), at(0, sign * 11, 0, 33)], 18)
+    for (let i = 0; i < 20; i++) {
+      const a = (tau * i) / 20
+      b.tube(
+        0x9e764f,
+        [
+          at(Math.cos(a) * 33, sign * 7, Math.sin(a) * 33, 0.55),
+          at(Math.cos(a + 0.15) * 33.7, sign * 7, Math.sin(a + 0.15) * 33.7, 0.54),
+        ],
+        5,
+      )
+    }
+    b.tube(brass, [at(14 * sign, -10, 30, 2), at(21 * sign, -9, 26, 3)], 7)
   }
-  b.tube(ivory, [at(0, 0, 38, 1.5), at(4, 7, 38, 1.2)], 5)
-  b.tube(strip, [at(-3, 1, 39, 0.68), at(12, -4, 39, 0.72)], 5)
-  b.tube(brass, [at(0, 0, 37, 2), at(0, 0, 40, 1.57)], 6)
+  b.tube(brass, [at(0, 0, 27, 18), at(0, 0, 32, 20), at(0, 0, 36, 20), at(0, 0, 37, 19)], 28)
+  b.tube(nick, [at(0, 0, 37.2, 18), at(0, 0, 37.9, 18)], 28)
+  b.tube(0x182525, [at(0, 0, 37.9, 16.9), at(0, 0, 38.4, 16.9)], 24)
+  b.tube(brass, [at(17, 0, 32, 3), at(23, 0, 32, 3)], 10)
+  for (let i = 0; i < 24; i++) {
+    const a = (tau * i) / 24,
+      x = Math.cos(a),
+      z = Math.sin(a),
+      r = i % 6 === 0 ? 11 : i % 2 === 0 ? 13 : 14.5
+    b.tube(
+      i % 2 === 0 ? ivory : nick,
+      [at(x * r, z * r, 38.65, 0.52), at(x * 15.5, z * 15.5, 38.65, i % 6 === 0 ? 1.2 : 0.58)],
+      4,
+    )
+  }
+  b.tube(ivory, [at(0, 0, 39.2, 1.7), at(4, 8, 39.2, 1.1)], 5)
+  b.tube(strip, [at(-3, 1, 39.9, 0.92), at(13, -4, 39.9, 0.86)], 5)
+  b.tube(brass, [at(0, 0, 39.9, 2), at(0, 0, 40.6, 1.57)], 6)
 }
 
 function attachments(b, index, mods, muzzle, height) {
@@ -637,8 +873,10 @@ function weapon(b, bolt, feed, index, mods) {
         x = Math.sin(a),
         y = Math.cos(a)
       bolt.rod(steel, 23 * x, 3 + 23 * y, -62, 11, 51)
-      bolt.rod(brass, 19 * x, 3 + 19 * y, -9, 9, 4)
-      bolt.rod(nick, 19 * x, 3 + 19 * y, -6, 4, 3)
+      bolt.rod(dark, 19 * x, 3 + 19 * y, -9, 9.4, 4)
+      feed.rod(0xb99558, 19 * x, 3 + 19 * y, -21, 7.6, 24)
+      feed.rod(brass, 19 * x, 3 + 19 * y, -8, 9, 4)
+      feed.rod(nick, 19 * x, 3 + 19 * y, -5, 4, 3)
     }
     block(brass, -23, 14, 21, 11, 12, 21)
     rod(dark, -22, 14, 33, 4, 3)
@@ -654,8 +892,7 @@ function weapon(b, bolt, feed, index, mods) {
         [-66, 19],
       ])
       bolt.rod(nick, s * 16, h, -79, 20, 7)
-      bolt.rod(brass, s * 16, h, -64, 15, 6)
-      bolt.rod(seam, s * 16, h, -60, 5, 2)
+      bolt.rod(dark, s * 16, h, -65, 15, 3)
       rod(seam, s * 14, h + 2, -10, 20, 106)
       tube(nick, [
         [s * 14, h, 34, 10],
@@ -683,8 +920,10 @@ function weapon(b, bolt, feed, index, mods) {
     block(steel, 0, h + 21, 22, 11, 9, 43)
     rod(brass, 0, h + 21, 44, 4, 3)
     for (let i = 0; i < 2; i++) {
-      feed.rod(red, 16 * (i ? 1 : -1), h, -75, 12, 67)
-      feed.rod(brass, 16 * (i ? 1 : -1), h, -40, 14, 14)
+      const x = 16 * (i ? 1 : -1)
+      feed.rod(red, x, h, -101, 12, 62)
+      feed.rod(brass, x, h, -70, 14, 14)
+      feed.rod(nick, x, h, -62, 6, 2)
     }
   }
   if (index === 3) {
@@ -800,7 +1039,7 @@ function weapon(b, bolt, feed, index, mods) {
       [0, h + (scoped ? 48 : 63), -171, 3],
     ])
   }
-  if (index !== 2 && index !== 5) {
+  if (index === 0) {
     feed.block(seam, 0, -73, 5, 29, 92, 41, 3, 0.25)
     feed.block(nick, 0, -119, 17, 33, 8, 47)
   }
@@ -813,7 +1052,13 @@ function weapon(b, bolt, feed, index, mods) {
 
 function workshop() {
   return new T.ShaderMaterial({
-    uniforms: { flash: { value: 0 }, light: { value: 1 } },
+    uniforms: {
+      flash: { value: 0 },
+      light: { value: 1 },
+      ceiling: { value: new T.Vector4() },
+      glass: { value: new T.Vector4() },
+      shade: { value: new T.Vector4() },
+    },
     side: T.DoubleSide,
     vertexShader: `
       attribute vec3 color;
@@ -831,6 +1076,14 @@ function workshop() {
       varying vec3 N, eye, rgb, coord;
       varying float gloss;
       uniform float flash,light;
+        uniform vec4 ceiling,glass,shade;
+        vec3 source(vec4 lamp,vec3 tint,vec3 n,vec3 refl,vec3 diffuse){
+          vec3 delta=lamp.xyz+eye;
+          float d=max(.01,dot(delta,delta));
+          vec3 L=delta*inversesqrt(d);
+          float shine=pow(max(0.,dot(L,refl)),16.+32.*gloss);
+          return abs(lamp.w)*tint*(diffuse*(.21+.93*max(0.,dot(L,n)))+.83*gloss*shine)/(.85+d*.61);
+        }
       float noise(vec3 p) {
         vec3 q=fract(floor(p)*vec3(.1031,.11369,.13787));
         q+=dot(q,q.yzx+19.19);
@@ -842,8 +1095,20 @@ function workshop() {
         vec3 sky=vec3(-.72,.56,-.39);
         float grain=noise(coord*.82);
         float pits=noise(coord*.21);
-        float wear=step(.965,noise(coord*vec3(.31,2.,.043)))*gloss;
+        float skin=step(.32,gloss)*(1.-step(.5,gloss));
+        float wear=step(.965,noise(coord*vec3(.31,2.,.043)))*gloss*(1.-skin);
         vec3 albedo=rgb*(.79+.42*grain+.14*(pits-.5))+.08*wear;
+        if(skin>.5){
+          // Broad liver spots, fine dry creases and warmth at thin edges.
+          float veins=sin(coord.y*.32+coord.x*.049+coord.z*.12+sin(coord.z*.21));
+          float spot=noise(floor((coord+sin(coord.zxy*.31)*1.7)*.19));
+          float crease=smoothstep(.87,1.,veins)*smoothstep(.31,.72,pits);
+          albedo*=1.-.23*crease-.31*step(.954,spot);
+          albedo+=vec3(.046,.007,.002)*(1.-abs(dot(v,n)));
+        }else if(gloss<.1){
+          float thread=cos(coord.x*1.35+sin(coord.z*1.53));
+          albedo*=.94+.11*thread;
+        }
         float key=max(0.,dot(n,sky));
         float edge=pow(max(0.,1.-dot(n,v)),3.);
         vec3 r=reflect(-v,n);
@@ -851,7 +1116,11 @@ function workshop() {
         float band=smoothstep(.83,.94,r.y)*.64;
         vec3 c=albedo*(vec3(.26,.19,.16)+vec3(1.41,1.07,.73)*key+.28*max(n.y,0.));
         c+=vec3(.63,.82,1.)*(gloss*(spec+.26*edge+.31*band)*(.28+.66*grain)+.10*edge);
+        c+=skin*vec3(.042,.014,.008)*(.53+key);
         c*=light;
+        c+=source(ceiling,ceiling.w>0.?vec3(1.26,.83,.54):vec3(.55,.94,1.1),n,r,albedo);
+        c+=source(glass,vec3(.33,.68,1.19),n,r,albedo);
+        c+=source(shade,vec3(1.39,.67,.19),n,r,albedo);
         c+=flash*vec3(2.7,1.18,.4)*(.1+key)*(albedo+.15+gloss*spec);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -866,6 +1135,7 @@ export function createViewmodel(ctx) {
     camera = new T.PerspectiveCamera(52, 1, 0.018, 2)
   const material = workshop(),
     muzzle = new T.Object3D()
+  const freeHand = reachRig(scene, material, builder, ctx, camera)
   scene.add(root)
   root.scale.setScalar(0.001)
   let index,
@@ -874,6 +1144,7 @@ export function createViewmodel(ctx) {
     feed,
     trigger,
     support,
+    loader,
     tip,
     spin = 0
   const clear = () => {
@@ -889,7 +1160,7 @@ export function createViewmodel(ctx) {
     root.add(muzzle)
     muzzle.position.set(0, tip.h, tip.z)
     const prosthetic = ctx.has('steel')
-    hand(b, 1, prosthetic, [44, -76, 93], [0, -53, 1], index !== 4, false)
+    hand(b, prosthetic, index !== 4)
     b.end()
     if (index === 4) return
     const finger = builder(root, material)
@@ -905,19 +1176,137 @@ export function createViewmodel(ctx) {
     bolt = boltBuilder.end()
     feed = feedBuilder.end()
     const left = builder(root, material)
-    const reach = [-29, -32, -193, -189, 0, -174][index]
     const metal = ctx.has('arc') || ctx.has('leech')
-    hand(
-      left,
-      -1,
-      metal,
-      [-76, -98, reach + 107],
-      [index < 2 ? 6 : -8, index < 2 ? -69 : -41, reach],
-      false,
-      true,
-    )
-    if (index >= 2 && !metal) watch(left, reach)
+    cradle(left, metal, index < 2, index === 5)
     support = left.end()
+    if (index === 1) {
+      const carrier = builder(root, material)
+      carrier.lathe(
+        seam,
+        0,
+        3,
+        [
+          [0, 26],
+          [3, 31],
+          [11, 31],
+          [13, 27],
+          [14, 16],
+          [27, 16],
+          [29, 14],
+        ],
+        18,
+      )
+      carrier.rod(steel, 0, 3, 30, 14, 3)
+      carrier.rod(brass, 0, 3, 32, 7, 3)
+      for (let j = 0; j < 6; j++) {
+        const t = (tau * j) / 6
+        carrier.rod(nick, 21 * Math.cos(t), 3 + 21 * Math.sin(t), 14, 3.8, 3, 7)
+      }
+      loader = carrier.end()
+    } else loader = null
+  }
+  // Time windows are fractions of the current reload duration. Mods can
+  // shorten a reload without moving the seating impact off the rack sound.
+  const ramp = (t, a, b) => {
+    const u = Math.max(0, Math.min(1, (t - a) / (b - a)))
+    return u * u * (3 - 2 * u)
+  }
+  const palm = new V(),
+    socket = new V(),
+    seat = new V()
+  function regrip(t, cycle, time) {
+    const release = ramp(t, 0.03, 0.23),
+      returning = ramp(t, 0.76, 0.98)
+    const loose = release - returning,
+      travel = ramp(t, 0.19, 0.4) - ramp(t, 0.49, 0.746)
+    const open = ramp(t, 0.05, 0.29) - ramp(t, 0.74, 0.91)
+    const rack = ramp(t, 0.66, 0.751) - ramp(t, 0.751, 0.832)
+    const side = ramp(t, 0.25, 0.43) - ramp(t, 0.48, 0.63)
+    const snap = ramp(t, 0.715, 0.758) - ramp(t, 0.758, 0.818)
+    bolt.position.set(0, 0, 0)
+    bolt.rotation.set(0, 0, 0)
+    feed.position.set(0, 0, 0)
+    feed.rotation.set(0, 0, 0)
+    palm.set(6, -48, -6)
+    if (index === 0) {
+      // Magazine leaves the angled well before the hand moves to one side.
+      feed.position.set(-126 * side, -109 * travel + 4 * snap, 26 * travel)
+      socket.set(3, -80, 5).add(feed.position)
+      bolt.position.z = 35 * cycle + 31 * rack
+    } else if (index === 1) {
+      // The six rounds remain in the cylinder frame while it swings out.
+      // Rotate about the actual axle, which sits 3mm above the mesh origin.
+      const angle = spin + cycle * 0.63 - (ramp(t, 0.26, 0.55) * tau) / 6
+      bolt.rotation.z = angle
+      bolt.position.set(-68 * open + 3 * Math.sin(angle), 3 - 3 * Math.cos(angle), 0)
+      feed.rotation.copy(bolt.rotation)
+      feed.position.copy(bolt.position)
+      const pull = ramp(t, 0.26, 0.42) - ramp(t, 0.53, 0.712)
+      feed.position.x -= 37 * side
+      feed.position.z += 53 * pull
+      const contact = ramp(t, 0.18, 0.286) - ramp(t, 0.695, 0.795)
+      loader.visible = open > 0.08
+      loader.position.copy(feed.position)
+      loader.position.z -= 29 * (1 - contact)
+      loader.rotation.z = 0.38 * contact
+      socket.set(-8, -7, 26).add(feed.position)
+    } else if (index === 2) {
+      // A break-action barrel rotates about its hinge. Shells move coaxially
+      // above the receiver and the palm follows the same rotated reference.
+      const angle = -0.56 * open
+      bolt.rotation.x = angle
+      bolt.position.set(0, 2, -114)
+      bolt.position.sub(seat.set(0, 2, -114).applyQuaternion(bolt.quaternion))
+      feed.rotation.copy(bolt.rotation)
+      const pull = ramp(t, 0.28, 0.435) - ramp(t, 0.536, 0.725)
+      feed.position
+        .copy(bolt.position)
+        .add(seat.set(-31 * side, 0, 75 * pull).applyQuaternion(bolt.quaternion))
+      palm.set(0, -6, -190).applyQuaternion(bolt.quaternion).add(bolt.position)
+      socket.set(2, 18, -78).applyQuaternion(bolt.quaternion).add(feed.position)
+    } else if (index === 3) {
+      // One side-loading box, with the support hand clamped to the ribbed heel.
+      feed.position.set(-109 * travel + 5 * snap, -68 * side, 12 * side)
+      bolt.position.z = 35 * cycle + 40 * rack
+      palm.set(0, 3, -201)
+      socket.set(-73, -24, -98).add(feed.position)
+    } else {
+      // The living receiver inhales, compresses under the palm and opens.
+      bolt.scale.set(
+        1 + 0.23 * travel + 0.15 * cycle,
+        1 + 0.18 * travel + 0.024 * Math.sin(time * 3) + 0.12 * cycle,
+        1,
+      )
+      feed.position.y = -24 * travel
+      palm.set(0, -2, -175)
+      socket.set(-13, -8 + 13 * travel, -105)
+    }
+    support.position.copy(palm).lerp(socket, loose)
+    // Sweep outboard so knuckles clear the body of the gun on the way back.
+    support.position.x -= 49 * loose * (1 - loose) * 4
+    support.rotation.set(
+      -0.12 * loose,
+      0.17 * loose - (index === 3 ? 0.51 * (1 - loose) : 0),
+      (index === 2 ? 0.34 : 0.13) * loose,
+    )
+  }
+
+  // Keep normals, lights and the viewmodel in a common camera basis.
+  const bulb = new V()
+  function illuminate() {
+    const r = ctx.room(),
+      l = r.b.light,
+      u = material.uniforms
+    const set = (uniform, x, y, z, w) => {
+      bulb.set(x + r.x, y, z + r.z).applyMatrix4(ctx.camera.matrixWorldInverse)
+      uniform.value.set(bulb.x, bulb.y, bulb.z, w)
+    }
+    const on = r.items.every((o) => o.kind !== 'switch' || o.on)
+    const lit = !on ? 0 : (r.flicker || 0) > ctx.p.time && Math.sin(ctx.p.time * 28) > 0.2 ? 0.06 : 1
+    set(u.ceiling, l.x, l.y, l.z, lit * (l.color === 0xffbc72 ? 0.73 : -0.61))
+    set(u.shade, l.shade.x, 1.37, l.shade.z, l.shade.y * 0.85)
+    set(u.glass, l.window.x, 1.53, l.window.y, l.sky ? 0.87 : 0)
+    u.light.value = 0.18 + lit * 0.27 + (ctx.p.torch ? 0.216 : 0)
   }
   const shift = new V()
   let compression = 1
@@ -942,12 +1331,21 @@ export function createViewmodel(ctx) {
       shoveTime < 0.36
         ? sin((PI * 0.5 * shoveTime) / 0.36) ** 2
         : cos((PI * 0.5 * (shoveTime - 0.36)) / 0.64) ** 2
-    const shoulder = axe ? 0 : (ctx.p.aim || 0) * (1 - Math.max(draw, ease, shove))
+    const body = ctx.motion
+    const reach = body.reach
+    const shoulder = axe ? 0 : (ctx.p.aim || 0) * (1 - Math.max(draw, ease, shove, reach))
     const hip = 1 - shoulder
     const lunge = sin(swipe * PI)
-    const sway = motion * 0.007 * walk * hip
+    const sway = motion * 0.009 * walk * hip
     const z =
-      (axe ? -0.49 : -0.365) + 0.05 * kick + 0.045 * shoulder - 0.058 * lunge - 0.014 * ease - 0.112 * shove
+      (axe ? -0.49 : -0.365) +
+      0.05 * kick +
+      0.045 * shoulder -
+      0.058 * lunge -
+      0.014 * ease -
+      0.112 * shove +
+      body.z +
+      0.024 * reach
     // Calibrate the bore in camera space. A change of FOV scales Z, not the
     // horizontal angle. Pull the complete virtual assembly back from very close
     // surfaces along the eye rays, preserving its exact apparent silhouette.
@@ -959,13 +1357,16 @@ export function createViewmodel(ctx) {
       sway * cos(step) -
       0.069 * ease -
       0.254 * lunge -
-      0.194 * shove
+      0.194 * shove +
+      body.x +
+      0.053 * reach
     const atSight = axe ? 0 : (0.001 * tip.sight * (zero + z)) / (zero + z + 0.001 * tip.sightZ)
     const y =
       (axe ? -0.184 : index === 5 ? -0.114 : -0.099) * hip -
       atSight * shoulder +
       sway * sin(step * 2) +
-      0.002 * hip * motion * sin(time * 2) +
+      body.y -
+      0.045 * reach +
       0.017 * kick -
       0.107 * draw +
       0.008 * ease +
@@ -977,6 +1378,8 @@ export function createViewmodel(ctx) {
       pitch + 0.23 * kick + 0.034 * ease - 0.35 * draw - 0.56 * lunge + 0.08 * shove,
       yaw - 0.52 * ease + 0.055 * kick + 0.49 * lunge - 0.75 * shove,
       -0.048 * hip +
+        body.roll -
+        0.32 * reach +
         0.06 * kick -
         0.72 * ease +
         0.31 * draw +
@@ -991,28 +1394,12 @@ export function createViewmodel(ctx) {
     root.position.set(x, y, z).sub(shift)
     if (index !== 4) {
       trigger.position.z = 6 * cycle
-      bolt.position.set(0, 0, 0)
-      bolt.rotation.set(0, 0, 0)
-      if (index === 0 || index === 3) bolt.position.z = 35 * cycle
-      if (index === 1) {
-        bolt.rotation.z = spin + cycle * 0.63
-        bolt.position.x = -46 * ease
-      }
-      if (index === 2) {
-        bolt.rotation.x = -0.62 * ease
-        bolt.position.y = 39 * ease
-      }
-      if (index === 5) bolt.scale.setScalar(1 + 0.024 * sin(time * 3) + 0.12 * cycle)
-      const dip = sin(PI * Math.min(1, load * 1.45))
-      feed.position.set(
-        index === 3 ? -120 * dip : index === 1 ? -46 * ease : 0,
-        index === 2 ? 74 * ease : -97 * dip,
-        index === 2 ? 121 * dip : 0,
-      )
-      support.position.set(-67 * dip, -114 * dip, 59 * dip)
+      regrip(load, cycle, time)
     }
+    if (index !== 4) support.visible = !body.gesture
+    freeHand.update()
     material.uniforms.flash.value = flame
-    material.uniforms.light.value = ctx.light?.() === false ? 0.27 : 0.85
+    illuminate()
   }
   function origin(ejection = false) {
     const pos = ejection ? root.localToWorld(new V(24, tip.h, -54)) : muzzle.getWorldPosition(new V())
@@ -1040,6 +1427,7 @@ export function createViewmodel(ctx) {
     },
     dispose() {
       clear()
+      freeHand.dispose()
       material.dispose()
     },
   }

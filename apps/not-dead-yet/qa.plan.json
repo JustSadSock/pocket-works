@@ -26,7 +26,9 @@
         "tests/viewmodel-visual.test.mjs",
         "tests/hall-fixtures.test.mjs",
         "tests/spatial-lighting.test.mjs",
-        "tests/recall.test.mjs"
+        "tests/recall.test.mjs",
+        "tests/footing.test.mjs",
+        "tests/presence.test.mjs"
       ]
     },
     {

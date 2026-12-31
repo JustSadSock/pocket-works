@@ -2,6 +2,9 @@ import * as T from './three.mjs'
 import { makeArms, createArms } from './arms.mjs'
 import { createNightmares, types } from './nightmare.mjs'
 import { apartment } from './recall.mjs'
+import { lowerBody } from './lower-body.mjs'
+import { footing } from './footing.mjs'
+import { presence } from './presence.mjs'
 import { finds } from './finds.mjs'
 import { names, hash, push, cast, solid } from './floor.mjs'
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -80,18 +83,20 @@ export function night(host, saved, start = 0) {
   let flash = 0,
     recoil = 0,
     kickSide = 0,
-    pace = 0,
-    step = 0,
-    hitSide = 0,
-    breathing = 0
+    hitSide = 0
+  const gait = footing(p, has, sound, options)
+  const feet = lowerBody(scene, p, has, options)
+  const motion = presence(p, has, gait, options)
+  const direction = new V()
   const gun = createArms({
     ...ctx,
+    motion,
     ray,
     damage: foes.hit,
     breakItem,
     forget: world.forget,
     reduced: () => options.calm,
-    light: () => p.torch || world.current.items.every((o) => o.kind !== 'switch' || o.on),
+    room: () => world.current,
     kick: (x, y) => {
       recoil += x
       kickSide += y
@@ -122,6 +127,7 @@ export function night(host, saved, start = 0) {
     p.heat = 1
     flash = 1
     hitSide = Math.sign((x - p.x) * Math.cos(p.yaw) - (z - p.z) * Math.sin(p.yaw))
+    motion.bump(hitSide)
     if (has('slow')) p.slow = 2
     sound('hurt')
     host.vibrate(45)
@@ -242,7 +248,18 @@ export function night(host, saved, start = 0) {
   function interact() {
     let a = target()
     if (!a) return
-    if (a.kind === 'loot') return loot.collect(a.r, a.o)
+    // State changes are immediate. The hand follows the moving hardware until
+    // release, even when the player starts turning away.
+    if (a.kind === 'loot') {
+      const model = loot.geometry(a.o)
+      loot.collect(a.r, a.o)
+      if (motion.begin('loot', () => a, model)) sound('cloth', null, 0.55)
+      return
+    }
+    if (motion.begin(a.kind, () => world.contact(a, p))) {
+      sound(has('arc') || has('leech') ? 'servo' : 'cloth', null, 0.49)
+      host.vibrate(9)
+    }
     if (a.kind === 'glass') {
       breakItem(a)
       return
@@ -410,11 +427,13 @@ export function night(host, saved, start = 0) {
       sound('servo')
     }
   }
-  function position(walk = 0) {
-    const weak = !has('stride') && !has('tread') && !has('dash')
-    let bob = options.calm ? 0 : walk * (Math.sin(2 * pace) * 0.018 + (weak ? Math.sin(pace) * 0.012 : 0))
-    camera.position.set(p.x, 1.54 + bob * (1 - 0.8 * p.aim), p.z)
-    camera.rotation.set(p.pitch + recoil, p.yaw + kickSide, bob * 0.22, 'YXZ')
+  function position() {
+    camera.position.set(
+      p.x + Math.cos(p.yaw) * gait.sway,
+      1.54 + gait.height,
+      p.z - Math.sin(p.yaw) * gait.sway,
+    )
+    camera.rotation.set(p.pitch + recoil, p.yaw + kickSide, gait.roll, 'YXZ')
     let fov = (has('wide') ? 76 : 64) + Math.max(0, 1 - camera.aspect) * 45 - 14 * p.aim
     if (camera.fov !== fov) {
       camera.fov = fov
@@ -437,17 +456,14 @@ export function night(host, saved, start = 0) {
     kickSide *= Math.exp(-dt * 10)
     const { x, y, run, fire } = input
     let mag = Math.hypot(x, y),
-      walk = Math.min(1, mag),
       sprint = !input.aim && run && p.stamina > 1 && mag > 0.1
     if (sprint && !has('breath')) p.stamina = Math.max(0, p.stamina - 22 * dt)
     else if (!fire) p.stamina = Math.min(100, p.stamina + 18 * dt)
-    if (p.stamina < 23 && p.time > breathing) {
-      breathing = p.time + 2
-      sound('breath')
-    }
     if (has('heal') && !p.heat && p.hp < 65) p.hp = Math.min(65, p.hp + dt * 2.2)
     let speed =
       p.dash > 0 ? 10 : (p.surge > 0 ? 4.5 : has('stride') || has('tread') ? 3 : 2.31) * (sprint ? 1.68 : 1)
+    const oldX = p.x,
+      oldZ = p.z
     let scale = (speed * dt * (1 - p.aim * 0.38)) / Math.max(1, mag),
       fw = p.dash > 0 && !mag ? 1 : y
     move(
@@ -455,19 +471,15 @@ export function night(host, saved, start = 0) {
       (x * Math.cos(p.yaw) - fw * Math.sin(p.yaw)) * scale,
       (-fw * Math.cos(p.yaw) - x * Math.sin(p.yaw)) * scale,
     )
+    const dx = p.x - oldX,
+      dz = p.z - oldZ
+    gait.tick(dt, dx, dz, world.at(p.x, p.z) || world.current, sprint)
     for (let e of enemies())
       if (!e.illusion) {
         let gap = dist(p, e)
         if (gap > 0.001 && gap < e.r + 0.22)
           move(p, (p.x - e.x) * ((e.r + 0.22) / gap - 1), (p.z - e.z) * ((e.r + 0.22) / gap - 1))
       }
-    pace += walk * speed * dt * 3.5
-    if (pace > step) {
-      step = pace + Math.PI
-      let id = { bath: 'tile', wc: 'tile', living: 'carpet', kitchen: 'vinyl' }[world.current.type] || 'step'
-      sound(id, null, has('tread') ? 0.27 : 0.65)
-      if (has('stride') || has('dash')) sound('servo', null, 0.55)
-    }
     if (has('kick') && sprint) {
       let d = world.current.door.find((d) => !d.open && dist(d, p) < 0.87)
       if (d) {
@@ -477,7 +489,8 @@ export function night(host, saved, start = 0) {
           if (dist(d, e) < 2) foes.hit(e, 32, { x: e.x - d.x, z: e.z - d.z }, { impulse: 4 })
       }
     }
-    position(walk)
+    position()
+    feet.tick(dt, gait)
     const before = p.shifts
     world.tick(dt)
     if (p.shifts !== before) {
@@ -487,7 +500,40 @@ export function night(host, saved, start = 0) {
     loot.tick()
     director(dt)
     foes.tick(dt * (p.slow > 0 ? 0.32 : 1))
-    gun.tick(dt, fire, walk)
+    camera.getWorldDirection(direction)
+    const near = trace(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      direction.x,
+      direction.y,
+      direction.z,
+      1.1,
+    )
+    const c = Math.cos(p.yaw),
+      s = Math.sin(p.yaw)
+    if (
+      motion.brace(sprint, fire || p.arms.cool > 0 || has('kick'), near, () => {
+        const x = p.x - c * 0.186,
+          z = p.z + s * 0.186,
+          y = 1.32
+        const d = trace(x, y, z, -s, 0, -c, 0.78)
+        return d > 0.22 && d < 0.78 ? { x: x - s * d, y, z: z - c * d } : null
+      })
+    ) {
+      sound('cloth', null, 0.6)
+      host.vibrate(12)
+    }
+    const scaleTime = 1 / Math.max(0.00001, dt)
+    motion.tick(
+      dt,
+      (dx * c - dz * s) * scaleTime,
+      (-dx * s - dz * c) * scaleTime,
+      sprint,
+      near,
+      fire || p.arms.cool > 0.02,
+    )
+    gun.tick(dt, fire, gait.walk)
     if (p.hp <= 0 || p.bosses >= 2) host.end(p.hp > 0)
   }
   function save() {
@@ -501,6 +547,7 @@ export function night(host, saved, start = 0) {
     }
   }
   function dispose() {
+    feet.dispose()
     loot.dispose()
     gun.dispose()
     foes.dispose()
