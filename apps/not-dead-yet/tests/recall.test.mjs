@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { floorPlan, shell, push, solid, cast, dirs } from '../floor.mjs'
+import { partition } from '../joinery.mjs'
 import { weapons, mods, capacity, makeArms } from '../arms.mjs'
 import { slots, grafts } from '../grafts.mjs'
 import { objective } from '../night.mjs'
@@ -46,4 +47,32 @@ test('all slots have alternatives and all guns have serializable magazines', () 
   let a = JSON.parse(JSON.stringify(makeArms()))
   a.mods.push('drum')
   weapons.forEach((w, i) => assert.equal(capacity(a, i), 2 * w.rounds))
+})
+
+test('apartment partitions leave the centre, exits and swinging door leaves clear', () => {
+  let splits = 0
+  for (let n = 0; n < 4096; n++) {
+    const r = floorPlan(2789 * n).room((n % 23) - 11, Math.floor(n / 23) - 14, n % 4)
+    const p = partition(r.w, r.d, r.exits, r.type, r.seed)
+    if (!p) continue
+    splits++
+    assert.ok(p.gap >= 1.59 && p.gap / 2 - Math.abs(p.center) > 0.5)
+    for (const { box: b } of p.panels) {
+      const panel = solid(b.x, b.z, b.w, b.d)
+      assert.equal(push(panel, 0, 0, 0.24), null)
+      for (const e of r.exits) {
+        const [i, j] = dirs[e.side]
+        const x = i ? (i * r.w) / 2 : e.offset,
+          z = j ? (j * r.d) / 2 : e.offset
+        for (let depth = 0; depth <= 1.1; depth += 0.1) {
+          for (const offset of [-0.55, 0, 0.55]) {
+            const dx = x - depth * i + j * offset,
+              dz = z - depth * j + i * offset
+            assert.equal(push(panel, dx, dz, 0.07), null)
+          }
+        }
+      }
+    }
+  }
+  assert.ok(splits > 1000)
 })

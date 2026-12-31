@@ -1,3 +1,4 @@
+import { houseDust } from './lamplight.mjs'
 import * as T from './three.mjs'
 export function optics(canvas, options) {
   const renderer = new T.WebGLRenderer({
@@ -13,6 +14,7 @@ export function optics(canvas, options) {
   const fill = new T.HemisphereLight(0xffebdc, 0x8a86b8, 0.46)
   const torch = new T.SpotLight(0xffefce, 2, 7, 0.46, 0.62, 1.72)
   scene.add(fill, torch, torch.target)
+  const dust = houseDust(scene)
   const target = new T.WebGLRenderTarget(2, 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter })
   const u = {
     frame: { value: target.texture },
@@ -89,6 +91,7 @@ export function optics(canvas, options) {
     torch.intensity = menu || !p.torch ? 0 : 5.4 * Math.min(1, Math.max(0.048, (near / 1.6) ** 1.72))
     fill.intensity = menu ? 0.24 : 0.44
     renderer.setRenderTarget(target)
+    dust(g.world.current, options.calm ? 0 : time, p, options.quality, canvas.height)
     renderer.render(scene, camera)
     if (!menu) g.gun.render(renderer)
     renderer.setRenderTarget(null)
