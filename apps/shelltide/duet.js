@@ -393,5 +393,11 @@ export function duet(index,fx,done,checkpoint){
   function snapshot(){return {index,time:data.time,stage:data.stage,goal:goal(),finished:data.finished,...game.snapshot()}}
   function save(){return JSON.parse(JSON.stringify(data))}
   tick(0,1.7,false)
-  return {scene,camera,press,tick,dispose,snapshot,save,title,act,alt:mode===1?'Эхо':'',hint,get goal(){return goal()}}
+  return {scene,camera,press,tick,dispose,snapshot,save,title,act,
+    get cue(){
+      if(data.finished)return null
+      if(!mode)return ['height',data.stage+'/4','height']
+      if(mode===2&&data.ready>=1.1)return [data.strikes[0]?'ok':'act',data.stage+'/3',data.strikes[1]?'ok':'act']
+    },
+    alt:mode===1?'Эхо':'',hint,get goal(){return goal()}}
 }

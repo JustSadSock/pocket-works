@@ -13,7 +13,7 @@ export function guideFreedom(sim,target){
     const deck=sim.land[mark.land],current=sim.land[p.ground],item=sim.things[mark.thing]
     if(p.fallen||p.reel)continue
     const same=p.grounded&&p.ground===mark.land
-    const tx=deck.x+(mark.x??deck.ox)-deck.ox,tz=deck.z+(mark.z??deck.oz)-deck.oz
+    const tx=deck.x+(mark.x??deck.ox)-deck.ox,tz=item?.spot??(deck.z+(mark.z??deck.oz)-deck.oz)
     const delta=hypot(tx-p.x,tz-p.z)
     if(same) {
       if(mark.boost) {
@@ -24,7 +24,14 @@ export function guideFreedom(sim,target){
         if(!completed[i]&&hypot(q.x-p.x,q.z-p.z)<=2.01&&!p.held.act&&!p.swing&&!p.trade)a.act=true
       } else if(item) {
         completed[i]=!!item.done
-        if(item.duet==='light'&&!item.done)a.act=true
+        if(item.duet==='light'&&!item.done){
+          if(item.signal==='jump'){
+            const teammate=sim.things.find(t=>t.link===item.link&&t.who!==i)
+            if(item.active&&!p.held.jump&&(teammate.active||teammate.window))a.jump=true
+          }else if(item.boat){
+            if(item.next&&item.active&&!item.hit&&!p.held.act)a.act=true
+          }else if(!item.signal||item.next)a.act=true
+        }
         if(!item.done&&!p.held.act&&!p.swing) {
           const radius=hypot(item.x-p.x,item.z-p.z)
           if(item.kind==='enemy'&&radius<=2.37&&item.marked!==i)a.act=true

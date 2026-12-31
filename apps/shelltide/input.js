@@ -1,3 +1,4 @@
+import {stamp,actionMark,keysFor} from './stamps.js'
 const commands=[
   {KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyE:'act',KeyQ:'alt'},
   {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'act',NumpadEnter:'act',ShiftRight:'alt',ShiftLeft:'alt'}
@@ -74,7 +75,7 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
       view[cmd]=b
       b.className=cmd
       if(direction.includes(cmd)){
-        b.textContent=['‹','›','↑','↓'][direction.indexOf(cmd)]
+        b.innerHTML=stamp('up')
         b.setAttribute('aria-label',(i?'Тюк ':'Луша ')+['влево','вправо','вверх','вниз'][direction.indexOf(cmd)])
         root.querySelector('.cross').append(b)
       }else root.append(b)
@@ -163,29 +164,26 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     const view=views[i],pad=padBy(i)
     view.root.classList.toggle('free',roam())
     view.jump.hidden=view.dash.hidden=!roam()
-    if(roam()){
-      view.alt.hidden=true;view.act.hidden=false
-      const keys=pad?['A','X','B']:i?['Enter','R Shift','/']:['Пробел','E','Q']
-      const line=name+' <kbd>'+(pad?'P'+(i+1):i?'← ↑ ↓ →':'W A S D')+'</kbd>'
-      if(view.label.innerHTML!==line)view.label.innerHTML=line
-      for(const [k,id] of ['jump','act','dash'].entries()){
-        const html='<kbd>'+keys[k]+'</kbd><span>'+action[id]+'</span>'
-        if(view[id].innerHTML!==html)view[id].innerHTML=html
+    const keys=keysFor(i,pad,roam()),symbolic=mode()!=='play'&&mode()!=='win'
+    view.alt.hidden=roam()||!action.alt
+    const label=(symbolic?stamp(i?'envelope':'spiral'):name)+' <kbd>'+(pad?'P'+(i+1):i?'← ↑ ↓ →':'W A S D')+'</kbd>'
+    if(view.last!==label){view.label.innerHTML=label;view.last=label}
+    view.label.setAttribute('aria-label',name)
+    for(const [k,id] of (roam()?['jump','act','dash']:['act','alt']).entries()){
+      const el=view[id]
+      el.hidden=!action[id]
+      if(el.hidden)continue
+      const title=name+' · '+action[id]+' · '+keys[k]
+      const content='<kbd>'+keys[k]+'</kbd>'+(symbolic?stamp(actionMark(action[id])):action[id])
+      if(el.dataset.label!==title||el.dataset.symbolic!==String(symbolic)){
+        el.dataset.label=title;el.dataset.symbolic=String(symbolic)
+        el.setAttribute('aria-label',title);el.title=title;el.innerHTML=content
       }
-      return
-    }
-    const label=name+' <kbd>'+(pad?'P'+(i+1):i?'← ↑ ↓ →':'W A S D')+'</kbd>'
-    if(view.label.innerHTML!==label)view.label.innerHTML=label
-    for(const k of ['act','alt']){
-      const el=view[k],code=k==='act'?(pad?'A':i?'Enter':'E'):(pad?'X':i?'Shift':'Q')
-      el.hidden=!action[k]
-      const text='<kbd>'+code+'</kbd>'+(action[k]||'')
-      if(el.innerHTML!==text)el.innerHTML=text
     }
   }
   function rumble(i,strong){
     const id=Array.from(pads).find(([,p])=>p.i===i)?.[0]
     if(id!=null)try{navigator.getGamepads()[id]?.vibrationActuator?.playEffect('dual-rumble',{duration:strong?147:39,weakMagnitude:.25,strongMagnitude:strong?.46:.095})?.catch(()=>{})}catch{}
   }
-  return {poll,read,release,labels,rumble,count:()=>pads.size}
+  return {poll,read,release,labels,rumble,pad:i=>!!padBy(i),count:()=>pads.size}
 }

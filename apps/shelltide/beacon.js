@@ -71,14 +71,17 @@ function candidates(s,eyes=read(s)){
     return (s.stage+i)%2?[match,miss]:[miss,match]
   })
 }
-function goal(s){
+function goal(s,compact=false){
   if(s.finished)return 'Баржа видит наш мост!'
   const r=read(s)
   if(s.stage>=3&&candidates(s,r).some((pair,i)=>pair.some(a=>a.inside)&&!r[i].inside))return 'Найдите одинаковые знаки!'
   const action=i=>{
-    const a=r[1-i]
-    return a.level?'✓':a.dy>0?'↑':'↓'
+    const a=r[i],partner=r[1-i]
+    if(!a.inside)return ['→','↘','↓','↙','←','↖','↑','↗'][(8+Math.round(Math.atan2(a.dz,a.dx)*4/Math.PI))%8]
+    if(!partner.level)return partner.dy>0?'↑':'↓'
+    return partner.inside?'✓':'…'
   }
+  if(compact)return [action(0),(s.stage+1)+'/'+count,action(1)]
   return (s.stage+1)+'/'+count+(s.stage>=3?' · Найдите пару':'')+' · Луша '+action(0)+' · Тюк '+action(1)
 }
 function copy(s){return {...s,players:s.players.map(p=>({...p}))}}
@@ -587,6 +590,7 @@ export function beacon(index,fx,done,checkpoint){
   tick(0,1.78,false)
   return {scene,camera,tick,press,dispose,
     get title(){return acts[book(state.stage)]},
+    get cue(){const c=goal(state,true);return Array.isArray(c)?c:null},
     get goal(){return goal(state)},
     hint:'Встаньте у светящихся дырочек. Если их несколько, ищите одинаковые знаки. Высотой вашего листа управляет напарник! По стрелкам возле имён поднимите или опустите друг друга. Когда оба огонька позеленеют, мост сойдётся.',
     act:'Поднять',alt:'Опустить',save:()=>copy(state),

@@ -5,6 +5,7 @@
       "id": "campaign",
       "kind": "node-test",
       "files": [
+        "tests/seaward.test.mjs",
         "tests/freedom.test.mjs",
         "tests/campaign.test.mjs"
       ],
@@ -53,7 +54,7 @@
         },
         {
           "action": "visible",
-          "selector": "#task"
+          "selector": "#hud.roam #help"
         },
         {
           "action": "screenshot"

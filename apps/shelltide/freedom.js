@@ -27,6 +27,38 @@ function edge(a,x,z) {
   return hypot(max(u,0),max(v,0))+min(0,max(u,v))-r
 }
 
+// Aim at the first surface crossed on descent with the current velocity.
+// The projection is only a visual aid. Use copies when advancing moving decks.
+export function landingSpot(s,p){
+  if(p.grounded||p.fallen||p.reel)return
+  let result
+  for(const a of s.land){
+    if(!a.active)continue
+    let h=a.y,t,x,z
+    const moving=mobile.has(a.kind)&&a.kind!=='wind'
+    let dx=0,dz=0
+    for(let j=0;j<(moving?3:1);j++){
+      const disc=p.vy*p.vy+2*GRAVITY*(p.y-h)
+      t=disc<0?-1:(p.vy+sqrt(disc))/GRAVITY
+      if(s.sailing&&p.vy<=0&&p.y>h){
+        const terminal=(p.vy+2.3)/12
+        t=(p.y-h+terminal*(1-Math.exp(-12*t)))/2.3
+      }
+      if(t<=0||t>2||!moving)break
+      const future={...a}
+      advance(future,{...s,time:s.time+t},t)
+      if(!future.active){t=-1;break}
+      h=future.y;dx=future.x-a.x;dz=future.z-a.z
+    }
+    if(!(t>0&&t<=(result?.time||2)))continue
+    const travel=p.dash?(t+min(t,p.dash))*.5:t
+    x=p.x+p.vx*travel;z=p.z+p.vz*travel
+    if(edge(a,x-dx,z-dz)>FOOT)continue
+    result={x:x-dx,y:a.y,z:z-dz,time:t,id:a.id}
+  }
+  return result
+}
+
 function player(i) {
   const x=i?1.15:-1.15
   return {
@@ -149,6 +181,20 @@ function unfold(s,emit) {
   }
 }
 
+// Preserve a continuous run through the flags. A held direction may take
+// the player to the front of the new pier, but a fall needs fresh input.
+export function disembark(sim,previous,shift){
+  for(const [i,p] of sim.players.entries()){
+    const a=previous[i],deck=sim.land[1]
+    const left=max(-3.2,deck.x-deck.w*.5+.72),right=min(3.2,deck.x+deck.w*.5-.72)
+    const x=sim.index===1?clamp(a.x,left,right):clamp(a.x,-3.3,3.3)
+    Object.assign(p,{x,z:clamp(a.z+shift,.45,2.05),vx:a.vx*.34,vz:a.vz*.34,facing:a.facing,
+      fromFlags:a.vz<-.01})
+    if(sim.index===1)p.vx=0
+    anchor(p,sim.land[0])
+  }
+}
+
 function motion(s,i,input,emit) {
   const p=s.players[i]
   // A held stick must not walk the returning player straight back off the ledge.
@@ -224,9 +270,14 @@ function motion(s,i,input,emit) {
     const factor=min(1,accel*DT*(p.hit>.66?.14:1)/max(.00001,hypot(du,dv)))
     p.vx+=du*factor;p.vz+=dv*factor
   }
+  if(p.fromFlags&&(p.ground!==0||z>-.16||p.dash||p.pressed.jump))delete p.fromFlags
   const drift=p.grounded&&deck.kind==='wind'
   p.x+=(p.vx+(drift?deck.dx||0:0))*DT
   p.z+=(p.vz+(drift?deck.dz||0:0))*DT
+  if(p.fromFlags){
+    if(p.z<deck.z-deck.d*.5+.23){p.z=deck.z-deck.d*.5+.23;p.vz=max(p.vz,0)}
+    p.x=clamp(p.x,deck.x-deck.w*.5+.23,deck.x+deck.w*.5-.23)
+  }
   p.speed=unit(hypot(p.vx,p.vz)/SPEED)
   if(!p.grounded) {
     const before=p.vy
@@ -236,7 +287,21 @@ function motion(s,i,input,emit) {
   }
   // Lock feet to the moving deck, even on descent. Use the crossing
   // test only when changing supports or at the end of a jump.
-  const next=p.grounded&&deck.active&&edge(deck,p.x,p.z)<=FOOT ? deck : onDeck(p,s.land,oldY)
+  let next=p.grounded&&deck.active&&edge(deck,p.x,p.z)<=FOOT ? deck : onDeck(p,s.land,oldY)
+  // Catch a descending lip with the claws. The body must still be above the
+  // roof, travelling into it. Walking off an edge never counts as a catch.
+  if(!next&&!p.grounded&&p.vy<-2&&s.index<12){
+    for(const a of s.land){
+      if(!a.active||a.y<WATER||oldY<a.y-a.my||p.y>a.y)continue
+      const dx=clamp(p.x,a.x-a.w/2+.06,a.x+a.w/2-.06)-p.x
+      const dz=clamp(p.z,a.z-a.d/2+.06,a.z+a.d/2-.06)-p.z
+      const gap=hypot(dx,dz)
+      if(gap>(s.index<2?.57:.39)||p.vx*dx+p.vz*dz<gap*1.3)continue
+      p.x+=dx;p.z+=dz;p.action=1
+      next=a
+      break
+    }
+  }
   if(next) {
     if(!p.grounded&&p.vy<-2)emit('land',i)
     p.y=next.y;p.vy=0;p.grounded=true;p.ground=next.id
@@ -280,7 +345,7 @@ function closestAction(s,i) {
   for(const t of s.things) {
     if(t.done||!who(t,i)||!activeFor(p,t))continue
     const enemy=t.kind==='enemy'
-    if(!(t.kind==='pad'&&t.duet==='light'&&t.active)&&
+    if(!(t.kind==='pad'&&t.duet==='light'&&t.active&&(!t.signal||t.next))&&
         !enemy&&t.kind!=='lever'&&!(t.kind==='cargo'&&!p.cargo)&&
         !(t.kind==='socket'&&p.cargo?.link===t.link))continue
     const d=distance(p,t)
@@ -440,13 +505,157 @@ function enemy(s,t,emit){
   }
 }
 
+// The old checkpoint stores exactly two pad records per beacon. Keep its
+// wiring and anchors. The score lives in notes, the pulse in window, and
+// the next footlight follows from these values even on an older save.
+function guideLights(s,g){
+  const a=g.parts[0],stage=a.notes
+  const returning=a.signal==='return'||a.signal==='relay'
+  const source=(s.index+g.id+(stage>=2?1:0))%2
+  for(const t of g.parts){
+    t.spot=t.z
+    if(t.signal==='jump'||(t.boat&&t.done))continue
+    t.next=returning&&stage%2===0&&source===t.who&&!t.done
+    if(returning&&t.who===source)continue
+    let side=(s.index+t.link+t.who+(returning?0:stage))%2===0?-1:1
+    if(t.boat){
+      const from=g.parts.find(k=>k.who===source),p=s.players[source]
+      // The thrower can slide the catch between bow and stern. Once
+      // airborne, the selected end is locked even if the thrower moves.
+      if(!(stage%2)&&!a.hit&&from.active){
+        if(abs(p.z-from.z)<.3)from.aiming=true
+        if(from.aiming&&abs(p.z-from.z)>.36)t.end=p.z<from.z?-1:1
+      }
+      // Start at the bow to keep the first landing clear of touch controls.
+      side=t.end||-1
+    }
+    // Put the catch inside even the narrower wing platforms.
+    t.spot=t.z+side*Math.min(1.63,s.land[t.base].d*.30)
+  }
+}
+
+// This arc is also drawn by the scene so an early jumping catch and a
+// late catch on the deck always agree with the visible flame.
+export function lightPath(src,dst,phase,out={}){
+  const from=src.toss||src,to=src.toss?.to||dst
+  const dx=to.x-from.x,dz=to.spot-from.z
+  const peak=min(2,hypot(dx,dz)*.24)
+  out.x=from.x+dx*phase
+  out.y=from.y+1.36+(to.y-from.y-.89)*phase+4*peak*phase*(1-phase)
+  out.z=from.z+dz*phase
+  return out
+}
+
+function playLights(s,g,emit){
+  const [a,b]=g.parts
+  if(a.signal==='jump'){
+    for(const t of g.parts){
+      const p=s.players[t.who]
+      t.window=max(0,t.window-DT)
+      if(t.active)t.notes=1
+      else if(t.notes){
+        // Jumping *onto* the plate cannot trigger it. Only takeoff from
+        // that plate counts, and there is room for a late second jump.
+        if(p.vy>0&&distance(t,p)<1.32){
+          t.window=1.12
+          emit('pearl',t.who)
+        }
+        t.notes=0
+      }
+      t.charge=unit(t.window/1.12)
+    }
+    return !!(a.window&&b.window)
+  }
+  if(a.signal==='ray'||a.signal==='sweep'){
+    const p=s.players[a.who],q=s.players[b.who]
+    const anchored=p.ground===a.base&&q.ground===b.base&&abs(p.x-a.x)<1.65&&abs(q.x-b.x)<1.65
+    // Rays pass through apertures at 1/5 and 4/5 of the chord. Either
+    // pilot can trim the other's error, within the travel of each rail.
+    const u=p.z-a.spot,v=q.z-b.spot
+    const aligned=anchored&&max(abs(.8*u+.2*v),abs(.2*u+.8*v))<.56
+    const two=a.signal==='sweep'
+    const start=two&&a.notes ? .5 : 0,end=two&&!a.notes ? .5 : 1
+    a.charge=b.charge=clamp(a.charge+DT*(aligned?3.7:-2.1),start,end)
+    if(a.charge<end)return false
+    if(end===1)return true
+    a.notes=b.notes=1
+    guideLights(s,g)
+    emit('pearl',0)
+    return false
+  }
+  if(a.boat){
+    guideLights(s,g)
+    if(a.hit>0){
+      a.hit=b.hit=max(0,a.hit-DT)
+      return false
+    }
+  }
+  // On dry land the flame can wait. On the crossing it skips back
+  // across the water and the sender gets another attempt.
+  if(!(a.notes%2)){
+    const sender=a.next?a:b
+    if(!sender.active||!s.players[sender.who].held.act||s.players[1-sender.who].fallen)return false
+    const receiver=sender===a?b:a
+    if(a.boat){
+      if(!s.players[sender.who].pressed.act)return false
+      // Lead the vessel using its real displacement one second ahead.
+      // Freeze both ends so the arc doesn't rubber-band behind the boats.
+      const deck=s.land[receiver.base],goal={...deck}
+      advance(goal,{time:s.time+1},1)
+      sender.toss={...point(sender),to:{x:goal.x,y:goal.y,spot:goal.z+receiver.spot-deck.z}}
+    }
+    a.notes=b.notes=a.notes+1
+    a.window=b.window=1
+    guideLights(s,g)
+    const thrower=s.players[sender.who]
+    thrower.action=1
+    thrower.facing=atan2(receiver.x-thrower.x,receiver.spot-thrower.z)
+    emit('jump',sender.who)
+    return false
+  }
+  a.window=b.window=max(0,a.window-DT)
+  const landing=a.spot!==a.z?a:b,p=s.players[landing.who]
+  const second=a.notes===3
+  const pct=(second?1:0)+.8*(1-a.window)
+  a.charge=b.charge=pct/(a.signal==='return'?2:1)
+  if(a.window){
+    if(a.boat||a.window>.45||p.fallen||p.reel||p.grounded)return false
+    const orb=lightPath(landing===a?b:a,landing,1-a.window)
+    if(hypot(p.x-orb.x,p.y+.57-orb.y,p.z-orb.z)>.88)return false
+  }else if(p.ground!==landing.base||hypot(p.x-landing.x,p.z-landing.spot)>.91){
+    if(a.boat){
+      a.notes=b.notes=second?2:0
+      a.charge=b.charge=second ? .5 : 0
+      a.hit=b.hit=.42
+      delete a.toss
+      delete b.toss
+      guideLights(s,g)
+      emit('bounce',landing.who)
+    }
+    return false
+  }
+  if(a.boat){
+    delete a.toss
+    delete b.toss
+  }
+  a.window=b.window=0
+  p.action=1
+  if(a.signal==='relay'||second)return true
+  a.notes=b.notes=2
+  a.charge=b.charge=.5
+  guideLights(s,g)
+  emit('pickup',landing.who)
+  return false
+}
+
 function contacts(s,groups,emit) {
   for(const t of s.things){
-    if(t.done)continue
+    if(t.done&&!t.boat)continue
     const a=s.land[t.base]
     t.x=t.ox+(a?a.x-a.ox:0)
     t.z=t.oz+(a?a.z-a.oz:0)
     t.y=t.oy+(a?a.y-a.oy:0)
+    if(t.done){t.spot=t.z;continue}
     if(t.kind==='enemy'){
       enemy(s,t,emit)
       continue
@@ -479,7 +688,10 @@ function contacts(s,groups,emit) {
   for(let i=0;i<2;i++)if(s.players[i].pressed.act)act(s,i,emit)
   for(const g of groups)if(!s.links[g.id]){
     const lead=g.parts[0]
-    if(lead.duet==='light'){
+    if(lead.signal){
+      if(!playLights(s,g,emit))continue
+      for(const t of g.parts){t.done=true;t.charge=1;t.next=false;t.window=0;if(t.boat)t.spot=t.z}
+    }else if(lead.duet==='light'){
       const charging=g.parts.every(t=>t.active&&s.players[t.who].held.act)
       for(const t of g.parts)t.charge=unit(t.charge+DT*(charging?1:-1.6))
       if(lead.charge<1)continue
@@ -522,7 +734,13 @@ function objective(s,groups) {
       return who(t,i)?names[i]+', доставь посылку к гнезду':names[i]+', передай посылку другу'
     }
     case 'pad':
-      if(t.duet==='light')return 'На кругах держите «Свет» вдвоём · '+Math.floor(t.charge*100)+'%'
+      if(t.signal==='jump')return 'Прыгните с кругов вместе'
+      if(t.signal==='ray'||t.signal==='sweep')return 'Проведите луч сквозь кольца'
+      if(t.signal==='relay'||t.signal==='return'){
+        const sender=g.parts.find(x=>x.next)
+        return sender?owner(sender)+', отправь огонёк с круга':owner(g.parts.find(x=>x.spot!==x.z))+', поймай огонёк'
+      }
+      if(t.duet==='light')return 'Держите «Свет» вдвоём · '+Math.floor(t.charge*100)+'%'
       return g.parts.length>1?'Встаньте на оба круга вместе':owner(t)+', нажми плиту'
     case 'lever':{
       if(t.duet==='echo'){
@@ -584,6 +802,21 @@ export function freedom(map,checkpoint) {
   })
   const s={version:1,index:map.index,chapter:map.chapter,time:0,residual:0,
     players:[player(0),player(1)],land,things,won:false,star:false,sailing:false,links:{}}
+  if(s.index===0&&checkpoint?.land?.[6]?.kind==='bridge'&&checkpoint.land[6].d===8&&land[6]?.d===9.2){
+    const saved=checkpoint.land[6],top=land[6].oy
+    checkpoint={...checkpoint,land:[...checkpoint.land]}
+    checkpoint.land[6]={...saved,d:9.2,oy:top,y:-3.65+(3.65+top)*ease(saved.phase)}
+  }
+  // A version 1 save can have the original houses in place of the boats.
+  // Preserve their IDs, footprints and passengers. The first physics step
+  // carries planted feet to the current tide via the normal deck velocity.
+  if(Array.isArray(checkpoint?.land)&&land.some(p=>p.formerShore)){
+    checkpoint={...checkpoint,land:checkpoint.land.map((p,id)=>{
+      const deck=land[id]
+      if(!deck?.formerShore||p?.kind!==deck.formerShore)return p
+      return {...deck,...p,kind:deck.kind}
+    })}
+  }
   restore(s,checkpoint)
   const groups=[]
   for(const t of s.things)if(t.link){
@@ -591,8 +824,20 @@ export function freedom(map,checkpoint) {
     if(!g){g={id:t.link,parts:[]};groups.push(g)}
     g.parts.push(t)
   }
+  for(const g of groups){
+    const spec=map.things[g.parts[0].id]
+    if(!spec.signal)continue
+    for(const t of g.parts){
+      t.base=things[t.id].base
+      if(s.land[t.base]?.formerShore)t.boat=true
+      if(!t.signal&&!t.done){t.charge=0;t.notes=0;t.window=0}
+      t.signal=spec.signal
+    }
+    guideLights(s,g)
+  }
   const prior=[{},{}]
   s.goal=objective(s,groups)
+  s.target=i=>closestAction(s,i)
   s.actions=i=>{
     const selected=closestAction(s,i)
     const text=objectNames[selected?.kind]||({pass:'Передать',rescue:'Выручить',pull:'Подтянуть',boost:'Подсадить'})[selected]||'Клешня'

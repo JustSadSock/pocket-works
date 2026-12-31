@@ -1,10 +1,16 @@
 const CACHE_PREFIX = 'shelltide-';
-const CACHE_NAME = 'shelltide-v1.0.0';
-const APP_VERSION = '1.0.0';
+const CACHE_NAME = 'shelltide-v1.1.0';
+const APP_VERSION = '1.1.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Восемь глав о Луше и Тюке. Локальная игра вдвоём, русская озвучка, главы и сохранения."];
+const RELEASE_NOTES = ["Подсказки переехали к героям и предметам. Клавиши исчезают на ходу, подробные цели включаются в настройках.","Новые ориентиры в восьми районах, совместные прыжки, зеркала и передача огонька у маяка.","В финале два края одного письма поднимают из моря целую улицу. Исправлены первая посадка, стык моста и переход за флагами."];
 const APP_SHELL = [
+  './stamps.js',
+  './guidance.js',
+  './postmarks.js',
+  './lanterns.js',
+  './postflight.js',
+  './streamers.js',
   './tideview.js',
   './letter.js',
   './lifeboat.js',

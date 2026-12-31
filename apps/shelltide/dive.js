@@ -27,7 +27,7 @@ const steps=[
   'Вынесите хор к Донне Динь'
 ]
 const title='Затопленная колокольня'
-const hint='Плывите во все стороны. «Всплыть» и «Нырнуть» меняют глубину. Стрелка у краба показывает курс, надписи «выше» и «ниже» помогают выбрать глубину. Замрите у раковин своего цвета. Когда голоса станут жемчужиной, натяните между собой струну и несите её вместе.'
+const hint='Плывите во все стороны. «Всплыть» и «Нырнуть» меняют глубину. Стрелка у краба показывает курс, круглая метка показывает, куда менять глубину. Замрите у раковин своего цвета. Когда голоса станут жемчужиной, натяните между собой струну и несите её вместе.'
 const swimmer=i=>({...vec(i?1.92:-1.92,2.38,1.63),vx:0,vy:0,vz:0,facing:i?-.38:.38,glow:0})
 
 function valid(s,index){
@@ -247,7 +247,7 @@ function theatre(){
   const sky=keep(new T.MeshBasicMaterial({color:0x165377,fog:false,depthWrite:false}))
   if(browser){
     const image=keep(new T.TextureLoader().load('./assets/distance.webp',loaded=>{
-      sky.map=loaded;sky.color.setHex(0xaadeef);sky.needsUpdate=true
+      sky.map=loaded;sky.color.setHex(0xaadeef);sky.needsUpdate=true;scene.userData.refreshSky=true
     }))
     image.colorSpace=T.SRGBColorSpace
     image.offset.y=.34;image.repeat.y=.32
@@ -503,17 +503,26 @@ function theatre(){
   flat(voice,pearl,0,.168,0,.232,.029)
   orb(voice,gold,0,-.296,0,.09)
   const wings=signs.map(()=>cylinder(scene,glow(gold,.67),0,0,0,.052,1))
-  const depthTags=['ВЫШЕ','НИЖЕ','ВЕРНО'].map((text,i)=>{
+  const depthTags=[0,1,2].map(i=>{
     if(!browser)return null
     const canvas=document.createElement('canvas')
-    canvas.width=256;canvas.height=88
+    canvas.width=canvas.height=100
     const ctx=canvas.getContext('2d')
     ctx.fillStyle=i===2?'#11775d':'#0a243e'
-    ctx.strokeStyle=i===2?'#82ffda':'#fff5ca';ctx.lineWidth=5
-    ctx.beginPath();ctx.roundRect(5,5,246,78,38);ctx.fill();ctx.stroke()
-    ctx.fillStyle='#fff6d2';ctx.textAlign='center';ctx.textBaseline='middle'
-    ctx.font='800 43px system-ui'
-    ctx.fillText(text,128,44)
+    ctx.strokeStyle=i===2?'#82ffda':'#fff5ca';ctx.lineWidth=4
+    ctx.beginPath();ctx.arc(50,50,46,0,Math.PI*2);ctx.fill();ctx.stroke()
+    ctx.translate(50,50)
+    if(i===1)ctx.rotate(Math.PI)
+    ctx.lineJoin=ctx.lineCap='round'
+    ctx.lineWidth=9
+    ctx.beginPath()
+    if(i===2){
+      ctx.moveTo(-21,-2);ctx.lineTo(-5,14);ctx.lineTo(21,-15)
+    }else{
+      ctx.moveTo(-19,-2);ctx.lineTo(0,-22);ctx.lineTo(19,-2)
+      ctx.moveTo(0,-22);ctx.lineTo(0,22)
+    }
+    ctx.stroke()
     const tex=keep(new T.CanvasTexture(canvas));tex.colorSpace=T.SRGBColorSpace
     return keep(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}))
   })
@@ -544,7 +553,7 @@ function theatre(){
       arrow.visible=!s.finished&&!okay&&r.lit[i]&&hypot(dx,dz)>.44
       cursor.rotation.z=atan2(-dx,-dz)
       if(tag){
-        tag.scale.set(tagWidth,tagWidth*.344,1)
+        tag.scale.set(tagWidth*.41,tagWidth*.41,1)
         tag.visible=!s.finished&&r.lit[i]&&(abs(dy)>.42||okay)
         tag.material=depthTags[okay?2:dy>0?0:1]
         tag.position.set(player.x,player.y+1.14,player.z-.36)

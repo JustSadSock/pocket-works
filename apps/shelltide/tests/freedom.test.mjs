@@ -394,3 +394,156 @@ test('a held direction cannot immediately repeat a fall after returning to shore
   advance(s,7,[{z:1}])
   assert.ok(player.vz>0)
 })
+
+const lighthouse=signal=>course(pair('pad','light').map(p=>({...p,signal})))
+
+test('lighthouse | the takeoff must come from each deck within the same flash',()=>{
+  const s=freedom(lighthouse('jump'))
+  advance(s,75,twins(press))
+  assert.ok(!s.links[1])
+  advance(s,1,[leap])
+  assert.ok(s.things[0].window>1)
+  advance(s,75)
+  assert.equal(s.things[0].window,0)
+  advance(s,1,[null,leap])
+  assert.ok(!s.links[1])
+  advance(s,14)
+  assert.ok(advance(s,1,[leap]).includes('switch'))
+  assert.ok(s.links[1])
+})
+
+test('lighthouse | the second lens reverses after alignment and remembers the first pass',()=>{
+  const map=lighthouse('sweep')
+  let s=freedom(map)
+  advance(s,71,twins(press))
+  assert.equal(s.things[0].charge,0)
+  const targets=s.things.map(t=>t.spot)
+  const move=()=>advance(s,15,s.things.map(t=>({z:Math.sign(t.spot)})))
+  move()
+  advance(s,28)
+  assert.ok(!s.links[1])
+  assert.equal(s.things[0].charge,.5)
+  s=freedom(map,s.save())
+  assert.deepEqual(s.things.map(t=>t.spot),targets.map(z=>-z))
+  move()
+  move()
+  advance(s,30)
+  assert.ok(s.links[1])
+})
+
+test('lighthouse | the landing stays put through the toss, reload, late catch and answer',()=>{
+  const map=lighthouse('return')
+  const s=freedom(map)
+  const spots=s.things.map(t=>t.spot)
+  assert.ok(s.things[1].next)
+  advance(s,4,[press])
+  assert.equal(s.things[1].window,0)
+  advance(s,23,[null,press])
+  assert.deepEqual(s.things.map(t=>t.spot),spots)
+  assert.ok(s.things[0].window>0)
+  const resumed=freedom(map,s.save())
+  advance(s,100)
+  advance(resumed,100)
+  assert.deepEqual(s.save(),resumed.save())
+  assert.ok(!s.links[1])
+  advance(s,14,[{z:Math.sign(spots[0])}])
+  assert.ok(s.things[0].next&&!s.things[1].next)
+  advance(s,20,[{z:-Math.sign(spots[0]),act:true}])
+  assert.equal(s.things[0].notes,3)
+  advance(s,15,[null,{z:Math.sign(s.things[1].spot)}])
+  advance(s,60)
+  assert.ok(s.links[1])
+})
+
+test('lighthouse | a well-timed jump intercepts the moving spark before touchdown',()=>{
+  const s=freedom(lighthouse('relay'))
+  advance(s,10,[{z:Math.sign(s.things[0].spot)},press])
+  advance(s,27)
+  advance(s,1,[leap])
+  advance(s,9)
+  assert.ok(!s.players[0].grounded&&s.time<.8)
+  assert.ok(s.links[1])
+})
+
+test('lighthouse | old version 1 hold saves retain the journey and the raised bridges',()=>{
+  const old=course(pair('pad','light')),map=lighthouse('relay')
+  const s=freedom(old)
+  advance(s,27,twins(press))
+  const resumed=freedom(map,s.save())
+  nearly(resumed.time,s.time)
+  assert.equal(resumed.things[0].charge,0)
+  assert.equal(resumed.things[1].signal,'relay')
+  assert.ok(resumed.things[1].next)
+  advance(s,41,twins(press))
+  const crossed=freedom(map,s.save())
+  nearly(crossed.time,s.time)
+  assert.ok(crossed.links[1]&&crossed.things.every(t=>t.done&&!t.next))
+})
+
+function berth(map){
+  const s=freedom(map)
+  let way=0
+  for(let n=0;n<720;n++){
+    const {arrived,inputs}=guideFreedom(s,map.route[way])
+    if(arrived){
+      way++
+      if(map.route[way]?.[0]?.thing!=null)return {s,way}
+    }else s.tick(1/60,inputs)
+  }
+  assert.fail('boats not reached')
+}
+
+test('lighthouse | a moving catch can miss, return, be aimed at either end and launch again',()=>{
+  const map=voyage(68),{s,way}=berth(map)
+  const [a,b]=s.things.filter(t=>t.boat)
+  const width=b.x-a.x
+  assert.ok(b.next)
+  advance(s,30,[null,press])
+  assert.equal(a.notes,1)
+  assert.ok(b.x-a.x>width)
+  const restored=freedom(map,s.save())
+  const events=advance(s,35,[null,press])
+  advance(restored,35,[null,press])
+  assert.deepEqual(restored.save(),s.save())
+  assert.ok(events.includes('bounce')&&a.hit>0&&!s.links[a.link])
+  advance(s,45,[null,press])
+  assert.equal(a.notes,0,'holding the launch button does not fire another shot')
+  assert.ok(a.spot<a.z)
+  advance(s,8,[null,{z:1}])
+  assert.ok(a.spot>a.z)
+  advance(s,1,[null,press])
+  assert.ok(a.notes===1&&b.toss)
+  const landing=b.toss.to.spot
+  for(let n=0;n<240&&!a.done;n++){
+    const {inputs}=guideFreedom(s,map.route[way])
+    s.tick(1/60,inputs)
+    if(a.notes===1)nearly(b.toss.to.spot,landing)
+  }
+  assert.ok(a.done&&b.done&&s.links[a.link])
+  advance(s,40)
+  for(const t of [a,b]){
+    nearly(t.x,s.land[t.base].x)
+    nearly(t.z,s.land[t.base].z)
+  }
+})
+
+test('lighthouse | old static shores migrate with both passengers, including completed version 1 holds',()=>{
+  const map=voyage(68)
+  const old=structuredClone(map)
+  for(const deck of old.land)if(deck.formerShore){
+    deck.kind=deck.formerShore
+    for(const key of ['formerShore','dx','dy','dz','period'])delete deck[key]
+  }
+  for(const t of old.things)if(t.signal==='return')delete t.signal
+  const {s}=berth(old)
+  for(const done of [false,true]){
+    advance(s,32,twins(press))
+    const checkpoint=s.save(),resumed=freedom(map,checkpoint)
+    nearly(resumed.time,s.time)
+    assert.equal(resumed.things.filter(t=>t.boat).length,2)
+    assert.equal(resumed.things[0].done,done)
+    advance(resumed,60)
+    for(const p of resumed.players)assert.equal(resumed.land[p.ground].kind,'ferry')
+    assert.deepEqual(checkpoint,s.save())
+  }
+})

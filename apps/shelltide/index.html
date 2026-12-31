@@ -31,7 +31,7 @@
     <button type="button" id="workshop" data-workshop-trigger data-native-press aria-label="Диагностика">•••</button>
   </section>
   <section id="hud" hidden>
-    <div id="task"><b></b><span></span></div>
+    <div id="task"><b></b><output hidden aria-hidden="true"></output><span></span></div>
     <button id="pause" aria-label="Пауза">Ⅱ</button>
     <div id="tools">
       <button id="undo" title="Отменить ход · Z" aria-label="Отменить ход">↶</button>
@@ -46,7 +46,7 @@
   <section id="dim" hidden><article id="paper" role="dialog" aria-modal="true" aria-labelledby="heading"></article></section>
   <div id="toast" role="status"></div>
 </main>
-<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="Квартирный прилив" data-app-version="1.0.0"></script>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="Квартирный прилив" data-app-version="1.1.0"></script>
 <script src="./app.js" type="module"></script>
 </body>
 </html>

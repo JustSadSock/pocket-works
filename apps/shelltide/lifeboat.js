@@ -213,5 +213,10 @@ export function lifeboat(index,fx,done,restored){
   view(1.78,false)
   return {scene,camera,press,tick,dispose,title:'Бельевая рогатка',act:'Бросить',alt:'Точнее',
     hint:'Народ застрял на крышах! В лодке нашлась бельевая резинка. Разведите лодки, чтобы запустить спасательный круг дальше. Сдвиньтесь вперёд или назад по одному, чтобы повернуть прицел. Когда дуга позеленеет, бросайте вдвоём. Удерживайте «Точнее» для медленного хода.',
+    get cue(){
+      if(s.shot||s.rescue)return null
+      const l=landing(s),q=aim(s)
+      return hypot(q.tx-l.x,q.tz-l.z)<1.4?['act',(s.stage+1)+'/6','act']:null
+    },
     get goal(){return goal()},save:()=>structuredClone(s),snapshot:()=>({...s,target:landing(s),aim:aim(s),index})}
 }
