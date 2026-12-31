@@ -26,14 +26,9 @@ function ribbon(scene,mat,start,end,steps,len,position,repeat,shade,alongRoad=fa
 }
 function landscape(scene,m,low,k){
  const tone=(x,z)=>.94+.15*Math.sin(z*.3+x*.4)+.08*Math.sin(z*1.2-x)
- ribbon(scene,m.grass,-244,236,224,322,(u,z)=>{
-  const x=u*389-182,v=Math.abs(x-roadX(z))
-  return [x,height(x,z)-.077+clamp((v-5)/13)*(.12*Math.sin(x*1.4+z*.3)+.07*Math.sin(z*1.23))]
- },4.2,(x,z)=>tone(x,z)*.92)
- scene.children[scene.children.length-1].name="grassSurface"
  // Build across the verge in road coordinates, preserving the camber at
  // the edges of the dips. The shoulder wraps down the side of the asphalt.
- ribbon(scene,m.peat,-244,236,24,960,(u,z)=>{
+ ribbon(scene,m.peat,-175,174,24,960,(u,z)=>{
   const x=roadX(z)+(u-.5)*(10.4+.33*Math.sin(z*.93))
   return [x,height(x,z)+.008]
  },3.1,(x,z)=>tone(x,z)*.93)
@@ -42,10 +37,10 @@ function landscape(scene,m,low,k){
    const k=s===1?u:1-u,x=lipX(s,z)+s*(k*.56-.08)
    return [x,height(x,z)+.016+.031*(1-k)**3+.009*Math.cos(x*16+z)*Math.sin(z*6)]
   }
-  const dirt=ribbon(scene,m.stone,-223,221,5,1110,edge,1.69,(x,z)=>.943*tone(x,z))
+  const dirt=ribbon(scene,m.stone,-175,174,5,1110,edge,1.69,(x,z)=>.943*tone(x,z))
   dirt.color.set(0xbfa985)
  }
- const asphalt=ribbon(scene,m.road,-224,222,low?10:18,low?895:1338,(u,z)=>{
+ const asphalt=ribbon(scene,m.road,-175,174,low?10:18,low?895:1338,(u,z)=>{
   const x=(1-u)*lipX(-1,z)+u*lipX(1,z)
   return [x,roadY(x,z)]
  },2.09,(x,z,u)=>(.76+.24*tone(x,z))*(1-.12*Math.cos(u*PI*2)+.038*Math.sin(u*22)),true)
@@ -80,7 +75,7 @@ function landscape(scene,m,low,k){
    gl_FragColor.a=.18+.23*roughnessFactor;`)
  }
  const water=new T.Mesh(new T.PlaneGeometry(168,410),new T.MeshStandardMaterial({color:0x64787b,roughness:.19,metalness:.45,normalMap:m.road.normalMap.clone(),normalScale:new T.Vector2(.19,.19)}))
- water.material.normalMap.repeat.set(12,42);water.rotation.x=-PI/2;water.position.set(144,waterY,0);scene.add(water)
+ water.material.normalMap.repeat.set(12,42);water.rotation.x=-PI/2;water.position.set(144,waterY,0)
  for(let i=0;i<(low?900:1950);i++){
   const z=rand()*251-130,side=rand()>.5?1:-1,x=lipX(side,z)+side*(rand()**2*1.08-.36)
   const u=(x-roadX(z))/width(z)+.5
@@ -103,7 +98,7 @@ function panels(scene,m,k,layout){
   }
  }
  for(const b of layout.parts){
-  if(b.partition||b.built||b.build)continue
+  if(b.regional||b.partition||b.built||b.build)continue
   const g=new T.Group(),a=new Kit(g,m),w=b.w
   scene.add(g)
   let lock
@@ -231,7 +226,11 @@ function utilities(scene,k,walk){
  return lamps
 }
 import {furnish} from './interior.js'
-export function world(scene,m,layout,low){
+import {wickets} from './wickets.js'
+import {villageWorld} from './village.js'
+export function world(root,m,layout,low){
+ const scene=new T.Group()
+ root.add(scene)
  const k=new Kit(scene,m,true),{water,asphalt}=landscape(scene,m,low,k)
  riverbank(scene,m,low,water)
  kerbs(k)
@@ -239,12 +238,17 @@ export function world(scene,m,layout,low){
  dressYards(k,layout.walk,low)
  const panelsUpdate=panels(scene,m,k,layout),lamps=utilities(scene,k,layout.walk)
  k.finish()
+ const gates=wickets(root,m,layout)
+ const stream=villageWorld(root,m,water.material,low)
  const plants=forest(scene,m,low),home=furnish(scene,m)
  return (s,hand)=>{
   const {p,time,rain}=s
+  stream(p);gates(p)
+  scene.visible=Math.abs(p.x)<344&&Math.abs(p.z)<350
+  water.material.normalMap.offset.x=time*.016
+  if(!scene.visible)return
   panes(s.minutes,rain)
   plants(time,p.x,p.z,rain);panelsUpdate(p,time,hand);home(s,hand)
-  water.material.normalMap.offset.x=time*.016
   asphalt.roughness=s.walk?.95:.59-rain*.33
   if(s.walk)asphalt.color.setScalar(1.08)
   for(const l of lamps)l.material.opacity=(s.power?.96:.51)+.03*Math.cos(time*5+l.position.z)

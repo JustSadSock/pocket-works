@@ -12,7 +12,8 @@
         "tests/survival.test.mjs",
         "tests/landing.test.mjs",
         "tests/infected-motion.test.mjs",
-        "tests/hands.test.mjs"
+        "tests/hands.test.mjs",
+        "tests/village.test.mjs"
       ]
     },
     {

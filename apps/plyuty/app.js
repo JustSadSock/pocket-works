@@ -7,13 +7,16 @@ import {chart} from './map.js'
 import {makeView} from './view.js'
 import {Soundscape} from './audio.js'
 import {engine,inside,items} from './layout.js'
-import {dist,clamp} from './physics.js'
+import {atlas} from './atlas.js'
+import {landing} from './district.js'
+import {dryLand} from './terrain.js'
+import {dist,clamp,overlap} from './physics.js'
 
 // serviceWorker.register('./sw.js') is owned by shared/update-manager.js.
 installMobileRuntime()
 createWorkshopMode({
  appName:'PLYUTY — After the Silence',
- version:'1.2.0',
+ version:'1.3.0',
  cachePrefix: 'plyuty-',
  storageNamespace: 'pocket-works:plyuty',
  shortcut:false,
@@ -88,6 +91,16 @@ function openPack(next='pack',feedback=''){
  audio.play('page')
  overlay('gear','Полевой блокнот',fieldbook(game,page,selected,feedback,touch),true)
 }
+function travel(x,z,look){
+ if(!game.s.walk)return
+ const space=game.layout.space
+ const dest=landing(x,z,(u,v)=>dryLand(u,v)&&!space.near(u,v,.48).some(b=>!b.pass&&overlap(b,u,v,.48)))
+ if(!dest)return
+ if(look)dest.yaw=Math.atan2(dest.x-look[0],dest.z-look[1])
+ Object.assign(game.s.p,dest,{vx:0,vz:0,speed:0,pitch:-.053})
+ space.surround(dest.x,dest.z)
+ resume()
+}
 function panel(action){
  const s=game?.s,p=s?.p
  if(action?.startsWith('select-')){selected=action.slice(7);return openPack('work')}
@@ -114,14 +127,34 @@ function panel(action){
  case 'pause':
   save();overlay('pause','Пауза','<p>'+(game.drop?.active?'Высадка в Плютах. '+(game.drop.label||'Приготовься к прыжку.'):goal(s))+'</p>'+btn('Продолжить','resume',true)+(game.drop?.active?btn('Перейти к высадке','skip'):btn('Карта','map')+(s.walk?'':btn('Рюкзак и крафт','gear')))+btn('Управление','controls')+btn('Настройки','options')+btn('В главное меню','home')+exit+(saveFault?'<p>Записать прогресс не удалось.</p>':''));break
  case 'skip':resume();actionInWorld('skip');break
- case 'map':
+ case 'map':case 'local':case 'atlas':{
   audio.play('page')
-  if(s.walk){
-   overlay('map','Малишка',chart(s,game.built)+'<p>'+goal(s)+'</p><p>Ориентиры по съёмкам 2015–2016 годов. Часть дворов открыта. Фасады и дворы реконструированы.</p>'+btn('Сложить карту','resume',true),true)
+  const near=Math.abs(p.x)<146&&p.z> -148&&p.z<137
+  if(action==='atlas'||!near||s.walk&&action!=='local'){
+   const hint=s.walk?'Нажми на карту, чтобы начать прогулку с ближайшей дороги.':'Стрелка показывает твоё положение и направление взгляда.'
+   overlay('map','Карта села',atlas(s)+'<div class="mapTools"><p>'+hint+'</p>'+
+    (s.walk?btn('Поворот Малишка','go-bend')+btn('Музей','go-museum')+btn('Лугова','go-north')+btn('Київська','go-south'):'<p>'+goal(s)+'</p>'+(p.health<.98&&p.meds?btn('Перевязать рану','heal'):''))+
+    (near?btn('План у дома','local'):'')+btn(touch?'Сложить карту':'Сложить карту · M','resume',true)+
+    '<small>© OpenStreetMap contributors · ODbL<br>Планировка дворов и фасады реконструированы.</small></div>',true)
+   if(s.walk)$('atlas').onclick=e=>{
+    const m=$('atlas').getScreenCTM()
+    if(!m)return
+    const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse())
+    if(pt.x>=-720&&pt.x<=720&&pt.y>=-1210&&pt.y<=1010)travel(pt.x,pt.y)
+   }
    break
   }
-  overlay('map','Плюти',chart(s,game.built)+'<p>'+goal(s)+'</p><p id="stats">'+(p.health<.38?'Тяжёлое ранение':p.health<.98?'Ранен':'Без ран')+' · '+(p.water<.27?'Жажда':p.food<.25?'Голод':'Силы есть')+(p.bottle?touch?' · Есть бутылка':' · G бросить бутылку':'')+' · Бинты '+p.meds+' · Доски '+p.planks+'</p>'+
+  if(s.walk){
+   overlay('map','Малишка',chart(s,game.built)+btn('Карта села','atlas')+btn('Сложить карту','resume',true),true)
+   break
+  }
+  overlay('map','Плюти',chart(s,game.built)+btn('Карта села','atlas')+'<p>'+goal(s)+'</p><p id="stats">'+(p.health<.38?'Тяжёлое ранение':p.health<.98?'Ранен':'Без ран')+' · '+(p.water<.27?'Жажда':p.food<.25?'Голод':'Силы есть')+(p.bottle?touch?' · Есть бутылка':' · G бросить бутылку':'')+' · Бинты '+p.meds+' · Доски '+p.planks+'</p>'+
    (p.health<.98&&p.meds?btn('Перевязать рану','heal'):'')+btn(touch?'Сложить карту':'Сложить карту · M','resume',true),true);break
+ }
+ case 'go-bend':travel(2,-53,[17,-112]);break
+ case 'go-museum':travel(271,-558,[262,-521]);break
+ case 'go-north':travel(-204,-668,[-167,-745]);break
+ case 'go-south':travel(-106,484,[-35,455]);break
  case 'heal':game.command('heal');resume();break
  case 'controls':overlay('controls','Управление',touch?
  '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его.</p><p>⇄ меняет оружие, ⊕ включает прицел, R меняет магазин. На карте можно перевязать рану. В рюкзаке можно мастерить, есть и пить. Чтобы поставить стену или настил, выбери чертёж, найди место и подтверди. Замки открываются ключом или ломиком. Шум привлекает заражённых.</p>'+back():
@@ -136,7 +169,7 @@ function panel(action){
  case 'motion':still=!still;write('still',+still);panel('options');break
  case 'quality':quality=({high:'low',low:'auto',auto:'high'})[quality];write('quality',quality);panel('options');break
  case 'sense':sensitivity=sensitivity>=1.75?.5:sensitivity+.25;write('sense',sensitivity);panel('options');break
- case 'credits':overlay('credits','Улица Малишка','<p>Плюти, Киевская область. Ось дороги, часть ограды, водоём, рельеф и контуры зданий основаны на открытых данных. Кроны оценены по снимкам.</p><p>Внешний вид улицы сверяли с панорамами мая 2015 года и фотографией поворота от апреля 2016 года. Фасады, дворы и интерьер реконструированы. Герои и события вымышлены. В этой главе доступен один жилой интерьер.</p><div class="sheetlinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><a href="./GEOGRAPHY.txt" target="_blank">Источники и точность</a></div>'+back());break
+ case 'credits':overlay('credits','Плюты','<p>Улицы, часть оград, водоёмы, рельеф и контуры строений основаны на открытых данных. Положение отдельных деревьев приблизительное.</p><p>Участок Малишка сверяли с панорамами мая 2015 года и фотографией поворота от апреля 2016 года. Фасады, дворы и интерьер реконструированы. Герои и события вымышлены. В этой главе доступен один жилой интерьер.</p><div class="sheetlinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><a href="./GEOGRAPHY.txt" target="_blank">Источники и точность</a></div>'+back());break
  }
 }
 async function fullscreen(){
@@ -154,7 +187,7 @@ async function launch(walk=false){
   view=await makeView(canvas,game,quality,n=>document.querySelector('progress').value=95*n)
   view.draw(.01,still)
   if(!saved||reset)save(true)
-  resume();if(!game.drop?.active||reset)notice(reset?'Повреждённое сохранение. Начат новый маршрут.':touch?'Веди слева, чтобы идти. Справа — обзор.':'WASD · идти     E · действие     M · карта'+(walk?'':'     I · рюкзак'))
+  resume();if(!game.drop?.active||reset)notice(reset?'Повреждённое сохранение. Начат новый маршрут.':walk?(touch?'Пауза → Карта · выбери начало прогулки':'M · карта села и выбор места прогулки'):touch?'Веди слева, чтобы идти. Справа — обзор.':'WASD · идти     E · действие     M · карта'+(walk?'':'     I · рюкзак'))
  }catch(e){
   console.error(e)
   overlay('error','Не удалось открыть игру','<p>Проверь доступность WebGL 2, аппаратного ускорения и загрузку ресурсов.</p>'+btn('Перезагрузить','home',true)+exit)
@@ -213,7 +246,7 @@ function advance(dt){
  for(let j=0;j<n&&mode==='play';j++)simulate(dt/n)
  const {p,rain,time,threat,power}=game.s
  if(mode==='play'&&game.s.broadcast)audio.tape('b',36-game.s.left)
- if(!game.drop?.active)audio.update({...p,rain,time,threat,indoor:inside(p.x,p.z),generator:power?{...engine,occluded:!!game.layout.space.blocked(p,engine)}:null})
+ if(!game.drop?.active)audio.update({...p,rain,time,threat,indoor:inside(p.x,p.z),generator:power&&dist(p,engine)<115?{...engine,occluded:!!game.layout.space.blocked(p,engine)}:null})
  if(!game.s.walk&&time-lastSave>6)save()
  view.draw(Math.min(dt,.12),still);refresh()
 }

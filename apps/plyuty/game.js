@@ -1,9 +1,10 @@
 import {plan,inside,items,engine,yards} from './layout.js'
-import {height,roadX,waterY,bridgeFloor} from './terrain.js'
+import {pavement,inBounds} from './district.js'
+import {height,roadX,dryLand,bridgeFloor} from './terrain.js'
 import {clamp,dist,damp,turn,overlap,local,at} from './physics.js'
 import {spawn,noise,tickEnemies} from './enemies.js'
 import * as bench from './crafting.js'
-export const goal=s=>s.walk?'Из дома по брусчатке налево к калитке. На улице направо — поворот у сосны, налево — старый штакетник.':s.broadcast?'Эфир. Выдержать ещё '+Math.ceil(s.left)+' с или остановить ленту на магнитофоне.':
+export const goal=s=>s.walk?'Откройте карту и выберите дорогу или ориентир. В прогулке калитки не заперты.':s.broadcast?'Эфир. Выдержать ещё '+Math.ceil(s.left)+' с или остановить ленту на магнитофоне.':
  s.outcome?'Передача окончена. Обыщи дворы, собери запасы и укрепи убежище.':
  s.landed&&!s.entered&&!s.tape&&!s.taken.can&&!s.power?
  (s.access?'Открой дверь дома у деревянной калитки. Магнитофон стоит на столе у окна.':
@@ -32,7 +33,7 @@ export class Game{
   this.s=fresh()
   this.built=[];this.loot=walk?[]:bench.supplies(yards)
   this.build=null;this.rotation=0
-  for(const b of this.layout.parts)if(b.key)b.locked=!walk&&b.key!=='home'
+  for(const b of this.layout.parts)if(b.key)b.locked=!walk&&!b.quiet&&b.key!=='home'
   this.hand={contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
   this.step=0;this.pulse=0
   if(walk){
@@ -46,7 +47,7 @@ export class Game{
   const g=yards.home,x=roadX(5.3),z=5.3
   Object.assign(this.s.p,{x,z,yaw:Math.atan2(x-g.x,z-g.z),pitch:-.08,ammo:4,reserve:0,weapon:'gun',axe:false})
   this.s.landed=true
-  for(const b of this.layout.parts)if(b.key)b.locked=true
+  for(const b of this.layout.parts)if(b.key)b.locked=!b.quiet
   return true
  }
  continueSurvival(){
@@ -77,7 +78,7 @@ export class Game{
      ![s.time,s.minutes,s.left,...Object.keys(this.s.p).filter(k=>typeof this.s.p[k]==='number').map(k=>s.p[k])].every(Number.isFinite)||
      s.infected.some((a,i)=>a.id!==i||![a.x,a.z,a.angle,a.hp,a.target?.x,a.target?.z,a.home?.x,a.home?.z].every(Number.isFinite))||
      s.outcome&&(!['cut','full'].includes(s.outcome)||!Number.isFinite(s.fuelLeft)||s.fuelLeft<0||s.fuelLeft>300)||
-     Math.abs(s.p.x)>152||Math.abs(s.p.z)>158||s.p.health<=0||s.end||!['gun','axe','club'].includes(s.p.weapon)||
+     !inBounds(s.p.x,s.p.z)||s.p.health<=0||s.end||!['gun','axe','club'].includes(s.p.weapon)||
      ['axe','club','pry'].some(k=>typeof s.p[k]!=='boolean')||s.p.weapon!=='gun'&&!s.p[s.p.weapon]||
      !Array.isArray(s.p.keys)||s.p.keys.some(k=>typeof k!=='string'||!Object.hasOwn(yards,k))||
      ['planks','scrap','cloth','rations','agua','ammo','reserve','meds','pryUses'].some(k=>!Number.isSafeInteger(s.p[k])||s.p[k]<0))throw Error('save')
@@ -89,7 +90,7 @@ export class Game{
    if(!a)continue
    if(v===2&&b.key&&typeof a.locked!=='boolean'||
     ![a.x,a.z,a.hp,a.boards??0,a.boardDamage??0,a.bolt??0].every(Number.isFinite)||
-    Math.abs(a.x)>300||Math.abs(a.z)>300||a.hits&&(!Array.isArray(a.hits)||a.hits.length>6||
+    (b.regional?Math.hypot(a.x-b.hinge.x,a.z-b.hinge.z)>1.8:Math.abs(a.x)>300||Math.abs(a.z)>300)||a.hits&&(!Array.isArray(a.hits)||a.hits.length>6||
     a.hits.some(o=>![o.u,o.v,o.y].every(Number.isFinite))))throw Error('panel')
    b.hp=clamp(a.hp,0,b.max);b.broken=!b.hp;b.boards=clamp(a.boards||0,0,3);b.boardDamage=clamp(a.boardDamage||0,0,50)
    if(a.hits)b.hits=a.hits
@@ -109,7 +110,7 @@ export class Game{
   let best=null,score=4
   const eye=(this.floorY(p.x,p.z)??height(p.x,p.z))+p.eye
   for(const b of [...items,...this.loot,...this.layout.parts]){
-   if(this.s.walk&&!b.hinge)continue
+   if(this.s.walk&&!b.hinge||b.regional&&dist(p,b)>3.5)continue
    if((b.id==='can'||b.id==='pack')&&p.z<37.95)continue
    if(b.broken||taken[b.id]||((b.kind==='metal'||b.kind==='wood')&&b.hp===b.max))continue
    const door=b.kind==='door',reach=door?2.45:b.kind?2.1:2.32
@@ -198,7 +199,7 @@ export class Game{
   }
   if(!p.pry){
    this.sound('metal',b,.38);this.noise(b,5)
-   this.note('Заперто · ключ '+b.hint.toLowerCase())
+   this.note(b.regional?'Заперто · нужен ломик или удар по створке':'Заперто · ключ '+b.hint.toLowerCase())
    return false
   }
   if(p.stamina<.08||this.hand.attack||this.hand.reload){this.note('Переведи дух');return false}
@@ -452,8 +453,9 @@ export class Game{
   const c=Math.cos(p.yaw),u=Math.sin(p.yaw)
   p.vx=damp(p.vx,(side*c-forward*u)*speed,13,dt);p.vz=damp(p.vz,(-side*u-forward*c)*speed,13,dt)
   const [x,z]=[p.x,p.z]
+  sp.surround(x,z)
   sp.move(p,p.vx*dt,p.vz*dt)
-  if(p.x< -115||p.x>123||p.z< -127||p.z>114||(height(p.x,p.z)<waterY+.05&&bridgeFloor(p.x,p.z)===null)){
+  if(!dryLand(p.x,p.z)){
    p.x=x;p.z=z
    if(!this.edge){this.note('Дальше путь закрыт. Сверься с картой.');this.edge=2}
   }
@@ -471,7 +473,7 @@ export class Game{
   p.health=clamp(p.health-dt*(p.bleed*.0016+(!p.food||!p.water?.001:0)))
   this.step+=p.speed*dt
   if(this.step>(sprint?1.75:1.38)){
-   this.step=0;this.sound(deck||inside(p.x,p.z)?'stepWood':Math.abs(p.x-roadX(p.z))<3?'stepRoad':'stepGrass',null,p.crouch?.32:.81)
+   this.step=0;this.sound(deck||inside(p.x,p.z)?'stepWood':pavement(p.x,p.z).d<0?'stepRoad':'stepGrass',null,p.crouch?.32:.81)
    this.noise(p,p.crouch?2.4:sprint?21:9,4)
   }
   h.hurt=clamp(h.hurt-dt*1.32);h.recoil=clamp(h.recoil-dt*5.6)

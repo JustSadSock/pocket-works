@@ -1,3 +1,6 @@
+import {placeBlocks} from './places.js'
+import {addWickets} from './wickets.js'
+import {extend} from './perimeter.js'
 import {stand} from './forest.js'
 import {wicket,span,streetPlan,yards} from './street.js'
 import {yardPlan} from './yards.js'
@@ -60,5 +63,8 @@ export function plan(walk=false){
  for(const args of infill)panel(...args)
  yardPlan(panel,add,walk)
  for(const side of [-1,1])add(segment([75.6,crossingZ(75.6)+side*.84],[112.6,crossingZ(112.6)+side*.84],.066,{lo:waterY+.63,hi:waterY+2.1}))
+ extend(space)
+ addWickets(panel,walk)
+ placeBlocks(space)
  return {walk,space,parts,barriers,walls}
 }
