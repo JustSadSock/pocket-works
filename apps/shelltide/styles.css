@@ -14,20 +14,9 @@ button,a{color:inherit;font:inherit;text-decoration:none;cursor:pointer;pointer-
 button:active,a:active,.held{transform:translateY(3px) scale(.96)}
 :focus-visible,.selected{outline:3px solid #ecae33;outline-offset:3px}
 button:disabled{opacity:.54;cursor:default}
-#home{background:#fbe6c8 url(./assets/poster.webp) center/cover no-repeat;display:flex;align-items:center}
-#home:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#ffe9c59c,transparent 43%)}
-#title{position:relative;width:42%;text-align:center;animation:arrive .65s both}
-.edition{font-size:clamp(11px,1.03vw,18px);text-transform:uppercase;letter-spacing:.18em}
-h1,h2,#won i,#speech strong{font:italic 700 2.15em/1.04 Lora,Georgia,serif}
-h1{margin:.18em 0 .39em;font-size:min(6.09vw,11vh);letter-spacing:-.055em;color:var(--sea);text-shadow:0 .036em #fff2d9,0 .046em .04em #82532955;transform:rotate(-4deg)}
-h1 em{color:#b03821;font-size:1.33em;line-height:.89}
-.menu{display:flex;gap:.42em;flex-wrap:wrap;justify-content:center;width:min(68%,330px);margin:auto}
-.menu button,.exit,#workshop,#hud button,#paper button,#paper a{background:var(--paper);border-radius:8px 13px 8px 12px;box-shadow:0 3px 0 #bf8e57,0 6px 15px #0c273a20}
-.menu button{flex:auto}
+h2,#won i,#speech strong{font:italic 700 2.15em/1.04 Lora,Georgia,serif}
+#hud button,#paper button,#paper a{background:var(--paper);border-radius:8px 13px 8px 12px;box-shadow:0 3px 0 #bf8e57,0 6px 15px #0c273a20}
 button.primary,#hud button.primary,#paper button.primary{color:#fff4dc;background:var(--red);box-shadow:0 4px 0 #6f2012,0 7px 19px #6c250845;font-size:1.25em;min-height:52px}
-.menu .primary{flex-basis:100%;margin-bottom:6px}
-.exit,#workshop{position:absolute;left:var(--edge);top:var(--up);font-size:14px}
-#workshop{left:auto;right:var(--right)}
 #dim{background:#082c3f9e;display:grid;place-items:center;padding:var(--up) var(--right) var(--down) var(--edge);z-index:4;animation:arrive .22s both}
 #paper{background:var(--paper);position:relative;width:min(94vw,520px);max-height:calc(100dvh - var(--up) - var(--down) - 12px);overflow:auto;overscroll-behavior:contain;border-radius:4px 14px 6px 13px;padding:clamp(16px,4vw,32px);box-shadow:0 7px #cd9c63,0 20px 54px #09233266;scrollbar-width:thin}
 h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
@@ -74,13 +63,6 @@ h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
 #mark{position:absolute;transform:translate(-50%,-50%);width:42px;height:42px;border:4px solid white;border-radius:50%;box-shadow:0 0 0 4px var(--red);animation:arrive .16s}
 @media(hover:hover){button:not(:disabled):hover,a:hover{filter:brightness(1.08);transform:translateY(-2px)}}
 @media(max-aspect-ratio:13/10){
-  #home{align-items:stretch;background-size:auto 74%;background-position:81% 50%}
-  #home:before{background:linear-gradient(#ffe8cd 12%,#ffe8cd87 24%,transparent 40%,transparent 65%,#ffe4bb 87%)}
-  #title{width:100%;display:flex;flex-direction:column;align-items:center;padding:calc(var(--up) + 60px) 0 calc(var(--down) + 18px)}
-  h1{font-size:min(11.3vw,7.2vh)}
-  .menu{margin:auto auto 0;width:min(79%,345px)}
-  .menu .primary{min-height:46px}
-  .edition{font-size:min(2.9vw,1.65vh)}
   #task{top:calc(var(--up) + 56px);max-width:94%;padding:7px 12px}
   #task b{display:block;margin:0}
   #speech{bottom:auto;top:calc(var(--up) + 117px);max-width:94%;font-size:14px;padding:8px 11px}
@@ -95,11 +77,6 @@ h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
   #paper{font-size:14px}
 }
 @media(orientation:landscape) and (max-height:570px){
-  #title{font-size:13px}
-  h1{font-size:min(5.8vw,10vh)}
-  .menu{width:74%}
-  .menu button{font-size:13px;padding:4px 7px}
-  .menu .primary{min-height:43px}
   #task{font-size:13px;padding:6px 10px;max-width:calc(100% - 226px)}
   #task b{display:none}
   #hud #speech{font-size:14px;padding:8px 11px}
@@ -109,11 +86,8 @@ h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
   #won i{font-size:20px}
   #hud #next,#hud #skip{min-height:40px}
   .cut #speech{bottom:calc(var(--down) + 48px)}
-  #workshop,.exit{top:7px;min-height:38px;font-size:12px}
 }
 @media(max-height:650px) and (orientation:portrait){
-  #title{padding-top:calc(var(--up) + 46px);padding-bottom:var(--down)}
-  #home{background-size:auto 76%}
   #task{top:calc(var(--up) + 49px);font-size:12px}
   #speech:not(.cut #speech){top:calc(var(--up) + 98px);font-size:12px}
 }
@@ -189,7 +163,7 @@ h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
  #hud.roam.touch .free .act{grid-area:3/2;min-width:39px}
  #hud.roam.touch .free .dash{grid-area:3/3}
  #hud.roam.touch #speech{bottom:calc(var(--down) + 180px);max-width:94%}
- .edition::after{content:" · лучше по горизонтали"}
+
 }
 
 

@@ -1,7 +1,5 @@
-# Generated install icon
+# Луша, Тюк и одно письмо
 
-Pocket Forge creates `icon.svg` automatically from the application name, accent and background colors.
+Авторский векторный знак «Квартирного прилива». Белая раковина с синими цветами и латунный почтовый ящик повторяют дома героев. Печать на общем конверте связывает две клешни в центре.
 
-Replace it with a deliberate app-specific symbol before calling the product visually finished. Keep the same local path or update both the manifest and Service Worker shell together.
-
-Platform-specific PNG generation can be added later without changing the app identity contract.
+Исходник `icon.svg` имеет квадратное поле 512 × 512. Фон продолжается до краёв, скругление задаёт устройство. При экспорте сохраните видимыми четыре глаза, клешни и сургучную печать. Проверяйте изображение на светлой и тёмной подложках при 48 и 32 пикселях, дополнительно в круглой маске. Все формы и градиенты находятся внутри SVG.

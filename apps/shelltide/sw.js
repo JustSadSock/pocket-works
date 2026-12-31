@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shelltide-';
-const CACHE_NAME = 'shelltide-v1.3.0';
-const APP_VERSION = '1.3.0';
+const CACHE_NAME = 'shelltide-v1.4.0';
+const APP_VERSION = '1.4.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["На первом пролёте ветер подхватывает только раскрытый парус. Удерживайте прыжок вдвоём. На переправах появились сигнальные тросы.","На одиннадцати причалах появились шлюзы, ручные лебёдки, встречная почта и печати с меняющимися знаками.","В колокольне соедините трубы и ответьте на третий звон. В меню «Испытания» доступны шесть задач с отдельными сохранениями.","Луша щебечет, Тюк воркует. Теперь слышны лапки на досках и песке, шорох паруса, всплески и звон шестерёнок. Писки можно выключить отдельно."];
+const RELEASE_NOTES = ["В главном меню Луша и Тюк встречают закат у маяка. Нажмите на одного из них, чтобы подбросить письмо.","У игры новая иконка, рисованное название и золотая лента выбора. Стрелки и геймпады сразу перемещают ленту с первого пункта."];
 const APP_SHELL = [
   './stamps.js',
   './guidance.js',
@@ -57,7 +57,15 @@ const APP_SHELL = [
   './assets/dawn.mp3',
   './assets/lora-cyrillic.woff2',
   './assets/lora-latin.woff2',
-  './assets/poster.webp',
+  './title.css',
+  './quay.js',
+  './evening.js',
+  './assets/headland.svg',
+  './assets/marquee.svg',
+  './assets/ribbon.svg',
+  './icons/icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
   './assets/quay.mp3',
   './assets/sea.mp3',
   './assets/storm.mp3',

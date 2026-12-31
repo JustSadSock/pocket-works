@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 940 410" stroke-linejoin="round" fill-rule="evenodd">
+  <title>Квартирный прилив</title>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".58" stop-color="#fff8db"/><stop offset="1" stop-color="#ffdc99"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff9b2"/><stop offset=".17" stop-color="#ffe76b"/><stop offset=".53" stop-color="#ffc137"/><stop offset=".54" stop-color="#ffb427"/><stop offset=".85" stop-color="#ff932e"/><stop offset="1" stop-color="#ff752d"/>
+    </linearGradient>
+    <g id="top">
+      <path transform="translate(79.64 58.27) rotate(-6) scale(0.9 0.97) translate(-40 0)" d="M2 4L29 0L28 40Q38 39 44 18L50 0L79 4L68 31Q63 44 54 48Q64 50 70 70L81 96L51 100L42 70Q39 60 28 60L29 98L4 100Z"/>
+      <path transform="translate(160.97 49.08) rotate(-5) scale(0.9 0.96) translate(-38 0)" d="M3 3Q22 -1 40 0C61 0 73 9 73 24Q73 39 59 46C84 50 82 88 59 96Q38 103 3 99L4 54ZM29 20V39Q48 40 48 29Q49 17 29 20ZM29 58V80Q51 82 51 68Q51 56 29 58Z"/>
+      <path transform="translate(245.45 45.38) rotate(-2) scale(0.9 0.9) translate(-43.5 0)" d="M-1 97L13 51L28 1L62 0L87 98L58 100L55 82L30 82L26 100ZM34 62L52 61L44 23Z"/>
+      <path transform="translate(329.94 37.48) rotate(-4) scale(0.9 0.92) translate(-38 0)" d="M2 3Q21 -1 42 0Q77 1 76 34Q75 71 30 68L30 99L3 100ZM29 21L29 47Q50 48 50 33Q50 19 29 21Z"/>
+      <path transform="translate(411.27 39.44) rotate(-1) scale(0.9 0.9) translate(-40 0)" d="M0 2L80 0L78 26L54 25L55 98L25 100L27 25L2 28Z"/>
+      <path transform="translate(496.66 42.09) rotate(1) scale(0.9 0.89) translate(-42.5 0)" d="M2 2L28 0L26 55L58 3L82 1L84 98L57 100L59 45L27 97L4 100Z"/>
+      <path transform="translate(580.24 40.54) rotate(1) scale(0.9 0.9) translate(-38 0)" d="M2 3Q21 -1 42 0Q77 1 76 34Q75 71 30 68L30 99L3 100ZM29 21L29 47Q50 48 50 33Q50 19 29 21Z"/>
+      <path transform="translate(663.37 44.73) rotate(4) scale(0.9 0.9) translate(-42 0)" d="M1 3L28 0L29 36L56 35L54 1L81 3L83 98L56 100L56 61L28 63L28 99L3 98Z"/>
+      <path transform="translate(760.51 47.67) rotate(3) scale(0.9 0.93) translate(-53.5 0)" d="M2 3L29 0L28 32Q72 28 72 65Q72 94 46 98Q32 101 4 99ZM29 52L29 79Q48 82 48 65Q48 50 29 52ZM77 2L104 0L106 98L78 100Z"/>
+      <path transform="translate(858.1 59.04) rotate(8) scale(0.9 0.95) translate(-42.5 0)" d="M2 2L28 0L26 55L58 3L82 1L84 98L57 100L59 45L27 97L4 100ZM12 -29L30 -32Q41 -15 53 -33L72 -30Q69 -7 43 -7Q16 -7 12 -29Z"/>
+    </g>
+    <g id="low">
+      <path transform="translate(139.21 179.02) rotate(-6) scale(1.42 1.67) translate(-42.5 0)" d="M1 3L82 0L84 99L56 100L57 25L29 26L30 99L2 100L4 42Z"/>
+      <path transform="translate(268.83 164.71) rotate(-4) scale(1.42 1.6) translate(-38 0)" d="M2 3Q21 -1 42 0Q77 1 76 34Q75 71 30 68L30 99L3 100ZM29 21L29 47Q50 48 50 33Q50 19 29 21Z"/>
+      <path transform="translate(398.46 168.47) rotate(1) scale(1.42 1.53) translate(-42.5 0)" d="M2 2L28 0L26 55L58 3L82 1L84 98L57 100L59 45L27 97L4 100Z"/>
+      <path transform="translate(538 164.42) rotate(-2) scale(1.42 1.54) translate(-45 0)" d="M-2 79Q18 77 18 38L21 1L86 0L89 98L61 100L60 24L44 25Q44 104 4 101Z"/>
+      <path transform="translate(677.54 166.94) rotate(2) scale(1.42 1.54) translate(-42.5 0)" d="M2 2L28 0L26 55L58 3L82 1L84 98L57 100L59 45L27 97L4 100Z"/>
+      <path transform="translate(807.17 180.41) rotate(6) scale(1.42 1.56) translate(-38 0)" d="M3 3Q22 -1 40 0C61 0 73 9 73 24Q73 39 59 46C84 50 82 88 59 96Q38 103 3 99L4 54ZM29 20V39Q48 40 48 29Q49 17 29 20ZM29 58V80Q51 82 51 68Q51 56 29 58Z"/>
+    </g>
+    <path id="star" d="M0 -36Q3 -4 23 0Q3 4 0 36Q-4 4 -23 0Q-3 -4 0 -36Z"/>
+    <path id="wake" d="M136 375Q362 307 566 341C675 357 706 360 808 348Q722 374 633 368Q678 379 727 378C621 397 536 359 401 361Q259 361 136 375Z"/>
+  </defs>
+  <g fill="#123348" stroke="#123348">
+    <use xlink:href="#top" stroke-width="19" y="9"/>
+    <use xlink:href="#top" stroke-width="16"/>
+    <use xlink:href="#low" stroke-width="13" y="18"/>
+    <use xlink:href="#low" stroke-width="12"/>
+    <use xlink:href="#wake" stroke-width="15" y="9"/>
+  </g>
+  <use xlink:href="#top" fill="#ae573a" stroke="#ae573a" stroke-width="3" y="8"/>
+  <use xlink:href="#top" fill="url(#paper)" stroke="#fffbed" stroke-width="2"/>
+  <use xlink:href="#low" fill="#b03924" stroke="#b03924" stroke-width="4" y="14"/>
+  <use xlink:href="#low" fill="#f16423" stroke="#e46126" stroke-width="3" y="7"/>
+  <use xlink:href="#low" fill="url(#gold)" stroke="#fff2a3" stroke-width="2.1"/>
+  <use xlink:href="#wake" fill="#d44520" y="13"/>
+  <use xlink:href="#wake" y="8" fill="url(#gold)" stroke="#fff1a7" stroke-width="2"/>
+  <g fill="#ffe283">
+    <use xlink:href="#star" transform="translate(39 239)"/>
+    <use xlink:href="#star" transform="translate(907 228) scale(.86)"/>
+    <use xlink:href="#star" transform="translate(882 271) scale(.45)"/>
+    <use xlink:href="#star" transform="translate(62 291) scale(.42)"/>
+  </g>
+  <g fill="#fffef1">
+    <use xlink:href="#star" transform="translate(264 169) scale(.81)"/>
+    <use xlink:href="#star" transform="translate(775 173) scale(1.04)"/>
+    <use xlink:href="#star" transform="translate(449 38) scale(.55)"/>
+  </g>
+</svg>
