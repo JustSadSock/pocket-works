@@ -1,0 +1,635 @@
+// Continuous local co-op. Metric positions, +Y up and -Z forward.
+// Simulation never needs a browser, scene graph, or a rendering clock.
+const { PI,sin,cos,hypot,atan2,abs,min,max,sqrt }=Math
+const DT=1/120, GRAVITY=25, JUMP=sqrt(2*GRAVITY*2.15), SPEED=6.5
+const TOGETHER=14.2, WATER=-2.74, FOOT=.16
+const names=['Луша','Тюк']
+const clamp=(x,a,b)=>max(a,min(x,b))
+const unit=t=>clamp(t,0,1)
+const ease=t=>t*t*(3-2*t)
+const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
+const who=(o,i)=>o.who==null||o.who===-1||o.who===i
+const owner=o=>names[o.who]||'Вместе'
+const mobile=new Set(['ferry','lift','bridge','sink','float','wind'])
+const boss=new Set(['bell','seal','collector'])
+const copy=o=>JSON.parse(JSON.stringify(o))
+const activeFor=(p,t)=>!p.fallen&&!p.reel&&abs(p.y-t.y)<1.12
+const near=(p,t,r)=>activeFor(p,t)&&distance(p,t)<=r
+const point=p=>({x:p.x,y:p.y,z:p.z})
+const angle=a=>atan2(sin(a),cos(a))
+const objectNames={pad:'Свет',cargo:'Взять',lever:'Рычаг',socket:'Вставить',enemy:'Удар'}
+
+// Signed distance to the slightly rounded walking surface. A small foot
+// radius allows edge landings and covers cracks between touching piers.
+function edge(a,x,z) {
+  const r=min(.29,a.w*.18,a.d*.18)
+  const u=abs(x-a.x)-a.w*.5+r,v=abs(z-a.z)-a.d*.5+r
+  return hypot(max(u,0),max(v,0))+min(0,max(u,v))-r
+}
+
+function player(i) {
+  const x=i?1.15:-1.15
+  return {
+    x,y:0,z:0,vx:0,vy:0,vz:0,grounded:true,ground:0,facing:PI,
+    cargo:null,action:0,hit:0,speed:0,fallen:0,reel:0,stride:0,
+    safe:{x,y:0,z:0,ground:0},coyote:.115,jumpBuffer:0,jumpHeld:0,
+    dash:0,dashCD:0,airDash:true,guard:0,swing:0,boost:0,trade:0,
+    held:{act:false,jump:false,dash:false},pressed:{act:false,jump:false,dash:false}
+  }
+}
+
+function platform(a,id) {
+  const p={...a,id,ox:a.x,oy:a.y,oz:a.z,active:a.kind!=='bridge',
+    mx:0,my:0,mz:0,phase:0,riding:0,sinking:0,wait:0,
+    crossed:false,returnTrip:false,unloaded:false}
+  if(!p.active)p.y=-3.65
+  return p
+}
+
+function advance(p,s,step) {
+  const x=p.x,y=p.y,z=p.z
+  switch(p.kind) {
+    case 'lift':case 'ferry': {
+      if(p.duet) {
+        const riders=s.players.filter(q=>q.ground===p.id).length
+        p.riding=riders
+        // Dock on the far shore until both have really disembarked. A
+        // return trip then lets them retrieve a skipped letter or pearl.
+        if(!riders&&p.phase===1&&s.players.every(q=>q.ground>p.id))p.unloaded=true
+        if(!riders&&p.phase===0&&s.players.every(q=>q.ground>=0&&q.ground<p.id))p.returnTrip=false
+        if(riders===2&&p.unloaded){p.returnTrip=true;p.unloaded=false}
+        if(riders===2||(riders&&p.crossed))p.wait=2.5
+        else if(!riders&&!p.unloaded)p.wait=max(0,p.wait-step)
+        // A jump by one rider cannot reverse the drive while their friend
+        // is aboard. If separated, an unlocked empty car will fetch them.
+        const outbound=!p.returnTrip&&(p.wait>0||p.unloaded)
+        p.phase=unit(p.phase+(outbound?step:-step)/max(1.55,hypot(p.dx||0,p.dy||0,p.dz||0)/3.2))
+      } else p.phase=(1-cos(2*PI*s.time/(p.period||4)))*.5
+      if(p.phase===1)p.crossed=true
+      const t=p.duet?ease(p.phase):p.phase
+      p.x=p.ox+(p.dx||0)*t
+      p.y=p.oy+(p.dy||0)*t
+      p.z=p.oz+(p.dz||0)*t
+      break
+    }
+    case 'bridge':
+      if(s.links[p.link]){
+        p.phase=unit(p.phase+step/.43)
+        p.y=-3.65+(3.65+p.oy)*ease(p.phase)
+        p.active=p.phase===1
+      }
+      break
+    case 'sink':
+      if(p.sinking || s.players.some(q=>q.ground===p.id))p.sinking+=step
+      if(p.sinking>5.25)p.sinking=0
+      p.phase=unit((p.sinking-3.16)/.46)-unit((p.sinking-4.53)/.72)
+      p.y=p.oy-(p.oy+3.62)*ease(p.phase)-.072*sin(unit(p.sinking/3.16)*PI)*sin(p.sinking*12)
+      p.active=p.phase<.7
+      break
+    case 'float':
+      p.y=p.oy+.125*sin(s.time*1.85+p.id*.91)
+  }
+  p.mx=p.x-x;p.my=p.y-y;p.mz=p.z-z
+}
+
+function anchor(p,a){
+  // Always reserve a foothold inside the stable island, never on its lip.
+  const w=max(0,a.w/2-.48),d=max(0,a.d/2-.48)
+  p.safe.x=clamp(p.x,a.x-w,a.x+w)
+  p.safe.z=clamp(p.z,a.z-d,a.z+d)
+  p.safe.y=a.y;p.safe.ground=a.id
+  p.safe.dx=p.safe.x-a.x;p.safe.dz=p.safe.z-a.z
+}
+function footing(s,base){
+  const deck=s.land[base.ground]
+  if(base.dx==null)return base
+  return {x:deck.x+base.dx,y:deck.y,z:deck.z+base.dz,ground:base.ground}
+}
+function stand(p,target){
+  p.x=target.x;p.y=target.y;p.z=target.z
+  p.ground=target.ground;p.grounded=true;p.coyote=.115
+  p.vx=p.vy=p.vz=p.dash=p.jumpBuffer=p.fallen=p.reel=p.speed=0
+  p.guard=1;p.airDash=true
+}
+
+function onDeck(p,land,oldY) {
+  let deck=null
+  for(const a of land) {
+    if(!a.active || a.y<=WATER || (deck && a.y<deck.y)) continue
+    // A planted foot can step over the seam between adjacent boards.
+    // Once airborne only a descending top-surface crossing may land.
+    const old=land[p.ground]
+    const step=p.grounded&&abs(a.y-p.y)<=.24&&
+      abs(a.x-old.x)<=(a.w+old.w)/2+.12&&abs(a.z-old.z)<=(a.d+old.d)/2+.12
+    if(!step&&(p.y>a.y+.004 || oldY<a.y-a.my-.075 || p.vy*DT>a.my+.0001))continue
+    if(edge(a,p.x,p.z)<=FOOT)deck=a
+  }
+  return deck
+}
+
+// The folded letter catches air only after both jumps have crested.
+// It can brake a descent, never turn a fall into another upward jump.
+function canSail(s) {
+  const [a,b]=s.players
+  return a.jumpHeld>.18&&b.jumpHeld>.18&&!a.grounded&&!b.grounded&&
+    !a.reel&&!b.reel&&!a.fallen&&!b.fallen&&a.y>WATER&&b.y>WATER&&
+    min(a.vy,b.vy)<0&&max(a.vy,b.vy)<1.35&&distance(a,b)<9
+}
+function unfold(s,emit) {
+  for(const p of s.players)p.jumpHeld=p.held.jump?p.jumpHeld+DT:0
+  const open=canSail(s)
+  if(open&&!s.sailing)emit('sail',0)
+  s.sailing=open
+  if(!open)return
+  const [a,b]=s.players,d=distance(a,b)
+  if(d>5.8){
+    const force=DT*(d-5.8)*.46/d
+    const dx=(b.x-a.x)*force,dz=(b.z-a.z)*force
+    a.x+=dx;a.z+=dz;b.x-=dx;b.z-=dz
+  }
+}
+
+function motion(s,i,input,emit) {
+  const p=s.players[i]
+  // A held stick must not walk the returning player straight back off the ledge.
+  if(p.recover){
+    const ux=Number(input.x)||0,uz=Number(input.z)||0
+    if(p.pressed.jump||p.pressed.dash||ux*p.recover.x+uz*p.recover.z<.22)delete p.recover
+    else input={}
+  }
+  const axisX=clamp(Number(input.x)||0,-1,1),axisZ=clamp(Number(input.z)||0,-1,1)
+  const magnitude=hypot(axisX,axisZ),x=axisX/max(1,magnitude),z=axisZ/max(1,magnitude)
+  const stride=magnitude>.035
+  p.action=max(0,p.action-DT*3.9);p.hit=max(0,p.hit-DT*3.1)
+  p.guard=max(0,p.guard-DT);p.swing=max(0,p.swing-DT)
+  p.dashCD=max(0,p.dashCD-DT);p.trade=max(0,p.trade-DT)
+  p.boost=max(0,p.boost-DT)
+  if(p.fallen>0){
+    p.fallen=max(0,p.fallen-DT)
+    p.y=WATER+.12+.09*sin(s.time*8)
+    if(!p.fallen){
+      stand(p,footing(s,p.safe))
+      if(stride)p.recover={x,z}
+      emit('land',i)
+    }
+    return
+  }
+  if(p.reel>0){
+    p.reel=max(0,p.reel-DT)
+    const t=1-p.reel/.42,k=ease(t)
+    const target=footing(s,p.to)
+    p.x=p.from.x+(target.x-p.from.x)*k
+    p.z=p.from.z+(target.z-p.from.z)*k
+    p.y=p.from.y+(target.y-p.from.y)*t+sin(PI*t)*1.85
+    if(!p.reel)stand(p,target)
+    return
+  }
+  const oldY=p.y,deck=s.land[p.ground]
+  if(p.grounded) {
+    p.x+=deck.mx;p.y=deck.y;p.z+=deck.mz
+    p.coyote=.115;p.airDash=true
+  }else p.coyote=max(0,p.coyote-DT)
+  p.jumpBuffer=p.pressed.jump?.17:max(0,p.jumpBuffer-DT)
+  if(p.jumpBuffer>0&&p.coyote>0){
+    const spring=deck?.kind==='bounce'
+    p.vy=JUMP*(spring?Math.SQRT2:p.boost?1.19:1)
+    if(deck){
+      p.vx+=clamp(deck.mx/DT,-1.25,1.25)
+      p.vz+=clamp(deck.mz/DT,-1.25,1.25)
+    }
+    p.grounded=false;p.ground=-1
+    p.jumpBuffer=p.coyote=p.boost=0
+    p.action=.66
+    emit(spring?'bounce':'jump',i)
+  }
+  if(stride&&!p.dash) {
+    const delta=angle(atan2(x,z)-p.facing)
+    p.facing=angle(p.facing+delta*min(1,DT*22))
+  }
+  if(p.pressed.dash&&!p.dashCD&&(p.grounded||p.airDash)){
+    const theta=stride?atan2(x,z):p.facing
+    p.facing=theta;p.dash=.154;p.dashCD=.55;p.action=1
+    if(!p.grounded)p.airDash=false
+    p.vx=sin(theta)*13;p.vz=cos(theta)*13
+    emit('dash',i)
+  }
+  if(p.dash){
+    p.dash=max(0,p.dash-DT)
+    if(!p.dash){p.vx*=.5;p.vz*=.5}
+  }else{
+    const ice=p.grounded&&deck.kind==='ice'
+    const accel=p.grounded ? (ice ? (stride?18:12) : (stride?45:52)) : (stride?31:25)
+    // Vector braking gives analog and keyboard input equal stopping radii.
+    const du=(stride?x*SPEED:0)-p.vx,dv=(stride?z*SPEED:0)-p.vz
+    const factor=min(1,accel*DT*(p.hit>.66?.14:1)/max(.00001,hypot(du,dv)))
+    p.vx+=du*factor;p.vz+=dv*factor
+  }
+  const drift=p.grounded&&deck.kind==='wind'
+  p.x+=(p.vx+(drift?deck.dx||0:0))*DT
+  p.z+=(p.vz+(drift?deck.dz||0:0))*DT
+  p.speed=unit(hypot(p.vx,p.vz)/SPEED)
+  if(!p.grounded) {
+    const before=p.vy
+    if(s.sailing&&before<=0)p.vy=-2.3+(before+2.3)*Math.exp(-12*DT)
+    else p.vy-=GRAVITY*DT
+    p.y+=(before+p.vy)*DT/2
+  }
+  // Lock feet to the moving deck, even on descent. Use the crossing
+  // test only when changing supports or at the end of a jump.
+  const next=p.grounded&&deck.active&&edge(deck,p.x,p.z)<=FOOT ? deck : onDeck(p,s.land,oldY)
+  if(next) {
+    if(!p.grounded&&p.vy<-2)emit('land',i)
+    p.y=next.y;p.vy=0;p.grounded=true;p.ground=next.id
+    // A lift or ferry is the only way across some gaps. Remember a
+    // relative point aboard it, even when the other rider has left.
+    if(next.kind!=='wind'&&next.kind!=='sink'&&edge(next,p.x,p.z)<-.21)anchor(p,next)
+    p.stride+=hypot(p.vx,p.vz)*DT
+    if(p.stride>.98){p.stride%=.98;emit('move',i)}
+  }else {p.grounded=false;p.ground=-1}
+  if(p.y<WATER){
+    p.fallen=1.24;p.hit=1
+    p.vx=p.vy=p.vz=p.dash=p.speed=p.coyote=0
+    emit('fall',i)
+  }
+}
+
+// A runner reaching the camera leash loses only their outward velocity.
+// Never tow a stationary partner off a platform.
+function tether(s,prior){
+  const [a,b]=s.players
+  const d=distance(a,b)
+  const tension=d-TOGETHER
+  if(tension<0 || a.fallen||b.fallen||a.reel||b.reel)return
+  const dx=(a.x-b.x)/d,dz=(a.z-b.z)/d
+  for(let i=0;i<2;i++){
+    const p=s.players[i],k=i?-1:1,old=prior[i]
+    const away=max(0,((p.x-old.x)*dx+(p.z-old.z)*dz)*k)
+    const velocity=max(0,(p.vx*dx+p.vz*dz)*k)
+    const amount=min(tension,away)
+    p.x-=amount*dx*k;p.z-=amount*dz*k
+    p.vx-=velocity*dx*k;p.vz-=velocity*dz*k
+  }
+}
+
+
+function closestAction(s,i) {
+  const p=s.players[i],q=s.players[1-i]
+  if(p.fallen||p.reel)return null
+  if(q.fallen&&p.grounded)return 'rescue'
+  let best=null,score=Infinity
+  for(const t of s.things) {
+    if(t.done||!who(t,i)||!activeFor(p,t))continue
+    const enemy=t.kind==='enemy'
+    if(!(t.kind==='pad'&&t.duet==='light'&&t.active)&&
+        !enemy&&t.kind!=='lever'&&!(t.kind==='cargo'&&!p.cargo)&&
+        !(t.kind==='socket'&&p.cargo?.link===t.link))continue
+    const d=distance(p,t)
+    if(d<=(enemy?2.42:1.46)&&d+(enemy?1.2:0)<score){
+      best=t;score=d+(enemy?1.2:0)
+    }
+  }
+  if(best)return best
+  if(p.grounded&&q.grounded&&p.y-q.y>2.15&&p.y-q.y<=3.12&&distance(p,q)<3.2)return 'pull'
+  if(near(p,q,2.04)&&!q.reel){
+    if(p.cargo&&!p.trade)return 'pass'
+    if(!p.cargo&&!q.cargo&&p.grounded&&q.grounded)return 'boost'
+  }
+  return 'strike'
+}
+
+function flanked(s,t){
+  const [a,b]=s.players
+  return near(a,t,3.25)&&near(b,t,3.25)&&(a.x-t.x)*(b.x-t.x)+(a.z-t.z)*(b.z-t.z)<=.08
+}
+function strike(s,t,i,emit) {
+  if(t.done)return
+  // The bell echoes after a short delay. The collector guards both hooks
+  // until the crabs actually surround him, even if the first strike lands.
+  if(t.marked===1-i&&((t.enemy==='bell'&&t.window>4.22)||
+      (t.enemy==='collector'&&!flanked(s,t)))){
+    emit('attack',i,t.enemy)
+    return
+  }
+  t.hit=1;t.action=0
+  if(boss.has(t.enemy)&&t.marked!==1-i) {
+    if(t.marked<0){
+      t.marked=i;t.window=4.5
+    }
+    emit('attack',i,t.enemy)
+    return
+  }
+  t.done=true;t.active=false
+  emit('fight',i,t.enemy)
+}
+// Echoes are a call, answer and resolution. Only the indicated hand can
+// advance the sequence. Losing the interval clears the phrase, not the map.
+function phrase(parts,count){
+  for(const o of parts) {
+    o.notes=count;o.next=o.who===count%2&&count<3
+    o.active=count>o.who;o.window=count>0&&count<3?2:0
+    if(count===3)o.done=true
+  }
+}
+
+function act(s,i,emit){
+  const p=s.players[i],q=s.players[1-i]
+  if(p.swing)return
+  const target=closestAction(s,i)
+  if(!target)return
+  p.swing=.205;p.action=1
+  if(target==='rescue'||target==='pull'){
+    // Anchor the line on the helper's last stable foothold. The player
+    // keeps cargo and can be caught before losing progress to a fall.
+    q.fallen=0;q.grounded=false;q.ground=-1
+    q.from=point(q);q.to={...p.safe};q.reel=.42
+    if(target==='pull')q.to={...point(p),ground:p.ground}
+    const a=s.land[q.to.ground]
+    const offset=q.to.x<a.x?1.12:-1.12
+    q.to.dx=clamp((q.to.dx??q.to.x-a.x)+offset,-a.w*.5+.35,a.w*.5-.35)
+    q.to.dz=clamp(q.to.dz??q.to.z-a.z,-a.d*.5+.4,a.d*.5-.4)
+    emit('rescue',i)
+  }else if(target==='pass'){
+    const c=p.cargo;p.cargo=q.cargo;q.cargo=c
+    p.trade=q.trade=.32;q.action=1
+    emit('swap',i)
+  }else if(target==='boost'){
+    // Let the recipient choose the instant of release with their own jump.
+    q.boost=2.15
+    emit('bounce',i)
+  }else if(target==='strike')emit('attack',i)
+  else{
+    const t=target
+    p.facing=atan2(t.x-p.x,t.z-p.z)
+    if(t.kind==='enemy')strike(s,t,i,emit)
+    if(t.kind==='lever'){
+      if(t.duet==='echo'){
+        if(!t.next)return
+        phrase(s.things.filter(o=>o.link===t.link),t.notes+1)
+      }else{
+        t.active=true
+        if(t.duet)t.window=2.5
+        else t.done=true
+      }
+      emit('switch',i)
+    }
+    if(t.kind==='cargo'){
+      p.cargo={kind:'cargo',id:t.id,link:t.link,who:t.who??-1}
+      t.done=true;emit('pickup',i)
+    }
+    if(t.kind==='socket'){
+      t.done=t.active=true;p.cargo=null
+      emit('drop',i)
+    }
+  }
+}
+
+function enemy(s,t,emit){
+  if(t.done)return
+  const kind=t.enemy,clock=s.time+t.id*.17
+  const victim=distance(s.players[0],t)<distance(s.players[1],t)?0:1
+  const target=s.players[victim]
+  t.hit=max(0,t.hit-DT*4.5)
+  if(t.window>0) {
+    t.window=max(0,t.window-DT)
+    if(!t.window)t.marked=-1
+  }
+  const period=kind==='bell'?3.3:kind==='eel'?2.65:kind==='gull'?2.9:3.8
+  const beat=(clock%period)/period
+  t.action=t.hit||t.window?0:unit((beat-.48)*4)*unit((1-beat)*6)
+  let reach=.87
+  if(kind==='gull'){
+    t.x+=sin(clock*2.17)*1.23;t.z+=cos(clock*2.17)*.63
+    t.y+=.19+.23*(1-sin(beat*2*PI))
+    reach=.68+t.action*.34
+  }else if(kind==='eel'){
+    reach=beat>.78&&beat<.89?2.18:.59
+  }else if(kind==='urchin'){
+    reach+=.26*t.action
+  }else if(kind==='bell'){
+    reach=beat>.76&&beat<.87?2.85:.98
+  }else if(kind==='collector'){
+    // The winch sweeps a cross over the deck. The diagonal pockets stay
+    // safe and leave space to set up a flanking strike.
+    reach=1.04
+  }else if(kind==='seal'){
+    if(beat<.49||t.aim==null)t.aim=atan2(target.x-t.x,target.z-t.z)
+    t.x+=sin(t.aim)*t.action*.84;t.z+=cos(t.aim)*t.action*.84
+    reach=1.08
+  }
+  t.facing=atan2(target.x-t.x,target.z-t.z)
+  for(let i=0;i<2&&!t.done;i++){
+    const p=s.players[i]
+    const chain=kind==='collector'&&t.action>.75&&min(abs(p.x-t.x),abs(p.z-t.z))<.62
+    if(p.fallen||p.reel||distance(p,t)>(chain?3.75:reach))continue
+    if(p.dash&&abs(p.y-t.y)<1.26){
+      if(t.hit===0)strike(s,t,i,emit)
+      continue
+    }
+    if(!boss.has(kind)&&p.vy<-.3&&p.y-t.y>.32&&p.y-t.y<.76&&distance(p,t)<.86){
+      strike(s,t,i,emit)
+      p.vy=7.4;p.action=1
+      emit('bounce',i)
+      continue
+    }
+    if(t.hit||t.window||p.guard||p.swing||abs(t.y-p.y)>.69)continue
+    const angle=atan2(p.x-t.x,p.z-t.z)
+    const impulse=chain?-5.5:kind==='seal'?7.2:4.8
+    p.vx=sin(angle)*impulse;p.vz=cos(angle)*impulse
+    p.hit=1;p.guard=1.1
+    emit('hit',i,t.enemy)
+  }
+}
+
+function contacts(s,groups,emit) {
+  for(const t of s.things){
+    if(t.done)continue
+    const a=s.land[t.base]
+    t.x=t.ox+(a?a.x-a.ox:0)
+    t.z=t.oz+(a?a.z-a.oz:0)
+    t.y=t.oy+(a?a.y-a.oy:0)
+    if(t.kind==='enemy'){
+      enemy(s,t,emit)
+      continue
+    }
+    if(t.kind==='lever'){
+      t.window=max(0,t.window-DT)
+      if(t.duet==='echo'){
+        if(t.notes&&!t.window)phrase(s.things.filter(o=>o.link===t.link),0)
+      }else t.active=t.window>0
+    }
+    if(t.kind==='pad')t.active=false
+    for(let i=0;i<2;i++){
+      const p=s.players[i]
+      if(!who(t,i)||!near(p,t,t.kind==='post'?1.64:1.15))continue
+      if(t.kind==='pad'&&p.grounded&&abs(t.y-p.y)<.5){
+        t.active=true
+      }else if(t.kind==='pearl'||t.kind==='star'){
+        if(t.kind==='star')s.star=true
+        emit(t.kind==='star'?'secret':'pickup',i)
+        t.done=true
+        break
+      }else if(t.kind==='post'&&p.grounded){
+        t.active=t.done=true
+        if(!mobile.has(s.land[p.ground].kind))anchor(p,s.land[p.ground])
+        emit('save',i)
+        break
+      }
+    }
+  }
+  for(let i=0;i<2;i++)if(s.players[i].pressed.act)act(s,i,emit)
+  for(const g of groups)if(!s.links[g.id]){
+    const lead=g.parts[0]
+    if(lead.duet==='light'){
+      const charging=g.parts.every(t=>t.active&&s.players[t.who].held.act)
+      for(const t of g.parts)t.charge=unit(t.charge+DT*(charging?1:-1.6))
+      if(lead.charge<1)continue
+    }
+    if(!g.parts.every(t=>t.done||(t.active&&t.duet!=='echo')))continue
+    s.links[g.id]=true
+    for(const t of g.parts)t.done=true
+    emit('switch',g.parts[0].who===1?1:0)
+  }
+  if(s.players.every(p=>p.ground===s.land.length-1)&&groups.every(g=>s.links[g.id])){
+    s.won=true;emit('win',0)
+  }
+}
+
+
+function objective(s,groups) {
+  if(s.won)return 'Вместе!'
+  const missing=s.players.findIndex(p=>p.fallen)
+  if(missing>=0)return s.players[1-missing].fallen?'Возвращаемся на берег':names[1-missing]+', вытяни друга из воды'
+  const returning=s.players.findIndex(p=>p.recover)
+  if(returning>=0)return names[returning]+', отпусти движение или прыгни'
+  if(distance(...s.players)>TOGETHER-.27)return 'Дождитесь друг друга'
+  const helper=s.players.findIndex((p,i)=>p.grounded&&p.y>s.players[1-i].y+2.15&&closestAction(s,i)==='pull')
+  if(helper>=0)return names[helper]+', подтяни друга на уступ'
+  for(const p of s.players){
+    const deck=s.land[p.ground]
+    if(deck?.duet&&!deck.returnTrip&&deck.phase<.03)return deck.kind==='lift'?'Встаньте вдвоём на подъёмник':'Вдвоём на паром'
+    if(deck?.duet&&deck.unloaded)return 'Встаньте вдвоём для обратного пути'
+  }
+  const g=groups.find(o=>!s.links[o.id])
+  if(!g)return s.players.some(p=>p.ground===s.land.length-1)?'Оба к флагам':'К флагам на дальнем берегу'
+  const t=g.parts.find(o=>!o.done)
+  if(!t)return 'К флагам'
+  switch(t.kind){
+    case 'pearl':return 'Соберите жемчуг своего цвета'
+    case 'cargo':return owner(t)+', возьми посылку'
+    case 'socket':{
+      const i=s.players.findIndex(p=>p.cargo?.link===t.link)
+      if(i<0)return 'Найдите посылку'
+      return who(t,i)?names[i]+', доставь посылку к гнезду':names[i]+', передай посылку другу'
+    }
+    case 'pad':
+      if(t.duet==='light')return 'На кругах держите «Свет» вдвоём · '+Math.floor(t.charge*100)+'%'
+      return g.parts.length>1?'Встаньте на оба круга вместе':owner(t)+', нажми плиту'
+    case 'lever':{
+      if(t.duet==='echo'){
+        const prompt=['Луша, первый удар','Тюк, ответь','Луша, заверши аккорд'][t.notes]
+        return prompt+(t.window?' · '+Math.ceil(t.window)+' с':'')
+      }
+      if(!t.duet)return owner(t)+', поверни рычаг'
+      const hot=g.parts.find(o=>o.active)
+      return hot?names[1-hot.who]+', ответь рычагом · '+Math.ceil(hot.window)+' с':'Поверните оба рычага за 2,5 секунды'
+    }
+    case 'enemy':
+      if(t.enemy==='bell'&&t.window>4.22)return 'Ждите отклика колокола'
+      if(t.enemy==='collector'&&!flanked(s,t))return 'Зайдите к Сборщику с разных сторон'
+      if(t.window)return names[1-t.marked]+', второй удар · '+Math.ceil(t.window)+' с'
+      return boss.has(t.enemy)?'Ударьте по очереди с двух сторон':'Расчистите путь клешнёй или рывком'
+    default:return 'Идите вместе к флагам'
+  }
+}
+
+// A checkpoint contains only plain data. Do not restore an incompatible
+// layout or non-finite transforms from an interrupted local write.
+function restore(s,data){
+  if(!data||data.version!==1||data.index!==s.index||!Number.isFinite(data.time)||data.time<0)return
+  if(!Number.isFinite(data.residual)||data.residual<-.001||data.residual>.25||
+      !data.links||typeof data.links!=='object'||Array.isArray(data.links)||
+      typeof data.won!=='boolean'||typeof data.star!=='boolean')return
+  const finite=p=>p&&['x','y','z'].every(k=>Number.isFinite(p[k])&&abs(p[k])<1e5)
+  const hasShape=(p,initial)=>Object.keys(initial).every(k=>{
+    if(typeof initial[k]==='number')return Number.isFinite(p[k])
+    if(typeof initial[k]==='boolean')return typeof p[k]==='boolean'
+    return true
+  })
+  for(const key of ['players','land','things']){
+    const list=data[key]
+    if(!Array.isArray(list)||list.length!==s[key].length)return
+    if(list.some((p,id)=>{
+      const initial=s[key][id]
+      if(!finite(p)||!hasShape(p,initial))return true
+      return ['kind','ox','oy','oz','w','d','id','who','link','enemy','duet'].some(k=>p[k]!==initial[k])
+    }))return
+  }
+  const buttons=o=>o&&['jump','act','dash'].every(k=>typeof o[k]==='boolean')
+  const target=o=>finite(o)&&s.land[o.ground]&&(o.dx==null||[o.dx,o.dz].every(Number.isFinite))
+  if(data.players.some(p=>!buttons(p.held)||!buttons(p.pressed)||!target(p.safe)||
+      (p.reel>0&&(!finite(p.from)||!target(p.to)))||
+      (p.grounded?!s.land[p.ground]:p.ground!==-1)))return
+  const clone=copy(data)
+  for(const k of ['players','land','things','links','time','won','star','residual'])s[k]=clone[k]
+  s.sailing=!!clone.sailing&&canSail(s)
+}
+
+export function freedom(map,checkpoint) {
+  const land=map.land.map(platform)
+  const things=map.things.map((t,id)=>{
+    const base=map.land.findIndex(a=>abs(t.y-a.y)<.12&&edge(a,t.x,t.z)<=.15)
+    return {...t,id,base,ox:t.x,oy:t.y,oz:t.z,done:false,active:false,
+      notes:0,next:t.duet==='echo'&&t.who===0,charge:0,
+      marked:-1,window:0,hit:0,action:0,facing:0}
+  })
+  const s={version:1,index:map.index,chapter:map.chapter,time:0,residual:0,
+    players:[player(0),player(1)],land,things,won:false,star:false,sailing:false,links:{}}
+  restore(s,checkpoint)
+  const groups=[]
+  for(const t of s.things)if(t.link){
+    let g=groups.find(o=>o.id===t.link)
+    if(!g){g={id:t.link,parts:[]};groups.push(g)}
+    g.parts.push(t)
+  }
+  const prior=[{},{}]
+  s.goal=objective(s,groups)
+  s.actions=i=>{
+    const selected=closestAction(s,i)
+    const text=objectNames[selected?.kind]||({pass:'Передать',rescue:'Выручить',pull:'Подтянуть',boost:'Подсадить'})[selected]||'Клешня'
+    return {jump:s.players[i].boost?'Выше!':'Прыжок',act:text,dash:'Рывок'}
+  }
+  s.save=()=>copy(s)
+  s.tick=(dt,inputs=[])=>{
+    const events=[]
+    if(s.won||!Number.isFinite(dt)||dt<=0)return events
+    function emit(type,i,enemy){
+      events.push(enemy?{type,i,enemy}:{type,i})
+    }
+    for(let i=0;i<2;i++){
+      const p=s.players[i]
+      for(const cmd of ['act','jump','dash']){
+        const key=!!inputs[i]?.[cmd]
+        p.pressed[cmd] ||= key&&!p.held[cmd]
+        p.held[cmd]=key
+      }
+    }
+    s.residual+=min(dt,.25)
+    while(s.residual>=DT-1e-10&&!s.won){
+      s.residual-=DT;s.time+=DT
+      for(const a of s.land)if(mobile.has(a.kind))advance(a,s,DT)
+      unfold(s,emit)
+      for(let i=0;i<2;i++){
+        const p=s.players[i]
+        prior[i].x=p.x;prior[i].z=p.z
+        motion(s,i,inputs[i]||{},emit)
+      }
+      tether(s,prior)
+      contacts(s,groups,emit)
+      if(s.sailing&&!canSail(s))s.sailing=false
+      for(const p of s.players)p.pressed.act=p.pressed.jump=p.pressed.dash=false
+    }
+    s.goal=objective(s,groups)
+    return events
+  }
+  return s
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "shelltide",
+  "direction": {
+    "premise": "Two enemies on a moulting island must trust each other to steer a letter through a storm.",
+    "composition": "Painted piers recede towards an open sea channel. Each side of the foreground belongs to one resident.",
+    "shapeLanguage": "A long ivory spiral faces a short postbox with a brass crown. Eye stalks extend the silhouettes over the rim.",
+    "surfaceAndMaterial": "Iron specks under cobalt petals, warm glazed edges, soft shadows at contact and caustics on sea jade.",
+    "paletteLogic": "Red legs stay distinct from dark blue legs. Gold belongs to mail, bonuses and the next step.",
+    "typography": "Italic Cyrillic Lora brings a sloping handwritten address to the title. Commissioner carries the two concise control legends.",
+    "signature": "A spiral with a little chimney and a walking postbox unfold a giant sealed envelope in the air between them.",
+    "distinction": "The lens follows their footsteps into the city, opens up for a fork and settles in closer when they carry a parcel together."
+  },
+  "architecture": {
+    "spatialLayout": "full-bleed-world",
+    "controlLocation": "bottom-deck",
+    "navigation": "world-travel",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "elastic",
+    "primaryVerb": "Run, jump and catch the same gust with the other player.",
+    "physicalFeedback": "A push off the wood raises dust. A stretched fold of paper billows between two moving shells.",
+    "spatialRationale": "Both players navigate the same space. Camera distance responds to their spread and the heights of their landings.",
+    "comparisons": [
+      {
+        "slug": "not-dead-yet",
+        "spatialDifference": "The low travelling camera frames two figures at different depths and keeps the whole harbour in view.",
+        "interactionDifference": "Two independent analogue sticks or two sets of keys steer along the same corridor."
+      },
+      {
+        "slug": "plyuty",
+        "spatialDifference": "Frontal close-ups give way to an elevated stage shared by the two protagonists.",
+        "interactionDifference": "Both travellers commit to the jump before a shared glider will open."
+      },
+      {
+        "slug": "shio-go",
+        "spatialDifference": "A narrow moving archipelago is surrounded by modeled moorings and pennants.",
+        "interactionDifference": "A jump can carry a parcel over the flooded roofs or take a friend to a higher landing."
+      },
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "A ceramic bridge floats in the centre with a clean rim for two sets of inputs.",
+        "interactionDifference": "The residents can separate vertically and reach out to pull the second player up."
+      },
+      {
+        "slug": "pendulum-room",
+        "spatialDifference": "The island has visible depth and several crossing points, with one control bank per side.",
+        "interactionDifference": "The ferry responds to two steering vectors applied at once from opposite ends."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Bundled Three.js renders articulated models with a single shared camera and a paired close-up lens.",
+    "focalAsset": "Parametric painted shells and separate leg, eye, jaw and claw pivots are built from the local cast module."
+  },
+  "motion": {
+    "character": "A skittering run, distinct anticipation before landing, wrist recoil and a long airborne arc.",
+    "action": "Both players hold the jump button together to stretch an envelope into a glider.",
+    "anticipation": "The eye stalks lead the turn while the feet move into the new stance.",
+    "response": "The crab pivots at once, its shadow tracks the landing place.",
+    "followThrough": "Bright droplets follow the landing and the shell compresses under its own weight.",
+    "interruption": "Air steering and a directional dash allow course correction mid-jump.",
+    "reducedMotion": "Disable incidental camera shake, keep essential travel, still the harbour and freeze prop drift."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#primary-action"
+    },
+    "expectedChange": "The illustrated letter gives way to an animated conversation between the two carriers.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

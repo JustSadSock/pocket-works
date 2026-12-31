@@ -1,0 +1,381 @@
+import * as T from './three.js'
+import {harbour,seasons} from './harbour.js'
+import {sea} from './glaze.js'
+import * as Cast from './cast.js'
+import {atolls,parcel} from './atolls.js'
+import {freedom} from './freedom.js'
+import {flyingLetter} from './letter.js'
+import {voyage} from './voyages.js'
+
+const {PI,sin,cos,atan2,hypot,min,max,exp,abs}=Math
+const approach=(x,to,dt,s=7)=>x+(to-x)*(1-exp(-s*dt))
+const limit=(x,l,h)=>min(h,max(l,x))
+const paint=new T.TextureLoader().load('./assets/horizon.webp')
+paint.colorSpace=T.SRGBColorSpace
+const panels=new T.TextureLoader().load('./assets/distance.webp')
+panels.colorSpace=T.SRGBColorSpace
+const repeat=new T.Vector3()
+const colors=[0xff6142,0x4ea8fb]
+const horizon=[0xc5dbe7,0xffd8c1,0xe6afb3,0xe2f4ff,0x21668c,0xffe4c4,0xffae9c,0xffdcc0]
+
+function scenery(scene,chapter){
+  const palette=seasons[chapter],fog=horizon[chapter]
+  scene.fog=new T.FogExp2(fog,chapter===4?.030:.0187)
+  scene.background=new T.Color(palette[5])
+  const ambient=new T.HemisphereLight(chapter===4?0x87e4ff:0xfffafa,chapter===4?0x4058a5:0xffc786,chapter===4?1.32:1.57)
+  const sun=new T.DirectionalLight(palette[4],2.19)
+  sun.castShadow=true
+  Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:79})
+  const size=(navigator.hardwareConcurrency||8)<=4?768:1536
+  sun.shadow.mapSize.set(size,size)
+  sun.shadow.normalBias=.028
+  sun.shadow.bias=-.00024
+  const bounce=new T.DirectionalLight(chapter===4?0x70f8ff:0xa6d4ff,1.54)
+  bounce.position.set(7,8,-8)
+  scene.add(ambient,sun,sun.target,bounce)
+  const tide=sea(palette)
+  tide.position.y=-2.8
+  tide.scale.setScalar(1.55)
+  tide.material.uniforms.horizon.value.set(fog)
+  tide.material.fragmentShader=tide.material.fragmentShader
+    .replace('smoothstep(6.,17.,-sea.y)','smoothstep(22.,102.,length(sea-cameraPosition.xz))')
+    .replace('vec2 p=sea*vec2(1.43,2.);','vec2 p=sea*vec2(.54,.86);')
+    .replace('c+=vec3(1.,.95,.82)*glare*caustic*1.5;',`c+=vec3(1.,.95,.82)*glare*(.08+caustic*.8);
+    float shimmer=smoothstep(.82,.97,cos(sea.y*10.+light*11.+t)*sin(t+sea.x*3.+sea.y*4.));
+    c+=vec3(.64,.55,.38)*shimmer;
+    c=mix(c,horizon,.18*smoothstep(4.,28.,length(sea-cameraPosition.xz)));`)
+  scene.add(tide)
+  const row=[3,4,6].indexOf(chapter)
+  const sky=new T.Mesh(new T.PlaneGeometry(239,row===-1?109:68),new T.MeshBasicMaterial({
+    map:row===-1?paint:panels,fog:false,depthWrite:false,color:[0xffffff,0xffe3bb,0xffb295,0xffffff,0xc5e8ff,0xffeaad,0xffebca,0xffdaa1][chapter]
+  }))
+  sky.renderOrder=-1000
+  sky.material.onBeforeCompile=shader=>{
+    shader.uniforms.mist={value:new T.Color(fog)}
+    const index=2-row
+    if(row>=0)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',T.ShaderChunk.map_fragment.replaceAll('vMapUv',`vec2(vMapUv.x,(${index}.0+.014+vMapUv.y*.972)/3.0)`))
+    shader.fragmentShader='uniform vec3 mist;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=mix(mist,outgoingLight,smoothstep(.29,.465,vMapUv.y));
+      #include <opaque_fragment>`)
+  }
+  sky.material.customProgramCacheKey=()=>'far'+row
+  scene.add(sky)
+  const coast=[]
+  for(let i=0;i<4;i++){
+    const shore=harbour(8,10,chapter,chapter*4+i,'coast')
+    const side=i%2?1:-1
+    shore.scale.set(3.85,3.7+sin(i*1.45+chapter)*.84,3.97)
+    if(row>=0)shore.scale.y=chapter===4?4.6:3.6
+    if(chapter===6){shore.rotation.z=side*.17;shore.rotation.x=side*.13}
+    shore.position.set(side*((row<0?13.8:18.5)+2.7*cos(i+chapter)),-2.53,-20-(i>1?49:0)+side*4.8)
+    if(chapter===6)shore.position.y-=1.75
+    shore.traverse(p=>{if(p.isMesh)p.castShadow=p.receiveShadow=false})
+    coast.push(shore);scene.add(shore)
+  }
+  const stars=new Float32Array(960)
+  for(let i=0;i<stars.length;i+=3){
+    stars[i]=sin(i*77.32)*16;stars[i+1]=(i*34.29)%19;stars[i+2]=cos(i*4.127)*19
+  }
+  const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:chapter===4?0x89fafa:0xfff4bc,size:chapter===3?.09:.045,transparent:true,opacity:.86,depthWrite:false}))
+  scene.add(dust)
+  const pts=new T.BufferAttribute(stars,3)
+  dust.geometry.setAttribute('position',pts)
+  return {
+    shift(amount){for(const g of coast)g.position.z+=amount},
+    tick(x,z,t,shift){
+      sun.target.position.set(x,.1,z-6)
+      sun.position.set(x-15,21,z+2)
+      sky.position.set(x*.63+9*sin(shift*.43),(row===-1?25.5:15.4)+sin(shift*.63)*.96,z-94)
+      tide.position.z=z;tide.material.uniforms.time.value=t
+      for(const [i,g] of coast.entries()){
+        const local=z-g.position.z
+        if(local < -29)g.position.z-=98
+        if(local > 84)g.position.z+=98
+        g.visible=z-g.position.z>-12
+        if(chapter===6)g.position.y=-4.28+.5*sin(.8*t+i)
+        if(chapter===1||chapter===7)g.position.y=-2.48+.2*sin(.9*t+i)
+      }
+      dust.position.set(x,0,z-8)
+      for(let j=0;j<pts.count;j++){
+        pts.setY(j,((j*7.492+t*(chapter===3?-1.32:.29)+19000)%19)-3)
+        pts.setX(j,sin(j*32.427)*16+.81*sin(t+j))
+      }
+      pts.needsUpdate=true
+    },
+    dispose(){
+      sun.shadow.dispose()
+      for(const a of [tide,sky,...coast,dust])a.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})
+    }
+  }
+}
+
+let shadowMap
+function makeShade(){
+  if(!shadowMap){
+    const c=document.createElement('canvas')
+    c.width=c.height=64
+    const ctx=c.getContext('2d'),gradient=ctx.createRadialGradient(32,32,0,32,32,32)
+    gradient.addColorStop(0,'#281408ca');gradient.addColorStop(.6,'#2814087a');gradient.addColorStop(1,'#28140800')
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64)
+    shadowMap=new T.CanvasTexture(c)
+  }
+  const s=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
+  s.rotation.x=-PI/2
+  return s
+}
+function rescueFloat(i){
+  const c=document.createElement('canvas')
+  c.width=c.height=128
+  const g=c.getContext('2d')
+  g.fillStyle='#0c3143';g.beginPath()
+  g.arc(64,56,49,0,PI*2);g.fill()
+  g.beginPath();g.moveTo(49,98);g.lineTo(64,122);g.lineTo(79,98);g.fill()
+  for(let j=0;j<8;j++){
+    g.beginPath();g.arc(64,56,35,PI*j/4,PI*(j+1)/4+.01)
+    g.strokeStyle=j%2?'#fff6d2':i?'#3aabff':'#fa6330';g.lineWidth=20;g.stroke()
+  }
+  g.font='bold 30px sans-serif';g.textAlign='center';g.fillStyle='#fffce2';g.fillText(i?'Т':'Л',64,67)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+  const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,depthTest:false,fog:false}))
+  s.renderOrder=95;s.visible=false
+  return s
+}
+function stage(index){
+  const map=voyage(index),model=atolls(map)
+  const foes=map.things.map((it,i)=>{
+    if(it.kind!=='enemy')return null
+    const obj=Cast.foe(it.enemy)
+    obj.position.set(it.x,it.y,it.z)
+    obj.scale.setScalar(['seal','bell','collector'].includes(it.enemy)?2.56:1.56)
+    model.group.add(obj)
+    return obj
+  })
+  return {model,map,foes}
+}
+function floorAt(land,p){
+  let y=-2.81
+  for(const a of land)if(abs(p.x-a.x)<a.w*.5+.09&&abs(p.z-a.z)<a.d*.5+.09&&a.y<=p.y+.27&&(a.kind!=='bridge'||a.active))y=max(y,a.y)
+  return y
+}
+function makeEffects(scene){
+  const geo=new T.IcosahedronGeometry(1,0)
+  const mat=new T.MeshBasicMaterial({color:0xffda9b})
+  const instances=new T.InstancedMesh(geo,mat,160),particles=[]
+  instances.frustumCulled=false;instances.count=0;scene.add(instances)
+  const helper=new T.Object3D()
+  const shades=[0xfffcde,0xffc749,0xff6a35,0xa4ffff,0x48ceef].map(c=>new T.Color(c))
+  function burst(p,splash=false,n=14){
+    const shift=particles.length
+    for(let i=0;i<n;i++){
+      const f=i*2.397+shift,r=.65+(i%7)*.31
+      particles.push({x:p.x,y:splash?-2.7:p.y+.04,z:p.z,u:sin(f)*r,v:(splash?4.5:1.4)+(i%9)*.42,w:cos(f)*r,age:0,color:splash?3+i%2:i%3})
+    }
+    if(particles.length>160)particles.splice(0,particles.length-160)
+  }
+  return {
+    burst,tick(dt){
+      let n=0
+      for(let i=particles.length-1;i>=0;i--){
+        const p=particles[i]
+        p.age+=dt
+        if(p.age>.57){particles.splice(i,1);continue}
+        p.v-=14*dt;p.x+=dt*p.u;p.y+=p.v*dt;p.z+=dt*p.w
+        helper.position.set(p.x,p.y,p.z)
+        helper.scale.setScalar(.072*(1-p.age/.58));helper.rotation.set(p.x,p.z,p.y);helper.updateMatrix()
+        instances.setMatrixAt(n,helper.matrix);instances.setColorAt(n++,shades[p.color])
+      }
+      instances.count=n
+      if(n){instances.instanceMatrix.needsUpdate=true;instances.instanceColor.needsUpdate=true}
+    },
+    dispose(){instances.dispose();geo.dispose();mat.dispose()}
+  }
+}
+
+export function expedition(index,checkpoint,notify){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,16/9,.08,162)
+  const sail=flyingLetter(scene)
+  const backdrop=scenery(scene,Math.floor(index/12)),effects=makeEffects(scene)
+  let current=stage(index),sim=freedom(current.map,checkpoint)
+  let next,behind,step=0,localTime=0,lastWalk=[0,0],ready=false,noise=0
+  let x=0,z=0,y=0,yaw=0,distance=0,angle=.285,tween=0,tilt=0,extraZoom=0
+  scene.add(current.model.group)
+  const actors=[0,1].map(i=>{
+    const obj=Cast.crab(i),shade=makeShade(),box=parcel(i)
+    box.position.set(0,.41,.55);box.visible=false;obj.add(box)
+    obj.rotation.y=PI
+    const ring=new T.Mesh(new T.RingGeometry(.49,.545,36),new T.MeshBasicMaterial({color:colors[i],transparent:true,depthWrite:false}))
+    ring.rotation.x=-PI/2
+    const rescue=rescueFloat(i)
+    scene.add(obj,shade,ring,rescue)
+    return {obj,box,shade,ring,rescue,land:0,twist:PI}
+  })
+  function unload(part){
+    if(!part)return
+    scene.remove(part.model.group)
+    part.foes.forEach(f=>f?.removeFromParent())
+    part.model.dispose()
+  }
+  function preview(){
+    if(next||index%12===11||index===95)return
+    next=stage(index+1)
+    const g=next.model.group
+    g.position.z=-current.map.length
+    if(g.userData.start)g.userData.start.visible=false
+    scene.add(g)
+  }
+  function onward(){
+    preview()
+    if(!next)return
+    unload(behind);behind=current
+    const shift=current.map.length
+    behind.model.group.position.z=shift
+    if(behind.model.group.userData.finish)behind.model.group.userData.finish.visible=false
+    if(next.model.group.userData.start)next.model.group.userData.start.visible=true
+    current=next;next=null;index++
+    current.model.group.position.z=0
+    const old=sim.players
+    sim=freedom(current.map)
+    for(const [i,p] of sim.players.entries()){
+      const a=old[i]
+      Object.assign(p,{x:limit(a.x,-3.8,3.8),z:limit(a.z+shift,-2.05,2.05),vx:a.vx,vz:a.vz,facing:a.facing})
+    }
+    z+=shift;tween+=shift;step=0
+    backdrop.shift(shift)
+  }
+  function tick(dt,inputs){
+    localTime+=dt
+    for(const e of sim.tick(dt,inputs)||[]){
+      const i=e.i===1?1:0,p=sim.players[i]
+      if(e.type==='land'||e.type==='bounce')actors[i].land=1
+      if(e.type==='hit')noise=.16
+      if(['jump','land','dash','fall','hit','attack','win','switch','rescue','bounce','pickup'].includes(e.type))
+        effects.burst(p,e.type==='fall',e.type==='win'?52:e.type==='land'?7:13)
+      notify(e)
+    }
+    effects.tick(dt)
+    step++
+    if(!next&&step>22&&-min(sim.players[0].z,sim.players[1].z)>max(2,current.map.length-32))preview()
+    if(behind&&max(sim.players[0].z,sim.players[1].z)<-8){unload(behind);behind=null}
+    noise=max(0,noise-dt)
+    for(const [i,p] of sim.players.entries()){
+      const a=actors[i]
+      a.land=max(0,a.land-6.5*dt)
+      a.twist+=atan2(sin(p.facing-a.twist),cos(p.facing-a.twist))*min(1,dt*18)
+      if(p.grounded&&hypot(p.vx,p.vz)>2.3&&localTime-lastWalk[i]>.29){
+        notify({type:'foot',i,material:sim.land[p.ground]?.kind})
+        lastWalk[i]=localTime
+      }
+    }
+  }
+
+
+  function view(dt,ratio,reduced,speaker){
+    const [a,b]=sim.players,mid=(a.z+b.z)/2,t=reduced?0:localTime
+    current.model.tick(sim,t,reduced)
+    sail.update(sim,dt,t,reduced)
+    const gapX=abs(a.x-b.x),gapZ=abs(a.z-b.z),high=abs(a.y-b.y)
+    const newX=(a.x+b.x)/2,newY=max(-1.15,(a.y+b.y)*.5-(a.grounded?0:.43)-(b.grounded?0:.43))
+    if(!ready){x=newX;z=mid;y=newY}
+    x=approach(x,newX,dt,8);z=approach(z,mid,dt,10)
+    y=approach(y,newY,dt,4.4)
+    camera.aspect=ratio
+    camera.fov=ratio<1?62:52
+    const f=1/Math.tan(camera.fov*PI/360)
+    const fitX=(gapX*.5+2.35)*f/max(.29,ratio)*1.12+gapZ*.39
+    const desired=max(fitX,7.1+gapZ*.75+high*.74,ratio<1?7.2/ratio:7.35)
+    distance=ready?approach(distance,desired,dt,desired>distance?11:3.4):desired
+    distance=max(distance,desired*.91)
+    const overEdge=p=>{
+      const a=sim.land[p.ground]
+      if(!a)return 1
+      const fwd=p.z-a.z+a.d*.5
+      return 1-limit((Math.min(fwd,a.w/2-abs(p.x-a.x))-.24)/2.7,0,1)
+    }
+    const danger=a.fallen||b.fallen
+    let target=([3,4,6].includes(current.map.chapter)?.255:.285)+limit(gapZ*.023+high*.031,0,.285)
+    target+=reduced?.103:.148*max(overEdge(a),overEdge(b))
+    if(danger)target=max(target,.652)
+    for(const l of sim.land){
+      const dz=l.z-z
+      if(dz>1&&dz<distance&&abs(l.x-x)<l.w*.5+1.7&&l.y>y+.58)
+        target=max(target,limit(atan2(l.y-y+.6,dz)-.12,.345,.735))
+    }
+    angle=approach(angle,target,dt,danger?8:3.4)
+    yaw=approach(yaw,reduced?0:limit(-(a.vx+b.vx)*.009,-.13,.13),dt,3)
+    const shake=reduced?0:noise*.32,pitch=angle+.187,travel=distance*cos(pitch)
+    camera.position.set(x+sin(yaw)*travel+shake*sin(t*85),y+distance*sin(pitch)+.45+shake*cos(t*77),z+travel*cos(yaw))
+    // Frame the projected feet, shell and rescue buoy of both players.
+    // Pitch down for the nearer player. If the span exceeds the lens,
+    // pull back along the optical axis without moving the aim point.
+    const pos=camera.position,dx=sin(yaw),dz=cos(yaw)
+    const low=Math.atan(.7/f),top=Math.atan(.72/f)
+    let floor=-PI,ceiling=PI
+    for(const p of sim.players){
+      const depth=(pos.x-p.x)*dx+(pos.z-p.z)*dz
+      const foot=pos.y-(p.fallen?max(.66,p.safe.y+1.1):p.y)
+      floor=max(floor,atan2(foot,depth-.32)-low)
+      ceiling=min(ceiling,atan2(foot-(p.fallen?1:1.82),depth+.36)+top)
+    }
+    const targetTilt=(floor>ceiling?(floor+ceiling)/2:limit(angle,floor,ceiling))-angle
+    tilt=limit(approach(tilt,targetTilt,dt,5),min(floor-angle,targetTilt),max(ceiling-angle,targetTilt))
+    const look=angle+tilt,co=cos(look),si=sin(look)
+    let pull=0
+    for(const p of sim.players){
+      const along=(pos.x-p.x)*dx+(pos.z-p.z)*dz
+      const cross=abs((pos.x-p.x)*dz-(pos.z-p.z)*dx)
+      const foot=pos.y-(p.fallen?max(.66,p.safe.y+1.1):p.y)
+      for(const up of [0,p.fallen?1:1.82]){
+        const depth=along*co+(foot-up)*si
+        const height=abs(along*si-(foot-up)*co)
+        pull=max(pull,max((cross+.94)/(.88*ratio),height/.738)*f+.35-depth)
+      }
+    }
+    extraZoom=max(pull,approach(extraZoom,pull,dt,4))
+    repeat.set(-dx*co,-si,-dz*co)
+    pos.addScaledVector(repeat,-extraZoom)
+    repeat.add(pos)
+    camera.lookAt(repeat);camera.updateProjectionMatrix();ready=true
+    backdrop.tick(x,z,t,tween*.005)
+    for(const [i,p] of sim.players.entries()){
+      const {obj,box,shade,ring,twist,land}=actors[i]
+      obj.position.set(p.x,p.y+.025,p.z)
+      const fall=p.fallen>0,shrink=fall?.82:1,squat=reduced?0:land*.19
+      obj.rotation.set(!p.grounded?limit(p.vy*.016,-.25,.25):0,twist,fall?.23*sin(t*15):0,'YXZ')
+      obj.scale.set((1+squat*.48)*shrink,(1-squat)*shrink,(1+squat*.48)*shrink)
+      const buoy=actors[i].rescue
+      buoy.visible=fall
+      buoy.position.set(p.x,Math.max(.66,p.safe.y+1.1)+.08*sin(t*6),p.z)
+      buoy.scale.setScalar(.12*distance)
+      const talk=String(i)===speaker
+      obj.userData.pose({time:t,speed:limit(hypot(p.vx,p.vz)/6.5,0,1),house:i,action:max(p.action||0,p.cargo?.6:0,p.grounded?0:.57),hit:p.hit||0,talk:talk?1:0,mood:fall||p.hit?'shock':sim.won?'happy':'calm'})
+      box.visible=!!p.cargo
+      const floor=floorAt(sim.land,p)
+      shade.position.set(p.x,floor+.06,p.z)
+      shade.scale.setScalar(limit(1.5-(p.y-floor)*.21,.68,1.6))
+      ring.position.set(p.x,floor+.072,p.z)
+      ring.material.opacity=p.grounded?.36:.96
+      ring.scale.setScalar(p.grounded?.84:1.06)
+    }
+    for(const [j,o] of sim.things.entries()){
+      const enemy=current.foes[j]
+      if(!enemy)continue
+      enemy.visible=!o.done
+      if(!enemy.visible)continue
+      const p=hypot(o.x-a.x,o.z-a.z)<hypot(o.x-b.x,o.z-b.z)?a:b
+      enemy.position.set(o.x,o.y,o.z)
+      enemy.rotation.y=atan2(p.x-o.x,p.z-o.z)
+      enemy.userData.pose({time:t,mood:o.hit?'shock':'angry',hit:o.hit||0,action:o.action||0})
+    }
+  }
+  function dispose(){
+    unload(behind);unload(current);unload(next)
+    backdrop.dispose();effects.dispose();sail.dispose()
+    for(const h of actors){
+      h.box.userData.dispose?.()
+      h.rescue.material.map.dispose();h.rescue.material.dispose()
+      for(const mesh of [h.ring,h.shade]){mesh.geometry.dispose();mesh.material.dispose()}
+    }
+    scene.clear()
+  }
+  return {scene,camera,tick,view,onward,dispose,get sim(){return sim},get map(){return current.map},get index(){return index}}
+}

@@ -1,0 +1,72 @@
+import * as T from './three.js'
+
+// Five lanes per fold. Two corner cords attach the letter to the travelling
+// shells while the surface eases between its folded and wind-filled positions.
+function stationery(){
+  const c=document.createElement('canvas');c.width=768;c.height=336
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#ffefc1';ctx.fillRect(0,0,768,336)
+  for(let a=0;a<2;a++){
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(a?384:0,0,384,336);ctx.clip()
+    for(let i=-30;i<850;i+=34){
+      ctx.strokeStyle=(i+30)%68?'#c5421c':'#246890'
+      ctx.lineWidth=12
+      for(const y of [0,318]){
+        ctx.beginPath();ctx.moveTo(i,y);ctx.lineTo(i+16,y+18);ctx.stroke()
+      }
+    }
+    ctx.restore()
+  }
+  ctx.strokeStyle='#d89757';ctx.lineWidth=4
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(384,195);ctx.lineTo(768,0);ctx.stroke()
+  ctx.beginPath();ctx.moveTo(12,325);ctx.lineTo(292,157);ctx.moveTo(756,325);ctx.lineTo(476,157);ctx.stroke()
+  ctx.fillStyle='#b22c19';ctx.beginPath();ctx.arc(384,186,54,0,Math.PI*2);ctx.fill()
+  ctx.strokeStyle='#ffd280';ctx.lineWidth=6;ctx.beginPath()
+  for(let n=0;n<110;n++){
+    const a=n*.12;ctx.lineTo(384+a*2.8*Math.cos(a),186+a*2.8*Math.sin(a))
+  }
+  ctx.stroke()
+  const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;return m
+}
+let skin
+export function flyingLetter(scene){
+  const cloth=new T.PlaneGeometry(1,1,28,8)
+  skin??=stationery()
+  const wing=new T.Mesh(cloth,new T.MeshPhongMaterial({map:skin,side:T.DoubleSide,shininess:4,specular:0x2d1610}))
+  wing.castShadow=true;wing.frustumCulled=false
+  const ropes=new T.BufferGeometry()
+  ropes.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(24),3))
+  const rope=new T.LineSegments(ropes,new T.LineBasicMaterial({color:0x693917}))
+  rope.frustumCulled=false
+  scene.add(rope,wing);rope.visible=wing.visible=false
+  let open=0
+  return {
+    update(sim,dt,t,reduced){
+      open=reduced?Number(!!sim.sailing):Math.min(1,Math.max(0,open+dt*(sim.sailing?8:-10)))
+      rope.visible=wing.visible=open>.02
+      if(!wing.visible)return
+      const [a,b]=sim.players,dx=b.x-a.x,dz=b.z-a.z
+      const len=Math.max(.04,Math.hypot(dx,dz)),ux=dx/len,uz=dz/len
+      const uv=cloth.attributes.uv,p=cloth.attributes.position,r=ropes.attributes.position
+      let k=0
+      for(let j=0;j<p.count;j++){
+        const u=uv.getX(j),v=uv.getY(j),q=u-.5,h=v-.5
+        const reach=q*(len+1.82*open),fold=1-Math.pow(q*2,2),sail=h*1.95*open
+        const x=(a.x+b.x)*.5+ux*reach-uz*sail
+        const z=(a.z+b.z)*.5+uz*reach+ux*sail
+        const y=a.y+(b.y-a.y)*u+.8+open*(1.49+fold*.53+.14*Math.cos(16*q+t*4)*h-.31*h)
+        p.setXYZ(j,x,y,z)
+        if((u===0||u===1)&&(v===0||v===1)){
+          const owner=u?b:a
+          r.setXYZ(k++,owner.x,owner.y+.68,owner.z)
+          r.setXYZ(k++,x,y,z)
+        }
+      }
+      p.needsUpdate=r.needsUpdate=true
+      cloth.computeVertexNormals()
+    },
+    dispose(){cloth.dispose();ropes.dispose();rope.material.dispose();wing.material.dispose()}
+  }
+}
