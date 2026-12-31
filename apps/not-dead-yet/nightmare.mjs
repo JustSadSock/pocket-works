@@ -6,7 +6,18 @@ const { abs, max, min, sin, cos, hypot, atan2 } = Math
 // [name, counter, hp, height, radius, speed, reach, windup, damage, sound]
 export const types = [
   ['Сосед снизу', 'Замах легко сбить выстрелом в голову.', 66, 1.77, 0.28, 1.54, 1.28, 0.52, 12, 'growl'],
-  ['Усач', 'Сверните в сторону, когда он подберёт лапы.', 40, 0.46, 0.27, 2.31, 3.31, 0.44, 9, 'insect'],
+  [
+    'Усач',
+    'Бейте по лапам перед прыжком или шагните в сторону.',
+    40,
+    0.46,
+    0.27,
+    2.31,
+    3.31,
+    0.44,
+    9,
+    'insect',
+  ],
   [
     'Прописанная',
     'Смотрите на неё. Без взгляда она подбирается ближе.',
@@ -29,9 +40,20 @@ export const types = [
     6.6,
     0.86,
     10,
-    'tv',
+    'shock',
   ],
-  ['Гость', 'Подпускает к себе и бросается на звук шагов.', 85, 1.061, 0.257, 1.29, 2.67, 0.39, 14, 'creak'],
+  [
+    'Гость',
+    'Слышит шаги и выстрелы. Тихо пройдите по ковру или выманите на шум.',
+    85,
+    1.061,
+    0.257,
+    1.29,
+    2.67,
+    0.39,
+    14,
+    'chair',
+  ],
   [
     'Газовщик',
     'Его веер разлетается в стороны. Отступите за дверь.',
@@ -44,18 +66,7 @@ export const types = [
     9,
     'hiss',
   ],
-  [
-    'Моль',
-    'Уходит вбок и пикирует. Цельтесь между крыльями.',
-    46,
-    1.535,
-    0.237,
-    2.03,
-    3.72,
-    0.51,
-    8,
-    'insect',
-  ],
+  ['Моль', 'Попадание по крылу срывает пикирование.', 46, 1.535, 0.237, 2.03, 3.72, 0.51, 8, 'wing'],
   [
     'Телефонистка',
     'Стреляйте в диск до конца звонка, чтобы прервать вызов двойников.',
@@ -78,7 +89,7 @@ export const types = [
     5.1,
     0.92,
     18,
-    'growl',
+    'hoist',
   ],
   [
     'Последний час',
@@ -90,7 +101,7 @@ export const types = [
     6.1,
     0.81,
     16,
-    'scream',
+    'clock',
   ],
 ].map(([name, desc, hp, h, r, speed, reach, wind, dmg, sound]) => ({
   name,
@@ -105,6 +116,18 @@ export const types = [
   sound,
 }))
 
+const steps = [
+  ['step', 0.39],
+  ['insect', 0.19],
+  ['vinyl', 0.22],
+  ['relay', 0.23],
+  ['wood', 0.46],
+  ['metal', 0.23],
+  ['wing', 0.23],
+  ['switch', 0.24],
+  ['masonry', 0.71],
+  ['tick', 0.5],
+]
 const angleDelta = (a, b) => atan2(sin(a - b), cos(a - b))
 const boss = (e) => e.type >= 8
 const smooth = (x, target, dt, rate = 12) => x + (target - x) * (1 - Math.exp(-dt * rate))
@@ -254,6 +277,11 @@ export function createNightmares(ctx) {
       flash: 0,
       flinch: 0,
       headKick: 0,
+      wound: null,
+      limp: 0,
+      braceLeg: 0,
+      sidestep: 0,
+      lastNoise: null,
       follow: 0,
       twist: 0,
       dead: 0,
@@ -279,7 +307,7 @@ export function createNightmares(ctx) {
     list.push(e)
     scene.add(e.skin, e.shadow)
     draw(e)
-    if (!illusion) sound(def.sound, e, boss(e) ? 0.89 : 0.46)
+    if (!illusion && e.awake) sound(def.sound, e, boss(e) ? 0.89 : 0.46)
     return e
   }
   function release(e) {
@@ -327,6 +355,7 @@ export function createNightmares(ctx) {
     const armor = e.type === 8 && e.open < 0.51
     const def = types[e.type]
     e.awake = true
+    if (!flags.appliance) e.lastNoise = null
     e.flash = 0.059
     if (flags.head) e.headKick = 1
     const scale = armor ? 0.56 : e.type === 3 && e.phase === 'wind' ? 1.46 : 1
@@ -339,6 +368,35 @@ export function createNightmares(ctx) {
       ? (flags.point.x - e.x) * cos(e.yaw) - (flags.point.z - e.z) * sin(e.yaw)
       : -lateral
     e.twist = side < 0 ? -1 : 1
+    const part = flags.anatomy
+    const tendon = part && (part.zone === 'leg' || part.zone === 'wing')
+    if (part && !armor) {
+      const side = part.joint.endsWith('-1') ? -1 : part.joint.endsWith('1') ? 1 : e.twist
+      e.wound = { zone: part.zone, side }
+      const at = part.local
+      e.skin.material.userData.injury.set(at.x, at.y, at.z, 1)
+      if (tendon && e.braceLeg <= 0) {
+        e.limp = 1
+        e.braceLeg = 1.9
+        if (!boss(e) && (e.phase === 'rush' || (e.phase === 'wind' && e.attack === 'rush'))) {
+          state(e, 'recover', 0.59)
+          e.follow = 0
+          e.brace = 0.74
+          sound(e.type === 6 ? 'wing' : 'wood', e, 0.38)
+        }
+      }
+      // A blow to the striking arm deflects a committed swipe.
+      if (
+        part.zone === 'arm' &&
+        e.phase === 'wind' &&
+        e.attack === 'claw' &&
+        side === e.side &&
+        e.brace <= 0
+      ) {
+        e.brace = 1.35
+        state(e, 'recover', 0.49)
+      }
+    }
     const impulse =
       (flags.impulse ?? min(4, amount * 0.084)) * (boss(e) ? 0.27 : e.type === 1 || e.type === 6 ? 1.4 : 1)
     e.vx = max(-6, min(6, e.vx + dx * impulse))
@@ -399,7 +457,10 @@ export function createNightmares(ctx) {
   function pursue(e, dt, dist, straight) {
     const t = e.type,
       def = types[t],
-      speed = def.speed * ((e.rewound || e.hp < def.hp * 0.45) && boss(e) ? 1.32 : 1)
+      speed =
+        def.speed *
+        (1 - e.limp * (boss(e) ? 0.18 : 0.47)) *
+        ((e.rewound || e.hp < def.hp * 0.45) && boss(e) ? 1.32 : 1)
     let tx = p.x,
       tz = p.z
     if (!straight || e.stall > 0.16 || (e.waypoint && e.route > 0)) {
@@ -444,7 +505,20 @@ export function createNightmares(ctx) {
         side = e.side * 0.73
         fwd = dist < 2.2 ? -0.32 : 0.25
       }
-      if (t === 0 && dist < 2.3) fwd = 1.32
+      if (t === 1 && dist > def.reach && e.variant !== 0) {
+        // The outer legs scissor round the player's flanks before the leap.
+        side = e.side * (e.variant === 2 ? 0.72 : 0.43)
+        fwd = 0.86
+      }
+      if (t === 0 && dist < 2.3) {
+        fwd = e.variant === 2 ? 1.47 : 1.23
+        if (e.variant === 1) side = 0.44 * e.side
+      }
+      if (t === 5 && dist > def.reach && e.variant === 2) side = e.side * 0.32
+      if (e.sidestep > 0) {
+        side = e.side * 0.83
+        fwd = dist < 2.42 ? -0.44 : 0.24
+      }
     }
     const step = min(l, speed * dt)
     const d = offset(e, ((dx * fwd - dz * side) * step) / l, ((dz * fwd + dx * side) * step) / l)
@@ -454,7 +528,13 @@ export function createNightmares(ctx) {
       e.route = 0
     }
     e.walk = smooth(e.walk, min(1, d / (dt * speed)), dt)
+    const beat = t === 1 || t === 6 || t === 4 ? Math.PI * 2 : Math.PI
+    const stride = Math.floor(e.cycle / beat)
     e.cycle += d * (t === 1 ? 12 : t === 3 ? 9 : t === 4 ? 8 : t === 8 ? 6.75 : 5.68)
+    if (!e.illusion && dist < 7 && Math.floor(e.cycle / beat) !== stride) {
+      const [id, level] = steps[t]
+      sound(id, e, level * (stride % 2 ? 0.8 : 1))
+    }
   }
   function windUp(e) {
     const def = types[e.type],
@@ -489,6 +569,7 @@ export function createNightmares(ctx) {
         hurt(def.dmg, e.x, e.z, e.type)
       recover(e, 0.81)
     } else if (e.attack === 'rush') {
+      e.lastNoise = null
       const duration = t === 8 ? 0.73 : t === 9 ? 0.63 : t === 1 ? 0.47 : 0.43
       e.velocity = t === 8 ? 7.1 : t === 9 ? 7.8 : t === 1 ? 6.7 : t === 6 ? 8.22 : 5.71
       state(e, 'rush', duration)
@@ -514,6 +595,7 @@ export function createNightmares(ctx) {
         }
       }
       sound(t === 9 ? 'ring' : t === 3 ? 'glass' : 'hiss', e, 0.64)
+      if (t === 3 || t === 5 || t === 7) e.sidestep = t === 7 ? 1.58 : 1.06
       recover(e, t === 9 ? 0.641 : t === 7 ? 1.63 : 1.17)
     }
   }
@@ -531,13 +613,28 @@ export function createNightmares(ctx) {
       recover(e, boss(e) ? 1.32 : 0.91)
     }
   }
+  // The first charge of a dormant chair is aimed at a noise, not a live target.
+  function noise(source, radius) {
+    for (const e of list) {
+      if (e.type !== 4 || e.awake || e.illusion || e.hp <= 0) continue
+      const distance = hypot(e.x - source.x, e.z - source.z)
+      if (distance > radius) continue
+      // A radio or television can be recessed inside its own cabinet.
+      const inRoom = source.r && source.r === ctx.roomAt?.(e.x, e.z)
+      if (!inRoom && !clear(e.x, e.z, source.x, source.z, 0.8)) continue
+      e.awake = true
+      e.lastNoise = { x: source.x, z: source.z }
+      e.grace = 0.28
+      sound('chair', e, 0.55)
+    }
+  }
   function think(e, dt) {
     const t = e.type,
       def = types[t],
       dx = p.x - e.x,
       dz = p.z - e.z,
       dist = hypot(dx, dz)
-    if (t === 4 && !e.awake && (e.age > 11 || (dist < 2.89 && clear(e.x, e.z, p.x, p.z, 0.73)))) {
+    if (t === 4 && !e.awake && dist < 1.16 && clear(e.x, e.z, p.x, p.z, 0.73)) {
       e.awake = true
       e.grace = 0.53
       sound('creak', e, 0.46)
@@ -556,7 +653,8 @@ export function createNightmares(ctx) {
       sound(def.sound, e, 0.35)
       e.speak = 3.11 + e.seed * 0.21
     }
-    const angle = atan2(dx, dz)
+    const lure = e.lastNoise
+    const angle = lure ? atan2(lure.x - e.x, lure.z - e.z) : atan2(dx, dz)
     e.walk = smooth(e.walk, 0, dt, 4.2)
     if (e.phase === 'rush') {
       rush(e, dt)
@@ -575,12 +673,18 @@ export function createNightmares(ctx) {
       return
     }
     if (e.phase === 'recover') {
+      if (e.follow <= 0 && e.sidestep > 0 && e.limp <= 0 && clear(e.x, e.z, p.x, p.z, 0.74))
+        pursue(e, dt, dist, true)
       if (e.timer <= 0) state(e, 'hunt')
       return
     }
     const los = dist < 12 && clear(e.x, e.z, p.x, p.z, t === 3 ? 0.747 : t === 1 ? 0.31 : 1.154)
     if (e.phase === 'wind') {
       if (e.timer <= 0) attack(e, dist, los)
+      return
+    }
+    if (lure) {
+      if (e.grace <= 0) windUp(e)
       return
     }
     if (e.grace <= 0 && dist <= def.reach && los) windUp(e)
@@ -596,6 +700,9 @@ export function createNightmares(ctx) {
       e.timer -= dt
       e.grace -= dt
       e.brace -= dt
+      e.braceLeg -= dt
+      e.limp = max(0, e.limp - dt * 0.94)
+      e.sidestep = max(0, e.sidestep - dt)
       e.route -= dt
       e.flinch *= Math.exp(-dt * 7.1)
       e.headKick *= Math.exp(-dt * 7.8)
@@ -618,7 +725,7 @@ export function createNightmares(ctx) {
       }
       physics(e, dt)
       if (e.hp > 0) think(e, dt)
-      if (e.hp > 0 && e.phase !== 'hunt') e.walk = smooth(e.walk, 0, dt, 24)
+      if (e.hp > 0 && e.phase !== 'hunt' && !e.sidestep) e.walk = smooth(e.walk, 0, dt, 24)
       if (e.type === 8) e.open = smooth(e.open, e.phase === 'hunt' ? 0 : 1, dt, 6)
       draw(e)
     }
@@ -664,5 +771,5 @@ export function createNightmares(ctx) {
     patch.dispose()
     workshop.dispose()
   }
-  return { spawn, hit, list, tick, save, restore, dispose }
+  return { spawn, hit, list, tick, save, restore, dispose, noise }
 }

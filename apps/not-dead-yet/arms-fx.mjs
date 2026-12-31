@@ -1,9 +1,26 @@
 import * as T from './three.mjs'
+import { surface } from './footing.mjs'
 const V = T.Vector3,
   tau = Math.PI * 2,
   up = new V(0, 1, 0),
   axis = new V(0, 0, 1)
 const random = () => Math.random() - 0.5
+
+// Impact on different floors changes both the bounce and the sound of a casing.
+const bounce = {
+  carpet: [0.1, 'fabric', 0.13],
+  vinyl: [0.29, 'brass', 0.13],
+  step: [0.43, 'brass', 0.22],
+  tile: [0.57, 'brass', 0.32],
+}
+const fragments = {
+  ceramic: [0x82a4a3, 0xd3dccd],
+  masonry: [0x867665, 0xc4b49b],
+  wood: [0x884c2a, 0xd29a61],
+  fabric: [0x4b3529, 0x987658],
+  glass: [0xc4dada, 0xe6f6f8],
+  ricochet: [0x9e856c, 0xffb35c],
+}
 
 // A single low-resolution mask for the flash core and the fading powder plume.
 function gasMask() {
@@ -25,7 +42,7 @@ function gasMask() {
 }
 
 // A fixed budget regardless of the weapon, target count or run duration.
-export function createEffects(scene, sound, ray) {
+export function createEffects(scene, sound, ray, roomAt) {
   const flash = new T.PointLight(0xffb054, 0, 4.7, 2)
   const gas = new T.Sprite(
     new T.SpriteMaterial({
@@ -111,8 +128,10 @@ export function createEffects(scene, sound, ray) {
           p.pos.addScaledVector(p.dir, dt)
           if (p.pos.y < 0.012) {
             if (brass && p.dir.y < -1.2) {
-              sound('brass', p.pos, 0.23)
-              p.dir.multiplyScalar(0.47)
+              const room = roomAt?.(p.pos.x, p.pos.z)
+              const [friction, cue, volume] = bounce[room ? surface(room, p.pos.x, p.pos.z) : 'step']
+              sound(cue, p.pos, volume * Math.min(1, -p.dir.y / 4))
+              p.dir.multiplyScalar(friction)
               p.dir.y *= -0.68
               p.pos.y = 0.013
             } else if (brass) {
@@ -243,21 +262,46 @@ export function createEffects(scene, sound, ray) {
     )
     p.spin.setFromUnitVectors(up, normal).multiply(temp.quaternion.setFromAxisAngle(up, random() * tau))
   }
-  function spray(pos, dir, blood, n, normal) {
-    if (!blood && normal?.isVector3) stain(pos, normal, false)
+  function spray(pos, dir, blood, n, normal, material = 'ricochet') {
+    const soft = material === 'fabric'
+    if (!blood && !soft && normal?.isVector3) stain(pos, normal, false)
     for (let i = 0; i < n; i++) {
       const v = dir.clone().multiplyScalar(blood ? random() * 2 : -1.16)
       v.x += random() * 3.4
       v.z += random() * 3.4
       v.y += random() * 3.8 + 1.4
       const r = Math.random() * (blood ? 0.022 : 0.013) + 0.003
-      const shade = blood ? (i % 2 ? 0x940607 : 0xdf291b) : i % 2 ? 0x9e856c : 0xffb35c
+      const shade = blood ? (i % 2 ? 0x940607 : 0xdf291b) : fragments[material][i % 2]
+      if (soft) v.multiplyScalar(0.42)
       const p = debris.add(pos, v, shade, blood ? 0.86 : 0.34, r, r, r * 2.1, blood ? 'blood' : 'chip')
       p.spin.setFromUnitVectors(axis, v.normalize())
-      if (!blood && i % 2) tracer(pos, pos.clone().addScaledVector(v, 0.13), 0xffba67, 0.007, 0.068)
+      if (!blood && material === 'ricochet' && i % 2)
+        tracer(pos, pos.clone().addScaledVector(v, 0.13), 0xffba67, 0.007, 0.068)
     }
   }
-  function launch(pos, dir, flame, bio, index, ejection, scale = 1) {
+  function eject(pos, dir, index, count) {
+    const dumping = index === 1 || index === 2
+    const side = dir.clone().cross(up).normalize()
+    const origin = dumping ? pos.clone().addScaledVector(side, -0.09) : pos
+    for (let i = 0; i < count; i++) {
+      const v = side.clone().multiplyScalar(dumping ? -0.65 + random() : 2 + random())
+      v.y += dumping ? random() * 0.7 : 1.42 + random()
+      if (dumping) v.addScaledVector(dir, -0.43 + random())
+      const shell = index === 2
+      const hull = cases.add(
+        origin,
+        v,
+        shell ? 0xb9290c : 0xffc250,
+        1.6,
+        0.006,
+        shell ? 0.053 : 0.022,
+        0.006,
+        'brass',
+      )
+      hull.spin.setFromAxisAngle(axis, Math.random() * tau)
+    }
+  }
+  function launch(pos, dir, flame, bio, index, scale = 1) {
     power = (flame ? 7 : bio ? 4 : index === 2 ? 15 : 8) * scale
     gas.position.copy(pos).addScaledVector(dir, 0.041 * scale)
     gas.material.rotation = random() * tau
@@ -269,25 +313,6 @@ export function createEffects(scene, sound, ray) {
     flash.intensity = power
     flash.color.setHex(bio ? 0xff2b16 : 0xffbc70)
     flash.position.copy(pos).addScaledVector(dir, -0.045 * scale)
-    if (index !== 5 && index !== 1) {
-      const side = dir.clone().cross(up).normalize()
-      const v = side
-        .clone()
-        .multiplyScalar(2 + random())
-        .addScaledVector(up, 1.42 + random())
-      const point = ejection || pos
-      const hull = cases.add(
-        point,
-        v,
-        index === 2 ? 0xb9290c : 0xffc250,
-        1.6,
-        0.006,
-        index === 2 ? 0.053 : 0.022,
-        0.006,
-        'brass',
-      )
-      hull.spin.setFromAxisAngle(axis, Math.random() * tau)
-    }
     for (let i = 0; i < 8; i++) {
       const end = pos.clone().addScaledVector(dir, (0.09 + Math.random() * 0.14) * scale)
       const cone = (i < 3 ? 0.072 : 0.19) * scale
@@ -307,6 +332,7 @@ export function createEffects(scene, sound, ray) {
   return {
     spray,
     tracer,
+    eject,
     launch,
     tick(dt) {
       ttl = Math.max(0, ttl - dt)
