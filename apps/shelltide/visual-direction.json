@@ -54,11 +54,11 @@
     "focalAsset": "Parametric painted shells and separate leg, eye, jaw and claw pivots are built from the local cast module."
   },
   "motion": {
-    "character": "A skittering run, distinct anticipation before landing, wrist recoil and a long airborne arc.",
-    "action": "Both players hold the jump button together to stretch an envelope into a glider.",
+    "character": "Feet plant relative to moving decks. The eyes lead a turn while the shell, pinwheel and mailbox flag lag behind.",
+    "action": "Tension opens the envelope and twists its corners. A sagging rope straightens between the claws during a rescue.",
     "anticipation": "The eye stalks lead the turn while the feet move into the new stance.",
-    "response": "The crab pivots at once, its shadow tracks the landing place.",
-    "followThrough": "Bright droplets follow the landing and the shell compresses under its own weight.",
+    "response": "Crabs lean into acceleration, brace on braking and reach to catch the parcel. Tilt and load follow the occupied part of the hull.",
+    "followThrough": "Timber flexes, spray and foam fan out from the hull. A hard step fractures a glaze of ice or leaves prints on sand.",
     "interruption": "Air steering and a directional dash allow course correction mid-jump.",
     "reducedMotion": "Disable incidental camera shake, keep essential travel, still the harbour and freeze prop drift."
   },

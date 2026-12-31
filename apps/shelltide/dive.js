@@ -2,6 +2,7 @@
 // negative Z is away from the camera. Each key controls one signed axis.
 import * as T from './three.js'
 import * as Cast from './cast.js'
+import {ripples} from './ripples.js'
 
 const {PI,sin,cos,min,max,abs,hypot,exp,atan2}=Math
 const TAU=2*PI, gold=0xffbe4b,amber=0xc97531,pearl=0xffffdd,mint=0x67ffda
@@ -162,7 +163,7 @@ export function dive(index,fx,done,checkpoint){
   }
   const keys=[new Set(),new Set()]
   let stopped=false
-  const world=theatre()
+  const world=theatre(),foam=ripples(world.scene,'dive')
   function press(i,key,down){
     if(stopped||!keys[i]||!['up','left','down','right','act','alt'].includes(key))return
     if(down)keys[i].add(key)
@@ -173,7 +174,8 @@ export function dive(index,fx,done,checkpoint){
     for(let left=clamp(dt,0,.12);left>1e-9;left-=1/120){
       simulate(state,keys,min(left,1/120),fx)
     }
-    world.render(state,reading(state),ratio||1.7,reduced)
+    world.render(state,reading(state),ratio||1.7,reduced,dt)
+    foam.tick(state.players,dt,state.time,reduced)
     if(state.closing>.65){stopped=true;done()}
   }
   function snapshot(){
@@ -181,7 +183,7 @@ export function dive(index,fx,done,checkpoint){
     return copy({...state,...r,goal:objective(state,r)})
   }
   const save=()=>copy(state)
-  function dispose(){stopped=true;world.dispose()}
+  function dispose(){stopped=true;foam.dispose();world.dispose()}
   tick(0,1.7,false)
   return {scene:world.scene,camera:world.camera,press,tick,dispose,snapshot,save,title,
     act:'Всплыть',alt:'Нырнуть',hint,get goal(){return objective(state,reading(state))}}
@@ -540,15 +542,27 @@ function theatre(){
     head.rotation.z=PI/2-.286
     for(const m of [pointer,head])m.renderOrder=5
     arrow.rotation.x=-.47
-    const bubbles=Array.from({length:5},(_,n)=>orb(scene,n%2?frost:ice,0,0,0,.038+.012*n))
-    return (player,goal,r,s,t,reduced)=>{
+    let heading=0,previous=0
+    return (player,goal,r,s,t,reduced,dt)=>{
       p.position.set(player.x,player.y,player.z)
       link(player,true)
       const speed=hypot(player.vx,player.vy,player.vz)/3.86
-      body.rotation.set(.056-player.vy*.083+.033*sin(t*2.9),player.facing,-player.vx*.048,'YXZ')
-      body.userData.pose({time:t,speed,action:player.glow,house:-1,mood:s.flash||s.finished?'happy':'calm'})
-      body.position.y=-.45+.048*sin(t*2.84+i*PI)
       const dx=goal.x-player.x,dz=goal.z-player.z,dy=goal.y-player.y
+      const angle=player.facing,change=angle-heading
+      const turn=dt>0?clamp(atan2(sin(change),cos(change))/(dt*9),-1,1):0
+      const accel=dt>0?clamp((speed-previous)/(dt*8),-1,1):0
+      const side=(cos(angle)*player.vx-sin(angle)*player.vz)/3.86
+      const forward=(sin(angle)*player.vx+cos(angle)*player.vz)/3.86
+      const rise=player.vy/3.86
+      const reach=clamp(1.62-hypot(dx,dy,dz),0,1)
+      const motion={dt,reduced,swim:1,rise,side,forward,turn,accel,brake:max(0,-accel),reach,
+        lookX:clamp((dx*cos(angle)-dz*sin(angle))*.56,-1,1),
+        lookY:clamp(dy*.45+rise*.38,-1,1),
+        event:player.glow?'grab':null,phase:1-player.glow}
+      heading=angle;previous=speed
+      body.rotation.set(reduced?0:.056-rise*.34+.033*sin(t*2.9),angle,reduced?0:-.24*turn-.13*side,'YXZ')
+      body.userData.pose({time:t,motion,speed,action:player.glow,house:-1,mood:s.flash||s.finished?'happy':'calm'})
+      body.position.y=-.45+.048*sin(t*2.84+i*PI)
       const okay=(r.aligned||s.stage<3&&r.lit[i]&&r.near[i]<.94)
       arrow.visible=!s.finished&&!okay&&r.lit[i]&&hypot(dx,dz)>.44
       cursor.rotation.z=atan2(-dx,-dz)
@@ -560,12 +574,6 @@ function theatre(){
         if(player.y>4.4&&player.z<0)tag.position.set(player.x,player.y-1.08,player.z+.55)
         if(dist(...s.players)<1.86)tag.position.x+=d*tagWidth*.73
       }
-      bubbles.forEach((bubble,k)=>{
-        const f=(t*.76+k*.2)%1
-        bubble.visible=!reduced
-        bubble.position.set(player.x+sin(4*f+i)*.33-player.vx*.19*f,player.y+.17+f*1.39,player.z-.16-player.vz*.15*f)
-        bubble.scale.setScalar((1-f)*(.046+.012*k))
-      })
     }
   })
   const pulse=Array.from({length:23},(_,i)=>orb(scene,[pearl,mint,gold][i%3],0,0,0,.059))
@@ -575,7 +583,7 @@ function theatre(){
   const resize=task&&padsUI.length===2&&globalThis.ResizeObserver?
     new ResizeObserver(()=>{aspect=0}):null
   if(resize)for(const el of [hud,task,...padsUI])resize.observe(el)
-  function render(s,r,ratio,reduced){
+  function render(s,r,ratio,reduced,dt){
     if(aspect!==ratio){
       aspect=ratio
       let h=max(4.91,7.82/aspect)
@@ -640,7 +648,7 @@ function theatre(){
     goalHalo.scale.setScalar(1+.06*sin(t*3.18))
     for(let i=0;i<2;i++){
       const p=s.players[i],guide=r.guides[i]
-      pair[i](p,guide,r,s,t,reduced)
+      pair[i](p,guide,r,s,t,reduced,dt)
       pads[i](guide,t,r,s)
       cord[i].visible=s.stage>=3
       if(cord[i].visible)stretch(cord[i],p,position)

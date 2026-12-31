@@ -78,19 +78,35 @@ export function sound(settings){
     env.gain.exponentialRampToValueAtTime(.00001,at+len)
     env.connect(master);node.start(at);node.stop(at+len)
   }
-  function fx(event,i=0,enemy){
+  function fx(event,i=0,enemy,intensity=.7){
     if(!settings.fx||!ac||ac.state==='closed')return
     const p=.963+Math.random()*.074
     const click=(f,t,v,a=0)=>{shape(f*p,t,v,false,.97,a);shape(f*p*2.64,t*.58,v*.38,false,.94,a);shape(f*1.6,.062,v*.72,true,1,a)}
+    const timber=['wood','bridge','lift','float','ferry','sink'].includes(enemy)
+    const wet=enemy==='sand'||enemy==='garden',ice=enemy==='ice'
+    const weight=.21+.79*Math.min(1,Math.max(0,intensity))
+    const shell=i?.89:1.14
     switch(event){
       case 'foot':
-        if(enemy==='ice'||enemy==='wind')shape(2750,.14,.074,true)
-        else click((enemy==='wood'||enemy==='bridge'?285:530)*(i?.89:1.14),.06,.096)
+        if(ice||enemy==='wind')shape(2750*p,.14,.068*weight,true)
+        else if(wet)shape(1360*p,.11,.086*weight,true)
+        else {
+          click((timber?284:530)*shell,.064,.069*weight)
+          click((timber?331:682)*shell,.048,.033*weight,.032)
+        }
         break
+      case 'bump':case 'brush':
+        click((event==='brush'?480:239)*shell,.13,.19*weight)
+        shape(680,.13,.129*weight,true);break
       case 'jump':case 'bounce':shape(355,.145,.19,false,event==='bounce'?3.1:1.87);shape(910,.129,.21,true);break
       case 'sail':shape(630,.6,.22,true);shape(1310,.3,.23,true,1,.07);click(732,.22,.16,.06);break
       case 'dash':shape(1440,.23,.39,true);shape(430,.22,.15,false,.41);break
-      case 'land':shape(187,.16,.23,false,.36);shape(940,.11,.2,true);break
+      case 'land':
+        shape((timber?152:204)*shell*p,.11+.12*weight,.28*weight,false,.38)
+        shape((ice?3100:wet?1280:854)*p,.09+.086*weight,.2*weight,true)
+        if(!wet)click((ice?1358:timber?292:468)*shell,.16,.098*weight,.026)
+        if(timber)shape(89*p,.27,.15*weight,false,.76,.04)
+        break
       case 'fall':shape(875,.44,.46,true);shape(245,.24,.27,false,.52);break
       case 'move':click(i?464:761,.074,.18);shape(i?3200:1420,.088,.16,true,1,.038);break
       case 'slide':shape(1765,.4,.4,true);shape(540*p,.19,.18,false,1.63);break

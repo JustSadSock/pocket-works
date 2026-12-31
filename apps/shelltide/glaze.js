@@ -101,19 +101,51 @@ export function tile(key){
     }
   })
 }
+// The shader and the foam ribbons sample the same three travelling waves.
+export function swell(x,z,t){
+  return .024*Math.sin(.82*x+1.7*z-2.04*t)+.012*Math.sin(2.18*x-1.07*z+2.61*t)
+    +.008*Math.sin(-.96*x+3.68*z+2.97*t)
+}
 export function sea(theme){
-  const u={time:{value:0},horizon:{value:new T.Color(theme[5])},deep:{value:new T.Color(theme[0])},shoal:{value:new T.Color(theme[1])}}
+  const u={time:{value:0},horizon:{value:new T.Color(theme[5])},deep:{value:new T.Color(theme[0])},shoal:{value:new T.Color(theme[1])},
+    splash0:{value:new T.Vector4(0,0,2,0)},splash1:{value:new T.Vector4(0,0,2,0)},
+    wind:{value:1}}
   const m=new T.ShaderMaterial({uniforms:u,vertexShader:
-  'varying vec2 sea; void main(){vec4 p=modelMatrix*vec4(position,1.);sea=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}',
+  `varying vec2 sea;
+  varying vec2 slope;
+  uniform float time,wind;
+  void main(){
+    vec4 p=modelMatrix*vec4(position,1.);
+    sea=p.xz;
+    vec3 phi=vec3(dot(sea,vec2(.82,1.7)),dot(sea,vec2(2.18,-1.07)),dot(sea,vec2(-.96,3.68)))
+      +time*vec3(-2.04,2.61,2.97);
+    vec3 a=vec3(.024,.012,.008)*wind;
+    vec3 g=cos(phi)*a;
+    slope=vec2(dot(g,vec3(.82,2.18,-.96)),dot(g,vec3(1.7,-1.07,3.68)));
+    p.y+=dot(sin(phi),a);
+    gl_Position=projectionMatrix*viewMatrix*p;
+  }`,
   fragmentShader:
   `varying vec2 sea;
+  varying vec2 slope;
   uniform float time;
+  uniform vec4 splash0,splash1;
   uniform vec3 deep,shoal,horizon;
   vec2 rand(vec2 v){return fract(sin(vec2(dot(v,vec2(81.1,32.4)),dot(v,vec2(25.7,94.6))))*321.9);}
+  // Bend both the submerged caustics and the sunlight around an impact.
+  vec3 pulse(vec4 hit){
+    if(hit.w<=0.)return vec3(0.);
+    vec2 from=sea-hit.xy;
+    float dist=length(from);
+    float crest=dist-.29-hit.z*2.3;
+    float envelope=hit.w*(1.-smoothstep(.25,1.38,hit.z))*(1.-smoothstep(.08,1.17,abs(crest)));
+    return vec3(from/max(.12,dist)*sin(crest*13.),cos(crest*13.))*envelope;
+  }
   void main(){
     float t=time*.37;
     vec2 p=sea*vec2(1.43,2.);
-    p+=.18*sin(p.yx*2.+t)+.07*sin(p*4.-t*1.6);
+    vec3 wake=pulse(splash0)+pulse(splash1);
+    p+=.18*sin(p.yx*2.+t)+.07*sin(p*4.-t*1.6)+.15*wake.xy+slope*.6;
     vec2 f=fract(p);
     float a=4.,b=4.;
     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
@@ -127,11 +159,21 @@ export function sea(theme){
     float glare=smoothstep(.82,.97,sin(p.x+1.4*p.y)*sin(2.5*p.y-t));
     vec3 c=mix(deep,shoal,light*.91+.11*a)+caustic*vec3(.28,.30,.19)*(.16+light*.47);
     c+=vec3(1.,.95,.82)*glare*caustic*1.5;
+    vec2 ray=sea-cameraPosition.xz;
+    float sky=clamp(.056+slope.y*1.5+slope.x*.54,0.,.14)*smoothstep(2.,23.,length(ray));
+    c=mix(c,horizon,sky);
+    c*=1.+slope.y*1.8+min(0.,wake.z)*.36;
+    c+=vec3(.24,.68,.62)*max(0.,wake.z)*.58;
     float mist=smoothstep(6.,17.,-sea.y);
     gl_FragColor=vec4(mix(c,horizon,mist),1.);
     #include <colorspace_fragment>
   }`})
-  const w=new T.Mesh(new T.PlaneGeometry(180,180),m)
+  // Fine tessellation under the camera falls away towards the mist.
+  const seaFloor=new T.PlaneGeometry(180,180,72,72)
+  const grid=seaFloor.attributes.position
+  const stretch=x=>x*(.13+.87*(x/90)**2)
+  for(let i=0;i<grid.count;i++)grid.setXY(i,stretch(grid.getX(i)),stretch(grid.getY(i)))
+  const w=new T.Mesh(seaFloor,m)
   w.rotation.x=-PI/2;w.position.y=-.29
   return w
 }
