@@ -561,11 +561,24 @@ export function buildRoom({ w, d, exits, type, seed }) {
       face(W * 0.22, 0.336, 0.823, 0.436, 0.407, ivory, 15)
     }
   }
+  let lightShade
   function lamp() {
     lathe(0, 0, 0.305, [0, 0.172, 0.034, 0.174, 0.077, 0.058, 0.125, 0.021, 1.326, 0.015], 0x84632f, 14)
-    b = glow
-    lathe(0, 1.206, 0.305, [0, 0.263, 0.023, 0.264, 0.359, 0.147, 0.368, 0.143], 0xffc667, 36, 1, 0, 0.87)
-    b = staticParts
+    live(
+      'lamp',
+      0,
+      1.33,
+      0.49,
+      () => {
+        lathe(0, 1.206, 0.305, [0, 0.263, 0.023, 0.264, 0.359, 0.147, 0.368, 0.143], 0xffc667, 36, 1, 0, 0.87)
+      },
+      (m, v) => {
+        m.material = v ? luminous : finish
+        lightShade?.(v)
+      },
+      true,
+      true,
+    )
     for (let j = 0; j < 24; j++) {
       const a = (j * PI) / 12
       face(Math.sin(a) * 0.247, 1.17, 0.305 + Math.cos(a) * 0.247, 0.012, 0.079, gold)
@@ -641,6 +654,27 @@ export function buildRoom({ w, d, exits, type, seed }) {
       tube(sign * 0.107, H + 0.051, 0.122, 0.104, 0.027, sign === 1 ? crimson : steel)
     block(0, H + 0.138, 0.178, 0.03, 0.029, 0.238, steel)
     tube(0, H + 0.081, 0.094, 0.131, 0.017, steel)
+    live(
+      'tap',
+      0,
+      H + 0.14,
+      0.29,
+      () => {
+        tube(0, H + 0.062, 0.278, 0.115, 0.008, 0xb4e3da)
+        for (let i = 0; i < 8; i++)
+          tube(
+            Math.sin(i * 2.4) * 0.024,
+            H + 0.012,
+            0.278 + Math.cos(i * 2.4) * 0.021,
+            0.009,
+            0.008,
+            0xc9e6dc,
+            5,
+          )
+      },
+      show,
+      true,
+    )
   }
   function toilet() {
     block(0, 0.635, 0.193, 0.422, 0.38, 0.246, ivory)
@@ -753,16 +787,27 @@ export function buildRoom({ w, d, exits, type, seed }) {
         ink,
         6,
       )
-    block(0, 0.742, 0.213, 0.342, 0.045, 0.042, dark)
-    for (const s of [-1, 1])
-      lathe(
-        0.147 * s,
-        0.655,
-        0.213,
-        [0, 0.065, 0.017, 0.064, 0.057, 0.044, 0.089, 0.038, 0.117, 0.022, 0.124, 0],
-        ink,
-        10,
-      )
+    const ax = S,
+      az = C
+    live(
+      'phone',
+      0,
+      0.705,
+      0.348,
+      () => {
+        block(0, 0.742, 0.213, 0.342, 0.045, 0.042, dark)
+        for (const s of [-1, 1])
+          lathe(
+            0.147 * s,
+            0.655,
+            0.213,
+            [0, 0.065, 0.017, 0.064, 0.057, 0.044, 0.089, 0.038, 0.117, 0.022, 0.124, 0],
+            ink,
+            10,
+          )
+      },
+      (m, v) => m.position.set(ax * v * 0.21, v * 0.091, az * v * 0.21),
+    )
     for (let i = 0; i < 19; i++) {
       const t = i / 18
       block(-0.19 - 0.165 * t, 0.682 - 0.073 * Math.sin(t * PI), 0.194 + 0.135 * t, 0.014, 0.027, 0.021, ink)
@@ -965,13 +1010,14 @@ export function buildRoom({ w, d, exits, type, seed }) {
     }
     return value
   }
-  function spill(start) {
+  function spill(start, warmOnly) {
     if (!lamps.length) return
     const p = b.xyz,
       c = b.rgb
     for (let i = start; i < p.length; i += 3) {
       for (const lamp of lamps) {
         const warm = lamp.id === 'lamp'
+        if (warm !== warmOnly) continue
         const r2 = (p[i] - lamp.x) ** 2 + (p[i + 1] - 1.421) ** 2 + (p[i + 2] - lamp.z) ** 2
         const t = (warm ? 3.2 : 4) / (0.265 + r2 ** 2)
         c[i] *= 1 + t * (warm ? 1 : 0.21)
@@ -1094,7 +1140,17 @@ export function buildRoom({ w, d, exits, type, seed }) {
     block(0, 2.645, 0.076, 2 * end, 0.057, 0.105, ivory)
     if (passage || wet || outside) tube(-end + 0.114, 1.34, 0.142, 2.679, 0.033, steel)
   }
-  spill(startFloor)
+  spill(startFloor, false)
+  // Keep just the affected wall and floor colours, not a second geometry.
+  const shade = []
+  if (lamps.some((l) => l.id === 'lamp')) {
+    const unlit = b.rgb.slice(startFloor)
+    spill(startFloor, true)
+    for (let i = startFloor; i < b.rgb.length; i += 3) {
+      if (Math.abs(b.rgb[i] - unlit[i - startFloor]) < 0.004) continue
+      shade.push(i, ...unlit.slice(i - startFloor, i - startFloor + 3), ...b.rgb.slice(i, i + 3))
+    }
+  }
   orient(light.x, light.z)
   tube(0, 2.639, 0, 0.08, 0.118, ivory, 14)
   tube(0, 2.48, 0, 0.291, 0.014, dark)
@@ -1112,11 +1168,23 @@ export function buildRoom({ w, d, exits, type, seed }) {
     0.879,
   )
   b = staticParts
-  mesh(staticParts)
+  const colors = mesh(staticParts).geometry.getAttribute('color')
+  if (shade.length)
+    lightShade = (on) => {
+      for (let i = 0; i < shade.length; i += 7) {
+        const j = i + (on ? 4 : 1)
+        colors.setXYZ(shade[i] / 3, shade[j], shade[j + 1], shade[j + 2])
+      }
+      colors.needsUpdate = true
+    }
   mesh(glow, luminous)
   const lampMesh = mesh(fixture, luminous)
+  // Preserve the original fixture indices used by 3.0 saves.
+  const extra = (o) => Number(['phone', 'tap', 'lamp'].includes(o.kind))
+  items.sort((a, b) => extra(a) - extra(b))
+  const owned = group.children.map((m) => m.geometry)
   function dispose() {
-    for (const m of group.children) m.geometry.dispose()
+    for (const geometry of owned) geometry.dispose()
     group.clear()
   }
   return {

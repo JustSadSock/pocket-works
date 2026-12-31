@@ -1,8 +1,8 @@
 import * as T from './three.mjs'
-import { makeArms, createArms, mods, weapons } from './arms.mjs'
+import { makeArms, createArms } from './arms.mjs'
 import { createNightmares, types } from './nightmare.mjs'
 import { apartment } from './recall.mjs'
-import { grafts } from './grafts.mjs'
+import { finds } from './finds.mjs'
 import { names, hash, push, cast, solid } from './floor.mjs'
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -15,7 +15,7 @@ export function objective(p) {
   return ''
 }
 export function night(host, saved, start = 0) {
-  const { scene, camera, sound, message, options } = host
+  const { scene, camera, sound, options } = host
   const p = saved?.p || {
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
     time: 0,
@@ -43,7 +43,7 @@ export function night(host, saved, start = 0) {
     guard: 0,
     used: false,
     roll: 0,
-    rewards: 0,
+    fresh: [],
     dash: 0,
     loot: 0,
     rest: 0,
@@ -64,7 +64,6 @@ export function night(host, saved, start = 0) {
     p,
     has,
     sound,
-    message,
     enemies,
     enter,
     label: (r) => names[r.type],
@@ -98,16 +97,14 @@ export function night(host, saved, start = 0) {
       kickSide += y
     },
   })
+  p.aim = p.shove = 0
+  const loot = finds({ p, world, gun, random, sound, vibrate: host.vibrate, options })
   function enter(r, fresh) {
     if (!fresh) return
     p.rooms++
     p.alarm = Math.min(p.alarm, p.time + 3.5)
     p.guard = has('shield') ? 1 : 0
-    if (p.rooms === 2) p.teach = true
-    if (p.rooms % 4 === 0) {
-      p.rewards = Math.max(1, p.rewards)
-      p.arms.reserve += 6
-    }
+    if (p.rooms % 3 === 0) loot.drop(r, r, p.hp < 42 ? 'aid' : p.rooms % 6 ? 'part' : 'body')
     if (p.rooms === 2) p.alarm = Math.min(p.alarm, p.time + 1.4)
   }
   function hurt(d, x, z, type) {
@@ -116,7 +113,7 @@ export function night(host, saved, start = 0) {
     if (p.guard) {
       p.guard = 0
       sound('impact')
-      message('Хребет погасил удар')
+      sound('servo')
       return
     }
     if (p.time < p.immune) return
@@ -131,7 +128,7 @@ export function night(host, saved, start = 0) {
     if (p.hp <= 0 && has('heart') && !p.used) {
       p.hp = 55
       p.used = true
-      message('Второй такт · сердце запущено')
+      sound('implant')
       p.immune = p.time + 2
     }
   }
@@ -151,12 +148,16 @@ export function night(host, saved, start = 0) {
           n.vx = (n.x - p.x) * 3
           n.vz = (n.z - p.z) * 3
         }
-    p.arms.reserve += e.type >= 8 ? 10 : 3
-    // A multi-kill leaves one choice and supplies, never a stack of modal screens.
-    if (p.kills === 1 || p.kills % 2 === 0 || e.type >= 8) {
-      if (p.rewards) p.arms.reserve += 6
-      else p.rewards = 1
-    }
+    const kind =
+      p.kills === 1 || e.type === 8 || p.kills % 5 === 0
+        ? 'gun'
+        : p.hp < 36 || p.arms.reserve < 5
+          ? 'aid'
+          : p.kills % 2
+            ? 'part'
+            : 'body'
+    const item = loot.drop(world.at(e.x, e.z) || world.current, e, kind)
+    if (item) item.rounds = e.type >= 8 ? 24 : 5
     host.vibrate(16)
   }
   function ray(o, d, range) {
@@ -234,14 +235,14 @@ export function night(host, saved, start = 0) {
         chosen = a
       }
     }
+    const pickup = loot.target()
+    if (pickup && (p.pitch < -0.35 || !chosen || dist(p, pickup) < 1.05)) return pickup
     return chosen
   }
   function interact() {
     let a = target()
-    if (!a) {
-      message('Подойдите ближе и наведите прицел')
-      return
-    }
+    if (!a) return
+    if (a.kind === 'loot') return loot.collect(a.r, a.o)
     if (a.kind === 'glass') {
       breakItem(a)
       return
@@ -252,7 +253,6 @@ export function night(host, saved, start = 0) {
       let r = [...a.refs].find((r) => r !== world.current)
       if (r && !r.m.visited && !r.m.checked) {
         r.m.checked = true
-        if (p.rooms === 1 && host.touch) message('Ведите пальцем по кнопке огня, чтобы целиться')
         if (p.rooms === 1 || (random() < 0.51 && p.time >= p.rest && enemies().length < 3)) {
           spawn(r, p.rooms === 1 ? 0 : Math.floor(random() * 8))
           p.alarm = p.time + 10
@@ -260,18 +260,23 @@ export function night(host, saved, start = 0) {
       }
     }
     if (['drawer', 'cabinet'].includes(a.kind) && a.on) {
-      if (a.r.m.used.includes(a.n)) {
-        message('Здесь уже искали')
-        return
-      }
+      if (a.r.m.used.includes(a.n)) return
       a.r.m.used.push(a.n)
-      p.loot++
-      const n = has('search') ? 2 : 1
-      p.hp = Math.min(100, p.hp + 14 * n)
-      p.arms.reserve += 9 * n
-      sound('pickup')
-      p.rewards = Math.max(1, p.rewards)
-      message('Перевязка · патроны +' + 9 * n)
+      const item = loot.drop(a.r, a, p.hp < 51 ? 'aid' : pick(['part', 'body', 'gun']))
+      if (item) item.rounds = has('search') ? 18 : 9
+      if (has('search')) loot.drop(a.r, p, 'aid')
+    }
+    if (a.kind === 'phone' && a.on) {
+      for (const room of world.rooms.values()) room.m.seen = p.time
+      p.stress = Math.max(0, p.stress - 0.45)
+      p.alarm = Math.max(p.alarm, p.time + 8)
+      sound('hiss', a, 0.43)
+    }
+    if (a.kind === 'tap' && a.on && !a.r.m.used.includes(a.n)) {
+      a.r.m.used.push(a.n)
+      p.stamina = 100
+      p.hp = Math.min(100, p.hp + 18)
+      p.stress = Math.max(0, p.stress - 0.22)
     }
     if ((a.kind === 'tv' || a.kind === 'radio') && a.on) {
       p.stress = Math.max(0, p.stress - 0.3)
@@ -280,7 +285,7 @@ export function night(host, saved, start = 0) {
           e.flinch = 1
           foes.hit(e, 12, { x: (e.x - a.x) * 0.4, z: (e.z - a.z) * 0.4 }, { impulse: 2 })
         }
-      message('Помехи бьют по тварям рядом')
+      a.r.flicker = p.time + 0.52
     }
   }
   function spawn(r, type, illusion = false) {
@@ -310,9 +315,12 @@ export function night(host, saved, start = 0) {
     if (p.time < 2) p.heat = 0
     p.heat = clamp(p.heat + dt * (danger ? 2 : -0.27), 0, 1)
     p.stress = clamp(p.stress + dt * (danger ? 0.047 : -0.008) + (has('slow') ? 0.016 * dt : 0), 0, 1)
-    if (p.teach && !danger && !p.shifts) {
-      message('5 секунд без взгляда — и комната меняется')
-      p.teach = false
+    if (p.time >= (r.nextNoise || 0)) {
+      const source = r.items.find((a) => a.on && ['tap', 'phone', 'radio', 'tv'].includes(a.kind))
+      if (source) {
+        sound(source.kind === 'phone' ? 'hiss' : source.kind, source, 0.28)
+        r.nextNoise = p.time + 1.8
+      }
     }
     if (p.time > p.haunt) {
       p.haunt = p.time + 7 + random() * 11 - p.stress * 4
@@ -323,12 +331,16 @@ export function night(host, saved, start = 0) {
       else if (roll < 0.45 && door) world.interact(door)
       else if (roll < 0.66 && !options.calm) r.flicker = p.time + 1.2
       else if (p.stress > 0.23 && active.length < 6) spawn(r, pick([0, 2, 7]), true)
-      else sound(pick(['creak', 'ring', 'hiss']), pick(r.door))
+      else {
+        const phone = r.items.find((a) => a.kind === 'phone' && !a.on)
+        if (phone) sound('ring', phone)
+        else sound(pick(['creak', 'hiss']), pick(r.door))
+      }
     }
     if (p.time < p.alarm || p.time < p.rest) return
     let boss = active.find((e) => e.type >= 8 && !e.illusion)
     let due = !objective(p) && !boss
-    if (boss && !live.includes(boss)) message(types[boss.type].name + ' · за дверью')
+    if (boss && !live.includes(boss)) sound(types[boss.type].sound, boss, 0.56)
     const scarce = p.arms.reserve < 6 || p.hp < 32
     let budget = Math.min(5, 1 + Math.floor((power + p.rooms / 4 + p.time / 70) / 4))
     if (!due && !boss && p.kills >= (p.bosses ? 11 : 4) && !danger) {
@@ -346,50 +358,40 @@ export function night(host, saved, start = 0) {
       if ([...adj, r].some((room) => spawn(room, type))) {
         found++
         if (due) {
-          message(types[type].name + ' · ' + types[type].desc)
+          if (!options.calm) r.flicker = p.time + 0.63
           break
         }
       }
     }
     p.alarm = p.time + (found ? 7 + random() * 6 + (scarce ? 5 : 0) + (has('tread') ? 3 : 0) : 1.7)
   }
-  function choices() {
-    let choices = []
-    let available = grafts.filter((g) => !p.bag.includes(g.id))
-    let part = pick(mods.filter((g) => !p.parts.includes(g.id))),
-      body = pick(available)
-    let w = pick(weapons.filter((g, i) => !p.arms.owned.includes(i)))
-    if (body) choices.push({ ...body, kind: 'body' })
-    if (part) choices.push({ ...part, kind: 'part' })
-    if (w) choices.push({ ...w, kind: 'gun', id: weapons.indexOf(w) })
-    else
-      choices.push({ kind: 'aid', name: 'Аптечка', desc: 'Восстановить 38 здоровья и получить 18 патронов.' })
-    return choices
-  }
-  function take(o) {
-    if (o.kind === 'body') {
-      p.bag.push(o.id)
-      p.body[o.slot] = o.id
+  function shove() {
+    if (p.shove > 0 || p.stamina < 14) return
+    p.shove = 0.4
+    p.stamina -= 14
+    const fw = camera.getWorldDirection(new V())
+    const a = target()
+    let struck = false
+    for (const e of enemies()) {
+      const d = dist(p, e)
+      if (d > 1.6 || (e.x - p.x) * fw.x + (e.z - p.z) * fw.z < d * 0.45 || !clear(p.x, p.z, e.x, e.z))
+        continue
+      foes.hit(e, has('steel') ? 29 : 12, fw, { impulse: has('steel') ? 12 : 8 })
+      struck = true
     }
-    if (o.kind === 'part') {
-      p.parts.push(o.id)
-      gun.install(o.id)
+    if (!struck && a && dist(a, p) < 1.55) {
+      if (a.kind === 'glass') breakItem(a)
+      if (a.kind === 'door') {
+        if (!a.open) interact()
+        else world.interact(a)
+        for (const e of enemies()) if (dist(e, a) < 1.25) foes.hit(e, 24, fw, { impulse: 8 })
+      }
     }
-    if (o.kind === 'gun') {
-      p.arms.owned.push(o.id)
-      gun.equip(o.id)
-    }
-    if (o.kind === 'aid') {
-      p.hp = Math.min(100, p.hp + 38)
-      p.arms.reserve += 18
-    }
-    p.rewards--
-    p.nextOffer = p.time + 4.5
-    p.offers = null
-    sound('implant')
-    message(o.name)
+    sound(struck ? 'impact' : 'axe', null, 0.65)
+    host.vibrate(16)
   }
   function action(id) {
+    if (id === 'shove') shove()
     if (id === 'use') interact()
     if (id === 'reload') gun.reload()
     if (id === 'next') gun.equip(p.arms.owned[(p.arms.owned.indexOf(p.arms.index) + 1) % p.arms.owned.length])
@@ -411,9 +413,9 @@ export function night(host, saved, start = 0) {
   function position(walk = 0) {
     const weak = !has('stride') && !has('tread') && !has('dash')
     let bob = options.calm ? 0 : walk * (Math.sin(2 * pace) * 0.018 + (weak ? Math.sin(pace) * 0.012 : 0))
-    camera.position.set(p.x, 1.54 + bob, p.z)
+    camera.position.set(p.x, 1.54 + bob * (1 - 0.8 * p.aim), p.z)
     camera.rotation.set(p.pitch + recoil, p.yaw + kickSide, bob * 0.22, 'YXZ')
-    let fov = (has('wide') ? 76 : 64) + Math.max(0, 1 - camera.aspect) * 45
+    let fov = (has('wide') ? 76 : 64) + Math.max(0, 1 - camera.aspect) * 45 - 14 * p.aim
     if (camera.fov !== fov) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -422,6 +424,11 @@ export function night(host, saved, start = 0) {
   }
   function tick(dt, input) {
     p.time += dt
+    p.shove = Math.max(0, p.shove - dt)
+    const aiming = input.aim && p.arms.index !== 4 && !p.arms.loading && p.shove <= 0
+    p.aim += ((aiming ? 1 : 0) - p.aim) * (1 - Math.exp(-18 * dt))
+    if (p.aim < 0.001) p.aim = 0
+    if (p.aim > 0.999) p.aim = 1
     flash = Math.max(0, flash - dt * 2)
     p.surge -= dt
     p.dash -= dt
@@ -431,7 +438,7 @@ export function night(host, saved, start = 0) {
     const { x, y, run, fire } = input
     let mag = Math.hypot(x, y),
       walk = Math.min(1, mag),
-      sprint = run && p.stamina > 1 && mag > 0.1
+      sprint = !input.aim && run && p.stamina > 1 && mag > 0.1
     if (sprint && !has('breath')) p.stamina = Math.max(0, p.stamina - 22 * dt)
     else if (!fire) p.stamina = Math.min(100, p.stamina + 18 * dt)
     if (p.stamina < 23 && p.time > breathing) {
@@ -441,7 +448,7 @@ export function night(host, saved, start = 0) {
     if (has('heal') && !p.heat && p.hp < 65) p.hp = Math.min(65, p.hp + dt * 2.2)
     let speed =
       p.dash > 0 ? 10 : (p.surge > 0 ? 4.5 : has('stride') || has('tread') ? 3 : 2.31) * (sprint ? 1.68 : 1)
-    let scale = (speed * dt) / Math.max(1, mag),
+    let scale = (speed * dt * (1 - p.aim * 0.38)) / Math.max(1, mag),
       fw = p.dash > 0 && !mag ? 1 : y
     move(
       p,
@@ -476,22 +483,12 @@ export function night(host, saved, start = 0) {
     if (p.shifts !== before) {
       sound('forget')
       p.recallAt = p.time
-      if (p.shifts === 1) message('Комната за спиной изменилась. Оглянитесь.')
     }
+    loot.tick()
     director(dt)
     foes.tick(dt * (p.slow > 0 ? 0.32 : 1))
     gun.tick(dt, fire, walk)
     if (p.hp <= 0 || p.bosses >= 2) host.end(p.hp > 0)
-    else if (
-      p.rewards &&
-      p.time >= (p.nextOffer || 0) &&
-      !enemies().some((e) => e.type >= 8 && !e.illusion) &&
-      !enemies().some((e) => !e.illusion && dist(e, p) < 6 && clear(p.x, p.z, e.x, e.z)) &&
-      p.time >= p.rest - 2.75
-    ) {
-      p.offers ??= choices()
-      host.choose(p.offers)
-    }
   }
   function save() {
     return {
@@ -504,6 +501,7 @@ export function night(host, saved, start = 0) {
     }
   }
   function dispose() {
+    loot.dispose()
     gun.dispose()
     foes.dispose()
     world.dispose()
@@ -519,7 +517,7 @@ export function night(host, saved, start = 0) {
     target,
     action,
     tick,
-    take,
+    loot,
     position,
     save,
     dispose,

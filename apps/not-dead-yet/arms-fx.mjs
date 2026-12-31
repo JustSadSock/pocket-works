@@ -5,25 +5,58 @@ const V = T.Vector3,
   axis = new V(0, 0, 1)
 const random = () => Math.random() - 0.5
 
+// A single low-resolution mask for the flash core and the fading powder plume.
+function gasMask() {
+  const size = 64,
+    rgba = new Uint8Array(size * size * 4)
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const x = (2 * i + 1) / size - 1,
+        y = (2 * j + 1) / size - 1
+      const d = x * x + y * y
+      const curl = Math.sin(16 * x + 2 * Math.cos(y * 9)) * Math.cos(y * 19 - x * 7)
+      const alpha = (Math.max(0, 1 - d) ** 3 * (0.76 + 0.21 * curl)) / (1 + 10 * d)
+      rgba.set([255, 255, 255, Math.round(255 * alpha)], 4 * (j * size + i))
+    }
+  const texture = new T.DataTexture(rgba, size, size)
+  texture.magFilter = texture.minFilter = T.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 // A fixed budget regardless of the weapon, target count or run duration.
 export function createEffects(scene, sound, ray) {
   const flash = new T.PointLight(0xffb054, 0, 4.7, 2)
-  scene.add(flash)
+  const gas = new T.Sprite(
+    new T.SpriteMaterial({
+      map: gasMask(),
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      toneMapped: false,
+    }),
+  )
+  const drift = new V()
+  let age = 1,
+    size = 0
+  gas.visible = false
+  scene.add(flash, gas)
   const temp = new T.Object3D()
   const color = new T.Color()
   function batch(shape, capacity, glow = false) {
     const colors = [],
       positions = shape.getAttribute('position')
-    for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i),
-        y = positions.getY(i),
-        z = positions.getZ(i)
-      const value = glow
-        ? Math.max(0.045, 1 - z * z)
-        : 0.18 + 0.82 * clamp01(0.38 + 0.53 * y - 0.43 * x + 0.1 * z)
-      colors.push(value, value, value)
-    }
-    shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    if (!shape.hasAttribute('color'))
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i),
+          y = positions.getY(i),
+          z = positions.getZ(i)
+        const value = glow
+          ? Math.max(0.045, 1 - z * z)
+          : 0.18 + 0.82 * clamp01(0.38 + 0.53 * y - 0.43 * x + 0.1 * z)
+        colors.push(value, value, value)
+      }
+    if (colors.length) shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     const mat = new T.MeshBasicMaterial({
       vertexColors: true,
       ...(glow
@@ -92,7 +125,10 @@ export function createEffects(scene, sound, ray) {
               continue
             }
           }
-          if (brass && p.pos.y > 0.01) p.spin.setFromAxisAngle(axis, p.life * 19)
+          if (brass && p.pos.y > 0.01) {
+            temp.rotation.set(p.life * 15, p.life * 9, p.life * 19)
+            p.spin.copy(temp.quaternion)
+          }
         }
         temp.position.copy(p.pos)
         temp.quaternion.copy(p.spin)
@@ -157,7 +193,32 @@ export function createEffects(scene, sound, ray) {
     ),
     18,
   )
-  const marks = batch(new T.CylinderGeometry(1, 0.86, 1, 8), 80)
+  // The hole, bevel and splintered lip share one instanced, vertex-lit decal.
+  const decal = new T.BufferGeometry()
+  const coords = [0, 0, 0],
+    shades = [0.007, 0.007, 0.007],
+    triangles = []
+  for (let j = 0; j < 16; j++) {
+    const theta = (j * tau) / 16
+    const rim = 0.74 + 0.32 * Math.sin(j * 2.7) ** 2 + (j % 5 === 1 ? 0.52 : 0)
+    const light = 0.22 + 0.52 * Math.sin(j * 1.74) ** 2
+    for (const [r, value] of [
+      [0.36, 0.017],
+      [0.51, light],
+      [rim, light * 0.48],
+    ]) {
+      coords.push(Math.sin(theta) * r, 0, Math.cos(theta) * r)
+      shades.push(value, value, value)
+    }
+    const a = j * 3 + 1,
+      b = j === 15 ? 1 : a + 3
+    triangles.push(0, a, b)
+    for (let i = a, k = b; i < a + 2; i++, k++) triangles.push(i, i + 1, k, i + 1, k + 1, k)
+  }
+  decal.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  decal.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
+  decal.setIndex(triangles)
+  const marks = batch(decal, 80)
   const beams = batch(new T.OctahedronGeometry(1), 34, true)
   let ttl = 0,
     power = 0
@@ -169,18 +230,18 @@ export function createEffects(scene, sound, ray) {
   function stain(pos, normal, blood) {
     const pt = pos.clone().addScaledVector(normal, 0.004)
     if (pt.y < 0.022) pt.y = 0.005
-    const n = blood ? 0.022 + Math.random() * 0.069 : 0.017
+    const n = blood ? 0.022 + Math.random() * 0.069 : 0.013
     const p = marks.add(
       pt,
       blood ? null : normal.clone().negate(),
-      blood ? (Math.random() < 0.5 ? 0x750c0a : 0x630d0e) : 0x241e1a,
+      blood ? (Math.random() < 0.5 ? 0x750c0a : 0x630d0e) : 0xbf946a,
       blood ? 6 : 4,
       n,
       0.005,
       n * 0.86,
       blood ? 'stain' : 'hole',
     )
-    p.spin.setFromUnitVectors(up, normal)
+    p.spin.setFromUnitVectors(up, normal).multiply(temp.quaternion.setFromAxisAngle(up, random() * tau))
   }
   function spray(pos, dir, blood, n, normal) {
     if (!blood && normal?.isVector3) stain(pos, normal, false)
@@ -196,19 +257,25 @@ export function createEffects(scene, sound, ray) {
       if (!blood && i % 2) tracer(pos, pos.clone().addScaledVector(v, 0.13), 0xffba67, 0.007, 0.068)
     }
   }
-  function launch(pos, dir, flame, bio, index) {
-    power = flame ? 7 : bio ? 4 : index === 2 ? 15 : 8
+  function launch(pos, dir, flame, bio, index, ejection, scale = 1) {
+    power = (flame ? 7 : bio ? 4 : index === 2 ? 15 : 8) * scale
+    gas.position.copy(pos).addScaledVector(dir, 0.041 * scale)
+    gas.material.rotation = random() * tau
+    age = 0
+    size = (index === 2 ? 0.42 : 0.31) * scale
+    drift.copy(dir).multiplyScalar(0.45 * scale)
+    drift.y += 0.4 * scale
     ttl = 0.083
     flash.intensity = power
     flash.color.setHex(bio ? 0xff2b16 : 0xffbc70)
-    flash.position.copy(pos).addScaledVector(dir, -0.25)
+    flash.position.copy(pos).addScaledVector(dir, -0.045 * scale)
     if (index !== 5 && index !== 1) {
       const side = dir.clone().cross(up).normalize()
       const v = side
         .clone()
         .multiplyScalar(2 + random())
         .addScaledVector(up, 1.42 + random())
-      const point = pos.clone().addScaledVector(dir, -0.21)
+      const point = ejection || pos
       const hull = cases.add(
         point,
         v,
@@ -222,20 +289,19 @@ export function createEffects(scene, sound, ray) {
       hull.spin.setFromAxisAngle(axis, Math.random() * tau)
     }
     for (let i = 0; i < 8; i++) {
-      const end = pos.clone().addScaledVector(dir, 0.06 + Math.random() * 0.16)
-      end.x += random() * 0.24
-      end.y += random() * 0.24
-      end.z += random() * 0.24
+      const end = pos.clone().addScaledVector(dir, (0.09 + Math.random() * 0.14) * scale)
+      const cone = (i < 3 ? 0.072 : 0.19) * scale
+      end.x += random() * cone
+      end.y += random() * cone
+      end.z += random() * cone
       tracer(
         pos,
         end,
         bio ? 0xff4a34 : i % 2 ? 0xff941b : 0xffe495,
-        0.012 + Math.random() * 0.015,
+        (i < 3 ? 0.015 : 0.003 + Math.random() * 0.006) * scale,
         0.054 + Math.random() * 0.043,
       )
     }
-    beams.tick(0)
-    cases.tick(0)
   }
   const batches = [debris, cases, marks, beams]
   return {
@@ -245,10 +311,22 @@ export function createEffects(scene, sound, ray) {
     tick(dt) {
       ttl = Math.max(0, ttl - dt)
       flash.intensity = power * (ttl / 0.083) ** 2
+      age += dt
+      gas.visible = age < 0.32
+      if (gas.visible) {
+        const glow = Math.max(0, 1 - age / 0.072)
+        gas.position.addScaledVector(drift, dt)
+        gas.scale.setScalar(size * (1 + age * 2))
+        gas.material.color.setHex(0xaaa49e).lerp(flash.color, glow)
+        gas.material.opacity = 2.6 * glow + 0.23 * (1 - age / 0.32)
+        gas.material.rotation += dt * 1.7
+      }
       for (const b of batches) b.tick(dt)
     },
     dispose() {
-      scene.remove(flash)
+      scene.remove(flash, gas)
+      gas.material.map.dispose()
+      gas.material.dispose()
       flash.dispose()
       for (const b of batches) b.dispose()
     },

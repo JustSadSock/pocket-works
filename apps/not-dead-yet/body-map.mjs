@@ -157,7 +157,7 @@ function organs(state) {
  `
 }
 
-export function bodyMap(selected, equipped = []) {
+export function bodyMap(selected, equipped = [], marks = []) {
   const state = (i) => (equipped[i] ? 'fitted ' : '') + (selected === i ? 'lit-probe' : '')
   const leads = probes
     .map(([id, x, y], index) => {
@@ -172,10 +172,17 @@ export function bodyMap(selected, equipped = []) {
     })
     .join('')
   const targets = probes
-    .map(
-      ([id, x], i) =>
-        `<button type="button" aria-pressed="${id === selected}" aria-label="${slots[id]}${equipped[id] ? ', установлен имплант' : ''}" class="${state(id)}" data-slot="${id}" style="${x < 0 ? 'left' : 'right'}:0;top:${((i % 6) * 100) / 6}%"><span>${labels[id]}</span></button>`,
-    )
+    .map(([id, x], i) => {
+      const { available, fitted, fresh } = marks[id] || {}
+      const details = fitted || (equipped[id] ? 'установлен имплант' : '')
+      const label = [slots[id], details, fresh && 'новая находка'].filter(Boolean).join(', ')
+      return `<button type="button" aria-pressed="${id === selected}" aria-label="${label}"
+        class="${state(id)} ${available ? 'loaded' : ''}" data-slot="${id}"
+        style="${x < 0 ? 'left' : 'right'}:0;top:${((i % 6) * 100) / 6}%">
+        <span>${labels[id]}${fitted ? `<em>${fitted}</em>` : ''}
+          ${fresh ? '<i class="fresh-tab" aria-hidden="true"></i>' : ''}
+        </span></button>`
+    })
     .join('')
   return `<div class="anatomy"><style>${style}</style>
     <svg class="bonefield" viewBox="-210 0 420 720" preserveAspectRatio="none" aria-hidden="true">

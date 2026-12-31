@@ -25,4 +25,4 @@ import(archive?(chapter?'./app.mjs':'./rogue-app.mjs'):'./wake.mjs').catch(error
   document.body.classList.remove('loading');
 });
 
-createWorkshopMode({appName:"NOT DEAD YET",version:"3.0.0",cachePrefix: 'not-dead-yet-',storageNamespace: 'pocket-works:not-dead-yet',onReset(){location.reload();}});
+createWorkshopMode({appName:"NOT DEAD YET",version:"3.1.0",cachePrefix: 'not-dead-yet-',storageNamespace: 'pocket-works:not-dead-yet',onReset(){location.reload();}});

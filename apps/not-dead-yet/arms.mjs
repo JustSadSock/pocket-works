@@ -123,7 +123,7 @@ export function capacity(arms, index = arms.index) {
 const V = T.Vector3,
   random = () => Math.random() - 0.5
 export function createArms(ctx) {
-  const { p, scene, camera, sound, ray, damage, has, message } = ctx,
+  const { p, scene, camera, sound, ray, damage, has } = ctx,
     a = p.arms
   const view = createViewmodel(ctx),
     fx = createEffects(scene, sound, ray)
@@ -135,7 +135,9 @@ export function createArms(ctx) {
     cycle = 0,
     draw = 0,
     fire = 0,
-    heat = 0
+    heat = 0,
+    focusDistance = 3,
+    posed = false
   let hit = 0,
     killed = false,
     swap = 0,
@@ -148,7 +150,6 @@ export function createArms(ctx) {
     if (a.loading > 0 || a.index === 4 || a.mag[a.index] >= capacity(a)) return false
     if (!a.reserve && !(mod('siphon') && p.hp > 8)) {
       sound('dry')
-      message('Нет патронов · возьмите колун')
       return false
     }
     a.loading = weapons[a.index].load * (has('steel') ? 0.66 : 1) * (mod('drum') ? 1.28 : 1)
@@ -163,7 +164,8 @@ export function createArms(ctx) {
     a.loading = 0
     twin = swing = 0
     pending = false
-    draw = 1
+    draw = mod('swift') ? 0 : 1
+    kick = velocity = cycle = fire = 0
     swap = mod('swift') ? 0 : 0.23
     heat = 0
     sound('equip')
@@ -184,7 +186,8 @@ export function createArms(ctx) {
     })
     a.loading = 0
     twin = 0
-    draw = 0.55
+    draw = mod('swift') ? 0 : 0.55
+    swap = Math.max(swap, draw / 4.6)
     sound('rack')
     return true
   }
@@ -286,8 +289,13 @@ export function createArms(ctx) {
       slug = mod('slug'),
       split = mod('split')
     const rate = mod('ratchet') ? 1 - 0.48 * heat : 1
+    const precision = p.aim || 0
     const recoil =
-      w.kick * (has('steel') ? 0.6 : 1) * (mod('brace') ? 0.58 : 1) * (mod('ratchet') ? 1 + heat * 0.76 : 1)
+      w.kick *
+      (1 - 0.27 * precision) *
+      (has('steel') ? 0.6 : 1) *
+      (mod('brace') ? 0.58 : 1) *
+      (mod('ratchet') ? 1 + heat * 0.76 : 1)
     a.cool = w.rate * rate
     if (!second && mod('twin')) {
       twin = 0.072
@@ -312,21 +320,35 @@ export function createArms(ctx) {
     const count = burn ? 5 : i === 2 && !slug ? 8 : 1,
       pellets = count + (split ? 2 : 0)
     const total = w.damage * (i === 2 ? 8 : 1) * (a.mag[i] === 0 && mod('last') && !energy ? 3 : 1)
-    const spread = (burn ? 0.18 : i === 2 && slug ? 0.012 : w.spread) * (mod('choke') ? 0.49 : 1)
-    const walking = mod('brace') || mod('choke') ? 0 : walk * 0.017
-    const range = burn ? 5 : 26,
-      start = view.origin()
-    fx.launch(start, forward, burn, bio, i)
+    const spread =
+      (burn ? 0.18 : i === 2 && slug ? 0.012 : w.spread) *
+      (mod('choke') ? 0.49 : 1) *
+      (1 - precision * (count > 1 ? 0.21 : 0.7))
+    const walking = mod('brace') || mod('choke') ? 0 : walk * 0.017 * (1 - 0.86 * precision)
+    const range = burn ? 5 : 26
+    // Resolve the current camera and model before recoil, including on the first
+    // shot after a swap. Only the lens of the camera determines the point of aim.
+    const depth = ray(origin, forward, range)?.distance ?? range
+    focusDistance = depth
+    pose(walk, true)
+    const start = view.origin()
+    const launchDir = origin.clone().addScaledVector(forward, depth).sub(start).normalize()
+    const scale = Math.min(1, Math.max(0.26, depth / 1.3))
+    fx.launch(start, launchDir, burn, bio, i, view.origin(true), scale)
     view.shot()
     sound(burn ? 'flame' : w.sound)
     let first,
       wall = false,
       head = false
+    const azimuth = Math.random() * Math.PI * 2
     for (let k = 0; k < pellets; k++) {
       const centre =
-        k === 0 && (mod('optic') || (!walking && ((i === 0 && heat < 0.01) || mod('choke') || count > 1)))
+        k === 0 &&
+        (mod('optic') ||
+          (precision > 0.98 && heat < 0.01) ||
+          (!walking && ((i === 0 && heat < 0.01) || mod('choke') || count > 1)))
       const radius = centre ? 0 : Math.sqrt(Math.random()) * (spread * (0.8 + heat * 0.52) + walking)
-      const angle = k * 2.4 + random()
+      const angle = azimuth + k * 2.4 + random()
       dir
         .copy(forward)
         .addScaledVector(right, k >= count ? (k === count ? 0.105 : -0.105) : radius * Math.cos(angle))
@@ -398,7 +420,6 @@ export function createArms(ctx) {
     a.cool = Math.max(0, a.cool - dt)
     fire = Math.max(0, fire - dt)
     cycle = Math.max(0, cycle - dt * 8)
-    fx.tick(dt)
     if (swing > 0) {
       swing = Math.max(0, swing - dt)
       if (pending && swing < 0.27) {
@@ -425,31 +446,51 @@ export function createArms(ctx) {
     if (heldFire && !wasHeld) burst = 0.135
     wasHeld = heldFire
     burst = Math.max(0, burst - dt)
-    if (twin > 0) {
-      twin = Math.max(0, twin - dt)
-      if (!twin) shot(walk, true)
-    } else if (!swap && !a.loading && !a.cool && (heldFire || burst > 0)) {
-      burst = 0
-      shot(walk)
-    }
     // Integrate the damped recoil with small bounded steps, even after a slow frame.
     for (let t = dt; t > 0; t -= 0.009) {
       const h = Math.min(t, 0.009)
       velocity -= (670 * kick + 39 * velocity) * h
       kick += velocity * h
     }
+    posed = false
+    if (p.shove > 0) {
+      burst = twin = 0
+    } else if (twin > 0) {
+      twin = Math.max(0, twin - dt)
+      if (!twin) shot(walk, true)
+    } else if (!swap && !a.loading && !a.cool && (heldFire || burst > 0)) {
+      burst = 0
+      shot(walk)
+    }
+    if (!posed) {
+      if (a.index !== 4) {
+        camera.getWorldDirection(forward)
+        const d = ray(camera.position, forward, 26)?.distance ?? 26
+        // Smooth the angle, not metres. Avoid snapping at silhouettes.
+        const t = dt ? 1 - Math.exp(-dt * 25) : 1
+        focusDistance = 1 / ((1 - t) / Math.max(0.01, focusDistance) + t / Math.max(0.01, d))
+      }
+      pose(walk)
+    }
+    fx.tick(dt)
+  }
+  function pose(walk, firing = false) {
+    posed = true
     const reduced = !!ctx.reduced?.()
+    // On short automatic cycles, bring the sights back before the next shot.
+    const recovery = firing ? 0 : Math.min(1, (twin || a.cool) / 0.044)
     view.pose(
       time,
       step,
       mod('swift') ? 0 : walk,
-      kick * (reduced ? 0.28 : 1),
+      kick * recovery * (reduced ? 0.28 : 1),
       cycle,
       a.loading ? 1 - a.loading / a.loadTotal : 0,
       draw,
       fire / 0.075,
       swing ? 1 - swing / 0.4 : 0,
       reduced,
+      focusDistance,
     )
   }
   tick(0, false)
@@ -459,6 +500,9 @@ export function createArms(ctx) {
     reload,
     equip,
     install,
+    uninstall(id) {
+      return mod(id) && install(id)
+    },
     get reloading() {
       return a.loading
     },
