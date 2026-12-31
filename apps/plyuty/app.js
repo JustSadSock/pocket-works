@@ -18,7 +18,7 @@ import {dist,clamp,overlap} from './physics.js'
 installMobileRuntime()
 createWorkshopMode({
  appName:'PLYUTY — After the Silence',
- version:'1.4.0',
+ version:'1.5.0',
  cachePrefix: 'plyuty-',
  storageNamespace: 'pocket-works:plyuty',
  shortcut:false,
@@ -49,6 +49,7 @@ function save(force=false){
  lastSave=game.s.time
 }
 function clearInput(){
+ if(game)game.hand.next=null
  keys.clear();pointers.clear();pad={x:0,z:0};aim=watch=false
  $('stick').style.cssText='';$('stick').firstElementChild.style.transform=''
 }

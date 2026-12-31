@@ -158,7 +158,7 @@ export async function makeView(canvas,game,quality,progress){
  rainGeo.setAttribute('position',drops)
  const shower=new T.LineSegments(rainGeo,new T.LineBasicMaterial({transparent:true,color:0xd9e1db,depthWrite:false}))
  shower.frustumCulled=false;scene.add(shower)
- let scale=low?.86:1,average=.025,frames=0,walk=0,base=1.76
+ let scale=low?.86:1,average=.025,frames=0,walk=0,base=1.76,kick=0,jolt=0,roll=0,zoom=0
  function resize(){
   const width=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
   cam.aspect=width/h;cam.updateProjectionMatrix()
@@ -296,8 +296,16 @@ export async function makeView(canvas,game,quality,progress){
   const targetY=(game.floorY(p.x,p.z)??(u<.5?roadY(p.x,p.z):footing))+p.eye+(sill?.48:0)
   base=Math.abs(base-targetY)>1.1?targetY:damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
-  cam.rotation.set(p.pitch+h.recoil*(p.weapon==='shotgun'?.094:p.stock?.034:.063)-h.impact*.025,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04+h.impact*.012,'YXZ')
-  cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-sightWeight(h,p.weapon)*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
+  // The weapon drives the shoulder first, then the head. The simulation
+  // retains the actual shot direction while the camera settles against it.
+  const delta=dt||1/60
+  kick=damp(kick,h.recoil*(p.weapon==='shotgun'?.066:p.stock?.021:.039),31,delta)
+  jolt=damp(jolt,h.impact*.026,20,delta)
+  roll=damp(roll,h.hurt*(h.hitFrom??.6)*.053+h.impact*.014,17,delta)
+  zoom=damp(zoom,sightWeight(h,p.weapon),25,delta)
+  cam.rotation.set(p.pitch-(h.kickLag||0)+(still?0:kick-jolt),p.yaw,
+   still?0:.007*Math.cos(walk*.5)*bounce+roll,'YXZ')
+  cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-zoom*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
   const cabin=game.drop?.phase==='cabin'
   const ahead=game.drop?.active||s.walk?null:game.layout.space.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),.77,base-.11,Math.tan(p.pitch))
   const obstruction=ahead?clamp((.77-ahead.t)/.45):0

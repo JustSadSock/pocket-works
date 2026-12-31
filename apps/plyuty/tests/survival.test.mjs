@@ -317,7 +317,7 @@ test('After cutting the tape the remaining fuel becomes an optional finite lure'
 })
 
 test('Tools wear, bandages cost cloth, and food and water are consumed only when needed',()=>{
- const {g,p}=camp()
+ const {g,p,step}=camp()
  Object.assign(p,{cloth:2,scrap:1,rations:1,agua:1,axe:true,wear:.88,water:1,food:1})
  assert.equal(g.craft('bandage'),true)
  assert.equal(g.craft('bandage'),false)
@@ -325,11 +325,16 @@ test('Tools wear, bandages cost cloth, and food and water are consumed only when
  g.craft('sharpen')
  assert.equal(p.wear,0)
  assert.equal(p.scrap,0)
+ step(33)
  g.command('drink')
  g.command('eat')
  assert.equal(p.agua+p.rations,2)
  p.water=p.food=.21
  g.command('drink')
+ g.command('eat')
+ assert.equal(p.rations,1)
+ assert.equal(g.hand.contact.kind,'drink')
+ step(58)
  g.command('eat')
  assert.ok(p.bottle&&p.food>.7&&p.water>.8)
  assert.equal(p.agua+p.rations,0)

@@ -242,11 +242,49 @@ export function createBody(camera) {
   camera.add(body)
 
   let tuck=0,beforeYaw,beforePitch,swayX=0,swayY=0,cycle=0,walk=0,run=0
-  let lastWeapon='',swap=0,heldGuard=0
+  let fore=1,lateral=0,drift=0
+  let shown,stowing=0,drawing=0,heldGuard=0,previousFlex=.34
+  const lowerTime=.139,drawTime=.181
+  let recoilPulse=0,bracePulse=0,travel=0
+  const oldPosition=V(),oldAngle=new T.Quaternion()
+  const offPosition=V(),offAngle=new T.Quaternion()
+  // Move both arms together until the carried prop clears the bottom of
+  // the frame. Keep a partially drawn pose when the player changes again.
+  function sling(t) {
+    // Keep moving across the hidden exchange, easing at shoulder height.
+    const depth=t*t*(2-t)
+    viewModel.position.set(.036*depth,-.298*depth,.042*depth)
+    viewModel.rotation.set(-.43*depth,-.15*depth,-.15*depth,'YXZ')
+  }
+  function exchange(weapon,dt,urgent,empty){
+    if(empty||shown===undefined){
+      shown=empty?undefined:weapon
+      stowing=drawing=travel=0
+    }else if(shown!==weapon){
+      if(!stowing)stowing=lowerTime*(1-travel)
+      stowing-=dt
+      if(stowing>0){
+        travel=1-stowing/lowerTime
+        sling(travel)
+        return true
+      }
+      shown=weapon
+      drawing=drawTime+stowing+dt
+      heldGuard=recoilPulse=bracePulse=stowing=0
+    }else if(stowing){
+      drawing=drawTime*travel
+      stowing=0
+    }
+    const accelerated=urgent?2.4:1
+    drawing=max(0,drawing-dt*accelerated)
+    travel=drawing/drawTime
+    sling(travel)
+    return false
+  }
   function update({
     dt=.016,time=0,speed=0,attack=0,reload=0,aim=0,weapon='axe',
     interact=0,pitch=0,yaw=0,eye=1.63,recoil=0,inspect=0,minutes=0,
-    guard=0,heavy=false,shove=0,riposte=0,stock=false,wrap=false,
+    guard=0,heavy=false,counter=false,shove=0,riposte=0,stock=false,wrap=false,
     contact,obstruction=0,impact=0,bandaged=false,health=1,stamina=1,vx=0,vz=0,rounds=0,reserve=0,hidden=false,empty=false
   }) {
     body.visible=!hidden
@@ -254,13 +292,46 @@ export function createBody(camera) {
     if(hidden)return
     const gunOut=weapon==='gun',short=weapon==='club',scatter=weapon==='shotgun'
     const ranged=gunOut||scatter
-    if(lastWeapon && lastWeapon!==weapon)swap=1
-    lastWeapon=weapon
-    swap=max(0,swap-dt*3.7)
     const step=1-Math.exp(-dt*10)
     walk=mix(walk,clamp(speed/1.8),step)
     run=mix(run,clamp((speed-2.5)/2.65),step)
     cycle+=dt*speed*PI/1.38
+    // Preserve the planted leg when reversing or strafing. Project the
+    // swing into travel direction instead of reflecting the gait clock.
+    const forward=-(vx*sin(yaw)+vz*cos(yaw)),side=vx*cos(yaw)-vz*sin(yaw)
+    const magnitude=Math.hypot(forward,side)
+    if(magnitude>.035){
+      fore=mix(fore,forward/magnitude,step)
+      lateral=mix(lateral,side/magnitude,step)
+    }
+    drift=mix(drift,T.MathUtils.clamp(side,-4,4),step)
+    lower.mesh.visible=pitch<-.33
+    if(lower.mesh.visible){
+      lower.mesh.rotation.set(-pitch,PI+drift*.092,0,'XYZ')
+      lower.mesh.position.set(0,-eye,.295).applyAxisAngle(right,-pitch)
+      const bend=clamp((1.59-eye)/.52)
+      lower.mesh.scale.y=1-.22*bend
+      lower.legs.forEach((leg,i)=>{
+        const phase=cycle+PI*i,stride=.93+.27*run
+        const sweep=sin(phase)*stride*walk
+        gait(leg,phase,walk,stride,bend*1.16)
+        const correction=(1-fore)*.48*sweep
+        leg.thigh.rotation.x+=correction
+        leg.ankle.rotation.x-=correction*.86
+        leg.thigh.rotation.z=-lateral*.09*sweep
+        leg.ankle.rotation.z=-leg.thigh.rotation.z
+      })
+    }
+    const same=shown===weapon&&!empty&&!travel
+    if(exchange(weapon,dt,!!(shove||attack||reload||recoil),empty))return
+    const carry=same&&dt<.125
+    const following=carry&&left.visible
+    if(carry){
+      oldPosition.copy(hand.position)
+      oldAngle.copy(hand.quaternion)
+      offPosition.copy(left.position)
+      offAngle.copy(left.quaternion)
+    }
     const dy=yaw-(beforeYaw??yaw),dp=pitch-(beforePitch??pitch)
     swayX=mix(swayX,T.MathUtils.clamp(Math.atan2(sin(dy),cos(dy))/max(dt,.002),-4,4)*.007,step)
     swayY=mix(swayY,T.MathUtils.clamp(dp/max(dt,.002),-4,4)*.006,step)
@@ -273,28 +344,34 @@ export function createBody(camera) {
     const ready=sightWeight({aim,reload,inspect,interact,contact,shove},weapon)
     tuck=mix(tuck,obstruction*(1-ready)*(1-rack)*(1-touch)*(1-hold)*(1-windowed(attack,0,.16,.7,1)),step)
     const drink=kind==='drink'||kind==='eat'
-    const dressing=heal?touch:0
+    const dressing=heal?windowed(interact,.155,.39,.62,.845):0
+    const stowed=heal?windowed(interact,0,.20,.80,1):0
     provisions(kind,interact,bandaged)
     const breath=sin(time*(2.15+run+1-stamina))*(.0026+.004*(1-stamina)+.003*(1-health))
-    const bounce=sin(cycle)*walk,drift=T.MathUtils.clamp(vx*cos(yaw)-vz*sin(yaw),-4,4)
+    const bounce=sin(cycle)*walk
     const strafe=(swayX+.014*bounce-.004*drift)*(1-.95*ready)
     const bob=(breath-.012*abs(bounce)-swayY)*(1-.95*ready)
     const footprint=min(1,camera.aspect/.89), narrow=1-footprint
     const distance=.432+max(0,.87-camera.aspect)*.18
     // A parry moves the haft across the chest. The counter winds further
     // back but reaches full extension at the same contact time as a chop.
-    const cock=ranged?0:windowed(attack,0,.235,.237,.46)
-    const cut=ranged?0:windowed(attack,.205,.46,.53,.99)
+    if((!attack&&!shove)||ranged)heldGuard=guard
+    const cock=ranged?0:windowed(attack,0,.235,.237,.46)*(1-.4*heldGuard)
+    const cut=ranged?0:windowed(attack,counter?.143:.19,.46,.53,.99)
     const follow=ranged?0:windowed(attack,.49,.67,.68,1)*(1-impact)
     // Gameplay releases guard as soon as the counter is accepted. Carry the
     // last braced pose through the wind-up instead of snapping to idle.
-    if(!attack&&!shove)heldGuard=guard
-    const release=ramp(attack||shove,0,attack?.172:.139)
+    const release=ramp(attack||shove,0,counter?.304:.247)
     const brace=ranged?0:max(guard,heldGuard*(1-release))*(1-touch)*(1-hold)
+    // Soften an impulse over its short loading stroke, keeping the
+    // chamber, muzzle flash and strike contact on the simulation beat.
+    bracePulse=mix(bracePulse,impact,1-Math.exp(-dt*(impact>bracePulse?33:23)))
+    impact=bracePulse
+    recoilPulse=mix(recoilPulse,recoil,1-Math.exp(-dt*(recoil>recoilPulse?47:27)))
     const deflect=brace*(impact*.71-.38*windowed(1.18-riposte,.045,.14,.16,.32))
-    const muzzleKick=stock?.65*recoil:recoil
-    const push=windowed(shove,0,.34,.395,1),palm=windowed(shove,0,.18,.57,1)
-    const lowerBy=.53*hold+.29*smooth(swap)+touch*(heal?.01:.155)
+    const muzzleKick=recoilPulse*(stock?.65:1)
+    const push=windowed(shove,.027,.34,.395,1),palm=windowed(shove,0,.272,.53,1)
+    const lowerBy=.53*hold+touch*(heal?.01:.155)+.59*stowed
     const x=gunOut?.148:.267
     hand.position.set(
       mix(x*footprint,0,ready)+strafe+footprint*(cock*(.002-.36*narrow)-cut*(short?.23:.159)-.092*follow-rack*.093),
@@ -309,9 +386,9 @@ export function createBody(camera) {
     if(scatter){
       // A short stock absorbed into the shoulder, followed by the heavier
       // barrel lift and a small downward correction as it settles.
-      const kick=ramp(recoil,.64,1),settle=windowed(recoil,0,.145,.21,.49)
+      const kick=ramp(recoilPulse,.54,.89),settle=windowed(recoil,0,.145,.21,.49)
       const rise=attack?.32+.68*ramp(attack,0,.074):1
-      const lift=(smooth(recoil)*.73+kick*.27)*rise
+      const lift=(smooth(recoilPulse)*.73+kick*.27)*rise
       hand.position.set(
         .179*footprint*(1-ready)+strafe*.73-(.11-.09*narrow)*rack+.012*lift,
         mix(-.201,-.083,ready)+bob-lowerBy-.054*run+.046*rack+.038*lift-.008*settle,
@@ -322,6 +399,15 @@ export function createBody(camera) {
         .207*(1-ready)+strafe*1.28+(.52-.17*narrow)*rack+.067*lift*(rounds?-1:1),
         -.101*(1-ready)+.032*bounce-.31*run-.39*rack-.091*lift,'YXZ'
       )
+    }else if(counter){
+      // An immediate riposte cuts diagonally out of the parried position.
+      // The edge returns along the left side instead of retracing the swing.
+      hand.position.x+=footprint*(.039*cock-.076*cut-.082*follow)
+      hand.position.y+=.076*cock+.046*cut-.083*follow
+      hand.position.z+=.044*cock-.083*cut
+      hand.rotation.x+=.15*cock-.12*cut-.155*follow
+      hand.rotation.y+=.27*cock-.21*cut+.176*follow
+      hand.rotation.z+=.72*cock+.275*cut-.23*follow
     }else if(heavy&&!ranged){
       hand.position.x+=footprint*(.086*cock-.053*cut-.053*follow)
       hand.position.y+=.108*cock+.047*cut-.057*follow
@@ -329,6 +415,12 @@ export function createBody(camera) {
       hand.rotation.x+=.36*cock-.14*cut-.3*follow
       hand.rotation.y+=.51*cock-.19*cut
       hand.rotation.z+=-.44*cock+.39*cut+.34*follow
+    }
+    if(attack&&!ranged){
+      // A hard stop bends the wrist before the shoulder begins recovery.
+      const recover=windowed(attack,.46,.545,.56,.78)*impact
+      hand.rotation.z-=.26*recover
+      hand.position.y+=.039*recover
     }
     if(brace){
       hand.position.lerp(localPt.set(.151-.044*narrow+strafe,-.189+bob+.038*deflect,-distance+.064-.14*narrow+.066*deflect),brace)
@@ -348,10 +440,17 @@ export function createBody(camera) {
       hand.position.lerp(localPt.set(-.106*footprint,-.093,-.358),dressing)
       hand.quaternion.slerp(q.setFromEuler(rot.set(.16,1.26,-.33)),dressing)
     }
-    axe.visible=weapon==='axe'&&dressing<.11
-    club.visible=short&&dressing<.11
-    gun.root.visible=gunOut&&dressing<.11
-    shotgun.root.visible=scatter&&dressing<.11
+    // Give sharp contact reversals a little give at the wrist. The
+    // secondary hand still follows the filtered right grip rigidly.
+    if(carry){
+      const k=Math.exp(-dt*(attack||recoil||reload?58:33))
+      hand.position.lerp(oldPosition,k)
+      hand.quaternion.slerp(oldAngle,k)
+    }
+    axe.visible=weapon==='axe'&&stowed<.96
+    club.visible=short&&stowed<.96
+    gun.root.visible=gunOut&&stowed<.96
+    shotgun.root.visible=scatter&&stowed<.96
     axe.binding.visible=club.binding.visible=!!wrap
     gripHand.pose(1,ranged?1-.39*windowed(attack,0,.06,.21,.76):0)
     if(gunOut){
@@ -364,8 +463,11 @@ export function createBody(camera) {
       gun.update({dt,time,reload,recoil,rounds,reserve,stock})
     }else if(scatter)shotgun.update({dt,reload,recoil,rounds,reserve})
     fitSleeve(rightCoat,hand,.262,-.455,.023,1)
-    const support=empty?0:(ranged?1:brace)*(1-smooth(swap))
-    left.visible=leftCoat.visible=max(hold,touch,support,rack,palm)>.005
+    const support=empty?0:ranged?1:brace
+    // Keep a released support hand visible until it drops below frame,
+    // even when an interaction is cancelled mid-reach.
+    const retreat=following&&offPosition.y>-.47
+    left.visible=leftCoat.visible=retreat||max(hold,touch,support,rack,palm)>.005
     dial.root.visible=hold>.005
     if(left.visible){
       const grab=windowed(reload,.045,.15,.77,.935)
@@ -442,6 +544,17 @@ export function createBody(camera) {
         left.quaternion.slerp(q,hold)
         flex=mix(flex,.59,hold)
       }
+      if(following){
+        // When the left hand rejoins a stock after reaching for something,
+        // let it finish the return path before constraining it to the grip.
+        const gap=left.position.distanceTo(offPosition)
+        const couple=attached*(1-palm)*(1-smooth((gap-.055)/.085))
+        const spring=Math.exp(-dt*(push||reload?48:29))*(1-.94*couple)
+        left.position.lerp(offPosition,spring)
+        left.quaternion.slerp(offAngle,spring)
+        flex=mix(flex,previousFlex,Math.exp(-dt*36))
+      }
+      previousFlex=flex
       offhand.pose(flex,0,1-flex)
       fitSleeve(leftCoat,left,-.282,-.36+.238*hold,-.027-.231*hold,-1)
       if(dial.root.visible){
@@ -453,16 +566,7 @@ export function createBody(camera) {
         dial.paint(minutes,rounds,reserve)
       }
     }
-    lower.mesh.visible=pitch<-.33
-    if(lower.mesh.visible){
-      const backwards=-(vx*sin(yaw)+vz*cos(yaw))<-.1
-      lower.mesh.rotation.set(-pitch,PI+drift*.092,0,'XYZ')
-      lower.mesh.position.set(0,-eye,.295).applyAxisAngle(right,-pitch)
-      const bend=clamp((1.59-eye)/.52)
-      lower.mesh.scale.y=1-.22*bend
-      lower.legs.forEach((leg,i)=>gait(leg,(backwards?-cycle:cycle)+PI*i,walk,.93+.27*run,bend*1.16))
-    }
   }
-  update({})
+  update({empty:true})
   return {update}
 }
