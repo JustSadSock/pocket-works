@@ -4,15 +4,25 @@
   "product": "not-dead-yet",
   "direction": {
     "premise": "A senior walks through an old personal apartment. Household objects remain tangible and recognizable while memory changes which doorway was behind him.",
-    "composition": "First-person furniture and narrow kitchen/hall corridors. A highly concentrated optical tunnel appears only during purposeful E/touch peephole inspection, keeping normal play almost completely full-bleed.",
+    "composition": "Skewed, worn lettering opposite a woman in an open door. The player wakes at eye level between a dark television and a carpet over the sofa.",
     "shapeLanguage": "Old-fashioned lacquered double-leaf wooden doors, glass insets, nonmodular heavy cabinets, brass handles, coat rack silhouettes, Soviet sideboards and inexpensive domestic upholstery.",
     "surfaceAndMaterial": "Late Soviet and post-Soviet lived-in domestic realism: varnished glass-panel doors, wall carpet, heavy polished wall-unit with china, enamel kettle, kitchen oilcloth, familiar faded flower wallpaper and herringbone parquet. More readable textile seams, sofa cushions, worn wardrobe moldings, enamel fridge magnets and shallow geometric wall cast shadows. A pale ceramic breaker board and a battered plug-in hotplate have visually meaningful switch states.",
     "paletteLogic": "Desaturated nicotine cream, brown wood and muted sage replace teal industrial corridors; isolated warm brass marks objects and danger appears as faint rusty red.",
     "typography": "Small utilitarian location and objective labels in play; larger compressed worn theatre-poster title only in the initial nocturnal menu.",
-    "signature": "A lived-in Soviet apartment where shot noise draws perceived figures, footsteps matter, and keeping a flashlight on a silhouette reveals a familiar coat stand or bathrobe before the fear subsides.",
-    "distinction": "Memory is participatory: recognize distorted furniture, tune a radio, connect family objects and resolve a personally meaningful ending. Never a standard gun-vs-monsters progression.",
+    "signature": "A rotary phone and a fridge walk into the flat. A sharp monochrome radiograph tracks the body parts replaced to survive them.",
+    "distinction": "Returning through a door changes the apartment while the same weapon and the same scars travel across the threshold.",
     "spatialRationale": "A small persistent HUD leaves almost the entire view for walls and belongings. Separate left/right thumb surfaces keep first-person navigation usable in portrait.",
     "comparisons": [
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "Room-scale navigation from a low first-person camera fills the display with domestic objects.",
+        "interactionDifference": "Moving through doors rewrites space while the player is fighting in real time."
+      },
+      {
+        "slug": "shio-go",
+        "spatialDifference": "An eye-height aperture cuts through wallpaper in place of a fixed overhead board.",
+        "interactionDifference": "Real-time pursuit and movement require simultaneous stick and sight control."
+      },
       {
         "slug": "gloamstep",
         "spatialDifference": "First-person WebGL field with spatial walls and fog replaces a framed top-down tile arena.",
@@ -26,14 +36,14 @@
     ]
   },
   "production": {
-    "renderer": "Custom offline WebGL1 Soviet apartment plus a separate peephole-view 3D stairwell mesh (lift, neighbor door, stair steps, notices, grocery net). Fixed procedural albedo atlas; no external artwork dependency.",
+    "renderer": "Three r170 WebGL 2 with a locally painted procedural atlas, merged room geometry, skinned enemies, a separate weapon pass and a full-screen asymmetric lens.",
     "focalAsset": "The opening apartment itself: seeded room assignments, furniture, patterned walls and physical door frames plus a personally authored wooden-door icon."
   },
   "motion": {
     "character": "Measured walking inertia and subtle gait synchronized to movement; rounded enemies sway slightly, avoiding ceaseless random camera wobble.",
-    "action": "Look with a responsive flashlight, walk quietly or sprint, open doors, recognize memory objects, inspect peephole and complete household circuits. Gunshots create an acoustic consequence.",
+    "action": "Walk to the door, pull it open and shoot into the kitchen. Turning away releases the memory of a previously visited room.",
     "anticipation": "A shadow at a doorway or the sound of furniture shifting warns of a changing remembered room before it can be revisited.",
-    "response": "False presences orient toward recent nearby noise and can dissolve after the player steadily illuminates and recognizes an ordinary familiar household object.",
+    "response": "The latch moves, practical lights reveal the next room and impacts throw a pursuer back. Damage appears on the side of the strike.",
     "followThrough": "After a glance away, a room may have moved its door; the next visit resolves into a visibly different furniture arrangement while objectives remain accessible.",
     "interruption": "Pointercancel and focus loss always reset movement; pause saves state and freezes pursuit without claiming the user has died.",
     "reducedMotion": "Reduce-motion disables head-bob while keeping navigation, textures, enemy visibility and action states intact."
@@ -57,10 +67,20 @@
     "navigation": "world-travel",
     "chromeTopology": "unframed-scene",
     "dominantMotion": "immediate",
-    "primaryVerb": "Walk through the mutable Soviet flat, recognize misplaced memories, collect family keepsakes, tune a Bakelite radio and choose whether to leave.",
-    "physicalFeedback": "Walking and looking navigate room geometry, door hinges follow actual collision, the radio tuning dial and audible channel change together, and narrative recognition changes story and stress state.",
+    "primaryVerb": "Explore a changing Soviet flat, keep rooms in sight or let them dissolve, fight through two encounters and replace worn organs.",
+    "physicalFeedback": "Opening a door reveals a physical path. A brass case falls, the barrel recoils, the room flashes and an articulated enemy reels with the impact.",
     "spatialRationale": "Low-priority HUD hugs the top/phone edges while the inhabited apartment occupies full screen; interactive inventory is a temporary overlay.",
     "comparisons": [
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "Room-scale navigation from a low first-person camera fills the display with domestic objects.",
+        "interactionDifference": "Moving through doors rewrites space while the player is fighting in real time."
+      },
+      {
+        "slug": "shio-go",
+        "spatialDifference": "An eye-height aperture cuts through wallpaper in place of a fixed overhead board.",
+        "interactionDifference": "Real-time pursuit and movement require simultaneous stick and sight control."
+      },
       {
         "slug": "fog-of-conquest",
         "spatialDifference": "A single personal apartment seen through the protagonist's eyes replaces an overhead army map, region borders and tactical interface panels.",

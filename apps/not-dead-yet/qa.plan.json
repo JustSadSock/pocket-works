@@ -25,7 +25,8 @@
         "tests/architecture-cache.test.mjs",
         "tests/viewmodel-visual.test.mjs",
         "tests/hall-fixtures.test.mjs",
-        "tests/spatial-lighting.test.mjs"
+        "tests/spatial-lighting.test.mjs",
+        "tests/recall.test.mjs"
       ]
     },
     {
@@ -33,8 +34,23 @@
       "kind": "visual",
       "tier": "smoke",
       "viewports": [
-        "mobile",
         "desktop"
+      ],
+      "ready": "#start",
+      "steps": [
+        { "action": "screenshot" },
+        { "action": "click", "selector": "#start" },
+        { "action": "visible", "selector": "#view" },
+        { "action": "visible", "selector": "#hud" },
+        { "action": "screenshot" }
+      ]
+    },
+    {
+      "id": "visual-touch",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile"
       ],
       "ready": "#start",
       "steps": [
@@ -70,7 +86,22 @@
       "kind": "playwright",
       "tier": "smoke",
       "files": [
-        "qa/journey.spec.js",
+        "qa/night.spec.js"
+      ]
+    },
+    {
+      "id": "archive-chapter",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
+        "qa/journey.spec.js"
+      ]
+    },
+    {
+      "id": "archive-classic",
+      "kind": "playwright",
+      "tier": "smoke",
+      "files": [
         "qa/roguelike.spec.js"
       ]
     },

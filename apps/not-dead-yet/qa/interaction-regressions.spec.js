@@ -36,7 +36,7 @@ test('fuse interaction wins over neighboring hotspots after a kitchen blackout',
 });
 test('arrow-right rotates camera on slow WebGL and Escape returns to live play',async({page})=>{
  test.setTimeout(90000);
- await boot(page,'/apps/not-dead-yet/?qa=1');
+ await boot(page,'/apps/not-dead-yet/?classic=1&qa=1');
  const initial=await page.evaluate(()=>window.__PW_TEST_STATE__.position.yaw);
  await page.keyboard.down('ArrowRight');
  try{
@@ -54,7 +54,7 @@ test('arrow-right rotates camera on slow WebGL and Escape returns to live play',
 
 test('revolver reload uses real active time even after a stalled renderer frame',async({page})=>{
  test.setTimeout(90000);
- await boot(page,'/apps/not-dead-yet/?qa=1');
+ await boot(page,'/apps/not-dead-yet/?classic=1&qa=1');
  await page.keyboard.press('Space');
  await expect.poll(()=>page.evaluate(()=>window.__PW_TEST_STATE__.ammo)).toBe(5);
  await page.keyboard.press('r');

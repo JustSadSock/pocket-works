@@ -1,0 +1,327 @@
+import * as T from './three.mjs'
+import { floorPlan, key, dirs, solid, cast, push, shell } from './floor.mjs'
+import { buildRoom } from './interior.mjs'
+import { doorway } from './threshold.mjs'
+export function apartment(ctx, data = {}) {
+  const { scene, camera, p, has, sound } = ctx,
+    plan = floorPlan(p.seed)
+  const rooms = new Map(),
+    doors = new Map(),
+    links = data.links || {},
+    memo = data.memo || {},
+    open = new Set(data.open)
+  let current,
+    blocks = [],
+    queue = [],
+    check = 0,
+    forced = false,
+    field
+  const lights = Array.from({ length: 3 }, () => {
+    let l = new T.PointLight(0xffcc82, 0, 6, 2)
+    scene.add(l)
+    return l
+  })
+  const inside = (r, x, z) => Math.abs(r.x - x) <= r.w / 2 + 0.001 && Math.abs(r.z - z) <= r.d / 2 + 0.001
+  function at(x, z) {
+    for (let r of rooms.values()) if (inside(r, x, z)) return r
+  }
+  function refresh() {
+    blocks = [
+      ...Array.from(rooms.values()).flatMap((r) => r.boxes),
+      ...Array.from(doors.values(), (d) => d.box),
+    ]
+  }
+  function request(i, j, now = false) {
+    const id = key(i, j)
+    if (rooms.has(id)) return rooms.get(id)
+    let m = (memo[id] ??= { epoch: 0, states: {}, used: [], seen: p.time })
+    let r = plan.room(i, j, m.epoch, links)
+    const b = buildRoom(r)
+    Object.assign(r, { m, b, boxes: shell(r), door: [], items: [] })
+    scene.add(b.group)
+    b.group.position.set(r.x, 0, r.z)
+    for (let box of b.boxes) r.boxes.push(solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h))
+    for (let [n, o] of b.items.entries()) {
+      let on = m.states[n] ?? o.kind === 'switch'
+      if (m.states[n] != null) o.set(on)
+      r.items.push({ ...o, x: o.x + r.x, z: o.z + r.z, n, on, r })
+    }
+    for (let e of r.exits) {
+      let d = doors.get(e.id)
+      if (!d) {
+        d = doorway(r, e, open.has(e.id))
+        doors.set(e.id, d)
+        scene.add(d.group)
+      }
+      d.refs.add(r)
+      r.door.push(d)
+    }
+    rooms.set(id, r)
+    refresh()
+    if (now) for (let e of r.exits) if (open.has(e.id)) request(e.ni, e.nj, true)
+    return r
+  }
+  function remove(r) {
+    for (let d of r.door) {
+      d.refs.delete(r)
+      if (!d.refs.size) {
+        doors.delete(d.id)
+        scene.remove(d.group)
+      }
+    }
+    scene.remove(r.b.group)
+    r.b.dispose?.()
+    rooms.delete(r.id)
+  }
+  function move(o, dx, dz, r = 0.2) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.1))
+    for (let i = 0; i < steps; i++) {
+      let x = o.x + dx / steps,
+        z = o.z + dz / steps
+      for (let j = 0; j < 3; j++)
+        for (let b of blocks) {
+          if (b.y > 1.7 || b.h < 0.12) continue
+          let n = push(b, x, z, r)
+          if (n) {
+            x += n[0]
+            z += n[1]
+          }
+        }
+      if (at(x, z)) {
+        o.x = x
+        o.z = z
+      }
+    }
+  }
+  function trace(x, y, z, dx, dy, dz, max) {
+    let t = Infinity
+    for (let b of blocks) t = Math.min(t, cast(b, x, y, z, dx, dy, dz, Math.min(max, t)))
+    if (dy > 0) t = Math.min(t, (2.68 - y) / dy)
+    if (dy < 0) t = Math.min(t, -y / dy)
+    return t > max ? Infinity : t
+  }
+  function clear(x, z, tx, tz, h = 1.2) {
+    return trace(x, h, z, tx - x, 0, tz - z, 0.998) === Infinity
+  }
+  const v = new T.Vector3()
+  function seen(x, y, z) {
+    v.set(x, y, z).project(camera)
+    const c = camera.position
+    return (
+      v.z > 0 &&
+      v.z < 1 &&
+      Math.abs(v.x) < 1.035 &&
+      Math.abs(v.y) < 1.04 &&
+      trace(c.x, c.y, c.z, x - c.x, y - c.y, z - c.z, 0.985) === Infinity
+    )
+  }
+  function path(x, z, tx, tz) {
+    let a = at(x, z),
+      b = at(tx, tz)
+    if (!a || !b) return { x, z }
+    // Quantized flood field shared between pursuers, with door leaves as real obstacles.
+    if (!field || field.age < p.time - 0.32 || field.room !== b) {
+      let map = new Set([0]),
+        nodes = [{ x: tx, z: tz, i: 0, j: 0 }]
+      for (let k = 0; k < nodes.length && k < 4200; k++) {
+        let cur = nodes[k]
+        for (let [di, dj] of dirs) {
+          let i = cur.i + di,
+            j = cur.j + dj,
+            n = i * 1024 + j
+          if (map.has(n)) continue
+          map.add(n)
+          let X = tx + i * 0.33,
+            Z = tz + j * 0.33
+          if (blocks.some((o) => o.y < 1.68 && o.h > 0.12 && push(o, X, Z, 0.207)) || !at(X, Z)) continue
+          nodes.push({ x: X, z: Z, i, j, prev: cur })
+        }
+      }
+      field = { age: p.time, room: b, nodes }
+    }
+    let best = null,
+      dist = 1.2
+    for (let n of field.nodes) {
+      let d = (x - n.x) ** 2 + (z - n.z) ** 2
+      if (d < dist) {
+        dist = d
+        best = n
+      }
+    }
+    return best?.prev?.prev || best?.prev || best || { x, z }
+  }
+  function interact(o) {
+    if (o.kind === 'door') {
+      if (!o.open) {
+        const e = [...o.refs][0].exits.find((e) => e.id === o.id)
+        request(e.ni, e.nj)
+        open.add(o.id)
+      } else open.delete(o.id)
+      o.open = !o.open
+      sound('door', o)
+    } else {
+      o.on = !o.on
+      o.r.m.states[o.n] = o.on
+      o.set(o.on)
+      sound(o.kind, o)
+    }
+  }
+  function watched(r) {
+    if (current === r || (Math.abs(p.x - r.x) < r.w / 2 + 0.48 && Math.abs(p.z - r.z) < r.d / 2 + 0.48))
+      return true
+    // A furnishing may not appear through a visible gap.
+    for (let d of r.door)
+      if (d.t > 0) {
+        for (let y of [0.15, 0.8, 1.5, 2.06])
+          for (let off of [-0.53, -0.26, 0, 0.26, 0.53]) {
+            if (seen(d.x + (d.group.rotation.y ? 0 : off), y, d.z + (d.group.rotation.y ? off : 0)))
+              return true
+          }
+      }
+    return false
+  }
+  function remember() {
+    let active = ctx.enemies(),
+      protectedRooms = new Set([current])
+    for (let e of active) {
+      let r = at(e.x, e.z)
+      if (r) protectedRooms.add(r)
+    }
+    if (active.length && ctx.inCombat())
+      for (let r of rooms.values()) if (r.door.some((d) => d.open)) protectedRooms.add(r)
+    let recent = Array.from(rooms.values()).sort((a, b) => b.m.seen - a.m.seen)
+    for (let [index, r] of recent.entries()) {
+      if (watched(r)) {
+        r.m.seen = p.time
+        continue
+      }
+      if (
+        protectedRooms.has(r) ||
+        !r.m.visited ||
+        (!forced && p.time - r.m.seen < (has('memory') ? 14 : 5) + (index < (has('anchor') ? 5 : 0) ? 20 : 0))
+      )
+        continue
+      for (let s = 0; s < 4; s++) {
+        let e = plan.edge(r.i, r.j, s)
+        if (e.optional && !rooms.has(key(e.ni, e.nj)) && !open.has(e.id)) {
+          links[e.id] = !(links[e.id] ?? e.exists)
+          break
+        }
+      }
+      memo[r.id] = { epoch: r.m.epoch + 1, states: {}, used: [], seen: p.time }
+      remove(r)
+      request(r.i, r.j)
+      p.shifts++
+      field = null
+      if (has('echo')) ctx.message('Переписано · ' + ctx.label(r))
+      break
+    }
+    forced = false
+  }
+  function tick(dt) {
+    const next = at(p.x, p.z)
+    if (next && next !== current) {
+      current = next
+      current.m.seen = p.time
+      ctx.enter(current, !current.m.visited)
+      current.m.visited = true
+      for (let e of current.exits) if (!rooms.has(key(e.ni, e.nj))) queue.push(e)
+    }
+    let changed = false
+    for (let d of doors.values()) {
+      if (d.t === Number(d.open)) continue
+      let old = d.t
+      d.set(Math.min(1, Math.max(0, old + (d.open ? 1 : -1) * dt * 3.5)))
+      if ([p, ...ctx.enemies()].some((e) => push(d.box, e.x, e.z, e.r || 0.205))) {
+        d.set(old)
+        if (!d.open) {
+          d.open = true
+          open.add(d.id)
+        }
+      }
+      changed = true
+    }
+    if (changed) {
+      refresh()
+      field = null
+    }
+    if (p.time > check || forced) {
+      check = p.time + 0.21
+      if (queue.length) {
+        let e = queue.shift()
+        if (doors.has(e.id)) request(e.ni, e.nj)
+      }
+      remember()
+      if (rooms.size > 9)
+        for (let r of rooms.values()) {
+          if (
+            Math.abs(current.i - r.i) + Math.abs(current.j - r.j) < 3 ||
+            watched(r) ||
+            ctx.enemies().some((e) => inside(r, e.x, e.z))
+          )
+            continue
+          let safe = r.door.every(
+            (d) => !d.t || (Math.hypot(p.x - d.x, p.z - d.z) > 10 && !seen(d.x, d.y, d.z)),
+          )
+          if (!safe) continue
+          for (let d of r.door) {
+            d.open = false
+            d.set(0)
+            open.delete(d.id)
+          }
+          remove(r)
+          refresh()
+          break
+        }
+    }
+    let visible = new Set([current])
+    for (let r of visible) for (let d of r.door) if (d.t > 0.001) for (let n of d.refs) visible.add(n)
+    for (let r of rooms.values()) {
+      r.b.group.visible = visible.has(r)
+      if (r.b.group.visible)
+        r.b.tick?.(dt, (r.flicker || 0) > p.time && Math.sin(p.time * 28) > 0.2 ? 0.06 : 1)
+    }
+    for (let d of doors.values()) d.group.visible = [...d.refs].some((r) => visible.has(r))
+    let lit = [...visible].sort((a, b) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(p.x - b.x, p.z - b.z))
+    lights.forEach((l, i) => {
+      let r = lit[i],
+        a = r?.b.light
+      l.intensity = 0
+      if (!a || r.items.some((o) => o.kind === 'switch' && !o.on)) return
+      l.position.set(r.x + a.x, a.y, r.z + a.z)
+      l.color.set(a.color)
+      l.intensity = a.intensity * ((r.flicker || 0) > p.time && Math.sin(p.time * 28) > 0.2 ? 0.06 : 1)
+    })
+  }
+  function save() {
+    return { memo, links, open: [...open], i: current.i, j: current.j }
+  }
+  function dispose() {
+    for (let r of rooms.values()) remove(r)
+    scene.remove(...lights)
+  }
+  current = request(data.i || 0, data.j || 0, true)
+  current.m.visited = true
+  for (let e of current.exits) queue.push(e)
+  return {
+    get current() {
+      return current
+    },
+    doors,
+    rooms,
+    at,
+    move,
+    path,
+    trace,
+    clear,
+    seen,
+    tick,
+    interact,
+    dispose,
+    save,
+    forget() {
+      forced = true
+    },
+    request,
+  }
+}

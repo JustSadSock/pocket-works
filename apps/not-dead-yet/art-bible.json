@@ -168,21 +168,32 @@
       "integration": "The mesh reads Apartment.radio.channel; gameplay and offline WebAudio use the same state. Story text remains captioned and accessible when muted.",
       "provenance": "Original procedural WebGL geometry, original local synthesized audio and Russian authored text, no downloaded assets.",
       "maxBytes": 30000
+    },
+    {
+      "id": "flat-v3",
+      "tool": "webgl",
+      "source": "interior.mjs",
+      "output": "apps/not-dead-yet/interior.mjs",
+      "role": "Room-scale procedural geometry with seeded furnishing and laminated wallpaper.",
+      "acceptance": "The lamp, clock, switch, newspaper and woven rug are recognisable at phone size.",
+      "integration": "Shared openings and collision boxes link each build to the active memory graph.",
+      "provenance": "Original seeded geometry and painted Canvas atlas. Three.js under MIT.",
+      "maxBytes": 140000
     }
   ],
   "evidence": {
-    "firstFrame": "An aged apartment door fills the main menu aside from the compressed title and one clear start action.",
-    "action": "The menu closes into the furnished hall; left analog stick or keyboard traverses rooms while the right side looks around.",
-    "settled": "A collected memory item disappears, its name fills one inventory entry and the door unlocks after all four items are found."
+    "firstFrame": "A misaligned red and bone poster and an unnaturally tall figure in a kitchen doorway.",
+    "action": "The kitchen floods the living room with warm light as a hinged door opens. The weapon kicks and ejects a case.",
+    "settled": "A found organ lights up on an interactive skeletal plate. The room behind the player is rewritten."
   },
   "constraints": {
     "viewport": [
-      390,
-      844
+      844,
+      390
     ],
-    "textureBytes": 0,
-    "triangles": 70000,
-    "targetFps": 45
+    "textureBytes": 25165824,
+    "triangles": 170000,
+    "targetFps": 60
   },
   "verification": {
     "states": [
