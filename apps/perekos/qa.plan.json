@@ -90,7 +90,6 @@
       "tier": "smoke",
       "files": [
         "qa/journey.spec.js",
-        "qa/confluence.spec.js",
         "qa/avatar.spec.js",
         "qa/net.spec.js",
         "qa/visual-review.spec.js",
@@ -128,7 +127,8 @@
       "kind": "playwright",
       "tier": "smoke",
       "files": [
-        "qa/magic-v2-lab.spec.js"
+        "qa/magic-v2-lab.spec.js",
+        "qa/confluence.spec.js"
       ]
     }
   ]
