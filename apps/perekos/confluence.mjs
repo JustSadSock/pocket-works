@@ -60,7 +60,7 @@ function pick(w,i,slot,index){
 function fx(w,p,k,r,type='hit',q=null){
  let id=++w.serial
  if(w.fx.length>=64)w.fx.shift()
- w.fx.push({id,x:round(p.x),y:round(p.y),k,r,type,t:w.ticks,...(q?{ex:round(q.x),ey:round(q.y)}:{})})
+ w.fx.push({id,x:round(p.x),y:round(p.y),k,r,type,t:w.ticks,...(p.uid?{uid:p.uid,th:p.th,v:p.v,size:p.r}:{}),...(q?{ex:round(q.x),ey:round(q.y)}:{})})
 }
 function damage(w,a,n,k,src){
  if(a.hp<=0||w.preview)return
@@ -91,11 +91,11 @@ function deposit(w,p,k,width,id){
    else if(wet&&(old===6||k===6))material=6
    else if(old===7)continue
   }
-  w.tiles[i]=[material,w.ticks+(material===7?61:material===4?170:237),id,cell?.[3]||0]
+  w.tiles[i]=[material,w.ticks+(material===7?61:material===4?170:237),id,cell?.[3]||0,old===material?cell[4]:w.ticks]
  }
 }
-function conduct(w,o,foe){
- let i=index(o)
+function conduct(w,o,foe,origin=o){
+ let i=index(origin)
  if(w.tiles[i]?.[0]!==0)return
  let q=[i],parent={[i]:-1},last=i,d=1000
  for(let n=0;n<q.length&&n<260;n++){
@@ -105,6 +105,7 @@ function conduct(w,o,foe){
   for(let next of [j+1,j-1,j+36,j-36])if(!(next in parent)&&w.tiles[next]?.[0]===0){parent[next]=j;q.push(next)}
  }
  if(q.length<3)return
+ if(origin!==o)fx(w,o,2,2,'arc',center(i))
  for(let n=0,j=last;n<16&&parent[j]!==-1;n++){
   let start=j;for(let h=0;h<4&&parent[j]!==-1;h++)j=parent[j]
   fx(w,center(start),2,2,'arc',center(j))
@@ -117,25 +118,39 @@ function target(w,id,from){
  for(let b of w.shots)if(!b.dead&&b.id!==id&&b.f===3&&distance(b,from)*.48<d){best=b;d=distance(b,from)*.48}
  return best
 }
+// Materials have distinct thrust, air resistance and steering authority.
+// Speeds are in arena units per 60 Hz tick. Distances and contact radii stay authoritative.
+const speed=[4.9,5.1,9.4,6.55,3.7,5.8,3.85]
+const response=[.25,.095,.46,.14,.055,.21,.28]
+const launch=[.43,.09,.06,.06,.17,.4,.08]
+const agility=[.048,.055,.027,.023,.019,.078,.062]
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+function staff(a,th){return {x:a.x+(cos(th)<-.38268343?-9:9),y:a.y-12}}
 function emit(w,id,slot,th,echo=false){
  let a=w.actors[id],sp=a.spells[slot],{k,f,m}=sp,fan=has(sp,'fan')?3:1,count=f===6?fan+2:fan
- let dest=target(w,id,a)
- fx(w,a,k,15,'cast')
+ let dest=target(w,id,a),at=staff(a,th)
+ if(w.shots.length>=72)return
+ a.cast=16;a.castK=k;a.castTh=th
+ fx(w,at,k,9,'cast')
  for(let j=0;j<count&&w.shots.length<72;j++){
-  let spread=(j-(count-1)/2)*(f===2?.86:f===5?.32:.34),angle0=th+spread
-  let r=[8,12,17,13,19,16,7,14][f]*(has(sp,'giant')?1.46:1)*(k===4?1.17:1)
-  let v=[3.69,3.21,0,2.48,2.03,0,3.23,3.68][f]*[1,1,1.36,.92,.75,1.22,.88][k]
-  let power=[2.96,5,0,0,4.2,5.12,2.4,3.22][f]*(fan>1?.62:1)*(echo?.62:1)*(has(sp,'giant')?1.17:1)
-  let at=pt(a,f===2?33:18,angle0),q=pt(a,min(300,distance(a,dest)),angle0)
-  if(f===5){q.x=clamp(q.x,38,322);q.y=clamp(q.y,110,470);at={x:q.x-22,y:71}}
-  w.shots.push({...at,id,slot,k,f,m,th:angle0,spread,r,v,power,uid:++w.serial,age:0,life:[135,237,154,201,200,67,159,110][f],mass:r*(k===4?2.1:1),stamina:f===2?3:f===3?2:1,energy:0,q})
+  let spread=(j-(count-1)/2)*(f===2?.86:f===5?.32:.34),aim=th+spread
+  let base=[8,12,17,13,19,16,7,14][f]*(has(sp,'giant')?1.46:1)*(k===4?1.17:1)
+  const q=pt(a,min(300,distance(a,dest)),aim)
+  const heading=angle(at,q)
+  if(f===5){q.x=clamp(q.x,38,322);q.y=clamp(q.y,110,470)}
+  const v=f===2?0:speed[k]*launch[k]
+  const power=[2.96,5,0,0,4.2,5.12,2.4,3.22][f]*(fan>1?.62:1)*(echo?.62:1)*(has(sp,'giant')?1.17:1)
+  w.shots.push({...at,id,slot,k,f,m,th:f===2?aim:heading,spread,r:1.2,base,v,power,uid:++w.serial,age:0,
+   life:[156,237,154,201,200,67,159,110][f],mass:base*(k===4?2.1:1),stamina:f===2?3:f===3?2:1,energy:0,q,
+   sx:at.x,sy:at.y,z:0})
  }
  if(!echo&&has(sp,'echo')&&w.casts.length<12)w.casts.push({id,slot,th,at:w.ticks+24})
 }
 function shard(w,o,t,power,k=o.k){
  if(w.shots.length>=72||w.spawned>=24)return
  w.spawned++
- w.shots.push({x:o.x,y:o.y,k,f:0,id:o.id,slot:-1,m:[],mass:5,th:t,v:4.15,r:5,power,uid:++w.serial,age:0,life:49,stamina:1,energy:0,spread:0})
+ const vx=cos(t)*3.35+.32*cos(o.th)*o.v,vy=sin(t)*3.35+.32*sin(o.th)*o.v
+ w.shots.push({x:o.x,y:o.y,sx:o.x,sy:o.y,k,f:0,id:o.id,slot:-1,m:[],mass:5,th:atan2(vy,vx),v:min(6.4,hypot(vx,vy)),r:5,z:0,power,uid:++w.serial,age:0,life:49,stamina:1,energy:0,spread:0})
 }
 function burst(w,o,scale=1){
  if(o.dead)return
@@ -150,8 +165,8 @@ function burst(w,o,scale=1){
  }
  if(o.k===2&&!utility&&!o.zappedHit)conduct(w,o,b)
  else deposit(w,o,o.k,r>=42?2:1,o.id)
- if(o.f===2){a.shield=min(12,a.shield+o.energy*1.7);fx(w,a,o.k,32,'block')}
- if(!utility&&!o.zappedHit&&!o.pierced&&distance(o,b)<r+13)damage(w,b,scale*o.power*(1+.14*o.energy),o.k,o)
+ if(o.f===2&&o.energy){a.shield=min(12,a.shield+o.energy*1.7);fx(w,o,o.k,16,'transfer',a)}
+ if(!utility&&!o.zappedHit&&!o.pierced&&distance(o,b)<max(r,o.r)+13)damage(w,b,scale*o.power*(1+.14*o.energy),o.k,o)
  if(o.k===5||size||has(o,'repel')){
   for(let b of w.actors)if(distance(o,b)<r+20){let t=angle(o,b);b.vx+=cos(t)*3.5;b.vy+=sin(t)*3.5}
  }
@@ -177,28 +192,80 @@ function pilot(w,i,input){
   emit(w,i,input.slot,th);a.cd=16;a.cast=16;a.cool[input.slot]=cooldown(sp)
  }
 }
-function motion(w,o,input){
- let {k,f,id}=o,a=w.actors[id],b=w.actors[1-id],to=target(w,id,o)
- o.age++
- let guide=input.slot===o.slot&&input.aim!=null&&o.slot>=0
+function moveBody(w,o,a,to,input){
+ const {age,k,f}=o
+ const guide=o.slot>=0&&input.slot===o.slot&&input.aim!=null
+ if(!o.base){
+  o.x+=cos(o.th)*o.v;o.y+=sin(o.th)*o.v;return
+ }
+ if(o.drop)o.z=max(0,o.z-3)
+ const build=smooth(age/([9,9,6,12,14,9,10][k]))
+ o.r=1.2+(o.base-1.2)*build
  if(f===5){
-  if(input.slot===o.slot&&input.aim!=null&&o.age<37){let aim=pt(a,min(300,distance(a,to)),input.aim+o.spread);o.q.x=clamp(aim.x,38,322);o.q.y=clamp(aim.y,110,470)}
-  o.x=o.q.x-22*(1-o.age/o.life);o.y=71+(o.q.y-71)*(o.age/o.life)**1.91
-  if(o.age>=o.life)burst(w,o)
+  // A single continuous ballistic flight. Aim moves the landing mark, never the projectile.
+  const u=age/o.life
+  if(guide&&age<37){
+   const aim=pt(a,min(300,distance(a,to)),input.aim+o.spread)
+   const dx=clamp(aim.x,38,322)-o.q.x,dy=clamp(aim.y,110,470)-o.q.y
+   const n=min(.18,3/max(.01,hypot(dx,dy)))
+   o.q.x+=dx*n;o.q.y+=dy*n
+  }
+  const dx=(o.q.x-o.x)/(o.life-age+1),dy=(o.q.y-o.y)/(o.life-age+1)
+  o.v=hypot(dx,dy);o.th=atan2(dy,dx)
+  o.x+=dx;o.y+=dy
+  o.z=4*u*(1-u)*min(98,max(20,(o.sy+o.q.y)*.5-92))
   return
  }
  if(f===2){
-  o.th=guide?input.aim+o.spread:o.th+.044
-  Object.assign(o,pt(a,39,o.th))
- }else{
-  if(f===3&&o.age>32)o.v=.29
-  if(f===1&&o.age>36)o.v=0
-  if(f===4&&o.age>76)o.v=guide?.94:0
-  if(f===6||has(o,'hunt'))o.th=toward(o.th,angle(o,to),.035)
-  if(guide)o.th=toward(o.th,input.aim+o.spread*.78,.054)
-  if(has(o,'return')&&o.age>min(84,205/max(1,o.v)))o.th=toward(o.th,angle(o,a),.14)
-  if(has(o,'orbit')&&o.age<53)Object.assign(o,pt(a,24+o.age*.83,o.th+o.age*.116))
-  else{o.x+=cos(o.th)*o.v;o.y+=sin(o.th)*o.v}
+  o.th=guide?toward(o.th,input.aim+o.spread,.106):o.th+.044
+  const p=pt(a,39,o.th),reach=smooth(age/12)
+  o.x=o.sx+(p.x-o.sx)*reach;o.y=o.sy+(p.y-o.sy)*reach
+  return
+ }
+ let goal=speed[k]*([1,.87,0,.67,.63,1,.86,1][f])
+ const travelling=f===0||f===6||f===7
+ if(travelling){
+  // A crest spends forward momentum to spread. An updraft sustains itself.
+  if(k===0){const spread=smooth(age/62);goal*=1-.46*spread;o.r*=1+.74*spread}
+  if(k===1)goal*=1-.27*smooth((age-34)/65)
+  if(k===2)goal*=.13+.87*smooth((age-3)/6)
+  if(k===3)goal*=.13+.87*smooth((age-6)/9)
+  if(k===4&&!o.drop){
+   // Damped hops, each with a ballistic rise and fall.
+   const u=(age%24)/24
+   o.z=36*u*(1-u)*(.49**floor(age/24))
+   if(!u&&age<=72){o.v*=.86;fx(w,o,k,9,'land')}
+  }
+  if(k===5)o.r*=1+.44*smooth(age/30)
+  if(k===6)goal*=.82+.23*cos(age*.42)
+ }
+ if(f===1||f===3||f===4){
+  const rest=f===1?38:f===3?34:76
+  const drag=smooth((age-rest+18)/18)
+  const brake=f===3?.29:f===4&&guide?.94:0
+  goal+=(brake-goal)*drag
+  o.v+=(goal-o.v)*max(response[k],.48*drag)
+  if(abs(o.v)<.002)o.v=0
+ }else o.v+=(goal-o.v)*response[k]
+ let turn=agility[k]*(has(o,'giant')?.82:1)
+ if(f===6||has(o,'hunt'))o.th=toward(o.th,angle(o,to),.035)
+ if(guide)o.th=toward(o.th,input.aim+o.spread*.78,turn)
+ if(has(o,'return')&&age>min(84,205/max(1,o.v)))o.th=toward(o.th,angle(o,a),.14)
+ if(has(o,'orbit')&&age<53){
+  // Integrate a curving path about the moving caster. Keep tangent velocity on release.
+  const radial=angle(a,o),d=distance(a,o)
+  const tangential=radial+PI/2+clamp((d-42)/31,-1.3,1.3)
+  o.th=toward(o.th,tangential,.18)
+ }else if(travelling&&k===6&&!guide)o.th+=.041*sin(age*.37+o.spread*4)
+ o.x+=cos(o.th)*o.v;o.y+=sin(o.th)*o.v
+}
+function motion(w,o,input){
+ let {k,f,id}=o,a=w.actors[id],b=w.actors[1-id],to=target(w,id,o)
+ o.age++
+ moveBody(w,o,a,to,input)
+ if(f===5){
+  if(o.age>=o.life)burst(w,o)
+  return
  }
  if(has(o,'split')&&o.age===32){
   for(let t of [-.45,.45])shard(w,o,o.th+t,o.power*.51)
@@ -207,22 +274,22 @@ function motion(w,o,input){
   if(has(o,'bounce')&&!o.bounced){
    if(o.x<24||o.x>336)o.th=PI-o.th
    if(o.y<91||o.y>487)o.th=-o.th
-   o.bounced=true
+   o.bounced=true;o.v*=.8;fx(w,o,k,10,'land')
   }else if(f!==2&&f!==4){burst(w,o);return}
   o.x=clamp(o.x,25,335);o.y=clamp(o.y,92,486)
  }
- if((has(o,'trail')||k===0||k===1||k===3||k===6)&&o.age%(k===1?2:3)===0){
+ if(o.age>4&&distance(a,o)>20&&(has(o,'trail')||k===0||k===1||k===3||k===6)&&o.age%(k===3?1:k===1||k===6?2:3)===0){
   deposit(w,o,k,has(o,'trail')?2:k===0?1:0,id)
   if(has(o,'trail')&&![0,1,3,4,6].includes(k))deposit(w,o,k===2?0:3,1,id)
  }
- if(k===2&&o.age%7===0&&o.f!==2&&o.f!==3){conduct(w,o,b);if(o.dead){o.dead=false;burst(w,o);return}}
+ if(k===2&&o.age%4===0&&o.f!==2&&o.f!==3){conduct(w,o,b);if(o.dead){o.dead=false;burst(w,o);return}}
  const d=distance(o,b)
  if(has(o,'pulse')&&o.age%48===0){
   fx(w,o,k,51,'block')
   if(d<58)damage(w,b,max(.94,o.power*.51),k,o)
  }
  if((has(o,'magnet')||f===4||has(o,'repel'))&&d<99){
-  let t=angle(o,b),force=has(o,'repel')?-.36:.21
+  let t=angle(o,b),force=(has(o,'repel')?-.48:.29)*smooth(1-d/99)*smooth(o.age/12)
   b.vx+=cos(t)*force;b.vy+=sin(t)*force
  }
  if(f!==2&&f!==3&&f!==4&&d<(f===1&&o.age>36?39:o.r+13)){
@@ -232,11 +299,11 @@ function motion(w,o,input){
  if(o.age>=o.life)burst(w,o)
 }
 function contact(w,p,q,d){
- if(p.f===5&&p.age<59||q.f===5&&q.age<59)return
+ if((p.f===5||q.f===5)&&abs(p.z-q.z)>p.r+q.r)return
  if(q.f===4&&p.f!==4)[p,q]=[q,p]
- if(p.f===4&&q.f!==4&&d<95){
-  q.th=toward(q.th,angle(q,p),.19*min(1,13/q.mass))
-  if(d<p.r+10&&p.energy<5&&q.f!==2){q.dead=true;p.energy++;fx(w,q,p.k,20,'absorb');return}
+ if(p.f===4&&q.f!==4&&d<95&&p.age>7){
+  q.th=toward(q.th,angle(q,p),.21*smooth(1-d/95)*min(1,13/q.mass))
+  if(d<p.r+10&&p.energy<5&&q.f!==2){q.dead=true;p.energy++;fx(w,q,p.k,20,'absorb',p);return}
  }
  if(p.id===q.id){
   // Crossing another slot imprints its material. A shield or decoy works as a lens.
@@ -246,7 +313,7 @@ function contact(w,p,q,d){
    }
   }
   if(p.slot===q.slot&&has(p,'fuse')&&p.age>12&&q.age>12&&p.energy<5&&d<p.r+q.r+7){
-   p.r=min(42,p.r+q.r*.32);p.power=min(13,p.power+q.power*.68);p.mass+=q.mass;p.energy++;q.dead=true;fx(w,p,p.k,26,'absorb')
+   p.base=min(32,(p.base??p.r)+(q.base??q.r)*.32);p.r=min(42,p.r+q.r*.32);p.power=min(13,p.power+q.power*.68);p.mass+=q.mass;p.energy++;q.dead=true;fx(w,q,p.k,26,'absorb',p)
   }
   return
  }
@@ -257,19 +324,36 @@ function contact(w,p,q,d){
  if(barrier(p)){
   if(barrier(q))return
   if(has(p,'mirror')&&!q.reflected){
-   q.id=p.id;q.slot=-1;q.th=angle(q,w.actors[1-p.id]);if(q.f===5)q.q=pt(w.actors[1-p.id],0,0);q.reflected=true;q.power*=.82
+   q.id=p.id;q.slot=-1;q.th=angle(q,w.actors[1-p.id]);q.reflected=true;q.power*=.82
+   if(q.f===5){q.f=0;q.life=q.age+96;q.v=min(q.v,5);q.drop=q.z}
   }else{q.dead=true;p.energy++}
-  fx(w,p,p.k,30,'block')
+  fx(w,q,p.k,22,'block',p)
   if(--p.stamina<=0)burst(w,p)
   return
  }
- if(p.k===0&&q.k===1||p.k===1&&q.k===0)fx(w,p,0,36,'steam')
+ // A moving conductor connects to its footprint at the point of contact.
+ // The path must still be contiguous all the way to the struck actor.
+ if((p.k===2&&q.k===0)||(q.k===2&&p.k===0)){
+  const spark=p.k===2?p:q,wet=p.k===0?p:q
+  deposit(w,wet,0,1,wet.id)
+  conduct(w,spark,w.actors[1-spark.id],wet)
+  if(spark.zappedHit){spark.dead=false;burst(w,spark);burst(w,wet,.58);return}
+ }
+ if(p.k===0&&q.k===1||p.k===1&&q.k===0)fx(w,{x:(p.x+q.x)/2,y:(p.y+q.y)/2},0,36,'steam')
  if(p.k===5||q.k===5){
   if(q.k===5)[p,q]=[q,p]
-  q.th=p.th+sin(q.uid)*.53;p.dead=true;fx(w,p,p.k,39,'block');return
+  // Transfer transverse impulse along the actual approach, independent of creation order.
+  const force=p.mass*p.v/max(1,q.mass)
+  const vx=cos(q.th)*q.v+cos(p.th)*force,vy=sin(q.th)*q.v+sin(p.th)*force
+  q.th=atan2(vy,vx);q.v=min(10,hypot(vx,vy));p.dead=true;fx(w,p,p.k,39,'block');return
  }
- if(p.mass>q.mass*1.6){p.mass*=.61;burst(w,q,.5)}
- else if(q.mass>p.mass*1.6){q.mass*=.61;burst(w,p,.5)}
+ if(max(p.mass,q.mass)>min(p.mass,q.mass)*1.6){
+  if(q.mass>p.mass)[p,q]=[q,p]
+  const vx=cos(p.th)*p.mass*p.v+cos(q.th)*q.mass*q.v
+  const vy=sin(p.th)*p.mass*p.v+sin(q.th)*q.mass*q.v
+  p.v=hypot(vx,vy)/(p.mass+q.mass)
+  p.th=atan2(vy,vx);p.mass*=.61;burst(w,q,.5)
+ }
  else{burst(w,p,.58);burst(w,q,.58)}
 }
 const idle={x:0,y:0,slot:-1}

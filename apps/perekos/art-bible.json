@@ -199,6 +199,7 @@
       "Special rune armor must not conceal an otherwise recognizable animal silhouette."
     ],
     "comparisons": [
+      "Compare seven Confluence casts at the same size and angle using alpha only. Look for a breaking edge, flame envelope, branched channel, faceted lance, rolling mass, opposing curls and a branching shoot. Verify connected water and a dry gap separately. Keep secondary particles behind the two combatants.",
       "Confluence uses the courtyard from the approved demo with the original 24x32 eight-direction Forge mages, 24px spell frames and half-unit cinder particles. Screen-blended light behind fighter silhouettes, ballistic fragments, branching discharges, jade and brass seals with gold modifier inlays. Compare first cast and late-game overlaps on the 720 by 1280 backing canvas. Keep HUD, damage, trajectories and stored element readable.",
       "Compare home and fight screenshots at 390x844: background remains readable, menu hides cleanly.",
       "Compare fight and rune-draft screens: choices appear above scene without vertical overflow.",

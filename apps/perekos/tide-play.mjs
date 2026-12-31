@@ -1,8 +1,9 @@
+import {sampleFlight,flightFrame} from './tide-traces.mjs'
 import {flow} from './confluence.mjs'
 import {render,pads,castPortraits} from './tide-art.mjs'
 import {sound,unlock} from './tide-sound.mjs'
 const canvas=document.querySelector('#tide-view'),root=document.querySelector('#tide'),context=canvas.getContext('2d',{alpha:false})
-let u=null,previous=0,debt=0,exit,net,lastSend=0,selection='',moveId=-1,keys=new Set(),tap=-1,lastFx=0,tails=new Map(),frameID,seq=0
+let u=null,previous=0,debt=0,exit,net,lastSend=0,selection='',moveId=-1,keys=new Set(),tap=-1,lastFx=0,frameID,seq=0
 const slotFor=(i,n)=>[0,2,4].includes(n)?0:i
 let soundPrefs
 export function setTideAudio(prefs){soundPrefs=prefs}
@@ -19,15 +20,20 @@ function select(i){
  })
 }
 function preview(w){
- if(w.ticks>=216){Object.assign(w,flow.fresh(1),{phase:'fight',preview:true,actors:w.actors});for(let a of w.actors){a.cool=[0];a.cd=0;a.x=180;a.y=a.id?149:421}}
- let sp=w.actors[0].spells[0]
- if(w.ticks===8||w.ticks===117&&[0,6,7].includes(sp.f)){
-  flow.emit(w,0,0,-Math.PI/2);w.actors[0].cast=16
+ if(w.ticks>=238){
+  const spells=w.actors.map(a=>a.spells)
+  Object.assign(w,flow.fresh(1),{phase:'fight',preview:true})
+  w.actors.forEach((a,i)=>{a.x=180;a.spells=spells[i];a.cool=[0]})
  }
- if([1,2,3,4].includes(sp.f)&&w.ticks%47===19)flow.emit(w,1,0,Math.PI/2)
- if(sp.m.includes('return')&&w.ticks===18)w.actors[1].x+=66
- if(sp.k===2&&w.ticks===2)for(let y=158;y<312;y+=10)flow.deposit(w,{x:180,y},0,1,0)
- flow.tick(w)
+ const sp=w.actors[0].spells[0],arc=sp.k===2&&sp.f===0
+ const water=arc&&w.ticks===5
+ // Lay a real conducting trail. The other mage has to walk out of a returning bolt.
+ if(water){w.actors[1].spells=[flow.def(0)];flow.emit(w,1,0,Math.PI/2)}
+ if(w.ticks===(arc?46:8)||w.ticks===127&&[0,6,7].includes(sp.f))flow.emit(w,0,0,-Math.PI/2)
+ if([1,2,3,4].includes(sp.f)&&w.ticks%58===19)flow.emit(w,1,0,Math.PI/2)
+ const dodge=sp.m.includes('return')&&w.ticks>17&&w.ticks<49
+ flow.tick(w,[undefined,{x:dodge?1:0,y:0,slot:-1}])
+ sampleFlight(w)
 }
 // Late Pocket ID responses may replace a portrait at a choice, never during a volley.
 export function refreshTideLooks(own,rival){
@@ -59,9 +65,9 @@ function choose(j){
  if(net)net.send({type:'tide-pick',slot:u.slot,index:j,stage:u.w.stage})
 }
 function boot(w,me,online,mages){
- stop();tails.clear();lastFx=0;debt=0;previous=0;lastSend=0;selection=''
+ stop();lastFx=0;debt=0;previous=0;lastSend=0;selection=''
  let audio=soundPrefs?.get()??true
- u={w,me,online,mages,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[],motion:new Map(),impacts:new Map(),stress:0}
+ u={w,me,online,mages,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[],stress:0}
  syncMode();root.hidden=false;canvas.focus({preventScroll:true});cancelAnimationFrame(frameID);frameID=requestAnimationFrame(loop)
 }
 export function openTide(back,mage='kindle',look){
@@ -75,13 +81,7 @@ export function receiveTide(view,client,back,look,rival){
   castPortraits(view.mages,view.me,look,rival)
   boot(view.match,view.me,true,view.mages)
  }
- if(u.w.phase==='fight'&&view.phase==='fight'){
-  const old=new Map([...u.w.actors,...u.w.shots].map(o=>[o.uid??-1-o.id,o]))
-  for(let o of [...view.match.actors,...view.match.shots]){
-   const p=old.get(o.uid??-1-o.id)
-   if(p&&flowDistance(p,o)<80){o.fromX=p.displayX??p.x;o.fromY=p.displayY??p.y}
-  }
- }
+ if(view.phase==='fight')sampleFlight(view.match,u.w)
  u.syncTime=u.clock
  u.w=view.match;u.deadline=view.tideDeadline;u.stale=!view.opponentConnected
  seq=Math.max(seq,view.nextSeq-1);syncMode()
@@ -100,7 +100,9 @@ function input(){
  return {x:moveId>=0?u.move.x:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),y:moveId>=0?u.move.y:key('KeyS','ArrowDown')-key('KeyW','ArrowUp'),slot:tap>=0?tap:u.held?.slot??(key('Space','Digit1')?0:key('Digit2')?1:key('Digit3')?2:-1),aim:u.held?.aim??null}
 }
 function step(){
- let w=u.w;u.clock+=1/60
+ let w=u.w
+ if(u.paused&&!net)return
+ u.clock+=1/60
  if(u.paused)return
  if(w.phase==='pick'){
   u.previews.forEach(preview)
@@ -110,51 +112,20 @@ function step(){
    flow.pick(w,1,slot,(w.seed%3+w.stage)%3);flow.pick(w,0,u.slot,u.pending)
   }
  }else if(!net&&w.phase==='fight'){
-  flow.tick(w,[input(),bot(w)]);tap=-1
+  flow.tick(w,[input(),bot(w)]);sampleFlight(w);tap=-1
  }
  syncMode()
 }
-function paint(){
- let ids=new Set(),live=new Map()
- if(net){
-  const t=Math.min(1,(u.clock-u.syncTime)*10)
-  for(let o of [...u.w.actors,...u.w.shots])if(o.fromX!=null){
-   o.displayX=o.fromX+(o.x-o.fromX)*t;o.displayY=o.fromY+(o.y-o.fromY)*t
-  }
- }
- for(let o of u.w.shots){
-  ids.add(o.uid)
-  let tail=tails.get(o.uid)||[]
-  const x=o.displayX??o.x,y=o.displayY??o.y
-  if(!tail.length||flowDistance(tail.at(-1),{x,y})>2.5){
-   tail.push({x,y,t:u.w.ticks})
-   while(tail.length>16||tail[0].t<u.w.ticks-17)tail.shift()
-  }
-  live.set(o.uid,{x,y,k:o.k,th:o.f===5?Math.PI/2:o.th,r:o.r,mass:o.mass,v:o.v})
-  tails.set(o.uid,tail);o.tail=tail
- }
- for(let id of tails.keys())if(!ids.has(id))tails.delete(id)
+function paint(blend=1){
  for(let e of u.w.fx)if(e.id>lastFx){
   lastFx=e.id
-  // Match confirmed impacts with the nearest approach on the preceding frame.
-  if(['blast','hit','hurt','block','absorb'].includes(e.type)){
-   let closest=42,source
-   for(let body of u.motion.values()){
-    let distance=flowDistance(body,e)+(body.k===e.k?0:14)
-    if(distance<closest){closest=distance;source=body}
-   }
-   if(source)u.impacts.set(e.id,source)
-  }
-  if(e.type!=='steam')play(e.type==='cast'?[1,2,3,0,5,4,7][e.k]:e.type==='arc'?3:e.type==='block'?0:e.type==='hurt'||e.type==='blast'?6:9,e.x)
+  if(e.type!=='steam'&&e.type!=='land')play(e.type==='cast'?[1,2,3,0,5,4,7][e.k]:e.type==='arc'?3:e.type==='block'?0:e.type==='hurt'||e.type==='blast'?6:9,e.x)
  }
- u.motion=live
- const first=u.w.fx[0]?.id??Infinity
- for(let id of u.impacts.keys())if(id<first)u.impacts.delete(id)
  u.left=Math.max(0,Math.ceil((u.deadline-Date.now())/1000))
- if(net){
-  const display=o=>o.displayX==null?o:{...o,x:o.displayX,y:o.displayY}
-  render(context,{...u,w:{...u.w,actors:u.w.actors.map(display),shots:u.w.shots.map(display)}})
- }else render(context,u)
+ const alpha=net?Math.min(1,(u.clock-u.syncTime)*10):u.paused?1:blend
+ const w=u.w.phase==='fight'?flightFrame(u.w,alpha):u.w
+ const previews=w.phase==='pick'?u.previews.map(p=>flightFrame(p,u.paused?1:blend)):u.previews
+ render(context,{...u,w,previews})
 }
 function loop(now){
  if(!u)return
@@ -167,7 +138,7 @@ function loop(now){
  }
  debt+=elapsed
  while(debt>=1000/60){debt-=1000/60;step()}
- let t=performance.now();paint()
+ let t=performance.now();paint(debt*.06)
  u.stress=Math.max(0,Math.min(48,u.stress+(performance.now()-t>14?4:-1)))
  if(u.stress>26)u.low=true
  if(!u.stress)u.low=false

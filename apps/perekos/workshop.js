@@ -1,2 +1,2 @@
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
-createWorkshopMode({appName:"ПЕРЕКОС",version:"0.30.2",cachePrefix: 'perekos-',storageNamespace: 'pocket-works:perekos',onReset(){location.reload();}});
+createWorkshopMode({appName:"ПЕРЕКОС",version:"0.31.0",cachePrefix: 'perekos-',storageNamespace: 'pocket-works:perekos',onReset(){location.reload();}});

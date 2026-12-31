@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {flow as F,confluenceRules} from '../confluence.mjs'
 import server from '../server/module.ts'
+import {sampleFlight,flightFrame} from '../tide-traces.mjs'
 
 function battle(...spells){
  const w=F.fresh(31)
@@ -11,6 +12,60 @@ function battle(...spells){
  return w
 }
 function step(w,n){while(n-->0)F.tick(w)}
+test('every material and form emerges from the staff; no teleport during aim reversal',()=>{
+ const a=-Math.PI/2
+ const signatures=new Set()
+ for(let k=0;k<7;k++)for(let f=0;f<8;f++){
+  const w=battle(F.def(k,f)),trace=[]
+  F.emit(w,0,0,a)
+  let o=w.shots[0]
+  assert.deepEqual([o.x,o.y,o.r],[189,409,1.2])
+  for(let tick=0;tick<72&&!o.dead;tick++){
+   const {x,y,z}=o
+   F.tick(w,[{slot:0,x:0,y:0,aim:tick<24?a:-a}])
+   const gap=Math.hypot(x-o.x,y-o.y,z-o.z)
+   assert.ok(gap<11,`gap ${gap}, ${k}/${f}/${tick}`)
+   if(f===0&&tick<21)trace.push([o.v,o.r,o.z])
+  }
+  if(f===0)signatures.add(JSON.stringify(trace))
+ }
+ assert.equal(signatures.size,7)
+})
+test('comet passes above ground objects and returns to the selected point on the ground',()=>{
+ const w=battle(F.def(4,5),F.def(1))
+ F.emit(w,0,0,-Math.PI/2)
+ const rock=w.shots[0]
+ step(w,32)
+ assert.ok(rock.z>80)
+ F.emit(w,1,0,Math.PI/2)
+ const ember=w.shots[1]
+ ember.x=rock.x;ember.y=rock.y
+ step(w,1)
+ assert.ok(w.shots.includes(rock)&&w.shots.includes(ember))
+ step(w,34)
+ assert.equal(rock.z,0)
+ assert.equal(rock.x,rock.q.x);assert.equal(rock.y,rock.q.y)
+ assert.ok(w.fx.some(e=>e.type==='blast'&&e.uid===rock.uid))
+})
+test('a visual trace follows only recorded samples, persists after impact and never enters a replay',()=>{
+ const w=battle(F.def(1)),angle=-Math.PI/2
+ F.emit(w,0,0,angle)
+ const o=w.shots[0]
+ for(let i=0;i<22;i++){F.tick(w);sampleFlight(w)}
+ const state=JSON.stringify(w)
+ const at=f=>flightFrame(w,f).shots[0]
+ assert.ok(Math.abs((at(0).y+at(1).y)/2-at(.5).y)<1e-6)
+ const path=at(1).tail
+ assert.equal(path.length,17)
+ assert.equal(path.at(-1).t,w.ticks-1)
+ for(let i=0;i<30;i++)at(i/30)
+ assert.deepEqual(at(1).tail,path)
+ assert.equal(JSON.stringify(w),state);assert.equal('tail' in o,false)
+ for(let i=0;i<120&&!o.dead;i++){F.tick(w);sampleFlight(w)}
+ assert.ok(flightFrame(w).wakes.some(p=>p.uid===o.uid))
+ for(let i=0;i<13;i++){F.tick(w);sampleFlight(w)}
+ assert.equal(flightFrame(w).wakes.length,0)
+})
 test('PocketNet embeds the browser rules verbatim',()=>{
  const src=readFileSync(new URL('../server/module.ts',import.meta.url),'utf8')
  assert.ok(src.includes(confluenceRules.toString()))
@@ -66,6 +121,22 @@ test('conductivity stops at a gap, water freezes, ice melts, fire becomes vapour
   assert.equal(w.tiles[558][0],r)
  }
 })
+test('an electric leader touching the moving edge conducts only over unbroken water',()=>{
+ for(const broken of [false,true]){
+  const w=battle(F.def(2),F.def(0))
+  F.emit(w,1,0,Math.PI/2)
+  step(w,41)
+  if(broken)for(const id in w.tiles){
+   const y=F.center(+id).y
+   if(y>245&&y<290)delete w.tiles[id]
+  }
+  F.emit(w,0,0,-Math.PI/2)
+  step(w,17)
+  assert.ok(w.fx.some(e=>e.type==='arc'))
+  assert.equal(w.actors[1].hp<100,!broken)
+  assert.equal(w.hits,broken?0:1)
+ }
+})
 test('mine remains armed at rest and detonates on approach',()=>{
  const w=battle(F.def(4,1,['burst','shards']))
  F.emit(w,0,0,-Math.PI/2);step(w,60)
@@ -89,7 +160,7 @@ test('bounded reactions, replay after serialization, timed ending',()=>{
  }
  assert.equal(game.ticks,F.duration);assert.equal(game.champion,null)
 })
-test('v21 validates seat, stage, sequence and intent, resolves timeout, replays same ticks and awards forfeit',()=>{
+test('v23 validates seat, stage, sequence and intent, resolves timeout, replays same ticks and awards forfeit',()=>{
  const players=[{id:'p'},{id:'q'}],player=players[0]
  const state=server.createRoom({player}).state
  server.onJoin({state,players,player:players[1]})

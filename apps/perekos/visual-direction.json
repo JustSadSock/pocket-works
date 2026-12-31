@@ -144,7 +144,7 @@
     "focalAsset": "Hand-authored lime-stone and creeping-ivy source frames in Universal Art Forge; the single central nested diamond and symmetrical channels are assembled as pixel-exact logical shapes in forge-court.mjs, not captured from the selected reference PNG."
   },
   "motion": {
-    "character": "Movement and spells are instant and snappy, while robe and hat gently bob to keep the character alive and distinguish standing still from a frozen sprite.",
+    "character": "In Confluence the first visible seed is at the staff. A water crest spreads, the ice lance gathers speed, a stone tumbles and settles, lightning crawls along connected water. Sample the flight at fixed ticks, interpolate poses between them and let each wake die away at the last contact.",
     "action": "A player touches the fire button while moving and aiming away from the opponent to direct a sequence of small magic bolts.",
     "anticipation": "Short charges distinguish powerful signature spells: Pebble assembles a visible boulder before a ballistic throw, Coil gathers lightning before a direct beam, and Slate prepares a ground quake. Kindle and Wire fire instantly for contrast.",
     "response": "The result depends on class: held flames build reach, the stone projectile travels in an arc with a ground shadow and damages only on landing, lightning flashes after its windup, and stone shockwaves expand from the caster.",

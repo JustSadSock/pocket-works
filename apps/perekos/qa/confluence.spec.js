@@ -1,4 +1,26 @@
 import {test,expect} from '@playwright/test'
+
+test('same path, size and speed still yield distinct silhouettes without RGB',async({page})=>{
+ await page.goto('/apps/perekos/')
+ const overlap=await page.evaluate(async()=>{
+  const {drawMaterial}=await import('./tide-materials.mjs')
+  const cv=document.createElement('canvas');cv.width=160;cv.height=240
+  const c=cv.getContext('2d',{willReadFrequently:true});c.scale(2,2)
+  const tail=Array.from({length:18},(_,i)=>({x:40,y:94-i*3,t:8+i}))
+  const masks=Array.from({length:7},(_,k)=>{
+   c.clearRect(0,0,80,120)
+   drawMaterial(c,{k,f:0,age:26,uid:2,r:10,th:-Math.PI/2,x:40,y:40,v:3,tail},false)
+   return c.getImageData(0,0,160,240).data.filter((v,i)=>i%4===3).map(alpha=>+(alpha>90))
+  })
+  return masks.map((a,i)=>masks.slice(i+1).map(b=>{
+   let union=0,both=0
+   for(let j=0;j<a.length;j++){union+=a[j]|b[j];both+=a[j]&b[j]}
+   return both/union
+  })).flat()
+ })
+ expect(overlap).toHaveLength(21)
+ expect(Math.max(...overlap)).toBeLessThan(.8)
+})
 test('Confluence: acquire three spells, use them, reach result and replay',async({page})=>{
  const errors=[]
  page.on('pageerror',err=>errors.push(err.message))

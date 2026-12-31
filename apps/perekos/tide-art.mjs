@@ -26,7 +26,8 @@ function glow(p,k,r,alpha=.5){
  c.save();c.globalCompositeOperation='screen';c.globalAlpha*=alpha;c.drawImage(lights[k],p.x-r,p.y-r,2*r,2*r);c.restore()
 }
 import {renderForgeMage,drawMageBust} from './mage-pixel.mjs'
-import {drawForgeParticle,forgeProjectileFrame,forgeImpactFrame,forgeReactionFrame} from './forge-spells.mjs'
+import {drawForgeParticle,forgeImpactFrame,forgeReactionFrame} from './forge-spells.mjs'
+import {drawMaterial} from './tide-materials.mjs'
 import {flow} from './confluence.mjs'
 const C=['#45c2eb','#ff782c','#65f3d5','#98bfff','#dbab76','#b1ecd3','#b1da72','#ffc66a']
 const H=['#c3f5f7','#ffe4a2','#eaffee','#f6faff','#ebe7c5','#e1ffde','#e3f3ad','#fff8cf']
@@ -45,7 +46,8 @@ export function castPortraits(ids,me,own,rival){
  portraits=ids;seat=me;looks=me?[rival,own]:[own,rival]
 }
 function mage(a,scale=1,ghost=-1,preview=false){
- const {x,y,face,flash=0,cast=0}=a
+ const {x,y,flash=0,cast=0}=a
+ const face=cast>3?(a.castTh??a.face):a.face
  // The lower fighter always casts the local preview, even for a joining player.
  const id=preview&&seat===1?1-a.id:a.id,player=id===seat
  if(!a.hp){gem(x,y,5,cream);gem(x,y,3,C[id]);return}
@@ -63,7 +65,7 @@ function mage(a,scale=1,ghost=-1,preview=false){
  }
  c.restore()
  if(cast&&!low&&!preview){
-  const k=a.castColor??a.id,energy=sat(cast/16)
+  const k=a.castK??a.castColor??a.id,energy=sat(cast/16)
   const tip=pos(x-cos(face)*recoil+(cos(face)<-.383?-9:9),y-sin(face)*recoil-(cast>3?12:9))
   glow(tip,k,8+energy*13,energy*.51)
   glow(off(a,13,face),k,14+cast,cast*.02)
@@ -79,7 +81,7 @@ function speck(p,col,size=1){
 }
 // Sample a broken discharge along a moving channel. Short branches are cosmetic.
 function filament(p,q,k,seed){
- const length=D(p,q),n=clamp(round(length/5),3,23),t=reduced?0:floor(clock*19)
+ const length=D(p,q),n=clamp(round(length/5),3,23),t=reduced?0:clock*2.7
  const th=dir(p,q),points=[p],branches=[]
  for(let i=1;i<n;i++){
   const u=i/n,j=seed*7.41+5.93*t+i*59.28
@@ -93,59 +95,12 @@ function filament(p,q,k,seed){
  }
  points.push(q)
  c.save()
+ const alpha=c.globalAlpha
  c.globalAlpha*=.36;line(points,K[k],6)
  c.globalAlpha*=1.8;line(points,C[k],3)
  for(let path of branches)line(path,C[k],1)
- c.globalAlpha=1;line(points,'#f7fff1',1.15)
+ c.globalAlpha=alpha;line(points,'#f7fff1',1.15)
  for(let v of points)speck(v,'#ffffff',1.1)
- c.restore()
-}
-function streak(o,tail,k,t){
- if(tail.length<2||o.slot<0)return
- const {r,uid}=o,pts=tail.concat(o),n=pts.length-1,width=min(12,r*.83)
- const side=[],a=[],b=[]
- for(let i=0;i<=n;i++){
-  const u=i/n,p=pts[i],v=dir(pts[max(0,i-1)],pts[min(n,i+1)])+PI/2
-  const ripple=sin(t*26+i*.88+uid),w=width*u**1.35*(.85+.14*ripple)
-  side.push(v);a.push(off(p,w,v));b.push(off(p,-w,v))
- }
- c.save()
- if(k===0||k===1||k===3){
-  c.globalAlpha=k===1?.74:.56
-  poly([...a,...b.slice().reverse()],K[k])
-  c.globalAlpha=.8
-  if(k===1){
-   for(let j=0;j<3;j++){
-    const plume=pts.slice().map((p,i)=>{
-     const u=i/n,h=sin(i*.85+uid+t*21+j*2)
-     return off(pos(p.x,p.y-6*(1-u)),width*(1-u)*h,side[i])
-    })
-    for(let i=1+j;i<=n;i++){
-     let d=i/n
-     line([plume[i-1],plume[i]],j===0?'#ff6528':j===1?'#ffb331':'#fff9b8',max(.65,width*d*(1.34-j*.46)))
-    }
-   }
-  }else{
-   line(a,H[k],1);line(b,C[k],1.5)
-   for(let i=2;i<n;i+=3){
-    const v=off(pts[i],width*.32*sin(t*20+i),side[i])
-    if(k===3){line([a[i],v,b[i+1]],H[k],.8);line([v,a[i+1]],cream,.65)}
-    else line([pts[i-1],v],H[k],1.2)
-   }
-  }
- }else if(k===5||k===6){
-  c.globalAlpha=.87
-  for(let d of [-1,1]){
-   const curve=pts.map((p,i)=>off(p,width*d*sin(t*17+i*.52)*(.8-i/n*.36),side[i]))
-   line(curve,d>0?H[k]:C[k],1.3)
-   for(let i=2;i<n;i+=4)if(k===6)poly([curve[i],off(curve[i],4,side[i]),curve[i+1]],C[k])
-  }
- }else if(k===4){
-  for(let i=0;i<n;i+=2){
-   let p=off(pts[i],width*(1-i/n)*sin(t*11+uid+i),side[i])
-   c.globalAlpha=.17+i/n*.41;rect(p.x-2,p.y+3,4,3,K[k]);rect(p.x-1,p.y+2,3,1,H[k])
-  }
- }
  c.restore()
 }
 function vortex(o,t){
@@ -173,8 +128,13 @@ function dustRing(p,r,k,phase,ratio=1,portion=U,start=0){
  }
 }
 function entity(o,w){
- const {x,y,r,f,k,th,age,uid}=o,t=age/60,school=schools[k]
- if(f===3){mage({...o,face:th,hp:1,flash:0},1,k,w.preview);dustRing(o,13,k,t,.56);return}
+ const {x,y,r,f,k,th,age}=o,t=age/60
+ const grow=sat(age/10)
+ if(f===3){
+  c.save();c.globalAlpha=.16+.84*grow
+  mage({...o,face:th,hp:1,flash:0},max(.1,grow),k,w.preview)
+  dustRing(o,r,k,t,.56);c.restore();return
+ }
  if(f===2){
   const arc=Array.from({length:20},(_,j)=>off(o,r,th+(j-9.5)*.13))
   c.globalAlpha=.2+.07*o.energy;poly([o,...arc],C[k]);c.globalAlpha=1
@@ -191,61 +151,44 @@ function entity(o,w){
   for(let i=0;i<o.stamina;i++)rect(x-4+i*3,y,1.6,1.6,gold)
   return
  }
- if(f===1){
-  dot(x,y,r*.88,'#10151597',0,.54)
-  if(age>=36)glow(o,k,r*2.1,.32+.16*sin(t*7))
-  dustRing(o,r+sin(t*5)*2,k,t,.55)
-  for(let j=0;j<4;j++){
-   const p=off(o,r+3,j*PI/2+t*.57)
-   gem(p.x,p.y,2,H[k])
-  }
-  drawForgeParticle(c,forgeProjectileFrame({style:'orb'},clock,reduced),x,y,school)
-  return
- }
  if(f===4){vortex(o,t);return}
+ if(f===1){
+  const arm=sat((age-20)/17)
+  dot(x,y,r*.88,'#10151597',0,.54)
+  if(arm>0){
+   glow(o,k,r*2.1,arm*(.32+.16*sin(t*7)))
+   dustRing(o,r+sin(t*5)*2,k,t,.55)
+   for(let j=0;j<4;j++){
+    const p=off(o,(r+3)*arm,j*PI/2+t*.57)
+    gem(p.x,p.y,2*arm,H[k])
+   }
+  }
+ }
+ const height=o.z||0,p=pos(x,y-height)
  if(f===5){
-  const u=age/o.life
+  const u=age/o.life,mark=sat((age-5)/12)
+  c.save();c.globalAlpha=mark*.86
   dot(o.q.x,o.q.y,5+u*r,'#061a2285',0,.54)
   dustRing(o.q,17+19*(1-u),k,t,.64);dustRing(o.q,18*u,k,t,.64)
- }else if(o.slot>=0)dot(x-1,y+7,r*.78,'#08130f66',0,.45)
- const tail=o.tail?.length>1?o.tail:Array.from({length:min(age,8)},(_,i)=>off(o,-(min(age,8)-i)*o.v,th))
- const style=f===5?'rock':f===6?'echo':f===7?'wave':baseStyles[k]
- if(k===2&&tail.length>1)filament(tail[0],o,k,uid)
- else streak(o,tail,k,t)
- if(o.slot>=0&&f===7){
-  const front=Array.from({length:19},(_,j)=>off(o,r*1.18,th+(j-9)*.16))
-  line(front,K[k],4);line(front,C[k],2);line(front.slice(3,16),H[k],1)
+  c.restore()
  }
- if(o.slot>=0&&f===6)for(let d of [-1,1]){
-  const tip=off(o,r*1.45,th+d*(1.6+.57*sin(t*23+uid)))
-  line([off(o,4,th),tip,off(tip,4,th+3)],H[k],1.4)
+ if(f!==1&&o.slot>=0){
+  dot(x,y+5,r*.84/(1+height/130),'#08130f66',0,.41)
+  if(!low)glow(p,k,r*(k===1?3.1:2.3),k===4?.14:.33)
  }
- // Trails are sampled from the actual curved trajectory. Older motes slip sideways.
- let count=low?10:26
- for(let j=0;tail.length&&j<count;j++){
-  const u=(j*.618033+uid*.01+t*.45)%1,z=u*tail.length,i=floor(z)
-  const center=mix(tail[i],tail[i+1]||o,z-i)
-  const d=sin(j*57.13+uid)*(.7+(1-u)*r*.86)
-  const p=off(center,d,th+1.57)
-  if(k===1)p.y-=(1-u)**2*7
-  if(k===4)p.y+=(1-u)**2*8
-  c.globalAlpha=.26+.74*u
-  speck(p,j%5===0?H[k]:j%3?C[k]:K[k],j%3?.8:1.55)
+ drawMaterial(c,o,low)
+ if(f===7){
+  const front=Array.from({length:25},(_,j)=>off(p,r*1.31,th+(j-12)*.115))
+  line(front,K[k],3.5);line(front,C[k],2);line(front.slice(4,21),H[k],1)
  }
- c.globalAlpha=1
- if(o.slot>=0){
-  glow(o,k,r*(k===1?4.2:3),k===4?.23:.44)
-  if(k===1||k===2)glow(off(o,2,th),7,9,.47)
+ if(f===6)for(const d of [-1,1]){
+  const tip=off(p,r*1.45,th+d*(1.6+.57*sin(t*23+o.uid)))
+  line([off(p,r*.61,th),tip,off(tip,r*.68,th+3)],H[k],1.25)
  }
- const frame=forgeProjectileFrame({style,vx:cos(th),vy:sin(th),owner:o.id},clock,reduced)
- const size=o.slot<0?.7:f===5?2:f===7?1.5:clamp(r/6,1,2)
- c.save();c.translate(round(x*2)*.5,round(y*2)*.5);c.scale(size,size)
- if(!drawForgeParticle(c,frame,0,0,school))rect(-2,-2,4,4,H[k])
- c.restore()
  if(o.charge!=null)for(let j of [-1,1]){
-  let u=off(o,j*(r+3),clock*7);speck(u,K[o.charge],2.5);speck(u,H[o.charge],1.5)
+  let u=off(p,j*(r+3),clock*7);speck(u,K[o.charge],2.5);speck(u,H[o.charge],1.5)
  }
- if(o.m.includes('burst'))dustRing(o,r+2,k,t)
+ if(o.m.includes('burst'))dustRing(p,r+2,k,t)
 }
 // Rasterize the detailed original once. Combat still operates on the 360 x 640 court.
 let coalSheet
@@ -332,7 +275,7 @@ function world(w,mini=false,impacts){
  for(let j in w.tiles){
   let [k,end,id,lit]=w.tiles[j],{x,y}=flow.center(+j)
   if(k===7)continue
-  const f=sin(j*14.57+floor(clock*8)*.77),a=min(1,(end-w.ticks)/45)
+  const f=sin(j*14.57+clock*6.16),a=sat((end-w.ticks)/45)*sat((w.ticks-(w.tiles[j][4]??-20)+1)/9)
   const wet=!k||k===3,hot=lit>w.ticks,h=hot?2:k
   c.globalAlpha=.69*a
   const up=w.tiles[j-36]?.[0]===k,left=w.tiles[j-1]?.[0]===k
@@ -349,20 +292,25 @@ function world(w,mini=false,impacts){
   }else{
    if(up&&left&&right&&down)rect(x-5,y-5,10,10,color)
    else{
-    // Interlocking 2 px strips break up the edges of the physical ten-unit cell.
+    // Sample a continuous shoreline in world coordinates. Adjacent rows share
+    // the same waves, while only open edges receive a glint.
     for(let row=-2;row<=2;row++){
-     const v=abs(row),edge=(row<0?!up:!down)?v*v*.7:0
-     let l=left?-5:-5+round(edge+sin(j*15+row)),r=right?5:5-round(edge+cos(j*9+row))
-     rect(x+l,y+row*2-1,r-l,2,color)
-     if(wet&&!left)rect(x+l,y+row*2-1,.75,2,C[h])
-     if(wet&&!right)rect(x+r-1,y+row*2-1,.75,2,C[h])
+     const v=y+2*row,u=abs(row),edge=(row<0?!up:!down)?u*u*.7:0
+     const phase=v*.16+sin(v*.26+x*.04)+clock*.67
+     const ripple=wet&&!k?1.7*sin(phase)+.8*cos(v*.7):1.6*sin(v*.27+j)
+     const l=left?-5:-5+round(edge+ripple)
+     const r=right?5:5-round(edge+1.4*cos(phase*1.3+x*.01))
+     if(r<=l)continue
+     rect(x+l,v-1,r-l,2,color)
+     if(wet&&!left)rect(x+l,v-1,1,2,ripple<-.84?H[h]:C[h])
+     if(wet&&!right)rect(x+r-1,v-1,1,2,ripple>1.23?C[h]:K[h])
     }
    }
    c.globalAlpha=a*.82
    if(wet){
-    if(!up)rect(x-2,y-5,5,.8,H[h])
-    if(!down)rect(x-3,y+4,6,1,K[h])
-    if(f>.15)rect(x-4,y+2*f,4+3*f,.7,C[h])
+    if(!up)rect(x-3,y-5,5,1,C[h])
+    if(!down)rect(x-2,y+4,4,1,K[h])
+    if(f>.15)rect(x-4,y+2*f,3+2*f,.7,C[h])
     if(!low&&!k){
      const ripple=sin(x*.098+clock*2.8)+sin(y*.26-clock*3.4)
      if(ripple>1.22){
@@ -371,8 +319,9 @@ function world(w,mini=false,impacts){
      }
     }
     if(k===3){
-     line([pos(x-4,y+3),pos(x+1,y-1),pos(x,y-4)],H[k],.65)
-     if(f>.2)poly([pos(x-4,y+2),pos(x+4,y-4),pos(x+1,y+2)],C[k])
+     const b=cos(j*5.23),d=sin(j*1.15)
+     line([pos(x-4,y+4*d),pos(x+b,y-1),pos(x+b*4,y-5)],H[k],.65)
+     if(d>.1)poly([pos(x-4,y+3),pos(x+b*4,y-5),pos(x+3,y+d)],C[k])
     }else if(!hot&&!low&&j%9===1){
      const phase=(clock*.92+j*.283)%1
      c.globalAlpha=(1-phase)*a*.7
@@ -385,27 +334,70 @@ function world(w,mini=false,impacts){
   if(k===4)line([pos(x-3,y+2),pos(x,y-3),pos(x+4,y)],ink,1.4)
   c.globalAlpha=1
  }
+ for(let o of w.wakes||[])drawMaterial(c,o,low,o.fade*.75)
  for(let o of w.shots)entity(o,w)
  for(let e of w.fx){
+  if(e.t>w.ticks)continue
   const k=e.k,f=sat((w.ticks-e.t)/32),r=e.r*(1-(1-f)**3),blast=e.type==='blast'
-  if(e.type==='arc'){if(f<.65)filament(e,pos(e.ex,e.ey),2,e.id);continue}
-  if(e.type==='cast'&&w.shots.length>12)continue
+  if(e.type==='arc'){
+   if(f<.76){
+    c.save();c.globalAlpha=sat((.76-f)*2.05)
+    filament(e,pos(e.ex,e.ey),2,e.id)
+    if(!low)glow(e,2,21,.29*(1-f))
+    c.restore()
+   }
+   continue
+  }
+  if(e.type==='cast'){
+   if(!low&&f<.35)glow(e,k,11,.5*(1-f/.35))
+   continue
+  }
+  if(e.type==='land'){
+   const z=sat(f*2)
+   c.globalAlpha=(1-z)*.68
+   for(let i=0;i<8;i++){
+    const p=off(e,z*10,i*2.4)
+    speck(pos(p.x,p.y-14*z*(1-z)),i%3?K[k]:H[k],1.2)
+   }
+   c.globalAlpha=1;continue
+  }
+  if(e.ex!=null){
+   const q=pos(e.ex,e.ey),u=sat(f*2)
+   c.globalAlpha=(1-u)*.91
+   line([e,mix(e,q,u)],C[k],1.6)
+   for(let j=0;j<5;j++)speck(mix(e,q,sat(u*1.42-j*.091)),H[k],2)
+   c.globalAlpha=1
+   if(e.type==='transfer'||e.type==='absorb'||e.type==='imprint')continue
+  }
   const steam=e.type==='steam',hit=e.type==='hurt'
-  const body=impacts?.get(e.id),heading=body?.th??e.id*2.41
+  const body=e.uid?{th:e.th,r:e.size}:impacts?.get(e.id),heading=body?.th??e.id*2.41
   const intensity=clamp((body?.r??7)/9,.5,1.8),big=blast||e.r>43
   const power=big?1.46:hit?1.18:intensity
   if(!low&&f<.43&&!steam){
    const brightness=w.fx.length>16?.5:1
    glow(e,k,min(65,2.45*e.r)*power,(.43-f)*brightness)
   }
-  if(e.type!=='cast'){
+  if(!e.uid||blast||steam){
    const stamp=steam?forgeReactionFrame('steam',f,reduced):forgeImpactFrame(baseStyles[k],f,1,reduced)
    drawForgeParticle(c,stamp,e.x,e.y,schools[k],1-f,blast?2:1)
   }
-  if(blast||e.type==='block'||e.type==='imprint'||k===0&&!steam){
+  if(blast||e.type==='block'||k===0&&!steam){
    c.globalAlpha=(1-f)*.85
    dustRing(e,r,k,f,k===0?.47:.85)
    if(k===0)dot(e.x,e.y,r*.77,'#b8f6ff',.65,.47)
+  }
+  if(k===5||k===6){
+   c.globalAlpha=(1-f)**2
+   for(let j=0;j<6;j++){
+    const a=heading+j*U/6
+    const curve=Array.from({length:10},(_,i)=>off(e,r*i*.104,a+(k===5?1.6:-.6)*i/10+f))
+    line(curve,C[k],1.35)
+    if(k===6){
+     const tip=curve[9]
+     poly([tip,off(tip,r*.32,a-.75),off(tip,r*.16,a+.34)],H[k])
+    }
+   }
+   c.globalAlpha=1
   }
   if(steam||k===1&&blast){
    for(let i=0;i<(low?3:7);i++){
@@ -457,8 +449,7 @@ function world(w,mini=false,impacts){
  // The readable silhouette is always above additive light and reflected fragments.
  for(let a of w.actors){
   if(!mini)footfall(w,a)
-  const cast=a.cast&&w.fx.findLast(e=>e.type==='cast'&&D(e,a)<55)
-  mage(cast?{...a,castColor:cast.k}:a,mini?2:1,-1,mini)
+  mage(a,mini?2:1,-1,mini)
  }
 
 }
@@ -675,6 +666,8 @@ function draft(g,ui){
   plate(x,y,112,281,dark,focus?cream:gold)
   world(previews[j],true);c=g
   c.drawImage(cache,123,152,474,836,x+5,y+5,102,171)
+  const loopFade=1-sat(min(previews[j].ticks,238-previews[j].ticks)/11)
+  if(loopFade){c.globalAlpha=loopFade;rect(x+5,y+5,102,171,dark);c.globalAlpha=1}
   rect(x+5,y+5,102,3,K[k])
   bevel(x+5,y+5,23,17,3,ink)
   txt(['I','II','III'][j],x+17,y+14,10,cream,700,'Georgia')
