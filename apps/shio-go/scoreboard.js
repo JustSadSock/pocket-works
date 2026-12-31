@@ -64,11 +64,14 @@ function makePlaque(world, theme) {
   bg.lineTo(979, 154);
   bg.stroke();
   const seals = [];
+  // Tiny chased leaves sit on the reading itself, with one shared
+  // geometry. They uncurl once beside the winning counter.
+  const leaf = new T.SphereGeometry(0.0055, 12, 8);
   for (const sign of [-1, 1]) {
     const x = sign * 0.257 - 0.112;
     const z = -0.034;
-    add(new T.CylinderGeometry(0.04, 0.042, 0.007, 48), brass, x, 0.051, z);
-    add(new T.CylinderGeometry(0.0375, 0.038, 0.006, 48), dark, x, 0.055, z);
+    const coin = add(new T.CylinderGeometry(0.04, 0.042, 0.007, 48), brass, x, 0.051, z);
+    const inset = add(new T.CylinderGeometry(0.0375, 0.038, 0.006, 48), dark, x, 0.055, z);
     const stone = add(
       new T.SphereGeometry(0.034, 40, 20),
       material(sign === 1 ? 0xfff9e8 : 0x22232b, 0.52),
@@ -77,7 +80,15 @@ function makePlaque(world, theme) {
       z,
     );
     stone.scale.y = 0.55;
-    seals.push(stone);
+    const leaves = [];
+    for (const hand of [-1, 1])
+      for (let j = 0; j < 6; j++) {
+        const angle = hand * (0.2 + 0.41 * j);
+        const petal = add(leaf, brass, x + 0.055 * Math.sin(angle), 0.051, z + 0.055 * Math.cos(angle));
+        petal.rotation.y = angle + hand * 0.56;
+        leaves.push({ petal, j, dx: petal.position.x - x });
+      }
+    seals.push({ stone, coin, inset, x, leaves });
   }
   function engrave(text, x, y, font, width, ink) {
     c.textAlign = 'center';
@@ -89,9 +100,14 @@ function makePlaque(world, theme) {
     c.fillStyle = ink;
     c.fillText(text, x, baseline, width);
   }
-  function print(a, b, note, winner) {
+  function print(a, b, note, winner, result) {
     c.drawImage(background, 0, 0);
-    if (winner) {
+    if (result) {
+      c.fillStyle = '#251710';
+      c.fillRect(506, 32, 13, 105);
+      c.drawImage(background, 100, 25, 32, 116, 504, 25, 17, 116);
+      engrave(result, 570, 88, 'bold 72px Georgia,serif', 707, '#ffe7bc');
+    } else if (winner) {
       const x = winner === 1 ? 256 : 768;
       const light = c.createRadialGradient(x, 90, 5, x, 90, 238);
       light.addColorStop(0, '#efb25c50');
@@ -99,11 +115,12 @@ function makePlaque(world, theme) {
       c.fillStyle = light;
       c.fillRect(x - 240, 14, 480, 138);
     }
-    for (const [v, x] of [
-      [a, 292],
-      [b, 832],
-    ])
-      engrave(v, x, 85, 'bold 104px Georgia,serif', 285, '#fff1d2');
+    if (!result)
+      for (const [v, x] of [
+        [a, 292],
+        [b, 832],
+      ])
+        engrave(v, x, 85, 'bold 104px Georgia,serif', 285, '#fff1d2');
     engrave(note, 512, 195, '500 45px Georgia,serif', 944, '#f1d3a4');
     map.needsUpdate = true;
   }
@@ -137,14 +154,27 @@ export function positionPlaque(world, loc, theme) {
   }
   plate.body.scale.setScalar(loc.width);
   const { black, white, note } = loc;
-  const value = [black, white, note, loc.winner].join('/');
-  plate.seals.forEach((s, i) => {
+  const value = [black, white, note, loc.winner, loc.result].join('/');
+  plate.seals.forEach(({ stone: s, coin, inset, x, leaves }, i) => {
+    const win = loc.winner === i + 1;
+    for (const part of [s, coin, inset]) {
+      part.visible = !loc.result || win;
+      part.position.x = loc.result ? -0.38 : x;
+    }
+    for (const { petal, j, dx } of leaves) {
+      petal.visible = win;
+      if (!win) continue;
+      const u = Math.max(0.001, Math.min(1, ((loc.celebration ?? 1) - 0.12 - 0.083 * j) / 0.31));
+      const a = u * u * (3 - 2 * u);
+      petal.scale.set(a * 1.93, 0.51 * a, 0.69 * a);
+      petal.position.x = s.position.x + dx;
+    }
     const t = loc.winner === i + 1 ? loc.accent || 0 : 0;
     s.position.y = 0.058 + t * 0.033;
     s.material.emissive.setRGB(t * 0.22, t * 0.123, t * 0.032);
   });
   if (value !== plate.value) {
-    plate.print(black, white, note, loc.winner);
+    plate.print(black, white, note, loc.winner, loc.result);
     plate.value = value;
   }
   return value + '/' + (loc.accent || 0);

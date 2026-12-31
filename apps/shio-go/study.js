@@ -43,13 +43,13 @@ function chart(rows) {
     edge += 'C' + x(i + 0.34) + ' ' + a + ' ' + x(i + 0.66) + ' ' + b + ' ' + x(i + 1) + ' ' + b;
     if (!rows[i + 1]) {
       areas +=
-        '<path fill="#f3ecdd" d="M' +
+        '<path fill="#f7e7c6" d="M' +
         start +
         ' 0H' +
         x(i + 1) +
         'V100H' +
         start +
-        'Z"/><path fill="#131518" d="' +
+        'Z"/><path fill="#191918" d="' +
         edge +
         'V0H' +
         start +

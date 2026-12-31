@@ -71,6 +71,16 @@ test('KataGo review grades only analysed moves and opens the report', async ({ p
       }),
     );
   const original = await bounds();
+  const playback = await page.evaluate(() => {
+    const play = () => (document.querySelector('#playRecord') as HTMLButtonElement).click();
+    play();
+    const step = (document.querySelector('#ply') as HTMLInputElement).value;
+    play();
+    return [step, document.querySelector('#playRecord')?.getAttribute('aria-pressed')];
+  });
+  expect(playback).toEqual(['2', 'false']);
+  await page.locator('[data-do=prev]').click();
+  await expect(page.locator('#ply')).toHaveValue('1');
   for (const action of ['prev', 'next', 'line-open', 'line-close']) {
     await page.locator('[data-do="' + action + '"]').click();
     expect(await bounds()).toEqual(original);
@@ -86,6 +96,14 @@ test('Planning saves independent branches without changing the real position', a
       .last()
       .click();
   await click('bot');
+  await expect(page.locator('#tray #matchCase')).toBeVisible();
+  await expect(page.locator('#sheet')).not.toBeVisible();
+  await click('stronger');
+  await expect(page.locator('#knob')).toHaveAttribute('aria-valuenow', '2');
+  await click('weaker');
+  await click('set:color:2');
+  await expect(page.locator('[data-do="set:color:2"]')).toHaveAttribute('aria-pressed', 'true');
+  await click('set:color:1');
   await click('start');
   const saved = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:shio-go:state')!).save.game);
@@ -275,7 +293,8 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
   await expect(page.locator('#sum2')).toHaveText('3,5');
   await click('accept');
   await click('finish');
-  await expect(page.locator('.scorePlate small')).toContainText('Белые +3,5');
+  await expect(page.locator('.scorePlate small')).toHaveText('Победа белых · +3,5');
+  expect(await motion()).toMatchObject({ tableMoving: false, pitch: 16 });
   await expect(page.locator('#sum1')).toHaveText('0');
   await expect(page.locator('#sum2')).toHaveText('3,5');
 });

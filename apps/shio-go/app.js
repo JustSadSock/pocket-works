@@ -1,6 +1,6 @@
 import { carriage, listenToRail } from './carriage.js';
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
-import { difference, installHold } from './moments.js';
+import { difference, installHold, swings } from './moments.js';
 import { desk, neutralBox } from './desk.js';
 import { folio } from './folio.js';
 import { arrange, frameFit, startLayout, layoutStep } from './table.js';
@@ -660,6 +660,7 @@ function turnPage(previous) {
 
 const travel = desk(sheet, root, animate, () => renderer3d);
 function popup(title, body) {
+  haltReel();
   const previous =
     sheet.open && animate()
       ? { box: sheet.getBoundingClientRect(), title: sheet.querySelector('h2')?.textContent }
@@ -774,6 +775,7 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  haltReel(true);
   if ($('goban')?.openingAt != null) finishOpening($('goban'));
   releaseComparison();
   mapRequest?.controller.abort();
@@ -872,60 +874,235 @@ function matchOptions() {
     matchField('minutes', 'На игрока', [0, 1, 3, 5, 10, 15, 30, 60], (v) => (v ? v + ' мин' : 'Без лимита')) +
     matchField('periods', 'Бёёми · периоды', [0, 1, 3, 5], (v) => v || 'Нет') +
     matchField('seconds', 'На период', [10, 20, 30, 60], (v) => v + ' сек') +
-    '</div><small>Бёёми даёт время на каждый ход после основного. Последний период истёк — вы проиграли.</small>'
+    '</div><small>Бёёми даёт время на каждый ход после окончания основного времени.</small>'
   );
+}
+// Move a tray along the surface until it clears the near rail, then
+// let the new tray settle. Keep the board's old framing until the swap.
+function exchange(make, drawer = false) {
+  const tray = $('tray');
+  if (!tray) return;
+  if (tray.exchanging) {
+    tray.next = make;
+    return;
+  }
+  const run = animate();
+  tray.exchanging = true;
+  tray.inert = true;
+  const begin = performance.now(),
+    out = drawer ? 126 : 175,
+    back = drawer ? 256 : 355;
+  let swapped = false;
+  function step() {
+    if (!tray.isConnected) return;
+    const t = run ? performance.now() - begin : out + back;
+    if (t >= out && !swapped) {
+      swapped = true;
+      tray.was = tray.offsetHeight;
+      const next = tray.next || make;
+      tray.next = null;
+      next(tray);
+      if (run) fx('drawer', null, 0, 0.45);
+    }
+    const u = Math.min(1, Math.max(0, (t - out) / back));
+    tray.shift = swapped ? (1 - u) ** 3 : (t / out) ** 2;
+    tray.blend = u * u * (3 - 2 * u);
+    if (u === 1) {
+      tray.inert = false;
+      tray.was = null;
+      tray.exchanging = false;
+      if (tray.next) {
+        const next = tray.next;
+        tray.next = null;
+        return exchange(next, true);
+      }
+    }
+    draw();
+    if (u < 1) requestAnimationFrame(step);
+  }
+  step();
+}
+function backToTray() {
+  exchange((tray) => {
+    tray.innerHTML = tray.main;
+    tray.setAttribute('aria-label', 'Главное меню');
+    delete tray.dataset.match;
+    tray.main = null;
+  });
+}
+function changeStrength(delta) {
+  const order = [3, 0, 1, 2];
+  const i = order.indexOf(opt.level);
+  const level = order[Math.max(0, Math.min(3, i + delta))];
+  if (level === opt.level) return;
+  opt.level = level;
+  tunePanel();
+  fx('latch', $('knob'));
+  persist();
+  redraw();
+}
+function tunePanel() {
+  const panel = $('matchCase');
+  if (!panel) return;
+  for (const b of panel.querySelectorAll('[data-do^="set:"]')) {
+    const [, field, v] = b.dataset.do.split(':');
+    b.setAttribute('aria-pressed', String(opt[field] === Number(v)));
+  }
+  if (!$('knob')) return;
+  const i = [3, 0, 1, 2].indexOf(opt.level);
+  $('knob').setAttribute('aria-valuenow', i + 1);
+  $('knob').setAttribute('aria-valuetext', names[opt.level]);
+  $('knob').title = levelNotes[opt.level];
+  panel.style.setProperty('--rotation', -117 + i * 78 + 'deg');
+  $('levelName').textContent = names[opt.level];
+  panel.querySelector('[data-do=weaker]').disabled = i === 0;
+  panel.querySelector('[data-do=stronger]').disabled = i === 3;
+}
+function bindKnob(knob) {
+  let drag;
+  knob.onkeydown = (e) => {
+    const delta = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -3, End: 3 }[e.key];
+    if (delta) {
+      e.preventDefault();
+      changeStrength(delta);
+    }
+  };
+  knob.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    const b = knob.getBoundingClientRect();
+    const cx = b.left + b.width / 2,
+      cy = b.top + b.height / 2;
+    drag = {
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      cx,
+      cy,
+      angle: Math.atan2(e.clientY - cy, e.clientX - cx),
+      round: Math.hypot(e.clientX - cx, e.clientY - cy) > b.width * 0.22,
+    };
+    knob.setPointerCapture(e.pointerId);
+  };
+  knob.onpointermove = (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const angle = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx);
+    const arc = angle - drag.angle;
+    const d = drag.round
+      ? Math.atan2(Math.sin(arc), Math.cos(arc)) * 16
+      : e.clientX - drag.x + drag.y - e.clientY;
+    if (Math.abs(d) < 14) return;
+    drag.angle = angle;
+    drag.moved = true;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    changeStrength(Math.sign(d));
+  };
+  knob.onpointerup = (e) => {
+    if (drag?.id === e.pointerId && !drag.moved) changeStrength(opt.level === 2 ? -3 : 1);
+    drag = null;
+  };
+  knob.onpointercancel = () => (drag = null);
 }
 function setup() {
-  const ai = mode === 'bot';
-  const custom = matchSummary();
-  popup(
-    ai ? 'С компьютером' : 'Вдвоём',
-    '<div class="quickMatch"><h3>Доска</h3>' +
-      sizes() +
+  const ai = mode === 'bot',
+    back = !!$('tray').dataset.match;
+  exchange((tray) => {
+    tray.main ??= tray.innerHTML;
+    tray.dataset.match = mode;
+    const modeTitle = ai ? 'С компьютером' : 'Вдвоём';
+    tray.setAttribute('aria-label', modeTitle);
+    const note = matchSummary().replace(/^Вы за белых( · )?/, '');
+    const h = (ai ? 316 : 210) + (note ? 27 : 0);
+    tray.innerHTML =
+      '<section id="matchCase" style="aspect-ratio:400/' +
+      h +
+      '" data-height="' +
+      h +
+      '">' +
+      '<div class="caseHead">' +
+      btn('case-back', '‹ Назад') +
+      '<strong>' +
+      modeTitle +
+      '</strong>' +
+      btn('advanced', 'Правила ›') +
+      '</div>' +
+      '<div class="rackSize" role="group" aria-label="Размер доски">' +
+      [9, 13, 19].map((n) => btn('set:size:' + n, n + ' × ' + n)).join('') +
+      '</div>' +
       (ai
-        ? '<h3>Соперник</h3>' +
-          choices('level', [names[3], ...names.slice(0, 3)], [3, 0, 1, 2]) +
-          '<p id="rivalNote">' +
-          levelNotes[opt.level] +
-          '</p>'
+        ? '<div class="caseRivals"><div class="dialControl"><button id="knob" role="slider" aria-label="Сложность KataGo" aria-valuemin="1" aria-valuemax="4"></button><span>Соперник</span><div>' +
+          btn('weaker', '‹') +
+          '<strong id="levelName"></strong>' +
+          btn('stronger', '›') +
+          '</div></div>' +
+          '<div class="seatControl"><span>Мой цвет</span><div>' +
+          btn('set:color:1', disk(1)) +
+          btn('set:color:2', disk(2)) +
+          '</div></div></div>'
         : '') +
+      (note ? '<div class="caseSummary">' + note + '</div>' : '') +
       btn('start', 'Начать партию', 'primary') +
-      btn('advanced', '<span>Настроить партию</span><span aria-hidden="true">›</span>', 'moreMatch') +
-      (custom ? '<small>' + custom + '</small>' : '') +
-      '</div>',
-  );
+      '</section>';
+    if (ai) {
+      const panel = $('matchCase');
+      for (const [action, text] of [
+        ['weaker', 'Проще'],
+        ['stronger', 'Сложнее'],
+        ['set:color:1', 'Чёрные'],
+        ['set:color:2', 'Белые'],
+      ])
+        panel.querySelector('[data-do="' + action + '"]').setAttribute('aria-label', text);
+      bindKnob($('knob'));
+    }
+    tunePanel();
+    const rail = tray.querySelector('.rackSize');
+    let sliding = null;
+    rail.onpointerdown = (e) => {
+      if (e.isPrimary) sliding = { x: e.clientX, id: e.pointerId };
+    };
+    rail.onpointermove = (e) => {
+      if (!sliding || sliding.id !== e.pointerId || Math.abs(sliding.x - e.clientX) < 5) return;
+      rail.setPointerCapture(e.pointerId);
+      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.rackSize button');
+      if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+    };
+    rail.onpointerup = rail.onpointercancel = () => (sliding = null);
+  }, back);
 }
 function advanced() {
-  popup(
-    'Настройки партии',
-    '<div class="advancedMatch">' +
-      (mode === 'bot'
-        ? '<h3>Ваши камни</h3>' + choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2])
-        : '') +
-      '<h3>Правила и время</h3>' +
+  exchange((tray) => {
+    tray.dataset.match = 'rules';
+    tray.setAttribute('aria-label', 'Правила и время');
+    tray.innerHTML =
+      '<section id="ruleCase"><strong>Правила и время</strong>' +
       matchOptions() +
-      '<p class="ruleSummary"></p>' +
+      '<p class="ruleSummary"></p><footer>' +
+      btn('standard', 'Сбросить', 'standard') +
       btn('setup-back', 'Готово', 'primary') +
-      btn('standard', 'Стандартные правила', 'standard') +
-      '</div>',
-  );
-  const close = sheet.querySelector('header button');
-  close.dataset.do = 'setup-back';
-  close.textContent = 'Назад';
-  const sync = () => {
-    sheet.querySelector('.ruleSummary').textContent =
-      (opt.handicap ? 'Ход белых' : 'Ход чёрных') + ' · коми ' + decimal(compensation());
-    sheet.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
-    sheet.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
-  };
-  sync();
-  for (const sel of sheet.querySelectorAll('[data-rule]'))
-    sel.onchange = () => {
-      opt[sel.dataset.rule] = Number(sel.value);
-      sync();
-      persist();
+      '</footer></section>';
+    const sync = () => {
+      tray.querySelector('.ruleSummary').textContent =
+        (opt.handicap ? 'Первый ход белых' : 'Первый ход чёрных') + ' · коми ' + decimal(compensation());
+      tray.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
+      tray.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
     };
+    sync();
+    for (const sel of tray.querySelectorAll('[data-rule]'))
+      sel.onchange = () => {
+        opt[sel.dataset.rule] = Number(sel.value);
+        sync();
+        persist();
+        fx('latch', sel);
+        redraw();
+      };
+  }, true);
 }
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || sheet.open || !$('tray')?.dataset.match) return;
+  e.preventDefault();
+  if ($('ruleCase')) setup();
+  else backToTray();
+});
 function settings() {
   const toggle = (k, v) =>
     '<button class="row switch" data-do="toggle:' +
@@ -1509,12 +1686,17 @@ function player(c) {
 window.render_game_to_text = () =>
   JSON.stringify({
     ...window.__AI_TEST_STATE__,
+    playback: film.playing,
+    episode: film.frames?.[film.index] ?? null,
     renderer: document.documentElement.classList.contains('glTable') ? 'WebGL2' : 'Canvas',
     zoom: zoom.k,
     yaw: ($('goban') || $('table'))?.orbit?.yaw ?? opt.yaw,
     pitch: ($('goban') || $('table'))?.orbit?.pitch ?? $('goban')?.pose?.pitch ?? opt.pitch,
     scoreVisibility: $('goban')?.scoreLayout?.amount,
-    tableMoving: !!$('goban')?.shift || $('goban')?.openingAt != null,
+    matchSetup: $('tray')?.dataset.match
+      ? { panel: $('tray').dataset.match, size: opt.size, color: opt.color, level: opt.level }
+      : null,
+    tableMoving: !!$('tray')?.exchanging || !!$('goban')?.shift || $('goban')?.openingAt != null,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -1606,9 +1788,10 @@ function homeLayout(view) {
   tray.style.setProperty('--key-scale', factor);
   const width = wide
     ? Math.min(460 * factor, Math.max(242, Math.min(W * 0.423, H * (compact ? 0.64 : 0.467) * factor)))
-    : Math.min(435, W * 0.835);
+    : Math.min(435, W * 0.883);
   tray.style.width = width + 'px';
-  const height = tray.offsetHeight;
+  const height = tray.was ? tray.was + (tray.offsetHeight - tray.was) * tray.blend : tray.offsetHeight;
+  const depart = tray.shift || 0;
   const gap = Math.min(48, width * 0.106);
   const side = wide
     ? Math.min(530 * factor, W - width - gap - 24, H * (compact ? 0.715 : 0.512) * factor)
@@ -1664,13 +1847,23 @@ function homeLayout(view) {
   tray.style.setProperty('--across', Math.cos(angle) * lift + 'px');
   canvas.style.left = tray.style.left = x + 'px';
   canvas.style.top = tray.style.top = y + 'px';
+  const sx = tx + (wide ? depart * W : 0),
+    sy = ty + (wide ? 0 : depart * H);
+  layout.tx = sx;
+  layout.ty = sy;
   tray.style.transform =
     lens.matrix.replace('perspective(', 'scale(' + fit + ') perspective(') +
     ' translate(' +
-    tx +
+    sx +
     'px,' +
-    ty +
-    'px)';
+    sy +
+    'px)' +
+    (tray.dataset.match && renderer3d && opt.three
+      ? ' translateZ(' +
+        ((width * (tray.dataset.match === 'rules' ? 17 : 24)) / 400 - 0.089 * side) /
+          (1 + (lift * w) / (2 * lens.focal)) +
+        'px)'
+      : '');
   return layout;
 }
 // Project the felt from the same pivot as the board, down at the foot of its bevel.
@@ -1767,7 +1960,8 @@ function scene(el, view) {
   if (el.scoreLayout && game?.result) {
     el.scoreLayout.winner = game.result.winner;
     if (el.victory != null && animate()) {
-      const t = Math.min(1, (performance.now() - el.victory) / 1080);
+      const t = Math.min(1, (performance.now() - el.victory) / 1450);
+      el.scoreLayout.celebration = t;
       el.scoreLayout.accent = Math.sin(Math.PI * t) ** 2;
       if (t < 1) redraw();
       else el.victory = null;
@@ -1796,7 +1990,7 @@ function scene(el, view) {
   const review =
     branch && el.id === 'goban'
       ? { line: branch.moves.slice(0, branch.step) }
-      : analysis && replay
+      : analysis && replay && film.frames?.[film.index]?.phase !== 'before'
         ? {
             actual: game.moves[replay - 1],
             best: analysis.rows[replay - 1]?.best,
@@ -1814,10 +2008,13 @@ function scene(el, view) {
     reviewing: replay !== null,
     seat: me,
     reaching: el.reaching,
+    takeBack: el.takeBack,
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
     liberties: el.held,
     clock,
-    extinguish: fixed && game?.phase !== 'playing',
+    adjudicating: fixed && game?.phase === 'scoring',
+    victor: fixed ? game?.result?.winner : null,
+    extinguish: fixed && game?.phase === 'finished' && !game.result?.winner,
     countTime: el.countTime,
     elapsedSinceDebit,
     render3d,
@@ -2110,6 +2307,7 @@ function attachBoard(el, select, n) {
   }
   el.onpointerdown = (e) => {
     suppressClick = false;
+    if (!select && e.target.closest('#matchCase,#ruleCase')) return;
     cancelCamera();
     wheelGoal = null;
     if (press || !e.isPrimary || e.button !== 0) return;
@@ -2271,12 +2469,152 @@ function resetView() {
   glide($('still') ? menuView : opt, 0, 29, 375, true);
 }
 
+// Review owns one timer. It never asks the engine for invented plies:
+// an episode uses the recorded board, the move and a known alternative.
+const film = { timer: 0, frames: null, index: 0, playing: false, returnTo: null };
+function highlights() {
+  return swings(analysis.rows)
+    .sort((a, b) => b.swing - a.swing)
+    .slice(0, 3)
+    .sort((a, b) => a.i - b.i);
+}
+function reelHead() {
+  return '<div class="transport"><button data-do="reel" id="playRecord"></button><button data-do="episodes" id="episodes"></button></div>';
+}
+function reflectReel() {
+  if (!$('playRecord') || !analysis || branch) return;
+  const player = $('playRecord'),
+    episodes = $('episodes'),
+    still = film.frames?.[film.index];
+  const events = film.frames ? film.frames.filter((f) => f.phase === 'move') : highlights();
+  player.dataset.playing = String(film.playing);
+  player.setAttribute(
+    'aria-label',
+    film.playing ? 'Приостановить показ' : still ? 'Продолжить показ моментов' : 'Воспроизвести партию',
+  );
+  player.setAttribute('aria-pressed', String(film.playing));
+  player.disabled = !game.moves.length;
+  const label = still ? '×  ' + still.n + ' / ' + events.length : 'Моменты';
+  episodes.hidden = events.length === 0;
+  if (episodes.textContent !== label) episodes.textContent = label;
+  episodes.disabled = !events.length;
+  episodes.title = still
+    ? 'Завершить показ моментов'
+    : events.length
+      ? 'Показать переломные ходы'
+      : 'В оценённых ходах пока нет резких перемен';
+  episodes.setAttribute('aria-label', episodes.title);
+  episodes.setAttribute('aria-pressed', String(!!still));
+  const h = root.querySelector('aside h2');
+  const text = still
+    ? (still.phase === 'best' ? 'Вариант ' : still.phase === 'before' ? 'До хода ' : 'Ход ') + (still.i + 1)
+    : 'Ход ' + replay + ' / ' + game.moves.length;
+  if (h.textContent !== text) h.textContent = text;
+  const rail = $('brassRail');
+  if (rail) {
+    const n = game.moves.length || 1;
+    rail.style.setProperty('--ply', (100 * replay) / n + '%');
+    const marks = events.map((e) => '<i style="left:' + (100 * (e.i + 1)) / n + '%"></i>').join('');
+    if (rail.dataset.marks !== marks) {
+      rail.innerHTML = marks;
+      rail.dataset.marks = marks;
+    }
+  }
+  root.classList.toggle('beforeMoment', still?.phase === 'before');
+}
+function haltReel(exit = false) {
+  clearTimeout(film.timer);
+  film.playing = false;
+  if (exit) film.frames = null;
+  reflectReel();
+}
+function advanceRecord(first = false) {
+  if (!film.playing || document.hidden || sheet.open || !analysis || branch || replay == null)
+    return haltReel();
+  let end = false,
+    wait = 1220,
+    soundMove;
+  compare = false;
+  if (film.frames) {
+    if (!first) film.index++;
+    const f = film.frames[film.index];
+    replay = f.phase === 'before' ? f.i : f.i + 1;
+    compare = f.phase === 'best';
+    if (f.phase === 'move') soundMove = game.moves[f.i];
+    wait = { before: 1350, move: 2400, best: 2800 }[f.phase];
+    end = film.index === film.frames.length - 1;
+  } else {
+    replay = first && replay === game.moves.length ? 0 : Math.min(replay + 1, game.moves.length);
+    soundMove = game.moves[replay - 1];
+    if (soundMove?.captured?.length) wait = 1820;
+    end = replay === game.moves.length;
+  }
+  if (end) film.playing = false;
+  render();
+  if (soundMove) fx(soundMove.pass ? 'pass' : soundMove.color, soundMove, 0.085, 0.38);
+  if (!end) film.timer = setTimeout(() => advanceRecord(false), wait);
+}
+function toggleReel(episodes) {
+  if (!analysis || branch || replay === null) return;
+  if (!episodes && film.playing) return haltReel();
+  stopLine();
+  haltReel();
+  if (episodes) {
+    if (film.frames) {
+      film.frames = null;
+      replay = film.returnTo;
+      compare = false;
+      render();
+      return;
+    }
+    const events = highlights();
+    if (!events.length) return;
+    film.frames = events.flatMap(({ i, r }, index) => {
+      const same = r.actual.pass ? r.best.pass : r.best.x === r.actual.x && r.best.y === r.actual.y;
+      return (same ? ['before', 'move'] : ['before', 'move', 'best']).map((phase) => ({
+        i,
+        phase,
+        n: index + 1,
+      }));
+    });
+    film.returnTo = replay;
+    film.index = 0;
+  }
+  film.playing = true;
+  if (film.frames && !episodes && film.index < film.frames.length - 1) {
+    reflectReel();
+    film.timer = setTimeout(() => advanceRecord(false), 750);
+  } else {
+    film.index = 0;
+    advanceRecord(true);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) haltReel();
+});
+window.addEventListener('pagehide', () => haltReel());
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (film.playing && !e.target.closest?.('[data-do="reel"],[data-do="episodes"]')) haltReel();
+  },
+  true,
+);
+document.addEventListener('keydown', (e) => {
+  if (replay === null || sheet.open || branch || !analysis) return;
+  if (e.key === 'Escape' && film.frames) {
+    toggleReel(true);
+    return;
+  }
+  if (film.playing && !e.target.closest?.('[data-do="reel"],[data-do="episodes"]')) haltReel();
+});
+
 function graph() {
   const n = game.moves.length;
   return (
     '<div class="timeline"><div id="plot">' +
     analysis.chart() +
-    '</div><i id="needle" style="left:' +
+    '</div><div id="brassRail" aria-hidden="true"></div><i id="needle" style="left:' +
     (100 * replay) / (n || 1) +
     '%"></i><input type="range" aria-label="Номер хода" min="0" id="ply" max="' +
     n +
@@ -2387,8 +2725,13 @@ function render() {
       btn('accept', voted ? 'Ждём соперника' : 'Принять счёт', 'primary', voted || locked || offline) +
       btn('resume', 'Продолжить игру', '', locked || offline);
   } else {
-    title = totals ? score() : result(g);
-    info = g.result.timeout ? 'Время истекло' : g.result.resigned ? 'Партия завершена' : result(g);
+    const victor = g.result.winner === 1 ? 'Победа чёрных' : 'Победа белых';
+    title = totals ? score() : victor;
+    info = g.result.timeout
+      ? 'Время истекло'
+      : g.result.resigned
+        ? 'Соперник сдался'
+        : victor + ' · +' + decimal(g.result.margin);
     controls =
       (g.moves.length || online
         ? btn('review', 'Разобрать партию', 'primary')
@@ -2431,7 +2774,9 @@ function render() {
     '<canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
     '<section aria-live="polite"><h2>' +
     title +
-    '</h2><small>' +
+    '</h2>' +
+    (analysis && !branch ? reelHead() : '') +
+    '<small>' +
     info +
     '</small></section>' +
     (branch
@@ -2484,8 +2829,14 @@ function render() {
       board.opened = prior.opened;
       board.arrived = prior.arrived;
     }
-    const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
-    startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
+    const kind = g.result ? 'end' : totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
+    startLayout(
+      board,
+      prior,
+      kind,
+      g.result ? Math.min(opt.pitch, 16) : totals ? Math.min(opt.pitch, 9) : undefined,
+      animate(),
+    );
     if (scoring && animate()) board.countTime = 0;
     if (plaque && g.result && lastView && !lastView.finished && animate()) board.victory = performance.now();
     if (animate() && prior?.markers && !scoring && g.size * g.size === prior.markers.radii.length) {
@@ -2552,7 +2903,24 @@ function render() {
   }
   if (flight || (animate() && (scoring || rewinding))) {
     const selection = ghost;
-    const duration = rewinding ? 205 : scoring ? 3200 : selection ? 295 : el.reaching ? 440 : 355;
+    el.takeBack = !!(
+      rewinding &&
+      live &&
+      !plan &&
+      lastView?.reviewPly === null &&
+      g.moves.length < render.last
+    );
+    const duration = el.takeBack
+      ? 480
+      : rewinding
+        ? 205
+        : scoring
+          ? 3200
+          : selection
+            ? 295
+            : el.reaching
+              ? 440
+              : 355;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
@@ -2664,6 +3032,7 @@ function render() {
   const slider = $('ply');
   if (slider) {
     slider.oninput = () => {
+      haltReel(true);
       releaseComparison();
       compare = false;
       stopLine();
@@ -2680,6 +3049,24 @@ function render() {
       redraw();
     };
     slider.onchange = slider.oninput;
+    // Make a ribbon at an important move an exact target on long records.
+    slider.onpointerdown = (e) => {
+      const markers = [...$('brassRail').children];
+      const hit = markers
+        .map((m) => m.getBoundingClientRect())
+        .find(
+          (r) =>
+            Math.abs(e.clientX - r.x - r.width / 2) <= 8 && Math.abs(e.clientY - r.y - r.height / 2) <= 12,
+        );
+      if (!hit) return;
+      const index = markers.findIndex((m) => m.getBoundingClientRect().left === hit.left);
+      const list = film.frames ? film.frames.filter((f) => f.phase === 'move') : highlights();
+      if (!list[index]) return;
+      e.preventDefault();
+      slider.value = list[index].i + 1;
+      slider.oninput();
+      fx('latch', slider, 0, 0.32);
+    };
   }
 }
 let code = new URLSearchParams(location.search).get('room') || '';
@@ -2814,6 +3201,7 @@ const releaseComparison = installHold(
   root,
   (key) => {
     if (!analysis || branch || !replay) return;
+    haltReel(true);
     const state = { was: compare, key, index: replay, owner: analysis };
     heldComparison = true;
     compare = !compare;
@@ -2882,6 +3270,7 @@ function forecast(row) {
 }
 
 function readChance() {
+  reflectReel();
   preparePreview(analysis.rows[replay - 1]);
   root.querySelector('[data-do=line-open]').disabled = !analysis.rows[replay - 1];
   const r = analysis.rows[Math.max(0, replay - 1)];
@@ -3090,6 +3479,7 @@ function register() {
     persist();
 }
 function review() {
+  haltReel(true);
   mapRequest?.controller.abort();
   resetBowls();
   resetMap();
@@ -3159,6 +3549,11 @@ document.addEventListener('click', async (e) => {
   const value = e.target.closest('[data-do]')?.dataset.do;
   if (!value) return;
   const [a, k, v] = value.split(':');
+  if (a === 'reel' || a === 'episodes') return toggleReel(a === 'episodes');
+  if (film.frames || film.playing)
+    haltReel(['prev', 'next', 'jump', 'pivot', 'compare', 'line-open', 'load', 'picture'].includes(a));
+  if (a === 'case-back') return backToTray();
+  if (a === 'weaker' || a === 'stronger') return changeStrength(a === 'weaker' ? -1 : 1);
   if (a === 'advanced') return advanced();
   if (a === 'setup-back') return setup();
   if (a === 'standard') {
@@ -3348,8 +3743,14 @@ document.addEventListener('click', async (e) => {
     }
     if (changed && k === 'pieces') fx('land', e.target.closest('button'));
     else if (changed) fx(k === 'theme' ? 'dock' : 'slide', e.target.closest('button'));
-    if (k === 'size' && changed && $('still')) draw();
-    if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
+    if (k === 'size' && changed && $('still')) {
+      tunePanel();
+      draw();
+    }
+    if (k !== 'size' && $('matchCase')) {
+      tunePanel();
+      redraw();
+    }
     if (k === 'fittings') {
       redraw();
       travel.refresh();

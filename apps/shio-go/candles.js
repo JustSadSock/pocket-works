@@ -623,9 +623,22 @@ export function positionClock(world, loc, opt) {
   const flip = Math.cos((opt.yaw * Math.PI) / 180) < 0;
   const clock = data.timepiece;
   const now = performance.now(),
-    next = document.getElementById('clock1').parentElement.classList.contains('ticking') ? 0 : 1;
+    next = opt.victor
+      ? opt.victor - 1
+      : document.getElementById('clock1').parentElement.classList.contains('ticking')
+        ? 0
+        : 1;
   const snuff = !!opt.extinguish;
-  if ((!snuff && clock.active !== next) || clock.active == null || snuff !== !!clock.out) {
+  const closing = opt.adjudicating ? -1 : opt.victor || 0;
+  if (
+    (!snuff && clock.active !== next) ||
+    clock.active == null ||
+    snuff !== !!clock.out ||
+    closing !== clock.closing
+  ) {
+    clock.resolve = !!opt.victor;
+    clock.closing = closing;
+    for (const d of displays) d.fromFlame = d.strength || 0;
     clock.began = opt.ease && clock.active != null && clock.match === opt.clock ? now : null;
     if (!snuff || clock.active == null) clock.active = next;
     clock.out = snuff;
@@ -635,7 +648,7 @@ export function positionClock(world, loc, opt) {
   clock.elapsed = opt.elapsedSinceDebit;
   clock.animate = opt.ease;
   clock.brightness = opt.mood === 2 ? 6.2 : opt.dark ? 5.2 : 4.7;
-  const t = clock.began != null && opt.ease ? Math.min(1, (now - clock.began) / 910) : 1;
+  const t = clock.began != null && opt.ease ? Math.min(1, (now - clock.began) / (closing ? 1680 : 910)) : 1;
   if (t < 1) opt.redraw();
   else clock.began = null;
   const smooth = (u) => {
@@ -660,8 +673,14 @@ export function positionClock(world, loc, opt) {
         d.print(text, urgent, flip);
       }
       const kindle = smooth(((opt.opening ?? 1) - 0.32) / 0.46);
-      const strength = kindle * (!outgoing ? 0 : active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2));
-      const settle = active ? Math.sin(13 * (t - 0.26)) * Math.sin(Math.PI * t) * 0.13 : 0;
+      // Preserve the flame at each wick while the result is negotiated.
+      // On acceptance transfer the light, never the elapsed time.
+      const start = d.fromFlame || 0;
+      const target = opt.adjudicating ? 0.52 : active ? 1 : 0;
+      const strength = closing
+        ? start + (target - start) * smooth((t - 0.06) / (target ? 0.63 : 0.29))
+        : kindle * (!outgoing ? 0 : active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2));
+      const settle = active && !closing ? Math.sin(13 * (t - 0.26)) * Math.sin(Math.PI * t) * 0.13 : 0;
       d.strength = strength;
       d.fire.visible = strength > 0;
       d.fire.scale.set(strength, strength * (1 + settle), strength);
@@ -671,12 +690,12 @@ export function positionClock(world, loc, opt) {
       d.coal.material.emissiveIntensity = !outgoing ? 0 : active ? strength : 1 - t;
       face(d.halo);
       face(d.heart);
-      d.plume.visible = outgoing && !active && t < 1;
+      d.plume.visible = !opt.adjudicating && outgoing && !active && t < 1 && (closing ? start > 0.01 : true);
       if (d.plume.visible) {
         face(d.plume);
         d.plume.scale.setScalar(0.35 + 0.81 * t);
         d.plume.position.y = 1.99 + 0.67 * t;
-        d.plume.position.x = 0.14 * Math.sin(5 * t);
+        d.plume.position.x = 0.14 * Math.sin(5 * t) + (closing ? 0.08 * Math.sin(t * 11) : 0);
         d.plume.material.opacity = 0.81 * smooth(t / 0.21) * (1 - smooth((t - 0.28) / 0.72));
       }
       return id;
@@ -685,7 +704,7 @@ export function positionClock(world, loc, opt) {
   meltWax(clock, now);
   // A single ember carries the light across the two wicks.
   const u = smooth((t - 0.05) / 0.32);
-  clock.spark.visible = !snuff && u > 0 && u < 1;
+  clock.spark.visible = !closing && !snuff && u > 0 && u < 1;
   if (clock.spark.visible) {
     const a = displays[1 - next],
       b = displays[next];
@@ -727,14 +746,20 @@ function meltWax(clock, now) {
       const u = Math.max(0, Math.min(1, (now - clock.began) / 780));
       level = d.beforeTurn + (level - d.beforeTurn) * u * u * (3 - 2 * u);
     }
-    if (level !== d.height) {
+    // Avoid rebuilding all wax rings for an imperceptible fraction
+    // of a pixel. Always write the two end heights exactly.
+    if (
+      d.height == null ||
+      Math.abs(level - d.height) > 0.00017 ||
+      ((level === 0.27 || level === 1) && level !== d.height)
+    ) {
       d.melt(level);
       d.height = level;
     }
   }
 }
 export function burn(clock, now, updateWax = true) {
-  if (updateWax) meltWax(clock, now);
+  if (updateWax && !clock.closing) meltWax(clock, now);
   const { lamp, body, displays, active } = clock;
   const time = clock.animate ? now * 0.001 : 0;
   const gust = Math.sin(1.83 * time + 0.63 * Math.sin(time * 0.95));
