@@ -13,7 +13,11 @@
         "tests/landing.test.mjs",
         "tests/infected-motion.test.mjs",
         "tests/hands.test.mjs",
-        "tests/village.test.mjs"
+        "tests/village.test.mjs",
+        "tests/combat.test.mjs",
+        "tests/arms.test.mjs",
+        "tests/threats.test.mjs",
+        "tests/workshop.test.mjs"
       ]
     },
     {

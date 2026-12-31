@@ -12,6 +12,8 @@ const game=new Game((event,data)=>{
 })
 game.land()
 const s=game.s,p=s.p
+const roster=s.infected.map(e=>e.id)
+assert.equal(roster.length,60)
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const angle=(x,z)=>Math.atan2(p.x-x,p.z-z)
 const player=()=>({x:+p.x.toFixed(2),z:+p.z.toFixed(2),health:+p.health.toFixed(2),stamina:+p.stamina.toFixed(2)})
@@ -172,7 +174,7 @@ for(let i=0;i<rate*38&&!s.end;i++){
 }
 assert.equal(s.end,"full")
 assert.ok(s.tape && s.power && s.taken.can && s.broadcast)
-assert.equal(s.infected.length,13)
+assert.deepEqual(s.infected.map(e=>e.id),roster)
 assert.ok(s.p.health>0)
 assert.ok(game.continueSurvival())
 assert.equal(s.outcome,'full')

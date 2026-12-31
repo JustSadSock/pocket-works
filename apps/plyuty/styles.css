@@ -67,6 +67,8 @@ progress{accent-color:var(--gold);height:5px;width:min(240px,72vw)}
 #touch button.active{color:#f0b960;border-color:currentColor}
 .row{position:absolute;left:var(--left);top:var(--top);display:flex;gap:6px}
 #hud .row button{position:static}
+#shove{right:calc(var(--right) + 83px);bottom:calc(var(--bottom) + 106px)}
+#aim.guard{font-size:14px}
 #strike{bottom:calc(var(--bottom) + 28px);right:var(--right);width:73px;height:67px}
 #swap{right:calc(var(--right) + 83px);bottom:var(--bottom);font-size:24px}
 #reload{right:calc(var(--right) + 83px);bottom:calc(var(--bottom) + 54px)}

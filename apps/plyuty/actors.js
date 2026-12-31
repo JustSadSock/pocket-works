@@ -3,6 +3,7 @@ import {tau,clamp,smooth,mix,V,dark,silver,brass,leather,cloth,trim,cuff,Skin,pl
 const { sin, cos, abs, PI, max, min } = Math
 
 import {cudgel,hatchet,pistol} from './weapons.js'
+import {scattergun} from './scattergun.js'
 export {createInfected} from './infected.js'
 
 // The neutral pose points down -Z. Mirror the rig to keep the thumb inside.
@@ -211,9 +212,10 @@ function supplies(left,coat) {
 const ramp=(t,a,b)=>smooth((t-a)/(b-a))
 const windowed=(t,a,b,c,d)=>ramp(t,a,b)-ramp(t,c,d)
 export function sightWeight(h,weapon) {
-  if(weapon!=='gun')return 0
-  const gesture=h.contact?.kind==='switch'?0:windowed(h.interact,0,.36,.54,1)
-  return h.aim*(1-windowed(h.reload,0,.21,.79,1))*(1-h.inspect)*(1-gesture)
+  if(weapon!=='gun'&&weapon!=='shotgun')return 0
+  const gesture=h.contact?.kind==='switch'?0:windowed(h.interact||0,0,.36,.54,1)
+  const push=windowed(h.shove||0,0,.235,.54,1)
+  return (h.aim||0)*(1-windowed(h.reload||0,0,.21,.79,1))*(1-(h.inspect||0))*(1-gesture)*(1-push)
 }
 const rot=new T.Euler(), localPt=V(), delta=V()
 const q=new T.Quaternion(), basis=new T.Quaternion()
@@ -227,11 +229,12 @@ function fitSleeve(sleeve,hand,x,y,z,side) {
 
 export function createBody(camera) {
   const body=new T.Group(),hand=new T.Group(),left=new T.Group()
-  const axe=hatchet(),club=cudgel(),gun=pistol(),rightCoat=sleeve(),leftCoat=sleeve()
+  const axe=hatchet(),club=cudgel(),gun=pistol(),shotgun=scattergun()
+  const rightCoat=sleeve(),leftCoat=sleeve()
   const dial=watch(),lower=lowerBody(),offhand=glove(true),gripHand=glove()
   const provisions=supplies(left,rightCoat)
   const viewModel=new T.Group()
-  hand.add(axe,club,gun.root,gripHand.mesh)
+  hand.add(axe,club,gun.root,shotgun.root,gripHand.mesh)
   left.add(offhand.mesh)
   viewModel.scale.setScalar(.43)
   viewModel.add(hand,left,rightCoat,leftCoat,dial.root)
@@ -239,16 +242,18 @@ export function createBody(camera) {
   camera.add(body)
 
   let tuck=0,beforeYaw,beforePitch,swayX=0,swayY=0,cycle=0,walk=0,run=0
-  let lastWeapon='',swap=0
+  let lastWeapon='',swap=0,heldGuard=0
   function update({
     dt=.016,time=0,speed=0,attack=0,reload=0,aim=0,weapon='axe',
     interact=0,pitch=0,yaw=0,eye=1.63,recoil=0,inspect=0,minutes=0,
+    guard=0,heavy=false,shove=0,riposte=0,stock=false,wrap=false,
     contact,obstruction=0,impact=0,bandaged=false,health=1,stamina=1,vx=0,vz=0,rounds=0,reserve=0,hidden=false,empty=false
   }) {
     body.visible=!hidden
     hand.visible=rightCoat.visible=!empty
     if(hidden)return
-    const gunOut=weapon==='gun',short=weapon==='club'
+    const gunOut=weapon==='gun',short=weapon==='club',scatter=weapon==='shotgun'
+    const ranged=gunOut||scatter
     if(lastWeapon && lastWeapon!==weapon)swap=1
     lastWeapon=weapon
     swap=max(0,swap-dt*3.7)
@@ -265,7 +270,7 @@ export function createBody(camera) {
     const touch=kind==='switch'?0:windowed(interact,0,.36,.54,1)
     const rack=windowed(reload,0,.21,.79,1),out=windowed(reload,.17,.39,.55,.765)
     const hold=inspect*(1-rack)*(1-touch)
-    const ready=sightWeight({aim,reload,inspect,interact,contact},weapon)
+    const ready=sightWeight({aim,reload,inspect,interact,contact,shove},weapon)
     tuck=mix(tuck,obstruction*(1-ready)*(1-rack)*(1-touch)*(1-hold)*(1-windowed(attack,0,.16,.7,1)),step)
     const drink=kind==='drink'||kind==='eat'
     const dressing=heal?touch:0
@@ -276,24 +281,69 @@ export function createBody(camera) {
     const bob=(breath-.012*abs(bounce)-swayY)*(1-.95*ready)
     const footprint=min(1,camera.aspect/.89), narrow=1-footprint
     const distance=.432+max(0,.87-camera.aspect)*.18
-    const cock=gunOut?0:windowed(attack,0,.235,.237,.46)
-    const cut=gunOut?0:windowed(attack,.205,.5,.53,.99)
-    const follow=gunOut?0:windowed(attack,.49,.67,.68,1)*(1-impact)
+    // A parry moves the haft across the chest. The counter winds further
+    // back but reaches full extension at the same contact time as a chop.
+    const cock=ranged?0:windowed(attack,0,.235,.237,.46)
+    const cut=ranged?0:windowed(attack,.205,.46,.53,.99)
+    const follow=ranged?0:windowed(attack,.49,.67,.68,1)*(1-impact)
+    // Gameplay releases guard as soon as the counter is accepted. Carry the
+    // last braced pose through the wind-up instead of snapping to idle.
+    if(!attack&&!shove)heldGuard=guard
+    const release=ramp(attack||shove,0,attack?.172:.139)
+    const brace=ranged?0:max(guard,heldGuard*(1-release))*(1-touch)*(1-hold)
+    const deflect=brace*(impact*.71-.38*windowed(1.18-riposte,.045,.14,.16,.32))
+    const muzzleKick=stock?.65*recoil:recoil
+    const push=windowed(shove,0,.34,.395,1),palm=windowed(shove,0,.18,.57,1)
     const lowerBy=.53*hold+.29*smooth(swap)+touch*(heal?.01:.155)
     const x=gunOut?.148:.267
     hand.position.set(
       mix(x*footprint,0,ready)+strafe+footprint*(cock*(.002-.36*narrow)-cut*(short?.23:.159)-.092*follow-rack*.093),
-      mix(gunOut?-.175:-.321-.083*narrow,-.083,ready)+bob-lowerBy-.049*run+.08*cock+.167*cut-.035*follow+.113*rack+.018*recoil,
-      -distance+.057*run+.04*cock-.18*cut+.028*rack+.062*recoil+.06*impact
+      mix(gunOut?-.175:-.321-.083*narrow,-.083,ready)+bob-lowerBy-.049*run+.08*cock+.167*cut-.035*follow+.113*rack+.018*muzzleKick,
+      -distance+.057*run+.04*cock-.18*cut+.028*rack+.062*muzzleKick+.06*impact
     )
     hand.rotation.set(
-      (gunOut?.045*(1-ready):-.25)+.027*walk*cos(cycle)+.285*recoil-.44*run+.23*rack+.39*cock-.94*cut-.24*follow+.19*impact,
+      (gunOut?.045*(1-ready):-.25)+.027*walk*cos(cycle)+.285*muzzleKick-.44*run+.23*rack+.39*cock-.94*cut-.24*follow+.19*impact,
       (gunOut?.148*(1-ready):.75)+strafe*1.7+.59*rack-(short?1.12:.64)*cut+.46*follow,
       (gunOut?-.065*(1-ready):-.13)+.048*bounce-.29*run+.79*rack-.32*cock+.39*cut-.21*impact,'YXZ'
     )
+    if(scatter){
+      // A short stock absorbed into the shoulder, followed by the heavier
+      // barrel lift and a small downward correction as it settles.
+      const kick=ramp(recoil,.64,1),settle=windowed(recoil,0,.145,.21,.49)
+      const rise=attack?.32+.68*ramp(attack,0,.074):1
+      const lift=(smooth(recoil)*.73+kick*.27)*rise
+      hand.position.set(
+        .179*footprint*(1-ready)+strafe*.73-(.11-.09*narrow)*rack+.012*lift,
+        mix(-.201,-.083,ready)+bob-lowerBy-.054*run+.046*rack+.038*lift-.008*settle,
+        -distance+.02+.044*run+.028*rack+.097*lift+.025*kick
+      )
+      hand.rotation.set(
+        .114*(1-ready)+.022*walk*cos(cycle)*(1-ready)+.324*lift-.052*settle-.47*run+.087*rack,
+        .207*(1-ready)+strafe*1.28+(.52-.17*narrow)*rack+.067*lift*(rounds?-1:1),
+        -.101*(1-ready)+.032*bounce-.31*run-.39*rack-.091*lift,'YXZ'
+      )
+    }else if(heavy&&!ranged){
+      hand.position.x+=footprint*(.086*cock-.053*cut-.053*follow)
+      hand.position.y+=.108*cock+.047*cut-.057*follow
+      hand.position.z+=.088*cock-.065*cut
+      hand.rotation.x+=.36*cock-.14*cut-.3*follow
+      hand.rotation.y+=.51*cock-.19*cut
+      hand.rotation.z+=-.44*cock+.39*cut+.34*follow
+    }
+    if(brace){
+      hand.position.lerp(localPt.set(.151-.044*narrow+strafe,-.189+bob+.038*deflect,-distance+.064-.14*narrow+.066*deflect),brace)
+      hand.quaternion.slerp(q.setFromEuler(rot.set(.067+.23*deflect-.79*narrow,.16,.97+.13*deflect-.65*narrow,'YXZ')),brace)
+    }
+    if(push){
+      hand.position.x+=.128*push*footprint
+      hand.position.y-=.119*push
+      hand.position.z+=.067*push
+      hand.rotation.y-=.35*push
+      hand.rotation.z-=.57*push
+    }
     hand.position.z+=.068*tuck
-    hand.rotation.x+=tuck*(gunOut?.59:.15)
-    hand.rotation.y+=tuck*(gunOut?.42:.27)
+    hand.rotation.x+=tuck*(ranged?.59:.15)
+    hand.rotation.y+=tuck*(ranged?.42:.27)
     if(dressing){
       hand.position.lerp(localPt.set(-.106*footprint,-.093,-.358),dressing)
       hand.quaternion.slerp(q.setFromEuler(rot.set(.16,1.26,-.33)),dressing)
@@ -301,7 +351,9 @@ export function createBody(camera) {
     axe.visible=weapon==='axe'&&dressing<.11
     club.visible=short&&dressing<.11
     gun.root.visible=gunOut&&dressing<.11
-    gripHand.pose(1,gunOut?1-.39*windowed(attack,0,.06,.21,.76):0)
+    shotgun.root.visible=scatter&&dressing<.11
+    axe.binding.visible=club.binding.visible=!!wrap
+    gripHand.pose(1,ranged?1-.39*windowed(attack,0,.06,.21,.76):0)
     if(gunOut){
       // Pull clear of the well, lower the old magazine, bring the replacement
       // up from the pouch and drive it home with the heel of the left palm.
@@ -309,25 +361,50 @@ export function createBody(camera) {
       gun.slide.position.z=.043*max(recoil*recoil,!rounds?1-ramp(reload,.82,.862):0)
       gun.mag.position.set(-.34*clear,-.142*out-.41*clear,.028*out+.071*clear)
       gun.mag.rotation.set(.23*clear,0,-.38*clear)
-      gun.update({dt,time,reload,recoil,rounds,reserve})
-    }
+      gun.update({dt,time,reload,recoil,rounds,reserve,stock})
+    }else if(scatter)shotgun.update({dt,reload,recoil,rounds,reserve})
     fitSleeve(rightCoat,hand,.262,-.455,.023,1)
-    const support=gunOut&&!empty?1-smooth(swap):0
-    left.visible=leftCoat.visible=max(hold,touch,support,rack)>.005
+    const support=empty?0:(ranged?1:brace)*(1-smooth(swap))
+    left.visible=leftCoat.visible=max(hold,touch,support,rack,palm)>.005
     dial.root.visible=hold>.005
     if(left.visible){
       const grab=windowed(reload,.045,.15,.77,.935)
       // Start in the frame of the pistol, including its roll and recoil.
       localPt.set(-.033,-.019-.067*grab,-.021+.043*grab)
       if(gunOut)localPt.addScaledVector(gun.mag.position,grab)
+      else if(scatter)shotgun.support(localPt,reload,rounds)
+      else localPt.set(0,short?.203:.159,0)
       localPt.applyQuaternion(hand.quaternion).add(hand.position)
       const attached=support*(1-touch)*(1-hold)
       left.position.set(-.164*footprint,-.49,-.34).lerp(localPt,attached)
       left.rotation.set(-.12,-.12,-.14)
       q.setFromEuler(left.rotation)
       left.rotation.set(-.19-.11*grab,-.23+.07*grab,.32-.25*grab)
+      const exchange=windowed(reload,.22,.34,.65,.814)
+      if(scatter){
+        left.rotation.set(-.08,-.12,1.21,'YXZ')
+        left.quaternion.premultiply(shotgun.hinge.quaternion)
+      }else if(!ranged)left.rotation.set(.06,.17,.12)
       left.quaternion.premultiply(hand.quaternion).slerp(q,1-attached)
       let flex=mix(.34,.91,support)-.17*grab
+      if(scatter){
+        // Fold the wrist beneath the rims so that the two chambers remain
+        // in view even at the top of the reloading stroke.
+        flex=.84-.35*exchange
+        left.position.x-=.093*exchange
+        left.position.y-=.054*exchange
+        left.position.z-=.028*exchange
+        left.quaternion.slerp(q.setFromEuler(rot.set(.51,-.97,-.21,'YXZ')),exchange)
+      }
+      if(palm){
+        // Lead with the heel of the palm. Fingers open before contact and
+        // curl around the fore-end again only at the end of the withdrawal.
+        localPt.set(-.17*footprint+.128*push,-.22+.207*push,-.31-.435*push)
+        left.position.lerp(localPt,palm)
+        q.setFromEuler(rot.set(.12+.29*push,-.44-1.07*push,-.12-.19*push,'YXZ'))
+        left.quaternion.slerp(q,palm)
+        flex=mix(flex,.078+.12*(1-push),palm)
+      }
       if(touch){
         // Project the target into the local sight plane and limit extension.
         const reach=heal?.35:.563

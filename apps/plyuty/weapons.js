@@ -3,7 +3,7 @@ import {tau,clamp,smooth,mix,V,dark,rubber,silver,brass,trim,cuff,surface,Skin} 
 const { sin, cos, abs, PI, max, min } = Math
 
 // Worn varnish, flecks of oxide and fine scratches need different highlights.
-// The channels are generated once and shared by all three tools.
+// The channels are generated once and shared by the weapons.
 const finishes=new Map()
 function finish(skin,kind) {
   const mesh=skin.finish('steel')
@@ -95,6 +95,8 @@ function cudgel(){
     grip.loft(i===2?0x463d30:0xb4a477,[[y,.026+.00055*i,.023+.0006*i],[y+.003,.027+.00055*i,.024+.0006*i],[y+.006,.026+.00055*i,.023+.0006*i]],20,(p,a)=>{p.y+=.002*cos(a)})
   }
   club.add(finish(grip,'ash'),finish(collars,'iron'))
+  club.binding=binding(true)
+  club.add(club.binding)
   return club
 }
 
@@ -200,9 +202,84 @@ function hatchet() {
       36,(p,a)=>{p.y+=.00091*sin(5*a)+.00061*cos(7*a+y*114);p.f*=.93+.14*cos(9*a)})
   }
   axe.add(finish(haft,'ash'),finish(head,'iron'))
+  axe.binding=binding(false)
+  axe.add(axe.binding)
   return axe
 }
 
+
+// A second layer of tensile tape over the original grips. The bias of the
+// weave and the frayed edge both follow the taper of the wooden handle.
+function binding(club){
+  const tape=new Skin()
+  for(let i=0;i<9;i++){
+    const y=.039+i*.0135,r=club?.028:.0208,d=club?.026:.0276
+    const z=club?0:-.002+.005*(i/8)**2
+    const tone=i===1||i===7?0xe59a46:i%2?0x488378:0x507069
+    tape.loft(tone,[[y,r-.003,d-.003,0,z,.48],[y+.002,r,d,0,z],
+      [y+.005,r+.0006,d+.0005,0,z],[y+.016,r,d,0,z],[y+.017,r-.002,d-.002,0,z,.53]],24,
+      (p,a,j)=>{p.y+=.005*sin(a+i*.16)+.0008*cos(5*a);p.f*=.93+.13*cos(a*9+i);if(j===3&&i%3===2)p.col=0xc4bf92})
+  }
+  for(let i=0;i<7;i++){
+    const x=-.013+.0028*i,z=(club?.023:.029)+.002*cos(i)
+    tape.cord(i%2?0xb9ae7d:0x3e584f,[x,.152,z-.007],[x+.005,.121+.01*sin(i*72),z+.006],.0016,.0006,4)
+  }
+  const mesh=tape.finish('cloth')
+  mesh.visible=false
+  return mesh
+}
+
+// The frame-mounted brace clears the moving slide and magazine. The upper
+// strut follows the back of the right hand, with a padded wooden shoulder.
+function braceStock(){
+  const bars=new Skin(),pad=new Skin()
+  bars.profile(0x55554a,[[.02,.046],[.021,.031],[.049,.034],[.058,.044],[.042,.047]],.006,.019)
+  bars.cord(0x776b54,[.011,.04,.039],[.03,.04,.039],.005,.005,12)
+  bars.oval(brass,.011,.04,.039,.0019,.004,.004,10,5)
+  bars.cord(0x433f35,[.018,.041,.047],[.073,.039,.117],.0088,.0067,10)
+  bars.cord(0x898776,[.017,.047,.047],[.071,.045,.117],.0016,.0012,6)
+  bars.cord(0x433f35,[.073,.039,.117],[.145,.017,.236],.0067,.0079,10)
+  bars.cord(0x898776,[.071,.045,.117],[.143,.024,.236],.0012,.0011,6)
+  bars.cord(0x48453d,[.072,.038,.116],[.145,-.052,.236],.005,.008,10)
+  bars.cord(0x48453d,[.108,.026,.174],[.109,-.008,.176],.004,.004,8)
+  bars.oval(0x696659,.073,.04,.117,.008,.008,.007,10,5)
+  pad.profile(0x92603a,[[.223,.023],[.243,.026],[.248,-.068],[.226,-.061]],.014,.145)
+  bars.profile(0x37352e,[[.243,.026],[.252,.022],[.254,-.067],[.248,-.068]],.015,.145)
+  for(let i=0;i<7;i++){
+    const t=i*.0042
+    bars.cord(i===2?brass:0x605646,[.089+t*.6,.034-t*.18,.143+t],
+      [.091+t*.6,.033-t*.18,.146+t],.0095,.0098,12)
+  }
+  const brace=finish(bars,'iron')
+  brace.add(finish(pad,'ash'))
+  brace.visible=false
+  return brace
+}
+
+function brake(){
+  const m=new Skin()
+  const c=0x575750,edge=0xabab92
+  // Side walls and separated ribs over the dark core leave three open ports.
+  m.cord(dark,[0,.061,-.166],[0,.061,-.222],.011,.011,16)
+  m.cord(0x141313,[0,.061,-.222],[0,.061,-.2222],.009,0,16)
+  for(const s of [-1,1]){
+    const x=.014*s
+    m.profile(c,[[-.163,.075],[-.163,.043],[-.21,.043],[-.221,.055],[-.221,.075]],.004,x)
+    m.cord(edge,[x,.075,-.165],[x,.075,-.221],.0009)
+    for(let i=0;i<3;i++){
+      const z=-.179-.014*i
+      m.profile(dark,[[z,.067],[z-.004,.056],[z-.011,.056],[z-.007,.067]],.0005,.018*s)
+    }
+  }
+  for(let i=0;i<4;i++){
+    const z=-.171-i*.014
+    m.profile(i===0?brass:c,[[z,.077],[z-.002,.067],[z-.008,.067],[z-.006,.077]],.015)
+    m.cord(edge,[-.015,.077,z],[.015,.077,z],.00055)
+  }
+  const mesh=finish(m,'blued')
+  mesh.visible=false
+  return mesh
+}
 
 function pistol() {
   const root=new T.Group(), frame=new Skin(), upper=new Skin(), clip=new Skin();
@@ -314,13 +391,15 @@ function pistol() {
   const slide=finish(upper,'blued'),mag=finish(clip,'blued'),roundStack=finish(load,'iron')
   mag.add(roundStack)
   roundStack.visible=false
-  root.add(finish(frame,'blued'),slide,mag)
+  const compensator=brake(),brace=braceStock()
+  root.add(finish(frame,'blued'),slide,mag,compensator,brace)
   const advance=cycleEffects(root)
   function update(state){
     const {rounds=0,reserve=0,reload=0}=state
     const count=max(0,min(8,Math.floor(rounds+(reload>=.5?reserve:0))))
     roundStack.visible=reload>0&&count>0
     if(roundStack.visible)roundStack.geometry.setDrawRange(0,endOfRound[count])
+    compensator.visible=brace.visible=!!state.stock
     advance(state)
   }
   return {root,slide,mag,update}
@@ -402,7 +481,7 @@ function cycleEffects(root) {
   root.add(casing,flash,smoke)
   const origin=V(),velocity=V(),q=new T.Quaternion(),drift=V(),muzzle=V()
   let age=1,previous=0,shot=0,scale=1
-  return function update({dt=.016,recoil=0}) {
+  return function update({dt=.016,recoil=0,stock=false}) {
     const fired=recoil>previous+.05
     previous=recoil
     if(fired){
@@ -410,7 +489,8 @@ function cycleEffects(root) {
       shot=(shot+1)%64
       scale=root.getWorldScale(velocity).x
       root.getWorldQuaternion(q)
-      root.localToWorld(muzzle.set(0,.061,-.196))
+      flash.position.z=stock?-.222:-.17
+      root.localToWorld(muzzle.set(0,.061,flash.position.z-.026))
       drift.set(-.062,.22,-.32).applyQuaternion(q).multiplyScalar(scale)
       root.localToWorld(origin.set(.019,.079,-.043))
       velocity.set(1.53+.23*sin(shot*2.13),1.03+.17*cos(shot*3),.1).applyQuaternion(q).multiplyScalar(scale)
@@ -444,4 +524,4 @@ function cycleEffects(root) {
   }
 }
 
-export {cudgel,hatchet,pistol}
+export {cudgel,hatchet,pistol,finish,flashMesh,plumeMap}

@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.3.0';
-const APP_VERSION = '1.3.0';
+const CACHE_NAME = 'plyuty-v1.4.0';
+const APP_VERSION = '1.4.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Вся территория в пределах контура Плютов на карте OSM. Новые улицы и дворы, леса и протоки, ворота с замками и карта с выбором места дневной прогулки."];
+const RELEASE_NOTES = ["Двустволка, прицельные ранения, толчок и парирование. Шесть видов заражённых реагируют на свет, крики и приманки. В полевом блокноте появились чертежи, улучшения, разбор снаряжения и заметки об угрозах."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,6 +13,11 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './icons/icon.svg',
   './GEOGRAPHY.txt',
+  './workshop.css',
+  './combat.js',
+  './patrols.js',
+  './scattergun.js',
+  './sounds/combat.mp3',
   './actors.js',
   './rig.js',
   './weapons.js',
