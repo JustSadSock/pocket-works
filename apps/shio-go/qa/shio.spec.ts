@@ -71,6 +71,16 @@ test('KataGo review grades only analysed moves and opens the report', async ({ p
       }),
     );
   const original = await bounds();
+  const graph = await page.locator('#plot').boundingBox();
+  if (!graph) throw new Error('Missing review graph');
+  for (const move of [2, 1]) {
+    await page.mouse.click(graph.x + (graph.width * move) / 3, graph.y + graph.height * 0.55);
+    await expect(page.locator('#ply')).toHaveValue(String(move));
+  }
+  if (await page.locator('html.glTable').count()) {
+    await expect(page.locator('.studying aside')).toHaveAttribute('data-bound', 'true');
+    await expect(page.locator('[data-do=prev]')).toHaveCSS('opacity', '0');
+  }
   const playback = await page.evaluate(() => {
     const play = () => (document.querySelector('#playRecord') as HTMLButtonElement).click();
     play();
@@ -291,6 +301,12 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
   await click('pass');
   expect(await motion()).toMatchObject({ tableMoving: false, pitch: 9 });
   await expect(page.locator('#sum2')).toHaveText('3,5');
+  await click('accept');
+  const decision = page.getByRole('dialog', { name: 'Завершить подсчёт?' });
+  await expect(decision.locator('.finalPair span')).toHaveText(['0', '3,5']);
+  await expect(decision.locator('[data-do=close]')).toBeFocused();
+  await decision.locator('[data-do=close]').click();
+  await expect(page.locator('.scorePlate')).toHaveCount(1);
   await click('accept');
   await click('finish');
   await expect(page.locator('.scorePlate small')).toHaveText('Победа белых · +3,5');

@@ -297,3 +297,8 @@ function fittings(key, width, h, depth, style) {
     );
   }
 }
+
+// A touchscreen may continue to report :hover long after the finger lifts.
+export function hovering(button) {
+  return !!button && !document.documentElement.hasAttribute('data-touch') && button.matches(':hover:enabled');
+}

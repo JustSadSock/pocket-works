@@ -1,6 +1,6 @@
 import * as T from './three.min.js';
 import { boardTexture } from './board.js';
-import { carvedKey, legend } from './keys.js';
+import { carvedKey, legend, hovering } from './keys.js';
 import { finishBrass } from './candles.js';
 import { dispose } from './studio.js';
 
@@ -192,7 +192,7 @@ function buildCase(handle, panel, opt, kind, h) {
       });
     }
     launch.position.y = 6.1 - 4.6 * state.press;
-    launch.material.emissive.setHex(strong.matches(':hover') ? 0x100c06 : 0);
+    launch.material.emissive.setHex(hovering(strong) ? 0x100c06 : 0);
     const active = panel.querySelector(':active[data-do]')?.dataset.do;
     if (lastLevel !== o.level || lastActive !== active) {
       lastLevel = o.level;
@@ -260,7 +260,7 @@ export function instrument(world, tray, opt, density) {
     }
   }
   if (moving) opt.redraw();
-  const highlight = !!panel.querySelector('[data-do=start]:hover');
+  const highlight = hovering(panel.querySelector('[data-do=start]'));
   if (highlight !== state.hover) {
     state.hover = highlight;
     refresh = true;

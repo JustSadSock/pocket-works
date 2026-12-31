@@ -1,9 +1,10 @@
 import { instrument } from './instrument.js';
 import { rememberTable, beginTable, openingFrame, clearStones, arrive, trackTable } from './opening.js';
 import { mountDesk } from './furniture.js';
+import { mountLedger } from './ledger.js';
 import { eye, neutralBox } from './desk.js';
 import { positionPlaque } from './scoreboard.js';
-import { carvedKey, legend } from './keys.js';
+import { carvedKey, legend, hovering } from './keys.js';
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
@@ -531,8 +532,19 @@ export async function liveTable(lost, initial) {
         if (opt.layout) rememberTable(data, lens, sets);
         else trackTable(arrival, data, camera, el, lens);
       } else data.menuPose = null;
+      const ledger = mountLedger(world, opt.reviewing ? el.parentElement.querySelector('aside') : null, {
+        cx: rect.x + rect.width / 2,
+        cy: rect.y + cam.cy,
+        f: cam.focal,
+        t,
+        a,
+        S: cam.focal / distance,
+        theme: opt.theme,
+        redraw: opt.redraw,
+      });
       const stamp = [
         id,
+        ledger,
         arrival?.t,
         opt.layout?.tx,
         opt.layout?.ty,
@@ -757,7 +769,7 @@ function projectKeys(world, camera, el, opt, W, H) {
     const cap = data.keyGroup.children[i],
       depth = cap.userData.depth * scale;
     const down = b.matches(':active:enabled'),
-      hover = b.matches(':hover:enabled');
+      hover = hovering(b);
     const target = down ? 0.38 : 1,
       now = performance.now();
     const dt = Math.min(30, now - (cap.userData.time ?? now - 16));

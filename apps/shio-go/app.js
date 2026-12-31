@@ -658,6 +658,23 @@ function turnPage(previous) {
   }
 }
 
+// The focused DOM element can outlive its pointer and even the last dialog.
+// Only intentional keyboard navigation needs an extra locator on a carved key.
+const htmlRoot = document.documentElement;
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))
+      htmlRoot.dataset.keys = 'true';
+  },
+  true,
+);
+function pointerSource(e) {
+  const touch = e.pointerType === 'touch';
+  if (touch !== htmlRoot.hasAttribute('data-touch')) htmlRoot.toggleAttribute('data-touch', touch);
+  if (e.type === 'pointerdown') delete htmlRoot.dataset.keys;
+}
+for (const event of ['pointerover', 'pointerdown']) document.addEventListener(event, pointerSource, true);
 const travel = desk(sheet, root, animate, () => renderer3d);
 function popup(title, body) {
   haltReel();
@@ -670,7 +687,15 @@ function popup(title, body) {
     render();
   }
   $('toast')?.remove();
-  sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
+  const decision = body.startsWith('<div class="verdict">');
+  sheet.setAttribute('aria-labelledby', 'sheetTitle');
+  sheet.innerHTML =
+    '<header><h2 id="sheetTitle">' +
+    title +
+    '</h2>' +
+    (decision ? '' : btn('close', 'Закрыть')) +
+    '</header>' +
+    body;
   for (const button of sheet.querySelectorAll('.choices button'))
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
   const station = sheet.querySelector('.options')
@@ -679,7 +704,19 @@ function popup(title, body) {
       ? -1
       : 0;
   const wasStation = !!sheet.dataset.station;
-  sheet.classList.toggle('bookNotes', station === -1 && !sheet.querySelector('.album'));
+  const tabs = sheet.querySelector('.studyTabs:not(.narrow)');
+  if (tabs) {
+    for (const button of tabs.children)
+      button.setAttribute('aria-pressed', String(button.classList.contains('selected')));
+    if (!sheet.querySelector('.album')) {
+      // Bind the tab row to the cover. Only the paper underneath it scrolls.
+      const leaf = document.createElement('div');
+      leaf.className = 'recordLeaf';
+      while (tabs.nextSibling) leaf.append(tabs.nextSibling);
+      tabs.after(leaf);
+    }
+  }
+  sheet.classList.toggle('bookNotes', station === -1 && !tabs);
   if (station === 1) sheet.querySelector('header').append(sheet.querySelector('.rack'));
   if (!sheet.open) sheet.showModal();
   travel.open(station);
@@ -1873,6 +1910,11 @@ let renderer3d,
 function drop3d() {
   renderer3d?.close();
   renderer3d = null;
+  const notebookView = root.querySelector('aside[data-bound]');
+  if (notebookView) {
+    delete notebookView.dataset.bound;
+    notebookView.style.transform = '';
+  }
   document.documentElement.classList.remove('glTable', 'warming');
 }
 function fallback3d(error) {
@@ -1887,7 +1929,7 @@ for (const event of ['pointerdown', 'pointerup', 'pointercancel', 'pointerover',
   document.addEventListener(
     event,
     (e) => {
-      if (renderer3d && e.target.closest?.('#tray button,.live .controls button')) redraw();
+      if (renderer3d && e.target.closest?.('#tray button,.live .controls button,.turnKeys button')) redraw();
     },
     true,
   );
@@ -2848,6 +2890,8 @@ function render() {
   // A WebGL flight paints its own first frame synchronously. Drawing
   // the destination before that would submit the same scene up to three
   // times and briefly put an airborne stone at its final intersection.
+  if (!live && renderer3d && animate() && (entering || differentScene))
+    root.querySelector('aside').arriving = performance.now();
   const changed = g.moves.length !== render.last;
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
   const flight = animate() && live && playing && (placing || ghost);
@@ -2879,7 +2923,8 @@ function render() {
     enter(root.querySelector('header'), -5, 50);
     if (live) enter(root.querySelector('.players'), 0, 65);
   } else if (live && !joined) moveHeader(headerBefore, root.querySelector('header'));
-  if (!live && (entering || differentScene || variantChange)) enter(root.querySelector('aside'), 0, 45);
+  if (!live && !root.querySelector('aside').arriving && (entering || differentScene || variantChange))
+    enter(root.querySelector(branch ? '.lineCompare' : 'aside'), 0, 0);
   else if (
     live &&
     root.classList.contains('notice') &&
@@ -3049,24 +3094,74 @@ function render() {
       redraw();
     };
     slider.onchange = slider.oninput;
-    // Make a ribbon at an important move an exact target on long records.
-    slider.onpointerdown = (e) => {
-      const markers = [...$('brassRail').children];
-      const hit = markers
-        .map((m) => m.getBoundingClientRect())
-        .find(
-          (r) =>
-            Math.abs(e.clientX - r.x - r.width / 2) <= 8 && Math.abs(e.clientY - r.y - r.height / 2) <= 12,
-        );
-      if (!hit) return;
-      const index = markers.findIndex((m) => m.getBoundingClientRect().left === hit.left);
-      const list = film.frames ? film.frames.filter((f) => f.phase === 'move') : highlights();
-      if (!list[index]) return;
-      e.preventDefault();
-      slider.value = list[index].i + 1;
-      slider.oninput();
-      fx('latch', slider, 0, 0.32);
+    // A native thumb has an inset track and the projected paper is a
+    // trapezoid. Measure the two sides at the finger's height instead.
+    // Keep the range for keyboard and accessibility actions.
+    const track = slider.parentElement;
+    const corners = [
+      [0, 0],
+      [100, 0],
+      [0, 100],
+      [100, 100],
+    ].map(([left, top]) => {
+      const mark = document.createElement('i');
+      mark.className = 'paperEdge';
+      mark.style.left = left + '%';
+      mark.style.top = top + '%';
+      mark.setAttribute('aria-hidden', 'true');
+      track.append(mark);
+      return mark;
+    });
+    let drag;
+    const seek = (e, first = false) => {
+      let value;
+      if (first) {
+        const index = [...$('brassRail').children].findIndex((m) => {
+          const r = m.getBoundingClientRect();
+          return (
+            Math.abs(e.clientX - r.x - r.width / 2) <= 8 && Math.abs(e.clientY - r.y - r.height / 2) <= 12
+          );
+        });
+        if (index >= 0) {
+          const list = film.frames ? film.frames.filter((f) => f.phase === 'move') : highlights();
+          if (list[index]) {
+            value = list[index].i + 1;
+            fx('latch', slider, 0, 0.32);
+          }
+        }
+      }
+      if (value == null) {
+        const [a, b, c, d] = corners.map((m) => m.getBoundingClientRect());
+        const at = (p, q) => p.x + ((q.x - p.x) * (e.clientY - p.y)) / (q.y - p.y || 1);
+        const left = at(a, c),
+          right = at(b, d);
+        if (right <= left) return;
+        value = Math.round(g.moves.length * Math.min(1, Math.max(0, (e.clientX - left) / (right - left))));
+      }
+      if (first || value !== replay) {
+        slider.value = String(value);
+        slider.oninput();
+      }
     };
+    track.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      e.preventDefault();
+      track.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, x: e.clientX, moved: false };
+      if (e.pointerType === 'mouse') slider.focus({ preventScroll: true });
+      seek(e, true);
+    };
+    track.onpointermove = (e) => {
+      if (e.pointerId !== drag?.id || (!drag.moved && Math.abs(e.clientX - drag.x) < 3)) return;
+      drag.moved = true;
+      seek(e);
+    };
+    track.onpointerup =
+      track.onpointercancel =
+      track.onlostpointercapture =
+        (e) => {
+          if (drag?.id === e.pointerId) drag = null;
+        };
   }
 }
 let code = new URLSearchParams(location.search).get('room') || '';
@@ -3543,7 +3638,46 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function ask(title, action, label) {
-  popup(title, btn(action, label, 'primary') + btn('close', 'Отмена'));
+  let note = '',
+    detail = '',
+    back = 'Отмена';
+  if (action === 'finish') {
+    const s = Go.scoreGame(game);
+    const side = (color, value) =>
+      '<span aria-label="' +
+      Go.colorName(color) +
+      ' ' +
+      decimal(value) +
+      '">' +
+      disk(color) +
+      decimal(value) +
+      '</span>';
+    detail = '<div class="finalPair">' + side(1, s.black) + '<em>·</em>' + side(2, s.white) + '</div>';
+    note =
+      mode === 'online'
+        ? 'Подтвердите счёт со своей стороны.'
+        : Go.colorName(s.winner) + ' +' + decimal(s.margin);
+    label = 'Завершить';
+    back = 'К разметке';
+  } else if (action === 'give') {
+    const seat = me || game.turn;
+    detail = '<div class="surrender" aria-hidden="true">' + disk(seat) + disk(seat) + '</div>';
+    note = 'Победа достанется ' + (seat === 1 ? 'белым' : 'чёрным') + '.';
+    back = 'Продолжить';
+  } else if (action === 'new') {
+    note = 'Текущее сохранение будет заменено.';
+  }
+  const cancelKey = btn('close', back).replace('<button ', '<button autofocus ');
+  popup(
+    title,
+    '<div class="verdict">' +
+      detail +
+      (note ? '<p>' + note + '</p>' : '') +
+      '<div class="confirmKeys">' +
+      cancelKey +
+      btn(action, label, 'primary') +
+      '</div></div>',
+  );
 }
 document.addEventListener('click', async (e) => {
   const value = e.target.closest('[data-do]')?.dataset.do;
