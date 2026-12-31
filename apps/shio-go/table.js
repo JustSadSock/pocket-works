@@ -137,20 +137,27 @@ export function arrange(el, view, zoom, live) {
       points.push([corner.x, corner.y - cam.thick], [corner.x, corner.y + 9]);
       include(project(panelX + (i * kw) / 2, panelY + (j * kh) / 2), 7, 7);
     }
+  // Keep each moving rim and its label on the same projected plane.
+  const slide = (sign) => {
+    const t = Math.max(0, Math.min(1, ((view.opening ?? 1) - (sign > 0 ? 0.09 : 0)) / 0.77));
+    return sign * diameter * 0.38 * (1 - t) ** 3;
+  };
   const cups = [-1, 1].map((sign) => {
-    const x = panelX + sign * spread;
+    const x = panelX + sign * spread + slide(sign);
     if (!show) {
       return null;
     }
     const rim = project(x, bowlY, 0.94 * 0.443 * diameter);
     rim.size = diameter * rim.scale;
     rim.y += 0.12 * cam.sinPitch * rim.size;
-    include(rim, rim.size * 0.49, 18);
+    const fixed = project(x - slide(sign), bowlY, 0.94 * 0.443 * diameter);
+    fixed.y += 0.12 * cam.sinPitch * diameter * fixed.scale;
+    include(fixed, diameter * fixed.scale * 0.49, 18);
     return rim;
   });
   el.cupLayout = show
     ? [-1, 1].map((sign) => ({
-        cx: (10 * (panelX + sign * spread)) / side,
+        cx: (10 * (panelX + sign * spread + slide(sign))) / side,
         cz: (10 * bowlY) / side,
         r: (4.43 * diameter) / side,
       }))

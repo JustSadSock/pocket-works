@@ -4968,3 +4968,850 @@ canvas#goban.turning {
     color: #ffdb97;
   }
 }
+
+:root #sheet[data-station]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: none;
+}
+:root #sheet[data-station] .options {
+  overscroll-behavior: contain;
+  scrollbar-color: #977b54 transparent;
+}
+:root #sheet[data-station] .options section:first-child:after {
+  content: '';
+  position: absolute;
+}
+:root #sheet[data-station] header h2 {
+  color: #ffe5bc;
+  margin: 0;
+}
+:root #sheet[data-station='book'] .studyTabs {
+  background: none;
+  box-shadow: none;
+}
+:root #sheet[data-station='book'] .studyTabs button {
+  font:
+    16px Georgia,
+    serif;
+  color: #dac0a0;
+  border: 0;
+  box-shadow: none;
+  min-height: 37px;
+  padding: 2px 5px;
+}
+:root #sheet[data-station='book'] .studyTabs button.selected {
+  color: #fff1ce;
+  background: #ffffff0e;
+  box-shadow: inset 0 -2px #cc9c63;
+}
+.album {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 2px 4px 0;
+  touch-action: pan-y;
+}
+.album .spread {
+  align-items: stretch;
+  display: flex;
+  position: relative;
+  perspective: 1200px;
+  border-radius: 6px;
+  box-shadow:
+    0 2px #8d7954,
+    0 4px #d4c2a0,
+    0 6px #8d7954,
+    0 9px 13px #160d05;
+}
+.album :is(.leaf, .blankLeaf) {
+  --edge: linear-gradient(93deg, #8d683748, #fff9e80a 12%, #fff3cd1c 86%, #65412115);
+  background:
+    var(--edge),
+    linear-gradient(#fff6dcf4, #ecdcbbf0),
+    url(assets/cloth.webp) center/330px;
+  flex: 1;
+  min-width: 0;
+  padding: clamp(12px, 2vh, 24px) 10px 13px;
+  text-align: center;
+  border-radius: 4px 10px 10px 4px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  color: #453224;
+  font:
+    17px Georgia,
+    serif;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 11px #69462244,
+    inset 1px 0 #fff9;
+}
+.album .blankLeaf {
+  min-height: clamp(230px, 42dvh, 430px);
+}
+.album .blankLeaf p {
+  color: #6b5035;
+  max-width: 28ch;
+  line-height: 1.45;
+}
+.spread[data-pages='2'] .leaf:first-child {
+  --edge: linear-gradient(88deg, #81552826, transparent 22% 78%, #795c3926 94%, #3c230977);
+  border-radius: 10px 4px 3px 10px;
+}
+.spread[data-pages='2'] .leaf:nth-child(2) {
+  --edge: linear-gradient(92deg, #49280c78, #81572a19 9%, transparent 24% 87%, #82511d21);
+}
+.album .turningLeaf {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.spread[data-pages='2'] .turningLeaf {
+  width: 50%;
+}
+:root #sheet .album h3 {
+  font:
+    normal clamp(22px, 3.4vw, 30px) Georgia,
+    serif;
+  color: #352317;
+  margin: 9px 0 2px;
+}
+.album time {
+  color: #84623d;
+  font-size: 15px;
+}
+.album strong {
+  font:
+    normal 19px Georgia,
+    serif;
+  color: #85532e;
+}
+:root #sheet .album button.studyPrint {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font:
+    16px Georgia,
+    serif;
+  color: #553922;
+  text-shadow: none;
+  max-width: 100%;
+  margin: 9px 0 4px;
+}
+.album canvas {
+  width: min(100%, 36dvh, 320px);
+  height: auto;
+  align-self: center;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px #4223134a);
+}
+:root #sheet .album .leaf :is(label, small) {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 39px;
+  font:
+    15px Georgia,
+    serif;
+  color: #60412c;
+}
+:root #sheet .album select {
+  font:
+    16px Georgia,
+    serif;
+  min-height: 34px;
+  color: #46301b;
+  box-shadow: none;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: #cfa66733;
+  border: 0;
+  border-bottom: 1px solid #79593588;
+}
+:root #sheet .album .studyEntry {
+  min-height: 40px;
+  min-width: 64%;
+  margin-top: 6px;
+  padding: 4px 13px;
+  background: linear-gradient(#3a5246, #253e35);
+  font:
+    17px Georgia,
+    serif;
+  color: #ffedcd;
+  box-shadow:
+    0 2px #201b10,
+    0 3px 5px #40291155;
+}
+.album footer {
+  margin-top: 13px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  color: #f6d3a4;
+}
+:root #sheet .album footer button {
+  min-height: 40px;
+  min-width: 44px;
+  background: none;
+  box-shadow: none;
+  font: 30px/1 Georgia;
+  color: #f3d2a4;
+}
+:root #report .highlights {
+  margin: 13px 0;
+}
+:root #report .highlights h3 {
+  margin: 7px 0;
+  color: #dfbf89;
+}
+:root #report .highlights button {
+  display: grid;
+  grid-template-columns: 18px 1fr 45px 1.4fr 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  background: none;
+  box-shadow: inset 0 -1px #f3deab20;
+  padding: 5px 0;
+  color: #f4e7cc;
+  font:
+    16px Georgia,
+    serif;
+  min-height: 43px;
+  gap: 5px;
+}
+.highlights .disk {
+  width: 16px;
+  height: 16px;
+}
+.highlights i {
+  font: 14px system-ui;
+  color: #d7b789;
+  text-align: right;
+}
+:root .bestMove {
+  touch-action: none;
+}
+:root .heldComparison .bestMove {
+  position: relative;
+  color: transparent !important;
+  text-shadow: none;
+}
+.heldComparison .bestMove > * {
+  visibility: hidden;
+}
+.heldComparison .bestMove:after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  content: attr(data-caption);
+  color: #ffe0a6;
+}
+.heldComparison .actual,
+.heldComparison .quality,
+.heldComparison .odds {
+  opacity: 0.36;
+}
+
+/* Registered work surfaces. Only native interactive ink and inset controls
+   sit in this layer. Their plane is projected by the scene camera. */
+:root #sheet[open][data-station] {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  transform-origin: 0 0;
+  animation: none;
+  box-sizing: border-box;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 3px #382310,
+    0 5px #ac8246,
+    0 16px #362519,
+    0 26px 22px #0009;
+  background:
+    linear-gradient(#180c0760, #160e09ac),
+    var(--surface) center/cover;
+}
+:root #sheet[open][data-station='case'] {
+  width: min(938px, calc(100vw - 12px));
+  height: clamp(340px, 94dvh, 642px);
+  padding: 19px 22px 23px;
+}
+:root #sheet[open][data-station] header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 36px);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  height: 56px;
+}
+:root #sheet[open][data-station] header:after {
+  display: none;
+}
+:root #sheet[open][data-station='case'] header h2 {
+  display: none;
+}
+#sheet .rack {
+  position: relative;
+  flex: 1;
+  display: flex;
+  gap: 10px;
+}
+:root #sheet[open][data-station] header button {
+  min-width: 0;
+  flex: 1;
+  height: 55px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  color: #ffedc7;
+  background: #422d1b;
+  box-shadow: 0 3px 5px #0008;
+  font:
+    bold 19px Georgia,
+    serif;
+}
+:root #sheet[open][data-station] header button[aria-selected='true'],
+:root #sheet[open][data-station] header button[data-do='close'] {
+  background: #f0cf99;
+  color: #332312;
+}
+:root #sheet[open][data-station] header button[data-do='close'] {
+  flex: 0 0 19%;
+  order: -1;
+}
+:root #sheet[open][data-station] .options {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: block;
+  padding: 14px 22px;
+  margin: 23px 0 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: #132720a8;
+  box-shadow:
+    inset 0 3px 10px #090704b3,
+    0 1px #efd7a959;
+  border-radius: 3px;
+}
+:root #sheet[open][data-station] .options [role='tabpanel']:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 4vw, 60px);
+  min-height: 100%;
+  align-items: stretch;
+}
+:root #sheet .options [role='tabpanel'][hidden] {
+  display: none;
+}
+:root #sheet[data-station] .options section {
+  padding: 0 0 8px;
+  min-width: 0;
+  display: block;
+  position: relative;
+}
+:root #sheet[data-station] .options section:first-child:after {
+  inset: 0 calc(clamp(32px, 4vw, 60px) * -0.5) 0 auto;
+  width: 2px;
+  background: linear-gradient(90deg, #0007, #eedaa933);
+  box-shadow: none;
+}
+:root #sheet[data-station] .options section h3 {
+  font:
+    normal 20px Georgia,
+    serif;
+  margin: 18px 0 8px;
+  color: #f2d4a3;
+}
+:root #sheet[data-station] .options section > :first-child:is(h3),
+:root #sheet[data-station] .options section .sampleHeader h3 {
+  margin-top: 4px;
+}
+:root #sheet[data-station] .options .choices button {
+  min-height: 48px;
+  font-size: 17px;
+}
+:root #sheet[data-station] .options .samples button {
+  min-height: 42px;
+  font-size: 15px;
+}
+:root #sheet[data-station] .options .switch {
+  font-size: 18px;
+  min-height: 55px;
+}
+:root #sheet[data-station] .options .sample {
+  height: 62px;
+}
+:root #sheet .playlist {
+  margin-top: 12px;
+}
+:root #sheet .playlist button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  min-height: 43px;
+  font: 18px Georgia;
+  color: #f6e4c9;
+  background: none;
+  box-shadow: inset 0 -1px #ecd7be26;
+  text-align: left;
+  padding: 4px 14px;
+}
+:root #sheet .playlist button span {
+  font-size: 15px;
+  color: #ddc192;
+}
+:root #sheet .playlist button[aria-pressed='true'] {
+  background: #efd1981c;
+  box-shadow: inset 3px 0 #c4a060;
+}
+:root #sheet .playlist button[aria-pressed='true']:after {
+  content: '♪';
+  margin-left: auto;
+  color: #f1d59e;
+}
+:root #sheet .options .caseNotes {
+  font: 17px/1.5 Georgia;
+  color: #efddb6;
+}
+:root #sheet .options .caseNotes .backup {
+  display: grid;
+  gap: 22px;
+  margin: 18px 0;
+}
+:root #sheet .options .listenKeys {
+  margin: 10px 0 18px;
+}
+:root #sheet[open][data-station='book'] {
+  width: min(860px, calc(100vw - 20px));
+  padding: 13px 20px 11px 24px;
+  height: min(96dvh, 762px);
+}
+:root #sheet[open][data-station='book'] header {
+  height: 51px;
+  justify-content: space-between;
+}
+:root #sheet[open][data-station='book'] header h2 {
+  margin: 0;
+  text-shadow: 0 2px 2px #140a06;
+  font-size: 28px;
+}
+:root #sheet[open][data-station='book'] header button[data-do='close'] {
+  order: 1;
+  height: 45px;
+  flex-basis: 24%;
+}
+:root #sheet[open][data-station='book'] .studyTabs:not(.narrow) {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 3px 0 0;
+  margin: 8px 0 13px;
+}
+:root #sheet[open][data-station='book'] .studyTabs:not(.narrow) button {
+  height: 48px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+:root #sheet[open][data-station='book'].bookNotes {
+  overflow: auto;
+  display: block;
+  background-color: #27180f;
+}
+:root #sheet[open][data-station='book'].bookNotes header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.album {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.album .spread {
+  flex: 1;
+}
+.album .leaf {
+  min-height: min-content;
+}
+:root #sheet .album .leaf h3 {
+  font-size: 26px;
+}
+:root #sheet .album canvas {
+  width: min(100%, 32dvh, 288px);
+}
+:root #sheet .album footer {
+  margin-top: 9px;
+}
+:root #sheet[open][data-station][data-solid] {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+:root #sheet[open][data-station][data-solid] header button,
+:root #sheet[open][data-station][data-solid]:not(.bookNotes) .studyTabs:not(.narrow) button {
+  opacity: 0;
+  transform: none;
+  translate: none;
+  animation: none;
+}
+:root #sheet[open][data-station][data-solid] header button:focus-visible,
+:root #sheet[open][data-station][data-solid]:not(.bookNotes) .studyTabs:not(.narrow) button:focus-visible {
+  opacity: 1;
+  background: transparent;
+  color: transparent;
+  text-shadow: none;
+  box-shadow: none;
+  outline: 2px solid #f9d896;
+  outline-offset: 2px;
+}
+:root #sheet[open][data-station][data-solid] .options {
+  background: none;
+}
+@media (max-width: 759px) {
+  :root #sheet[open][data-station='case'] {
+    width: min(535px, calc(100vw + 4px));
+    height: min(99dvh, 880px);
+    padding: 15px 13px;
+  }
+  :root #sheet[open][data-station] header {
+    gap: 10px;
+    height: 55px;
+  }
+  :root #sheet[open][data-station] header button {
+    height: 55px;
+    font-size: 16px;
+  }
+  :root #sheet[open][data-station] header button[data-do='close'] {
+    flex-basis: 24%;
+  }
+  #sheet .rack {
+    gap: 5px;
+  }
+  :root #sheet[open][data-station] .options [role='tabpanel']:not([hidden]) {
+    display: block;
+  }
+  :root #sheet[open][data-station] .options {
+    margin-top: 14px;
+    padding: 10px;
+  }
+  :root #sheet[data-station] .options .samples button {
+    font-size: clamp(13px, 3.8vw, 16px);
+    gap: 4px;
+    padding: 4px;
+  }
+  :root #sheet[data-station] .options .choices:not([data-field='theme']) button {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+  :root #sheet[data-station] .options section + section {
+    margin: 2px 0 0;
+    border-top: 1px solid #efc38145;
+    padding-top: 12px;
+  }
+  :root #sheet[data-station] .options section h3 {
+    margin: 12px 0 7px;
+  }
+  :root #sheet[data-station] .options .switch {
+    font-size: 17px;
+  }
+  :root #sheet[open][data-station='book'] {
+    padding: 10px 13px 8px 17px;
+    width: min(484px, calc(100vw - 4px));
+    height: min(98dvh, 835px);
+  }
+  :root #sheet[open][data-station='book'] header h2 {
+    font-size: 22px;
+  }
+  :root #sheet[open][data-station='book'] .studyTabs:not(.narrow) {
+    gap: 5px;
+  }
+  :root #sheet[open][data-station='book'] .studyTabs:not(.narrow) button {
+    height: 45px;
+  }
+  :root #sheet .album canvas {
+    width: min(100%, 35dvh, 290px);
+  }
+}
+@media (max-height: 550px) {
+  :root #sheet[open][data-station='case'] {
+    height: 98dvh;
+    padding-top: 12px;
+  }
+  :root #sheet[open][data-station='case'] .options {
+    overflow: auto;
+    flex: 1;
+    margin-top: 28px;
+  }
+  :root #sheet[open][data-station='book'] {
+    height: 98dvh;
+    width: min(530px, 92vw);
+  }
+  :root #sheet[open][data-station='book'] .album {
+    overflow: auto;
+    flex: 1;
+  }
+  :root #sheet[open][data-station='book'] .album canvas {
+    width: 182px;
+  }
+}
+
+:root #sheet .options #track {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  font: 17px Georgia;
+  color: #f4deb0;
+  padding-left: 10px;
+}
+:root #sheet .options .listenKeys button {
+  width: 100%;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+}
+:root #sheet .options .listenKeys button span,
+:root #sheet .options .caseNotes .backup button,
+:root #sheet .options #workshop {
+  background:
+    linear-gradient(170deg, #ffedc6ae, #bd885787),
+    url(assets/ash.webp) center/cover;
+  font: 18px Georgia;
+  color: #281b13;
+  min-height: 44px;
+  min-width: 60%;
+  padding: 9px 12px;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 1px #fff9,
+    0 3px #784926,
+    0 5px #100907,
+    0 7px 9px #0006;
+}
+:root #sheet .options .listenKeys button:active span,
+:root #sheet .options .caseNotes button:active {
+  translate: 0 3px;
+}
+:root #sheet .options #workshop {
+  width: 100%;
+  margin-top: 12px;
+}
+:root #sheet .options #timbre {
+  width: 100%;
+  height: clamp(70px, 14dvh, 124px);
+  border-radius: 6px;
+  box-shadow:
+    0 4px #6b4228,
+    0 7px #181009,
+    0 12px 16px #0006;
+}
+:root #sheet .options #pane-audio small {
+  display: block;
+  text-align: center;
+  margin-top: 25px;
+  font-size: 15px;
+  color: #d9c5a8;
+}
+:root #sheet .options .caseNotes #storageStatus {
+  font: 16px/1.5 system-ui;
+  color: #eddec3;
+}
+:root #sheet[open].bookNotes[data-station] header {
+  background: #2b1b10;
+}
+:root #sheet[data-station] header button:active {
+  box-shadow: inset 0 2px 5px #0008;
+}
+@media (max-width: 759px) {
+  :root #sheet[data-station] .options section:first-child:after {
+    display: none;
+  }
+  :root #sheet .options .playlist button {
+    min-height: 39px;
+  }
+  :root #sheet .options #timbre {
+    height: 67px;
+  }
+  :root #sheet .options .listenKeys button {
+    gap: 8px;
+  }
+  :root #sheet .options #pane-audio small {
+    margin-top: 9px;
+  }
+  :root #sheet[open][data-station='book'] header {
+    height: 48px;
+  }
+  :root #sheet[data-station='book'] .studyTabs button {
+    min-width: 0;
+    font-size: 14px;
+  }
+}
+
+:root:not(.quiet) #sheet.travelDone:not([open]),
+:root:not(.quiet) #sheet.travelDone:not([open])::backdrop {
+  transition: none !important;
+  animation: none !important;
+  display: none !important;
+  visibility: hidden;
+}
+:root #sheet[data-station] {
+  transition: none !important;
+}
+.album .leafMotion {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+.album .paperShade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.album .paperBand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: 0 0;
+  background: #e5cba2;
+  will-change: transform;
+}
+.album .leafMotion .leaf {
+  overflow: hidden;
+  box-shadow: none;
+}
+.album .leafMotion .folioLeft {
+  --edge: linear-gradient(88deg, #81552826, transparent 22% 78%, #795c3926 94%, #3c230977);
+}
+.album .leafMotion .folioRight {
+  --edge: linear-gradient(92deg, #49280c78, #81572a19 9%, transparent 24% 87%, #82511d21);
+}
+
+/* Native controls stay focusable over the carved channels. */
+:root #sheet[open][data-solid] .options {
+  background: none;
+  position: relative;
+}
+:root
+  #sheet[data-solid]
+  .options
+  :is(
+    .choices,
+    .choices button,
+    .tune,
+    .tune button,
+    .switch i,
+    .sample,
+    #timbre,
+    .listenKeys button span,
+    .backup button,
+    #workshop
+  ),
+:root #sheet[data-solid] .options .samples button.on {
+  background: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+:root #sheet[data-solid] .options .switch i:before,
+:root #sheet[data-solid] .options .choices:before {
+  display: none;
+}
+:root #sheet[data-solid] .options .samples button:before {
+  visibility: hidden;
+}
+:root #sheet[data-solid] .options input[type='range'] {
+  opacity: 0;
+}
+:root #sheet[data-solid] .options input[type='range']:focus-visible {
+  opacity: 1;
+}
+:root #sheet[data-solid] .options .choices button {
+  padding-top: 0;
+  padding-bottom: 10px;
+}
+:root #sheet[data-solid] .options .choices[data-field='pieces'] button {
+  padding: 0 2px 7px;
+}
+:root #sheet[data-solid] .options .samples button {
+  padding-top: 1px;
+  padding-bottom: 6px;
+}
+:root #sheet[data-solid] .options .samples button.on {
+  color: #fff4d5;
+}
+:root #sheet[data-solid] .options :is(.sample, #timbre) {
+  transform: translateY(-4px);
+  border-radius: 3px;
+}
+:root #sheet[data-solid] .options .tune button {
+  color: #fff0d2;
+  padding: 0 0 5px;
+}
+:root #sheet[data-solid] .options .tune #pauseTrack {
+  color: #24180c;
+}
+:root #sheet[data-solid] .options :is(.listenKeys span, .backup button, #workshop) {
+  padding-top: 5px;
+  padding-bottom: 14px;
+}
+:root #sheet[data-solid] .options .listenKeys span {
+  display: block;
+}
+
+:root #sheet[data-solid] .options .samples button {
+  padding: 0 4px 10px;
+}
+:root #sheet[data-solid] .options .choices:not([data-field='theme']) button {
+  padding: 0 2px 8px;
+}
+:root #sheet[data-solid] .options .choices:not([data-field='theme']) button.on {
+  translate: 0 -3px;
+}
+:root #sheet[data-solid] .options .choices:not([data-field='theme']):active button.on {
+  translate: 0 -1px;
+}
+:root #sheet[data-solid] .options .samples button.on {
+  color: #fff9d4;
+  text-shadow: 0 1px 2px #1c0f05;
+}
+@media (min-height: 715px) {
+  .album:has(.leafMotion) {
+    overflow: visible;
+  }
+}
