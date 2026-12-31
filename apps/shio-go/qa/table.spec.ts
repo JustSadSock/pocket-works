@@ -413,3 +413,25 @@ test('Turn both sides of an archive leaf, cancel a drag and restore the recorded
   await expect(page.locator('.leafMotion')).toHaveCount(0);
   await expect(page.locator('.spread [data-side]')).toHaveCount(count);
 });
+
+test('A long swipe on a narrow home table responds immediately to reversal', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/apps/shio-go/');
+  await expect(page.locator('#table')).toBeVisible();
+  const angle = () =>
+    page.evaluate(() => {
+      const yaw = JSON.parse((window as any).render_game_to_text()).yaw;
+      return Math.abs(((yaw + 540) % 360) - 180);
+    });
+  await page.mouse.move(48, 287);
+  await page.mouse.down();
+  await page.mouse.move(339, 287);
+  const edge = await angle();
+  expect(edge).toBeGreaterThan(0);
+  expect(edge).toBeLessThanOrEqual(5.51);
+  await page.mouse.move(312, 287);
+  expect(await angle()).toBeLessThan(edge);
+  await page.mouse.up();
+  await expect.poll(angle).toBe(0);
+  await expect(page.locator('#sheet')).not.toBeVisible();
+});

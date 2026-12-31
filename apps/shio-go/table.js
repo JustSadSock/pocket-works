@@ -30,6 +30,14 @@ export function layoutStep(el, pitch, animated) {
   return start + ((el.scorePitch ?? pitch) - start) * shift.mix;
 }
 
+// Hold the widest framing reached by this gesture. A moving diagonal
+// should not zoom in and out twice per half-turn. Release eases it home.
+export function frameFit(el, fit) {
+  if (!el.orbit) return fit;
+  if (el.classList.contains('turning')) el.orbitFit = Math.min(el.orbitFit ?? fit, fit);
+  return Math.min(fit, el.orbitFit ?? fit);
+}
+
 // World coordinates in CSS pixels at the default zoom, relative to the board.
 // Project the rim at its actual height. The capture counts face the reader.
 export function arrange(el, view, zoom, live) {
@@ -214,6 +222,7 @@ export function arrange(el, view, zoom, live) {
     (W - 7) / (bounds[0].hi - bounds[0].lo),
     (H - (show ? 8 : 38)) / (bounds[1].hi - bounds[1].lo),
   );
+  fit = frameFit(el, fit);
   let cx = pad + (W - (bounds[0].lo + bounds[0].hi) * fit) / 2;
   let cy = top + (H - (bounds[1].lo + bounds[1].hi) * fit) / 2 + (show ? 0 : 17);
   root.classList.toggle('magnified', zoom.k > 1);
@@ -223,7 +232,6 @@ export function arrange(el, view, zoom, live) {
   cx += zoom.x;
   cy += zoom.y;
   fit *= zoom.k;
-  el.keyFit = fit;
   el.keyDensity = 10 / side;
   el.style.width = w * fit + 'px';
   el.style.left = cx - (w * fit) / 2 + 'px';

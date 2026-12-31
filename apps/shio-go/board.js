@@ -13,11 +13,11 @@ const materials = [
   ['basalt', '#3a3d43', '#dfd6bf', '#24242a'],
 ];
 let surface, key, redraw;
-const textures = materials.map(([name]) => {
+const textures = materials.map(([name], theme) => {
   const img = new Image();
   img.onload = () => {
     key = null;
-    redraw?.();
+    redraw?.(theme);
   };
   img.src = new URL('./assets/' + name + '.webp', import.meta.url).href;
   return img;
@@ -474,9 +474,23 @@ function painter(c, opt, s) {
   };
 }
 export function preview(el, opt) {
-  const w = (el.width = el.clientWidth * 2),
-    h = (el.height = el.clientHeight * 2);
+  const w = el.clientWidth * 2,
+    h = el.clientHeight * 2;
   if (!w || !h) return;
+  const id = [
+    w,
+    h,
+    opt.theme,
+    opt.pitch,
+    opt.yaw,
+    opt.sun,
+    opt.pieces,
+    boardTexture(opt.theme).naturalWidth,
+  ].join('/');
+  if (id === el.previewKey) return;
+  el.previewKey = id;
+  el.width = w;
+  el.height = h;
   const c = el.getContext('2d');
   skin(c, opt, 0, -w * 0.28, w, w);
   const s = Math.min(h * 0.84, w / 3.4),
@@ -494,26 +508,43 @@ export function preview(el, opt) {
   draw(w / 2 - s * 0.59, h * 0.56, s, 1);
   draw(w / 2 + s * 0.59, h * 0.56, s, 2);
 }
-function marker(c, cam, p, color, progress) {
-  const { s, point } = cam;
+// Four short traces of a loaded brush. Keep them in the gaps between
+// adjacent stones. At phone sizes broaden the belly, not the footprint.
+export function brushCorners(c, pigment, dense) {
   c.save();
-  c.strokeStyle = color;
-  c.lineWidth = Math.max(1.8, s * 0.047);
-  c.lineCap = 'round';
-  c.shadowColor = '#20161085';
-  c.shadowBlur = s * 0.037;
-  const d = 0.458 + 0.05 * (1 - progress);
-  for (const i of [-1, 1])
-    for (const j of [-1, 1]) {
-      const a = point(p.x + i * (d - 0.125), p.y + j * d),
-        b = point(p.x + i * d, p.y + j * d),
-        e = point(p.x + i * d, p.y + j * (d - 0.125));
-      c.beginPath();
-      c.moveTo(a.x, a.y);
-      c.lineTo(b.x, b.y);
-      c.lineTo(e.x, e.y);
-      c.stroke();
-    }
+  c.fillStyle = pigment;
+  const outer = dense ? 0.637 : 0.614;
+  const inner = dense ? 0.481 : 0.509;
+  c.rotate(Math.PI / 4);
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.moveTo(0.488, -0.195);
+    c.bezierCurveTo(outer, -0.118, outer, 0.089, 0.506, 0.199);
+    c.bezierCurveTo(0.552, 0.087, inner, 0.014, inner, -0.046);
+    c.quadraticCurveTo(inner, -0.14, 0.488, -0.195);
+    c.fill();
+    c.globalAlpha = 0.67;
+    c.beginPath();
+    c.moveTo(0.54, -0.158);
+    c.quadraticCurveTo(outer + 0.055, -0.038, 0.534, 0.188);
+    c.quadraticCurveTo(outer + 0.028, -0.029, 0.54, -0.158);
+    c.fill();
+    c.globalAlpha = 1;
+    c.rotate(Math.PI / 2);
+  }
+  c.restore();
+}
+export function markScale(t) {
+  return 1 + 0.085 * (1 - t) ** 3;
+}
+function marker(c, cam, p, color, progress) {
+  const q = cam.point(p.x, p.y);
+  const u = cam.point(p.x + 0.5, p.y),
+    v = cam.point(p.x, p.y + 0.5);
+  const k = 2 * markScale(progress);
+  c.save();
+  c.transform((u.x - q.x) * k, (u.y - q.y) * k, (v.x - q.x) * k, (v.y - q.y) * k, q.x, q.y);
+  brushCorners(c, color, cam.s < 70);
   c.restore();
 }
 // The local player reaches from the near rail, the rival from the far rail.
@@ -586,7 +617,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   const dpr = opt.exportWidth ? 1 : Math.max(1, devicePixelRatio || 1);
   // Keep the lattice dense while moving. Restore full subpixel coverage on release.
   const ratio = opt.moving ? Math.min(2.6, Math.max(1.5, dpr)) : Math.min(4, Math.max(2, dpr * 1.28));
-  const w = Math.min(opt.moving ? 1344 : 2560, Math.round(width * ratio));
+  const w = Math.min(opt.preparing || opt.moving ? 1344 : 2560, Math.round(width * ratio));
   const projected = width * (opt.layout?.span ?? opt.span ?? 0.977);
   const l = opt.sun * rad,
     reach = projected * 0.022;
@@ -670,7 +701,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     el.forecastKey = null;
     if (opt.field && !score && !opt.reviewing) overlay(c, cam, g, opt.field);
   }
-  if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
+  if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#ffdfab' : '#82291a', progress);
   const incoming = opt.reaching && m && !m.pass && progress < 1 ? landing(n, m, opt, progress) : null;
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
   if (ghost && (!gl || occupied))
@@ -1034,9 +1065,18 @@ export function inkPose(group, p) {
 }
 
 // Side by side in the same light, independent of the game camera.
+let specimenKey;
+const samples = [];
 export function specimens(sheet, opt) {
+  const id = [opt.theme, opt.sun].join('/');
+  if (id !== specimenKey) samples.length = 0;
+  specimenKey = id;
   sheet.querySelectorAll('[data-field="pieces"] button').forEach((key, pieces) => {
-    const tile = document.createElement('canvas');
+    if (samples[pieces]) {
+      key.prepend(samples[pieces]);
+      return;
+    }
+    const tile = (samples[pieces] = document.createElement('canvas'));
     tile.width = 176;
     tile.height = 96;
     tile.setAttribute('aria-hidden', 'true');

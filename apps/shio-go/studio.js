@@ -149,7 +149,7 @@ function pieces(parent, style, stoneSets) {
     const poses = stoneSets[i];
     if (!poses.length) continue;
     const color = i ? '#f1e9d9' : '#20212a';
-    const m = material(color, i ? 0.81 : 0.72);
+    const m = material(color, i ? 0.78 : 0.69);
     // Broad cool bounce on charcoal keeps the silhouette visible on dark stone.
     if (!i)
       m.onBeforeCompile = (shader) => {
@@ -157,7 +157,7 @@ function pieces(parent, style, stoneSets) {
           '#include <opaque_fragment>',
           `
         float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)),0.,1.);
-        outgoingLight += vec3(.024,.031,.043) * grazing * grazing;
+        outgoingLight += vec3(.022,.032,.047) * grazing * grazing;
         #include <opaque_fragment>`,
         );
       };
@@ -174,12 +174,18 @@ function pieces(parent, style, stoneSets) {
       vec3 eyeDir=normalize(vViewPosition);
       float edgeGlow=1.-clamp(dot(eyeDir,normal),0.,1.);
       #if NUM_DIR_LIGHTS > 0
+        vec3 keyDir = directionalLights[0].direction;
+        float satin = pow(max(0.,dot(normal,normalize(eyeDir+keyDir))),10.);
+        float reflected = pow(max(0.,dot(normal,normalize(eyeDir-keyDir*.58))),6.);
         ${
           i
             ? `float backscatter=1.-smoothstep(-.72,.44,dot(normal,directionalLights[0].direction));
         outgoingLight+=vec3(.126,.085,.047)*backscatter*(.27+.73*edgeGlow)*(.91+grain*.09);
-        outgoingLight+=vec3(.028,.023,.018)*edgeGlow*edgeGlow;`
-            : ''
+        outgoingLight+=vec3(.028,.023,.018)*edgeGlow*edgeGlow;
+        outgoingLight+=vec3(.053,.046,.042)*satin*(.84+.16*gleam);`
+            : `outgoingLight *= .74;
+        outgoingLight += vec3(.013,.018,.027)*reflected*edgeGlow
+          + directionalLights[0].color * vec3(.013,.015,.019)*satin;`
         }
       #endif
       #if NUM_POINT_LIGHTS > 0
@@ -204,14 +210,15 @@ function pieces(parent, style, stoneSets) {
      float a=phase*6.283;
      vec2 xy=mat2(cos(a),sin(a),-sin(a),cos(a))*cut.xz;
      float band=xy.y + .19*cut.y + (.28+.19*phase)*xy.x*xy.x + .025*sin(5.*xy.x+a);
-     float rib=band*(25.+phase*18.)+a;
+     float swell=sin(band*7.+a+1.14*xy.x);
+     float rib=band*(24.+phase*22.)+a+1.18*swell;
      float grain=sin(rib+.67*sin(rib*.48))*.68+sin(2.13*rib)*.32;
-     grain*=1.-smoothstep(1.,3.,fwidth(rib));
-     float gleam=sin(band*6.+a);
+     grain*=(1.-smoothstep(.65,2.4,fwidth(rib)))*(.56+.44*swell);
+     float gleam=sin(band*5.+a+.42*xy.x);
      float fleck=sin(73.*xy.y+22.*xy.x+phase)*sin(63.*xy.x-42.*xy.y+a);
      fleck*=1.-smoothstep(.012,.045,length(fwidth(xy)));
      diffuseColor.rgb*=vec3(1.+.023*(phase-.5),1.,1.-.024*(phase-.5))*(1.+.034*fleck);
-     diffuseColor.rgb*=1.+(phase-.5)*.055+gleam*.026+grain*.042;
+     diffuseColor.rgb*=1.+(phase-.5)*.055+gleam*.017+grain*.026;
      diffuseColor.rgb+=vec3(.0021,.0024,.003)*(.58+.42*grain);
    `,
           )
@@ -219,7 +226,7 @@ function pieces(parent, style, stoneSets) {
             '#include <roughnessmap_fragment>',
             `
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+grain*.058+gleam*.023+fleck*.087+(phase-.5)*.06,.47,.9);
+      roughnessFactor=clamp(roughnessFactor+grain*.018+gleam*.019+fleck*.045+(phase-.5)*.06,.47,.9);
    `,
           );
     };
@@ -288,6 +295,37 @@ function pieces(parent, style, stoneSets) {
     }
   }
 }
+// Reuse CPU images across size, theme and piece changes. GPU textures
+// still belong to their world and can be disposed with that world.
+let weave;
+function feltWeave(cloth) {
+  return (weave ??= canvas(768, 768, (c) => {
+    c.drawImage(cloth, 0, 0, 768, 768);
+    const data = c.getImageData(0, 0, 768, 768),
+      d = data.data;
+    // The weave repeats every 24 threads in both directions.
+    const weaveTile = Float64Array.from({ length: 24 * 24 }, (_, i) => {
+      const x = i % 24,
+        y = Math.floor(i / 24);
+      return Math.sin(((x + y) * Math.PI) / 4) * Math.cos(((x - y) * Math.PI) / 6);
+    });
+    for (let i = 0; i < d.length; i += 4) {
+      const nap = weaveTile[((i / 4) % 24) + 24 * (Math.floor(i / 3072) % 24)];
+      d[i] = d[i + 1] = d[i + 2] = 199 + (d[i + 1] - 60) * 2.85 + nap * 13;
+    }
+    c.putImageData(data, 0, 0);
+  }));
+}
+
+// Project the key light into table coordinates. The pool of light stays
+// attached to the felt and the board when the camera moves around them.
+const keyDirection = `
+  vec2 across = vec2(0.);
+  #if NUM_DIR_LIGHTS > 0
+    vec3 dir = directionalLights[0].direction;
+    across = vec2(dot(dir,viewMatrix[0].xyz), -dot(dir,viewMatrix[2].xyz));
+  #endif
+`;
 export function build(parent, state, cloth) {
   const { n, theme, style, portrait, position, coords } = state;
   const light = [1, 2, 3, 6].includes(theme),
@@ -360,23 +398,24 @@ export function build(parent, state, cloth) {
   relief.colorSpace = T.NoColorSpace ?? '';
   const slab = material(0xb9aba1, 0.88, { map: grain, bumpMap: relief, bumpScale: wood ? 0.023 : 0.014 });
   const top = material(0xf2e9da, 0.86, { map: face, bumpMap: relief, bumpScale: wood ? 0.033 : 0.018 });
+  top.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      ${keyDirection}
+      vec2 uvFace = vMapUv - .5;
+      float towards = dot(across,uvFace);
+      float rim = max(abs(uvFace.x),abs(uvFace.y));
+      // Shallow roll-off along the rubbed edge, with the cooler reflected
+      // light on the far side. Leave ink contrast intact.
+      float wash = .47*dot(uvFace,uvFace) + .08*smoothstep(.468,.504,rim);
+      outgoingLight *= vec3(1.055,1.033,1.) - wash + vec3(.83,.69,.45)*towards;
+      #include <opaque_fragment>`,
+    );
+  };
   const edge = material(0x735e4d, 0.86, { map: grain, bumpMap: relief, bumpScale: 0.016 });
   const trim = material(wood ? 0xb08957 : 0x998e79, 0.69, { metalness: 0.28, ...patina() });
-  const fabric = tex(
-    canvas(768, 768, (c) => {
-      c.drawImage(cloth, 0, 0, 768, 768);
-      const data = c.getImageData(0, 0, 768, 768),
-        d = data.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const x = (i / 4) % 768,
-          y = Math.floor(i / 3072);
-        const nap = Math.sin(((x + y) * Math.PI) / 4) * Math.cos(((x - y) * Math.PI) / 6);
-        d[i] = d[i + 1] = d[i + 2] = 199 + (d[i + 1] - 60) * 2.85 + nap * 13;
-      }
-      c.putImageData(data, 0, 0);
-    }),
-    13,
-  );
+  const fabric = tex(feltWeave(cloth), 13);
   const floor = mesh(
     parent,
     new T.PlaneGeometry(120, 120),
@@ -385,16 +424,26 @@ export function build(parent, state, cloth) {
     0,
     0,
   );
-  const lampSpot = (parent.userData.lampSpot = new T.Vector2());
+  const lampSpot = (parent.userData.lampSpot = new T.Vector3());
   floor.material.onBeforeCompile = (shader) => {
     shader.uniforms.deskSpot = { value: lampSpot };
-    shader.fragmentShader = 'uniform vec2 deskSpot;\n' + shader.fragmentShader;
+    shader.fragmentShader = 'uniform vec3 deskSpot;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
  vec2 uvTable=vMapUv-vec2(6.5);
- float dist=min(length(uvTable*vec2(1.,1.1)),length((uvTable-deskSpot)*vec2(1.,1.1)));
- outgoingLight*=1.22-smoothstep(.14,1.83,dist)*.91;
+ ${keyDirection}
+ vec2 pool = uvTable - across*.34;
+ vec2 shape = vec2(.92,1.09);
+ float nearBoard = length(pool*shape);
+ float nearDesk = length((pool-deskSpot.xy)*shape);
+ float dist = mix(nearBoard,min(nearBoard,nearDesk),deskSpot.z);
+ float shade = smoothstep(.16,1.68,dist);
+ // Broad variations in the direction of the brushed fibres, no animated noise.
+ vec2 pile = texture2D(map,uvTable*.23 + .18).rg;
+ float nap = clamp((pile.r-.57)*.28,-.055,.055);
+ vec3 poolTint = mix(vec3(1.36,1.255,1.14),vec3(.195,.235,.31),shade);
+ outgoingLight *= poolTint * (1.+nap);
  #include <opaque_fragment>`,
     );
   };
