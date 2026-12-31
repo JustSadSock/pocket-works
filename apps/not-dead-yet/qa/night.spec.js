@@ -236,3 +236,41 @@ test('shove, aim, fire and return to hip position', async ({ page, isMobile }) =
     await expect(page.locator('#reload')).toBeHidden()
   }
 })
+
+test('a TV can lure a chair and all projectile materials render alongside enemies', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await begin(page)
+  const result = await page.evaluate(() => {
+    const { game: g, fx } = window.__night
+    const { p, foes, world } = g
+    const tv = world.current.items.find((o) => o.kind === 'tv')
+    const chair = foes.spawn(4, 0, 0.5)
+    p.x = tv.x + 0.11
+    p.z = tv.z + 1.05
+    p.yaw = Math.atan2(0.11, 1.05)
+    p.pitch = Math.atan2(tv.y - 1.54, 1.056)
+    g.position()
+    g.action('use')
+    const heard = chair.awake && !!chair.lastNoise && tv.on
+    p.x = 0
+    p.z = 0.64
+    p.yaw = 0
+    p.pitch = -0.12
+    g.position()
+    for (const [i, type] of [3, 5, 9].entries()) {
+      const e = foes.spawn(type, (i - 1) * 0.87, -1.5)
+      e.phase = 'wind'
+      e.attack = 'spit'
+      e.timer = 0.001
+      e.duration = 0.5
+      e.aim = 0
+    }
+    foes.tick(1 / 60)
+    const volleys = foes.list.filter((e) => e.phase === 'recover').length
+    fx.draw(g, false, p.time)
+    return { heard, volleys }
+  })
+  expect(result).toEqual({ heard: true, volleys: 3 })
+  expect(errors).toEqual([])
+})

@@ -122,11 +122,43 @@ export function capacity(arms, index = arms.index) {
 }
 const V = T.Vector3,
   random = () => Math.random() - 0.5
+
+// Fractions match regrip() in arms-model.mjs. Crossing a cue, instead of
+// scheduling a timer, follows the drum/arm speed, saves and interrupted swaps.
+const loadingCues = [
+  [
+    [0.19, 'reload'],
+    [0.746, 'mag'],
+    [0.832, 'rack', 0.64],
+  ],
+  [
+    [0.2, 'cylinder'],
+    [0.42, 'eject'],
+    [0.712, 'mag', 0.66],
+    [0.91, 'snap'],
+  ],
+  [
+    [0.19, 'breakOpen'],
+    [0.435, 'eject'],
+    [0.725, 'mag', 0.81],
+    [0.91, 'snap'],
+  ],
+  [
+    [0.19, 'reload'],
+    [0.746, 'mag'],
+    [0.832, 'rack'],
+  ],
+  [],
+  [
+    [0.19, 'pulp', 0.51],
+    [0.746, 'pulp'],
+  ],
+]
 export function createArms(ctx) {
   const { p, scene, camera, sound, ray, damage, has } = ctx,
     a = p.arms
   const view = createViewmodel(ctx),
-    fx = createEffects(scene, sound, ray)
+    fx = createEffects(scene, sound, ray, ctx.roomAt)
   const mod = (id) => a.mods.includes(id)
   let time = 0,
     kick = 0,
@@ -154,7 +186,6 @@ export function createArms(ctx) {
     a.loading = weapons[a.index].load * (has('steel') ? 0.66 : 1) * (mod('drum') ? 1.28 : 1)
     a.loadTotal = a.loading
     twin = 0
-    sound('reload')
     return true
   }
   function equip(i) {
@@ -202,12 +233,20 @@ export function createArms(ctx) {
     }
     return list.sort((a, b) => a.dist - b.dist)
   }
-  function strike(h, dir, amount, impulse, head = false, burn = false, bleed = false) {
-    const dead = damage(h.enemy, amount, dir, { point: h.point, impulse, head, burn, bleed })
-    if (hit < 0.045) sound('hit', h.point)
+  function strike(h, dir, amount, impulse, { head, burn, bleed, audible } = {}) {
+    const armor = h.enemy.type === 8 && h.enemy.open < 0.51
+    const dead = damage(h.enemy, amount, dir, {
+      point: h.point,
+      impulse,
+      head,
+      burn,
+      bleed,
+      anatomy: h.anatomy,
+    })
+    if (audible) sound(armor ? 'ricochet' : 'hit', h.point)
     killed = !!dead || (hit > 0 && killed)
     hit = dead ? 0.23 : 0.14
-    fx.spray(h.point, dir, true, dead ? 14 : 6)
+    fx.spray(h.point, dir, !armor, dead ? 14 : 6)
     if (dead && !h.enemy.illusion) {
       const heal =
         (has('leech') ? 4 : 0) +
@@ -244,12 +283,14 @@ export function createArms(ctx) {
   function chop() {
     aim()
     const cut = new Set()
+    let struck = false
     for (const offset of [0, -0.22, 0.22, -0.5, 0.5, -0.8, 0.8]) {
       dir.copy(forward).addScaledVector(right, offset).normalize()
       const h = ray(origin, dir, 2.05)
       if (h?.enemy && !cut.has(h.enemy)) {
         cut.add(h.enemy)
-        strike(h, dir, 45, 4.3)
+        strike(h, dir, 45, 4.3, { audible: !struck })
+        struck = true
         if (has('arc') && cut.size === 1) {
           sound('arc', h.point)
           chain(h, 3, 34, 3)
@@ -258,8 +299,8 @@ export function createArms(ctx) {
         cut.add(h.item)
         ctx.breakItem(h.item)
       } else if (h && !offset && !h.enemy) {
-        fx.spray(h.point, dir, false, 8)
-        sound('ricochet', h.point, 0.5)
+        fx.spray(h.point, dir, false, 8, null, h.material)
+        sound(h.material, h.point, 0.5)
       }
     }
     if (cut.size) ctx.kick?.(0.012, 0.008)
@@ -333,9 +374,16 @@ export function createArms(ctx) {
     const start = view.origin()
     const launchDir = origin.clone().addScaledVector(forward, depth).sub(start).normalize()
     const scale = Math.min(1, Math.max(0.26, depth / 1.3))
-    fx.launch(start, launchDir, burn, bio, i, view.origin(true), scale)
+    fx.launch(start, launchDir, burn, bio, i, scale)
+    if (!energy && !burn && !bio) {
+      if (i === 1 || i === 2) {
+        const spent = (a.spent ??= {})
+        spent[i] = Math.min(weapons[i].rounds, (spent[i] || 0) + 1)
+      } else fx.eject(view.origin(true), launchDir, i, 1)
+    }
     view.shot()
     sound(burn ? 'flame' : w.sound)
+    ctx.reportShot?.()
     let first,
       wall = false,
       head = false
@@ -366,24 +414,18 @@ export function createArms(ctx) {
       }
       if (!h) continue
       if (h.enemy) {
-        first ||= h
         head ||= h.head
         const factor = mod('lens') ? (h.head ? 3 : 0.72) : h.head ? 1.7 : 1
         const amount = (total * factor * (split ? 1.33 : 1)) / pellets
-        strike(
-          h,
-          dir,
-          amount,
-          (slug ? 5.5 : i === 1 ? 4.4 : i === 2 ? 4.8 : 1.5) / pellets,
-          !!h.head,
-          burn,
-          mod('bleed'),
-        )
+        const impulse = (slug ? 5.5 : i === 1 ? 4.4 : i === 2 ? 4.8 : 1.5) / pellets
+        // Each shot gets one audible impact, even when its hit marker overlaps the last.
+        strike(h, dir, amount, impulse, { head: !!h.head, burn, bleed: mod('bleed'), audible: !first })
+        first ||= h
       } else {
         if (h.item) ctx.breakItem(h.item)
         const normal = h.normal || (h.item || k > 1 ? null : surfaceNormal(h.point, dir))
-        fx.spray(h.point, dir, false, count === 1 ? 6 : 2, normal)
-        if (!wall && !burn) sound('ricochet', h.point, 0.41)
+        fx.spray(h.point, dir, false, count === 1 ? 6 : 2, normal, h.material)
+        if (!wall && !burn && !h.item) sound(h.material, h.point, 0.41)
         wall = true
       }
     }
@@ -428,7 +470,17 @@ export function createArms(ctx) {
     if (a.loading > 0) {
       const old = a.loading
       a.loading = Math.max(0, a.loading - dt)
-      if (old > a.loadTotal * 0.25 && a.loading <= a.loadTotal * 0.25) sound('rack')
+      for (const [at, id, level = 1] of loadingCues[a.index]) {
+        const cue = a.loadTotal * (1 - at)
+        if (old <= cue || a.loading > cue) continue
+        if (id === 'eject') {
+          const spent = a.spent?.[a.index]
+          if (!spent) continue
+          fx.eject(view.origin(true), camera.getWorldDirection(forward), a.index, spent)
+          a.spent[a.index] = 0
+        }
+        sound(id, null, level)
+      }
       if (!a.loading) {
         const n = Math.min(a.reserve, capacity(a) - a.mag[a.index])
         if (!n && mod('siphon') && p.hp > 8) {

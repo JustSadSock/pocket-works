@@ -1,3 +1,4 @@
+import { castBody } from './body-hit.mjs'
 import * as T from './three.mjs'
 import { makeArms, createArms } from './arms.mjs'
 import { createNightmares, types } from './nightmare.mjs'
@@ -74,7 +75,7 @@ export function night(host, saved, start = 0) {
   }
   const world = apartment(ctx, saved?.world)
   let { clear, seen, move, path, trace } = world
-  const foes = createNightmares({ ...ctx, clear, seen, move, path, hurt, killed })
+  const foes = createNightmares({ ...ctx, roomAt: world.at, clear, seen, move, path, hurt, killed })
   if (saved)
     for (let e of saved.foes) {
       if (e.cell) world.request(...e.cell)
@@ -84,19 +85,31 @@ export function night(host, saved, start = 0) {
     recoil = 0,
     kickSide = 0,
     hitSide = 0
-  const gait = footing(p, has, sound, options)
+  const gait = footing(
+    p,
+    has,
+    (id, pos, level) => {
+      sound(id, pos, level)
+      const range = { step: 4.7, tile: 5.8, vinyl: 3.9, carpet: 1.8, servo: 3.2 }[id]
+      if (range) foes.noise(p, range * level)
+    },
+    options,
+  )
   const feet = lowerBody(scene, p, has, options)
   const motion = presence(p, has, gait, options)
   const direction = new V()
+  const contact = {}
   const gun = createArms({
     ...ctx,
     motion,
     ray,
     damage: foes.hit,
+    reportShot: () => foes.noise(p, 7.8),
     breakItem,
     forget: world.forget,
     reduced: () => options.calm,
     room: () => world.current,
+    roomAt: world.at,
     kick: (x, y) => {
       recoil += x
       kickSide += y
@@ -167,15 +180,15 @@ export function night(host, saved, start = 0) {
     host.vibrate(16)
   }
   function ray(o, d, range) {
-    let t = trace(o.x, o.y, o.z, d.x, d.y, d.z, range),
+    let t = trace(o.x, o.y, o.z, d.x, d.y, d.z, range, contact),
       enemy,
       item
-    for (let e of enemies()) {
-      let y = e.y || 0,
-        b = solid(e.x, e.z, e.r * 2, e.r * 2, e.h - y, y)
-      let hit = cast(b, o.x, o.y, o.z, d.x, d.y, d.z, range)
-      if (hit < t) {
-        t = hit
+    let anatomy
+    for (const e of enemies()) {
+      const hit = castBody(e, o, d, t)
+      if (hit) {
+        t = hit.distance
+        anatomy = hit
         enemy = e
       }
     }
@@ -197,7 +210,9 @@ export function night(host, saved, start = 0) {
       point,
       enemy,
       item,
-      head: !!enemy && point.y > (enemy.y || 0) * 0.26 + enemy.h * 0.74,
+      material: item ? 'glass' : enemy ? null : contact.material,
+      head: !!enemy && anatomy.head,
+      anatomy: enemy ? anatomy : null,
     }
   }
   function breakItem(o) {
@@ -265,6 +280,7 @@ export function night(host, saved, start = 0) {
       return
     }
     world.interact(a)
+    if (a.on && ['tv', 'radio'].includes(a.kind)) foes.noise({ ...world.contact(a, p), r: a.r }, 5.5)
     if (a.kind === 'door' && a.open) {
       // Populate behind the still-closed leaf.
       let r = [...a.refs].find((r) => r !== world.current)
@@ -300,7 +316,7 @@ export function night(host, saved, start = 0) {
       for (let e of enemies())
         if (dist(e, a) < 4.5) {
           e.flinch = 1
-          foes.hit(e, 12, { x: (e.x - a.x) * 0.4, z: (e.z - a.z) * 0.4 }, { impulse: 2 })
+          foes.hit(e, 12, { x: (e.x - a.x) * 0.4, z: (e.z - a.z) * 0.4 }, { impulse: 2, appliance: true })
         }
       a.r.flicker = p.time + 0.52
     }
@@ -326,19 +342,12 @@ export function night(host, saved, start = 0) {
   function director(dt) {
     let active = enemies(),
       r = world.current
-    const live = active.filter((e) => !e.illusion && dist(e, p) < 9 && clear(p.x, p.z, e.x, e.z))
+    const live = active.filter((e) => e.awake && !e.illusion && dist(e, p) < 9 && clear(p.x, p.z, e.x, e.z))
     const danger = live.length > 0,
       power = p.body.filter(Boolean).length + p.arms.mods.length
     if (p.time < 2) p.heat = 0
     p.heat = clamp(p.heat + dt * (danger ? 2 : -0.27), 0, 1)
     p.stress = clamp(p.stress + dt * (danger ? 0.047 : -0.008) + (has('slow') ? 0.016 * dt : 0), 0, 1)
-    if (p.time >= (r.nextNoise || 0)) {
-      const source = r.items.find((a) => a.on && ['tap', 'phone', 'radio', 'tv'].includes(a.kind))
-      if (source) {
-        sound(source.kind === 'phone' ? 'hiss' : source.kind, source, 0.28)
-        r.nextNoise = p.time + 1.8
-      }
-    }
     if (p.time > p.haunt) {
       p.haunt = p.time + 7 + random() * 11 - p.stress * 4
       let o = pick(r.items.filter((o) => ['tv', 'radio'].includes(o.kind)))
@@ -351,7 +360,7 @@ export function night(host, saved, start = 0) {
       else {
         const phone = r.items.find((a) => a.kind === 'phone' && !a.on)
         if (phone) sound('ring', phone)
-        else sound(pick(['creak', 'hiss']), pick(r.door))
+        else sound(pick(['creak', 'knock', 'above', 'riser']), pick(r.door))
       }
     }
     if (p.time < p.alarm || p.time < p.rest) return
