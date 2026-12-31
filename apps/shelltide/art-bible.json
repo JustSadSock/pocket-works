@@ -147,13 +147,13 @@
     },
     {
       "id": "cover",
-      "tool": "imagegen",
-      "source": "assets/studies.webp",
-      "output": "assets/poster.webp",
-      "role": "Show the two neighbours negotiating the fate of one letter.",
-      "acceptance": "Both homes fit clear of the main title at landscape resolution.",
-      "integration": "Static illustrated menu background with native controls.",
-      "provenance": "Original generated artwork directed from the top study.",
+      "tool": "three",
+      "source": "assets/headland.svg",
+      "output": "quay.js",
+      "role": "At sunset the two carriers share a single wax-sealed envelope before setting out.",
+      "acceptance": "Keep the four eyes, seal, beacon and navigation separate in both wide and stacked compositions.",
+      "integration": "The live cast shares the game renderer with a lacquered deck, a hand-drawn cape, reflected sunset and an interactive letter. The SVG logo and selection pennant scale independently.",
+      "provenance": "Original meshes, shader, ink paths and Cyrillic lettering authored for this game. The same characters and heart seal appear on the app icon.",
       "maxBytes": 500000
     },
     {
@@ -203,7 +203,8 @@
       "Check the house silhouettes at both camera distances.",
       "Compare portrait action visibility with landscape.",
       "Read a district from its paving, its traffic and the colour of the horizon.",
-      "Check that the folded gulls lead into the first gap and both signal colours remain distinct from the roofs."
+      "Check that the folded gulls lead into the first gap and both signal colours remain distinct from the roofs.",
+      "Check the menu with and without a saved journey, rotate through narrow and wide views and inspect the app icon at launcher size."
     ]
   }
 }
