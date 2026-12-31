@@ -152,6 +152,21 @@ export function patina() {
   map.wrapS = map.wrapT = T.RepeatWrapping;
   return { map, bumpMap: map, bumpScale: 0.012 };
 }
+export function finishBrass(m, finish = patina()) {
+  Object.assign(m, finish);
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+vec3 R=reflect(-normalize(vViewPosition),normal);
+float a=R.x*.8+R.z*.35;
+float env=.12+.45*smoothstep(-.45,.8,R.y)+1.32*exp(-pow(abs(a+.34)*6.,2.))+.86*exp(-pow(abs(a-.59)*14.,2.))+.6*exp(-pow(abs(R.y-.13)*12.,2.));
+outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
+#include <opaque_fragment>`,
+    );
+  };
+  return m;
+}
 function buildClock(world, theme) {
   const body = new T.Group();
   world.add(body);
@@ -163,20 +178,7 @@ function buildClock(world, theme) {
     wax = M(0xfff4dc, 0.71),
     ink = M(0x19191a);
   const finish = patina();
-  for (const m of [gold, old]) {
-    Object.assign(m, finish);
-    m.onBeforeCompile = (s) => {
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-vec3 R=reflect(-normalize(vViewPosition),normal);
-float a=R.x*.8+R.z*.35;
-float env=.12+.45*smoothstep(-.45,.8,R.y)+1.32*exp(-pow(abs(a+.34)*6.,2.))+.86*exp(-pow(abs(a-.59)*14.,2.))+.6*exp(-pow(abs(R.y-.13)*12.,2.));
-outgoingLight=outgoingLight*.48+diffuseColor.rgb*env*.74;
-#include <opaque_fragment>`,
-      );
-    };
-  }
+  for (const m of [gold, old]) finishBrass(m, finish);
   // Procedural walnut grain. Build it once per model, outside the clock tick.
   const wood = document.createElement('canvas');
   wood.width = 512;

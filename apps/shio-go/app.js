@@ -45,6 +45,7 @@ let opt = {
     motion: true,
     immersive: true,
     pieces: 1,
+    fittings: 0,
     gain: 70,
     music: 2,
     musicGain: 32,
@@ -99,7 +100,7 @@ try {
     seconds: [10, 20, 30, 60],
   }))
     if (!allowed.includes(opt[k])) opt[k] = allowed[0];
-  for (const k of ['pieces', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
+  for (const k of ['pieces', 'fittings', 'mood']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0;
   if (opt.mood === 1) opt.mood = 0;
   if (![1, 2].includes(opt.color)) opt.color = 1;
   if (data.save && Go.hydrateGame(data.save.game) && ['bot', 'local'].includes(data.save.mode))
@@ -234,8 +235,8 @@ function persist() {
 const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
-  appName: 'Го',
-  version: '2.15.0',
+  appName: 'Go',
+  version: '2.17.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -552,7 +553,7 @@ function home() {
   root.innerHTML =
     exit +
     btn('reset-view', '↺', 'home-reset') +
-    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray"><h1>Го</h1><section class="menu">' +
+    '<div class="arch" id="table"><canvas id="still" aria-hidden="true"></canvas><div id="tray" role="group" aria-label="Главное меню"><section class="menu">' +
     (save
       ? btn(
           'continue',
@@ -690,6 +691,9 @@ function settings() {
       '</div>' +
       '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
       choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
+      '<div class="keyFinish"><h3>Вставки на кнопках</h3>' +
+      choices('fittings', ['Заклёпки', 'Ромбы', 'Камни']) +
+      '</div>' +
       '<h3>Освещение</h3>' +
       choices('mood', ['Ровное', 'Огонь'], [0, 2]) +
       '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
@@ -2626,7 +2630,7 @@ document.addEventListener('click', async (e) => {
     }
     if (k === 'pieces') fx(1);
     if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
-    if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
+    if (['dark', 'pitch', 'theme', 'pieces', 'mood', 'fittings'].includes(k)) {
       appearance();
       preview($('sample'), opt);
       draw();

@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.15.0';
-const APP_VERSION = '2.15.0';
+const CACHE_NAME = 'shio-go-v2.17.0';
+const APP_VERSION = '2.17.0';
 const RELEASE_DATE = '2026-12-30';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['У камней появился собственный рисунок. При захвате группы камни каскадом падают в чашу, а звук меняется с её наполнением. После двух пасов свеча гаснет, и на доске проступает территория с последовательным подсчётом очков.'];
+const RELEASE_NOTES = ['На широком экране счёт появляется на объёмной табличке над чашами. В настройках можно выбрать вставки на кнопках — латунные заклёпки, гранёные ромбы или пару камней.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js','./candles.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',

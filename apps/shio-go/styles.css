@@ -1819,11 +1819,6 @@ canvas#goban.turning {
   text-align: center;
   pointer-events: none;
 }
-#tray h1 {
-  margin: 0 0 clamp(10px, 3vh, 28px);
-  font-size: clamp(41px, min(8vw, 9dvh), 86px);
-  line-height: 1.08;
-}
 :root #tray .menu {
   width: 100%;
   max-width: none;
@@ -1841,10 +1836,6 @@ canvas#goban.turning {
   margin-top: 12px;
 }
 @media (max-height: 560px) {
-  #tray h1 {
-    font-size: 36px;
-    margin-bottom: 9px;
-  }
   :root #tray .menu .duel,
   :root #tray .menu footer,
   :root #tray .menu .resume + .battle {
@@ -1854,9 +1845,6 @@ canvas#goban.turning {
 @media (orientation: landscape) and (max-height: 420px) {
   :root #table {
     top: calc(var(--app-safe-top) + 34px);
-  }
-  #tray h1 {
-    font-size: 28px;
   }
   :root #tray .menu footer button {
     font-size: 12px;
@@ -2400,19 +2388,6 @@ canvas#goban.turning {
   :is(.home > a, .home > a svg, .home-reset) {
   color: #e4e7e7;
 }
-#tray h1 {
-  letter-spacing: -0.055em;
-  color: var(--letter);
-  text-shadow:
-    0 -1px #fff7,
-    calc(var(--along) * 3) calc(var(--across) * 3) var(--cap-side),
-    calc(var(--along) * 6) calc(var(--across) * 6) #202024,
-    calc(var(--along) * 9) calc(var(--across) * 9) #15151a,
-    calc(var(--along) * 14) calc(var(--across) * 14) 7px #000a;
-}
-:root:is([data-material='maple'], [data-material='ash'], [data-material='marble']) #tray h1 {
-  color: var(--engraving);
-}
 :root #tray .menu {
   padding: 5px;
   background: none;
@@ -2514,9 +2489,6 @@ canvas#goban.turning {
   transition: none;
 }
 @media (min-width: 940px) and (min-height: 535px) {
-  #tray h1 {
-    font-size: calc(min(8vw, 9vh, 86px) * var(--key-scale));
-  }
   :root #tray .menu {
     padding: 5px;
   }
@@ -4269,39 +4241,50 @@ canvas#goban.turning {
 }
 
 :root.glTable #root.live .controls,
-:root.glTable #tray .menu button,
+:root.glTable #root #tray .menu button,
 :root.glTable #root.live .controls button {
   background: transparent !important;
   box-shadow: none !important;
   outline-color: transparent;
   border-color: transparent;
 }
+/* The 3D surface includes its own inscription. Keep native buttons for
+   input, accessible names and keyboard focus. Canvas keeps the DOM labels. */
 :root.glTable #tray .menu button,
 :root.glTable #root.live .controls button {
-  color: #fff1d8;
-  text-shadow: 0 1px 2px #130d06;
+  color: transparent !important;
+  text-shadow: none !important;
   transform: none;
-  transition: color 0.15s;
 }
-:root.glTable #tray .menu > button:first-child,
-:root.glTable #root.live .controls .primary {
-  color: #382519;
-  text-shadow: 0 1px #fff5;
+:root.glTable #tray .menu button::after,
+:root.glTable #root.live .controls button::before,
+:root.glTable #root.live .controls button::after {
+  display: none;
 }
-:root.glTable:is([data-material='maple'], [data-material='ash'], [data-material='marble'])
-  #tray
-  .menu
-  > button:first-child,
-:root.glTable:is([data-material='maple'], [data-material='ash'], [data-material='marble'])
-  #root.live
-  .controls
-  .primary {
-  color: #ffebca;
-  text-shadow: none;
+:root.glTable #tray .menu button > *,
+:root.glTable #root.live .controls button > * {
+  opacity: 0;
+}
+:root #tray .menu button,
+:root #root.live .controls button {
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  font-weight: 600;
+}
+:root:not(.glTable) #tray .menu button,
+:root:not(.glTable) #root.live .controls button {
+  border-radius: 10px;
+  text-shadow:
+    0 -1px 0 #1b0c0588,
+    0 1px 1px #ffe8bd35;
+}
+:root:not(.glTable) #tray .menu > button:first-child,
+:root:not(.glTable) #root.live .controls .primary {
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
 }
 :root.glTable #root :is(#tray .menu, .controls) button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -6px;
+  outline: 2px solid #fff1ce;
+  outline-offset: 3px;
 }
 
 #root.live.magnified header {
@@ -4724,4 +4707,18 @@ canvas#goban.turning {
   :root #root.live.notice aside section.scorePlate .sum {
     width: auto;
   }
+}
+
+:root:not(.glTable) .keyFinish {
+  display: none;
+}
+:root.glTable #root.live.notice aside section.scorePlate.onTable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
