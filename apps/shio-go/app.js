@@ -129,7 +129,10 @@ let musicEl,
 function updatePlayer() {
   const label = $('track');
   if (!label) return;
-  label.value = String(index);
+  label.textContent = titles[index];
+  sheet
+    .querySelectorAll('.playlist button')
+    .forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
   const pause = $('pauseTrack');
   const off = musicPaused || !opt.music || (game && opt.music === 1);
   pause.setAttribute('aria-label', off ? 'Воспроизвести' : 'Пауза');
@@ -386,7 +389,9 @@ document.addEventListener(
   'pointerdown',
   (e) => {
     if (opt.sound) {
-      const key = e.target.closest?.('#tray button:enabled,.live .controls button:enabled');
+      const key = e.target.closest?.(
+        '#tray button:enabled,.live .controls button:enabled,#sheet[data-solid] header button,#sheet[data-solid] .studyTabs button',
+      );
       const ready = unlock();
       if (key && e.isPrimary && e.button === 0) {
         const start = performance.now();
@@ -671,8 +676,9 @@ function popup(title, body) {
       : 0;
   const wasStation = !!sheet.dataset.station;
   sheet.classList.toggle('bookNotes', station === -1 && !sheet.querySelector('.album'));
-  travel.open(station);
+  if (station === 1) sheet.querySelector('header').append(sheet.querySelector('.rack'));
   if (!sheet.open) sheet.showModal();
+  travel.open(station);
   sheet.scrollTop = 0;
   if (!station && !wasStation) turnPage(previous);
 }
@@ -917,71 +923,160 @@ function advanced() {
     };
 }
 function settings() {
-  const scroll = sheet.open ? sheet.scrollTop : 0;
+  const toggle = (k, v) =>
+    '<button class="row switch" data-do="toggle:' +
+    k +
+    '" role="switch" aria-checked="' +
+    (k === 'three' && unavailable ? false : opt[k]) +
+    '">' +
+    v +
+    '<i aria-hidden="true"></i></button>';
+  const tab = (id, label) =>
+    '<button role="tab" id="option-' +
+    id +
+    '" data-do="tab:' +
+    id +
+    '" aria-controls="pane-' +
+    id +
+    '" aria-selected="' +
+    (id === 'view') +
+    '">' +
+    label +
+    '</button>';
+  const pane = (id, left, right) =>
+    '<div role="tabpanel" id="pane-' +
+    id +
+    '" aria-labelledby="option-' +
+    id +
+    '" ' +
+    (id === 'view' ? '' : 'hidden') +
+    '><section>' +
+    left +
+    '</section><section>' +
+    right +
+    '</section></div>';
   popup(
     'Настройки',
-    '<div class="options"><section><h3>Оформление</h3>' +
-      choices('dark', ['День', 'Ночь'], [0, 1]) +
-      '<h3>Ракурс</h3>' +
-      choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
-      '<div class="sampleHeader"><h3>Доска</h3>' +
-      btn('studio', 'Посмотреть в 3D', 'studioLink') +
-      '</div>' +
-      '<div class="samples">' +
-      choices('theme', ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня', 'Клён', 'Нефрит', 'Базальт']) +
-      '</div>' +
-      '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
-      choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
-      '<div class="keyFinish"><h3>Вставки на кнопках</h3>' +
-      choices('fittings', ['Заклёпки', 'Ромбы', 'Камни']) +
-      '</div>' +
-      '<h3>Освещение</h3>' +
-      choices('mood', ['Ровное', 'Огонь'], [0, 2]) +
-      '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
-      opt.sun +
-      '"></section><section><h3>Музыка</h3>' +
-      choices('music', ['Выкл', 'В меню', 'Всегда']) +
-      '<div class="tune"><select id="track" aria-label="Список мелодий">' +
-      titles.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') +
-      '</select>' +
-      '<button data-do="prev-track" aria-label="Предыдущая мелодия">❮</button><button id="pauseTrack" data-do="pause-track">Ⅱ</button><button data-do="next-track" aria-label="Следующая мелодия">❯</button></div>' +
-      '<div class="sound-line"><input type="range" id="musicGain" min="1" max="100" aria-label="Громкость музыки" value="' +
-      opt.musicGain +
-      '"><output id="musicLevel">' +
-      opt.musicGain +
-      '%</output></div><h3>Партия</h3>' +
-      [
-        ['confirm', 'Подтверждать ход'],
-        ['three', '3D-стол'],
-        ['coords', 'Координаты'],
-        ['motion', 'Анимация'],
-        ['intro', 'Начало партии'],
-        ...(navigator.vibrate ? [['haptics', 'Отклик при наведении']] : []),
-        ['immersive', 'Скрывать меню при паузе'],
-        ['sound', 'Звуки ходов'],
-      ]
-        .map(
-          ([k, v]) =>
-            '<button class="row switch" data-do="toggle:' +
-            k +
-            '" role="switch" aria-checked="' +
-            (k === 'three' && unavailable ? false : opt[k]) +
-            '">' +
-            v +
-            '<i aria-hidden="true"></i></button>',
-        )
-        .join('') +
-      '<div class="sound-line" id="effects" ' +
-      (opt.sound ? '' : 'hidden') +
-      '><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
-      opt.gain +
-      '"><output id="percent">' +
-      opt.gain +
-      '%</output>' +
-      btn('listen', 'Послушать') +
-      '</div>' +
-      '<details class="caseNotes"><summary>Данные и сервис</summary><small>Музыка и эффекты · OpenAI Sound</small><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></details></section></div>',
+    '<nav class="rack" role="tablist" aria-label="Настройки">' +
+      tab('view', 'Вид') +
+      tab('audio', 'Звук') +
+      tab('game', 'Игра') +
+      '</nav><div class="options">' +
+      pane(
+        'view',
+        '<div class="sampleHeader"><h3>Доска</h3>' +
+          btn('studio', 'Посмотреть в 3D', 'studioLink') +
+          '</div>' +
+          '<div class="samples">' +
+          choices('theme', [
+            'Сланец',
+            'Ясень',
+            'Орех',
+            'Мрамор',
+            'Эбен',
+            'Вишня',
+            'Клён',
+            'Нефрит',
+            'Базальт',
+          ]) +
+          '</div>' +
+          '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
+          choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
+          '<div class="keyFinish"><h3>Вставки на кнопках</h3>' +
+          choices('fittings', ['Заклёпки', 'Ромбы', 'Камни']) +
+          '</div>',
+        '<h3>Оформление</h3>' +
+          choices('dark', ['День', 'Ночь'], [0, 1]) +
+          '<h3>Ракурс</h3>' +
+          choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
+          '<h3>Освещение</h3>' +
+          choices('mood', ['Ровное', 'Огонь'], [0, 2]) +
+          '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
+          opt.sun +
+          '">' +
+          toggle('three', '3D-стол'),
+      ) +
+      pane(
+        'audio',
+        '<h3>Музыка</h3>' +
+          choices('music', ['Выкл', 'В меню', 'Всегда']) +
+          '<div class="sound-line"><input type="range" id="musicGain" min="1" max="100" aria-label="Громкость музыки" value="' +
+          opt.musicGain +
+          '"><output id="musicLevel">' +
+          opt.musicGain +
+          '%</output></div>' +
+          '<div class="tune"><output id="track" aria-label="Мелодия"></output>' +
+          '<button data-do="prev-track" aria-label="Предыдущая мелодия">❮</button><button id="pauseTrack" data-do="pause-track">Ⅱ</button><button data-do="next-track" aria-label="Следующая мелодия">❯</button></div>' +
+          '<div class="playlist">' +
+          titles
+            .map((t, i) => '<button data-do="song:' + i + '"><span>0' + (i + 1) + '</span>' + t + '</button>')
+            .join('') +
+          '</div>',
+        '<h3>Звук стола</h3>' +
+          toggle('sound', 'Звуки ходов') +
+          '<div id="effects" ' +
+          (opt.sound ? '' : 'hidden') +
+          '><div class="sound-line"><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
+          opt.gain +
+          '"><output id="percent">' +
+          opt.gain +
+          '%</output></div>' +
+          '<div class="listenKeys">' +
+          btn('listen', '<canvas id="timbre" aria-hidden="true"></canvas><span>Послушать</span>') +
+          '</div></div><small>Музыка и эффекты · OpenAI Sound</small>',
+      ) +
+      pane(
+        'game',
+        '<h3>За доской</h3>' +
+          toggle('confirm', 'Подтверждать ход') +
+          toggle('coords', 'Координаты') +
+          (navigator.vibrate ? toggle('haptics', 'Отклик при наведении') : '') +
+          toggle('immersive', 'Скрывать меню при паузе') +
+          '<h3>Движение</h3>' +
+          toggle('motion', 'Анимация') +
+          toggle('intro', 'Начало партии'),
+        '<h3>Сохранение</h3><div class="caseNotes"><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></div>',
+      ) +
+      '</div>',
   );
+  const tabs = [...sheet.querySelectorAll('[role=tab]')];
+  const selectTab = (next) => {
+    for (const b of tabs) {
+      const on = b === next;
+      b.tabIndex = on ? 0 : -1;
+      b.setAttribute('aria-selected', String(on));
+      $(b.getAttribute('aria-controls')).hidden = !on;
+    }
+    const options = sheet.querySelector('.options');
+    options.scrollTop = 0;
+    if (animate())
+      $(next.getAttribute('aria-controls')).animate(
+        [
+          { opacity: 0.3, translate: '0 6px' },
+          { opacity: 1, translate: 'none' },
+        ],
+        { duration: 210, easing: 'ease-out' },
+      );
+    travel.refresh();
+    if (next === tabs[0]) preview($('sample'), opt);
+    if (next === tabs[1]) preview($('timbre'), opt);
+  };
+  for (const [i, b] of tabs.entries()) {
+    b.tabIndex = i ? -1 : 0;
+    b.onclick = () => selectTab(b);
+    b.onkeydown = (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const next =
+        e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? tabs.length - 1
+            : (i + (e.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+      tabs[next].focus();
+      selectTab(tabs[next]);
+    };
+  }
   specimens(sheet, opt);
   const status = $('storageStatus');
   status.textContent = 'Сохранение · ' + storage.report();
@@ -1004,7 +1099,7 @@ function settings() {
     slider.addEventListener('input', fill);
   }
   updatePlayer();
-  $('track').onchange = (e) => musicControl('choose', e.target.value);
+
   $('musicGain').oninput = (e) => {
     opt.musicGain = Number(e.target.value);
     $('musicLevel').textContent = opt.musicGain + '%';
@@ -1024,7 +1119,7 @@ function settings() {
 
   preview($('sample'), opt);
 
-  sheet.scrollTop = scroll;
+  travel.refresh();
   if ($('gain')) {
     $('gain').oninput = (e) => {
       opt.gain = Number(e.target.value);
@@ -1692,7 +1787,10 @@ window.addEventListener('resize', () => {
   redraw();
   if (sheet.open && $('practice')) notebook.draw();
   if (sheet.open && $('problem')) course.resize();
-  if (sheet.open && $('sample')) preview($('sample'), opt);
+  if (sheet.open && $('sample')) {
+    preview($('sample'), opt);
+    preview($('timbre'), opt);
+  }
 });
 // Direct manipulation is shared by the menu and every position, including replay.
 
@@ -3004,6 +3102,7 @@ document.addEventListener('click', async (e) => {
     musicControl(a);
     return;
   }
+  if (a === 'song') musicControl('choose', k);
   if (a === 'settings') settings();
   if (a === 'studio') {
     const d = document.createElement('dialog');
@@ -3053,7 +3152,20 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'listen') {
     await unlock();
-    if (opt.sound && sheet.open) fx('demo');
+    if (opt.sound && sheet.open) {
+      fx('demo');
+      if (animate())
+        $('timbre')?.animate(
+          [
+            { filter: 'brightness(1)' },
+            { filter: 'brightness(1.22)', offset: 0.06 },
+            { filter: 'brightness(1)', offset: 0.26 },
+            { filter: 'brightness(1.16)', offset: 0.39 },
+            { filter: 'brightness(1)' },
+          ],
+          { duration: 960 },
+        );
+    }
   }
   if (a === 'field') toggleMap();
   notebook.action(a, k);
@@ -3125,7 +3237,10 @@ document.addEventListener('click', async (e) => {
     }
     if (k === 'pieces') fx(1);
     if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
-    if (k === 'fittings') redraw();
+    if (k === 'fittings') {
+      redraw();
+      travel.refresh();
+    }
     if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
       appearance();
       preview($('sample'), opt);
@@ -3147,8 +3262,12 @@ document.addEventListener('click', async (e) => {
     }
     e.target.closest('button').setAttribute('aria-checked', String(opt[k]));
     $('effects').hidden = !opt.sound;
+    if (k === 'sound' && opt.sound) preview($('timbre'), opt);
     draw();
-    if (k === 'three') fitBowls(opt);
+    if (k === 'three') {
+      fitBowls(opt);
+      travel.refresh();
+    }
   }
   if (a === 'bot' || a === 'local') {
     mode = a;

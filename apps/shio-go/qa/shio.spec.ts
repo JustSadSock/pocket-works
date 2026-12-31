@@ -604,6 +604,21 @@ test('Moving to the settings and back preserves a pending point', async ({ page 
   const name = await pending.innerText();
   await click('settings');
   await expect(panel).toHaveAttribute('data-station', 'case');
+  // Native hit targets follow the board's camera, including its perspective
+  // divide. A screen-space panel at a similar angle fails this check.
+  if (await page.locator('html.glTable').count()) {
+    await expect(panel).toHaveAttribute('data-solid', 'true');
+    const mismatch = await panel.evaluate((el) => {
+      const board: any = document.querySelector('#goban');
+      const lens = board.view;
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      return Math.abs((m.m24 * lens.focal) / m.m11 + lens.sinPitch);
+    });
+    expect(mismatch).toBeLessThan(0.0001);
+  }
+  await click('tab:audio');
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('id', 'pane-audio');
+  await click('tab:game');
   await click('toggle:intro');
   await click('close');
   await expect(panel).not.toBeVisible();

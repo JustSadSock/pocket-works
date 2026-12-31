@@ -4969,191 +4969,26 @@ canvas#goban.turning {
   }
 }
 
-/* Two objects occupying the table on either side of the play area. */
-:root #sheet[open][data-station] {
-  animation: none;
-  transform: perspective(1800px) rotateY(var(--swing, 0deg)) rotateX(2.4deg);
-  transform-origin: center;
-  overflow: hidden;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  max-height: calc(94dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  max-width: 96vw;
-}
 :root #sheet[data-station]::backdrop {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   animation: none;
 }
-#felt:before {
+:root #sheet[data-station] .options {
+  overscroll-behavior: contain;
+  scrollbar-color: #977b54 transparent;
+}
+:root #sheet[data-station] .options section:first-child:after {
   content: '';
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(ellipse at 47% 42%, #eedcb825, transparent 76%);
-  opacity: var(--desk-light, 0);
-  pointer-events: none;
-}
-:root #sheet[open][data-station='case'] {
-  width: min(948px, 94vw);
-  border: clamp(8px, 1.15vw, 15px) solid transparent;
-  border-radius: 15px;
-  box-shadow:
-    inset 0 0 0 1px #edc789bf,
-    inset 0 4px 10px #0a0906d9,
-    0 -1px 1px #ffeac18c,
-    0 2px #322920,
-    0 4px #aa8b59,
-    0 5px #443a2e,
-    0 9px #231c17,
-    0 11px 8px #0a0604c9,
-    0 29px 46px #060503a6;
-}
-:root #sheet[data-station] header {
-  flex: none;
-  position: relative;
-  width: 100%;
-  padding: 10px clamp(12px, 2vw, 26px);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border: 0;
-}
-:root #sheet[data-station='case'] header {
-  background:
-    linear-gradient(145deg, #251b1477, #110e0bc4),
-    var(--surface) center 62% / cover;
-  box-shadow:
-    inset 0 1px #ffdfaf50,
-    0 1px #d8b57488,
-    0 3px 8px #0008;
-  z-index: 1;
 }
 :root #sheet[data-station] header h2 {
-  font:
-    normal clamp(22px, 2vw, 28px) Georgia,
-    serif;
-  margin: 0;
   color: #ffe5bc;
-  text-shadow:
-    0 -2px 1px #0e0a06,
-    0 1px #fff2;
-}
-:root #sheet[data-station] header button {
-  background:
-    linear-gradient(#ffdd9eab, #b38a57a1),
-    url(assets/ash.webp) center/cover;
-  color: #251a10;
-  font:
-    17px Georgia,
-    serif;
-  box-shadow:
-    inset 0 1px 2px #fff4d5,
-    0 2px #84542b,
-    0 4px #261a11,
-    0 5px 7px #0009;
-  padding: 4px 19px;
-  min-height: 37px;
-  border-radius: 6px;
-  transform: none;
-}
-:root #sheet[data-station] header button:active {
-  translate: 0 2px;
-  box-shadow:
-    inset 0 1px 1px #fff5,
-    0 1px #25190e;
-}
-#sheet[data-station='case'] header button {
-  order: -1;
-}
-#sheet[data-station='case'] header:after {
-  content: '';
-  width: 86px;
-}
-#sheet[data-station] .options {
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #977b54 transparent;
-  padding: 14px clamp(13px, 2vw, 25px) 21px;
-}
-:root #sheet[data-station] .options section {
-  min-width: 0;
-}
-@media (min-width: 760px) {
-  #sheet[data-station] .options {
-    gap: 50px;
-  }
-  #sheet[data-station] .options section:first-child {
-    position: relative;
-  }
-  #sheet[data-station] .options section:first-child:after {
-    content: '';
-    position: absolute;
-    right: -29px;
-    top: -14px;
-    bottom: -21px;
-    width: 8px;
-    background:
-      linear-gradient(90deg, #211a13a6, #efc08444 30%, #230f0766),
-      var(--surface) center/auto 100%;
-    box-shadow:
-      -2px 0 3px #0009,
-      2px 0 4px #0009,
-      inset 1px 0 #ead09f69;
-  }
-}
-@media (max-width: 759px) {
-  :root #sheet[open][data-station='case'] {
-    width: min(94vw, 490px);
-  }
-  #sheet[data-station] .options section + section {
-    margin-top: 19px;
-    border-top: 1px solid #edcd9266;
-    padding-top: 14px;
-  }
-  :root #sheet[data-station] header button {
-    font-size: 16px;
-    padding: 3px 12px;
-  }
-  #sheet[data-station='case'] header:after {
-    width: 68px;
-  }
-  :root #sheet[open][data-station] {
-    transform: perspective(1800px) rotateY(var(--swing, 0deg)) rotateX(0.8deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root #sheet[open][data-station] {
-    transform: none;
-  }
-}
-
-:root #sheet[open][data-station='book'] {
-  background:
-    linear-gradient(145deg, #311c0fbe, #110702db),
-    url(assets/walnut.webp) center/cover;
-  border: 0;
-  border-radius: 14px;
-  width: min(92vw, 516px);
-  box-shadow:
-    inset 0 1px 2px #ffd69f75,
-    inset 0 -2px 2px #180e08,
-    0 5px #1c110d,
-    0 17px 27px #000a;
-  padding: 0 13px 10px;
-}
-:root #sheet[data-station='book'] header {
-  padding: 11px 8px 7px;
+  margin: 0;
 }
 :root #sheet[data-station='book'] .studyTabs {
-  margin: 1px 0 10px;
-  gap: 4px;
   background: none;
-  padding: 0;
   box-shadow: none;
 }
 :root #sheet[data-station='book'] .studyTabs button {
@@ -5162,7 +4997,6 @@ canvas#goban.turning {
     serif;
   color: #dac0a0;
   border: 0;
-  background: none;
   box-shadow: none;
   min-height: 37px;
   padding: 2px 5px;
@@ -5336,45 +5170,6 @@ canvas#goban.turning {
   font: 30px/1 Georgia;
   color: #f3d2a4;
 }
-@media (min-width: 760px) and (min-height: 550px) {
-  :root #sheet[open][data-station='book']:has([data-pages='2']) {
-    width: min(92vw, 892px);
-  }
-}
-@media (max-height: 550px) {
-  :root #sheet[open][data-station] {
-    overflow: auto;
-  }
-  :root #sheet[data-station] :is(.album, .options) {
-    overflow: visible;
-    flex: none;
-  }
-  :root #sheet[data-station] header {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    background-color: #37231a;
-  }
-}
-:root #sheet .caseNotes {
-  margin-top: 16px;
-  color: #cfc9b6;
-  font-size: 14px;
-}
-.caseNotes summary {
-  cursor: pointer;
-  font:
-    17px Georgia,
-    serif;
-  min-height: 40px;
-  color: #e3c597;
-}
-:root #sheet .caseNotes .backup {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-}
-
 :root #report .highlights {
   margin: 13px 0;
 }
@@ -5432,18 +5227,455 @@ canvas#goban.turning {
   opacity: 0.36;
 }
 
-:root #sheet[open].bookNotes[data-station='book'] {
+/* Registered work surfaces. Only native interactive ink and inset controls
+   sit in this layer. Their plane is projected by the scene camera. */
+:root #sheet[open][data-station] {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  transform-origin: 0 0;
+  animation: none;
+  box-sizing: border-box;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 3px #382310,
+    0 5px #ac8246,
+    0 16px #362519,
+    0 26px 22px #0009;
+  background:
+    linear-gradient(#180c0760, #160e09ac),
+    var(--surface) center/cover;
+}
+:root #sheet[open][data-station='case'] {
+  width: min(938px, calc(100vw - 12px));
+  height: clamp(340px, 94dvh, 642px);
+  padding: 19px 22px 23px;
+}
+:root #sheet[open][data-station] header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 36px);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  height: 56px;
+}
+:root #sheet[open][data-station] header:after {
+  display: none;
+}
+:root #sheet[open][data-station='case'] header h2 {
+  display: none;
+}
+#sheet .rack {
+  position: relative;
+  flex: 1;
+  display: flex;
+  gap: 10px;
+}
+:root #sheet[open][data-station] header button {
+  min-width: 0;
+  flex: 1;
+  height: 55px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  color: #ffedc7;
+  background: #422d1b;
+  box-shadow: 0 3px 5px #0008;
+  font:
+    bold 19px Georgia,
+    serif;
+}
+:root #sheet[open][data-station] header button[aria-selected='true'],
+:root #sheet[open][data-station] header button[data-do='close'] {
+  background: #f0cf99;
+  color: #332312;
+}
+:root #sheet[open][data-station] header button[data-do='close'] {
+  flex: 0 0 19%;
+  order: -1;
+}
+:root #sheet[open][data-station] .options {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: block;
+  padding: 14px 22px;
+  margin: 23px 0 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: #132720a8;
+  box-shadow:
+    inset 0 3px 10px #090704b3,
+    0 1px #efd7a959;
+  border-radius: 3px;
+}
+:root #sheet[open][data-station] .options [role='tabpanel']:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 4vw, 60px);
+  min-height: 100%;
+  align-items: stretch;
+}
+:root #sheet .options [role='tabpanel'][hidden] {
+  display: none;
+}
+:root #sheet[data-station] .options section {
+  padding: 0 0 8px;
+  min-width: 0;
+  display: block;
+  position: relative;
+}
+:root #sheet[data-station] .options section:first-child:after {
+  inset: 0 calc(clamp(32px, 4vw, 60px) * -0.5) 0 auto;
+  width: 2px;
+  background: linear-gradient(90deg, #0007, #eedaa933);
+  box-shadow: none;
+}
+:root #sheet[data-station] .options section h3 {
+  font:
+    normal 20px Georgia,
+    serif;
+  margin: 18px 0 8px;
+  color: #f2d4a3;
+}
+:root #sheet[data-station] .options section > :first-child:is(h3),
+:root #sheet[data-station] .options section .sampleHeader h3 {
+  margin-top: 4px;
+}
+:root #sheet[data-station] .options .choices button {
+  min-height: 48px;
+  font-size: 17px;
+}
+:root #sheet[data-station] .options .samples button {
+  min-height: 42px;
+  font-size: 15px;
+}
+:root #sheet[data-station] .options .switch {
+  font-size: 18px;
+  min-height: 55px;
+}
+:root #sheet[data-station] .options .sample {
+  height: 62px;
+}
+:root #sheet .playlist {
+  margin-top: 12px;
+}
+:root #sheet .playlist button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  min-height: 43px;
+  font: 18px Georgia;
+  color: #f6e4c9;
+  background: none;
+  box-shadow: inset 0 -1px #ecd7be26;
+  text-align: left;
+  padding: 4px 14px;
+}
+:root #sheet .playlist button span {
+  font-size: 15px;
+  color: #ddc192;
+}
+:root #sheet .playlist button[aria-pressed='true'] {
+  background: #efd1981c;
+  box-shadow: inset 3px 0 #c4a060;
+}
+:root #sheet .playlist button[aria-pressed='true']:after {
+  content: '♪';
+  margin-left: auto;
+  color: #f1d59e;
+}
+:root #sheet .options .caseNotes {
+  font: 17px/1.5 Georgia;
+  color: #efddb6;
+}
+:root #sheet .options .caseNotes .backup {
+  display: grid;
+  gap: 22px;
+  margin: 18px 0;
+}
+:root #sheet .options .listenKeys {
+  margin: 10px 0 18px;
+}
+:root #sheet[open][data-station='book'] {
+  width: min(860px, calc(100vw - 20px));
+  padding: 13px 20px 11px 24px;
+  height: min(96dvh, 762px);
+}
+:root #sheet[open][data-station='book'] header {
+  height: 51px;
+  justify-content: space-between;
+}
+:root #sheet[open][data-station='book'] header h2 {
+  margin: 0;
+  text-shadow: 0 2px 2px #140a06;
+  font-size: 28px;
+}
+:root #sheet[open][data-station='book'] header button[data-do='close'] {
+  order: 1;
+  height: 45px;
+  flex-basis: 24%;
+}
+:root #sheet[open][data-station='book'] .studyTabs:not(.narrow) {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 3px 0 0;
+  margin: 8px 0 13px;
+}
+:root #sheet[open][data-station='book'] .studyTabs:not(.narrow) button {
+  height: 48px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+:root #sheet[open][data-station='book'].bookNotes {
   overflow: auto;
   display: block;
-  padding: 0 16px 16px;
-  width: min(92vw, 660px);
+  background-color: #27180f;
 }
-:root #sheet.bookNotes[data-station='book'] header {
+:root #sheet[open][data-station='book'].bookNotes header {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: #2d1e14;
 }
-:root #sheet.bookNotes[data-station='book'] .studyTabs button {
+.album {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.album .spread {
+  flex: 1;
+}
+.album .leaf {
+  min-height: min-content;
+}
+:root #sheet .album .leaf h3 {
+  font-size: 26px;
+}
+:root #sheet .album canvas {
+  width: min(100%, 32dvh, 288px);
+}
+:root #sheet .album footer {
+  margin-top: 9px;
+}
+:root #sheet[open][data-station][data-solid] {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+:root #sheet[open][data-station][data-solid] header button,
+:root #sheet[open][data-station][data-solid]:not(.bookNotes) .studyTabs:not(.narrow) button {
+  opacity: 0;
+  transform: none;
+  translate: none;
+  animation: none;
+}
+:root #sheet[open][data-station][data-solid] header button:focus-visible,
+:root #sheet[open][data-station][data-solid]:not(.bookNotes) .studyTabs:not(.narrow) button:focus-visible {
+  opacity: 1;
+  background: transparent;
+  color: transparent;
+  text-shadow: none;
+  box-shadow: none;
+  outline: 2px solid #f9d896;
+  outline-offset: 2px;
+}
+:root #sheet[open][data-station][data-solid] .options {
+  background: linear-gradient(125deg, #09211d47, #0d1511ae);
+}
+@media (max-width: 759px) {
+  :root #sheet[open][data-station='case'] {
+    width: min(535px, calc(100vw + 4px));
+    height: min(99dvh, 880px);
+    padding: 15px 13px;
+  }
+  :root #sheet[open][data-station] header {
+    gap: 10px;
+    height: 55px;
+  }
+  :root #sheet[open][data-station] header button {
+    height: 55px;
+    font-size: 16px;
+  }
+  :root #sheet[open][data-station] header button[data-do='close'] {
+    flex-basis: 24%;
+  }
+  #sheet .rack {
+    gap: 5px;
+  }
+  :root #sheet[open][data-station] .options [role='tabpanel']:not([hidden]) {
+    display: block;
+  }
+  :root #sheet[open][data-station] .options {
+    margin-top: 14px;
+    padding: 10px;
+  }
+  :root #sheet[data-station] .options .samples button {
+    font-size: clamp(13px, 3.8vw, 16px);
+    gap: 4px;
+    padding: 4px;
+  }
+  :root #sheet[data-station] .options .choices:not([data-field='theme']) button {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+  :root #sheet[data-station] .options section + section {
+    margin: 2px 0 0;
+    border-top: 1px solid #efc38145;
+    padding-top: 12px;
+  }
+  :root #sheet[data-station] .options section h3 {
+    margin: 12px 0 7px;
+  }
+  :root #sheet[data-station] .options .switch {
+    font-size: 17px;
+  }
+  :root #sheet[open][data-station='book'] {
+    padding: 10px 13px 8px 17px;
+    width: min(484px, calc(100vw - 4px));
+    height: min(98dvh, 835px);
+  }
+  :root #sheet[open][data-station='book'] header h2 {
+    font-size: 22px;
+  }
+  :root #sheet[open][data-station='book'] .studyTabs:not(.narrow) {
+    gap: 5px;
+  }
+  :root #sheet[open][data-station='book'] .studyTabs:not(.narrow) button {
+    height: 45px;
+  }
+  :root #sheet .album canvas {
+    width: min(100%, 35dvh, 290px);
+  }
+}
+@media (max-height: 550px) {
+  :root #sheet[open][data-station='case'] {
+    height: 98dvh;
+    padding-top: 12px;
+  }
+  :root #sheet[open][data-station='case'] .options {
+    overflow: auto;
+    flex: 1;
+    margin-top: 28px;
+  }
+  :root #sheet[open][data-station='book'] {
+    height: 98dvh;
+    width: min(530px, 92vw);
+  }
+  :root #sheet[open][data-station='book'] .album {
+    overflow: auto;
+    flex: 1;
+  }
+  :root #sheet[open][data-station='book'] .album canvas {
+    width: 182px;
+  }
+}
+
+:root #sheet .options #track {
+  flex: 1;
+  text-align: left;
   min-width: 0;
+  font: 17px Georgia;
+  color: #f4deb0;
+  padding-left: 10px;
+}
+:root #sheet .options .listenKeys button {
+  width: 100%;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+}
+:root #sheet .options .listenKeys button span,
+:root #sheet .options .caseNotes .backup button,
+:root #sheet .options #workshop {
+  background:
+    linear-gradient(170deg, #ffedc6ae, #bd885787),
+    url(assets/ash.webp) center/cover;
+  font: 18px Georgia;
+  color: #281b13;
+  min-height: 44px;
+  min-width: 60%;
+  padding: 9px 12px;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 1px #fff9,
+    0 3px #784926,
+    0 5px #100907,
+    0 7px 9px #0006;
+}
+:root #sheet .options .listenKeys button:active span,
+:root #sheet .options .caseNotes button:active {
+  translate: 0 3px;
+}
+:root #sheet .options #workshop {
+  width: 100%;
+  margin-top: 12px;
+}
+:root #sheet .options #timbre {
+  width: 100%;
+  height: clamp(70px, 14dvh, 124px);
+  border-radius: 6px;
+  box-shadow:
+    0 4px #6b4228,
+    0 7px #181009,
+    0 12px 16px #0006;
+}
+:root #sheet .options #pane-audio small {
+  display: block;
+  text-align: center;
+  margin-top: 25px;
+  font-size: 15px;
+  color: #d9c5a8;
+}
+:root #sheet .options .caseNotes #storageStatus {
+  font: 16px/1.5 system-ui;
+  color: #eddec3;
+}
+:root #sheet[open].bookNotes[data-station] header {
+  background: #2b1b10;
+}
+:root #sheet[data-station] header button:active {
+  box-shadow: inset 0 2px 5px #0008;
+}
+@media (max-width: 759px) {
+  :root #sheet[data-station] .options section:first-child:after {
+    display: none;
+  }
+  :root #sheet .options .playlist button {
+    min-height: 39px;
+  }
+  :root #sheet .options #timbre {
+    height: 67px;
+  }
+  :root #sheet .options .listenKeys button {
+    gap: 8px;
+  }
+  :root #sheet .options #pane-audio small {
+    margin-top: 9px;
+  }
+  :root #sheet[open][data-station='book'] header {
+    height: 48px;
+  }
+  :root #sheet[data-station='book'] .studyTabs button {
+    min-width: 0;
+    font-size: 14px;
+  }
 }

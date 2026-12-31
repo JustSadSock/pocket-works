@@ -385,11 +385,15 @@ export function build(parent, state, cloth) {
     0,
     0,
   );
+  const lampSpot = (parent.userData.lampSpot = new T.Vector2());
   floor.material.onBeforeCompile = (shader) => {
+    shader.uniforms.deskSpot = { value: lampSpot };
+    shader.fragmentShader = 'uniform vec2 deskSpot;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
- float dist=length((vMapUv-vec2(6.5))*vec2(1.,1.1));
+ vec2 uvTable=vMapUv-vec2(6.5);
+ float dist=min(length(uvTable*vec2(1.,1.1)),length((uvTable-deskSpot)*vec2(1.,1.1)));
  outgoingLight*=1.22-smoothstep(.14,1.83,dist)*.91;
  #include <opaque_fragment>`,
     );

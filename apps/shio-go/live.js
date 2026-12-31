@@ -1,3 +1,4 @@
+import { mountDesk } from './furniture.js';
 import { eye, neutralBox } from './desk.js';
 import { positionPlaque } from './scoreboard.js';
 import { carvedKey, legend } from './keys.js';
@@ -306,8 +307,10 @@ export async function liveTable(lost) {
       camera.projectionMatrixInverse.copy(old).invert();
     }
   }
-  let neutralDistance = 0;
+  let neutralDistance = 0,
+    projection;
   function viewFrom(px) {
+    mountDesk(world, projection, sun, renderer);
     const origin = camera.position.clone();
     if (px)
       camera.translateX((2 * px * neutralDistance) / (innerWidth * camera.projectionMatrix.elements[0]));
@@ -324,6 +327,7 @@ export async function liveTable(lost) {
       if (closed || !neutralDistance || gl.isContextLost()) return;
       stopFlame();
       viewFrom(px);
+      return true;
     },
     close() {
       closed = true;
@@ -390,6 +394,12 @@ export async function liveTable(lost) {
       camera.projectionMatrix.elements[9] = (2 * (rect.y + cam.cy)) / H - 1;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       camera.updateMatrixWorld();
+      if (!world.userData.station && sun.shadow.camera.right !== 13) {
+        const map = sun.shadow.camera;
+        map.left = map.bottom = -13;
+        map.right = map.top = 13;
+        map.updateProjectionMatrix();
+      }
       const keysMoved = projectKeys(world, camera, el, opt, W, H);
       const stamp = [
         id,
@@ -467,6 +477,16 @@ export async function liveTable(lost) {
       shadowKey = stamp;
       canvas.detail = null;
       if (ghost?.drag && cam.s < 36 && !eye) closeUp(cam, ghost, rect.width);
+      projection = {
+        cx: rect.x + rect.width / 2,
+        cy: rect.y + cam.cy,
+        f: cam.focal,
+        t,
+        a,
+        S: cam.focal / distance,
+        theme: opt.theme,
+        fittings: opt.fittings,
+      };
       neutralDistance = distance;
       viewFrom(eye);
       return canvas;
