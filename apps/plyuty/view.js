@@ -1,0 +1,217 @@
+import * as T from './three.js'
+import {V,materials,rng} from './materials.js'
+import {world} from './world.js'
+import {height,roadX} from './terrain.js'
+import {inside} from './layout.js'
+import {clamp,dist,damp} from './physics.js'
+import {createBody,createInfected} from './actors.js'
+const vertexShader=`
+varying vec2 tex;
+void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}`
+const fragmentShader=`
+varying vec2 tex;
+uniform sampler2D frame,depth;
+uniform vec2 px;
+uniform mat4 eye,inv;
+uniform vec3 sunDir,sky;
+uniform float time,rain,hurt,life,clearDay;
+float hash(vec2 p){
+ vec3 t=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+ t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);
+}
+float soft(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float viewDist(vec2 p){return 3.875/(155.-texture2D(depth,p).x*154.975);}
+void main(){
+ vec4 surface=texture2D(frame,tex);
+ vec3 c=surface.rgb;
+ float n=hash(gl_FragCoord.xy+floor(time*18.));
+ vec4 ray=inv*vec4(tex*2.-1.,1.,1.);
+ vec3 dir=mat3(eye)*ray.xyz;
+ float Z=viewDist(tex),d=Z*length(dir);
+ dir=normalize(dir);
+ float facing=max(dot(sunDir,dir),0.);
+ vec3 haze=sky+vec3(1.,.62,.32)*pow(facing,6.)*.64*(1.-.8*rain);
+ if(Z>154.){
+   vec2 uv=dir.xz/(max(0.,dir.y)+.18)+time*.002;
+   float cloud=soft(uv*2.)*.63+soft(uv*6.)*.24+soft(uv*15.)*.13;
+   c=haze*(1.43-.89*cloud*clamp(dir.y*6.,0.,1.))+vec3(2.1,1.37,.7)*pow(facing,65.)*(1.-rain);
+   c+=vec3(4.,2.6,1.)*smoothstep(.9996,.99985,facing)*(1.-rain);
+ }else{
+   // Screen-space ray march in the reflection of a horizontal puddle.
+   if(clearDay<.5 && surface.a<.5 && d<44. && dir.y<0.) {
+    vec3 worldPos=eye[3].xyz+dir*d;
+    vec2 p=worldPos.xz;
+    float wet=soft(p*.75)+.36*soft(p*2.7)+.14*soft(p*13.);
+    float pool=smoothstep(.78-rain*.16,1.06-rain*.16,wet);
+    float f=.13+.87*pow(1.+dir.y,4.);
+    vec3 r=reflect(dir,normalize(vec3((soft(p*15.)-.5)*.032,1.,(soft(p*28.)-.5)*.038)));
+    vec3 base=ray.xyz*Z;
+    vec3 stepDir=transpose(mat3(eye))*r;
+    vec3 mirror=haze*.64;
+    float len=.28;
+    for(int i=0;i<19;i++){
+      vec3 q=base+stepDir*len;
+      if(q.z>-.1)break;
+      vec2 at=.5-.5*q.xy/q.z/vec2(inv[0].x,inv[1].y);
+      if(any(greaterThan(abs(at-.5),vec2(.49))))break;
+      float dst=viewDist(at);
+      if(dst<-q.z&&dst>-q.z-len*.33-.25){
+        vec4 b=texture2D(frame,at);
+        if(b.a>.98){mirror=mix(b.rgb,haze,smoothstep(4.,40.,len));break;}
+      }
+      len=len*1.25+.15;
+    }
+    c=mix(c,mirror,(1.-clearDay)*f*(.065+pool*.67)*(1.-smoothstep(20.,43.,d)));
+   }
+   float ao=0.;
+   for(int j=0;j<8;j++){
+    float phase=float(j)*2.4+n*.88;
+    float u=(float(j)+1.)/8.;
+    vec2 a=tex+vec2(cos(phase),sin(phase))*u*px*clamp(80./Z,3.,26.);
+    float delta=Z-viewDist(a);
+    ao+=smoothstep(.012,.14,delta)*(1.-smoothstep(.24,.76,delta));
+   }
+   c*=1.-ao*.069;
+   // Integrate a low drifting mist between the lens and the first visible surface.
+   float density=0.;
+   for(int i=0;i<5;i++){
+    vec3 p=eye[3].xyz+dir*((float(i)+n)*.2*min(d,95.));
+    density+=exp(-max(p.y,0.)*.43)*soft(p.xz*.11+time*vec2(.039,.009));
+   }
+   float f=1.-exp(-pow(max(.0,d-2.)*(.012+.005*density*(1.-.64*clearDay)+.006*rain-.010*clearDay),1.53));
+   c=mix(c,haze,f);
+ }
+ float vignette=dot(tex-.5,tex-.5);
+ c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,.8-.44*max(0.,1.-life));
+ c=c*vec3(.98,1.012,1.014)+vec3(.005,.008,.009);
+ c*=max(.23,1.07-vignette*(1.12+.51*(1.-life)));
+ c.r+=vignette*hurt*.58;
+ gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ gl_FragColor.rgb+=(n-.5)*.025;
+}`
+export async function makeView(canvas,game,quality,progress){
+ const low=quality==='low'||(quality==='auto'&&matchMedia('(pointer:coarse)').matches)
+ const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false})
+ renderer.shadowMap.enabled=!low;renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.025,155)
+ scene.add(cam)
+ const sky=new T.HemisphereLight(0xfff5e6,0x999ca6,1.65)
+ const sun=new T.DirectionalLight(0xffd0a1,2.2);sun.castShadow=true
+ sun.shadow.mapSize.setScalar(2048)
+ Object.assign(sun.shadow.camera,{left:-22,right:22,bottom:-22,top:22,near:.4,far:108})
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.00021
+ scene.add(sun,sun.target,sky)
+ const torch=new T.SpotLight(0xffefca,0,22,.49,.55,1.52)
+ torch.position.set(.23,-.19,-.14);torch.target.position.set(0,0,-7);cam.add(torch,torch.target)
+ const flash=new T.PointLight(0xffba63,0,5);flash.position.set(.16,-.08,-.7);cam.add(flash)
+ const m=await materials(progress)
+ const environment=world(scene,m,game.layout,low),body=createBody(cam)
+ const infected=game.s.infected.map(a=>{const rig=createInfected(a.id%3);scene.add(rig.root);return rig})
+ const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)})
+ const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const uniforms={}
+ for(const [key,value] of Object.entries({frame:target.texture,depth:target.depthTexture,px:new T.Vector2(),inv:cam.projectionMatrixInverse,eye:cam.matrixWorld,sky:new T.Color(),sunDir:V(),time:0,rain:0,hurt:0,life:1,clearDay:game.s.walk?1:0}))uniforms[key]={value}
+ pass.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false})))
+ const rainGeo=new T.BufferGeometry(),drops=new T.BufferAttribute(new Float32Array((low?360:1100)*6),3)
+ rainGeo.setAttribute('position',drops)
+ const shower=new T.LineSegments(rainGeo,new T.LineBasicMaterial({transparent:true,color:0xd9e1db,depthWrite:false}))
+ shower.frustumCulled=false;scene.add(shower)
+ let scale=low?.86:1,average=.025,frames=0,walk=0,base=1.76
+ function resize(){
+  const width=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
+  cam.aspect=width/h;cam.updateProjectionMatrix()
+  const ratio=Math.min(devicePixelRatio,low?1.35:1.65,(low?980:2050)/Math.max(width,h))*scale
+  renderer.setSize(Math.floor(width*ratio),Math.floor(h*ratio),false)
+  target.setSize(canvas.width,canvas.height);uniforms.px.value.set(1/canvas.width,1/canvas.height)
+ }
+ resize()
+ const bottle=new T.Group()
+ const bodyGlass=new T.MeshStandardMaterial({color:0x375742,roughness:.14})
+ for(const [y,r,h] of [[0,.067,.206],[.144,.026,.085]]){
+  const piece=new T.Mesh(new T.CylinderGeometry(r,r,h,10),bodyGlass)
+  piece.position.y=y;bottle.add(piece)
+ }
+ scene.add(bottle)
+ const debris=[],chip=new T.BoxGeometry(),paints={blood:0x641d10,metal:0x858273,wood:0xab895e,glass:0xc3e3ea}
+ for(let i=0;i<52;i++){
+  const mesh=new T.Mesh(chip,new T.MeshStandardMaterial())
+  mesh.visible=false;scene.add(mesh);debris.push({mesh,velocity:V(),life:0})
+ }
+ function chips(info){
+  for(let i=0;i<info.count;i++){
+   const a=debris.shift();debris.push(a)
+   a.life=2.3;a.mesh.visible=true;a.mesh.position.set(info.x,info.y,info.z)
+   a.mesh.scale.set(.02+Math.random()*.05,.015,.05+Math.random()*.086)
+   a.mesh.material.color.set(paints[info.mat]);a.velocity.set(Math.random()*5-2.5,1+Math.random()*3,Math.random()*5-2.5)
+  }
+ }
+ function draw(dt,still=false){
+  const s=game.s,h=game.hand,{p,rain,time,minutes}=s
+  if(quality==='auto'&&dt>0){
+   average=average*.955+dt*.045
+   if(++frames%96===0){
+    const next=clamp(scale+(average>.037?-.105:average<.019?.055:0),.65,1)
+    if(scale!==next){scale=next;resize()}
+   }
+  }
+  const a=(minutes-320)/1440*Math.PI*2
+  const day=clamp(.55+Math.sin(a)*.86)
+  sky.intensity=(.53+day*2.05+(s.walk?.7:0))*(1-rain*.23)
+  sun.intensity=(.5+day*3.65+(s.walk?1:0))*(1-rain*.7)
+  const dir=uniforms.sunDir.value.set(-.51*Math.cos(a),.34+Math.sin(a)*.58,-.7).normalize()
+  if(s.walk)dir.set(-.73,.89,.42).normalize()
+  sun.target.position.set(Math.round(p.x*2)/2,0,Math.round(p.z*2)/2)
+  sun.position.copy(sun.target.position).addScaledVector(dir,51)
+  torch.intensity=p.light?22:0;flash.intensity=Math.max(0,h.recoil-.66)*33
+  uniforms.sky.value.setRGB(.064+day*.63,.092+day*.695,.122+day*.699).multiplyScalar(1-.36*rain)
+  if(s.walk)uniforms.sky.value.setRGB(.49,.737,1.24)
+  uniforms.time.value=time;uniforms.rain.value=rain;uniforms.hurt.value=h.hurt;uniforms.life.value=p.health
+  const indoor=inside(p.x,p.z)
+  shower.visible=rain>.03&&!indoor
+  if(shower.visible){
+   shower.material.opacity=.25*rain
+   const r=rng(99)
+   for(let i=0;i<drops.count;i+=2){
+    const x=(r()-.5)*18+p.x,y=(r()*11+1100000-time*11%11)%11+height(p.x,p.z),z=(r()-.5)*18+p.z
+    drops.setXYZ(i,x,y,z);drops.setXYZ(i+1,x+.03,y-.29,z)
+   }
+   drops.needsUpdate=true
+  }
+  for(const b of debris)if(b.life>0){
+   const q=b.mesh.position
+   b.life-=dt;b.velocity.y-=dt*9.81;q.addScaledVector(b.velocity,dt)
+   const ground=height(q.x,q.z)+.13
+   if(q.y<ground){q.y=ground;b.velocity.multiplyScalar(.56);b.velocity.y*=-.55}
+   b.mesh.rotation.x+=b.velocity.x*dt*4;b.mesh.rotation.z+=b.velocity.z*dt*3
+   b.mesh.visible=b.life>0
+  }
+  bottle.visible=!!s.bottle
+  if(s.bottle){bottle.position.copy(s.bottle);bottle.rotation.x=time*9;bottle.rotation.z=time*3}
+  environment(s)
+  for(const a of s.infected){
+   const rig=infected[a.id],d=dist(p,a)
+   rig.root.visible=d<(low?46:65)
+   if(!rig.root.visible)continue
+   rig.root.position.set(a.x,height(a.x,a.z)+(Math.abs(a.x-roadX(a.z))<3?.09:0),a.z)
+   rig.root.rotation.y=a.angle;rig.update({dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit})
+  }
+  walk+=p.speed*dt*4
+  const bounce=still?0:Math.min(1.3,p.speed*.31)
+  const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
+  const targetY=height(p.x,p.z)+p.eye+(indoor?.12:.07)+(sill?.48:0)
+  base=damp(base,targetY,18,dt||.05)
+  cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
+  cam.rotation.set(p.pitch+h.recoil*.063,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04,'YXZ')
+  cam.fov=(cam.aspect<.85?79:69)-h.aim*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
+  body.update({...h,empty:s.walk,dt,time,speed:still?0:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
+  renderer.setRenderTarget(target);renderer.render(scene,cam)
+  renderer.setRenderTarget(null);renderer.render(pass,screen)
+ }
+ return {draw,resize,chips}
+}

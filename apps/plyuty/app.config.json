@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "plyuty",
+  "name": "PLYUTY — After the Silence",
+  "shortName": "PLYUTY",
+  "description": "Плюти на рассвете. Найдите бензин, запустите генератор и дайте кассете доиграть. Хоррор от первого лица с двумя финалами.",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-31",
+  "releaseDateTime": "2026-12-31T08:46:29.779Z",
+  "changelog": [
+    "Первая глава «Сторона Б». Улица Малишка, вылазка за топливом, оборона дома и два исхода передачи."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#e5ad70",
+  "backgroundColor": "#171b19",
+  "themeColor": "#171b19",
+  "orientation": "any",
+  "cacheName": "plyuty-v1.0.0",
+  "storageNamespace": "pocket-works:plyuty",
+  "tags": [
+    "horror",
+    "survival",
+    "3d",
+    "offline"
+  ],
+  "order": 100
+}
