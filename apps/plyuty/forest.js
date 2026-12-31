@@ -1,3 +1,4 @@
+import {oldGrove,occupied,pavement} from './district.js'
 import {yardClear} from './yards.js'
 import * as T from './three.js'
 import {extraWalls} from './architecture.js'
@@ -38,6 +39,7 @@ for(const box of bounds.concat(extraWalls.map(([a,b,w,d])=>[a-w/2,a+w/2,b-d/2,b+
   }
 }
 function vacant(x,z,pad) {
+  if (!oldGrove(x,z) || ((x< -48||x>73||Math.abs(z)>118) && (occupied(x,z)||pavement(x,z).d<pad)))return false
   if (pad < .5 && (yardClear(x,z,pad+.55) || (abs(x+2.32)<.75 && z>8.4 && z<12.6))) return false
   if(x>72&&x<117&&abs(z-crossingZ(x))<2.18+pad)return false
   const delta=x-roadX(z)
@@ -87,38 +89,7 @@ for(let row=0;row<8;row++)for(let col=0;col<9;col++){
  if(vacant(x,z,1.46)&&!stand.some(([u,v])=>(u-x)**2+(v-z)**2<9.6))
   stand.push([x,z,4.55+.8*cos(x*4+z)])
 }
-// Distant gaps beyond the walking limits. Follow the two road tangents, preserve
-// mapped crowns and leave the road and water open. No extra colliders.
 const skyline=[]
-{
-  const r=random(7190)
-  // A broken fringe of willow, pine and scrub along the opposite bank.
-  // Openings on the river side extend the distant tree line without
-  // obstructing the footbridge or filling the water with stray trunks.
-  for(let i=0;i<1250;i++){
-    const z=r()*285-153,x=106+r()**1.21*95
-    if(x<=124 || height(x,z)<waterY+.38 || !vacant(x,z,.55) ||
-       stand.some(([u,v])=>(u-x)**2+(v-z)**2<17) ||
-       skyline.some(([u,v])=>(u-x)**2+(v-z)**2<17))continue
-    skyline.push([x,z,r()<.45?5+r()*6:12+r()*10])
-  }
-  // Low crowns on the outside of the bends remain visible below the tall stems.
-  for(const end of [-1,1])for(let i=0;i<12;i++){
-    const z=end*(144+i*6.7), side=i%2===0?1:-1
-    const x=roadX(z)+side*(3.74+.78*r())
-    if(height(x,z)>waterY+.35 && vacant(x,z,.9) &&
-      !stand.some(([a,b])=>(x-a)**2+(z-b)**2<13))skyline.push([x,z,12+r()*9])
-  }
-  for(const end of [-1,1])for(let i=0;i<240;i++) {
-    const z=end*((end<0?132:123)+r()*68)
-    const x=roadX(z)+(r()<.5?-1:1)*(4.7+r()**1.6*34)
-    if(height(x,z)<waterY+.35 || !vacant(x,z,1) ||
-       stand.some(([a,b])=>(x-a)**2+(z-b)**2<17) ||
-       skyline.some(([a,b])=>(x-a)**2+(z-b)**2<17))continue
-    skyline.push([x,z,r()<.44?6+r()*6:13+r()*10])
-  }
-}
-
 export function forest(scene, textures, low = false) {
   const ground=soilSampler(scene)
   const wind = { value: new T.Vector2() }

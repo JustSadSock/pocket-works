@@ -17,3 +17,7 @@ Original prompt: PLYUTY — AFTER THE SILENCE. Build a first-person survival hor
 - Split common rig tools, infected and weapons. Added articulated fingers, two-handed pistol support, a magazine path in the gun's frame, a separate spent-case trajectory, aiming transitions, arm dressing, supplies and motion near obstructions. Six appearances share articulated gait and collapse code.
 - Match key, lever and pickup movement to the timed interaction and sequence the placement of boards. Spinning tape reels, starter cord and fan follow machinery state. Chips use material-dependent geometry.
 - Captured desktop and portrait poses before and after the change. Corrected the mount of the off hand and the axe arc. Isolated a reload/dressing conflict and covered both directions with tests. Visual evidence is outside the source tree in D:/PlyutyMotion. Test emulation does not represent physical phone performance.
+
+## 1.3 · Village
+- Expanded the playable footprint to the OSM place outline plus a walking margin. Integrated a new elevation and canopy field, roads, water polygons, exterior architecture, gates, paths, forest sectors and the paper atlas.
+- Checked mapped road clearances every 0.5 m, reached all 169 new in-bound openings on a 20 cm collision raster in walk mode, and checked the museum, southern housing, roundabout, stops and side lanes in Chromium. Shortened the influence of a small pool on a service road and cleared a shared approach in the northern blocks. Added persistence checks for remote gates.

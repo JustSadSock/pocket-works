@@ -225,7 +225,7 @@ export async function makeView(canvas,game,quality,progress){
   sun.intensity=(.5+day*3.65+(s.walk?2.04:0))*(1-rain*.7)
   const dir=uniforms.sunDir.value.set(-.51*Math.cos(a),.34+Math.sin(a)*.58,-.7).normalize()
   if(s.walk)dir.set(-.85,.88,.34).normalize()
-  sun.target.position.set(Math.round(p.x*2)/2,0,Math.round(p.z*2)/2)
+  sun.target.position.set(Math.round(p.x*2)/2,Math.round(height(p.x,p.z)),Math.round(p.z*2)/2)
   sun.position.copy(sun.target.position).addScaledVector(dir,51)
   torch.intensity=p.light?22:0;flash.intensity=Math.max(0,h.recoil-.66)*33
   uniforms.sky.value.setRGB(.064+day*.63,.092+day*.695,.122+day*.699).multiplyScalar(1-.36*rain)
@@ -272,11 +272,11 @@ export async function makeView(canvas,game,quality,progress){
   walk+=p.speed*dt*4
   const bounce=still?0:Math.min(1.3,p.speed*.31)
   const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
-  const u=Math.abs(p.x-roadX(p.z))/width(p.z)
+  const u=Math.abs(p.z)<174?Math.abs(p.x-roadX(p.z))/width(p.z):1
   const footing=height(p.x,p.z)+(indoor?.12:.07)
   if(!game.drop?.active)gear(s,h)
   const targetY=(game.floorY(p.x,p.z)??(u<.5?roadY(p.x,p.z):footing))+p.eye+(sill?.48:0)
-  base=damp(base,targetY,18,dt||.05)
+  base=Math.abs(base-targetY)>1.1?targetY:damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
   cam.rotation.set(p.pitch+h.recoil*.063-h.impact*.025,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04+h.impact*.012,'YXZ')
   cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-sightWeight(h,p.weapon)*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
