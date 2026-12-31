@@ -1,0 +1,156 @@
+@font-face{font-family:oswald;src:url(./oswald-cyrillic.woff2);font-display:swap;unicode-range:U+0400-052F}
+@font-face{font-family:oswald;src:url(./oswald-latin.woff2);font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:ibm-plex-mono;src:url(./ibm-plex-mono-cyrillic.woff2);font-display:swap;unicode-range:U+0400-052F}
+@font-face{font-family:ibm-plex-mono;src:url(./ibm-plex-mono-latin.woff2);font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
+:root{--top:max(16px,env(safe-area-inset-top));--bottom:max(16px,env(safe-area-inset-bottom));--left:max(19px,env(safe-area-inset-left));--right:max(19px,env(safe-area-inset-right));--gold:#f2c083;--bone:#f3f1df;background:#171b19;color:var(--bone);font:16px ibm-plex-mono,monospace}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;user-select:none}
+main,#menu,#stage,#hud,#overlay,#loading,.photo{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+main{height:100dvh;isolation:isolate}
+#stage,#hud{touch-action:none}
+button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+button{border:none;background:transparent;padding:0;transition:color .18s,transform .18s,background .2s}
+button:active{transform:scale(.95)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.photo{background:linear-gradient(90deg,#070c0ce3,transparent 62%),linear-gradient(0deg,#090c0ce0,transparent 21%),url(./dawn.webp) center 48%/cover no-repeat;z-index:-1;animation:breathe 33s ease-in-out alternate infinite}
+@keyframes breathe{to{transform:scale(1.047)}}
+.poster{width:fit-content;position:absolute;top:48%;transform:translateY(-50%);left:max(9vw,var(--left))}
+h1,h2,p,nav{margin:0}
+h1{font:normal min(15vw,22vh) /1.21 oswald,sans-serif;letter-spacing:.012em;position:relative;color:#e9e5d2;filter:drop-shadow(0 5px 15px #0003);background-image:linear-gradient(125deg,#eee9d9bb,#f1edd988),url(./land/worn_plaster_wall-Diffuse.webp);background-size:cover;background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.poster p{font-size:min(1.48vw,2.13vh);letter-spacing:.3em;text-align-last:justify;color:#d9d0b9;padding:0 .4em 0 .5em}
+nav{display:flex;flex-direction:column;align-items:flex-start;margin-top:clamp(26px,8vh,100px);gap:3px}
+nav button,#sheet button,.gold{font:normal clamp(17px,2.3vh,23px) oswald;letter-spacing:.048em;text-transform:uppercase}
+nav button{padding:0 10px;color:#dddbcd;text-shadow:0 2px 8px #000}
+button.gold{color:#231e18;text-shadow:none;background:var(--gold);padding:10px 24px;min-width:min(212px,76vw);margin-bottom:10px;clip-path:polygon(.4% 4%,100% 0%,99% 97%,0 100%);justify-content:space-between;gap:24px}
+.gold:after{content:'→';font-family:Arial,sans-serif}
+.exit,#credits{position:absolute;bottom:var(--bottom);font-size:14px;color:#e9e3d2;text-shadow:0 2px 6px #000}
+.exit{left:max(4vw,var(--left))}
+#credits{right:max(4vw,var(--right))}
+
+#loading,#overlay{display:grid;place-items:center;background:#0a100fe0;backdrop-filter:blur(5px);padding:var(--top) var(--right) var(--bottom) var(--left)}
+#loading{align-content:center;gap:14px}
+#loading span{font:32px oswald;text-transform:uppercase;letter-spacing:.12em}
+progress{accent-color:var(--gold);height:5px;width:min(240px,72vw)}
+#overlay{overflow:auto}
+#sheet{width:min(100%,520px);margin:auto;animation:unfold .24s ease-out;max-height:100%;overflow:auto;scrollbar-width:thin;padding:10px 5px;overscroll-behavior:contain}
+@keyframes unfold{from{opacity:.3;transform:translateY(15px) rotate(-1deg)}}
+#sheet h2{font:normal clamp(29px,5vh,47px)/1.12 oswald;text-transform:uppercase;margin-bottom:20px;letter-spacing:.025em}
+#sheet p{line-height:1.52;margin:0 0 16px;font-size:clamp(14px,2vh,17px)}
+#sheet button,#sheet .link{display:flex;justify-content:space-between;min-height:46px;width:100%;border-bottom:1px solid #a9a89944;font-size:18px;padding:6px 0;text-align:left}
+#sheet .gold{padding:9px 18px;margin-top:18px}
+#sheet b{font:15px ibm-plex-mono;color:var(--gold)}
+#sheet .sheetlinks{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px;font-size:13px}
+#sheet .sheetlinks a{text-decoration:underline}
+#overlay.paper{background:#0f181988}
+.paper #sheet{background:linear-gradient(93deg,#f2e3b9e8,#e2d4b5ec 48%,#cdbe97ee 50%,#ede2c5ec 52%,#e6d7b7eb),url(./land/worn_plaster_wall-Diffuse.webp) center/cover;color:#322d23;padding:clamp(18px,4vmin,40px);box-shadow:0 18px 68px #0008}
+.paper h2{color:#773f2a}
+.paper #sheet button{border-color:#796d4e66}
+.paper #sheet button.gold{color:var(--bone);background:#303931}
+#chart{width:100%;height:min(39vh,350px);display:block;border:1px solid #594a2f50;margin:0 0 13px}
+#stats{font-size:13px!important;color:#674733}
+#hud{pointer-events:none;text-shadow:0 1px 5px #111}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;background:#fff9;box-shadow:0 0 3px #111;transform:translate(-50%,-50%);border-radius:100%}
+#near,#notice{position:absolute;left:50%;transform:translateX(-50%);padding:5px 12px;max-width:88%;width:max-content;font-size:14px;text-align:center;background:linear-gradient(90deg,transparent,#10130dc4 13% 87%,transparent);text-shadow:0 1px 3px #000}
+#near{top:69%}
+#notice{bottom:17%;color:#ffeecc;transition:opacity .3s}
+#near:empty,#notice:empty{display:none}
+#hud button{pointer-events:auto;min-width:45px;min-height:45px;text-shadow:0 2px 4px #000;position:absolute;padding:0 7px;color:#fffdeb}
+#pause{right:var(--right);top:var(--top);opacity:.65}
+#touch{display:none;font-size:13px}
+.touch #touch{display:block}
+.touch #near{display:none}
+.touch #notice{bottom:auto;top:18%}
+#stick{width:102px;height:102px;border:1px solid #fff7;background:#18170c36;border-radius:50%;position:absolute;left:calc(var(--left) + 17px);bottom:calc(var(--bottom) + 23px)}
+#stick i{width:42px;height:42px;position:absolute;left:29px;top:29px;border-radius:50%;background:#fff6}
+#touch button{background:#10140fc2;border:1px solid #d5d5ba69;border-radius:3px;touch-action:none}
+#touch button.active{color:#f0b960;border-color:currentColor}
+.row{position:absolute;left:var(--left);top:var(--top);display:flex;gap:6px}
+#hud .row button{position:static}
+#strike{bottom:calc(var(--bottom) + 28px);right:var(--right);width:73px;height:67px}
+#swap{right:calc(var(--right) + 83px);bottom:var(--bottom);font-size:24px}
+#reload{right:calc(var(--right) + 83px);bottom:calc(var(--bottom) + 54px)}
+#aim{right:var(--right);bottom:calc(var(--bottom) + 103px);font-size:21px}
+#take{bottom:43%;right:var(--right);max-width:42vw;min-width:86px;background:#574526dc!important}
+#brace{right:var(--right);bottom:calc(43% + 53px)}
+#duck{left:var(--left);bottom:calc(var(--bottom) + 144px)}
+@media(hover:hover){button:hover,a:hover,nav button:hover{color:var(--gold)}button.gold:hover{background:#ffdfaa;color:#201a15}.paper #sheet button:hover{color:#914b22}.paper #sheet .gold:hover{color:white;background:#465045}}
+@media(max-aspect-ratio:1/1){
+ .photo{background-position:75% 50%;background-image:linear-gradient(0deg,#060907ed,transparent 80%),linear-gradient(90deg,#1119166e,transparent),url(./dawn.webp)}
+ .poster{left:8vw;top:56%}
+ h1{font-size:min(24vw,17vh)}
+ .poster p{font-size:min(2.54vw,1.75vh)}
+ .exit,#credits{font-size:12px}
+ nav{margin-top:6vh}
+}
+@media(max-height:530px){
+ .poster{top:43%}nav{margin-top:14px;gap:0}nav button,nav button.gold{min-height:39px;margin:0;padding-top:3px;padding-bottom:3px}
+ h1{font-size:18vh}.poster p{font-size:2vh}
+ .exit,#credits{bottom:3px;font-size:12px}
+ #stick{bottom:var(--bottom)}#duck{bottom:calc(var(--bottom) + 114px)}
+ #take{bottom:48%}#brace{bottom:calc(48% + 49px)}
+ #notice{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#throw{left:calc(var(--left) + 65px);bottom:calc(var(--bottom) + 144px)}
+@media(max-height:530px){#throw{bottom:calc(var(--bottom) + 114px)}}
+
+/* Open the field map along its crease on short landscape screens. */
+@media (orientation:landscape) and (max-height:610px) and (min-width:520px) {
+ .paper #sheet{padding:14px 17px;width:min(100%,660px)}
+ .paper #sheet h2{margin-bottom:12px}
+ .paper #sheet p{font-size:14px;line-height:1.38;margin-bottom:10px}
+ .paper #sheet button.gold{margin:7px 0 0}
+ .paper #sheet:has(>#chart){
+  display:grid;
+  width:min(100%,832px);
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:clamp(22px,5vw,44px);
+  grid-template-rows:1fr auto auto 1fr;
+  align-items:center;
+ }
+ #sheet:has(>#chart):has(>[data-action=heal]){grid-template-rows:1fr auto auto auto 1fr}
+ #sheet:has(>#chart)>:not(#chart){grid-column:2}
+ #sheet:has(>#chart) h2{align-self:end}
+ #chart{
+  grid-column:1;
+  grid-row:1/-1;
+  margin:0;
+  min-height:0;
+  height:min(400px,calc(100dvh - var(--top) - var(--bottom) - 30px));
+ }
+ #chart g[font-size] text:not([font-size]){font-size:8px}
+ #sheet:has(>#chart) button{font-size:16px;min-height:44px}
+ #sheet:has(>#chart) button.gold{align-self:start;padding:7px 12px;gap:6px}
+}
+@media (orientation:landscape) and (max-height:470px) and (min-width:520px) {
+ #sheet:has(>[data-action=map]){
+  display:grid;
+  width:min(100%,720px);
+  grid-template-columns:1.25fr 1fr;
+  column-gap:5vw;
+  align-items:center;
+ }
+ #sheet:has(>[data-action=map]) h2{grid-area:1/1;margin:0}
+ #sheet:has(>[data-action=map]) p:first-of-type{grid-area:2/1/5;margin:0;font-size:14px;line-height:1.38}
+ #sheet:has(>[data-action=map]) .gold{grid-area:5/1;margin:0}
+ #sheet:has(>[data-action=map]) p+p,#sheet:has(>[data-action=map]) .link+p{grid-column:1/-1}
+}
+@media (orientation:landscape) and (max-height:345px){
+ .poster{top:50%}
+ .exit{left:auto;right:max(4vw,var(--right));bottom:47px}
+}
+@media (orientation:landscape) and (max-height:360px) {
+ .paper #sheet{padding:10px 13px}
+ .paper #sheet h2{font-size:23px;margin-bottom:6px}
+ .paper #sheet p{font-size:13px;line-height:1.32;margin-bottom:7px}
+ .paper #sheet button.gold{margin-top:3px}
+ #sheet:has(>#chart) #stats{font-size:12px!important}
+ #sheet:has(>#chart) button{font-size:15px}
+ .touch #take{bottom:calc(var(--bottom) + 154px)}
+ .touch #brace{bottom:calc(var(--bottom) + 203px)}
+ .touch #notice{top:21%;max-width:55%}
+}
+#diagnostics{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(4vw,var(--right));width:44px;height:44px;color:#f5eedc;filter:drop-shadow(0 1px 4px #000);justify-content:center}
+#diagnostics:hover{color:var(--gold)}
+.workshop-mode{--workshop-accent:var(--gold)}

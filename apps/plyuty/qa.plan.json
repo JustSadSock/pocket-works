@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "survival",
+      "kind": "node-test",
+      "tier": "smoke",
+      "files": [
+        "tests/journey.test.mjs",
+        "tests/systems.test.mjs"
+      ]
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "ready": "#primary-action",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#controls"
+        },
+        {
+          "action": "visible",
+          "selector": "#sheet"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}
