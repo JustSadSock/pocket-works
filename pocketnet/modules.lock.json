@@ -215,7 +215,7 @@
     ]
   },
   "perekos": {
-    "current": "v20",
+    "current": "v21",
     "versions": [
       "v1",
       "v2",
@@ -236,7 +236,8 @@
       "v17",
       "v18",
       "v19",
-      "v20"
+      "v20",
+      "v21"
     ]
   },
   "throne-three": {

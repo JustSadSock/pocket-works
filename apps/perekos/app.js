@@ -1,3 +1,4 @@
+import {openTide,receiveTide,tideActive,lostTide,setTideAudio} from './tide-play.mjs';
 import {W,H,STEP,WALLS,RUNES,makeMatch,validState,tick,chooseRune,beginRound,reorderRunes,startRound,ringRadius,has,stats,EVOLUTIONS,FUSIONS,availableFusions,chooseEvolution,ARCHETYPES,validArchetype,forgeEdit,CLASS_SPELLS,makeMagicV2Practice} from './core.mjs';
 import {rune,description,compile,TYPES,legalRunes,chosenElement} from './runes.mjs';
 import {runeSeal} from './rune-seals.mjs';
@@ -972,7 +973,7 @@ function render(){
  combatPresentation.screen(ctx);
 }
 function handleEvents(){if(!active)return;let count=0;const played=new Set();for(const f of active.fx){if(f.id<=seen||count>=5||played.has(f.k))continue;sfx(f.k,active.actors.reduce((closest,a)=>!closest||Math.hypot(a.x-f.x,a.y-f.y)<Math.hypot(closest.x-f.x,closest.y-f.y)?a:closest,null)?.mageId?mage(active.actors.reduce((closest,a)=>!closest||Math.hypot(a.x-f.x,a.y-f.y)<Math.hypot(closest.x-f.x,closest.y-f.y)?a:closest,null).mageId).school:'fire');played.add(f.k);count++}seen=active.serial}
-function loop(now){const elapsed=Math.min(.13,(now-last)/1000||0);last=now;frame++;if(toastT>0){toastT-=elapsed;if(toastT<=0)$('toast').classList.remove('visible')}if(online?.active){if(!debugSession&&['draft','magic-build','magic-offer'].includes(online.view?.phase)&&now-netSyncAt>1700){netSyncAt=now;online.sync()}if(!debugSession&&active&&online.view?.phase==='fight'){online.sample(()=>mode==='fight'?playerInput():{x:0,y:0,aim:{x:active.actors[1-myIndex()].x,y:active.actors[1-myIndex()].y},attack:false,shield:false,dash:false},active.round,now);handleEvents()}if(frame%5===0)updateHud();acc=0}else if(mode==='fight'&&active&&!debugSession){acc+=elapsed;let steps=0;while(acc>=STEP&&steps<8){tick(active,playerInput());acc-=STEP;steps++;if(active.phase!=='fight')break}handleEvents();if(frame%5===0)updateHud();if(frame%120===0)remember();if(active.phase!=='fight')transition()}else acc=0;render();requestAnimationFrame(loop)}
+function loop(now){if(tideActive()){last=now;requestAnimationFrame(loop);return}const elapsed=Math.min(.13,(now-last)/1000||0);last=now;frame++;if(toastT>0){toastT-=elapsed;if(toastT<=0)$('toast').classList.remove('visible')}if(online?.active){if(!debugSession&&['draft','magic-build','magic-offer'].includes(online.view?.phase)&&now-netSyncAt>1700){netSyncAt=now;online.sync()}if(!debugSession&&active&&online.view?.phase==='fight'){online.sample(()=>mode==='fight'?playerInput():{x:0,y:0,aim:{x:active.actors[1-myIndex()].x,y:active.actors[1-myIndex()].y},attack:false,shield:false,dash:false},active.round,now);handleEvents()}if(frame%5===0)updateHud();acc=0}else if(mode==='fight'&&active&&!debugSession){acc+=elapsed;let steps=0;while(acc>=STEP&&steps<8){tick(active,playerInput());acc-=STEP;steps++;if(active.phase!=='fight')break}handleEvents();if(frame%5===0)updateHud();if(frame%120===0)remember();if(active.phase!=='fight')transition()}else acc=0;render();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 // The authenticated avatar is presentation only: never serialize art into a
 // combat save. Switching profiles does not change the sprite mid-round.
@@ -1072,6 +1073,9 @@ function roomInfo(roomId){
 function onlineView(view){
  if(!online?.active||!view)return;
  if(debugSession){online.view=view;return}
+ if(view.gameMode==='confluence'&&view.match&&view.phase!=='lobby'){
+  online.view=view;receiveTide(view,online,tideBack);return
+ }
  void refreshRival(view);
  online.view=view;active=view.match||null;
  if(active?.magicModeV2)active.magicSeat=view.me;
@@ -1120,12 +1124,12 @@ function updateNetworkLobby(view){
  const full=(view?.seats?.length||0)===2;
  const isHost=view?.host===view?.seats?.[view.me];
  $('net-start').hidden=!full||!isHost;
- for(const kind of ['rupture','duel','magic-v2']){const btn=$('net-mode-'+kind);btn.disabled=!isHost||(kind==='magic-v2'&&view.rulesVersion<10);btn.setAttribute('aria-pressed',String((view.gameMode||'rupture')===kind))}
- $('net-start').firstChild.textContent=view.gameMode==='magic-v2'?'Начать магию 2.0 ':view.gameMode==='duel'?'Начать дуэль ':'Начать Разлом ';
+ for(const kind of ['rupture','duel','magic-v2','confluence']){const btn=$('net-mode-'+kind);btn.hidden=kind==='confluence'&&view.rulesVersion<21;btn.disabled=!isHost||(kind==='magic-v2'&&view.rulesVersion<10);btn.setAttribute('aria-pressed',String((view.gameMode||'rupture')===kind))}
+ $('net-start').firstChild.textContent=view.gameMode==='confluence'?'Начать Слияние ':view.gameMode==='magic-v2'?'Начать магию 2.0 ':view.gameMode==='duel'?'Начать дуэль ':'Начать Разлом ';
  const useMagic=view.gameMode==='magic-v2';
  $('net-school-area').hidden=!useMagic;
- $('net-mages').closest('.net-mage-area').hidden=useMagic;
- $('net-archetypes').closest('.net-archetypes').hidden=useMagic;
+ $('net-mages').closest('.net-mage-area').hidden=useMagic||view.gameMode==='confluence';
+ $('net-archetypes').closest('.net-archetypes').hidden=useMagic||view.gameMode==='confluence';
  if(useMagic){
   const root=$('net-school-options');root.replaceChildren();
   for(const [id,label] of [['stone','Камень'],['fire','Огонь'],['storm','Молния']]){
@@ -1142,9 +1146,9 @@ function updateNetworkLobby(view){
 }
 online=new OnlineDuel({
  onView:onlineView,
- onRoom:roomId=>{roomInfo(roomId);if(!roomId){onlinePhase='';rivalKey='';rivalRequest++;pendingRival=null;rivalAppearance={...DEFAULT_APPEARANCE,source:'rival',colors:['#b26258','#ecc08f','#7a393f']}}},
+ onRoom:roomId=>{if(!roomId&&tideActive())lostTide();roomInfo(roomId);if(!roomId){onlinePhase='';rivalKey='';rivalRequest++;pendingRival=null;rivalAppearance={...DEFAULT_APPEARANCE,source:'rival',colors:['#b26258','#ecc08f','#7a393f']}}},
  onStatus:message=>{$('net-feedback').textContent=message;$('net-signal').textContent=message.includes('потеряна')?'НЕТ СВЯЗИ':online?.connected?'В СЕТИ':'ПОДКЛЮЧЕНИЕ';if(!['fight','draft','build','result','net-wait'].includes(mode))$('net-feedback').textContent=message},
- onError:message=>{$('net-feedback').textContent=message;toast(message);$('net-signal').textContent='ОШИБКА'},
+ onError:message=>{if(!online?.active)lostTide();$('net-feedback').textContent=message;toast(message);$('net-signal').textContent='ОШИБКА'},
  onPresence:roomRoster
 });
 function startNetwork(kind,code=''){
@@ -1161,7 +1165,7 @@ $('net-join').addEventListener('click',()=>{
 });
 $('net-resume').addEventListener('click',()=>startNetwork('resume'));
 $('net-start').addEventListener('click',()=>online.start());
-for(const kind of ['rupture','duel','magic-v2'])$('net-mode-'+kind).addEventListener('click',()=>{if(online?.active)online.chooseMode(kind)});
+for(const kind of ['rupture','duel','magic-v2','confluence'])$('net-mode-'+kind).addEventListener('click',()=>{if(online?.active)online.chooseMode(kind)});
 $('net-back').addEventListener('click',()=>{online.leave();onlinePhase='';active=null;show('menu')});
 $('net-wait-leave').addEventListener('click',()=>{online.leave();onlinePhase='';active=null;show('menu')});
 $('net-result-leave').addEventListener('click',()=>{online.leave();onlinePhase='';active=null;show('menu')});
@@ -1182,3 +1186,9 @@ const invite=incomingCode();
 if(invite){$('net-code').value=invite;show('online-lobby');$('net-feedback').textContent='Приглашение готово. Нажми «Войти».'}
 
 window.__perekosTest={get state(){return active},get mode(){return mode},get aim(){return input.aim?{...input.aim}:null},get appearance(){return {source:appearance.source,accountId:appearance.accountId,preset:appearance.preset,mascot:appearance.mascot,colors:appearance.colors,hasArt:!!appearance.artCanvas}},get hasPendingAppearance(){return !!pendingAppearance},get selectedGameMode(){return selectedGameMode},get selectedArchetype(){return selectedArchetype},forge:startForge,forgeEdit:(action,id)=>{if(!active||!forgeEdit(active,action,id))return false;remember();renderWorkbench();return true},refreshAvatar:()=>refreshAppearance({force:true}),start:newMatch,step:()=>{if(active){tick(active,{attack:true});if(active.phase!=='fight')transition()}},pick:(id,slot=null)=>{if(active?.phase==='draft'){return finishPick(id,slot)}return false},build:()=>{$('bench-fight').click()},reorder:(from,to)=>{const result=reorderRunes(active,from,to);if(result)renderWorkbench();return result},save:saveBuild};
+
+setTideAudio({get:()=>sound,set:v=>{if(sound!==v)setAudio()}})
+function tideBack(){
+ active=null;onlinePhase='';show('menu');$('open-tide').focus({preventScroll:true})
+}
+$('open-tide').addEventListener('click',()=>{if(online?.active)online.leave();openTide(tideBack)})

@@ -1055,3 +1055,25 @@
  .v2-pack-choose{min-height:38px}
 }
 @media(max-height:480px) and (orientation:landscape){.v2-pack-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* The mill sits in its own portrait viewport, including on desktop. */
+#tide:not([hidden]){position:fixed;inset:0;z-index:2100;display:grid;place-items:center;touch-action:none;overscroll-behavior:none;background:radial-gradient(ellipse at center,#27444b,#131f27 64%,#091722);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#tide-view{display:block;position:static;width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))* .5625));height:auto;aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:none;outline:none;box-shadow:0 0 40px #04122070;cursor:pointer}
+#menu .tide-entry{display:block;min-width:100%;margin:4px auto}
+#open-tide{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;background:#95edcf;color:#162f2d;box-shadow:inset 0 -4px #428d80;padding:8px 12px;font-size:15px;font-weight:950;letter-spacing:.035em;clip-path:polygon(0 0,96% 0,100% 27%,100% 100%,0 100%)}
+#open-tide small{font:700 11px/1.1 system-ui;letter-spacing:0}
+#open-tide:active{transform:translateY(2px)}
+#online-lobby .net-mode-selector:has(#net-mode-confluence:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-height:780px) and (max-width:920px){#menu #hero-preview{height:58px;width:54px}#menu .play-block>small{display:none}#menu h1{font-size:31px}}
+
+
+#menu{overflow-y:auto;touch-action:pan-y}
+#menu>*{flex-shrink:0}
+@media(max-height:690px) and (max-width:920px){
+ #menu{padding-block:6px}
+ #menu #hero-preview{display:none}
+ #menu .menu-composition{transform:none;margin:0}
+ #menu .menu-composition h1{margin:4px 0;font-size:32px}
+ #menu .play-block>button:not(.big-button),#menu .mode-option{padding-block:6px;min-height:38px}
+ #menu .menu-bottom{padding-top:4px}
+}

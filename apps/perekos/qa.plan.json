@@ -7,6 +7,7 @@
       "tier": "smoke",
       "files": [
         "tests/core.test.mjs",
+        "tests/confluence.test.mjs",
         "tests/aim-precision.test.mjs",
         "tests/duel-feedback.test.mjs",
         "tests/spell-kinetics.test.mjs",
@@ -89,6 +90,7 @@
       "tier": "smoke",
       "files": [
         "qa/journey.spec.js",
+        "qa/confluence.spec.js",
         "qa/avatar.spec.js",
         "qa/net.spec.js",
         "qa/visual-review.spec.js",
