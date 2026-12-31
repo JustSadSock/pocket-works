@@ -1,3 +1,5 @@
+import {installMobileRuntime} from '../../shared/mobile-runtime.js'
+import {createWorkshopMode} from '../../shared/workshop-mode.js'
 import {Game,goal,texts} from './game.js'
 import {chart} from './map.js'
 import {makeView} from './view.js'
@@ -6,6 +8,15 @@ import {engine,inside,items} from './layout.js'
 import {dist,clamp} from './physics.js'
 
 // serviceWorker.register('./sw.js') is owned by shared/update-manager.js.
+installMobileRuntime()
+createWorkshopMode({
+ appName:'PLYUTY — After the Silence',
+ version:'1.0.0',
+ cachePrefix: 'plyuty-',
+ storageNamespace: 'pocket-works:plyuty',
+ shortcut:false,
+ onReset(){location.reload()}
+})
 const $=id=>document.getElementById(id),canvas=$('stage'),sheet=$('sheet'),audio=new Soundscape()
 const prefix='pocket-works:plyuty:'
 function read(key){try{return localStorage.getItem(prefix+key)}catch{return null}}

@@ -151,3 +151,6 @@ progress{accent-color:var(--gold);height:5px;width:min(240px,72vw)}
  .touch #brace{bottom:calc(var(--bottom) + 203px)}
  .touch #notice{top:21%;max-width:55%}
 }
+#diagnostics{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(4vw,var(--right));width:44px;height:44px;color:#f5eedc;filter:drop-shadow(0 1px 4px #000);justify-content:center}
+#diagnostics:hover{color:var(--gold)}
+.workshop-mode{--workshop-accent:var(--gold)}

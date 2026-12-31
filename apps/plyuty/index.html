@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="./icons/icon.svg">
 <link rel="stylesheet" href="../../shared/mobile-runtime.css">
 <link rel="stylesheet" href="../../shared/update-manager.css">
+<link rel="stylesheet" href="../../shared/workshop-mode.css">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -21,13 +22,16 @@
 <h1>PLYUTY</h1>
 <p lang="en">AFTER THE SILENCE</p>
 <nav>
-<button id="primary-action" class="gold">Начать игру</button>
+<button data-native-press id="primary-action" class="gold">Начать игру</button>
 <button id="walk">Дневная прогулка</button>
 <button id="controls">Управление</button>
 <button id="options">Настройки</button>
 <button id="new" hidden>Начать заново</button>
 </nav></div>
 <a class="exit" href="../../">← Pocket Works</a>
+<button id="diagnostics" type="button" data-workshop-trigger data-native-press aria-label="Workshop · Диагностика" title="Диагностика Pocket Works">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M14 5a5 5 0 0 0-1 5L3 20l2 2 10-10a5 5 0 0 0 6-6l-4 3-2-2 3-4a5 5 0 0 0-4 2Z"/></svg>
+</button>
 <button id="credits">О местности</button>
 </section>
 <section id="loading" hidden><span>Плюти</span><progress max="100"></progress><small>Настраиваем приёмник…</small></section>
