@@ -819,7 +819,7 @@ dialog:has(.sample) {
 dialog:has(.sample) .row {
   font-size: 15px;
 }
-.home .menu {
+:root:not(.glTable) .home .menu {
   animation: arrive 0.36s 0.08s backwards ease-out;
 }
 @keyframes veil {
@@ -838,7 +838,7 @@ html.quiet dialog::backdrop {
     animation: none;
   }
 }
-.notice {
+small.notice {
   animation: arrive 0.17s ease-out;
 }
 
@@ -4634,7 +4634,7 @@ canvas#goban.turning {
 .matchClocks.spent:not(.onTable) {
   display: none;
 }
-:root #root.live.notice aside section.scorePlate {
+:is(:root #root.live.notice aside section.scorePlate, .scorePlate.departing) {
   --plate: #48372a;
   --vein: #856041;
   width: min(316px, 94%);
@@ -4661,11 +4661,11 @@ canvas#goban.turning {
   text-shadow: 0 1px 2px #120d08;
   z-index: 3;
 }
-:root #root.live.notice aside section.scorePlate[data-finish='slate'] {
+:is(:root #root.live.notice aside section.scorePlate, .scorePlate.departing)[data-finish='slate'] {
   --plate: #222a2a;
   --vein: #3e514e;
 }
-:root #root.live.notice aside section.scorePlate h2 {
+:is(:root #root.live.notice aside section.scorePlate, .scorePlate.departing) h2 {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -4689,14 +4689,14 @@ canvas#goban.turning {
 .scorePlate i {
   color: #dfc59c;
 }
-:root #root.live.notice aside section.scorePlate small {
+:is(:root #root.live.notice aside section.scorePlate, .scorePlate.departing) small {
   color: #f1ddbb;
   display: block;
   line-height: 1.3;
   margin-top: 2px;
 }
 @media (max-height: 480px) {
-  :root #root.live.notice aside section.scorePlate {
+  :is(:root #root.live.notice aside section.scorePlate, .scorePlate.departing) {
     display: flex;
     width: fit-content;
     max-width: 98%;
@@ -4704,7 +4704,7 @@ canvas#goban.turning {
     align-items: center;
     padding: 4px 20px;
   }
-  :root #root.live.notice aside section.scorePlate .sum {
+  :is(:root #root.live.notice aside section.scorePlate, .scorePlate.departing) .sum {
     width: auto;
   }
 }
@@ -4721,4 +4721,46 @@ canvas#goban.turning {
   overflow: hidden;
   clip-path: inset(50%);
   pointer-events: none;
+}
+
+.pastTable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Keep the modal in the top layer for the exit without delaying focus,
+   starting a match, or removing the controls from the underlying page. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.quiet) #sheet[open] {
+    animation: openSheet 0.24s cubic-bezier(0.2, 0.72, 0.18, 1);
+  }
+  @supports (transition-behavior: allow-discrete) {
+    :root:not(.quiet) #sheet:not([open]),
+    :root:not(.quiet) #sheet:not([open])::backdrop {
+      transition:
+        opacity 0.16s ease-in,
+        translate 0.16s ease-in,
+        display 0.16s allow-discrete,
+        overlay 0.16s allow-discrete;
+      opacity: 0;
+      pointer-events: none;
+    }
+    :root:not(.quiet) #sheet:not([open]) {
+      translate: 0 8px;
+    }
+  }
+}
+@keyframes openSheet {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.986;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
 }

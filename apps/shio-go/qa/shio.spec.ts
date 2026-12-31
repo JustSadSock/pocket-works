@@ -464,8 +464,14 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
   await click('resume');
   await expect(page.locator('.scorePlate')).toHaveCount(0);
   await expect(page.locator('.matchClocks:not(.spent)')).toHaveCount(1);
+  const motion = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
+  await expect.poll(async () => (await motion()).tableMoving).toBe(false);
+  expect((await motion()).pitch).toBe(29);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await click('pass');
   await click('pass');
+  expect(await motion()).toMatchObject({ tableMoving: false, pitch: 9 });
+  await expect(page.locator('#sum2')).toHaveText('3,5');
   await click('accept');
   await click('finish');
   await expect(page.locator('.scorePlate small')).toContainText('Белые +3,5');
