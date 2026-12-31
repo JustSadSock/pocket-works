@@ -177,8 +177,13 @@ export function journal({ records, opt, popup, btn, persist, fx, sheet }) {
     album(records(), sheet, btn, persist, fx, opt);
   }
   const empty = () =>
-    '<p>Для выбранного размера пока нет разобранных партий с вашим цветом. Завершите партию, выберите свой цвет в архиве и дождитесь полного разбора.</p>' +
-    btn('archive', 'Открыть партии', 'primary');
+    '<div class="noRecords"><span aria-hidden="true"><i class="disk c1"></i><i class="disk c2"></i></span><p>' +
+    (filter
+      ? 'Пока нет разборов на доске ' + filter + ' × ' + filter + '.'
+      : 'Пока нет разборов за ваш цвет.') +
+    '</p><p>В альбоме выберите свой цвет и откройте разбор партии.</p>' +
+    btn('archive', 'Открыть партии', 'primary') +
+    '</div>';
   function progress() {
     const list = items().filter(own).reverse(),
       scored = list.filter(stats);

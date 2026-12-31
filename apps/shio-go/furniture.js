@@ -2,7 +2,7 @@ import { adjustControls } from './mechanics.js';
 import * as T from './three.min.js';
 import { boardTexture } from './board.js';
 import { patina } from './candles.js';
-import { carvedKey, legend } from './keys.js';
+import { carvedKey, legend, hovering } from './keys.js';
 import { dispose } from './studio.js';
 import { eye, surface } from './desk.js';
 
@@ -148,7 +148,7 @@ export function mountDesk(world, cam, sun, renderer) {
   const sig = r ? [r.w, r.h, r.side, cam.theme, cam.fittings] : [];
   const keys = r
     ? [...r.sheet.querySelectorAll('header button, .studyTabs:not(.narrow) button')]
-        .filter((b) => b.offsetWidth && (!r.sheet.classList.contains('bookNotes') || b.closest('header')))
+        .filter((b) => b.offsetWidth)
         .map((el) => {
           let x = 0,
             z = 0;
@@ -213,7 +213,7 @@ export function mountDesk(world, cam, sun, renderer) {
     data.station.caps[i].selected = on;
     const pressed = el.matches(':active');
     const amount = pressed ? 0.31 : 1;
-    const hover = el.matches(':hover') && !pressed;
+    const hover = hovering(el) && !pressed;
     if (cap.userData.hover !== hover) {
       hoverChanged = true;
       cap.userData.hover = hover;

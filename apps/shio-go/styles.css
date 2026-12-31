@@ -4298,10 +4298,7 @@ canvas#goban.turning {
   font-variant: small-caps;
   letter-spacing: 0.03em;
 }
-:root.glTable #root :is(#tray .menu, .controls) button:focus-visible {
-  outline: 2px solid #fff1ce;
-  outline-offset: 3px;
-}
+
 
 #root.live.magnified header {
   background: #14221fec;
@@ -5489,14 +5486,14 @@ canvas#goban.turning {
   border: 0;
 }
 :root #sheet[open][data-station][data-solid] header button,
-:root #sheet[open][data-station][data-solid]:not(.bookNotes) .studyTabs:not(.narrow) button {
+:root #sheet[open][data-station][data-solid] .studyTabs:not(.narrow) button {
   opacity: 0;
   transform: none;
   translate: none;
   animation: none;
 }
-:root #sheet[open][data-station][data-solid] header button:focus-visible,
-:root #sheet[open][data-station][data-solid]:not(.bookNotes) .studyTabs:not(.narrow) button:focus-visible {
+:root[data-keys] #sheet[open][data-station][data-solid] header button:focus-visible,
+:root[data-keys] #sheet[open][data-station][data-solid] .studyTabs:not(.narrow) button:focus-visible {
   opacity: 1;
   background: transparent;
   color: transparent;
@@ -5658,7 +5655,7 @@ canvas#goban.turning {
   font: 16px/1.5 system-ui;
   color: #eddec3;
 }
-:root #sheet[open].bookNotes[data-station] header {
+:root #sheet[open].bookNotes[data-station]:not([data-solid]) header {
   background: #2b1b10;
 }
 :root #sheet[data-station] header button:active {
@@ -6119,13 +6116,6 @@ canvas#goban.turning {
 .glTable #tray[data-match] #matchCase > * {
   opacity: 0;
 }
-.glTable #tray[data-match] #matchCase:has(:focus-visible) > * {
-  opacity: 1;
-}
-.glTable #tray[data-match] #matchCase:has(:focus-visible) {
-  background: linear-gradient(#37241999, #251911ac), var(--cap);
-}
-
 /* Match record: linen over a milled case, brass rail and a strip of paper. */
 :root #root.play.studying aside {
   --case-tone: #38291e;
@@ -6477,4 +6467,722 @@ canvas#goban.turning {
 }
 #root.studying .transport #episodes[aria-pressed='true'] {
   font-variant-numeric: tabular-nums;
+}
+
+/* Only the paper scrolls. The cover, title and carved tab keys stay in place. */
+:root #sheet[open][data-station='book'] .recordLeaf {
+  --ink: #392619;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #89674366 transparent;
+  background:
+    linear-gradient(96deg, #76533144, transparent 9%, #fff3d62b 81%, #83624420),
+    linear-gradient(#fff3d7f5, #e9d6b2ed),
+    url(assets/cloth.webp) center/330px;
+  border-radius: 3px 9px 9px 3px;
+  box-shadow:
+    inset 0 0 9px #8d633333,
+    0 1px #b6a07d,
+    0 2px #e6d1a9,
+    0 5px 10px #1d110b82;
+  color: var(--ink);
+  text-shadow: 0 1px #fff6;
+  margin: 1px 4px 6px;
+  padding: clamp(10px, 2vw, 23px) clamp(14px, 3.2vw, 33px);
+}
+:root #sheet[data-station='book'] .recordLeaf :is(p, h3, b, small, .studyTabs button, .drillRow) {
+  color: inherit;
+  text-shadow: inherit;
+}
+:root #sheet[data-station='book'] .recordLeaf .narrow {
+  border-radius: 0;
+  padding: 0 0 11px;
+  border-bottom: 1px solid #6c452559;
+  margin-bottom: 18px;
+}
+:root #sheet[data-station='book'] .recordLeaf .narrow button.selected {
+  background: #7957361c;
+  color: #683820;
+  box-shadow: inset 0 -2px #8b4936;
+}
+.recordLeaf .figures {
+  margin-block: 14px;
+  text-align: center;
+  font: 16px Georgia;
+}
+.recordLeaf .figures > div {
+  flex: 1;
+}
+.recordLeaf .figures b {
+  font-size: clamp(19px, 5vw, 30px);
+}
+:root #sheet[data-station='book'] .recordLeaf > button[data-do='archive'] {
+  color: #5d341c;
+  text-decoration: underline;
+}
+.recordLeaf .trend {
+  background: repeating-linear-gradient(#70402d2b 0 1px, transparent 1px 25%);
+}
+.recordLeaf :is(.phase div, .meter) {
+  background: #84603e40;
+}
+.recordLeaf :is(.phase div i, .meter i, .won i) {
+  background: linear-gradient(90deg, #435448, #647565);
+}
+:root #sheet .recordLeaf .drillRow {
+  border-radius: 0;
+  width: 100%;
+  border-bottom: 1px solid #74442933;
+  font:
+    16px Georgia,
+    serif;
+  min-height: 48px;
+}
+.recordLeaf .noRecords {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-top: clamp(9px, 6vh, 78px);
+}
+:root #sheet .recordLeaf .noRecords p {
+  font:
+    17px/1.36 Georgia,
+    serif;
+  margin: 4px auto;
+  text-wrap: balance;
+}
+:root #sheet .recordLeaf .noRecords p + p {
+  font-size: 15px;
+  max-width: 37ch;
+}
+.recordLeaf .noRecords span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.recordLeaf .noRecords .disk {
+  width: 31px;
+  height: 31px;
+  box-shadow:
+    inset 0 0 3px #401a0b55,
+    1px 4px 5px #3221138a;
+}
+.recordLeaf .noRecords .disk + i {
+  margin: -9px 0 0 1px;
+}
+:root #sheet .recordLeaf .noRecords button {
+  max-width: 256px;
+  margin: 18px auto 15px;
+}
+@media (max-height: 500px) {
+  .recordLeaf .noRecords {
+    padding-top: 0;
+  }
+  .recordLeaf .noRecords span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.quiet) #sheet .recordLeaf {
+    animation: layNote 0.27s ease-out;
+  }
+}
+@keyframes layNote {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+/* Keep the invisible native hit surface invisible, including dialog focus restoration. */
+:root.glTable:not([data-keys]) #root :is(#tray, .controls) button:focus,
+:root:not([data-keys]) #sheet[data-solid] :is(header, .studyTabs) button:focus {
+  outline: none !important;
+}
+:root.glTable #root :is(#tray .menu, .controls) button,
+:root #sheet[data-solid] :is(header, .studyTabs:not(.narrow)) button {
+  -webkit-tap-highlight-color: transparent;
+}
+:root.glTable #root.live .controls button,
+:root.glTable #root #tray .menu button {
+  border-radius: 7px;
+  opacity: 0 !important;
+  filter: none !important;
+}
+:root.glTable[data-keys] #root.live .controls button:focus-visible,
+:root.glTable[data-keys] #root #tray .menu button:focus-visible {
+  opacity: 1 !important;
+  outline: 2px solid #f8d48a;
+  outline-offset: 2px;
+}
+:root.glTable[data-keys] #tray #matchCase > :has(:focus-visible) {
+  opacity: 1;
+  visibility: hidden;
+}
+:root.glTable[data-keys] #tray #matchCase button:focus-visible {
+  opacity: 1;
+  visibility: visible;
+  outline: 2px solid #ffe4ab;
+  outline-offset: -1px;
+  border-radius: 6px;
+  color: transparent !important;
+  background: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+:root.glTable[data-keys] #tray #matchCase button:focus-visible * {
+  visibility: hidden;
+}
+:root[data-keys]
+  #sheet[open][data-station][data-solid]
+  :is(header, .studyTabs:not(.narrow))
+  button:focus-visible {
+  border-radius: 6px;
+  background: none;
+  color: transparent;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* A removable tablet, with a recessed ivory tally between the heading and keys. */
+:root #sheet:has(.verdict) {
+  --darken: linear-gradient(#180d0a8c, #160d07bf);
+  width: min(414px, calc(100vw - 30px));
+  height: fit-content;
+  min-height: 0;
+  margin: auto;
+  max-height: calc(100dvh - 37px);
+  max-width: none;
+  padding: 23px 21px 24px;
+  overflow: auto;
+  isolation: isolate;
+  box-sizing: border-box;
+  border: 1px solid #251911;
+  border-radius: 12px;
+  color: #fff0ce;
+  background:
+    linear-gradient(132deg, #fff4dc22, transparent 35%, #09070434),
+    var(--darken),
+    var(--surface) center/cover;
+  box-shadow:
+    inset 0 2px 1px #fff5,
+    inset 0 -2px #100b0799,
+    0 2px #493326,
+    0 3px #c59c64,
+    0 5px #492d1f,
+    0 8px #23180f,
+    0 11px 9px #08040373,
+    0 24px 36px #13090580;
+  transform: perspective(950px) rotateX(9deg);
+}
+:root #sheet:has(.verdict)::backdrop {
+  background: #09090770;
+  backdrop-filter: blur(4px);
+}
+:root #sheet:has(.verdict) header {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  position: relative;
+  box-shadow: none;
+}
+:root #sheet:has(.verdict) header h2 {
+  margin: 0;
+  padding: 0 15px;
+  color: inherit;
+  text-align: center;
+  font:
+    normal clamp(21px, 5.5vw, 27px) / 1.17 Georgia,
+    serif;
+  letter-spacing: -0.015em;
+  text-shadow:
+    0 1px #190908,
+    0 -1px 1px #0006;
+}
+:root #sheet:has(.verdict) header:before,
+:root #sheet:has(.verdict) header:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 32% 27%, #fff6c7, #c99a5c 40%, #624121 77%);
+  box-shadow:
+    0 1px 1px #ffebbe73,
+    0 -1px 2px #100902,
+    inset 0 0 0 0.6px #5d3d1f;
+}
+:root #sheet:has(.verdict) header:before {
+  left: 0;
+}
+:root #sheet:has(.verdict) header:after {
+  right: 0;
+}
+:root #sheet .verdict {
+  text-align: center;
+  line-height: 1.15;
+}
+:root #sheet .verdict p {
+  font:
+    17px/1.3 Georgia,
+    serif;
+  margin: 14px auto 0;
+  color: #f3d7a7;
+  text-wrap: balance;
+  text-shadow: 0 1px 2px #000a;
+}
+.finalPair,
+.surrender {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 18px auto 0;
+}
+.finalPair {
+  padding: 14px 4px;
+  gap: 4px;
+  color: #3b2717;
+  text-shadow: 0 1px #fff9;
+  border-radius: 5px;
+  background:
+    linear-gradient(100deg, #90653135, #fff2ce32 27%, #fff3ce20 69%, #95642c33),
+    linear-gradient(#f7e9cfec, #dfc79ecc),
+    url(assets/ash.webp) center/cover;
+  box-shadow:
+    inset 0 2px 4px #3e210aa8,
+    0 -1px 1px #130c07,
+    0 1px #fff3;
+}
+.finalPair span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  font:
+    normal clamp(24px, 6.4vw, 31px) / 1.2 Georgia,
+    serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.finalPair em {
+  font: 24px Georgia;
+  color: #8a6238;
+}
+.finalPair .disk,
+.surrender .disk {
+  width: 27px;
+  height: 27px;
+  box-shadow:
+    inset 0 0 4px #34210b80,
+    0 3px 3px #3c211277,
+    3px 6px 8px #240d044a;
+}
+.surrender .disk {
+  width: 38px;
+  height: 38px;
+}
+.surrender i + i {
+  margin: -10px 0 0 1px;
+}
+.confirmKeys {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 12px;
+  margin-top: 24px;
+}
+:root #sheet .verdict button {
+  margin: 0;
+  padding: 8px 5px;
+  min-height: 48px;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  font:
+    600 clamp(15px, 3.85vw, 17px) / 1.15 Georgia,
+    serif;
+  color: #fff0cd;
+  text-shadow: 0 -1px 1px #1d110a;
+  background:
+    linear-gradient(165deg, #321d1155, #190c0880),
+    var(--surface) center/cover;
+  --lip: #463023;
+  --rim: #19100c;
+  border: 1px solid #22140b;
+  border-radius: 8px;
+  transform: translateY(-3px);
+  transition:
+    transform 0.1s ease-out,
+    box-shadow 0.11s ease-out;
+  box-shadow:
+    inset 0 1px 1px #fff8,
+    inset 0 0 0 2px #f0d19b3b,
+    0 3px var(--lip),
+    0 5px var(--rim),
+    0 8px 5px #0008;
+}
+:root #sheet .verdict .primary {
+  --lip: #ac7946;
+  --rim: #4b2c19;
+  color: #462b19;
+  text-shadow: 0 1px #fff9;
+  background:
+    linear-gradient(165deg, #fff6dc85, #b77e4247),
+    url(assets/ash.webp) center/cover;
+  outline: 1px solid #61422778;
+  outline-offset: -5px;
+}
+:root #sheet .verdict button:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 3px #34221552,
+    0 1px var(--rim),
+    0 2px 2px #0007;
+}
+:root[data-keys] #sheet .verdict button:focus-visible {
+  outline: 2px solid #f7d697;
+  outline-offset: 3px;
+}
+:root:not([data-keys]) #sheet .verdict button:not(.primary):focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.quiet) #sheet[open]:has(.verdict) {
+    animation: offer 0.32s cubic-bezier(0.24, 0.76, 0.24, 1);
+  }
+  :root:not(.quiet) #sheet[open] .verdict .disk {
+    animation: presentStone 0.36s cubic-bezier(0.18, 0.7, 0.14, 1) backwards;
+  }
+  :root:not(.quiet) #sheet[open] .verdict .c2 {
+    animation-delay: 55ms;
+  }
+}
+@keyframes offer {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    transform: perspective(950px) rotateX(20deg) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes presentStone {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+    scale: 1.08;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@media (max-height: 360px) {
+  :root #sheet:has(.verdict) {
+    padding-block: 15px 18px;
+  }
+  .finalPair {
+    margin-top: 10px;
+    padding: 8px 4px;
+  }
+  .confirmKeys {
+    margin-top: 16px;
+  }
+}
+
+/* The annotations are ink on the same plane as the leaf in ledger.js. */
+:root #root.play.studying aside {
+  --reading: #372517;
+  --case-tone: #f3e6c9;
+  position: relative;
+  transform-origin: center;
+  overflow: visible;
+  border: 0;
+  background:
+    linear-gradient(95deg, #9055282e, transparent 25%, #fff1cf34),
+    linear-gradient(#fff1d8f0, #efdbb9ef),
+    url(assets/cloth.webp) center/310px;
+  color: var(--reading);
+  text-shadow: 0 1px #fff6;
+  border-radius: 4px 6px 7px 3px;
+  box-shadow:
+    0 1px #806844,
+    0 3px #f3d9ad,
+    0 4px #8f714c,
+    0 6px #d7bc8d,
+    0 10px #422d1c,
+    0 15px 20px #0007;
+}
+:root.glTable #root.play.studying aside[data-bound] {
+  background: none;
+  box-shadow: none;
+}
+:root.glTable #root.play.studying aside[data-bound] .turnKeys button:not(.export) {
+  opacity: 0;
+  filter: none;
+  transition: none;
+}
+:root.glTable[data-keys] #root.play.studying aside[data-bound] .turnKeys button:not(.export):focus-visible {
+  opacity: 1;
+  color: transparent;
+  background: none;
+  text-shadow: none;
+  box-shadow: none;
+  border-color: transparent;
+  outline: 2px solid #ecc079;
+  outline-offset: 1px;
+  transform: none;
+}
+:root #root.play.studying aside h2 {
+  color: var(--reading);
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px #fff9;
+}
+:root #root.studying aside .history {
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  border-block: 1px solid #8451295c;
+  color: #3b281d;
+}
+#root.studying .history .timeline {
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, #7d53231d 0 1px, transparent 1px 5%), #bda37c54;
+  box-shadow: 0 0 0 1px #75432280;
+}
+#root.studying .history #plot {
+  background: none;
+}
+#root.studying aside .movePair .actual {
+  color: #46311c;
+}
+#root.studying aside .movePair .bestMove {
+  color: #294e43;
+  background: #51755917;
+  border-radius: 4px;
+  text-shadow: 0 1px #fff8;
+  box-shadow: inset 0 0 0 1px #43593760;
+}
+#root.studying aside .movePair .bestMove[aria-pressed='true'] {
+  background: #415649;
+  color: #fff0c6;
+  text-shadow: 0 1px #262013;
+}
+#root.studying .movePair .quality {
+  color: var(--grade, #583f26);
+  font-weight: 600;
+}
+#root.studying .good {
+  --grade: #31583c;
+}
+#root.studying .fair {
+  --grade: #865625;
+}
+#root.studying .miss {
+  --grade: #963929;
+}
+#root.studying aside .odds,
+#root.studying aside .progressNote,
+#root.studying aside .reviewFoot button,
+#root.studying aside .reviewFoot span {
+  color: #493421;
+}
+#root.studying aside .studyError {
+  color: #822819;
+}
+#root.studying aside .odds i {
+  background: #bbaa8a;
+}
+#root.studying aside .odds i:before {
+  background: #775235;
+}
+#root.studying aside .medal strong {
+  color: #301f13;
+  background:
+    radial-gradient(closest-side, #f5e4c3 80%, transparent 85%),
+    conic-gradient(#856033 var(--rating), #693a142e 0);
+}
+#root.studying .reviewFoot progress {
+  background: #8562362b;
+}
+#root.studying .reviewFoot progress::-webkit-progress-value {
+  background: #926531;
+}
+#root.studying .reviewFoot progress::-moz-progress-bar {
+  background: #926531;
+}
+#root.studying .transport button#episodes {
+  color: #80341f;
+  font-weight: 600;
+  text-shadow: 0 1px #fff9;
+}
+#root.studying .transport #episodes[aria-pressed='true'] {
+  background: #892e2014;
+}
+#root.studying .lineCompare,
+#root.studying .lineCompare .lineLabel,
+#root.studying .lineCompare button,
+#root.studying .lineCompare .lineTabs b {
+  color: #422918;
+}
+#root.studying .lineCompare .lineHead button {
+  color: #813c28;
+}
+#root.studying .lineCompare .lineTabs {
+  background: #875a2e1a;
+  box-shadow: inset 0 1px 4px #48290b66;
+}
+#root.studying .lineCompare .lineTabs button[aria-pressed='true'] {
+  background: linear-gradient(150deg, #3e5e50, #203b33);
+  text-shadow: 0 1px #160c07;
+  color: #f5e7c9;
+}
+#root.studying .lineCompare .lineTabs button[aria-pressed='true'] b {
+  color: #fff1d4;
+}
+#root.studying .lineSteps [aria-pressed='true'],
+#root.studying .lineSteps [data-do='line-play'] {
+  background: #8653331a;
+  box-shadow: inset 0 -2px #855323;
+}
+#root.studying .lineHead strong {
+  font-size: 22px;
+}
+#root.studying .lineHead {
+  border-bottom: 1px solid #582c1561;
+}
+#root.studying .turnKeys .export {
+  color: #51341e;
+}
+:root.glTable #root.studying aside[data-bound] .turnKeys .export {
+  color: #f4ddb6;
+}
+#root.studying .timeline:focus-within {
+  outline: none;
+}
+:root[data-keys] #root.studying .timeline:focus-within {
+  outline: 2px solid #763f23;
+}
+@media (min-height: 650px) and (min-width: 980px) and (min-aspect-ratio: 11/10) {
+  :root #root.play.studying {
+    --review-height: 426px;
+    --review-rows: 38px 74px 118px 47px 51px;
+  }
+  :root #root.play.studying aside {
+    gap: 15px;
+    padding: 24px 21px 14px;
+  }
+  :root #root.studying aside .history .timeline {
+    height: 91px;
+  }
+}
+@media (max-width: 599px) and (min-height: 730px) and (orientation: portrait) {
+  :root #root.play.studying {
+    --review-height: 292px;
+    --review-rows: 29px 57px 70px 36px 43px;
+  }
+  :root #root.play.studying aside {
+    padding: 18px 14px 9px;
+    gap: 7px;
+  }
+  :root #root.studying aside .history .timeline {
+    height: 50px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root.glTable #root.studying aside[data-bound] .turnKeys .export {
+    color: #49331d;
+  }
+  :root #root.play.studying aside {
+    padding-inline: 16px;
+  }
+}
+
+:root #root.studying aside .odds small,
+:root #root.studying aside .quality small,
+:root #root.studying aside .reviewFoot .progressNote {
+  color: inherit;
+  opacity: 1;
+}
+:root #root.studying .lineCompare .lineLabel {
+  font:
+    16px Georgia,
+    serif;
+}
+:root #root.studying.variants aside {
+  padding-inline: clamp(15px, 1.55vw, 27px);
+}
+:root #root.studying .lineHead strong {
+  font-size: clamp(17px, 4vw, 22px);
+}
+:root #root.studying .lineSteps button:not([data-do='line-play']) {
+  position: relative;
+}
+:root #root.studying .lineSteps button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px #974730;
+  background: #904c261c;
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  :root #root.play.studying {
+    --review-height: 232px;
+  }
+  :root #root.play.studying aside {
+    padding: 17px 12px 5px;
+  }
+  :root #root.studying .lineCompare .lineLabel {
+    font-size: 13px;
+  }
+}
+@media (max-height: 590px) and (orientation: portrait) {
+  :root #root.play.studying aside {
+    padding: 11px 13px 4px;
+  }
+  :root #root.studying .lineCompare .lineLabel {
+    font-size: 13px;
+  }
+}
+@media (max-width: 599px) and (min-height: 591px) and (max-height: 729px) and (orientation: portrait) {
+  :root #root.play.studying aside {
+    padding: 14px 13px 5px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1099/1000) and (min-height: 541px) {
+  :root #root.play.studying aside {
+    padding-top: 16px;
+  }
+}
+
+#root.studying .timeline {
+  touch-action: none;
+  cursor: ew-resize;
+}
+#root.studying .timeline #ply {
+  pointer-events: none;
+}
+#root.studying .timeline:before {
+  content: '';
+  position: absolute;
+  inset: -4px 0 -13px;
+  background: transparent;
+  z-index: 2;
+}
+#root.studying .paperEdge {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }

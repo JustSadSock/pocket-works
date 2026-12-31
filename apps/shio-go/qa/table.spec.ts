@@ -31,6 +31,18 @@ test('Review overlays and personal records survive a reload', async ({ page }) =
   await expect(page.locator('.trend .bar')).toHaveCount(1);
   await click('scope:19');
   await expect(page.locator('.trend .bar')).toHaveCount(0);
+  const nav = page.locator('#sheet .studyTabs:not(.narrow)');
+  const tab = nav.locator('[data-do=progress]');
+  await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  const top = () => tab.evaluate((node) => node.offsetTop + node.parentElement!.offsetTop);
+  const y = await top();
+  await nav.locator('[data-do=train]').click();
+  await expect(page.locator('.recordLeaf')).toBeVisible();
+  expect(await top()).toBe(y);
+  if (await page.locator('#sheet[data-solid]').count()) await expect(tab).toHaveCSS('opacity', '0');
+  await nav.locator('[data-do=archive]').click();
+  await expect(page.locator('.album')).toBeVisible();
+  expect(await top()).toBe(y);
 });
 
 test('Canvas fallback shadow extends beyond the canvas and turns away from the lamp', async ({ page }) => {
