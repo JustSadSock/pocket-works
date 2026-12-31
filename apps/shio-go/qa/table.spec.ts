@@ -107,7 +107,28 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
       .locator('[data-do="' + key + '"]')
       .first()
       .click();
-  for (const key of ['local', 'set:size:19', 'start']) await click(key);
+  for (const key of ['local', 'set:size:19']) await click(key);
+  // Inspect the first paint in the click task, even on a software GPU.
+  const first = await page.locator('[data-do=start]').evaluate((button: HTMLButtonElement) => {
+    const ready = document.documentElement.classList.contains('glTable');
+    const still = document.querySelector('#still') as any;
+    const spacing = still.view.s / still.view.side;
+    button.click();
+    const game = document.querySelector('#goban') as any;
+    return {
+      ready,
+      spacing,
+      actual: game.view.s / game.view.side,
+      joined: !!game.joined,
+      snapshot: !!document.querySelector('.pastTable'),
+      moving: game.openingAt != null,
+      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    };
+  });
+  expect(first.spacing).toBeCloseTo(first.actual, 4);
+  if (first.ready && !first.reduced) {
+    expect(first).toMatchObject({ joined: true, snapshot: false, moving: true });
+  }
   const board = page.locator('#goban');
   const target = () =>
     board.evaluate((el: any) => {
@@ -117,6 +138,7 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
     });
   // Compare zoom bounds at a fixed pitch, after the introductory camera move.
   await page.waitForFunction(() => !(document.querySelector('#goban') as any)?.openingAt);
+  await expect(page.locator('#root')).not.toHaveClass(/arranging/);
   const a = await target();
   // Mobile WebKit lacks a native wheel driver. Dispatch the same CSS-pixel
   // delta on each device and check projection, selection and reset together.
@@ -402,6 +424,14 @@ test('Turn both sides of an archive leaf, cancel a drag and restore the recorded
   await page.mouse.down();
   await page.mouse.move(x - 25, y, { steps: 3 });
   await expect(page.locator('.leafMotion')).toHaveCount(1);
+  if (count === 2) {
+    const shift = await book.evaluate((s) => {
+      const fixed = s.querySelector('.folioLeft') as HTMLElement;
+      const page = s.querySelector(':scope > .leaf') as HTMLElement;
+      return Math.abs(fixed.offsetWidth - page.offsetWidth) + Math.abs(fixed.offsetLeft - page.offsetLeft);
+    });
+    expect(shift).toBeLessThanOrEqual(1);
+  }
   await page.mouse.up();
   await expect(current).toHaveAttribute('data-index', '0');
   await page.locator('.album footer button').last().click();
