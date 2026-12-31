@@ -14,6 +14,13 @@ test('Local scoring, persistence and replay', async ({ page }) => {
   await click('pass');
   await click('accept');
   await click('finish');
+  await click('outcome');
+  await expect(page.locator('#keepsake')).toHaveAttribute('width', '1200');
+  const [image] = await Promise.all([page.waitForEvent('download'), click('save-card')]);
+  expect(image.suggestedFilename()).toBe('Go-9-3.png');
+  const [record] = await Promise.all([page.waitForEvent('download'), click('sgf')]);
+  expect(record.suggestedFilename()).toMatch(/\.sgf$/);
+  await click('close');
   await click('review');
   await click('prev');
   await expect(page.locator('#ply')).toHaveValue('2');
