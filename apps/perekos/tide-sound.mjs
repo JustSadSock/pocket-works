@@ -1,29 +1,65 @@
-function synth(type){
- let len=[.11,.33,.45,.46,.68,.87,.47,.8,1.5,.16][type],a=new Float32Array(floor(24000*len)),f=[830,380,160,715,116,260,92,421,224,500][type],lo=0,b=0,p=0,m=3741
- for(let j=0;j<a.length;j++){
-  let t=j/24000,u=t/len,n=((m=Math.imul(m,16807)>>>0)/2147483648-1)
-  lo+=.094*(n-lo);b+=.5*(n-b)
-  p+=U*f/24000*(type===7?(.32+u*.93):(.33+.99*Math.exp(-9*u)))
-  let x=[.6*sin(p)+.3*sin(p*2.54),lo*1.5+.34*sin(p)+.14*b,lo*2+.23*sin(p)+.4*b,.32*b+.32*Math.sign(sin(825*t+sin(t*23)))*abs(sin(t*113))+.13*sin(p),lo*1.3+.46*sin(p)*sin(t*34),lo*1.9+.36*b+.17*sin(p),lo*2.3+.59*sin(p)+.51*b,.38*sin(p)+.17*sin(p*2.2)+.18*b,.42*sin(p)+.23*sin(p*2.16)+lo,.37*sin(p)][type]
-  a[j]=Math.tanh(x)*min(1,t*480)*(1-u)**(type===7?1:2.6)
- }return a
-}
-const {sin,min,floor,abs}=Math,U=2*Math.PI
-let ac,buffers=[],throttle=[],serial=0
+// The Web Audio clock is independent of requestAnimationFrame. Batch consecutive
+// simulation ticks in one buffer, with a small queue and no accumulating delay.
+import {SoundField,sample} from './soundfield.mjs'
+const Context=window.AudioContext||window.webkitAudioContext
+export const supported=typeof Context==='function'
+let ac,master,next=0,mix=null,queue=[],nodes=new Set()
 export function unlock(){
- if(!window.AudioContext)return
- try{ac??=new AudioContext();if(ac.state==='suspended')void ac.resume()}catch{}
+ if(!supported)return
+ try{
+  ac??=new Context({latencyHint:'interactive'})
+  if(!master){master=ac.createGain();master.connect(ac.destination)}
+  if(ac.state!=='running')void ac.resume()?.catch(()=>{})
+ }catch{}
 }
-export function sound(k,x=180){
- if(!ac||ac.currentTime<(throttle[k]||0))return
- throttle[k]=ac.currentTime+.078
- if(!buffers[k]){
-  let a=synth(k),b=ac.createBuffer(1,a.length,24000);b.copyToChannel(a,0);buffers[k]=b
+export function silence(){
+ next=0;queue=[]
+ if(!ac)return
+ const t=ac.currentTime
+ for(const s of nodes){
+  s.gain.gain.cancelScheduledValues(t)
+  s.gain.gain.setTargetAtTime(0,t,.004)
+  s.src.stop(t+.021)
  }
- let s=ac.createBufferSource(),g=ac.createGain(),eq=ac.createBiquadFilter()
- s.buffer=buffers[k];s.playbackRate.value=.92+(++serial%7)*.027;g.gain.value=.23
- eq.type='lowpass';eq.frequency.value=([7100,2200,3200,5600,1560,2400,1000,7200,3600,2300])[k]
- s.connect(eq);eq.connect(g)
- if(ac.createStereoPanner){let p=ac.createStereoPanner();p.pan.value=(x-180)/420;g.connect(p);p.connect(ac.destination)}else g.connect(ac.destination)
- s.start()
+ nodes.clear()
+}
+export function beginSound(seed){
+ silence()
+ mix=seed==null?null:new SoundField(seed)
+}
+export function emitSounds(w){
+ if(!ac||!mix||ac.state!=='running')return
+ if(queue.length>=7||w.phase==='result'&&mix.tail>=51)return
+ queue.push(mix.tick(w))
+}
+export function flush(){
+ if(!queue.length||!ac)return
+ const t=ac.currentTime
+ if(next<t+.002)next=t+.038
+ if(next-t>.105){queue=[];return}
+ const b=ac.createBuffer(2,queue.length*400,24000),l=b.getChannelData(0),r=b.getChannelData(1)
+ let z=0
+ for(const part of queue)for(let i=0;i<800;i+=2){
+  l[z]=part[i];r[z++]=part[i+1]
+ }
+ queue=[]
+ const src=ac.createBufferSource(),gain=ac.createGain(),entry={src,gain}
+ nodes.add(entry)
+ src.buffer=b;src.connect(gain);gain.connect(master)
+ src.onended=()=>{nodes.delete(entry);src.disconnect();gain.disconnect()}
+ src.start(next);next+=b.duration
+}
+export function audioStats(){return {state:ac?.state||'idle',voices:mix?.list.length??0,buffers:nodes.size,queued:queue.length}}
+
+export function sound(k){
+ if(!ac||!master)return
+ const data=sample(k===9?'flint':'catch')
+ const b=ac.createBuffer(1,data.length,24000)
+ b.getChannelData(0).set(data)
+ const src=ac.createBufferSource(),gain=ac.createGain(),entry={src,gain}
+ nodes.add(entry)
+ src.buffer=b;src.playbackRate.value=1.1;gain.gain.value=.22
+ src.connect(gain);gain.connect(master)
+ src.onended=()=>{nodes.delete(entry);src.disconnect();gain.disconnect()}
+ src.start()
 }

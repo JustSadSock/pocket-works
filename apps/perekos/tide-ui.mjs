@@ -14,7 +14,7 @@ function art(size=160){
  canvas.width=canvas.height=size;canvas.setAttribute('aria-hidden','true')
  return canvas
 }
-const title=sp=>sp.f?titles[sp.f]:names[sp.k]
+const title=sp=>sp.title||(sp.f?titles[sp.f]:names[sp.k])
 const seconds=t=>Math.ceil(Math.max(0,t)/60)
 const three=fn=>[0,1,2].map(fn)
 const skills=three(i=>{
@@ -45,18 +45,26 @@ const stick=$('stick').querySelector('i'),line=document.querySelector('.timeline
 const stage=$('battle'),draft=$('draft'),pause=$('pause')
 function draftLayout(ui){
  const {w,me,slot,choices}=ui,spells=w.actors[me].spells
- const unlock=[0,2,4].includes(w.stage)
+ const unlock=!ui.training&&[0,2,4].includes(w.stage)
  text($('question'),!w.stage?'Выбери стихию':unlock?'Новое заклинание':'Эволюция')
  markers.forEach((el,i)=>el.dataset.step=i===w.stage?'now':i<w.stage?'done':'')
- choices.forEach(({sp,mod,element},i)=>{
+ choices.forEach(({sp,mod,element,upgrade},i)=>{
   const {name,note,card,icon}=previews[i],j=flow.mods.indexOf(mod),base=element||!w.stage
-  text(name,mod?labels[j]:base?names[sp.k]:titles[sp.f])
-  text(note,mod?meanings[j]:base?schoolNotes[sp.k]:names[sp.k])
+  if(sp.trait){
+   const action={feed:'Держи и дави',bind:'Лови и отпусти',link:'Прегради путь'}
+   const rank={feed:'Больше силы',bind:'Шире дуга',link:'Крепче стена'}
+   text(name,element?names[sp.k]:sp.title)
+   text(note,upgrade?rank[sp.trait]:element?sp.title:action[sp.trait])
+  }else{
+   text(name,mod?labels[j]:base?names[sp.k]:titles[sp.f])
+   text(note,mod?meanings[j]:base?schoolNotes[sp.k]:names[sp.k])
+  }
   card.style.setProperty('--hue',colors[sp.k]);sealArt(icon,sp,mod)
  })
  const target=$('target')
  target.replaceChildren()
- if(w.stage===0)target.append(el('p','','Коснись заклинания, чтобы начать'))
+ if(ui.training)target.append(el('p','','Одна искра · выбери её судьбу'))
+ else if(w.stage===0)target.append(el('p','','Коснись заклинания, чтобы начать'))
  else if(unlock)target.append(el('p','','Выбери '+(w.stage===2?'вторую':'третью')+' печать'))
  else if(spells.length===1)target.append(el('p','','Усиль заклинание «'+title(spells[0])+'»'))
  else{
@@ -91,9 +99,11 @@ function fight(ui){
   const id=i?1-me:me,a=w.actors[id]
   text(name,playerName(id,online));text(hp,Math.ceil(a.hp));paintPortrait(portrait,id)
   bar.style.transform='scaleX('+Math.max(0,a.hp/100)+')'
+  bar.parentNode.style.setProperty('--chip',Math.max(a.hp,a.chip||0)/100)
+  hp.style.color=a.chipAge<7&&a.chip>a.hp?'#fff5d5':''
   guard.style.transform='scaleX('+Math.min(1,a.shield/12)+')'
  })
- const t=seconds(flow.duration-w.ticks),lo=flow.stages[w.stage-1],hi=flow.stages[w.stage]??flow.duration
+ const t=seconds(flow.duration-w.ticks),lo=ui.training?w.ticks-w.lab.t:flow.stages[w.stage-1],hi=flow.stages[w.stage]??flow.duration
  text(time,Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
  line.style.transform='scaleX('+((w.ticks-lo)/(hi-lo))+')'
  stick.style.transform='translate('+move.x*68+'%,'+move.y*68+'%)'
@@ -125,7 +135,7 @@ function overlay(ui){
   $('winner').hidden=!end
   $('pause-audio').hidden=end
   $('replay').hidden=!end||online&&!ui.rematch
-  text($('replay'),online?'Реванш':'Сыграть ещё')
+  text($('replay'),ui.training?'Сыграть самому':online?'Реванш':'Сыграть ещё')
   text($('pause-audio'),sound?'Звук включён':'Звук выключен')
   text($('summary'),end?ui.abandoned?'Соперник покинул дуэль':('Вы  '+Math.ceil(mine.hp)+'   ·   '+(online?'Друг':'Заря')+'  '+Math.ceil(w.actors[1-me].hp)):
     online?'Пока меню открыто, бой продолжается.':w.phase==='pick'?'Выбери один из трёх вариантов.':'Потяни печать, чтобы направить удар.')

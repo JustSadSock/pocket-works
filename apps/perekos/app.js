@@ -3,8 +3,9 @@ import {getPocketIdentity} from '../../shared/capabilities/identity.js'
 import {DEFAULT_APPEARANCE,normalizeAppearance,decodeAppearance} from './avatar-profile.mjs'
 import {MAGE_PIXEL_CLASSES} from './mage-pixel.mjs'
 import {OnlineDuel,incomingCode,inviteCode} from './net-client.mjs'
-import {openTide,receiveTide,tideActive,refreshTideLooks,lostTide,setTideAudio} from './tide-play.mjs'
-import {sound,unlock} from './tide-sound.mjs'
+import {titles as scenes} from './scenes.mjs'
+import {openPractice,openTide,receiveTide,tideActive,refreshTideLooks,lostTide,setTideAudio} from './tide-play.mjs'
+import {sound,unlock,silence} from './tide-sound.mjs'
 import {installValley} from './valley.mjs'
 
 installMobileRuntime()
@@ -26,7 +27,7 @@ const audio={
 }
 audio.set(audio.get())
 setTideAudio(audio)
-$('menu-audio').onclick=()=>{unlock();audio.set(!audio.get());if(audio.get())sound(0)}
+$('menu-audio').onclick=()=>{unlock();audio.set(!audio.get());if(audio.get())sound(0);else silence()}
 
 async function portrait(user,path){
  let social
@@ -68,7 +69,7 @@ updateIdentity()
 function show(name){
  scene=name
  $('app').dataset.screen=name
- for(const key of ['menu','help','online-lobby'])$(key).hidden=name!==key
+ for(const key of ['menu','help','training','online-lobby'])$(key).hidden=name!==key
  if(name==='menu')refresh()
 }
 function home(){
@@ -78,6 +79,16 @@ function home(){
 }
 $('tips').onclick=()=>show('help')
 $('help-back').onclick=()=>{show('menu');$('tips').focus()}
+$('practice').onclick=()=>{show('training');$('scene').focus()}
+$('practice-back').onclick=()=>{show('help');$('practice').focus()}
+scenes.forEach((name,i)=>$('scene').add(new Option(name,i)))
+for(const key of ['watch','try']){
+ $(key).onclick=()=>{
+  if(net.active)net.leave()
+  show('tide')
+  openPractice(home,id,look,+$('scene').value,key==='watch')
+ }
+}
 $('open-tide').onclick=()=>{
  if(net.active)net.leave()
  show('tide');openTide(home,id,look)
@@ -178,6 +189,7 @@ $('net-copy-link').onclick=()=>copy(true)
 window.addEventListener('keydown',e=>{
  if(e.code!=='Escape'||tideActive()||document.querySelector('.workshop-mode.is-open'))return
  if(scene==='help')$('help-back').click()
+ else if(scene==='training')$('practice-back').click()
  if(scene==='online-lobby')$('net-back').click()
 })
 if(incomingCode())lobby(incomingCode())

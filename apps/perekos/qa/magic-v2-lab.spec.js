@@ -224,6 +224,8 @@ test('Current three live previews lead to a real cast, a selectable evolution an
   await step(8000)
   await expect(page.locator('#draft')).toBeVisible()
   expect((await state()).stage).toEqual(n)
+  if(n===1)expect((await state()).choices.map(c=>c.sp.trait)).toEqual(['feed','bind','link'])
+  if(n===2)expect((await state()).actors[0].spells[0].trait).toBe('feed')
   if(n===3){
    await page.locator('#target button').first().click()
    expect((await state()).slot).toEqual(0)
@@ -233,6 +235,6 @@ test('Current three live previews lead to a real cast, a selectable evolution an
  }
  const spells=(await state()).actors[0].spells
  expect(spells).toHaveLength(2)
- expect(spells[0].m[0]).toBe('fan')
+ expect(spells.map(sp=>sp.trait)).toEqual(['link','bind'])
  await expect(page.locator('.skill:enabled')).toHaveCount(2)
 })

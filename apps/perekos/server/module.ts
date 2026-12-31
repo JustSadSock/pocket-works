@@ -943,7 +943,7 @@ function validState(s){
  &&(!s.magicModeV2||(s.magicLoadouts?.length===2&&s.magicLoadouts.every(x=>v2SpellAllowed(x))))&&Array.isArray(s.elementCombos)&&s.elementCombos.length===2&&s.elementCombos.every(n=>Number.isInteger(n)&&n>=0)&&Array.isArray(s.score)&&s.score.every(n=>Number.isInteger(n)&&n>=0&&(s.gameMode==='rupture'?n<=10000:n<=4))&&['duel','rupture','forge',undefined].includes(s.gameMode);
 }
 
-export const MIN_PLAYERS=2,MAX_PLAYERS=2,RULESET_VERSION=23;
+export const MIN_PLAYERS=2,MAX_PLAYERS=2,RULESET_VERSION=24;
 
 // ---- Immutable PocketNet ruleset 10: generated from reviewed magic-v2 runtime.
 // v9 is preserved separately; 10 retains all its legacy logic for old-style new rooms.
@@ -1881,7 +1881,7 @@ function viewForPlayer({state:s,player,players}){
  const match=s.match?.magicModeV2&&Array.isArray(s.match.magicLoadouts)
   ?{...s.match,magicLoadouts:s.match.magicLoadouts.map((book,seat)=>seat===i?book:null)}
   :s.match;
- return {phase:s.phase,revision:s.revision,host:s.host,me:i,seats:s.seats,rulesVersion:23,tideDeadline:s.tideDeadline||0,gameMode:s.gameMode,schools:s.schools,magicAllowed:i>=0?s.match?.magicModeV2?V2_START_POOL.filter(id=>permittedRune(s.schools[i],id)):[]:[],loadout:i>=0?s.match?.magicLoadouts?.[i]||null:null,mages:s.mages,archetypes:s.archetypes,nextSeq:i>=0?s.seq[i]+1:0,match,
+ return {phase:s.phase,revision:s.revision,host:s.host,me:i,seats:s.seats,rulesVersion:RULESET_VERSION,tideDeadline:s.tideDeadline||0,gameMode:s.gameMode,schools:s.schools,magicAllowed:i>=0?s.match?.magicModeV2?V2_START_POOL.filter(id=>permittedRune(s.schools[i],id)):[]:[],loadout:i>=0?s.match?.magicLoadouts?.[i]||null:null,mages:s.mages,archetypes:s.archetypes,nextSeq:i>=0?s.seq[i]+1:0,match,
   players:players.map(p=>({id:p.id,name:p.name,avatar:p.avatar,verified:p.verified===true,accountId:p.verified===true&&typeof p.accountId==='string'?p.accountId:null})),
   offers:i>=0?s.offers[i]:[],picked:i>=0&&s.picked[i],ready:i>=0&&s.ready[i],magicStage:s.magicStage||0,magicChoices:i>=0&&s.phase==='magic-offer'&&!s.magicPicked?.[i]?s.magicChoices[i]:[],magicPicked:i>=0&&!!s.magicPicked?.[i],magicOfferDeadline:s.phase==='magic-offer'?s.magicOfferAt+V13_DRAFT_LIMIT:0,
   connected:i>=0&&clock()-s.seen[i]<2000,opponentConnected:i>=0&&clock()-s.seen[1-i]<2000};
@@ -1898,7 +1898,7 @@ const mats=['tide','ember','arc','ice','stone','gale','bloom']
 const mods=['fan','echo','return','hunt','burst','orbit','bounce','giant','shards','leech','trail','magnet','split','fuse','repel','pulse','mirror','pierce']
 const def=(k,f=0,m=[])=>({k,f,m})
 const has=(o,m)=>o.m.includes(m)
-const cooldown=sp=>round([61,118,176,157,212,141,107,105][sp.f]*(1+.046*sp.m.length))
+const cooldown=sp=>sp.rest||round([61,118,176,157,212,141,107,105][sp.f]*(1+.046*sp.m.length))
 function rng(seed){let n=seed>>>0;return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
 function fresh(seed){
  return {seed:seed>>>0,ticks:0,serial:0,phase:'pick',stage:0,champion:null,score:[0,0],picked:[false,false],casts:[],shots:[],tiles:{},fx:[],hits:0,
@@ -1911,10 +1911,30 @@ function offers(w,i,slot=0){
  if(n===0)return [def(0),def(1),def(2)].map(sp=>({sp,slot:0}))
  if((n===2||n===4)&&a.spells.length<3){
   let fs=shuffle(n===2?[2,3,1]:[4,5,6,7],r)
-  return fs.slice(0,3).map((f,j)=>({slot:a.spells.length,sp:def((k()+j)%7,f)}))
+  const options=fs.slice(0,3).map((f,j)=>({slot:a.spells.length,sp:def((k()+j)%7,f)}))
+  if(w.lab){
+   const seen=t=>a.spells.some(s=>s.trait===t)
+   const path=(n===2?['bind','feed','link']:['link','feed','bind']).find(t=>!seen(t))
+   const k0=path==='link'?4:path==='bind'?0:a.spells[0].k===1?0:1
+   options[0].sp=evolve(def(k0),path)
+   for(const op of options.slice(1))if(op.sp.k===k0&&op.sp.f===options[0].sp.f)op.sp.k=(k0+2)%7
+  }
+  return options
  }
  if(!a.spells[slot])return []
  const base=a.spells[slot],f=base.f
+ const paths=['feed','bind','link']
+ if(w.lab&&n===1)return paths.map(trait=>({sp:evolve(base,trait),slot}))
+ if(w.lab&&base.trait){
+  const rank=base.rank||0
+  const alternatives=paths.filter(t=>t!==base.trait)
+  const choices=alternatives.map(trait=>({sp:evolve(base,trait),slot}))
+  if(rank<3)choices[1]={sp:evolve({...base,rank:rank+1},base.trait),slot,upgrade:true}
+  choices[0]={sp:evolve(base,alternatives[n%2]),slot}
+  if(rank>=3)choices[1]={sp:evolve(base,alternatives[1-n%2]),slot}
+  choices.push({sp:evolve({...base,k:(base.k+1+floor(r()*6))%7},base.trait),element:true,slot})
+  return choices
+ }
  const pool=mods.filter(m=>!has(base,m)&&
  (!['orbit','hunt','return','bounce','split','pierce'].includes(m)||[0,6,7].includes(f))&&
  (m!=='fuse'||f===6||has(base,'echo')||has(base,'fan')&&f===2)&&
@@ -1955,11 +1975,18 @@ function damage(w,a,n,k,src){
  let block=min(a.shield,n);a.shield-=block
  n=(n-block)*(a.ward>0?.33:1)
  if(!n){fx(w,a,k,21,'block');return}
- a.hp=max(0,a.hp-n);a.flash=8;a.ward=14;w.hits++
+ const dot=!src&&n<1
+ if(w.lab){
+  a.chip=max(a.chip||0,a.hp);a.chipAge=0
+  if(src&&Number.isFinite(src.th))w.lab.contacts.push({x:a.x,y:a.y-5,id:a.id,th:src.th,k,n,
+   strength:src.impact||0,breach:!!src.breach,stream:!!src.stream})
+ }
+ a.hp=max(0,a.hp-n);w.hits++
+ if(!dot){a.flash=8;a.ward=14}
  if(k===3)a.slow=max(a.slow,39)
  if(k===5&&src){a.vx+=cos(src.th)*2.7;a.vy+=sin(src.th)*2.7}
  if(src&&has(src,'leech')&&src.id!==a.id){let owner=w.actors[src.id];if(owner.hp>0)owner.hp=min(100,owner.hp+n*.25)}
- fx(w,a,k,25,'hurt')
+ if(!w.lab||!src)fx(w,a,k,25,'hurt')
 }
 const index=p=>floor(p.x/10)+36*floor(p.y/10)
 const center=i=>({x:i%36*10+5,y:floor(i/36)*10+5})
@@ -2072,7 +2099,17 @@ function pilot(w,i,input){
  let inertia=k===3?.946:.68,speed=(a.slow?.62:1)*(k===4?.6:1)*2.14
  let scale=speed*(1-inertia)/max(1,hypot(input.x,input.y))
  a.vx=clamp(a.vx*inertia+input.x*scale,-5,5);a.vy=clamp(a.vy*inertia+input.y*scale,-5,5)
- a.x=clamp(a.x+a.vx,39,321);a.y=clamp(a.y+a.vy,116,466)
+ let dx=0,dy=0
+ if(a.impact){
+  const h=a.impact,u=w.ticks-h.t
+  if(u>h.pin&&u<h.pin+15){
+   const push=h.push*(.806**(u-h.pin-1))
+   dx=cos(h.th)*push;dy=sin(h.th)*push
+  }
+  if(u>32)a.impact=null
+ }
+ if(a.chip&&++a.chipAge>10)a.chip=max(a.hp,a.chip-1.3)
+ a.x=clamp(a.x+a.vx+dx,39,321);a.y=clamp(a.y+a.vy+dy,116,466)
  let to=target(w,i,a),th=input.aim??angle(a,to)
  a.face=th
  let sp=a.spells[input.slot]
@@ -2258,6 +2295,7 @@ function tick(w,inputs=[]){
  for(let q of w.casts)if(q.at===w.ticks)emit(w,q.id,q.slot,q.th,true)
  w.casts=w.casts.filter(q=>q.at>w.ticks)
  for(let o of w.shots.slice())motion(w,o,inputs[o.id]||idle)
+ if(inputs.beforeContact)inputs.beforeContact(w)
  const bins=new Map()
  for(let o of w.shots.slice()){
   if(o.dead)continue
@@ -2276,10 +2314,354 @@ function tick(w,inputs=[]){
   }else if(w.ticks===stages[w.stage])w.phase='pick'
  }
 }
-return {fresh,offers,pick,stages,duration,forms,mats,mods,tick,def,cooldown,deposit,emit,angle,pt,center,target}
+const cl=(x,l,h)=>min(h,max(l,x)),dist=(a,b)=>hypot(b.x-a.x,b.y-a.y)
+const dif=(a,b)=>atan2(sin(a-b),cos(a-b))
+const project=(p,q,th)=>(q.x-p.x)*cos(th)+(q.y-p.y)*sin(th)
+function evolve(sp,trait){
+ const [f,title,rest]={feed:[7,'Напор',76],bind:[2,'Перехват',108],link:[1,'Гряда',238]}[trait]
+ const rank=sp.rank||0
+ return {...sp,trait,f,title,rank,rest:rest-6*rank}
 }
-
-// v23 protocol. Inputs carry intentions only. Catch-up uses the previous input.
+function prepare(w){
+ w.lab={t:0,jets:[null,null],arcs:[null,null],front:null,walls:[],debris:[],returns:[],echoes:[],events:[],history:[],recent:[],contacts:[],scars:[]}
+ return w
+}
+function event(w,kind,p,v=1){
+ const l=w.lab
+ if(l.events.length<40)l.events.push({t:l.t,kind,x:Math.round(p.x),y:Math.round(p.y),k:p.k??-1,v})
+}
+function signal(w,p,k,type='hit',r=16){fx(w,p,k,r,type)}
+function recoil(a,th,f){a.vx-=cos(th)*f;a.vy-=sin(th)*f}
+function ground(w,a,sp,slot,th){
+ const l=w.lab,o=staff(a,th),center=pt(o,95,th)
+ const ridge={o,th,center,k:sp.k,id:a.id,age:0,uid:++w.serial,pieces:[]}
+ const half=3+Math.min(2,sp.rank)
+ for(let i=-half;i<=half;i++){
+  const p=pt(pt(center,i*22,th+PI/2),-1.25*i*i,th)
+  if(p.x<26||p.x>334||p.y<97||p.y>481)continue
+  ridge.pieces.push({...p,i,id:a.id,uid:++w.serial,k:sp.k,th,start:17+abs(i)*4,
+   rise:0,hp:1+sp.rank*.16,flash:0,vx:0,vy:0})
+ }
+ if(l.walls.length>=4)l.walls.shift()
+ l.walls.push(ridge)
+ a.cd=18;a.cool[slot]=sp.rest;recoil(a,th,1.2)
+ event(w,'raise',o)
+}
+function crumble(w,b,q,strength){
+ const l=w.lab
+ b.hp=max(0,b.hp-strength);b.flash=12
+ const impulse=min(4,q.v*.47)
+ b.vx+=cos(q.th)*impulse*.45*min(1,strength*4)
+ b.vy+=sin(q.th)*impulse*.45*min(1,strength*4)
+ if(b.hp>0){
+  event(w,'crack',b);signal(w,b,q.k,'hit',21)
+  return
+ }
+ event(w,'break',b);signal(w,b,b.k,'blast',38)
+ deposit(w,b,b.k,1,b.id)
+ // Mass-weighted incoming momentum and alternating pairs of lateral impulses.
+ for(let i=0;i<8&&l.debris.length<72;i++){
+  const t=q.th+(i%2?1:-1)*(.45+(i>>1)*.68)
+  const s=1.5+(i>>1)*.46,p=pt(b,5,t)
+  l.debris.push({...p,id:q.id,k:b.k,z:6,r:6-i*.47,
+   vx:cos(t)*s+cos(q.th)*impulse*.67,vy:sin(t)*s+sin(q.th)*impulse*.67,
+   vz:1.4+abs(cos(i*13))*2.9,spin:(i%2?1:-1)*(.05+i*.014),th:t,age:0})
+ }
+}
+function geology(w){
+ const l=w.lab
+ for(const g of l.walls){
+  g.age++
+  if(g.age<17&&g.age%2===0)deposit(w,pt(g.o,g.age*5.6,g.th),g.k,0,g.id)
+  for(const b of g.pieces){
+   if(b.hp<=0)continue
+   const age=g.age-b.start
+   if(age===0){event(w,'stone',b);signal(w,b,b.k,'land',11);deposit(w,b,b.k,1,b.id)}
+   b.rise=cl(min(age/14,(407-g.age)/23),0,1)
+   b.flash=max(0,b.flash-1)
+   b.x+=b.vx;b.y+=b.vy;b.vx*=.73;b.vy*=.73
+  }
+ }
+ l.walls=l.walls.filter(g=>g.age<408&&g.pieces.some(b=>b.hp>0))
+ for(const g of l.walls)for(const b of g.pieces){
+  if(b.hp<=0||b.rise<.6)continue
+  for(const a of w.actors)if(dist(a,b)<21){
+   const p=pt(b,21,angle(b,a));a.x=cl(p.x,39,321);a.y=cl(p.y,116,466)
+  }
+ }
+ for(const d of l.debris){
+  d.x+=d.vx;d.y+=d.vy;d.z+=d.vz;d.vz-=.205;d.th+=d.spin;d.age++
+  if(d.z<0){
+   d.z=0;d.vz=-d.vz*.36;d.vx*=.66;d.vy*=.66;d.spin*=.63
+   if(d.vz>1)signal(w,d,d.k,'land',6)
+  }
+  for(const a of w.actors)if(d.age>4&&d.z<16&&!d.spent&&dist(d,a)<d.r+12){
+   d.spent=true;damage(w,a,1.6,d.k,{th:atan2(d.vy,d.vx),m:[],id:d.id});d.vx*=-.4;d.vy*=-.4;d.vz=2
+  }
+ }
+ l.debris=l.debris.filter(d=>d.age<90&&d.x>19&&d.x<341&&d.y>88&&d.y<490)
+}
+const arcPoint=(s,t=0)=>pt(s,s.r-5*cos(t*2)*s.kick,s.th+t)
+function bind(w,a,s,active,th){
+ const l=w.lab
+ s.age++;s.th+=cl(dif(th,s.th),-.073,.073)
+ s.x=a.x;s.y=a.y-7;s.kick*=.88
+ s.r=(64+s.rank*5)*min(1,s.age/18)**.78
+ for(const bead of s.stock){bead.age++;bead.offset+=(bead.to-bead.offset)*.078}
+ if(active&&s.age<277+s.rank*24)return
+ a.cool[s.slot]=s.rest
+ if(s.stock.length)event(w,'loose',a)
+ for(const [j,bead] of s.stock.entries()){
+  const p=arcPoint(s,bead.offset)
+  const end=pt(s,dist(s,w.actors[1-a.id]),s.th)
+  if(l.returns.length>=8)break
+  l.returns.push({...p,at:l.t+j*11,id:a.id,k:bead.k,v:cl(bead.v*1.15,5.6,9.5),
+    th:angle(p,end),r:bead.r,power:bead.power*(1+.1*s.rank),mass:bead.mass})
+ }
+ l.echoes.push({...s,fade:12})
+ l.arcs[a.id]=null
+}
+function harvest(w,s,q){
+ s.kick=1
+ const bead={k:q.k,v:q.v,r:q.r,power:q.power,mass:q.mass,age:0,offset:dif(angle(s,q),s.th)}
+ s.stock.push(bead)
+ s.stock.forEach((b,i)=>b.to=(i-(s.stock.length-1)*.5)*.39)
+ recoil(w.actors[s.id],s.th,.9)
+ signal(w,q,q.k,'block',17);event(w,'catch',q,s.stock.length)
+}
+function release(w){
+ const l=w.lab
+ l.echoes=l.echoes.filter(s=>--s.fade>0)
+ for(const q of l.returns)if(q.at===l.t&&w.shots.length<72){
+  w.shots.push({...q,uid:++w.serial,m:[],slot:-1,age:0,life:100,sx:q.x,sy:q.y,spread:0,z:0,
+   f:0,stamina:1,energy:0,r:cl(q.r,5,14),power:min(10,q.power*1.5),returned:true})
+  signal(w,q,q.k,'cast',13);event(w,'fire',q)
+ }
+ l.returns=l.returns.filter(q=>q.at>l.t)
+}
+function stopShots(w){
+ const l=w.lab
+ for(const q of w.shots){
+  if(q.dead||q.z>24||![0,6,7].includes(q.f))continue
+  let nearest=null,near=Infinity
+  for(const g of l.walls)for(const b of g.pieces){
+   if(b.hp<=0||b.rise<.38)continue
+   const d=dist(b,q)
+   if(d<near&&d<10*b.rise+q.r*.54){nearest=b;near=d}
+  }
+  if(nearest){
+   q.dead=true;crumble(w,nearest,q,cl(q.mass*q.v/107,.26,.84));signal(w,q,q.k,'block',11)
+   continue
+  }
+  const s=l.arcs[1-q.id]
+  if(!s||s.r<25||s.stock.length>=4||abs(dif(angle(s,q),s.th))>1.14)continue
+  if(abs(dist(q,s)-s.r)<q.r*.7+5&&project(q,s,q.th)>0){
+   q.dead=true;harvest(w,s,q)
+  }
+ }
+}
+function command(w,a,u){
+ const l=w.lab,i=a.id,sp=a.spells[u.slot],to=w.actors[1-i]
+ const th=u.aim??angle(a,to),o=staff(a,th)
+ const active=sp?.trait&&!a.cool[u.slot]&&a.cd<=0
+ if(active){
+  a.cast=11;a.castK=sp.k;a.castTh=th
+  if(sp.trait==='link')ground(w,a,sp,u.slot,th)
+  if(sp.trait==='bind'&&!l.arcs[i]){
+   l.arcs[i]={...o,rank:sp.rank,id:i,k:sp.k,slot:u.slot,rest:sp.rest,th,r:0,age:0,kick:0,stock:[]}
+   event(w,'bind',o)
+  }
+  if(sp.trait==='feed'&&!l.jets[i]){
+   l.jets[i]={...o,rank:sp.rank,id:i,k:sp.k,slot:u.slot,rest:sp.rest,age:0,th,len:0,fade:1,v:6.7,m:[],force:1}
+   event(w,'start',{...o,k:sp.k})
+  }
+ }
+ if(l.arcs[i])bind(w,a,l.arcs[i],active&&sp.trait==='bind'&&u.slot===l.arcs[i].slot,th)
+ const j=l.jets[i]
+ if(j){
+  const on=active&&sp.trait==='feed'&&u.slot===j.slot&&j.age<322&&!j.off
+  if(!on&&!j.off){j.off=true;a.cool[j.slot]=j.rest}
+  j.age++
+  if(j.off)j.fade=max(0,j.fade-.065)
+  if(j.fade<=0){l.jets[i]=null;return}
+  if(!j.off){
+   // Keep the emitting hand stable while the body turns through a facing sector.
+   j.x+=cl(o.x-j.x,-2,2);j.y=o.y
+   const target=staff(to,angle(to,a))
+   const desired=u.aim??angle(j,target)
+   // After a strike the jet has forward momentum. Sidesteps beat auto-lock.
+   const transverse=Math.abs(to.vy*cos(j.th)-to.vx*sin(j.th))
+   // A jet that's hit its mark carries on. Fast lateral movement can escape
+   // the automatic lock. Manually dragging the seal still tracks promptly.
+   const shedding=w.ticks<j.recover+20&&w.ticks-j.lastTouch<42&&transverse>1.35
+   if(shedding)j.freeUntil=w.ticks+16
+   const slew=u.aim!=null?.056:w.ticks<j.freeUntil?.0004:w.ticks<j.recover?.0015:j.contact?.006:.042
+   j.th+=cl(dif(desired,j.th),-slew,slew)
+  }
+  j.len=min(415,j.len+j.v*j.fade*min(1,j.age/13))
+  const effort=cl(u.x*cos(j.th)+u.y*sin(j.th),-1,1)
+  j.force+=((1+j.rank*.11+effort*1.54+.0008*min(120,j.age))*j.fade-j.force)*.1
+  j.power=cl(j.force,.38,2.3)
+  j.hit=null
+ }
+}
+function limits(w,j){
+ let best=500,body=null
+ function test(b,r){
+  const f=project(j,b,j.th),h=project(j,b,j.th+PI/2)
+  if(f>0&&abs(h)<r){
+   const d=max(0,f-Math.sqrt(r*r-h*h))
+   if(d<best){best=d;body=b}
+  }
+ }
+ for(const g of w.lab.walls)for(const b of g.pieces)if(b.rise>.4&&b.hp>0)test(b,12*b.rise+3)
+ const s=w.lab.arcs[1-j.id]
+ if(s&&s.r>=26&&s.stock.length<4&&abs(dif(angle(s,j),s.th))<1.04)test(s,s.r)
+ test(w.actors[1-j.id],21)
+ const dx=cos(j.th),dy=sin(j.th)
+ const border=min((dx>0?340-j.x:20-j.x)/(dx||1e-9),(dy>0?492-j.y:87-j.y)/(dy||1e-9))
+ if(border>0&&border<best){best=border;body=null}
+ j.stop=best;j.body=body
+}
+// Momentum is carried by the moving front. Only the material between the
+// front and a real body can collapse. Bracing early or lowering the load vents it.
+function compress(w,f,winner,loser,sign){
+ const a=w.actors[loser.id],gap=winner.stop-winner.len
+ if(winner.body!==a||gap>19||winner.off||loser.off){
+  loser.strain=0;return false
+ }
+ const impulse=max(0,sign*f.v)+.85*(winner.force-loser.force)
+ const stress=cl((19-gap)/13,0,1)*cl(impulse,-2,2.8)
+ loser.strain=cl((loser.strain||0)*.96+stress-.11,0,6)
+ if(loser.strain<5.1||gap>9)return false
+ // Collapse the last length into droplets at the measured pressure front.
+ const l=w.lab
+ a.cast=0;a.cool[loser.slot]=50
+ l.jets[loser.id]=null
+ l.scars.push({...f,kind:'rupture',t:w.ticks,th:winner.th,k:loser.k,scale:1})
+ event(w,'rupture',f)
+ winner.breach=6
+ return true
+}
+function bodyHit(w,j,q){
+ const fresh=j.victim!==q.id||j.lastTouch==null||w.ticks-j.lastTouch>4
+ j.lastTouch=w.ticks;j.victim=q.id
+ if(w.ticks<(j.pulseAt||0)&&!j.breach)return
+ const breach=j.breach>0
+ const intensity=cl(j.power,.55,1.65)
+ const n=(breach?11.8:fresh?5.8:2.35)*Math.sqrt(intensity)
+ damage(w,q,n,j.k,{th:j.th,id:j.id,m:[],impact:breach?1.55:fresh?.93:.44,breach,stream:true})
+ if(fresh||breach)j.recover=w.ticks+(breach?21:14)
+ j.pulseAt=w.ticks+(breach?26:19)
+ j.breach=0
+}
+function reactions(w){
+ const l=w.lab
+ for(const h of l.contacts){
+  const a=w.actors[h.id],felt=h.strength||cl(.28+h.n*.116,.32,1)
+  const power=felt*(h.n<1.2?.6:1)
+  const punch=h.breach||power>.77
+  if(!a.impact||w.ticks-a.impact.t>7||power>a.impact.power){
+   const pin=h.breach?3:punch?2:0
+   a.impact={t:w.ticks,power,th:h.th,pin,k:h.k,breach:h.breach,
+    push:h.breach?5.55:h.stream&&!punch?.25:power*(h.k===0?3.5:2.4)}
+  }
+  if(h.k===1&&power>.38)a.heat=max(a.heat||0,h.breach?66:punch?39:21)
+  if(h.k===0)a.heat=0
+  const p=pt(h,-8,h.th)
+  l.scars.push({...p,t:w.ticks,kind:'strike',th:h.th,k:h.k,scale:power,breach:h.breach,id:h.id})
+  event(w,h.breach?'slam':punch?'hard':'tap',h,power)
+ }
+ for(const a of w.actors){
+  const h=a.impact
+  if(h&&h.power>.75&&w.ticks-h.t===h.pin+13){
+   l.scars.push({x:a.x,y:a.y+9,th:h.th,t:w.ticks,kind:'land',k:4,scale:h.power})
+   event(w,'foot',a,h.power)
+  }
+  if(a.heat>0){
+   const tile=w.tiles[floor(a.x/10)+floor(a.y/10)*36]?.[0]
+   a.heat=max(0,a.heat-(tile===0||tile===3?8:1))
+  }
+ }
+ l.scars=l.scars.filter(q=>w.ticks-q.t<(q.kind==='strike'?90:36)).slice(-32)
+}
+function streams(w){
+ const l=w.lab,[a,b]=l.jets
+ for(const j of l.jets)if(j)limits(w,j)
+ let touch=false
+ if(a&&b){
+  const d=dist(a,b),th=angle(a,b)
+  let f=l.front
+  const part=f?f.portion:cl((a.len+d-b.len)/(2*d||1),.04,.96)
+  const p=pt(a,d*part,th)
+  const aligned=[a,b].every(j=>abs(project(j,p,j.th+PI/2))<16&&project(j,p,j.th)>0)
+  const left=max(0,d-b.stop),right=min(d,a.stop)
+  if(d>26&&left<=right&&(aligned||(f&&[a,b].every(j=>abs(project(j,p,j.th+PI/2))<23)))&&a.len+b.len>=d-(f?10:1)&&right>=d*part-7&&left<=d*part+7){
+   if(!f){
+    f=l.front={portion:part,v:0,age:0}
+    event(w,'clash',p);signal(w,p,a.k,'steam',31)
+   }
+   f.age++
+   f.v=cl(f.v*.942+.16*(a.force-b.force)+(.5-f.portion)*.036,-5.5,5.5)
+   f.portion=cl(f.portion+f.v/d,.02,.98)
+   const x=cl(f.age>1?d*f.portion:cl(d*f.portion,d-b.len,a.len),left,right)
+   if(abs(x-d*f.portion)>.01)f.v*=.36
+   f.portion=x/d
+   Object.assign(f,pt(a,x,th),{th})
+   a.len=x;b.len=d-x;touch=true
+   if(compress(w,f,a,b,1)||compress(w,f,b,a,-1))touch=false
+   if(l.t%5===0){
+    deposit(w,f,a.k,0,a.id);deposit(w,f,b.k,0,b.id)
+   }
+  }
+ }
+ if(!touch){for(const jet of l.jets)if(jet)jet.strain=0;l.front=null;l.history=[]}else{l.history.push({x:l.front.x,y:l.front.y});if(l.history.length>40)l.history.shift()}
+ for(const j of l.jets){
+  if(!j)continue
+  if(j.breach)j.breach--;j.contact=false
+  let end=pt(j,j.len,j.th)
+  if(touch)end={x:l.front.x,y:l.front.y}
+  else if(j.len>=j.stop){
+   j.len=j.stop;end=pt(j,j.len,j.th)
+   const q=j.body
+   j.hit=true
+   if(q&&!j.off&&j.fade>.6){
+    if(q.stock){
+     if(j.age%24===0)harvest(w,q,{...end,k:j.k,v:6,r:9,power:3.4,mass:11})
+    }else if(q.rise!=null){
+     if(j.age%8===0)crumble(w,q,j,.145*j.power)
+    }else{
+     bodyHit(w,j,q)
+     j.contact=true
+     end=pt({x:q.x,y:q.y-5},-9,j.th)
+    }
+   }
+   if(l.t%6===0)deposit(w,end,j.k,1,j.id)
+  }
+  j.end=end
+  if(l.t%4===0&&j.len>24)deposit(w,pt(j,j.len-14,j.th),j.k,0,j.id)
+  delete j.body
+ }
+}
+function advance(w,pair=[]){
+ const inputs=[pair[0]||idle,pair[1]||idle]
+ if(w.phase!=='fight')return
+ const l=w.lab
+ l.t++;l.events=[];l.contacts=[]
+ const pass=inputs.map((u,i)=>w.actors[i].spells[u.slot]?.trait?{...u,slot:-1}:u)
+ pass.beforeContact=()=>{
+  geology(w)
+  w.actors.forEach((a,i)=>command(w,a,inputs[i]))
+  release(w);stopShots(w);streams(w)
+ }
+ tick(w,pass)
+ reactions(w)
+ for(const e of w.fx)if(e.t===w.ticks&&['cast','hurt','blast','hit'].includes(e.type))event(w,e.type,e)
+ l.recent=l.recent.filter(e=>e.t>l.t-16).concat(l.events).slice(-56)
+}
+return {fresh:seed=>prepare(fresh(seed)),offers,pick,stages,duration,forms,mats,mods,tick:advance,def,cooldown,deposit,emit,angle,pt,center,target,evolve,arcPoint}
+}
+// v24 protocol. Inputs carry intentions only. Catch-up uses the previous input.
 const tide=confluenceRules()
 function startTide(s){
  s.gameMode='confluence';s.match=tide.fresh(clock());s.phase='pick';s.seq=[-1,-1]

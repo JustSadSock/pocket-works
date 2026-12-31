@@ -1,3 +1,4 @@
+import {drawLiving,afterHit} from './living-art.mjs'
 const {sin,cos,atan2,abs,max,min,PI,hypot,floor,round}=Math,U=PI*2
 const clamp=(n,a,b)=>max(a,min(b,n)),sat=n=>clamp(n,0,1),D=(a,b)=>hypot(a.x-b.x,a.y-b.y),dir=(a,b)=>atan2(b.y-a.y,b.x-a.x),off=(a,r,t)=>({x:a.x+r*cos(t),y:a.y+r*sin(t)}),pos=(x,y)=>({x,y}),mix=(a,b,k)=>pos(a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k)
 function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(round(x),round(y),round(w),round(h))}
@@ -43,7 +44,9 @@ let portraits=['kindle','wire'],seat=0,looks=[]
 export function castPortraits(ids,me,own,rival){
  portraits=ids;seat=me;looks=me?[rival,own]:[own,rival]
 }
-function mage(a,scale=1,ghost=-1,preview=false){
+const recoilSprite=document.createElement('canvas')
+recoilSprite.width=recoilSprite.height=108
+function mage(a,scale=1,ghost=-1,preview=false,tick=0){
  const {x,y,flash=0,cast=0}=a
  const face=cast>3?(a.castTh??a.face):a.face
  // The lower fighter always casts the local preview, even for a joining player.
@@ -55,8 +58,30 @@ function mage(a,scale=1,ghost=-1,preview=false){
  c.save()
  c.translate(round(2*(x-cos(face)*recoil))/2,round(2*(y+6+stride-sin(face)*recoil+flash*.29))/2)
  c.scale(scale,scale)
- renderForgeMage(c,looks[id],{mageId:portraits[id],enemy:!player,face,casting:cast/38,
-  time:now,moving:reduced?0:speed,flash:flash/40,shield:a.shield,alpha:ghost>=0?.58:1})
+ const h=ghost<0&&!reduced?a.impact:null,age=h?tick-h.t:99
+ const opts={mageId:portraits[id],enemy:!player,face,casting:cast/38,
+  time:now,moving:reduced?0:speed,flash:flash/40,shield:a.shield,alpha:ghost>=0?.58:1}
+ if(h&&age>=0&&age<h.pin+19){
+  const u=max(0,age-h.pin),p=h.power
+  const hang=sin(PI*sat(u/13)),brace=sin(PI*sat((u-12)/6))
+  const tilt=clamp((cos(h.th)+.36*sin(h.th))*.52,-.44,.44)
+  const kick=p*(hang*.76+max(0,1-u/4)*.5-brace*.27)
+  const z=snapLocal(p*(hang*6.1-brace*1.45))
+  const s=recoilSprite.getContext('2d')
+  s.setTransform(2,0,0,2,54,66);s.clearRect(-27,-33,54,54)
+  renderForgeMage(s,looks[id],{...opts,casting:0,time:now-min(age,h.pin)/60,moving:hang>.1?1:0,pose:{impact:p}})
+  if(age<h.pin+2){
+   s.save();s.globalCompositeOperation='source-atop'
+   s.globalAlpha=age<h.pin?.88:.4
+   s.fillStyle=h.k===1?'#ffe9aa':'#d1fbff';s.fillRect(-25,-31,50,47);s.restore()
+  }
+  c.save();c.imageSmoothingEnabled=false
+  rect(-8,3,16,3,'#11182377')
+  c.translate(snapLocal(cos(h.th)*kick*2),-z+snapLocal(sin(h.th)*kick*1.5));c.rotate(tilt*kick)
+  c.drawImage(recoilSprite,-27,-33,54,54)
+  c.restore()
+ }else renderForgeMage(c,looks[id],opts)
+ function snapLocal(x){return round(x*2)*.5}
  if(ghost<0&&scale===1){
   rect(-7,7,14,2,'#101c20');rect(-6,7,12,1,player?'#9ae9e6':'#ffaf6e')
   if(player){rect(-2,-27,5,1,'#fff0c0');rect(-1,-26,3,1,'#fff0c0');rect(0,-25,1,1,'#fff0c0')}
@@ -279,6 +304,33 @@ function world(w,mini=false,impacts){
   const up=w.tiles[j-36]?.[0]===k,left=w.tiles[j-1]?.[0]===k
   const right=w.tiles[+j+1]?.[0]===k,down=w.tiles[+j+36]?.[0]===k
   const color=hot?'#168d9a':wet?(k===3?'#659bd4':'#176287'):K[k]
+  if(w.lab&&(k===3||k===4||k===1)){
+   const age=w.ticks-w.tiles[j][4],q=j*4.716
+   const opacity=sat((end-w.ticks)/126)*a
+   if(k===1){
+    const s=(1-.43*sat(age/84))
+    c.globalAlpha=opacity*.32
+    dot(x+sin(q)*2,y+cos(q*2)*1.8,(7.3+cos(q)*1.8)*s,'#632f26',0,.7)
+    line([pos(x-5,y+cos(q)*4),pos(x,y+sin(q)*4),pos(x+4,y+cos(q+3)*3)],1,'#da632e')
+    c.globalAlpha=opacity*.9
+    for(let n=0;n<4;n++){
+     const p=q+n*8.1,u=(clock*1.73+abs(sin(p)))%1
+     c.globalAlpha=opacity*s*(1-u*.62)
+     rect(x+sin(p)*5+s*sin(u*4),y+cos(p)*3-u*9*s,1.2,n%2?1.2:2.6,n%2?'#ff952f':'#ffcf6d')
+    }
+   }else if(k===3){
+    c.globalAlpha=opacity*.31
+    dot(x,y,5,'#78aafa',0,.76)
+    c.globalAlpha=opacity*.61
+    line([pos(x-4,y+sin(q)*4),pos(x+sin(q)*2,y-2),pos(x+4,y+cos(q)*3)],'#b1dcff',.86)
+    rect(x+cos(q)*4,y+sin(q)*4,1.5,1.5,'#d6efff')
+   }else{
+    c.globalAlpha=opacity*.77
+    line([pos(x-3,y+sin(q)*3),pos(x+sin(q),y-1),pos(x+3,y+cos(q)*2)],'#523a36',1.7)
+    rect(x+4*sin(q),y+2,2,1.5,'#dea773')
+   }
+   c.globalAlpha=1;continue
+  }
   if(k===1){
    // Cached cinders are offset within each active cell. Only heat and age control opacity.
    const heat=sat((end-w.ticks)/165)
@@ -444,11 +496,13 @@ function world(w,mini=false,impacts){
   }
   c.globalAlpha=1
  }
+ if(w.lab){c.save();drawLiving(c,w);c.restore()}
  // The readable silhouette is always above additive light and reflected fragments.
  for(let a of w.actors){
   if(!mini)footfall(w,a)
-  mage(a,mini?2:1,-1,mini)
+  mage(a,mini?2:1,-1,mini,w.ticks)
  }
+ if(w.lab&&!reduced)afterHit(c,w)
 
 }
 

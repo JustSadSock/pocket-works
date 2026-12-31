@@ -216,3 +216,14 @@ kbd { display:none;color:var(--honey);font:bold 12px/1 monospace;position:absolu
  #battle {--stick:65px;--key:min(18cqw,52px)}
  #hud {width:95%}
 }
+
+#scene{width:100%;padding:14px 8px;color:var(--honey);background:#152738;border:1px solid #6c968e;font:inherit;font-size:18px;text-align:center}
+.skill span{white-space:nowrap;font-size:clamp(10px,3.13cqw,14px)}
+#draft .option strong{font-size:clamp(12px,3.86cqw,21px)}
+#draft .option span{font-size:clamp(10px,3.21cqw,16px)}
+@container (min-aspect-ratio: 11/10) {
+ #draft .option strong{font-size:clamp(11px,calc(var(--strip)*.15),19px);letter-spacing:-.04em}
+ #draft .option span{font-size:clamp(10px,calc(var(--strip)*.12),15px)}
+}
+.health div::before{content:"";position:absolute;inset:0;transform:scaleX(var(--chip,1));transform-origin:left;background:#fff1bd}
+.health.rival div::before,.health.rival i,.health.rival em{transform-origin:right}

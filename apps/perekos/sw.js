@@ -1,13 +1,18 @@
-const APP_VERSION="0.32.0";const VERSION=APP_VERSION;
+const APP_VERSION="0.33.0";const VERSION=APP_VERSION;
 const RELEASE_DATE="2026-12-31";
-const RELEASE_NOTES=["Новое меню на закате. Выбирайте стихию и сразу вступайте в дуэль с ботом или другом.","Карта, здоровье и управление подстраиваются под размер окна. В альбомном режиме стик и печати расходятся к краям.","Обновлены выбор эволюций, комната, пауза и реванш. В игре остался один режим со всеми тремя печатями."];
-const PREFIX='perekos-';const CACHE='perekos-v0.32.0';
+const RELEASE_NOTES=["Напор, Перехват и Гряда меняют ход дуэли. Продави поток соперника, верни залп или пробей брешь в стене.","Удары оставляют следы на арене. Прорыв защиты виден по реакции мага и слышен даже сквозь шум потока.","Обновлены меню и управление на двух экранах iPhone Duo. В разделе «Как играть» появились пять тренировок."];
+const PREFIX='perekos-';const CACHE='perekos-v0.33.0';
 const FILES=[
  "./tide-play.mjs",
  "./tide-art.mjs",
  "./tide-materials.mjs",
  "./tide-traces.mjs",
  "./tide-sound.mjs",
+ "./soundfield.mjs",
+ "./atlas.mjs",
+ "./living-art.mjs",
+ "./scenes.mjs",
+ "./fork.mjs",
  "./confluence.mjs",
  "./assets/maple-court.png",
  "../../shared/capabilities/motion.js",

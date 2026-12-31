@@ -160,7 +160,7 @@ test('bounded reactions, replay after serialization, timed ending',()=>{
  }
  assert.equal(game.ticks,F.duration);assert.equal(game.champion,null)
 })
-test('v23 validates seat, stage, sequence and intent, resolves timeout, replays same ticks and awards forfeit',()=>{
+test('v24 validates seat, stage, sequence and intent, resolves timeout, replays same ticks and awards forfeit',()=>{
  const players=[{id:'p'},{id:'q'}],player=players[0]
  const state=server.createRoom({player}).state
  server.onJoin({state,players,player:players[1]})

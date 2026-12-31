@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="../../shared/workshop-mode.css">
 </head>
-<body data-fullscreen-app data-app-version="0.32.0">
+<body data-fullscreen-app data-app-version="0.33.0">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
  <symbol id="back" viewBox="0 0 24 24"><path d="M3 12h18M11 4l-8 8 8 8"/></symbol>
  <symbol id="sound" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2zM16 8q4 4 0 8M19 4q7 8 0 16"/></symbol>
@@ -49,10 +49,22 @@
  <dl>
   <dt>Движение</dt><dd>Стик слева или WASD.</dd>
   <dt>Заклинание</dt><dd>Коснись печати для автоатаки. Тяни в сторону, чтобы задать направление. С клавиатуры — 1, 2, 3.</dd>
+  <dt>Напор и перехват</dt><dd>Держи печать потока и шагни вперёд, чтобы продавить защиту. Удерживай дугу, чтобы поймать удары. Отпусти, чтобы вернуть их.</dd>
   <dt>Эволюция</dt><dd>Выбери один из трёх вариантов. Когда печатей несколько, коснись нужной перед выбором улучшения.</dd>
  </dl>
+ <button id="practice" class="jade">Тренировка</button>
  <button id="help-back" class="gold">Понятно</button>
  <button type="button" data-workshop-trigger class="quiet">Диагностика</button>
+ </div>
+</section>
+<section id="training" class="page shade" hidden data-ui>
+ <div class="sheet">
+  <h2>Тренировка</h2>
+  <select id="scene" aria-label="Выбери сцену"></select>
+  <p>Во время показа коснись стика или печати, чтобы взять управление.</p>
+  <button id="watch" class="gold">Смотреть</button>
+  <button id="try" class="jade">Сыграть</button>
+  <button id="practice-back" class="quiet">Назад</button>
  </div>
 </section>
 <section id="online-lobby" class="page shade" hidden data-ui data-keyboard-aware>
@@ -118,7 +130,7 @@
  <button id="quit-no" class="gold">Остаться</button><button id="quit-yes" class="quiet">Завершить</button></div>
 </section>
 </main>
-<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="ПЕРЕКОС" data-app-version="0.32.0"></script>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="ПЕРЕКОС" data-app-version="0.33.0"></script>
 <script type="module" src="./app.js"></script>
 <script type="module" src="./workshop.js"></script>
 </body></html>

@@ -25,7 +25,7 @@ async function mockPocketNet(page,{guest=false,rules=9}={}){
     if(p.type==='mage'){mock.commands.push({kind:'mage_selected',mageId:p.mageId});return}
     if(p.type==='start'||p.type==='rematch'){
      mock.match=mock.makeMatch(123);
-     mock.mode=p.gameMode;mock.phase=rules===23?mock.match.phase:'fight';mock.packetCount=0;mock.picked=false;mock.ready=false;
+     mock.mode=p.gameMode;mock.phase=rules>=23?mock.match.phase:'fight';mock.packetCount=0;mock.picked=false;mock.ready=false;
      refresh(this);
     }else if(p.type==='input'&&mock.phase==='fight'){
      mock.packetCount++;
@@ -209,7 +209,7 @@ test('Current invite opens directly in the lobby, handles old rooms and returns 
  await expect(page.locator('#draft')).toBeVisible()
 })
 test('Current PocketNet host starts Confluence without a mode picker',async({page})=>{
- await mockPocketNet(page,{rules:23})
+ await mockPocketNet(page,{rules:24})
  await page.goto('/apps/perekos/')
  await page.click('#online-open')
  await page.fill('#net-code','ABCD')

@@ -31,7 +31,8 @@ test('Historical engine / actual rune workshop previews reachable cross-school r
  await page.locator('#primary-action').click();
  await page.evaluate(()=>{const s=window.__perekosTest.state;s.actors[0].runes=['on_cast','ball','as_storm'];s.remaining=.00001;window.__perekosTest.step()});
  await expect(page.locator('#draft')).toBeVisible();
- await page.locator('.rune-choice').first().click();
+ // A new elemental modifier would replace the storm rune under test.
+ await page.locator('.rune-choice').filter({hasNotText:/Добавить камень|Сделать горячим/}).first().click();
  await expect(page.locator('#build')).toBeVisible();
  await expect(page.locator('#chemistry-preview')).toContainText('Пар');
  await expect(page.locator('#chemistry-preview')).toHaveClass(/has-reaction/);

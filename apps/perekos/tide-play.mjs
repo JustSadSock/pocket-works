@@ -2,21 +2,24 @@ import {sampleFlight,flightFrame} from './tide-traces.mjs'
 import {flow} from './confluence.mjs'
 import {present} from './tide-ui.mjs'
 import {castPortraits} from './tide-art.mjs'
-import {sound,unlock} from './tide-sound.mjs'
+import {create,step as rehearse} from './scenes.mjs'
+import {makeFork} from './fork.mjs'
+import {sound,unlock,beginSound,emitSounds,flush,silence} from './tide-sound.mjs'
 const canvas=document.querySelector('#tide-view'),root=document.querySelector('#tide'),context=canvas.getContext('2d',{alpha:false})
-let u=null,previous=0,debt=0,exit,net,lastSend=0,selection='',moveId=-1,keys=new Set(),tap=-1,lastFx=0,frameID,seq=0
+let u=null,previous=0,debt=0,exit,net,lastSend=0,selection='',moveId=-1,keys=new Set(),tap=-1,frameID,seq=0
 const slotFor=(i,n)=>[0,2,4].includes(n)?0:i
 let soundPrefs
 export function setTideAudio(prefs){soundPrefs=prefs}
 function stop(){moveId=-1;keys.clear();tap=-1;if(u){u.move={x:0,y:0};u.held=null}}
 function play(k,x){if(u.sound)sound(k,x)}
 function leave(){
- if(document.fullscreenElement===root)document.exitFullscreen();stop();cancelAnimationFrame(frameID);cancelQuit();u=null;root.hidden=true;net?.leave();net=null;exit()
+ if(document.fullscreenElement===root)document.exitFullscreen();stop();beginSound(null);cancelAnimationFrame(frameID);cancelQuit();u=null;root.hidden=true;net?.leave();net=null;exit()
 }
 function select(i){
  u.slot=i;u.choices=flow.offers(u.w,u.me,i);u.previews=u.choices.map(it=>{
   let m=flow.fresh(1);m.phase='fight';m.preview=true
   m.actors.forEach(a=>{a.x=180;a.spells=[a.id?flow.def(1):it.sp];a.cool=[0]})
+  if(it.sp.trait==='feed')m.actors[1].spells=[flow.evolve(flow.def(it.sp.k===1?0:1),'feed')]
   return m
  })
 }
@@ -27,6 +30,14 @@ function preview(w){
   w.actors.forEach((a,i)=>{a.x=180;a.spells=spells[i];a.cool=[0]})
  }
  const sp=w.actors[0].spells[0],arc=sp.k===2&&sp.f===0
+ if(sp.trait){
+  const t=w.ticks,jet=sp.trait==='feed'
+  flow.tick(w,[
+   {slot:t>=8&&t<(jet?179:sp.trait==='bind'?148:12)?0:-1,x:0,y:jet&&t>76&&t<128?-.6:0},
+   {slot:t>=(jet?20:9)&&t<162?0:-1,x:0,y:0}
+  ])
+  sampleFlight(w);return
+ }
  const water=arc&&w.ticks===5
  // Lay a real conducting trail. The other mage has to walk out of a returning bolt.
  if(water){w.actors[1].spells=[flow.def(0)];flow.emit(w,1,0,Math.PI/2)}
@@ -54,19 +65,21 @@ function syncMode(){
  if(w.phase==='pick'){
   applyLooks()
   select(slotFor(w.stage%Math.max(1,w.actors[u.me].spells.length),w.stage))
-  play(7)
  }else if(w.phase==='result'){
-  u.paused=false;cancelQuit();play(8)
+  u.paused=false;cancelQuit()
   try{localStorage.setItem('perekos:tide:last',JSON.stringify({seed:w.seed,spells:w.actors[u.me].spells,score:w.score}))}catch{}
  }
 }
 function choose(j){
+ if(u.training?.fork){
+  u.training.auto=false;u.training.fork.choose(j);play(0);return
+ }
  if(u.pending!==-1||!u.choices[j]||u.w.picked[u.me])return
  u.pending=j;u.at=u.clock;play(0)
  if(net)net.send({type:'tide-pick',slot:u.slot,index:j,stage:u.w.stage})
 }
 function boot(w,me,online,mages){
- stop();cancelQuit();lastFx=0;debt=0;previous=0;lastSend=0;selection=''
+ stop();cancelQuit();beginSound(w.seed);debt=0;previous=0;lastSend=0;selection=''
  let audio=soundPrefs?.get()??true
  u={w,me,online,mages,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[],stress:0}
  syncMode();root.hidden=false;cancelAnimationFrame(frameID);frameID=requestAnimationFrame(loop)
@@ -75,6 +88,16 @@ export function openTide(back,mage='kindle',look){
  const mages=[mage,mage==='wire'?'cinder':'wire']
  castPortraits(mages,0,look)
  exit=back;net=null;unlock();boot(flow.fresh(Date.now()),0,false,mages)
+}
+function practice(index,auto,mages){
+ const fork=index===4?makeFork():null
+ boot(fork?.w||create(index),0,false,mages)
+ u.training={index,auto,fork}
+}
+export function openPractice(back,mage,look,index,auto){
+ const mages=[mage,mage==='wire'?'cinder':'wire']
+ castPortraits(mages,0,look)
+ exit=back;net=null;unlock();practice(index,auto,mages)
 }
 export function receiveTide(view,client,back,look,rival){
  net=client;exit=back
@@ -96,7 +119,11 @@ function bot(w){
  let [p,b]=w.actors,t=w.ticks/60
  let x=183+120*Math.sin(t*1.2)+21*Math.sin(t*4.7),y=178+55*Math.sin(t*.93)
  for(let o of w.shots)if(o.id===0&&flowDistance(o,b)<69)x+=b.x>o.x?36:-36
- return {x:Math.max(-1,Math.min(1,(x-b.x)/47)),y:Math.max(-1,Math.min(1,(y-b.y)/42)),slot:b.spells.findLastIndex((_,i)=>!b.cool[i]),aim:null}
+ const arc=w.lab?.arcs[1],jet=w.lab?.jets[1]
+ let slot=b.spells.findLastIndex((_,i)=>!b.cool[i])
+ if(arc)slot=arc.stock.length>=2||arc.age>=103?-1:arc.slot
+ else if(jet&&!jet.off)slot=jet.age>=150?-1:jet.slot
+ return {x:Math.max(-1,Math.min(1,(x-b.x)/47)),y:Math.max(-1,Math.min(1,(y-b.y)/42)),slot,aim:null}
 }
 function flowDistance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function input(){
@@ -108,28 +135,35 @@ function step(){
  if(u.paused&&!net)return
  u.clock+=1/60
  if(u.paused)return
- if(w.phase==='pick'){
+ if(u.training){
+  if(w.phase!=='result'){
+   const {auto,fork}=u.training,control=auto?null:input()
+   u.used=fork?fork.tick(auto,control):rehearse(w,control)[0]
+   if(fork)u.w=fork.w
+   tap=-1
+   if(u.w.phase==='fight')sampleFlight(u.w)
+   if(w.phase!==u.w.phase||u.w.phase!=='fight')stop()
+  }
+ }else if(w.phase==='pick'){
   u.previews.forEach(preview)
   if(net&&u.pending>=0&&!w.picked[u.me]&&u.clock-u.at>1){u.at=u.clock;net.send({type:'tide-pick',slot:u.slot,index:u.pending,stage:w.stage})}
   if(!net&&u.pending>=0&&u.clock-u.at>.32){
    let slot=slotFor((w.stage+1)%Math.max(1,w.actors[1].spells.length),w.stage)
-   flow.pick(w,1,slot,(w.seed%3+w.stage)%3);flow.pick(w,0,u.slot,u.pending)
+   flow.pick(w,1,slot,w.stage===1?0:(w.seed%3+w.stage)%3);flow.pick(w,0,u.slot,u.pending)
   }
  }else if(!net&&w.phase==='fight'){
   flow.tick(w,[input(),bot(w)]);sampleFlight(w);tap=-1
  }
- syncMode()
+ if(!u.training)syncMode()
+ if(u.sound)emitSounds(u.w)
 }
 function paint(blend=1){
- for(let e of u.w.fx)if(e.id>lastFx){
-  lastFx=e.id
-  if(e.type!=='steam'&&e.type!=='land')play(e.type==='cast'?[1,2,3,0,5,4,7][e.k]:e.type==='arc'?3:e.type==='block'?0:e.type==='hurt'||e.type==='blast'?6:9,e.x)
- }
  u.left=Math.max(0,Math.ceil((u.deadline-Date.now())/1000))
  const alpha=net?Math.min(1,(u.clock-u.syncTime)*10):u.paused?1:blend
  const w=u.w.phase==='fight'?flightFrame(u.w,alpha):u.w
  const previews=w.phase==='pick'?u.previews.map(p=>flightFrame(p,u.paused?1:blend)):u.previews
- present(context,{...u,w,previews,disconnected:net&&!net.connected})
+ const display=u.training?.auto&&u.used?{move:u.used,held:u.used}:{}
+ present(context,{...u,w,previews,disconnected:net&&!net.connected,...display,...u.training?.fork?.draft})
 }
 function loop(now){
  if(!u)return
@@ -142,6 +176,7 @@ function loop(now){
  }
  debt+=elapsed
  while(debt>=1000/60){debt-=1000/60;step()}
+ flush()
  let t=performance.now();paint(debt*.06)
  u.stress=Math.max(0,Math.min(48,u.stress+(performance.now()-t>14?4:-1)))
  if(u.stress>26)u.low=true
@@ -152,7 +187,10 @@ const $=id=>document.getElementById(id)
 let quitToLauncher=false
 function pause(){
  if(!u||u.w.phase==='result')return
- stop();u.paused=!u.paused;previous=0;paint()
+ stop();u.paused=!u.paused;previous=0
+ if(u.paused)silence()
+ else if(u.sound)unlock()
+ paint()
  if(!u.paused&&u.w.phase==='fight')canvas.focus({preventScroll:true})
 }
 function cancelQuit(){
@@ -160,7 +198,7 @@ function cancelQuit(){
 }
 function quit(toLauncher=false){
  if(!u)return
- if(u.w.phase==='result'||!u.online&&!u.w.stage){
+ if(u.training||u.w.phase==='result'||!u.online&&!u.w.stage){
   leave()
   if(toLauncher)location.assign('../../')
   return
@@ -178,10 +216,11 @@ $('to-menu').onclick=()=>quit()
 $('pause').querySelector('a').onclick=e=>{e.preventDefault();quit(true)}
 for(const name of ['resume','pause-btn','draft-pause'])$(name).onclick=pause
 $('pause-audio').onclick=()=>{
- unlock();u.sound=!u.sound;soundPrefs.set(u.sound);play(0);paint()
+ unlock();u.sound=!u.sound;soundPrefs.set(u.sound);if(!u.sound)silence();play(0);paint()
 }
 $('replay').onclick=()=>{
- if(net)net.send({type:'rematch',gameMode:'confluence'})
+ if(u.training)practice(u.training.index,false,u.mages)
+ else if(net)net.send({type:'rematch',gameMode:'confluence'})
  else{applyLooks();boot(flow.fresh(Date.now()),0,false,u.mages)}
 }
 $('choices').onclick=e=>{
@@ -190,7 +229,7 @@ $('choices').onclick=e=>{
 }
 $('target').onclick=e=>{
  const key=e.target.closest('button')
- if(key&&u.pending<0&&!u.paused){
+ if(key&&!u.training&&u.pending<0&&!u.paused){
   const index=+key.dataset.index
   select(index);play(9);paint()
   $('target').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
@@ -221,6 +260,7 @@ function bind(surface,move){
    tap=+key.dataset.index
    u.held={id:e.pointerId,slot:tap,x:e.clientX,y:e.clientY,aim:null}
   }
+  if(u.training)u.training.auto=false
   if(e.isTrusted)surface.setPointerCapture(e.pointerId)
   unlock();update(e)
  })
@@ -237,7 +277,10 @@ function bind(surface,move){
 bind($('stick'),true);bind($('spells'),false)
 $('spells').addEventListener('click',e=>{
  const key=e.target.closest('button')
- if(!e.detail&&key&&!key.disabled&&u&&!u.paused)tap=+key.dataset.index
+ if(!e.detail&&key&&!key.disabled&&u&&!u.paused){
+  if(u.training)u.training.auto=false
+  tap=+key.dataset.index
+ }
 })
 let lastBounds=''
 new ResizeObserver(([entry])=>{
@@ -262,13 +305,14 @@ window.addEventListener('keydown',e=>{
  if(u.paused||u.w.phase==='result'||e.code==='Tab')return
  if(u.w.phase==='pick'&&u.pending<0){
   if(/^Digit[123]$/.test(e.code))choose(+e.code.at(-1)-1)
-  if(/^Arrow(Left|Right)$/.test(e.code)&&![0,2,4].includes(u.w.stage)){
+  if(!u.training&&/^Arrow(Left|Right)$/.test(e.code)&&![0,2,4].includes(u.w.stage)){
    const n=u.w.actors[u.me].spells.length
    select((u.slot+n+(e.code==='ArrowRight'?1:-1))%n)
   }
  }else if(u.w.phase==='fight'){
   if(e.code==='Space'&&e.target.closest('#battle button:focus-visible'))return
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
+  if(u.training&&/^(Space|Digit[123]|Arrow.+|Key[ASDW])$/.test(e.code))u.training.auto=false
   keys.add(e.code)
  }
 })
@@ -276,7 +320,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code))
 document.addEventListener('visibilitychange',()=>{
  if(u&&document.hidden){stop();if(!net&&!u.paused&&u.w.phase!=='result')pause()}
 })
-window.render_game_to_text=()=>JSON.stringify(u?{coordinates:'360 wide, visible y=62..502, origin top left',...u.w,paused:u.paused,choices:u.choices,slot:u.slot,me:u.me,move:u.move,held:u.held}:{
+window.render_game_to_text=()=>JSON.stringify(u?{coordinates:'360 wide, visible y=62..502, origin top left',...u.w,paused:u.paused,choices:u.training?.fork?.draft.choices||u.choices,slot:u.slot,me:u.me,move:u.move,held:u.held}:{
  phase:document.querySelector('#app').dataset.screen
 })
-window.advanceTime=ms=>{if(!u||net)return;for(let j=0;j<Math.round(ms*.06);j++)step();paint()}
+window.advanceTime=ms=>{if(!u||net)return;for(let j=0;j<Math.round(ms*.06);j++)step();flush();paint()}
