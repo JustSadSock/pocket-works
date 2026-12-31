@@ -165,6 +165,19 @@ test('motion | a handoff clears the eyes and keeps the sender colour until the c
   transfer.update(s,.163,false)
   assert.ok(blue.visible&&!red.visible)
   near(blue.position.x,1)
+
+  // Side-step through a moving handoff. Both crabs face along -Z to
+  // start. The package is coming from the receiver's left.
+  const gait=movement()
+  let m
+  actors[1].obj.userData.pose=pose=>{m={...pose.motion}}
+  gait.event(e,1,s)
+  b.vz=-6.5
+  for(let i=0;i<12;i++)gait.pose(actors[1].obj,s,1,1/60,i/60,false)
+  const yaw=actors[1].obj.rotation.y
+  assert.ok(Math.sin(yaw)<-.9&&m.lookY>.48&&m.reach>.83)
+  for(let i=12;i<49;i++)gait.pose(actors[1].obj,s,1,1/60,i/60,false)
+  assert.ok(Math.cos(actors[1].obj.rotation.y)<-.95)
   transfer.dispose()
 })
 

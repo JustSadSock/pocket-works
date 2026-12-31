@@ -42,7 +42,10 @@ export function movement(){
     previousSpeed=speed
     const blend=(key,value,w=15)=>m[key]=approach(m[key],value,dt,w)
     const busy=remaining>0&&focus
-    const aim=busy&&speed<.5&&!water?direction(p,focus):p.facing
+    // During a running handoff the legs can sidestep. The eyes and
+    // claws follow the throw until the wrapping reaches the receiver.
+    const trading=busy&&(m.event==='pass'||m.event==='receive')
+    const aim=busy&&(trading||speed<.5)&&!water?direction(p,focus):p.facing
     const turn=atan2(sin(aim-heading),cos(aim-heading))
     heading=approach(heading,heading+turn,dt,busy?25:19)
     const c=cos(heading),u=sin(heading)
@@ -50,8 +53,9 @@ export function movement(){
     const look=typeof glance==='object'&&glance?glance:mate
     const gaze=atan2(look.x-p.x,look.z-p.z)-heading
     blend('lookX',clip(sin(gaze)*(busy||speed<.25||mate.fallen?1.08:.18)+turn*.33),13)
-    blend('lookY',clip((look.y-p.y)*.42+p.vy*.043),11)
-    blend('reach',busy?.84:look!==mate?.16:0,19)
+    const arc=trading?sin(PI*min(1,(duration[m.event]-remaining)/.29)):0
+    blend('lookY',clip((look.y-p.y)*.42+p.vy*.043+arc*.86),trading?29:11)
+    blend('reach',trading?.87+.13*arc:busy?.84:look!==mate?.16:0,19)
     blend('air',p.grounded||water?0:1,22)
     blend('swim',water?1:0)
     blend('turn',clip(turn*1.55),14)

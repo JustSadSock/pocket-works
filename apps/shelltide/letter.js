@@ -44,10 +44,16 @@ export function flyingLetter(scene){
   let open=0,bank=0,luff=0,inflation=0
   return {
     update(sim,dt,t,reduced){
-      open=reduced?Number(!!sim.sailing):Math.min(1,Math.max(0,open+dt*(sim.sailing?8:-10)))
+      // Show the envelope coming off both backs during the last part
+      // of the ascent. Only the simulation can grant lift at the crest.
+      const [a,b]=sim.players,dx=b.x-a.x,dz=b.z-a.z
+      const ready=!sim.sailing&&Math.min(a.jumpHeld,b.jumpHeld)>.245&&
+        a.vy>0&&b.vy>0&&Math.max(a.vy,b.vy)<4.6&&dx*dx+dz*dz<81&&
+        !a.grounded&&!b.grounded&&!a.reel&&!b.reel&&!a.fallen&&!b.fallen
+      const opening=sim.sailing||ready
+      open=reduced?Number(!!sim.sailing):Math.min(sim.sailing?1:ready?.73:1,Math.max(0,open+dt*(opening?7:-10)))
       rope.visible=wing.visible=open>.02
       if(!wing.visible){bank=luff=inflation=0;return}
-      const [a,b]=sim.players,dx=b.x-a.x,dz=b.z-a.z
       const len=Math.max(.04,Math.hypot(dx,dz)),ux=dx/len,uz=dz/len
       // Airflow across the seam fills the arch. A difference in the
       // riders' velocities twists the tips. Keep the cords on the shells.
