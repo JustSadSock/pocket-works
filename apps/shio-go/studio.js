@@ -218,7 +218,7 @@ function pieces(parent, style, stoneSets) {
      float fleck=sin(73.*xy.y+22.*xy.x+phase)*sin(63.*xy.x-42.*xy.y+a);
      fleck*=1.-smoothstep(.012,.045,length(fwidth(xy)));
      diffuseColor.rgb*=vec3(1.+.023*(phase-.5),1.,1.-.024*(phase-.5))*(1.+.034*fleck);
-     diffuseColor.rgb*=1.+(phase-.5)*.055+gleam*.017+grain*.026;
+     diffuseColor.rgb*=1.+(phase-.5)*.055+gleam*.019+grain*.036;
      diffuseColor.rgb+=vec3(.0021,.0024,.003)*(.58+.42*grain);
    `,
           )
@@ -371,6 +371,26 @@ export function build(parent, state, cloth) {
         }
         c.restore();
       }
+      // Short handling marks across the bevel, aligned to the grain.
+      // Paint them before the grid so the lettering stays perfectly legible.
+      for (let edge = 0; edge < 4; edge++) {
+        c.save();
+        c.translate(1024, 1024);
+        c.rotate((edge * Math.PI) / 2);
+        for (let i = 0; i < 58; i++) {
+          const v = 1543 * (i + 1) + theme * 43 + edge * 811;
+          const x = 983 * Math.sin(v * 0.89),
+            y = 1006 - 53 * Math.sin(v * 0.7) ** 4;
+          const len = (wood ? 35 : 13) * (1.2 + Math.sin(v));
+          c.lineWidth = 0.9 + Math.cos(v * 0.7) ** 2;
+          c.strokeStyle = i % 3 ? '#ffe6b521' : '#2c190e1c';
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(x + len, y + 3 * Math.sin(v * 0.3));
+          c.stroke();
+        }
+        c.restore();
+      }
       grid(c, n, ink, coords);
     }),
   );
@@ -444,7 +464,10 @@ export function build(parent, state, cloth) {
  float shade = smoothstep(.16,1.68,dist);
  // Broad variations in the direction of the brushed fibres, no animated noise.
  vec2 pile = texture2D(map,uvTable*.23 + .18).rg;
- float nap = clamp((pile.r-.57)*.28,-.055,.055);
+ float nap = clamp((pile.r-.57)*.31,-.058,.058);
+ // Filter fibre direction with the footprint of the camera pixel.
+ float thread=dot(uvTable,vec2(.92,.38))*1150.+pile.g*11.;
+ nap+=.022*sin(thread)*(1.-smoothstep(.65,2.7,fwidth(thread)));
  vec3 poolTint = mix(vec3(1.36,1.255,1.14),vec3(.195,.235,.31),shade);
  outgoingLight *= poolTint * (1.+nap);
  #include <opaque_fragment>`,

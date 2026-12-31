@@ -176,6 +176,17 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   outline(c, 0.089, 0.027, dark + 'bc');
   outline(c, 0.104, 0.011, brass);
   outline(bump, 0.089, 0.024, '#484848');
+  // Hairline scuffs on the fittings. The centre is reserved for type.
+  const strokes = Math.floor(23 * aspect);
+  for (let i = 0; i < strokes; i++) {
+    const seed = i * 9.39 + width * 1.3;
+    const x = (half - 0.3) * Math.sin(seed),
+      z = (i % 2 ? 1 : -1) * (0.381 + 0.059 * Math.sin(seed * 2.3) ** 2);
+    c.fillStyle = i % 4 ? '#f8d8a330' : '#39210e38';
+    c.fillRect(x, z, 0.025 + 0.076 * Math.sin(seed * 7.1) ** 6, 0.006);
+    bump.fillStyle = '#74574055';
+    bump.fillRect(x, z, 0.044, 0.006);
+  }
   c.restore();
   bump.restore();
   inscribe(c, bump, label, primary, foot, light, b.closest('dialog'));
