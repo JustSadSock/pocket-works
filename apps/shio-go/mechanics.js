@@ -6,15 +6,37 @@ import { dispose } from './studio.js';
 // Adjustable controls in the very same local coordinates as the rim.
 // The DOM supplies type, focus and hit areas. Only the visible part of
 // each mechanism projects above the recess when the tray is scrolled.
+const swatches = new Map();
+function sample(theme) {
+  // A chip is about 25 CSS pixels. Keep a mip source large enough for
+  // the longest key, without uploading nine full gobans on every visit.
+  const image = boardTexture(theme);
+  if (!image.naturalWidth) return image;
+  if (!swatches.has(theme)) {
+    const small = document.createElement('canvas');
+    small.width = [1, 2, 4].includes(theme) ? 512 : 144;
+    small.height = 144;
+    const c = small.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(image, 0, 0, small.width, small.height);
+    swatches.set(theme, small);
+  }
+  return swatches.get(theme);
+}
 function controlBank(station, r, pane) {
   const root = new T.Group();
   station.group.add(root);
   const material = (color, extra) => new T.MeshStandardMaterial({ color, roughness: 0.77, ...extra });
+  const textures = new Map();
   const wood = (theme, color) => {
-    const tex = new T.Texture(boardTexture(theme));
-    tex.colorSpace = T.SRGBColorSpace;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
+    if (!textures.has(theme)) {
+      const texture = new T.Texture(sample(theme));
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      textures.set(theme, texture);
+    }
+    const tex = textures.get(theme);
     return material(color, { map: tex, bumpMap: tex, bumpScale: 0.016 });
   };
   const gold = material(0xc5985a, { ...patina(), metalness: 0.32, roughness: 0.58 });
@@ -227,6 +249,17 @@ export function adjustControls(station, r, renderer, next) {
     pane.clientHeight +
     ':' +
     (pane.querySelector('#effects')?.hidden ?? false);
+  const old = pane.parentElement.querySelector('[data-leaving]');
+  if (station.outgoing && station.outgoing.pane !== old) {
+    station.group.remove(station.outgoing.root);
+    dispose(station.outgoing.root);
+    station.outgoing = null;
+    renderer.shadowMap.needsUpdate = true;
+  }
+  if (old && station.controls?.pane === old) {
+    station.outgoing = station.controls;
+    station.controls = null;
+  }
   if (station.controls?.id !== id || station.controls.pane !== pane) {
     if (station.controls) {
       station.group.remove(station.controls.root);
@@ -235,13 +268,6 @@ export function adjustControls(station, r, renderer, next) {
     station.controls = controlBank(station, r, pane);
     station.controls.id = id;
     station.controls.pane = pane;
-  }
-  const old = pane.parentElement.querySelector('[data-leaving]');
-  if (station.outgoing && station.outgoing.pane !== old) {
-    station.group.remove(station.outgoing.root);
-    dispose(station.outgoing.root);
-    station.outgoing = null;
-    renderer.shadowMap.needsUpdate = true;
   }
   if (old) {
     station.outgoing ??= controlBank(station, r, old);

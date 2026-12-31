@@ -3,7 +3,7 @@ import { createClock, charge, nextTurn, clockText, variation, tally } from './ma
 import { difference, installHold } from './moments.js';
 import { desk, neutralBox } from './desk.js';
 import { folio } from './folio.js';
-import { arrange, startLayout, layoutStep } from './table.js';
+import { arrange, frameFit, startLayout, layoutStep } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
 import { school } from './school.js';
@@ -1513,7 +1513,9 @@ function publish() {
     replay,
   };
 }
-onChartReady(redraw);
+onChartReady((theme) => {
+  if (theme === opt.theme) redraw();
+});
 const exhibition = Array(81).fill(0);
 for (const [x, y, c] of [
   [4, 4, 1],
@@ -1537,6 +1539,9 @@ for (const [x, y, c] of [
 
 // Both objects use the same tabletop coordinates in CSS pixels. The canvas
 // rasterizes the board, while the browser projects the accessible menu keys.
+function menuLimit(stage) {
+  return stage.clientWidth < stage.clientHeight ? 5.5 : 11;
+}
 function homeLayout(view) {
   const stage = $('table'),
     tray = $('tray'),
@@ -1545,7 +1550,7 @@ function homeLayout(view) {
     H = stage.clientHeight;
   const compact = compactTable(stage);
   if (compact) {
-    const limit = W < H ? 5.5 : 11;
+    const limit = menuLimit(stage);
     view.yaw = Math.min(limit, Math.max(-limit, ((view.yaw + 540) % 360) - 180));
   }
   const wide = (W > H * 1.04 && W >= 460) || !compact;
@@ -1595,8 +1600,10 @@ function homeLayout(view) {
     return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, center));
   }
   const extent = (axis) => Math.max(...all.map((p) => p[axis])) - Math.min(...all.map((p) => p[axis]));
-  const fit = wideDesk ? Math.min(1, (H - 52) / extent('y'), (W - 32) / extent('x')) : 1;
-  canvas.keyFit = fit;
+  const fit = frameFit(stage, wideDesk ? Math.min(1, (H - 52) / extent('y'), (W - 32) / extent('x')) : 1);
+  // CSS rounds the projected width to 1/64 px. A key's physical size
+  // must not be re-derived from that rounded value on every camera frame.
+  canvas.keyDensity = 10 / side;
   canvas.style.width = w * fit + 'px';
   const x = frame('x', W),
     y = frame('y', H);
@@ -1626,7 +1633,7 @@ let renderer3d,
 function drop3d() {
   renderer3d?.close();
   renderer3d = null;
-  document.documentElement.classList.remove('glTable');
+  document.documentElement.classList.remove('glTable', 'warming');
 }
 function fallback3d(error) {
   console.warn('Go 3D', error);
@@ -1654,12 +1661,13 @@ function render3d(...args) {
   if (unavailable) return;
   if (!renderer3d && !launching) {
     launching = true;
+    document.documentElement.classList.add('warming');
     import('./live.js')
-      .then((mod) => mod.liveTable(fallback3d))
+      .then((mod) => mod.liveTable(fallback3d, args))
       .then((instance) => {
         renderer3d = instance;
         launching = false;
-        if (opt.three) redraw();
+        if (opt.three && !unavailable) redraw();
         else drop3d();
       })
       .catch((err) => {
@@ -1668,11 +1676,15 @@ function render3d(...args) {
       });
   }
   try {
+    // Measure the hit targets in their final (untranslated) positions
+    // before placing the meshes, even on the very first WebGL frame.
+    if (renderer3d) document.documentElement.classList.add('glTable');
     result = renderer3d?.render(...args);
   } catch (err) {
     fallback3d(err);
   }
   document.documentElement.classList.toggle('glTable', !!result);
+  if (!launching) document.documentElement.classList.remove('warming');
   return result;
 }
 function scene(el, view) {
@@ -1763,6 +1775,8 @@ function scene(el, view) {
       el.id === 'goban' && (replay !== null || (mode !== 'online' && game?.phase === 'playing'))
         ? mapAmount
         : 0,
+    preparing: !!layout && opt.three && !unavailable && !renderer3d,
+    lightAngle: opt.sun,
     sun: (opt.sun + view.yaw) % 360,
   };
 }
@@ -1854,6 +1868,7 @@ function attachBoard(el, select, n) {
     const start = performance.now(),
       duration = 285 + Math.min(170, Math.abs(delta) * 1.75);
     const span = el.orbitSpan;
+    const minimum = el.orbitFit;
     const returnStep = () => {
       if (!el.isConnected || !el.orbit) return;
       const t = animate() ? Math.min(1, (performance.now() - start) / duration) : 1;
@@ -1866,10 +1881,15 @@ function attachBoard(el, select, n) {
         const fit = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
         el.orbitSpan = Math.min(fit, span + (fit - span) * f);
       }
+      if (minimum != null) {
+        const remaining = Math.max(1, Math.abs(delta) / 46) * (1 - f);
+        el.orbitFit = minimum + (1.06 - minimum) * Math.max(0, 1 - remaining);
+      }
       if (t < 1) el.returnFrame = requestAnimationFrame(returnStep);
       else {
         el.orbit = null;
         el.orbitSpan = null;
+        el.orbitFit = null;
         el.returnFrame = 0;
       }
       redraw();
@@ -2125,8 +2145,18 @@ function attachBoard(el, select, n) {
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
     const view = (el.orbit ??= { yaw: press.yaw, pitch: press.pitch });
-    view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
-    view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
+    const compact = !select && compactTable(el);
+    if (compact) {
+      // Map a short sweep to the available arc. Consume overscroll here
+      // so reversing a finger or letting go never has to unwind a hidden turn.
+      const limit = menuLimit(el);
+      const delta = (direction * (e.clientX - (press.lastX ?? press.x)) * limit * 4) / press.w;
+      view.yaw = Math.max(-limit, Math.min(limit, ((view.yaw + 540) % 360) - 180 + delta));
+      press.lastX = e.clientX;
+    } else view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
+    const tilt = (direction * (e.clientY - (press.lastY ?? press.y)) * 72) / press.w;
+    view.pitch = Math.max(select ? 0 : 23, Math.min(41, view.pitch + tilt));
+    press.lastY = e.clientY;
     redraw();
   };
   el.onpointerup = (e) => finish(e, false);
@@ -2179,6 +2209,7 @@ function resetView() {
     cancelAnimationFrame(stage.returnFrame);
     Object.assign($('goban') ? opt : menuView, stage.orbit);
     stage.orbit = null;
+    stage.orbitFit = null;
   }
   const el = $('goban');
   if (el) {
@@ -2388,6 +2419,7 @@ function render() {
   if (live) {
     const board = $('goban');
     if (startFlight) board.openingAt = performance.now();
+    else if (playing && prior?.openingAt != null) board.openingAt = prior.openingAt;
     const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
     startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
     if (scoring && animate()) board.countTime = 0;
@@ -2398,11 +2430,18 @@ function render() {
   }
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
-  draw();
+  // A WebGL flight paints its own first frame synchronously. Drawing
+  // the destination before that would submit the same scene up to three
+  // times and briefly put an airborne stone at its final intersection.
+  const changed = g.moves.length !== render.last;
+  const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
+  const flight = animate() && live && playing && (placing || ghost);
+  if (!flight || !document.documentElement.classList.contains('glTable')) draw();
+  // Compiling materials for the first game is outside the camera timeline.
+  if (startFlight && $('goban').openingAt != null) $('goban').openingAt = performance.now();
   publish();
   const el = $('goban');
 
-  const changed = g.moves.length !== render.last;
   if (ghost && !ghost.drag) ghost.from = lastView?.target;
 
   const position = currentPosition();
@@ -2439,16 +2478,15 @@ function render() {
   if (live && !renderer3d && previousAction !== root.querySelector('.controls button')?.dataset.do)
     enter(root.querySelector('.controls'), 0);
   if (analysis && !branch) readChance();
-  const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
   el.updatePile = () => {
     if (renderer3d && el.isConnected && replay === null && !el.dropping) draw();
   };
   if (replay === null) {
     el.reaching = animate() && placing && !lastView?.target;
     syncBowls(plan ? 'plan-' + moveId : moveId, g, opt, animate(), fx, draw, el.reaching ? 282 : 120);
-    if (renderer3d && g.moves.length !== render.last) draw();
+    if (renderer3d && changed && !flight) draw();
   }
-  if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
+  if (flight || (animate() && (scoring || rewinding))) {
     const selection = ghost;
     const duration = rewinding ? 205 : scoring ? 3200 : selection ? 295 : el.reaching ? 440 : 355;
     const started = performance.now();

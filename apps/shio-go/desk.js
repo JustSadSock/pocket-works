@@ -107,12 +107,15 @@ export function desk(sheet, root, animate, scene) {
     paint();
   }
   function go(end) {
-    const start = performance.now(),
-      from = progress;
+    // Creating a new 3D station can take several frames on a cold GPU.
+    // Start travel after it is mounted so the camera never skips ahead.
+    let start;
+    const from = progress;
     const duration = (end ? 725 : 595) * Math.sqrt(Math.abs(end - from));
     cancelAnimationFrame(raf);
     function tick() {
-      const t = animate() && duration ? Math.min(1, (performance.now() - start) / duration) : 1;
+      const now = performance.now();
+      const t = animate() && duration ? Math.min(1, (now - (start ?? now)) / duration) : 1;
       const f = t * t * t * (10 + t * (-15 + 6 * t));
       progress = from + (end - from) * f;
       if (t === 1) progress = end;
@@ -124,7 +127,13 @@ export function desk(sheet, root, animate, scene) {
         return;
       }
       paint();
-      raf = t < 1 ? requestAnimationFrame(tick) : 0;
+      raf =
+        t < 1
+          ? requestAnimationFrame(() => {
+              start ??= performance.now();
+              tick();
+            })
+          : 0;
     }
     tick();
   }

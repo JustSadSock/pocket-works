@@ -4,7 +4,7 @@ import { boardTexture } from './board.js';
 import { patina } from './candles.js';
 import { carvedKey, legend } from './keys.js';
 import { dispose } from './studio.js';
-import { surface } from './desk.js';
+import { eye, surface } from './desk.js';
 
 // Local x,z coordinates are the unprojected dimensions of the work surface.
 // The lower lip stands at world y=0, exactly like the goban and the cups.
@@ -111,25 +111,33 @@ function build(group, r, cam, keys) {
       }
   }
   const pale = boardTexture(1);
-  return keys.map(({ el, x, z, bw, bh, on }) => {
-    const warm = on;
+  // Changing tabs exchanges only the selected inlay. Keep the case,
+  // unchanged keys and sliding controls mounted while the tray moves.
+  return keys.map(({ x, z, bw, bh }) => {
     const depth = bh * 0.24;
-    const cap = carvedKey(
-      el,
-      bw,
-      bh,
-      depth,
-      false,
-      warm,
-      warm ? pale : source,
-      warm ? 0xffecd2 : book || cam.theme === 2 ? 0x8c6751 : 0x736b64,
-      legend(el),
-      cam.fittings,
-    );
-    cap.position.set(x, D + depth / 2, z);
-    cap.castShadow = cap.receiveShadow = true;
-    group.add(cap);
-    return { cap, depth };
+    const faces = new Map();
+    return function face(el, warm) {
+      if (!faces.has(warm)) {
+        const cap = carvedKey(
+          el,
+          bw,
+          bh,
+          depth,
+          false,
+          warm,
+          warm ? pale : source,
+          warm ? 0xffecd2 : book || cam.theme === 2 ? 0x8c6751 : 0x736b64,
+          legend(el),
+          cam.fittings,
+        );
+        cap.position.set(x, D + depth / 2, z);
+        cap.castShadow = cap.receiveShadow = true;
+        group.add(cap);
+        faces.set(warm, cap);
+      }
+      for (const [lit, cap] of faces) cap.visible = lit === warm;
+      return { cap: faces.get(warm), depth };
+    };
   });
 }
 
@@ -151,7 +159,7 @@ export function mountDesk(world, cam, sun, renderer) {
           const bw = el.offsetWidth,
             bh = el.offsetHeight,
             on = el.getAttribute('aria-selected') === 'true' || el.classList.contains('selected');
-          sig.push(el.textContent, x, z, bw, bh, on);
+          sig.push(el.textContent, x, z, bw, bh);
           return { el, x: x + (bw - r.w) * 0.5, z: z + (bh - r.h) * 0.5, bw, bh, on };
         })
     : [];
@@ -173,7 +181,7 @@ export function mountDesk(world, cam, sun, renderer) {
   }
   const map = sun.shadow.camera;
   if (!r) {
-    data.lampSpot.set(0, 0);
+    data.lampSpot.set(0, 0, 0);
     map.left = map.bottom = -13;
     map.right = map.top = 13;
     map.updateProjectionMatrix();
@@ -189,7 +197,8 @@ export function mountDesk(world, cam, sun, renderer) {
   rig.rotation.y = a;
   rig.position.set(X, 0, Z);
   rig.scale.setScalar(unit);
-  data.lampSpot.set((X * 13) / 120, (-Z * 13) / 120);
+  const light = Math.min(1, Math.abs(eye) / (innerWidth * 0.54));
+  data.lampSpot.set((X * 13) / 120, (-Z * 13) / 120, light * light * (3 - 2 * light));
   const bound = Math.max(13, Math.ceil(Math.hypot(X, Z) + unit * Math.hypot(r.w, r.h) * 0.54 + 1));
   if (map.right !== bound) {
     map.left = map.bottom = -bound;
@@ -198,8 +207,10 @@ export function mountDesk(world, cam, sun, renderer) {
     renderer.shadowMap.needsUpdate = true;
   }
   let hoverChanged = false;
-  keys.forEach(({ el }, i) => {
-    const { cap, depth } = data.station.caps[i];
+  keys.forEach(({ el, on }, i) => {
+    const { cap, depth } = data.station.caps[i](el, on);
+    if (data.station.caps[i].selected !== on) renderer.shadowMap.needsUpdate = true;
+    data.station.caps[i].selected = on;
     const pressed = el.matches(':active');
     const amount = pressed ? 0.31 : 1;
     const hover = el.matches(':hover') && !pressed;
