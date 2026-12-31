@@ -223,7 +223,7 @@ export function finds({ p, world, gun, random, sound, vibrate, options }) {
     sound(o.kind === 'body' ? 'implant' : 'pickup')
     vibrate(19)
   }
-  function model(o) {
+  function geometry(o) {
     const k =
       o.kind === 'gun'
         ? key(o)
@@ -231,7 +231,10 @@ export function finds({ p, world, gun, random, sound, vibrate, options }) {
           ? 'eye'
           : o.kind
     if (!shapes.has(k)) shapes.set(k, makeModel(o.kind, k === 'eye' ? k : o.id))
-    const kit = new T.Mesh(shapes.get(k), material)
+    return shapes.get(k)
+  }
+  function model(o) {
+    const kit = new T.Mesh(geometry(o), material)
     const spot = new T.Mesh(foil, shadow)
     spot.rotation.x = -Math.PI / 2
     spot.scale.set(o.kind === 'gun' ? 5.6 : 3.35, 2.55, 1)
@@ -304,5 +307,5 @@ export function finds({ p, world, gun, random, sound, vibrate, options }) {
     for (const mat of [material, shadow, foil, glint]) mat.dispose()
     meshes.clear()
   }
-  return { drop, collect, target, tick, dispose }
+  return { drop, collect, geometry, target, tick, dispose }
 }

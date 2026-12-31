@@ -40,13 +40,13 @@
     "focalAsset": "The opening apartment itself: seeded room assignments, furniture, patterned walls and physical door frames plus a personally authored wooden-door icon."
   },
   "motion": {
-    "character": "Measured walking inertia and subtle gait synchronized to movement; rounded enemies sway slightly, avoiding ceaseless random camera wobble.",
+    "character": "An uneven gait plants the feet on carpet and parquet. A loose knitted cuff, an old watch and bent knuckles appear when the left hand reaches for everyday objects.",
     "action": "Walk to the door, pull it open and shoot into the kitchen. Turning away releases the memory of a previously visited room.",
     "anticipation": "A shadow at a doorway or the sound of furniture shifting warns of a changing remembered room before it can be revisited.",
     "response": "The latch moves, practical lights reveal the next room and impacts throw a pursuer back. Damage appears on the side of the strike.",
     "followThrough": "After a glance away, a room may have moved its door; the next visit resolves into a visibly different furniture arrangement while objectives remain accessible.",
     "interruption": "Pointercancel and focus loss always reset movement; pause saves state and freezes pursuit without claiming the user has died.",
-    "reducedMotion": "Reduce-motion disables head-bob while keeping navigation, textures, enemy visibility and action states intact."
+    "reducedMotion": "Reduced motion suppresses gait camera offsets, weapon inertia and the automatic wall brace. Deliberate interactions still show the hand and the object moving together."
   },
   "evidence": {
     "entry": "./",
