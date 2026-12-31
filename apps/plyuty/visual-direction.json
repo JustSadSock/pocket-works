@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "plyuty",
+  "direction": {
+    "premise": "The village goes silent every time the last recording of a missing family cuts out.",
+    "composition": "A slant of wires leads from a dark left margin through a loudspeaker to the disappearing road. A low lamp picks out the tape inside.",
+    "shapeLanguage": "Crooked utility poles, a flared warning horn and upright pine trunks recur across the break in the fence.",
+    "surfaceAndMaterial": "Scanned plaster, worn metal, rough timber and water-dark asphalt against translucent clusters of birch leaves.",
+    "paletteLogic": "Pale pewter sky, pine black depths, moss green midtones. Isolated amber locates domestic light and the listening equipment.",
+    "typography": "Condensed tall painted letters on the title, monospaced annotations on folded paper. Sharp ivory cut edges and faded ochre ink.",
+    "signature": "Raising the forearm to read ammunition and time hides the edge of the lane the player needs to watch.",
+    "distinction": "The walk out of domestic amber into a silver tree tunnel anchors navigation to a fixed street bend."
+  },
+  "architecture": {
+    "spatialLayout": "full-bleed-world",
+    "controlLocation": "in-world-props",
+    "navigation": "world-travel",
+    "chromeTopology": "diegetic-tools",
+    "dominantMotion": "spring-settle",
+    "primaryVerb": "Find the emergency van by walking the mapped lane and restart a silent transmission.",
+    "physicalFeedback": "A moving latch, decaying impulse in the view and a hollow creak respond to a single press.",
+    "spatialRationale": "Opposing thumbs leave the opening ahead and the centre of the folded map visible even on a narrow screen.",
+    "comparisons": [
+      {
+        "slug": "not-dead-yet",
+        "spatialDifference": "A mapped road bending out of view connects the rooms to the woodland edge.",
+        "interactionDifference": "Hands raise a watch or map in place of a health and ammunition panel."
+      },
+      {
+        "slug": "shio-go",
+        "spatialDifference": "A continuous eye-height walk with wet reflective asphalt and distant rooftops.",
+        "interactionDifference": "The radio sends the player outside to power a machine and return alive."
+      },
+      {
+        "slug": "banners-of-war",
+        "spatialDifference": "Tall trunks cut across a low sun and a real street in metre coordinates.",
+        "interactionDifference": "Hold a physical map at eye level to regain bearings while on the road."
+      },
+      {
+        "slug": "pendulum-room",
+        "spatialDifference": "A gate frames the vanishing point of a deserted ribbon of tarmac.",
+        "interactionDifference": "A heavy axe interrupts a pursuit and sends fragments into the yard."
+      },
+      {
+        "slug": "ice-channel",
+        "spatialDifference": "A paper street plan shares the contours of freely explored geometry.",
+        "interactionDifference": "Weather changes visibility while the nearest threat follows noises."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "WebGL2, batched textured surfaces, instanced wind-driven crown clusters, a moving shadow camera and depth haze.",
+    "focalAsset": "A mapped stretch of road from public survey layers with a hand built amber receiver and a loudspeaker."
+  },
+  "motion": {
+    "character": "Slow acceleration, quick visual acquisition and short tactile impulses on a heavy swing.",
+    "action": "Raise the wrist into the centre of the view while leaving the other hand ready.",
+    "anticipation": "The elbow lifts before the watch face turns towards the eye.",
+    "response": "Pressure immediately moves the weapon and the horizon follows the first step.",
+    "followThrough": "The hand falls back into the gait cycle and the weapon settles after recoil.",
+    "interruption": "Releasing aim reverses the spring without a pending sequence of animations.",
+    "reducedMotion": "Remove head bob and camera roll while preserving mechanical movement and hits."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#primary-action"
+    },
+    "expectedChange": "The fogbound cover gives way to a walkable room with a tape recorder under a lit lamp.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

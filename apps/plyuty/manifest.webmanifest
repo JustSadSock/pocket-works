@@ -1,0 +1,25 @@
+{
+  "id": "/apps/plyuty/",
+  "name": "PLYUTY — After the Silence",
+  "short_name": "PLYUTY",
+  "description": "Плюти на рассвете. Найдите бензин, запустите генератор и дайте кассете доиграть. Хоррор от первого лица с двумя финалами.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#171b19",
+  "theme_color": "#171b19",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
