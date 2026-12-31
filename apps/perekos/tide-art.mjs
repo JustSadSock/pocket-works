@@ -25,7 +25,7 @@ function glow(p,k,r,alpha=.5){
  }
  c.save();c.globalCompositeOperation='screen';c.globalAlpha*=alpha;c.drawImage(lights[k],p.x-r,p.y-r,2*r,2*r);c.restore()
 }
-import {renderForgeMage} from './mage-pixel.mjs'
+import {renderForgeMage,drawMageBust} from './mage-pixel.mjs'
 import {drawForgeParticle,forgeProjectileFrame,forgeImpactFrame,forgeReactionFrame} from './forge-spells.mjs'
 import {flow} from './confluence.mjs'
 const C=['#45c2eb','#ff782c','#65f3d5','#98bfff','#dbab76','#b1ecd3','#b1da72','#ffc66a']
@@ -44,22 +44,34 @@ let portraits=['kindle','wire'],seat=0,looks=[]
 export function castPortraits(ids,me,own,rival){
  portraits=ids;seat=me;looks=me?[rival,own]:[own,rival]
 }
-function mage(a,scale=1,ghost=-1){
- const {x,y,id,face,flash=0,cast=0}=a,player=id===seat
+function mage(a,scale=1,ghost=-1,preview=false){
+ const {x,y,face,flash=0,cast=0}=a
+ // The lower fighter always casts the local preview, even for a joining player.
+ const id=preview&&seat===1?1-a.id:a.id,player=id===seat
  if(!a.hp){gem(x,y,5,cream);gem(x,y,3,C[id]);return}
- const speed=min(1,hypot(a.vx||0,a.vy||0)/2),stride=reduced?0:sin(clock*14)*speed
+ const now=reduced?0:clock+id*1.71
+ const speed=min(1,hypot(a.vx||0,a.vy||0)/2),stride=sin(now*14)*speed*.65
  const recoil=reduced?0:sin(cast*PI/16)*2.5
  c.save()
  c.translate(round(2*(x-cos(face)*recoil))/2,round(2*(y+6+stride-sin(face)*recoil+flash*.29))/2)
  c.scale(scale,scale)
  renderForgeMage(c,looks[id],{mageId:portraits[id],enemy:!player,face,casting:cast/38,
-  time:clock,moving:reduced?0:speed,flash:flash/40,shield:a.shield,alpha:ghost>=0?.58:1})
- if(ghost<0){
+  time:now,moving:reduced?0:speed,flash:flash/40,shield:a.shield,alpha:ghost>=0?.58:1})
+ if(ghost<0&&scale===1){
   rect(-7,7,14,2,'#101c20');rect(-6,7,12,1,player?'#9ae9e6':'#ffaf6e')
-  if(player){rect(-2,-25,5,1,'#fff0c0');rect(-1,-24,3,1,'#fff0c0');rect(0,-23,1,1,'#fff0c0')}
+  if(player){rect(-2,-27,5,1,'#fff0c0');rect(-1,-26,3,1,'#fff0c0');rect(0,-25,1,1,'#fff0c0')}
  }
  c.restore()
- if(cast&&!low)glow(off(a,13,face),a.castColor??a.id,14+cast,cast*.02)
+ if(cast&&!low&&!preview){
+  const k=a.castColor??a.id,energy=sat(cast/16)
+  const tip=pos(x-cos(face)*recoil+(cos(face)<-.383?-9:9),y-sin(face)*recoil-(cast>3?12:9))
+  glow(tip,k,8+energy*13,energy*.51)
+  glow(off(a,13,face),k,14+cast,cast*.02)
+  for(let j=0;j<5;j++){
+   const p=off(tip,3+(1-energy)*(10+j),j*1.257+energy*2)
+   speck(p,j%2?C[k]:H[k],energy>.6?1.5:1)
+  }
+ }
 }
 function speck(p,col,size=1){
  c.fillStyle=col
@@ -162,7 +174,7 @@ function dustRing(p,r,k,phase,ratio=1,portion=U,start=0){
 }
 function entity(o,w){
  const {x,y,r,f,k,th,age,uid}=o,t=age/60,school=schools[k]
- if(f===3){mage({...o,face:th,hp:1,flash:0},1,k);dustRing(o,13,k,t,.56);return}
+ if(f===3){mage({...o,face:th,hp:1,flash:0},1,k,w.preview);dustRing(o,13,k,t,.56);return}
  if(f===2){
   const arc=Array.from({length:20},(_,j)=>off(o,r,th+(j-9.5)*.13))
   c.globalAlpha=.2+.07*o.energy;poly([o,...arc],C[k]);c.globalAlpha=1
@@ -273,15 +285,47 @@ function loadCourt(){
   g.imageSmoothingQuality='high';g.drawImage(court,0,2,720,1148)
  }
 }
+// Ground contact follows velocity, even when aiming backwards.
+function footfall(w,a){
+ if(!a.hp)return
+ const {x,y,vx,vy}=a,cell=w.tiles[floor(x/10)+36*floor(y/10)]
+ const k=cell?.[0],wet=k===0
+ dot(x,y+11,12,'#0f191d52',0,.31)
+ if(low)return
+ if(k===1||cell?.[3]>w.ticks)glow(pos(x,y+8),k===1?1:2,19,.26)
+ const speed=sat(hypot(vx,vy)/2.1)
+ if(speed<.18)return
+ const phase=(clock+a.id*1.71)*14/PI,f=phase%1
+ const heel=pos(x+(floor(phase)%2?3:-3)-vx*f*7,y+10-vy*f*7)
+ c.save()
+ c.globalAlpha=speed*(1-f)*.8
+ if(wet)dot(heel.x,heel.y,3+10*f,H[0],1,.4)
+ for(let j=0;j<4;j++){
+  const h=sin(f*PI)*(j+1)*(k===1?2:1)
+  const p=pos(heel.x+f*(j-1.5)*5,heel.y-h)
+  speck(p,k===1||wet||k===3?(j%2?H[k]:C[k]):'#c3b38f',j%2?1.5:1)
+ }
+ c.restore()
+}
 function world(w,mini=false,impacts){
  c=cache.getContext('2d');c.setTransform(2,0,0,2,0,0);c.imageSmoothingEnabled=false
  rect(0,0,360,640,dark)
  if(ground)c.drawImage(ground,0,0,360,640)
  rect(0,0,360,640,mini?'#081c2ba8':'#0818267b')
  if(!reduced)for(let j=0;j<28;j++){
-  let y=84+(j*241+clock*(36+j%7))%420,x=29+(j*139+cos(2*clock+j)*17+clock*13)%302
-  rect(x,y,2.5,1.5,j%3?'#ec6d31':'#ffc266')
-  rect(x+sin(clock*3+j)*1.5,y-1,1,1,'#ffd786')
+  const phase=clock*3+j
+  let y=84+(j*241+clock*(31+j%7))%420,x=29+(j*139+cos(phase*.64)*17+clock*13)%302
+  if(!low&&!mini)for(const a of w.actors){
+   const dx=x-a.x,dy=y-a.y,r=hypot(dx,dy)
+   if(r>1&&r<50){
+    const push=(1-r/50)*(7+12*sin(a.cast*PI/16))
+    x+=dx/r*push;y+=dy/r*push
+   }
+  }
+  const wLeaf=1+abs(cos(phase))*2
+  rect(x+2,y+6,wLeaf,1,'#0b161d52')
+  rect(x,y,wLeaf,1.5,j%3?'#da5625':'#ffc266')
+  rect(x+sin(phase)*1.5,y-1,1,1,'#ffd786')
   rect((j%2?350:1)+j%7,140+(j*131+clock*63)%315,1,2,'#c3fff8ac')
  }
  for(let p of [pos(53,80),pos(306,81)])glow(p,7,23,.44+sin(clock*6)*.06)
@@ -317,7 +361,15 @@ function world(w,mini=false,impacts){
    c.globalAlpha=a*.82
    if(wet){
     if(!up)rect(x-2,y-5,5,.8,H[h])
+    if(!down)rect(x-3,y+4,6,1,K[h])
     if(f>.15)rect(x-4,y+2*f,4+3*f,.7,C[h])
+    if(!low&&!k){
+     const ripple=sin(x*.098+clock*2.8)+sin(y*.26-clock*3.4)
+     if(ripple>1.22){
+      rect(x-3,y+ripple,6,1,H[h])
+      rect(x-1,y+ripple-1,5,1,C[h])
+     }
+    }
     if(k===3){
      line([pos(x-4,y+3),pos(x+1,y-1),pos(x,y-4)],H[k],.65)
      if(f>.2)poly([pos(x-4,y+2),pos(x+4,y-4),pos(x+1,y+2)],C[k])
@@ -404,8 +456,9 @@ function world(w,mini=false,impacts){
  }
  // The readable silhouette is always above additive light and reflected fragments.
  for(let a of w.actors){
+  if(!mini)footfall(w,a)
   const cast=a.cast&&w.fx.findLast(e=>e.type==='cast'&&D(e,a)<55)
-  mage(cast?{...a,castColor:cast.k}:a,mini?2:1)
+  mage(cast?{...a,castColor:cast.k}:a,mini?2:1,-1,mini)
  }
 
 }
@@ -538,7 +591,7 @@ function hud(w,ui){
   const tone=j?'#f88a55':jade
   bevel(px-19,9,38,43,7,bronze);bevel(px-18,10,36,41,6,ink)
   bevel(px-16,12,32,37,5,j?'#4f3429':pine)
-  renderForgeMage(c,looks[id],{x:px,y:38,mageId:portraits[id],face:j?2.35:.785,enemy:!!j})
+  drawMageBust(c,looks[id],px-15,13,30,35,{mageId:portraits[id],enemy:!!j,time:reduced?0:clock+id*1.71})
   const size=100
   const bar=(w,y,h,col)=>rect(home+(j?-w:0),y,w,h,col)
   txt(j?(online?'СОПЕРНИК':'ЗАРЯ'):'ВЫ',home+d*(j&&online?31:14),16,10,tone)
@@ -663,7 +716,7 @@ function overlay(ui){
  if(end){
   const winner=w.actors[w.champion??me]
   glow(pos(180,246),w.champion===me?0:1,70,.34)
-  mage({...winner,x:180,y:266,cast:0,flash:0},4)
+  mage({...winner,x:180,y:266,cast:0,flash:0,face:PI/2,vx:0,vy:0,shield:0},4)
   txt('Вы    '+Math.ceil(a.hp)+'     /     '+Math.ceil(w.actors[1-me].hp)+'    Соперник',180,324,15)
   track(366,'ВАШИ ПЕЧАТИ')
   a.spells.forEach((sp,i)=>seal(pos(180+(i-(a.spells.length-1)/2)*68,416),sp,25))

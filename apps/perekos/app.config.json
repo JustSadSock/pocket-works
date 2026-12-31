@@ -5,13 +5,13 @@
   "name": "ПЕРЕКОС",
   "shortName": "ПЕРЕКОС",
   "description": "Слияние стихий, дуэли магов, три развивающихся заклинания и сетевые матчи PocketNet.",
-  "version": "0.30.1",
+  "version": "0.30.2",
   "releaseDate": "2026-12-31",
-  "releaseDateTime": "2026-12-31T14:30:00+02:00",
+  "releaseDateTime": "2026-12-31T14:45:00+02:00",
   "changelog": [
-    "Слияние — новый экран эволюции, таймеры печатей и панель дуэли.",
-    "Ветвящиеся разряды, огненные шлейфы, пар, брызги и осколки при столкновениях.",
-    "Новые дуэли против бота и в комнатах PocketNet v21."
+    "Пять маскотов Pocket Works с разными силуэтами, одеждой и анимациями.",
+    "Знаки Pocket ID на мантиях, крупные портреты в дуэлях и живые превью эволюций.",
+    "Слияние стихий, материальные следы магии и сетевые дуэли PocketNet v21."
   ],
   "status": "experimental",
   "preset": "game-2d",
@@ -19,7 +19,7 @@
   "backgroundColor": "#151e1d",
   "themeColor": "#151e1d",
   "orientation": "portrait",
-  "cacheName": "perekos-v0.30.1",
+  "cacheName": "perekos-v0.30.2",
   "storageNamespace": "pocket-works:perekos",
   "tags": [
     "PWA",

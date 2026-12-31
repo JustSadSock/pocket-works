@@ -29,11 +29,23 @@ function preview(w){
  if(sp.k===2&&w.ticks===2)for(let y=158;y<312;y+=10)flow.deposit(w,{x:180,y},0,1,0)
  flow.tick(w)
 }
+// Late Pocket ID responses may replace a portrait at a choice, never during a volley.
+export function refreshTideLooks(own,rival){
+ if(!u)return
+ u.nextLooks=[own,u.online?rival:undefined]
+ if(u.w.phase==='pick')applyLooks()
+}
+function applyLooks(){
+ if(!u.nextLooks)return
+ castPortraits(u.mages,u.me,...u.nextLooks)
+ u.nextLooks=null
+}
 function syncMode(){
  const w=u.w,stamp=w.phase+':'+w.stage
  if(stamp===selection)return
  selection=stamp;stop();u.pending=-1;u.since=u.clock
  if(w.phase==='pick'){
+  applyLooks()
   select(slotFor(w.stage%Math.max(1,w.actors[u.me].spells.length),w.stage))
   play(7)
  }else if(w.phase==='result'){
@@ -46,20 +58,23 @@ function choose(j){
  u.pending=j;u.at=u.clock;play(0)
  if(net)net.send({type:'tide-pick',slot:u.slot,index:j,stage:u.w.stage})
 }
-function boot(w,me,online){
+function boot(w,me,online,mages){
  stop();tails.clear();lastFx=0;debt=0;previous=0;lastSend=0;selection=''
  let audio=soundPrefs?.get()??true
- u={w,me,online,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[],motion:new Map(),impacts:new Map(),stress:0}
+ u={w,me,online,mages,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[],motion:new Map(),impacts:new Map(),stress:0}
  syncMode();root.hidden=false;canvas.focus({preventScroll:true});cancelAnimationFrame(frameID);frameID=requestAnimationFrame(loop)
 }
 export function openTide(back,mage='kindle',look){
- castPortraits([mage,mage==='wire'?'cinder':'wire'],0,look)
- exit=back;net=null;unlock();boot(flow.fresh(Date.now()),0,false)
+ const mages=[mage,mage==='wire'?'cinder':'wire']
+ castPortraits(mages,0,look)
+ exit=back;net=null;unlock();boot(flow.fresh(Date.now()),0,false,mages)
 }
 export function receiveTide(view,client,back,look,rival){
- castPortraits(view.mages,view.me,look,rival)
  net=client;exit=back
- if(!u||!u.online||u.w.seed!==view.match.seed)boot(view.match,view.me,true)
+ if(!u||!u.online||u.w.seed!==view.match.seed){
+  castPortraits(view.mages,view.me,look,rival)
+  boot(view.match,view.me,true,view.mages)
+ }
  if(u.w.phase==='fight'&&view.phase==='fight'){
   const old=new Map([...u.w.actors,...u.w.shots].map(o=>[o.uid??-1-o.id,o]))
   for(let o of [...view.match.actors,...view.match.shots]){
@@ -172,7 +187,7 @@ function act(type,id,x,y){
    if(u.paused){
     if(Math.abs(y-303)<32&&Math.abs(x-180)<113)pause()
     if(Math.abs(y-451)<26&&Math.abs(x-180)<95){u.sound=!u.sound;play(0);soundPrefs?.set(u.sound)}
-   }else if(!net&&Math.abs(y-494)<27&&Math.abs(x-180)<113)boot(flow.fresh(Date.now()),0,false)
+   }else if(!net&&Math.abs(y-494)<27&&Math.abs(x-180)<113){applyLooks();boot(flow.fresh(Date.now()),0,false,u.mages)}
    return
   }
   if(u.w.phase==='pick'){

@@ -1080,7 +1080,7 @@
 #menu .menu-composition{width:100%;max-width:396px;transform:none;margin:6px auto 12px;gap:8px}
 #menu .menu-composition:before,#menu .menu-composition:after,#menu:before{content:none}
 #menu .menu-composition h1{font:900 clamp(38px,13vw,66px)/1 Georgia,serif;letter-spacing:-.055em;text-shadow:0 3px #6e412b,0 6px #0c1719,0 0 18px #071914;color:#fff0c5;margin:0}
-#menu #hero-preview{display:block;order:1;width:auto;height:clamp(56px,14vh,140px);margin-block:-8px;filter:drop-shadow(0px 5px 8px #091a19ad)}
+#menu #hero-preview{display:block;order:1;width:auto;height:clamp(114px,19vh,180px);margin-block:-8px;filter:drop-shadow(0px 5px 8px #091a19ad)}
 #menu .menu-composition .tide-entry{order:2;display:block;width:100%;max-width:none;margin:2px 0}
 #menu .play-block,#menu .play-block:has(#continue):has(#continue-v2){
  order:3;width:100%;max-width:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
@@ -1114,12 +1114,12 @@
 @media(max-height:730px){
  #menu .menu-composition{gap:4px;margin:3px 0}
  #menu .menu-composition h1{font-size:37px}
- #menu #hero-preview{height:64px}
+ #menu #hero-preview{height:clamp(72px,15vh,108px)}
  #menu .play-block{gap:5px}
 }
 @media(max-height:610px){
  #menu{padding-block:6px}
- #menu #hero-preview{display:none}
+ #menu #hero-preview{height:70px}
  #menu .menu-composition h1{font-size:31px}
  #menu #open-tide{min-height:54px;padding:6px}
  #menu .play-block>#choose-mage{min-height:35px;padding-block:6px}
@@ -1128,7 +1128,7 @@
  #menu{padding-inline:6%;background:linear-gradient(90deg,#0c211ed9,#172c2466 28%,#0a201df7 63%),url(assets/maple-court.png) left 0 top 0/60% auto no-repeat,#0a201d}
  #menu .menu-composition{display:grid;max-width:1080px;grid-template-columns:1fr minmax(370px,43%);gap:14px 8vw;grid-template-rows:auto auto auto}
  #menu .menu-composition h1{text-align:center;font-size:clamp(50px,5.5vw,80px)}
- #menu #hero-preview{height:auto;width:min(85%,315px);filter:drop-shadow(0 7px #081a16aa) drop-shadow(0 0 26px #ffcd7966)}
+ #menu #hero-preview{height:auto;width:min(85%,256px);filter:drop-shadow(0 7px #081a16aa) drop-shadow(0 0 26px #ffcd7966)}
  #menu .play-block{gap:9px}
 }
 @media(orientation:landscape) and (max-height:550px){

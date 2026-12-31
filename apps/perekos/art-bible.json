@@ -203,7 +203,7 @@
       "Compare home and fight screenshots at 390x844: background remains readable, menu hides cleanly.",
       "Compare fight and rune-draft screens: choices appear above scene without vertical overflow.",
       "Compare fight state to not-dead-yet and meat-exe: different view axis, text density and ability placement.",
-      "Compare frog/cat/rabbit profile preview vs combat sprite to verify both identify the same account.",
+      "Compare the official Pocket Works MASKOT icon with the cropped HUD face, front and back of all five 24x32 figures. A simple ear overlay vanishes, and a whole SVG shrunk to 14 pixels loses contrast. Use hand-drawn pixel heads, profile garments, tails, class tools and eight embroidered Pocket ID emblems on the Forge walk cycle.",
       "Compare basic and armor/clone/heat rune builds: each adds features without erasing the original hat and ear outline."
     ]
   }

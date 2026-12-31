@@ -140,7 +140,7 @@
     ]
   },
   "production": {
-    "renderer": "Quick PWA 400x620 Canvas; real Universal Art Forge 32px court atlas, 24px spell atlas, 24x32 mage atlas, all indexed with source hashes and offline precache. Nearest pixel sampling, no runtime smoothing of geometric sprites.",
+    "renderer": "Quick PWA Canvas with the 720x1280 Confluence board. Original Forge footwork and pivot with hand-authored 24x32 Pocket ID costumes, MASKOT heads, cloaks and six class staves. The same nearest-sampled pixel layers appear on the field and in close-up portraits. Movement stirs leaves, dust, sparks or water underfoot.",
     "focalAsset": "Hand-authored lime-stone and creeping-ivy source frames in Universal Art Forge; the single central nested diamond and symmetrical channels are assembled as pixel-exact logical shapes in forge-court.mjs, not captured from the selected reference PNG."
   },
   "motion": {

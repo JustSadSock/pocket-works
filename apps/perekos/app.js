@@ -1,4 +1,4 @@
-import {openTide,receiveTide,tideActive,lostTide,setTideAudio} from './tide-play.mjs';
+import {refreshTideLooks,openTide,receiveTide,tideActive,lostTide,setTideAudio} from './tide-play.mjs';
 import {W,H,STEP,WALLS,RUNES,makeMatch,validState,tick,chooseRune,beginRound,reorderRunes,startRound,ringRadius,has,stats,EVOLUTIONS,FUSIONS,availableFusions,chooseEvolution,ARCHETYPES,validArchetype,forgeEdit,CLASS_SPELLS,makeMagicV2Practice} from './core.mjs';
 import {rune,description,compile,TYPES,legalRunes,chosenElement} from './runes.mjs';
 import {runeSeal} from './rune-seals.mjs';
@@ -980,6 +980,7 @@ requestAnimationFrame(loop);
 function applyPendingAppearance(){
  if(!pendingAppearance)return false;
  appearance=pendingAppearance;pendingAppearance=null;
+ refreshTideLooks(appearance,rivalAppearance);
  const label=appearance.source==='guest'?'Гостевой маг':appearance.name;
  const status={guest:'Открой профиль PocketWorks',preset:'Цвет из Pocket ID',maskot:'Маскот из PocketWorks',drawing:'Рисунок из PocketWorks'}[appearance.source];
  $('identity').textContent=label;$('identity-kind').textContent=status||'';
@@ -1045,7 +1046,9 @@ async function refreshRival(view){
  }
  if(request!==rivalRequest||!online?.active)return;
  pendingRival=next;
- if(['online-lobby','draft','build','net-wait'].includes(mode))applyRival();
+ if(tideActive()||['online-lobby','draft','build','net-wait'].includes(mode)){
+  applyRival();refreshTideLooks(appearance,rivalAppearance);
+ }
 }
 function roomRoster(players=[],disconnected=''){
  const root=$('net-players');root.replaceChildren();
@@ -1073,10 +1076,11 @@ function roomInfo(roomId){
 function onlineView(view){
  if(!online?.active||!view)return;
  if(debugSession){online.view=view;return}
+ void refreshRival(view);
  if(view.gameMode==='confluence'&&view.match&&view.phase!=='lobby'){
+  applyRival();
   online.view=view;receiveTide(view,online,tideBack,appearance,rivalAppearance);return
  }
- void refreshRival(view);
  online.view=view;active=view.match||null;
  if(active?.magicModeV2)active.magicSeat=view.me;
  if(view.gameMode==='magic-v2'&&view.phase==='magic-offer'){
