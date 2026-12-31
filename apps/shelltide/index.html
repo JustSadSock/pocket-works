@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12475a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Квартирный прилив</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="../../shared/mobile-runtime.css">
+  <link rel="stylesheet" href="../../shared/update-manager.css">
+  <link rel="stylesheet" href="../../shared/workshop-mode.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-app-preset="interactive">
+<main data-app-shell class="app-shell" id="game">
+  <canvas id="sea" aria-label="Пристань Луши и Тюка"></canvas>
+  <section id="home">
+    <div id="title">
+      <div class="edition">Приключение для двоих</div>
+      <h1>Квартирный<br><em>прилив</em></h1>
+      <div class="menu">
+        <button class="primary" id="primary-action" disabled>Загружаем море…</button>
+        <button id="chapters" hidden>Главы</button>
+        <button id="setup">Настройки</button>
+      </div>
+    </div>
+    <a href="../../" class="exit" data-app-control>← Pocket Works</a>
+    <button type="button" id="workshop" data-workshop-trigger data-native-press aria-label="Диагностика">•••</button>
+  </section>
+  <section id="hud" hidden>
+    <div id="task"><b></b><span></span></div>
+    <button id="pause" aria-label="Пауза">Ⅱ</button>
+    <div id="tools">
+      <button id="undo" title="Отменить ход · Z" aria-label="Отменить ход">↶</button>
+      <button id="help" title="Подсказки · H" aria-label="Подсказки">?</button>
+    </div>
+    <div id="controls"></div>
+    <div id="speech" aria-live="polite"><strong></strong> <span></span></div>
+    <div id="cinema"><button id="skip">Пропустить</button><button id="next">Дальше ›</button></div>
+    <div id="mark" hidden></div>
+    <div id="won" hidden><i>Вместе!</i><button class="primary" id="sail">Дальше ›</button></div>
+  </section>
+  <section id="dim" hidden><article id="paper" role="dialog" aria-modal="true" aria-labelledby="heading"></article></section>
+  <div id="toast" role="status"></div>
+</main>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="Квартирный прилив" data-app-version="1.0.0"></script>
+<script src="./app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "campaign",
+      "kind": "node-test",
+      "files": [
+        "tests/freedom.test.mjs",
+        "tests/campaign.test.mjs"
+      ],
+      "tier": "smoke"
+    },
+    {
+      "id": "harbour",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#primary-action:not([disabled])",
+      "steps": [
+        {
+          "action": "click",
+          "selector": "#setup"
+        },
+        {
+          "action": "click",
+          "selector": "#paper button:has-text(\"Диалоги идут сами\")"
+        },
+        {
+          "action": "visible",
+          "selector": "#paper button[aria-pressed='false']:has-text(\"Диалоги идут сами\")"
+        },
+        {
+          "action": "click",
+          "selector": "#paper .back"
+        },
+        {
+          "action": "click",
+          "selector": "#primary-action"
+        },
+        {
+          "action": "visible",
+          "selector": "#skip"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#skip"
+        },
+        {
+          "action": "visible",
+          "selector": "#task"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#pause"
+        },
+        {
+          "action": "visible",
+          "selector": "#paper"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}
