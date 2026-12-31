@@ -184,8 +184,14 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
   groups.forEach((batches, i) => batches.forEach((batch, j) => fillBatch(batch, sets[i], j === 1)));
   fillBatch(contacts, shades);
 }
-export async function liveTable(lost) {
+// Keep the initial Canvas table fully interactive while starting the GPU.
+// Let the browser present it before context creation, model construction
+// and shader compilation, particularly on software WebGL.
+const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
+export async function liveTable(lost, initial) {
   await cloth.decode();
+  await nextPaint();
+  await nextPaint();
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw Error('WebGL 2');
@@ -346,6 +352,42 @@ export async function liveTable(lost) {
       camera.updateMatrixWorld();
     }
   }
+  function prepare(size, opt) {
+    const id = [size, opt.theme, opt.pieces, opt.coords].join('/');
+    if (id === key) return id;
+    dispose(world);
+    world.userData = {};
+    build(world, { n: size, theme: opt.theme, style: opt.pieces, coords: opt.coords, live: true }, cloth);
+    key = id;
+    shadowKey = null;
+    return id;
+  }
+  function close() {
+    closed = true;
+    stopFlame();
+    canvas.remove();
+    dispose(world);
+    sun.shadow.dispose();
+    renderer.dispose();
+    if (!gl.isContextLost()) renderer.forceContextLoss();
+  }
+  await nextPaint();
+  if (initial) {
+    const [el, g, opt] = initial;
+    if (el.isConnected && boardTexture(opt.theme).naturalWidth) {
+      try {
+        prepare(g.size, opt);
+        await nextPaint();
+        // Three polls KHR_parallel_shader_compile when supported. Keep
+        // this renderer private until the programs are ready so a tap
+        // cannot dispose materials that the driver is still compiling.
+        await renderer.compileAsync(world, camera, scene);
+      } catch (error) {
+        close();
+        throw error;
+      }
+    }
+  }
   return {
     canvas,
     travel(px) {
@@ -354,15 +396,7 @@ export async function liveTable(lost) {
       viewFrom(px, true);
       return true;
     },
-    close() {
-      closed = true;
-      stopFlame();
-      canvas.remove();
-      dispose(world);
-      sun.shadow.dispose();
-      renderer.dispose();
-      if (!gl.isContextLost()) renderer.forceContextLoss();
-    },
+    close,
     render(el, g, opt, ghost, showScore, progress, previous) {
       stopFlame();
       const rect = neutralBox(el),
@@ -377,18 +411,7 @@ export async function liveTable(lost) {
       if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
         renderer.setSize(W * ratio, H * ratio, false);
       const layout = { snapshot: el.snapshot, bowls: opt.tabletop ? el.cupLayout : null };
-      const id = [g.size, opt.theme, opt.pieces, opt.coords].join('/');
-      if (id !== key) {
-        dispose(world);
-        world.userData = {};
-        build(
-          world,
-          { n: g.size, theme: opt.theme, style: opt.pieces, coords: opt.coords, live: true },
-          cloth,
-        );
-        key = id;
-        shadowKey = null;
-      }
+      const id = prepare(g.size, opt);
       const base = world.userData.base;
       base.position.set(
         opt.layout ? (10 * opt.layout.offsetX) / opt.layout.span : 0,

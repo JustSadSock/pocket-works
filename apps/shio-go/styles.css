@@ -4250,6 +4250,17 @@ canvas#goban.turning {
 }
 /* The 3D surface includes its own inscription. Keep native buttons for
    input, accessible names and keyboard focus. Canvas keeps the DOM labels. */
+/* While the GPU compiles, use solid steps for the same bevel. Blurring
+   nine shadows on each projected key monopolises software WebKit. */
+:root.warming #tray .menu button {
+  box-shadow:
+    var(--x) var(--y) 0 var(--wall),
+    var(--x) calc(var(--y) + 2px) 0 #100e0bbb;
+}
+:root.warming #tray .menu button::after {
+  border: 1px solid #fff5;
+  box-shadow: none;
+}
 :root.warming #tray .menu button,
 :root.glTable #tray .menu button,
 :root.glTable #root.live .controls button {

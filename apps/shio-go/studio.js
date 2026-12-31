@@ -303,10 +303,14 @@ function feltWeave(cloth) {
     c.drawImage(cloth, 0, 0, 768, 768);
     const data = c.getImageData(0, 0, 768, 768),
       d = data.data;
+    // The weave repeats every 24 threads in both directions.
+    const weaveTile = Float64Array.from({ length: 24 * 24 }, (_, i) => {
+      const x = i % 24,
+        y = Math.floor(i / 24);
+      return Math.sin(((x + y) * Math.PI) / 4) * Math.cos(((x - y) * Math.PI) / 6);
+    });
     for (let i = 0; i < d.length; i += 4) {
-      const x = (i / 4) % 768,
-        y = Math.floor(i / 3072);
-      const nap = Math.sin(((x + y) * Math.PI) / 4) * Math.cos(((x - y) * Math.PI) / 6);
+      const nap = weaveTile[((i / 4) % 24) + 24 * (Math.floor(i / 3072) % 24)];
       d[i] = d[i + 1] = d[i + 2] = 199 + (d[i + 1] - 60) * 2.85 + nap * 13;
     }
     c.putImageData(data, 0, 0);

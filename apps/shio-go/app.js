@@ -1663,11 +1663,11 @@ function render3d(...args) {
     launching = true;
     document.documentElement.classList.add('warming');
     import('./live.js')
-      .then((mod) => mod.liveTable(fallback3d))
+      .then((mod) => mod.liveTable(fallback3d, args))
       .then((instance) => {
         renderer3d = instance;
         launching = false;
-        if (opt.three) redraw();
+        if (opt.three && !unavailable) redraw();
         else drop3d();
       })
       .catch((err) => {
