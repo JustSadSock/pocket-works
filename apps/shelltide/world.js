@@ -106,7 +106,9 @@ export async function makeWorld(canvas,options){
   const scene=new T.Scene(),sun=new T.DirectionalLight(0xffe2b5,2.17)
   sun.position.set(-5,9,4);sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.1,far:32})
-  sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.012;sun.shadow.bias=-.00025
+  const compact=(navigator.hardwareConcurrency||8)<=4
+  const shadowSize=compact?768:1536
+  sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.normalBias=.012;sun.shadow.bias=-.00025
   const rim=new T.DirectionalLight(0xffddb4,1.46)
   rim.position.set(4,4,-5)
   const fill=new T.HemisphereLight(0xfff5ec,0xffb88f,1.68)
@@ -114,6 +116,19 @@ export async function makeWorld(canvas,options){
   const wide=new T.OrthographicCamera(),lens=new T.PerspectiveCamera(35,1,.08,90)
   const sets=new T.Group(),signs=new T.Group()
   scene.add(sets,signs)
+  // A motion-reduced scene can retain its frame until the next move, line or resize.
+  let still=false, pressure=0, lightFrame=compact, nextShadow=0
+  // Keep the DOM sharp. Only reduce pixel fill and shadow updates on costly frames.
+  function budget(elapsed){
+    pressure=Math.max(0,Math.min(9,pressure+(elapsed>.11?3:elapsed>.047?1:-.07)))
+    if(!lightFrame&&pressure>=6){
+      lightFrame=true
+      resize()
+    }else if(lightFrame&&!compact&&pressure===0&&time>6){
+      lightFrame=false
+      resize()
+    }
+  }
   let water,town,width,height,level,script,speaker,other,stage,focusX=0,time=0,W=0,H=0,dpr=1,chapter
   const details=sceneDetails(scene)
   const avenue=new T.Group()
@@ -167,6 +182,7 @@ export async function makeWorld(canvas,options){
   }
   function at(x,y){return [x-(width-1)*.5,y-(height-1)*.5]}
   function audioCue(kind,guest,index=0,line=0,text=''){
+    still=false;nextShadow=0
     cue=direct(index,line,kind,text);shot=0
     if(index===96){
       guest=(line>=5&&line<=8)?kind:null
@@ -203,6 +219,7 @@ export async function makeWorld(canvas,options){
     return extras.get(key)
   }
   function sync(s,reset=false,who){
+    still=false;nextShadow=0
     level=s
     signs.clear()
     for(const e of extras.values())e.obj.visible=e.shadow.visible=false
@@ -283,9 +300,11 @@ export async function makeWorld(canvas,options){
   }
   function settingsWidth(){return options?.touch?332:200}
   function resize(){
+    still=false
     W=canvas.clientWidth;H=canvas.clientHeight
     if(!W||!H)return
-    dpr=Math.min(1.65,devicePixelRatio,Math.sqrt(1800000/(W*H)))
+    const pixels=lightFrame?420000:1800000
+    dpr=Math.min(lightFrame?1.1:1.65,devicePixelRatio,Math.sqrt(pixels/(W*H)))
     r.setPixelRatio(dpr);r.setSize(W,H,false)
     lens.aspect=W/H;lens.updateProjectionMatrix()
     const top=H>W?Math.min(147,H*.23):H<490?56:78,bottom=H>W?Math.min(246,H*.401):H<490?22:68
@@ -296,14 +315,23 @@ export async function makeWorld(canvas,options){
     Object.assign(wide,{left:-x,right:x,top:y+offset,bottom:-y+offset,near:.1,far:90})
     wide.position.set(0,12,7.85);wide.lookAt(0,.23,0);wide.updateProjectionMatrix()
   }
-  function tick(dt,reduced){
+  function tick(dt,reduced,elapsed=dt){
     if(W!==canvas.clientWidth||H!==canvas.clientHeight)resize()
+    if(reduced&&still)return
+    if(!reduced)budget(elapsed)
+    still=reduced
     time+=dt
+    r.shadowMap.autoUpdate=!lightFrame
+    if(lightFrame&&(time>=nextShadow||reduced)){
+      r.shadowMap.needsUpdate=true
+      nextShadow=time+.28
+    }
     const anim=reduced?0:time
     town.userData.tick?.(anim)
     water.material.uniforms.time.value=anim
     const ease=reduced?1:1-Math.exp(-dt*17)
     for(const [i,a] of actors.entries()){
+      if(reduced)a.speed=a.action=a.hit=0
       const v=a.obj.position
       v.x+=(a.x-v.x)*ease;v.z+=(a.z-v.z)*ease
       a.obj.rotation.y+=(a.face-a.obj.rotation.y)*ease
@@ -331,8 +359,8 @@ export async function makeWorld(canvas,options){
     if(script){
       shot+=dt;const mult=finalShot?1.37:other?1.23:1
       const close=cue?.tight&&!reduced&&!finalShot&&lens.aspect>.92,side=cue?.side||0
-      focusX+=(side*(close?.55:.11)-focusX)*(1-Math.exp(-4.2*dt))
-      push+=((close?.715:1)-push)*(1-Math.exp(-3.2*dt))
+      focusX+=(side*(close?.55:.11)-focusX)*(reduced?1:1-Math.exp(-4.2*dt))
+      push+=((close?.715:1)-push)*(reduced?1:1-Math.exp(-3.2*dt))
       const dist=Math.max(3.61,4.89/lens.aspect)*mult*push*(reduced?1:1+.041*Math.exp(-shot*1.7))
       lens.position.set(-focusX*1.84+.084*Math.sin(anim*.6)+(reduced||level.index%3!==1?0:.44),.71+dist*(finalShot?.24:cue?.elevation||.13),dist)
       lens.lookAt(focusX,other?.67:.49,0);scene.fog.near=dist+1.6;scene.fog.far=dist+15
@@ -346,5 +374,5 @@ export async function makeWorld(canvas,options){
     const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
     if(p)return {x:Math.round(p.x+(width-1)/2),y:Math.round(p.z+(height-1)/2)}
   }
-  return {draw:(scene,camera)=>r.render(scene,camera),mount,tick,sync,audioCue,ping,resize,stats:()=>({...r.info.render,...r.info.memory})}
+  return {draw:(scene,camera)=>{still=false;nextShadow=0;r.shadowMap.autoUpdate=true;r.render(scene,camera)},mount,tick,sync,audioCue,ping,resize,stats:()=>({...r.info.render,...r.info.memory})}
 }

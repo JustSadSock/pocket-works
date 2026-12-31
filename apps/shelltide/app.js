@@ -329,7 +329,7 @@ function frame(dt,real=dt,paint=true){
     run.tick(dt,canvas.clientWidth/canvas.clientHeight,settings.reduced)
     if(paint)world.draw(run.scene,run.camera)
     if($('task').lastElementChild.textContent!==run.goal){update();record()}
-  }else world.tick(dt,settings.reduced)
+  }else world.tick(dt,settings.reduced,real)
 }
 function animation(t){
   const dt=(t-last)/1000
