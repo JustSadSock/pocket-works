@@ -1,6 +1,6 @@
 // The pile ends at the woven rectangle in interior.mjs. Sample the sole, not
 // the room name or the camera, so one foot can already be on bare parquet.
-function surface(r, x, z) {
+export function surface(r, x, z) {
   const { type } = r
   if (type === 'bath' || type === 'wc' || type === 'balcony') return 'tile'
   if (

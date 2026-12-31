@@ -2,6 +2,22 @@ import * as T from './three.mjs'
 import { floorPlan, key, dirs, solid, cast, push, shell } from './floor.mjs'
 import { buildRoom } from './interior.mjs'
 import { doorway } from './threshold.mjs'
+import { surface } from './footing.mjs'
+
+const furnishing = {
+  bed: 'fabric',
+  couch: 'fabric',
+  coat: 'fabric',
+  tub: 'ceramic',
+  sink: 'ceramic',
+  toilet: 'ceramic',
+  lamp: 'ricochet',
+  stove: 'ricochet',
+  fridge: 'ricochet',
+  window: 'ricochet', // radiator under the sill
+}
+const floorImpact = { step: 'wood', vinyl: 'masonry', tile: 'ceramic', carpet: 'fabric' }
+
 export function apartment(ctx, data = {}) {
   const { scene, camera, p, has, sound } = ctx,
     plan = floorPlan(p.seed)
@@ -44,7 +60,11 @@ export function apartment(ctx, data = {}) {
     Object.assign(r, { m, b, boxes: shell(r), door: [], items: [] })
     scene.add(b.group)
     b.group.position.set(r.x, 0, r.z)
-    for (let box of b.boxes) r.boxes.push(solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h, box.y || 0))
+    for (const box of b.boxes) {
+      const bounds = solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h, box.y || 0)
+      bounds.material = furnishing[box.id] || 'wood'
+      r.boxes.push(bounds)
+    }
     for (let [n, o] of b.items.entries()) {
       let on = m.states[n] ?? (o.kind === 'switch' || o.kind === 'lamp')
       if (m.states[n] != null) o.set(on, true)
@@ -103,11 +123,24 @@ export function apartment(ctx, data = {}) {
       }
     }
   }
-  function trace(x, y, z, dx, dy, dz, max) {
-    let t = Infinity
-    for (let b of blocks) t = Math.min(t, cast(b, x, y, z, dx, dy, dz, Math.min(max, t)))
-    if (dy > 0) t = Math.min(t, (2.68 - y) / dy)
-    if (dy < 0) t = Math.min(t, -y / dy)
+  function trace(x, y, z, dx, dy, dz, max, contact) {
+    // Only the shot needs material data. Visibility and navigation stay scalar.
+    let t = dy > 0 ? (2.68 - y) / dy : dy < 0 ? -y / dy : Infinity
+    let nearest
+    for (const b of blocks) {
+      const d = cast(b, x, y, z, dx, dy, dz, Math.min(max, t))
+      if (d < t) {
+        t = d
+        nearest = b
+      }
+    }
+    if (contact && t <= max && Number.isFinite(t)) {
+      const px = x + t * dx,
+        pz = z + t * dz
+      const room = at(px, pz) || current
+      if (!nearest && dy < 0) contact.material = floorImpact[surface(room, px, pz)]
+      else contact.material = nearest?.material || (y + t * dy < room.b.tileHeight ? 'ceramic' : 'masonry')
+    }
     return t > max ? Infinity : t
   }
   function clear(x, z, tx, tz, h = 1.2) {
@@ -177,12 +210,18 @@ export function apartment(ctx, data = {}) {
       } else open.delete(o.id)
       o.open = !o.open
       o.pull(p.shove > 0)
-      sound('door', o)
+      o.pullSound = p.shove > 0 ? 'impact' : 'door'
+      o.settleSound = true
     } else {
       o.on = !o.on
       o.r.m.states[o.n] = o.on
       o.set(o.on)
-      sound(o.kind, o)
+      if (o.kind === 'glass') sound('glass', o)
+      else {
+        const closed = { tv: 'off', radio: 'off', tap: 'stopTap', cabinet: 'slam', drawer: 'shut' }
+        o.contactAt = p.time + (o.kind === 'phone' ? 0.116 : 0.102)
+        o.noise = (!o.on && closed[o.kind]) || o.kind
+      }
     }
   }
   function watched(r) {
@@ -253,6 +292,13 @@ export function apartment(ctx, data = {}) {
       current.m.visited = true
       for (let e of current.exits) if (!rooms.has(key(e.ni, e.nj))) queue.push(e)
     }
+    for (const room of rooms.values())
+      for (const item of room.items) {
+        if (item.noise && p.time >= item.contactAt) {
+          sound(item.noise, contact(item))
+          item.noise = null
+        }
+      }
     let changed = false
     for (let d of doors.values()) {
       const motion = d.tickHandle(dt)
@@ -283,6 +329,14 @@ export function apartment(ctx, data = {}) {
             open.add(d.id)
           }
           break
+        }
+        if (d.pullSound && trial !== old) {
+          sound(d.pullSound, contact(d))
+          d.pullSound = null
+        }
+        if (d.settleSound && trial === target) {
+          sound(target ? 'latch' : 'slam', contact(d), target ? 0.42 : 0.88)
+          d.settleSound = false
         }
         if (trial === target && !d.speed) break
       }

@@ -1,5 +1,4 @@
-// Two instrumental Sound stems plus two Sound field-recording sheets.
-// Mechanical transients are baked once per kind. No per-frame synth graph or remote audio.
+import { cues } from './foley.mjs'
 const clamp = (x, l = 0, h = 1) => Math.min(h, Math.max(l, x))
 const cuts = {
   door: ['flat', 0.6, 1.4, 6],
@@ -11,6 +10,124 @@ const cuts = {
   automatic: ['iron', 0.5, 0.46, 0.82, 1.23],
   shotgun: ['iron', 4.74, 1.51, 1],
   glass: ['iron', 9.05, 1.25, 1],
+}
+
+// Sample family, gain, playback speed, amount of the short local transient.
+// A physical source can play different roles: a paw, a landing or the feet of a chair.
+const colour = {
+  step: ['step', 0.38, 0.95, 0.27],
+  tile: ['tile', 0.39, 1.1, 0.22],
+  carpet: ['carpet', 0.18, 0.86, 0.23],
+  vinyl: ['vinyl', 0.31, 1.12, 0.52],
+  door: ['handle', 0.47],
+  slam: ['slam', 0.55],
+  latch: ['handle', 0.34, 0.72],
+  drawer: ['drawer', 0.42, 1.35, 0.18],
+  shut: ['shut', 0.39, 1.13],
+  cabinet: ['handle', 0.32, 0.78],
+  creak: ['creak', 0.32, 1.07, 0.18],
+  switch: ['switch', 0.31, 1.19, 0.2],
+  lamp: ['switch', 0.31, 0.85],
+  phone: ['phone', 0.38, 0.78, 0.2],
+  tap: ['switch', 0.25, 0.64, 0],
+  stopTap: ['drop', 0.21],
+  radio: ['switch', 0.34, 0.74],
+  tv: ['handle', 0.3, 0.93],
+  off: ['switch', 0.3, 0.88],
+  knock: ['knock', 0.45],
+  riser: ['riser', 0.34],
+  above: ['above', 0.36],
+  pistol: ['pistol', 0.56, 0.88, 0.78],
+  automatic: ['automatic', 0.4, 1.24, 0.81],
+  shotgun: ['shotgun', 0.96, 0.81, 0.89],
+  revolver: ['revolver', 0.98, 1.1, 0.94],
+  reload: ['reload', 0.39, 1.34, 0.16],
+  rack: ['rack', 0.46, 1.33, 0.17],
+  mag: ['mag', 0.34, 1.18],
+  eject: ['brass', 0.38, 0.87],
+  cylinder: ['eject', 0.31, 1.4],
+  breakOpen: ['rack', 0.47, 0.68],
+  snap: ['snap', 0.51],
+  brass: ['brass', 0.26, 1.25, 0.28],
+  dry: ['relay', 0.23, 1.93],
+  equip: ['reload', 0.23, 1.46],
+  impact: ['masonry', 0.56, 0.81],
+  ricochet: ['metal', 0.37, 1.16],
+  wood: ['wood', 0.64, 0.8, 0.16],
+  ceramic: ['ceramic', 0.53],
+  masonry: ['masonry', 0.53, 1.26, 0.16],
+  fabric: ['fabric', 0.36],
+  hit: ['wet', 0.44, 1.62, 0.82],
+  pulp: ['wet', 0.38, 1.13],
+  bio: ['wet', 0.48, 0.81, 0.86],
+  implant: ['wet', 0.4, 1.22, 0.8],
+  ring: ['ring', 0.33, 0.91, 0.23],
+  growl: ['rasp', 0.48, 0.71, 0.96],
+  insect: ['insect', 0.48, 1.25, 0.41],
+  wing: ['wing', 0.51, 1.33],
+  chair: ['chair', 0.58, 1.12],
+  hoist: ['hoist', 0.64, 1.2],
+  clock: ['metal', 0.68, 0.63],
+  relay: ['relay', 0.39, 1.23],
+  metal: ['metal', 0.47, 0.77],
+  tick: ['relay', 0.45, 0.73],
+  hiss: ['rasp', 0.32, 1.35, 0.75],
+  scream: ['creak', 0.43, 1.54, 0.8],
+  servo: ['reload', 0.2, 1.39],
+  shock: ['relay', 0.64, 0.68],
+}
+const fallback = {
+  wood: 'impact',
+  ceramic: 'ricochet',
+  fabric: 'carpet',
+  off: 'switch',
+  door: 'door',
+  latch: 'door',
+  slam: 'door',
+  stopTap: 'switch',
+  mag: 'rack',
+  snap: 'rack',
+  breakOpen: 'rack',
+  eject: 'brass',
+  cylinder: 'reload',
+  pulp: 'implant',
+  shut: 'drawer',
+  wing: 'insect',
+  hoist: 'growl',
+  clock: 'scream',
+  tick: 'dry',
+  chair: 'creak',
+  above: 'step',
+  knock: 'door',
+  riser: 'ricochet',
+  shock: 'tv',
+}
+const appliances = {
+  tv: ['snow', 0.147],
+  phone: ['line', 0.145],
+  radio: ['signal', 0.18],
+  tap: ['stream', 0.195],
+}
+
+// Draw without replacement. At a bag boundary never repeat the previous sound.
+export function takes(random = Math.random) {
+  const bags = new Map()
+  return (key) => {
+    const list = cues[key]
+    if (!list) return null
+    let bag = bags.get(key)
+    if (!bag) {
+      bag = { left: [], last: -1 }
+      bags.set(key, bag)
+    }
+    if (!bag.left.length) {
+      for (let i = 0; i < list.length; i += 2) bag.left.push(i)
+    }
+    let index = Math.floor(random() * bag.left.length)
+    if (bag.left[index] === bag.last && bag.left.length > 1) index = (index + 1) % bag.left.length
+    const i = (bag.last = bag.left.splice(index, 1)[0])
+    return [list[i] / 1000, list[i + 1] / 1000]
+  }
 }
 
 // The apartment itself is the warning system. The creature tells are a bowed
@@ -168,6 +285,10 @@ function bake(context, id) {
       knock(0, 162, 1.33)
       layer(0.024, 0.235, 0.42, 530, 124, 0.96, 0.009, 3.6, 260)
       break
+    case 'masonry':
+      for (let i = 0; i < 6; i++)
+        layer(0.024 + i * 0.022, 0.083, 0.22 - i * 0.028, 4320 - i * 339, 1130, 1, 0.002, 4)
+      break
     case 'impact':
       knock(0, 94, 1.4)
       layer(0, 0.43, 0.27, 2250, 68, 1)
@@ -199,6 +320,10 @@ function bake(context, id) {
     case 'shotgun':
       layer(0, 0.21, 0.41, id === 'shotgun' ? 109 : 178, 42, 0.25, 0.001, 5)
       layer(0, 0.16, 0.32, 3600, 216, 1, 0.001, 6)
+      if (id === 'revolver') {
+        layer(0.047, 0.37, 0.085, 1190, 1176, 0.25, 0.004, 4.2)
+        layer(0.052, 0.21, 0.063, 2418, 2414, 0.1, 0.002, 4.6)
+      }
       spring(0.037, 0.52)
       break
     case 'door':
@@ -301,6 +426,7 @@ export function createPulse() {
         ambient.connect(master)
         combatBus.connect(master)
         levels()
+        fetchTrack('halls')
         fetchTrack('flat')
         fetchTrack('iron')
         fetchTrack('radiator', ambient)
@@ -311,21 +437,85 @@ export function createPulse() {
       /* Audio is optional on embedded browsers. */
     }
   }
-  function sound(id, pos, level = 1) {
-    // Stop new effects in the inventory. Confirm the
-    // last fitting, when play resumes and iOS has actually unlocked the device.
-    if (context && paused && ['rack', 'implant', 'equip'].includes(id)) queued = id
-    if (!context || paused || volume <= 0 || level <= 0 || context.state !== 'running') return
+
+  // Device loops are cut on demand, not decoded once per fixture. Even a walk
+  // between rooms with every tap running retains at most four live sources.
+  const nextTake = takes(),
+    devices = new Map(),
+    loops = new Map()
+  function deviceClip(key) {
+    if (loops.has(key)) return loops.get(key)
+    const src = sheets.halls
+    const [offset, length] = cues[key]
+    const first = Math.round((src.sampleRate * offset) / 1000)
+    const b = context.createBuffer(1, Math.round((src.sampleRate * length) / 1000), src.sampleRate)
+    b.getChannelData(0).set(src.getChannelData(0).subarray(first, first + b.length))
+    const audio = { buffer: b, from: splice(b) }
+    loops.set(key, audio)
+    return audio
+  }
+  function appliancesNear(world) {
+    if (!world || !sheets.halls || paused) return
     const t = context.currentTime
-    if (active.size >= 24 || t - (recent.get(id) ?? -1) < 0.037) return
-    recent.set(id, t)
-    if (!local.has(id)) local.set(id, bake(context, id))
-    const raw = local.get(id),
-      cut = cuts[id],
-      sample = cut && sheets[cut[0]]
-    if (!raw && !sample) return
+    const wanted = []
+    if (volume > 0)
+      for (const room of world.rooms.values()) {
+        for (const item of room.items) {
+          const spec = appliances[item.kind]
+          if (!item.on || !spec || item.contactAt > listener.time) continue
+          const pos = world.contact(item)
+          const distance = Math.hypot(listener.x - pos.x, listener.z - pos.z)
+          if (distance < 7.8) wanted.push({ item, pos, spec, distance })
+        }
+      }
+    wanted.sort((a, b) => a.distance - b.distance)
+    wanted.length = Math.min(4, wanted.length)
+    for (const [item, node] of devices)
+      if (!wanted.some((x) => x.item === item)) {
+        node.gain.gain.setTargetAtTime(0, t, 0.024)
+        node.source.stop(t + 0.16)
+        devices.delete(item)
+      }
+    for (const {
+      item,
+      pos,
+      spec: [key, level],
+    } of wanted) {
+      let node = devices.get(item)
+      if (!node) {
+        const source = context.createBufferSource(),
+          gain = context.createGain()
+        const filter = context.createBiquadFilter(),
+          stereo = context.createStereoPanner?.()
+        const audio = deviceClip(key)
+        source.buffer = audio.buffer
+        source.loop = true
+        source.loopStart = audio.from
+        gain.gain.value = 0
+        filter.Q.value = 0.4
+        source.connect(filter).connect(gain)
+        if (stereo) gain.connect(stereo).connect(master)
+        else gain.connect(master)
+        source.onended = () => {
+          source.disconnect()
+          filter.disconnect()
+          gain.disconnect()
+          stereo?.disconnect()
+        }
+        source.start(t, audio.from + Math.random() * (audio.buffer.duration - audio.from))
+        node = { source, filter, stereo, gain }
+        devices.set(item, node)
+      }
+      const { pan, amount, frequency } = place(pos, level)
+      node.gain.gain.setTargetAtTime(amount, t, 0.045)
+      node.filter.frequency.setTargetAtTime(frequency, t, 0.04)
+      node.stereo?.pan.setTargetAtTime(pan, t, 0.035)
+    }
+  }
+
+  function place(pos, level) {
     let pan = 0,
-      amount = level * (0.94 + Math.random() * 0.11),
+      amount = level,
       frequency = 16500
     if (listener && Number.isFinite(pos?.x) && Number.isFinite(pos?.z)) {
       const dx = pos.x - listener.x,
@@ -344,6 +534,24 @@ export function createPulse() {
         frequency = 790
       }
     }
+    return { pan, amount, frequency }
+  }
+  function sound(id, pos, level = 1) {
+    // Stop new effects in the inventory. Confirm the
+    // last fitting, when play resumes and iOS has actually unlocked the device.
+    if (context && paused && ['rack', 'implant', 'equip'].includes(id)) queued = id
+    if (!context || paused || volume <= 0 || level <= 0 || context.state !== 'running') return
+    const t = context.currentTime
+    if (active.size >= 24 || t - (recent.get(id) ?? -1) < 0.037) return
+    recent.set(id, t)
+    const style = colour[id]
+    const mapped = style && sheets.halls
+    if (!local.has(id)) local.set(id, bake(context, fallback[id] || id))
+    const raw = local.get(id),
+      cut = cuts[id],
+      sample = cut && sheets[cut[0]]
+    if (!raw && !sample && !mapped) return
+    const { pan, amount, frequency } = place(pos, level * (0.94 + Math.random() * 0.11))
     if (amount < 0.003) return
     const gain = context.createGain(),
       filter = context.createBiquadFilter()
@@ -387,10 +595,18 @@ export function createPulse() {
       }
       source.start(t, start, len)
     }
-    if (raw) play(raw, 0, raw.duration, sample ? 0.54 : 1)
-    if (sample) play(sample, cut[1], cut[2], cut[3], cut[4])
+    if (mapped) {
+      const [key, gain, speed = 1, texture = 0.32] = style
+      const [offset, length] = nextTake(key)
+      play(mapped, offset, length, gain, speed)
+      if (raw && texture) play(raw, 0, raw.duration, texture)
+      if (sample && (id === 'pistol' || id === 'shotgun')) play(sample, cut[1] + 0.014, cut[2], 0.62)
+    } else {
+      if (raw) play(raw, 0, raw.duration, sample ? 0.54 : 1)
+      if (sample) play(sample, cut[1], cut[2], cut[3], cut[4])
+    }
   }
-  function tick(dt, p, combat, has, clear) {
+  function tick(dt, p, combat, has, clear, world) {
     listener = p
     intact = has('ear')
     occlusion = clear
@@ -403,6 +619,7 @@ export function createPulse() {
     update -= dt
     if (update <= 0) {
       update = 0.08
+      appliancesNear(world)
       levels()
     }
   }
