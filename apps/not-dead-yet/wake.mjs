@@ -130,11 +130,22 @@ function show(mode, html = '', wide = false) {
     save()
   }
 }
+let firstMotion = false
 function lock() {
-  if (!touch && !document.pointerLockElement)
+  if (!touch && !document.pointerLockElement) {
+    firstMotion = true
     try {
       canvas.requestPointerLock?.()?.catch(() => {})
     } catch {}
+  }
+}
+function relativeLook(dx, dy) {
+  if (!dx && !dy) return
+  // Chromium can report a cursor warp from the menu to the window origin
+  // on pointer capture. It can also be split into several large events.
+  if (firstMotion && (Math.abs(dx) > innerWidth * 0.25 || Math.abs(dy) > innerHeight * 0.25)) return
+  firstMotion = false
+  look(dx, dy)
 }
 function play() {
   if (phase === 'inventory') {
@@ -545,9 +556,10 @@ document.addEventListener('pointermove', (e) => {
     if (e.button === 0 && e.buttons & 1) fireOnce = true
     input.fire = !!(e.buttons & 1)
     input.aim = !!(e.buttons & 2)
+    return
   }
   if (e.pointerId === finger) control(e)
-  else if (document.pointerLockElement === canvas) look(e.movementX, e.movementY)
+  else if (document.pointerLockElement === canvas) relativeLook(e.movementX, e.movementY)
   else if (drag?.id === e.pointerId) {
     drag.distance += Math.hypot(e.clientX - drag.x, e.clientY - drag.y)
     look(e.clientX - drag.x, e.clientY - drag.y)

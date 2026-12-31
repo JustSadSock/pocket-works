@@ -179,10 +179,37 @@ test('shove, aim, fire and return to hip position', async ({ page, isMobile }) =
   if (isMobile) await page.setViewportSize({ width: 844, height: 390 })
   await begin(page)
   if (isMobile) await page.tap('#aim')
-  else await page.mouse.down({ button: 'right' })
+  else {
+    await expect(page.locator('#shortcuts')).toBeVisible()
+    const view = await page.evaluate(() => {
+      const { p } = window.__night.game
+      const move = (x, y) =>
+        document.dispatchEvent(
+          new PointerEvent('pointermove', {
+            pointerType: 'mouse',
+            movementX: x,
+            movementY: y,
+            button: -1,
+          }),
+        )
+      move(-228, -533)
+      const captured = [p.yaw, p.pitch]
+      move(12, 0)
+      const moved = p.yaw
+      move(-12, 0)
+      return { captured, moved }
+    })
+    expect(view.captured).toEqual([0, -0.085])
+    expect(view.moved).toBeLessThan(0)
+    await page.mouse.down({ button: 'right' })
+  }
   await page.waitForFunction(() => window.__night.game.p.aim > 0.9)
   if (isMobile) await page.tap('#fire')
-  else await page.mouse.click(360, 290)
+  else {
+    // Keep aim fixed while pressing both physical buttons.
+    await page.mouse.down({ button: 'left' })
+    await page.mouse.up({ button: 'left' })
+  }
   await page.waitForFunction(() => window.__night.game.p.arms.mag[0] < 10)
   expect(await page.evaluate(() => window.__night.game.p.aim)).toBeGreaterThan(0.85)
   if (isMobile) await page.tap('#aim')
