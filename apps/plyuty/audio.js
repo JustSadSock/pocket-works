@@ -3,6 +3,7 @@
  * the decoded atlas. Keep the silent guards between clips for MP3 padding.
  */
 const clips = {
+  shotgun: [[.05,2.1]], howl: [[2.30,2.90]], parry: [[5.35,.69],[6.15,.74]],
   stepWood: [[0.1, 0.445], [0.645, 0.447], [1.192, 0.345], [1.637, 0.404], [2.141, 0.287]],
   stepGrass: [[2.528, 0.545], [3.173, 0.58], [3.853, 0.54], [4.493, 0.414], [5.007, 0.556]],
   stepRoad: [[5.663, 0.485], [6.248, 0.483], [6.831, 0.42], [7.351, 0.429]],
@@ -31,7 +32,7 @@ const clips = {
 const volumes = {
   stepWood: .32, stepGrass: .2, stepRoad: .29, pickup: .29, page: .24, click: .16,
   door: .43, doorClose: .5, glass: .53, metal: .44, wood: .45, twig: .28,
-  empty: .25, reload: .34, gun: .95, swing: .4, hit: .62, hurt: .56, growl: .69,
+  shotgun: 1.16, parry: .64, howl: .78, empty: .25, reload: .34, gun: .95, swing: .4, hit: .62, hurt: .56, growl: .69,
   death: .6, breath: .23, thunder: .55, radio: .32, power: .52
 };
 const intervals = {growl: .14, breath: 1.51, radio: .5, power: 1, thunder: 9, page: .16};
@@ -116,7 +117,7 @@ export class Soundscape {
     this.abort = new AbortController();
     document.addEventListener('visibilitychange', this.visibility);
     this.sync();
-    this.ready = Promise.all(['foley', 'sortie', 'side-a', 'pines', 'rain', 'idle', 'still', 'side-b'].map(async name => {
+    this.ready = Promise.all(['foley', 'combat', 'sortie', 'side-a', 'pines', 'rain', 'idle', 'still', 'side-b'].map(async name => {
       try {
         const url = new URL('./sounds/' + name + '.mp3', import.meta.url);
         const res = await fetch(url, {signal: this.abort.signal});
@@ -128,7 +129,7 @@ export class Soundscape {
           if (name === this.tapeName) this.cueTape();
           return;
         }
-        if (name === 'foley' || name === 'still' || name === 'sortie') return;
+        if (name === 'foley' || name === 'combat' || name === 'still' || name === 'sortie') return;
         const motor = name === 'idle';
         const pan = motor ? spot(ctx, 0, 0, this.bus) : null;
         const tone = motor ? filter(ctx, 6800, pan) : null;
@@ -247,6 +248,8 @@ export class Soundscape {
 
   play(name, x, z, volume = 1, occluded = false) {
     const ctx = this.ctx;
+    const combat = name === 'shotgun' || name === 'parry' || name === 'howl';
+    if (combat && !this.buffers.combat) name = {shotgun:'gun', parry:'metal', howl:'growl'}[name];
     const list = clips[name];
     if (!ctx || this.paused || this.muted || this.disposed || document.hidden ||
         !list || !this.buffers.foley || !(volume > 0) || !Number.isFinite(volume)) return;
@@ -260,7 +263,7 @@ export class Soundscape {
     this.previous[name] = index;
     const [offset, duration] = list[index];
     const source = ctx.createBufferSource();
-    source.buffer = this.buffers.foley;
+    source.buffer = (combat && this.buffers.combat) || this.buffers.foley;
     const rate = vary(.041);
     source.playbackRate.value = rate;
     const pan = local ? null : spot(ctx, x, z, this.bus);
@@ -278,7 +281,7 @@ export class Soundscape {
       tone?.disconnect();
     };
     source.start(t, offset, duration);
-    if (name === 'gun') this.duckUntil = t + .62;
+    if (name === 'gun' || name === 'shotgun') this.duckUntil = t + (combat ? .93 : .62);
   }
 
   update({x = 0, z = 0, yaw = 0, indoor = false, rain = 0, threat = 0,

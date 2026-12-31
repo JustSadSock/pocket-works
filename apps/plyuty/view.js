@@ -146,7 +146,7 @@ export async function makeView(canvas,game,quality,progress){
  const m=await materials(progress)
  const environment=world(scene,m,game.layout,low),body=createBody(cam),gear=fieldGear(scene,m,game)
  const top=game.drop?crowns(scene,m,low):null
- const infected=game.s.infected.map(a=>{const rig=createInfected(a.id);scene.add(rig.root);return rig})
+ const infected=new Map()
  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)})
  const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={}
@@ -173,7 +173,12 @@ export async function makeView(canvas,game,quality,progress){
   const piece=new T.Mesh(new T.CylinderGeometry(r,r,h,10),bodyGlass)
   piece.position.y=y;bottle.add(piece)
  }
- scene.add(bottle)
+ const lure=new T.Group()
+ for(const [y,r,h,color] of [[0,.09,.185,0x737369],[0,.091,.074,0xa54525],[.093,.096,.012,0xc2bf97],[-.093,.096,.012,0xc2bf97]]){
+  const ring=new T.Mesh(new T.CylinderGeometry(r,r,h,12),new T.MeshStandardMaterial({color,metalness:.45,roughness:.52}))
+  ring.position.y=y;lure.add(ring)
+ }
+ scene.add(bottle,lure)
  // A fixed pool keeps a collapsing barricade from allocating geometry
  // mid-swing. Timber splits along the grain. Glass tumbles in thin shards.
  const sliver=new T.TetrahedronGeometry(.77),drop=new T.IcosahedronGeometry(.55,0),chip=new T.BoxGeometry()
@@ -254,18 +259,31 @@ export async function makeView(canvas,game,quality,progress){
    }
    b.mesh.visible=b.life>0
   }
-  bottle.visible=!!s.bottle
+  const tin=s.rattle||(s.bottle?.decoy?s.bottle:null)
+  lure.visible=!!tin
+  if(tin){
+   lure.position.copy(tin)
+   lure.rotation.z=s.rattle?1.5+Math.sin(time*46)*clamp(.27-tin.timer):time*9
+  }
+  bottle.visible=!!s.bottle&&!s.bottle.decoy
   if(s.bottle){bottle.position.copy(s.bottle);bottle.rotation.x=time*9;bottle.rotation.z=time*3}
   if(game.drop?.active&&game.drop.phase!=='cabin'){
    const {pilotX:x,pilotZ:z,t}=game.drop
    environment({...s,time:t,p:{...p,x,z}})
   }else if(game.drop?.phase!=='cabin'||game.drop.jump)environment(s,h)
   for(const a of s.infected){
-   const rig=infected[a.id],d=dist(p,a)
-   rig.root.visible=d<(low?46:65)
-   if(!rig.root.visible)continue
+   const d=dist(p,a)
+   let rig=infected.get(a.id)
+   if(d>=(low?46:65)){
+    if(rig)rig.root.visible=false
+    continue
+   }
+   if(!rig){
+    rig=createInfected(a.id);infected.set(a.id,rig);scene.add(rig.root)
+   }
+   rig.root.visible=true
    rig.root.position.set(a.x,height(a.x,a.z)+(Math.abs(a.x-roadX(a.z))<3?.09:0),a.z)
-   rig.root.rotation.y=a.angle;rig.update({dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit,
+   rig.root.rotation.y=a.angle;rig.update({...a,dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit,
     mode:a.mode,barrier:a.swing>=0,reach:a.swing>=0&&a.contact?dist(a,a.contact):d,
     impactHigh:a.impactHigh,impactSide:a.impactSide})
   }
@@ -278,12 +296,12 @@ export async function makeView(canvas,game,quality,progress){
   const targetY=(game.floorY(p.x,p.z)??(u<.5?roadY(p.x,p.z):footing))+p.eye+(sill?.48:0)
   base=Math.abs(base-targetY)>1.1?targetY:damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
-  cam.rotation.set(p.pitch+h.recoil*.063-h.impact*.025,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04+h.impact*.012,'YXZ')
+  cam.rotation.set(p.pitch+h.recoil*(p.weapon==='shotgun'?.094:p.stock?.034:.063)-h.impact*.025,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04+h.impact*.012,'YXZ')
   cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-sightWeight(h,p.weapon)*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
   const cabin=game.drop?.phase==='cabin'
   const ahead=game.drop?.active||s.walk?null:game.layout.space.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),.77,base-.11,Math.tan(p.pitch))
   const obstruction=ahead?clamp((.77-ahead.t)/.45):0
-  body.update({...h,obstruction,health:p.health,bandaged:p.bandaged,stamina:p.stamina,vx:p.vx,vz:p.vz,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
+  body.update({...h,obstruction,health:p.health,bandaged:p.bandaged,stamina:p.stamina,vx:p.vx,vz:p.vz,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.weapon==='shotgun'?p.loaded:p.ammo,reserve:p.weapon==='shotgun'?p.shells:p.reserve,stock:p.stock,wrap:p.wrap})
   uniforms.aerial.value=0
   game.drop?.draw(still,uniforms,sun,sky)
   if(top)top.visible=!!game.drop.active&&cam.position.y>10
