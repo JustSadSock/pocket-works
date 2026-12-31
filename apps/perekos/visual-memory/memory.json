@@ -53,6 +53,50 @@
           "sha256": "761095f9812fe8a52ca163cd0f41fe22f612ac1778c9bb24598526273ebcef99"
         }
       ]
+    },
+    {
+      "id": "125c0f5ecc071ccf44a4214492253a014715a7e1baec484fb318c0f8500f6ec8",
+      "recordedAt": "2026-12-31T15:25:10.536Z",
+      "commit": "ea158358a2659811e4f20798832d4c17efe8a046",
+      "viewport": [
+        382,
+        580
+      ],
+      "state": "menu and pick",
+      "engine": "Chromium",
+      "action": "Выбор одиночной игры, просмотр трёх стихий и первое применение огня.",
+      "files": [
+        {
+          "path": "708bc51d82d063689d48ac191bcfd14bbb67658efb5def48faddace62a70138a.jpg",
+          "sha256": "708bc51d82d063689d48ac191bcfd14bbb67658efb5def48faddace62a70138a"
+        },
+        {
+          "path": "3dc5c68582429eb1331d383aa6da213c01fe58d8c018afbf53e758e5a12cef83.jpg",
+          "sha256": "3dc5c68582429eb1331d383aa6da213c01fe58d8c018afbf53e758e5a12cef83"
+        },
+        {
+          "path": "e96bef1a47cbb3d5bf65b7ae6fff1573102e993c1da43208d36263ba2458649c.mp4",
+          "sha256": "e96bef1a47cbb3d5bf65b7ae6fff1573102e993c1da43208d36263ba2458649c"
+        }
+      ]
+    },
+    {
+      "id": "c08e0b40e34bf92c6f689b60e37640296387409d0bb870675f751b929167dc09",
+      "recordedAt": "2026-12-31T15:25:10.727Z",
+      "commit": "ea158358a2659811e4f20798832d4c17efe8a046",
+      "viewport": [
+        951,
+        585
+      ],
+      "state": "fight",
+      "engine": "Chromium",
+      "action": "Удержание печати после эволюции веера на развёрнутом экране.",
+      "files": [
+        {
+          "path": "874ff4d8940d192b959a91e5487ff4afec98efeca1b1549f10351102f1b91d22.jpg",
+          "sha256": "874ff4d8940d192b959a91e5487ff4afec98efeca1b1549f10351102f1b91d22"
+        }
+      ]
     }
   ],
   "feedback": []
