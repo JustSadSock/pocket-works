@@ -370,7 +370,7 @@ function bareGround(x,z){
  const a=surface[j],b=surface[j+1]
  return lerp(lerp(a[i],a[i+1],u-i),lerp(b[i],b[i+1],u-i),v-j)*.01
 }
-export function height(x,z){
+function streetHeight(x,z){
  const pad=ease(Math.max((4.61-x)/2.2,(x-49)/11,(-17-z)/8,(z-13.8)/8))
  if(!pad)return 0
  const across=x-roadX(z),r=Math.abs(across)
@@ -385,4 +385,36 @@ export function height(x,z){
  const verge=lip*(.052+.046*Math.sin(.21*z+across)-.047*Math.cos(.47*z-across*.33))
  const local=grade(z)+bank(z)*across+verge
  return lerp(local,raw,fade)*pad
+}
+import {ground} from './landforms.js'
+import {shoreline,pavement,inBounds} from './district.js'
+
+// Preserve the hand-graded street and footbridge. The outer transition
+// samples both models in the same tangent plane and vertical datum.
+export function height(x,z,bank,roadway){
+ const weight=ease(Math.max((Math.abs(z)-116)/70,(Math.abs(x)-115)/58))
+ if(weight===0)return streetHeight(x,z)
+ const {d,level}=bank||shoreline(x,z)
+ let y=ground(x,z)
+ if(d<23){
+  const bankTop=level+.18+.13*Math.sin(x*.42+z*.55)
+  if(d<=0)y=level+Math.max(-1.8,d*.62)-.08
+  else {
+   const uncut=y
+   y=lerp(Math.max(y,bankTop),y,ease((d-14)/9))
+   y=lerp(level-.08,y,ease(Math.min(d/5,d/(Math.abs(y-level)*2.8+1))))
+   if(level>0)y=lerp(y,uncut,ease(d/2.7))
+  }
+ }
+ const edge=(roadway||pavement(x,z)).d
+ const rough=ease(edge/3.8)*ease(d/4)
+ y+=rough*(.094*Math.sin(x*.28+z*.49)+.054*Math.cos(.57*x-z*.26)+.028*Math.cos(x*1.76+z*1.3))
+ y+=.048*ease(-edge/1.8)-.056*ease((1.6-Math.abs(edge-1.55))/1.3)
+ return weight===1?y:lerp(streetHeight(x,z),y,weight)
+}
+export function dryLand(x,z){
+ if(!inBounds(x,z))return false
+ if(bridgeFloor(x,z)!==null)return true
+ if(x>60&&x<116&&Math.abs(z)<116)return height(x,z)>waterY+.05
+ return shoreline(x,z).d>.12
 }

@@ -31,9 +31,11 @@ export class Space {
  cells=new Map(); movable=[]; objects=[]
  add(b) {
   this.objects.push(b)
-  if(b.hinge||b.movable)this.movable.push(b)
-  else for(let i=Math.floor((b.x-b.r)/8);i<=Math.floor((b.x+b.r)/8);i++)
-   for(let j=Math.floor((b.z-b.r)/8);j<=Math.floor((b.z+b.r)/8);j++){
+  // Index both extremes of the sweep of remote gates. Keep nearby story doors in the movable list.
+  const {x,z}=b.regional?b.hinge:b,r=b.regional?b.w+.06:b.r
+  if(b.hinge&&!b.regional||b.movable)this.movable.push(b)
+  else for(let i=Math.floor((x-r)/8);i<=Math.floor((x+r)/8);i++)
+   for(let j=Math.floor((z-r)/8);j<=Math.floor((z+r)/8);j++){
     const k=i*2048+j
     if(!this.cells.has(k))this.cells.set(k,[])
     this.cells.get(k).push(b)

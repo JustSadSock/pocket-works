@@ -27,7 +27,7 @@ function camp(snapshot){
 
 test('Six locks use different keys. Picking one up and unlocking survive separate reloads',()=>{
  const f=camp(),gate=f.find('gate')
- assert.equal(f.g.layout.parts.filter(b=>b.locked).length,6)
+ assert.equal(f.g.layout.parts.filter(b=>b.locked&&!b.regional).length,6)
  assert.ok(!f.p.axe&&f.p.weapon==='gun'&&f.p.ammo===4&&f.p.reserve===0)
  f.face('gate',gate.x-1.28,gate.z)
  f.g.command('use')

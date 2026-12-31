@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.2.0';
-const APP_VERSION = '1.2.0';
+const CACHE_NAME = 'plyuty-v1.3.0';
+const APP_VERSION = '1.3.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Новые движения рук, перезарядка и отдача. Шесть обликов заражённых с разными походками и реакциями на удары. Подвижные замки, двери, магнитофон и генератор."];
+const RELEASE_NOTES = ["Вся территория в пределах контура Плютов на карте OSM. Новые улицы и дворы, леса и протоки, ворота с замками и карта с выбором места дневной прогулки."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -43,6 +43,17 @@ const APP_SHELL = [
   './physics.js',
   './street.js',
   './terrain.js',
+  './village-data.js',
+  './landforms.js',
+  './village.js',
+  './groves.js',
+  './homesteads.js',
+  './district.js',
+  './perimeter.js',
+  './wickets.js',
+  './places.js',
+  './atlas.js',
+  './land/atlas-relief.webp',
   './three.js',
   './van.js',
   './view.js',

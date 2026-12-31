@@ -1,5 +1,5 @@
 import {box,local,overlap,intersects,at,dist,clamp} from './physics.js'
-import {height,roadX,waterY} from './terrain.js'
+import {height,roadX,dryLand} from './terrain.js'
 import {width,roadY} from './street.js'
 import {items} from './layout.js'
 
@@ -108,13 +108,13 @@ export function restore(game,records){
  for(const a of records){
   const {kind,x,z,y,yaw,support}=a
   if(!['wall','floor'].includes(kind)||![x,z,y,yaw].every(Number.isFinite)||
-    x< -115||x>123||z< -127||z>114||Math.abs(y-height(x,z))>1||
+    !dryLand(x,z)||Math.abs(y-height(x,z))>1||
     support!=null&&(!game.built.some(b=>b.id===support&&b.kind==='floor')||kind!=='wall'))throw Error('building')
   install(game,piece('build'+game.built.length,kind,x,z,y,yaw,support))
  }
 }
 function surface(x,z){
- return Math.abs(x-roadX(z))<width(z)*.5?roadY(x,z):height(x,z)+.065
+ return Math.abs(z)<174&&Math.abs(x-roadX(z))<width(z)*.5?roadY(x,z):height(x,z)+.065
 }
 // Snap a floor to an adjacent floor. Walls can sit flush on any of the four
 // edges. Deliberate rotation overrides automatic alignment.
@@ -157,7 +157,7 @@ export function preview(game){
  b.y=snap?.y??(wall?low-.025:high-.042)
  b.lo=b.y-.03;b.hi=b.y+b.h
  const fail=msg=>({...b,valid:false,reason:msg})
- if(corners.some(o=>o.x< -115||o.x>123||o.z< -127||o.z>114)||low<waterY+.12)return fail('Вне сухого участка')
+ if(corners.some(o=>!dryLand(o.x,o.z)))return fail('Вне сухого участка')
  if(!b.support&&(high-low>(wall?.39:.24)||high>b.hi-.015||b.y-low>.28))return fail('Слишком большой уклон')
  const s=game.layout.space,d=dist(p,b)
  if(d>3.72||s.ray(p,(b.x-p.x)/d,(b.z-p.z)/d,d,height(p.x,p.z)+1.02))return fail('Нет доступа')

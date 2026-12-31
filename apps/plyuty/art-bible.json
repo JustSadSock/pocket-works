@@ -4,6 +4,11 @@
   "status": "ready",
   "memoryReview": [
     {
+      "slug": "shelltide",
+      "evidence": "apps/shelltide/visual-memory/memory.json",
+      "lesson": "The bright twin silhouettes are legible on an open pier. In the village, use the single dark road edge and overhead wires to draw the eye through gaps in the foliage."
+    },
+    {
       "slug": "not-dead-yet",
       "evidence": "apps/not-dead-yet/visual-direction.json",
       "lesson": "Hands raise a watch or map in place of a health and ammunition panel."
