@@ -34,13 +34,15 @@ export function apartment(ctx, data = {}) {
   function request(i, j, now = false) {
     const id = key(i, j)
     if (rooms.has(id)) return rooms.get(id)
-    let m = (memo[id] ??= { epoch: 0, states: {}, used: [], drops: [], seen: p.time })
+    let m = (memo[id] ??= { epoch: 0, layout: 1, states: {}, used: [], drops: [], seen: p.time })
     let r = plan.room(i, j, m.epoch, links)
-    const b = buildRoom(r)
+    // Existing 3.0/3.1 cells keep their floor space and fixture indices
+    // until forgotten. New layouts may contain a full-height partition.
+    const b = buildRoom({ ...r, layout: m.layout ?? 0 })
     Object.assign(r, { m, b, boxes: shell(r), door: [], items: [] })
     scene.add(b.group)
     b.group.position.set(r.x, 0, r.z)
-    for (let box of b.boxes) r.boxes.push(solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h))
+    for (let box of b.boxes) r.boxes.push(solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h, box.y || 0))
     for (let [n, o] of b.items.entries()) {
       let on = m.states[n] ?? (o.kind === 'switch' || o.kind === 'lamp')
       if (m.states[n] != null) o.set(on)
@@ -208,7 +210,14 @@ export function apartment(ctx, data = {}) {
           break
         }
       }
-      memo[r.id] = { epoch: r.m.epoch + 1, states: {}, used: [], drops: r.m.drops || [], seen: p.time }
+      memo[r.id] = {
+        epoch: r.m.epoch + 1,
+        layout: 1,
+        states: {},
+        used: [],
+        drops: r.m.drops || [],
+        seen: p.time,
+      }
       remove(r)
       request(r.i, r.j)
       p.shifts++

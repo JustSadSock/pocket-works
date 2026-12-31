@@ -1,9 +1,13 @@
 // Rooms are composed on four wall-local coordinate frames, all measured in metres.
 // Static parts share one indexed mesh. Only objects that move get separate batches.
+import { partition, screenWall, recess, casing } from './joinery.mjs'
+import { upholstery, curtains } from './fabric.mjs'
+import { keepsakes } from './keepsakes.mjs'
 import * as T from './three.mjs'
 import { interiorAtlas } from './interior-atlas.mjs'
 
-let finish, luminous
+import { roomFinish, contactPrints } from './lamplight.mjs'
+let luminous
 const tones = new Map()
 const PI = Math.PI,
   TAU = PI * 2
@@ -18,19 +22,18 @@ const wood = 0xa16a4c,
   crimson = 0xa42a21,
   green = 0x597468
 const palette = [0x5b2825, 0x8c3627, 0xa38451, 0x335149, 0x333537, 0xb39f7c, 0x3a2623]
-const batch = () => ({ xyz: [], uv: [], rgb: [], indices: [] })
+const batch = () => ({ xyz: [], uv: [], rgb: [], gloss: [], indices: [] })
 const unit = [0, 0, 1, 1]
 
-export function buildRoom({ w, d, exits, type, seed }) {
-  if (!finish) {
-    const map = interiorAtlas()
-    finish = new T.MeshLambertMaterial({ vertexColors: true, map })
-    luminous = new T.MeshBasicMaterial({ vertexColors: true, map })
-  }
+export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
+  if (!luminous) luminous = new T.MeshBasicMaterial({ vertexColors: true, map: interiorAtlas() })
+  const finishSet = roomFinish(luminous.map)
+  const finish = finishSet.mat
   const group = new T.Group(),
     boxes = [],
     items = [],
     animations = []
+  const roomSeed = seed
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const pick = (a) => a[Math.floor(rand() * a.length)]
   const start = seed === 1717 && type === 'living'
@@ -40,6 +43,8 @@ export function buildRoom({ w, d, exits, type, seed }) {
     passage = type === 'hall' || type === 'entry'
   const warm = start || (!wet && !outside && rand() < 0.79)
   const light = {
+    window: finishSet.window,
+    shade: finishSet.shade,
     x: (rand() - 0.5) * 0.28,
     y: 2.24,
     z: (rand() - 0.5) * 0.26,
@@ -66,16 +71,19 @@ export function buildRoom({ w, d, exits, type, seed }) {
   }
   const X = (x, z) => ox + C * x + S * z,
     Z = (x, z) => oz - S * x + C * z
+  const contacts = contactPrints(X, Z)
+  const shadow = contacts.print
   function mesh(parts, mat = finish) {
     if (!parts.xyz.length) return
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(parts.xyz, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(parts.uv, 2))
     geo.setAttribute('color', new T.Float32BufferAttribute(parts.rgb, 3))
+    geo.setAttribute('gloss', new T.Float32BufferAttribute(parts.gloss, 1))
     geo.setIndex(parts.indices)
     geo.computeVertexNormals()
     // Callbacks survive for the room's lifetime. Do not retain a copy of the mesh on the JS heap.
-    parts.xyz = parts.uv = parts.rgb = parts.indices = null
+    parts.xyz = parts.uv = parts.rgb = parts.gloss = parts.indices = null
     const m = new T.Mesh(geo, mat)
     group.add(m)
     return m
@@ -87,6 +95,23 @@ export function buildRoom({ w, d, exits, type, seed }) {
       tones.set(color, k)
     }
     const i = b.xyz.length / 3
+    const gloss =
+      color === 0x495557 || color === 0x536d6a
+        ? 0.94
+        : t === 12
+          ? 0.69
+          : t === 5
+            ? 0.48
+            : t === 3
+              ? 0.34
+              : t === 1
+                ? 0.16
+                : t === 6
+                  ? 0.11
+                  : color === gold || color === steel
+                    ? 0.54
+                    : 0
+    b.gloss.push(gloss, gloss, gloss, gloss)
     b.indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
     const u = ((t % 4) + 0.006) * 0.25,
       v = 1 - ((t >> 2) + 0.994) * 0.25
@@ -415,6 +440,7 @@ export function buildRoom({ w, d, exits, type, seed }) {
     for (let j = 0; j < 3; j++) top(0.08, 2.168 + j * 0.004, 0.32, 0.34, 0.27, ivory, 13)
     glass(W / 2 - 0.16, 2.17, 0.417)
   }
+  const details = { quad, block, tube, lathe, face, top, seed: roomSeed, type, start }
   function windowBay(W) {
     const H = 1.43,
       F = W * 0.5
@@ -425,36 +451,14 @@ export function buildRoom({ w, d, exits, type, seed }) {
     for (const x of [-F + 0.03, W * 0.074, W * 0.127, F - 0.03]) block(x, 1.53, 0.156, 0.058, H, 0.086, ivory)
     for (const y of [0.824, 1.849, 2.229]) block(0, y, 0.146, W, 0.052, 0.092, ivory)
     block(0, 0.779, 0.177, W + 0.064, 0.066, 0.26, ivory)
-    block(0, 2.363, 0.185, W + 0.092, 0.033, 0.032, gold)
-    for (const sign of [-1, 1]) {
-      const width = 0.31 + rand() * 0.17
-      for (let j = 0; j < 20; j++) {
-        function p(i, t) {
-          const a = i / 20,
-            v = Math.sin(9 * PI * a)
-          return [
-            sign * (F + 0.02 - W * width * a * (0.85 - 0.32 * Math.sin(t * PI))),
-            0.469 + t * 1.891 + 0.017 * v,
-            0.335 + 0.042 * v + 0.086 * (1 - t) ** 3,
-            (0.99 + 0.67 * v) * (0.51 + 0.49 * t),
-          ]
-        }
-        for (let k = 0; k < 6; k++) {
-          const l = sign === 1 ? j + 1 : j,
-            R = sign === 1 ? j : j + 1,
-            h = k / 6,
-            T = (k + 1) / 6
-          quad(p(l, h), p(R, h), p(R, T), p(l, T), 0xbdecff, 15, [l / 20, h, R / 20, T])
-        }
-      }
-    }
+    curtains(details, W, [0.31 + rand() * 0.17, 0.31 + rand() * 0.17])
     for (let j = 0; j < 10; j++)
       lathe(
         (j - 4.5) * 0.089,
         0.142,
         0.209,
         [0, 0.032, 0.029, 0.042, 0.087, 0.027, 0.394, 0.027, 0.451, 0.042, 0.493, 0.031, 0.492, 0],
-        ivory,
+        0xada997,
         8,
         1.61,
       )
@@ -465,24 +469,35 @@ export function buildRoom({ w, d, exits, type, seed }) {
     for (let i = 0; i < 12; i++) {
       const a = (TAU * i) / 12,
         t = 0.13 + rand() * 0.2
-      const x = -p + Math.cos(a) * 0.144,
-        z = 0.224 + Math.sin(a) * 0.122
-      const col = i % 2 ? 0x3f5a34 : 0x79934d
-      quad(
-        [-p, 0.98, 0.22],
-        [x + 0.034, 0.93 + t, z],
-        [x, 1 + t, z - 0.016],
-        [x - 0.034, 0.95 + t, z - 0.02],
-        col,
-      )
-      quad(
-        [-p, 0.98, 0.22],
-        [x - 0.034, 0.95 + t, z - 0.02],
-        [x, 1 + t, z - 0.016],
-        [x + 0.034, 0.93 + t, z],
-        col,
-      )
+      // Fold each blade along a midrib and let the heavy tips droop.
+      const c = Math.cos(a),
+        s = Math.sin(a),
+        reach = 0.113 + 0.012 * (i % 5)
+      const v = (f, side) => {
+        const length = reach * f,
+          w = side * (0.001 + 0.032 * Math.sin(PI * f))
+        return [
+          -p + c * length - s * w,
+          0.971 + (t + 0.093) * Math.sin(f * (1.87 + 0.24 * (i % 4))) - Math.abs(w) * 0.32,
+          0.227 + s * length + c * w,
+          (0.49 + 0.51 * f) * (side === 1 ? 0.64 : 1),
+        ]
+      }
+      const color = i % 2 ? 0x456239 : 0x869642
+      for (let j = 0; j < 5; j++)
+        for (const side of [-1, 1]) {
+          const l = j / 5,
+            r = (j + 1) / 5
+          const A = v(l, 0),
+            B = v(l, side),
+            C = v(r, side),
+            D = v(r, 0)
+          quad(A, B, C, D, color)
+          quad(D, C, B, A, color)
+        }
     }
+    shadow(-p, 0.814, 0.219, 0.183, 0.14, 0.046, 0.79)
+    lathe(-p, 0.817, 0.22, [0, 0.086, 0.023, 0.091, 0.025, 0.094], 0x713629, 15)
   }
   function textile(W, H, h) {
     block(0, h, 0.069, W, H, 0.033, dark)
@@ -490,76 +505,10 @@ export function buildRoom({ w, d, exits, type, seed }) {
     for (let i = 0; i < 45; i++)
       face(((i - 22) * W) / 45, h - H / 2 - 0.014, 0.082, 0.018, 0.035 + rand() * 0.026, ivory)
   }
-  function cushion(x, y, z, W, H, D, col) {
-    // Horizontal stitched seams, compressed toes and a softly rounded top edge.
-    const profile = [
-      [0, 0.82, 0.84, 0.42],
-      [0.09, 0.94, 0.95, 0.59],
-      [0.25, 1, 1, 0.81],
-      [0.52, 1, 1, 0.92],
-      [0.56, 1.01, 1.01, 1.07],
-      [0.61, 1, 1, 0.96],
-      [0.89, 0.96, 0.92, 1],
-      [1, 0.83, 0.79, 1],
-    ]
-    const ring = [
-      [-0.82, 1],
-      [0.82, 1],
-      [1, 0.79],
-      [1, -0.79],
-      [0.82, -1],
-      [-0.82, -1],
-      [-1, -0.79],
-      [-1, 0.79],
-    ]
-    function corner(i, j) {
-      const [u, v] = ring[i % 8],
-        [t, sw, sd, k] = profile[j]
-      return [x + (u * sw * W) / 2, y + (t - 0.5) * H, z + (v * sd * D) / 2, k]
-    }
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j < profile.length - 1; j++) {
-        quad(corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1), col, 15, [
-          0,
-          profile[j][0],
-          i % 2 ? 0.22 : 1,
-          profile[j + 1][0],
-        ])
-      }
-    const last = (i) => corner(i, profile.length - 1)
-    quad(last(0), last(1), last(4), last(5), col, 15)
-    quad(last(1), last(2), last(3), last(4), col, 15)
-    quad(last(6), last(7), last(0), last(5), col, 15)
-  }
   function couch(W, bed = false) {
     if (!bed) textile(W * 0.982, 1.284, 1.583)
     const color = pick([0x855037, 0x9a6544, 0x8d4536, 0x718075])
-    const D = bed ? 0.95 : 0.763
-    block(0, 0.237, D / 2 + 0.045, W - 0.04, 0.289, D, oak, 1)
-    block(0, 0.484, 0.169, W, 0.711, 0.18, color, 15)
-    for (const s of [-1, 1]) {
-      const x = s * (W / 2 - 0.083)
-      block(x, 0.422, D / 2 + 0.037, 0.166, 0.404, D - 0.035, color, 15)
-      block(x, 0.641, D / 2 + 0.037, 0.173, 0.04, D - 0.034, oak, 1)
-      block(s * (W / 2 - 0.154), 0.065, D - 0.052, 0.113, 0.13, 0.086, dark)
-    }
-    if (bed) {
-      block(0, 0.439, 0.553, W - 0.33, 0.158, D - 0.047, ivory, 15)
-      cushion(-W * 0.282, 0.576, 0.501, 0.458, 0.124, 0.672, ivory)
-      block(W * 0.129, 0.544, 0.532, W * 0.509, 0.073, 0.89, 0x768c83, 15)
-      face(W * 0.129, 0.373, 0.997, W * 0.507, 0.394, 0x768c83, 15)
-      block(-W * 0.292, 1.524, 0.099, 0.419, 0.538, 0.032, wood, 1)
-      face(-W * 0.292, 1.526, 0.117, 0.364, 0.479, ivory, 12)
-    } else {
-      for (let i = -1; i < 2; i++) {
-        const L = (W - 0.35) / 3
-        cushion(i * L, 0.418, 0.521, L - 0.008, 0.171, 0.527, color)
-        cushion(i * L, 0.645, 0.241, L - 0.009, 0.43, 0.166, color)
-        for (const j of [-1, 1]) face(i * L + L * 0.24 * j, 0.653, 0.327, 0.021, 0.021, dark)
-      }
-      block(W * 0.22, 0.523, 0.551, 0.436, 0.041, 0.538, ivory, 15)
-      face(W * 0.22, 0.336, 0.823, 0.436, 0.407, ivory, 15)
-    }
+    upholstery(details, W, bed, color)
   }
   let lightShade
   function lamp() {
@@ -609,6 +558,16 @@ export function buildRoom({ w, d, exits, type, seed }) {
       block(0.185, 1.006, 0.514, 0.331, 0.03, 0.039, ink)
       tube(0.185, 1.069, 0.512, 0.021, 0.133, steel)
     } else {
+      if (cooking) {
+        // A second seat tucked just inside the collision footprint of the table.
+        const x = roomSeed & 32 ? 0.106 : -0.109
+        for (const sign of [-1, 1]) {
+          for (const z of [0.342, 0.615]) block(x + sign * 0.142, 0.208, z, 0.037, 0.416, 0.037, wood, 1)
+          block(x + sign * 0.142, 0.181, 0.478, 0.032, 0.033, 0.286, oak, 1)
+        }
+        block(x, 0.435, 0.479, 0.38, 0.046, 0.372, oak, 1)
+        block(x, 0.458, 0.479, 0.377, 0.028, 0.37, green, 15)
+      }
       top(0, 0.864, 0.36, 0.424, 0.321, white, 13)
       jar(-W * 0.309, 0.862, 0.232)
       glass(W * 0.221, 0.862, 0.492)
@@ -642,7 +601,18 @@ export function buildRoom({ w, d, exits, type, seed }) {
         0.81,
       )
       block(0, 1.51, 0.086, 0.629, 0.791, 0.059, steel)
-      face(0, 1.51, 0.118, 0.577, 0.721, 0x8ca2a3, 10)
+      face(0, 1.51, 0.118, 0.577, 0.721, 0x536d6a, 7)
+      for (const sign of [-1, 1]) block(sign * 0.298, 1.51, 0.124, 0.022, 0.757, 0.016, ivory)
+      for (const k of [0, 0.031, 0.139]) {
+        const x = 0.117 + k
+        quad(
+          [x - 0.394, 1.181, 0.121],
+          [x - 0.38, 1.181, 0.121],
+          [x, 1.847, 0.121],
+          [x - 0.014, 1.847, 0.121],
+          0x899e96,
+        )
+      }
       block(0, 1.1, 0.158, 0.684, 0.039, 0.228, ivory)
       glass(-0.19, 1.121, 0.159)
     }
@@ -836,6 +806,25 @@ export function buildRoom({ w, d, exits, type, seed }) {
       pz = Z(x, -depth)
     orient(px, pz, (-s * PI) / 2)
   }
+  // Fit the portal before furniture and keep the middle clear.
+  const split = layout && !start && partition(w, d, exits, type, roomSeed)
+  if (split) {
+    orient(split.side ? -split.at : 0, split.side ? 0 : split.at, (-split.side * PI) / 2)
+    screenWall(details, split)
+    for (const p of split.panels) {
+      marks.push(p.box)
+      boxes.push(p.box)
+    }
+    boxes.push({
+      x: split.side ? -split.at : split.center,
+      z: split.side ? split.center : split.at,
+      w: split.side ? 0.19 : split.gap,
+      d: split.side ? split.gap : 0.19,
+      h: 0.58,
+      y: 2.1,
+      id: 'lintel',
+    })
+  }
   const furnishing = {
     couch: [1.93, 0.85, 0.86, couch],
     bed: [2.04, 1, 0.848, (W) => couch(W, true)],
@@ -922,8 +911,22 @@ export function buildRoom({ w, d, exits, type, seed }) {
             continue
           if (H > 0) boxes.push(box)
           marks.push({ ...box, id })
-          if (id === 'window') light.sky = box
+          if (id === 'window') {
+            light.sky = box
+            light.window.set(box.x, box.z, S, C)
+          }
+          if (id === 'lamp') light.shade.set(box.x, 1, box.z)
+          if (H > 0 && id !== 'window') {
+            if (id === 'lamp') shadow(0, 0.012, 0.305, 0.32, 0.32, 0.091, 0.64)
+            else shadow(0, 0.012, D * 0.55, W * 0.97, D * 0.9, 0.16, 0.5)
+          }
+          if (id === 'couch') shadow(0.027, 1.54, 0.044, W, 1.32, 0.084, 0.64, true)
+          if (id === 'clock' || id === 'portrait' || id === 'date') {
+            const y = id === 'clock' ? 1.948 : id === 'date' ? 1.598 : 1.681
+            shadow(0.026, y - 0.048, 0.044, W, W * 1.13, 0.06, 0.6, true)
+          }
           draw(W)
+          keepsakes(details, id, W)
           const remain = [
             [l, x - W / 2 - 0.045],
             [x + W / 2 + 0.045, r],
@@ -946,6 +949,7 @@ export function buildRoom({ w, d, exits, type, seed }) {
     place('phone', 2, 1.65)
     place('date', 3, -1.229)
     frame(walls[0], -1.564)
+    shadow(0.028, 1.9, 0.044, 0.34, 0.343, 0.065, 0.63, true)
     furnishing.clock[3]()
   } else {
     const plan = {
@@ -961,6 +965,16 @@ export function buildRoom({ w, d, exits, type, seed }) {
       entry: 'coat phone shelf box clock',
     }[type]
     for (const id of plan.split(' ')) place(id)
+  }
+  // Fit recesses into leftover wall spans without displacing working furniture.
+  if (layout && !start && !outside && (passage || wet || type === 'store' || roomSeed % 3 === 0)) {
+    const depth = wet ? 0.32 : 0.365
+    const extent = Math.max(
+      0.806,
+      Math.min(1.22, Math.max(...walls.flatMap((v) => v.spans.map(([a, b]) => b - a))) - 0.03),
+    )
+    furnishing.recess = [extent, depth, 2.654, (W) => recess(details, W, depth)]
+    place('recess')
   }
   // Small four-way vestibules have no usable wall length. Use ceiling-mounted services.
   if (!boxes.length) {
@@ -980,12 +994,11 @@ export function buildRoom({ w, d, exits, type, seed }) {
       for (let j = 0; j < 37; j++)
         top(W * 0.505 * side, 0.005, (D * (j - 18)) / 37, 0.067, 0.031 + rand() * 0.013, ivory)
   }
-  for (let i = 0; i < (type === 'junk' ? 12 : wet ? 0 : 3); i++) {
+  for (let i = 0; i < (type === 'junk' ? 7 : wet || passage || cooking ? 0 : start ? 1 : roomSeed % 3); i++) {
     orient((rand() - 0.5) * w * 0.774, (rand() - 0.5) * d * 0.746, rand() * PI)
     top(0, 0.009 + i * 0.001, 0, 0.304, 0.337, ivory, 13)
   }
   // Local occlusion and light bleed are sampled only when a room is rebuilt.
-  const lamps = marks.filter((m) => m.id === 'lamp' || m.id === 'window')
   function occlusion(x, y, z, wall = false) {
     const px = X(x, z),
       pz = Z(x, z)
@@ -1010,23 +1023,6 @@ export function buildRoom({ w, d, exits, type, seed }) {
     }
     return value
   }
-  function spill(start, warmOnly) {
-    if (!lamps.length) return
-    const p = b.xyz,
-      c = b.rgb
-    for (let i = start; i < p.length; i += 3) {
-      for (const lamp of lamps) {
-        const warm = lamp.id === 'lamp'
-        if (warm !== warmOnly) continue
-        const r2 = (p[i] - lamp.x) ** 2 + (p[i + 1] - 1.421) ** 2 + (p[i + 2] - lamp.z) ** 2
-        const t = (warm ? 3.2 : 4) / (0.265 + r2 ** 2)
-        c[i] *= 1 + t * (warm ? 1 : 0.21)
-        c[i + 1] *= 1 + t * (warm ? 0.46 : 0.84)
-        c[i + 2] *= 1 + t * (warm ? 0.15 : 2.4)
-      }
-    }
-  }
-  const startFloor = b.xyz.length
   function paving(y, t, color, scale, reverse = false) {
     const N = Math.ceil(w / scale),
       M = Math.ceil(d / scale)
@@ -1084,7 +1080,8 @@ export function buildRoom({ w, d, exits, type, seed }) {
                 r = (a + 1) / N,
                 f = h / M,
                 k = (h + 1) / M
-              quad(p(l, f), p(r, f), p(r, k), p(l, k), col, t, [l, f, r, k])
+              const crop = t === 2 && y0 > 2 ? dy / (cooking ? 1.238 : 1.34) : 1
+              quad(p(l, f), p(r, f), p(r, k), p(l, k), col, t, [l, 1 - (1 - f) * crop, r, 1 - (1 - k) * crop])
             }
         }
     }
@@ -1113,12 +1110,24 @@ export function buildRoom({ w, d, exits, type, seed }) {
       block(c, 0.114, 0.052, W, 0.023, 0.032, wet ? ivory : wood, 1)
     }
     if (exit) {
-      wallPaper(off - 0.56, off + 0.56, 2.13, 2.68, wet || outside ? ivory : wallpaper, 7)
+      wallPaper(
+        off - 0.56,
+        off + 0.56,
+        2.13,
+        2.68,
+        wet || outside || cooking ? ivory : wallpaper,
+        wet || outside || passage ? 7 : 2,
+      )
+      shadow(off, 2.18, 0.044, 1.4, 0.14, 0.1, 0.48, true)
+      for (const sign of [-1, 1]) shadow(off + 0.633 * sign, 1.12, 0.044, 0.129, 2.16, 0.098, 0.59, true)
+      casing(details, off, wet)
       // Thickness at the opening, frame supplied by the common door system.
       for (const sign of [-1, 1]) block(off + sign * 0.565, 1.065, 0, 0.011, 2.13, 0.079, oak)
       block(off, 2.14, 0, 1.12, 0.02, 0.079, oak)
       if (!toggle) {
         const x = off + 0.749
+        shadow(x + 0.011, 1.296, 0.044, 0.136, 0.172, 0.051, 0.6, true)
+        for (let y = 1.524; y < 2.53; y += 0.316) block(x, y, 0.062, 0.036, 0.009, 0.016, steel)
         block(x, 1.321, 0.075, 0.116, 0.152, 0.06, ink)
         block(x, 1.321, 0.109, 0.094, 0.129, 0.021, ivory)
         toggle = live(
@@ -1140,52 +1149,64 @@ export function buildRoom({ w, d, exits, type, seed }) {
     block(0, 2.645, 0.076, 2 * end, 0.057, 0.105, ivory)
     if (passage || wet || outside) tube(-end + 0.114, 1.34, 0.142, 2.679, 0.033, steel)
   }
-  spill(startFloor, false)
-  // Keep just the affected wall and floor colours, not a second geometry.
-  const shade = []
-  if (lamps.some((l) => l.id === 'lamp')) {
-    const unlit = b.rgb.slice(startFloor)
-    spill(startFloor, true)
-    for (let i = startFloor; i < b.rgb.length; i += 3) {
-      if (Math.abs(b.rgb[i] - unlit[i - startFloor]) < 0.004) continue
-      shade.push(i, ...unlit.slice(i - startFloor, i - startFloor + 3), ...b.rgb.slice(i, i + 3))
-    }
+  lightShade = (on) => {
+    light.shade.y = Number(on)
   }
+  finishSet.bulb.set(light.x, light.y, light.z, 1)
   orient(light.x, light.z)
-  tube(0, 2.639, 0, 0.08, 0.118, ivory, 14)
-  tube(0, 2.48, 0, 0.291, 0.014, dark)
-  lathe(0, 2.294, 0, [0, 0.141, 0.075, 0.07, 0.098, 0.039], oak, 14)
-  b = fixture
-  lathe(
-    0,
-    2.171,
-    0,
-    [0, 0, 0.008, 0.091, 0.077, 0.228, 0.139, 0.244, 0.212, 0.071, 0.23, 0.027],
-    warm ? 0xffdf9b : 0xb6e4eb,
-    24,
-    1,
-    0,
-    0.879,
-  )
-  b = staticParts
-  const colors = mesh(staticParts).geometry.getAttribute('color')
-  if (shade.length)
-    lightShade = (on) => {
-      for (let i = 0; i < shade.length; i += 7) {
-        const j = i + (on ? 4 : 1)
-        colors.setXYZ(shade[i] / 3, shade[j], shade[j + 1], shade[j + 2])
+  if (wet || outside || (cooking && roomSeed % 2 === 0)) {
+    block(0, 2.625, 0, 1.029, 0.107, 0.235, steel)
+    for (const x of [-0.486, 0.486]) block(x, 2.546, 0, 0.059, 0.093, 0.233, ivory)
+    b = fixture
+    for (const z of [-0.048, 0.048]) block(0, 2.535, z, 0.924, 0.05, 0.052, 0xcde6e6)
+    light.y = 2.42
+    finishSet.bulb.y = light.y
+  } else {
+    lathe(0, 2.574, 0, [0, 0.027, 0.043, 0.037, 0.092, 0.104, 0.105, 0.101], oak, 16)
+    tube(0, 2.48, 0, 0.224, 0.01, dark)
+    lathe(0, 2.324, 0, [0, 0.096, 0.014, 0.096, 0.019, 0.064, 0.064, 0.019, 0.107, 0.017], gold, 16)
+    const pendant = !passage && roomSeed % 3 !== 0
+    if (pendant) {
+      lathe(0, 2.114, 0, [0, 0.014, 0.044, 0.027, 0.058, 0.072, 0.066, 0.072], gold, 16)
+      lathe(0, 2.248, 0, [0, 0.257, 0.014, 0.263, 0.024, 0.252], oak, 32)
+      for (let a = 0; a < 16; a++) {
+        const t = (a * TAU) / 16
+        lathe(
+          Math.cos(t) * 0.245,
+          2.158,
+          Math.sin(t) * 0.245,
+          [0, 0.002, 0.045, 0.017, 0.097, 0.006],
+          a % 2 === 0 ? gold : ivory,
+          5,
+        )
       }
-      colors.needsUpdate = true
     }
+    b = fixture
+    lathe(
+      0,
+      2.169,
+      0,
+      [0, 0, 0.008, 0.091, 0.077, 0.25, 0.139, 0.244, 0.183, 0.071, 0.21, 0.027],
+      warm ? 0xffdf9b : 0xb6e4eb,
+      32,
+      1,
+      0,
+      pendant ? 0.79 : 0.928,
+    )
+  }
+  b = staticParts
+  mesh(staticParts)
   mesh(glow, luminous)
   const lampMesh = mesh(fixture, luminous)
   // Preserve the original fixture indices used by 3.0 saves.
   const extra = (o) => Number(['phone', 'tap', 'lamp'].includes(o.kind))
   items.sort((a, b) => extra(a) - extra(b))
+  contacts.add(group)
   const owned = group.children.map((m) => m.geometry)
   function dispose() {
     for (const geometry of owned) geometry.dispose()
     group.clear()
+    finish.dispose()
   }
   return {
     group,
@@ -1194,6 +1215,7 @@ export function buildRoom({ w, d, exits, type, seed }) {
     light,
     dispose,
     tick(dt, brightness = 1) {
+      finishSet.bulb.w = powered ? brightness : 0
       lampMesh.material = powered && brightness > 0.12 ? luminous : finish
       for (const animate of animations) animate(dt)
     },
