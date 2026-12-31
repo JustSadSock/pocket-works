@@ -35,7 +35,7 @@ export function guidance(hud,input,settings){
     }
     x=clamp(x,32,width-32)
     y=clamp(y,height<520?45:68,height-46)
-    const label=command&&!settings.touch?keysFor(i,input.pad(i),true)[commands[command]]:''
+    const label=command==='hold'?'Держите':command&&!settings.touch?keysFor(i,input.pad(i),true)[commands[command]]:''
     const size=height<520?32:40
     for(let j=0;j<total;j++){
       const other=pool[j]
@@ -73,6 +73,8 @@ export function guidance(hud,input,settings){
     still=players.every(p=>p.grounded&&p.speed<.08)?still+dt:0
     const initial=s.index===0&&s.time<5.2
     hud.classList.toggle('travel',!initial&&still<7)
+    const inlet=s.crossings?.[0]
+    const gliding=inlet?.kind==='sail'&&!inlet.open
     const recovering=players.some(p=>p.fallen||p.reel)
     const choices=players.map((p,i)=>s.target(i))
     const used=new Set()
@@ -80,6 +82,10 @@ export function guidance(hud,input,settings){
     const middle={x:(players[0].x+players[1].x)/2,y:max(players[0].y,players[1].y),z:(players[0].z+players[1].z)/2}
     for(const [i,p] of players.entries()){
       const pick=choices[i],partner=players[1-i]
+      if(gliding&&p.ground===1&&p.z< -4.1&&!p.recover&&!recovering){
+        place(p,1.95,i,'jump','jump')
+        continue
+      }
       if(pick==='rescue'){
         place({...partner,y:max(.66,partner.safe.y+1.1)},.72,i,'buoy','act',partner.fallen/1.24,true)
         continue
@@ -98,12 +104,12 @@ export function guidance(hud,input,settings){
         place(p,1.9,i,'boost','act')
         continue
       }
-      if(!recovering&&(s.index===0&&p.ground===1&&p.z< -4.1||p.fromFlags&&p.z< -2.26))place(p,1.95,i,'jump','jump')
+      if(!recovering&&p.fromFlags&&p.z< -2.26)place(p,1.95,i,'jump','jump')
       if(still>5&&p.ground===s.land.length-1&&partner.ground!==p.ground)place(p,1.87,1-i,'flag')
     }
     if(!recovering&&dist(...players)>13.3)place(middle,.62,-1,'pair')
-    if(!recovering&&s.index===0&&!s.sailing&&players.some(p=>!p.grounded&&p.z<-5&&p.z>-11.4&&p.vy>0)){
-      place(middle,2.45,-1,'sail')
+    if(gliding&&!recovering&&!s.sailing&&players.some(p=>p.z< -4.1&&p.y>=0)){
+      place(middle,3.08,-1,'sail','hold',min(1,min(...players.map(p=>p.jumpHeld))/.42))
     }
     if(!recovering){
       for(const l of s.land){
@@ -113,6 +119,7 @@ export function guidance(hud,input,settings){
       }
       for(const t of s.things){
         if(t.done||!t.link||t.kind==='post'||t.kind==='star')continue
+        if(t.lock)continue
         const owner=t.who>=0?t.who:t.marked>=0?1-t.marked:closest(t)
         const p=players[owner]
         const gap=dist(t,p),behind=t.z>middle.z+3

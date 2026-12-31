@@ -8,6 +8,11 @@
         "tests/seaward.test.mjs",
         "tests/freedom.test.mjs",
         "tests/inertia.test.mjs",
+        "tests/chimes.test.mjs",
+        "tests/foley.test.mjs",
+        "tests/passages.test.mjs",
+        "tests/locks-boundary.test.mjs",
+        "tests/essential-extras.test.mjs",
         "tests/campaign.test.mjs"
       ],
       "tier": "smoke"

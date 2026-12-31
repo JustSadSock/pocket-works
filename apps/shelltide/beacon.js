@@ -90,6 +90,7 @@ export function beacon(index,fx,done,checkpoint){
   const keys=[new Set(),new Set()]
   let stopped=false,burst=0
   const pulse=[0,0],peal=[false,false]
+  const stride=[.83,.34],roll=[0,0]
   function press(i,key,down){
     if(stopped||!keys[i]||state.finished)return
     if(!down){keys[i].delete(key);return}
@@ -104,6 +105,7 @@ export function beacon(index,fx,done,checkpoint){
     const before=read(s)
     for(let i=0;i<2;i++){
       const p=s.players[i],a=before[i]
+      const startX=p.x,startZ=p.z,height=p.lift
       const k=keys[i],other=keys[1-i]
       const x=Number(k.has('right'))-Number(k.has('left')),z=Number(k.has('down'))-Number(k.has('up'))
       const up=Number(other.has('act'))-Number(other.has('alt'))
@@ -121,6 +123,23 @@ export function beacon(index,fx,done,checkpoint){
       p.x=clamp(p.x,lanes[i]-2.45,lanes[i]+2.45)
       p.z=clamp(p.z,a.z-1.44,(chart[s.stage-1]?.[i].z??0)+1.25)
       p.lift=clamp(p.lift,.53,4.42)
+      // Running is heard under one's own feet. The rustle comes from
+      // the partner's winding of this sheet, never from auto-centring.
+      if(x||z){
+        const span=hypot(p.x-startX,p.z-startZ)
+        stride[i]+=span
+        if(stride[i]>=1.46){
+          fx('foot',i,'bridge',min(.84,span/(dt*4.92)))
+          stride[i]=0
+        }
+      }
+      if(up){
+        roll[i]+=abs(p.lift-height)
+        if(roll[i]>=1.22){
+          fx('flap',i,'paper',min(.62,abs(p.vy)*.36))
+          roll[i]=0
+        }
+      }
     }
     const r=read(s)
     for(let i=0;i<2;i++){

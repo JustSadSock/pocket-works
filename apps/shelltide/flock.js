@@ -74,7 +74,8 @@ function bound(p,w,h,k){
     p['v'+axis]*=-k
   }
 }
-function move(p,held,s,dt,i,fruit,fx){
+function move(p,held,s,dt,i,fruit,fx,stride){
+  const oldX=p.x,oldZ=p.z
   const x=+held.has('right')-held.has('left'),z=+held.has('down')-held.has('up')
   const n=hypot(x,z)
   const speed=(s.mail.some(m=>m.caught)?5.34:6.35)/max(1,n)
@@ -88,17 +89,28 @@ function move(p,held,s,dt,i,fruit,fx){
   }
   if(p.jump&&p.grounded){
     p.vy=9.57;p.jump=0;p.grounded=false;p.action=1
-    fx('jump',i)
+    stride[i]=0
+    fx('jump',i,p.y>.025?'wood':'sand',.68)
   }
   p.jump=max(0,p.jump-dt)
   p.x+=p.vx*dt;p.z+=p.vz*dt
   bound(p,dx,dz,.06)
   const floor=floorAt(p.x,p.z)
-  if(!p.grounded){
+  // Count the actual ground covered after the wall clamp. No running
+  // in mid-air, against walls or during the flight of a watermelon hit.
+  if(p.grounded){
+    const travel=hypot(p.x-oldX,p.z-oldZ)
+    stride[i]+=travel
+    if(stride[i]>=1.39){
+      stride[i]%=1.39
+      fx('foot',i,floor>.025?'wood':'sand',min(1,travel/(6.35*dt)))
+    }
+  }else{
     p.y+=(p.vy-11.83*dt)*dt;p.vy-=23.66*dt
     if(p.y<=floor){
       p.grounded=true;p.action=.42
-      fx('land',i)
+      stride[i]=0
+      fx('land',i,floor>.025?'wood':'sand',clamp(-p.vy/12,.19,1))
       // A stomp scatters timid envelopes even when the net is down.
       for(const m of s.mail){
         const d=distance(p,m)
@@ -215,12 +227,12 @@ function ball(s,dt,fx){
     }
   }
 }
-function step(s,keys,dt,fx){
+function step(s,keys,dt,fx,stride){
   s.time+=dt
   if(s.finished){s.closing+=dt;return}
   s.elapsed+=dt;s.flash=max(0,s.flash-dt*1.8)
   const fruit=melons(s)
-  s.players.forEach((p,i)=>move(p,keys[i],s,dt,i,fruit,fx))
+  s.players.forEach((p,i)=>move(p,keys[i],s,dt,i,fruit,fx,stride))
   ball(s,dt,fx)
 }
 function objective(s){
@@ -255,7 +267,7 @@ function valid(s,index){
 
 export function flock(index,fx,done,checkpoint){
   const s=valid(checkpoint,index)?copy(checkpoint):newMarket(index)
-  const stage=market(),keys=[new Set(),new Set()]
+  const stage=market(),keys=[new Set(),new Set()],stride=[.91,.32]
   let stopped=false
   function press(i,key,down){
     if(stopped||s.finished||!keys[i]||!['left','right','up','down','act','alt'].includes(key))return
@@ -268,7 +280,7 @@ export function flock(index,fx,done,checkpoint){
   }
   function tick(dt,ratio,reduced){
     if(stopped)return
-    for(let t=clamp(dt,0,.12);t>1e-9;t-=1/120)step(s,keys,min(t,1/120),fx)
+    for(let t=clamp(dt,0,.12);t>1e-9;t-=1/120)step(s,keys,min(t,1/120),fx,stride)
     stage.draw(s,ratio||1.7,!!reduced)
     if(s.closing>.65){stopped=true;done()}
   }

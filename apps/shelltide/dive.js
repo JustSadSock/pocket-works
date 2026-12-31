@@ -90,7 +90,7 @@ function reading(data){
   return {guides,target,knot,near,mode,lit,anchor,aligned,centered,tight}
 }
 
-function simulate(s,keys,dt,fx){
+function simulate(s,keys,dt,fx,breath){
   s.time+=dt
   if(s.finished){s.closing+=dt;return}
   s.flash=max(0,s.flash-dt*1.46)
@@ -113,6 +113,17 @@ function simulate(s,keys,dt,fx){
       const v=p[d]+p['v'+d]*dt
       p[d]=clamp(v,...bounds[d])
       if(v!==p[d])p['v'+d]=0
+    }
+    // A direction change releases a pocket of air. At cruising speed
+    // alternate the divers' bubbles by distance, never by render frames.
+    const air=breath[i],v=hypot(p.vx,p.vy,p.vz)
+    air.cool=max(0,air.cool-dt)
+    air.span+=dt*v
+    const turn=v>1.7&&air.x*p.vx+air.y*p.vy+air.z*p.vz<-.23*v
+    if(h&&v>1.1&&!air.cool&&(turn||air.span>2.96)){
+      air.span=0;air.cool=.54
+      air.x=p.vx/v;air.y=p.vy/v;air.z=p.vz/v
+      fx('bubble',i,'water',min(1,v*.154+abs(p.vy)*.07+(turn?.23:0)))
     }
     p.glow=max(0,p.glow-dt*2.6)
   })
@@ -162,6 +173,7 @@ export function dive(index,fx,done,checkpoint){
     players:[swimmer(0),swimmer(1)]
   }
   const keys=[new Set(),new Set()]
+  const breath=[2.45,1.63].map(span=>({span,x:0,y:0,z:0,cool:0}))
   let stopped=false
   const world=theatre(),foam=ripples(world.scene,'dive')
   function press(i,key,down){
@@ -172,7 +184,7 @@ export function dive(index,fx,done,checkpoint){
   function tick(dt,ratio,reduced){
     if(stopped)return
     for(let left=clamp(dt,0,.12);left>1e-9;left-=1/120){
-      simulate(state,keys,min(left,1/120),fx)
+      simulate(state,keys,min(left,1/120),fx,breath)
     }
     world.render(state,reading(state),ratio||1.7,reduced,dt)
     foam.tick(state.players,dt,state.time,reduced)

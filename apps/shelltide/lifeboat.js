@@ -99,6 +99,7 @@ export function lifeboat(index,fx,done,restored){
   box(shadow,ink,0,.01,0,.44,.051,.097);box(shadow,ink,0,.01,0,.097,.051,.44)
   for(let n=0;n<17;n++)pearl(scene,n%2?ivory:gold,(n-8)*.86,-.249,.34,.077,.091,.077)
   let stopped=false
+  const oars=[1.26,.64]
   function press(i,k,down){
     if(!keys[i])return
     keys[i][k]=down
@@ -116,6 +117,7 @@ export function lifeboat(index,fx,done,restored){
       return
     }
     for(const [i,p] of s.pair.entries()){
+      const startX=p.x,startZ=p.z
       const k=keys[i]
       const dx=Number(!!k.right)-Number(!!k.left),dz=Number(!!k.down)-Number(!!k.up)
       const speed=(k.alt?1.16:4.05)/max(1,hypot(dx,dz))
@@ -124,6 +126,16 @@ export function lifeboat(index,fx,done,restored){
       p.x=clamp(p.x+p.vx*dt,i?-3.33:-6.5,i?6.5:3.33)
       p.z=clamp(p.z+p.vz*dt,1.13,4.41)
       p.ready=k.act?1:max(0,p.ready-dt)
+      // Mute paddles when the two hulls brace against one another.
+      const blocked=s.pair[1].x-s.pair[0].x<=1.48&&dx*(i?-1:1)>0
+      const span=hypot(blocked?0:p.x-startX,p.z-startZ)
+      if((dx||dz)&&span>dt*.42){
+        oars[i]+=span
+        if(oars[i]>1.9){
+          fx('stroke',i,'water',min(1,span/(dt*4.05)))
+          oars[i]=0
+        }
+      }
     }
     const [a,b]=s.pair
     if(b.x-a.x<1.48){

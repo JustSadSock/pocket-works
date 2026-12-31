@@ -354,6 +354,7 @@ export function flight(index,fx,done,checkpoint){
   const gust=()=>state.channel===2?0:state.stage>=24||state.stage>=6&&state.stage<12||state.channel===1?sin(state.time*1.7)*3.63:0
   const selected=(points=target(state.stage,state.time))=>points[state.committed-1]||nearest(state,points)
   let stopped=false,flourish=0,blow=0
+  let gustIn=11,flutter=0,bankSign=0,riseSign=0
   function press(i,c,down){
     if(stopped||state.finished||!keys[i])return
     if(!down)keys[i].delete(c)
@@ -389,6 +390,25 @@ export function flight(index,fx,done,checkpoint){
       s.vx=ease(s.vx,bank()*11.66*fineness+gust()*min(1,gap/33),dt,5)
       s.vy=ease(s.vy,rise()*8.72*fineness,dt,5.76)
     }
+    // Use distance actually flown. At a missed arch the air speed
+    // falls to zero even if the players are still holding boost.
+    gustIn-=catchWind*dt
+    flutter=max(0,flutter-dt)
+    const roll=bank(),lift=rise()
+    if(gustIn<=0&&catchWind>4&&blow<.17&&flourish<.3){
+      fx('wind',abs(s.vy)>abs(s.vx)?1:0,'paper',min(1,catchWind/22))
+      gustIn=35+abs(s.vx)*.75+3*(s.stage%4)
+    }
+    if(!s.committed&&!flutter&&blow<.52){
+      const turn=roll&&bankSign!==roll&&s.vx*roll>3.1
+      const climb=lift&&riseSign!==lift&&s.vy*lift>2.7&&s.y>3.04&&s.y<24.96
+      if(turn||climb){
+        fx('flap',turn?0:1,'paper',min(1,.33+hypot(s.vx,s.vy)/21))
+        flutter=.69
+      }
+    }
+    if(!roll||roll*s.vx>3.1)bankSign=roll
+    if(!lift||lift*s.vy>2.7)riseSign=lift
     const previous=posts[s.stage-1]||{x:0,d:0}
     const center=mix(previous.x,posts[s.stage].x,clamp((s.d-previous.d)/(p.d-previous.d),0,1))
     const side=s.x-center

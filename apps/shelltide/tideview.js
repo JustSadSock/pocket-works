@@ -3,6 +3,7 @@ import {harbour,seasons} from './harbour.js'
 import {sea} from './glaze.js'
 import {movement,handoffs} from './motion.js'
 import {support} from './mechanics.js'
+import {locks} from './locks.js'
 import {ripples} from './ripples.js'
 import * as Cast from './cast.js'
 import {atolls,parcel} from './atolls.js'
@@ -222,9 +223,9 @@ export function expedition(index,checkpoint,notify){
     ring.rotation.x=-PI/2
     const rescue=rescueFloat(i)
     scene.add(obj,shade,ring,rescue)
-    return {obj,box,shade,ring,rescue,motion:movement()}
+    return {obj,box,shade,ring,rescue,motion:movement(),running:false,lastSkid:0}
   })
-  const foam=ripples(scene),transfers=handoffs(scene,actors)
+  const gates=locks(scene),foam=ripples(scene),transfers=handoffs(scene,actors)
   function unload(part){
     if(!part)return
     scene.remove(part.model.group)
@@ -279,6 +280,17 @@ export function expedition(index,checkpoint,notify){
       }
       notify(e)
     }
+    for(const [i,p] of sim.players.entries()){
+      const h=actors[i],speed=hypot(p.vx,p.vz)
+      if(p.grounded&&!p.dash&&!p.reel&&p.slip>.226&&localTime-h.lastSkid>.31){
+        notify({type:'skate',i,intensity:p.slip})
+        h.lastSkid=localTime
+      }
+      const moving=speed>.6&&p.grounded
+      if(moving&&!h.running&&!p.dash&&p.stride<.84)
+        notify({type:'foot',i,intensity:.52,material:sim.land[p.ground].kind})
+      h.running=moving||!p.grounded
+    }
     effects.tick(dt)
     step++
     if(!next&&step>22&&-min(sim.players[0].z,sim.players[1].z)>max(2,current.map.length-32))preview()
@@ -286,10 +298,11 @@ export function expedition(index,checkpoint,notify){
     noise=max(0,noise-dt)
   }
 
-  function view(dt,ratio,reduced,speaker,touchHeight=0){
+  function view(dt,ratio,reduced,speaker,touchHeight=0,calling){
     const [a,b]=sim.players,mid=(a.z+b.z)/2,t=reduced?0:localTime
     quiet=reduced
     current.model.tick(sim,t,reduced)
+    gates.tick(sim,dt,t,reduced)
     foam.tick(sim,dt,t,reduced)
     sail.update(sim,dt,t,reduced)
     lights.tick(sim,t,reduced)
@@ -370,7 +383,7 @@ export function expedition(index,checkpoint,notify){
     backdrop.tick(x,z,t,tween*.005)
     for(const [i,p] of sim.players.entries()){
       const {obj,shade,ring,motion}=actors[i]
-      motion.pose(obj,sim,i,dt,t,reduced,speaker)
+      motion.pose(obj,sim,i,dt,t,reduced,calling?.(i)?String(i):speaker)
       const fall=p.fallen>0
       const buoy=actors[i].rescue
       buoy.visible=fall
@@ -406,7 +419,7 @@ export function expedition(index,checkpoint,notify){
   }
   function dispose(){
     unload(behind);unload(current);unload(next)
-    transfers.dispose();foam.dispose();backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
+    gates.dispose();transfers.dispose();foam.dispose();backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
     for(const h of actors){
       h.box.userData.dispose?.()
       h.rescue.material.map.dispose();h.rescue.material.dispose()
