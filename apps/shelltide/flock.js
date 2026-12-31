@@ -624,12 +624,18 @@ function market(){
     const baton=group(scene)
     rod(baton,colors[i],0,0,0,.057,.63)
     orb(baton,gold,0,.34,0,.099)
-    return (p,t,s)=>{
+    let grounded=true,land=0,last=0
+    return (p,t,s,reduced)=>{
       const pace=min(1,hypot(p.vx,p.vz)/6.3)
       actor.position.set(p.x,p.y+.046,p.z)
       actor.rotation.set(-.078*pace+.029*p.vy,p.facing,p.hit*.38,'YXZ')
       actor.scale.set(1.41,1.42-.124*p.action,1.41)
-      actor.userData.pose({time:t,speed:pace,action:max(p.action,!p.grounded?.6:0),hit:p.hit,house:i,mood:p.hit?'shock':s.finished||s.flash?'happy':'calm'})
+      const dt=max(0,t-last);last=t
+      land=!grounded&&p.grounded?.83:land*Math.exp(-dt*13)
+      grounded=p.grounded
+      const motion={dt,land,reduced,air:grounded?0:1,rise:max(-1,min(1,p.vy*.12)),
+        side:(cos(p.facing)*p.vx-sin(p.facing)*p.vz)/6.3,forward:pace,reach:p.action}
+      actor.userData.pose({time:t,speed:pace,motion,action:max(p.action,!p.grounded?.6:0),hit:p.hit,house:i,mood:p.hit?'shock':s.finished||s.flash?'happy':'calm'})
       shadow.position.set(p.x,floorAt(p.x,p.z)+.036,p.z)
       marker.position.copy(shadow.position)
       marker.scale.setScalar(1+.08*p.action)
@@ -706,7 +712,7 @@ function market(){
     const t=reduced?0:s.time
     seaMesh.material.uniforms.time.value=t
     const fruit=melons(s),goals=spots(s)
-    runners.forEach((draw,i)=>draw(s.players[i],t,s))
+    runners.forEach((draw,i)=>draw(s.players[i],t,s,reduced))
     mail.forEach((draw,i)=>draw(s,s.mail[i],t))
     targets.forEach((draw,i)=>draw(goals[i],s,t))
     melonsOnDeck.forEach((draw,i)=>draw(fruit[i]))

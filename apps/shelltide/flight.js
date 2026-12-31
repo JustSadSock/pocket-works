@@ -434,7 +434,9 @@ export function flight(index,fx,done,checkpoint){
       pilot.position.set(roll*.123,.014+swash*sides[i]+.14*bump,-.11*tilt)
       pilot.rotation.y=-sides[i]*(2.25-.93*bump)-roll*.31
       pilot.rotation.z=roll*.21
-      pilot.userData.pose({time:t,action:max(pull*.43,i?abs(tilt):abs(roll),bump),speed:.26*f,house:i,mood:bump?'happy':'calm'})
+      const motion={dt,reduced,air:1,sail:1,side:roll,turn:roll*.63,lookX:roll,lookY:tilt,
+        rise:tilt,reach:pull?1:.42,land:bump,forward:f*.42}
+      pilot.userData.pose({time:t,motion,action:max(pull*.43,i?abs(tilt):abs(roll),bump),speed:.26*f,house:i,mood:bump?'happy':'calm'})
       const pos=streamers[i].attributes.position
       for(let j=0;j<=10;j++){
         const u=j/10,d=(.91+f)*u

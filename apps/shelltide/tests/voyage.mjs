@@ -65,7 +65,12 @@ try{
     },{route:voyage(i).route,i})
     if(['duet','cross','special'].includes(record.mode)){
       const fn=record.mode==='duet'?'playDuet':record.mode==='cross'?'playCrossing':({8:'playLifeboat',15:'playFlock',50:'playDive',70:'playBeacon',82:'playFlight',95:'playPostflight'})[i]
-      await p.waitForFunction(()=>window.__AI_TEST_STATE__.crossing)
+      const opened=await p.waitForFunction(()=>{
+        const {mode,crossing}=window.__AI_TEST_STATE__
+        return crossing?'ok':mode==='retry'?'failed':false
+      },null,{timeout:60000})
+      assert.equal(await opened.jsonValue(),'ok',`Scene ${i}: ${JSON.stringify(errs)}`)
+      await opened.dispose()
       await p.evaluate(()=>document.querySelector('#paper .primary').click())
       await p.waitForTimeout(260)
       await photo(record.mode+i)

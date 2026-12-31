@@ -3,7 +3,8 @@
 import * as T from './three.js'
 import {crab,foe} from './cast.js'
 import {harbour,seasons} from './harbour.js'
-import {sea} from './glaze.js'
+import {sea,swell} from './glaze.js'
+import {balance,ripples} from './ripples.js'
 
 const {PI,sin,cos,atan2,hypot,abs,max,min,exp}=Math
 const tau=PI*2, ink=0x142f4b, ivory=0xfff2cd, gold=0xffb116, copper=0xa0441a,
@@ -20,6 +21,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
   const fx=(...args)=>{if(!restoring)effect(...args)}
   const scene=new T.Scene(), camera=new T.OrthographicCamera()
   const season=seasons[chapter],water=sea(season)
+  const foam=ripples(scene,'boat',water.position.y),riders=[balance(),balance()]
   const town=harbour(9,6,chapter,chapter*12+5)
   const key=new T.DirectionalLight(season[4],2.31)
   key.position.set(-5,8,4)
@@ -764,14 +766,18 @@ export function crossing(chapter,effect,done,checkpoint=null){
       const i=p.i,speed=min(1,hypot(p.vx,p.vz)/3.25)
       if(chapter!==5)place(p.raft,p)
       const d=p.raft.position
-      d.y=(chapter===5?.019:0)+.029*sin(3.6*motion+i*PI)+(finished&&!reduced?.139*abs(sin(9*closing)):0)
+      d.y=(chapter===5?.019:0)+(reduced?0:.66*swell(d.x,d.z,motion)+.012*sin(3.6*motion+i*PI))+(finished&&!reduced?.139*abs(sin(9*closing)):0)
       p.raft.rotation.z=reduced?0:clamp(-p.vx*.038,-.17,.17)+.022*cos(motion*3.54+i)
       p.raft.rotation.x=reduced?0:clamp(p.vz*.03,-.116,.116)
       p.actor.rotation.y=p.angle
-      p.actor.userData.pose({time:motion,action:finished?1:p.action,speed,hit:p.hit,house:i})
+      const balance=riders[i](d,p.angle,dt,reduced)
+      balance.reach=p.action*.75
+      balance.lookY=finished?.9:balance.forward*1.6
+      p.actor.userData.pose({time:motion,action:finished?1:p.action,speed:0,hit:p.hit,house:i,motion:balance})
       p.wake.position.set(d.x-p.vx*.061,-.245,d.z-p.vz*.061)
       p.wake.scale.setScalar(.61+.061*speed+.024*cos(motion*6+i))
     }
+    foam.tick(players,dt,motion,reduced)
     for(const b of streak){
       const elapsed=t-b.born
       b.beadlet.visible=!reduced&&elapsed<.58
@@ -781,6 +787,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
   }
   function dispose(){
     stopped=true
+    foam.dispose()
     observe?.disconnect()
     for(const g of geos.values())g.dispose()
     for(const m of mats.values())m.dispose()
