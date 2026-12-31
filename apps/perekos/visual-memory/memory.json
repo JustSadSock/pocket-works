@@ -27,6 +27,32 @@
           "sha256": "e1eb80dc63f0c3a0e65a148b0e1cbec9fcfb6e16071ab14088e163856969eeb2"
         }
       ]
+    },
+    {
+      "id": "c6def70a851a6150fed84c150cd3badb0c0f7435522dabdaecfe6b14bdbfe851",
+      "recordedAt": "2026-12-31T14:46:24.632Z",
+      "commit": "9466c89499eec6559522732e8f72f809ab0a7ab3",
+      "viewport": [
+        360,
+        640
+      ],
+      "state": "Confluence in 0.31.0, a first release and follow-up exchange. Test profile and local opponent.",
+      "engine": "Chromium",
+      "action": "Select fire, move while casting from the staff. Real pointer replay, excerpt of 60 Hz simulation.",
+      "files": [
+        {
+          "path": "6a1bfa2d6da1e7dd542ca2c77bee43e5bd076c045a25c7e93a4c214f3567dd9d.jpg",
+          "sha256": "6a1bfa2d6da1e7dd542ca2c77bee43e5bd076c045a25c7e93a4c214f3567dd9d"
+        },
+        {
+          "path": "cc5ada1ce8c2f96f16dcbf43e80f4fc41e72f3e4fed96b2a0e619d1aee5cc2a4.jpg",
+          "sha256": "cc5ada1ce8c2f96f16dcbf43e80f4fc41e72f3e4fed96b2a0e619d1aee5cc2a4"
+        },
+        {
+          "path": "761095f9812fe8a52ca163cd0f41fe22f612ac1778c9bb24598526273ebcef99.mp4",
+          "sha256": "761095f9812fe8a52ca163cd0f41fe22f612ac1778c9bb24598526273ebcef99"
+        }
+      ]
     }
   ],
   "feedback": []
