@@ -23,6 +23,11 @@
     "spatialRationale": "Opposing thumbs leave the opening ahead and the centre of the folded map visible even on a narrow screen.",
     "comparisons": [
       {
+        "slug": "shelltide",
+        "spatialDifference": "Shelltide frames two crabs and an entire pier from above. In PLYUTY a single walker sees only as far as the next fence, bend or stand of pines.",
+        "interactionDifference": "Shelltide places paired jump controls along the lower edge. Here a hand reaches for the latch under the gaze and a paper map unfolds over the street."
+      },
+      {
         "slug": "not-dead-yet",
         "spatialDifference": "A mapped road bending out of view connects the rooms to the woodland edge.",
         "interactionDifference": "Hands raise a watch or map in place of a health and ammunition panel."
@@ -68,7 +73,7 @@
       "type": "click",
       "selector": "#primary-action"
     },
-    "expectedChange": "The fogbound cover gives way to a walkable room with a tape recorder under a lit lamp.",
+    "expectedChange": "A new mission opens inside an aircraft. In the daytime walk the front gate leads to the wooded lane, and the map opens to the village outline.",
     "capture": [
       "initial",
       "action",
