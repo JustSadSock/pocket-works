@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "product": "razrez-tomography",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "reverie",
+      "evidence": "visual-direction.json inspected; original screenshots not available in this environment",
+      "lesson": "The dense numbered inspection plate occupies the right leaf beside a paper report, unlike its uninterrupted atmospheric landscape."
+    },
+    {
+      "slug": "sovmeshchenie",
+      "evidence": "visual-direction.json inspected; original screenshots not available in this environment",
+      "lesson": "One dark specimen plate and a narrow report replace the three optical films on its light table."
+    },
+    {
+      "slug": "shlyuz-flight",
+      "evidence": "visual-direction.json inspected; original screenshots not available in this environment",
+      "lesson": "Square specimen coordinates and a separate inspection report replace the long stepped canal profile."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://journals.sagepub.com/doi/10.3233/FI-2017-1588",
+      "observation": "Binary matrix reconstruction can use prescribed row and column sums with extra local constraints.",
+      "principle": "Separate the measured constraints from the reconstructed object rather than reveal a hidden answer.",
+      "application": "Display actual line totals along the edge of a binary specimen with independent editable hypotheses.",
+      "avoid": "Do not copy the figures or introduce window constraints that are not implemented.",
+      "inspectedAt": "2026-12-02"
+    },
+    {
+      "url": "https://www.sciencedirect.com/science/article/pii/S0024379501004839",
+      "observation": "The discrete tomography algorithm paper concerns reconstruction of a discrete matrix from line sums.",
+      "principle": "Expose the concrete numerical relationship between each specimen cell and its measured rays.",
+      "application": "Render found and required numbers side by side as directly comparable integer fractions.",
+      "avoid": "Do not imply the browser puzzle implements the published reconstruction algorithm.",
+      "inspectedAt": "2026-12-02"
+    },
+    {
+      "url": "https://www.cambridge.org/core/journals/european-journal-of-applied-mathematics/article/battleship-tomography-and-quantum-annealing/90D6461BEDB5D0295D7EE70D2586389B",
+      "observation": "The paper describes multiplying a grid by a projection matrix to obtain row and column sum vectors.",
+      "principle": "Treat projection as a deterministic observation with independently checkable arithmetic.",
+      "application": "Optional diagonal measurements add independent linear constraints and increase the maximum verified rank.",
+      "avoid": "Do not reproduce published diagrams or claim quantum hardware is required.",
+      "inspectedAt": "2026-12-02"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "inspection",
+      "medium": "Semantic grid over charcoal plate with a printed ivory report.",
+      "composition": "A large square specimen with edge fractions and adjacent document.",
+      "interaction": "Cycle three hypotheses and request optional diagonal rays.",
+      "motion": "Immediate material changes and persistent numerical updates.",
+      "rationale": "Precise numbers and accessible buttons support reasoning on both small and large screens."
+    },
+    {
+      "id": "scanner",
+      "medium": "Animated canvas with a rotating fan of projected scanning rays.",
+      "composition": "Circular specimen in a full viewport ring with perimeter controls.",
+      "interaction": "Turn the scanner angle to acquire one line measurement at a time.",
+      "motion": "Continuous angular movement and sweeping beam across the specimen.",
+      "rationale": "Physical scanning could be evocative but acquisition would obscure the core discrete inference."
+    },
+    {
+      "id": "archive",
+      "medium": "Stacked paper worksheets rendered as individual editable illustrations.",
+      "composition": "A sequence of pages with separate row and column projection charts.",
+      "interaction": "Turn between worksheets and annotate each inferred row independently.",
+      "motion": "A short page turn replaces the current projection view.",
+      "rationale": "The archival metaphor offers clarity but switching pages separates related numerical information."
+    }
+  ],
+  "selection": {
+    "concept": "inspection",
+    "reason": "The inspection plate keeps all core constraints spatially adjacent while giving optional rays explicit tradeoffs.",
+    "rejected": [
+      {
+        "concept": "scanner",
+        "reason": "Continuous angular motion makes exact discrete indexing harder on a small touchscreen."
+      },
+      {
+        "concept": "archive",
+        "reason": "Separate sheets force needless memory and navigation during iterative reconstruction."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "dom-svg",
+      "availability": "available",
+      "reason": "Authored browser-native markup, CSS and SVG sources are stored in the application directory."
+    },
+    {
+      "id": "hosted-playwright",
+      "availability": "unverified",
+      "reason": "Local Git checkout failed DNS; hosted browser QA has been requested through the application PR.",
+      "fallback": "Inspect the original GitHub Universal QA artifact before visual acceptance."
+    }
+  ],
+  "assets": [
+    {
+      "id": "identity",
+      "tool": "dom-svg",
+      "source": "icons/source.svg",
+      "output": "icons/icon.svg",
+      "role": "Square cutaway grid crossed by a diagonal beam identifies the reconstruction instrument.",
+      "acceptance": "Grid and beam remain distinguishable as a small launcher and install icon.",
+      "integration": "The manifest and entry HTML reference the original app-local vector export.",
+      "provenance": "Hand-authored SVG geometry, original to this application and no third-party assets.",
+      "maxBytes": 8192
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 0,
+    "triangles": 0,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Check numerical margins at 320px and the 6×6 specimen.",
+      "Confirm keyboard focus and the confirmation prompt remain reachable."
+    ],
+    "comparisons": [
+      "Compare entry specimen geometry against the optical films of Sovmeshchenie.",
+      "Compare the static report against the full bleed landscape of Reverie."
+    ],
+    "review": "Local provisional Chromium preview rendered entry, scan, solved and six-cell states at 390×844, 320×568, 844×390 and 1366×768 using app source with shared runtime omitted. Observed desktop cell/counter misalignment and excessive mobile instructions; corrected square tracks and expandable rules. This preview does not qualify the integrated application. Hosted checks and artifact inspection remain required."
+  }
+}
