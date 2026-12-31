@@ -31,6 +31,36 @@
           "sha256": "35ab0364709ad9fc16515de44b4f5042f703e6cec13a197cd6559f378887efc5"
         }
       ]
+    },
+    {
+      "id": "c15845ed02a94bd402337d6f5bfaf63ac48131ed8c83a2904756c8bcb8c09435",
+      "recordedAt": "2026-12-31T17:46:08.742Z",
+      "commit": "0d692d70e540c38b028c553513678835e8b18ec0",
+      "viewport": [
+        390,
+        664
+      ],
+      "state": "Public boarding screen with the bridge and train, import sheet",
+      "engine": "webkit",
+      "action": "Tap Получить билет in a new session. WebKit mobile portrait.",
+      "files": [
+        {
+          "path": "8e0afe1a055516f4b8554950a8b94f8f6db11f67078ab691da31a8ebcf63fc4e.webp",
+          "sha256": "8e0afe1a055516f4b8554950a8b94f8f6db11f67078ab691da31a8ebcf63fc4e"
+        },
+        {
+          "path": "2c6b6582892b007311d3b1302e323dffb384867d59d39f745616848f3ec74de2.webp",
+          "sha256": "2c6b6582892b007311d3b1302e323dffb384867d59d39f745616848f3ec74de2"
+        },
+        {
+          "path": "f64215df7aed29055ff1c1269629d28a7a7203a488efbfbb659acd892d9a416b.webp",
+          "sha256": "f64215df7aed29055ff1c1269629d28a7a7203a488efbfbb659acd892d9a416b"
+        },
+        {
+          "path": "8a63e6f13cc6e2dc1d5ed36e5081f41770f6af197412f2c1e0981121e39a31bd.webm",
+          "sha256": "8a63e6f13cc6e2dc1d5ed36e5081f41770f6af197412f2c1e0981121e39a31bd"
+        }
+      ]
     }
   ],
   "feedback": []
