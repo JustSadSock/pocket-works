@@ -111,9 +111,7 @@
         "qa/kinetics.spec.js",
         "qa/rune-forge.spec.js",
         "qa/rupture.spec.js",
-        "qa/evolution.spec.js",
-        "qa/hud-arena.spec.js",
-        "qa/aim-precision.spec.js"
+        "qa/evolution.spec.js"
       ]
     },
     {
@@ -124,7 +122,9 @@
         "qa/character-overhaul.spec.js",
         "qa/eight-direction.spec.js",
         "qa/art-direction.spec.js",
-        "qa/forge-pixel.spec.js"
+        "qa/forge-pixel.spec.js",
+        "qa/hud-arena.spec.js",
+        "qa/aim-precision.spec.js"
       ]
     },
     {
