@@ -5721,14 +5721,18 @@ canvas#goban.turning {
   filter: none;
   border-radius: 0;
 }
+.album .spread[data-pages='2'] {
+  /* A fixed leather valley under the two separate page blocks. */
+  background: linear-gradient(90deg, #64371f, #321d13 50%, #684129);
+}
 .album .leafMotion .leaf {
   overflow: hidden;
-  box-shadow: none;
 }
 .album .leafMotion .folioLeft {
   --edge: linear-gradient(88deg, #81552826, transparent 22% 78%, #795c3926 94%, #3c230977);
 }
-.album .leafMotion .folioRight {
+.album .spread[data-pages='2'] .leafMotion .folioRight {
+  border-radius: 4px 10px 10px 4px;
   --edge: linear-gradient(92deg, #49280c78, #81572a19 9%, transparent 24% 87%, #82511d21);
 }
 
@@ -5855,5 +5859,17 @@ canvas#goban.turning {
 }
 
 .album .spread:has(.leafMotion) .leaf {
+  pointer-events: none;
+}
+
+/* Table furniture arrives in 3D. Fade in only the screen-space legends. */
+:root #root.live.arranging :is(header, .players .player, .matchClocks:not(.onTable)) {
+  opacity: var(--arrival, 0);
+  transition: none;
+}
+:root #root.live.arranging header,
+:root #root.live.arranging header button,
+:root #root.live.arranging .controls,
+:root #root.live.arranging .controls button {
   pointer-events: none;
 }

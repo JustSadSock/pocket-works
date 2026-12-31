@@ -127,10 +127,14 @@ function surface(canvas) {
       if(n.z<0.) n=-n;
       float lambert=dot(n,normalize(vec3(.44,.22,.95)));
       float bounce=smoothstep(.0,.14,xyz.z);
-      float light=mix(.965,.74+.30*lambert,bounce);
-      float lip = min(min(ink.x,1.-ink.x),min(ink.y,1.-ink.y));
-      vec3 edge=mix(vec3(1.09,1.03,.93),base*light,smoothstep(.0,.003,lip));
-      pixel=vec4(edge,1.);
+      float light=mix(1.,.77+.28*lambert,bounce);
+      // A cut edge reflects light. The sewn edge stays in the shade.
+      float lip = min(1.-ink.x,min(ink.y,1.-ink.y));
+      // Fade the rim below pixel scale instead of sparkling edge on.
+      float coverage = min(1.,.003/max(fwidth(lip),.0001));
+      vec3 edge=mix(base*light,vec3(1.09,1.03,.93),coverage*(1.-smoothstep(.0,.003,lip)));
+      float binding = 1.-smoothstep(.0,.026,ink.x);
+      pixel=vec4(edge*(1.-.11*binding*bounce),1.);
     }`,
   );
   gl.linkProgram(program);
@@ -198,7 +202,11 @@ export function bindPaper(spread) {
   }
   function turn(previous, front, back, count, dir, corner, onRest) {
     const narrow = count === 1;
-    const w = spread.clientWidth / count,
+    // The gutter is a separate strip of binding, not part of either
+    // leaf. Measure in local pixels before the table's perspective.
+    const width = spread.clientWidth,
+      gap = narrow ? 0 : parseFloat(getComputedStyle(spread).columnGap) || 0,
+      w = (width - gap) / count,
       h = spread.clientHeight;
     const frame = document.createElement('div');
     frame.className = 'leafMotion';
@@ -209,7 +217,7 @@ export function bindPaper(spread) {
       still.classList.add(dir > 0 ? 'folioLeft' : 'folioRight');
       still.style.cssText =
         'position:absolute;top:0;left:' +
-        (dir > 0 || narrow ? 0 : w) +
+        (dir > 0 || narrow ? 0 : w + gap) +
         'px;width:' +
         w +
         'px;height:' +
@@ -225,8 +233,8 @@ export function bindPaper(spread) {
     shade.className = 'paperShade';
     frame.append(shade);
     const overhang = Math.ceil(w * (narrow ? 0.14 : 0.36));
-    const scale = Math.min(2, Math.max(1.25, devicePixelRatio), 1750 / Math.max(w * count, h + overhang));
-    canvas.width = Math.round(w * count * scale);
+    const scale = Math.min(2, Math.max(1.25, devicePixelRatio), 1750 / Math.max(width, h + overhang));
+    canvas.width = Math.round(width * scale);
     canvas.height = Math.round((h + overhang) * scale);
     canvas.style.cssText = 'width:100%;height:' + (h + overhang) + 'px;top:-' + overhang + 'px';
     gpu ??= surface(canvas);
@@ -242,7 +250,7 @@ export function bindPaper(spread) {
         'px;height:' +
         h +
         'px;top:0;left:' +
-        (dir > 0 && !narrow ? w : 0) +
+        (dir > 0 && !narrow ? w + gap : 0) +
         'px;transform-origin:' +
         (dir > 0 || narrow ? 'left' : 'right') +
         ' center';
@@ -257,8 +265,19 @@ export function bindPaper(spread) {
       value = clamp(p);
       const t = narrow && dir < 0 ? 1 - value : value;
       const arc = Math.sin(pi * t);
+      const hinge = gap * 0.5 * Math.cos(pi * t);
       if (!hardware) {
-        leaf.style.transform = 'rotateY(' + -hand * 90 * t + 'deg)';
+        const face = !narrow && t > 0.5 ? back : front;
+        if (face !== frame.lastElementChild) {
+          face.className = 'curl';
+          face.style.cssText = leaf.style.cssText;
+          frame.lastElementChild.replaceWith(face);
+        }
+        const reverse = face !== front;
+        face.style.left = (narrow || dir < 0 !== reverse ? 0 : w + gap) + 'px';
+        face.style.transformOrigin = (narrow || dir > 0 !== reverse ? 'left' : 'right') + ' center';
+        const angle = narrow ? -90 * t : hand * (reverse ? 180 * (1 - t) : -180 * t);
+        face.style.transform = 'rotateY(' + angle + 'deg)';
         shade.style.background = 'rgba(65,39,15,' + 0.14 * arc + ')';
         return;
       }
@@ -272,22 +291,25 @@ export function bindPaper(spread) {
         const twist = (v - 0.5) * corner;
         let x = 0,
           lift = 0;
-        const phase = t + twist * arc * (narrow ? 0.158 : 0.108);
-        const sweep = 1.02 - 1.28 * phase;
+        const sweep = 1.02 - 1.28 * t;
         const radius = 0.074 + 0.028 * arc;
         for (let i = 0; i <= nx; i++) {
           const u = i / nx;
           if (i) {
             const s = u - 0.5 / nx;
+            // Every row has the same tangent at the stitched edge.
+            // Carry the corner lead out to the free edge instead of
+            // twisting the two ends of the spine in opposing directions.
+            const lead = s * s * (3 - 2 * s);
             const a = narrow
-              ? pi * clamp((s - sweep) / (pi * radius))
-              : pi * phase + arc * (0.97 * (s - 0.46) + 0.24 * Math.sin(pi * s) + 0.26 * twist * s);
+              ? pi * clamp((s - sweep + 0.18 * lead * twist * arc) / (pi * radius))
+              : pi * t + arc * (0.71 * (s - 0.5) + 0.086 * Math.sin(pi * s) + 0.222 * twist * lead);
             x += Math.cos(a) / nx;
             lift += Math.sin(a) / nx;
           }
           const height = Math.max(0, lift);
           const depth = 1 / (1 - height * 0.072);
-          const px = narrow ? x : (1 + hand * x * depth) / 2;
+          const px = narrow ? x : 0.5 + (hand * (hinge + w * x * depth)) / width;
           const y = h * (0.5 + (v - 0.5) * depth) - w * height * (narrow ? 0.46 : 0.245);
           mesh[k++] = px;
           mesh[k++] = (overhang + y) / (h + overhang);
@@ -309,7 +331,7 @@ export function bindPaper(spread) {
       const density = Math.min(1, arc * 3) * 0.45;
       shade.style.background =
         'linear-gradient(' +
-        (90 + (Math.atan(((top - end) * w * count) / h) * 180) / pi) +
+        (90 + (Math.atan(((top - end) * width) / h) * 180) / pi) +
         'deg,transparent ' +
         (centre - radius) * 100 +
         '%, rgba(64,34,8,' +

@@ -620,10 +620,10 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   const w = Math.min(opt.preparing || opt.moving ? 1344 : 2560, Math.round(width * ratio));
   const projected = width * (opt.layout?.span ?? opt.span ?? 0.977);
   const l = opt.sun * rad,
-    reach = projected * 0.022;
+    shadowOffset = projected * 0.022;
   if (el.id === 'goban' || el.id === 'still') {
-    const dx = (-Math.cos(l) * reach).toFixed(2),
-      dy = (-Math.sin(l) * Math.cos(opt.pitch * rad) * reach).toFixed(2);
+    const dx = (-Math.cos(l) * shadowOffset).toFixed(2),
+      dy = (-Math.sin(l) * Math.cos(opt.pitch * rad) * shadowOffset).toFixed(2);
     const blur = Math.max(3, projected * 0.018).toFixed(2);
     const contact = Math.max(1.8, projected * 0.005).toFixed(2);
     const filter =
