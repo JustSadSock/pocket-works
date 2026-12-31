@@ -1,5 +1,5 @@
-import {clamp, damp, dist, overlap} from './physics.js'
-import {wicket,west} from './street.js'
+import {clamp, damp, dist, overlap, at, local} from './physics.js'
+import {wicket,west,yards} from './street.js'
 import {engine, front} from './layout.js'
 import {roadX, fenceX, height} from './terrain.js'
 
@@ -7,9 +7,9 @@ import {roadX, fenceX, height} from './terrain.js'
 // the lane until distracted. A fast, a shuffling and a limping gait alternate.
 export function spawn() {
   return [
-    [-1.7, 19], [1.46, -23], [.6, 39], [-2.6, -42], [1.8, 58],
+    [-.85, 31], [1.46, -23], [.6, 39], [-2.6, -42], [1.8, 58],
     [-1.8, -58], [2.1, -73], [-.4, -92], [-1.4, 92], [.82, 122],
-    [-19, 12], [-14, -43], [-19, 43]
+    [-19, 15.6], [-14, -43], [-19, 43]
   ].map(([offset,z],id)=>{
     const x=roadX(z)+offset
     return {id,x,z,hp:1.65,angle:0,dead:0,speed:0,attack:0,hit:0,alert:0,
@@ -20,12 +20,22 @@ export function spawn() {
 
 const beacon={x:13.49,z:-.63}
 const roadAt=z=>({x:roadX(z),z})
-const openings=[-82,-41.56,19,93]
+const openings=[-82,yards.well.z,yards.mill.z,yards.shed.z]
+const approaches=[yards.well,yards.mill,yards.shed,yards.garden,yards.pine]
 const nearestGap=z=>openings.reduce((a,b)=>Math.abs(a-z)<Math.abs(b-z)?a:b)
 const woodland=p=>p.x<west(p.z)-.1
 const yard=p=>p.x>fenceX(p.z)&&Math.abs(p.z)<17
 const house=p=>yard(p)&&p.x>front(p.z)
 function steerTo(e,q) {
+  // Aim through the moving leaf, not the neighbouring fixed panel. Approach
+  // the opening squarely so the shoulders clear the post after a breach.
+  for(const gate of approaches){
+    if(Math.abs(e.z-gate.z)>5||Math.abs(q.z-gate.z)>7)continue
+    const approach=(gate.x-e.x)*gate.side
+    if(approach<=0||approach>12||(q.x-gate.x)*gate.side<=0)continue
+    const align=Math.abs(e.z-gate.z)>.33
+    return {x:gate.x+(align?-1.18:1.26)*gate.side,z:gate.z}
+  }
   // Route across the lane through existing openings. Final approach passes
   // through the physical gate and the actual doorway, even after breach.
   if (house(e) && !house(q)) return {x:front(0)+(Math.abs(e.z)>.46?1.02:-1),z:0}
@@ -121,14 +131,17 @@ function strike(game,e) {
   } else {
     const b=game.layout.parts[e.swing]
     if (b && !b.broken && overlap(b,e.x,e.z,1.19))
-      game.damage(b,10+e.id%7,{x:e.contact.x,z:e.contact.z,y:height(e.x,e.z)+1.17})
+      game.damage(b,10+e.id%7,{x:e.contact.x,z:e.contact.z,y:height(e.x,e.z)+1.17},'infected')
   }
 }
 function windUp(game,e,panel=null) {
   if (e.cooldown>0 || e.attack>0) return
   e.attack=.001
   e.swing=panel?game.layout.parts.indexOf(panel):-1
-  if(panel) e.contact={x:panel.x,z:panel.z}
+  if(panel){
+    const [u,v]=local(panel,e.x,e.z)
+    e.contact=at(panel,clamp(u,-panel.w/2,panel.w/2),Math.sign(v)*panel.d/2)
+  }
   e.cooldown=(panel?1.02:1.49)+e.id%4*.117
   if(e.cry<=0) {game.sound('growl',e,.69);e.cry=2.8+e.id%4}
 }

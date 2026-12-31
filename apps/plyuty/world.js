@@ -5,6 +5,7 @@ import {front,van,engine,items} from './layout.js'
 import {segment,clamp} from './physics.js'
 import {makeVan} from './van.js'
 import {forest} from './forest.js'
+import {riverbank} from './banks.js'
 const paper=0xffedc8,slate=0x344042,rust=0xa96c40,dark=0x252625,cream=0xe2dacc
 const rand=rng()
 function ribbon(scene,mat,start,end,steps,len,position,repeat,shade,alongRoad=false){
@@ -88,9 +89,11 @@ function landscape(scene,m,low,k){
 }
 import {housesAndYard} from './architecture.js'
 import {width,poles,lipX,roadY} from './street.js'
-import {fencePanel,kerbs,pier} from './frontage.js'
+import {fencePanel,kerbs,pier,partitions,pedestrianGate,scars} from './frontage.js'
+import {dressYards} from './yards.js'
 function panels(scene,m,k,layout){
- const dynamic=[]
+ const dynamic=[],backyards=partitions(scene,m,layout.parts),damage=scars(scene,m)
+ const returns=layout.parts.filter(b=>b.partition)
  for(const b of layout.barriers){
   pier(k,b)
   if(!b.kind){
@@ -99,10 +102,12 @@ function panels(scene,m,k,layout){
   }
  }
  for(const b of layout.parts){
+  if(b.partition||b.built||b.build)continue
   const g=new T.Group(),a=new Kit(g,m),w=b.w
   scene.add(g)
-  if(b.id==='gate'){
-   fencePanel(a,{...b,style:'wicket'})
+  let lock
+  if(b.key){
+   lock=pedestrianGate(a,k,b)
   }else if(b.kind==='door'){
    const h=2.31
    a.box(0,h/2+.075,0,w,h,.098,'oak',0xfff4cb)
@@ -129,15 +134,19 @@ function panels(scene,m,k,layout){
   const boards=[]
   if(b.boards!==undefined)for(let i=0;i<3;i++){
    const plank=new T.Mesh(new T.BoxGeometry(w+.21,.157,.073),m.wood)
-   plank.position.set(0,1.16+i*.37,-.19);plank.rotation.z=i===1?-.167:.093;plank.castShadow=true
+   plank.position.set(0,(b.ground||0)+(b.gateStyle==='oldGate'?.67:1.16)+i*.37,-.19);plank.rotation.z=i===1?-.167:.093;plank.castShadow=true
    g.add(plank);boards.push(plank)
   }
-  dynamic.push({g,b,boards})
+  dynamic.push({g,b,boards,lock})
  }
  return p=>{
-  for(const {g,b,boards} of dynamic){
+  backyards()
+  for(const b of returns)damage(b)
+  for(const {g,b,boards,lock} of dynamic){
+   damage(b,g)
    g.visible=!b.broken&&Math.abs(b.z-p.z)<165
    if(!g.visible)continue
+   if(lock){lock.visible=!!b.locked;lock.rotation.z=(b.shake||0)*.56}
    g.position.set(b.x,b.movable?height(b.x,b.z):0,b.z)
    g.rotation.y=b.yaw;g.rotation.z=(b.shake||0)*.038
    boards.forEach((q,i)=>{q.visible=b.boards>i;q.rotation.z=(i===1?-.167:.093)+(i===b.boards-1?(b.boardDamage||0)*.006:0)})
@@ -190,13 +199,16 @@ function utilities(scene,k,walk){
 import {furnish} from './interior.js'
 export function world(scene,m,layout,low){
  const k=new Kit(scene,m,true),{water,asphalt}=landscape(scene,m,low,k)
+ riverbank(scene,m,low,water)
  kerbs(k)
- housesAndYard(scene,k,layout)
+ const panes=housesAndYard(scene,k,layout)
+ dressYards(k,layout.walk,low)
  const panelsUpdate=panels(scene,m,k,layout),lamps=utilities(scene,k,layout.walk)
  k.finish()
  const plants=forest(scene,m,low),home=furnish(scene,m)
  return s=>{
   const {p,time,rain}=s
+  panes(s.minutes,rain)
   plants(time,p.x,p.z,rain);panelsUpdate(p);home(s)
   water.material.normalMap.offset.x=time*.016
   asphalt.roughness=s.walk?.95:.59-rain*.33

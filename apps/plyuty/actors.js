@@ -563,6 +563,24 @@ export function createInfected(variant=0) {
 
 // The hatchet uses tapered cheeks, a separate cutting bevel, battered poll,
 // exposed end grain and tarred whipping below the eye.
+function cudgel(){
+  const grip=new Skin(), collars=new Skin(), club=new T.Group()
+  grip.loft(0xbb8d62,[[-.15,0,0],[-.144,.026,.025],[-.126,.024,.024],[-.1,.019,.019],[.136,.022,.02],[.26,.037,.03],[.45,.051,.043],[.509,.05,.043],[.52,0,0]],20,(p,a,j)=>{p.f*=.85+.18*sin(14*a+j*.23)})
+  for(let i=0;i<9;i++){
+    const y=.046+.013*i
+    grip.loft(i%3?0x383633:0x514431,[[y,.023,.022],[y+.01,.024,.023],[y+.013,.023,.022]],12)
+  }
+  for(const y of [.27,.37,.47]){
+    const r=.04+(y-.27)*.088
+    collars.loft(0x71675b,[[y-.011,r-.004,r-.009],[y-.01,r,r-.004],[y+.016,r,r-.004],[y+.019,r-.005,r-.009]],20)
+    for(let j=0;j<4;j++){
+      const u=cos(j*PI/2+y*9),v=sin(j*PI/2+y*9)
+      collars.cord(0xada99a,[u*r*.87,y,v*r*.87],[u*r*1.16,y+.002,v*r*1.16],.007,.007,6)
+    }
+  }
+  club.add(grip.finish('cloth'),collars.finish('steel'))
+  return club
+}
 function hatchet() {
   const axe=new T.Group(), haft=new Skin(), head=new Skin();
   const ash=0xb98958, scuff=0x725139;
@@ -813,9 +831,9 @@ function fitSleeve(sleeve,hand,x,y,z) {
 
 export function createBody(camera) {
   const body=new T.Group(), hand=new T.Group(), left=new T.Group();
-  const axe=hatchet(), gun=pistol(), rightCoat=sleeve(), leftCoat=sleeve();
+  const axe=hatchet(), club=cudgel(), gun=pistol(), rightCoat=sleeve(), leftCoat=sleeve();
   const dial=watch(), lower=lowerBody(), offhand=glove(true);
-  hand.add(axe,gun.root,glove());
+  hand.add(axe,club,gun.root,glove());
   left.add(offhand);
   // Keep the equipment clear of near walls while preserving its angular size.
   const viewModel=new T.Group();
@@ -867,7 +885,8 @@ export function createBody(camera) {
       (gunOut?.132*(1-ready):.78)+strafe*2+.67*rack-.63*cut,
       (gunOut?-.045*(1-ready):-.1)+.06*bounce-.37*run+.73*rack-.47*cock+.26*cut,'YXZ'
     );
-    axe.visible=!gunOut;
+    axe.visible=weapon==='axe';
+    club.visible=weapon==='club';
     gun.root.visible=gunOut;
     gun.slide.position.z=.055*recoil;
     gun.mag.position.y=-.107*sin(reload*PI)**4;

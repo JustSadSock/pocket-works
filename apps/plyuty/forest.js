@@ -1,7 +1,8 @@
+import {yardClear} from './yards.js'
 import * as T from './three.js'
 import {extraWalls} from './architecture.js'
 import {west,driveway,width,lipX} from './street.js'
-import { trees, height, roadX, houses, fenceX, waterY } from './terrain.js'
+import { crossingZ, trees, height, roadX, houses, fenceX, waterY } from './terrain.js'
 
 const tau = 2 * Math.PI, { sin, cos, min, max, abs } = Math
 function random(seed) {
@@ -37,6 +38,8 @@ for(const box of bounds.concat(extraWalls.map(([a,b,w,d])=>[a-w/2,a+w/2,b-d/2,b+
   }
 }
 function vacant(x,z,pad) {
+  if (pad < .5 && (yardClear(x,z,pad+.55) || (abs(x+2.32)<.75 && z>8.4 && z<12.6))) return false
+  if(x>72&&x<117&&abs(z-crossingZ(x))<2.18+pad)return false
   const delta=x-roadX(z)
   if (abs(delta)<9+pad && driveway(Math.sign(delta),z) ||
       x>4&&x<11.5&&z>-2&&z<13 ||
@@ -57,6 +60,8 @@ const accents=[
   [7.17,2.73,9.9],[6.02,-3,6],[7.27,-9,9.6],[6.54,-13,7],[6.9,23,10],
   [-5.5,3.1,7],[-6.5,14,5.6],[-7.4,34,5.4],[-5.7,59,6.8],[-7.5,72,19],
   [-8.21,79,23],bendPine,[west(-89)-2,-89,10],[fenceX(-74)-.22,-74,6],
+  [-6.7,-37,6.85],[-6.4,-31.9,6.32],[-6.25,-27.2,4.82],[-6.3,-19,8.3],
+  [fenceX(-64)+1.24,-64,6.45],[fenceX(-58)+1.5,-58,5.5],
   [4.2,55,5.4],[3.91,61,5.3],[3.82,71,6],[3.62,78,5.9],[4.49,101,10]
 ]
 export const stand = accents.concat(trees.filter(([x,z])=>vacant(x,z,.59)&&!accents.some(([a,b])=>(x-a)**2+(z-b)**2<7)))
@@ -74,12 +79,30 @@ export const stand = accents.concat(trees.filter(([x,z])=>vacant(x,z,.59)&&!acce
   }
 }
 
+// Fruit rows west of the lane and clipped hedges behind the timber panels.
+// Tree count and spacing are scenic estimates. Keep gates and yard paths open.
+const fruitStart=stand.length
+for(let row=0;row<8;row++)for(let col=0;col<9;col++){
+ const x=-20-row*4.26-col*.22,z=23+col*4.1-row*.23
+ if(vacant(x,z,1.46)&&!stand.some(([u,v])=>(u-x)**2+(v-z)**2<9.6))
+  stand.push([x,z,4.55+.8*cos(x*4+z)])
+}
 // Distant gaps beyond the walking limits. Follow the two road tangents, preserve
 // mapped crowns and leave the road and water open. No extra colliders.
 const skyline=[]
 {
-  // Low crowns on the outside of the bends remain visible below the tall stems.
   const r=random(7190)
+  // A broken fringe of willow, pine and scrub along the opposite bank.
+  // Openings on the river side extend the distant tree line without
+  // obstructing the footbridge or filling the water with stray trunks.
+  for(let i=0;i<1250;i++){
+    const z=r()*285-153,x=106+r()**1.21*95
+    if(x<=124 || height(x,z)<waterY+.38 || !vacant(x,z,.55) ||
+       stand.some(([u,v])=>(u-x)**2+(v-z)**2<17) ||
+       skyline.some(([u,v])=>(u-x)**2+(v-z)**2<17))continue
+    skyline.push([x,z,r()<.45?5+r()*6:12+r()*10])
+  }
+  // Low crowns on the outside of the bends remain visible below the tall stems.
   for(const end of [-1,1])for(let i=0;i<12;i++){
     const z=end*(144+i*6.7), side=i%2===0?1:-1
     const x=roadX(z)+side*(3.74+.78*r())
@@ -237,7 +260,8 @@ export function forest(scene, textures, low = false) {
   function drawTree(x,z,h,d2,seed,landmark) {
     const bend=landmark===bendPine
     const r=random(seed), y=ground(x,z)-.13
-    const conifer=h>12 || (seed>accents.length*2309 && r()<.28)
+    const fruit=landmark&&seed>=fruitStart*2309
+    const conifer=!fruit&&(h>12 || (seed>accents.length*2309 && r()<.28))
     const dx=bend?.17/.58:(r()-.5)*h*.173,dz=bend?-.1/.58:(r()-.5)*h*.165
     const radius=(.078+h*.009)*(.81+r()*.39)
     const hue=conifer?0xdfd7c1:0xfff8e6
@@ -248,7 +272,7 @@ export function forest(scene, textures, low = false) {
     else limb(wood,x,y,z,dx*.58,h*.68,dz*.58,radius,hue)
     limb(wood,x+dx*.58,y+h*.673,z+dz*.58,dx*.42,h*.29,dz*.42,radius*.43,hue)
     const tint=conifer?(r()<.45?0xc6d5c9:0xe2dec7):(r()<.24?0xffbf67:0xc9d5b5)
-    const orchard=!conifer && x>0 && x<6 && z>51 && z<83
+    const orchard=fruit||!conifer && x>0 && x<6 && z>51 && z<83
     const start=bend?.51:seed===187?.38:conifer ? .37+r()*.26 : orchard?.32+r()*.07:.17+r()*.17
     const span=seed===187?1.44:min(h*(conifer?.34:orchard?.35:.44),conifer?3.84:4.25)*(.83+r()*.37)
     if (close) {
@@ -434,6 +458,17 @@ export function forest(scene, textures, low = false) {
         for(let j=0;j<5;j++) card(birch,x1,y-.17,z1,a+j*1.27,.24+r()*.72,r()-.5,h*.86,h*(.62+r()*.43),0x9dad87,.57+r()*.48,low?35:57)
       }
       undergrowth[i]=capture([birch],[first])
+    }
+    // The hedge comes up behind the posts and hides the low service roof.
+    for(let i=-78;i<=-23;i++){
+      if(i>=-46&&i<=-38)continue
+      const r=random(83742+i)
+      for(let j=0;j<2;j++){
+        const v=i+j*.5,u=west(v)-.81-.13*r()
+        if((u-x)**2+(v-z)**2>69**2 || yardClear(u,v,.18))continue
+        const base=ground(u,v)+1.22,h=1.1+.23*cos(v*.36)+r()*.15
+        for(let a=0;a<6;a++)card(birch,u,base,v,a*1.05,.1+r()*.58,r()*.18-.09,1.17,h,0x9aac61,.76+r()*.35,72)
+      }
     }
     // Brambles gather in moist, shaded pockets by the fence, leaving access paths clear.
     const verge=low?25:41

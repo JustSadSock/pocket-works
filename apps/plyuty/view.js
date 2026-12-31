@@ -1,3 +1,5 @@
+import {crowns} from './banks.js'
+import {fieldGear} from './gear.js'
 import * as T from './three.js'
 import {V,materials,rng} from './materials.js'
 import {world} from './world.js'
@@ -15,7 +17,7 @@ uniform sampler2D frame,depth;
 uniform vec2 px;
 uniform mat4 eye,inv;
 uniform vec3 sunDir,sky;
-uniform float time,rain,hurt,life,clearDay;
+uniform float time,rain,hurt,life,clearDay,aerial;
 float hash(vec2 p){
  vec3 t=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
  t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);
@@ -35,7 +37,9 @@ void main(){
  dir=normalize(dir);
  float facing=max(dot(sunDir,dir),0.);
  vec3 haze=sky+vec3(1.,.62,.32)*pow(facing,6.)*.64*(1.-.8*rain);
- if(Z>154.){
+ haze+=aerial*vec3(.152,.103,.057);
+ vec3 horizon=haze;
+ if(Z>154.||(aerial>0.&&d>99.)){
    vec2 uv=dir.xz/(max(0.,dir.y)+.18)+time*.002;
    float cloud=soft(uv*2.)*.63+soft(uv*6.)*.24+soft(uv*15.)*.13;
    c=haze*(1.43-.89*cloud*clamp(dir.y*6.,0.,1.))+vec3(2.1,1.37,.7)*pow(facing,65.)*(1.-rain);
@@ -47,12 +51,25 @@ void main(){
      c=mix(air,clouds,cover)+vec3(1.3,.98,.56)*pow(facing,18.);
    }
    c+=vec3(4.,2.6,1.)*smoothstep(.9996,.99985,facing)*(1.-rain);
- }else{
+   if(aerial>0.){
+     vec2 level=vec2(dir.x+.13*dir.z,dir.y*1.86+.38*dir.z);
+     float bank=.54*soft(level*4.2+time*vec2(.163,.20))+.28*soft(level*9.8+time*vec2(.11,.29))+.18*soft(level*32.+time*.58);
+     vec3 stratus=mix(vec3(.18,.256,.31),vec3(.91,.88,.83),smoothstep(.27,.69,bank));
+     stratus+=vec3(.52,.31,.12)*smoothstep(.1,.85,facing);
+     stratus=mix(haze,stratus,smoothstep(-.75,-.26,dir.y));
+     c=mix(c,stratus,aerial*(1.-smoothstep(.07,.63,dir.y)));
+   }
+   horizon=c;
+   if(Z<=154.)c=surface.rgb;
+ }
+ if(Z<=154.){
    // Screen-space ray march in the reflection of a horizontal puddle.
-   if(clearDay<.5 && surface.a<.5 && d<44. && dir.y<0.) {
+   bool river=surface.a>.05&&surface.a<.09;
+   if((river||clearDay<.5) && surface.a<.5 && d<44. && dir.y<0.) {
     vec3 worldPos=eye[3].xyz+dir*d;
     vec2 p=worldPos.xz;
     float wet=soft(p*.75)+.36*soft(p*2.7)+.14*soft(p*13.);
+    if(river)p+=vec2(time*.042,time*.018);
     float pool=smoothstep(.78-rain*.16,1.06-rain*.16,wet);
     float f=.13+.87*pow(1.+dir.y,4.);
     vec3 r=reflect(dir,normalize(vec3((soft(p*15.)-.5)*.032,1.,(soft(p*28.)-.5)*.038)));
@@ -72,7 +89,7 @@ void main(){
       }
       len=len*1.25+.15;
     }
-    c=mix(c,mirror,(1.-clearDay)*f*(.065+pool*.67)*(1.-smoothstep(20.,43.,d)));
+    c=mix(c,mirror,(river?.17+f*.67:(1.-clearDay)*f*(.065+pool*.67))*(1.-smoothstep(20.,43.,d)));
    }
    float ao=0.;
    for(int j=0;j<8;j++){
@@ -90,7 +107,15 @@ void main(){
     density+=exp(-max(p.y,0.)*.43)*soft(p.xz*.11+time*vec2(.039,.009));
    }
    float f=1.-exp(-pow(max(.0,d-2.)*(.012+.005*density*(1.-.64*clearDay)+.006*rain-.010*clearDay),1.53));
+   if(aerial>0.){
+     float layer=soft((eye[3].xz+dir.xz*min(97.,d*.65))*.043+vec2(time*.018,.5));
+     float curtain=smoothstep(104.,151.,d);
+     f=mix(f,mix((.09+.31*layer)*smoothstep(4.,105.,d),1.,curtain),aerial);
+     f=mix(f,1.,curtain*smoothstep(.0,.35,aerial));
+   }
+   f=max(f,smoothstep(82.,150.,d));
    c=mix(c,haze,f);
+   if(aerial>0.&&d>99.)c=mix(c,horizon,smoothstep(99.,147.,d)*smoothstep(0.,.03,aerial));
  }
  float vignette=dot(tex-.5,tex-.5);
  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,.8-.44*max(0.,1.-life));
@@ -119,11 +144,14 @@ export async function makeView(canvas,game,quality,progress){
  torch.position.set(.23,-.19,-.14);torch.target.position.set(0,0,-7);cam.add(torch,torch.target)
  const flash=new T.PointLight(0xffba63,0,5);flash.position.set(.16,-.08,-.7);cam.add(flash)
  const m=await materials(progress)
- const environment=world(scene,m,game.layout,low),body=createBody(cam)
+ const environment=world(scene,m,game.layout,low),body=createBody(cam),gear=fieldGear(scene,m,game)
+ const top=game.drop?crowns(scene,m,low):null
  const infected=game.s.infected.map(a=>{const rig=createInfected(a.id%3);scene.add(rig.root);return rig})
  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)})
  const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={}
+ uniforms.aerial={value:0}
+ game.drop?.mount(scene,cam,m,low,sun,sky,flash)
  for(const [key,value] of Object.entries({frame:target.texture,depth:target.depthTexture,px:new T.Vector2(),inv:cam.projectionMatrixInverse,eye:cam.matrixWorld,sky:new T.Color(),sunDir:V(),time:0,rain:0,hurt:0,life:1,clearDay:game.s.walk?1:0}))uniforms[key]={value}
  pass.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false})))
  const rainGeo=new T.BufferGeometry(),drops=new T.BufferAttribute(new Float32Array((low?360:1100)*6),3)
@@ -163,7 +191,7 @@ export async function makeView(canvas,game,quality,progress){
   const s=game.s,h=game.hand,{p,rain,time,minutes}=s
   if(quality==='auto'&&dt>0){
    average=average*.955+dt*.045
-   if(++frames%96===0){
+   if(++frames%48===0||(frames===9&&average>.044)){
     const next=clamp(scale+(average>.037?-.105:average<.019?.055:0),.65,1)
     if(scale!==next){scale=next;resize()}
    }
@@ -201,7 +229,10 @@ export async function makeView(canvas,game,quality,progress){
   }
   bottle.visible=!!s.bottle
   if(s.bottle){bottle.position.copy(s.bottle);bottle.rotation.x=time*9;bottle.rotation.z=time*3}
-  environment(s)
+  if(game.drop?.active&&game.drop.phase!=='cabin'){
+   const {pilotX:x,pilotZ:z,t}=game.drop
+   environment({...s,time:t,p:{...p,x,z}})
+  }else if(game.drop?.phase!=='cabin'||game.drop.jump)environment(s)
   for(const a of s.infected){
    const rig=infected[a.id],d=dist(p,a)
    rig.root.visible=d<(low?46:65)
@@ -214,12 +245,17 @@ export async function makeView(canvas,game,quality,progress){
   const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
   const u=Math.abs(p.x-roadX(p.z))/width(p.z)
   const footing=height(p.x,p.z)+(indoor?.12:.07)
-  const targetY=(u<.5?roadY(p.x,p.z):footing)+p.eye+(sill?.48:0)
+  if(!game.drop?.active)gear(s)
+  const targetY=(game.floorY(p.x,p.z)??(u<.5?roadY(p.x,p.z):footing))+p.eye+(sill?.48:0)
   base=damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
   cam.rotation.set(p.pitch+h.recoil*.063,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04,'YXZ')
   cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-h.aim*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
-  body.update({...h,empty:s.walk,dt,time,speed:still?0:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
+  const cabin=game.drop?.phase==='cabin'
+  body.update({...h,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
+  uniforms.aerial.value=0
+  game.drop?.draw(still,uniforms,sun,sky)
+  if(top)top.visible=!!game.drop.active&&cam.position.y>10
   renderer.setRenderTarget(target);renderer.render(scene,cam)
   renderer.setRenderTarget(null);renderer.render(pass,screen)
  }

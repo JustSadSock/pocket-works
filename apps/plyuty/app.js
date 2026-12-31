@@ -1,6 +1,8 @@
 import {installMobileRuntime} from '../../shared/mobile-runtime.js'
 import {createWorkshopMode} from '../../shared/workshop-mode.js'
 import {Game,goal,texts} from './game.js'
+import {Descent} from './descent.js'
+import {fieldbook} from './fieldbook.js'
 import {chart} from './map.js'
 import {makeView} from './view.js'
 import {Soundscape} from './audio.js'
@@ -11,7 +13,7 @@ import {dist,clamp} from './physics.js'
 installMobileRuntime()
 createWorkshopMode({
  appName:'PLYUTY — After the Silence',
- version:'1.0.0',
+ version:'1.1.0',
  cachePrefix: 'plyuty-',
  storageNamespace: 'pocket-works:plyuty',
  shortcut:false,
@@ -33,7 +35,7 @@ const exit='<a class="link" href="../../">← Pocket Works</a>'
 const back=()=>btn('Назад',game?'pause':'menu',true)
 function notice(msg){$('notice').textContent=msg;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').textContent='',3200)}
 function save(force=false){
- if(!game||game.s.walk||game.s.end||game.s.p.health<=0)return
+ if(!game||game.drop?.active||game.s.walk||game.s.end||game.s.p.health<=0)return
  saved=game.save()
  if(!write('continue',saved)){saveFault=true;notice('Хранилище недоступно. Игра идёт без записи.')}
  if(force||(!game.s.broadcast&&game.s.threat<.15&&game.s.p.health>.52)){
@@ -69,9 +71,9 @@ function event(type,data){
  if(type==='end'){
   const death=data==='dead'
   if(death){saved=checkpoint;write('continue',saved)}
-  else {write('continue',null);write('checkpoint',null)}
+  else {game.continueSurvival();save(true)}
   const [title,...body]=texts[data]||['Тишина','За забором ещё слышны шаги.']
-  overlay('end',title,body.map(t=>'<p>'+t+'</p>').join('')+btn(death?'С последней тихой минуты':'В главное меню',death?'retry':'home',true)+exit)
+  overlay('end',title,body.map(t=>'<p>'+t+'</p>').join('')+btn(death?'С последней тихой минуты':'Остаться в Плютах',death?'retry':'resume',true)+(death?'':btn('В главное меню','home'))+exit)
  }
 }
 function showTitle(){
@@ -80,9 +82,29 @@ function showTitle(){
 audio.setMuted(muted)
 showTitle()
 
+let page='pack',selected='pry'
+function openPack(next='pack',feedback=''){
+ page=next
+ audio.play('page')
+ overlay('gear','Полевой блокнот',fieldbook(game,page,selected,feedback,touch),true)
+}
 function panel(action){
  const s=game?.s,p=s?.p
+ if(action?.startsWith('select-')){selected=action.slice(7);return openPack('work')}
  switch(action){
+ case 'gear':case 'pack':openPack();break
+ case 'work':openPack('work');break
+ case 'make':{
+  const problem=game.reason(selected)
+  if(problem)return openPack('work',problem)
+  if(game.craft(selected)){save();resume()}
+  else openPack('work',game.reason(selected))
+  break
+ }
+ case 'eat':case 'drink':case 'dress':case 'equip':{
+  game.command(action==='dress'?'heal':action==='equip'?'switch':action)
+  save();resume();break
+ }
  case 'menu':showTitle();break
  case 'home':location.reload();break
  case 'retry':try{sessionStorage.setItem(prefix+'retry','1')}catch{} location.reload();break
@@ -90,19 +112,20 @@ function panel(action){
  case 'new':overlay('confirm','Стереть сохранение?', '<p>Прежний маршрут и все изменения домов будут потеряны.</p>'+btn('Начать заново','erase')+back());break
  case 'erase':write('continue',null);write('checkpoint',null);saved=checkpoint=null;launch();break
  case 'pause':
-  save();overlay('pause','Пауза','<p>'+goal(s)+'</p>'+btn('Продолжить','resume',true)+btn(s.walk?'Карта':'Карта и припасы','map')+btn('Управление','controls')+btn('Настройки','options')+btn('В главное меню','home')+exit+(saveFault?'<p>Записать прогресс не удалось.</p>':''));break
+  save();overlay('pause','Пауза','<p>'+(game.drop?.active?'Высадка в Плютах. '+(game.drop.label||'Приготовься к прыжку.'):goal(s))+'</p>'+btn('Продолжить','resume',true)+(game.drop?.active?btn('Перейти к высадке','skip'):btn('Карта','map')+(s.walk?'':btn('Рюкзак и крафт','gear')))+btn('Управление','controls')+btn('Настройки','options')+btn('В главное меню','home')+exit+(saveFault?'<p>Записать прогресс не удалось.</p>':''));break
+ case 'skip':resume();actionInWorld('skip');break
  case 'map':
   audio.play('page')
   if(s.walk){
-   overlay('map','Малишка',chart(s)+'<p>'+goal(s)+'</p><p>Ориентиры по съёмкам 2015–2016 годов. Дворы и интерьер условны.</p>'+btn('Сложить карту','resume',true),true)
+   overlay('map','Малишка',chart(s,game.built)+'<p>'+goal(s)+'</p><p>Ориентиры по съёмкам 2015–2016 годов. Часть дворов открыта. Фасады и дворы реконструированы.</p>'+btn('Сложить карту','resume',true),true)
    break
   }
-  overlay('map','Плюти',chart(s)+'<p>'+goal(s)+'</p><p id="stats">'+(p.health<.38?'Тяжёлое ранение':p.health<.98?'Ранен':'Без ран')+' · '+(p.water<.27?'Жажда':p.food<.25?'Голод':'Силы есть')+(p.bottle?touch?' · Есть бутылка':' · G бросить бутылку':'')+' · Бинты '+p.meds+' · Доски '+p.planks+'</p>'+
+  overlay('map','Плюти',chart(s,game.built)+'<p>'+goal(s)+'</p><p id="stats">'+(p.health<.38?'Тяжёлое ранение':p.health<.98?'Ранен':'Без ран')+' · '+(p.water<.27?'Жажда':p.food<.25?'Голод':'Силы есть')+(p.bottle?touch?' · Есть бутылка':' · G бросить бутылку':'')+' · Бинты '+p.meds+' · Доски '+p.planks+'</p>'+
    (p.health<.98&&p.meds?btn('Перевязать рану','heal'):'')+btn(touch?'Сложить карту':'Сложить карту · M','resume',true),true);break
  case 'heal':game.command('heal');resume();break
  case 'controls':overlay('controls','Управление',touch?
- '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его.</p><p>⇄ меняет оружие, ⊕ включает прицел, R меняет магазин. На карте можно перевязать рану. С досками в руках подойди к закрытой двери или окну.</p>'+back():
- '<p>WASD · шаг &nbsp; Shift · бег &nbsp; C · присесть<br>Мышь или стрелки · обзор<br>E · взять, открыть, прочесть<br>M · карта, цель и припасы</p><p>G · бросить пустую бутылку<br>Левая кнопка · удар или выстрел<br>Правая · прицел &nbsp; R · перезарядка<br>1 / 2 · топор / пистолет<br>Q · часы и патроны &nbsp; L · фонарь<br>H · перевязка &nbsp; B · прибить доску</p><p>Esc · пауза &nbsp; F · полный экран</p>'+back());break
+ '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его.</p><p>⇄ меняет оружие, ⊕ включает прицел, R меняет магазин. На карте можно перевязать рану. В рюкзаке можно мастерить, есть и пить. Чтобы поставить стену или настил, выбери чертёж, найди место и подтверди. Замки открываются ключом или ломиком. Шум привлекает заражённых.</p>'+back():
+ '<p>WASD · шаг &nbsp; Shift · бег &nbsp; C · присесть<br>Мышь или стрелки · обзор<br>E · взять, открыть, прочесть<br>M · карта &nbsp; I · рюкзак и крафт<br>E · прыжок или раскрытие купола<br>Enter · пропустить высадку</p><p>G · бросить пустую бутылку<br>Левая кнопка · удар или выстрел<br>Правая · прицел &nbsp; R · перезарядка<br>1 / 2 / 3 · топор / пистолет / дубинка<br>Q · часы и патроны &nbsp; L · фонарь<br>H · перевязка &nbsp; B · укрепить или починить</p><p>Стройка · E поставить, R повернуть, X отменить<br>Замок · ключ, ломик или удар по створке<br>Esc · пауза &nbsp; F · полный экран</p>'+back());break
  case 'options':
   overlay('options','Настройки',btn('Сложность <b>'+(forgiving?'История':'Выживание')+'</b>','story')+btn('Звук <b>'+(muted?'Выкл':'Вкл')+'</b>','mute')+btn('Качание камеры <b>'+(still?'Выкл':'Вкл')+'</b>','motion')+
    btn('Обзор <b>'+Math.round(sensitivity*100)+'%</b>','sense')+(!game?btn('Графика <b>'+({auto:'Авто',high:'Высокая',low:'Лёгкая'})[quality]+'</b>','quality'):'')+
@@ -126,11 +149,12 @@ async function launch(walk=false){
  let reset=false
  try{game=new Game(event,saved,walk)}catch{game=new Game(event);reset=true}
  try{
+  if(!walk&&(!saved||reset)){game.land();game.drop=new Descent(game,audio)}
   game.story=forgiving
   view=await makeView(canvas,game,quality,n=>document.querySelector('progress').value=95*n)
   view.draw(.01,still)
   if(!saved||reset)save(true)
-  resume();notice(reset?'Повреждённое сохранение. Начат новый маршрут.':touch?'Веди слева, чтобы идти. Справа — обзор.':'WASD · идти     E · действие     M · карта')
+  resume();if(!game.drop?.active||reset)notice(reset?'Повреждённое сохранение. Начат новый маршрут.':touch?'Веди слева, чтобы идти. Справа — обзор.':'WASD · идти     E · действие     M · карта'+(walk?'':'     I · рюкзак'))
  }catch(e){
   console.error(e)
   overlay('error','Не удалось открыть игру','<p>Проверь доступность WebGL 2, аппаратного ускорения и загрузку ресурсов.</p>'+btn('Перезагрузить','home',true)+exit)
@@ -148,12 +172,21 @@ function resume(){
  audio.pause(false);clearInput();last=performance.now();capture();refresh();frameId=requestAnimationFrame(loop)
 }
 function refresh(){
- const s=game.s,p=s.p,b=game.focus(),name=game.hand.inspect>.2?'':game.actionName(b)
+ const s=game.s,p=s.p,flight=game.drop?.active,placing=!!game.build
+ const b=flight||placing?null:game.focus()
+ const name=flight?game.drop.label:placing?'Поставить':game.hand.inspect>.2?'':game.actionName(b)
+ const hud=$('hud')
+ hud.classList.toggle('flight',!!flight);hud.classList.toggle('placing',placing)
+ $('radioLine').textContent=game.drop?.caption||''
+ $('skip').hidden=!flight
+ $('gear').hidden=!!s.walk
+ $('placement').textContent=placing?[(game.preview()?.reason||''),touch?'':'R · поворот    X · отмена'].filter(Boolean).join('    '):''
  $('near').textContent=name?'E  ·  '+name:''
- $('take').hidden=!b;$('take').textContent=name
+ $('take').hidden=!name;$('take').textContent=name
  $('strike').hidden=$('swap').hidden=!!s.walk
  $('strike').textContent=p.weapon==='gun'?'Огонь':'Удар'
- $('brace').hidden=!p.planks||!(b?.hinge||b?.kind==='glass')||!!b.open
+ $('brace').hidden=!p.planks||!(b?.hinge||b?.kind==='glass'||b?.hp<b?.max)||!!b.open||!!s.walk
+ $('brace').textContent=b?.hp<b?.max?'Ремонт':'Доска'
  $('throw').hidden=!p.bottle
  $('reload').hidden=p.weapon!=='gun';$('aim').hidden=p.weapon!=='gun'
  $('duck').classList.toggle('active',p.crouch)
@@ -165,7 +198,14 @@ function simulate(dt){
  const p=game.s.p
  p.yaw+=(down('ArrowLeft')-down('ArrowRight'))*dt*1.89
  p.pitch=clamp(p.pitch+(down('ArrowUp')-down('ArrowDown'))*dt*1.4,-1.38,1.31)
- game.tick(dt,{x:pad.x+down('KeyD')-down('KeyA'),z:pad.z+down('KeyW')-down('KeyS'),aim,inspect:watch||keys.has('KeyQ'),run:Math.hypot(pad.x,pad.z)>.92||keys.has('ShiftLeft')||keys.has('ShiftRight')})
+ const movement={x:pad.x+down('KeyD')-down('KeyA'),z:pad.z+down('KeyW')-down('KeyS')}
+ if(game.drop?.active){
+  game.drop.tick(dt,movement)
+  if(!game.drop.active)landed()
+  return
+ }
+ game.drop?.after(dt)
+ game.tick(dt,{...movement,aim,inspect:watch||keys.has('KeyQ'),run:Math.hypot(pad.x,pad.z)>.92||keys.has('ShiftLeft')||keys.has('ShiftRight')})
 }
 function advance(dt){
  if(mode!=='play')return
@@ -173,7 +213,7 @@ function advance(dt){
  for(let j=0;j<n&&mode==='play';j++)simulate(dt/n)
  const {p,rain,time,threat,power}=game.s
  if(mode==='play'&&game.s.broadcast)audio.tape('b',36-game.s.left)
- audio.update({...p,rain,time,threat,indoor:inside(p.x,p.z),generator:power?{...engine,occluded:!!game.layout.space.blocked(p,engine)}:null})
+ if(!game.drop?.active)audio.update({...p,rain,time,threat,indoor:inside(p.x,p.z),generator:power?{...engine,occluded:!!game.layout.space.blocked(p,engine)}:null})
  if(!game.s.walk&&time-lastSave>6)save()
  view.draw(Math.min(dt,.12),still);refresh()
 }
@@ -193,23 +233,49 @@ try{
 }catch{}
 for(const id of ['controls','options','new','credits','pause'])$(id).onclick=()=>panel(id)
 sheet.onclick=e=>{const b=e.target.closest('button');if(b)panel(b.dataset.action)}
-const bindings={KeyG:'throw',KeyB:'brace',KeyE:'use',Digit1:'axe',Digit2:'gun',KeyR:'reload',KeyH:'heal',KeyL:'light',KeyC:'crouch',Space:'attack'}
+function landed(){
+ clearInput();save(true)
+ if(!touch)notice('WASD · идти   E · взять   I · рюкзак   M · карта')
+}
+function actionInWorld(a){
+ if(mode!=='play')return
+ if(game.drop?.active){
+  if(a==='skip')game.drop.skip()
+  else if(a==='use')game.drop.act()
+  if(!game.drop.active)landed()
+  return
+ }
+ if(game.build){
+  if(a==='reload')a='rotate'
+  if(a==='attack')a='use'
+  if(!['use','cancel','rotate'].includes(a))return
+ }
+ if(a==='gear'||a==='map'){if(!game.s.walk||a==='map')panel(a);return}
+ game.command(a)
+ if(['use','eat','drink','brace'].includes(a))save()
+}
+$('skip').onclick=()=>actionInWorld('skip')
+const bindings={Digit3:'club',KeyX:'cancel',KeyG:'throw',KeyB:'brace',KeyE:'use',Digit1:'axe',Digit2:'gun',KeyR:'reload',KeyH:'heal',KeyL:'light',KeyC:'crouch',Space:'attack'}
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
  const k=e.code
  if(k==='Escape'||k==='KeyP'){
   e.preventDefault()
-  if(mode==='play')panel('pause')
-  else if(['map','read','pause'].includes(mode))resume()
+  if(mode==='play'&&game.build)actionInWorld('cancel')
+  else if(mode==='play')panel('pause')
+  else if(['map','read','pause','gear'].includes(mode))resume()
   else if(['controls','options','credits','confirm'].includes(mode))panel(game?'pause':'menu')
   return
  }
+ if(mode==='gear'&&k==='KeyI'){e.preventDefault();resume();return}
  if((mode==='read'&&k==='KeyE')||(mode==='map'&&k==='KeyM')){resume();return}
  if(mode!=='play')return
  e.preventDefault();keys.add(k)
- if(k==='KeyM')panel('map')
+ if(game.drop?.active&&['KeyE','Space','Enter'].includes(k))actionInWorld(k==='Enter'?'skip':'use')
+ else if(k==='KeyI'||k==='Tab')actionInWorld('gear')
+ else if(k==='KeyM')actionInWorld('map')
  else if(k==='KeyF')fullscreen()
- else if(bindings[k])game.command(bindings[k])
+ else if(bindings[k])actionInWorld(bindings[k])
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 function look(dx,dy,type){
@@ -220,7 +286,7 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
  if(mode!=='play')return
  if(e.pointerType==='mouse'&&document.pointerLockElement){
-  if(e.button===2)aim=true;else if(e.button===0)game.command('attack')
+  if(e.button===2)aim=true;else if(e.button===0)actionInWorld('attack')
   return
  }
  const stick=e.pointerType!=='mouse'&&e.clientX<innerWidth*.45
@@ -246,7 +312,7 @@ function release(e){
  if(a.stick){
   pad={x:0,z:0};$('stick').style.cssText='';$('stick').firstElementChild.style.transform=''
  }else if(a.travel<5&&e.pointerType==='mouse'&&e.type==='pointerup'&&!e.button&&mode==='play'){
-  game.command('attack');capture()
+  actionInWorld('attack');capture()
  }
  pointers.delete(e.pointerId)
 }
@@ -256,10 +322,12 @@ for(const b of document.querySelectorAll('#touch button'))b.onpointerdown=e=>{
  const a=b.dataset.do
  if(a==='watch'){watch=!watch;return}
  if(a==='aim'){aim=!aim;return}
- if(a==='map'){panel(a);return}
- watch=false;game.command(a)
+ watch=false;actionInWorld(a)
 }
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&mode==='play'&&!touch)panel('pause')})
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement&&mode!=='play'){document.exitPointerLock();return}
+ if(!document.pointerLockElement&&mode==='play'&&!touch)panel('pause')
+})
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&mode==='play')panel('pause')
  if(document.hidden)audio.pause(true)
@@ -272,9 +340,9 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();save();overlay
 function report(){
  if(!game)return {mode}
  const {p,infected,taken,rain,time,power,broadcast,left,end}=game.s
- return {mode,walk:!!game.s.walk,coords:'metres, north is -Z, east +X, yaw 0 looks north',player:p,goal:goal(game.s),time,rain,power,broadcast,left,end,
-  focus:game.focus()?.id,items:items.filter(a=>!taken[a.id]&&dist(a,p)<18),infected:infected.filter(a=>dist(p,a)<28).map(({id,x,z,mode,hp})=>({id,x,z,mode,hp})),
-  panels:game.layout.parts.filter(b=>b.hinge||b.hp<b.max||b.boards).map(({id,hp,boards,open})=>({id,hp,boards,open}))}
+ return {mode,phase:game.drop?.phase||'ground',altitude:game.drop?.altitude,caption:game.drop?.caption,placement:game.preview(),crafting:mode==='gear'?{page,selected}:undefined,walk:!!game.s.walk,coords:'metres, north is -Z, east +X, yaw 0 looks north',player:p,goal:goal(game.s),time,rain,power,broadcast,left,end,
+  focus:game.drop?.active?null:game.focus()?.id,items:[...items,...game.loot].filter(a=>!taken[a.id]&&dist(a,p)<18),infected:infected.filter(a=>dist(p,a)<28).map(({id,x,z,mode,hp})=>({id,x,z,mode,hp})),
+  panels:game.layout.parts.filter(b=>b.hinge||b.hp<b.max||b.boards).map(({id,hp,boards,open,locked})=>({id,hp,boards,open,locked})),built:game.built.map(({kind,x,z,hp})=>({kind,x,z,hp}))}
 }
 window.render_game_to_text=()=>JSON.stringify(report())
 Object.defineProperty(window,'__AI_TEST_STATE__',{get:report,configurable:true})

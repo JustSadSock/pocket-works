@@ -154,3 +154,55 @@ progress{accent-color:var(--gold);height:5px;width:min(240px,72vw)}
 #diagnostics{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(4vw,var(--right));width:44px;height:44px;color:#f5eedc;filter:drop-shadow(0 1px 4px #000);justify-content:center}
 #diagnostics:hover{color:var(--gold)}
 .workshop-mode{--workshop-accent:var(--gold)}
+
+#hud.flight .row,#hud.flight #touch>button:not(#take),#hud.flight #dot,
+#hud.placing .row,#hud.placing #touch>button:not(#take),#construct,.touch #skip span{display:none}
+#hud.placing #construct{display:flex;position:absolute;top:var(--top);left:var(--left);gap:7px}
+#hud #construct button{position:static}
+#hud #skip{top:var(--top);left:var(--left);font-size:13px;color:#eaddca}
+#skip span{white-space:pre}
+#radioLine,#placement{position:absolute;text-align:center;left:50%;transform:translateX(-50%);bottom:6%;font:clamp(15px,2.3vh,21px)/1.4 ibm-plex-mono;width:max-content;max-width:min(90%,720px);text-shadow:0 1px 4px #000;background:#10130edb;padding:6px 15px;color:var(--bone);text-wrap:balance}
+#placement{bottom:13%;color:var(--gold);font-size:14px;white-space:pre-wrap}
+#radioLine:empty,#placement:empty{display:none}
+#hud:has(#radioLine:not(:empty)) #notice{bottom:auto;top:15%}
+#hud.flight #near{top:56%;color:#ffdf9b}
+#hud.flight #take,#hud.placing #take{bottom:42%}
+#hud #gear{color:var(--gold)}
+#sheet:has(.folio){width:min(100%,690px);padding:clamp(12px,3vmin,27px);background-image:repeating-linear-gradient(0deg,transparent 0 23px,#68542d14 23px 24px),linear-gradient(93deg,#e3d5afe8,#eee2bfef 48%,#cbbc98ee 50%,#ece0bdf0 52%,#e5d4a8eb),url(./land/worn_plaster_wall-Diffuse.webp);background-size:auto,auto,cover}
+#sheet:has(.folio) h2{display:none}
+.folio{display:flex;align-items:center;gap:18px}
+#sheet .folio button{width:auto;font-size:20px;opacity:.76;border:0}
+#sheet .folio .current{color:#823719;opacity:1;border-bottom:3px solid}
+#sheet .folio .closeBook{margin-left:auto;font:14px ibm-plex-mono;text-transform:none}
+.spread{display:grid;grid-template-columns:1fr 1fr;gap:9%;align-items:start}
+.stock{font-size:14px;padding:12px 0;border-bottom:1px solid #624d3866;margin-bottom:9px}
+.spread svg{width:100%;height:clamp(78px,14vh,125px);color:#483c2d}
+#sheet .spread p,.needs{font-size:14px;line-height:1.42;margin:6px 0 10px}
+#sheet .spread button{font-size:16px;min-height:44px;letter-spacing:.018em}
+#sheet .spread button.chosen{color:#842e0c;padding:0 8px;background:#8e46201c}
+#sheet .spread button:disabled{opacity:.59;cursor:default;color:#453521}
+#sheet .spread button.gold:disabled{background:#6a6352;color:white;opacity:1;min-width:0}
+#sheet .spread button.gold:disabled:after{display:none}
+#sheet .spread button.gold{min-width:0}
+.needs{font-weight:bold}
+.missing{color:#8d3314}
+@media(max-width:525px){
+ #sheet:has(.folio){padding:13px}
+ #sheet .folio button{font-size:17px}
+ #sheet .folio .closeBook{font-size:12px}
+ .spread{gap:7%}
+ #sheet .spread button{font-size:14px}
+ #sheet .spread p,.needs,.stock{font-size:13px}
+ #sheet .spread button.gold{padding:8px;gap:3px}
+ .touch #radioLine{bottom:max(28%,215px);font-size:13px;width:92%}
+ #hud .row button{min-width:42px;padding:0 5px}
+ .row{gap:3px}
+}
+@media(max-height:500px){
+ #sheet:has(.folio){padding:8px 16px}
+ .stock{padding:6px 0;margin:0}
+ .spread svg{height:67px}
+ #sheet .spread button{font-size:14px}
+ #hud.flight #radioLine{font-size:13px;max-width:60%}
+ #placement{font-size:12px;max-width:52%}
+}

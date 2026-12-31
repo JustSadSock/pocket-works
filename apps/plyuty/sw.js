@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.0.0';
-const APP_VERSION = '1.0.0';
+const CACHE_NAME = 'plyuty-v1.1.0';
+const APP_VERSION = '1.1.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Первая глава «Сторона Б». Улица Малишка, вылазка за топливом, оборона дома и два исхода передачи."];
+const RELEASE_NOTES = ["Высадка с борта, новая озвучка, шесть калиток с ключами, поиск припасов и крафт. Изменились дворы, поворот и берег. После эфира можно остаться в Плютах."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,13 @@ const APP_SHELL = [
   './icons/icon.svg',
   './GEOGRAPHY.txt',
   './actors.js',
+  './descent.js',
+  './gear.js',
+  './banks.js',
+  './fieldbook.js',
+  './crafting.js',
+  './yards.js',
+  './sounds/sortie.mp3',
   './architecture.js',
   './audio.js',
   './dawn.webp',
