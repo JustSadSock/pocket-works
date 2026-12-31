@@ -4,6 +4,24 @@
 import {locations} from './levels.js'
 const round=x=>Math.round(x*100)/100
 const start=()=>({x:0,y:0,z:0,w:9,d:6,kind:'start'})
+// Each crossing is tied to the obstacle in the world. The departure,
+// the trigger and the receiving shore all have stable map IDs.
+function crossings(index,land,route){
+  const result=[]
+  const boosts=new Set(route.flat().filter(p=>p?.boost).map(p=>p.land))
+  for(const [from,a] of land.entries()){
+    const kind=index===0&&from===1?'sail':boosts.has(from)?'boost':
+      a.pressure!=null?'sluice':a.kind==='bounce'||a.duet||a.kind==='bridge'?a.kind:null
+    if(!kind)continue
+    const to=kind==='bridge'?from:from+(kind==='sluice'?2:1)
+    const dest=land[to],edge=round(dest.z+dest.d/2-(kind==='bridge'?.92:0))
+    const peers=kind==='bridge'||kind==='sluice'?[dest]:land.filter(l=>Math.abs(l.z+l.d/2-edge)<.56)
+    result.push({kind,from,to,edge,left:Math.min(...peers.map(l=>l.x-l.w/2)),
+      right:Math.max(...peers.map(l=>l.x+l.w/2))})
+  }
+  return result
+}
+
 export function voyage(index){
   const chapter=Math.floor(index/12),land=[start()],things=[],route=[]
   let now=[0,0],front=3,link=0,hint=''
@@ -122,17 +140,127 @@ export function voyage(index){
   function boost(){
     route.push([-.74,.74].map(x=>({...waypoint(now[0],x),boost:true})))
   }
+  // New courtyards start at the former finishing quay. Returning players
+  // keep the exact same platforms, positions, landmarks and parcel IDs.
+  // Each stop in route describes a real input goal, never a cutscene.
+  function sluice(driver,hard=false,winch=false){
+    const rider=1-driver,from=now[0],edge=land[from]
+    const lane=i=>(i?1:-1)*2.96
+    const control=waypoint(from,lane(driver),-edge.d*.5+1.45)
+    const boarding=waypoint(from,lane(rider),-edge.d*.5+1.47)
+    const source=things.length
+    put('pad',control,driver,++link,{lock:'sluice',step:0})
+    const spans=[0,1].map(i=>add('bridge',lane(i),round(edge.y+(i===driver?.24:.32)),
+      -(front+3.82),hard?2.68:3.75,5.36,{link,pressure:source+(i===driver?1:0)}))
+    if(winch){
+      const deck=land[spans[rider]]
+      Object.assign(deck,{crank:0,armed:false,hoist:2.83})
+    }
+    front=round(front+7.64)
+    const banks=[0,1].map(i=>add(hard&&i===driver?'ice':i?'wood':'garden',
+      lane(i),round(edge.y+(i===driver?.55:winch?4.12:.83)),-(front+2.73),4.55,5.46))
+    front=round(front+5.46)
+    const latch=waypoint(banks[rider],0,1.12),catcher=waypoint(banks[driver],0,.7)
+    put('pad',latch,rider,link,{lock:'sluice',step:1})
+    put('pad',catcher,driver,link,{lock:'sluice',step:2})
+    things[source].span=spans[rider]
+    things[source+1].span=spans[driver]
+    const pair=(a,b)=>driver?[b,a]:[a,b]
+    route.push(pair({...control,thing:null},boarding),
+      pair(null,waypoint(spans[rider])))
+    if(winch){
+      const drum=waypoint(from,lane(rider),-edge.d*.5+1.45)
+      route.push(pair({...drum,turn:spans[rider]},null))
+    }
+    route.push(pair(null,{...latch,stage:1}),
+      pair(waypoint(spans[driver]),null),
+      pair(catcher,latch))
+    now=banks
+    wood(0,round(edge.y+.35),9.5,6,1.43)
+  }
+
+  // A single exchange must cross both letters before the receiving
+  // chutes can be sealed. The second delivery can take a different line.
+  function exchange(style){
+    fork(['wood',-3.47,.68,4.64],['rock',3.31,.27,4.71],1.47)
+    const orders=[++link,++link]
+    const parcels=now.map((l,i)=>waypoint(l))
+    parcels.forEach((p,i)=>put('cargo',p,i,orders[i],{twin:orders[1-i]}))
+    route.push(parcels)
+    if(style===1)fork(['ice',-4.33,1.17,4.81,7.2],['garden',3.73,1.36,4.95,7.2])
+    if(style===2)fork(['rock',-3.12,1.73,4.95],['wood',4.18,1.22,4.18])
+    wood(0,1.18,9.75,6.8,1.47)
+    const meet=[waypoint(now[0],-.77),waypoint(now[1],.77)]
+    route.push(meet,[{...meet[0],exchange:orders[1]},{...meet[1],exchange:orders[0]}])
+    if(style===0)fork(['wood',-3.71,1.86,4.64,6.54],['garden',2.89,.53,4.83,6.54])
+    if(style===1){
+      fork(['wood',-3.33,1.32,4.6],['ice',3.76,1.93,5.43,7])
+      fork(['garden',-4.02,.55,4.78],['wood',4.16,1.29,5.56],1.43)
+    }
+    if(style===2){
+      ferry(.26,.17,7.73,-.35)
+      fork(['ice',-3.76,.34,4.96,7],['wood',3.64,.87,4.57,7],1.48)
+      fork(['wood',-4.24,.48,4.33],['ruin',4.01,1.64,4.91])
+    }
+    const chutes=now.map(l=>waypoint(l)),first=things.length
+    chutes.forEach((p,i)=>put('socket',p,i,orders[1-i],{twin:first+1-i}))
+    route.push(chutes)
+    quay('bridge',0,.76,7.72,8.3,1.24,{link:orders[0]})
+    sand(0,.24,9.12,6,1.41)
+  }
+
+  // Two print beds. Each impression combines the shapes stamped by the
+  // two couriers. A late reply spoils only the current pair of impressions.
+  function plates(sequence,layout=0){
+    const vertical=i=>layout===2||layout===1&&i===1
+    const beds=now=[0,1].map(i=>add(i?'wood':'garden',i?3.47:-3.47,
+      i?.77:.62,-(front+5.65),6.28,8.18))
+    front=round(front+9.74)
+    const spots=beds.map((l,i)=>[0,1].map(note=>waypoint(l,
+      vertical(i)?0:note?1.57:-1.57,vertical(i)?note?-1.6:1.6:0)))
+    link++
+    for(let i=0;i<2;i++)for(let note=0;note<2;note++)
+      put('pad',spots[i][note],i,link,{lock:'press',sequence,layout,note})
+    for(const [beat,stamp] of [...sequence].entries()){
+      route.push(spots.map((pair,i)=>({...pair[(Number(stamp)>>i)&1],beat:beat+1})))
+    }
+    bridge(0,.43,7.12,7.4,1.44)
+  }
   function finish(gap=1.95){
-    quay('finish',0,0,9,6,gap)
-    return {index,chapter,title:locations[index].title,hint,length:-area(0).z,land,things,route}
+    const extended=[10,19,32,46,49,58,75,79,87,91,93].includes(index)
+    let annex
+    if(extended){
+      annex={first:land.length,things:things.length}
+      wood(0,0,9,6,gap)
+      switch(index){
+        case 10:sluice(0);break
+        case 19:exchange(0);break
+        case 32:sluice(1,false,true);post();exchange(0);break
+        case 46:exchange(1);break
+        case 49:plates('031');break
+        case 58:plates('1302',1);break
+        case 75:plates('20132',2);wood(0,.1,9.31,6,1.5);sluice(1,true);break
+        case 79:sluice(0,true);post();sluice(1,true,true);break
+        case 87:exchange(2);post();sluice(1,true);break
+        case 91:plates('213021',1);wood(0,.1,9.23,6,1.52);sluice(0,true);break
+        case 93:sluice(1,true,true);post();exchange(1);plates('3012031',2);break
+      }
+      if([10,32,75,79,87,91,93].includes(index))hint+=' На шлюзе не сходите с круга, пока напарник не займёт следующий.'
+      if([32,79,93].includes(index))hint+=' Когда напарник встанет на мост перед высокой стеной, пробеги вдоль троса к колесу.'
+      if([19,32,46,87,93].includes(index))hint+=' На сортировке обменяйтесь двумя письмами и опустите их в ящики одновременно.'
+      if([49,58,75,91,93].includes(index))hint+=' На печатном дворе вставайте на фигуры с табличек своего цвета. Следите за сменой сторон.'
+    }
+    quay('finish',0,0,9,6,extended?1.63:gap)
+    return {index,chapter,title:locations[index].title,hint,length:-area(0).z,land,things,route,crossings:crossings(index,land,route),...(annex?{annex}:{})}
   }
   switch(index){
     // I. A street tips away from the front door. Wide landings teach
     // movement before opening the harbour into separate routes.
     case 0:
-      hint='Бегите к флагам. Прыгайте с края на край. У каждого свой цвет. Встаньте на оба круга вместе.'
+      hint='Бегите за бумажными птицами. Оба зажмите прыжок и держите до сада. Дальше встаньте на круги своего цвета вместе.'
       wood(-.6,.18,8.5,7,.03)
-      garden(-1.6,.88,7.5,7,1.15)
+      garden(-1.6,.88,7.5,7,10.6)
+      for(const mark of route.at(-1))mark.sail=true
       sand(.5,.2,9.4,6.7,1.5)
       fork(['wood',-2.85,.68,4.8,6],['rock',2.85,.13,4.6,6.2],1.27)
       pads()

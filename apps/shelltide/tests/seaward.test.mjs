@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {guideFreedom} from './pilot.mjs'
 import {voyage} from '../voyages.js'
 import {freedom,landingSpot,disembark} from '../freedom.js'
 
@@ -9,22 +10,31 @@ function run(s,ticks,jump=false){
   return events.map(e=>e.type)
 }
 
-test('An early paired jump catches the first roof, including the 58 frame takeoff',()=>{
+function reachPads(s){
+  const {route}=voyage(0)
+  let n=0
+  for(let j=0;j<900;j++){
+    const {inputs,arrived}=guideFreedom(s,route[n])
+    if(arrived){n++;continue}
+    s.tick(1/60,inputs)
+    if(s.things.every(t=>t.done))return
+  }
+  assert.fail('Pilot missed the paired pressure plates')
+}
+
+test('An early paired glide catches the first roof, including the 58 frame takeoff',()=>{
   for(const takeoff of [57,58,59,60,61]){
     const s=freedom(voyage(0))
     run(s,takeoff)
-    run(s,30,true)
-    assert(!run(s,44).includes('fall'))
+    const events=run(s,133,true)
+    assert(events.includes('sail')&&!events.includes('fall'))
     assert.deepEqual(s.players.map(p=>p.ground),[2,2])
   }
 })
 
 test('Both couriers can walk from their pad to the flags without a jump',()=>{
   const s=freedom(voyage(0))
-  for(const [i,p] of s.players.entries()){
-    const a=s.land[4+i]
-    Object.assign(p,{x:i?2.928:-2.928,y:a.y,z:a.z,ground:a.id})
-  }
+  reachPads(s)
   s.tick(1/60)
   const state=s.save()
   const legacy=state.land[6]
@@ -43,12 +53,13 @@ test('Landing projection follows the jump and leaves both players untouched',()=
   const s=freedom(voyage(0))
   assert.equal(landingSpot(s,s.players[0]),undefined)
   run(s,66)
-  run(s,20,true)
+  run(s,33,true)
+  assert(s.sailing)
   const before=s.save()
   const points=s.players.map(p=>landingSpot(s,p))
   assert.deepEqual(before,s.save())
   assert.deepEqual(points.map(p=>p.id),[2,2])
-  for(let n=0;n<45&&!s.players[0].grounded;n++)run(s,1)
+  for(let n=0;n<132&&!s.players[0].grounded;n++)run(s,1,true)
   for(const [i,p] of s.players.entries()){
     assert.equal(p.ground,points[i].id)
     assert.ok(Math.abs(p.z-points[i].z)<.12)
@@ -57,10 +68,7 @@ test('Landing projection follows the jump and leaves both players untouched',()=
 
 test('Running through both flags never walks a player off the next shore',()=>{
   const level=voyage(0),s=freedom(level)
-  for(const [i,p] of s.players.entries()){
-    const a=s.land[4+i]
-    Object.assign(p,{x:i?2.928:-2.928,y:a.y,z:a.z,ground:a.id})
-  }
+  reachPads(s)
   run(s,165)
   assert(s.won)
   const next=freedom(voyage(1))

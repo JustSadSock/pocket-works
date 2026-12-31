@@ -350,6 +350,100 @@ test('saves | serialize in flight, resume deterministically, reject corrupt or u
   assert.equal(freedom(m,data).time,0)
 })
 
+function reachYard(index,condition){
+  const map=voyage(index)
+  const s=freedom(map)
+  let n=0
+  for(let frame=0;frame<7200;frame++){
+    const plan=guideFreedom(s,map.route[n])
+    if(plan.arrived&&n+1<map.route.length){n++;continue}
+    s.tick(1/60,plan.inputs)
+    if(condition(s))return {s,map}
+  }
+  assert.fail('Unreached courtyard '+index)
+}
+
+test('locks | a short pressure pulse cannot secure a span, no respawn anchor on a draining bridge',()=>{
+  const {s}=reachYard(10,s=>s.land.some(a=>a.pressure!=null&&a.active))
+  const a=s.land.find(a=>a.pressure!=null&&a.active)
+  const feed=s.things[a.pressure]
+  const hold=s.players[feed.who]
+  assert.ok(feed.active&&!feed.done&&!s.links[a.link])
+  advance(s,23,[{x:1},{}])
+  assert.ok(!feed.active&&a.active)
+  assert.equal(hold.ground,feed.base)
+  advance(s,79)
+  assert.ok(!a.active&&a.phase===0&&!feed.done&&!s.links[a.link])
+  for(const player of s.players)assert.notEqual(player.safe.ground,a.id)
+})
+
+test('locks | the load catches the winding pawl and a running partner lifts the deck',()=>{
+  const {s,map}=reachYard(32,s=>s.land.some(a=>a.armed&&a.crank>.24))
+  const deck=s.land.find(a=>a.armed),height=deck.y
+  const {who}=s.things[deck.pressure]
+  assert.equal(s.players[1-who].ground,deck.id)
+  assert.ok(deck.crank<.5&&!s.links[deck.link])
+  const restored=freedom(map,s.save())
+  for(const test of [s,restored]){
+    advance(test,28,[{},{x:-1}])
+    advance(test,25)
+  }
+  assert.deepEqual(s.save(),restored.save())
+  assert.ok(deck.y>height+1.36)
+  nearly(s.players[1-who].y,deck.y)
+})
+
+test('postal counter | trading two packages is atomic and a single chute cannot consume one',()=>{
+  const {s,map}=reachYard(19,s=>s.players.every((p,i)=>p.cargo?.who===1-i))
+  assert.equal(s.things[s.players[0].cargo.id].twin,s.players[1].cargo.link)
+  const chutes=s.things.filter(t=>t.kind==='socket'&&t.twin!=null)
+  const addresses=chutes.map(t=>({land:t.base,x:t.x,z:t.z,thing:t.id}))
+  for(let f=0;f<460&&!chutes[0].window;f++){
+    const input=guideFreedom(s,addresses).inputs
+    input[1].act=false
+    s.tick(1/60,input)
+  }
+  assert.ok(chutes[0].window>0&&!chutes[1].window)
+  const reload=freedom(map,s.save())
+  for(const model of [s,reload])advance(model,122)
+  assert.deepEqual(reload.save(),s.save())
+  assert.ok(!chutes[0].window&&chutes.every(t=>!t.done&&!s.links[t.link]))
+  assert.ok(s.players.every(p=>p.cargo))
+})
+
+test('printing press | a wrong pair smudges one impression and waits for a changed footprint',()=>{
+  const {s}=reachYard(49,s=>s.things.some(t=>t.lock==='press'&&t.notes===1))
+  const impressions=s.things.filter(t=>t.lock==='press')
+  assert.ok(impressions.every(t=>t.window>0&&!t.done))
+  const events=advance(s,260)
+  assert.equal(events.filter(e=>e==='smudge').length,1)
+  assert.ok(impressions.every(t=>t.notes===0&&!t.done))
+})
+
+test('courtyards | saved passengers and parcels from the old finish keep their position',()=>{
+  const map=voyage(19),old=structuredClone(map)
+  old.things.length=map.annex.things
+  old.land.length=map.annex.first+1
+  old.land.at(-1).kind='finish'
+  delete old.annex
+  const s=freedom(old)
+  let n=0
+  for(let i=0;i<1800&&!s.players[1].cargo;i++){
+    const plan=guideFreedom(s,old.route[n])
+    if(plan.arrived){n++;continue}
+    s.tick(1/60,plan.inputs)
+  }
+  assert.ok(s.players[1].cargo)
+  const data=s.save()
+  const resumed=freedom(map,data)
+  assert.deepEqual(resumed.players,s.players)
+  assert.deepEqual(resumed.things.slice(0,old.things.length),s.things)
+  assert.equal(resumed.time,s.time)
+  assert.equal(resumed.land[map.annex.first].kind,'wood')
+  assert.equal(resumed.land.length,map.land.length)
+  assert.equal(data.land.at(-1).kind,'finish')
+})
+
 // Full authored paths including optional side visits. No teleportation,
 // state edits, dropped hazards or alternative controls for simulation.
 for(let chapter=0;chapter<8;chapter++){
@@ -363,7 +457,7 @@ for(let chapter=0;chapter<8;chapter++){
         if(arrived){way++;since=0;continue}
         if(++since>720)assert.fail('stalled on voyage '+(i+1)+' at waypoint '+way+' · '+s.goal)
         const events=s.tick(1/60,inputs)
-        assert.ok(!s.sailing&&!events.some(e=>e.type==='sail'),'pilot should not hold jump')
+        if(!m.route[way][0]?.sail)assert.ok(!s.sailing&&!events.some(e=>e.type==='sail'),'pilot used sail outside a gliding passage')
         falls+=events.filter(e=>e.type==='fall').length
         frames++
         if(!resumed&&way>=m.route.length/2){

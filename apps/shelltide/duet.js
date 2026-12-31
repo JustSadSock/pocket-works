@@ -10,7 +10,9 @@ const tau=PI*2, ivory=0xffeaca,ink=0x103455,brass=0xffb237,copper=0xad4925
 const paint=[0xe32b17,0x10489b],mint=0x49f5bf,sides=[-1,1]
 const clamp=(x,l,h)=>min(h,max(x,l))
 const wheels=[[2,6],[5,1],[7,4]]
-const catches=[[0,1.22],[-1.58,.63],[1.63,1.24],[-.35,.58]]
+// With one side parked, even at full lift the marble at x=0
+// reaches 1.203. Keep the opening ring beyond that single-seat arc.
+const catches=[[0,1.54],[-1.58,.63],[1.63,1.24],[-.35,.58]]
 const faces=[[4,1,5,0,2,3],[3,2,0,5,4,1]]
 const styles=[0xffab35,0x37e3b7,0xff9273,0xfff5cf,0xf599d3,0x85d7ff]
 const counters=['Кольцо','Треугольник','Сердце','Звезда','Ракушка','Капля']
@@ -91,7 +93,7 @@ export function duet(index,fx,done,checkpoint){
   }
   const confetti=Array.from({length:23},(_,i)=>ball(scene,[mint,brass,ivory][i%3],0,0,0,.04))
   function scale(){
-    const tap=[0,0]
+    const tap=[0,0],teeth=[0,0],clickAfter=[0,0],brakeAfter=[0,0]
     const rail=group(scene,0,0,1.43)
     box(rail,ink,0,0,0,5.56,.16,.39)
     box(rail,brass,0,.073,.204,5.56,.04,.045)
@@ -118,17 +120,36 @@ export function duet(index,fx,done,checkpoint){
     return {
       get goal(){return 'Вверх и вниз · шар в кольцо · '+data.stage+'/4'},
       snapshot(){return {ends:[...data.ends],marble:{x:data.x,y:height(),v:data.v},target:catches[data.stage],held:data.held}},
-      command(i,c){if(c==='act')sound('drop',i);else if(c!=='alt')tap[i]=c==='up'||c==='right'?1:-1},
+      command(i,c){
+        if(c==='act'){
+          if(data.time>=brakeAfter[i]){
+            brakeAfter[i]=data.time+.34
+            if(abs(data.v)>.22)fx('brake',i,'brass',min(1,abs(data.v)*.49))
+            else sound('drop',i)
+          }
+        }else if(c!=='alt')tap[i]=c==='up'||c==='right'?1:-1
+      },
       step(dt){
         for(let i=0;i<2;i++){
           const k=keys[i],v=Number(k.has('up')||k.has('right'))-Number(k.has('down')||k.has('left'))
-          data.ends[i]=clamp(data.ends[i]+(v*dt||tap[i]*.066)*1.12,.18,1.42)
+          const old=data.ends[i]
+          data.ends[i]=clamp(old+(v*dt||tap[i]*.066)*1.12,.18,1.42)
+          // Only the part of the lift that moved can make a ratchet click.
+          const change=abs(data.ends[i]-old)
+          teeth[i]+=change
+          if(change&&teeth[i]>=.31&&data.time>=clickAfter[i]){
+            teeth[i]=0;clickAfter[i]=data.time+.23
+            fx('ratchet',i,'brass',.42)
+          }
           tap[i]=0
         }
         const braking=keys.some(k=>k.has('act'))
         data.v=(data.v+dt*6.5*(data.ends[0]-data.ends[1]))*exp(-dt*(braking?15.8:1.56))
         data.x+=data.v*dt
-        if(abs(data.x)>2.37){data.x=Math.sign(data.x)*2.37;data.v*=-.38;if(abs(data.v)>.4)sound('drop')}
+        if(abs(data.x)>2.37){
+          data.x=Math.sign(data.x)*2.37;data.v*=-.38
+          if(abs(data.v)>.4)fx('bump',data.x<0?0:1,'wood',min(1,abs(data.v)*.77))
+        }
         const [tx,ty]=catches[data.stage]
         const near=hypot(tx-data.x,ty-height())<.277
         data.held=near?data.held+dt:max(0,data.held-2*dt)
@@ -151,6 +172,7 @@ export function duet(index,fx,done,checkpoint){
     }
   }
   function choir(){
+    const chimeAfter=[0,0]
     // Each porcelain lid has an embossed symbol so color is never the only clue.
     function face(k){
       const c=document.createElement('canvas');c.width=c.height=160
@@ -206,7 +228,12 @@ export function duet(index,fx,done,checkpoint){
       let n=data.slot[i]
       if(c==='act'){
         if(solved(i,n))return
-        data.flipped[i]=data.flipped[i]===n?-1:n;sound('pearl',i)
+        data.flipped[i]=data.flipped[i]===n?-1:n
+        if(data.flipped[i]<0)sound('move',i)
+        else if(data.time>=chimeAfter[i]){
+          chimeAfter[i]=data.time+.14
+          fx('chime',i)
+        }
         const [a,b]=data.flipped
         if(a>=0&&b>=0){
           if(faces[0][a]===faces[1][b]){
@@ -284,7 +311,8 @@ export function duet(index,fx,done,checkpoint){
     function reset(){data.ready=0;data.strikes=[0,0]}
     function rotate(i,c){
       if(c==='act'){
-        if(data.ready<1.1){sound('no',i);return}
+        // Early knocks restart just the count. Keep the solved gears.
+        if(data.ready<1.1){reset();sound('no',i);return}
         if(!data.strikes[i]){data.strikes[i]=1;sound('drop',i)}
         if(data.strikes.every(Boolean)){award(3);reset()}
         return

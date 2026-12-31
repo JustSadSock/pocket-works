@@ -330,3 +330,17 @@ h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
 #task .d5{transform:rotate(45deg)}
 #task .d6{transform:rotate(90deg)}
 #task .d7{transform:rotate(135deg)}
+
+#paper[data-view="trials"] button:not(.back){
+  display:grid;grid-template-columns:1.32em 1fr 3em 1.1em;gap:.6em;align-items:center
+}
+#paper[data-view="trials"] i{font-style:normal;letter-spacing:.09em;font-size:.75em;color:#b64221}
+#paper[data-view="trials"] .stamp{width:1.26em;height:1.26em;color:#225868}
+#paper[data-view="trials"] .stamp:last-child{color:#b64221}
+#paper[data-view="prize"]{text-align:center}
+#paper[data-view="prize"] div .stamp{width:4em;height:4em;color:#ce4e27;transform:rotate(-9deg)}
+@media(orientation:landscape) and (max-height:510px){
+ #paper[data-view="trials"]{display:grid;grid-template-columns:1fr 1fr;gap:2px 9px;width:min(93vw,770px)}
+ #paper[data-view="trials"] :is(h2,small,.back){grid-column:1/-1}
+ #paper[data-view="trials"] button:not(.back){font-size:clamp(11px,1.9vw,15px);padding-inline:8px;gap:.35em}
+}

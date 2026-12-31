@@ -12,17 +12,18 @@ import {controllers} from './input.js'
 // Service worker registration is owned by shared/update-manager.js.
 installMobileRuntime()
 const ns='pocket-works:shelltide'
-createWorkshopMode({appName:'Квартирный прилив',version:'1.2.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
+createWorkshopMode({appName:'Квартирный прилив',version:'1.3.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
 const $=id=>document.getElementById(id)
 const names=['Луша','Тюк'],chapters=['До первого удара','Цены плывут','Опись чужих вещей','Тёплый лёд','До востребования','Кто моргнёт первым','Между ударами','По обе стороны моря']
 const intro=$('primary-action'),paper=$('paper'),hud=$('hud'),dim=$('dim'),canvas=$('sea')
-let settings={music:true,fx:true,voice:true,captions:true,guided:false,auto:true,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,touch:matchMedia('(pointer:coarse)').matches,slow:false}
+let settings={music:true,fx:true,chatter:true,voice:true,captions:true,guided:false,auto:true,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,touch:matchMedia('(pointer:coarse)').matches,slow:false}
 let save={reached:0,stars:[],current:null,complete:false,seconds:0}
+let trial=null
 let bossKey=null,walk,acc=0,autosave=0,spoken=[],lastPrompt='',freeStart=0
 const staged=new Set([0,5,12,21,24,31,35,36,41,43,48,53,59,60,66,72,77,83,84,90,94,95])
 const duels=[35,59,94]
-const landing={95:'Навстречу',8:'К лодке',15:'На рынок',50:'Нырнуть',70:'Зажечь маяк',82:'Взлететь'}
-const specials={95:()=>import('./postflight.js').then(m=>m.postflight),8:()=>import('./lifeboat.js').then(m=>m.lifeboat),15:()=>import('./flock.js').then(m=>m.flock),70:()=>import('./beacon.js').then(m=>m.beacon),50:()=>import('./dive.js').then(m=>m.dive),82:()=>import('./flight.js').then(m=>m.flight)}
+const landing={95:'Навстречу',8:'К лодке',15:'На рынок',54:'К колоколам',50:'Нырнуть',70:'Зажечь маяк',82:'Взлететь'}
+const specials={54:()=>import('./chimes.js').then(m=>m.chimes),95:()=>import('./postflight.js').then(m=>m.postflight),8:()=>import('./lifeboat.js').then(m=>m.lifeboat),15:()=>import('./flock.js').then(m=>m.flock),70:()=>import('./beacon.js').then(m=>m.beacon),50:()=>import('./dive.js').then(m=>m.dive),82:()=>import('./flight.js').then(m=>m.flight)}
 let mode='home',state,world,line=0,history=[],active=null,age=0,live=0,guest,noticeTimer,last=0,sceneNo=0,lock=false,run
 function toast(text){
   $('toast').textContent=text
@@ -42,6 +43,7 @@ try{
     }
   }
 }catch{toast('Не удалось прочитать сохранение. Можно начать заново.')}
+if(!save.practices||typeof save.practices!=='object'||Array.isArray(save.practices))save.practices={}
 const audio=sound(settings)
 const input=controllers({press,paused:()=>!dim.hidden,mode:()=>mode,slow:()=>settings.slow,changed:()=>{if(state)update();if(!dim.hidden&&paper.dataset.view==='settings')options()},disconnected:()=>{pause();toast('Геймпад отключён. Можно продолжить с клавиатуры.')}})
 const direct=guidance(hud,input,settings)
@@ -57,7 +59,11 @@ function persist(){
 }
 function record(){
   if(['home','credits','play','win'].includes(mode)||lock&&!run)return
-  save.current={index:state.index,moves:[],mode,line,checkpoint:walk?.sim.save()||run?.save?.(),bossKey,spoken:spoken.filter(l=>l.src).map(l=>l.src)}
+  const checkpoint={index:state.index,moves:[],mode,line,checkpoint:walk?.sim.save()||run?.save?.(),bossKey,spoken:spoken.filter(l=>l.src).map(l=>l.src)}
+  if(trial){
+    if(state.index!==trial.index)return
+    Object.assign(save.practices[trial.index],{checkpoint,misses:trial.misses})
+  }else save.current=checkpoint
   persist()
 }
 function releaseJourney(){
@@ -66,7 +72,7 @@ function releaseJourney(){
   spoken=[]
 }
 function menu(){
-  releaseJourney()
+  releaseJourney();trial=null
   stopLine();mode='home';input.release();audio.pause(true)
   $('home').hidden=false;hud.hidden=dim.hidden=true
   intro.textContent=save.current?'Продолжить':save.complete?'Сыграть снова':'Играть вдвоём'
@@ -105,8 +111,8 @@ function pause(){
   if(['roam','play','cross','duet','special'].includes(mode)){
     option('Подсказки и управление',guide)
     if(mode==='roam'){
-      option('Вернуться на берег',()=>confirm('Начать этот участок с берега?',()=>enter(state.index,{mode:'roam'})))
-      option('Сыграть в «Два дома»',mini)
+      option('Вернуться на берег',()=>confirm('Начать этот участок с берега?',()=>trial?startPractice(trial.item,true):enter(state.index,{mode:'roam'})))
+      if(!trial)option('Сыграть в «Два дома»',mini)
     }
     if(mode==='play'){
       option('Вернуться в приключение',exitMini)
@@ -114,7 +120,9 @@ function pause(){
     }
   }
   option('Настройки',options)
-  if(mode!=='play')option('К выбору глав',list)
+  if(trial&&run)option('Сначала',()=>confirm('Начать испытание заново?',()=>startPractice(trial.item,true)))
+  if(trial)option('К испытаниям',practiceMenu)
+  else if(mode!=='play')option('К выбору глав',list)
   option('Главное меню',menu)
   leave()
 }
@@ -124,7 +132,7 @@ function confirm(text,fn){
 }
 function options(){
   sheet('Настройки','settings','<small>Геймпады · '+input.count()+' из 2. Нажмите любую кнопку для подключения.</small>')
-  for(const [key,label] of Object.entries({music:'Музыка',voice:'Речь',captions:'Субтитры',guided:'Подробные цели',fx:'Шумы и море',auto:'Диалоги идут сами',touch:'Сенсорные кнопки',reduced:'Меньше движения',slow:'Медленный повтор шага'})){
+  for(const [key,label] of Object.entries({music:'Музыка',voice:'Речь',captions:'Субтитры',guided:'Подробные цели',fx:'Звуки игры',chatter:'Писки крабов',auto:'Диалоги идут сами',touch:'Сенсорные кнопки',reduced:'Меньше движения',slow:'Медленный повтор шага'})){
     const b=option(label+'<span>'+(settings[key]?'Да':'Нет')+'</span>',()=>{
       settings[key]=!settings[key];persist();options()
       Array.from(paper.children).find(el=>el.textContent.startsWith(label))?.focus()
@@ -137,6 +145,53 @@ function options(){
   option('Назад',back,'back')
 }
 function full(){return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+// Short, spoiler-free access to the harder co-op routes. Every route has
+// its own checkpoint. Never move the story cursor or award story stars.
+const challenges=[
+  [10,'lever','Шлюз на двоих',1],
+  [19,'send','Встречная почта',1],
+  [32,'height','Живая лебёдка',2],
+  [54,'note','Позывной парома',2],
+  [91,'sun','Зеркальные печати',3],
+  [93,'envelope','Последний рейс',3]
+]
+function practiceMenu(){
+  if(mode!=='home')menu()
+  sheet('Испытания','trials','<small>Отдельно от сюжета. Звезда за чистое прохождение.</small>')
+  for(const item of challenges){
+    const [index,sign,title,tier]=item,progress=save.practices[index]
+    const result=progress?.checkpoint?'next':progress?.clean?'star':progress?.done?'ok':''
+    const button=option(stamp(sign)+'<b>'+title+'</b><i aria-hidden="true">'+'◆'.repeat(tier)+'</i>'+
+      (result?stamp(result):'<span></span>'),()=>startPractice(item))
+    const status=progress?.checkpoint?'Продолжить':progress?.clean?'Без ошибок':progress?.done?'Пройдено':''
+    button.setAttribute('aria-label',[title,'Сложность '+tier,status].join(' ').trim())
+  }
+  option('Назад',back,'back')
+}
+function startPractice(item,fresh=false){
+  const [index]=item
+  const slot=save.practices[index]??={}
+  const c=!fresh&&slot.checkpoint
+  const type=index===54?'special':'roam'
+  const resume=c&&c.index===index&&c.mode===type
+  trial={item,index,misses:resume?slot.misses||0:0}
+  enter(index,resume?c:{mode:type,spoken:[]})
+}
+function award(){
+  const {item,index,misses}=trial
+  const n=misses+(run?.snapshot().misses||0),clean=!n
+  const slot=save.practices[index]
+  slot.done=true;slot.clean=slot.clean||clean;delete slot.checkpoint
+  persist();menu()
+  sheet(clean?'Чистая работа!':'Доставлено!','prize',
+    '<div>'+stamp(clean?'star':'ok')+'</div><p>'+item[2]+(n?' · Промахи '+n:'')+'</p>')
+  audio.finish()
+  const next=challenges[challenges.indexOf(item)+1]
+  if(next)option('Следующее испытание',()=>startPractice(next),'primary')
+  option('Сыграть ещё раз',()=>startPractice(item,true),next?'':'primary')
+  option('К испытаниям',practiceMenu)
+  option('Главное меню',back,'back')
+}
 function list(){
   sheet('Улицы на спине','list','<small>Открыто '+(save.reached+1)+' из 96 · Звёзды '+save.stars.length+'</small>')
   chapters.forEach((ch,i)=>{
@@ -182,7 +237,7 @@ function guide(){
 function credits(){
   releaseJourney()
   hud.hidden=true;stopLine();mode='credits';save.complete=true;save.current=null;persist()
-  sheet('Улица Навстречу','credits','<p>По обе стороны моря</p><p>Луша и Тюк · в главных ролях<br>Фая, Мотя, Шпиль и Нерпа Палыч<br>Донна Динь и Семён Сборщик</p><p>Сценарий, постановка и разработка<br>Pocket Works · Codex</p><p>Музыка и море · OpenAI Sound<br>Русские голоса · Piper<br>Иллюстрации · OpenAI ImageGen<br>Графика · Three.js</p><p>Все 96 причалов пройдены вдвоём.<br>Звёзд найдено · '+save.stars.length+'</p><p>Спасибо, что донесли оба дома.</p>')
+  sheet('Улица Навстречу','credits','<p>По обе стороны моря</p><p>Луша и Тюк · в главных ролях<br>Фая, Мотя, Шпиль и Нерпа Палыч<br>Донна Динь и Семён Сборщик</p><p>Сценарий, постановка и разработка<br>Pocket Works · Codex</p><p>Музыка, море и шумы · OpenAI Sound<br>Русские голоса · Piper<br>Иллюстрации · OpenAI ImageGen<br>Графика · Three.js</p><p>Все 96 причалов пройдены вдвоём.<br>Звёзд найдено · '+save.stars.length+'</p><p>Спасибо, что донесли оба дома.</p>')
   audio.cue(96);audio.pause(false)
   option('В главное меню',menu,'primary');leave()
 }
@@ -191,7 +246,7 @@ function stopLine(){
 }
 function say(l){
   if(!l){stopLine();return}
-  active=l;age=0;audio.voice(l)
+  active=l;age=0;audio.voice(l,voices[l.who])
   $('speech').firstElementChild.textContent=l.who
   $('speech').lastElementChild.textContent=l.text
   $('speech').classList.add('visible')
@@ -256,11 +311,12 @@ function playNextLine(){
   if(spoken.length)say(spoken.shift())
 }
 function effects(e){
+  if(trial&&(e.type==='fall'||e.type==='smudge'))trial.misses++
   if(e.type==='swap'&&walk.sim.index===3){
     spoken=spoken.filter(line=>line!==packetCue)
     if(active===packetCue)stopLine()
   }
-  audio.fx(e.type,e.i,e.enemy||e.material,e.intensity)
+  audio.fx(e.type,e.i,e.enemy||e.material,e.intensity,e.note)
   if(!settings.reduced&&['bump','brush','land','dash','hit','fight','attack','rescue','win','switch'].includes(e.type))
     input.rumble(e.i,e.type==='win'||e.type==='hit',e.intensity)
   if(!settings.reduced&&['brush','rescue'].includes(e.type))input.rumble(1-e.i,false,e.intensity)
@@ -273,12 +329,13 @@ function play(c){
   walk=expedition(state.index,c?.checkpoint,effects)
   acc=0;autosave=0;freeStart=walk.sim.time
   const lines=[...(cut?[]:scenes[state.index]),...banter[state.index]]
-  spoken=c?.spoken?lines.filter(l=>c.spoken.includes(l.src)):lines
+  spoken=trial?[]:c?.spoken?lines.filter(l=>c.spoken.includes(l.src)):lines
   if(!cut)playNextLine()
   lastPrompt=''
   update();record()
 }
 function adventure(){
+  if(trial){award();return}
   if(walk.sim.star&&!save.stars.includes(state.index))save.stars.push(state.index)
   if(duels.includes(state.index)||specials[state.index]){
     stopLine();input.release();releaseJourney()
@@ -325,6 +382,7 @@ const arrival={
   41:['send','Два касания и в лунку!'],
   50:['pearl','Найдите свои раковины на глубине'],
   53:['note','Бейте на зелёный'],
+  54:['note','Поверните трубы. На третий звон прыгните по знаку'],
   59:['eye','Откройте одинаковые ракушки'],
   65:['boat','Сведите лучи на лодке'],
   70:['height','Каждый поднимает лист напарника'],
@@ -371,6 +429,7 @@ async function duel(checkpoint){
     const duet=extra?await extra():(await import('./duet.js')).duet
     run=duet(state.index,audio.fx,()=>queueMicrotask(()=>{
       if(mode!=='duet'&&mode!=='special')return
+      if(trial){award();return}
       input.release();releaseJourney();proceed()
     }),checkpoint)
     preview(extra?landing[state.index]:'Вступить в дуэт')
@@ -429,6 +488,7 @@ function press(i,key,down,repeat){
   else if(key==='back'&&(mode==='cut'||mode==='end'))play()
 }
 intro.onclick=()=>enter(save.current?.index||0,save.current)
+$('trials').onclick=practiceMenu
 $('chapters').onclick=list;$('setup').onclick=options
 $('pause').onclick=pause;$('help').onclick=guide;$('undo').onclick=undo
 $('next').onclick=next;$('skip').onclick=play;$('sail').onclick=next
@@ -453,7 +513,7 @@ function frame(dt,real=dt,paint=true){
     }
   }
   if(!dim.hidden&&mode!=='credits')return
-  if(mode!=='credits')save.seconds+=real
+  if(!trial&&mode!=='credits')save.seconds+=real
   audio.mix(dt)
   if(active){
     age+=real
@@ -480,7 +540,7 @@ function frame(dt,real=dt,paint=true){
     const prompt=sim.goal+sim.actions(0).act+sim.actions(1).act
     if(prompt!==lastPrompt){lastPrompt=prompt;update()}
     if(paint){
-      walk.view(dt,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced,voices[active?.who],settings.touch?canvas.clientHeight:0)
+      walk.view(dt,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced,voices[active?.who],settings.touch?canvas.clientHeight:0,audio.calling)
       world.draw(walk.scene,walk.camera,real)
       direct(walk,dt)
     }
@@ -518,13 +578,13 @@ window.addEventListener('resize',()=>{
     world.draw(run.scene,run.camera)
   }
 })
-const status=()=>({mode:dim.hidden?mode:paper.dataset.view,gameMode:mode,crossing:run?.snapshot(),index:state?.index,reached:save.reached,stars:save.stars,pads:input.count(),line,dialog:active,steps:history.length,coords:mode==='roam'?'x right, y up, -z forward in metres':'x right y down, origin top left',state:mode==='roam'?walk?.sim:state,run:run?.goal,render:world?.stats?.()})
+const status=()=>({trial:trial?.index,mode:dim.hidden?mode:paper.dataset.view,gameMode:mode,crossing:run?.snapshot(),index:state?.index,reached:save.reached,stars:save.stars,pads:input.count(),line,dialog:active,steps:history.length,coords:mode==='roam'?'x right, y up, -z forward in metres':'x right y down, origin top left',state:mode==='roam'?walk?.sim:state,run:run?.goal,render:world?.stats?.()})
 window.render_game_to_text=()=>JSON.stringify(status())
 Object.defineProperty(window,'__AI_TEST_STATE__',{get:status})
 window.advanceTime=ms=>{for(let n=0;n<ms;n+=1000/60)frame(1/60,1/60,false)}
 try{
   world=await makeWorld(canvas,settings)
-  menu();intro.disabled=false;requestAnimationFrame(animation)
+  menu();intro.disabled=false;$('trials').disabled=false;requestAnimationFrame(animation)
 }catch(err){
   console.error(err);intro.textContent='Повторить загрузку';intro.disabled=false
   intro.onclick=()=>location.reload()

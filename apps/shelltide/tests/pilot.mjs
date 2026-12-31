@@ -16,14 +16,19 @@ export function guideFreedom(sim,target){
     const tx=deck.x+(mark.x??deck.ox)-deck.ox,tz=item?.spot??(deck.z+(mark.z??deck.oz)-deck.oz)
     const delta=hypot(tx-p.x,tz-p.z)
     if(same) {
-      if(mark.boost) {
+      if(mark.turn!=null){
+        completed[i]=sim.land[mark.turn].crank>.985
+      } else if(mark.boost) {
         completed[i]=p.boost>.45
         if(q.boost<=.45&&hypot(q.x-p.x,q.z-p.z)<=2.01&&!p.held.act&&!p.swing)a.act=true
+      } else if(mark.exchange!=null) {
+        completed[i]=p.cargo?.link===mark.exchange
+        if(!completed[i]&&i===0&&hypot(q.x-p.x,q.z-p.z)<=2.01&&!p.held.act&&!p.swing&&!p.trade)a.act=true
       } else if(mark.pass) {
         completed[i]=!p.cargo
         if(!completed[i]&&hypot(q.x-p.x,q.z-p.z)<=2.01&&!p.held.act&&!p.swing&&!p.trade)a.act=true
       } else if(item) {
-        completed[i]=!!item.done
+        completed[i]=!!item.done||item.notes>=(mark.stage??mark.beat??Infinity)
         if(item.duet==='light'&&!item.done){
           if(item.signal==='jump'){
             const teammate=sim.things.find(t=>t.link===item.link&&t.who!==i)
@@ -35,7 +40,7 @@ export function guideFreedom(sim,target){
         if(!item.done&&!p.held.act&&!p.swing) {
           const radius=hypot(item.x-p.x,item.z-p.z)
           if(item.kind==='enemy'&&radius<=2.37&&item.marked!==i)a.act=true
-          if(['cargo','lever','socket'].includes(item.kind)&&radius<=1.4&&(item.duet==='echo'?item.next:!item.active))a.act=true
+          if(['cargo','lever','socket'].includes(item.kind)&&radius<=1.4&&(item.duet==='echo'?item.next:!item.active&&!(item.twin!=null&&item.window)))a.act=true
         }
       } else completed[i]=delta<.26&&hypot(p.vx+(deck.kind==='wind'?deck.dx:0),p.vz+(deck.kind==='wind'?deck.dz:0))<1.72
     }
@@ -65,7 +70,11 @@ export function guideFreedom(sim,target){
     const wind=p.grounded&&current.kind==='wind'
     a.x=(dx*speed/max(.0001,d)-(wind?current.dx||0:0))/6.5
     a.z=(dz*speed/max(.0001,d)-(wind?current.dz||0:0))/6.5
-    if(!p.grounded&&p.airDash&&!p.dashCD&&!p.held.dash){
+    if(mark.sail&&!same){
+      // Approach on foot. Hold through the entire joint flight, including
+      // the far lip. No air dash or alternate route to the garden.
+      if(!p.grounded||p.ground===1&&p.z< -7)a.jump=true
+    }else if(!p.grounded&&p.airDash&&!p.dashCD&&!p.held.dash){
       const t=(p.vy+sqrt(max(0,p.vy*p.vy+50*(p.y-deck.y))))/25
       const gap=hypot(max(0,abs(p.x-deck.x)-deck.w*.5),max(0,abs(p.z-deck.z)-deck.d*.5))
       if(t>.13&&t<.5&&gap>t*6.5-.13&&gap>.65)a.dash=true

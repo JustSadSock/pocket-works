@@ -138,7 +138,11 @@ export function crossing(chapter,effect,done,checkpoint=null){
       ring(g,gold,0,.028,0,.136,.025)
     }
   }
+  // Acoustic phase is local to this crossing. It never enters a
+  // checkpoint or changes a steering decision during replay.
+  const oars=[.98,.46],oarRest=[0,0]
   function move(p,dt,drag=9,force=3.03){
+    const startX=p.x,startZ=p.z
     const i=p.i,x=Number(held(i,'right'))-Number(held(i,'left')),z=Number(held(i,'down'))-Number(held(i,'up'))
     const v=force/max(1,hypot(x,z)),gain=1-exp(-drag*dt)
     p.vx+=(x*v-p.vx)*gain;p.vz+=(z*v-p.vz)*gain
@@ -148,9 +152,20 @@ export function crossing(chapter,effect,done,checkpoint=null){
     if(fired[i].act&&chapter!==3){
       p.vx+=(x||z?x:sin(p.angle))*v*.88;p.vz+=(x||z?z:cos(p.angle))*v*.88;p.action=.9
       fx('slide',i)
+      oars[i]=0;oarRest[i]=.35
     }
     p.x+=p.vx*dt;p.z+=p.vz*dt
     bound(p)
+    const span=hypot(p.x-startX,p.z-startZ)
+    oarRest[i]=max(0,oarRest[i]-dt)
+    if((x||z)&&span>dt*.45&&!held(i,'alt')){
+      oars[i]+=span
+      if(oars[i]>1.69&&!oarRest[i]){
+        if(chapter===3)fx('foot',i,'ice',min(.76,span/(dt*4.2)))
+        else fx('stroke',i,'water',min(1,span/(dt*3.35)))
+        oars[i]=0;oarRest[i]=.41
+      }
+    }
   }
   function bound(p){
     for(const k of ['x','z']){
@@ -338,17 +353,23 @@ export function crossing(chapter,effect,done,checkpoint=null){
       pack:()=>[goals,touched,body.x,body.z,body.vx,body.vz,cap.rotation.y],
       unpack(row){[goals,touched,body.x,body.z,body.vx,body.vz,cap.rotation.y]=row},
       get goal(){return ['К банке! Коснитесь оба','Тюк, прими пас','Луша, прими пас','Ударьте банку в жёлтый круг'][touched]+' · '+goals+'/3'},
-      hint:'На льду скользят обе лодки и банка. Столкнитесь с ней по очереди, чтобы на крышке появились обе печати. Вплотную к банке нажмите «Пас». Сначала отправите её партнёру, а после двух касаний прямо к отмеченной лунке.',
+      hint:'На льду скользят обе лодки и банка. Для своей печати толкните банку на ходу или нажмите тормоз перед приёмом. Вплотную к банке нажмите «Пас». Сначала отправите её партнёру, а после двух касаний прямо к отмеченной лунке.',
       step(dt){
         steer(dt,3.79,3.16)
         const goal=routes[goals]
         for(const p of players){
           const d=distance(body,p),pass=fired[p.i].act&&d<1.49
+          // A brake tap braces the boat for an incoming pass. Holding it
+          // before the first serve cannot sign for every subsequent jar.
+          p.charged=fired[p.i].alt ? .86 : max(0,(p.charged||0)-dt)
           if(fired[p.i].act&&!pass){p.hit=.51;fx('no',p.i)}
           if(pass||d<.832){
             const nx=d?(body.x-p.x)/d:1,nz=d?(body.z-p.z)/d:0
             const impact=1.52*max(0,(p.vx-body.vx)*nx+(p.vz-body.vz)*nz)
-            if(!(touched&(1<<p.i))){pop(p,'take',p.i,5);p.action=1;touched|=1<<p.i}
+            // A parked hull still rebounds the jar. To earn its seal the
+            // receiver must skate, brace with the brake or return the pass.
+            const receive=pass||hypot(p.vx,p.vz)>.08||p.charged>0
+            if(receive&&!(touched&(1<<p.i))){pop(p,'take',p.i,5);p.action=1;touched|=1<<p.i}
             if(pass){
               p.action=1;fx("slide",p.i)
               const dest=touched===3?goal:players[1-p.i]
@@ -373,6 +394,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
           if(++goals===routes.length)win(goal)
           else pop(goal)
           body.x=body.z=body.vx=body.vz=touched=0
+          red.charged=blue.charged=0
         }
       }
     }
@@ -414,6 +436,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
         if(fired.some(f=>f.alt)){timer=hits=0;fx('mirror')}
         const need=sequence[index]
         const ready=timer>=.71
+        let wrong=false
         bell.userData.pose({time:motion,action:max(0,1-timer*3)})
         pulse.position.z=-1.5;pulse.scale.setScalar(.48+timer*1.66)
         pulse.visible=timer<.97
@@ -426,12 +449,16 @@ export function crossing(chapter,effect,done,checkpoint=null){
           dots[index].position.y=.18
           if(Object.keys(fired[i]).some(cmd=>cmd!=='alt')){
             p.action=1
-            if(timer>.58&&(need&k)){hits|=k;fx('move',i)}
-            else{p.hit=.7;fx('no',i);miss=.64}
+            if(timer>.58&&(need&k)&&!(hits&k)){hits|=k;fx('move',i)}
+            else{p.hit=.7;fx('no',i);wrong=true}
           }
           if(hits&k)rings[i].visible=false
         }
-        if(hits===need&&ready){
+        // Judge both seats together. A correct stroke can't hide the
+        // other drummer's mistake, even on the very same physics tick.
+        if(wrong){
+          timer=hits=0;miss=.64
+        }else if(hits===need&&ready){
           dots[index].visible=false
           timer=hits=0
           if(++index===sequence.length)win(point(0,-1.48))
@@ -443,6 +470,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
     }
   }
   function lantern(){
+    const teeth=[0,0]
     const beam=players.map(()=>line(0xffdf62,.055))
     const poles=players.map(p=>{
       const g=group()
@@ -487,7 +515,12 @@ export function crossing(chapter,effect,done,checkpoint=null){
           if(fired[i].alt){p.locked=!p.locked;fx('gate',i)}
           if(steer)p.locked=false
           const target=atan2(abs(a.x-p.x),p.z-a.z)
-          if(!p.locked)p.theta=clamp(p.theta+sgn*steer*dt*(h?.24:.71),0,1.48)
+          if(!p.locked){
+            const old=p.theta
+            p.theta=clamp(p.theta+sgn*steer*dt*(h?.24:.71),0,1.48)
+            if(steer&&dt>0)teeth[i]+=abs(p.theta-old)
+            if(teeth[i]>.226){teeth[i]=0;fx('ratchet',i,'brass',h?.27:.44)}
+          }
           const hit=abs(p.theta-target)<.121
           if(p.locked&&hit)p.theta=target
           const range=hit?distance(a,p):min(5.78/max(.001,cos(p.theta)),7.46/max(.001,sin(p.theta)))
@@ -583,6 +616,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
     }
   }
   function capstan(){
+    let nextClick=0
     const wheel=group()
     pot(wheel,'winch',[[-.38,.92],[-.12,1.04],[.012,.93],[.05,.66],[.49,.65],[.51,.82],[.65,.89],[.73,.73],[.73,.33],[.79,.28],[.82,0]],ink,0,0,0)
     ring(wheel,copper,0,.071,0,.904,.076)
@@ -616,21 +650,30 @@ export function crossing(chapter,effect,done,checkpoint=null){
         [part,angle,drive]=row
         for(let n=1;n<=part;n++)rings[n%2].material=mats.get(n%3?ivory:gold)
       },
-      hint:'Поворачивайте барабан вместе, каждый по своей стрелке. Когда направление сменится, отпустите прежнюю кнопку. «Держать» сохраняет ваш вклад в поворот. Если тяжело попасть в такт, нажмите «Подхват» вместо очередной стрелки.',
+      hint:'Поворачивайте барабан вместе, каждый по своей стрелке. Когда направление сменится, отпустите прежнюю кнопку. «Держать» сохраняет ваш вклад в поворот. Когда партнёр тянет по стрелке, вы можете нажать «Подхват» вместо своей.',
       get cue(){return [arrow(0),part+'/12',arrow(1)]},
       get goal(){return 'Луша '+arrow(0)+'   Тюк '+arrow(1)+' · '+part+'/12'},
       step(dt){
         let count=0
+        const pulling=players.map(({i})=>{
+          const a=axis(i)
+          const x=Number(held(i,'right'))-Number(held(i,'left'))
+          const z=Number(held(i,'down'))-Number(held(i,'up'))
+          return a.x*x+a.z*z>.5
+        })
         for(const p of players){
-          const i=p.i,a=axis(i)
-          const direction=abs(a.x)>abs(a.z)?(a.x<0?'left':'right'):(a.z<0?'up':'down')
-          if(held(i,direction))p.charged=.56
-          else if(fired[i].alt)p.charged=1.4
+          const i=p.i
+          if(pulling[i])p.charged=.56
+          else if(fired[i].alt&&pulling[1-i])p.charged=1.4
           else if(!held(i,'act'))p.charged=max(0,(p.charged||0)-dt)
           if(p.charged>0)count++
           p.action=p.charged>0?.94:.14
         }
+        const prior=drive
         drive=clamp(drive+dt*(count===2?1.25:-.15),0,1)
+        if(prior<.5&&drive>=.5&&t>=nextClick){
+          fx('ratchet',part%2,'brass',.65);nextClick=t+.58
+        }
         const spin=angle+steps[part]*drive*PI/2
         wheel.rotation.y=-spin
         for(const p of players){
@@ -741,7 +784,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
       const b=s.boats[i]
       ;[p.x,p.z,p.vx,p.vz,p.angle,p.action,p.hit]=b
       if(chapter===5){p.theta=b[7];p.locked=!!b[8]}
-      if(chapter===7)p.charged=b[9]
+      if(chapter===3||chapter===7)p.charged=b[9]
       commands.forEach((c,k)=>{
         keys[i][c]=!!(b[10]&(1<<k))
         if(b[11]&(1<<k))fired[i][c]=true

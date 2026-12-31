@@ -1216,11 +1216,70 @@ function flotilla(root,material,map){
   }
 }
 
+// One retractable harbour line. A submerged bridge has no visible deck
+// to carry it, so its piles reach down to the water at the charted edge.
+function harbourLine(root,material,map,c,index){
+  const k=new Kiln(material,index),deck=map.land[c.to],y=deck.y
+  const span=c.right-c.left,r=span*.5-min(.34,span*.09),mid=(c.left+c.right)*.5
+  const deep=c.kind==='bridge'?max(.33,y+3.14):.41
+  // A single line can span two adjacent banks of different heights.
+  // Mount each eye on its own coping, keeping the cable on the charted z.
+  const bank=x=>abs(x-deck.x)<=deck.w*.5?deck:map.land.find(p=>
+    abs(x-p.x)<=p.w*.5&&abs(c.edge-p.z-p.d*.5)<.56)||deck
+  const left=bank(mid-r).y-y,right=bank(mid+r).y-y
+  for(const side of both){
+    const x=side*r,h=side<0?left:right
+    k.put('bar',iron,x,h+(.86-deep)*.5,0,.092,.86+deep,.092)
+    if(c.kind!=='bridge')k.put('plank',iron,x,h-.104,-.348,.253,.172,.896)
+    k.put('bar',brass,x,h+.082,0,.145,.152,.145)
+    k.put('bar',red,x,h+.49,0,.095,.487,.095)
+    for(const band of [.35,.626])k.put('bar',cream,x,h+band,0,.098,.105,.098)
+    k.put('bar',brass,x,h+.808,0,.116,.129,.116)
+    k.put('bead',iron,x,h+.882,0,.111,.082,.111)
+  }
+  const start=k.xyz.length,sag=min(.174,r*.053)
+  const height=x=>.812+left+(right-left)*(.5+x/(2*r))-sag*(1-(x/r)**2)
+  const path=[]
+  for(let i=-4;i<=4;i++)path.push([r*i/4,height(r*i/4),0])
+  k.line(path,.037,0xe8b763,16)
+  const n=min(13,max(3,2*Math.round(r/.736)-1)),step=2*r/(n+1),w=min(.398,step*.71)
+  for(let i=0;i<n;i++){
+    const x=(i-(n-1)*.5)*step
+    for(const side of both)k.surface(4,2,4,(u,v)=>{
+      const dx=(u-.5)*w*side*(.054+.946*v)
+      return [x+dx+.047*(1-v),height(x+dx)-w*(1-v),.058*sin(PI*u)*(1-.88*v),i%2?cream:red,.87+.16*v]
+    })
+  }
+  k.pin(start,'garland',0,.812,0,r*2)
+  const mesh=k.make(root)
+  mesh.castShadow=false
+  mesh.position.set(mid,y,c.edge)
+  mesh.visible=c.edge>=-43
+  let last,phase,previous
+  return (sim,time,reduced,z)=>{
+    // On a split sluice, release just the rider's line when the rider
+    // boards. The other half stays closed until its own plate is held.
+    const open=sim.crossings[index].open||
+      (c.kind==='sluice'&&sim.things[sim.land[c.from].pressure+1].marked>=0)
+    if(last==null||reduced)phase=open?1:0
+    else if(previous===open)phase=max(0,min(1,phase+(open?1:-1)*(sim.time-last)/.31))
+    last=sim.time;previous=open
+    mesh.visible=z-c.edge<43&&phase<1
+    if(!mesh.visible)return
+    mesh.position.y=y-1.11*phase*phase*(3-2*phase)
+    flutter(mesh,time+index,reduced||z-c.edge>23)
+  }
+}
+
 export function atolls(map){
   const group=new T.Group(),root=new T.Group(),theme=themes[map.chapter],material=glaze()
   group.add(root)
   const moving=[],items=[]
   const drift=flotilla(root,material,map)
+  const lines=[]
+  map.crossings?.forEach((c,i)=>{
+    if(!['sail','boost','bounce'].includes(c.kind))lines.push(harbourLine(root,material,map,c,i))
+  })
   const land=map.land.map((p,index)=>{
     const k=new Kiln(material,9817+map.index*503+index*37)
     if(['bridge','wood','float','ferry','lift','sink'].includes(p.kind))quay(k,p,theme,map.chapter)
@@ -1253,6 +1312,7 @@ export function atolls(map){
     }
     const t=reduced?0:time,z=(sim.players[0].z+sim.players[1].z)*.5
     drift(t,z,reduced)
+    for(const line of lines)line(sim,t,reduced,z)
     // Beyond the fog, omit entire islands. At intermediate distances draw
     // just their skyline from the same index buffer, no geometry swaps.
     for(let i=1;i<land.length;i++){

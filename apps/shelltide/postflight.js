@@ -51,6 +51,8 @@ export function postflight(index,fx,done,checkpoint){
   const pressed=[new Set(),new Set()],taps=[0,0]
   const key=(i,k)=>Number(pressed[i].has(k))
   let stop=false
+  const pull=[.56,.14],rest=[0,0]
+  let windIn=0
   function press(i,k,down){
     if(!pressed[i]||stop)return
     if(down){
@@ -72,7 +74,10 @@ export function postflight(index,fx,done,checkpoint){
       const sign=sides[i],target=g[i]
       const dx=key(i,'right')-key(i,'left')
       const dy=key(i,'up')-key(i,'down')
-      const hit=!!key(i,'act')||taps[i]>0
+      // A reply belongs to the current call. An already held button
+      // must not answer all four alternating calls for the second pilot.
+      if(wave===1&&!target.active)taps[i]=0
+      const hit=taps[i]>0||wave!==1&&!!key(i,'act')
       taps[i]=max(0,taps[i]-dt)
       if(wave!==3&&target.active&&target.near&&hit&&!p.latched){
         p.latched=true
@@ -86,6 +91,7 @@ export function postflight(index,fx,done,checkpoint){
         p.vx=p.vy=0
         continue
       }
+      const startX=p.x,startY=p.y
       const speed=5.82/max(1,hypot(dx,dy))
       const follow=target.near&&!dx&&!dy
       const steer=1-exp(-dt*14)
@@ -93,9 +99,24 @@ export function postflight(index,fx,done,checkpoint){
       p.vy+=((follow?7*(target.y-p.y):dy*speed)-p.vy)*steer
       p.x=sign*clamp(sign*(p.x+dt*p.vx),.96,5.7)
       p.y=clamp(p.y+dt*p.vy,-2.34,2.34)
+      rest[i]=max(0,rest[i]-dt)
+      // The seals can drag a hooked wing. Only the pilots' own
+      // manoeuvres should rustle the sheet.
+      if(dx||dy){
+        const span=hypot(p.x-startX,p.y-startY)
+        pull[i]+=span
+        if(span>dt*1.3&&pull[i]>1.31&&!rest[i]){
+          fx('flap',i,'paper',min(.85,span/(dt*7)))
+          pull[i]=0;rest[i]=.63
+        }
+      }
       if(!target.near||!hit)held=false
     }
     if(wave===3){
+      if(held&&s.stitched<.15&&s.time>=windIn){
+        fx('wind',s.stage%2,'paper',.66)
+        windIn=s.time+1.32
+      }
       s.stitched=clamp(s.stitched+dt*(held ? .74 : -.28),0,1)
       if(s.stitched<1)return
     }else if(!s.pair.every(p=>p.latched))return
