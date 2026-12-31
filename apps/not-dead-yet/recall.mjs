@@ -9,7 +9,9 @@ export function apartment(ctx, data = {}) {
     doors = new Map(),
     links = data.links || {},
     memo = data.memo || {},
-    open = new Set(data.open)
+    open = new Set(data.open),
+    // A saved swinging door must not snap through a player on resume.
+    swing = new Map(data.swing || [])
   let current,
     blocks = [],
     queue = [],
@@ -45,13 +47,19 @@ export function apartment(ctx, data = {}) {
     for (let box of b.boxes) r.boxes.push(solid(r.x + box.x, r.z + box.z, box.w, box.d, box.h, box.y || 0))
     for (let [n, o] of b.items.entries()) {
       let on = m.states[n] ?? (o.kind === 'switch' || o.kind === 'lamp')
-      if (m.states[n] != null) o.set(on)
+      if (m.states[n] != null) o.set(on, true)
       r.items.push({ ...o, x: o.x + r.x, z: o.z + r.z, n, on, r })
     }
     for (let e of r.exits) {
       let d = doors.get(e.id)
       if (!d) {
         d = doorway(r, e, open.has(e.id))
+        const motion = swing.get(e.id)
+        if (motion) {
+          d.set(motion[0])
+          d.speed = motion[1]
+          swing.delete(e.id)
+        }
         doors.set(e.id, d)
         scene.add(d.group)
       }
@@ -60,7 +68,7 @@ export function apartment(ctx, data = {}) {
     }
     rooms.set(id, r)
     refresh()
-    if (now) for (let e of r.exits) if (open.has(e.id)) request(e.ni, e.nj, true)
+    if (now) for (let e of r.exits) if (open.has(e.id) || doors.get(e.id).t > 0) request(e.ni, e.nj, true)
     return r
   }
   function remove(r) {
@@ -152,6 +160,14 @@ export function apartment(ctx, data = {}) {
     }
     return best?.prev?.prev || best?.prev || best || { x, z }
   }
+  function contact(o, actor = p) {
+    if (o.kind === 'door') return o.contact(actor)
+    if (!o.contact) return { x: o.x, y: o.y, z: o.z }
+    const point = o.contact()
+    point.x += o.r.x
+    point.z += o.r.z
+    return point
+  }
   function interact(o) {
     if (o.kind === 'door') {
       if (!o.open) {
@@ -160,6 +176,7 @@ export function apartment(ctx, data = {}) {
         open.add(o.id)
       } else open.delete(o.id)
       o.open = !o.open
+      o.pull(p.shove > 0)
       sound('door', o)
     } else {
       o.on = !o.on
@@ -238,17 +255,37 @@ export function apartment(ctx, data = {}) {
     }
     let changed = false
     for (let d of doors.values()) {
-      if (d.t === Number(d.open)) continue
-      let old = d.t
-      d.set(Math.min(1, Math.max(0, old + (d.open ? 1 : -1) * dt * 3.5)))
-      if ([p, ...ctx.enemies()].some((e) => push(d.box, e.x, e.z, e.r || 0.205))) {
-        d.set(old)
-        if (!d.open) {
-          d.open = true
-          open.add(d.id)
+      const motion = d.tickHandle(dt)
+      if (!motion || (d.t === Number(d.open) && !d.speed)) continue
+      const actors = [p, ...ctx.enemies()]
+      // Cap each sweep. Even a long frame must not let the far edge skip an actor.
+      for (let left = motion; left > 0; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120),
+          old = d.t,
+          target = Number(d.open)
+        d.speed += (171 * (target - old) - 18 * d.speed) * h
+        let trial = old + d.speed * h
+        if (trial >= 1 || trial <= 0) {
+          trial = Math.max(0, Math.min(1, trial))
+          d.speed *= -0.22
         }
+        if (Math.abs(target - trial) < 0.001 && Math.abs(d.speed) < 0.052) {
+          trial = target
+          d.speed = 0
+        }
+        d.set(trial)
+        changed = true
+        if (actors.some((e) => push(d.box, e.x, e.z, e.r || 0.205))) {
+          d.set(old)
+          d.speed = 0
+          if (!d.open) {
+            d.open = true
+            open.add(d.id)
+          }
+          break
+        }
+        if (trial === target && !d.speed) break
       }
-      changed = true
     }
     if (changed) {
       refresh()
@@ -275,6 +312,7 @@ export function apartment(ctx, data = {}) {
           if (!safe) continue
           for (let d of r.door) {
             d.open = false
+            d.speed = 0
             d.set(0)
             open.delete(d.id)
           }
@@ -303,7 +341,11 @@ export function apartment(ctx, data = {}) {
     })
   }
   function save() {
-    return { memo, links, open: [...open], i: current.i, j: current.j }
+    const moving = new Map(swing)
+    for (const d of doors.values()) {
+      if (d.t !== Number(d.open) || d.speed) moving.set(d.id, [d.t, d.speed])
+    }
+    return { memo, links, open: [...open], swing: [...moving], i: current.i, j: current.j }
   }
   function dispose() {
     for (let r of rooms.values()) remove(r)
@@ -326,6 +368,7 @@ export function apartment(ctx, data = {}) {
     seen,
     tick,
     interact,
+    contact,
     dispose,
     save,
     forget() {

@@ -81,6 +81,11 @@ function bake(context, id) {
       knock(0, 960, 0.72)
       knock(0.031, 740, 0.52)
       break
+    case 'cloth':
+      // Sleeve over a cuff, first stretching and then coming back to rest.
+      layer(0, 0.165, 0.114, 925, 330, 1, 0.043, 2.2)
+      layer(0.198, 0.197, 0.078, 486, 1100, 1, 0.058, 3.2)
+      break
     case 'servo':
       layer(0, 0.23, 0.087, 320, 1280, 0.4, 0.035, 1.8, 375)
       spring(0.145, 0.45)

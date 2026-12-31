@@ -177,34 +177,80 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
   function tube(x, y, z, h, r, col, N = 10) {
     lathe(x, y - h / 2, z, [0, 0, 0, r, h, r, h, 0], col, N)
   }
-  function live(kind, x, y, z, draw, motion, lit = false, initial = false) {
+  function moving(draw, mat) {
     const prev = b
     b = batch()
     draw()
-    const m = mesh(b, lit ? luminous : finish)
+    const part = mesh(b, mat)
     b = prev
+    return part
+  }
+  function pivot(m, px, pz, a) {
+    m.rotation.y = a
+    m.position.set(px * (1 - Math.cos(a)) - pz * Math.sin(a), 0, pz * (1 - Math.cos(a)) + px * Math.sin(a))
+  }
+  // Keep selection centres stable, but let the free hand track the moving handle.
+  function live(kind, x, y, z, draw, motion, lit = false, initial = false, grip = [x, y, z]) {
+    const m = moving(draw, lit ? luminous : finish)
+    const anchor =
+      typeof grip === 'function' ? null : new T.Vector3(X(grip[0], grip[2]), grip[1], Z(grip[0], grip[2]))
     let goal = +initial,
-      value = goal
-    function update(v) {
-      motion(m, v)
-    }
-    update(value)
+      value = goal,
+      speed = 0,
+      lead = 0
+    const [spring, damping] =
+      kind === 'drawer'
+        ? [236, 21]
+        : kind === 'cabinet'
+          ? [167, 18]
+          : kind === 'phone'
+            ? [164, 19]
+            : [590, 36]
+    motion(m, value)
     animations.push((dt) => {
-      if (value === goal) return
-      value += Math.sign(goal - value) * Math.min(Math.abs(goal - value), dt * (kind === 'cabinet' ? 3.3 : 5))
-      update(value * (2 - value))
+      if (value === goal && !speed) return
+      if (lead > 0) {
+        const wait = Math.min(dt, lead)
+        lead -= wait
+        dt -= wait
+      }
+      for (let left = dt; left > 0; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120)
+        speed += (spring * (goal - value) - damping * speed) * h
+        value += speed * h
+        if (value < 0 || value > 1) {
+          value = Math.max(0, Math.min(1, value))
+          speed *= -0.31
+        }
+        if (Math.abs(value - goal) < 0.001 && Math.abs(speed) < 0.06) {
+          speed = 0
+          value = goal
+          break
+        }
+      }
+      motion(m, value)
     })
     items.push({
       x: X(x, z),
       y,
       z: Z(x, z),
       kind,
-      set(on) {
+      contact() {
+        if (typeof grip === 'function') return grip()
+        m.updateMatrix()
+        return anchor.clone().applyMatrix4(m.matrix)
+      },
+      set(on, restore = false) {
+        // State changes immediately. The wrist reaches the handle a moment later.
+        // Reversals take effect in flight, without replaying the approach.
+        if (value === goal && !speed)
+          lead = kind === 'phone' ? 0.116 : kind === 'drawer' || kind === 'cabinet' ? 0.102 : 0.085
         goal = +!!on
         if (kind === 'switch') powered = !!on
-        if (lit || kind === 'glass') {
+        if (restore || lit || kind === 'glass') {
+          speed = lead = 0
           value = goal
-          update(goal)
+          motion(m, value, restore)
         }
       },
     })
@@ -275,14 +321,22 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
       () => {
         block(x, y, z, W, H, 0.03, wood, 1)
         face(x, y, z + 0.016, W - 0.035, H - 0.03, oak, 1)
-        block(x, y, z + 0.04, W * 0.29, 0.021, 0.046, gold)
+        for (const sign of [-1, 1]) {
+          block(x + sign * W * 0.123, y, z + 0.036, 0.022, 0.028, 0.041, gold)
+          block(x + sign * W * 0.123, y, z + 0.026, 0.033, 0.047, 0.009, dark)
+        }
+        block(x, y, z + 0.057, W * 0.274, 0.018, 0.019, gold)
+        block(x, y - 0.003, z + 0.067, W * 0.193, 0.007, 0.003, oak)
         block(x, y - H * 0.39, z - 0.173, W - 0.05, 0.02, 0.32, dark)
         for (const s of [-1, 1]) block(x + s * (W / 2 - 0.03), y, z - 0.173, 0.015, H * 0.85, 0.32, wood, 1)
         top(x + 0.056, y - 0.026, z - 0.105, W * 0.55, 0.158, ivory, 13)
       },
       (m, v) => {
-        m.position.set(dx * v, 0, dz * v)
+        m.position.set(dx * v, -0.006 * v - 0.005 * Math.sin(PI * v), dz * v)
       },
+      false,
+      false,
+      [x, y, z + 0.061],
     )
   }
   function cabinet(x, y, z, W, H, col = wood) {
@@ -296,17 +350,18 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
       () => {
         block(x, y, z, W, H, 0.033, col, 1)
         face(x, y, z + 0.018, W - 0.036, H - 0.048, col, 1, 0.76)
-        block(x + W * 0.33, y, z + 0.045, 0.022, 0.135, 0.06, gold)
+        block(x + W * 0.33, y, z + 0.055, 0.018, 0.148, 0.019, gold)
+        for (const sign of [-1, 1]) {
+          block(x + W * 0.33, y + sign * 0.06, z + 0.034, 0.027, 0.019, 0.041, gold)
+          tube(x - W * 0.5, y + sign * H * 0.314, z + 0.014, 0.077, 0.013, gold)
+        }
       },
       (m, v) => {
-        const a = -v * 1.66
-        m.rotation.y = a
-        m.position.set(
-          px * (1 - Math.cos(a)) - pz * Math.sin(a),
-          0,
-          pz * (1 - Math.cos(a)) + px * Math.sin(a),
-        )
+        pivot(m, px, pz, -v * 1.66)
       },
+      false,
+      false,
+      [x + W * 0.33, y, z + 0.056],
     )
   }
   function consoleTable(W) {
@@ -357,7 +412,36 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
         0x9da7a0,
       )
     }
-    const screen = live('tv', -0.074, 0.893, 0.633, () => phosphor(0xacc7ce, 11, 0.641), show, true)
+    // A Bakelite latching button, inset while the cathode ray tube is live.
+    const button = moving(() => {
+      block(0.34, 0.968, 0.564, 0.062, 0.031, 0.048, crimson)
+      face(0.34, 0.971, 0.589, 0.029, 0.004, ivory)
+    })
+    const pressX = S,
+      pressZ = C
+    let press = 1
+    const screen = live(
+      'tv',
+      -0.074,
+      0.893,
+      0.633,
+      () => phosphor(0xacc7ce, 11, 0.641),
+      (m, on, restore) => {
+        show(m, on)
+        if (restore) {
+          button.position.set(-pressX * 0.012 * on, 0, -pressZ * 0.012 * on)
+        } else if (restore !== undefined) press = 0
+      },
+      true,
+      false,
+      [0.34, 0.968, 0.579],
+    )
+    animations.push((dt) => {
+      if (press >= 1) return
+      press = Math.min(1, press + dt * 4.2)
+      const depth = 0.022 * Math.sin(press * PI) ** 4 + 0.012 * (screen.visible ? press : 1 - press)
+      button.position.set(-pressX * depth, 0, -pressZ * depth)
+    })
     // Four phases of rolling interference from the same texture.
     let t = 0,
       phase = 0
@@ -377,7 +461,7 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
     })
     face(0.34, 0.795, 0.537, 0.121, 0.261, white, 14)
     for (let i = 0; i < 14; i++) face(0.34, 0.675 + i * 0.017, 0.539, 0.119, 0.006, oak)
-    for (let j = 0; j < 3; j++) block(0.34, 0.968 + j * 0.047, 0.561, 0.06, 0.025, 0.036, j ? ivory : crimson)
+    for (let j = 1; j < 3; j++) block(0.34, 0.968 + j * 0.047, 0.561, 0.06, 0.025, 0.036, ivory)
     for (const s of [-1, 1])
       quad(
         [s * 0.034 - 0.006, 1.175, 0.24],
@@ -394,15 +478,38 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
     block(x, y + 0.178, z + 0.095, 0.365, 0.05, 0.011, ink)
     for (let i = 0; i < 30; i++)
       face(x - 0.146 + i * 0.01, y + 0.18, z + 0.102, 0.002, i % 5 ? 0.01 : 0.027, ivory)
-    for (const s of [-1, 1]) block(x + s * 0.13, y + 0.06, z + 0.103, 0.034, 0.035, 0.026, ivory)
+    block(x - 0.13, y + 0.06, z + 0.103, 0.034, 0.035, 0.026, ivory)
+    const knob = moving(() => {
+      block(x + 0.13, y + 0.06, z + 0.11, 0.049, 0.049, 0.027, ivory)
+      face(x + 0.13, y + 0.076, z + 0.124, 0.005, 0.016, ink)
+    })
+    const axis = new T.Vector3(S, 0, C)
+    knob.position.set(X(x + 0.13, z + 0.11), y + 0.06, Z(x + 0.13, z + 0.11))
+    knob.geometry.translate(-knob.position.x, -knob.position.y, -knob.position.z)
+    let dial = 0,
+      target = 0
+    animations.push((dt) => {
+      if (dial === target) return
+      dial += Math.sign(target - dial) * Math.min(Math.abs(target - dial), dt * 6)
+      knob.quaternion.setFromAxisAngle(axis, -1.45 * dial)
+    })
     live(
       'radio',
       x,
       y + 0.16,
       z + 0.115,
       () => face(x, y + 0.175, z + 0.104, 0.268, 0.013, 0xff9008),
-      show,
+      (m, on, restore) => {
+        show(m, on)
+        target = on
+        if (restore) {
+          dial = on
+          knob.quaternion.setFromAxisAngle(axis, -1.45 * dial)
+        }
+      },
       true,
+      false,
+      [x + 0.13, y + 0.06, z + 0.124],
     )
   }
 
@@ -512,6 +619,18 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
   }
   let lightShade
   function lamp() {
+    const pullX = X(0.144, 0.416),
+      pullZ = Z(0.144, 0.416)
+    const pull = moving(() => {
+      tube(0.144, 1.106, 0.416, 0.23, 0.003, gold, 6)
+      lathe(0.144, 0.954, 0.416, [0, 0.005, 0.008, 0.016, 0.032, 0.013, 0.046, 0.006], gold, 8)
+    })
+    let tug = 1
+    animations.push((dt) => {
+      if (tug >= 1) return
+      tug = Math.min(1, tug + dt * 3.4)
+      pull.position.y = -0.058 * Math.sin(tug * PI) ** 2
+    })
     lathe(0, 0, 0.305, [0, 0.172, 0.034, 0.174, 0.077, 0.058, 0.125, 0.021, 1.326, 0.015], 0x84632f, 14)
     live(
       'lamp',
@@ -521,12 +640,14 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
       () => {
         lathe(0, 1.206, 0.305, [0, 0.263, 0.023, 0.264, 0.359, 0.147, 0.368, 0.143], 0xffc667, 36, 1, 0, 0.87)
       },
-      (m, v) => {
+      (m, v, restore) => {
         m.material = v ? luminous : finish
         lightShade?.(v)
+        if (lightShade && !restore) tug = 0
       },
       true,
       true,
+      () => ({ x: pullX, y: 0.968 + pull.position.y, z: pullZ }),
     )
     for (let j = 0; j < 24; j++) {
       const a = (j * PI) / 12
@@ -617,33 +738,77 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
       glass(-0.19, 1.121, 0.159)
     }
     const D = bath ? 0.742 : 0.51
-    block(0, H - 0.037, D / 2 + 0.046, W, 0.064, D, ivory)
-    top(0, H, D / 2 + 0.046, W - 0.125, D - 0.118, 0x485655)
-    top(0, H + 0.005, D / 2 + 0.046, W - 0.151, D - 0.138, 0x859b93)
-    for (const sign of [-1, 1])
-      tube(sign * 0.107, H + 0.051, 0.122, 0.104, 0.027, sign === 1 ? crimson : steel)
-    block(0, H + 0.138, 0.178, 0.03, 0.029, 0.238, steel)
-    tube(0, H + 0.081, 0.094, 0.131, 0.017, steel)
+    // The water sits below a rolled lip. A dark meniscus catches the falling stream.
+    const waterY = H - (bath ? 0.037 : 0.045)
+    block(0, H - 0.074, D / 2 + 0.046, W, 0.036, D, ivory)
+    for (const sign of [-1, 1]) {
+      block(sign * (W / 2 - 0.031), H - 0.033, D / 2 + 0.046, 0.062, 0.066, D, ivory)
+      block(0, H - 0.033, D / 2 + 0.046 + sign * (D / 2 - 0.029), W - 0.124, 0.066, 0.058, ivory)
+    }
+    top(0, waterY, D / 2 + 0.046, W - 0.123, D - 0.115, 0x485655)
+    top(0, waterY + 0.002, D / 2 + 0.046, W - 0.151, D - 0.138, 0x779794)
+    tube(0.081, waterY + 0.004, 0.31, 0.004, 0.038, steel, 12)
+    tube(0.081, waterY + 0.007, 0.31, 0.004, 0.028, 0x313a39, 10)
+    const valve = (x, color) => {
+      tube(x, H + 0.094, 0.122, 0.017, 0.023, steel, 10)
+      block(x, H + 0.105, 0.122, 0.099, 0.016, 0.023, steel)
+      block(x, H + 0.105, 0.122, 0.022, 0.017, 0.087, steel)
+      tube(x, H + 0.117, 0.122, 0.008, 0.016, color)
+    }
+    for (const sign of [-1, 1]) {
+      tube(0.107 * sign, H + 0.022, 0.122, 0.049, 0.028, steel)
+      tube(0.107 * sign, H + 0.064, 0.122, 0.046, 0.014, steel)
+    }
+    valve(-0.107, 0x285373)
+    lathe(0, H, 0.094, [0, 0.038, 0.024, 0.033, 0.04, 0.019, 0.135, 0.017], steel)
+    block(0, H + 0.138, 0.178, 0.032, 0.029, 0.238, steel)
+    tube(0, H + 0.122, 0.278, 0.036, 0.022, steel, 12)
+    tube(0, H + 0.102, 0.278, 0.008, 0.021, dark, 12)
+    const px = X(0.107, 0.122),
+      pz = Z(0.107, 0.122)
+    const centreX = X(0, 0.278),
+      centreZ = Z(0, 0.278)
+    let flow = 0,
+      phase = 0
+    const stream = moving(() => {
+      const h = H + 0.099 - waterY
+      lathe(0, waterY, 0.278, [0, 0.012, h * 0.63, 0.008, h, 0.012], 0x89b3bc, 9)
+      tube(0.004, waterY + h * 0.5, 0.284, h, 0.002, 0xdefafa, 5)
+    }, luminous)
+    const ripple = moving(() => {
+      lathe(0, 0, 0.278, [0, 0.068, 0.002, 0.064, 0, 0.059], 0xc8ded6, 15)
+      for (let i = 0; i < 8; i++)
+        tube(0.025 * Math.sin(2.4 * i), 0.007, 0.278 + 0.025 * Math.cos(2.4 * i), 0.015, 0.006, 0xb9dfde, 5)
+    }, luminous)
+    function running(v) {
+      flow = Math.max(0, Math.min(1, (v - 0.22) * 1.7))
+      stream.visible = ripple.visible = flow > 0
+      const h = 0.34 + 0.66 * flow
+      stream.scale.set(h, 1, h)
+      stream.position.set(centreX * (1 - h), 0, centreZ * (1 - h))
+      ripple.position.set(0, waterY + 0.006, 0)
+      ripple.scale.set(1, 1, 1)
+    }
+    animations.push((dt) => {
+      if (!flow) return
+      phase = (phase + dt * 2.84) % 1
+      const s = 0.32 + phase * 0.93
+      ripple.scale.set(s, 0.55 + 0.51 * Math.sin(phase * TAU), s)
+      ripple.position.set(centreX * (1 - s), waterY + 0.006 - phase ** 3 * 0.007, centreZ * (1 - s))
+    })
     live(
       'tap',
       0,
       H + 0.14,
       0.29,
-      () => {
-        tube(0, H + 0.062, 0.278, 0.115, 0.008, 0xb4e3da)
-        for (let i = 0; i < 8; i++)
-          tube(
-            Math.sin(i * 2.4) * 0.024,
-            H + 0.012,
-            0.278 + Math.cos(i * 2.4) * 0.021,
-            0.009,
-            0.008,
-            0xc9e6dc,
-            5,
-          )
+      () => valve(0.107, crimson),
+      (m, v) => {
+        pivot(m, px, pz, -2.13 * v)
+        running(v)
       },
-      show,
-      true,
+      false,
+      false,
+      [0.129, H + 0.111, 0.122],
     )
   }
   function toilet() {
@@ -757,8 +922,57 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
         ink,
         6,
       )
-    const ax = S,
-      az = C
+    // The Bakelite handset finishes resting on the table next to the dial.
+    // A coiled lead follows its left bell, dipping until it touches the veneer.
+    const cx = X(0, 0.213),
+      cz = Z(0, 0.213)
+    const leadBaseX = X(-0.121, 0.342),
+      leadBaseZ = Z(-0.121, 0.342)
+    const perpX = C,
+      perpZ = -S,
+      frontX = S,
+      frontZ = C
+    const coils = 82
+    const cord = moving(() => {
+      for (let j = 0; j < coils; j++) {
+        const x = -0.121 - j * 0.002
+        face(x, 0.594, 0.342, 0.002, 0.008, ink)
+        top(x, 0.598, 0.342, 0.002, 0.008, dark)
+      }
+    })
+    cord.frustumCulled = false
+    const strand = cord.geometry.attributes.position
+    function wind(x, y, z) {
+      let bx = leadBaseX,
+        by = 0.621,
+        bz = leadBaseZ
+      for (let j = 1; j <= coils; j++) {
+        const t = j / coils,
+          slack = Math.sin(PI * t),
+          twist = t * TAU * 14
+        const offset = -0.104 * slack + 0.011 * Math.sin(twist)
+        const px = leadBaseX + (x - leadBaseX) * t + perpX * offset
+        const py = Math.max(0.582, 0.621 + (y - 0.621) * t - 0.104 * slack) + 0.011 * Math.cos(twist)
+        const pz = leadBaseZ + (z - leadBaseZ) * t + perpZ * offset
+        const k = (j - 1) * 8
+        strand.setXYZ(k, bx, by - 0.005, bz)
+        strand.setXYZ(k + 1, px, py - 0.005, pz)
+        strand.setXYZ(k + 2, px, py + 0.005, pz)
+        strand.setXYZ(k + 3, bx, by + 0.005, bz)
+        strand.setXYZ(k + 4, bx - perpX * 0.005, by, bz - perpZ * 0.005)
+        strand.setXYZ(k + 5, bx + perpX * 0.005, by, bz + perpZ * 0.005)
+        strand.setXYZ(k + 6, px + perpX * 0.005, py, pz + perpZ * 0.005)
+        strand.setXYZ(k + 7, px - perpX * 0.005, py, pz - perpZ * 0.005)
+        bx = px
+        by = py
+        bz = pz
+      }
+      strand.needsUpdate = true
+    }
+    for (const sign of [-1, 1]) {
+      block(0.079 * sign, 0.691, 0.217, 0.027, 0.066, 0.042, ink)
+      block(0.079 * sign, 0.721, 0.216, 0.038, 0.023, 0.055, 0x412721)
+    }
     live(
       'phone',
       0,
@@ -766,6 +980,11 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
       0.348,
       () => {
         block(0, 0.742, 0.213, 0.342, 0.045, 0.042, dark)
+        block(0, 0.76, 0.213, 0.239, 0.021, 0.047, 0x51312c)
+        for (const sign of [-1, 1]) {
+          tube(sign * 0.147, 0.675, 0.213, 0.024, 0.068, 0x3d2927, 14)
+          tube(sign * 0.147, 0.69, 0.213, 0.006, 0.061, 0x795142, 14)
+        }
         for (const s of [-1, 1])
           lathe(
             0.147 * s,
@@ -776,12 +995,28 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
             10,
           )
       },
-      (m, v) => m.position.set(ax * v * 0.21, v * 0.091, az * v * 0.21),
+      (m, v) => {
+        const u = v * v * (3 - 2 * v),
+          lift = 0.243 * Math.sin(v * PI)
+        const a = -u * 1.49
+        pivot(m, cx, cz, a)
+        const dx = (-0.252 * perpX + 0.057 * frontX) * u
+        const dz = (-0.252 * perpZ + 0.057 * frontZ) * u
+        m.position.x += dx
+        m.position.y = lift - 0.089 * u
+        m.position.z += dz
+        const c = Math.cos(a),
+          s = Math.sin(a)
+        wind(
+          cx + dx - 0.196 * (c * perpX + s * perpZ),
+          0.695 + m.position.y,
+          cz + dz - 0.196 * (c * perpZ - s * perpX),
+        )
+      },
+      false,
+      false,
+      [0, 0.76, 0.213],
     )
-    for (let i = 0; i < 19; i++) {
-      const t = i / 18
-      block(-0.19 - 0.165 * t, 0.682 - 0.073 * Math.sin(t * PI), 0.194 + 0.135 * t, 0.014, 0.027, 0.021, ink)
-    }
   }
   const marks = []
   for (let s = 0; s < 4; s++) {
@@ -1141,6 +1376,7 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
           },
           false,
           true,
+          [x, 1.344, 0.14],
         )
         block(x, 2.036, 0.051, 0.015, 1.272, 0.019, dark)
       }
