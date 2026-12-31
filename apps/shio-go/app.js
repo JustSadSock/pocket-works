@@ -1,3 +1,4 @@
+import { carriage, listenToRail } from './carriage.js';
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
 import { difference, installHold } from './moments.js';
 import { desk, neutralBox } from './desk.js';
@@ -314,7 +315,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Go',
-  version: '2.20.0',
+  version: '2.21.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -393,7 +394,7 @@ document.addEventListener(
         '#tray button:enabled,.live .controls button:enabled,#sheet[data-solid] header button,#sheet[data-solid] .studyTabs button',
       );
       const ready = unlock();
-      if (key && e.isPrimary && e.button === 0) {
+      if (key && key.dataset.do !== 'field' && e.isPrimary && e.button === 0) {
         const start = performance.now();
         ready?.then(() => {
           if (performance.now() - start < 105) fx('button', key);
@@ -406,8 +407,10 @@ document.addEventListener(
 // Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
   document.documentElement.dataset.sleep = document.hidden;
-  if (document.hidden) stopEnding();
-  else redraw();
+  if (document.hidden) {
+    hush();
+    stopEnding();
+  } else redraw();
   if (document.hidden) freezeClock();
   else runClock();
   if (document.hidden) {
@@ -1013,7 +1016,7 @@ function settings() {
             .join('') +
           '</div>',
         '<h3>Звук стола</h3>' +
-          toggle('sound', 'Звуки ходов') +
+          toggle('sound', 'Эффекты') +
           '<div id="effects" ' +
           (opt.sound ? '' : 'hidden') +
           '><div class="sound-line"><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
@@ -1040,26 +1043,25 @@ function settings() {
       '</div>',
   );
   const tabs = [...sheet.querySelectorAll('[role=tab]')];
+  const move = carriage(sheet.querySelector('.options'), travel.refresh, fx, animate);
   const selectTab = (next) => {
-    for (const b of tabs) {
-      const on = b === next;
-      b.tabIndex = on ? 0 : -1;
-      b.setAttribute('aria-selected', String(on));
-      $(b.getAttribute('aria-controls')).hidden = !on;
-    }
-    const options = sheet.querySelector('.options');
-    options.scrollTop = 0;
-    if (animate())
-      $(next.getAttribute('aria-controls')).animate(
-        [
-          { opacity: 0.3, translate: '0 6px' },
-          { opacity: 1, translate: 'none' },
-        ],
-        { duration: 210, easing: 'ease-out' },
-      );
-    travel.refresh();
-    if (next === tabs[0]) preview($('sample'), opt);
-    if (next === tabs[1]) preview($('timbre'), opt);
+    const prior = tabs.find((b) => b.tabIndex === 0);
+    move(
+      $(prior.getAttribute('aria-controls')),
+      $(next.getAttribute('aria-controls')),
+      Math.sign(tabs.indexOf(next) - tabs.indexOf(prior)),
+      () => {
+        for (const b of tabs) {
+          const on = b === next;
+          b.tabIndex = on ? 0 : -1;
+          b.setAttribute('aria-selected', String(on));
+          $(b.getAttribute('aria-controls')).hidden = !on;
+        }
+        if (next === tabs[0]) preview($('sample'), opt);
+        if (next === tabs[1]) preview($('timbre'), opt);
+      },
+      next,
+    );
   };
   for (const [i, b] of tabs.entries()) {
     b.tabIndex = i ? -1 : 0;
@@ -1097,6 +1099,7 @@ function settings() {
       );
     fill();
     slider.addEventListener('input', fill);
+    listenToRail(slider, fx);
   }
   updatePlayer();
 
@@ -1127,7 +1130,6 @@ function settings() {
       $('percent').textContent = opt.gain + '%';
       persist();
     };
-    $('gain').onchange = () => fx(1);
   }
 }
 const notebook = journal({ records: () => archive, opt, popup, btn, persist, fx, sheet });
@@ -3102,6 +3104,8 @@ document.addEventListener('click', async (e) => {
     musicControl(a);
     return;
   }
+  if (['song', 'prev-track', 'next-track', 'pause-track'].includes(a))
+    fx('transport', e.target.closest('button'));
   if (a === 'song') musicControl('choose', k);
   if (a === 'settings') settings();
   if (a === 'studio') {
@@ -3117,6 +3121,7 @@ document.addEventListener('click', async (e) => {
     document.body.append(d);
     d.querySelector('button').onclick = () => d.close();
     d.addEventListener('close', () => d.remove(), { once: true });
+    listenToRail(d.querySelector('input[type=range]'), fx);
     d.showModal();
     try {
       const { studio } = await import('./studio.js');
@@ -3167,7 +3172,10 @@ document.addEventListener('click', async (e) => {
         );
     }
   }
-  if (a === 'field') toggleMap();
+  if (a === 'field') {
+    toggleMap();
+    fx(mapOn ? 'latch' : 'release', e.target.closest('button'));
+  }
   notebook.action(a, k);
   course.action(a, k);
   if (a === 'backup') {
@@ -3226,6 +3234,7 @@ document.addEventListener('click', async (e) => {
     render();
   }
   if (a === 'set') {
+    const changed = Number(opt[k]) !== Number(v);
     opt[k] = k === 'dark' ? v === '1' : Number(v);
     if (k === 'pitch') opt.yaw = 0;
     persist();
@@ -3235,7 +3244,8 @@ document.addEventListener('click', async (e) => {
       musicPaused = false;
       music();
     }
-    if (k === 'pieces') fx(1);
+    if (changed && k === 'pieces') fx('land', e.target.closest('button'));
+    else if (changed) fx(k === 'theme' ? 'dock' : 'slide', e.target.closest('button'));
     if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
     if (k === 'fittings') {
       redraw();
@@ -3256,10 +3266,12 @@ document.addEventListener('click', async (e) => {
     appearance();
     if (k === 'sound') {
       if (opt.sound) {
-        unlock();
-        fx(1);
+        const start = performance.now();
+        unlock()?.then(() => {
+          if (opt.sound && performance.now() - start < 160) fx('latch', e.target);
+        });
       } else hush();
-    }
+    } else fx(opt[k] ? 'latch' : 'release', e.target.closest('button'));
     e.target.closest('button').setAttribute('aria-checked', String(opt[k]));
     $('effects').hidden = !opt.sound;
     if (k === 'sound' && opt.sound) preview($('timbre'), opt);
