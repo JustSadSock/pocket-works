@@ -13,9 +13,7 @@ function line(ps,col,w=1){
 }
 function poly(ps,col){c.fillStyle=col;c.beginPath();for(let p of ps)c.lineTo(round(p.x),round(p.y));c.closePath();c.fill()}
 function gem(x,y,r,col){poly([pos(x,y-r),pos(x+r,y),pos(x,y+r),pos(x-r,y)],col)}
-function txt(str,x,y,size,color=cream,bold=700,f='Segoe UI',maxW=350){
- c.font=bold+' '+size+'px "'+f+'",sans-serif';c.textBaseline='middle';c.textAlign='center';c.fillStyle=color;c.fillText(str,x,y,maxW)
-}
+
 let lights=[]
 function glow(p,k,r,alpha=.5){
  if(!lights[k]){
@@ -25,7 +23,7 @@ function glow(p,k,r,alpha=.5){
  }
  c.save();c.globalCompositeOperation='screen';c.globalAlpha*=alpha;c.drawImage(lights[k],p.x-r,p.y-r,2*r,2*r);c.restore()
 }
-import {renderForgeMage,drawMageBust} from './mage-pixel.mjs'
+import {renderForgeMage,drawMageBust,forgeMageStatus} from './mage-pixel.mjs'
 import {drawForgeParticle,forgeImpactFrame,forgeReactionFrame} from './forge-spells.mjs'
 import {drawMaterial} from './tide-materials.mjs'
 import {flow} from './confluence.mjs'
@@ -454,28 +452,10 @@ function world(w,mini=false,impacts){
 
 }
 
-export const pads=[pos(299,552),pos(221,573),pos(151,540)]
-const names=['Вода','Огонь','Молния','Лёд','Камень','Ветер','Ростки']
-const titles=['Снаряд','Мина','Щит','Двойник','Воронка','Метеор','Стая','Волна']
-const labels=['Веер','Эхо','Возврат','Охота','Взрыв','Орбита','Рикошет','Размах','Осколки','Вытяжка','След','Тяга','Деление','Слияние','Толчок','Пульс','Зеркало','Пробой']
-const bronze='#8f673d',jade='#72e0c4',paper='#f8e7bf',pine='#214541'
-function bevel(x,y,w,h,cut,col){
- poly([pos(x+cut,y),pos(x+w-cut,y),pos(x+w,y+cut),pos(x+w,y+h-cut),pos(x+w-cut,y+h),pos(x+cut,y+h),pos(x,y+h-cut),pos(x,y+cut)],col)
-}
-function plate(x,y,w,h,color=dark,trim=bronze){
- bevel(x,y+3,w,h,7,'#071513bb');bevel(x,y,w,h,7,trim)
- bevel(x+1,y+1,w-2,h-2,6,ink);bevel(x+3,y+3,w-6,h-6,5,color)
- rect(x+7,y,w-14,1,gold);rect(x+7,y+h-2,w-14,1,'#4d3826')
- for(const sx of [x+6,x+w-6])for(const sy of [y+6,y+h-6])gem(sx,sy,1.4,trim)
-}
-function track(y,label){
- const w=label.length*3.4+12
- for(let d of [-1,1]){
-  rect(d<0?36:180+w,y,144-w,1,'#88704c')
-  gem(180+d*w,y,3,gold);gem(180+d*144,y,2,gold)
- }
- txt(label,180,y,10,gold,700,'monospace')
-}
+export const names=['Вода','Огонь','Молния','Лёд','Камень','Ветер','Ростки']
+export const titles=['Снаряд','Мина','Щит','Двойник','Воронка','Метеор','Стая','Волна']
+export const labels=['Веер','Эхо','Возврат','Охота','Взрыв','Орбита','Рикошет','Размах','Осколки','Вытяжка','След','Тяга','Деление','Слияние','Толчок','Пульс','Зеркало','Пробой']
+const bronze='#b18152',paper='#f8e7bf'
 function glyph(p,sp,r){
  const {k,f}=sp
  c.save();c.translate(p.x,p.y);c.scale(r/16,r/16)
@@ -560,182 +540,51 @@ function seal(p,sp,r,active=false,mod=null){
   const q=off(p,r-6,PI/2+(i-(sp.m.length-1)*.5)*.19);gem(q.x,q.y,2.3,ink);gem(q.x,q.y,1.7,gold)
  }
 }
-function button(y,v){
- plate(76,y-23,208,46,gold,cream);rect(88,y-18,184,1,cream)
- txt(v,180,y,16,ink);gem(98,y,4,bronze);gem(262,y,4,bronze)
-}
-function progress(w,y){
- const n=w.stage,lo=flow.stages[max(0,n-1)],hi=flow.stages[n]||flow.duration
- const t=w.phase==='pick'?n:n-1+sat((w.ticks-lo)/(hi-lo))
- rect(30,y-1,300,3,ink);rect(30,y,300,1,'#677169');rect(30,y,300*sat(t/10),1,gold)
- for(let j=0;j<11;j++){
-  const x=30+j*30,r=[0,2,4].includes(j)?5:3
-  gem(x,y,r+2,ink);gem(x,y,r,j<=t?gold:'#687b70');if(j>t)gem(x,y,r-1,pine)
-  if(j===floor(t))gem(x,y,r*.65,cream)
- }
-}
-function hud(w,ui){
- const {me,online}=ui
- rect(0,0,360,63,ink);rect(0,1,360,58,dark)
- for(let j=0;j<2;j++){
-  const id=j?1-me:me,a=w.actors[id],d=j?-1:1,px=j?337:23,home=j?314:46
-  const tone=j?'#f88a55':jade
-  bevel(px-19,9,38,43,7,bronze);bevel(px-18,10,36,41,6,ink)
-  bevel(px-16,12,32,37,5,j?'#4f3429':pine)
-  drawMageBust(c,looks[id],px-15,13,30,35,{mageId:portraits[id],enemy:!!j,time:reduced?0:clock+id*1.71})
-  const size=100
-  const bar=(w,y,h,col)=>rect(home+(j?-w:0),y,w,h,col)
-  txt(j?(online?'СОПЕРНИК':'ЗАРЯ'):'ВЫ',home+d*(j&&online?31:14),16,10,tone)
-  txt(Math.ceil(a.hp),home+d*85,16,14,cream,800,'monospace')
-  bar(size,26,10,ink);bar(size-1,27,8,'#573a2d');bar(a.hp,27,8,tone);bar(a.hp,27,2,j?'#ffe3ae':'#d8ffed')
-  for(let i=1;i<5;i++)rect(home+d*i*20,28,1,7,'#1221278c')
-  if(a.shield)bar(a.shield*size/12,37,2,'#bafaff')
-  a.spells.forEach((sp,i)=>{let x=home+d*(7+i*16);glyph(pos(x,48),sp,6)})
- }
- rect(0,59,360,4,'#583925');rect(0,59,360,1,gold)
- plate(154,4,52,54,pine,gold)
- const t=Math.ceil((flow.duration-w.ticks)/60)
- txt(floor(t/60)+':'+String(t%60).padStart(2,'0'),180,21,15,t<11?'#ffab79':cream,800,'monospace')
- for(let j of [-1,1])rect(178+j*4,34,4,11,gold)
-}
-function controls(a,w,ui){
- const {move,held}=ui
- rect(0,502,360,138,ink)
- const bg=c.createLinearGradient(0,504,0,640)
- bg.addColorStop(0,'#284b42');bg.addColorStop(.58,'#16332f');bg.addColorStop(1,'#0d2221')
- rect(0,506,360,134,bg)
- for(let j=0;j<22;j++){
-  const x=j*18
-  line([pos(x-8,509),pos(x,516),pos(x+8,509)],'#50736870',1)
- }
- rect(0,503,360,2,bronze);rect(0,503,360,1,gold)
- const center=pos(62,560),stick=pos(62+move.x*24,560+move.y*24)
- dot(62,560,41,ink);dot(62,560,40,'#8f875e',1);dot(62,560,34,pine)
- for(let j=0;j<8;j++){
-  const q=off(center,31,j*PI/4)
-  gem(q.x,q.y,j%2?1.5:3,j%2?'#729182':'#cfbc87')
- }
- dot(stick.x,stick.y+2,19,ink);dot(stick.x,stick.y,18,'#a48d60');dot(stick.x,stick.y,16,'#305a4a')
- dot(stick.x,stick.y,14,'#528771',1);gem(stick.x,stick.y,7,gold);gem(stick.x,stick.y,5,pine)
- pads.forEach((p,i)=>{
-  const sp=a.spells[i],r=i?30:36,active=held?.slot===i
-  if(!sp){
-   const next=i===1?2:4
-   dot(p.x,p.y,r-4,'#112926');dot(p.x,p.y,r-5,'#657568',1)
-   dot(p.x,p.y-6,5,'#a5b2a1',2);rect(p.x-7,p.y-6,14,10,'#a5b2a1');rect(p.x-1,p.y-3,2,4,ink)
-   txt(Math.ceil(max(0,flow.stages[next]-w.ticks)/60)+' с',p.x,p.y+14,10,'#c2c9b0')
-   return
-  }
-  seal(p,sp,r,active)
-  if(a.cool[i]>0){
-   const f=a.cool[i]/flow.cooldown(sp)
-   c.beginPath();c.moveTo(p.x,p.y);c.arc(p.x,p.y,r-4,-PI/2,-PI/2+U*f);c.fillStyle='#030f14bf';c.fill()
-   c.beginPath();c.arc(p.x,p.y,r,-PI/2+U*f,PI*1.5);c.strokeStyle=H[sp.k];c.lineWidth=2;c.stroke()
-   if(a.cool[i]>60){dot(p.x,p.y,11,"#071613d9");txt(Math.ceil(a.cool[i]/60),p.x,p.y,14,cream)}
-  }else if(!reduced)glow(off(p,r-4,-1.58+sin(clock*2+i)),sp.k,8,.55)
-  if(active&&held.aim!=null){
-   let tip=off(p,r+4,held.aim);gem(tip.x,tip.y,6,H[sp.k])
-   for(let l=0;l<6;l++){let q=off(a,22+l*10,held.aim);gem(q.x,q.y,1.9,H[sp.k])}
-  }
-  txt(sp.f?titles[sp.f]:names[sp.k],p.x,p.y+r+10,10,cream,700,'Segoe UI',68)
- })
- progress(w,625)
-}
+export const meanings=['Три направления','Повторный каст','Летит обратно','Ищет цель','Удар по площади','Кружит рядом','Отскок от края','Больше размер','Бьёт осколками','Крадёт жизнь','Широкий след','Притягивает','Раздваивается','Сливает заряды','Отталкивает','Бьёт волнами','Отражает удар','Проходит насквозь']
+export const schoolNotes=['Проводит ток','Поджигает пол','Бьёт по воде','Замораживает','Замедляет','Сдвигает цель','Питает щит']
 
-const meanings=['Три направления','Повторный каст','Летит обратно','Ищет цель','Удар по площади','Кружит рядом','Отскок от края','Больше размер','Бьёт осколками','Крадёт жизнь','Широкий след','Притягивает','Раздваивается','Сливает заряды','Отталкивает','Бьёт волнами','Отражает удар','Проходит насквозь']
-const schoolNotes=['Проводит ток','Поджигает пол','Бьёт по воде','Замораживает','Замедляет','Сдвигает цель','Питает щит']
-function draft(g,ui){
- const {w,me,previews,choices,slot,pending,online}=ui
- const a=w.actors[me],unlock=[0,2,4].includes(w.stage)
- if(ground)c.drawImage(ground,0,0,360,719)
- rect(0,0,360,640,'#071d1b94')
- const blur=c.createLinearGradient(0,0,0,640)
- blur.addColorStop(0,'#07171517');blur.addColorStop(.35,'#091b1acc');blur.addColorStop(.78,'#0a2524ee');blur.addColorStop(1,'#061a18')
- rect(0,0,360,640,blur)
- plate(308,12,40,38,pine);txt('×',328,30,20,cream)
- track(66,'С Л И Я Н И Е')
- txt(!w.stage?'Первая стихия':unlock?'Новая печать':'Эволюция',180,101,27,cream,700,'Georgia')
- progress(w,135)
- if(w.picked[me])txt('Соперник выбирает…',180,310,16)
- else choices.forEach((option,j)=>{
-  const {sp,mod}=option,k=sp.k,x=10+j*114,focus=pending===j
-  const enter=reduced?1:sat((ui.clock-ui.since-j*.045)*5)
-  const y=164+(1-enter)**3*18-(focus?7:0)
-  const mid=x+56,name=mod?labels[flow.mods.indexOf(mod)]:option.element||!w.stage?names[k]:titles[sp.f]
-  const note=mod?meanings[flow.mods.indexOf(mod)]:option.element||!w.stage?schoolNotes[k]:names[k]
-  plate(x,y,112,281,dark,focus?cream:gold)
-  world(previews[j],true);c=g
-  c.drawImage(cache,123,152,474,836,x+5,y+5,102,171)
-  const loopFade=1-sat(min(previews[j].ticks,238-previews[j].ticks)/11)
-  if(loopFade){c.globalAlpha=loopFade;rect(x+5,y+5,102,171,dark);c.globalAlpha=1}
-  rect(x+5,y+5,102,3,K[k])
-  bevel(x+5,y+5,23,17,3,ink)
-  txt(['I','II','III'][j],x+17,y+14,10,cream,700,'Georgia')
-  rect(x+4,y+176,104,100,paper)
-  rect(x+4,y+176,104,3,bronze)
-  for(let d of [-1,1])gem(mid+d*40,y+191,2.5,bronze)
-  seal(pos(mid,y+178),sp,24,focus,mod)
-  txt(name,mid,y+220,15,ink,800,'Georgia',97)
-  txt(note,mid,y+241,11,'#4a4230',700,'Segoe UI',96)
-  rect(mid-30,y+260,60,1,'#c49961');gem(mid,y+260,4,bronze)
-  if(focus)glow(pos(mid,y+178),k,55,.48)
- })
- if(!unlock&&!w.picked[me]){
-  track(478,'ЧТО УСИЛИТЬ')
-  a.spells.forEach((sp,j)=>{
-   const p=pos(180+76*(j-(a.spells.length-1)/2),532)
-   seal(p,sp,26,j===slot)
-   if(j===slot){gem(p.x,p.y-33,4,gold);dot(p.x,p.y,31,gold,1)}
-   txt(sp.f?titles[sp.f]:names[sp.k],p.x,578,11,j===slot?cream:C[sp.k])
-  })
- }else if(!w.picked[me]){
-  track(484,'ВЫБЕРИ ОДНУ ИЗ ТРЁХ')
-  for(let j=0;j<3;j++){
-   const p=pos(118+j*62,538)
-   if(a.spells[j])seal(p,a.spells[j],21)
-   else{
-    gem(p.x,p.y,21,j===a.spells.length?gold:'#4a6459');gem(p.x,p.y,19,dark)
-    txt(j===a.spells.length?'+':['I','II','III'][j],p.x,p.y,16,j===a.spells.length?cream:'#789586')
-   }
-  }
- }
- if(online)txt(ui.left+' с',180,613,13,gold)
+export const colors=C
+export function sealArt(canvas,sp,mod=null){
+ const key=[sp.k,sp.f,sp.m.join(','),mod].join(':')
+ if(canvas.dataset.seal===key)return
+ canvas.dataset.seal=key
+ c=canvas.getContext('2d')
+ c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,80,80)
+ seal(pos(40,40),sp,37,false,mod)
 }
-function overlay(ui){
- const {w,me,online}=ui,end=w.phase==='result',a=w.actors[me]
- rect(0,0,360,640,'#041d19ab');plate(34,75,292,529,dark,gold)
- track(111,end?'ИТОГ ДУЭЛИ':'С Л И Я Н И Е')
- txt(end?w.champion===null?'Ничья':w.champion===me?'Победа':'Поражение':online?'Выйти из боя?':'Пауза',180,152,29,cream,700,'Georgia')
- if(end){
-  const winner=w.actors[w.champion??me]
-  glow(pos(180,246),w.champion===me?0:1,70,.34)
-  mage({...winner,x:180,y:266,cast:0,flash:0,face:PI/2,vx:0,vy:0,shield:0},4)
-  txt('Вы    '+Math.ceil(a.hp)+'     /     '+Math.ceil(w.actors[1-me].hp)+'    Соперник',180,324,15)
-  track(366,'ВАШИ ПЕЧАТИ')
-  a.spells.forEach((sp,i)=>seal(pos(180+(i-(a.spells.length-1)/2)*68,416),sp,25))
-  if(!online)button(494,'Снова')
- }else{
-  a.spells.forEach((sp,i)=>seal(pos(180+(i-(a.spells.length-1)/2)*66,223),sp,23))
-  button(303,'Продолжить')
-  txt(online?'Бой продолжается':'Тяни печать, чтобы направить удар',180,370,13,cream)
-  if(!online)txt('WASD   ·   1   2   3',180,399,12,jade)
-  plate(94,430,172,42,pine);txt(ui.sound?'Звук включён':'Звук выключен',180,451,14,cream)
+export function paintPortrait(canvas,id,full=false){
+ const look=looks[id],portrait=portraits[id]
+ if(canvas.look===look&&canvas.portrait===portrait&&canvas.own===(id===seat))return
+ if(forgeMageStatus()==='ready'){
+  canvas.look=look;canvas.portrait=portrait;canvas.own=id===seat
  }
- plate(94,537,172,44,pine);txt('В меню',180,559,15,gold)
+ const g=canvas.getContext('2d')
+ g.clearRect(0,0,canvas.width,canvas.height)
+ if(full){
+  renderForgeMage(g,look,{x:64,y:108,mageId:portrait,enemy:id!==seat,face:PI/2,scale:4})
+ }else drawMageBust(g,look,0,0,72,76,{mageId:portrait,enemy:id!==seat})
+}
+export function playerName(id,online){
+ return looks[id]?.source&&looks[id].source!=='guest'?looks[id].name:id===seat?'Вы':online?'Соперник':'Заря'
+}
+export function previewFrame(canvas,w,time){
+ clock=reduced?w.ticks/60:time;low=true;loadCourt()
+ world(w,true)
+ const g=canvas.getContext('2d')
+ g.imageSmoothingEnabled=false
+ g.drawImage(cache,124,152,472,836,0,0,canvas.width,canvas.height)
 }
 export function render(g,ui){
- const {w,me,online,paused,press}=ui
+ const {w,me,held}=ui
  clock=reduced?w.ticks/60:ui.clock;low=ui.low||reduced
- loadCourt()
- c=g;c.setTransform(2,0,0,2,0,0);c.imageSmoothingEnabled=false
- rect(0,0,360,640,dark)
- if(w.phase==='pick'&&!paused)draft(g,ui)
- else{
-  world(w,false,ui.impacts);c=g
-  c.drawImage(cache,0,0,360,640)
-  hud(w,ui);controls(w.actors[me],w,ui)
-  if(w.phase==='result'||paused)overlay(ui)
-  else if(online&&ui.stale)txt('Ждём подключения…',180,84,14,gold)
+ loadCourt();world(w,false,ui.impacts)
+ if(held?.aim!=null){
+  const a=w.actors[me],sp=a.spells[held.slot]
+  for(let i=0;i<6;i++){
+   const q=off(a,22+i*10,held.aim)
+   gem(q.x,q.y,2.6,ink);gem(q.x,q.y,1.7,H[sp.k])
+  }
  }
- if(!reduced&&press&&clock-press.t<.25){c.globalAlpha=sat(1-(clock-press.t)*4);dot(press.x,press.y,6+(clock-press.t)*72,cream,1);c.globalAlpha=1}
+ // Always the same 360 × 440 court. The surrounding controls have their own CSS size.
+ g.drawImage(cache,0,124,720,880,0,0,720,880)
 }

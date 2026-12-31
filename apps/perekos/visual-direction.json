@@ -3,25 +3,30 @@
   "status": "ready",
   "product": "perekos",
   "direction": {
-    "premise": "Слияние возвращает двор алых клёнов из записи полной партии. Фигурки и снаряды исходного ПЕРЕКОСА, мелкие пиксели, тонкие дуги и контуры материала сохраняют читаемость на камне. Остальные режимы сохраняют прежнее оформление. Магические дуэли и эволюции стали лабораторией характеров: шесть персонажей сохраняют собственную атаку, но выбирают один из трёх реально различных боевых путей. Помимо Разлома и дуэли действует свободная Бесконечная кузница без часов.",
-    "composition": "Слияние занимает вертикальный холст 720×1280. Портреты и здоровье обрамляют часы. Каменный двор отделён от площадки для пальцев. Режимы прошлых выпусков сохраняют арену 400×620.",
+    "premise": "Маг Pocket Works встречает закат на террасе над озером и спускается во двор алых клёнов на одну дуэль.",
+    "composition": "На телефоне над магом пиксельная надпись. Под ним два действия. В широком окне слева остаётся терраса, справа появляются название и кнопки. В бою карта сохраняет пропорции, пальцы уходят к краям.",
     "shapeLanguage": "Скошенные углы бронзовых пластин, двенадцатигранные печати и мелкие пиксельные осколки. При выборе три живых примера обрамлены светлыми бумажными ярлыками.",
     "surfaceAndMaterial": "Блики воды следуют за струёй. Угли оседают на прохладной кладке. За летящим камнем остаётся тень, при ударе разлетаются обломки. Фигурки Forge сохраняют исходный масштаб.",
-    "paletteLogic": "Тёмная зелёная эмаль, тёплая бумага и матовая латунь оставляют самый яркий свет столкновениям в центре арены. Мята и медь связывают полосы здоровья с указателями под магами.",
-    "typography": "На ПК крупное книжное название ПЕРЕКОС стоит отдельно от пиксельного магического персонажа, а боевые сведения представлены точными лаконичными моноширинными цифровыми шкалами и текстом. На мобильном главным остаётся действие в чётких коротких надписях.",
-    "signature": "Узнаваемый магический разлом: новая иконка объединяет две противоположные стихийные дуги и один плотный знак удара в центре; то же напряжение организует широкое асимметричное меню. В бою игрок может мгновенно убрать всю информацию по краям и оставить голую дуэль. В межраундовой кузнице три последовательности заклинаний читаются как реальные гравированные печати: 39 неповторяющихся рисунков, общий материал и разный цвет типа руны.",
-    "distinction": "В отличие от Black Bazaar с постоянным переговорным столом и вкладками, центр Перекоса — один непрерывный вертикальный боевой мир, а фланги — только исчезающие информационные инструменты. В отличие от Боже Не Так нет ни алтаря, ни выбора предметов; события происходят непосредственно в движущейся каменной дуэли."
+    "paletteLogic": "Киноварь и абрикосовый закат выделяют силуэт героя. Тёплая охра отмечает основное действие. Мята и медь обозначают здоровье магов. Под заклинаниями остаётся прохладный камень.",
+    "typography": "Литеры названия выложены вручную на сетке с поднятой серединой. Команды, подписи и время набираются в HTML, чтобы оставаться разборчивыми при изменении размера арены.",
+    "signature": "Под ступенчатым названием стоят маг с маскотом и две пары фонарей на фоне заходящего солнца. Три живых фрагмента двора показывают последствия выбора.",
+    "distinction": "Панорама на старте уступает место трём разыгрываемым заклинаниям. Стык карты и площадки для пальцев показывает время до следующей развилки."
   },
   "architecture": {
     "spatialLayout": "header-stage-footer",
-    "controlLocation": "bottom-deck",
+    "controlLocation": "perimeter",
     "navigation": "overlay-list",
-    "chromeTopology": "single-surface",
-    "dominantMotion": "sliding",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "immediate",
     "primaryVerb": "Направлять заклинание после выпуска, проводить его сквозь свои конструкции и выбирать следующую мутацию одной из трёх печатей.",
     "physicalFeedback": "Движение большого пальца меняет курс прямо в полёте. Поворот корпуса мага, мелкая осыпь по касательной, меняющийся цвет земли и постепенное затухание пыли показывают путь и момент контакта.",
-    "spatialRationale": "В Слиянии единый холст разделён на верхний ряд здоровья и времени, полностью видимый двор, нижнюю площадку со стиком и тремя печатями. Места касаний лежат за границами поля. Развилки открывают три работающих миниатюры.",
+    "spatialRationale": "Ширина арены зависит от оставшейся высоты. На коротком широком экране обе области ввода находятся по сторонам двора. В портрете они в одном ряду под ним. Изменение окна сбрасывает палец, сохраняя текущую партию.",
     "comparisons": [
+      {
+        "slug": "shelltide",
+        "spatialDifference": "В Квартирном приливе жители движутся вдоль причала в общей трёхмерной сцене. В ПЕРЕКОСЕ неподвижный вид сверху, вся арена видна целиком.",
+        "interactionDifference": "Жители Прилива вместе переносят письмо и прыгают. Здесь противники разыгрывают разные заклинания, меняют направление в полёте и развивают печати между атаками."
+      },
       {
         "slug": "plyuty",
         "spatialDifference": "В Плютах перспектива сельской дороги ведёт к месту исследования. В Слиянии оба мага, вся площадка и три печати помещаются в один неподвижный кадр.",
@@ -140,16 +145,16 @@
     ]
   },
   "production": {
-    "renderer": "Quick PWA Canvas with the 720x1280 Confluence board. Original Forge footwork and pivot with hand-authored 24x32 Pocket ID costumes, MASKOT heads, cloaks and six class staves. The same nearest-sampled pixel layers appear on the field and in close-up portraits. Movement stirs leaves, dust, sparks or water underfoot.",
-    "focalAsset": "Hand-authored lime-stone and creeping-ivy source frames in Universal Art Forge; the single central nested diamond and symmetrical channels are assembled as pixel-exact logical shapes in forge-court.mjs, not captured from the selected reference PNG."
+    "renderer": "Canvas 2D with a cached procedural pixel valley, hand-lettered Cyrillic wordmark, a cropped 720×880 live court and independent DOM control surfaces. Each of the three spell candidates runs its own simulated preview.",
+    "focalAsset": "valley.mjs draws the maple terrace and the stepped pixel wordmark. mage-pixel.mjs uses an original Forge atlas for the front-facing Pocket ID costume and all eight directions on the field."
   },
   "motion": {
     "character": "In Confluence the first visible seed is at the staff. A water crest spreads, the ice lance gathers speed, a stone tumbles and settles, lightning crawls along connected water. Sample the flight at fixed ticks, interpolate poses between them and let each wake die away at the last contact.",
     "action": "A player touches the fire button while moving and aiming away from the opponent to direct a sequence of small magic bolts.",
-    "anticipation": "Short charges distinguish powerful signature spells: Pebble assembles a visible boulder before a ballistic throw, Coil gathers lightning before a direct beam, and Slate prepares a ground quake. Kindle and Wire fire instantly for contrast.",
-    "response": "The result depends on class: held flames build reach, the stone projectile travels in an arc with a ground shadow and damages only on landing, lightning flashes after its windup, and stone shockwaves expand from the caster.",
-    "followThrough": "Pixel flashes and sounds match server-confirmed impacts. The boulder uses a Forge 24px authored stone sprite, a separate projected shadow, a landing target outline and fractured debris on grounded collision.",
-    "interruption": "Dash interrupts a queued heavy cast before release; the beam aim is locked from charge start. A held flame continues only while the user is attacking; active projectiles are not retroactively steered.",
+    "anticipation": "Touching a choice lifts its seal against two dimmed alternatives. The next cast begins at the staff.",
+    "response": "The selected spell occupies its own thumb target. Dragging away from the initial touch changes the visible aiming guide and steering.",
+    "followThrough": "A spent seal fills back up according to the actual cooldown while the projectile leaves its material trail.",
+    "interruption": "A cancelled gesture or viewport resize releases both axes without discarding the duel. Solo pause stops the simulation and preview clocks.",
     "reducedMotion": "Reduced-motion mode retains hit blocks, ring outlines, projectile positions and score/health changes without CSS transitions and excess movement."
   },
   "evidence": {

@@ -1,7 +1,8 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
-test('visual audit: six mages, own silhouette, different projectile and three-rune-chain workbench',async({page},testInfo)=>{
+test('Historical engine / visual audit: six mages, own silhouette, different projectile and three-rune-chain workbench',async({page},testInfo)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const original=await page.locator('#hero-preview').evaluate(c=>Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data).join(','));
  await page.locator('#choose-mage').click();
  await expect(page.locator('#mage-select')).toBeVisible();

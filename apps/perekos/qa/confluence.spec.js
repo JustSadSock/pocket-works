@@ -31,24 +31,21 @@ test('Confluence: acquire three spells, use them, reach result and replay',async
   try{Date.now=()=>48;document.querySelector('#open-tide').click()}finally{Date.now=now}
  })
  const canvas=page.locator('#tide-view')
- await expect(canvas).toBeVisible()
+ await expect(page.locator('#draft')).toBeVisible()
  const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
  const step=n=>page.evaluate(ms=>window.advanceTime(ms),n)
- const tap=async(x,y)=>{
-  const r=await canvas.boundingBox()
-  await page.mouse.click(r.x+x*r.width/360,r.y+y*r.height/640)
- }
- await tap(66,290);await step(510)
+ const choose=async i=>page.locator('.option').nth(i).click()
+ await choose(0);await step(510)
  await page.keyboard.down('Space');await step(250);await page.keyboard.up('Space')
  expect((await state()).actors[0].cool[0]).toBeGreaterThan(0)
- await tap(180,25);expect((await state()).paused).toBeTruthy()
- await tap(180,297)
+ await page.click('#pause-btn');expect((await state()).paused).toBeTruthy()
+ await page.click('#resume')
  for(let j=0;j<20;j++){
   const w=await state()
   if(w.phase==='result')break
   if(w.phase==='pick'){
    expect(w.choices).toHaveLength(3)
-   await tap(180,300);await step(450)
+   await choose(1);await step(450)
   }
   if(w.stage===4||w.stage===5){
    let key=w.stage===4?'Digit2':'Digit3'
@@ -61,9 +58,9 @@ test('Confluence: acquire three spells, use them, reach result and replay',async
  const final=await state()
  expect(final.phase).toBe('result')
  expect(final.actors[0].spells).toHaveLength(3)
- await tap(180,494);expect((await state()).stage).toBe(0)
- await tap(330,31);await tap(180,562)
- await expect(canvas).toBeHidden()
+ await page.click('#replay');expect((await state()).stage).toBe(0)
+ await page.click('#draft-pause');await page.click('#to-menu')
+ await expect(canvas).toBeHidden();await expect(page.locator('#menu')).toBeVisible()
  expect(errors).toEqual([])
 })
 
@@ -103,7 +100,7 @@ test('Confluence paints every material and contact without changing simulation s
      const before=JSON.stringify(w)
      render(ctx,ui)
      if(JSON.stringify(w)!==before)throw Error('render changed combat state')
-     if(n===22)marks.add(Array.from(ctx.getImageData(318,520,84,305).data).join(','))
+     if(n===22)marks.add(Array.from(ctx.getImageData(318,520-124,84,305).data).join(','))
     }
    }
   }

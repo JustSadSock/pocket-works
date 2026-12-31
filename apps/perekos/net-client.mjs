@@ -17,7 +17,9 @@ export class OnlineDuel {
   if(this.client){this.client.close();this.client=null}
   this.room=null;this.view=null;this.connected=false;this.intent=kind;this.desiredMode=null;
   this.onStatus('Подключаемся к PocketNet…');
+  const request=this.connectRequest={};
   const profile=await getPocketIdentity().catch(()=>null);
+  if(request!==this.connectRequest)return false;
   const name=profile?.complete?profile.nickname||'Маг':'Гость · Маг';
   const client=new PocketNet({serverUrl:location.origin+'/pocketnet',name,identityKey:pocketIdentitySessionKey(profile),storage:scopedStorage});
   this.client=client;
@@ -41,7 +43,7 @@ export class OnlineDuel {
    this.onPresence(packet.players||[]);
    if(this.connected)this.send({type:'sync'});
    this.onView(packet.state);
-   this.onStatus('В комнате');
+   if(this.client===client)this.onStatus('В комнате');
   });
   client.on('game_event',packet=>{
    if(packet.roomId!==this.room)return;
@@ -57,10 +59,10 @@ export class OnlineDuel {
    }
   });
   client.on('presence',packet=>{if(packet.roomId===this.room)this.onPresence(packet.players||[],packet.disconnected)});
-  client.on('disconnected',()=>{this.connected=false;this.onStatus('Связь потеряна. Переподключаемся…')});
-  client.on('error',msg=>this.onError(msg.code?'Ошибка сети: '+msg.code:String(msg)));
-  client.on('room_closed',()=>{this.room=null;this.view=null;this.onError('Комната закрыта.');});
-  client.on('room_kicked',()=>{this.room=null;this.view=null;this.onError('Вы вышли из комнаты.');});
+  client.on('disconnected',()=>{if(this.client!==client)return;this.connected=false;this.onStatus('Связь потеряна. Переподключаемся…')});
+  client.on('error',msg=>this.client===client&&this.onError(msg.code?'Ошибка сети: '+msg.code:String(msg)));
+  client.on('room_closed',()=>{if(this.client!==client)return;this.room=null;this.view=null;this.onError('Комната закрыта.');});
+  client.on('room_kicked',()=>{if(this.client!==client)return;this.room=null;this.view=null;this.onError('Вы вышли из комнаты.');});
   try{await client.connect();return true}catch(error){if(this.client===client){this.onError(error.message||'Не удалось подключиться');client.close();this.client=null}return false}
  }
  send(payload){
@@ -87,6 +89,7 @@ export class OnlineDuel {
  ready(runes){return this.send({type:'ready',runes})}
  sync(){return this.send({type:'sync'})}
  leave(){
+  this.connectRequest=null;
   if(this.client){try{if(this.connected&&this.room)this.client.leaveRoom()}catch{}this.client.close()}
   this.client=null;this.room=null;this.view=null;this.connected=false;this.intent=null;this.seq=0;this.onRoom(null);
  }

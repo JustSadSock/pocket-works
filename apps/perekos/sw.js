@@ -1,8 +1,53 @@
-const APP_VERSION="0.31.0";const VERSION=APP_VERSION;
+const APP_VERSION="0.32.0";const VERSION=APP_VERSION;
 const RELEASE_DATE="2026-12-31";
-const RELEASE_NOTES=["Магия зарождается у посоха. Семь стихий получили разные формы, инерцию и скорость.","Комета летит по дуге, щит разворачивается плавно, а следы рассеиваются после удара.","Слияние, пять маскотов Pocket Works и сетевые дуэли PocketNet v23."];
-const PREFIX='perekos-';const CACHE='perekos-v0.31.0';
-const FILES=['./tide-play.mjs','./tide-art.mjs','./tide-materials.mjs','./tide-traces.mjs','./tide-sound.mjs','./confluence.mjs','./assets/maple-court.png','./collision-geometry.mjs','./mage-performance.mjs',"../../shared/capabilities/motion.js","../../shared/capabilities/storage.js","../../shared/capabilities/transfer.js","../../shared/capabilities/audio.js","../../shared/capabilities/device.js","../../shared/capabilities/diagnostics.js","../../shared/workshop-mode.js","../../shared/workshop-mode.css","../../shared/pwa-utils.js","./workshop.js",'./','./signature-art.mjs','./index.html','./app.config.json','./app.js','./core.mjs','./magic-v2-data.mjs','./magic-v2-rules.mjs','./magic-v2-lab-ui.mjs','./runes.mjs','./rune-seals.mjs','./mages.mjs','./elements.mjs','./avatar-profile.mjs','./mage-art.mjs','./mage-pixel.mjs','./mage-costume.mjs','./forge-court.mjs','./forge-spells.mjs','./assets/court-tiles.png','./assets/court-tiles.json','./assets/spell-frames.png','./assets/spell-frames.json','./assets/mages.png','./assets/mages.json','./assets/forge-index.json','./mage-regalia.mjs','./mage-facing.mjs','./mage-motion.mjs','./court-art.mjs','./court-materials.mjs','./combat-presentation.mjs','./combat-readability.mjs','./spell-choreography.mjs','./spell-kinetics.mjs','./aim-geometry.mjs','./duel-feedback.mjs','./net-client.mjs','../../shared/capabilities/net.js','./styles.css','./manifest.webmanifest','./icons/icon.svg','../../shared/mobile-runtime.css','../../shared/mobile-runtime.js','../../shared/update-manager.js','../../shared/update-manager.css','../../shared/capabilities/identity.js','../../shared/capabilities/maskot.js','../../shared/capabilities/zamazka-achievements.js','../../shared/capabilities/cantica-achievements.js','../../shared/capabilities/blockies-achievements.js'];
+const RELEASE_NOTES=["Новое меню на закате. Выбирайте стихию и сразу вступайте в дуэль с ботом или другом.","Карта, здоровье и управление подстраиваются под размер окна. В альбомном режиме стик и печати расходятся к краям.","Обновлены выбор эволюций, комната, пауза и реванш. В игре остался один режим со всеми тремя печатями."];
+const PREFIX='perekos-';const CACHE='perekos-v0.32.0';
+const FILES=[
+ "./tide-play.mjs",
+ "./tide-art.mjs",
+ "./tide-materials.mjs",
+ "./tide-traces.mjs",
+ "./tide-sound.mjs",
+ "./confluence.mjs",
+ "./assets/maple-court.png",
+ "../../shared/capabilities/motion.js",
+ "../../shared/capabilities/storage.js",
+ "../../shared/capabilities/transfer.js",
+ "../../shared/capabilities/audio.js",
+ "../../shared/capabilities/device.js",
+ "../../shared/capabilities/diagnostics.js",
+ "../../shared/workshop-mode.js",
+ "../../shared/workshop-mode.css",
+ "../../shared/pwa-utils.js",
+ "./workshop.js",
+ "./",
+ "./index.html",
+ "./app.config.json",
+ "./app.js",
+ "./avatar-profile.mjs",
+ "./mage-pixel.mjs",
+ "./mage-costume.mjs",
+ "./forge-spells.mjs",
+ "./assets/spell-frames.png",
+ "./assets/mages.png",
+ "./mage-facing.mjs",
+ "./net-client.mjs",
+ "../../shared/capabilities/net.js",
+ "./styles.css",
+ "./manifest.webmanifest",
+ "./icons/icon.svg",
+ "../../shared/mobile-runtime.css",
+ "../../shared/mobile-runtime.js",
+ "../../shared/update-manager.js",
+ "../../shared/update-manager.css",
+ "../../shared/capabilities/identity.js",
+ "../../shared/capabilities/maskot.js",
+ "../../shared/capabilities/zamazka-achievements.js",
+ "../../shared/capabilities/cantica-achievements.js",
+ "../../shared/capabilities/blockies-achievements.js",
+ "./valley.mjs",
+ "./tide-ui.mjs"
+];
 const ROOT=new URL('./',self.registration.scope);const KEYS=new Map(FILES.map(p=>{const u=new URL(p,ROOT);return[u.pathname,u.href]}));
 async function live(request){const url=new URL(request instanceof Request?request.url:request,ROOT);url.searchParams.set('__pw_build',VERSION);const r=await fetch(url,{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('HTTP '+r.status);return r}
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await Promise.all([...new Set(KEYS.values())].map(async url=>cache.put(url,await live(url))))})()));

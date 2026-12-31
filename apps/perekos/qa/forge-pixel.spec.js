@@ -1,7 +1,8 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('MASKOT faces, backs, eight preset badges and cast poses remain distinct on a single pixel grid',async({page})=>{
- await page.goto('/apps/perekos/');
+test('Historical engine / MASKOT faces, backs, eight preset badges and cast poses remain distinct on a single pixel grid',async({page})=>{
+ await openHistory(page);
  const result=await page.evaluate(async()=>{
   const {forgeMageReady,renderForgeMage}=await import('/apps/perekos/mage-pixel.mjs');
   const {normalizeAppearance,COLORSETS}=await import('/apps/perekos/avatar-profile.mjs');
@@ -28,10 +29,10 @@ test('MASKOT faces, backs, eight preset badges and cast poses remain distinct on
  expect(result).toEqual([5,5,8,true]);
 });
 
-test('six Forge pixel fighters load offline-ready exports and retain 48 directional identities',async({page},info)=>{
+test('Historical engine / six Forge pixel fighters load offline-ready exports and retain 48 directional identities',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:390,height:844});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const checks=await page.evaluate(async()=>{
   const {MAGE_PIXEL_CLASSES,forgeMageReady,forgeMageStatus,renderForgeMage}=
    await import('/apps/perekos/mage-pixel.mjs');
@@ -70,8 +71,8 @@ test('six Forge pixel fighters load offline-ready exports and retain 48 directio
  expect(errors).toEqual([]);
 });
 
-test('native pixel blocks are exact 3x3 squares without smoothing in real browser Canvas',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / native pixel blocks are exact 3x3 squares without smoothing in real browser Canvas',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const result=await page.evaluate(async()=>{
   const {forgeMageReady,renderForgeMage}=await import('/apps/perekos/mage-pixel.mjs');
   if(!(await forgeMageReady()))return {available:false};

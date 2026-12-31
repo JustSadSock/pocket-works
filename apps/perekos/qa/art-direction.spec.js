@@ -1,8 +1,9 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
 
-test('v0.11 art direction: six body rigs have different silhouettes across actual pose states',async({page},info)=>{
+test('Historical engine / v0.11 art direction: six body rigs have different silhouettes across actual pose states',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const visual=await page.evaluate(async()=>{
   const {drawMage}=await import('/apps/perekos/mage-art.mjs');
   const {basePose,MageMotion,rigSignature}=await import('/apps/perekos/mage-motion.mjs');
@@ -53,9 +54,9 @@ test('v0.11 art direction: six body rigs have different silhouettes across actua
  expect(widths.document).toBeLessThanOrEqual(widths.client+1);
  expect(errors).toEqual([]);
 });
-test('v0.11 no motion sensitivity regression in pose director and material canvas',async({page})=>{
+test('Historical engine / v0.11 no motion sensitivity regression in pose director and material canvas',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  const result=await page.evaluate(async()=>{
   const {MageMotion}=await import('/apps/perekos/mage-motion.mjs');
   const {createCourtBackdrop}=await import('/apps/perekos/court-art.mjs');

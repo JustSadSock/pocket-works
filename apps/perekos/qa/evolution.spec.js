@@ -1,6 +1,7 @@
+import {openHistory} from './history/fixture.js';
 import {test,expect} from '@playwright/test';
-test('new rupture grants real mutation, keeps rune slots and shows upgraded spell on court',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / new rupture grants real mutation, keeps rune slots and shows upgraded spell on court',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#mode-rupture').click();await page.locator('#primary-action').click();
  await page.evaluate(()=>{const s=window.__perekosTest.state;s.remaining=540+1/120;window.__perekosTest.step();window.__perekosTest.step()});
  await expect(page.locator('#draft')).toBeVisible();
@@ -15,8 +16,8 @@ test('new rupture grants real mutation, keeps rune slots and shows upgraded spel
  await page.evaluate(()=>{const s=window.__perekosTest.state;s.actors[0].cast=0;for(let i=0;i<4;i++)window.__perekosTest.step()});
  expect(await page.evaluate(()=>window.__perekosTest.state.beams.some(b=>b.style==='evo-beam'))).toBe(true);
 });
-test('fusion tab tells player exact live prerequisites and fuses an assembled chain',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / fusion tab tells player exact live prerequisites and fuses an assembled chain',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#mode-rupture').click();await page.locator('#primary-action').click();
  await page.evaluate(()=>{const s=window.__perekosTest.state;s.remaining=540+1/120;window.__perekosTest.step();window.__perekosTest.step()});
  await expect(page.locator('#draft')).toBeVisible();
@@ -30,15 +31,15 @@ test('fusion tab tells player exact live prerequisites and fuses an assembled ch
  await expect(page.locator('#evo-readout')).toContainText('Грозовая решётка');
  expect(await page.evaluate(()=>window.__perekosTest.state.actors[0].fusions)).toContain('storm_lattice');
 });
-test('classic duel keeps its original single-route rune draft',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / classic duel keeps its original single-route rune draft',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#mode-duel').click();await page.locator('#primary-action').click();
  await page.evaluate(()=>{const s=window.__perekosTest.state;s.remaining=1/120;window.__perekosTest.step()});
  await expect(page.locator('#draft')).toBeVisible();await expect(page.locator('#draft-path')).toBeHidden();
 });
 
-test('grimoire retains the evolved form and can replay it offline',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / grimoire retains the evolved form and can replay it offline',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#mode-rupture').click();await page.locator('#primary-action').click();
  await page.evaluate(()=>{const s=window.__perekosTest.state;s.remaining=540+1/120;window.__perekosTest.step();window.__perekosTest.step()});
  await expect(page.locator('#draft')).toBeVisible();
@@ -54,8 +55,8 @@ test('grimoire retains the evolved form and can replay it offline',async({page})
  expect(await page.evaluate(()=>window.__perekosTest.state.actors[0].evolution)).toEqual({form:'beam',level:1});
 });
 
-test('forge is perpetual, edits physical runes and permits another combat trial',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / forge is perpetual, edits physical runes and permits another combat trial',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#open-forge').click();
  await expect(page.locator('#build')).toBeVisible();
  await expect(page.locator('#forge-lab')).toBeVisible();
@@ -83,8 +84,8 @@ test('forge is perpetual, edits physical runes and permits another combat trial'
  await page.locator('#forge-reset-yes').click();
  await expect(page.locator('#forge-status')).toContainText('2/9');
 });
-test('player can pick archetype and the selected class reaches the real combat state',async({page})=>{
- await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+test('Historical engine / player can pick archetype and the selected class reaches the real combat state',async({page})=>{
+ await openHistory(page,'',{waitUntil:'domcontentloaded'});
  await page.locator('#choose-mage').click();
  await page.locator('#archetype-options button').filter({hasText:'Формирователь'}).click();
  await page.locator('#mage-confirm').click();
@@ -93,9 +94,9 @@ test('player can pick archetype and the selected class reaches the real combat s
  expect(await page.evaluate(()=>window.__perekosTest.state.actors[0].archetype)).toBe('shaper');
 });
 
-test('class ability button fires an actual attack or creates a wall with cooldown',async({page})=>{
+test('Historical engine / class ability button fires an actual attack or creates a wall with cooldown',async({page})=>{
  for(const [archetype,effect] of [['striker','shot'],['shaper','wall'],['distorter','phase']]){
-  await page.goto('/apps/perekos/',{waitUntil:'domcontentloaded'});
+  await openHistory(page,'',{waitUntil:'domcontentloaded'});
   await page.locator('#choose-mage').click();
   await page.locator('#archetype-options button').filter({hasText:({striker:'Стрелок',shaper:'Формирователь',distorter:'Искажатель'})[archetype]}).click();
   await page.locator('#mage-confirm').click();

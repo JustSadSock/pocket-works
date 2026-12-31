@@ -55,14 +55,25 @@
         "chromium",
         "webkit"
       ],
-      "ready": "#primary-action",
+      "ready": "#open-tide",
       "steps": [
         {
           "action": "screenshot"
         },
         {
           "action": "click",
-          "selector": "#primary-action"
+          "selector": "#open-tide"
+        },
+        {
+          "action": "visible",
+          "selector": "#draft"
+        },
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": ".option[data-index=\"1\"]"
         },
         {
           "action": "visible",
@@ -100,7 +111,9 @@
         "qa/kinetics.spec.js",
         "qa/rune-forge.spec.js",
         "qa/rupture.spec.js",
-        "qa/evolution.spec.js"
+        "qa/evolution.spec.js",
+        "qa/hud-arena.spec.js",
+        "qa/aim-precision.spec.js"
       ]
     },
     {
