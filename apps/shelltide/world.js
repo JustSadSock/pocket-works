@@ -143,7 +143,8 @@ export async function makeWorld(canvas,options){
   const cells=new Map(),extras=new Map(),actors=[],shells=[],bubbles=[]
   for(let i=0;i<2;i++){
     const obj=Cast.crab(i),shadow=contact(scene),shell=Cast.house(i)
-    scene.add(obj,shell);actors.push({obj,shadow,speed:0,hit:0,action:0});shells.push(shell)
+    const grip=obj.getObjectsByProperty('name','Reach')[i]
+    scene.add(obj,shell);actors.push({obj,grip,shadow,speed:0,hit:0,action:0});shells.push(shell)
   }
   function mount(state,theatre=false){
     cells.clear();sets.clear();signs.clear()
@@ -299,7 +300,7 @@ export async function makeWorld(canvas,options){
     if(W!==canvas.clientWidth||H!==canvas.clientHeight)resize()
     time+=dt
     const anim=reduced?0:time
-    details(script,cue,chapter,anim);town.userData.tick?.(anim)
+    town.userData.tick?.(anim)
     water.material.uniforms.time.value=anim
     const ease=reduced?1:1-Math.exp(-dt*17)
     for(const [i,a] of actors.entries()){
@@ -311,6 +312,7 @@ export async function makeWorld(canvas,options){
       a.obj.userData.pose({time:anim,mood:script?(speaker===String(i)?cue?.mood:cue?.listen):a.stuck?'shock':level.won?'happy':'calm',speed:a.speed,hit:a.stuck?.44:a.hit,house:a.house,action:a.action,talk:speaker===String(i)?1:0})
       a.hit=Math.max(0,a.hit-3*dt);a.action=Math.max(0,a.action-dt*2.6);a.speed=Math.max(0,a.speed-dt*4.9)
     }
+    details(script,cue,chapter,anim,actors[cue?.side>0?1:0].grip)
     for(const e of extras.values())if(e.obj.visible){
       const pos=e.obj.position
       pos.x+=(e.x-pos.x)*ease;pos.z+=(e.z-pos.z)*ease

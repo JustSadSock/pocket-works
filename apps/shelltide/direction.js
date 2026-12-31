@@ -43,13 +43,21 @@ export function sceneDetails(scene){
   g.setAttribute('position',pts)
   const gust=new T.Points(g,new T.PointsMaterial({transparent:true,size:.045,opacity:.76,color:0xffe7b3,depthWrite:false}))
   scene.add(gust)
-  return (cut,d,ch,t)=>{
+  return (cut,d,ch,t,grip)=>{
     key.visible=letter.visible=false
     if(cut&&d?.prop){
       const item=d.prop==='key'?key:letter
       item.visible=true
-      item.position.set(d.side*.064,.28+sin(t*2.1)*.024,.49)
-      item.rotation.y=sin(t)*.29
+      // World-space contact with the moving inner edge of the pincer.
+      const side=d.side>0?1:-1
+      if(item===key)item.scale.x=-side
+      grip.localToWorld(item.position.set(.112,.018,.289))
+      item.rotation.y=side*.17+sin(t*2.1)*.075
+      item.rotation.z=-side*(item===key?.36:.17)+.046*sin(t*3)
+      const reach=item===key?.154:.196
+      item.position.x-=side*reach*cos(item.rotation.z)
+      item.position.y+=reach*sin(-side*item.rotation.z)+(item===letter?.07:0)
+      item.position.z+=.029
     }
     gust.visible=cut||[3,4,6].includes(ch)
     if(gust.visible){
