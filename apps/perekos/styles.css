@@ -278,7 +278,7 @@
 }
 .menu p{color:#dabd91;letter-spacing:.06em;font-size:11px;font-weight:750;text-transform:uppercase}
 .menu .play-block{max-width:324px;gap:9px}
-.menu .play-block>button:not(.big-button),.online-button,.mage-switch{
+.online-button,.mage-switch{
  background:linear-gradient(135deg,#31473b,#1c312b 75%)!important;
  border:1px solid #9f966f!important;
  color:#f5e1b9!important;
@@ -286,7 +286,7 @@
  text-align:left;min-height:43px;letter-spacing:.02em;
  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);
 }
-.menu .big-button,.sheet .big-button{
+.sheet .big-button{
  background:linear-gradient(135deg,#f1cf99 0%,#dca269 51%,#b9754c 100%)!important;
  border:2px solid #694e39;color:#1b2b25;
  box-shadow:inset 0 3px #fff1c5,inset -3px -3px #985e40,0 5px #0a1714!important;
@@ -294,7 +294,7 @@
  transition:filter .12s,transform .12s,box-shadow .12s;
 }
 .menu .big-button:hover,.sheet .big-button:hover{filter:brightness(1.07)}
-.menu .big-button:active,.sheet .big-button:active{
+.sheet .big-button:active{
  transform:translateY(3px);
  box-shadow:inset 0 4px #a86841,0 1px #101b17!important;
 }
@@ -1059,21 +1059,82 @@
 /* The mill sits in its own portrait viewport, including on desktop. */
 #tide:not([hidden]){position:fixed;inset:0;z-index:2100;display:grid;place-items:center;touch-action:none;overscroll-behavior:none;background:radial-gradient(ellipse at center,#27444b,#131f27 64%,#091722);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #tide-view{display:block;position:static;width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))* .5625));height:auto;aspect-ratio:9/16;max-width:100%;user-select:none;touch-action:none;outline:none;box-shadow:0 0 40px #04122070;cursor:pointer}
-#menu .tide-entry{display:block;min-width:100%;margin:4px auto}
-#open-tide{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;background:#95edcf;color:#162f2d;box-shadow:inset 0 -4px #428d80;padding:8px 12px;font-size:15px;font-weight:950;letter-spacing:.035em;clip-path:polygon(0 0,96% 0,100% 27%,100% 100%,0 100%)}
-#open-tide small{font:700 11px/1.1 system-ui;letter-spacing:0}
-#open-tide:active{transform:translateY(2px)}
 #online-lobby .net-mode-selector:has(#net-mode-confluence:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-height:780px) and (max-width:920px){#menu #hero-preview{height:58px;width:54px}#menu .play-block>small{display:none}#menu h1{font-size:31px}}
 
-
-#menu{overflow-y:auto;touch-action:pan-y}
+/* The court continues behind the instrument. The canvas always has a fixed, unwarped hit plane. */
+#tide:not([hidden]){
+ background:radial-gradient(ellipse at 50% 46%,#294b41,#0c201e 66%,#081917);
+}
+@media(min-aspect-ratio:3/4){
+ #tide:not([hidden]){background:linear-gradient(#0c211ebf,#071a19ed),url(assets/maple-court.png) center 20%/cover}
+}
+#tide-view{box-shadow:0 0 0 1px #a3824f,0 10px 56px #021310c9}
+#menu{
+ overflow-y:auto;touch-action:pan-y;isolation:isolate;
+ background:linear-gradient(180deg,#071817b8 0%,#08221d44 20%,#0b211eed 52%,#091e1b 92%),url(assets/maple-court.png) top center/100% auto no-repeat,#091e1b;
+ padding:calc(12px + env(safe-area-inset-top)) max(16px,5vw) calc(12px + env(safe-area-inset-bottom));
+}
 #menu>*{flex-shrink:0}
-@media(max-height:690px) and (max-width:920px){
+#menu .menu-top,#menu .menu-bottom{border:0;padding:0}
+#menu .menu-top :is(a,button){background:#0a211fdf;border:1px solid #d6ab6a77;color:#ffe9bd;padding:9px 11px;font-size:11px}
+#menu .menu-composition{width:100%;max-width:396px;transform:none;margin:6px auto 12px;gap:8px}
+#menu .menu-composition:before,#menu .menu-composition:after,#menu:before{content:none}
+#menu .menu-composition h1{font:900 clamp(38px,13vw,66px)/1 Georgia,serif;letter-spacing:-.055em;text-shadow:0 3px #6e412b,0 6px #0c1719,0 0 18px #071914;color:#fff0c5;margin:0}
+#menu #hero-preview{display:block;order:1;width:auto;height:clamp(56px,14vh,140px);margin-block:-8px;filter:drop-shadow(0px 5px 8px #091a19ad)}
+#menu .menu-composition .tide-entry{order:2;display:block;width:100%;max-width:none;margin:2px 0}
+#menu .play-block,#menu .play-block:has(#continue):has(#continue-v2){
+ order:3;width:100%;max-width:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+}
+#menu .play-block>:is(button,div,small){grid-column:1/-1}
+#menu .play-block>:is(#open-v2-lab,#open-forge,#open-grimoire),#menu .play-block:has(#continue):has(#continue-v2)>:is(#open-v2-lab,#open-forge,#open-grimoire){grid-column:auto}
+#menu .play-block>#online-open{order:-2;color:#ffedd1;background:#224b40!important;border:1px solid #bb9458!important;min-height:45px;padding:10px 17px}
+#menu .play-block>#choose-mage{border:0!important;border-bottom:1px solid #9b855e88!important;background:#0b221e8c!important;box-shadow:none;padding:9px 6px;font-size:12px;min-height:40px}
+#menu #open-tide{
+ width:100%;display:grid;grid-template-columns:42px 1fr 42px;align-items:center;color:#372819;
+ padding:9px 12px;background:linear-gradient(#ffdf9a,#edb568);min-height:62px;
+ clip-path:polygon(0 9px,9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px));
+ box-shadow:inset 0 3px #fff0b6,inset 0 -5px #915532,0 2px #080e0d;
+}
+#menu #open-tide .tide-knot{color:#ffdc8e;transform:rotate(45deg);font-size:22px;width:30px;line-height:30px;background:#1c4034;justify-self:center;box-shadow:0 0 0 1px #987540,inset 0 0 0 2px #46654b}
+#menu #open-tide>span:nth-child(2){font:900 24px/1 Georgia,serif;letter-spacing:.03em}
+#menu #open-tide small{font:700 11px/1.4 system-ui;display:block;letter-spacing:0;margin-top:2px}
+#menu #open-tide:active{transform:translateY(2px)}
+#menu .play-block #primary-action{min-height:45px;box-shadow:inset 0 -3px #12231e;border:1px solid #64755e;background:#2b493d;color:#ffe6b7;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);font-size:15px;padding:8px 16px}
+#menu .mode-option{background:#122c27;min-height:46px;border-color:#526956;padding:7px 10px}
+#menu .mode-option[aria-pressed=true]{background:#355244;border-color:#deb578}
+#menu .play-block :is(#open-v2-lab,#open-forge,#open-grimoire){
+ display:flex;justify-content:center;text-align:center;align-items:center;flex-direction:column;
+ color:#ebd4a5;font:700 12px/1.2 system-ui;background:transparent!important;border:none!important;border-top:1px solid #9279478c!important;
+ padding:9px 0;min-height:48px;letter-spacing:0;clip-path:none;
+}
+#menu .play-block .forge-entry strong{font-size:12px;letter-spacing:0;text-transform:none}
+#menu .play-block .forge-entry small{font-size:10px;color:#96b8a6}
+#menu .play-block>small{display:none}
+#menu .menu-bottom{gap:4px}
+@media(max-height:730px){
+ #menu .menu-composition{gap:4px;margin:3px 0}
+ #menu .menu-composition h1{font-size:37px}
+ #menu #hero-preview{height:64px}
+ #menu .play-block{gap:5px}
+}
+@media(max-height:610px){
  #menu{padding-block:6px}
  #menu #hero-preview{display:none}
- #menu .menu-composition{transform:none;margin:0}
- #menu .menu-composition h1{margin:4px 0;font-size:32px}
- #menu .play-block>button:not(.big-button),#menu .mode-option{padding-block:6px;min-height:38px}
- #menu .menu-bottom{padding-top:4px}
+ #menu .menu-composition h1{font-size:31px}
+ #menu #open-tide{min-height:54px;padding:6px}
+ #menu .play-block>#choose-mage{min-height:35px;padding-block:6px}
+}
+@media(min-width:950px) and (min-height:630px){
+ #menu{padding-inline:6%;background:linear-gradient(90deg,#0c211ed9,#172c2466 28%,#0a201df7 63%),url(assets/maple-court.png) left 0 top 0/60% auto no-repeat,#0a201d}
+ #menu .menu-composition{display:grid;max-width:1080px;grid-template-columns:1fr minmax(370px,43%);gap:14px 8vw;grid-template-rows:auto auto auto}
+ #menu .menu-composition h1{text-align:center;font-size:clamp(50px,5.5vw,80px)}
+ #menu #hero-preview{height:auto;width:min(85%,315px);filter:drop-shadow(0 7px #081a16aa) drop-shadow(0 0 26px #ffcd7966)}
+ #menu .play-block{gap:9px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #menu .menu-composition{display:grid;max-width:850px;grid-template-columns:minmax(190px,1fr) minmax(270px,1.15fr);gap:6px 18px}
+ #menu .menu-composition h1{grid-area:1/1}
+ #menu .menu-composition .tide-entry{grid-area:2/1}
+ #menu .play-block{grid-area:1/2/4/3}
+ #menu #hero-preview{display:block;grid-area:3/1;height:105px;justify-self:center}
 }

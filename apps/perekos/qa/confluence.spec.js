@@ -54,3 +54,38 @@ test('offline cache includes the Pocket ID dependencies needed to launch Conflue
  })
  expect(missing).toEqual([])
 })
+
+test('Confluence paints every material and contact without changing simulation state',async({page})=>{
+ await page.goto('/apps/perekos/')
+ const result=await page.evaluate(async()=>{
+  const {flow}=await import('/apps/perekos/confluence.mjs')
+  const {render}=await import('/apps/perekos/tide-art.mjs')
+  const {forgeSpellsReady}=await import('/apps/perekos/forge-spells.mjs')
+  const {forgeMageReady}=await import('/apps/perekos/mage-pixel.mjs')
+  await Promise.all([forgeSpellsReady(),forgeMageReady()])
+  const ctx=document.querySelector('#tide-view').getContext('2d')
+  const marks=new Set()
+  for(let k=0;k<flow.mats.length;k++){
+   const w=flow.fresh(83)
+   w.phase='fight';w.stage=5
+   for(let a of w.actors){
+    a.x=180
+    a.spells=[flow.def(k),flow.def(k,2),flow.def(k,6)]
+    a.cool=[0,0,0]
+   }
+   const ui={w,me:0,clock:1,move:{x:0,y:0},impacts:new Map()}
+   for(let i=0;i<2;i++)flow.emit(w,i,0,i?Math.PI/2:-Math.PI/2)
+   for(let n=1;n<=80;n++){
+    flow.tick(w)
+    if(n===22||n===48||n===75){
+     const before=JSON.stringify(w)
+     render(ctx,ui)
+     if(JSON.stringify(w)!==before)throw Error('render changed combat state')
+     if(n===22)marks.add(Array.from(ctx.getImageData(318,520,84,305).data).join(','))
+    }
+   }
+  }
+  return marks.size
+ })
+ expect(result).toBe(7)
+})

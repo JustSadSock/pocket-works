@@ -21,7 +21,9 @@ function select(i){
 function preview(w){
  if(w.ticks>=216){Object.assign(w,flow.fresh(1),{phase:'fight',preview:true,actors:w.actors});for(let a of w.actors){a.cool=[0];a.cd=0;a.x=180;a.y=a.id?149:421}}
  let sp=w.actors[0].spells[0]
- if(w.ticks===8)flow.emit(w,0,0,-Math.PI/2)
+ if(w.ticks===8||w.ticks===117&&[0,6,7].includes(sp.f)){
+  flow.emit(w,0,0,-Math.PI/2);w.actors[0].cast=16
+ }
  if([1,2,3,4].includes(sp.f)&&w.ticks%47===19)flow.emit(w,1,0,Math.PI/2)
  if(sp.m.includes('return')&&w.ticks===18)w.actors[1].x+=66
  if(sp.k===2&&w.ticks===2)for(let y=158;y<312;y+=10)flow.deposit(w,{x:180,y},0,1,0)
@@ -47,7 +49,7 @@ function choose(j){
 function boot(w,me,online){
  stop();tails.clear();lastFx=0;debt=0;previous=0;lastSend=0;selection=''
  let audio=soundPrefs?.get()??true
- u={w,me,online,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[]}
+ u={w,me,online,clock:0,paused:false,sound:audio,low:false,held:null,move:{x:0,y:0},slot:0,previews:[],motion:new Map(),impacts:new Map(),stress:0}
  syncMode();root.hidden=false;canvas.focus({preventScroll:true});cancelAnimationFrame(frameID);frameID=requestAnimationFrame(loop)
 }
 export function openTide(back,mage='kindle',look){
@@ -98,7 +100,7 @@ function step(){
  syncMode()
 }
 function paint(){
- let ids=new Set()
+ let ids=new Set(),live=new Map()
  if(net){
   const t=Math.min(1,(u.clock-u.syncTime)*10)
   for(let o of [...u.w.actors,...u.w.shots])if(o.fromX!=null){
@@ -108,14 +110,31 @@ function paint(){
  for(let o of u.w.shots){
   ids.add(o.uid)
   let tail=tails.get(o.uid)||[]
-  if(!tail.length||flowDistance(tail.at(-1),o)>4){tail.push({x:o.x,y:o.y});if(tail.length>9)tail.shift()}
+  const x=o.displayX??o.x,y=o.displayY??o.y
+  if(!tail.length||flowDistance(tail.at(-1),{x,y})>2.5){
+   tail.push({x,y,t:u.w.ticks})
+   while(tail.length>16||tail[0].t<u.w.ticks-17)tail.shift()
+  }
+  live.set(o.uid,{x,y,k:o.k,th:o.f===5?Math.PI/2:o.th,r:o.r,mass:o.mass,v:o.v})
   tails.set(o.uid,tail);o.tail=tail
  }
  for(let id of tails.keys())if(!ids.has(id))tails.delete(id)
  for(let e of u.w.fx)if(e.id>lastFx){
   lastFx=e.id
+  // Match confirmed impacts with the nearest approach on the preceding frame.
+  if(['blast','hit','hurt','block','absorb'].includes(e.type)){
+   let closest=42,source
+   for(let body of u.motion.values()){
+    let distance=flowDistance(body,e)+(body.k===e.k?0:14)
+    if(distance<closest){closest=distance;source=body}
+   }
+   if(source)u.impacts.set(e.id,source)
+  }
   if(e.type!=='steam')play(e.type==='cast'?[1,2,3,0,5,4,7][e.k]:e.type==='arc'?3:e.type==='block'?0:e.type==='hurt'||e.type==='blast'?6:9,e.x)
  }
+ u.motion=live
+ const first=u.w.fx[0]?.id??Infinity
+ for(let id of u.impacts.keys())if(id<first)u.impacts.delete(id)
  u.left=Math.max(0,Math.ceil((u.deadline-Date.now())/1000))
  if(net){
   const display=o=>o.displayX==null?o:{...o,x:o.displayX,y:o.displayY}
@@ -134,7 +153,9 @@ function loop(now){
  debt+=elapsed
  while(debt>=1000/60){debt-=1000/60;step()}
  let t=performance.now();paint()
- if(performance.now()-t>16)u.low=true
+ u.stress=Math.max(0,Math.min(48,u.stress+(performance.now()-t>14?4:-1)))
+ if(u.stress>26)u.low=true
+ if(!u.stress)u.low=false
 }
 function pause(){stop();u.paused=!u.paused}
 function act(type,id,x,y){
@@ -147,18 +168,18 @@ function act(type,id,x,y){
  if(type==='down'){
   unlock();u.press={x,y,t:u.clock}
   if(u.w.phase==='result'||u.paused){
-   if(y>532&&y<591){leave();return}
+   if(y>532&&y<591&&Math.abs(x-180)<95){leave();return}
    if(u.paused){
-    if(Math.abs(y-303)<32)pause()
-    if(Math.abs(y-451)<26){u.sound=!u.sound;play(0);soundPrefs?.set(u.sound)}
-   }else if(!net&&Math.abs(y-494)<27)boot(flow.fresh(Date.now()),0,false)
+    if(Math.abs(y-303)<32&&Math.abs(x-180)<113)pause()
+    if(Math.abs(y-451)<26&&Math.abs(x-180)<95){u.sound=!u.sound;play(0);soundPrefs?.set(u.sound)}
+   }else if(!net&&Math.abs(y-494)<27&&Math.abs(x-180)<113)boot(flow.fresh(Date.now()),0,false)
    return
   }
   if(u.w.phase==='pick'){
    if(y<69&&x>285){pause();return}
    if(u.pending>=0)return
-   if(y>=188&&y<464)choose(Math.floor((x-9)/114))
-   if(y>=493&&y<589&&![0,2,4].includes(u.w.stage)){
+   if(y>=159&&y<458&&x>=9&&x<351)choose(Math.floor((x-9)/114))
+   if(y>=490&&y<595&&![0,2,4].includes(u.w.stage)){
     const count=u.w.actors[u.me].spells.length,j=Math.round((x-180)/76+(count-1)/2)
     if(j>=0&&j<count){select(j);play(9)}
    }
@@ -167,7 +188,7 @@ function act(type,id,x,y){
   if(y<69&&Math.abs(x-180)<27){pause();return}
   if(x<118&&y>482)moveId=id
   else{
-   let slot=pads.findIndex(p=>Math.hypot(x-p.x,y-p.y)<38)
+   let slot=pads.findIndex((p,i)=>Math.hypot(x-p.x,y-p.y)<(i?35:39))
    if(u.w.actors[u.me].spells[slot]){tap=slot;u.held={id,slot,aim:null}}
   }
  }

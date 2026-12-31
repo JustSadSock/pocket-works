@@ -199,7 +199,7 @@
       "Special rune armor must not conceal an otherwise recognizable animal silhouette."
     ],
     "comparisons": [
-      "Confluence uses the courtyard from the approved demo with the original 24x32 eight-direction Forge mages, 24px spell frames and half-unit cinder particles. Compare first cast and late-game overlaps on the 720 by 1280 backing canvas. Keep HUD, damage, trajectories and stored element readable.",
+      "Confluence uses the courtyard from the approved demo with the original 24x32 eight-direction Forge mages, 24px spell frames and half-unit cinder particles. Screen-blended light behind fighter silhouettes, ballistic fragments, branching discharges, jade and brass seals with gold modifier inlays. Compare first cast and late-game overlaps on the 720 by 1280 backing canvas. Keep HUD, damage, trajectories and stored element readable.",
       "Compare home and fight screenshots at 390x844: background remains readable, menu hides cleanly.",
       "Compare fight and rune-draft screens: choices appear above scene without vertical overflow.",
       "Compare fight state to not-dead-yet and meat-exe: different view axis, text density and ability placement.",
