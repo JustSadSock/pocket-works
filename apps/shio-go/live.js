@@ -5,7 +5,7 @@ import { carvedKey, legend } from './keys.js';
 import * as T from './three.min.js';
 import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
-import { boardTexture, inkMark, inkPose, scoreReveal } from './board.js';
+import { boardTexture, inkMark, inkPose } from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
 const cloth = new Image();
@@ -42,7 +42,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
-  counters(world, opt.score, g, opt, x, z, step, contact);
+  counters(world, opt.markers, g, opt, x, z, step, contact);
   const held = opt.liberties;
   positionPins(world, held, x, z, step, opt.theme);
   g.board.forEach((v, i) => {
@@ -54,14 +54,13 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     const last = !previous && !ghost && !showScore && g.lastMove?.x === a && g.lastMove?.y === b;
     const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
     const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
-    const factor =
-      showScore && g.dead.includes(i)
-        ? 0.55
-        : previous && v !== previous[i]
-          ? v
-            ? 1 - (1 - progress) ** 3
-            : (1 - progress) ** 2
-          : 1;
+    const factor = opt.markers?.removed[i]
+      ? 1 - 0.45 * opt.markers.removed[i]
+      : previous && v !== previous[i]
+        ? v
+          ? 1 - (1 - progress) ** 3
+          : (1 - progress) ** 2
+        : 1;
     if (factor < 0.001) return;
     const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
     if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
@@ -319,7 +318,8 @@ export async function liveTable(lost) {
         base.position.z,
         g.board.join(''),
         showScore && g.dead,
-        showScore && opt.countTime,
+        opt.markers?.radii.join(','),
+        opt.markers?.removed.join(','),
         ghost?.x,
         ghost?.y,
         progress,
@@ -328,6 +328,7 @@ export async function liveTable(lost) {
         plate?.x,
         plate?.z,
         plate?.width,
+        plate?.amount,
         opt.liberties?.stones[0].x,
         opt.liberties?.stones[0].y,
         opt.liberties?.depth,
@@ -392,7 +393,12 @@ function projectKeys(world, camera, el, opt, W, H) {
       ? el.parentElement.querySelector('.controls')
       : null;
   const keys = panel ? [...panel.querySelectorAll('button')] : [];
-  const density = 10 / (el.view.side / (el.keyFit || 1));
+  const density = el.keyDensity ?? 10 / (el.view.side / (el.keyFit || 1));
+  const actions = opt.tabletop ? keys.map((b) => b.dataset.do).join('/') : '';
+  const removeKeys = (group) => {
+    dispose(group);
+    world.remove(group);
+  };
   const labels = keys.map(legend);
   const signature =
     opt.fittings +
@@ -401,12 +407,23 @@ function projectKeys(world, camera, el, opt, W, H) {
     ':' +
     keys.map((b) => [b.offsetWidth, b.offsetHeight, b.disabled, b.classList.contains('primary')]).join('|') +
     ':' +
-    density;
+    (opt.tabletop ? 'live' : density);
   if (signature !== data.keySignature) {
-    if (data.keyGroup) {
-      dispose(data.keyGroup);
-      world.remove(data.keyGroup);
+    // An action change exchanges the physical keys. A new turn or a
+    // disabled label alone keeps the existing travel and does not pulse.
+    if (data.outgoing) {
+      removeKeys(data.outgoing);
+      data.outgoing = null;
     }
+    const previous = data.keyGroup?.children.map((b) => b.userData.travel);
+    const swap = opt.ease && actions && data.actions && data.actions !== actions;
+    data.actions = actions;
+    if (data.keyGroup) {
+      if (swap) data.outgoing = data.keyGroup;
+      else removeKeys(data.keyGroup);
+    }
+    data.changeAt = swap ? performance.now() : null;
+    data.keyDensity = density;
     const group = (data.keyGroup = new T.Group());
     world.add(group);
     data.keySignature = signature;
@@ -451,33 +468,59 @@ function projectKeys(world, camera, el, opt, W, H) {
         opt.fittings,
       );
       cap.userData.depth = depth;
+      cap.userData.travel = swap ? 1 : (previous?.[i] ?? 1);
       cap.castShadow = cap.receiveShadow = true;
       group.add(cap);
     });
   }
   const ray = new T.Vector3();
+  const scale = density / data.keyDensity;
   let changed = false;
+  const elapsed = data.changeAt === null || !opt.ease ? Infinity : performance.now() - data.changeAt;
+  if (data.changeAt !== null) {
+    changed = true;
+    if (elapsed >= 260) data.changeAt = null;
+    else opt.redraw();
+  }
+  if (data.outgoing) {
+    if (elapsed >= 95) {
+      removeKeys(data.outgoing);
+      data.outgoing = null;
+    } else {
+      const u = elapsed / 95;
+      data.outgoing.scale.y = 1 - 0.62 * u * u;
+      finishKeys(data.outgoing, 1 - u * u);
+    }
+  }
   keys.forEach((b, i) => {
     const cap = data.keyGroup.children[i],
-      depth = cap.userData.depth;
+      depth = cap.userData.depth * scale;
     const down = b.matches(':active:enabled'),
       hover = b.matches(':hover:enabled');
     const target = down ? 0.38 : 1,
       now = performance.now();
     const dt = Math.min(30, now - (cap.userData.time ?? now - 16));
     cap.userData.time = now;
-    const diff = (cap.scale.y - target) * Math.exp(-dt / (down ? 24 : 43));
+    const diff = (cap.userData.travel - target) * Math.exp(-dt / (down ? 24 : 43));
     const elevation = opt.ease && Math.abs(diff) > 0.009 ? target + diff : target;
     if (elevation !== target) opt.redraw();
-    if (cap.scale.y !== elevation) changed = true;
-    cap.scale.y = elevation;
+    cap.userData.travel = elevation;
+    const u = Math.min(1, Math.max(0, (elapsed - 68 - Math.min(i, 3) * 12) / 155));
+    const rise = 1 - (1 - u) ** 3;
+    const travel = elevation * (0.38 + 0.62 * rise);
+    if (cap.scale.y !== travel * scale) changed = true;
+    cap.scale.set(scale, travel * scale, scale);
+    if (cap.userData.reveal !== rise) {
+      finishKeys(cap, rise);
+      cap.userData.reveal = rise;
+    }
     cap.material.emissive.setHex(hover && !down ? 0x13100b : 0);
     const r = b.getBoundingClientRect();
     ray
       .set(((r.x + r.width / 2) * 2) / W - 1, 1 - ((r.y + r.height / 2) * 2) / H, 0.5)
       .unproject(camera)
       .sub(camera.position);
-    const top = depth * elevation;
+    const top = depth * travel;
     // Anchor the footprint at the resting elevation. Only the travel along
     // the table normal changes during a press.
     const length = (depth - camera.position.y) / ray.y;
@@ -485,6 +528,15 @@ function projectKeys(world, camera, el, opt, W, H) {
     cap.position.y = top / 2;
   });
   return changed;
+}
+function finishKeys(group, opacity) {
+  group.visible = opacity > 0;
+  group.traverse((mesh) => {
+    if (!mesh.material) return;
+    mesh.material.transparent = opacity < 1;
+    mesh.material.opacity = opacity;
+    mesh.castShadow = mesh.receiveShadow = opacity > 0.45;
+  });
 }
 function marks(world, x, z, step, m, theme, selection) {
   const data = world.userData;
@@ -542,9 +594,9 @@ function positionPins(world, group, x, z, step, theme) {
 
 // Independent of the player's chosen piece style, score counters are always
 // small round stones. Use one pair of instanced meshes per colour.
-function counters(world, score, g, opt, x, z, step, contact) {
+function counters(world, markers, g, opt, x, z, step, contact) {
   const data = world.userData;
-  if (!score) {
+  if (!markers) {
     if (data.counters) for (const { stone, foot } of data.counters) stone.visible = foot.visible = false;
     return;
   }
@@ -572,17 +624,19 @@ function counters(world, score, g, opt, x, z, step, contact) {
   }
   const n = g.size,
     sets = [[], []];
-  for (let i = 0; i < score.ownership.length; i++) {
-    const side = score.ownership[i];
-    if (!side) continue;
-    const t = scoreReveal(i, n, opt.countTime);
+  for (let i = 0; i < markers.radii.length; i++) {
+    const t = Math.abs(markers.radii[i]);
     if (!t) continue;
+    const side = markers.radii[i] > 0 ? 1 : 2;
     const X = x(i % n),
       Z = z(Math.floor(i / n));
-    const radius = step * (n === 19 ? 0.18 : 0.165) * (1 - (1 - t) ** 3);
+    const radius = step * (n === 19 ? 0.18 : 0.165) * t;
     // Rest the counter on the shrunken dead piece, leaving its colour visible.
     const height =
-      0.89 + (g.board[i] ? step * 0.55 * (opt.pieces === 0 ? 0.431 * 1.235 * opt.towerHeight : 0.46) : 0);
+      0.89 +
+      (g.board[i]
+        ? step * (1 - 0.45 * markers.removed[i]) * (opt.pieces === 0 ? 0.431 * 1.235 * opt.towerHeight : 0.46)
+        : 0);
     sets[side - 1].push(pose(X, height, Z, radius));
     contact(X, height, Z, radius * 3.5);
   }

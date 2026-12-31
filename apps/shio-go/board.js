@@ -520,6 +520,26 @@ export function scoreReveal(i, n, time = 1) {
   const sweep = ((time - 0.17) / 0.72) * n * n;
   return Math.max(0, Math.min(1, 0.5 + (sweep - i - 1) / (0.58 * n)));
 }
+// The sign encodes colour and the magnitude is the current radius fraction.
+// Both renderers use the displayed radii as the start of a correction or undo.
+function markers(el, score, opt, g) {
+  const change = el.markerChange;
+  if (!score && !change) return null;
+  const t = change && opt.ease ? Math.min(1, (performance.now() - change.start) / 240) : 1;
+  if (t < 1) opt.redraw?.();
+  else el.markerChange = null;
+  if (!score && t === 1) return null;
+  const f = t * t * (3 - 2 * t);
+  const mix = (i, end, field) => (t === 1 ? end : change.from[field][i] * (1 - f) + end * f);
+  const dead = new Set(g.dead);
+  const removed = Array.from(g.board, (_, i) => mix(i, score && dead.has(i) ? 1 : 0, 'removed'));
+  const radii = Array.from(g.board, (_, i) => {
+    const colour = score?.ownership[i];
+    const amount = colour ? 1 - (1 - scoreReveal(i, g.size, opt.countTime)) ** 3 : 0;
+    return mix(i, colour === 2 ? -amount : amount, 'radii');
+  });
+  return { radii, removed };
+}
 function stampScore(c, side, size) {
   const black = side === 1;
   const r = size * 0.165;
@@ -590,7 +610,16 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     const f = Math.max(0, Math.min(1, (density - 0.1) / 0.45));
     opt = { ...opt, towerHeight: 1 - 0.52 * f * f * (3 - 2 * f) };
   }
-  const gl = opt.render3d?.(el, g, score ? { ...opt, score } : opt, ghost, showScore, progress, previous);
+  el.markers = markers(el, score, opt, g);
+  const gl = opt.render3d?.(
+    el,
+    g,
+    el.markers ? { ...opt, markers: el.markers } : opt,
+    ghost,
+    showScore,
+    progress,
+    previous,
+  );
   if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
@@ -608,7 +637,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   for (let i = 0; i < n * n; i++)
     if (
       !opt.returning?.has(i) &&
-      (g.board[i] || previous?.[i] || score?.ownership[i] || i === recommended || i === played)
+      (g.board[i] || previous?.[i] || el.markers?.radii[i] || i === recommended || i === played)
     )
       order.push({ ...point(i % n, Math.floor(i / n)), i });
   order.sort((a, b) => a.y - b.y);
@@ -616,7 +645,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   for (const { x, y, i, scale } of order) {
     if (gl) break;
     if (!g.board[i]) continue;
-    c.globalAlpha = score && g.dead.includes(i) ? 0.32 : 1;
+    c.globalAlpha = 1 - 0.68 * (el.markers?.removed[i] ?? 0);
     if (previous && previous[i] !== g.board[i]) c.globalAlpha *= 1 - (1 - progress) ** 3;
     const lift =
       !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x
@@ -644,7 +673,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.drawImage(jewel, x - size, y - size, 2 * size, 2 * size);
     }
     if (color && !gl) {
-      c.globalAlpha = score && g.dead.includes(i) ? 0.32 : 1;
+      c.globalAlpha = 1 - 0.68 * (el.markers?.removed[i] ?? 0);
       if (previous && prior !== color) c.globalAlpha *= 1 - (1 - progress) ** 3;
       const last = !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x;
       const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
@@ -705,14 +734,13 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
         c.restore();
       }
     }
-    if (!gl && score?.ownership[i]) {
-      const reveal = scoreReveal(i, n, opt.countTime);
-      if (!reveal) continue;
+    if (!gl && el.markers?.radii[i]) {
+      const reveal = Math.abs(el.markers.radii[i]);
       c.save();
       c.globalAlpha = reveal;
       c.translate(x, y);
       c.scale(1, Math.cos(opt.pitch * rad));
-      stampScore(c, score.ownership[i], s * scale * (1 - (1 - reveal) ** 3));
+      stampScore(c, el.markers.radii[i] > 0 ? 1 : 2, s * scale * reveal);
       c.restore();
     }
   }

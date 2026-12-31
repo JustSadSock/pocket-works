@@ -1,5 +1,5 @@
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
-import { arrange } from './table.js';
+import { arrange, startLayout, layoutStep } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
 import { school } from './school.js';
@@ -236,7 +236,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Go',
-  version: '2.17.0',
+  version: '2.18.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -268,7 +268,11 @@ function toast(msg) {
   (sheet.open ? sheet : document.body).append(out);
   out.textContent = msg;
   if (sheet.open) out.scrollIntoView({ block: 'nearest' });
-  setTimeout(() => out.remove(), 3000);
+  enter(out, 4);
+  setTimeout(() => {
+    if (!animate() || !out.isConnected) return out.remove();
+    out.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).onfinish = () => out.remove();
+  }, 3000);
 }
 function fx(type, source, delay = 0, strength = 1, fill = 0) {
   if (!opt.sound) return;
@@ -437,7 +441,143 @@ sheet.addEventListener('pointercancel', () => {
   slide = null;
 });
 
+function measureHeader(header) {
+  if (!header || !animate()) return;
+  return new Map(
+    [...header.children]
+      .filter((button) => !button.inert)
+      .map((button) => [button.dataset.do ?? 'exit', { button, box: button.getBoundingClientRect() }]),
+  );
+}
+function moveHeader(before, header) {
+  if (!before || !animate()) return;
+  const current = measureHeader(header);
+  for (const [key, { button, box }] of current) {
+    const old = before.get(key);
+    if (!old) {
+      enter(button, -4, 80);
+      continue;
+    }
+    const dx = old.box.left + old.box.width / 2 - box.left - box.width / 2;
+    if (Math.abs(dx) > 0.5)
+      button.animate([{ translate: dx + 'px 0' }, { translate: '0 0' }], {
+        duration: 300,
+        easing: 'cubic-bezier(.25,.6,.28,1)',
+      });
+    before.delete(key);
+  }
+  const parent = header.getBoundingClientRect();
+  for (const { button, box } of before.values()) {
+    if (!box.width) continue;
+    button.inert = true;
+    button.removeAttribute('data-do');
+    button.removeAttribute('id');
+    button.setAttribute('aria-hidden', 'true');
+    Object.assign(button.style, {
+      position: 'absolute',
+      pointerEvents: 'none',
+      left: box.x - parent.x + 'px',
+      top: box.y - parent.y + 'px',
+      width: box.width + 'px',
+      margin: '0',
+    });
+    header.append(button);
+    const fade = button.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -4px' }], { duration: 110 });
+    fade.onfinish = fade.oncancel = () => button.remove();
+  }
+}
+// Capture the previous frame only when switching between independent scenes.
+function changeScene() {
+  if (!animate()) return;
+  const source = $('scene3d');
+  if (!source || !document.documentElement.classList.contains('glTable')) {
+    enter(root, 0);
+    return;
+  }
+  const felt = $('felt');
+  felt.querySelector('.pastTable')?.remove();
+  const frame = document.createElement('canvas');
+  frame.className = 'pastTable';
+  frame.width = source.width;
+  frame.height = source.height;
+  const ctx = frame.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  ctx.drawImage(source, 0, 0);
+  felt.append(frame);
+  const fade = frame.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 310,
+    easing: 'cubic-bezier(.33,0,.2,1)',
+  });
+  fade.onfinish = fade.oncancel = () => frame.remove();
+}
+
+function leaveBanner(panel) {
+  if (!animate() || !panel || panel.classList.contains('onTable')) return;
+  const box = panel.getBoundingClientRect();
+  const copy = panel.cloneNode(true);
+  copy.classList.add('departing');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.removeAttribute('aria-live');
+  for (const label of copy.querySelectorAll('[id]')) label.removeAttribute('id');
+  Object.assign(copy.style, {
+    position: 'fixed',
+    pointerEvents: 'none',
+    top: box.y + 'px',
+    left: box.x + 'px',
+    width: box.width + 'px',
+    height: box.height + 'px',
+    margin: '0',
+    textAlign: 'center',
+    lineHeight: '1.25',
+  });
+  $('playSurface').append(copy);
+  const exit = copy.animate(
+    [{ opacity: getComputedStyle(panel).opacity }, { opacity: 0, translate: '0 -9px' }],
+    { duration: 155, easing: 'ease-in' },
+  );
+  exit.onfinish = exit.oncancel = () => copy.remove();
+}
+
+function turnPage(previous) {
+  if (!previous || !animate()) return;
+  const next = sheet.getBoundingClientRect();
+  // A track toggle or a refreshed list must not restart the whole menu.
+  if (
+    previous.title === sheet.querySelector('h2')?.textContent &&
+    Math.abs(previous.box.height - next.height) < 2 &&
+    Math.abs(previous.box.width - next.width) < 2
+  )
+    return;
+  const ratio = (a, b) => Math.min(1.08, Math.max(0.9, a / b));
+  const options = { duration: 245, easing: 'cubic-bezier(.2,.68,.26,1)' };
+  sheet.pageMotion?.cancel();
+  sheet.pageMotion = sheet.animate(
+    [
+      {
+        scale: ratio(previous.box.width, next.width) + ' ' + ratio(previous.box.height, next.height),
+        opacity: 0.72,
+      },
+      { scale: '1 1', opacity: 1 },
+    ],
+    options,
+  );
+  for (const section of sheet.children) {
+    if (section.tagName === 'HEADER') continue;
+    section.animate(
+      [
+        { opacity: 0, translate: '0 7px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      options,
+    );
+  }
+}
+
 function popup(title, body) {
+  const previous =
+    sheet.open && animate()
+      ? { box: sheet.getBoundingClientRect(), title: sheet.querySelector('h2')?.textContent }
+      : null;
   if (branch?.playing) {
     stopLine();
     render();
@@ -448,6 +588,7 @@ function popup(title, body) {
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
+  turnPage(previous);
 }
 function cancel() {
   task?.abort();
@@ -527,6 +668,7 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  if ($('goban')) changeScene();
   freezeClock();
   clock = null;
   lines = [[], [], []];
@@ -1132,7 +1274,9 @@ window.render_game_to_text = () =>
     renderer: document.documentElement.classList.contains('glTable') ? 'WebGL2' : 'Canvas',
     zoom: zoom.k,
     yaw: ($('goban') || $('table'))?.orbit?.yaw ?? opt.yaw,
-    pitch: ($('goban') || $('table'))?.orbit?.pitch ?? opt.pitch,
+    pitch: ($('goban') || $('table'))?.orbit?.pitch ?? $('goban')?.pose?.pitch ?? opt.pitch,
+    scoreVisibility: $('goban')?.scoreLayout?.amount,
+    tableMoving: !!$('goban')?.shift,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -1314,7 +1458,10 @@ function render3d(...args) {
   return result;
 }
 function scene(el, view) {
-  if (el.scorePitch != null) view = { ...view, pitch: el.scorePitch };
+  const transitioning = layoutStep(el, view.pitch, animate());
+  if (transitioning != null) redraw();
+  if (transitioning != null || el.scorePitch != null)
+    view = { ...view, pitch: transitioning ?? el.scorePitch };
   const orbit = (el.id === 'still' ? $('table') : el)?.orbit;
   if (orbit) view = { ...view, ...orbit };
   const layout = el.id === 'still' ? homeLayout(view) : null;
@@ -1870,12 +2017,18 @@ function render() {
     title = 'Варианты · ход ' + replay;
     controls = '';
   }
-  const lastView = $('goban')?.snapshot;
+  const prior = $('goban');
+  const lastView = prior?.snapshot;
   const entering = !lastView;
   const previousTitle = root.querySelector('aside h2')?.textContent;
   const previousAction = root.querySelector('.controls button')?.dataset.do;
   stageObserver.disconnect();
   const live = replay === null;
+  const differentScene = !!$('still') || (!!lastView && (lastView.reviewPly === null) !== live);
+  const variantChange = !live && root.classList.contains('variants') !== !!branch;
+  if (differentScene) changeScene();
+  if (live && !plaque) leaveBanner(root.querySelector('.scorePlate'));
+  const headerBefore = live && !differentScene && measureHeader(root.querySelector('header'));
   root.className = live
     ? playing && !failed && !offline
       ? 'play live'
@@ -1928,10 +2081,14 @@ function render() {
   }
   wake();
   const scoring = counting && !lastView?.counting && replay === null;
-  if (plaque) {
+  if (live) {
     const board = $('goban');
-    board.scorePitch = scoring && animate() ? opt.pitch : totals ? Math.min(opt.pitch, 9) : opt.pitch;
+    const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
+    startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
     if (scoring && animate()) board.countTime = 0;
+    if (animate() && prior?.markers && !scoring && g.size * g.size === prior.markers.radii.length) {
+      board.markerChange = { start: performance.now(), from: prior.markers };
+    }
   }
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
@@ -1957,11 +2114,23 @@ function render() {
     (branch ||
       (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
-  if (entering && !live) enter(el, 9);
-  if (previousTitle !== root.querySelector('aside h2').textContent)
-    enter(root.querySelector('aside section'), 4);
-  if (!live && previousAction !== root.querySelector('.controls button')?.dataset.do)
-    enter(root.querySelector('.controls'), 4);
+  if (differentScene) {
+    enter(root.querySelector('header'), -5, 50);
+    if (live) enter(root.querySelector('.players'), 0, 65);
+  } else if (live) moveHeader(headerBefore, root.querySelector('header'));
+  if (!live && (entering || differentScene || variantChange)) enter(root.querySelector('aside'), 0, 45);
+  else if (
+    live &&
+    root.classList.contains('notice') &&
+    !el.scoreLayout &&
+    (!plaque || !el.shift) &&
+    !prior?.pose?.banner
+  )
+    enter(root.querySelector('aside section'), -10, el.shift ? 220 : 0);
+  else if (!live && previousTitle !== root.querySelector('aside h2').textContent)
+    enter(root.querySelector('aside section'), 2);
+  if (live && !renderer3d && previousAction !== root.querySelector('.controls button')?.dataset.do)
+    enter(root.querySelector('.controls'), 0);
   if (analysis && !branch) readChance();
   const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
   el.updatePile = () => {
@@ -1982,10 +2151,7 @@ function render() {
       if (el.classList.contains('turning') && !scoring) return;
       const t = animate() ? Math.max(0, Math.min(1, (time - started) / duration)) : 1;
       if (scoring) {
-        const u = Math.min(1, t * 2.5);
         el.countTime = t;
-        if (el.scorePitch != null)
-          el.scorePitch = opt.pitch - (opt.pitch - Math.min(opt.pitch, 9)) * u * u * (3 - 2 * u);
         const counted = tally(totals, t);
         const note = root.querySelector('.scorePlate small');
         const message = t < 0.88 ? 'Камни и территория' : t < 1 ? 'Коми белых +' + decimal(g.komi) : info;
@@ -2630,7 +2796,8 @@ document.addEventListener('click', async (e) => {
     }
     if (k === 'pieces') fx(1);
     if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
-    if (['dark', 'pitch', 'theme', 'pieces', 'mood', 'fittings'].includes(k)) {
+    if (k === 'fittings') redraw();
+    if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
       appearance();
       preview($('sample'), opt);
       draw();
