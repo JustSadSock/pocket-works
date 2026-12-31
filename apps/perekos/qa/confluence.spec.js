@@ -44,3 +44,13 @@ test('Confluence: acquire three spells, use them, reach result and replay',async
  await expect(canvas).toBeHidden()
  expect(errors).toEqual([])
 })
+
+test('offline cache includes the Pocket ID dependencies needed to launch Confluence',async({page})=>{
+ await page.goto('/apps/perekos/')
+ const missing=await page.evaluate(async()=>{
+  const worker=await (await fetch('./sw.js')).text()
+  const urls=performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname)
+  return urls.filter(path=>path.startsWith('/shared/capabilities/')&&path.endsWith('.js')&&!worker.includes('../..'+path))
+ })
+ expect(missing).toEqual([])
+})
