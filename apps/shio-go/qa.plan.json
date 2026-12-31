@@ -18,6 +18,14 @@
       ]
     },
     {
+      "id": "table",
+      "tier": "smoke",
+      "kind": "playwright",
+      "files": [
+        "qa/table.spec.ts"
+      ]
+    },
+    {
       "id": "print",
       "tier": "smoke",
       "kind": "visual",

@@ -162,9 +162,35 @@ function pieces(parent, style, stoneSets) {
         );
       };
     const rim = m.onBeforeCompile.bind(m);
-    m.customProgramCacheKey = () => 'veins-' + i;
+    m.customProgramCacheKey = () => 'veins-' + i + '-' + style;
     m.onBeforeCompile = (shader) => {
       rim(shader);
+      // Thin shell near a stone's edge scatters more light. Candle colour
+      // and falloff follow the actual lit wick in camera coordinates.
+      if (style === 1)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+      vec3 eyeDir=normalize(vViewPosition);
+      float edgeGlow=1.-clamp(dot(eyeDir,normal),0.,1.);
+      #if NUM_DIR_LIGHTS > 0
+        ${
+          i
+            ? `float backscatter=1.-smoothstep(-.72,.44,dot(normal,directionalLights[0].direction));
+        outgoingLight+=vec3(.126,.085,.047)*backscatter*(.27+.73*edgeGlow)*(.91+grain*.09);
+        outgoingLight+=vec3(.028,.023,.018)*edgeGlow*edgeGlow;`
+            : ''
+        }
+      #endif
+      #if NUM_POINT_LIGHTS > 0
+        vec3 wick=pointLights[0].position+vViewPosition;
+        float envelope=1.-smoothstep(.0,max(.01,pointLights[0].distance),length(wick));
+        vec3 ray=normalize(wick);
+        float spot=pow(max(0.,dot(normal,normalize(ray+eyeDir))),27.);
+        outgoingLight+=pointLights[0].color*envelope*(.016*spot+.003*max(0.,dot(normal,ray)));
+      #endif
+      #include <opaque_fragment>`,
+        );
       shader.vertexShader =
         'varying vec3 cut;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n cut=position;');
@@ -288,6 +314,25 @@ export function build(parent, state, cloth) {
           c.restore();
         }
       }
+      // Rubbed edge just outside the engraving, fixed to the material.
+      for (let side = 0; side < 4; side++) {
+        c.save();
+        c.translate(1024, 1024);
+        c.rotate((side * Math.PI) / 2);
+        for (let j = 0; j < 173; j++) {
+          const seed = j * 113 + side * 47 + theme * 23;
+          const x = 1007 * Math.sin(seed * 5.23),
+            y = 1019 - 8 * Math.cos(seed) ** 4;
+          const reach = 3 + Math.sin(seed * 1.4) ** 8 * (wood ? 21 : 8);
+          c.strokeStyle = wood ? '#ffdfab38' : '#f4eddb28';
+          c.lineWidth = 0.6 + Math.cos(seed * 1.3) ** 2 * 2;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(x + reach, y + 1.7 * Math.sin(seed * 5));
+          c.stroke();
+        }
+        c.restore();
+      }
       grid(c, n, ink, coords);
     }),
   );
@@ -340,11 +385,15 @@ export function build(parent, state, cloth) {
     0,
     0,
   );
+  const lampSpot = (parent.userData.lampSpot = new T.Vector2());
   floor.material.onBeforeCompile = (shader) => {
+    shader.uniforms.deskSpot = { value: lampSpot };
+    shader.fragmentShader = 'uniform vec2 deskSpot;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
- float dist=length((vMapUv-vec2(6.5))*vec2(1.,1.1));
+ vec2 uvTable=vMapUv-vec2(6.5);
+ float dist=min(length(uvTable*vec2(1.,1.1)),length((uvTable-deskSpot)*vec2(1.,1.1)));
  outgoingLight*=1.22-smoothstep(.14,1.83,dist)*.91;
  #include <opaque_fragment>`,
     );

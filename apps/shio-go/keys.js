@@ -17,7 +17,7 @@ export function legend(button) {
     stone: disk ? (disk.classList.contains('c1') ? 1 : 2) : 0,
   };
 }
-function inscribe(face, bump, label, primary, foot, light) {
+function inscribe(face, bump, label, primary, foot, light, tab) {
   const { width: w, height: h } = face.canvas;
   const { stone, icon } = label;
   const uppercase = primary && !label.text.includes('×');
@@ -26,6 +26,7 @@ function inscribe(face, bump, label, primary, foot, light) {
   const badge = stone ? h * 0.34 : icon && w / h > 1.96 ? h * 0.233 : 0;
   const gap = badge ? h * 0.115 : 0;
   let size = h * (uppercase ? 0.309 : primary ? 0.32 : foot ? (badge ? 0.245 : 0.287) : 0.336);
+  if (tab) size = h * 0.38;
   function measure() {
     face.font = 'bold ' + size + 'px "Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
     if ('letterSpacing' in face) face.letterSpacing = size * (uppercase ? 0.07 : 0.012) + 'px';
@@ -177,7 +178,7 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   outline(bump, 0.089, 0.024, '#484848');
   c.restore();
   bump.restore();
-  inscribe(c, bump, label, primary, foot, light);
+  inscribe(c, bump, label, primary, foot, light, b.closest('dialog'));
   const m = new T.MeshStandardMaterial({
     map: texture(canvas),
     bumpMap: texture(cuts, false),
