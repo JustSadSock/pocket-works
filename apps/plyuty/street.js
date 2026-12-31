@@ -6,13 +6,16 @@ import {segment} from './physics.js'
 export const wicket=7.46
 export const span=1.46
 export function width(z){
- const t=Math.min(1,Math.max(0,(z-51)/22))
- const slope=(roadX(z+1)-roadX(z-1))/2
- return (4.85-.65*t+.07*Math.cos(z*.26)+.09*Math.sin(z*.08))*Math.hypot(1,slope)
+ const slope=(roadX(z+.75)-roadX(z-.75))/1.5
+ const tight=Math.min(1,Math.max(0,(z-38)/42))
+ const turn=Math.exp(-((z+83)**2)/550)
+ const throat=Math.exp(-((z-24)**2)/120)
+ return (4.61-.68*tight-.33*turn-.46*throat+.083*Math.cos(z*.27)+.11*Math.sin(z*.091))*Math.hypot(1,slope)
 }
 export function west(z){
- const d=z>=21&&z<=63?4.19:z< -57?4.74:3.56
- return roadX(z)-d-.12*Math.sin(z*.09)-(z< -90?.8:0)
+ const t=(a,b)=>Math.min(1,Math.max(0,(z-a)/(b-a)))
+ const d=3.62+1.17*t(14,23)*(1-t(56,71))+.27*t(73,90)+.31*(1-t(-89,-56))+1.18*(1-t(-109,-95))
+ return roadX(z)-d-.17*Math.sin(z*.09)
 }
 const east=[
  [-162,-119,'lime'],[-119,-114,'brown'],[-114,-104,'lime'],[-104,-99,'brown'],[-99,-56,'lime'],
@@ -31,9 +34,20 @@ export const entrances=[[-1,-85,-79,3],[-1,-44,-39,6],[-1,16.9,21.3,0],[-1,92,94
 export function driveway(side,z){
  return entrances.some(([s,a,b])=>s===side&&z>a-.3&&z<b+.3)
 }
+// The edge is surveyed only to street-level visual accuracy. Wear widens
+// the sandy margins. Use the same curve for paving, kerbs and the mesh.
+export function lipX(side,z){
+ const erosion=(z>42||z< -54)?.081:.023
+ return roadX(z)+side*(width(z)*.5+erosion*(Math.sin(z*1.8+side)*.53+Math.cos(z*4.2)*.27+Math.sin(z*.65)*.42))
+}
+export function roadY(x,z){
+ const a=(x-roadX(z))/width(z),w=Math.min(1,Math.abs(a)*2)
+ const rut=Math.exp(-((w-.43)**2)/.033)
+ return height(x,z)+.052+.061*(1-w**1.62)-rut*(.009+.005*Math.cos(z*.7))+.003*Math.sin(x*3.5+z*1.9)
+}
 export const poles=[
  [-1,-135],[-1,-101],[-1,-67],[-1,-36],[-1,11],[-1,44],[-1,72],[-1,109],
- [1,-140],[1,-117],[1,-89],[1,-62],[1,-36],[1,-19],[1,1.8],[1,21],[1,48],[1,80],[1,107],[1,133]
+ [1,-140],[1,-117],[1,-81],[1,-58],[1,-36],[1,-19],[1,1.8],[1,21],[1,48],[1,80],[1,107],[1,133]
 ].map(([s,z])=>[roadX(z)+s*(width(z)/2+(s===1?.38:z===-67?1.42:.49)),z,s])
 export function streetPlan(add,panel,barriers){
  function run(side,a,b,style){

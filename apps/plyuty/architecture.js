@@ -1,6 +1,7 @@
 import * as T from './three.js'
-import { houses, roadX, height } from './terrain.js'
+import { houses, roadX, height, fenceX } from './terrain.js'
 import { PI, V, rng } from './materials.js'
+import { poles, width as roadWidth, west as westEdge } from './street.js'
 import { segment } from './physics.js'
 
 // Auxiliary buildings whose outlines are incomplete in the base layer.
@@ -12,7 +13,8 @@ export const extraWalls = [
   [roadX(-111)-8.5,-111,5.5,8.3,-.612],
   [-12,90,6.6,5.1,.058],
   [9.35,46.55,6.75,7.05,-.068],
-  [8,111,6.25,7.7,-.072]
+  [8,111,6.25,7.7,-.072],
+  [-7.73,-53.4,7.2,9.48,-.201]
 ]
 const west=-PI/2, east=PI/2
 const cream=0xe2dacc, paper=0xffedc8, timber=0x875e48, ebony=0x55443a
@@ -42,6 +44,40 @@ function frame(k,x,y,z,angle) {
 
 // Triangulate the gables, hipped roof planes, segmental window heads and ivy into
 // a few shared surfaces. UVs on each roof run along its pitch and across its eaves.
+// Painted glazing in the sealed outbuildings reflects the sky and an approximate
+// tree line. The two playable ground-floor panes stay in the interactive layer.
+function sealedGlass() {
+  return new T.ShaderMaterial({
+    vertexColors:true,
+    vertexShader:`
+      varying vec3 P, N, tint;
+      void main(){
+        P=(modelMatrix*vec4(position,1.)).xyz;
+        N=normalize(mat3(modelMatrix)*normal);
+        tint=color;
+        gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 P, N, tint;
+      float seed(float t){return fract(sin(t*13.169)*22345.97);}
+      float grain(float x){
+        float f=fract(x);
+        return mix(seed(floor(x)),seed(floor(x)+1.),f*f*(3.-2.*f));
+      }
+      void main(){
+        vec3 look=normalize(P-cameraPosition);
+        vec3 r=reflect(look,normalize(N));
+        vec2 uv=r.xz+P.xz*.051;
+        float x=uv.x+.71*uv.y;
+        float top=.11+grain(x*4.)*.27+grain(x*16.)*.1+grain(x*85.)*.043;
+        float sky=smoothstep(top-.008,top+.008,r.y+P.y*.026);
+        vec3 light=mix(vec3(.017,.028,.023)*(.57+grain(x*7.)),vec3(.35,.435,.50),sky);
+        float fresnel=pow(1.-abs(dot(normalize(N),look)),3.);
+        gl_FragColor=vec4(tint*(.32+.4*grain(P.y*.45))+light*(.22+fresnel*.48),1.);
+      }`
+  })
+}
+
 function surfaces(scene,m) {
   const groups=new Map()
   const rgb=new T.Color()
@@ -63,9 +99,18 @@ function surfaces(scene,m) {
       g.setAttribute('color',new T.Float32BufferAttribute(data.colors,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2))
       g.computeVertexNormals()
-      const mat=key==='ivy'
+      const mat=key==='pane'?sealedGlass():key==='ivy'
         ?new T.MeshLambertMaterial({map:m.branches,alphaTest:.41})
         :m[key==='cladding'?'plain':key].clone()
+      if(key==='iron'){
+        // Neutralise rust colour; let painted metal and weathered slate retain their hue.
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+            vec3 iron=texture2D(map,vMapUv).rgb;
+            diffuseColor.rgb*=.53+iron.r*1.74;
+          `)
+        }
+      }
       if(key==='cladding'){
         // Filter the narrow seams in the siding as they recede from the viewer.
         const pixels=new Uint8Array(64*64*4)
@@ -86,14 +131,91 @@ function surfaces(scene,m) {
       }
       mat.side=T.DoubleSide;mat.vertexColors=true
       const mesh=new T.Mesh(g,mat)
-      mesh.castShadow=key!=='ivy';mesh.receiveShadow=true
+      mesh.castShadow=key!=='ivy'&&key!=='pane';mesh.receiveShadow=true
       scene.add(mesh)
     }
   }
   return {face,finish}
 }
 
+// Continue the street beyond the walkable area. Take both ends from the live
+// barrier plan so changes to the playable section cannot leave a visible gap.
+function streetDistance(k,layout) {
+  function wire(a,b,sag,r=.018) {
+    let prev=a
+    const n=Math.ceil(a.distanceTo(b)/4)
+    for(let j=1;j<=n;j++){
+      const t=j/n,pt=a.clone().lerp(b,t)
+      pt.y-=4*sag*t*(1-t)
+      k.rod(prev,pt,r,'plain',0x282622,r,4)
+      prev=pt
+    }
+  }
+  for(const side of [-1,1])for(const dir of [-1,1]){
+    const end=dir*220
+    let last=null
+    for(const b of layout.barriers)if(b.side===side){
+      for(const mul of [-.5,.5]){
+        const z=b.z-b.sin*b.w*mul
+        if(!last || dir*z>dir*last[1])last=[b.x+b.cos*b.w*mul,z]
+      }
+    }
+    if(!last||last[1]*dir>=220)continue
+    const edge=side<0?westEdge:fenceX
+    const total=Math.abs(last[1]-end),count=Math.ceil(total/2.84)
+    const z0=last[1]
+    for(let i=1;i<=count;i++){
+      const z=z0+(end-z0)*i/count,pt=[edge(z),z]
+      const b=segment(last,pt,.2)
+      const run=i*(total/count)
+      const pair=dir===1?(side<0?0:1):(side<0?2:3)
+      const gate=(i+pair*2)%10===5||(i+pair*2)%10===6
+      const style=(pair+Math.floor(run/24))%4
+      const h=[1.85,1.68,1.94,1.95][style]
+      const mat=gate?'wood':['stone','wood','lime','lime'][style]
+      const tint=gate?0x945843:[0xaeaaa2,0x817361,0xead8b3,0xebe8dc][style]
+      const y=height(b.x,b.z)
+      k.box(b.x,y+h/2-.18,b.z,b.w+.04,h+.37,.16,mat,tint,b.yaw)
+      if(!gate&&style===0)for(let l=1;l<=4;l++)
+        k.box(b.x,y+l*.36,b.z,b.w,.035,.184,'plain',0x696258,b.yaw)
+      k.box(b.x,y+h,b.z,b.w+.045,.082,.237,'plain',style===1?0x514039:0x696258,b.yaw)
+      if(!gate||(i+pair*2)%10!==5){
+        const postW=style===1?.129:.297
+        k.box(pt[0],y+h/2-.09,z,postW,h+.39,postW,mat,tint,b.yaw)
+        k.box(pt[0],y+h+.124,z,postW+.085,.106,postW+.085,'plain',0x696258,b.yaw)
+      }
+      last=pt
+    }
+    const near=poles.filter(a=>a[2]===side).sort((a,b)=>dir*(b[1]-a[1]))[0]
+    if(!near)continue
+    let foot=V(near[0],height(near[0],near[1]),near[1])
+    for(let z=near[1]+dir*(side<0?32:29);dir*z<232;z+=dir*30){
+      const x=roadX(z)+side*(roadWidth(z)/2+.56),y=height(x,z)
+      const base=V(x,y,z)
+      k.rod(V(x,y-.36,z),V(x,y+7.86,z),.138,'stone',0xe8e7d8,.091)
+      k.box(x,y+7.43,z,1.46,.086,.111,'brass',lead)
+      for(const dx of [-.61,0,.61]){
+        k.rod(V(x+dx,y+7.43,z),V(x+dx,y+7.72,z),.061,'plain',cream)
+        const v=V(dx,7.71,0)
+        wire(foot.clone().add(v),base.clone().add(v),.85+dx*.34,.024)
+      }
+      foot=base
+    }
+  }
+  // Secondary service drops terminate at roof clamps.
+  for(const [side,z,x2,z2,h2] of [[1,48,7,44,3.66],[1,-36,7,-28,3.65],[-1,-36,-8,-30,6.59],
+    [-1,72,-9,88.6,3.49],[-1,-101,roadX(-111)-6.3,-110,4.68],[1,107,5.14,109.2,3.74]]){
+    const pole=poles.find(a=>a[1]===z && a[2]===side)
+    if(!pole)continue
+    const x=pole[0],y=height(x,z),top=height(x2,z2)+h2
+    k.rod(V(x2,top-1.26,z2),V(x2,top,z2),.039,'brass',lead)
+    k.box(x2,top,z2,.119,.165,.13,'plain',0x696258)
+    wire(V(x,y+5.78,z),V(x2,top,z2),.44,.016)
+  }
+}
+
 export function housesAndYard(scene,k,layout) {
+  streetDistance(k,layout)
   const {parts,walls}=layout
   const rand=rng(43519)
   const {face,finish}=surfaces(scene,k.m)
@@ -150,8 +272,8 @@ export function housesAndYard(scene,k,layout) {
     const sky=[0x344547,0x283335,0x303a40,0x475450][Math.floor(rand()*4)]
     if(!open) {
       f.box(u,base+h*.5,.03,w+.19,h+.13,.073,'plain',ebony)
-      f.box(u,base+h*.5,.073,w,h,.03,'plain',sky)
-      f.box(u,base+h*.28,.094,w,h*.56,.014,'plain',0x1d2223)
+      const p=(a,y)=>[f.at(a,y,.087),a,y]
+      face('pane',sky,p(u-r,base),p(u+r,base),p(u+r,high),p(u-r,high))
       if(rand()>.4) {
         const dw=w*(.19+rand()*.19)
         f.box(u-r+dw*.5,base+h*.38,.11,dw,h*.76,.016,'wood',0x877668)
@@ -165,7 +287,7 @@ export function housesAndYard(scene,k,layout) {
     const arc=x=>high+rise*(1-(x/r)**2)
     for(let i=0;i<10;i++){
       const x=-r+w*i/10, v=-r+w*(i+1)/10
-      face('plain',sky,[f.at(u,high,.087),.5,0],[f.at(u+x,arc(x),.087),i/10,1],[f.at(u+v,arc(v),.087),(i+1)/10,1])
+      face('pane',sky,[f.at(u,high,.087),.5,0],[f.at(u+x,arc(x),.087),i/10,1],[f.at(u+v,arc(v),.087),(i+1)/10,1])
       f.beam(u+x,arc(x)+.03,u+v,arc(v)+.03,.13,.113,.158,paint)
     }
     for(let i=1;i<bars;i++){
@@ -213,6 +335,51 @@ export function housesAndYard(scene,k,layout) {
     }
   }
 
+  // Soldier-course arches follow the woodwork. Individual radial joints cast
+  // a narrow shadow rather than painting another arch onto the wall texture.
+  function brickCourse(f,u,base,w,rise) {
+    const count=Math.round(w/.093)|1,r=w/2+.065
+    const color=[0xbe684c,0xb35a3d,0xa95b42,0xba674d,0xa2543e,0xbd6e52]
+    for(let i=0;i<count;i++) {
+      const t=(i+.5)*2/count-1,slope=-2*rise*t/r
+      const h=.102+rise*(1-t*t)
+      f.box(u+t*r,base+h+.056,.056,w/count*Math.sqrt(1+slope*slope),.146,.126,
+        'plain',color[(i*7+(i%4)*2)%color.length],0,Math.atan(slope))
+    }
+  }
+  function wallLight(f,u,y,shade) {
+    f.box(u,y,.046,.14,.275,.097,'brass',lead)
+    const socket=f.at(u,y+.15,.258)
+    k.rod(f.at(u,y+.08,.066),socket,.023,'brass',lead)
+    k.rod(socket,f.at(u,y+.02,.258),.042,'brass',lead,.144,8)
+    k.rod(f.at(u,y+.02,.258),f.at(u,y-.175,.258),.103,'plain',shade,.068,6)
+    k.rod(f.at(u,y-.175,.258),f.at(u,y-.208,.258),.09,'brass',lead,.057,6)
+    for(const side of [-1,1]){
+      k.rod(f.at(u+side*.1,y+.024,.284),f.at(u+side*.065,y-.176,.284),.009,'brass',lead)
+    }
+  }
+  function plantBox(f,u,y,w) {
+    const pot=[0x994d38,0x96543d,0xb86752]
+    f.box(u,y-.055,.265,w+.19,.049,.408,'wood',0x8f6147)
+    for(const side of [-1,1]) {
+      const x=u+side*(w/2-.1)
+      k.rod(f.at(x,y-.41,.061),f.at(x,y-.068,.439),.023,'brass',lead)
+    }
+    const n=Math.max(2,Math.round(w/.36))
+    for(let i=0;i<n;i++){
+      const x=u+w*((i+.5)/n-.5),h=.17+.054*Math.sin(i)
+      k.rod(f.at(x,y-.03,.281),f.at(x,y+h,.281),.084,'plain',pot[i%3],.136,9)
+      k.rod(f.at(x,y+h-.042,.281),f.at(x,y+h+.012,.281),.146,'plain',pot[(i+2)%3],.15,9)
+      k.rod(f.at(x,y+h+.012,.281),f.at(x,y+h+.014,.281),.131,'plain',0x35241e)
+      for(let j=0;j<4;j++) {
+        const a=PI*j*.25,dx=.231*Math.cos(a),dz=.231*Math.sin(a)
+        const p=(s,v)=>[f.at(x+s*dx+Math.sin(i+j)*v*.44,y+h+v,.278+s*dz),s>0?.985:.513,v<0?.016:.488]
+        const t=.316+.1*Math.sin(3*i+j)
+        face('ivy',j%2?0xd5c579:0x849946,p(-1,-.037),p(1,-.037),p(1,t),p(-1,t))
+      }
+    }
+  }
+
   // Keep the playable interior and all its apertures on the physics wall segments.
   for(const b of walls){
     const f=along(k,b)
@@ -240,11 +407,49 @@ export function housesAndYard(scene,k,layout) {
     }
     f(0,(3.31+l)/2,.17,b.w,3.31-l,.067,'brick',red)
     f(0,3.215,.207,b.w+.01,.18,.221,'oak',timber)
-    windowHead(frame(k,b.x,0,b.z,houseAngle).shifted(0,0,.207),0,a+.04,b.w-.055,l-a-.04,a?.24:.16,true)
+    const edge=frame(k,b.x,0,b.z,houseAngle).shifted(0,0,.207)
+    windowHead(edge,0,a+.04,b.w-.055,l-a-.04,a?.24:.16,true)
+    brickCourse(edge,0,l,b.w-.055,a?.24:.16)
   }
-  k.box(15.21,.055,0,8.57,.115,10.18,'floor',0xcbb99f)
-  k.box(15.39,3.28,0,8.9,.24,10.38,'stone',0xe6ddcc)
-  k.box(8.33,.04,0,6.9,.09,2.93,'stone',0xbcbab3)
+  // Follow the skew of the facade. A rectangular slab would protrude under
+  // the windows and through the beam separating the two storeys.
+  function roomSlab(y,mat,tint,repeat) {
+    const p=(x,z)=>[V(x,y,z),x/repeat,-z/repeat]
+    face(mat,tint,p(front(-5.08),-5.08),p(front(5.08),5.08),p(19.56,5.08),p(19.56,-5.08))
+  }
+  roomSlab(.1125,'floor',0xcbb99f,3)
+  roomSlab(3.16,'stone',0xe6ddcc,3.8)
+  frame(k,front(0),0,0,houseAngle).box(0,3.065,-.188,10.022,.166,.078,'oak',cream)
+  // Join the paved path around the garden to the entrance. Continuous world
+  // UVs keep the individual paving stones in register with the gate approach.
+  k.box(7.77,.015,0,3.53,.09,2.93,'stone',0x928f89)
+  function paving(x0,x1,z0,z1) {
+    const p=(x,z)=>[V(x,.084,z),x/1.75,-z/1.75]
+    face('paver',0xc1c5c2,p(x0,z0),p(x0,z1),p(x1,z1),p(x1,z0))
+  }
+  paving(6.015,9.435,-1.465,-.83)
+  paving(7.66,9.435,-.83,1.465)
+  function edging(x,z,u,v,n) {
+    const b=segment([x,z],[u,v],.099)
+    for(let i=0;i<n;i++) {
+      const t=(i+.5)/n
+      k.box(x+(u-x)*t,.036,z+(v-z)*t,b.w/n-.007,.133,.106,'stone',i%3?0xd3caba:0xb7ac9b,b.yaw)
+    }
+  }
+  edging(5.963,-1.47,5.963,4.052,11)
+  edging(6.013,-1.51,9.432,-1.51,7)
+  edging(7.711,1.51,9.432,1.51,4)
+  edging(7.711,1.53,7.711,2.18,2)
+  edging(7.711,3.38,7.711,4.04,2)
+  // Leave a shallow bed at the tree in the path. Its cap sits clear of the
+  // paving mesh and remains outside the walker's route to the latch.
+  const tree=V(7.17,.088,2.73)
+  k.rod(tree,V(tree.x,.099,tree.z),.412,'peat',0x826344,.41,18)
+  for(let i=0;i<18;i++) {
+    const a=i*PI/9
+    k.box(tree.x+.445*Math.sin(a),.075,tree.z+.445*Math.cos(a),
+      .149,.115,.09,'brick',i%3?0xcc997b:0xa88472,a)
+  }
   k.box(10.44,.103,0,2.05,.146,3.26,'brick',0x81746a)
 
   const frontFace=frame(k,front(0),0,0,houseAngle).shifted(0,0,.209)
@@ -257,7 +462,19 @@ export function housesAndYard(scene,k,layout) {
   gable(wing,9.49,36.09,3.39,1.78,'roof',0xb48269,0xddcba6,.51,true)
   // A recessed strip in the courtyard joins the wing to the back wall.
   frontFace.box(-6.25,3.22,-28.31,1.68,.23,15.61,'iron',0x887c6e)
-  for(const u of [-13.64,-9.39,6.36])windowHead(frontFace,u,.93,1.62,1.35,.275)
+  frontFace.box(1,3.24,.071,15.87,.234,.216,'oak',timber)
+  frontFace.box(1,3.351,.107,15.87,.071,.219,'brass',0x6b5240)
+  for(const u of [-13.64,-9.39,6.36]){
+    windowHead(frontFace,u,.93,1.62,1.35,.275)
+    brickCourse(frontFace,u,2.28,1.62,.275)
+  }
+  wallLight(frontFace,-1.088,1.98,0xd9c8a4)
+  plantBox(frontFace,6.36,.835,1.44)
+  plantBox(frontFace,-9.39,.835,1.37)
+  for(const u of [-5.66,8.55]){
+    frontFace.box(u,1.701,.054,.33,2.805,.118,'brick',0xdbac8b)
+    for(let y=.39;y<3.17;y+=.309)frontFace.box(u,y,.087,.413,.119,.137,'brick',0xeac4a7)
+  }
   for(const u of [-5.98,-2.27,1.03,4.32,7.92]){
     const peak=6.31+(1-Math.abs(u-1)/7.9)*2.68
     const bottom=u===1.03?6.70:3.25
@@ -302,6 +519,13 @@ export function housesAndYard(scene,k,layout) {
     canopy.beam(s*1.58,1.97,s*.96,2.62,1,.098,.136,ebony)
     canopy.box(s*1.58,2.57,0,.165,.16,2.75,'oak',timber)
   }
+  for(const s of [-1,1]){
+    const u=s*1.58
+    for(const y of [.56,2.04,2.38])canopy.box(u,y,.976,.187,.056,.196,'brass',lead)
+    for(const y of [.56,2.04])canopy.box(u,y,1.089,.029,.03,.031,'brass',0x96785f)
+    canopy.box(u,2.267,.607,.105,.111,1.011,'oak',timber,.704)
+  }
+  k.rod(canopy.at(0,2.55,.26),canopy.at(0,3.32,.26),.025,'brass',lead)
   canopy.box(0,2.51,.26,.38,.10,.34,'brass',lead)
   canopy.box(0,2.455,.26,.26,.058,.26,'plain',0xf2eacf)
 
@@ -325,15 +549,16 @@ export function housesAndYard(scene,k,layout) {
   }
   {
     const {body,facade:f,w,d,h}=shell(extraWalls[0],west,3.21,'plain',0xe6d7b9)
-    gable(body,w,d,h,1.49,'roof',0x807d73,0xe4dabf,.49,true)
+    gable(body,w,d,h,1.49,'iron',0x807d73,0xe4dabf,.49,true)
     trim(f,w,h)
     garageDoor(f,.59,2.77,2.27,0x746557)
     windowHead(f,-1.72,1.19,.93,.95,.145)
     downpipe(f,2.66,h)
     const bay=shell([11.62,26,14.47,10.17,-.139],west,3.04,'plain',0xe0d0b4)
-    hip(bay.body,bay.w,bay.d,bay.h,1.98,'roof',0x918272)
+    hip(bay.body,bay.w,bay.d,bay.h,1.98,'iron',0x918272)
     trim(bay.facade,bay.w,bay.h)
     for(const u of [-3.16,0,3.16])windowHead(bay.facade,u,.92,1.62,1.28,.175)
+    wallLight(bay.facade,-1.613,2.27,0xc5b49c)
     for(const u of [-1.62,1.62])bay.facade.box(u,1.59,.068,.14,2.94,.148,'oak',timber)
   }
   {
@@ -343,6 +568,8 @@ export function housesAndYard(scene,k,layout) {
     const flank=body.shifted(w/2,0,0,east)
     windowHead(flank,-.35,1.02,1.33,1.22,.164)
     downpipe(f,-2.71,h)
+    plantBox(f,-1.54,.939,1.12)
+    wallLight(f,2.46,2.24,0x9a8b62)
     f.box(0,.54,.027,w,.12,.064,'stone',0xf2debf)
     f.box(0,2.73,.02,w+.06,.125,.16,'stone',paper)
   }
@@ -448,13 +675,148 @@ export function housesAndYard(scene,k,layout) {
     f.box(-1.82,1.09,.187,.14,.047,.084,'brass',lead)
     f.box(-2.17,2.18,.123,1.24,.144,.32,'stone',paper)
     downpipe(f,3.48,h)
+    wallLight(f,-.992,2.26,0xc8c1a4)
     ivy(side,2.12,1.36,2.18)
     const court=shell([19.77,-126.14,10.81,8.75,-.665],east,3.07,'lime',0xe0dcca)
     hip(court.body,court.w,court.d,court.h,1.62,'iron',0x687173)
     for(const u of [-2.62,.16,2.76])windowHead(court.facade,u,1.18,1.45,1.16,.132)
   }
+  // A shallow, north-facing gable visible above the fence on the outside of
+  // the bend. The massing is inferred from a street view, dimensions approximate.
+  {
+    const [x,z,w,d,yaw]=extraWalls[7]
+    const body=frame(k,x,height(x,z),z,yaw+PI)
+    const f=body.shifted(0,0,d/2),h=5.72
+    body.box(0,h*.5-.36,0,w,h+.72,d,'lime',0xa19889)
+    body.box(0,.02,0,w+.15,.82,d+.15,'stone',0x88877b)
+    body.box(0,h-.13,0,w+.18,.19,d+.21,'wood',0xb19881)
+    gable(body,w,d,h,1.55,'iron',0x948e81,0x8e8679,.61)
+    function square(frame,u,bottom,width,t) {
+      const r=width*.5
+      frame.box(u,bottom+t/2,.049,width+.17,t+.17,.148,'plain',ebony)
+      frame.box(u,bottom-.088,.111,width+.31,.077,.335,'plain',0x544d47)
+      const a=(x,y)=>[frame.at(x,y,.129),x,y]
+      face('pane',0x334135,a(u-r,bottom),a(u+r,bottom),a(u+r,bottom+t),a(u-r,bottom+t))
+      frame.box(u-.18,bottom+t*.5,.164,.057,t,.089,'oak',timber)
+      frame.box(u,bottom+t*.75,.165,width,.058,.086,'oak',timber)
+    }
+    square(f,-.18,4.05,1.83,1.21)
+    square(f,.94,1.07,1.88,1.27)
+    const side=body.shifted(-w/2,0,0,west)
+    for(const u of [-3.02,.3,3.48]){
+      square(side,u,3.98,1.13,1.21)
+      square(side,u,1.19,1.28,1.28)
+    }
+    downpipe(f,-w/2+.22,h)
+    side.box(0,3.2,.049,d,.116,.139,'plain',0x93887c)
+    for(const u of [-4.49,4.47]){
+      side.box(u,h*.5,.064,.334,h-.12,.126,'lime',0xbfb8aa)
+      for(let y=.45;y<h;y+=.464)side.box(u,y,.079,.38,.192,.167,'lime',0xd1c1ab)
+    }
+    for(const s of [-1,1]){
+      k.rod(body.at(s*(w/2+.63),h-.33,-d/2-.58),body.at(s*(w/2+.63),h-.33,d/2+.58),.081,'brass',lead)
+      for(let j=-4;j<=4;j++)body.beam(s*w/2,h-.1,s*(w/2+.59),h-.33,j*1.05,.113,.12,0xb59f8d,'wood')
+    }
+  }
+
+  function cottage(rect,side,h,rise,material,wall,roof,hipped=false) {
+    const unit=shell(rect,side,h,material,wall)
+    const {body,facade:f,w,d}=unit
+    if(hipped)hip(body,w,d,h,rise,'iron',roof)
+    else gable(body,w,d,h,rise,'iron',roof,wall,.46)
+    const bays=Math.max(1,Math.floor(w/2.65))
+    for(let i=0;i<bays;i++){
+      const u=w*((i+.5)/bays-.5)
+      for(const y of h>5?[1.03,3.85]:[1.01]) {
+        f.box(u,y+.625,.056,1.33,1.25,.11,'plain',0x27322f)
+        f.box(u,y+.625,.137,.073,1.27,.071,'plain',cream)
+        f.box(u,y-.038,.086,1.54,.076,.271,'plain',cream)
+        f.box(u,y+1.28,.064,1.44,.149,.147,'oak',cream)
+      }
+    }
+    const peak=h+rise
+    body.box(-w*.208,peak-.54,-.85,.49,2.41,.57,'brick',0xd6b99f)
+    body.box(-w*.208,peak+.67,-.85,.62,.12,.69,'iron',lead)
+    return unit
+  }
+  // Continuations of the mapped roofs. The dimensions describe enclosing
+  // rectangles of the same open building-footprint layer used by terrain.js.
+  {
+    const first=cottage([37.72,-149.17,11.14,5.67,-.746],east,3.28,1.9,'lime',0xdfd8c9,0x656865)
+    const side=first.body.shifted(-first.w/2,0,0,west)
+    for(const u of [-3.37,.05,3.33])windowHead(side,u,1.04,1.16,1.27,.102)
+    cottage([85.86,-167.04,15.46,9.34,-.586],west,4.18,2.74,'brick',0xe1af8d,0x6d655c,true)
+    const wing=shell([87.62,-156.55,5.57,12.26,-.586],west,2.87,'lime',0xe1d0bc)
+    gable(wing.body.shifted(0,0,0,east),wing.d,wing.w,wing.h,1.74,'iron',0x796555,0xbbb09d,.35)
+    cottage([-11.45,163.16,8.91,8.67,.043],east,3.15,2.67,'lime',0xcbbfa7,0x625953)
+    const shed=shell([-11.37,172.55,6.38,2.47,.171],east,2.48,'wood',0x736a59)
+    gable(shed.body,shed.w,shed.d,shed.h,.89,'iron',0x989186,0x706455,.24)
+    cottage([28.65,185.8,10.51,8.96,.045],west,5.75,2.77,'lime',0xefdfc8,0x814739,true)
+    cottage([50.15,193.58,8.14,8.02,.044],west,2.91,2.1,'brick',0xe9a388,0x786655)
+  }
+  {
+    // The white garden cottage is set well back from the road. A lower bay
+    // follows the return in its footprint, leaving the orchard open in front.
+    const {body,facade:f,w,d,h}=shell([-34.54,-1.2,7.1,14.01,.05],east,3.16,'lime',0xf0edda)
+    hip(body,w,d,h,2.76,'iron',0x787e81)
+    for(const u of [-5.04,-1.49,2.08,5.15]) {
+      windowHead(f,u,1.03,1.33,1.22,.079,false,0xffedde)
+      f.box(u,2.47,.15,1.79,.155,.28,'plain',cream)
+    }
+    const back=shell([-41.98,1.96,7.54,8.62,.05],east,2.82,'lime',0xdcdacf)
+    hip(back.body,back.w,back.d,back.h,1.92,'iron',0x8a8482)
+    body.box(-1.12,h+1.68,-1.73,.48,3.02,.62,'brick',0xb69883)
+    downpipe(f,-6.51,h)
+    const small=cottage([19.06,84.4,5.3,6.88,.02],west,2.94,1.95,'wood',0x9d795a,0x64655d)
+    small.facade.box(-1.69,1.19,.071,1.22,2.38,.15,'wood',0x885438)
+    const store=shell([15.04,86,3.06,3.75,.02],west,2.59,'wood',0xb6a085)
+    gable(store.body,store.w,store.d,store.h,.77,'iron',0x515d59,0x8e7158,.26)
+  }
+  {
+    // A green standing-seam roof, paired dormers and a raised entrance distinguish
+    // the brick courtyard house from the low garage in front of it.
+    const {body,facade:f,w,d,h}=shell([41.39,47.09,13.16,17.31,-.036],west,4.45,'brick',0xffcfab)
+    const green=0x3d5949
+    gable(body.shifted(0,0,0,east),d,w,h,4.23,'iron',green,0xc5926a,.53)
+    for(let u=-w/2-.21;u<w/2+.52;u+=.493)
+      k.rod(body.at(u,h+4.23,0),body.at(u,h-.32,d/2+.53),.031,'plain',0x31463d,.031,4)
+    f.box(0,h-.43,.07,w,.167,.24,'lime',0xdcb087)
+    f.box(0,.51,.069,w,.51,.27,'stone',0xad947b)
+    for(const sign of [-1,1]) {
+      const u=sign*5.37
+      const dormer=f.shifted(u,h-.37,-1.22)
+      dormer.box(0,.98,-1.29,2.48,2.28,2.61,'brick',0xfacaa6)
+      gable(dormer.shifted(0,0,-1.25),2.47,2.54,2.11,1.08,'iron',green,0xdbb795,.24)
+      windowHead(dormer,0,.23,1.22,1.53,.124)
+      for(const a of [-1.14,1.11])windowHead(f,u+a,1.02,1.43,2.12,.185)
+      f.box(sign*8.35,h*.5,.055,.39,h,.226,'lime',0xe9b091)
+    }
+    const porch=f.shifted(0,0,-1.58)
+    porch.box(0,3.08,-.09,5.26,6.18,3.62,'brick',0xfed3bc)
+    gable(porch,5.26,3.84,6.15,1.77,'iron',green,0xe1b48c,.39)
+    const middle=porch.shifted(0,0,1.78)
+    for(const u of [-1.12,1.12])windowHead(middle,u,3.61,1.38,1.99,.166)
+    middle.box(0,1.39,.027,1.87,2.73,.139,'oak',0xd5ad9b)
+    middle.box(0,3.16,.15,5.55,.33,.87,'iron',lead)
+    body.box(3.03,7.82,1.22,.68,2.88,.69,'brick',0xe6c099)
+    body.box(3.03,9.29,1.22,.89,.169,.9,'iron',lead)
+    const flank=body.shifted(-w/2,0,0,west)
+    for(const u of [-4.66,-1.49,1.47,4.55])windowHead(flank,u,1.14,1.43,1.72,.148)
+  }
+  {
+    const {body,facade:f,w,d,h}=shell([31.41,-31.49,10.07,24.22,-.071],west,3.29,'lime',0xdec4a6)
+    gable(body.shifted(0,0,0,east),d,w,h,2.74,'iron',0x898173,0xc7ac8c,.47)
+    for(const u of [-9.69,-6.55,-1.44,1.46,6.31,9.51])windowHead(f,u,1.14,1.51,1.36,.065)
+    const wing=shell([36.99,-26.49,2.79,15.23,-.071],east,2.91,'wood',0x77634f)
+    hip(wing.body,wing.w,wing.d,wing.h,.92,'iron',0x706654)
+    for(const u of [-8.5,5.33])body.box(u,4.84,-1.48,.61,2.74,.58,'brick',0xd4ae96)
+    const canopy=f.shifted(-4.11,0,-2.02)
+    gable(canopy,3.82,4.86,3.27,1.61,'iron',0x796d63,0x846a52,.23)
+    canopy.box(0,1.41,2.18,2.62,2.79,.51,'wood',0x96816e)
+    windowHead(canopy.shifted(0,0,2.45),0,1.13,1.69,1.16,.1)
+  }
   // The remaining houses retain the mapped wall segments and their original collision outlines.
-  const dressed = new Set([3,4,5,8,26,31])
+  const dressed = new Set([3,4,5,6,7,8,11,19,26,31,36,41])
   houses.slice(1).forEach((poly,i)=>{
    if(dressed.has(i+1))return
    const [x,z]=poly[0],y=height(x,z),h=(i!==5&&(i%4===2||i===0)?5.95:3.16)+rand()*.4

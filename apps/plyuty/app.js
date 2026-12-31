@@ -94,7 +94,7 @@ function panel(action){
  case 'map':
   audio.play('page')
   if(s.walk){
-   overlay('map','Малишка',chart(s)+'<p>'+goal(s)+'</p><p>Уличные ориентиры сверены с панорамами мая 2015 года. Дворы и интерьер условны.</p>'+btn('Сложить карту','resume',true),true)
+   overlay('map','Малишка',chart(s)+'<p>'+goal(s)+'</p><p>Ориентиры по съёмкам 2015–2016 годов. Дворы и интерьер условны.</p>'+btn('Сложить карту','resume',true),true)
    break
   }
   overlay('map','Плюти',chart(s)+'<p>'+goal(s)+'</p><p id="stats">'+(p.health<.38?'Тяжёлое ранение':p.health<.98?'Ранен':'Без ран')+' · '+(p.water<.27?'Жажда':p.food<.25?'Голод':'Силы есть')+(p.bottle?touch?' · Есть бутылка':' · G бросить бутылку':'')+' · Бинты '+p.meds+' · Доски '+p.planks+'</p>'+
@@ -113,7 +113,7 @@ function panel(action){
  case 'motion':still=!still;write('still',+still);panel('options');break
  case 'quality':quality=({high:'low',low:'auto',auto:'high'})[quality];write('quality',quality);panel('options');break
  case 'sense':sensitivity=sensitivity>=1.75?.5:sensitivity+.25;write('sense',sensitivity);panel('options');break
- case 'credits':overlay('credits','Улица Малишка','<p>Плюти, Киевская область. Ось дороги, часть ограды, водоём, рельеф и контуры зданий основаны на открытых данных. Кроны оценены по снимкам.</p><p>Внешний вид улицы сверяли с панорамами мая 2015 года. Фасады, дворы и интерьер реконструированы. Герои и события вымышлены. В этой главе доступен один жилой интерьер.</p><div class="sheetlinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><a href="./GEOGRAPHY.txt" target="_blank">Источники и точность</a></div>'+back());break
+ case 'credits':overlay('credits','Улица Малишка','<p>Плюти, Киевская область. Ось дороги, часть ограды, водоём, рельеф и контуры зданий основаны на открытых данных. Кроны оценены по снимкам.</p><p>Внешний вид улицы сверяли с панорамами мая 2015 года и фотографией поворота от апреля 2016 года. Фасады, дворы и интерьер реконструированы. Герои и события вымышлены. В этой главе доступен один жилой интерьер.</p><div class="sheetlinks"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><a href="./GEOGRAPHY.txt" target="_blank">Источники и точность</a></div>'+back());break
  }
 }
 async function fullscreen(){

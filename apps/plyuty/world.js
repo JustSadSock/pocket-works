@@ -24,44 +24,70 @@ function ribbon(scene,mat,start,end,steps,len,position,repeat,shade,alongRoad=fa
 }
 function landscape(scene,m,low,k){
  const tone=(x,z)=>.94+.15*Math.sin(z*.3+x*.4)+.08*Math.sin(z*1.2-x)
- ribbon(scene,m.grass,-207,204,178,211,(u,z)=>{
+ ribbon(scene,m.grass,-244,236,224,322,(u,z)=>{
   const x=u*389-182,v=Math.abs(x-roadX(z))
-  return [x,height(x,z)-.055+clamp((v-5)/13)*(.12*Math.sin(x*1.4+z*.3)+.07*Math.sin(z*1.23))]
+  return [x,height(x,z)-.077+clamp((v-5)/13)*(.12*Math.sin(x*1.4+z*.3)+.07*Math.sin(z*1.23))]
  },4.2,(x,z)=>tone(x,z)*.92)
- ribbon(scene,m.peat,-185,164,9,280,(u,z)=>{
-  const x=roadX(z)+(u-.5)*(8.5+.48*Math.sin(z*.93))
+ scene.children[scene.children.length-1].name="grassSurface"
+ // Build across the verge in road coordinates, preserving the camber at
+ // the edges of the dips. The shoulder wraps down the side of the asphalt.
+ ribbon(scene,m.peat,-244,236,24,960,(u,z)=>{
+  const x=roadX(z)+(u-.5)*(10.4+.33*Math.sin(z*.93))
   return [x,height(x,z)+.008]
- },3.1,(x,z)=>tone(x,z)*.96)
- const asphalt=ribbon(scene,m.road,-183,163,8,427,(u,z)=>{
-  const x=roadX(z)+(u-.5)*(width(z)+.05*Math.sin(z*3)+.028*Math.sin(z*8))
-  return [x,height(x,z)+.047+.056*Math.sin(u*PI)]
- },2.06,(x,z,u)=>(.65+.35*tone(x,z))*(1-.17*Math.cos(u*PI*2)+.075*Math.sin(u*22)),true)
- asphalt.metalness=.025
- // Mark only wet road pixels for the reflection pass. Retain normal-map microdetail.
+ },3.1,(x,z)=>tone(x,z)*.93)
+ for(const s of [-1,1]){
+  const edge=(u,z)=>{
+   const k=s===1?u:1-u,x=lipX(s,z)+s*(k*.56-.08)
+   return [x,height(x,z)+.016+.031*(1-k)**3+.009*Math.cos(x*16+z)*Math.sin(z*6)]
+  }
+  const dirt=ribbon(scene,m.stone,-223,221,5,1110,edge,1.69,(x,z)=>.943*tone(x,z))
+  dirt.color.set(0xbfa985)
+ }
+ const asphalt=ribbon(scene,m.road,-224,222,low?10:18,low?895:1338,(u,z)=>{
+  const x=(1-u)*lipX(-1,z)+u*lipX(1,z)
+  return [x,roadY(x,z)]
+ },2.09,(x,z,u)=>(.76+.24*tone(x,z))*(1-.12*Math.cos(u*PI*2)+.038*Math.sin(u*22)),true)
+ asphalt.metalness=.018
+ asphalt.normalScale.set(.61,.61)
+ // The long seam moves to the western wheel path at the bend. Vary
+ // weathered binder, old repairs, windblown fines and the polished tracks
+ // independently of the aggregate in the CC0 asphalt map.
  asphalt.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-   vec3 chip=texture2D(map,vMapUv).rgb;
-   vec3 dust=texture2D(map,vMapUv*.31).rgb;
+   vec2 p=vMapUv;
+   vec3 chip=texture2D(map,p).rgb;
+   vec3 dust=texture2D(map,mat2(.28,-.13,.13,.28)*p).rgb;
+   vec3 gravel=texture2D(map,vec2(.82,.061)*p).rgb;
    float gray=dot(chip,vec3(.31,.58,.11));
-   float seam=abs(vMapUv.x-.86-.008*sin(vMapUv.y*.63)-.014*dust.r);
-   float seamShade=smoothstep(.002,.013,seam)*.22+.78;
-   seamShade*=mix(.95,1.04,step(.86,vMapUv.x));
-   vec3 tar=(.073+min(.135,gray)*.62+min(.1,dust.r)*.14)*vec3(.97,.99,1.04);
-   diffuseColor.rgb*=tar*seamShade;
+   float verge=min(p.x,2.4-p.x);
+   float bend=smoothstep(22.,39.,p.y);
+   float seam=abs(p.x-mix(.88,.495,bend)-.014*sin(p.y*.63)-.026*dust.r);
+   float wear=clamp(dot(gravel,vec3(2.1,1.9,1.5))-.08,0.,1.);
+   float grit=clamp((gray-.043)*4.1,-.12,.47);
+   float track=abs(abs(p.x-1.2+.052*sin(.48*p.y))-.46);
+   float dark=smoothstep(.03,.32,track);
+   float fade=smoothstep(.008,.036,seam)*.2+.80;
+   float ledge=1.-smoothstep(.02,.12+.106*wear,verge+grit*.2);
+   float asphaltPatch=length(vec2(1.58,.66)*(fract(vec2(p.x*.31+.71*sin(floor(p.y/4.85)*27.),p.y/4.85))-.5));
+   float bitumen=1.-smoothstep(.092,.109,asphaltPatch+dust.r*.55+gray*.142);
+   vec3 tar=(.057+min(.19,gray)*.89+min(.175,dust.r)*.23)*vec3(.997,.99,1.012);
+   tar*=fade*(.889+.25*wear)*(.799+.201*dark)*(1.-bitumen*.19);
+   tar=mix(tar,vec3(.206,.157,.099)*(.73+.51*wear+grit),ledge*.68);
+   diffuseColor.rgb*=tar;
   `).replace('#include <opaque_fragment>',`#include <opaque_fragment>
    gl_FragColor.a=.18+.23*roughnessFactor;`)
  }
  const water=new T.Mesh(new T.PlaneGeometry(168,410),new T.MeshStandardMaterial({color:0x64787b,roughness:.19,metalness:.45,normalMap:m.road.normalMap.clone(),normalScale:new T.Vector2(.19,.19)}))
  water.material.normalMap.repeat.set(12,42);water.rotation.x=-PI/2;water.position.set(144,waterY,0);scene.add(water)
  for(let i=0;i<(low?900:1950);i++){
-  const z=rand()*217-119,x=roadX(z)+(rand()>.5?1:-1)*(2.04+rand()*1.45)
+  const z=rand()*251-130,side=rand()>.5?1:-1,x=lipX(side,z)+side*(rand()**2*1.08-.36)
   const u=(x-roadX(z))/width(z)+.5
-  k.box(x,height(x,z)+(u>=0&&u<=1?.061+.055*Math.sin(u*PI):.021),z,.035+rand()*.066,.006,.028+rand()*.11,'plain',[0x85652e,0x6d4725,0xad7838,0x403b2d][i%4],rand()*6,rand()*.28)
+  k.box(x,(u>=0&&u<=1?roadY(x,z)+.008:height(x,z)+.031),z,.013+rand()*.043,.004,.016+rand()*.069,'plain',[0x85652e,0x6d4725,0xad7838,0x403b2d][i%4],rand()*6,rand()*.28)
  }
  return {asphalt,water}
 }
 import {housesAndYard} from './architecture.js'
-import {width,poles} from './street.js'
+import {width,poles,lipX,roadY} from './street.js'
 import {fencePanel,kerbs,pier} from './frontage.js'
 function panels(scene,m,k,layout){
  const dynamic=[]
@@ -129,12 +155,18 @@ function utilities(scene,k,walk){
   k.box(x,y+7.43,z,1.42,.076,.091,'brass',slate)
   for(const dx of [-.61,0,.61]){
    k.rod(V(x+dx,y+7.45,z),V(x+dx,y+7.71,z),.053,'plain',cream)
-   if(!last)continue
+   if(!last || (side<0&&z===-67))continue
    const at=t=>V(x+dx+(last.x-x)*t,y+7.71+(last.y-y)*t-(.8+dx*.39)*4*t*(1-t),z+(last.z-z)*t)
    for(let j=0;j<12;j++)k.rod(at(j/12),at((j+1)/12),.011,'plain',0x120f0e,.011,4)
   }
+  if(side===1&&z===-81){
+   const endX=roadX(z+5)-4.8,endY=height(endX,z+5)+7.34
+   const span=t=>V(x+(endX-x)*t,y+7.27+(endY-y-7.27)*t-1.41*t*(1-t),z+5*t)
+   for(let j=0;j<8;j++)k.rod(span(j/8),span((j+1)/8),.014,'plain',0x181615,.014,5)
+   k.rod(span(1),V(endX,endY-8,z+5),.081,'wood',0x876c4a,.115)
+  }
   last={x,y,z,side}
-  if(side===1&&[1.8,48,-36,-89,107].includes(z)||side===-1&&z===-67){
+  if(side===1&&[1.8,48,-36,107].includes(z)||side===-1&&z===-67){
    const spot=x-side*1.29
    k.rod(V(x,y+6.17,z),V(spot,y+6.7,z),.033,'brass',slate)
    k.box(spot,y+6.7,z,.68,.14,.3,'iron',cream)
@@ -168,7 +200,7 @@ export function world(scene,m,layout,low){
   plants(time,p.x,p.z,rain);panelsUpdate(p);home(s)
   water.material.normalMap.offset.x=time*.016
   asphalt.roughness=s.walk?.95:.59-rain*.33
-  if(s.walk)asphalt.color.setScalar(1.41)
+  if(s.walk)asphalt.color.setScalar(1.08)
   for(const l of lamps)l.material.opacity=(s.power?.96:.51)+.03*Math.cos(time*5+l.position.z)
  }
 }

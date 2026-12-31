@@ -2,6 +2,7 @@ import * as T from './three.js'
 import {V,materials,rng} from './materials.js'
 import {world} from './world.js'
 import {height,roadX} from './terrain.js'
+import {roadY,width} from './street.js'
 import {inside} from './layout.js'
 import {clamp,dist,damp} from './physics.js'
 import {createBody,createInfected} from './actors.js'
@@ -38,6 +39,13 @@ void main(){
    vec2 uv=dir.xz/(max(0.,dir.y)+.18)+time*.002;
    float cloud=soft(uv*2.)*.63+soft(uv*6.)*.24+soft(uv*15.)*.13;
    c=haze*(1.43-.89*cloud*clamp(dir.y*6.,0.,1.))+vec3(2.1,1.37,.7)*pow(facing,65.)*(1.-rain);
+   if(clearDay>.5){
+     float w=cloud*.92+.08*soft(uv*41.);
+     float cover=smoothstep(.48,.68,w);
+     vec3 air=mix(vec3(1.07,1.21,1.46),vec3(.093,.332,.78),smoothstep(-.06,.52,dir.y));
+     vec3 clouds=mix(vec3(.55,.682,.91),vec3(1.83,1.93,2.15),smoothstep(.47,.64,w));
+     c=mix(air,clouds,cover)+vec3(1.3,.98,.56)*pow(facing,18.);
+   }
    c+=vec3(4.,2.6,1.)*smoothstep(.9996,.99985,facing)*(1.-rain);
  }else{
    // Screen-space ray march in the reflection of a horizontal puddle.
@@ -92,7 +100,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- gl_FragColor.rgb+=(n-.5)*.025;
+ gl_FragColor.rgb+=(n-.5)*(.023-.013*clearDay);
 }`
 export async function makeView(canvas,game,quality,progress){
  const low=quality==='low'||(quality==='auto'&&matchMedia('(pointer:coarse)').matches)
@@ -103,9 +111,9 @@ export async function makeView(canvas,game,quality,progress){
  scene.add(cam)
  const sky=new T.HemisphereLight(0xfff5e6,0x999ca6,1.65)
  const sun=new T.DirectionalLight(0xffd0a1,2.2);sun.castShadow=true
- sun.shadow.mapSize.setScalar(2048)
- Object.assign(sun.shadow.camera,{left:-22,right:22,bottom:-22,top:22,near:.4,far:108})
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.00021
+ sun.shadow.mapSize.setScalar(low?1024:3072)
+ Object.assign(sun.shadow.camera,{left:-36,right:36,bottom:-36,top:36,near:.4,far:108})
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.028;sun.shadow.bias=-.00021
  scene.add(sun,sun.target,sky)
  const torch=new T.SpotLight(0xffefca,0,22,.49,.55,1.52)
  torch.position.set(.23,-.19,-.14);torch.target.position.set(0,0,-7);cam.add(torch,torch.target)
@@ -126,7 +134,7 @@ export async function makeView(canvas,game,quality,progress){
  function resize(){
   const width=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
   cam.aspect=width/h;cam.updateProjectionMatrix()
-  const ratio=Math.min(devicePixelRatio,low?1.35:1.65,(low?980:2050)/Math.max(width,h))*scale
+  const ratio=Math.min(low?devicePixelRatio:Math.max(1.22,devicePixelRatio),low?1.35:1.8,(low?980:2600)/Math.max(width,h))*scale
   renderer.setSize(Math.floor(width*ratio),Math.floor(h*ratio),false)
   target.setSize(canvas.width,canvas.height);uniforms.px.value.set(1/canvas.width,1/canvas.height)
  }
@@ -162,15 +170,15 @@ export async function makeView(canvas,game,quality,progress){
   }
   const a=(minutes-320)/1440*Math.PI*2
   const day=clamp(.55+Math.sin(a)*.86)
-  sky.intensity=(.53+day*2.05+(s.walk?.7:0))*(1-rain*.23)
-  sun.intensity=(.5+day*3.65+(s.walk?1:0))*(1-rain*.7)
+  sky.intensity=(.53+day*2.05-(s.walk?.31:0))*(1-rain*.23)
+  sun.intensity=(.5+day*3.65+(s.walk?2.04:0))*(1-rain*.7)
   const dir=uniforms.sunDir.value.set(-.51*Math.cos(a),.34+Math.sin(a)*.58,-.7).normalize()
-  if(s.walk)dir.set(-.73,.89,.42).normalize()
+  if(s.walk)dir.set(-.85,.88,.34).normalize()
   sun.target.position.set(Math.round(p.x*2)/2,0,Math.round(p.z*2)/2)
   sun.position.copy(sun.target.position).addScaledVector(dir,51)
   torch.intensity=p.light?22:0;flash.intensity=Math.max(0,h.recoil-.66)*33
   uniforms.sky.value.setRGB(.064+day*.63,.092+day*.695,.122+day*.699).multiplyScalar(1-.36*rain)
-  if(s.walk)uniforms.sky.value.setRGB(.49,.737,1.24)
+  if(s.walk)uniforms.sky.value.setRGB(.35,.546,.88)
   uniforms.time.value=time;uniforms.rain.value=rain;uniforms.hurt.value=h.hurt;uniforms.life.value=p.health
   const indoor=inside(p.x,p.z)
   shower.visible=rain>.03&&!indoor
@@ -204,11 +212,13 @@ export async function makeView(canvas,game,quality,progress){
   walk+=p.speed*dt*4
   const bounce=still?0:Math.min(1.3,p.speed*.31)
   const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
-  const targetY=height(p.x,p.z)+p.eye+(indoor?.12:.07)+(sill?.48:0)
+  const u=Math.abs(p.x-roadX(p.z))/width(p.z)
+  const footing=height(p.x,p.z)+(indoor?.12:.07)
+  const targetY=(u<.5?roadY(p.x,p.z):footing)+p.eye+(sill?.48:0)
   base=damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
   cam.rotation.set(p.pitch+h.recoil*.063,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04,'YXZ')
-  cam.fov=(cam.aspect<.85?79:69)-h.aim*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
+  cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-h.aim*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
   body.update({...h,empty:s.walk,dt,time,speed:still?0:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
   renderer.setRenderTarget(target);renderer.render(scene,cam)
   renderer.setRenderTarget(null);renderer.render(pass,screen)

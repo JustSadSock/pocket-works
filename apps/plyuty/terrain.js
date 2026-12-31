@@ -306,21 +306,74 @@ function lineX(points, z) {
     }
   }
 }
-export const roadX = z => lineX(road, z);
-export const fenceX = z => lineX(fence, z);
-
-function interpolate(a, b, t) {
-  return a + (b - a) * t;
+// Shape-preserving cubic interpolation, tangents limited at crests.
+// Track offsets are medians in 10 m bins blended with the mapped OSM way.
+// The public GPS sample has no usable elevation.
+function profile(points) {
+ const n=points.length
+ const d=points.slice(1).map(([z,y],i)=>(y-points[i][1])/(z-points[i][0]))
+ const m=points.map((_,i)=>!i?d[0]:i===n-1?d[i-1]:d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]))
+ return z=>{
+  let a=0,b=n-1
+  if(z<=points[0][0])return points[0][1]+(z-points[0][0])*m[0]
+  if(z>=points[b][0])return points[b][1]+(z-points[b][0])*m[b]
+  while(b-a>1){const j=(a+b)>>1;if(z<points[j][0])b=j;else a=j}
+  const [v,y]=points[a],h=points[b][0]-v,t=(z-v)/h,f=1-t
+  return y+(points[b][1]-y)*t*t*(3-2*t)+t*f*h*(m[a]*f-m[b]*t)
+ }
 }
-export function height(x, z) {
-  // Grade the small, occupied plateau by the road. Feather the edges over 14 m.
-  const edge = Math.max(0, -x, x - 49, -18 - z, z - 12);
-  if (edge === 0) return 0;
-  const t = Math.min(1, edge / 14);
-  const u = Math.min(79, Math.max(0, (x + 200) * .2));
-  const v = Math.min(79, Math.max(0, (z + 200) * .2));
-  const i = Math.min(78, Math.floor(u)), j = Math.min(78, Math.floor(v));
-  const a = surface[j], b = surface[j + 1];
-  return interpolate(interpolate(a[i], a[i+1], u-i), interpolate(b[i], b[i+1], u-i), v-j)
-    * .01 * t * t * (3 - 2 * t);
+const centre=profile([
+ [-228,120.1],[-199,99.4],[-160,65.8],[-131,40.73],[-120,31.42],
+ [-110,24.17],[-101,17.4],[-91,12.31],[-80,8.05],[-70,5.06],
+ [-59,1.86],[-52,.72],[-41,.04],[-27,-.73],[-18,-.59],
+ [-9,-.12],[0,.06],[11,.4],[22,.31],[31,.38],[49,.91],
+ [59,.66],[73,.09],[87,-.33],[100,-.31],[112,-.07],[123,-.35],
+ [139,-.27],[160,-.49],[175,0],[210,2.86],[327,12.31]
+])
+export const roadX = z => z< -226 || z>326 ? lineX(road,z) : centre(z)
+// A closer roadside wall precedes the mapped boundary at the pine bend.
+// Its setback is visually estimated, not a parcel boundary correction.
+export function fenceX(z){
+ const axis=roadX(z)
+ const bend=ease((-z-51)/23)*ease((z+132)/30)
+ const visual=axis+Math.hypot(1,(roadX(z+1)-roadX(z-1))*.5)*3.96
+ return Math.max(axis+3.45,lerp(lineX(fence,z),visual,bend))
+}
+export const route=Array.from({length:229},(_,i)=>[roadX(i*2-228),i*2-228])
+
+// Relative terrain, not GNSS heights. Retain the depression south of the
+// centre and distinct rises in the GEDTM30 transect before blending it
+// into the confidence-filtered terrain. Intervening grades, lateral fall
+// and local banks are an interpretation, not a survey.
+const grade=profile([
+ [-241,1.2],[-152,1.47],[-129,2.15],[-117,1.59],[-104,.76],
+ [-88,.67],[-76,.60],[-56,-.09],[-46,.02],[-28,.51],
+ [-19,.42],[-6,.11],[3,-.045],[15,-.41],[31,-1.01],
+ [41,-.80],[57,.14],[69,.34],[82,.78],[104,.98],[119,.75],
+ [138,-.65],[167,-.4],[230,.05]
+])
+const bank=profile([[-225,0],[-116,-.012],[-94,-.029],[-77,-.006],[-55,.009],[-29,-.009],[-12,-.016],[8,-.002],[39,.012],[66,-.01],[96,.016],[125,.005],[220,0]])
+const lerp=(a,b,t)=>a+(b-a)*t
+function ease(n){const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t)}
+function bareGround(x,z){
+ const u=Math.min(79,Math.max(0,(x+200)*.2)),v=Math.min(79,Math.max(0,(z+200)*.2))
+ const i=Math.min(78,Math.floor(u)),j=Math.min(78,Math.floor(v))
+ const a=surface[j],b=surface[j+1]
+ return lerp(lerp(a[i],a[i+1],u-i),lerp(b[i],b[i+1],u-i),v-j)*.01
+}
+export function height(x,z){
+ const pad=ease(Math.max((4.61-x)/2.2,(x-49)/11,(-17-z)/8,(z-13.8)/8))
+ if(!pad)return 0
+ const across=x-roadX(z),r=Math.abs(across)
+ const fade=ease((r-4.1)/10.9)
+ let raw=0
+ if(fade){
+  raw=bareGround(x,z)
+  if(x<69)raw+=ease((r-5)/18)*ease((69-x)/22)*(.14*Math.sin(.26*x-.19*z)+.12*Math.sin(.12*x+.27*z))
+ }
+ if(r>=15)return raw*pad
+ const lip=ease((r-2.18)/1.27)
+ const verge=lip*(.052+.046*Math.sin(.21*z+across)-.047*Math.cos(.47*z-across*.33))
+ const local=grade(z)+bank(z)*across+verge
+ return lerp(local,raw,fade)*pad
 }
