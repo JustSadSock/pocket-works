@@ -612,7 +612,12 @@ test('Moving to the settings and back preserves a pending point', async ({ page 
       const board: any = document.querySelector('#goban');
       const lens = board.view;
       const m = new DOMMatrix(getComputedStyle(el).transform);
-      return Math.abs((m.m24 * lens.focal) / m.m11 + lens.sinPitch);
+      // CSSOM rounds the tiny w coefficient to seven decimal places.
+      // The x coefficient stores that slope times the principal point.
+      const rect = board.getBoundingClientRect();
+      const shift = parseFloat(getComputedStyle(document.getElementById('root')!).translate) || 0;
+      const cx = rect.left - shift + rect.width / 2;
+      return Math.abs((m.m21 * lens.focal) / (cx * m.m11) + lens.sinPitch);
     });
     expect(mismatch).toBeLessThan(0.0001);
   }
