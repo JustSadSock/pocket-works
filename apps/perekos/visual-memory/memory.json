@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "product": "perekos",
+  "captures": [
+    {
+      "id": "77f909fe751da6836ff4e51b147b88e3addd56ab1b2820fd7170ba79c52c350e",
+      "recordedAt": "2026-12-31T12:52:18.581Z",
+      "commit": "c1c1c0af8456b9a9e0fa96389560d84572b93eae",
+      "viewport": [
+        360,
+        640
+      ],
+      "state": "Confluence, first spell and first exchange with a simulated Pocket ID fox wearing the crown",
+      "engine": "Chromium",
+      "action": "Select fire, move and cast using pointer input. Local replay on the real 720x1280 game canvas.",
+      "files": [
+        {
+          "path": "45c66ed60d4b9226b6c44f9ec1f7c78da0abb94a7d117b257ccb1a0de2c54e40.jpg",
+          "sha256": "45c66ed60d4b9226b6c44f9ec1f7c78da0abb94a7d117b257ccb1a0de2c54e40"
+        },
+        {
+          "path": "bb0ffd3b55d2c207c005add0b9806a97392dc7878d6dc21d6664f7467ca2ffd3.jpg",
+          "sha256": "bb0ffd3b55d2c207c005add0b9806a97392dc7878d6dc21d6664f7467ca2ffd3"
+        },
+        {
+          "path": "e1eb80dc63f0c3a0e65a148b0e1cbec9fcfb6e16071ab14088e163856969eeb2.mp4",
+          "sha256": "e1eb80dc63f0c3a0e65a148b0e1cbec9fcfb6e16071ab14088e163856969eeb2"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
