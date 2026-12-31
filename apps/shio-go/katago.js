@@ -107,7 +107,7 @@ export async function createNetwork(code, weights) {
     heap = e.memory.buffer;
   new Uint8Array(heap, e.weights(), weights.byteLength).set(new Uint8Array(weights));
   const features = new Float32Array(heap, e.features(), 19);
-  return (game) => {
+  return (game, map = false) => {
     const area = game.size ** 2;
     encode(game, new Float32Array(heap, e.inputs(), 22 * area), features);
     if (e.evaluate(game.size) !== FLOATS) throw Error('model');
@@ -117,19 +117,26 @@ export async function createNetwork(code, weights) {
     const max = Math.max(win, loss, draw);
     const w = Math.exp(win - max),
       l = Math.exp(loss - max);
-    return { policy: logits.slice(0, area + 1), value: (w - l) / (w + l + Math.exp(draw - max)) };
+    let ownership;
+    if (map && e.ownership) {
+      const points = new Float32Array(heap, e.ownership(), area);
+      const sign = game.turn === 1 ? 1 : -1;
+      ownership = Int8Array.from(points, (v) => Math.round(100 * sign * Math.tanh(v)));
+    }
+    return { ownership, policy: logits.slice(0, area + 1), value: (w - l) / (w + l + Math.exp(draw - max)) };
   };
 }
 
 // Each node's value is always from the side to move at that node.
-function expand(node, net) {
+function expand(node, net, map = false) {
   const g = node.game;
   if (g.phase !== 'playing') {
     node.edges = [];
     return scoreGame(g).winner === g.turn ? 1 : -1;
   }
-  const { policy, value } = net(g),
+  const { policy, value, ownership } = net(g, map),
     n = g.size;
+  if (map) node.ownership = ownership;
   const edges = [];
   const urgent = new Set();
   groups(g.board, n, ({ liberties }) => {
@@ -215,23 +222,24 @@ export function search(game, level, net) {
 export function evaluateMove(game, actual, net) {
   const steps = evaluateSteps(game, actual, net);
   let result;
-  do result = steps.next(); while (!result.done);
+  do result = steps.next();
+  while (!result.done);
   return result.value;
 }
 
 // On browsers unable to start a module worker offline, yield between inferences.
 export function* evaluateSteps(game, actual, net) {
   const root = { game };
-  const before = expand(root, net);
+  const before = expand(root, net, true);
   yield;
   const same = (a, b) => (a.pass && b.pass) || (!a.pass && !b.pass && a.x === b.x && a.y === b.y);
   const played = root.edges.find((e) => same(e.move, actual));
   if (!played) throw Error('illegal replay');
   const candidates = new Set([played, ...root.edges.slice(0, 3), root.edges.find((e) => e.move.pass)]);
-  let best, actualScore, after, playedLine;
+  let best, actualScore, after, playedLine, playedMap;
   for (const { move } of candidates) {
     const node = descend(root, move);
-    const raw = -expand(node, net);
+    const raw = -expand(node, net, true);
     yield;
     let value = raw;
     // Preserve the exact reply that determined the minimax score. The third
@@ -250,12 +258,16 @@ export function* evaluateSteps(game, actual, net) {
       actualScore = value;
       playedLine = line;
       after = raw;
+      playedMap = node.ownership;
     }
-    if (!best || value > best.value) best = { move, value, line };
+    if (!best || value > best.value) best = { move, value, line, map: node.ownership };
   }
   return {
     color: game.turn,
     actual: played.move,
+    beforeMap: root.ownership,
+    playedMap,
+    bestMap: best.map,
     best: best.move,
     playedLine,
     bestLine: best.line,

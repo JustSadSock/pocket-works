@@ -1,0 +1,71 @@
+# Плюти · география игровой сцены
+
+Единица мира — метр. Координаты [x, z] отсчитаны в локальной плоскости. Ось −Z направлена на 4,35° восточнее севера, +X направлена вправо, +Y вверх. Точность привязки зависит от слоя. Дробные значения позволяют совмещать контуры и не означают сантиметровой точности.
+
+## Весь контур села в версии 1.3
+
+[Плюти, OSM way 824757924](https://www.openstreetmap.org/way/824757924) определяет охват, около 1,15 км². Это контур place=village, его соответствие юридической границе не проверено. К нему добавлена полоса примерно 53 м для прохода по окраинам. Сцена продолжается за линию игрового мира. Карта доступна по M, в прогулке можно выбрать точку на ближайшей дороге. Сюжет, разведка интерьера и запасы сосредоточены вокруг прежнего маршрута.
+
+- [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overpass](https://overpass-api.de) и [Nominatim](https://nominatim.openstreetmap.org/), доступ 31.12.2026. Время базы Overpass 13:00:48 UTC. Примерно восемь километров осей внутри контура, береговые линии, остановки, части оград, контуры зданий и названия улиц. База в [village-data.js](./village-data.js) доступна на условиях [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Дата наблюдения каждого объекта неизвестна. Укорочено примыкание пешеходной дорожки к стене. Проезды и перекрёстки расширены для сцены.
+- За пределами центрального квартала слой дополнен контурами Microsoft из указанного ниже выпуска. При совпадениях приоритет у уже смоделированных зданий и OSM. В дополнительном слое с окрестностями 70 планов OSM и 278 Microsoft. Несколько близких строений могут быть объединены или отсутствовать. Усадьбы сгенерированы вокруг фундаментов с учётом проездов, воды и соседних построек. Деление участков, калитки и замки вымышлены.
+- landforms.js использует указанные ниже GEDTM30 v1.1 и CHMv2. Сетка высот 8 м интерполирует исходную модель с шагом около 18 × 28 м. Полог агрегирован до 4 м. В groves.js класс древесной растительности ESA WorldCover 2021 v200 с шагом 10 м дополняет полог. Растительность, земля, уровень воды и плавность склонов согласованы для игрового масштаба. Отдельные стволы, глубина проток и точные уклоны по этим данным не определяются.
+- [Обзор Google Maps](https://www.google.com/maps/@?api=1&map_action=map&center=50.172388,30.727177&zoom=17&basemap=satellite) использован для визуальной проверки развязки, открытых пространств и рядов крыш южнее жилого квартала. CNES / Airbus и Maxar, дата наблюдения неизвестна. Получить дополнительные панорамы для пяти участков при этой проверке не удалось. Для облика [музея](https://esu.com.ua/article-55807) и [жилых корпусов](https://vsekottedzhi.com.ua/ua/complex/kg-prolisok-pljuty) учтены общие архитектурные черты на фотографиях. Ракурсы ограничены. Этажность, фасады, внутренние дворы и все мелкие детали реконструированы для игры. Фотографии и подложки в игру не включены.
+
+## Слои в terrain.js
+
+- [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Ось дороги, сводные отклонения публичных GPS-точек OSM, линия ограждения, водный контур и часть зданий перенесены в локальную систему координат и обрезаны по району. Эти массивы и производная картографическая база доступны в исходном модуле на условиях [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), выпуск февраля 2026 г. Дополнительные контуры построек выделены из спутниковых снимков, переведены в метры и отфильтрованы по пересечениям. Высоты отдельных зданий в этой выборке отсутствуют. Применяется [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/).
+- [Meta and World Resources Institute, Version 2 High Resolution Canopy Height Maps](https://registry.opendata.aws/dataforgood-fb-forestsv2/), 2026. Source imagery for CHM © 2016 Vantor. Дата доступа 31.12.2026. Локальные метаданные CHM v2 указывают на съёмку 15 марта и 2 сентября 2019 года. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Полог с шагом около метра пересчитан в локальные максимумы высоты. В сплошных кронах выделены дополнительные точки с интервалом от пяти метров. Удалены точки на асфальте, оградах, зданиях и воде. Это оценка высоты и положения крон. Вид дерева, форма ветвей и место ствола приблизительны.
+- Yufeng Ho, Tom Hengl. [Global Ensemble Digital Terrain Model (GEDTM30)](https://doi.org/10.5281/zenodo.15689805), 2025. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Исходный шаг порядка 30 м. Модель сглажена с учётом слоя неопределённости и пересчитана на вспомогательную сетку 5 м. Высота относительная. Поверхность двора у входа выровнена. Продольный профиль сглажен через относительные отметки модели вдоль улицы. Сохранены понижение к югу от входа и подъёмы у изгиба и старой ограды. Поперечный уклон, выступы обочин и форма берега реконструированы.
+
+## Границы достоверности
+
+Слои сопоставлены с [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/), спутниковой съёмкой Sentinel-2 L2A и [ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221). © ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Снимки и исходные растры не распространяются.
+
+Для проверки рельефа просмотрены отдельные лазерные измерения [NASA GEDI](https://gedi.umd.edu/data/download/) из [архива OpenGeoHub](https://github.com/joheisig/OpenEarthPoints). Диаметр одного пятна составляет около 25 м. С такой детализацией различить фасады невозможно.
+
+Ось уточнена по медианным смещениям [общедоступных точек OSM](https://wiki.openstreetmap.org/wiki/API_v0.6#GPS_traces) по полосам в 10 м. Отдельные треки не публикуются. Выборка мала, систематические ошибки GPS возможны. Данные высоты из треков не использовались.
+
+Визуальные ориентиры — панорамы Google Street View за май 2015 г. и [фотография поворота, Karl Karalyaka, 27 апреля 2016 г.](https://commons.wikimedia.org/wiki/File:Plyuty,_Kyivs%27ka_oblast,_Ukraine,_08700_-_panoramio_%287%29.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Использованы как справка при моделировании. Вдоль доступного участка проверены обе стороны дороги, смены материала оград, расположение заметных фасадов и характер въездов. Снимки служили для визуальной сверки, в игре их нет. Модели построены вручную в локальной сетке открытых данных. Изменения после съёмки могли существенно изменить облик улицы.
+
+Повторная сверка 31 декабря 2026 г. В [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=50.169016,30.726989&heading=206&pitch=-5&fov=80) проверен порядок появления белой стены, низкой постройки и фронтона за кронами при подходе с обеих сторон. Убран ложный провал профиля рядом со стеной. Уклон приближённый, панорамы не дают измеренных высот. [Спутниковый вид Google Maps](https://www.google.com/maps/@?api=1&map_action=map&center=50.168363,30.727445&zoom=18&basemap=satellite) использован для визуальной сверки силуэтов крыш, групп деревьев, воды и перехода через протоку. Указаны CNES / Airbus и Maxar. Дата съёмки не подтверждена. Настил, наполнение дворов, проходы, замки и тайники придуманы для игры. Снимки и модели из просмотрщиков не экспортировались.
+
+Спутниковые контуры одних и тех же построек могут расходиться на несколько метров. Подтверждённой детальной лазерной съёмки фасадов на этом отрезке нет в использованных источниках. Архитектура, проёмы, интерьеры, ширина проезжей части, ворота, декорации и состояние зданий реконструированы для игры. В материалах сцены отсутствуют частные фотографии, адресные подписи и сведения о жильцах. По игровому миру нельзя судить о реальном устройстве частных владений.
+
+## Лицензия на дополнительные контуры Microsoft
+
+Community Data License Agreement - Permissive - Version 2.0
+
+This is the Community Data License Agreement - Permissive, Version 2.0 (the "agreement"). Data Provider(s) and Data Recipient(s) agree as follows:
+
+1. Provision of the Data
+
+1.1. A Data Recipient may use, modify, and share the Data made available by Data Provider(s) under this agreement if that Data Recipient follows the terms of this agreement.
+
+1.2. This agreement does not impose any restriction on a Data Recipient's use, modification, or sharing of any portions of the Data that are in the public domain or that may be used, modified, or shared under any other legal exception or limitation.
+
+2. Conditions for Sharing Data
+
+2.1. A Data Recipient may share Data, with or without modifications, so long as the Data Recipient makes available the text of this agreement with the shared Data.
+
+3. No Restrictions on Results
+
+3.1. This agreement does not impose any restriction or obligations with respect to the use, modification, or sharing of Results.
+
+4. No Warranty; Limitation of Liability
+
+4.1. All Data Recipients receive the Data subject to the following terms:
+
+THE DATA IS PROVIDED ON AN "AS IS" BASIS, WITHOUT REPRESENTATIONS, WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED INCLUDING, WITHOUT LIMITATION, ANY WARRANTIES OR CONDITIONS OF TITLE, NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+
+NO DATA PROVIDER SHALL HAVE ANY LIABILITY FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING WITHOUT LIMITATION LOST PROFITS), HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE DATA OR RESULTS, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+5. Definitions
+
+5.1. "Data" means the material received by a Data Recipient under this agreement.
+
+5.2. "Data Provider" means any person who is the source of Data provided under this agreement and in reliance on a Data Recipient's agreement to its terms.
+
+5.3. "Data Recipient" means any person who receives Data directly or indirectly from a Data Provider and agrees to the terms of this agreement.
+
+5.4. "Results" means any outcome obtained by computational analysis of Data, including for example machine learning models and models' insights.

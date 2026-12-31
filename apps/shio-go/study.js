@@ -1,3 +1,4 @@
+import { swings } from './moments.js';
 import { hashBoard } from './go-engine.js';
 import { pointName } from './board.js';
 import { evaluatePly } from './bot.js';
@@ -42,13 +43,13 @@ function chart(rows) {
     edge += 'C' + x(i + 0.34) + ' ' + a + ' ' + x(i + 0.66) + ' ' + b + ' ' + x(i + 1) + ' ' + b;
     if (!rows[i + 1]) {
       areas +=
-        '<path fill="#f3ecdd" d="M' +
+        '<path fill="#f7e7c6" d="M' +
         start +
         ' 0H' +
         x(i + 1) +
         'V100H' +
         start +
-        'Z"/><path fill="#131518" d="' +
+        'Z"/><path fill="#191918" d="' +
         edge +
         'V0H' +
         start +
@@ -161,7 +162,10 @@ export function study(game, update, saved) {
         count = api.count(),
         done = count === rows.length;
       const same = r && (r.actual.pass ? r.best.pass : r.actual.x === r.best.x && r.actual.y === r.best.y);
-      const tone = !r ? 'pending' : r.loss <= 3 ? 'good' : r.loss < 10 ? 'fair' : 'miss';
+      const comparing = preview && Number.isFinite(r?.bestForecast) && Number.isFinite(r?.playedForecast);
+      const before = comparing ? r.playedForecast : r?.before;
+      const after = comparing ? r.bestForecast : r?.after;
+      const tone = comparing ? 'good' : !r ? 'pending' : r.loss <= 3 ? 'good' : r.loss < 10 ? 'fair' : 'miss';
       const grade = !r
         ? actual
           ? error
@@ -190,7 +194,7 @@ export function study(game, update, saved) {
           : 'До первого хода') +
         '</span>' +
         (r && !same
-          ? '<button class="bestMove" aria-pressed="' +
+          ? '<button class="bestMove" title="Нажмите для сравнения или удерживайте для просмотра" aria-pressed="' +
             preview +
             '" data-do="compare">' +
             (preview ? glyph.played : glyph.best) +
@@ -200,22 +204,22 @@ export function study(game, update, saved) {
             '</b></button>'
           : '') +
         '<span class="quality" title="Потеря шанса против лучшего проверенного хода">' +
-        grade +
-        (r && r.loss >= 0.05 ? '<small>−' + fmt(r.loss) + ' п. п.</small>' : '') +
+        (comparing ? 'Лучше' : grade) +
+        (r && r.loss >= 0.05 ? '<small>' + (comparing ? '+' : '−') + fmt(r.loss) + ' п. п.</small>' : '') +
         '</span></div>' +
         (error
           ? '<div class="studyError" role="alert">' + api.status + ' · ход ' + failedPly + '</div>'
           : r
             ? '<div class="odds"><small>' +
-              (preview ? 'В партии' : side(r.color)) +
+              (comparing ? 'С ответом' : preview ? 'В партии' : side(r.color)) +
               '</small><span>' +
-              fmt(r.before) +
+              fmt(before) +
               '%</span><i style="--old:' +
-              r.before +
+              before +
               '%;--now:' +
-              r.after +
+              after +
               '%"></i><b>' +
-              fmt(r.after) +
+              fmt(after) +
               '%</b></div>'
             : '') +
         '</div>' +
@@ -283,6 +287,29 @@ export function study(game, update, saved) {
           );
         })
         .join('');
+      const events = swings(rows);
+      const highlights = events.length
+        ? '<section class="highlights"><h3>Переломные ходы</h3>' +
+          events
+            .map(
+              ({ i, r }) =>
+                '<button data-do="pivot:' +
+                (i + 1) +
+                '"><span class="disk c' +
+                r.color +
+                '"></span><span>Ход ' +
+                (i + 1) +
+                '</span><b>' +
+                label(game.size, r.actual) +
+                '</b><i>' +
+                Math.round(r.before) +
+                '% → ' +
+                Math.round(r.after) +
+                '%</i>›</button>',
+            )
+            .join('') +
+          '</section>'
+        : '';
       const entries = rows
         .map(
           (r, i) =>
@@ -313,7 +340,8 @@ export function study(game, update, saved) {
         ' ходов</p><div class="ratings">' +
         cards +
         '</div>' +
-        '<details><summary>Как считается оценка</summary><p>Локальная сеть KataGo оценивает позицию до и после хода со стороны ходившего. Ничья даёт половину. Это прогноз сети, а не результат партии.</p><p>Сравниваем сыгранный ход, пас и три кандидата сети с учётом захватов и спасений. Для каждого проверяем до двух ответов соперника. Берём худшую оценку после ответа. Лучший вариант имеет наибольшую из этих оценок. Высота каждой заливки показывает шанс победы соответствующего цвета. Точка отмечает выбранный ход. Нефритовый камень показывает вариант KataGo. Точными считаются ходы с потерей не более 3 п. п. Потеря — отставание от него в процентных пунктах. Два паса оцениваются по площади на доске без ручной разметки. В «Вариантах» второй камень показывает худший для ходившего из проверенных ответов. Проценты сравнивают позиции после этого ответа или после окончания игры. Третий камень — вероятное продолжение по приоритетам сети с учётом захватов и спасений. Он не влияет на оценку. Поиск ограничен.</p><p>60% оценки даёт среднее качество (100 минус 4 за каждый потерянный пункт, минимум 0). Ещё 25% — доля ходов с потерей до 3 пунктов включительно. 15% — доля ходов с потерей меньше 10 пунктов. Учитываем только проверенные ходы, включая пасы.</p></details>' +
+        highlights +
+        '<details><summary>Как считается оценка</summary><p>Локальная сеть KataGo оценивает позицию до и после хода со стороны ходившего. Ничья даёт половину. Это прогноз сети, а не результат партии.</p><p>Сравниваем сыгранный ход, пас и три кандидата сети с учётом захватов и спасений. Для каждого проверяем до двух ответов соперника. Берём худшую оценку после ответа. Лучший вариант имеет наибольшую из этих оценок. Переломные ходы отмечаем, когда шанс игрока падает минимум на 12 п. п. или он теряет лидерство с падением от 6 п. п. Близкие ходы объединяем. Удерживайте «Лучше», чтобы временно увидеть другой вариант. Метки на свободных точках показывают, в чью пользу изменился прогноз территории KataGo по сравнению с позицией до хода. Крупнее метка — сильнее изменение. Высота каждой заливки показывает шанс победы соответствующего цвета. Точка отмечает выбранный ход. Нефритовый камень показывает вариант KataGo. Точными считаются ходы с потерей не более 3 п. п. Потеря — отставание от него в процентных пунктах. Два паса оцениваются по площади на доске без ручной разметки. В «Вариантах» второй камень показывает худший для ходившего из проверенных ответов. Проценты сравнивают позиции после этого ответа или после окончания игры. Третий камень — вероятное продолжение по приоритетам сети с учётом захватов и спасений. Он не влияет на оценку. Поиск ограничен.</p><p>60% оценки даёт среднее качество (100 минус 4 за каждый потерянный пункт, минимум 0). Ещё 25% — доля ходов с потерей до 3 пунктов включительно. 15% — доля ходов с потерей меньше 10 пунктов. Учитываем только проверенные ходы, включая пасы.</p></details>' +
         '<div class="record legend"><span>Ход</span><span>Сыгран</span><span>Лучший</span><span>− п. п.</span></div>' +
         entries
       );

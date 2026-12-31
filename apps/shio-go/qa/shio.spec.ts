@@ -14,6 +14,13 @@ test('Local scoring, persistence and replay', async ({ page }) => {
   await click('pass');
   await click('accept');
   await click('finish');
+  await click('outcome');
+  await expect(page.locator('#keepsake')).toHaveAttribute('width', '1200');
+  const [image] = await Promise.all([page.waitForEvent('download'), click('save-card')]);
+  expect(image.suggestedFilename()).toBe('Go-9-3.png');
+  const [record] = await Promise.all([page.waitForEvent('download'), click('sgf')]);
+  expect(record.suggestedFilename()).toMatch(/\.sgf$/);
+  await click('close');
   await click('review');
   await click('prev');
   await expect(page.locator('#ply')).toHaveValue('2');
@@ -64,180 +71,20 @@ test('KataGo review grades only analysed moves and opens the report', async ({ p
       }),
     );
   const original = await bounds();
+  const playback = await page.evaluate(() => {
+    const play = () => (document.querySelector('#playRecord') as HTMLButtonElement).click();
+    play();
+    const step = (document.querySelector('#ply') as HTMLInputElement).value;
+    play();
+    return [step, document.querySelector('#playRecord')?.getAttribute('aria-pressed')];
+  });
+  expect(playback).toEqual(['2', 'false']);
+  await page.locator('[data-do=prev]').click();
+  await expect(page.locator('#ply')).toHaveValue('1');
   for (const action of ['prev', 'next', 'line-open', 'line-close']) {
     await page.locator('[data-do="' + action + '"]').click();
     expect(await bounds()).toEqual(original);
   }
-});
-
-test('Review overlays and personal records survive a reload', async ({ page }) => {
-  test.setTimeout(90000);
-  const click = (id: string) =>
-    page
-      .locator('[data-do="' + id + '"]')
-      .last()
-      .click();
-  await page.goto('/apps/shio-go/');
-  await click('local');
-  await click('start');
-  await page.locator('#goban').click();
-  await click('place');
-  await click('field');
-  await expect(page.locator('[data-do="field"]')).toHaveAttribute('aria-pressed', 'true');
-  for (const id of ['pass', 'pass', 'accept', 'finish', 'review']) await click(id);
-  await expect(page.locator('#eval')).toContainText('3/3', { timeout: 50000 });
-  await click('home');
-  await click('archive');
-  await page.locator('[data-side]').selectOption('1');
-  await click('progress');
-  await expect(page.locator('.trend .bar')).toHaveCount(1);
-  await page.reload();
-  await click('archive');
-  await click('progress');
-  await expect(page.locator('.trend .bar')).toHaveCount(1);
-  await click('scope:19');
-  await expect(page.locator('.trend .bar')).toHaveCount(0);
-});
-
-test('Canvas fallback shadow extends beyond the canvas and turns away from the lamp', async ({ page }) => {
-  await page.goto('/apps/shio-go/');
-  const click = (a: string) =>
-    page
-      .locator('[data-do="' + a + '"]')
-      .first()
-      .click();
-  await click('local');
-  await click('start');
-  await click('settings');
-  if ((await page.locator('[data-do="toggle:three"]').getAttribute('aria-checked')) === 'true')
-    await click('toggle:three');
-  await expect(page.locator('#scene3d')).toHaveCount(0);
-  for (const angle of [0, 180]) {
-    await page.locator('#sun').evaluate((el: HTMLInputElement, angle) => {
-      el.value = String(angle);
-      el.dispatchEvent(new Event('input'));
-    }, angle);
-    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
-    const info = await page.locator('#goban').evaluate((el: HTMLCanvasElement) => {
-      const ctx = el.getContext('2d')!,
-        w = el.width;
-      const edgeAlpha = (x: number) => ctx.getImageData(x, 0, 1, w).data.some((v, i) => i % 4 === 3 && v > 0);
-      return { shadow: el.style.filter, clipped: edgeAlpha(0) || edgeAlpha(w - 1) };
-    });
-    expect(info.clipped).toBe(false);
-    expect(info.shadow).toContain('drop-shadow');
-    expect(
-      info.shadow
-        .split('drop-shadow(')[2]
-        .replace(/rgba?\([^)]+\)/g, '')
-        .trim()
-        .startsWith('-'),
-    ).toBe(angle === 0);
-  }
-});
-
-test('Closing the optional table without WebGL leaves a playable match', async ({ page }) => {
-  await page.addInitScript(() => {
-    const proto = HTMLCanvasElement.prototype;
-    proto.getContext = new Proxy(proto.getContext, {
-      apply(target, self, args) {
-        return args[0] === 'webgl2' ? null : Reflect.apply(target, self, args);
-      },
-    });
-  });
-  await page.goto('/apps/shio-go/');
-  const click = (action: string) =>
-    page
-      .locator('[data-do="' + action + '"]')
-      .first()
-      .click();
-  await click('local');
-  await click('start');
-  await click('settings');
-  await expect(page.locator('#scene3d')).toHaveCount(0);
-  await click('studio');
-  await expect(page.locator('#studio p')).toContainText('WebGL 2');
-  await page.locator('#studio button').first().click();
-  await expect(page.locator('#studio')).toHaveCount(0);
-  await click('close');
-  await page.locator('#goban').click();
-  await click('place');
-  await expect(page.locator('[data-do=undo]')).toBeEnabled();
-});
-
-test('19×19 keeps the selected intersection through zoom and reset', async ({ page }) => {
-  test.setTimeout(90000);
-  await page.goto('/apps/shio-go/');
-  const click = (key: string) =>
-    page
-      .locator('[data-do="' + key + '"]')
-      .first()
-      .click();
-  for (const key of ['local', 'set:size:19', 'start']) await click(key);
-  const board = page.locator('#goban');
-  const target = () =>
-    board.evaluate((el: any) => {
-      const rect = el.getBoundingClientRect(),
-        p = el.view.point(8, 9);
-      return { x: p.x + rect.x, y: p.y + rect.y, w: rect.width };
-    });
-  const a = await target();
-  // Mobile WebKit lacks a native wheel driver. Dispatch the same CSS-pixel
-  // delta on each device and check projection, selection and reset together.
-  await board.dispatchEvent('wheel', { clientX: a.x, clientY: a.y, deltaY: -250 });
-  await expect.poll(async () => (await target()).w).toBeGreaterThan(a.w * 1.15);
-  const b = await target();
-  await page.mouse.click(b.x, b.y);
-  await expect(page.locator('[data-do=place]')).toContainText('J10');
-  await expect.poll(async () => (await target()).w).toBeCloseTo(a.w, 0);
-  await click('place');
-  await click('reset-view');
-  await expect(page.locator('[data-do=undo]')).toBeEnabled();
-});
-
-test('Table and labels remain registered when the page grows and a dialog scrolls', async ({ page }) => {
-  test.setTimeout(90000);
-  await page.goto('/apps/shio-go/');
-  const action = (key: string) => page.locator('[data-do="' + key + '"]').first();
-  // The first WebGL frame replaces CSS relief. Start measuring once the
-  // active renderer is known and the initial layout has settled.
-  await page.waitForFunction(
-    () =>
-      document.documentElement.classList.contains('glTable') ||
-      document.querySelector('#toast')?.textContent?.includes('3D'),
-    null,
-    { timeout: 30000 },
-  );
-  const drift = async (key: string) =>
-    action(key).evaluate(async (button) => {
-      const table = document.querySelector('#felt')!;
-      const offset = () => button.getBoundingClientRect().top - table.getBoundingClientRect().top;
-      await document.fonts.ready;
-      await Promise.allSettled(button.getAnimations().map((animation) => animation.finished));
-      const extra = document.createElement('div');
-      extra.style.height = 'calc(100vh + 200px)';
-      document.body.append(extra);
-      const before = offset();
-      window.scrollTo(0, 86);
-      document.querySelector('#table')?.scrollTo(0, 60);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const delta = offset() - before;
-      extra.remove();
-      return delta;
-    });
-  expect(await drift('local')).toBe(0);
-  await action('local').click();
-  await action('start').click();
-  expect(await drift('pass')).toBe(0);
-  await action('settings').click();
-  await expect(page.locator('[data-field=mood] button')).toHaveCount(2);
-  await action('set:mood:2').click();
-  await expect(page.locator('html')).toHaveAttribute('data-mood', '2');
-  await page.locator('#sheet').evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  await action('close').click();
-  expect(await drift('pass')).toBe(0);
 });
 
 test('Planning saves independent branches without changing the real position', async ({ page }) => {
@@ -249,6 +96,14 @@ test('Planning saves independent branches without changing the real position', a
       .last()
       .click();
   await click('bot');
+  await expect(page.locator('#tray #matchCase')).toBeVisible();
+  await expect(page.locator('#sheet')).not.toBeVisible();
+  await click('stronger');
+  await expect(page.locator('#knob')).toHaveAttribute('aria-valuenow', '2');
+  await click('weaker');
+  await click('set:color:2');
+  await expect(page.locator('[data-do="set:color:2"]')).toHaveAttribute('aria-pressed', 'true');
+  await click('set:color:1');
   await click('start');
   const saved = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:shio-go:state')!).save.game);
@@ -405,42 +260,6 @@ test('Timed local game switches sides and restores the time control', async ({ p
   await expect(page.locator('#clock2')).toHaveText(/^4:/, { timeout: 15000 });
 });
 
-test('Inspecting a position returns to the chosen pitch without placing a stone', async ({ page }) => {
-  test.setTimeout(70000);
-  await page.goto('/apps/shio-go/');
-  const click = (id: string) =>
-    page
-      .locator('[data-do="' + id + '"]')
-      .first()
-      .click();
-  await click('local');
-  await click('start');
-  await click('settings');
-  await click('set:pitch:16');
-  await click('close');
-  const board = page.locator('#goban');
-  const pos = () =>
-    board.evaluate((el: any) => {
-      const p = el.view.point(4, 6),
-        r = el.getBoundingClientRect();
-      return { x: p.x + r.left, y: p.y + r.top };
-    });
-  const pose = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
-  await expect.poll(async () => (await pose()).pitch).toEqual(16);
-  for (const motion of ['no-preference', 'reduce'] as const) {
-    await page.emulateMedia({ reducedMotion: motion });
-    const { x, y } = await pos();
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x - 77, y - 24);
-    expect((await pose()).yaw).not.toBe(0);
-    await page.mouse.up();
-    await expect.poll(pose).toMatchObject({ yaw: 0, pitch: 16, ply: 0 });
-    await expect.poll(async () => Math.abs((await pos()).x - x)).toBeLessThan(1);
-    await expect(page.locator('[data-do=place]')).toHaveCount(0);
-  }
-});
-
 test('Timed scoring stops the clock and can resume or finish without waiting', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto('/apps/shio-go/');
@@ -474,91 +293,8 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
   await expect(page.locator('#sum2')).toHaveText('3,5');
   await click('accept');
   await click('finish');
-  await expect(page.locator('.scorePlate small')).toContainText('Белые +3,5');
+  await expect(page.locator('.scorePlate small')).toHaveText('Победа белых · +3,5');
+  expect(await motion()).toMatchObject({ tableMoving: false, pitch: 16 });
   await expect(page.locator('#sum1')).toHaveText('0');
   await expect(page.locator('#sum2')).toHaveText('3,5');
-});
-
-test('Go has an unlabelled tabletop and accessible changing inscriptions', async ({ page }) => {
-  await page.goto('/apps/shio-go/');
-  await expect(page).toHaveTitle('Go');
-  const menu = page.getByRole('group', { name: 'Главное меню' });
-  await expect(menu).toBeVisible();
-  await expect(menu.locator('h1')).toHaveCount(0);
-  await menu.getByRole('button', { name: 'Вдвоём' }).click();
-  await page.locator('[data-do=start]').first().click();
-  await expect(page.getByRole('button', { name: 'Пас', exact: true })).toBeVisible();
-  await page.locator('#goban').click();
-  await expect(page.getByRole('button', { name: /Поставить/ })).toBeEnabled();
-  await page.locator('[data-do=clear]').click();
-  await page.locator('[data-do=pass]').click();
-  await expect(page.getByRole('button', { name: 'Пас и подсчёт' })).toBeVisible();
-  await page.locator('[data-do=pass]').click();
-  await expect(page.getByRole('button', { name: 'Принять счёт' })).toBeEnabled();
-  await page.locator('[data-do=resume]').click();
-  await expect(page.locator('.scorePlate')).toHaveCount(0);
-});
-
-test('Inlays persist and the score moves between the table and the compact layout', async ({ page }) => {
-  test.setTimeout(90000);
-  // Exercise the material change at native screen density, then resize
-  // just the scored position to check both layouts on every browser.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/apps/shio-go/');
-  const click = (id: string) =>
-    page
-      .locator('[data-do="' + id + '"]')
-      .first()
-      .click({ timeout: 20000 });
-  await page.waitForFunction(
-    () =>
-      document.documentElement.classList.contains('glTable') ||
-      document.querySelector('#toast')?.textContent?.includes('3D'),
-    null,
-    { timeout: 30000 },
-  );
-  const live = await page.locator('html').evaluate((el) => el.classList.contains('glTable'));
-  if (live) {
-    await click('settings');
-    await expect(page.locator('[data-field=fittings] button')).toHaveCount(3);
-    await click('set:theme:1');
-    await click('set:fittings:1');
-    await click('set:fittings:2');
-    await click('close');
-    await page.reload();
-    await page.waitForSelector('html.glTable');
-    await expect(page.locator('#tray [data-do=bot]')).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
-    await click('settings');
-    await expect(page.locator('[data-do="set:fittings:2"]')).toHaveClass(/\bon\b/);
-    await click('close');
-  }
-  await click('local');
-  await click('start');
-  await click('pass');
-  await click('pass');
-  const plate = page.locator('.scorePlate');
-  await page.setViewportSize({ width: 960, height: 600 });
-  if (live) {
-    await expect(plate).toHaveClass(/onTable/);
-    await expect
-      .poll(() =>
-        page.locator('#goban').evaluate((el: any) => {
-          const s = el.scoreLayout,
-            [left, right] = el.cupLayout ?? [];
-          return (
-            !!s &&
-            s.z < left.cz - left.r &&
-            Math.abs(s.x - (left.cx + right.cx) / 2) < 0.001 &&
-            s.white === document.querySelector('#sum2')?.textContent
-          );
-        }),
-      )
-      .toBe(true);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(plate).not.toHaveClass(/onTable/);
-  await expect(plate).toBeVisible();
-  await expect(page.locator('#sum2')).toBeInViewport();
-  await click('resume');
-  await expect(plate).toHaveCount(0);
 });

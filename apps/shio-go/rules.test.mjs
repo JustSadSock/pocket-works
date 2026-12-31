@@ -383,3 +383,58 @@ test('Vessel resolves rim, floor and paired impacts and settles a cascade', () =
   assert.equal(restore(99).length, limit);
   assert.deepEqual(restore(5), restore(5));
 });
+
+test('KataGo projects ownership in black coordinates in both kernels', async () => {
+  const { evaluateMove } = await import('./katago.js');
+  const { difference } = await import('./moments.js');
+  const g = G.createGame({ size: 9 });
+  for (const p of [
+    [1, 1],
+    [7, 7],
+    [2, 1],
+    [7, 6],
+    [1, 2],
+    [6, 7],
+    [2, 2],
+  ])
+    G.playMove(g, ...p);
+  let reference;
+  for (const file of ['eval.wasm', 'scalar.wasm']) {
+    const net = await createNetwork(await load(file), await load('g170.bin'));
+    const before = net(g, true).ownership;
+    if (reference) assert.deepEqual(before, reference);
+    reference = before;
+    assert.ok(before[10] > 80 && before[70] < -80);
+    const result = evaluateMove(g, { x: 6, y: 6 }, net);
+    assert.deepEqual(before, result.beforeMap);
+    assert.equal(result.playedMap.length, 81);
+    assert.equal(result.bestMap.length, 81);
+    assert.ok(difference(before, result.playedMap).some((v) => v < -0.01));
+    assert.equal(g.moves.length, 7);
+  }
+});
+test('Turning points separate large swings and lead changes', async () => {
+  const { swings, difference } = await import('./moments.js');
+  assert.deepEqual([...difference([-100, 0, 100], [100, 0, 0])], [1, 0, -0.5]);
+  assert.equal(difference([10], undefined), null);
+  assert.deepEqual(
+    swings([
+      { before: 83, after: 70 },
+      { before: 70, after: 40 },
+      null,
+      null,
+      { before: 52, after: 46 },
+      { before: 46, after: 97 },
+    ]).map((m) => m.i),
+    [1, 4],
+  );
+});
+
+test('The cached inference fallback and SGF use the installed release', async () => {
+  const config = JSON.parse(await readFile(new URL('./app.config.json', import.meta.url), 'utf8'));
+  const sw = await readFile(new URL('./sw.js', import.meta.url), 'utf8');
+  assert.equal(G.BUILD, config.version);
+  assert.equal(config.cacheName, 'shio-go-v' + G.BUILD);
+  assert.ok(sw.includes("const CACHE_NAME = '" + config.cacheName + "'"));
+  assert.ok(G.toSgf(G.createGame()).includes('AP[Go:' + config.version + ']'));
+});

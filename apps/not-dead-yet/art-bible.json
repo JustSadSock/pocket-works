@@ -60,9 +60,9 @@
     {
       "id": "webgl-depth",
       "medium": "Offline authored WebGL1 indoor 3D geometry, GLSL procedural surface patterns, rounded silhouettes and an independent first-person revolver model.",
-      "composition": "Furnished apartment fills the whole screen, while small location, self-control, ammo and chapter progress marks hug the screen perimeter.",
+      "composition": "Furnished apartment fills the whole screen. Thumb controls frame the view and the gun converges on the visible target. Open cases with brass hardware mark loot on the floor.",
       "interaction": "Pressing WASD or a left thumb translates freely in two axes; right drag changes gaze; E, shoot, reload and inventory directly change game state.",
-      "motion": "Immediate camera parallax with minor walking bob, proportional furniture and silhouette movement, restrained firearm flash and animated memory instability.",
+      "motion": "Immediate camera parallax with minor walking bob, proportional furniture and silhouette movement, restrained firearm flash and animated memory instability. Enemy silhouettes telegraph distinct attacks through flexing mandibles, a tightening iris, a folding chair and articulated second wings.",
       "rationale": "A genuine inhabited flat makes forgotten domestic routes emotionally meaningful rather than another anonymous maze. All materials are generated locally."
     },
     {
@@ -130,7 +130,7 @@
       "tool": "webgl",
       "source": "apartment.mjs",
       "output": "renderer.mjs",
-      "role": "Real wall, floor, ceiling, furniture and object meshes colored by wood grain, aged plaster, patterned wallpaper, tile, cloth, enamel and brass GLSL materials.",
+      "role": "Batched room geometry with a painted atlas, contact shadows, window projection and local highlights. Preserve scale through ribbed transoms, inset shelves, gathered curtains, loose blankets, newspapers, pills, mugs and personal portraits.",
       "acceptance": "Every room has recognisable furniture and a repeatable coherent material, and picking a memory object removes its visible 3D prop.",
       "integration": "Renderer reads room data, dynamic item states and object coordinates from the chapter world; materials are compiled in its original local WebGL shader.",
       "provenance": "Materials are mathematically authored original procedural shader patterns; no downloaded textures, fonts or online runtime resources.",
@@ -168,21 +168,32 @@
       "integration": "The mesh reads Apartment.radio.channel; gameplay and offline WebAudio use the same state. Story text remains captioned and accessible when muted.",
       "provenance": "Original procedural WebGL geometry, original local synthesized audio and Russian authored text, no downloaded assets.",
       "maxBytes": 30000
+    },
+    {
+      "id": "flat-v3",
+      "tool": "webgl",
+      "source": "interior.mjs",
+      "output": "apps/not-dead-yet/interior.mjs",
+      "role": "Room-scale procedural geometry with seeded furnishing and laminated wallpaper.",
+      "acceptance": "The lamp, clock, switch, newspaper and woven rug are recognisable at phone size.",
+      "integration": "Shared openings and collision boxes link each build to the active memory graph.",
+      "provenance": "Original seeded geometry and painted Canvas atlas. Three.js under MIT.",
+      "maxBytes": 140000
     }
   ],
   "evidence": {
-    "firstFrame": "An aged apartment door fills the main menu aside from the compressed title and one clear start action.",
-    "action": "The menu closes into the furnished hall; left analog stick or keyboard traverses rooms while the right side looks around.",
-    "settled": "A collected memory item disappears, its name fills one inventory entry and the door unlocks after all four items are found."
+    "firstFrame": "A misaligned red and bone poster and an unnaturally tall figure in a kitchen doorway.",
+    "action": "A cuff slides back over an old watch as fingers catch the brass lever. Pale kitchen light rims the wrist. The other hand keeps the pistol clear of the swinging leaf.",
+    "settled": "A found organ lights up on an interactive skeletal plate. The room behind the player is rewritten."
   },
   "constraints": {
     "viewport": [
-      390,
-      844
+      844,
+      390
     ],
-    "textureBytes": 0,
-    "triangles": 70000,
-    "targetFps": 45
+    "textureBytes": 25165824,
+    "triangles": 170000,
+    "targetFps": 60
   },
   "verification": {
     "states": [

@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "product": "plyuty",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "shelltide",
+      "evidence": "apps/shelltide/visual-memory/memory.json",
+      "lesson": "The bright twin silhouettes are legible on an open pier. In the village, use the single dark road edge and overhead wires to draw the eye through gaps in the foliage."
+    },
+    {
+      "slug": "not-dead-yet",
+      "evidence": "apps/not-dead-yet/visual-direction.json",
+      "lesson": "Hands raise a watch or map in place of a health and ammunition panel."
+    },
+    {
+      "slug": "shio-go",
+      "evidence": "apps/shio-go/visual-direction.json",
+      "lesson": "The radio sends the player outside to power a machine and return alive."
+    },
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json",
+      "lesson": "Hold a physical map at eye level to regain bearings while on the road."
+    },
+    {
+      "slug": "pendulum-room",
+      "evidence": "apps/pendulum-room/visual-direction.json",
+      "lesson": "A heavy axe interrupts a pursuit and sends fragments into the yard."
+    },
+    {
+      "slug": "ice-channel",
+      "evidence": "apps/ice-channel/visual-direction.json",
+      "lesson": "Weather changes visibility while the nearest threat follows noises."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://polyhaven.com/a/worn_asphalt",
+      "inspectedAt": "2026-12-31",
+      "observation": "Scattered bright aggregate appears between long dull patches.",
+      "principle": "Break the specular reflection over dark stone.",
+      "application": "Use roughness and normal scans for the lane.",
+      "avoid": "No repeating bright lane stripes or runway markings."
+    },
+    {
+      "url": "https://polyhaven.com/a/wood_floor_worn",
+      "inspectedAt": "2026-12-31",
+      "observation": "The amber boards pick up a dark thin seam at irregular intervals.",
+      "principle": "Show local wear and scale against shoe length.",
+      "application": "Lay the boards under the table and carry their sound to the door.",
+      "avoid": "Avoid lacquer over every surface in the room."
+    },
+    {
+      "url": "https://polyhaven.com/a/worn_plaster_wall",
+      "inspectedAt": "2026-12-31",
+      "observation": "A grey plaster surface peels in clusters with warm undersides.",
+      "principle": "Group wear in local patches.",
+      "application": "Frame the lamp with cracked plaster and dark wood trim.",
+      "avoid": "Avoid a grey noise overlay on the entire view."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "lane",
+      "medium": "PBR geometry and botanical cutouts",
+      "composition": "A single long lane framed by tall trunks",
+      "interaction": "Carry the last recording between physical machines",
+      "motion": "Damped footfalls and the pull of an old gate",
+      "rationale": "The bend hides danger and gives locals an orientation point."
+    },
+    {
+      "id": "survey",
+      "medium": "Blue ink on a light-table survey map",
+      "composition": "Overhead parcels reveal footprints as paths",
+      "interaction": "Pencil tracing a path restores lost voices",
+      "motion": "Folds peel away in successive layers",
+      "rationale": "The street becomes readable but the physical threat is distant."
+    },
+    {
+      "id": "tape",
+      "medium": "Monochrome magnetic video scan lines",
+      "composition": "Three fixed security views inside a cassette case",
+      "interaction": "Spool a recording to change the time of day",
+      "motion": "Hard cuts and deliberate tape tracking errors",
+      "rationale": "Gives the recording weight at the price of movement."
+    }
+  ],
+  "selection": {
+    "concept": "lane",
+    "reason": "A continuous human-height journey allows recognition from the ground.",
+    "rejected": [
+      {
+        "concept": "survey",
+        "reason": "Overhead interaction would remove the experience of stepping out of the gate."
+      },
+      {
+        "concept": "tape",
+        "reason": "Fixed cameras cannot convey changes of footing at the edge of the road."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "three",
+      "availability": "available",
+      "reason": "Local bundled Three r180 for the variable landscape, partial walls and articulated bodies."
+    },
+    {
+      "id": "blender",
+      "availability": "available",
+      "reason": "Blender 5 was detected. The route needs live material damage and independently swinging panels so geometry is authored in JS."
+    },
+    {
+      "id": "krita",
+      "availability": "unavailable",
+      "reason": "No local executable detected by the art forge probe.",
+      "fallback": "Direct authored vector paths and in-engine mesh construction."
+    },
+    {
+      "id": "inkscape",
+      "availability": "unavailable",
+      "reason": "No local executable detected by the art forge probe.",
+      "fallback": "Direct authored vector paths and in-engine mesh construction."
+    },
+    {
+      "id": "pixelorama",
+      "availability": "unavailable",
+      "reason": "No local executable detected by the art forge probe.",
+      "fallback": "Direct authored vector paths and in-engine mesh construction."
+    }
+  ],
+  "assets": [
+    {
+      "id": "street",
+      "tool": "three",
+      "source": "terrain.js",
+      "output": "world.js",
+      "role": "Street and adjacent plots at metre scale.",
+      "acceptance": "The mapped bend, east frontage and forest separate at eye level.",
+      "integration": "Use the same geometry for the simulation, map and scene.",
+      "provenance": "Public vector contours and terrain layers credited in GEOGRAPHY.txt. Fictional decoration.",
+      "maxBytes": 400000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      1366,
+      768
+    ],
+    "textureBytes": 16777216,
+    "triangles": 650000,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "The dark interior may hide the cabinet.",
+      "A steep gate collision may trap a player."
+    ],
+    "comparisons": [
+      "Open gate from both sides and inspect hand clearance.",
+      "Compare title legibility on 320 portrait and 1366 desktop."
+    ]
+  }
+}

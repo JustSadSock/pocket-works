@@ -14,7 +14,7 @@ export function startLayout(el, previous, kind, pitch, animated) {
   el.shift = {
     pose: previous.pose,
     start: performance.now(),
-    duration: kind === 'count' ? 680 : kind === 'play' ? 420 : 360,
+    duration: kind === 'end' ? 1020 : kind === 'count' ? 680 : kind === 'play' ? 420 : 360,
   };
 }
 export function layoutStep(el, pitch, animated) {
@@ -28,6 +28,14 @@ export function layoutStep(el, pitch, animated) {
   shift.mix = ease(Math.max(0, t));
   const start = shift.pose.pitch;
   return start + ((el.scorePitch ?? pitch) - start) * shift.mix;
+}
+
+// Hold the widest framing reached by this gesture. A moving diagonal
+// should not zoom in and out twice per half-turn. Release eases it home.
+export function frameFit(el, fit) {
+  if (!el.orbit) return fit;
+  if (el.classList.contains('turning')) el.orbitFit = Math.min(el.orbitFit ?? fit, fit);
+  return Math.min(fit, el.orbitFit ?? fit);
 }
 
 // World coordinates in CSS pixels at the default zoom, relative to the board.
@@ -55,7 +63,12 @@ export function arrange(el, view, zoom, live) {
   el.clockLayout = null;
   el.scoreLayout = null;
   const plate = root.querySelector('.scorePlate');
-  const tableScore = live && plate?.querySelector('#sum1') && landscape && width >= 760 && room >= 415;
+  const tableScore =
+    live &&
+    (plate?.querySelector('#sum1') || plate?.dataset.winner) &&
+    landscape &&
+    width >= 760 &&
+    room >= 415;
   plate?.classList.toggle('onTable', !!tableScore);
   const old = el.shift?.pose;
   const blend = (name, value) => (old ? old[name] + (value - old[name]) * el.shift.mix : value);
@@ -137,32 +150,41 @@ export function arrange(el, view, zoom, live) {
       points.push([corner.x, corner.y - cam.thick], [corner.x, corner.y + 9]);
       include(project(panelX + (i * kw) / 2, panelY + (j * kh) / 2), 7, 7);
     }
+  // Keep each moving rim and its label on the same projected plane.
+  const slide = (sign) => {
+    const t = Math.max(0, Math.min(1, ((view.opening ?? 1) - (sign > 0 ? 0.09 : 0)) / 0.77));
+    return sign * diameter * 0.38 * (1 - t) ** 3;
+  };
   const cups = [-1, 1].map((sign) => {
-    const x = panelX + sign * spread;
+    const x = panelX + sign * spread + slide(sign);
     if (!show) {
       return null;
     }
     const rim = project(x, bowlY, 0.94 * 0.443 * diameter);
     rim.size = diameter * rim.scale;
     rim.y += 0.12 * cam.sinPitch * rim.size;
-    include(rim, rim.size * 0.49, 18);
+    const fixed = project(x - slide(sign), bowlY, 0.94 * 0.443 * diameter);
+    fixed.y += 0.12 * cam.sinPitch * diameter * fixed.scale;
+    include(fixed, diameter * fixed.scale * 0.49, 18);
     return rim;
   });
   el.cupLayout = show
     ? [-1, 1].map((sign) => ({
-        cx: (10 * (panelX + sign * spread)) / side,
+        cx: (10 * (panelX + sign * spread + slide(sign))) / side,
         cz: (10 * bowlY) / side,
         r: (4.43 * diameter) / side,
       }))
     : null;
   const text = tableScore
     ? {
-        black: plate.querySelector('#sum1').textContent,
-        white: plate.querySelector('#sum2').textContent,
+        black: plate.querySelector('#sum1')?.textContent,
+        white: plate.querySelector('#sum2')?.textContent,
+        result: plate.querySelector('#sum1') ? null : plate.querySelector('h2').textContent,
         note: plate.querySelector('small').textContent,
       }
     : old?.text;
-  el.pose = { kh, banner, roomForScore, text, pitch: view.pitch, W: innerWidth, H: innerHeight };
+  const finale = blend('finale', el.stageKind === 'end' ? 1 : 0);
+  el.pose = { kh, banner, roomForScore, finale, text, pitch: view.pitch, W: innerWidth, H: innerHeight };
   if (tableScore || (roomForScore > 0 && text && live)) {
     const y = bowlY - diameter * 0.48 - boardDepth / 2 - kw * 0.102;
     const factor = 10 / side;
@@ -207,6 +229,7 @@ export function arrange(el, view, zoom, live) {
     (W - 7) / (bounds[0].hi - bounds[0].lo),
     (H - (show ? 8 : 38)) / (bounds[1].hi - bounds[1].lo),
   );
+  fit = frameFit(el, fit) * (1 - 0.045 * finale);
   let cx = pad + (W - (bounds[0].lo + bounds[0].hi) * fit) / 2;
   let cy = top + (H - (bounds[1].lo + bounds[1].hi) * fit) / 2 + (show ? 0 : 17);
   root.classList.toggle('magnified', zoom.k > 1);
@@ -216,7 +239,6 @@ export function arrange(el, view, zoom, live) {
   cx += zoom.x;
   cy += zoom.y;
   fit *= zoom.k;
-  el.keyFit = fit;
   el.keyDensity = 10 / side;
   el.style.width = w * fit + 'px';
   el.style.left = cx - (w * fit) / 2 + 'px';

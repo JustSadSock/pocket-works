@@ -13,11 +13,11 @@ const materials = [
   ['basalt', '#3a3d43', '#dfd6bf', '#24242a'],
 ];
 let surface, key, redraw;
-const textures = materials.map(([name]) => {
+const textures = materials.map(([name], theme) => {
   const img = new Image();
   img.onload = () => {
     key = null;
-    redraw?.();
+    redraw?.(theme);
   };
   img.src = new URL('./assets/' + name + '.webp', import.meta.url).href;
   return img;
@@ -474,9 +474,23 @@ function painter(c, opt, s) {
   };
 }
 export function preview(el, opt) {
-  const w = (el.width = el.clientWidth * 2),
-    h = (el.height = el.clientHeight * 2);
+  const w = el.clientWidth * 2,
+    h = el.clientHeight * 2;
   if (!w || !h) return;
+  const id = [
+    w,
+    h,
+    opt.theme,
+    opt.pitch,
+    opt.yaw,
+    opt.sun,
+    opt.pieces,
+    boardTexture(opt.theme).naturalWidth,
+  ].join('/');
+  if (id === el.previewKey) return;
+  el.previewKey = id;
+  el.width = w;
+  el.height = h;
   const c = el.getContext('2d');
   skin(c, opt, 0, -w * 0.28, w, w);
   const s = Math.min(h * 0.84, w / 3.4),
@@ -494,27 +508,77 @@ export function preview(el, opt) {
   draw(w / 2 - s * 0.59, h * 0.56, s, 1);
   draw(w / 2 + s * 0.59, h * 0.56, s, 2);
 }
-function marker(c, cam, p, color, progress) {
-  const { s, point } = cam;
+// Four short traces of a loaded brush. Keep them in the gaps between
+// adjacent stones. At phone sizes broaden the belly, not the footprint.
+export function brushCorners(c, pigment, dense) {
   c.save();
-  c.strokeStyle = color;
-  c.lineWidth = Math.max(1.8, s * 0.047);
-  c.lineCap = 'round';
-  c.shadowColor = '#20161085';
-  c.shadowBlur = s * 0.037;
-  const d = 0.458 + 0.05 * (1 - progress);
-  for (const i of [-1, 1])
-    for (const j of [-1, 1]) {
-      const a = point(p.x + i * (d - 0.125), p.y + j * d),
-        b = point(p.x + i * d, p.y + j * d),
-        e = point(p.x + i * d, p.y + j * (d - 0.125));
-      c.beginPath();
-      c.moveTo(a.x, a.y);
-      c.lineTo(b.x, b.y);
-      c.lineTo(e.x, e.y);
-      c.stroke();
-    }
+  c.fillStyle = pigment;
+  const outer = dense ? 0.637 : 0.614;
+  const inner = dense ? 0.481 : 0.509;
+  c.rotate(Math.PI / 4);
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.moveTo(0.488, -0.195);
+    c.bezierCurveTo(outer, -0.118, outer, 0.089, 0.506, 0.199);
+    c.bezierCurveTo(0.552, 0.087, inner, 0.014, inner, -0.046);
+    c.quadraticCurveTo(inner, -0.14, 0.488, -0.195);
+    c.fill();
+    c.globalAlpha = 0.67;
+    c.beginPath();
+    c.moveTo(0.54, -0.158);
+    c.quadraticCurveTo(outer + 0.055, -0.038, 0.534, 0.188);
+    c.quadraticCurveTo(outer + 0.028, -0.029, 0.54, -0.158);
+    c.fill();
+    c.globalAlpha = 1;
+    c.rotate(Math.PI / 2);
+  }
   c.restore();
+}
+export function markScale(t) {
+  return 1 + 0.085 * (1 - t) ** 3;
+}
+function marker(c, cam, p, color, progress) {
+  const q = cam.point(p.x, p.y);
+  const u = cam.point(p.x + 0.5, p.y),
+    v = cam.point(p.x, p.y + 0.5);
+  const k = 2 * markScale(progress);
+  c.save();
+  c.transform((u.x - q.x) * k, (u.y - q.y) * k, (v.x - q.x) * k, (v.y - q.y) * k, q.x, q.y);
+  brushCorners(c, color, cam.s < 70);
+  c.restore();
+}
+// The local player reaches from the near rail, the rival from the far rail.
+// Both renderers use board intersections as units. A confirmed preview only
+// travels its remaining distance, so a stone never flies in twice.
+export function reach(n, color, seat) {
+  const near = seat ? color === seat : color === 1;
+  return { x: (n - 1) * (near ? 0.77 : 0.23), y: near ? n + 0.14 : -1.14 };
+}
+export function landing(n, m, opt, t) {
+  const u = Math.min(1, t / 0.64),
+    f = u * u * (3 - 2 * u),
+    start = reach(n, m.color, opt.seat);
+  const arc = Math.sin(Math.PI * u);
+  return {
+    x: start.x + (m.x - start.x) * f + arc * (m.color === 1 ? -0.32 : 0.32),
+    y: start.y + (m.y - start.y) * f,
+    lift: Math.min(2.2, n * 0.175) * arc + 0.45 * (1 - u * u),
+    settle: Math.max(0, (t - 0.64) / 0.36),
+  };
+}
+// Retrace the near/far hand path on undo. Keep the original diameter
+// until the stone reaches the edge of the board.
+export function withdraw(n, i, color, seat, t) {
+  const from = reach(n, color, seat);
+  const u = Math.min(1, Math.max(0, (t - (color === 1 ? 0.04 : 0)) / 0.94));
+  const k = u * u * (3 - 2 * u);
+  const a = Math.sin(Math.PI * u);
+  return {
+    x: (i % n) * (1 - k) + from.x * k + (color === 1 ? -0.24 : 0.24) * a,
+    y: Math.floor(i / n) * (1 - k) + from.y * k,
+    lift: a * Math.min(1.85, 0.18 * n) + k * 0.42,
+    scale: 1 - Math.max(0, (u - 0.76) / 0.24) ** 2,
+  };
 }
 export function scoreReveal(i, n, time = 1) {
   const sweep = ((time - 0.17) / 0.72) * n * n;
@@ -562,18 +626,18 @@ function stampScore(c, side, size) {
   c.stroke();
 }
 export function paint(el, g, opt, ghost, showScore, progress = 1, previous = null) {
-  const width = el.getBoundingClientRect().width;
+  const width = opt.exportWidth ?? el.getBoundingClientRect().width;
   if (!width) return;
-  const dpr = Math.max(1, devicePixelRatio || 1);
+  const dpr = opt.exportWidth ? 1 : Math.max(1, devicePixelRatio || 1);
   // Keep the lattice dense while moving. Restore full subpixel coverage on release.
   const ratio = opt.moving ? Math.min(2.6, Math.max(1.5, dpr)) : Math.min(4, Math.max(2, dpr * 1.28));
-  const w = Math.min(opt.moving ? 1344 : 2560, Math.round(width * ratio));
+  const w = Math.min(opt.preparing || opt.moving ? 1344 : 2560, Math.round(width * ratio));
   const projected = width * (opt.layout?.span ?? opt.span ?? 0.977);
   const l = opt.sun * rad,
-    reach = projected * 0.022;
+    shadowOffset = projected * 0.022;
   if (el.id === 'goban' || el.id === 'still') {
-    const dx = (-Math.cos(l) * reach).toFixed(2),
-      dy = (-Math.sin(l) * Math.cos(opt.pitch * rad) * reach).toFixed(2);
+    const dx = (-Math.cos(l) * shadowOffset).toFixed(2),
+      dy = (-Math.sin(l) * Math.cos(opt.pitch * rad) * shadowOffset).toFixed(2);
     const blur = Math.max(3, projected * 0.018).toFixed(2);
     const contact = Math.max(1.8, projected * 0.005).toFixed(2);
     const filter =
@@ -593,15 +657,8 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       el.castKey = filter;
     }
   }
-  if (el.width !== w) el.width = el.height = w;
-  const n = g.size,
-    cam = camera(w, n, opt),
-    { s, point } = cam,
-    c = el.getContext('2d');
+  const n = g.size;
   el.view = camera(width, n, opt);
-  c.clearRect(0, 0, w, w);
-  c.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
 
   const score = showScore ? scoreGame(g) : null,
     m = g.lastMove;
@@ -620,12 +677,46 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     progress,
     previous,
   );
+  // A WebGL frame normally needs only a hit target. Keep a large
+  // overlay exclusively for the loupe, move numbers and annotations.
+  if (
+    gl &&
+    !opt.field &&
+    !opt.review &&
+    !opt.numbers &&
+    !ghost?.drag &&
+    !(ghost && g.board[ghost.y * n + ghost.x])
+  ) {
+    if (el.width !== 32 || el.height !== 32) el.width = el.height = 32;
+    return;
+  }
+  const cam = camera(w, n, opt),
+    { s, point } = cam,
+    c = el.getContext('2d');
+  if (el.width !== w || el.height !== w) el.width = el.height = w;
+  else c.clearRect(0, 0, w, w);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
   if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
 
-  if (opt.field && !score) overlay(c, cam, g, opt.field);
-  if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
+  if (opt.review?.delta) {
+    const v = opt.review;
+    const id = [v.preview, v.index, v.actual.x, v.actual.y].join('/');
+    if (id !== el.forecastKey) {
+      el.forecastKey = id;
+      el.forecastAt = performance.now();
+    }
+    const t = opt.ease ? Math.min(1, (performance.now() - el.forecastAt) / 475) : 1;
+    if (t < 1) opt.redraw();
+    territory(c, cam, g, v, v.preview || v.holding ? 1 : opt.field, t);
+  } else {
+    el.forecastKey = null;
+    if (opt.field && !score && !opt.reviewing) overlay(c, cam, g, opt.field);
+  }
+  if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#ffdfab' : '#82291a', progress);
+  const incoming = opt.reaching && m && !m.pass && progress < 1 ? landing(n, m, opt, progress) : null;
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
   if (ghost && (!gl || occupied))
     marker(c, cam, ghost, occupied ? '#ff6854' : dark ? '#fff4ca' : '#133c36', progress);
@@ -639,7 +730,12 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       !opt.returning?.has(i) &&
       (g.board[i] || previous?.[i] || el.markers?.radii[i] || i === recommended || i === played)
     )
-      order.push({ ...point(i % n, Math.floor(i / n)), i });
+      order.push({
+        ...(incoming && i === m.x + m.y * n
+          ? point(incoming.x, incoming.y)
+          : point(i % n, Math.floor(i / n))),
+        i,
+      });
   order.sort((a, b) => a.y - b.y);
   // Composite all shadows below all pieces, even on crowded, tilted boards.
   for (const { x, y, i, scale } of order) {
@@ -649,7 +745,9 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     if (previous && previous[i] !== g.board[i]) c.globalAlpha *= 1 - (1 - progress) ** 3;
     const lift =
       !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x
-        ? Math.max(0, 1 - progress * 2.9) ** 2
+        ? incoming
+          ? incoming.lift * 3
+          : Math.max(0, 1 - progress * 2.9) ** 2
         : 0;
     cast(c, x, y, s * scale, lift * s * 0.28, opt);
   }
@@ -658,11 +756,18 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
     const color = g.board[i],
       prior = previous?.[i];
     if (!gl && prior && prior !== color && progress < 1) {
-      c.globalAlpha = (1 - progress) ** 2;
-      draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
+      if (opt.takeBack && !color) {
+        const leave = withdraw(n, i, prior, opt.seat, progress);
+        const p = point(leave.x, leave.y);
+        c.globalAlpha = leave.scale;
+        if (leave.scale > 0.001) draw(p.x, p.y, s * p.scale * leave.scale, prior, s * leave.lift);
+      } else {
+        c.globalAlpha = (1 - progress) ** 2;
+        draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
+      }
       c.globalAlpha = 1;
     }
-    const suggestion = i === recommended && !color;
+    const suggestion = i === recommended && !color && !review.holding;
     if (suggestion) {
       // Reuse the piece mesh, illumination and shadow, tinting only its opaque pixels.
       const size = s * scale * 0.94;
@@ -676,8 +781,10 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       c.globalAlpha = 1 - 0.68 * (el.markers?.removed[i] ?? 0);
       if (previous && prior !== color) c.globalAlpha *= 1 - (1 - progress) ** 3;
       const last = !previous && !ghost && !score && m && !m.pass && i === m.y * n + m.x;
-      const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
-      const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
+      const lift = last ? (incoming ? incoming.lift * 3 : Math.max(0, 1 - progress * 2.9) ** 2) : 0;
+      const bounce = last
+        ? Math.sin(Math.PI * (incoming ? incoming.settle : Math.min(1, Math.max(0, (progress - 0.34) * 3.7))))
+        : 0;
       const mask =
         (i % n < n - 1 && g.board[i + 1] ? 1 : 0) |
         (g.board[i + n] ? 2 : 0) |
@@ -686,7 +793,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(
         x,
         y,
-        s * scale * (1 + 0.09 * lift - 0.04 * bounce),
+        s * scale * (1 + 0.09 * Math.min(1, lift) - 0.04 * bounce),
         color,
         lift * s * 0.28,
         true,
@@ -694,7 +801,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       );
       c.globalAlpha = 1;
     }
-    if (i === recommended || i === played) {
+    if ((i === recommended || i === played) && (!review.holding || color)) {
       const star = i === recommended;
       const size = s * scale;
       c.save();
@@ -766,7 +873,10 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
         ? { x: ghost.from.x * w, y: ghost.from.y * w, scale: ghost.from.scale }
         : ghost.from
           ? point(ghost.from.x, ghost.from.y)
-          : { x: w * 0.54, y: w + s, scale };
+          : (() => {
+              const start = reach(n, g.turn, opt.seat);
+              return point(start.x, start.y);
+            })();
       const t = progress * progress * (3 - 2 * progress);
       const xNow = from.x + (x - from.x) * t,
         yNow = from.y + (y - from.y) * t;
@@ -782,17 +892,39 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(xNow, yNow, s * size, g.turn, lift);
     }
     if (ghost.drag && (s / w) * width < 36) {
-      const r = Math.min(w * 0.154, (72 * w) / width),
-        inset = r + w * 0.009,
-        X = Math.min(w - inset, Math.max(inset, x)),
-        Y = y < inset + r * 1.7 ? y + r * 1.7 : y - r * 1.7;
+      const b = el.getBoundingClientRect(),
+        unit = w / b.width;
+      const left = Math.max(0, -b.left * unit),
+        right = Math.min(w, (innerWidth - b.left) * unit),
+        top = Math.max(0, -b.top * unit),
+        bottom = Math.min(w, (innerHeight - b.top) * unit);
+      const r = Math.min(70 * unit, (right - left) * 0.176, (bottom - top) * 0.175);
+      if (r < 8) return;
+      const inset = r + 6 * unit,
+        X = Math.min(right - inset, Math.max(left + inset, x)),
+        lift = r + 46 * unit,
+        Y = Math.min(bottom - inset, Math.max(top + inset, y - lift < top + inset ? y + lift : y - lift));
       c.save();
       c.beginPath();
       c.arc(X, Y, r, 0, 7);
       c.clip();
       c.fillStyle = materials[opt.theme][1];
       c.fillRect(X - r, Y - r, 2 * r, 2 * r);
-      if (gl) {
+      if (gl?.detail) {
+        const size = gl.detail.width,
+          half = (0.5 * size * r) / (70 * unit);
+        c.drawImage(
+          gl.detail,
+          size / 2 - half,
+          size / 2 - half,
+          half * 2,
+          half * 2,
+          X - r,
+          Y - r,
+          2 * r,
+          2 * r,
+        );
+      } else if (gl) {
         const b = el.getBoundingClientRect(),
           sx = gl.width / innerWidth,
           sy = gl.height / innerHeight;
@@ -809,10 +941,30 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
         );
       }
       c.drawImage(el, x - r / 2.6, y - r / 2.6, (2 * r) / 2.6, (2 * r) / 2.6, X - r, Y - r, 2 * r, 2 * r);
+      c.fillStyle = '#1a1510e6';
+      c.fillRect(X - r, Y + r * 0.52, r * 2, r * 0.49);
+      c.font = 'bold ' + Math.round(0.285 * r) + 'px Georgia,serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#fff4d6';
+      c.fillText(pointName(n, ghost.x, ghost.y), X, Y + r * 0.733);
       c.restore();
+      c.save();
       c.strokeStyle = '#221b16';
-      c.lineWidth = w * 0.007;
+      c.lineWidth = unit * 5;
+      c.shadowColor = '#140e0a99';
+      c.shadowOffsetY = 3 * unit;
+      c.shadowBlur = unit * 6;
       c.stroke();
+      c.shadowColor = 'transparent';
+      const metal = c.createLinearGradient(X - r, Y - r, X + r, Y + r);
+      metal.addColorStop(0, '#fff1c7');
+      metal.addColorStop(0.47, '#94663c');
+      metal.addColorStop(1, '#d5af7e');
+      c.strokeStyle = metal;
+      c.lineWidth = unit * 2.6;
+      c.stroke();
+      c.restore();
     }
   }
 }
@@ -931,4 +1083,69 @@ export function inkPose(group, p) {
     size: 0.65 * group.depth * (1 + 0.062 * Math.sin(phase)),
     angle: 0.31 * Math.sin(p.x * 8 + p.y) + 0.75 * phase,
   };
+}
+
+// Side by side in the same light, independent of the game camera.
+let specimenKey;
+const samples = [];
+export function specimens(sheet, opt) {
+  const id = [opt.theme, opt.sun].join('/');
+  if (id !== specimenKey) samples.length = 0;
+  specimenKey = id;
+  sheet.querySelectorAll('[data-field="pieces"] button').forEach((key, pieces) => {
+    if (samples[pieces]) {
+      key.prepend(samples[pieces]);
+      return;
+    }
+    const tile = (samples[pieces] = document.createElement('canvas'));
+    tile.width = 176;
+    tile.height = 96;
+    tile.setAttribute('aria-hidden', 'true');
+    const draw = painter(tile.getContext('2d'), { ...opt, pitch: 27, yaw: 0, towerHeight: 1, pieces }, 74);
+    draw(51, 53, 74, 1);
+    draw(125, 53, 74, 2);
+    key.prepend(tile);
+  });
+}
+
+// After-minus-before ownership, normalized from [-100,100] to signed change.
+// Keep both intersections and the recommended piece uncovered.
+function territory(c, { point, s }, g, review, opacity, time) {
+  c.save();
+  const origin = review.preview ? review.best : review.actual;
+  const captured = (review.preview ? g.moves.at(-1) : review.actual)?.captured || [];
+  if (time < 1)
+    for (const p of captured) {
+      const at = point(p.x, p.y);
+      c.strokeStyle = review.actual.color === 2 ? '#221c17' : '#fff2d0';
+      c.globalAlpha = opacity * (1 - time) ** 2;
+      c.lineWidth = s * 0.045;
+      c.beginPath();
+      c.arc(at.x, at.y, s * at.scale * (0.46 - 0.36 * time), 0, Math.PI * 2);
+      c.stroke();
+    }
+  for (const [i, v] of review.delta.entries()) {
+    const x = i % g.size,
+      y = Math.floor(i / g.size),
+      q = Math.abs(v);
+    if (q < 0.075 || g.board[i] || [review.actual, review.best].some((p) => p?.x === x && p?.y === y))
+      continue;
+    const delay = origin?.pass ? 0 : Math.min(0.54, (Math.hypot(origin.x - x, origin.y - y) / g.size) * 0.68);
+    if (time <= delay) continue;
+    const amount = 1 - ((1 - time) / (1 - delay)) ** 3;
+    const at = point(x, y),
+      r = s * at.scale * (0.083 + 0.195 * Math.sqrt(q)) * amount;
+    c.globalAlpha = opacity * Math.min(0.98, 0.56 + q) * amount;
+    c.beginPath();
+    c.ellipse(at.x, at.y, r, r * 0.9, 0, 0, 2 * Math.PI);
+    const light = c.createRadialGradient(at.x - r * 0.38, at.y - r * 0.4, 0, at.x, at.y, r);
+    light.addColorStop(0, v > 0 ? '#5a5850' : '#fffef6');
+    light.addColorStop(1, v > 0 ? '#0c0c10' : '#dfcfad');
+    c.fillStyle = light;
+    c.fill();
+    c.lineWidth = Math.max(1, s * 0.021);
+    c.strokeStyle = v > 0 ? '#ead2a8' : '#594025';
+    c.stroke();
+  }
+  c.restore();
 }

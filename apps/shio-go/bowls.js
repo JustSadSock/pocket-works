@@ -291,6 +291,7 @@ function layout(cup) {
   const size = player.closest('.noCups') ? 22 : player.getBoundingClientRect().width;
   cup.el.className = 'captureBowl';
   cup.el.style.width = size + 'px';
+  if (document.documentElement.classList.contains('glTable')) return;
   const res = Math.max(48, Math.min(768, Math.round(size * Math.min(5, 2 * devicePixelRatio))));
   if (cup.el.width !== res) cup.el.width = cup.el.height = res;
 }
@@ -306,6 +307,10 @@ export function fitBowls(opt) {
   }
 }
 function moveToken(f, cup, now) {
+  const t = clamp((now - f.start) / f.duration, 0, 1),
+    u = f.back ? 1 - t : t;
+  f.phase = u;
+  if (document.documentElement.classList.contains('glTable')) return t === 1;
   const el = document.getElementById('goban'),
     board = el.getBoundingClientRect(),
     bowl = cup.el.getBoundingClientRect();
@@ -317,9 +322,7 @@ function moveToken(f, cup, now) {
     d = o.scale * el.view.s;
   const tx = bowl.x + bowl.width * p.x,
     ty = bowl.y + bowl.width * p.y;
-  const t = clamp((now - f.start) / f.duration, 0, 1),
-    u = f.back ? 1 - t : t;
-  f.phase = u;
+
   const eased = u * u * (3 - 2 * u);
   const high = Math.min(
     110,
@@ -375,11 +378,11 @@ function advance(now) {
         const impact = step(cup.pile, cup);
         if (impact > 1.15 && now - lastHit > 54) {
           play(
-            cup.paired ? 'rattle' : 'clink',
+            cup.paired ? 'rattle' : cup.wall ? 'rim' : 'clink',
             cup.el,
             0,
-            Math.min(1, impact / 5),
-            Math.min(1, (cup.pile.length - 1) / 12),
+            Math.min(1, Math.sqrt(impact / 5) * 0.94),
+            Math.min(1, Math.log2(cup.pile.length) / 4.5),
           );
           lastHit = now;
         }
@@ -398,6 +401,11 @@ function advance(now) {
         }
       } else {
         if (cup.pile.length >= limit) cup.pile.shift();
+        // Carry the tangential velocity of the descending stone into the solver.
+        const sideDir = cup.side === 1 ? 1 : -1;
+        f.body.vx += sideDir * (0.28 + 0.24 * f.variation);
+        f.body.vy += (f.variation - 0.5) * 0.54;
+        f.body.vz = -2.15 - f.variation * 1.36;
         cup.pile.push(f.body);
         cup.until = now + 1150;
       }
@@ -413,10 +421,10 @@ function advance(now) {
   if (work) raf = requestAnimationFrame(advance);
 }
 function launch(cup, pos, body, back, start, n, sprite) {
-  const token = surface(256);
+  const token = surface(sprite ? 256 : 1);
   token.className = 'flight';
   token.setAttribute('aria-hidden', 'true');
-  token.getContext('2d').drawImage(sprite, 0, 0, 256, 256);
+  if (sprite) token.getContext('2d').drawImage(sprite, 0, 0, 256, 256);
   document.body.append(token);
   const index = pos.y * n + pos.x;
   if (back) hidden.add(index);
@@ -427,7 +435,7 @@ function launch(cup, pos, body, back, start, n, sprite) {
     body,
     pos,
     start,
-    duration: (back ? 455 : 475) + variation * 58,
+    duration: (back ? 445 : 505) + variation * 34,
     variation,
     index,
     back,
@@ -435,7 +443,7 @@ function launch(cup, pos, body, back, start, n, sprite) {
   cup.flights.push(f);
   moveToken(f, cup, performance.now());
 }
-export function syncBowls(id, game, opt, animate, fx, draw) {
+export function syncBowls(id, game, opt, animate, fx, draw, landingMs = 120) {
   if (id !== match) {
     resetBowls();
     match = id;
@@ -471,9 +479,18 @@ export function syncBowls(id, game, opt, animate, fx, draw) {
         cup.pile = restore(cup.count);
       }
       if (animate && pts.length === Math.abs(n - cup.count)) {
-        const sprite = sprites(options)[2 - side];
+        const sprite = document.documentElement.classList.contains('glTable')
+          ? null
+          : sprites(options)[2 - side];
         if (back && cup.pile.length < pts.length) cup.pile = restore(cup.count);
-        const dest = back ? pts.slice(-limit).reverse() : pts.slice(0, limit);
+        const hit = moves.at(-1);
+        const distance = (p) => Math.hypot(p.x - hit.x, p.y - hit.y);
+        const dest = back
+          ? pts.slice(-limit).reverse()
+          : pts
+              .slice()
+              .sort((a, b) => distance(a) - distance(b))
+              .slice(0, limit);
         dest.forEach((pos, j) => {
           const body = back ? cup.pile.pop() || stone(cup.count - j - 1, 0.24) : stone(n - dest.length + j);
           launch(
@@ -482,7 +499,7 @@ export function syncBowls(id, game, opt, animate, fx, draw) {
             body,
             back,
             now +
-              (back ? 0 : 115) +
+              (back ? 0 : landingMs + 28) +
               (j + Math.floor(j / 4) * 0.48) * Math.min(back ? 92 : 143, (back ? 600 : 1250) / dest.length),
             game.size,
             sprite,

@@ -1,5 +1,9 @@
+import { carriage, listenToRail } from './carriage.js';
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
-import { arrange, startLayout, layoutStep } from './table.js';
+import { difference, installHold, swings } from './moments.js';
+import { desk, neutralBox } from './desk.js';
+import { folio } from './folio.js';
+import { arrange, frameFit, startLayout, layoutStep } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
 import { school } from './school.js';
@@ -10,9 +14,9 @@ import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
 import { resetBowls, syncBowls, returning, fitBowls } from './bowls.js';
-import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
+import { camera, paint, locate, pointName, onChartReady, preview, specimens } from './board.js';
 import { evaluatePly, best, stop, reserveMove, engineInfo } from './bot.js';
-import { sound, unlock, hush, volume } from './sound.js';
+import { sound, unlock, hush, volume, voiceContext } from './sound.js';
 
 installMobileRuntime();
 const $ = (id) => document.getElementById(id),
@@ -43,6 +47,8 @@ let opt = {
     confirm: true,
     sound: true,
     motion: true,
+    intro: true,
+    haptics: true,
     immersive: true,
     pieces: 1,
     fittings: 0,
@@ -124,15 +130,75 @@ let musicEl,
 function updatePlayer() {
   const label = $('track');
   if (!label) return;
-  label.value = String(index);
+  label.textContent = titles[index];
+  sheet
+    .querySelectorAll('.playlist button')
+    .forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
   const pause = $('pauseTrack');
   const off = musicPaused || !opt.music || (game && opt.music === 1);
   pause.setAttribute('aria-label', off ? 'Воспроизвести' : 'Пауза');
   pause.innerHTML = off ? '▶' : 'Ⅱ';
 }
+// Use the existing music mixer, including mute, pause and background rules.
+let cadence, ending, endingLoad, cadenceGain, recoverMusic;
+function mixMusic() {
+  const level = (opt.musicGain / 100) * (game ? 0.56 : 1);
+  if (bus) {
+    const gain = bus.gain,
+      now = musicContext.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(recoverMusic ? level * 0.23 : level, now, recoverMusic ? 0.08 : 0.2);
+  } else if (musicEl) musicEl.volume = level;
+}
+function stopEnding() {
+  if (recoverMusic) {
+    clearTimeout(recoverMusic);
+    recoverMusic = null;
+    mixMusic();
+  }
+  if (ending) {
+    ending.stop();
+    ending = null;
+  }
+}
+function cadenceAtEnd() {
+  if (
+    !cadence ||
+    !bus ||
+    !allowed ||
+    musicPaused ||
+    opt.music !== 2 ||
+    document.hidden ||
+    musicContext.state !== 'running'
+  )
+    return false;
+  stopEnding();
+  // Leave the streaming context connected only to its media element.
+  // One-shot sounds use a separate output with an independent music level.
+  const ctx = voiceContext();
+  if (ctx?.state !== 'running') return false;
+  const player = ctx.createBufferSource(),
+    gain = ctx.createGain();
+  player.buffer = cadence;
+  cadenceGain = gain.gain;
+  cadenceGain.value = opt.musicGain * 0.009;
+  player.connect(gain).connect(ctx.destination);
+  recoverMusic = setTimeout(() => {
+    recoverMusic = null;
+    mixMusic();
+  }, 2250);
+  mixMusic();
+  player.onended = () => {
+    if (ending === player) ending = null;
+  };
+  ending = player;
+  player.start(ctx.currentTime + 0.14);
+  return true;
+}
 function music() {
   updatePlayer();
   if (musicPaused || !allowed || document.hidden || opt.music === 0 || (game && opt.music === 1)) {
+    stopEnding();
     musicEl?.pause();
     return;
   }
@@ -153,9 +219,21 @@ function music() {
     }
   }
   if (musicContext?.state === 'suspended') musicContext.resume().catch(() => {});
-  const volume = (opt.musicGain / 100) * (game ? 0.56 : 1);
-  if (bus) bus.gain.setTargetAtTime(volume, musicContext.currentTime, 0.18);
-  else musicEl.volume = volume;
+  if (bus && !endingLoad && opt.music === 2) {
+    const ctx = voiceContext();
+    endingLoad = fetch('./assets/cadence.mp3')
+      .then((r) => r.arrayBuffer())
+      .then((b) => ctx.decodeAudioData(b))
+      .then((track) => {
+        cadence = track;
+      })
+      .catch(() => {
+        endingLoad = null;
+      });
+  }
+  if (ending && game?.phase !== 'finished') stopEnding();
+  if (ending) cadenceGain.setTargetAtTime(opt.musicGain * 0.009, ending.context.currentTime, 0.04);
+  mixMusic();
   if (musicEl.dataset.track !== tracks[index]) {
     musicEl.dataset.track = tracks[index];
     musicEl.src = './assets/' + tracks[index] + '.mp3';
@@ -172,6 +250,7 @@ function nextTrack() {
   music();
 }
 function musicControl(action, value) {
+  stopEnding();
   if (!opt.music || (game && opt.music === 1)) {
     opt.music = 2;
     highlight(sheet.querySelector('[data-field=music]'), 2);
@@ -236,7 +315,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Go',
-  version: '2.18.0',
+  version: Go.BUILD,
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -311,9 +390,11 @@ document.addEventListener(
   'pointerdown',
   (e) => {
     if (opt.sound) {
-      const key = e.target.closest?.('#tray button:enabled,.live .controls button:enabled');
+      const key = e.target.closest?.(
+        '#tray button:enabled,.live .controls button:enabled,#sheet[data-solid] header button,#sheet[data-solid] .studyTabs button',
+      );
       const ready = unlock();
-      if (key && e.isPrimary && e.button === 0) {
+      if (key && key.dataset.do !== 'field' && e.isPrimary && e.button === 0) {
         const start = performance.now();
         ready?.then(() => {
           if (performance.now() - start < 105) fx('button', key);
@@ -326,6 +407,10 @@ document.addEventListener(
 // Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
   document.documentElement.dataset.sleep = document.hidden;
+  if (document.hidden) {
+    hush();
+    stopEnding();
+  } else redraw();
   if (document.hidden) freezeClock();
   else runClock();
   if (document.hidden) {
@@ -573,7 +658,9 @@ function turnPage(previous) {
   }
 }
 
+const travel = desk(sheet, root, animate, () => renderer3d);
 function popup(title, body) {
+  haltReel();
   const previous =
     sheet.open && animate()
       ? { box: sheet.getBoundingClientRect(), title: sheet.querySelector('h2')?.textContent }
@@ -586,9 +673,18 @@ function popup(title, body) {
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   for (const button of sheet.querySelectorAll('.choices button'))
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
+  const station = sheet.querySelector('.options')
+    ? 1
+    : sheet.querySelector('.album,.studyTabs,.exercise')
+      ? -1
+      : 0;
+  const wasStation = !!sheet.dataset.station;
+  sheet.classList.toggle('bookNotes', station === -1 && !sheet.querySelector('.album'));
+  if (station === 1) sheet.querySelector('header').append(sheet.querySelector('.rack'));
   if (!sheet.open) sheet.showModal();
+  travel.open(station);
   sheet.scrollTop = 0;
-  turnPage(previous);
+  if (!station && !wasStation) turnPage(previous);
 }
 function cancel() {
   task?.abort();
@@ -614,6 +710,7 @@ function disconnect(leave) {
   offline = locked = false;
 }
 sheet.onclose = () => {
+  if ($('goban')?.clockLayout) redraw();
   $('toast')?.remove();
 };
 const menuView = { yaw: 0, pitch: 29 };
@@ -655,7 +752,17 @@ function toggleMap() {
   mapOn = !mapOn;
   const b = root.querySelector('[data-do="field"]');
   b.setAttribute('aria-pressed', String(mapOn));
-  if (mapOn) toast('Ромбы — влияние камней, без подсчёта очков');
+  if (mapOn && analysis && !branch) {
+    const row = analysis.rows[replay - 1];
+    preparePreview(row);
+    toast(
+      !row
+        ? 'Выберите разобранный ход'
+        : row.beforeMap && !(compare ? row.bestMap : row.playedMap)
+          ? 'После двух пасов доступен итоговый счёт'
+          : 'KataGo · цвет метки показывает, чьи шансы занять точку выросли',
+    );
+  } else if (mapOn) toast('Ромбы — влияние камней, без подсчёта очков');
   cancelAnimationFrame(mapFrame);
   const began = performance.now(),
     from = mapAmount;
@@ -668,6 +775,10 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  haltReel(true);
+  if ($('goban')?.openingAt != null) finishOpening($('goban'));
+  releaseComparison();
+  mapRequest?.controller.abort();
   if ($('goban')) changeScene();
   freezeClock();
   clock = null;
@@ -763,124 +874,390 @@ function matchOptions() {
     matchField('minutes', 'На игрока', [0, 1, 3, 5, 10, 15, 30, 60], (v) => (v ? v + ' мин' : 'Без лимита')) +
     matchField('periods', 'Бёёми · периоды', [0, 1, 3, 5], (v) => v || 'Нет') +
     matchField('seconds', 'На период', [10, 20, 30, 60], (v) => v + ' сек') +
-    '</div><small>Бёёми даёт время на каждый ход после основного. Последний период истёк — вы проиграли.</small>'
+    '</div><small>Бёёми даёт время на каждый ход после окончания основного времени.</small>'
   );
+}
+// Move a tray along the surface until it clears the near rail, then
+// let the new tray settle. Keep the board's old framing until the swap.
+function exchange(make, drawer = false) {
+  const tray = $('tray');
+  if (!tray) return;
+  if (tray.exchanging) {
+    tray.next = make;
+    return;
+  }
+  const run = animate();
+  tray.exchanging = true;
+  tray.inert = true;
+  const begin = performance.now(),
+    out = drawer ? 126 : 175,
+    back = drawer ? 256 : 355;
+  let swapped = false;
+  function step() {
+    if (!tray.isConnected) return;
+    const t = run ? performance.now() - begin : out + back;
+    if (t >= out && !swapped) {
+      swapped = true;
+      tray.was = tray.offsetHeight;
+      const next = tray.next || make;
+      tray.next = null;
+      next(tray);
+      if (run) fx('drawer', null, 0, 0.45);
+    }
+    const u = Math.min(1, Math.max(0, (t - out) / back));
+    tray.shift = swapped ? (1 - u) ** 3 : (t / out) ** 2;
+    tray.blend = u * u * (3 - 2 * u);
+    if (u === 1) {
+      tray.inert = false;
+      tray.was = null;
+      tray.exchanging = false;
+      if (tray.next) {
+        const next = tray.next;
+        tray.next = null;
+        return exchange(next, true);
+      }
+    }
+    draw();
+    if (u < 1) requestAnimationFrame(step);
+  }
+  step();
+}
+function backToTray() {
+  exchange((tray) => {
+    tray.innerHTML = tray.main;
+    tray.setAttribute('aria-label', 'Главное меню');
+    delete tray.dataset.match;
+    tray.main = null;
+  });
+}
+function changeStrength(delta) {
+  const order = [3, 0, 1, 2];
+  const i = order.indexOf(opt.level);
+  const level = order[Math.max(0, Math.min(3, i + delta))];
+  if (level === opt.level) return;
+  opt.level = level;
+  tunePanel();
+  fx('latch', $('knob'));
+  persist();
+  redraw();
+}
+function tunePanel() {
+  const panel = $('matchCase');
+  if (!panel) return;
+  for (const b of panel.querySelectorAll('[data-do^="set:"]')) {
+    const [, field, v] = b.dataset.do.split(':');
+    b.setAttribute('aria-pressed', String(opt[field] === Number(v)));
+  }
+  if (!$('knob')) return;
+  const i = [3, 0, 1, 2].indexOf(opt.level);
+  $('knob').setAttribute('aria-valuenow', i + 1);
+  $('knob').setAttribute('aria-valuetext', names[opt.level]);
+  $('knob').title = levelNotes[opt.level];
+  panel.style.setProperty('--rotation', -117 + i * 78 + 'deg');
+  $('levelName').textContent = names[opt.level];
+  panel.querySelector('[data-do=weaker]').disabled = i === 0;
+  panel.querySelector('[data-do=stronger]').disabled = i === 3;
+}
+function bindKnob(knob) {
+  let drag;
+  knob.onkeydown = (e) => {
+    const delta = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -3, End: 3 }[e.key];
+    if (delta) {
+      e.preventDefault();
+      changeStrength(delta);
+    }
+  };
+  knob.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    const b = knob.getBoundingClientRect();
+    const cx = b.left + b.width / 2,
+      cy = b.top + b.height / 2;
+    drag = {
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      cx,
+      cy,
+      angle: Math.atan2(e.clientY - cy, e.clientX - cx),
+      round: Math.hypot(e.clientX - cx, e.clientY - cy) > b.width * 0.22,
+    };
+    knob.setPointerCapture(e.pointerId);
+  };
+  knob.onpointermove = (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const angle = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx);
+    const arc = angle - drag.angle;
+    const d = drag.round
+      ? Math.atan2(Math.sin(arc), Math.cos(arc)) * 16
+      : e.clientX - drag.x + drag.y - e.clientY;
+    if (Math.abs(d) < 14) return;
+    drag.angle = angle;
+    drag.moved = true;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    changeStrength(Math.sign(d));
+  };
+  knob.onpointerup = (e) => {
+    if (drag?.id === e.pointerId && !drag.moved) changeStrength(opt.level === 2 ? -3 : 1);
+    drag = null;
+  };
+  knob.onpointercancel = () => (drag = null);
 }
 function setup() {
-  const ai = mode === 'bot';
-  const custom = matchSummary();
-  popup(
-    ai ? 'С компьютером' : 'Вдвоём',
-    '<div class="quickMatch"><h3>Доска</h3>' +
-      sizes() +
+  const ai = mode === 'bot',
+    back = !!$('tray').dataset.match;
+  exchange((tray) => {
+    tray.main ??= tray.innerHTML;
+    tray.dataset.match = mode;
+    const modeTitle = ai ? 'С компьютером' : 'Вдвоём';
+    tray.setAttribute('aria-label', modeTitle);
+    const note = matchSummary().replace(/^Вы за белых( · )?/, '');
+    const h = (ai ? 316 : 210) + (note ? 27 : 0);
+    tray.innerHTML =
+      '<section id="matchCase" style="aspect-ratio:400/' +
+      h +
+      '" data-height="' +
+      h +
+      '">' +
+      '<div class="caseHead">' +
+      btn('case-back', '‹ Назад') +
+      '<strong>' +
+      modeTitle +
+      '</strong>' +
+      btn('advanced', 'Правила ›') +
+      '</div>' +
+      '<div class="rackSize" role="group" aria-label="Размер доски">' +
+      [9, 13, 19].map((n) => btn('set:size:' + n, n + ' × ' + n)).join('') +
+      '</div>' +
       (ai
-        ? '<h3>Соперник</h3>' +
-          choices('level', [names[3], ...names.slice(0, 3)], [3, 0, 1, 2]) +
-          '<p id="rivalNote">' +
-          levelNotes[opt.level] +
-          '</p>'
+        ? '<div class="caseRivals"><div class="dialControl"><button id="knob" role="slider" aria-label="Сложность KataGo" aria-valuemin="1" aria-valuemax="4"></button><span>Соперник</span><div>' +
+          btn('weaker', '‹') +
+          '<strong id="levelName"></strong>' +
+          btn('stronger', '›') +
+          '</div></div>' +
+          '<div class="seatControl"><span>Мой цвет</span><div>' +
+          btn('set:color:1', disk(1)) +
+          btn('set:color:2', disk(2)) +
+          '</div></div></div>'
         : '') +
+      (note ? '<div class="caseSummary">' + note + '</div>' : '') +
       btn('start', 'Начать партию', 'primary') +
-      btn('advanced', '<span>Настроить партию</span><span aria-hidden="true">›</span>', 'moreMatch') +
-      (custom ? '<small>' + custom + '</small>' : '') +
-      '</div>',
-  );
+      '</section>';
+    if (ai) {
+      const panel = $('matchCase');
+      for (const [action, text] of [
+        ['weaker', 'Проще'],
+        ['stronger', 'Сложнее'],
+        ['set:color:1', 'Чёрные'],
+        ['set:color:2', 'Белые'],
+      ])
+        panel.querySelector('[data-do="' + action + '"]').setAttribute('aria-label', text);
+      bindKnob($('knob'));
+    }
+    tunePanel();
+    const rail = tray.querySelector('.rackSize');
+    let sliding = null;
+    rail.onpointerdown = (e) => {
+      if (e.isPrimary) sliding = { x: e.clientX, id: e.pointerId };
+    };
+    rail.onpointermove = (e) => {
+      if (!sliding || sliding.id !== e.pointerId || Math.abs(sliding.x - e.clientX) < 5) return;
+      rail.setPointerCapture(e.pointerId);
+      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.rackSize button');
+      if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+    };
+    rail.onpointerup = rail.onpointercancel = () => (sliding = null);
+  }, back);
 }
 function advanced() {
-  popup(
-    'Настройки партии',
-    '<div class="advancedMatch">' +
-      (mode === 'bot'
-        ? '<h3>Ваши камни</h3>' + choices('color', [disk(1) + 'Чёрные', disk(2) + 'Белые'], [1, 2])
-        : '') +
-      '<h3>Правила и время</h3>' +
+  exchange((tray) => {
+    tray.dataset.match = 'rules';
+    tray.setAttribute('aria-label', 'Правила и время');
+    tray.innerHTML =
+      '<section id="ruleCase"><strong>Правила и время</strong>' +
       matchOptions() +
-      '<p class="ruleSummary"></p>' +
+      '<p class="ruleSummary"></p><footer>' +
+      btn('standard', 'Сбросить', 'standard') +
       btn('setup-back', 'Готово', 'primary') +
-      btn('standard', 'Стандартные правила', 'standard') +
-      '</div>',
-  );
-  const close = sheet.querySelector('header button');
-  close.dataset.do = 'setup-back';
-  close.textContent = 'Назад';
-  const sync = () => {
-    sheet.querySelector('.ruleSummary').textContent =
-      (opt.handicap ? 'Ход белых' : 'Ход чёрных') + ' · коми ' + decimal(compensation());
-    sheet.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
-    sheet.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
-  };
-  sync();
-  for (const sel of sheet.querySelectorAll('[data-rule]'))
-    sel.onchange = () => {
-      opt[sel.dataset.rule] = Number(sel.value);
-      sync();
-      persist();
+      '</footer></section>';
+    const sync = () => {
+      tray.querySelector('.ruleSummary').textContent =
+        (opt.handicap ? 'Первый ход белых' : 'Первый ход чёрных') + ' · коми ' + decimal(compensation());
+      tray.querySelector('[data-rule=seconds]').parentElement.hidden = !opt.periods;
+      tray.querySelector('[data-rule=minutes] option').textContent = opt.periods ? '0 мин' : 'Без лимита';
     };
+    sync();
+    for (const sel of tray.querySelectorAll('[data-rule]'))
+      sel.onchange = () => {
+        opt[sel.dataset.rule] = Number(sel.value);
+        sync();
+        persist();
+        fx('latch', sel);
+        redraw();
+      };
+  }, true);
 }
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || sheet.open || !$('tray')?.dataset.match) return;
+  e.preventDefault();
+  if ($('ruleCase')) setup();
+  else backToTray();
+});
 function settings() {
-  const scroll = sheet.open ? sheet.scrollTop : 0;
+  const toggle = (k, v) =>
+    '<button class="row switch" data-do="toggle:' +
+    k +
+    '" role="switch" aria-checked="' +
+    (k === 'three' && unavailable ? false : opt[k]) +
+    '">' +
+    v +
+    '<i aria-hidden="true"></i></button>';
+  const tab = (id, label) =>
+    '<button role="tab" id="option-' +
+    id +
+    '" data-do="tab:' +
+    id +
+    '" aria-controls="pane-' +
+    id +
+    '" aria-selected="' +
+    (id === 'view') +
+    '">' +
+    label +
+    '</button>';
+  const pane = (id, left, right) =>
+    '<div role="tabpanel" id="pane-' +
+    id +
+    '" aria-labelledby="option-' +
+    id +
+    '" ' +
+    (id === 'view' ? '' : 'hidden') +
+    '><section>' +
+    left +
+    '</section><section>' +
+    right +
+    '</section></div>';
   popup(
     'Настройки',
-    '<div class="options"><section><h3>Оформление</h3>' +
-      choices('dark', ['День', 'Ночь'], [0, 1]) +
-      btn('studio', 'Образцы материалов · 3D', 'studioLink') +
-      '<small class="studioHint">Поверните стол пальцем. Для приближения разведите два пальца или прокрутите колесо мыши.</small>' +
-      '<h3>Ракурс</h3>' +
-      choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
-      '<h3>Доска</h3>' +
-      '<div class="samples">' +
-      choices('theme', ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня', 'Клён', 'Нефрит', 'Базальт']) +
-      '</div>' +
-      '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
-      choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
-      '<div class="keyFinish"><h3>Вставки на кнопках</h3>' +
-      choices('fittings', ['Заклёпки', 'Ромбы', 'Камни']) +
-      '</div>' +
-      '<h3>Освещение</h3>' +
-      choices('mood', ['Ровное', 'Огонь'], [0, 2]) +
-      '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
-      opt.sun +
-      '"></section><section><h3>Музыка</h3>' +
-      choices('music', ['Выкл', 'В меню', 'Всегда']) +
-      '<div class="tune"><select id="track" aria-label="Список мелодий">' +
-      titles.map((t, i) => '<option value="' + i + '">' + t + '</option>').join('') +
-      '</select>' +
-      '<button data-do="prev-track" aria-label="Предыдущая мелодия">❮</button><button id="pauseTrack" data-do="pause-track">Ⅱ</button><button data-do="next-track" aria-label="Следующая мелодия">❯</button></div>' +
-      '<div class="sound-line"><input type="range" id="musicGain" min="1" max="100" aria-label="Громкость музыки" value="' +
-      opt.musicGain +
-      '"><output id="musicLevel">' +
-      opt.musicGain +
-      '%</output></div><h3>Партия</h3>' +
-      [
-        ['confirm', 'Подтверждать ход'],
-        ['three', '3D-стол'],
-        ['coords', 'Координаты'],
-        ['motion', 'Анимация'],
-        ['immersive', 'Скрывать меню при паузе'],
-        ['sound', 'Звуки ходов'],
-      ]
-        .map(
-          ([k, v]) =>
-            '<button class="row switch" data-do="toggle:' +
-            k +
-            '" role="switch" aria-checked="' +
-            (k === 'three' && unavailable ? false : opt[k]) +
-            '">' +
-            v +
-            '<i aria-hidden="true"></i></button>',
-        )
-        .join('') +
-      '<div class="sound-line" id="effects" ' +
-      (opt.sound ? '' : 'hidden') +
-      '><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
-      opt.gain +
-      '"><output id="percent">' +
-      opt.gain +
-      '%</output>' +
-      btn('listen', 'Послушать') +
-      '</div>' +
-      '<small>Музыка и эффекты · OpenAI Sound</small><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></section></div>',
+    '<nav class="rack" role="tablist" aria-label="Настройки">' +
+      tab('view', 'Вид') +
+      tab('audio', 'Звук') +
+      tab('game', 'Игра') +
+      '</nav><div class="options">' +
+      pane(
+        'view',
+        '<div class="sampleHeader"><h3>Доска</h3>' +
+          btn('studio', 'Посмотреть в 3D', 'studioLink') +
+          '</div>' +
+          '<div class="samples">' +
+          choices('theme', [
+            'Сланец',
+            'Ясень',
+            'Орех',
+            'Мрамор',
+            'Эбен',
+            'Вишня',
+            'Клён',
+            'Нефрит',
+            'Базальт',
+          ]) +
+          '</div>' +
+          '<canvas class="sample" id="sample" aria-label="Пример доски и фишек"></canvas><h3>Фишки</h3>' +
+          choices('pieces', ['Башни', 'Камни', 'Кристаллы']) +
+          '<div class="keyFinish"><h3>Вставки на кнопках</h3>' +
+          choices('fittings', ['Заклёпки', 'Ромбы', 'Камни']) +
+          '</div>',
+        '<h3>Оформление</h3>' +
+          choices('dark', ['День', 'Ночь'], [0, 1]) +
+          '<h3>Ракурс</h3>' +
+          choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
+          '<h3>Освещение</h3>' +
+          choices('mood', ['Ровное', 'Огонь'], [0, 2]) +
+          '<h3>Направление света</h3><input id="sun" type="range" min="0" max="360" aria-label="Направление света" value="' +
+          opt.sun +
+          '">' +
+          toggle('three', '3D-стол'),
+      ) +
+      pane(
+        'audio',
+        '<h3>Музыка</h3>' +
+          choices('music', ['Выкл', 'В меню', 'Всегда']) +
+          '<div class="sound-line"><input type="range" id="musicGain" min="1" max="100" aria-label="Громкость музыки" value="' +
+          opt.musicGain +
+          '"><output id="musicLevel">' +
+          opt.musicGain +
+          '%</output></div>' +
+          '<div class="tune"><output id="track" aria-label="Мелодия"></output>' +
+          '<button data-do="prev-track" aria-label="Предыдущая мелодия">❮</button><button id="pauseTrack" data-do="pause-track">Ⅱ</button><button data-do="next-track" aria-label="Следующая мелодия">❯</button></div>' +
+          '<div class="playlist">' +
+          titles
+            .map((t, i) => '<button data-do="song:' + i + '"><span>0' + (i + 1) + '</span>' + t + '</button>')
+            .join('') +
+          '</div>',
+        '<h3>Звук стола</h3>' +
+          toggle('sound', 'Эффекты') +
+          '<div id="effects" ' +
+          (opt.sound ? '' : 'hidden') +
+          '><div class="sound-line"><input type="range" aria-label="Громкость" min="1" max="100" id="gain" value="' +
+          opt.gain +
+          '"><output id="percent">' +
+          opt.gain +
+          '%</output></div>' +
+          '<div class="listenKeys">' +
+          btn('listen', '<canvas id="timbre" aria-hidden="true"></canvas><span>Послушать</span>') +
+          '</div></div><small>Музыка и эффекты · OpenAI Sound</small>',
+      ) +
+      pane(
+        'game',
+        '<h3>За доской</h3>' +
+          toggle('confirm', 'Подтверждать ход') +
+          toggle('coords', 'Координаты') +
+          (navigator.vibrate ? toggle('haptics', 'Отклик при наведении') : '') +
+          toggle('immersive', 'Скрывать меню при паузе') +
+          '<h3>Движение</h3>' +
+          toggle('motion', 'Анимация') +
+          toggle('intro', 'Начало партии'),
+        '<h3>Сохранение</h3><div class="caseNotes"><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></div>',
+      ) +
+      '</div>',
   );
+  const tabs = [...sheet.querySelectorAll('[role=tab]')];
+  const move = carriage(sheet.querySelector('.options'), travel.refresh, fx, animate);
+  const selectTab = (next) => {
+    const prior = tabs.find((b) => b.tabIndex === 0);
+    move(
+      $(prior.getAttribute('aria-controls')),
+      $(next.getAttribute('aria-controls')),
+      Math.sign(tabs.indexOf(next) - tabs.indexOf(prior)),
+      () => {
+        for (const b of tabs) {
+          const on = b === next;
+          b.tabIndex = on ? 0 : -1;
+          b.setAttribute('aria-selected', String(on));
+          $(b.getAttribute('aria-controls')).hidden = !on;
+        }
+        if (next === tabs[0]) preview($('sample'), opt);
+        if (next === tabs[1]) preview($('timbre'), opt);
+      },
+      next,
+    );
+  };
+  for (const [i, b] of tabs.entries()) {
+    b.tabIndex = i ? -1 : 0;
+    b.onclick = () => selectTab(b);
+    b.onkeydown = (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const next =
+        e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? tabs.length - 1
+            : (i + (e.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+      tabs[next].focus();
+      selectTab(tabs[next]);
+    };
+  }
+  specimens(sheet, opt);
   const status = $('storageStatus');
   status.textContent = 'Сохранение · ' + storage.report();
   navigator.storage
@@ -891,7 +1268,7 @@ function settings() {
           ' · Сайт использует ' + Math.ceil(usage / 1048576) + ' из ~' + Math.round(quota / 1048576) + ' МБ';
     })
     .catch(() => {});
-  sheet.querySelector('.options section:last-child').append(workshopButton);
+  sheet.querySelector('.caseNotes').append(workshopButton);
   for (const slider of sheet.querySelectorAll('input[type=range]')) {
     const fill = () =>
       slider.style.setProperty(
@@ -900,9 +1277,10 @@ function settings() {
       );
     fill();
     slider.addEventListener('input', fill);
+    listenToRail(slider, fx);
   }
   updatePlayer();
-  $('track').onchange = (e) => musicControl('choose', e.target.value);
+
   $('musicGain').oninput = (e) => {
     opt.musicGain = Number(e.target.value);
     $('musicLevel').textContent = opt.musicGain + '%';
@@ -922,7 +1300,7 @@ function settings() {
 
   preview($('sample'), opt);
 
-  sheet.scrollTop = scroll;
+  travel.refresh();
   if ($('gain')) {
     $('gain').oninput = (e) => {
       opt.gain = Number(e.target.value);
@@ -930,7 +1308,6 @@ function settings() {
       $('percent').textContent = opt.gain + '%';
       persist();
     };
-    $('gain').onchange = () => fx(1);
   }
 }
 const notebook = journal({ records: () => archive, opt, popup, btn, persist, fx, sheet });
@@ -992,7 +1369,14 @@ function freezeClock() {
 }
 function runClock() {
   clearInterval(pulse);
-  if (!clock || document.hidden || game?.phase !== 'playing' || replay !== null) {
+  if (
+    startFlight ||
+    $('goban')?.openingAt != null ||
+    !clock ||
+    document.hidden ||
+    game?.phase !== 'playing' ||
+    replay !== null
+  ) {
     stamp = null;
     return;
   }
@@ -1018,7 +1402,32 @@ window.addEventListener('pagehide', freezeClock);
 window.addEventListener('pageshow', () => {
   if (stamp === null) runClock();
 });
+let startFlight = false;
+function finishOpening(el) {
+  el.openingAt = null;
+  el.joined = false;
+  el.pickDuringMove = null;
+  el.arrived?.();
+  el.arrived = null;
+  root.classList.remove('arranging');
+  root.style.removeProperty('--arrival');
+  if (clock && stamp === null) runClock();
+}
+function skipOpening(e) {
+  const el = $('goban');
+  if (el?.openingAt == null) return;
+  if (e.target === el && e.type === 'pointerdown')
+    el.firstAim = el.pickDuringMove ? (el.pickDuringMove(e) ?? { miss: true }) : locate(el, game.size, e);
+  finishOpening(el);
+  redraw();
+}
+for (const event of ['keydown', 'pointerdown', 'wheel'])
+  root.addEventListener(event, skipOpening, { capture: true, passive: true });
 function start() {
+  if (ending) {
+    stopEnding();
+    music();
+  }
   cancel();
   sheet.close();
   ghost = null;
@@ -1032,7 +1441,12 @@ function start() {
   lines = [[], [], []];
   slot = 0;
   game = Go.createGame({ size: opt.size, handicap: opt.handicap, komi: compensation() });
+  startFlight = opt.intro && animate();
   commit();
+  startFlight = false;
+}
+function placementDelay() {
+  return animate() ? ($('goban')?.snapshot?.target?.x != null ? 0.12 : 0.282) : 0;
 }
 function commit(cue) {
   if (cue) {
@@ -1050,7 +1464,7 @@ function commit(cue) {
       const recorded = Go.serializeGame(game, false);
       archive.unshift({ id: moveId, date: Date.now(), game: recorded, me: me || 0, fixed: !!me });
       archive.length = Math.min(16, archive.length);
-      fx('end');
+      if (!cadenceAtEnd()) fx('end');
     }
     if (mode !== 'online') save = null;
   } else {
@@ -1059,7 +1473,7 @@ function commit(cue) {
       fx(
         cue === 'take' && !animate() ? 'clink' : cue,
         landing ? game.lastMove : null,
-        landing && animate() ? 0.12 : 0,
+        landing ? placementDelay() : 0,
       );
     }
     if (mode !== 'online')
@@ -1079,6 +1493,7 @@ async function think(hint) {
   try {
     const [m] = await Promise.all([
       best(game, hint ? 'sharp' : levels[level], ticket.signal),
+      $('goban')?.opened,
       !hint && animate() && game.lastMove && !game.lastMove.pass
         ? new Promise((resolve) => setTimeout(resolve, game.lastMove.captured?.length ? 810 : 385))
         : null,
@@ -1179,7 +1594,7 @@ function tryPlan(type, p) {
       fx('bad');
       return;
     }
-    fx(r.captured.length ? 'take' : r.color, p, animate() ? 0.12 : 0);
+    fx(r.captured.length ? 'take' : r.color, p, placementDelay());
   } else if (type === 'pass') {
     Go.passTurn(g);
     fx('pass');
@@ -1271,12 +1686,17 @@ function player(c) {
 window.render_game_to_text = () =>
   JSON.stringify({
     ...window.__AI_TEST_STATE__,
+    playback: film.playing,
+    episode: film.frames?.[film.index] ?? null,
     renderer: document.documentElement.classList.contains('glTable') ? 'WebGL2' : 'Canvas',
     zoom: zoom.k,
     yaw: ($('goban') || $('table'))?.orbit?.yaw ?? opt.yaw,
     pitch: ($('goban') || $('table'))?.orbit?.pitch ?? $('goban')?.pose?.pitch ?? opt.pitch,
     scoreVisibility: $('goban')?.scoreLayout?.amount,
-    tableMoving: !!$('goban')?.shift,
+    matchSetup: $('tray')?.dataset.match
+      ? { panel: $('tray').dataset.match, size: opt.size, color: opt.color, level: opt.level }
+      : null,
+    tableMoving: !!$('tray')?.exchanging || !!$('goban')?.shift || $('goban')?.openingAt != null,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -1295,30 +1715,62 @@ function publish() {
     replay,
   };
 }
-onChartReady(redraw);
-const exhibition = Array(81).fill(0);
-for (const [x, y, c] of [
-  [4, 4, 1],
-  [2, 2, 2],
-  [3, 2, 1],
-  [6, 6, 2],
-  [6, 5, 1],
-  [1, 6, 1],
-  [2, 6, 2],
-  [7, 2, 2],
-  [3, 5, 1],
-  [5, 5, 2],
-  [6, 2, 1],
-  [1, 3, 2],
-  [2, 5, 2],
-  [4, 2, 2],
-  [5, 3, 1],
-  [7, 6, 1],
-])
-  exhibition[y * 9 + x] = c;
+onChartReady((theme) => {
+  if (theme === opt.theme) redraw();
+});
+// Use the selected lattice at the table, including before a match.
+const arrangements = new Map();
+function exhibition(size) {
+  if (arrangements.has(size)) return arrangements.get(size);
+  const stones = Array(size * size).fill(0);
+  const d = (size - 9) / 2;
+  for (const [x, y, c] of [
+    [4, 4, 1],
+    [2, 2, 2],
+    [3, 2, 1],
+    [6, 6, 2],
+    [6, 5, 1],
+    [1, 6, 1],
+    [2, 6, 2],
+    [7, 2, 2],
+    [3, 5, 1],
+    [5, 5, 2],
+    [6, 2, 1],
+    [1, 3, 2],
+    [2, 5, 2],
+    [4, 2, 2],
+    [5, 3, 1],
+    [7, 6, 1],
+  ])
+    stones[(y + d) * size + x + d] = c;
+  if (d) {
+    const corner = size === 19 ? 3 : 2;
+    for (const i of [0, 1])
+      for (const j of [0, 1]) {
+        for (const [x, y, v] of [
+          [0, 0, 1],
+          [1, 0, 2],
+          [0, 1, 1],
+          [1, -1, 2],
+          [-1, 1, 1],
+        ]) {
+          const px = i ? size - 1 - corner - x : corner + x,
+            py = j ? size - 1 - corner - y : corner + y;
+          const at = py * size + px;
+          if (!stones[at]) stones[at] = i === j ? v : 3 - v;
+        }
+      }
+  }
+  const display = { size, board: stones };
+  arrangements.set(size, display);
+  return display;
+}
 
 // Both objects use the same tabletop coordinates in CSS pixels. The canvas
 // rasterizes the board, while the browser projects the accessible menu keys.
+function menuLimit(stage) {
+  return stage.clientWidth < stage.clientHeight ? 5.5 : 11;
+}
 function homeLayout(view) {
   const stage = $('table'),
     tray = $('tray'),
@@ -1327,7 +1779,7 @@ function homeLayout(view) {
     H = stage.clientHeight;
   const compact = compactTable(stage);
   if (compact) {
-    const limit = W < H ? 5.5 : 11;
+    const limit = menuLimit(stage);
     view.yaw = Math.min(limit, Math.max(-limit, ((view.yaw + 540) % 360) - 180));
   }
   const wide = (W > H * 1.04 && W >= 460) || !compact;
@@ -1336,9 +1788,10 @@ function homeLayout(view) {
   tray.style.setProperty('--key-scale', factor);
   const width = wide
     ? Math.min(460 * factor, Math.max(242, Math.min(W * 0.423, H * (compact ? 0.64 : 0.467) * factor)))
-    : Math.min(435, W * 0.835);
+    : Math.min(435, W * 0.883);
   tray.style.width = width + 'px';
-  const height = tray.offsetHeight;
+  const height = tray.was ? tray.was + (tray.offsetHeight - tray.was) * tray.blend : tray.offsetHeight;
+  const depart = tray.shift || 0;
   const gap = Math.min(48, width * 0.106);
   const side = wide
     ? Math.min(530 * factor, W - width - gap - 24, H * (compact ? 0.715 : 0.512) * factor)
@@ -1377,8 +1830,10 @@ function homeLayout(view) {
     return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, center));
   }
   const extent = (axis) => Math.max(...all.map((p) => p[axis])) - Math.min(...all.map((p) => p[axis]));
-  const fit = wideDesk ? Math.min(1, (H - 52) / extent('y'), (W - 32) / extent('x')) : 1;
-  canvas.keyFit = fit;
+  const fit = frameFit(stage, wideDesk ? Math.min(1, (H - 52) / extent('y'), (W - 32) / extent('x')) : 1);
+  // CSS rounds the projected width to 1/64 px. A key's physical size
+  // must not be re-derived from that rounded value on every camera frame.
+  canvas.keyDensity = 10 / side;
   canvas.style.width = w * fit + 'px';
   const x = frame('x', W),
     y = frame('y', H);
@@ -1392,13 +1847,23 @@ function homeLayout(view) {
   tray.style.setProperty('--across', Math.cos(angle) * lift + 'px');
   canvas.style.left = tray.style.left = x + 'px';
   canvas.style.top = tray.style.top = y + 'px';
+  const sx = tx + (wide ? depart * W : 0),
+    sy = ty + (wide ? 0 : depart * H);
+  layout.tx = sx;
+  layout.ty = sy;
   tray.style.transform =
     lens.matrix.replace('perspective(', 'scale(' + fit + ') perspective(') +
     ' translate(' +
-    tx +
+    sx +
     'px,' +
-    ty +
-    'px)';
+    sy +
+    'px)' +
+    (tray.dataset.match && renderer3d && opt.three
+      ? ' translateZ(' +
+        ((width * (tray.dataset.match === 'rules' ? 17 : 24)) / 400 - 0.089 * side) /
+          (1 + (lift * w) / (2 * lens.focal)) +
+        'px)'
+      : '');
   return layout;
 }
 // Project the felt from the same pivot as the board, down at the foot of its bevel.
@@ -1408,7 +1873,7 @@ let renderer3d,
 function drop3d() {
   renderer3d?.close();
   renderer3d = null;
-  document.documentElement.classList.remove('glTable');
+  document.documentElement.classList.remove('glTable', 'warming');
 }
 function fallback3d(error) {
   console.warn('Go 3D', error);
@@ -1436,12 +1901,13 @@ function render3d(...args) {
   if (unavailable) return;
   if (!renderer3d && !launching) {
     launching = true;
+    document.documentElement.classList.add('warming');
     import('./live.js')
-      .then((mod) => mod.liveTable(fallback3d))
+      .then((mod) => mod.liveTable(fallback3d, args))
       .then((instance) => {
         renderer3d = instance;
         launching = false;
-        if (opt.three) redraw();
+        if (opt.three && !unavailable) redraw();
         else drop3d();
       })
       .catch((err) => {
@@ -1450,11 +1916,15 @@ function render3d(...args) {
       });
   }
   try {
+    // Measure the hit targets in their final (untranslated) positions
+    // before placing the meshes, even on the very first WebGL frame.
+    if (renderer3d) document.documentElement.classList.add('glTable');
     result = renderer3d?.render(...args);
   } catch (err) {
     fallback3d(err);
   }
   document.documentElement.classList.toggle('glTable', !!result);
+  if (!launching) document.documentElement.classList.remove('warming');
   return result;
 }
 function scene(el, view) {
@@ -1466,8 +1936,38 @@ function scene(el, view) {
   if (orbit) view = { ...view, ...orbit };
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
+  let opening = 1;
+  if (fixed && el.openingAt != null) {
+    opening = animate() ? Math.min(1, (performance.now() - el.openingAt) / (el.joined ? 1480 : 1160)) : 1;
+    if (opening === 1) finishOpening(el);
+    else {
+      if (el.joined) {
+        const u = Math.max(0, Math.min(1, (opening - 0.73) / 0.24));
+        root.classList.add('arranging');
+        root.style.setProperty('--arrival', u * u * (3 - 2 * u));
+        if (opening > 0.76 && !el.docked) {
+          el.docked = true;
+          fx('dock', null, 0, 0.32);
+        }
+      } else {
+        const sweep = opening * opening * (3 - 2 * opening);
+        view = { ...view, pitch: view.pitch - Math.min(view.pitch, 6) * (1 - sweep), opening };
+      }
+      redraw();
+    }
+  }
   let span = fixed ? arrange(el, view, zoom, !!renderer3d && opt.three) : undefined;
-  const rect = el.getBoundingClientRect(),
+  if (el.scoreLayout && game?.result) {
+    el.scoreLayout.winner = game.result.winner;
+    if (el.victory != null && animate()) {
+      const t = Math.min(1, (performance.now() - el.victory) / 1450);
+      el.scoreLayout.celebration = t;
+      el.scoreLayout.accent = Math.sin(Math.PI * t) ** 2;
+      if (t < 1) redraw();
+      else el.victory = null;
+    }
+  }
+  const rect = neutralBox(el),
     w = rect.width;
   if (!layout && !fixed) {
     // Pull back only as far as needed on the first diagonal. Do not pump the
@@ -1490,17 +1990,31 @@ function scene(el, view) {
   const review =
     branch && el.id === 'goban'
       ? { line: branch.moves.slice(0, branch.step) }
-      : analysis && replay
-        ? { actual: game.moves[replay - 1], best: analysis.rows[replay - 1]?.best, preview: compare }
+      : analysis && replay && film.frames?.[film.index]?.phase !== 'before'
+        ? {
+            actual: game.moves[replay - 1],
+            best: analysis.rows[replay - 1]?.best,
+            preview: compare,
+            holding: heldComparison,
+            index: replay,
+            delta: forecast(analysis.rows[replay - 1]),
+          }
         : null;
   return {
     ...opt,
     ...view,
     tabletop: fixed,
+    opening,
+    reviewing: replay !== null,
+    seat: me,
+    reaching: el.reaching,
+    takeBack: el.takeBack,
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
     liberties: el.held,
     clock,
-    extinguish: fixed && game?.phase !== 'playing',
+    adjudicating: fixed && game?.phase === 'scoring',
+    victor: fixed ? game?.result?.winner : null,
+    extinguish: fixed && game?.phase === 'finished' && !game.result?.winner,
     countTime: el.countTime,
     elapsedSinceDebit,
     render3d,
@@ -1515,18 +2029,13 @@ function scene(el, view) {
       el.id === 'goban' && (replay !== null || (mode !== 'online' && game?.phase === 'playing'))
         ? mapAmount
         : 0,
+    preparing: !!layout && opt.three && !unavailable && !renderer3d,
+    lightAngle: opt.sun,
     sun: (opt.sun + view.yaw) % 360,
   };
 }
 function draw() {
-  if ($('still'))
-    paint(
-      $('still'),
-      { size: 9, board: exhibition },
-      { ...scene($('still'), menuView), coords: false },
-      null,
-      false,
-    );
+  if ($('still')) paint($('still'), exhibition(opt.size), scene($('still'), menuView), null, false);
   if (!$('goban') || !game) return;
   const g = currentPosition();
   paint(
@@ -1541,7 +2050,10 @@ window.addEventListener('resize', () => {
   redraw();
   if (sheet.open && $('practice')) notebook.draw();
   if (sheet.open && $('problem')) course.resize();
-  if (sheet.open && $('sample')) preview($('sample'), opt);
+  if (sheet.open && $('sample')) {
+    preview($('sample'), opt);
+    preview($('timbre'), opt);
+  }
 });
 // Direct manipulation is shared by the menu and every position, including replay.
 
@@ -1603,6 +2115,7 @@ function attachBoard(el, select, n) {
     const start = performance.now(),
       duration = 285 + Math.min(170, Math.abs(delta) * 1.75);
     const span = el.orbitSpan;
+    const minimum = el.orbitFit;
     const returnStep = () => {
       if (!el.isConnected || !el.orbit) return;
       const t = animate() ? Math.min(1, (performance.now() - start) / duration) : 1;
@@ -1615,10 +2128,15 @@ function attachBoard(el, select, n) {
         const fit = 0.977 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
         el.orbitSpan = Math.min(fit, span + (fit - span) * f);
       }
+      if (minimum != null) {
+        const remaining = Math.max(1, Math.abs(delta) / 46) * (1 - f);
+        el.orbitFit = minimum + (1.06 - minimum) * Math.max(0, 1 - remaining);
+      }
       if (t < 1) el.returnFrame = requestAnimationFrame(returnStep);
       else {
         el.orbit = null;
         el.orbitSpan = null;
+        el.orbitFit = null;
         el.returnFrame = 0;
       }
       redraw();
@@ -1626,8 +2144,37 @@ function attachBoard(el, select, n) {
     cancelAnimationFrame(el.returnFrame);
     returnStep();
   };
+  let buzz = 0;
   const paintAim = (e) => {
-    const p = locate(el, n, e);
+    let p = locate(el, n, e);
+    const old = press.aim;
+    if (old && p && (old.x !== p.x || old.y !== p.y)) {
+      // A little slack at the halfway line keeps the target under a resting finger.
+      const a = el.view.point(old.x, old.y),
+        b = el.view.point(p.x, p.y),
+        box = el.getBoundingClientRect();
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      if (
+        (e.clientX - box.left - a.x) * dx + (((e.clientY - box.top) * box.width) / box.height - a.y) * dy <
+        0.6 * (dx * dx + dy * dy)
+      )
+        p = old;
+      if (
+        p !== old &&
+        e.pointerType === 'touch' &&
+        opt.haptics &&
+        navigator.vibrate &&
+        performance.now() - buzz > 58
+      ) {
+        buzz = performance.now();
+        try {
+          navigator.vibrate(6);
+        } catch {}
+      }
+    }
+    if (p && old && p.x === old.x && p.y === old.y) return;
+    press.aim = p;
     ghost = p ? { ...p, drag: true } : null;
     draw();
   };
@@ -1647,7 +2194,21 @@ function attachBoard(el, select, n) {
     if (!select) return;
     ghost = q.prior;
     if (q.mode === 'aim') draw();
-    if (!cancelled) select(locate(el, n, e), q.mode === 'aim');
+    if (!cancelled) {
+      let p = locate(el, n, e);
+      if (p && q.mode === 'aim') p = q.aim;
+      else if (q.firstAim && Math.hypot(q.x - e.clientX, q.y - e.clientY) < 5)
+        p = q.firstAim.miss ? null : q.firstAim;
+      let cautious = false;
+      if (p && !q.mode && n >= 13 && e.pointerType === 'touch' && !opt.confirm && !q.firstAim) {
+        const a = el.view.point(p.x, p.y),
+          b = el.getBoundingClientRect();
+        const dx = e.clientX - b.left - a.x,
+          dy = ((e.clientY - b.top) * b.width) / b.height - a.y;
+        cautious = Math.hypot(dx, dy / el.view.tilt) > 0.41 * el.view.s * a.scale;
+      }
+      select(p, q.mode === 'aim', cautious);
+    }
   }
   // Zoom about the pointer. A crop only lasts until a point is chosen, so
   // the confirmation keys always return into view.
@@ -1699,11 +2260,14 @@ function attachBoard(el, select, n) {
     el.addEventListener(
       'pointerdown',
       (e) => {
-        if (!canZoom() || e.pointerType !== 'touch') return;
+        if (e.pointerType !== 'touch') return;
         touches.set(e.pointerId, e);
         if (touches.size >= 2) {
           clearTimeout(hold);
-          if (press?.mode === 'aim') ghost = press.prior;
+          if (press?.mode === 'aim') {
+            ghost = press.prior;
+            draw();
+          }
           if (press?.mode === 'group') {
             el.held = null;
             draw();
@@ -1712,7 +2276,7 @@ function attachBoard(el, select, n) {
           el.classList.remove('turning');
           el.setPointerCapture(e.pointerId);
           releaseOrbit();
-          pinch = fingers();
+          pinch = canZoom() ? fingers() : null;
           e.stopImmediatePropagation();
         }
       },
@@ -1743,6 +2307,7 @@ function attachBoard(el, select, n) {
   }
   el.onpointerdown = (e) => {
     suppressClick = false;
+    if (!select && e.target.closest('#matchCase,#ruleCase')) return;
     cancelCamera();
     wheelGoal = null;
     if (press || !e.isPrimary || e.button !== 0) return;
@@ -1754,6 +2319,7 @@ function attachBoard(el, select, n) {
       x: e.clientX,
       y: e.clientY,
       w: select ? r.width : Math.min(r.width, r.height * 1.3),
+      firstAim: el.firstAim,
       panX: zoom.x,
       panY: zoom.y,
       cx: r.x + r.width / 2,
@@ -1762,6 +2328,7 @@ function attachBoard(el, select, n) {
       pitch: view.pitch,
       prior: ghost,
     };
+    el.firstAim = null;
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
     if (select && (replay !== null || (game?.phase === 'playing' && !task && !locked && !offline)))
@@ -1827,8 +2394,18 @@ function attachBoard(el, select, n) {
     // Grab the near and far edges from opposite sides of the spindle.
     const direction = press.y < press.cy - press.w * 0.075 ? 1 : -1;
     const view = (el.orbit ??= { yaw: press.yaw, pitch: press.pitch });
-    view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
-    view.pitch = Math.max(select ? 0 : 23, Math.min(41, press.pitch + ((direction * dy) / press.w) * 72));
+    const compact = !select && compactTable(el);
+    if (compact) {
+      // Map a short sweep to the available arc. Consume overscroll here
+      // so reversing a finger or letting go never has to unwind a hidden turn.
+      const limit = menuLimit(el);
+      const delta = (direction * (e.clientX - (press.lastX ?? press.x)) * limit * 4) / press.w;
+      view.yaw = Math.max(-limit, Math.min(limit, ((view.yaw + 540) % 360) - 180 + delta));
+      press.lastX = e.clientX;
+    } else view.yaw = (press.yaw + ((direction * dx) / press.w) * 175 + 3600) % 360;
+    const tilt = (direction * (e.clientY - (press.lastY ?? press.y)) * 72) / press.w;
+    view.pitch = Math.max(select ? 0 : 23, Math.min(41, view.pitch + tilt));
+    press.lastY = e.clientY;
     redraw();
   };
   el.onpointerup = (e) => finish(e, false);
@@ -1845,7 +2422,11 @@ function cameraHeader() {
     (replay !== null || (mode !== 'online' && game.phase === 'playing')
       ? '<button data-do="field" aria-pressed="' +
         mapOn +
-        '" aria-label="Карта влияния" title="Карта влияния"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg><span>Влияние</span></button>'
+        '" aria-label="' +
+        (analysis && !branch ? 'Изменение территории по оценке KataGo' : 'Карта влияния') +
+        '" title="Карта"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg><span>' +
+        (analysis && !branch ? 'Территория' : 'Влияние') +
+        '</span></button>'
       : '') +
     (replay === null &&
     game.phase === 'playing' &&
@@ -1877,6 +2458,7 @@ function resetView() {
     cancelAnimationFrame(stage.returnFrame);
     Object.assign($('goban') ? opt : menuView, stage.orbit);
     stage.orbit = null;
+    stage.orbitFit = null;
   }
   const el = $('goban');
   if (el) {
@@ -1887,12 +2469,152 @@ function resetView() {
   glide($('still') ? menuView : opt, 0, 29, 375, true);
 }
 
+// Review owns one timer. It never asks the engine for invented plies:
+// an episode uses the recorded board, the move and a known alternative.
+const film = { timer: 0, frames: null, index: 0, playing: false, returnTo: null };
+function highlights() {
+  return swings(analysis.rows)
+    .sort((a, b) => b.swing - a.swing)
+    .slice(0, 3)
+    .sort((a, b) => a.i - b.i);
+}
+function reelHead() {
+  return '<div class="transport"><button data-do="reel" id="playRecord"></button><button data-do="episodes" id="episodes"></button></div>';
+}
+function reflectReel() {
+  if (!$('playRecord') || !analysis || branch) return;
+  const player = $('playRecord'),
+    episodes = $('episodes'),
+    still = film.frames?.[film.index];
+  const events = film.frames ? film.frames.filter((f) => f.phase === 'move') : highlights();
+  player.dataset.playing = String(film.playing);
+  player.setAttribute(
+    'aria-label',
+    film.playing ? 'Приостановить показ' : still ? 'Продолжить показ моментов' : 'Воспроизвести партию',
+  );
+  player.setAttribute('aria-pressed', String(film.playing));
+  player.disabled = !game.moves.length;
+  const label = still ? '×  ' + still.n + ' / ' + events.length : 'Моменты';
+  episodes.hidden = events.length === 0;
+  if (episodes.textContent !== label) episodes.textContent = label;
+  episodes.disabled = !events.length;
+  episodes.title = still
+    ? 'Завершить показ моментов'
+    : events.length
+      ? 'Показать переломные ходы'
+      : 'В оценённых ходах пока нет резких перемен';
+  episodes.setAttribute('aria-label', episodes.title);
+  episodes.setAttribute('aria-pressed', String(!!still));
+  const h = root.querySelector('aside h2');
+  const text = still
+    ? (still.phase === 'best' ? 'Вариант ' : still.phase === 'before' ? 'До хода ' : 'Ход ') + (still.i + 1)
+    : 'Ход ' + replay + ' / ' + game.moves.length;
+  if (h.textContent !== text) h.textContent = text;
+  const rail = $('brassRail');
+  if (rail) {
+    const n = game.moves.length || 1;
+    rail.style.setProperty('--ply', (100 * replay) / n + '%');
+    const marks = events.map((e) => '<i style="left:' + (100 * (e.i + 1)) / n + '%"></i>').join('');
+    if (rail.dataset.marks !== marks) {
+      rail.innerHTML = marks;
+      rail.dataset.marks = marks;
+    }
+  }
+  root.classList.toggle('beforeMoment', still?.phase === 'before');
+}
+function haltReel(exit = false) {
+  clearTimeout(film.timer);
+  film.playing = false;
+  if (exit) film.frames = null;
+  reflectReel();
+}
+function advanceRecord(first = false) {
+  if (!film.playing || document.hidden || sheet.open || !analysis || branch || replay == null)
+    return haltReel();
+  let end = false,
+    wait = 1220,
+    soundMove;
+  compare = false;
+  if (film.frames) {
+    if (!first) film.index++;
+    const f = film.frames[film.index];
+    replay = f.phase === 'before' ? f.i : f.i + 1;
+    compare = f.phase === 'best';
+    if (f.phase === 'move') soundMove = game.moves[f.i];
+    wait = { before: 1350, move: 2400, best: 2800 }[f.phase];
+    end = film.index === film.frames.length - 1;
+  } else {
+    replay = first && replay === game.moves.length ? 0 : Math.min(replay + 1, game.moves.length);
+    soundMove = game.moves[replay - 1];
+    if (soundMove?.captured?.length) wait = 1820;
+    end = replay === game.moves.length;
+  }
+  if (end) film.playing = false;
+  render();
+  if (soundMove) fx(soundMove.pass ? 'pass' : soundMove.color, soundMove, 0.085, 0.38);
+  if (!end) film.timer = setTimeout(() => advanceRecord(false), wait);
+}
+function toggleReel(episodes) {
+  if (!analysis || branch || replay === null) return;
+  if (!episodes && film.playing) return haltReel();
+  stopLine();
+  haltReel();
+  if (episodes) {
+    if (film.frames) {
+      film.frames = null;
+      replay = film.returnTo;
+      compare = false;
+      render();
+      return;
+    }
+    const events = highlights();
+    if (!events.length) return;
+    film.frames = events.flatMap(({ i, r }, index) => {
+      const same = r.actual.pass ? r.best.pass : r.best.x === r.actual.x && r.best.y === r.actual.y;
+      return (same ? ['before', 'move'] : ['before', 'move', 'best']).map((phase) => ({
+        i,
+        phase,
+        n: index + 1,
+      }));
+    });
+    film.returnTo = replay;
+    film.index = 0;
+  }
+  film.playing = true;
+  if (film.frames && !episodes && film.index < film.frames.length - 1) {
+    reflectReel();
+    film.timer = setTimeout(() => advanceRecord(false), 750);
+  } else {
+    film.index = 0;
+    advanceRecord(true);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) haltReel();
+});
+window.addEventListener('pagehide', () => haltReel());
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (film.playing && !e.target.closest?.('[data-do="reel"],[data-do="episodes"]')) haltReel();
+  },
+  true,
+);
+document.addEventListener('keydown', (e) => {
+  if (replay === null || sheet.open || branch || !analysis) return;
+  if (e.key === 'Escape' && film.frames) {
+    toggleReel(true);
+    return;
+  }
+  if (film.playing && !e.target.closest?.('[data-do="reel"],[data-do="episodes"]')) haltReel();
+});
+
 function graph() {
   const n = game.moves.length;
   return (
     '<div class="timeline"><div id="plot">' +
     analysis.chart() +
-    '</div><i id="needle" style="left:' +
+    '</div><div id="brassRail" aria-hidden="true"></div><i id="needle" style="left:' +
     (100 * replay) / (n || 1) +
     '%"></i><input type="range" aria-label="Номер хода" min="0" id="ply" max="' +
     n +
@@ -1902,6 +2624,7 @@ function graph() {
   );
 }
 function render() {
+  releaseComparison();
   unzoom();
   const g = plan || game,
     online = mode === 'online',
@@ -2002,14 +2725,19 @@ function render() {
       btn('accept', voted ? 'Ждём соперника' : 'Принять счёт', 'primary', voted || locked || offline) +
       btn('resume', 'Продолжить игру', '', locked || offline);
   } else {
-    title = totals ? score() : result(g);
-    info = g.result.timeout ? 'Время истекло' : g.result.resigned ? 'Партия завершена' : result(g);
+    const victor = g.result.winner === 1 ? 'Победа чёрных' : 'Победа белых';
+    title = totals ? score() : victor;
+    info = g.result.timeout
+      ? 'Время истекло'
+      : g.result.resigned
+        ? 'Соперник сдался'
+        : victor + ' · +' + decimal(g.result.margin);
     controls =
       (g.moves.length || online
         ? btn('review', 'Разобрать партию', 'primary')
         : btn('home', 'В меню', 'primary')) +
       '<div>' +
-      btn('sgf', 'Скачать SGF') +
+      btn('outcome', 'Итоги') +
       btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
       '</div>';
   }
@@ -2026,7 +2754,8 @@ function render() {
   const live = replay === null;
   const differentScene = !!$('still') || (!!lastView && (lastView.reviewPly === null) !== live);
   const variantChange = !live && root.classList.contains('variants') !== !!branch;
-  if (differentScene) changeScene();
+  const joined = !!(startFlight && $('still') && renderer3d?.begin(g.size));
+  if (differentScene && !joined) changeScene();
   if (live && !plaque) leaveBanner(root.querySelector('.scorePlate'));
   const headerBefore = live && !differentScene && measureHeader(root.querySelector('header'));
   root.className = live
@@ -2045,7 +2774,9 @@ function render() {
     '<canvas id="goban" tabindex="0" aria-label="Доска го. Стрелки для выбора, Enter для хода"></canvas><aside>' +
     '<section aria-live="polite"><h2>' +
     title +
-    '</h2><small>' +
+    '</h2>' +
+    (analysis && !branch ? reelHead() : '') +
+    '<small>' +
     info +
     '</small></section>' +
     (branch
@@ -2063,6 +2794,7 @@ function render() {
   if (plaque) {
     const panel = root.querySelector('aside section');
     panel.className = 'scorePlate';
+    if (g.result) panel.dataset.winner = g.result.winner;
     panel.dataset.finish = [1, 2, 4, 5, 6].includes(opt.theme) ? 'wood' : 'slate';
     if (totals) {
       panel.setAttribute('aria-live', 'off');
@@ -2083,20 +2815,48 @@ function render() {
   const scoring = counting && !lastView?.counting && replay === null;
   if (live) {
     const board = $('goban');
-    const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
-    startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
+    if (startFlight) {
+      board.openingAt = performance.now();
+      board.joined = joined;
+      board.opened = new Promise((resolve) => {
+        board.arrived = resolve;
+      });
+      if (joined) fx('drawer', null, 0, 0.52);
+    } else if (playing && prior?.openingAt != null) {
+      board.openingAt = prior.openingAt;
+      board.joined = prior.joined;
+      board.docked = prior.docked;
+      board.opened = prior.opened;
+      board.arrived = prior.arrived;
+    }
+    const kind = g.result ? 'end' : totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
+    startLayout(
+      board,
+      prior,
+      kind,
+      g.result ? Math.min(opt.pitch, 16) : totals ? Math.min(opt.pitch, 9) : undefined,
+      animate(),
+    );
     if (scoring && animate()) board.countTime = 0;
+    if (plaque && g.result && lastView && !lastView.finished && animate()) board.victory = performance.now();
     if (animate() && prior?.markers && !scoring && g.size * g.size === prior.markers.radii.length) {
       board.markerChange = { start: performance.now(), from: prior.markers };
     }
   }
   if (entering) music();
   root.querySelector('.reset').setAttribute('aria-label', 'Сбросить ракурс');
-  draw();
+  // A WebGL flight paints its own first frame synchronously. Drawing
+  // the destination before that would submit the same scene up to three
+  // times and briefly put an airborne stone at its final intersection.
+  const changed = g.moves.length !== render.last;
+  const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
+  const flight = animate() && live && playing && (placing || ghost);
+  if (!flight || !document.documentElement.classList.contains('glTable')) draw();
+  // Compiling materials for the first game is outside the camera timeline.
+  if (startFlight && $('goban').openingAt != null) $('goban').openingAt = performance.now();
   publish();
   const el = $('goban');
 
-  const changed = g.moves.length !== render.last;
   if (ghost && !ghost.drag) ghost.from = lastView?.target;
 
   const position = currentPosition();
@@ -2104,6 +2864,7 @@ function render() {
     target: ghost ? { x: ghost.x, y: ghost.y } : null,
     position: position.board.slice(),
     reviewPly: replay,
+    finished: !!g.result,
     counting,
     get pitch() {
       return el.scorePitch ?? opt.pitch;
@@ -2114,10 +2875,10 @@ function render() {
     (branch ||
       (replay !== null && lastView.reviewPly !== null && replay !== lastView.reviewPly) ||
       (replay === null && g.moves.length < render.last));
-  if (differentScene) {
+  if (differentScene && !joined) {
     enter(root.querySelector('header'), -5, 50);
     if (live) enter(root.querySelector('.players'), 0, 65);
-  } else if (live) moveHeader(headerBefore, root.querySelector('header'));
+  } else if (live && !joined) moveHeader(headerBefore, root.querySelector('header'));
   if (!live && (entering || differentScene || variantChange)) enter(root.querySelector('aside'), 0, 45);
   else if (
     live &&
@@ -2132,17 +2893,34 @@ function render() {
   if (live && !renderer3d && previousAction !== root.querySelector('.controls button')?.dataset.do)
     enter(root.querySelector('.controls'), 0);
   if (analysis && !branch) readChance();
-  const placing = g.lastMove && !g.lastMove.pass && changed && g.moves.length > render.last;
   el.updatePile = () => {
     if (renderer3d && el.isConnected && replay === null && !el.dropping) draw();
   };
   if (replay === null) {
-    syncBowls(plan ? 'plan-' + moveId : moveId, g, opt, animate(), fx, draw);
-    if (renderer3d && g.moves.length !== render.last) draw();
+    el.reaching = animate() && placing && !lastView?.target;
+    syncBowls(plan ? 'plan-' + moveId : moveId, g, opt, animate(), fx, draw, el.reaching ? 282 : 120);
+    if (renderer3d && changed && !flight) draw();
   }
-  if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
+  if (flight || (animate() && (scoring || rewinding))) {
     const selection = ghost;
-    const duration = rewinding ? 205 : scoring ? 3200 : selection ? 265 : 385;
+    el.takeBack = !!(
+      rewinding &&
+      live &&
+      !plan &&
+      lastView?.reviewPly === null &&
+      g.moves.length < render.last
+    );
+    const duration = el.takeBack
+      ? 480
+      : rewinding
+        ? 205
+        : scoring
+          ? 3200
+          : selection
+            ? 295
+            : el.reaching
+              ? 440
+              : 355;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
@@ -2181,7 +2959,7 @@ function render() {
     settle(started);
   }
   render.last = g.moves.length;
-  function select(p, aimed = false) {
+  function select(p, aimed = false, cautious = false) {
     if (zoom.k > 1 && p) {
       unzoom();
       redraw();
@@ -2215,7 +2993,7 @@ function render() {
       draw();
       return;
     }
-    if (opt.confirm) {
+    if (opt.confirm || cautious) {
       if (aimed) el.snapshot.target = p;
       ghost = p;
       render();
@@ -2254,6 +3032,8 @@ function render() {
   const slider = $('ply');
   if (slider) {
     slider.oninput = () => {
+      haltReel(true);
+      releaseComparison();
       compare = false;
       stopLine();
       replay = Number(slider.value);
@@ -2269,6 +3049,24 @@ function render() {
       redraw();
     };
     slider.onchange = slider.oninput;
+    // Make a ribbon at an important move an exact target on long records.
+    slider.onpointerdown = (e) => {
+      const markers = [...$('brassRail').children];
+      const hit = markers
+        .map((m) => m.getBoundingClientRect())
+        .find(
+          (r) =>
+            Math.abs(e.clientX - r.x - r.width / 2) <= 8 && Math.abs(e.clientY - r.y - r.height / 2) <= 12,
+        );
+      if (!hit) return;
+      const index = markers.findIndex((m) => m.getBoundingClientRect().left === hit.left);
+      const list = film.frames ? film.frames.filter((f) => f.phase === 'move') : highlights();
+      if (!list[index]) return;
+      e.preventDefault();
+      slider.value = list[index].i + 1;
+      slider.oninput();
+      fx('latch', slider, 0, 0.32);
+    };
   }
 }
 let code = new URLSearchParams(location.search).get('room') || '';
@@ -2397,7 +3195,83 @@ async function connect(op) {
     if (net === c) networkError('Не удалось подключиться к PocketNet');
   }
 }
+let heldComparison = false,
+  mapRequest;
+const releaseComparison = installHold(
+  root,
+  (key) => {
+    if (!analysis || branch || !replay) return;
+    haltReel(true);
+    const state = { was: compare, key, index: replay, owner: analysis };
+    heldComparison = true;
+    compare = !compare;
+    const row = analysis.rows[replay - 1];
+    key.setAttribute('aria-pressed', String(compare));
+    root.querySelector('.moveView').classList.add('heldComparison');
+    key.dataset.caption = compare ? 'Вариант' : 'В партии';
+    redraw();
+    preparePreview(row);
+    return state;
+  },
+  ({ was, key, index, owner }) => {
+    heldComparison = false;
+    if (analysis !== owner || index !== replay) return;
+    compare = was;
+    key.setAttribute('aria-pressed', String(was));
+    delete key.dataset.caption;
+    root.querySelector('.moveView')?.classList.remove('heldComparison');
+    redraw();
+    setTimeout(() => {
+      if (owner === analysis && !heldComparison) updateStudy();
+    }, 70);
+  },
+);
+// Positions are cheap to recompute on demand. Keep arrays out of the save file.
+function preparePreview(row) {
+  if (
+    !row ||
+    row.beforeMap ||
+    !replay ||
+    branch ||
+    (!compare && !mapOn && !heldComparison) ||
+    mapRequest?.row === row
+  )
+    return;
+  mapRequest?.controller.abort();
+  const controller = new AbortController(),
+    index = replay,
+    owner = analysis;
+  const req = (mapRequest = { row, controller });
+  evaluatePly(beforePly(game, index - 1), game.moves[index - 1], controller.signal)
+    .then((fresh) => {
+      if (controller.signal.aborted || owner !== analysis) return;
+      if (
+        fresh.best.x === row.best.x &&
+        fresh.best.y === row.best.y &&
+        !!fresh.best.pass === !!row.best.pass
+      ) {
+        row.beforeMap = fresh.beforeMap;
+        row.bestMap = fresh.bestMap;
+        row.playedMap = fresh.playedMap;
+      }
+      if (index === replay) redraw();
+    })
+    .catch(() => {
+      if (!controller.signal.aborted && owner === analysis && replay === index)
+        toast('Карта территории недоступна');
+    })
+    .finally(() => {
+      if (mapRequest === req) mapRequest = null;
+    });
+}
+function forecast(row) {
+  if (!row || !row.beforeMap || branch || (!mapOn && !compare && !heldComparison)) return null;
+  return difference(row.beforeMap, compare ? row.bestMap : row.playedMap);
+}
+
 function readChance() {
+  reflectReel();
+  preparePreview(analysis.rows[replay - 1]);
   root.querySelector('[data-do=line-open]').disabled = !analysis.rows[replay - 1];
   const r = analysis.rows[Math.max(0, replay - 1)];
   const v = replay ? r?.after : r?.before;
@@ -2434,7 +3308,7 @@ function updateStudy(completed) {
     readChance();
     if (completed === replay) redraw();
   }
-  if ($('eval')) {
+  if ($('eval') && !heldComparison) {
     const panel = analysis.panel(replay, compare);
     if ($('eval').innerHTML !== panel) $('eval').innerHTML = panel;
   }
@@ -2605,6 +3479,8 @@ function register() {
     persist();
 }
 function review() {
+  haltReel(true);
+  mapRequest?.controller.abort();
   resetBowls();
   resetMap();
   if (net) disconnect(true);
@@ -2623,8 +3499,41 @@ function review() {
   );
   register();
   replay = game.moves.length;
+  travel.reset();
   sheet.close();
   render();
+}
+async function showFolio() {
+  const date = archive.find((r) => r.id === moveId)?.date ?? Date.now();
+  const title = 'Go-' + game.size + '-' + game.moves.length + '.png';
+  popup(
+    'Итоги партии',
+    '<canvas id="keepsake" role="img"></canvas><div class="folioActions">' +
+      btn('save-card', 'Готовим…', 'primary', true) +
+      btn('sgf', 'Скачать SGF') +
+      '</div>',
+  );
+  const tile = $('keepsake'),
+    saveButton = sheet.querySelector('[data-do="save-card"]');
+  tile.setAttribute('aria-label', result(game) + ' · Ходов ' + game.moves.length);
+  try {
+    const blob = await folio(tile, game, opt, date);
+    saveButton.disabled = false;
+    saveButton.textContent = 'Сохранить PNG';
+    saveButton.onclick = () => {
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = title;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    };
+  } catch {
+    const error = document.createElement('p');
+    error.textContent = 'Не удалось подготовить изображение. Запись партии доступна в SGF.';
+    tile.replaceWith(error);
+    saveButton.remove();
+  }
 }
 function download() {
   const a = document.createElement('a');
@@ -2640,6 +3549,11 @@ document.addEventListener('click', async (e) => {
   const value = e.target.closest('[data-do]')?.dataset.do;
   if (!value) return;
   const [a, k, v] = value.split(':');
+  if (a === 'reel' || a === 'episodes') return toggleReel(a === 'episodes');
+  if (film.frames || film.playing)
+    haltReel(['prev', 'next', 'jump', 'pivot', 'compare', 'line-open', 'load', 'picture'].includes(a));
+  if (a === 'case-back') return backToTray();
+  if (a === 'weaker' || a === 'stronger') return changeStrength(a === 'weaker' ? -1 : 1);
   if (a === 'advanced') return advanced();
   if (a === 'setup-back') return setup();
   if (a === 'standard') {
@@ -2648,6 +3562,7 @@ document.addEventListener('click', async (e) => {
     return setup();
   }
   if (a === 'close') {
+    if (travel.back()) return;
     if (net && !game) disconnect(true);
     sheet.close();
     return;
@@ -2686,6 +3601,9 @@ document.addEventListener('click', async (e) => {
     musicControl(a);
     return;
   }
+  if (['song', 'prev-track', 'next-track', 'pause-track'].includes(a))
+    fx('transport', e.target.closest('button'));
+  if (a === 'song') musicControl('choose', k);
   if (a === 'settings') settings();
   if (a === 'studio') {
     const d = document.createElement('dialog');
@@ -2700,6 +3618,7 @@ document.addEventListener('click', async (e) => {
     document.body.append(d);
     d.querySelector('button').onclick = () => d.close();
     d.addEventListener('close', () => d.remove(), { once: true });
+    listenToRail(d.querySelector('input[type=range]'), fx);
     d.showModal();
     try {
       const { studio } = await import('./studio.js');
@@ -2735,9 +3654,25 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'listen') {
     await unlock();
-    if (opt.sound && sheet.open) fx('demo');
+    if (opt.sound && sheet.open) {
+      fx('demo');
+      if (animate())
+        $('timbre')?.animate(
+          [
+            { filter: 'brightness(1)' },
+            { filter: 'brightness(1.22)', offset: 0.06 },
+            { filter: 'brightness(1)', offset: 0.26 },
+            { filter: 'brightness(1.16)', offset: 0.39 },
+            { filter: 'brightness(1)' },
+          ],
+          { duration: 960 },
+        );
+    }
   }
-  if (a === 'field') toggleMap();
+  if (a === 'field') {
+    toggleMap();
+    fx(mapOn ? 'latch' : 'release', e.target.closest('button'));
+  }
   notebook.action(a, k);
   course.action(a, k);
   if (a === 'backup') {
@@ -2765,11 +3700,22 @@ document.addEventListener('click', async (e) => {
     else stepLine(branch.step + 1, true);
     return;
   }
-  if (a === 'report') popup('Разбор · KataGo', '<div id="report">' + analysis.report() + '</div>');
-  if (a === 'jump') {
+  if (a === 'report')
+    popup(
+      'Разбор · KataGo',
+      '<div id="report">' +
+        analysis.report() +
+        '</div>' +
+        (game.result ? btn('outcome', 'Итоги партии') : ''),
+    );
+  if (a === 'jump' || a === 'pivot') {
     sheet.close();
     replay = Number(k);
     compare = false;
+    if (a === 'pivot' && !mapOn) {
+      mapOn = true;
+      mapAmount = 1;
+    }
     render();
   }
   if (a === 'study-run') {
@@ -2780,11 +3726,12 @@ document.addEventListener('click', async (e) => {
     }
     updateStudy();
   }
-  if (a === 'compare') {
+  if (a === 'compare' && analysis && !branch) {
     compare = !compare;
     render();
   }
   if (a === 'set') {
+    const changed = Number(opt[k]) !== Number(v);
     opt[k] = k === 'dark' ? v === '1' : Number(v);
     if (k === 'pitch') opt.yaw = 0;
     persist();
@@ -2794,9 +3741,20 @@ document.addEventListener('click', async (e) => {
       musicPaused = false;
       music();
     }
-    if (k === 'pieces') fx(1);
-    if (k === 'level') $('rivalNote').textContent = levelNotes[opt.level];
-    if (k === 'fittings') redraw();
+    if (changed && k === 'pieces') fx('land', e.target.closest('button'));
+    else if (changed) fx(k === 'theme' ? 'dock' : 'slide', e.target.closest('button'));
+    if (k === 'size' && changed && $('still')) {
+      tunePanel();
+      draw();
+    }
+    if (k !== 'size' && $('matchCase')) {
+      tunePanel();
+      redraw();
+    }
+    if (k === 'fittings') {
+      redraw();
+      travel.refresh();
+    }
     if (['dark', 'pitch', 'theme', 'pieces', 'mood'].includes(k)) {
       appearance();
       preview($('sample'), opt);
@@ -2812,14 +3770,20 @@ document.addEventListener('click', async (e) => {
     appearance();
     if (k === 'sound') {
       if (opt.sound) {
-        unlock();
-        fx(1);
+        const start = performance.now();
+        unlock()?.then(() => {
+          if (opt.sound && performance.now() - start < 160) fx('latch', e.target);
+        });
       } else hush();
-    }
+    } else fx(opt[k] ? 'latch' : 'release', e.target.closest('button'));
     e.target.closest('button').setAttribute('aria-checked', String(opt[k]));
     $('effects').hidden = !opt.sound;
+    if (k === 'sound' && opt.sound) preview($('timbre'), opt);
     draw();
-    if (k === 'three') fitBowls(opt);
+    if (k === 'three') {
+      fitBowls(opt);
+      travel.refresh();
+    }
   }
   if (a === 'bot' || a === 'local') {
     mode = a;
@@ -2937,7 +3901,8 @@ document.addEventListener('click', async (e) => {
     render();
   }
   if (a === 'sgf') download();
-  if (a === 'load') {
+  if (a === 'outcome' && game?.result) showFolio();
+  if (a === 'load' || a === 'picture') {
     moveId = archive[k].id;
     me = archive[k].me || 0;
     game = Go.hydrateGame(archive[k].game);

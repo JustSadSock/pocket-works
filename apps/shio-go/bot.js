@@ -1,6 +1,5 @@
 import { createNetwork, evaluateSteps } from './katago.js';
-import { getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
-const BUILD = '2.18.0';
+import { BUILD, getNeighbors, getGroup, legalMoves, playMove, cloneGame, inspectMove } from './go-engine.js';
 const WORKER_URL = new URL(`./kata-worker.js?v=${BUILD}`, import.meta.url).href;
 let nextRequestId = 1;
 const sessions = new Set();

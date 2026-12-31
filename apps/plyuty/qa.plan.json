@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "survival",
+      "kind": "node-test",
+      "tier": "smoke",
+      "files": [
+        "tests/journey.test.mjs",
+        "tests/systems.test.mjs",
+        "tests/grade.test.mjs",
+        "tests/survival.test.mjs",
+        "tests/landing.test.mjs",
+        "tests/infected-motion.test.mjs",
+        "tests/hands.test.mjs",
+        "tests/village.test.mjs",
+        "tests/combat.test.mjs",
+        "tests/momentum.test.mjs",
+        "tests/contact.test.mjs",
+        "tests/grounded.test.mjs",
+        "tests/contacts-body.test.mjs",
+        "tests/threshold.test.mjs",
+        "tests/ragdoll.test.mjs",
+        "tests/presence.test.mjs",
+        "tests/living-pose.test.mjs",
+        "tests/reaction.test.mjs",
+        "tests/transitions.test.mjs",
+        "tests/arms.test.mjs",
+        "tests/threats.test.mjs",
+        "tests/workshop.test.mjs"
+      ]
+    },
+    {
+      "id": "visual",
+      "kind": "visual",
+      "tier": "smoke",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "ready": "#primary-action",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#controls"
+        },
+        {
+          "action": "visible",
+          "selector": "#sheet"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}

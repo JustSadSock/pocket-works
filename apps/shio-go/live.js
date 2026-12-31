@@ -1,3 +1,7 @@
+import { instrument } from './instrument.js';
+import { rememberTable, beginTable, openingFrame, clearStones, arrive, trackTable } from './opening.js';
+import { mountDesk } from './furniture.js';
+import { eye, neutralBox } from './desk.js';
 import { positionPlaque } from './scoreboard.js';
 import { carvedKey, legend } from './keys.js';
 // The camera and the DOM share the original tabletop projection. World units
@@ -5,7 +9,16 @@ import { carvedKey, legend } from './keys.js';
 import * as T from './three.min.js';
 import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
-import { boardTexture, inkMark, inkPose } from './board.js';
+import {
+  boardTexture,
+  brushCorners,
+  markScale,
+  inkMark,
+  inkPose,
+  landing,
+  reach,
+  withdraw,
+} from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
 const cloth = new Image();
@@ -24,11 +37,25 @@ function fillBatch(batch, poses, teeth = false) {
       }
   }
   batch.count = i;
+  if (!i) return;
   if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
   batch.instanceMatrix.needsUpdate = true;
 }
 function positionTable(world, g, opt, ghost, showScore, progress, previous, layout) {
   const { groups, contacts, cups, base } = world.userData;
+  // The opening borrows the lobby poses while the match draws. Distinct
+  // pools keep those coordinates immutable, and avoid building a pair
+  // of Object3Ds per occupied point on each frame of a camera gesture.
+  const pool = (world.userData[opt.layout ? 'menuObjects' : 'matchObjects'] ??= []);
+  let used = 0;
+  function place(x, y, z, r = 1) {
+    const p = (pool[used++] ??= pose(0, 0, 0));
+    p.position.set(x, y, z);
+    p.rotation.set(0, 0, 0, 'XYZ');
+    p.scale.setScalar(r);
+    p.grain = undefined;
+    return p;
+  }
   const n = g.size,
     step = 10 / (n - 1 + (n >= 13 ? 2.14 : 2.22));
   const radius = step * (opt.pieces === 0 ? 0.431 : 0.467);
@@ -38,10 +65,11 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     shades = [];
   const tower = opt.pieces === 0 ? opt.towerHeight : 1;
   function contact(X, Y, Z, r) {
-    const o = pose(X, Y + 0.006, Z, r);
+    const o = place(X, Y + 0.006, Z, r);
     o.rotation.x = -Math.PI / 2;
     shades.push(o);
   }
+  if (layout.arrival) clearStones(layout.arrival, sets, step, contact);
   counters(world, opt.markers, g, opt, x, z, step, contact);
   const held = opt.liberties;
   positionPins(world, held, x, z, step, opt.theme);
@@ -51,9 +79,25 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     if (!color) return;
     const a = i % n,
       b = Math.floor(i / n);
+    if (opt.takeBack && previous && !v) {
+      const q = withdraw(n, i, color, opt.seat, progress);
+      if (q.scale > 0.001) {
+        const p = place(x(q.x), 0.89 + step * q.lift, z(q.y), radius * q.scale);
+        p.grain = i;
+        p.rotation.y = (i * 1.93) % Math.PI;
+        p.rotation.x = (color === 1 ? -1 : 1) * 0.22 * Math.sin(Math.PI * progress);
+        p.scale.y *= tower;
+        sets[color - 1].push(p);
+        if (q.lift < 0.42) contact(p.position.x, 0.89, p.position.z, step * 1.55 * (1 - q.lift / 0.42));
+      }
+      return;
+    }
     const last = !previous && !ghost && !showScore && g.lastMove?.x === a && g.lastMove?.y === b;
-    const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
-    const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
+    const travel = last && opt.reaching && progress < 1 ? landing(n, g.lastMove, opt, progress) : null;
+    const lift = travel?.lift ?? (last ? Math.max(0, 1 - progress * 2.9) ** 2 * 0.13 : 0);
+    const bounce = last
+      ? Math.sin(Math.PI * (travel?.settle ?? Math.min(1, Math.max(0, (progress - 0.34) * 3.7))))
+      : 0;
     const factor = opt.markers?.removed[i]
       ? 1 - 0.45 * opt.markers.removed[i]
       : previous && v !== previous[i]
@@ -62,15 +106,35 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
           : (1 - progress) ** 2
         : 1;
     if (factor < 0.001) return;
-    const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
+    const p = place(
+      x(travel?.x ?? a),
+      0.89 + step * (lift + bounce * 0.026),
+      z(travel?.y ?? b),
+      radius * factor,
+    );
     if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
+    if (layout.arrival && !last) {
+      const k = Math.min(1, Math.max(0, (layout.arrival.t - 0.59 - (i % 7) * 0.016) / 0.23));
+      if (k === 0) return;
+      p.position.y += step * 2.6 * (1 - k) ** 2;
+      p.scale.multiplyScalar(1 - (1 - k) ** 4);
+    }
     p.grain = i;
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
-    if (last && progress > 0.34 && progress < 1) {
-      const u = (progress - 0.34) / 0.66,
+    if (opt.pieces === 1) {
+      const angle = i * 2.39996;
+      p.scale.x *= 1 + 0.009 * Math.cos(angle);
+      p.scale.z *= 1 - 0.008 * Math.cos(angle);
+      p.scale.y *= 1 + 0.035 * Math.sin(angle);
+    }
+    if (travel)
+      p.rotation.z = (color === 1 ? 1 : -1) * 0.19 * Math.sin(Math.min(1, progress / 0.64) * Math.PI);
+    if (last && progress > (travel ? 0.64 : 0.34) && progress < 1) {
+      const u = travel?.settle ?? (progress - 0.34) / 0.66,
         a = i * 2.4 + color;
-      const lean = (opt.pieces === 0 ? 0.055 : 0.105) * Math.sin(u * 10) * (1 - u) ** 3;
+      const lean =
+        (opt.pieces === 0 ? 0.045 : 0.115) * Math.sin(u * (12 + 0.8 * Math.sin(a))) * (1 - u) ** 2.2;
       p.rotation.x = lean * Math.cos(a);
       p.rotation.z = lean * Math.sin(a);
       p.position.y += Math.abs(lean) * radius * (opt.pieces === 0 ? 0.7 : 0.18);
@@ -78,35 +142,65 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       p.position.z -= lean * step * 0.29 * Math.cos(a);
     }
     sets[color - 1].push(p);
-    contact(x(a), 0.89, z(b), step * 1.61 * factor);
+    if (p.position.y < 0.89 + step * 0.52 && lift < 0.52)
+      contact(p.position.x, 0.89, p.position.z, step * 1.55 * factor * (1 - lift / 0.52));
   });
   if (ghost && !g.board[ghost.x + n * ghost.y]) {
     const t = progress * progress * (3 - 2 * progress),
-      from = ghost.from || { x: n * 0.54, y: n + 0.4 };
+      from = ghost.from || reach(n, g.turn, opt.seat);
     const X = from.x + (ghost.x - from.x) * t,
       Y = from.y + (ghost.y - from.y) * t;
     const arc =
       Math.sin(Math.PI * progress) * Math.min(1.9, Math.hypot(ghost.x - from.x, ghost.y - from.y) * 0.41);
-    const p = pose(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
+    const p = place(x(X), 0.89 + step * (0.085 + arc), z(Y), radius);
     p.grain = ghost.x + n * ghost.y;
     p.rotation.y = (p.grain * 1.93) % Math.PI;
     p.scale.y *= tower;
     sets[g.turn - 1].push(p);
-    contact(x(X), 0.89, z(Y), step * 1.56);
+    if (arc < 0.55) contact(x(X), 0.89, z(Y), step * 1.43 * (1 - arc / 0.55));
     if (layout.snapshot) layout.snapshot.target = { x: X, y: Y };
   }
-  marks(world, x, z, step, ghost || (!showScore && !opt.review && g.lastMove), opt.theme, !!ghost);
+  marks(
+    world,
+    x,
+    z,
+    step,
+    ghost || (!showScore && !opt.review && g.lastMove),
+    opt.theme,
+    !!ghost,
+    n,
+    progress,
+  );
   const live = opt.tabletop ? liveCups() : [];
   for (const [i, cup] of cups.entries()) {
     const loc = layout.bowls?.[i];
     cup.visible = !!loc;
-    if (!loc) continue;
+    if (!loc) {
+      // On narrow tables there is only a counter. Still lift each stone
+      // from its intersection after contact, in the normal capture order.
+      for (const f of live[i]?.flights || []) {
+        const t = Math.min(1, (f.phase || 0) * 1.4);
+        if (t >= 1) continue;
+        const s = 1 - t * t * (3 - 2 * t);
+        const p = place(
+          x(f.pos.x) + (i ? 1 : -1) * 0.77 * t * t,
+          0.89 + 1.55 * t,
+          z(f.pos.y) - 0.88 * t * t,
+          radius * s,
+        );
+        p.grain = f.index;
+        p.rotation.z = t * 0.42;
+        sets[1 - i].push(p);
+        if (t < 0.2) contact(p.position.x, 0.89, p.position.z, step * 1.55 * (1 - 5 * t));
+      }
+      continue;
+    }
     const { cx, cz, r } = loc;
     cup.position.set(cx, 0, cz);
     cup.scale.setScalar(r / 1.32);
     contact(cx, 0, cz, r * 2.62);
     function resting(p) {
-      const body = pose(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
+      const body = place(cx + p.x * r, (0.2 + Math.max(0, p.z - 0.109)) * r, cz + p.y * r, 0.218 * r);
       body.grain = p.grain ?? p.i;
       body.rotation.set(p.tiltX, p.angle * 0.35, p.tiltZ, 'XZY');
       body.position.y += r * 0.055 * (p.tiltX ** 2 + p.tiltZ ** 2);
@@ -118,30 +212,46 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       const q = resting(f.body),
         t = f.phase || 0,
         k = t * t * (3 - 2 * t);
-      const p = pose(x(f.pos.x), 0.89, z(f.pos.y), radius);
+      const p = place(x(f.pos.x), 0.89, z(f.pos.y), radius);
       p.position.lerp(q.position, k);
       p.scale.lerp(q.scale, k);
       const arc = 4 * t * (1 - t),
         bend = (f.variation - 0.5) * arc;
-      p.position.y += arc * (1.56 + f.variation * 0.97);
+      p.position.y += arc * (1.32 + f.variation * 0.74);
       p.position.z += bend * 0.85;
       p.position.x += bend * 0.36 * (i ? 1 : -1);
       p.grain = f.index;
       p.rotation.y = (1 - k) * ((f.index * 1.93) % Math.PI) + k * q.rotation.y + arc * f.body.spin * 0.18;
-      p.rotation.x = k * q.rotation.x + bend * 0.85;
-      p.rotation.z = k * q.rotation.z + arc * 0.26 * Math.sin(t * 5);
+      p.rotation.x = k * q.rotation.x + bend * 0.63;
+      p.rotation.z = k * q.rotation.z + arc * 0.21 * Math.sin(t * 5);
+      if (t < 0.12) contact(p.position.x, 0.89, p.position.z, step * 1.55 * (1 - t / 0.12));
       sets[1 - i].push(p);
     }
   }
   groups.forEach((batches, i) => batches.forEach((batch, j) => fillBatch(batch, sets[i], j === 1)));
   fillBatch(contacts, shades);
+  return sets;
 }
-export async function liveTable(lost) {
+// Keep the initial Canvas table fully interactive while starting the GPU.
+// Let the browser present it before context creation, model construction
+// and shader compilation, particularly on software WebGL.
+const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
+export async function liveTable(lost, initial) {
   await cloth.decode();
+  await nextPaint();
+  await nextPaint();
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
+  // A CPU rasterizer shades every sample in software. Retain MSAA and the
+  // full geometry, but avoid multiplying the work by the screen's DPR.
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const software =
+    debug &&
+    /SwiftShader|llvmpipe|softpipe|WARP|Microsoft Basic Render/i.test(
+      gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+    );
   const scene = new T.Scene(),
     world = new T.Group(),
     camera = new T.PerspectiveCamera(26, 1, 0.5, 220);
@@ -152,9 +262,10 @@ export async function liveTable(lost) {
   renderer.shadowMap.type = T.VSMShadowMap;
   renderer.shadowMap.autoUpdate = false;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 4;
-  sun.shadow.blurSamples = 10;
+  const shadowSize = software ? 512 : 1024;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
+  sun.shadow.radius = software ? 2 : 4;
+  sun.shadow.blurSamples = software ? 5 : 10;
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 58 });
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00015;
@@ -241,57 +352,147 @@ export async function liveTable(lost) {
   canvas.addEventListener('webglcontextlost', () => {
     if (!closed) lost(new Error('WebGL context lost'));
   });
+  // Render the lens through a cropped frustum before the shared front
+  // buffer is painted. Only the area under the finger needs extra pixels.
+  const loupe = document.createElement('canvas');
+  function closeUp(cam, ghost, width) {
+    const p = cam.point(ghost.x, ghost.y);
+    const diameter = 140 / 2.6;
+    const size = Math.min(320, canvas.width, canvas.height);
+    if (loupe.width !== size || loupe.height !== size) loupe.width = loupe.height = size;
+    const m = camera.projectionMatrix,
+      old = m.clone();
+    try {
+      m.elements[0] = m.elements[5] = (2 * cam.focal) / diameter;
+      m.elements[8] = (2 * (p.x - width / 2)) / diameter;
+      m.elements[9] = (2 * (cam.cy - p.y)) / diameter;
+      camera.projectionMatrixInverse.copy(m).invert();
+      renderer.setViewport(0, 0, size, size);
+      renderer.setScissor(0, 0, size, size);
+      renderer.setScissorTest(true);
+      renderer.render(scene, camera);
+      loupe.getContext('2d').drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+      canvas.detail = loupe;
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, canvas.width, canvas.height);
+      m.copy(old);
+      camera.projectionMatrixInverse.copy(old).invert();
+    }
+  }
+  let neutralDistance = 0,
+    projection;
+  let lastEye;
+  function viewFrom(px, reuse = false) {
+    const hover = mountDesk(world, projection, sun, renderer);
+    // Pointer and scroll events can arrive together with a camera frame.
+    // Reuse the preserved buffer only when both the scene and the controls
+    // still match. The hit plane above was refreshed even on a cache hit.
+    if (reuse && lastEye === px && !hover && !renderer.shadowMap.needsUpdate) return;
+    lastEye = px;
+    const origin = camera.position.clone();
+    if (px)
+      camera.translateX((2 * px * neutralDistance) / (innerWidth * camera.projectionMatrix.elements[0]));
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      camera.position.copy(origin);
+      camera.updateMatrixWorld();
+    }
+  }
+  function prepare(size, opt) {
+    const id = [size, opt.theme, opt.pieces, opt.coords].join('/');
+    if (id === key) return id;
+    dispose(world);
+    world.userData = {};
+    build(world, { n: size, theme: opt.theme, style: opt.pieces, coords: opt.coords, live: true }, cloth);
+    key = id;
+    shadowKey = null;
+    return id;
+  }
+  function close() {
+    closed = true;
+    stopFlame();
+    canvas.remove();
+    dispose(world);
+    sun.shadow.dispose();
+    renderer.dispose();
+    if (!gl.isContextLost()) renderer.forceContextLoss();
+  }
+  await nextPaint();
+  if (initial) {
+    const [el, g, opt] = initial;
+    if (el.isConnected && boardTexture(opt.theme).naturalWidth) {
+      try {
+        prepare(g.size, opt);
+        await nextPaint();
+        // Three polls KHR_parallel_shader_compile when supported. Keep
+        // this renderer private until the programs are ready so a tap
+        // cannot dispose materials that the driver is still compiling.
+        await renderer.compileAsync(world, camera, scene);
+      } catch (error) {
+        close();
+        throw error;
+      }
+    }
+  }
   return {
     canvas,
-    close() {
-      closed = true;
-      stopFlame();
-      canvas.remove();
-      dispose(world);
-      sun.shadow.dispose();
-      renderer.dispose();
-      if (!gl.isContextLost()) renderer.forceContextLoss();
+    begin(size) {
+      return beginTable(world.userData, size);
     },
+    travel(px) {
+      if (closed || !neutralDistance || gl.isContextLost()) return;
+      stopFlame();
+      viewFrom(px, true);
+      return true;
+    },
+    close,
     render(el, g, opt, ghost, showScore, progress, previous) {
       stopFlame();
-      const rect = el.getBoundingClientRect(),
+      const rect = neutralBox(el),
         cam = el.view;
       if (!boardTexture(opt.theme).naturalWidth || !rect.width || !cam.side) return false;
       const W = innerWidth,
         H = innerHeight,
         unit = cam.side / 10;
-      const ratio = Math.min(2, Math.max(devicePixelRatio, 1), Math.sqrt(3000000 / (W * H)));
+      const ratio = software
+        ? Math.min(1, Math.sqrt(840000 / (W * H)))
+        : Math.min(2, Math.max(devicePixelRatio, 1), Math.sqrt(3000000 / (W * H)));
       if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
         renderer.setSize(W * ratio, H * ratio, false);
       const layout = { snapshot: el.snapshot, bowls: opt.tabletop ? el.cupLayout : null };
-      const id = [g.size, opt.theme, opt.pieces, opt.coords].join('/');
-      if (id !== key) {
-        dispose(world);
-        world.userData = {};
-        build(
-          world,
-          { n: g.size, theme: opt.theme, style: opt.pieces, coords: opt.coords, live: true },
-          cloth,
-        );
-        key = id;
-        shadowKey = null;
-      }
+      const id = prepare(g.size, opt);
       const base = world.userData.base;
       base.position.set(
-        ((opt.layout?.offsetX || 0) * rect.width) / unit,
+        opt.layout ? (10 * opt.layout.offsetX) / opt.layout.span : 0,
         0,
-        ((opt.layout?.offsetY || 0) * rect.width) / unit,
+        opt.layout ? (10 * opt.layout.offsetY) / opt.layout.span : 0,
       );
-      positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
-      const timer = opt.tabletop ? el.clockLayout : null;
-      const reading = positionClock(world, timer, opt);
+      const data = world.userData;
+      data.felt.position.set(base.position.x, 0, base.position.z);
+      data.feltCentre.set(-base.position.x, -base.position.z);
+      const arrival = (layout.arrival = openingFrame(world, el, opt));
+      if (arrival && layout.bowls)
+        layout.bowls = layout.bowls.map((b, i) => {
+          const p = arrive(arrival, b.cx, b.cz, 0.295 + i * 0.037, 0.81 + i * 0.04);
+          return { ...b, cx: p.x, cz: p.z };
+        });
+      const sets = positionTable(world, g, opt, ghost, showScore, progress, previous, layout);
+      let timer = opt.tabletop ? el.clockLayout : null;
+      if (arrival && timer) timer = { ...timer, ...arrive(arrival, timer.x, timer.z, 0.39, 0.92) };
+      const reading = positionClock(
+        world,
+        timer,
+        arrival ? { ...opt, opening: Math.max(0, (arrival.t - 0.57) / 0.43) } : opt,
+      );
       const plate = opt.tabletop ? el.scoreLayout : null;
       const inscription = positionPlaque(world, plate, opt.theme);
       const a = opt.yaw * rad,
         t = opt.pitch * rad;
       const f = cam.focal / unit,
         distance = f + Math.sin(t) * (opt.tabletop ? 5 : rect.width / (2 * unit));
-      const theta = (opt.sun - opt.yaw) * rad;
+      const theta = opt.lightAngle * rad;
       lightTable(sun, sky, opt, theta);
       const target = new T.Vector3(0, 0.89, 0);
       camera.position.set(
@@ -308,9 +509,33 @@ export async function liveTable(lost) {
       camera.projectionMatrix.elements[9] = (2 * (rect.y + cam.cy)) / H - 1;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       camera.updateMatrixWorld();
+      if (!world.userData.station && sun.shadow.camera.right !== 13) {
+        const map = sun.shadow.camera;
+        map.left = map.bottom = -13;
+        map.right = map.top = 13;
+        map.updateProjectionMatrix();
+      }
       const keysMoved = projectKeys(world, camera, el, opt, W, H);
+      if (opt.layout || arrival) {
+        const lens = {
+          cx: rect.x + rect.width / 2,
+          cy: rect.y + cam.cy,
+          focal: cam.focal,
+          distance,
+          a,
+          pitch: t,
+          n: g.size,
+          W,
+          H,
+        };
+        if (opt.layout) rememberTable(data, lens, sets);
+        else trackTable(arrival, data, camera, el, lens);
+      } else data.menuPose = null;
       const stamp = [
         id,
+        arrival?.t,
+        opt.layout?.tx,
+        opt.layout?.ty,
         world.userData.keySignature,
         theta,
         opt.mood,
@@ -324,11 +549,17 @@ export async function liveTable(lost) {
         ghost?.y,
         progress,
         JSON.stringify(layout.bowls),
+        // Restoring a match populates the piles after the first layout pass.
+        // Refresh the instance transforms and their shadows in the same draw.
+        liveCups().map((c) => c.pile.length),
         JSON.stringify(timer),
         plate?.x,
         plate?.z,
         plate?.width,
         plate?.amount,
+        plate?.accent,
+        plate?.winner,
+        plate?.celebration,
         opt.liberties?.stones[0].x,
         opt.liberties?.stones[0].y,
         opt.liberties?.depth,
@@ -340,6 +571,7 @@ export async function liveTable(lost) {
         stamp,
         opt.liberties?.phase,
         reading,
+        opt.opening,
         inscription,
         W,
         H,
@@ -358,12 +590,14 @@ export async function liveTable(lost) {
         g.lastMove?.x,
         g.lastMove?.y,
         world.userData.keyGroup.children.map((k) => k.material.emissive.getHex() + ':' + k.scale.y),
-        liveCups().map((c) => c.pile.length),
       ].join('/');
       const clock = world.userData.timepiece;
       if (
+        !eye &&
         timer &&
+        opt.opening === 1 &&
         !opt.extinguish &&
+        !opt.adjudicating &&
         opt.ease &&
         clock?.body.visible &&
         clock.began === null &&
@@ -373,11 +607,26 @@ export async function liveTable(lost) {
         !ghost?.drag
       )
         animateWick(el, clock);
-      if (!moving && !ghost?.drag && !keysMoved && lastFrame === frame) return canvas;
+      const reuse = !moving && !ghost?.drag && !keysMoved && lastFrame === frame;
+      if (!eye && reuse && lastEye === 0 && !world.userData.station) return canvas;
       renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
       lastFrame = moving ? null : frame;
       shadowKey = stamp;
-      renderer.render(scene, camera);
+      canvas.detail = null;
+      if (ghost?.drag && cam.s < 36 && !eye) closeUp(cam, ghost, rect.width);
+      projection = {
+        cx: rect.x + rect.width / 2,
+        cy: rect.y + cam.cy,
+        f: cam.focal,
+        t,
+        a,
+        S: cam.focal / distance,
+        theme: opt.theme,
+        fittings: opt.fittings,
+        redraw: opt.redraw,
+      };
+      neutralDistance = distance;
+      viewFrom(eye, reuse);
       return canvas;
     },
   };
@@ -393,21 +642,26 @@ function projectKeys(world, camera, el, opt, W, H) {
       ? el.parentElement.querySelector('.controls')
       : null;
   const keys = panel ? [...panel.querySelectorAll('button')] : [];
-  const density = el.keyDensity ?? 10 / (el.view.side / (el.keyFit || 1));
+  const density = el.keyDensity ?? 10 / el.view.side;
+  if (opt.layout && panel?.dataset.match) return instrument(world, panel, opt, density);
   const actions = opt.tabletop ? keys.map((b) => b.dataset.do).join('/') : '';
   const removeKeys = (group) => {
     dispose(group);
     world.remove(group);
   };
   const labels = keys.map(legend);
-  const signature =
-    opt.fittings +
-    ':' +
-    JSON.stringify(labels) +
-    ':' +
-    keys.map((b) => [b.offsetWidth, b.offsetHeight, b.disabled, b.classList.contains('primary')]).join('|') +
-    ':' +
-    (opt.tabletop ? 'live' : density);
+  const names = keys.map((b, i) =>
+    JSON.stringify([
+      labels[i],
+      b.offsetWidth,
+      b.offsetHeight,
+      b.disabled,
+      b.classList.contains('primary'),
+      opt.fittings,
+      opt.tabletop ? 'live' : density,
+    ]),
+  );
+  const signature = names.join('|');
   if (signature !== data.keySignature) {
     // An action change exchanges the physical keys. A new turn or a
     // disabled label alone keeps the existing travel and does not pulse.
@@ -418,10 +672,9 @@ function projectKeys(world, camera, el, opt, W, H) {
     const previous = data.keyGroup?.children.map((b) => b.userData.travel);
     const swap = opt.ease && actions && data.actions && data.actions !== actions;
     data.actions = actions;
-    if (data.keyGroup) {
-      if (swap) data.outgoing = data.keyGroup;
-      else removeKeys(data.keyGroup);
-    }
+    const old = data.keyGroup;
+    const reuse = !swap && old && data.keyDensity === density ? [...old.children] : [];
+    if (swap) data.outgoing = old;
     data.changeAt = swap ? performance.now() : null;
     data.keyDensity = density;
     const group = (data.keyGroup = new T.Group());
@@ -430,6 +683,12 @@ function projectKeys(world, camera, el, opt, W, H) {
     const texture = boardTexture(opt.theme);
     const pale = [1, 3, 6].includes(opt.theme);
     keys.forEach((b, i) => {
+      // Retargeting a stone changes one inscription. Keep the rest of
+      // the keyboard (including its current press depth) in GPU memory.
+      if (reuse[i]?.userData.name === names[i]) {
+        group.add(reuse[i]);
+        return;
+      }
       const primary = b.classList.contains('primary') || (!!opt.layout && !i);
       const h = density * b.offsetHeight,
         depth = Math.min(0.43, h * 0.292);
@@ -467,11 +726,13 @@ function projectKeys(world, camera, el, opt, W, H) {
         labels[i],
         opt.fittings,
       );
+      cap.userData.name = names[i];
       cap.userData.depth = depth;
       cap.userData.travel = swap ? 1 : (previous?.[i] ?? 1);
       cap.castShadow = cap.receiveShadow = true;
       group.add(cap);
     });
+    if (old && !swap) removeKeys(old);
   }
   const ray = new T.Vector3();
   const scale = density / data.keyDensity;
@@ -515,7 +776,7 @@ function projectKeys(world, camera, el, opt, W, H) {
       cap.userData.reveal = rise;
     }
     cap.material.emissive.setHex(hover && !down ? 0x13100b : 0);
-    const r = b.getBoundingClientRect();
+    const r = neutralBox(b);
     ray
       .set(((r.x + r.width / 2) * 2) / W - 1, 1 - ((r.y + r.height / 2) * 2) / H, 0.5)
       .unproject(camera)
@@ -538,27 +799,32 @@ function finishKeys(group, opacity) {
     mesh.castShadow = mesh.receiveShadow = opacity > 0.45;
   });
 }
-function marks(world, x, z, step, m, theme, selection) {
+function marks(world, x, z, step, m, theme, selection, n, progress) {
   const data = world.userData;
   if (!data.marks) {
-    const group = (data.marks = new T.Group());
-    world.add(group);
-    const mat = new T.MeshBasicMaterial();
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        for (const side of [0, 1]) {
-          const bar = new T.Mesh(new T.BoxGeometry(side ? 0.16 : 0.045, 0.006, side ? 0.045 : 0.16), mat);
-          bar.position.set(a * (side ? 0.404 : 0.459), 0, b * (side ? 0.459 : 0.404));
-          group.add(bar);
-        }
+    const ink = document.createElement('canvas');
+    ink.width = ink.height = 256;
+    const c = ink.getContext('2d');
+    c.setTransform(238, 0, 0, 238, 128, 128);
+    brushCorners(c, '#fff', n >= 13);
+    const map = new T.CanvasTexture(ink);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    const strokes = new T.Mesh(
+      new T.PlaneGeometry(256 / 238, 256 / 238),
+      new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    );
+    strokes.rotation.x = -Math.PI / 2;
+    world.add(strokes);
+    data.marks = strokes;
   }
-  const group = data.marks;
-  group.visible = !!m && !m.pass;
-  if (!group.visible) return;
-  group.position.set(x(m.x), 0.9, z(m.y));
-  group.scale.setScalar(step);
+  const strokes = data.marks;
+  strokes.visible = !!m && !m.pass;
+  if (!strokes.visible) return;
+  strokes.position.set(x(m.x), 0.9, z(m.y));
+  strokes.scale.setScalar(step * markScale(progress));
   const dark = [0, 4, 5, 7, 8].includes(theme);
-  group.children[0].material.color.set(selection ? (dark ? 0xffebad : 0x11332e) : dark ? 0xbffce6 : 0x761e1a);
+  strokes.material.color.set(selection ? (dark ? 0xfff4ca : 0x133c36) : dark ? 0xffdfab : 0x82291a);
 }
 
 function positionPins(world, group, x, z, step, theme) {

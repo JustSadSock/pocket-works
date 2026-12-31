@@ -2,6 +2,7 @@
 // worker. Four output channels share each 16-point input tile.
 typedef float vec __attribute__((vector_size(16), aligned(1)));
 #define API(name) __attribute__((export_name(#name)))
+#include "ownership.h"
 #define MAX 361
 #define STEP 368
 #define PITCH 560
@@ -163,4 +164,17 @@ API(evaluate) int evaluate(int size) {
     hidden[j] = relu(hidden[j]);
   dense(hidden, result + area + 1, 64, 3, 1);
   return cursor - params;
+}
+
+// Read the normalized value-head feature planes while they are still hot.
+// No extra convolution in search, and no change to the original value logits.
+API(ownership) float *ownership(void) {
+  static float points[MAX];
+  for (int i = 0; i < area; ++i) {
+    float v = 0;
+    for (int c = 0; c < 32; ++c)
+      v += side[c * stride + i] * point_weights[c];
+    points[i] = v;
+  }
+  return points;
 }

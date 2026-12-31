@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "product": "shelltide",
+  "captures": [
+    {
+      "id": "63f583ea8755bb24658ab1c0f0c6c96bc4ab48193f8db06927db78511072f2ca",
+      "recordedAt": "2026-12-31T12:51:05.814Z",
+      "commit": "8ff33b0120c24528278654b064e1f344062d7e14",
+      "viewport": [
+        1184,
+        666
+      ],
+      "state": "Первый причал, разбег по мосту, полёт вдвоём и высадка",
+      "engine": "webkit",
+      "action": "После разговора бежать на W и ↑, обоим держать прыжок, чтобы раскрыть парус. Приземлиться у клумб и возобновить игру после перезагрузки.",
+      "files": [
+        {
+          "path": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507.jpg",
+          "sha256": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507"
+        },
+        {
+          "path": "df3782e2f8a7373812e6617175ef3da727e741b511126ea27c3928e81e04830b.jpg",
+          "sha256": "df3782e2f8a7373812e6617175ef3da727e741b511126ea27c3928e81e04830b"
+        },
+        {
+          "path": "6627a0b198783af2097064b4b3fba25cce4cbabfc55fadf8e3cd80f825117e35.jpg",
+          "sha256": "6627a0b198783af2097064b4b3fba25cce4cbabfc55fadf8e3cd80f825117e35"
+        },
+        {
+          "path": "07f364535635106ca2a29d9cbc3d275ed91608f967ef1de9fa89b7e7e39304c0.jpg",
+          "sha256": "07f364535635106ca2a29d9cbc3d275ed91608f967ef1de9fa89b7e7e39304c0"
+        },
+        {
+          "path": "6e7fc01dee750685e9c5b9bda901fcdc7fca234ec8b71f1582eadcec1c4df5b5.jpg",
+          "sha256": "6e7fc01dee750685e9c5b9bda901fcdc7fca234ec8b71f1582eadcec1c4df5b5"
+        },
+        {
+          "path": "12238ef10fdedbc9226c160b14e69062b08e6c114c1b154295b2218002b73348.webm",
+          "sha256": "12238ef10fdedbc9226c160b14e69062b08e6c114c1b154295b2218002b73348"
+        }
+      ]
+    },
+    {
+      "id": "2787bbcea25df05bc1a146b20ed169dfc57ac662f638f893b28afe0878cf6eb3",
+      "recordedAt": "2026-12-31T13:57:38.825Z",
+      "commit": "0421956bb6808d3112d0c339a7dee037582cb056",
+      "viewport": [
+        1184,
+        666
+      ],
+      "state": "Первый причал, разбег по мосту, полёт вдвоём и высадка",
+      "engine": "webkit",
+      "action": "После разговора бежать на W и ↑, обоим держать прыжок, чтобы раскрыть парус. Приземлиться у клумб и возобновить игру после перезагрузки.",
+      "files": [
+        {
+          "path": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507.jpg",
+          "sha256": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507"
+        },
+        {
+          "path": "3e78dcd54e5a11722189ca34b2c258bf0386f60fda63c2ae19d0d8a2a8def105.jpg",
+          "sha256": "3e78dcd54e5a11722189ca34b2c258bf0386f60fda63c2ae19d0d8a2a8def105"
+        },
+        {
+          "path": "32a14e8ab4debda3f3b6fbe15dc418402189c92f0d698a97b623d508bfbec105.jpg",
+          "sha256": "32a14e8ab4debda3f3b6fbe15dc418402189c92f0d698a97b623d508bfbec105"
+        },
+        {
+          "path": "6806db207a3e36f4242e99cfa69d8c48e21048d1e0fb82b2f68fc9bd086fdee7.jpg",
+          "sha256": "6806db207a3e36f4242e99cfa69d8c48e21048d1e0fb82b2f68fc9bd086fdee7"
+        },
+        {
+          "path": "f860ab1f1e90c0c92c0280eba73501f987ea51be7576ef6f21e6dd0beefd62de.jpg",
+          "sha256": "f860ab1f1e90c0c92c0280eba73501f987ea51be7576ef6f21e6dd0beefd62de"
+        },
+        {
+          "path": "ea05d50c61c68280f87e047797de1d8a7882f12b31a0fc3b4ff625a627605ecb.webm",
+          "sha256": "ea05d50c61c68280f87e047797de1d8a7882f12b31a0fc3b4ff625a627605ecb"
+        }
+      ]
+    },
+    {
+      "id": "b0e05f6ff76bb52fbe596e9c17aacd9e1b28f58a96fc129f6d3a20f5425a3cd3",
+      "recordedAt": "2026-12-31T14:51:40.262Z",
+      "commit": "c3a9f288a700fba49962949f3951b3d3417445bc",
+      "viewport": [
+        1184,
+        666
+      ],
+      "state": "Первый причал, разбег по мосту, полёт вдвоём и высадка",
+      "engine": "webkit",
+      "action": "После разговора бежать на W и ↑, обоим держать прыжок, чтобы раскрыть парус. Приземлиться у клумб и возобновить игру после перезагрузки.",
+      "files": [
+        {
+          "path": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507.jpg",
+          "sha256": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507"
+        },
+        {
+          "path": "41f3e625cf751223947d267021fab85fbf162a9f1b4f437c5c162d7f62835913.jpg",
+          "sha256": "41f3e625cf751223947d267021fab85fbf162a9f1b4f437c5c162d7f62835913"
+        },
+        {
+          "path": "b7acf8dfedd8693ff07fada5e4d024f4e12d9d42f2739d137e741a0ced38b040.jpg",
+          "sha256": "b7acf8dfedd8693ff07fada5e4d024f4e12d9d42f2739d137e741a0ced38b040"
+        },
+        {
+          "path": "176b4400962e2eb785e7d56c2fbd64cf9280489d1eb448a3ce005fb02d70a1c1.jpg",
+          "sha256": "176b4400962e2eb785e7d56c2fbd64cf9280489d1eb448a3ce005fb02d70a1c1"
+        },
+        {
+          "path": "80096d5dc0d09a928a69bf410c10c688fb69a1b7294c59d3283ff8ca1c5cd58a.jpg",
+          "sha256": "80096d5dc0d09a928a69bf410c10c688fb69a1b7294c59d3283ff8ca1c5cd58a"
+        },
+        {
+          "path": "7b85d3f2a3eeed2053aca51d4202a7b205ca425ad476958bd747289cd19768c9.webm",
+          "sha256": "7b85d3f2a3eeed2053aca51d4202a7b205ca425ad476958bd747289cd19768c9"
+        }
+      ]
+    },
+    {
+      "id": "1e5489226274e75416b0609205f2c2e446a63a253bc4e25a2ff0ed52ee777992",
+      "recordedAt": "2026-12-31T14:59:06.660Z",
+      "commit": "51c648ab261a009826aeb295b122b28d028c8548",
+      "viewport": [
+        1184,
+        666
+      ],
+      "state": "Первый причал, разбег по мосту, полёт вдвоём и высадка",
+      "engine": "webkit",
+      "action": "После разговора бежать на W и ↑, обоим держать прыжок, чтобы раскрыть парус. Приземлиться у клумб и возобновить игру после перезагрузки.",
+      "files": [
+        {
+          "path": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507.jpg",
+          "sha256": "4f70af6cd4cb6203b6ddad8d50f5287c52c4b43a1323d0fa275fa4740a1d4507"
+        },
+        {
+          "path": "33f8eccad29c8e7071277df25ebdc5e9f070371995c4593923e798f5c662c86e.jpg",
+          "sha256": "33f8eccad29c8e7071277df25ebdc5e9f070371995c4593923e798f5c662c86e"
+        },
+        {
+          "path": "e41edc6dbf10c8d75486202243fc4528afc17e304e68a84bbdbc00098ab5b4f1.jpg",
+          "sha256": "e41edc6dbf10c8d75486202243fc4528afc17e304e68a84bbdbc00098ab5b4f1"
+        },
+        {
+          "path": "a33700e60eaff36716d8b3f496757d443a812d14501ad48fe8cd18a1aabccf8c.jpg",
+          "sha256": "a33700e60eaff36716d8b3f496757d443a812d14501ad48fe8cd18a1aabccf8c"
+        },
+        {
+          "path": "ec7db267cbcca4913b399a204b206d33ad9a86bbc54ed57bae58e3fdfc293ea1.jpg",
+          "sha256": "ec7db267cbcca4913b399a204b206d33ad9a86bbc54ed57bae58e3fdfc293ea1"
+        },
+        {
+          "path": "962f0c76657dda4627e947eca8d1b395fac975a6627692959bf08c723712a5dd.webm",
+          "sha256": "962f0c76657dda4627e947eca8d1b395fac975a6627692959bf08c723712a5dd"
+        }
+      ]
+    },
+    {
+      "id": "0e1c34a5e2d03665c7ae9dbedac81dbcf4dd6ea4ff610fa78d69b5b2b67376bd",
+      "recordedAt": "2026-12-31T17:56:53.600Z",
+      "commit": "9813a3f9d945b45efeabf08149244bd60ea4ecfa",
+      "viewport": [
+        1184,
+        666
+      ],
+      "state": "Первый причал, разбег по мосту, полёт вдвоём и высадка",
+      "engine": "webkit",
+      "action": "После разговора бежать на W и ↑, обоим держать прыжок, чтобы раскрыть парус. Приземлиться у клумб и возобновить игру после перезагрузки.",
+      "files": [
+        {
+          "path": "3a04c8ce1b6f06f92094ac813e19868a5bd7c7cd94a6123f697409edee168ec7.jpg",
+          "sha256": "3a04c8ce1b6f06f92094ac813e19868a5bd7c7cd94a6123f697409edee168ec7"
+        },
+        {
+          "path": "016ef9fadb8244d7d814aa57fbb14c935dbdc38722170a34f4af28601ca0a4da.jpg",
+          "sha256": "016ef9fadb8244d7d814aa57fbb14c935dbdc38722170a34f4af28601ca0a4da"
+        },
+        {
+          "path": "8f8ff8e0cd2d68b7fd1c9f12b893ef16c7410c71a1d962f245cfd4e65aa68ed6.jpg",
+          "sha256": "8f8ff8e0cd2d68b7fd1c9f12b893ef16c7410c71a1d962f245cfd4e65aa68ed6"
+        },
+        {
+          "path": "9f573128b7ac75544ade7636a83c9a55c65561f84995920b74b603f3282da560.jpg",
+          "sha256": "9f573128b7ac75544ade7636a83c9a55c65561f84995920b74b603f3282da560"
+        },
+        {
+          "path": "44247de3b73898095d4abae0727d031608b2d50ed447d2e77125c115260e2ce8.jpg",
+          "sha256": "44247de3b73898095d4abae0727d031608b2d50ed447d2e77125c115260e2ce8"
+        },
+        {
+          "path": "27204e31edb4047f5a9449faee00b8d76b6b6731f70b28782804fbb291a77f9f.webm",
+          "sha256": "27204e31edb4047f5a9449faee00b8d76b6b6731f70b28782804fbb291a77f9f"
+        }
+      ]
+    },
+    {
+      "id": "b04233bae51e1e0aed07a262104252f2bc1cb4b4b2cc3069263290c1e485568a",
+      "recordedAt": "2026-12-31T18:41:49.676Z",
+      "commit": "576006a0bbf06f1acb8c1ac168f8ecb9dce993b2",
+      "viewport": [
+        1366,
+        768
+      ],
+      "state": "Вечерняя пристань, первое письмо и меню с сохранением",
+      "engine": "webkit",
+      "action": "Коснуться Луши и Тюка. Переместить ленту на настройки, вернуться, выйти на первый причал и через паузу вернуться в меню.",
+      "files": [
+        {
+          "path": "d5bc06bb99a0630134283da847cee4da8aa9f681a4436b3166b4924b42a4a5c9.jpg",
+          "sha256": "d5bc06bb99a0630134283da847cee4da8aa9f681a4436b3166b4924b42a4a5c9"
+        },
+        {
+          "path": "aa18841f086dd1cba9495bdbf6047b3ec393f657e3f90801a19ca08591cd91b8.jpg",
+          "sha256": "aa18841f086dd1cba9495bdbf6047b3ec393f657e3f90801a19ca08591cd91b8"
+        },
+        {
+          "path": "79f348c825a9a052d10a5216afb9e0e129085822473a54f2cba97fb9ca6e86ec.jpg",
+          "sha256": "79f348c825a9a052d10a5216afb9e0e129085822473a54f2cba97fb9ca6e86ec"
+        },
+        {
+          "path": "62484c6770b3a2a231b098b2c7bdb8b7a775fc576d9d5fe9b8c1f3abc2a94409.jpg",
+          "sha256": "62484c6770b3a2a231b098b2c7bdb8b7a775fc576d9d5fe9b8c1f3abc2a94409"
+        },
+        {
+          "path": "17b8a00a23ede5da653ecc3b0834db73a1f41985583319b4902b8df9af4ac496.webm",
+          "sha256": "17b8a00a23ede5da653ecc3b0834db73a1f41985583319b4902b8df9af4ac496"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

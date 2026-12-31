@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.18.0';
-const APP_VERSION = '2.18.0';
-const RELEASE_DATE = '2026-12-30';
+const CACHE_NAME = 'shio-go-v2.24.0';
+const APP_VERSION = '2.24.0';
+const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Табло плавно опускается на стол, а чаши и кнопки освобождают для него место. Обновлены переходы между меню, подсчётом, игрой и разбором партии.'];
+const RELEASE_NOTES = ['Размер доски, цвет камней и силу соперника можно выбрать на панели у доски. В финале камера отъезжает, свеча проигравшего гаснет. В разборе можно посмотреть партию целиком или до трёх переломных моментов. Обновлены материалы и анимация отмены хода.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./candles.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./opening.js','./instrument.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./mechanics.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',
@@ -18,8 +18,8 @@ const APP_SHELL = [
   './assets/snow.mp3',
   './board.js','./bowls.js','./pile.js','./table.js',
   './sculpt.js',
-  './sound.js',
-  './assets/gate.mp3',
+  './sound.js', './paper.js', './carriage.js', './assets/kit.wav',
+  './assets/gate.mp3','./assets/cadence.mp3',
   './assets/mist.mp3',
   './assets/hall.mp3',
   './bot.js',

@@ -17,7 +17,7 @@ export function legend(button) {
     stone: disk ? (disk.classList.contains('c1') ? 1 : 2) : 0,
   };
 }
-function inscribe(face, bump, label, primary, foot, light) {
+function inscribe(face, bump, label, primary, foot, light, tab) {
   const { width: w, height: h } = face.canvas;
   const { stone, icon } = label;
   const uppercase = primary && !label.text.includes('×');
@@ -26,6 +26,7 @@ function inscribe(face, bump, label, primary, foot, light) {
   const badge = stone ? h * 0.34 : icon && w / h > 1.96 ? h * 0.233 : 0;
   const gap = badge ? h * 0.115 : 0;
   let size = h * (uppercase ? 0.309 : primary ? 0.32 : foot ? (badge ? 0.245 : 0.287) : 0.336);
+  if (tab) size = h * 0.38;
   function measure() {
     face.font = 'bold ' + size + 'px "Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
     if ('letterSpacing' in face) face.letterSpacing = size * (uppercase ? 0.07 : 0.012) + 'px';
@@ -61,7 +62,13 @@ function inscribe(face, bump, label, primary, foot, light) {
   imprint(face, h * 0.018, '#fff0bc98');
   imprint(face, -h * 0.014, '#180b05b3');
   imprint(face, 0, ink);
-  imprint(bump, 0, '#121212');
+  // A shallow V-cut catches light on the lower inside lip.
+  bump.save();
+  bump.shadowBlur = h * 0.011;
+  bump.shadowColor = '#080808';
+  imprint(bump, 0, '#545454');
+  bump.restore();
+  imprint(bump, 0, '#0c0c0c');
   if (stone) {
     const x = left + badge / 2,
       y = h * 0.49,
@@ -147,6 +154,9 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   const bump = cuts.getContext('2d');
   bump.fillStyle = '#bdbdbd';
   bump.fillRect(0, 0, cuts.width, cuts.height);
+  bump.globalAlpha = 0.12;
+  bump.drawImage(source, 0, 0, cuts.width, cuts.height);
+  bump.globalAlpha = 1;
   for (const ctx of [c, bump]) {
     ctx.save();
     ctx.scale(canvas.height, canvas.height);
@@ -166,13 +176,24 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   outline(c, 0.089, 0.027, dark + 'bc');
   outline(c, 0.104, 0.011, brass);
   outline(bump, 0.089, 0.024, '#484848');
+  // Hairline scuffs on the fittings. The centre is reserved for type.
+  const strokes = Math.floor(23 * aspect);
+  for (let i = 0; i < strokes; i++) {
+    const seed = i * 9.39 + width * 1.3;
+    const x = (half - 0.3) * Math.sin(seed),
+      z = (i % 2 ? 1 : -1) * (0.381 + 0.059 * Math.sin(seed * 2.3) ** 2);
+    c.fillStyle = i % 4 ? '#f8d8a330' : '#39210e38';
+    c.fillRect(x, z, 0.025 + 0.076 * Math.sin(seed * 7.1) ** 6, 0.006);
+    bump.fillStyle = '#74574055';
+    bump.fillRect(x, z, 0.044, 0.006);
+  }
   c.restore();
   bump.restore();
-  inscribe(c, bump, label, primary, foot, light);
+  inscribe(c, bump, label, primary, foot, light, b.closest('dialog'));
   const m = new T.MeshStandardMaterial({
     map: texture(canvas),
     bumpMap: texture(cuts, false),
-    bumpScale: 0.008,
+    bumpScale: 0.014,
     roughness: 0.78,
     vertexColors: true,
   });
@@ -190,6 +211,13 @@ function fittings(key, width, h, depth, style) {
   const brass = finishBrass(
     new T.MeshStandardMaterial({ color: 0xe6b465, roughness: 0.37, metalness: 0.62 }),
   );
+  if (style === 0) {
+    // One peened dome with a rolled lip. Sub-pixel gaps between
+    // concentric metal shells shimmered whenever the camera turned.
+    brass.bumpScale = 0.005;
+    brass.color.setHex(0xd5a364);
+    brass.roughness = 0.49;
+  }
   const diamond = style === 1;
   const segments = diamond ? 4 : 40;
   function part(points, m) {
@@ -216,6 +244,22 @@ function fittings(key, width, h, depth, style) {
     ],
     dark,
   );
+  if (style === 0) {
+    part(
+      [
+        [0.949, 0.051],
+        [0.907, 0.106],
+        [0.8, 0.121],
+        [0.734, 0.149],
+        [0.62, 0.237],
+        [0.45, 0.294],
+        [0.23, 0.334],
+        [0, 0.347],
+      ],
+      brass,
+    );
+    return;
+  }
   part(
     [
       [0.98, 0.026],
@@ -240,7 +284,7 @@ function fittings(key, width, h, depth, style) {
       ],
       [stone(0x181923), stone(0xfff3d9)],
     );
-  } else if (diamond) {
+  } else {
     part(
       [
         [0.76, 0.06],
@@ -248,19 +292,6 @@ function fittings(key, width, h, depth, style) {
         [0.463, 0.314],
         [0.337, 0.363],
         [0, 0.37],
-      ],
-      brass,
-    );
-  } else {
-    part(
-      [
-        [0.73, 0.055],
-        [0.714, 0.135],
-        [0.65, 0.215],
-        [0.54, 0.285],
-        [0.36, 0.345],
-        [0.18, 0.371],
-        [0, 0.379],
       ],
       brass,
     );

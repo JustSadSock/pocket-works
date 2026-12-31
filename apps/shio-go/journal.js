@@ -1,3 +1,4 @@
+import { album } from './album.js';
 import { metrics, position } from './study.js';
 import { getNeighbors, getGroup, hydrateGame, inspectMove, playMove, passTurn } from './go-engine.js';
 import { paint, locate, pointName } from './board.js';
@@ -172,65 +173,8 @@ export function journal({ records, opt, popup, btn, persist, fx, sheet }) {
       .join('') +
     '</div>';
   function history() {
-    const games = records();
-    popup(
-      'Партии',
-      nav('archive') +
-        (games.length
-          ? games
-              .map((r, i) => {
-                const n = r.game.size;
-                return (
-                  '<div class="match">' +
-                  btn(
-                    'load:' + i,
-                    '<b>' +
-                      n +
-                      '×' +
-                      n +
-                      '</b><span>' +
-                      side(r.game.result.winner) +
-                      ' победили<small>' +
-                      date(r) +
-                      ' · ' +
-                      (r.insights ? 'Разобрано' : 'Разобрать') +
-                      '</small></span>›',
-                    'matchLink',
-                  ) +
-                  (r.fixed
-                    ? '<span class="mySide">Вы · ' + side(r.me).toLowerCase() + '</span>'
-                    : '<label>Я играл<select aria-label="Мой цвет в партии ' +
-                      (i + 1) +
-                      '" data-side="' +
-                      i +
-                      '">' +
-                      [0, 1, 2]
-                        .map(
-                          (c) =>
-                            '<option value="' +
-                            c +
-                            '" ' +
-                            ((r.me || 0) === c ? 'selected' : '') +
-                            '>' +
-                            (c ? side(c) : 'Выбрать') +
-                            '</option>',
-                        )
-                        .join('') +
-                      '</select></label>') +
-                  '</div>'
-                );
-              })
-              .join('') +
-            '<p class="fine">Последние 16 партий. Выберите свой цвет для совместных и старых записей. Для тренировки откройте партию и дождитесь завершения разбора.</p>'
-          : '<p>Завершите первую партию, чтобы сохранить её здесь.</p>' + btn('close', 'В меню', 'primary')),
-    );
-    sheet.querySelectorAll('[data-side]').forEach(
-      (el) =>
-        (el.onchange = () => {
-          games[+el.dataset.side].me = +el.value;
-          persist();
-        }),
-    );
+    popup('Альбом партий', nav('archive') + '<div class="album"></div>');
+    album(records(), sheet, btn, persist, fx, opt);
   }
   const empty = () =>
     '<p>Для выбранного размера пока нет разобранных партий с вашим цветом. Завершите партию, выберите свой цвет в архиве и дождитесь полного разбора.</p>' +

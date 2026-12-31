@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12475a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Квартирный прилив</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="../../shared/mobile-runtime.css">
+  <link rel="stylesheet" href="../../shared/update-manager.css">
+  <link rel="stylesheet" href="../../shared/workshop-mode.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./title.css">
+</head>
+<body data-app-preset="interactive">
+<main data-app-shell class="app-shell" id="game">
+  <canvas id="sea" aria-label="Пристань Луши и Тюка"></canvas>
+  <section id="home">
+    <div id="title">
+      <h1><img src="./assets/marquee.svg" alt="Квартирный прилив" draggable="false"></h1>
+      <div class="menu" role="group" aria-label="Главное меню">
+        <button class="primary" id="primary-action" disabled>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M6 5Q6 1 10 3L28 14Q31 16 28 18L10 29Q6 31 6 27Z"/></svg>
+          <span>Загружаем море…</span>
+        </button>
+        <button id="chapters" hidden>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 7L12 3L21 7L29 3V25L21 29L12 25L3 29ZM12 4V25M21 7V28"/></svg>
+          Главы
+        </button>
+        <button id="trials" disabled>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M8 4H24Q25 19 16 21Q7 19 8 4ZM8 7H2Q2 16 10 16M24 7H30Q30 16 22 16M16 21V26M10 29H22M13 27H19"/></svg>
+          Испытания
+        </button>
+        <button id="setup">
+          <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="2.6"/><path d="M16 2V13M16 19V30M2 16H13M19 16H30M6 6L14 14M18 18L26 26M6 26L14 18M18 14L26 6"/></svg>
+          Настройки
+        </button>
+      </div>
+    </div>
+    <a href="../../" class="exit" data-app-control aria-label="Вернуться в Pocket Works">
+      <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M14 7L4 16L14 25M5 16H28"/></svg>
+      <span>Pocket Works</span>
+    </a>
+    <button type="button" id="workshop" data-workshop-trigger data-native-press aria-label="Диагностика">•••</button>
+  </section>
+  <section id="hud" hidden>
+    <div id="task"><b></b><output hidden aria-hidden="true"></output><span></span></div>
+    <button id="pause" aria-label="Пауза">Ⅱ</button>
+    <div id="tools">
+      <button id="undo" title="Отменить ход · Z" aria-label="Отменить ход">↶</button>
+      <button id="help" title="Подсказки · H" aria-label="Подсказки">?</button>
+    </div>
+    <div id="controls"></div>
+    <div id="speech" aria-live="polite"><strong></strong> <span></span></div>
+    <div id="cinema"><button id="skip">Пропустить</button><button id="next">Дальше ›</button></div>
+    <div id="mark" hidden></div>
+    <div id="won" hidden><i>Вместе!</i><button class="primary" id="sail">Дальше ›</button></div>
+  </section>
+  <section id="dim" hidden><article id="paper" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="heading"></article></section>
+  <div id="toast" role="status"></div>
+</main>
+<script type="module" src="../../shared/update-manager.js" data-update-manager data-service-worker="./sw.js" data-app-name="Квартирный прилив" data-app-version="1.4.0"></script>
+<script src="./app.js" type="module"></script>
+</body>
+</html>

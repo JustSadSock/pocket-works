@@ -1,3 +1,4 @@
+export const BUILD = '2.24.0';
 export const EMPTY = 0;
 export const BLACK = 1;
 export const WHITE = 2;
@@ -366,7 +367,7 @@ export function toSgf(game) {
     const side = game.result.winner === BLACK ? 'B' : 'W';
     result = game.result.timeout ? side+"+T" : game.result.resigned ? `${side}+R` : `${side}+${Number(game.result.margin || 0).toFixed(1)}`;
   }
-  return `(;GM[1]FF[4]CA[UTF-8]AP[Go:2.18.0]SZ[${size}]KM[${game.komi}]${extra}${result ? `RE[${result}]` : ''}${moves})`;
+  return `(;GM[1]FF[4]CA[UTF-8]AP[Go:${BUILD}]SZ[${size}]KM[${game.komi}]${extra}${result ? `RE[${result}]` : ''}${moves})`;
 }
 
 export function hashBoard(board) {

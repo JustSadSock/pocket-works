@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "plyuty",
+  "name": "PLYUTY — After the Silence",
+  "shortName": "PLYUTY",
+  "description": "Парашют над Плютами, четыре патрона и голос в наушнике. Обыскивайте дворы, стройте укрытие и выживайте после эфира.",
+  "version": "1.7.0",
+  "releaseDate": "2026-12-31",
+  "releaseDateTime": "2026-12-31T17:21:39.013Z",
+  "changelog": [
+    "Присядьте у калитки и нажмите E, чтобы приоткрыть её. Выгляните с помощью Z или X. Толчок V распахнёт створку и может сбить заражённого с ног. Улучшены движения, падения и свет фонаря. Во дворах появились новые следы жизни."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#e5ad70",
+  "backgroundColor": "#171b19",
+  "themeColor": "#171b19",
+  "orientation": "any",
+  "cacheName": "plyuty-v1.7.0",
+  "storageNamespace": "pocket-works:plyuty",
+  "tags": [
+    "horror",
+    "survival",
+    "3d",
+    "offline"
+  ],
+  "order": 100
+}
