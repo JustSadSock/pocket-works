@@ -7,7 +7,7 @@ import {height,roadX} from './terrain.js'
 import {roadY,width} from './street.js'
 import {inside} from './layout.js'
 import {clamp,dist,damp} from './physics.js'
-import {createBody,createInfected} from './actors.js'
+import {createBody,createInfected,sightWeight} from './actors.js'
 const vertexShader=`
 varying vec2 tex;
 void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -146,7 +146,7 @@ export async function makeView(canvas,game,quality,progress){
  const m=await materials(progress)
  const environment=world(scene,m,game.layout,low),body=createBody(cam),gear=fieldGear(scene,m,game)
  const top=game.drop?crowns(scene,m,low):null
- const infected=game.s.infected.map(a=>{const rig=createInfected(a.id%3);scene.add(rig.root);return rig})
+ const infected=game.s.infected.map(a=>{const rig=createInfected(a.id);scene.add(rig.root);return rig})
  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)})
  const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={}
@@ -174,19 +174,42 @@ export async function makeView(canvas,game,quality,progress){
   piece.position.y=y;bottle.add(piece)
  }
  scene.add(bottle)
- const debris=[],chip=new T.BoxGeometry(),paints={blood:0x641d10,metal:0x858273,wood:0xab895e,glass:0xc3e3ea}
- for(let i=0;i<52;i++){
-  const mesh=new T.Mesh(chip,new T.MeshStandardMaterial())
-  mesh.visible=false;scene.add(mesh);debris.push({mesh,velocity:V(),life:0})
+ // A fixed pool keeps a collapsing barricade from allocating geometry
+ // mid-swing. Timber splits along the grain. Glass tumbles in thin shards.
+ const sliver=new T.TetrahedronGeometry(.77),drop=new T.IcosahedronGeometry(.55,0),chip=new T.BoxGeometry()
+ const fragments={
+  wood:[chip,new T.MeshStandardMaterial({color:0xb6936c,roughness:.94})],
+  metal:[sliver,new T.MeshStandardMaterial({color:0x8e8d83,metalness:.41,roughness:.51})],
+  spark:[chip,new T.MeshBasicMaterial({color:0xffca70,toneMapped:false})],
+  glass:[sliver,new T.MeshStandardMaterial({color:0xd4edec,transparent:true,opacity:.54,roughness:.18,depthWrite:false})],
+  blood:[drop,new T.MeshStandardMaterial({color:0x771907,roughness:.41})]
  }
+ const debris=Array.from({length:52},()=>{
+  const mesh=new T.Mesh(...fragments.wood)
+  mesh.visible=false;scene.add(mesh)
+  return {mesh,velocity:V(),life:0}
+ })
+ let nextChip=0
  function chips(info){
+  const rand=Math.random
   for(let i=0;i<info.count;i++){
-   const a=debris.shift();debris.push(a)
-   a.life=2.3;a.mesh.visible=true;a.mesh.position.set(info.x,info.y,info.z)
-   a.mesh.scale.set(.02+Math.random()*.05,.015,.05+Math.random()*.086)
-   a.mesh.material.color.set(paints[info.mat]);a.velocity.set(Math.random()*5-2.5,1+Math.random()*3,Math.random()*5-2.5)
+   const a=debris[nextChip++%debris.length],m=a.mesh
+   const type=a.type=info.mat==='metal'&&i%3===1?'spark':info.mat
+   const scatter=type==='spark'?2.4:type==='blood'?.53:1
+   ;[m.geometry,m.material]=fragments[type]||fragments.wood
+   a.life=type==='spark'?.09+rand()*.14:type==='blood'?.62:2.25+rand()*.64
+   m.visible=true;m.position.set(info.x,info.y,info.z)
+   a.velocity.set(rand()*5-2.5,1+rand()*2.95,rand()*5-2.5).multiplyScalar(scatter)
+   const size=rand()
+   if(type==='spark'){
+    m.scale.set(.004,.004,.046+.076*size)
+    m.quaternion.setFromUnitVectors(sparkAxis,chipDirection.copy(a.velocity).normalize())
+   }else if(type==='blood')m.scale.set(.013+.018*size,.02,.038+size*.027)
+   else if(type==='wood')m.scale.set(.012+.022*size,.009,.062+.17*size)
+   else m.scale.set(.044+.067*size,.016,.084+size*.103)
   }
  }
+ const sparkAxis=V(0,0,1),chipDirection=V()
  function draw(dt,still=false){
   const s=game.s,h=game.hand,{p,rain,time,minutes}=s
   if(quality==='auto'&&dt>0){
@@ -222,9 +245,13 @@ export async function makeView(canvas,game,quality,progress){
   for(const b of debris)if(b.life>0){
    const q=b.mesh.position
    b.life-=dt;b.velocity.y-=dt*9.81;q.addScaledVector(b.velocity,dt)
-   const ground=height(q.x,q.z)+.13
+   const ground=(game.floorY(q.x,q.z)??height(q.x,q.z)+.09)+.009
    if(q.y<ground){q.y=ground;b.velocity.multiplyScalar(.56);b.velocity.y*=-.55}
-   b.mesh.rotation.x+=b.velocity.x*dt*4;b.mesh.rotation.z+=b.velocity.z*dt*3
+   if(b.type!=='spark'){
+    if(q.y<=ground+.01){b.mesh.rotation.x*=.4;b.mesh.rotation.z*=.4}
+    else {b.mesh.rotation.x+=b.velocity.x*dt*4;b.mesh.rotation.z+=b.velocity.z*dt*3}
+    if(b.life<.29)b.mesh.scale.multiplyScalar(Math.max(0,1-dt/.079))
+   }
    b.mesh.visible=b.life>0
   }
   bottle.visible=!!s.bottle
@@ -232,27 +259,31 @@ export async function makeView(canvas,game,quality,progress){
   if(game.drop?.active&&game.drop.phase!=='cabin'){
    const {pilotX:x,pilotZ:z,t}=game.drop
    environment({...s,time:t,p:{...p,x,z}})
-  }else if(game.drop?.phase!=='cabin'||game.drop.jump)environment(s)
+  }else if(game.drop?.phase!=='cabin'||game.drop.jump)environment(s,h)
   for(const a of s.infected){
    const rig=infected[a.id],d=dist(p,a)
    rig.root.visible=d<(low?46:65)
    if(!rig.root.visible)continue
    rig.root.position.set(a.x,height(a.x,a.z)+(Math.abs(a.x-roadX(a.z))<3?.09:0),a.z)
-   rig.root.rotation.y=a.angle;rig.update({dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit})
+   rig.root.rotation.y=a.angle;rig.update({dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit,
+    mode:a.mode,barrier:a.swing>=0,reach:a.swing>=0&&a.contact?dist(a,a.contact):d,
+    impactHigh:a.impactHigh,impactSide:a.impactSide})
   }
   walk+=p.speed*dt*4
   const bounce=still?0:Math.min(1.3,p.speed*.31)
   const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
   const u=Math.abs(p.x-roadX(p.z))/width(p.z)
   const footing=height(p.x,p.z)+(indoor?.12:.07)
-  if(!game.drop?.active)gear(s)
+  if(!game.drop?.active)gear(s,h)
   const targetY=(game.floorY(p.x,p.z)??(u<.5?roadY(p.x,p.z):footing))+p.eye+(sill?.48:0)
   base=damp(base,targetY,18,dt||.05)
   cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
-  cam.rotation.set(p.pitch+h.recoil*.063,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04,'YXZ')
-  cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-h.aim*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
+  cam.rotation.set(p.pitch+h.recoil*.063-h.impact*.025,p.yaw,still?0:.007*Math.cos(walk*.5)*bounce+h.hurt*.04+h.impact*.012,'YXZ')
+  cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-sightWeight(h,p.weapon)*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
   const cabin=game.drop?.phase==='cabin'
-  body.update({...h,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
+  const ahead=game.drop?.active||s.walk?null:game.layout.space.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),.77,base-.11,Math.tan(p.pitch))
+  const obstruction=ahead?clamp((.77-ahead.t)/.45):0
+  body.update({...h,obstruction,health:p.health,bandaged:p.bandaged,stamina:p.stamina,vx:p.vx,vz:p.vz,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.ammo,reserve:p.reserve})
   uniforms.aerial.value=0
   game.drop?.draw(still,uniforms,sun,sky)
   if(top)top.visible=!!game.drop.active&&cam.position.y>10

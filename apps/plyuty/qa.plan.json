@@ -10,7 +10,9 @@
         "tests/systems.test.mjs",
         "tests/grade.test.mjs",
         "tests/survival.test.mjs",
-        "tests/landing.test.mjs"
+        "tests/landing.test.mjs",
+        "tests/infected-motion.test.mjs",
+        "tests/hands.test.mjs"
       ]
     },
     {

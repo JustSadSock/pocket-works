@@ -63,6 +63,7 @@ export function give(game,b){
 export function reason(game,id){
  const r=recipes.find(t=>t.id===id),{p,walk,end}=game.s
  if(!r||walk||end)return 'Недоступно'
+ if(game.hand.reload||game.hand.contact?.kind==='heal')return 'Руки заняты'
  if(id==='pry'&&p.pry||id==='club'&&p.club)return 'Уже есть'
  if(id==='sharpen'&&!p.axe)return 'Сначала найди топор'
  if(id==='sharpen'&&p.wear<.001)return 'Лезвие острое'
@@ -83,7 +84,7 @@ export function craft(game,id){
   p.club=true;p.clubWear=0
   if(!h.attack&&!h.reload)p.weapon='club'
  }
- h.interact=.01
+ game.touch('craft')
  game.sound(id==='bandage'?'pickup':'metal',null,.74)
  game.noise(p,id==='bandage'?2:12)
  game.note(id==='sharpen'?'Топор заточен':r.name+' · готово')
@@ -178,7 +179,7 @@ export function place(game){
  for(const [k,n] of Object.entries(r.cost))game.s.p[k]-=n
  install(game,b)
  game.build=null
- game.hand.interact=.01
+ game.touch('brace',b)
  game.sound('wood',b)
  game.noise(b,28,9)
  game.note(r.name+' · готово')
