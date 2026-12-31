@@ -130,7 +130,7 @@
       "tool": "webgl",
       "source": "apartment.mjs",
       "output": "renderer.mjs",
-      "role": "Real wall, floor, ceiling, furniture and object meshes colored by wood grain, aged plaster, patterned wallpaper, tile, cloth, enamel and brass GLSL materials.",
+      "role": "Batched room geometry with a painted atlas, contact shadows, window projection and local highlights. Preserve scale through ribbed transoms, inset shelves, gathered curtains, loose blankets, newspapers, pills, mugs and personal portraits.",
       "acceptance": "Every room has recognisable furniture and a repeatable coherent material, and picking a memory object removes its visible 3D prop.",
       "integration": "Renderer reads room data, dynamic item states and object coordinates from the chapter world; materials are compiled in its original local WebGL shader.",
       "provenance": "Materials are mathematically authored original procedural shader patterns; no downloaded textures, fonts or online runtime resources.",
