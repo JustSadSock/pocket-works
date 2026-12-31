@@ -239,16 +239,29 @@ export function createWorkshop(scene, renderer, software) {
   }
   const horn = new T.LatheGeometry(
     [
-      [0.015, 0],
-      [0.085, 0.18],
-      [0.19, 0.56],
-      [0.34, 1.04],
-      [0.42, 1.42],
-      [0.43, 1.65],
+      [0.024, -0.33],
+      [0.061, -0.18],
+      [0.13, 0.12],
+      [0.21, 0.42],
+      [0.33, 0.67],
+      [0.397, 0.89],
+      [0.415, 1.05],
+      [0.414, 1.2],
+      [0.4, 1.48],
+      [0.39, 1.66],
     ].map((a) => new T.Vector2(...a)),
     32,
   );
-  put(horn, polished, -3.15, -0.27, 0, 0, 0, -Math.PI / 2 - 0.116);
+  // Rubbed steel along the crown of the horn catches the cool window light.
+  const hornMetal = polished.clone();
+  hornMetal.color.set(0xb4bac0);
+  hornMetal.emissive.set(0x25272c);
+  put(horn, hornMetal, -3.15, -0.415, 0, 0, 0, -Math.PI / 2);
+  const crown = batches.get(layer + hornMetal.id);
+  for (let i = 0; i < crown.color.length; i += 3) {
+    const reflected = Math.exp(-((crown.normal[i + 1] - 0.61) ** 2) / 0.022);
+    for (let j = 0; j < 3; j++) crown.color[i + j] *= 1 + reflected * 1.65;
+  }
   cylinder(wood, 0, -2.9, 0, 1.51, 2.22, 0, 0, 1.66, 36);
   for (const y of [-2.05, -3.4]) {
     cylinder(steel, 0, y, 0, 1.52 + (-y - 1.75) * 0.071, 0.19, 0, 0, 1.544 + (-y - 1.75) * 0.071, 36);

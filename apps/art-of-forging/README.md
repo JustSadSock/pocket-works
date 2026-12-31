@@ -10,6 +10,12 @@ Enter through the Pocket Works catalog. Start heats a chest strap. Move the stri
 
 The order book rotates four commissions among twenty patterns. The first job includes a piece of iron and fuel from the starting inventory. The shop sells new stock, fuel and six visible upgrades. If funds run out a day of outside work restores purchasing power. Tap the temperature to toggle detailed readings. Drag empty space to orbit, pinch or scroll to zoom. Settings independently control effects, music, camera, interface scale, rendering resolution and sound. Data and the launcher link are on the title screen.
 
+## Tool motion
+
+On the horn the tongs feed the selected section to the crown. The camera tracks the work while the free ends settle. On the bench drag across the metal with a mouse or a finger. The file cuts deeper toward the tongs. The leather pad follows small ellipses. A tap gives one short stroke. Lifting off the work breaks the path. The stamp seats vertically and holds briefly before withdrawing.
+
+motion.js samples travel in material coordinates, independent of event and display frequency. The work model still averages surface finish across each section. Transverse motion is weighted for a typical strip width. The short settling motion is visual, and saves contain the settled state.
+
 ## Model and limits
 
 metal.js carries 41 material cells in millimetres. Each has its own volume, mean thickness, width, transverse profile, intrinsic bend, thermal state, strain, damage and surface history. Heat exchange uses small time steps. Heated compression redistributes material through width and length. Oxide and filings subtract volume. orders.js measures the actual result and has no access to the renderer. No mesh is swapped when a commission is fulfilled.

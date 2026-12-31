@@ -119,10 +119,10 @@ function impact(x, sr, { tool, power, t, h, support, u, material }) {
   }
 }
 
-function friction(x, sr, file, power, h) {
-  const span = random(0.23, 0.35),
-    rate = file ? random(135, 185) : random(24, 40);
-  const gain = (0.48 + 0.52 * power) * (file ? 1 : 0.5);
+function friction(x, sr, file, power, h, speed, dir) {
+  const span = random(0.147, 0.186),
+    rate = (file ? random(118, 152) : random(21, 36)) * (0.64 + speed * 0.73);
+  const gain = (0.45 + 0.55 * power) * (0.68 + 0.39 * speed) * (file ? (dir > 0 ? 0.75 : 1) : 0.63);
   grit(x, sr, 0, span, gain * 0.29, file ? 3180 : 1280, 0.27);
   // A slightly irregular train of tooth contacts accelerates then slows.
   for (let t = 0; t < span; t += random(0.88, 1.11) / (rate * (0.54 + Math.sin((Math.PI * t) / span)))) {
@@ -387,15 +387,25 @@ export class Sound {
     voice.start(Math.max(c.currentTime, when));
   }
 
-  hit({ tool = 'hammer', power = 0.65, t = 20, h = 12, support = 'face', u = 0.5, material = 'iron' } = {}) {
+  hit({
+    speed = 1,
+    dir = -1,
+    tool = 'hammer',
+    power = 0.65,
+    t = 20,
+    h = 12,
+    support = 'face',
+    u = 0.5,
+    material = 'iron',
+  } = {}) {
     if (!this.ctx || !this.volume) return;
     const now = this.ctx.currentTime;
     const file = tool === 'file',
       stroke = file || tool === 'buff';
-    if (now - this.lastHit < (stroke ? 0.065 : 0.042)) return;
+    if (now - this.lastHit < (stroke ? 0.095 : 0.042)) return;
     this.lastHit = now;
     this.play(stroke ? 0.43 : 0.87, (u - 0.5) * 0.88, now, (x, s) => {
-      if (stroke) friction(x, s, file, unit(power), h);
+      if (stroke) friction(x, s, file, unit(power), h, speed, dir);
       else impact(x, s, { tool, power: unit(power), t, h, support, u, material });
     });
   }
@@ -410,7 +420,18 @@ export class Sound {
     }
     if (!this.volume) return;
     this.play(0.66, random(-0.16, 0.16), now, (x, s) => {
-      if (name === 'move') {
+      if (name === 'tongs') {
+        grit(x, s, 0.01, 0.14, 0.18, 1760);
+        grit(x, s, 0.21, 0.15, 0.11, 920);
+        for (const [f, a] of [
+          [519, 0.082],
+          [1337, 0.054],
+          [2760, 0.035],
+        ]) {
+          mode(x, s, f, a, 0.12, 0.018);
+          mode(x, s, f * 0.96, a * 0.75, 0.19, 0.3);
+        }
+      } else if (name === 'move') {
         for (const d of [0, 0.24]) {
           grit(x, s, d, 0.19, 0.31, 870, 0.045);
           grit(x, s, d + 0.032, 0.145, 0.08, 4100);
