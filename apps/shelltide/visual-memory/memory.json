@@ -39,6 +39,44 @@
           "sha256": "822390f73a98742edb25c61d3d214be27fb8b25ae30320db1e11258ad05417a0"
         }
       ]
+    },
+    {
+      "id": "b020898d7bd029d8dd6a13125bef957b605363720e4c6ee2ea460c129ad94378",
+      "recordedAt": "2026-12-31T12:09:34.211Z",
+      "commit": "24a445e4df5527d00fbb56b3351767e6d9986f76",
+      "viewport": [
+        1104,
+        620
+      ],
+      "state": "Меню, первая встреча, два крыльца и прибытие к причалам",
+      "engine": "chromium",
+      "action": "Открыть сцену, пропустить разговор, провести сначала Тюка и затем Лушу к домам.",
+      "files": [
+        {
+          "path": "2d39fe988c1a22ce8ae746bf5fd2a9a9116c6344016d6bd3e74d69c7c6984acf.jpg",
+          "sha256": "2d39fe988c1a22ce8ae746bf5fd2a9a9116c6344016d6bd3e74d69c7c6984acf"
+        },
+        {
+          "path": "50cf9759bf2faf46565bcca703c9e43db869f49ae58103b752d3b4541722384a.jpg",
+          "sha256": "50cf9759bf2faf46565bcca703c9e43db869f49ae58103b752d3b4541722384a"
+        },
+        {
+          "path": "fe8c2d67a2b309eba67d7f1656ded4b9248553ae479ca9457978847e91b059eb.jpg",
+          "sha256": "fe8c2d67a2b309eba67d7f1656ded4b9248553ae479ca9457978847e91b059eb"
+        },
+        {
+          "path": "98ede37f308cd39bc9409b55e1198c23e572d46e0d592f54a7a74effef2d662c.jpg",
+          "sha256": "98ede37f308cd39bc9409b55e1198c23e572d46e0d592f54a7a74effef2d662c"
+        },
+        {
+          "path": "7d6c85e17a5a3967406afa1d084487fb682061e248b38df33d8350169684172a.jpg",
+          "sha256": "7d6c85e17a5a3967406afa1d084487fb682061e248b38df33d8350169684172a"
+        },
+        {
+          "path": "23d16347b2284233eba2f036b679a78fb0e1a5cdd2420c6bb2d4294a6696d25f.webm",
+          "sha256": "23d16347b2284233eba2f036b679a78fb0e1a5cdd2420c6bb2d4294a6696d25f"
+        }
+      ]
     }
   ],
   "feedback": []
