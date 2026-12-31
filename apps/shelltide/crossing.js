@@ -207,6 +207,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
     block(bolt,ink,0,.217,0,.302,.022,.065)
     let turn=0,progress=0,near=false
     return {...base,title:'Зубы улицы',
+      get cue(){const a=near?'alt':'aim';return [a,turn+'/6',a]},
       get goal(){return (near?'Удержите кольцо':'Накройте винт серединой троса')+' · '+turn+'/6'},
       hint:'Луша и Тюк гребут каждый в свою сторону. Подведите маленькое кольцо в центре троса к жёлтому винту. Подержите на нём полсекунды. Якорь поможет не сдвигаться с места.',
       alt:'Якорь',
@@ -288,6 +289,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
     return {...base,alt:'Укрыться',title:'Запретный том',
       pack:()=>[stage,progress,warning,starts[0].x,starts[0].z,starts[1].x,starts[1].z],
       unpack(row){[stage,progress,warning,starts[0].x,starts[0].z,starts[1].x,starts[1].z]=row},
+      get cue(){const a=warning>0?'alt':'foot';return [a,stage+'/4',a]},
       get goal(){return (warning>0?'В луче прячьтесь под дом':'Вместе на метки Л и Т')+' · '+stage+'/4'},
       hint:'Встаньте на метки своих цветов одновременно. Чайка возвращает замеченных к началу последней страницы. Когда подлетит золотая полоса, зажмите «Укрыться». Укрытие работает и на метке.',
       step(dt){
@@ -400,6 +402,10 @@ export function crossing(chapter,effect,done,checkpoint=null){
         dots.forEach((dot,n)=>{dot.visible=n>=index})
       },
       hint:'Смотрите на барабаны. Когда белый обод сожмётся и станет зелёным, ударьте один раз. Один обод зовёт одного из вас, два обода зовут обоих. Любая стрелка тоже действует. Пропустили удар? Он повторится. «Эхо» начинает текущий отсчёт заново.',
+      get cue(){
+        const next=sequence[index]||3,hit=timer<.71?'ring':'act'
+        return [next&1?hit:null,index+'/12',next&2?hit:null]
+      },
       get goal(){return (miss>0?'Ещё раз! ':timer<.71?'Готовьтесь · ':'Стучите! ')+['','Луша','Тюк','Вместе'][sequence[index]||3]+' · '+index+'/12'},
       step(dt){
         timer+=dt;miss-=dt
@@ -466,6 +472,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
       pack:()=>[turn,progress],
       unpack(row){[turn,progress]=row},
       hint:'Каждый вращает свой маяк стрелками влево и вправо. Можно прицелиться точнее, зажав «Точнее», и закрепить луч кнопкой «Замок». Пусть оба луча встретятся на зелёной лодке одновременно.',
+      get cue(){return ['across',turn+'/5','across']},
       get goal(){return '← → Оба луча на лодку · '+turn+'/5'},
       step(dt){
         const [x,z]=route[turn],a=point(x+.25*sin(t)*turn/4,z+.14*cos(t*.8))
@@ -608,6 +615,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
         for(let n=1;n<=part;n++)rings[n%2].material=mats.get(n%3?ivory:gold)
       },
       hint:'Поворачивайте барабан вместе, каждый по своей стрелке. Когда направление сменится, отпустите прежнюю кнопку. «Держать» сохраняет ваш вклад в поворот. Если тяжело попасть в такт, нажмите «Подхват» вместо очередной стрелки.',
+      get cue(){return [arrow(0),part+'/12',arrow(1)]},
       get goal(){return 'Луша '+arrow(0)+'   Тюк '+arrow(1)+' · '+part+'/12'},
       step(dt){
         let count=0
@@ -792,5 +800,5 @@ export function crossing(chapter,effect,done,checkpoint=null){
     const boats=players.map(p=>({x:p.x,z:p.z,vx:p.vx,vz:p.vz,theta:p.theta}))
     return {chapter,time:t,goal:game.goal,objects,boats,finished}
   }
-  return {scene,camera,press,tick,dispose,snapshot,save,title:game.title,act:game.act,alt:game.alt,hint:game.hint,get goal(){return finished?'Переправа пройдена!':game.goal}}
+  return {scene,camera,press,tick,dispose,snapshot,save,title:game.title,act:game.act,alt:game.alt,hint:game.hint,get cue(){return !finished&&game.cue},get goal(){return finished?'Переправа пройдена!':game.goal}}
 }

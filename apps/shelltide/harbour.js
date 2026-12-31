@@ -693,7 +693,21 @@ export function harbour(width,height,chapter,location,theatre=false){
     for(let j=0;j<6;j++){
       const z=5.3-j*2.18+rand()*.26
       const x=side*(1.62+rand()*.87+Math.abs(j-2)*.18)
-      hills(x,-.12+z,2.1,j%2?roof:0xc5916e)
+      // The shop fronts, planters and barrels share a stepped quay. Keep
+      // the coping below their feet, clear of the boats alongside.
+      const loading=chapter===1||chapter===2
+      const lip=x-side*(loading?2.39:1.67),depth=Math.abs(lip-x)+.97
+      const masonry=chapter===3?0xb8ddf2:chapter===4?0x496078:chapter===6?0x75433a:0xaf7558
+      box(lip+side*depth*.5,-.31,z,depth,.52,2.27,masonry)
+      for(let q=-2;q<=2;q++){
+        const f=z+q*.437
+        box(lip+side*.157,-.086,f,.438,.176,.432,chapter===3?0xe8fbff:q%2?wall:cream)
+        if(q%2===0)box(lip+side*.08,-.27,f,.318,.256,.43,masonry)
+      }
+      for(const q of sides){
+        tube(lip-side*.088,.012,z+q*.786,.05,.068,.49,post,7)
+        tube(lip-side*.088,.148,z+q*.786,.062,.064,.068,cream,7)
+      }
       if(chapter===4){
         if(j%3===0)belfry(x,.14,z,1.14+rand())
         else if(j%3===1)shop(x,z,1.76,2.21+rand(),j+chapter,yaw)

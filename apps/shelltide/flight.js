@@ -101,6 +101,13 @@ export function flight(index,fx,done,checkpoint){
   }))
   const sky=mesh(scene,geo(T.PlaneGeometry,1,1),skyMaterial)
   sky.renderOrder=-100
+  sky.visible=!!panorama.image
+  if(!sky.visible)scene.userData.waitForSky=()=>{
+    if(!panorama.image)return false
+    sky.visible=true
+    delete scene.userData.waitForSky
+    return true
+  }
   const tide=sea([0x101934,0x2d4763,0,0,0,mist])
   tide.scale.setScalar(4)
   tide.material.fragmentShader=tide.material.fragmentShader
@@ -396,7 +403,7 @@ export function flight(index,fx,done,checkpoint){
     }
   }
 
-  function goal(){
+  function goal(compact=false){
     const s=state
     if(s.finished)return 'Письмо на том берегу! · '+s.mailed+' в яблочко'
     const ps=target(s.stage,s.time),p=selected(ps)
@@ -406,6 +413,7 @@ export function flight(index,fx,done,checkpoint){
     const where=(s.stage+1)+'/'+route.length+' · '
     if(s.committed)return where+(s.perfect?'В яблочко! ✿ '+s.mailed:'По ветру!')
     if(ps.length===2&&p.d-s.d>37)return where+'← Разгон · Затишье →'
+    if(compact)return [a,(s.stage+1)+'/'+route.length,b]
     return where+'Луша '+a+' · Тюк '+b
   }
   let yaw,pitch
@@ -513,6 +521,7 @@ export function flight(index,fx,done,checkpoint){
   tick(0,1.7,false)
   return {scene,camera,tick,press,dispose,
     get title(){return passes[min(4,Math.floor(state.stage/6))]},
+    get cue(){const c=goal(true);return Array.isArray(c)?c:null},
     get goal(){return goal()},
     hint:'Луша рулит влево и вправо. Тюк поднимает и опускает письмо. Цельтесь в цветок в центре арки. На развилке слева сильный ветер, справа затишье. Удерживайте «Парус» вдвоём для разгона. «Тормоз» поможет прицелиться. У скал вас подхватит ветер.',
     act:'Парус',alt:'Тормоз',save:()=>({...state}),

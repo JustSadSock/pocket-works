@@ -196,11 +196,14 @@
     ],
     "risks": [
       "Tall shells hiding adjacent goals",
-      "Insufficient thumb space on small screens"
+      "Insufficient thumb space on small screens",
+      "A jump marker confused with a permanent switch or a collectible"
     ],
     "comparisons": [
       "Check the house silhouettes at both camera distances.",
-      "Compare portrait action visibility with landscape."
+      "Compare portrait action visibility with landscape.",
+      "Read a district from its paving, its traffic and the colour of the horizon.",
+      "Check that the folded gulls lead into the first gap and both signal colours remain distinct from the roofs."
     ]
   }
 }

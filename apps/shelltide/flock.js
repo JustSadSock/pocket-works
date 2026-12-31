@@ -277,6 +277,9 @@ export function flock(index,fx,done,checkpoint){
   function dispose(){stopped=true;stage.dispose()}
   tick(0,1.7,false)
   return {scene:stage.scene,camera:stage.camera,press,tick,save,snapshot,dispose,title,hint,
+    get cue(){
+      if(!s.finished&&s.players.some(p=>!p.armed))return [s.players[0].armed?'ok':'alt',(s.stage+1)+'/5',s.players[1].armed?'ok':'alt']
+    },
     act:'Прыжок',alt:'Сачок',get goal(){return objective(s)}}
 }
 

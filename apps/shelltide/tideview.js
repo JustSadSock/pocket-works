@@ -3,8 +3,10 @@ import {harbour,seasons} from './harbour.js'
 import {sea} from './glaze.js'
 import * as Cast from './cast.js'
 import {atolls,parcel} from './atolls.js'
-import {freedom} from './freedom.js'
+import {freedom,landingSpot,disembark} from './freedom.js'
 import {flyingLetter} from './letter.js'
+import {postmarks} from './postmarks.js'
+import {lanterns} from './lanterns.js'
 import {voyage} from './voyages.js'
 
 const {PI,sin,cos,atan2,hypot,min,max,exp,abs}=Math
@@ -193,7 +195,7 @@ function makeEffects(scene){
 
 export function expedition(index,checkpoint,notify){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,16/9,.08,162)
-  const sail=flyingLetter(scene)
+  const sail=flyingLetter(scene),lights=lanterns(scene),mail=index===0?postmarks(scene):null
   const backdrop=scenery(scene,Math.floor(index/12)),effects=makeEffects(scene)
   let current=stage(index),sim=freedom(current.map,checkpoint)
   let next,behind,step=0,localTime=0,lastWalk=[0,0],ready=false,noise=0
@@ -235,10 +237,8 @@ export function expedition(index,checkpoint,notify){
     current.model.group.position.z=0
     const old=sim.players
     sim=freedom(current.map)
-    for(const [i,p] of sim.players.entries()){
-      const a=old[i]
-      Object.assign(p,{x:limit(a.x,-3.8,3.8),z:limit(a.z+shift,-2.05,2.05),vx:a.vx,vz:a.vz,facing:a.facing})
-    }
+    disembark(sim,old,shift)
+    for(const p of sim.players)effects.burst({...p,y:1.25},false,32)
     z+=shift;tween+=shift;step=0
     backdrop.shift(shift)
   }
@@ -269,10 +269,12 @@ export function expedition(index,checkpoint,notify){
   }
 
 
-  function view(dt,ratio,reduced,speaker){
+  function view(dt,ratio,reduced,speaker,touchHeight=0){
     const [a,b]=sim.players,mid=(a.z+b.z)/2,t=reduced?0:localTime
     current.model.tick(sim,t,reduced)
     sail.update(sim,dt,t,reduced)
+    lights.tick(sim,t,reduced)
+    mail?.tick(sim,t,reduced)
     const gapX=abs(a.x-b.x),gapZ=abs(a.z-b.z),high=abs(a.y-b.y)
     const newX=(a.x+b.x)/2,newY=max(-1.15,(a.y+b.y)*.5-(a.grounded?0:.43)-(b.grounded?0:.43))
     if(!ready){x=newX;z=mid;y=newY}
@@ -281,7 +283,14 @@ export function expedition(index,checkpoint,notify){
     camera.aspect=ratio
     camera.fov=ratio<1?62:52
     const f=1/Math.tan(camera.fov*PI/360)
-    const fitX=(gapX*.5+2.35)*f/max(.29,ratio)*1.12+gapZ*.39
+    let horizontal=gapX*.5+2.35
+    if(sim.chapter===5){
+      const first=sim.things.find(o=>o.duet==='light'&&!o.done)
+      if(first&&abs(mid-first.z)<4){
+        for(const o of sim.things)if(o.link===first.link)horizontal=max(horizontal,abs(x-o.x)+1.8)
+      }
+    }
+    const fitX=horizontal*f/max(.29,ratio)*1.12+gapZ*.39
     const desired=max(fitX,7.1+gapZ*.75+high*.74,ratio<1?7.2/ratio:7.35)
     distance=ready?approach(distance,desired,dt,desired>distance?11:3.4):desired
     distance=max(distance,desired*.91)
@@ -308,7 +317,11 @@ export function expedition(index,checkpoint,notify){
     // Pitch down for the nearer player. If the span exceeds the lens,
     // pull back along the optical axis without moving the aim point.
     const pos=camera.position,dx=sin(yaw),dz=cos(yaw)
-    const low=Math.atan(.7/f),top=Math.atan(.72/f)
+    // Keep feet and the nearby catching ring above a player's thumbs
+    // as the boats separate. At the centre we can still show the skyline.
+    const crowd=limit((gapX-2.6)/3.5,0,1)
+    const thumbLine=touchHeight&&ratio>=1?limit(1-2*max(145,touchHeight*.23)/touchHeight,.19,.61):.7
+    const low=Math.atan((.7+crowd*(thumbLine-.7))/f),top=Math.atan(.72/f)
     let floor=-PI,ceiling=PI
     for(const p of sim.players){
       const depth=(pos.x-p.x)*dx+(pos.z-p.z)*dz
@@ -352,9 +365,14 @@ export function expedition(index,checkpoint,notify){
       const floor=floorAt(sim.land,p)
       shade.position.set(p.x,floor+.06,p.z)
       shade.scale.setScalar(limit(1.5-(p.y-floor)*.21,.68,1.6))
-      ring.position.set(p.x,floor+.072,p.z)
-      ring.material.opacity=p.grounded?.36:.96
-      ring.scale.setScalar(p.grounded?.84:1.06)
+      const target=landingSpot(sim,p)
+      ring.visible=!!target&&!fall
+      if(target){
+        ring.position.set(target.x,target.y+.082,target.z)
+        ring.material.opacity=limit(target.time*8,.1,.95)
+        ring.scale.setScalar(.81+.29*min(1,target.time))
+      }
+
     }
     for(const [j,o] of sim.things.entries()){
       const enemy=current.foes[j]
@@ -369,7 +387,7 @@ export function expedition(index,checkpoint,notify){
   }
   function dispose(){
     unload(behind);unload(current);unload(next)
-    backdrop.dispose();effects.dispose();sail.dispose()
+    backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
     for(const h of actors){
       h.box.userData.dispose?.()
       h.rescue.material.map.dispose();h.rescue.material.dispose()

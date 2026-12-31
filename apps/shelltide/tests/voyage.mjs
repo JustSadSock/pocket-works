@@ -22,7 +22,7 @@ try{
   await p.goto(url,{waitUntil:'domcontentloaded'})
   await p.click('#primary-action')
   const photo=name=>p.screenshot({path:out+'/'+name+'.jpg',quality:88})
-  for(const [file,fn] of [['duets','playDuet'],['crossings','playCrossing'],['lifeboat','playLifeboat'],['flock','playFlock'],['beacon','playBeacon'],['dive','playDive'],['flight','playFlight']]){
+  for(const [file,fn] of [['duets','playDuet'],['crossings','playCrossing'],['lifeboat','playLifeboat'],['flock','playFlock'],['beacon','playBeacon'],['dive','playDive'],['flight','playFlight'],['postflight','playPostflight']]){
     const s=await readFile(new URL(file+'.mjs',import.meta.url),'utf8')
     await p.addScriptTag({content:'{'+s.replaceAll('export ','')+'\nwindow.'+fn+'='+fn+'}'})
   }
@@ -64,7 +64,7 @@ try{
       }finally{steer([{},{}])}
     },{route:voyage(i).route,i})
     if(['duet','cross','special'].includes(record.mode)){
-      const fn=record.mode==='duet'?'playDuet':record.mode==='cross'?'playCrossing':({8:'playLifeboat',15:'playFlock',50:'playDive',70:'playBeacon',82:'playFlight'})[i]
+      const fn=record.mode==='duet'?'playDuet':record.mode==='cross'?'playCrossing':({8:'playLifeboat',15:'playFlock',50:'playDive',70:'playBeacon',82:'playFlight',95:'playPostflight'})[i]
       await p.waitForFunction(()=>window.__AI_TEST_STATE__.crossing)
       await p.evaluate(()=>document.querySelector('#paper .primary').click())
       await p.waitForTimeout(260)
@@ -77,7 +77,7 @@ try{
   }
   if(count===96){
     assert.equal(report.at(-1).stars,29)
-    assert.equal(report.filter(r=>'decision' in r).length,16)
+    assert.equal(report.filter(r=>'decision' in r).length,17)
     assert.equal(await p.evaluate(()=>window.__AI_TEST_STATE__.gameMode),'end')
     await p.waitForTimeout(430)
     await photo('epilogue')

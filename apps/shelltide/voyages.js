@@ -103,19 +103,22 @@ export function voyage(index){
   }
   // One operator must leave the main route for the answering station.
   // Keep a clear landing for the returning operator.
-  function wing(i,kind,duet,dy=1){
+  function wing(i,kind,duet,dy=1,signal){
     const a=area(0),s=i?1:-1
     const l=add('ruin',round(a.x+s*(a.w/2+4.4)),round(a.y+dy),a.z,4.9,5.2)
     const goals=[waypoint(now[0],-1.6),waypoint(now[1],1.6)]
     goals[i]=waypoint(l)
     link++
-    goals.forEach((g,j)=>put(kind,g,j,link,duet?{duet}:{}))
+    goals.forEach((g,j)=>put(kind,g,j,link,signal?{duet,signal}:duet?{duet}:{}))
     route.push(goals)
     const back=waypoint(now[i],s*1.44)
     route.push(i?[null,back]:[back,null])
   }
   function tune(){both('lever','echo')}
-  function light(){both('pad','light')}
+  function light(signal){
+    both('pad','light')
+    if(signal)for(const t of things.slice(-2))t.signal=signal
+  }
   function boost(){
     route.push([-.74,.74].map(x=>({...waypoint(now[0],x),boost:true})))
   }
@@ -133,7 +136,9 @@ export function voyage(index){
       sand(.5,.2,9.4,6.7,1.5)
       fork(['wood',-2.85,.68,4.8,6],['rock',2.85,.13,4.6,6.2],1.27)
       pads()
-      bridge(0,.3,7,8,.6)
+      bridge(0,.22,7,8,.6)
+      // The planks slide into sockets on both banks, including the lower blue side.
+      area(0).d=9.2
       return finish(.52)
     case 1:
       hint='Луша ищет красную жемчужину слева внизу, Тюк поднимается к синей. Встретьтесь за садом.'
@@ -1086,23 +1091,23 @@ export function voyage(index){
     // VI. Semaphore stations. Read from the first lens to the last:
     // the receivers get further apart in plan and then in elevation.
     case 60:
-      hint='По цветам займите круги маяка. Оба зажмите действие на секунду, пока замкнётся луч. У второго маяка Тюку нужно на остров справа.'
+      hint='Займите круги и держите свет вдвоём. У второго маяка Тюк уходит на остров справа. С обоих кругов прыгните вверх.'
       wood(1,.32,8.42)
       garden(2.3,1.1,9,7)
       light()
       bridge(1.21,1,5.42,8.16)
       rock(-.76,1.74,7)
-      wing(1,'pad','light')
+      wing(1,'pad','light',1,'jump')
       bridge(-1.65,1,4.75,9.37)
       ice(-.3,.28,8.6,9.36)
       sand(1.16,-.38,8.27)
       pearls()
       return finish()
     case 61:
-      hint='Зарядите линзы у нижнего входа. Дальше прыгните вправо вдоль стены. Вторую пару линз разделяет высокий уступ.'
+      hint='Вспыхните прыжком вдвоём. За подъёмником разойдитесь по высоте и шагайте вперёд или назад, чтобы провести луч сквозь оба кольца.'
       sand(-1,-.44)
       fork(['rock',-4,.64],['wood',2,.32])
-      light()
+      light('jump')
       bridge(-1.25,.34,6.7,10)
       ice(-3.17,.52,8.2,8)
       along(1,'garden',1.47,7,7)
@@ -1111,44 +1116,44 @@ export function voyage(index){
       post()
       fork(['rock',-.71,5.6],['wood',6.1,3.7])
       fork(['garden',-1.24,5.95],['ruin',6.85,2.8])
-      light()
+      light('ray')
       bridge(2.76,3.58,7.61,8.77)
       wood(.3,2.37)
       ice(-2.5,1.12,7.34,8)
       return finish()
     case 62:
-      hint='Перед отплытием дайте свет с двух палуб. На другой стороне ждёт поворот влево, затем к воде. Второй огонь под килем.'
+      hint='Запустите огонёк с яркой линзы. Напарник ловит его на светящейся мишени. За паромом поменяйтесь ролями.'
       rock(-1,.83,9.27)
-      wing(0,'pad','light',-.71)
+      wing(0,'pad','light',-.71,'relay')
       bridge(-2,.32,5,8.23)
       ferry(-2,-.33,12,6)
       wood(4,.24,7.8,7)
       along(-1,'ice',.36,7.2,7)
       sand(-4.81,-.78,8)
-      wing(1,'pad','light',-.44)
+      wing(1,'pad','light',-.44,'relay')
       bridge(-2.4,-.25,5.5,9)
       fork(['ruin',-5,.67],['wood',1.26,.84])
       pearls()
       garden(-.3,1.08,8)
       return finish()
     case 63:
-      hint='Из двух огней сложится один глаз. Луша идёт по верхней дуге, Тюк по нижней. На втором повороте обменяйтесь высотой.'
+      hint='Сведите луч в кольцах, двигаясь вдоль крыш. На второй паре башен поймайте луч ещё раз после поворота зеркал.'
       wood(1,.6,8)
       fork(['garden',-2.7,1.7],['wood',4,.16])
       fork(['rock',-3.4,2.85],['ice',5.55,-.36])
       fork(['ruin',-3.8,3.91,5],['sand',5.83,-.53,5])
-      light()
+      light('ray')
       bridge(.88,.72,7.72,8)
       rock(-.4,1.28,8)
       post()
       fork(['ice',-3.87,.61],['garden',3.05,2.28])
       fork(['wood',-4.56,-.1],['rock',3.81,3.39])
       fork(['sand',-5.16,-.6,5],['ruin',4.72,4.45,5])
-      light()
+      light('sweep')
       bridge(.02,.54,8,9.23)
       return finish()
     case 64:
-      hint='Угорь подаёт ток на всю улицу. После разряда зайдите на площадь вдвоём. Крайний фонарь слева, а над морем снова дежурит чайка.'
+      hint='Перебросьте свет с крайнего фонаря. За чайкой огонёк нужно вернуть. Поймав его, бегите к центру и бросайте обратно.'
       wood(-.64,.5)
       gust(-2,.17,-2.16,0)
       shelf(1,'wood',.79)
@@ -1157,21 +1162,21 @@ export function voyage(index){
       spring(-1.76,.87)
       rock(-.96,4,8,7,2.61)
       post()
-      wing(0,'pad','light',.83)
+      wing(0,'pad','light',.83,'relay')
       bridge(1.28,3.12,5.15,9)
       garden(2.72,2.27,9.54,9.18)
       enemy('gull')
       ice(1,1,8.28,9)
       fork(['wood',-2.53,.3],['sand',4.6,-.3])
-      light()
+      light('return')
       bridge(.76,.07,6.6,8.1)
       return finish()
     case 65:
-      hint='Прицеливайтесь с берега. За подъёмником включите линзу над головой. Звезда у левой стены. На втором катке есть боковая дорожка.'
+      hint='За подъёмником направьте луч сквозь оба кольца. Звезда у левой стены. За катком зеркала меняют угол.'
       ice(-.9,.17,9,10.5)
       lift(-2,.13)
       rock(-2.4,4.07,7.4,7)
-      wing(1,'pad','light',.94)
+      wing(1,'pad','light',.94,'ray')
       bridge(-1,3.6,5,9)
       wood(-.35,2.8)
       cove(0,'ice',.65)
@@ -1182,13 +1187,13 @@ export function voyage(index){
       pearls()
       along(-1,'ice',.48,7.7,8)
       wood(-5.36,.32,7)
-      wing(1,'pad','light')
+      wing(1,'pad','light',1,'sweep')
       bridge(-2.7,.47,4.85,7.74)
       return finish()
     case 66:
-      hint='Зажгите фонари на съёмных башнях. Подсобите друг другу на подъёме, нажав действие плечом к плечу. Линзу Тюк передаст Луше на причале.'
+      hint='Зажгите башни прыжком с обоих кругов. Подсадите друг друга с края. На причале Тюк передаст Луше линзу. В саду перебросьте огонёк.'
       fork(['wood',-3.35,.47],['rock',3.61,.94])
-      light()
+      light('jump')
       bridge(.45,.2,7.35,8)
       rock(1,.81,7.64,5.21)
       boost()
@@ -1203,15 +1208,15 @@ export function voyage(index){
       ruin(-4.56,.73)
       socket(0)
       along(1,'garden',1.3,7,6)
-      light()
+      light('relay')
       bridge(2,.57)
       return finish()
     case 67:
-      hint='Снова лёд. Луша сходит с него на выступ слева, Тюк поднимается по правой стене. Вторую пару зеркал держите до полной зарядки.'
+      hint='На льду Луша сворачивает налево, Тюк поднимается по правой стене. Проведите луч через оба ряда колец. Наверху зажмите свет вместе.'
       ice(1.32,.21,10,10)
       fork(['ice',-2.44,.51,4.8,9.31],['rock',4.66,1.3,5,9.31])
       fork(['wood',-4,.37],['garden',5.7,2.5])
-      light()
+      light('sweep')
       bridge(.77,1.42,8.06,8.73)
       ice(.6,1.5,8.2,9.4)
       wood(-1.41,2.23)
@@ -1226,11 +1231,13 @@ export function voyage(index){
       wood(.47,.47)
       return finish()
     case 68:
-      hint='На развилке пройдите к двум зеркалам. Устройте засаду ежу на дальнем конце воды. По высокой струе вернётесь к маяку.'
+      hint='На лодках шаг с круга к носу или корме меняет цель броска. Встречайте свет в кольце и бросайте обратно. Промахнулись? Повторите бросок.'
       wood(.46,.45)
       gust(1.74,.07,1.85,.37)
-      fork(['garden',-1.97,1.11],['ruin',4.87,.66])
-      light()
+      // Keep the two original berths for saves made on the former shore.
+      fork(['ferry',-1.97,1.11,4.4,6,0,{dx:-2.32,dy:-.32,dz:-.5,period:4.5,formerShore:'garden'}],
+        ['ferry',4.87,.66,4.4,6,0,{dx:2.32,dy:.26,dz:.5,period:4.5,formerShore:'ruin'}])
+      light('return')
       bridge(1,.3,6.54,9.46)
       ferry(1,-.54,13,-6)
       sand(-4.57,.18,10,8.76)
@@ -1239,16 +1246,16 @@ export function voyage(index){
       spring(-2.38,.36)
       gust(-2,3.5,2.46,0,10,7.3)
       rock(.2,2.51,7.86,6)
-      wing(1,'pad','light',-.64)
+      wing(1,'pad','light',-.64,'jump')
       bridge(1,1.47)
       return finish()
     case 69:
-      hint='За верхним дозором зажгите запасной глаз. Спускайтесь по внешнему краю, минуя лёд, или прорежьте путь напрямую. У воды обезвредьте угря.'
+      hint='За верхним дозором перебросьте свет. Ниже обойдите лёд по краю или скользите напрямую. Последние линзы сводятся по высоте.'
       spring(-1,.1)
       garden(-2.4,3.18,9.67,8.5,2.72)
       enemy('gull')
       ruin(-3.09,4.05,7)
-      wing(1,'pad','light',1.13)
+      wing(1,'pad','light',1.13,'relay')
       bridge(-1.26,3.4,4.93,9.3)
       rock(.65,2.28,10,8)
       post()
@@ -1257,17 +1264,17 @@ export function voyage(index){
       ruin(1.47,.91,10.31,9)
       enemy('eel')
       fork(['rock',-2.26,1.52],['sand',4.96,-.17])
-      light()
+      light('ray')
       bridge(1.4,.37,7,8)
       return finish()
     case 70:
-      hint='Сложите из огней карту. Если видите единственную линзу, ищите вторую сбоку. На нижней террасе передайте конверт из рук в руки.'
+      hint='Сложите из огней карту, прицеливаясь вперёд и назад. Наверху обменяйтесь огнями. Внизу передайте конверт напарнику.'
       sand(-.77,-.67,8)
-      wing(0,'pad','light')
+      wing(0,'pad','light',1,'sweep')
       bridge(-1.7,.27,5.72,8.3)
       lift(-2.13,.24)
       ruin(-1.6,4.13,8)
-      wing(1,'pad','light',-.64)
+      wing(1,'pad','light',-.64,'return')
       bridge(0,3.04,5.1,7.4)
       garden(2.47,2.55)
       cove(1,'ruin')
@@ -1282,12 +1289,12 @@ export function voyage(index){
       bridge(-.9,.15,6.77,9.75)
       return finish()
     case 71:
-      hint='Улья подаёт знак. Дайте две вспышки с разных высот. За последним огнём сразу три удара. Ответьте по очереди, как на почте.'
+      hint='Дайте сигнал с башни и дождитесь ответа. За паромом взлетите с кругов вместе. За огнями ответьте тремя ударами по очереди.'
       garden(1,.78,9.37,8.79)
       enemy('gull')
       lift(2.56,.6)
       ruin(2.2,4.46)
-      wing(0,'pad','light',1.16)
+      wing(0,'pad','light',1.16,'return')
       bridge(1,3.26,5.43,9.4)
       ice(.63,2.58,8.64,10.35)
       rock(-1,1.27,10,9)
@@ -1296,7 +1303,7 @@ export function voyage(index){
       post()
       ferry(-3,-.58,14,6)
       fork(['sand',-.3,-.27,5],['wood',6.25,.43,5])
-      light()
+      light('jump')
       bridge(2.64,.56,7.34,9.2)
       garden(.38,1.43,8.43,7)
       tune()

@@ -5,22 +5,24 @@ import {makeWorld} from './world.js'
 import {scenes,banter,voices} from './story.js'
 import {sound} from './sound.js'
 import {expedition} from './tideview.js'
+import {guidance} from './guidance.js'
+import {stamp,duetMarks} from './stamps.js'
 import {controllers} from './input.js'
 
 // Service worker registration is owned by shared/update-manager.js.
 installMobileRuntime()
 const ns='pocket-works:shelltide'
-createWorkshopMode({appName:'Квартирный прилив',version:'1.0.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
+createWorkshopMode({appName:'Квартирный прилив',version:'1.1.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
 const $=id=>document.getElementById(id)
 const names=['Луша','Тюк'],chapters=['До первого удара','Цены плывут','Опись чужих вещей','Тёплый лёд','До востребования','Кто моргнёт первым','Между ударами','По обе стороны моря']
 const intro=$('primary-action'),paper=$('paper'),hud=$('hud'),dim=$('dim'),canvas=$('sea')
-let settings={music:true,fx:true,voice:true,auto:true,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,touch:matchMedia('(pointer:coarse)').matches,slow:false}
+let settings={music:true,fx:true,voice:true,captions:true,guided:false,auto:true,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,touch:matchMedia('(pointer:coarse)').matches,slow:false}
 let save={reached:0,stars:[],current:null,complete:false,seconds:0}
-let bossKey=null,walk,acc=0,autosave=0,spoken=[],lastPrompt='',freeStart=0,noticeUntil=0
+let bossKey=null,walk,acc=0,autosave=0,spoken=[],lastPrompt='',freeStart=0
 const staged=new Set([0,5,12,21,24,31,35,36,41,43,48,53,59,60,66,72,77,83,84,90,94,95])
 const duels=[35,59,94]
-const landing={8:'К лодке',15:'На рынок',50:'Нырнуть',70:'Зажечь маяк',82:'Взлететь'}
-const specials={8:()=>import('./lifeboat.js').then(m=>m.lifeboat),15:()=>import('./flock.js').then(m=>m.flock),70:()=>import('./beacon.js').then(m=>m.beacon),50:()=>import('./dive.js').then(m=>m.dive),82:()=>import('./flight.js').then(m=>m.flight)}
+const landing={95:'Навстречу',8:'К лодке',15:'На рынок',50:'Нырнуть',70:'Зажечь маяк',82:'Взлететь'}
+const specials={95:()=>import('./postflight.js').then(m=>m.postflight),8:()=>import('./lifeboat.js').then(m=>m.lifeboat),15:()=>import('./flock.js').then(m=>m.flock),70:()=>import('./beacon.js').then(m=>m.beacon),50:()=>import('./dive.js').then(m=>m.dive),82:()=>import('./flight.js').then(m=>m.flight)}
 let mode='home',state,world,line=0,history=[],active=null,age=0,live=0,guest,noticeTimer,last=0,sceneNo=0,lock=false,run
 function toast(text){
   $('toast').textContent=text
@@ -42,6 +44,13 @@ try{
 }catch{toast('Не удалось прочитать сохранение. Можно начать заново.')}
 const audio=sound(settings)
 const input=controllers({press,paused:()=>!dim.hidden,mode:()=>mode,slow:()=>settings.slow,changed:()=>{if(state)update();if(!dim.hidden&&paper.dataset.view==='settings')options()},disconnected:()=>{pause();toast('Геймпад отключён. Можно продолжить с клавиатуры.')}})
+const direct=guidance(hud,input,settings)
+for(const id of ['pause','next','skip']){
+  const b=$(id)
+  b.title=b.getAttribute('aria-label')||b.textContent
+  b.setAttribute('aria-label',b.title)
+  b.innerHTML=stamp(id)
+}
 function persist(){
   try{localStorage.setItem(ns+':2',JSON.stringify({save,settings}))}
   catch{toast('Запись недоступна. Не закрывайте игру до конца сеанса.')}
@@ -115,7 +124,7 @@ function confirm(text,fn){
 }
 function options(){
   sheet('Настройки','settings','<small>Геймпады · '+input.count()+' из 2. Нажмите любую кнопку для подключения.</small>')
-  for(const [key,label] of Object.entries({music:'Музыка',voice:'Речь',fx:'Шумы и море',auto:'Диалоги идут сами',touch:'Сенсорные кнопки',reduced:'Меньше движения',slow:'Медленный повтор шага'})){
+  for(const [key,label] of Object.entries({music:'Музыка',voice:'Речь',captions:'Субтитры',guided:'Подробные цели',fx:'Шумы и море',auto:'Диалоги идут сами',touch:'Сенсорные кнопки',reduced:'Меньше движения',slow:'Медленный повтор шага'})){
     const b=option(label+'<span>'+(settings[key]?'Да':'Нет')+'</span>',()=>{
       settings[key]=!settings[key];persist();options()
       Array.from(paper.children).find(el=>el.textContent.startsWith(label))?.focus()
@@ -197,12 +206,17 @@ function say(l){
 function update(){
   const cut=mode==='cut'||mode==='end'
   hud.classList.toggle('cut',cut)
+  hud.classList.toggle('episode',!!run)
+  hud.classList.toggle('detailed',settings.guided)
+  hud.classList.toggle('noSubs',settings.voice&&!settings.captions)
+  hud.classList.toggle('calm',settings.reduced)
   hud.classList.toggle('touch',settings.touch)
   hud.classList.toggle('victory',mode==='win')
   $('won').hidden=mode!=='win'
   hud.classList.toggle('roam',mode==='roam')
   $('task').firstElementChild.textContent=mode==='roam'?walk.map.title:(state.index+1)+' · '+(run?.title||state.title)
   $('task').lastElementChild.textContent=mode==='roam'?walk.sim.goal:run?.goal||state.goal
+  duetMarks($('task'),run,input,settings)
   $('undo').disabled=!history.length
   $('undo').hidden=mode!=='play'
   for(let i=0;i<2;i++)input.labels(i,names[i],mode==='roam'?walk.sim.actions(i):run||actions(state,i))
@@ -283,6 +297,38 @@ function next(){
   if(++line>=scenes[sceneNo].length)play()
   else{say(scenes[sceneNo][line]);record()}
 }
+// Show the playable space before handing the controls back to both players.
+const arrival={
+  5:['aim','Тросом накройте винт'],
+  8:['buoy','Натяните резинку и бросьте круг вместе'],
+  15:['net','Растяните сачок между собой'],
+  17:['send','Передайте письмо с борта на борт'],
+  29:['spiral','В луче прячьтесь под дом'],
+  35:['height','Наклоняйте весы вместе'],
+  41:['send','Два касания и в лунку!'],
+  50:['pearl','Найдите свои раковины на глубине'],
+  53:['note','Бейте на зелёный'],
+  59:['eye','Откройте одинаковые ракушки'],
+  65:['boat','Сведите лучи на лодке'],
+  70:['height','Каждый поднимает лист напарника'],
+  77:['buoy','Один держит паром, другой везёт ежонка'],
+  82:['sail','Луша рулит, Тюк меняет высоту'],
+  89:['across','Крутите барабан по стрелкам'],
+  94:['ring','Совместите стрелки и ударьте в такт'],
+  95:['envelope','Ведите свой край письма к печати']
+}
+function preview(label){
+  const [sign,line]=arrival[state.index]
+  run.tick(0,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced)
+  world.draw(run.scene,run.camera)
+  update();record()
+  sheet(run.title,mode,'<p>'+stamp(sign)+line+'</p>')
+  const go=option(stamp('next'),resume,'primary')
+  go.title=label
+  go.setAttribute('aria-label',label)
+  const more=option('?',guide,'more')
+  more.setAttribute('aria-label','Как играть')
+}
 async function cross(checkpoint){
   if(lock)return
   lock=true;stopLine();mode='cross'
@@ -290,8 +336,7 @@ async function cross(checkpoint){
     const {crossing}=await import('./crossing.js')
     mode='cross';input.release()
     run=crossing(Math.floor(state.index/12),audio.fx,()=>{queueMicrotask(()=>{if(mode==='cross'){save.reached=Math.max(save.reached,state.index+1);enter(state.index+1)}})},checkpoint)
-    update();record()
-    sheet(run.title,'cross','<p>'+run.hint+'</p>');option('К переправе',resume,'primary')
+    preview('К переправе')
   }catch(err){console.error(err);retryScene('Переправа',()=>cross(checkpoint))}
   finally{lock=false}
 }
@@ -311,8 +356,7 @@ async function duel(checkpoint){
       if(mode!=='duet'&&mode!=='special')return
       input.release();releaseJourney();proceed()
     }),checkpoint)
-    update();record()
-    sheet(run.title,mode,'<p>'+run.hint+'</p>');option(extra?landing[state.index]:'Вступить в дуэт',resume,'primary')
+    preview(extra?landing[state.index]:'Вступить в дуэт')
   }catch(e){console.error(e);retryScene('Дуэт',()=>duel(checkpoint))}
   finally{lock=false}
 }
@@ -381,7 +425,17 @@ canvas.onpointerdown=e=>{
 }
 function frame(dt,real=dt,paint=true){
   input.poll(dt)
-  if(lock||mode==='home'||document.hidden||(!dim.hidden&&mode!=='credits'))return
+  if(lock||mode==='home'||document.hidden)return
+  // A texture can finish loading under the entrance card or while paused.
+  // Redraw the composed frame without advancing the challenge clock.
+  if(run&&paint){
+    const loading=run.scene.userData
+    if(loading.waitForSky?.()||loading.refreshSky){
+      delete loading.refreshSky
+      if(!dim.hidden)world.draw(run.scene,run.camera)
+    }
+  }
+  if(!dim.hidden&&mode!=='credits')return
   if(mode!=='credits')save.seconds+=real
   audio.mix(dt)
   if(active){
@@ -407,13 +461,11 @@ function frame(dt,real=dt,paint=true){
     const sim=walk.sim
     if(!active&&spoken.length&&sim.time-freeStart>.93)say(spoken.shift())
     const prompt=sim.goal+sim.actions(0).act+sim.actions(1).act
-    if(!sim.sailing&&sim.index===0&&sim.time>4&&sim.time<10&&noticeUntil===0){
-      toast('Прыгните вместе и удерживайте прыжок, чтобы раскрыть письмо-парус');noticeUntil=1
-    }
     if(prompt!==lastPrompt){lastPrompt=prompt;update()}
     if(paint){
-      walk.view(dt,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced,voices[active?.who])
+      walk.view(dt,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced,voices[active?.who],settings.touch?canvas.clientHeight:0)
       world.draw(walk.scene,walk.camera,real)
+      direct(walk,dt)
     }
     autosave+=real
     if(autosave>3){autosave=0;record()}
@@ -442,7 +494,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();e
 window.addEventListener('pagehide',suspend)
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspend();toast('Потерян доступ к графике. Прогресс сохранён.')})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
-window.addEventListener('resize',()=>{if(mode!=='home')world?.resize()})
+window.addEventListener('resize',()=>{
+  if(mode!=='home')world?.resize()
+  if(run&&!dim.hidden){
+    run.tick(0,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced)
+    world.draw(run.scene,run.camera)
+  }
+})
 const status=()=>({mode:dim.hidden?mode:paper.dataset.view,gameMode:mode,crossing:run?.snapshot(),index:state?.index,reached:save.reached,stars:save.stars,pads:input.count(),line,dialog:active,steps:history.length,coords:mode==='roam'?'x right, y up, -z forward in metres':'x right y down, origin top left',state:mode==='roam'?walk?.sim:state,run:run?.goal,render:world?.stats?.()})
 window.render_game_to_text=()=>JSON.stringify(status())
 Object.defineProperty(window,'__AI_TEST_STATE__',{get:status})
