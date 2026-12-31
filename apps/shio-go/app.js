@@ -1,4 +1,6 @@
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
+import { difference, installHold } from './moments.js';
+import { desk, neutralBox } from './desk.js';
 import { folio } from './folio.js';
 import { arrange, startLayout, layoutStep } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
@@ -44,6 +46,8 @@ let opt = {
     confirm: true,
     sound: true,
     motion: true,
+    intro: true,
+    haptics: true,
     immersive: true,
     pieces: 1,
     fittings: 0,
@@ -307,7 +311,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Go',
-  version: '2.19.0',
+  version: '2.20.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -646,6 +650,7 @@ function turnPage(previous) {
   }
 }
 
+const travel = desk(sheet, root, animate, () => renderer3d);
 function popup(title, body) {
   const previous =
     sheet.open && animate()
@@ -659,9 +664,17 @@ function popup(title, body) {
   sheet.innerHTML = '<header><h2>' + title + '</h2>' + btn('close', 'Закрыть') + '</header>' + body;
   for (const button of sheet.querySelectorAll('.choices button'))
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
+  const station = sheet.querySelector('.options')
+    ? 1
+    : sheet.querySelector('.album,.studyTabs,.exercise')
+      ? -1
+      : 0;
+  const wasStation = !!sheet.dataset.station;
+  sheet.classList.toggle('bookNotes', station === -1 && !sheet.querySelector('.album'));
+  travel.open(station);
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
-  turnPage(previous);
+  if (!station && !wasStation) turnPage(previous);
 }
 function cancel() {
   task?.abort();
@@ -729,7 +742,17 @@ function toggleMap() {
   mapOn = !mapOn;
   const b = root.querySelector('[data-do="field"]');
   b.setAttribute('aria-pressed', String(mapOn));
-  if (mapOn) toast('Ромбы — влияние камней, без подсчёта очков');
+  if (mapOn && analysis && !branch) {
+    const row = analysis.rows[replay - 1];
+    preparePreview(row);
+    toast(
+      !row
+        ? 'Выберите разобранный ход'
+        : row.beforeMap && !(compare ? row.bestMap : row.playedMap)
+          ? 'После двух пасов доступен итоговый счёт'
+          : 'KataGo · цвет метки показывает, чьи шансы занять точку выросли',
+    );
+  } else if (mapOn) toast('Ромбы — влияние камней, без подсчёта очков');
   cancelAnimationFrame(mapFrame);
   const began = performance.now(),
     from = mapAmount;
@@ -742,6 +765,8 @@ function toggleMap() {
   step(began);
 }
 function home() {
+  releaseComparison();
+  mapRequest?.controller.abort();
   if ($('goban')) changeScene();
   freezeClock();
   clock = null;
@@ -930,6 +955,8 @@ function settings() {
         ['three', '3D-стол'],
         ['coords', 'Координаты'],
         ['motion', 'Анимация'],
+        ['intro', 'Начало партии'],
+        ...(navigator.vibrate ? [['haptics', 'Отклик при наведении']] : []),
         ['immersive', 'Скрывать меню при паузе'],
         ['sound', 'Звуки ходов'],
       ]
@@ -953,7 +980,7 @@ function settings() {
       '%</output>' +
       btn('listen', 'Послушать') +
       '</div>' +
-      '<small>Музыка и эффекты · OpenAI Sound</small><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></section></div>',
+      '<details class="caseNotes"><summary>Данные и сервис</summary><small>Музыка и эффекты · OpenAI Sound</small><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></details></section></div>',
   );
   specimens(sheet, opt);
   const status = $('storageStatus');
@@ -966,7 +993,7 @@ function settings() {
           ' · Сайт использует ' + Math.ceil(usage / 1048576) + ' из ~' + Math.round(quota / 1048576) + ' МБ';
     })
     .catch(() => {});
-  sheet.querySelector('.options section:last-child').append(workshopButton);
+  sheet.querySelector('.caseNotes').append(workshopButton);
   for (const slider of sheet.querySelectorAll('input[type=range]')) {
     const fill = () =>
       slider.style.setProperty(
@@ -1093,6 +1120,16 @@ window.addEventListener('pagehide', freezeClock);
 window.addEventListener('pageshow', () => {
   if (stamp === null) runClock();
 });
+let startFlight = false;
+function skipOpening(e) {
+  const el = $('goban');
+  if (el?.openingAt == null) return;
+  if (e.target === el && e.type === 'pointerdown') el.firstAim = locate(el, game.size, e);
+  el.openingAt = null;
+  redraw();
+}
+for (const event of ['keydown', 'pointerdown', 'wheel'])
+  root.addEventListener(event, skipOpening, { capture: true, passive: true });
 function start() {
   if (ending) {
     stopEnding();
@@ -1111,7 +1148,9 @@ function start() {
   lines = [[], [], []];
   slot = 0;
   game = Go.createGame({ size: opt.size, handicap: opt.handicap, komi: compensation() });
+  startFlight = opt.intro && animate();
   commit();
+  startFlight = false;
 }
 function placementDelay() {
   return animate() ? ($('goban')?.snapshot?.target?.x != null ? 0.12 : 0.282) : 0;
@@ -1358,7 +1397,7 @@ window.render_game_to_text = () =>
     yaw: ($('goban') || $('table'))?.orbit?.yaw ?? opt.yaw,
     pitch: ($('goban') || $('table'))?.orbit?.pitch ?? $('goban')?.pose?.pitch ?? opt.pitch,
     scoreVisibility: $('goban')?.scoreLayout?.amount,
-    tableMoving: !!$('goban')?.shift,
+    tableMoving: !!$('goban')?.shift || $('goban')?.openingAt != null,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -1548,6 +1587,16 @@ function scene(el, view) {
   if (orbit) view = { ...view, ...orbit };
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
+  let opening = 1;
+  if (fixed && el.openingAt != null) {
+    opening = animate() ? Math.min(1, (performance.now() - el.openingAt) / 1160) : 1;
+    if (opening === 1) el.openingAt = null;
+    else {
+      const sweep = opening * opening * (3 - 2 * opening);
+      view = { ...view, pitch: view.pitch - Math.min(view.pitch, 6) * (1 - sweep), opening };
+      redraw();
+    }
+  }
   let span = fixed ? arrange(el, view, zoom, !!renderer3d && opt.three) : undefined;
   if (el.scoreLayout && game?.result) {
     el.scoreLayout.winner = game.result.winner;
@@ -1558,7 +1607,7 @@ function scene(el, view) {
       else el.victory = null;
     }
   }
-  const rect = el.getBoundingClientRect(),
+  const rect = neutralBox(el),
     w = rect.width;
   if (!layout && !fixed) {
     // Pull back only as far as needed on the first diagonal. Do not pump the
@@ -1582,12 +1631,21 @@ function scene(el, view) {
     branch && el.id === 'goban'
       ? { line: branch.moves.slice(0, branch.step) }
       : analysis && replay
-        ? { actual: game.moves[replay - 1], best: analysis.rows[replay - 1]?.best, preview: compare }
+        ? {
+            actual: game.moves[replay - 1],
+            best: analysis.rows[replay - 1]?.best,
+            preview: compare,
+            holding: heldComparison,
+            index: replay,
+            delta: forecast(analysis.rows[replay - 1]),
+          }
         : null;
   return {
     ...opt,
     ...view,
     tabletop: fixed,
+    opening,
+    reviewing: replay !== null,
     seat: me,
     reaching: el.reaching,
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
@@ -1719,8 +1777,37 @@ function attachBoard(el, select, n) {
     cancelAnimationFrame(el.returnFrame);
     returnStep();
   };
+  let buzz = 0;
   const paintAim = (e) => {
-    const p = locate(el, n, e);
+    let p = locate(el, n, e);
+    const old = press.aim;
+    if (old && p && (old.x !== p.x || old.y !== p.y)) {
+      // A little slack at the halfway line keeps the target under a resting finger.
+      const a = el.view.point(old.x, old.y),
+        b = el.view.point(p.x, p.y),
+        box = el.getBoundingClientRect();
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      if (
+        (e.clientX - box.left - a.x) * dx + (((e.clientY - box.top) * box.width) / box.height - a.y) * dy <
+        0.6 * (dx * dx + dy * dy)
+      )
+        p = old;
+      if (
+        p !== old &&
+        e.pointerType === 'touch' &&
+        opt.haptics &&
+        navigator.vibrate &&
+        performance.now() - buzz > 58
+      ) {
+        buzz = performance.now();
+        try {
+          navigator.vibrate(6);
+        } catch {}
+      }
+    }
+    if (p && old && p.x === old.x && p.y === old.y) return;
+    press.aim = p;
     ghost = p ? { ...p, drag: true } : null;
     draw();
   };
@@ -1740,7 +1827,20 @@ function attachBoard(el, select, n) {
     if (!select) return;
     ghost = q.prior;
     if (q.mode === 'aim') draw();
-    if (!cancelled) select(locate(el, n, e), q.mode === 'aim');
+    if (!cancelled) {
+      let p = locate(el, n, e);
+      if (p && q.mode === 'aim') p = q.aim;
+      else if (p && q.firstAim && Math.hypot(q.x - e.clientX, q.y - e.clientY) < 5) p = q.firstAim;
+      let cautious = false;
+      if (p && !q.mode && n >= 13 && e.pointerType === 'touch' && !opt.confirm && !q.firstAim) {
+        const a = el.view.point(p.x, p.y),
+          b = el.getBoundingClientRect();
+        const dx = e.clientX - b.left - a.x,
+          dy = ((e.clientY - b.top) * b.width) / b.height - a.y;
+        cautious = Math.hypot(dx, dy / el.view.tilt) > 0.41 * el.view.s * a.scale;
+      }
+      select(p, q.mode === 'aim', cautious);
+    }
   }
   // Zoom about the pointer. A crop only lasts until a point is chosen, so
   // the confirmation keys always return into view.
@@ -1792,11 +1892,14 @@ function attachBoard(el, select, n) {
     el.addEventListener(
       'pointerdown',
       (e) => {
-        if (!canZoom() || e.pointerType !== 'touch') return;
+        if (e.pointerType !== 'touch') return;
         touches.set(e.pointerId, e);
         if (touches.size >= 2) {
           clearTimeout(hold);
-          if (press?.mode === 'aim') ghost = press.prior;
+          if (press?.mode === 'aim') {
+            ghost = press.prior;
+            draw();
+          }
           if (press?.mode === 'group') {
             el.held = null;
             draw();
@@ -1805,7 +1908,7 @@ function attachBoard(el, select, n) {
           el.classList.remove('turning');
           el.setPointerCapture(e.pointerId);
           releaseOrbit();
-          pinch = fingers();
+          pinch = canZoom() ? fingers() : null;
           e.stopImmediatePropagation();
         }
       },
@@ -1847,6 +1950,7 @@ function attachBoard(el, select, n) {
       x: e.clientX,
       y: e.clientY,
       w: select ? r.width : Math.min(r.width, r.height * 1.3),
+      firstAim: el.firstAim,
       panX: zoom.x,
       panY: zoom.y,
       cx: r.x + r.width / 2,
@@ -1855,6 +1959,7 @@ function attachBoard(el, select, n) {
       pitch: view.pitch,
       prior: ghost,
     };
+    el.firstAim = null;
     // Preserve native clicks until a drag actually starts on a key.
     if (select || !e.target.closest('button')) el.setPointerCapture(e.pointerId);
     if (select && (replay !== null || (game?.phase === 'playing' && !task && !locked && !offline)))
@@ -1938,7 +2043,11 @@ function cameraHeader() {
     (replay !== null || (mode !== 'online' && game.phase === 'playing')
       ? '<button data-do="field" aria-pressed="' +
         mapOn +
-        '" aria-label="Карта влияния" title="Карта влияния"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg><span>Влияние</span></button>'
+        '" aria-label="' +
+        (analysis && !branch ? 'Изменение территории по оценке KataGo' : 'Карта влияния') +
+        '" title="Карта"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6"/></svg><span>' +
+        (analysis && !branch ? 'Территория' : 'Влияние') +
+        '</span></button>'
       : '') +
     (replay === null &&
     game.phase === 'playing' &&
@@ -1995,6 +2104,7 @@ function graph() {
   );
 }
 function render() {
+  releaseComparison();
   unzoom();
   const g = plan || game,
     online = mode === 'online',
@@ -2177,6 +2287,7 @@ function render() {
   const scoring = counting && !lastView?.counting && replay === null;
   if (live) {
     const board = $('goban');
+    if (startFlight) board.openingAt = performance.now();
     const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
     startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
     if (scoring && animate()) board.countTime = 0;
@@ -2278,7 +2389,7 @@ function render() {
     settle(started);
   }
   render.last = g.moves.length;
-  function select(p, aimed = false) {
+  function select(p, aimed = false, cautious = false) {
     if (zoom.k > 1 && p) {
       unzoom();
       redraw();
@@ -2312,7 +2423,7 @@ function render() {
       draw();
       return;
     }
-    if (opt.confirm) {
+    if (opt.confirm || cautious) {
       if (aimed) el.snapshot.target = p;
       ghost = p;
       render();
@@ -2351,6 +2462,7 @@ function render() {
   const slider = $('ply');
   if (slider) {
     slider.oninput = () => {
+      releaseComparison();
       compare = false;
       stopLine();
       replay = Number(slider.value);
@@ -2494,7 +2606,81 @@ async function connect(op) {
     if (net === c) networkError('Не удалось подключиться к PocketNet');
   }
 }
+let heldComparison = false,
+  mapRequest;
+const releaseComparison = installHold(
+  root,
+  (key) => {
+    if (!analysis || branch || !replay) return;
+    const state = { was: compare, key, index: replay, owner: analysis };
+    heldComparison = true;
+    compare = !compare;
+    const row = analysis.rows[replay - 1];
+    key.setAttribute('aria-pressed', String(compare));
+    root.querySelector('.moveView').classList.add('heldComparison');
+    key.dataset.caption = compare ? 'Вариант' : 'В партии';
+    redraw();
+    preparePreview(row);
+    return state;
+  },
+  ({ was, key, index, owner }) => {
+    heldComparison = false;
+    if (analysis !== owner || index !== replay) return;
+    compare = was;
+    key.setAttribute('aria-pressed', String(was));
+    delete key.dataset.caption;
+    root.querySelector('.moveView')?.classList.remove('heldComparison');
+    redraw();
+    setTimeout(() => {
+      if (owner === analysis && !heldComparison) updateStudy();
+    }, 70);
+  },
+);
+// Positions are cheap to recompute on demand. Keep arrays out of the save file.
+function preparePreview(row) {
+  if (
+    !row ||
+    row.beforeMap ||
+    !replay ||
+    branch ||
+    (!compare && !mapOn && !heldComparison) ||
+    mapRequest?.row === row
+  )
+    return;
+  mapRequest?.controller.abort();
+  const controller = new AbortController(),
+    index = replay,
+    owner = analysis;
+  const req = (mapRequest = { row, controller });
+  evaluatePly(beforePly(game, index - 1), game.moves[index - 1], controller.signal)
+    .then((fresh) => {
+      if (controller.signal.aborted || owner !== analysis) return;
+      if (
+        fresh.best.x === row.best.x &&
+        fresh.best.y === row.best.y &&
+        !!fresh.best.pass === !!row.best.pass
+      ) {
+        row.beforeMap = fresh.beforeMap;
+        row.bestMap = fresh.bestMap;
+        row.playedMap = fresh.playedMap;
+      }
+      if (index === replay) redraw();
+    })
+    .catch(() => {
+      if (!controller.signal.aborted && owner === analysis && replay === index)
+        toast('Карта территории недоступна');
+    })
+    .finally(() => {
+      if (mapRequest === req) mapRequest = null;
+    });
+}
+function forecast(row) {
+  if (!row || !row.beforeMap || branch || (!mapOn && !compare && !heldComparison)) return null;
+  return difference(row.beforeMap, compare ? row.bestMap : row.playedMap);
+}
+
 function readChance() {
+  preparePreview(analysis.rows[replay - 1]);
   root.querySelector('[data-do=line-open]').disabled = !analysis.rows[replay - 1];
   const r = analysis.rows[Math.max(0, replay - 1)];
   const v = replay ? r?.after : r?.before;
@@ -2531,7 +2717,7 @@ function updateStudy(completed) {
     readChance();
     if (completed === replay) redraw();
   }
-  if ($('eval')) {
+  if ($('eval') && !heldComparison) {
     const panel = analysis.panel(replay, compare);
     if ($('eval').innerHTML !== panel) $('eval').innerHTML = panel;
   }
@@ -2702,6 +2888,7 @@ function register() {
     persist();
 }
 function review() {
+  mapRequest?.controller.abort();
   resetBowls();
   resetMap();
   if (net) disconnect(true);
@@ -2720,6 +2907,7 @@ function review() {
   );
   register();
   replay = game.moves.length;
+  travel.reset();
   sheet.close();
   render();
 }
@@ -2777,6 +2965,7 @@ document.addEventListener('click', async (e) => {
     return setup();
   }
   if (a === 'close') {
+    if (travel.back()) return;
     if (net && !game) disconnect(true);
     sheet.close();
     return;
@@ -2902,10 +3091,14 @@ document.addEventListener('click', async (e) => {
         '</div>' +
         (game.result ? btn('outcome', 'Итоги партии') : ''),
     );
-  if (a === 'jump') {
+  if (a === 'jump' || a === 'pivot') {
     sheet.close();
     replay = Number(k);
     compare = false;
+    if (a === 'pivot' && !mapOn) {
+      mapOn = true;
+      mapAmount = 1;
+    }
     render();
   }
   if (a === 'study-run') {
@@ -2916,7 +3109,7 @@ document.addEventListener('click', async (e) => {
     }
     updateStudy();
   }
-  if (a === 'compare') {
+  if (a === 'compare' && analysis && !branch) {
     compare = !compare;
     render();
   }
@@ -3074,7 +3267,7 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'sgf') download();
   if (a === 'outcome' && game?.result) showFolio();
-  if (a === 'load') {
+  if (a === 'load' || a === 'picture') {
     moveId = archive[k].id;
     me = archive[k].me || 0;
     game = Go.hydrateGame(archive[k].game);

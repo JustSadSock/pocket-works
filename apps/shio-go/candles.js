@@ -148,6 +148,21 @@ export function patina() {
     img.data.set([base - pit * 82, base - pit * 35, base - pit * 20, 255], i * 4);
   }
   ctx.putImageData(img, 0, 0);
+  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let j = 0; j < 43; j++) {
+    const x = rnd() * 118,
+      y = rnd() * 120,
+      h = (rnd() - 0.5) * 7,
+      w = 1 + rnd() ** 3 * 10;
+    for (const lip of [0, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + lip * 0.65);
+      ctx.lineTo(x + w, y + lip * 0.65 + h);
+      ctx.lineWidth = 0.38 + rnd() * 0.5;
+      ctx.strokeStyle = lip ? '#ffffef90' : '#40231243';
+      ctx.stroke();
+    }
+  }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
@@ -640,7 +655,8 @@ export function positionClock(world, loc, opt) {
         d.id = id;
         d.print(text, urgent, flip);
       }
-      const strength = !outgoing ? 0 : active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2);
+      const kindle = smooth(((opt.opening ?? 1) - 0.32) / 0.46);
+      const strength = kindle * (!outgoing ? 0 : active ? smooth((t - 0.26) / 0.24) : 1 - smooth(t / 0.2));
       const settle = active ? Math.sin(13 * (t - 0.26)) * Math.sin(Math.PI * t) * 0.13 : 0;
       d.strength = strength;
       d.fire.visible = strength > 0;

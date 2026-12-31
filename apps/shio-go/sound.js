@@ -1,6 +1,7 @@
 let context,
   bank,
   contacts,
+  paper,
   bell,
   tower,
   crystal,
@@ -30,6 +31,9 @@ export function unlock() {
     return context.decodeAudioData(await response.arrayBuffer());
   };
   loading ??= Promise.all([
+    load('page')
+      .then((b) => (paper = b))
+      .catch(() => {}),
     load('contacts')
       .then((b) => (contacts = b))
       .catch(() => {}),
@@ -146,7 +150,18 @@ export function sound(kind, style, theme = 2, pan = 0, offset = 0, strength = 1,
     else if (hard || bright) contact(17, 2, speed, 0.185 * resonance, delay);
     else contact(14, 3, 1.47 * speed, 0.265 * resonance, delay);
   }
-  if (kind === 'button') {
+  if (kind === 'leaf') {
+    if (!paper) return;
+    const v = context.createBufferSource(),
+      gain = context.createGain();
+    v.buffer = paper;
+    v.playbackRate.value = 1.14 + Math.random() * 0.12;
+    gain.gain.value = 0.25;
+    v.connect(gain).connect(master);
+    voices.push(v);
+    v.onended = () => (voices = voices.filter((x) => x !== v));
+    v.start(context.currentTime, 0.045);
+  } else if (kind === 'button') {
     if (contacts) contact(9, 5, 0.96, 0.23);
     else strike(0.77, 0.13);
   } else if (kind === 'demo') {

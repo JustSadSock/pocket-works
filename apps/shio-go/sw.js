@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.19.0';
-const APP_VERSION = '2.19.0';
+const CACHE_NAME = 'shio-go-v2.20.0';
+const APP_VERSION = '2.20.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Камни летят с вашей стороны доски и отскакивают в чашах. В настройках появились образцы фишек и материалов, в финале — музыкальный акцент и карточка партии для сохранения в PNG.'];
+const RELEASE_NOTES = ['Камера переходит к настройкам справа и альбому партий слева. В разборе появились переломные ходы и прогноз территории KataGo. Улучшены лупа, материалы и начало партии.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./folio.js','./candles.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',

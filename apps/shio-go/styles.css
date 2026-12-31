@@ -4968,3 +4968,482 @@ canvas#goban.turning {
     color: #ffdb97;
   }
 }
+
+/* Two objects occupying the table on either side of the play area. */
+:root #sheet[open][data-station] {
+  animation: none;
+  transform: perspective(1800px) rotateY(var(--swing, 0deg)) rotateX(2.4deg);
+  transform-origin: center;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(94dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-width: 96vw;
+}
+:root #sheet[data-station]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: none;
+}
+#felt:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at 47% 42%, #eedcb825, transparent 76%);
+  opacity: var(--desk-light, 0);
+  pointer-events: none;
+}
+:root #sheet[open][data-station='case'] {
+  width: min(948px, 94vw);
+  border: clamp(8px, 1.15vw, 15px) solid transparent;
+  border-radius: 15px;
+  box-shadow:
+    inset 0 0 0 1px #edc789bf,
+    inset 0 4px 10px #0a0906d9,
+    0 -1px 1px #ffeac18c,
+    0 2px #322920,
+    0 4px #aa8b59,
+    0 5px #443a2e,
+    0 9px #231c17,
+    0 11px 8px #0a0604c9,
+    0 29px 46px #060503a6;
+}
+:root #sheet[data-station] header {
+  flex: none;
+  position: relative;
+  width: 100%;
+  padding: 10px clamp(12px, 2vw, 26px);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+}
+:root #sheet[data-station='case'] header {
+  background:
+    linear-gradient(145deg, #251b1477, #110e0bc4),
+    var(--surface) center 62% / cover;
+  box-shadow:
+    inset 0 1px #ffdfaf50,
+    0 1px #d8b57488,
+    0 3px 8px #0008;
+  z-index: 1;
+}
+:root #sheet[data-station] header h2 {
+  font:
+    normal clamp(22px, 2vw, 28px) Georgia,
+    serif;
+  margin: 0;
+  color: #ffe5bc;
+  text-shadow:
+    0 -2px 1px #0e0a06,
+    0 1px #fff2;
+}
+:root #sheet[data-station] header button {
+  background:
+    linear-gradient(#ffdd9eab, #b38a57a1),
+    url(assets/ash.webp) center/cover;
+  color: #251a10;
+  font:
+    17px Georgia,
+    serif;
+  box-shadow:
+    inset 0 1px 2px #fff4d5,
+    0 2px #84542b,
+    0 4px #261a11,
+    0 5px 7px #0009;
+  padding: 4px 19px;
+  min-height: 37px;
+  border-radius: 6px;
+  transform: none;
+}
+:root #sheet[data-station] header button:active {
+  translate: 0 2px;
+  box-shadow:
+    inset 0 1px 1px #fff5,
+    0 1px #25190e;
+}
+#sheet[data-station='case'] header button {
+  order: -1;
+}
+#sheet[data-station='case'] header:after {
+  content: '';
+  width: 86px;
+}
+#sheet[data-station] .options {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #977b54 transparent;
+  padding: 14px clamp(13px, 2vw, 25px) 21px;
+}
+:root #sheet[data-station] .options section {
+  min-width: 0;
+}
+@media (min-width: 760px) {
+  #sheet[data-station] .options {
+    gap: 50px;
+  }
+  #sheet[data-station] .options section:first-child {
+    position: relative;
+  }
+  #sheet[data-station] .options section:first-child:after {
+    content: '';
+    position: absolute;
+    right: -29px;
+    top: -14px;
+    bottom: -21px;
+    width: 8px;
+    background:
+      linear-gradient(90deg, #211a13a6, #efc08444 30%, #230f0766),
+      var(--surface) center/auto 100%;
+    box-shadow:
+      -2px 0 3px #0009,
+      2px 0 4px #0009,
+      inset 1px 0 #ead09f69;
+  }
+}
+@media (max-width: 759px) {
+  :root #sheet[open][data-station='case'] {
+    width: min(94vw, 490px);
+  }
+  #sheet[data-station] .options section + section {
+    margin-top: 19px;
+    border-top: 1px solid #edcd9266;
+    padding-top: 14px;
+  }
+  :root #sheet[data-station] header button {
+    font-size: 16px;
+    padding: 3px 12px;
+  }
+  #sheet[data-station='case'] header:after {
+    width: 68px;
+  }
+  :root #sheet[open][data-station] {
+    transform: perspective(1800px) rotateY(var(--swing, 0deg)) rotateX(0.8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root #sheet[open][data-station] {
+    transform: none;
+  }
+}
+
+:root #sheet[open][data-station='book'] {
+  background:
+    linear-gradient(145deg, #311c0fbe, #110702db),
+    url(assets/walnut.webp) center/cover;
+  border: 0;
+  border-radius: 14px;
+  width: min(92vw, 516px);
+  box-shadow:
+    inset 0 1px 2px #ffd69f75,
+    inset 0 -2px 2px #180e08,
+    0 5px #1c110d,
+    0 17px 27px #000a;
+  padding: 0 13px 10px;
+}
+:root #sheet[data-station='book'] header {
+  padding: 11px 8px 7px;
+}
+:root #sheet[data-station='book'] .studyTabs {
+  margin: 1px 0 10px;
+  gap: 4px;
+  background: none;
+  padding: 0;
+  box-shadow: none;
+}
+:root #sheet[data-station='book'] .studyTabs button {
+  font:
+    16px Georgia,
+    serif;
+  color: #dac0a0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-height: 37px;
+  padding: 2px 5px;
+}
+:root #sheet[data-station='book'] .studyTabs button.selected {
+  color: #fff1ce;
+  background: #ffffff0e;
+  box-shadow: inset 0 -2px #cc9c63;
+}
+.album {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 2px 4px 0;
+  touch-action: pan-y;
+}
+.album .spread {
+  align-items: stretch;
+  display: flex;
+  position: relative;
+  perspective: 1200px;
+  border-radius: 6px;
+  box-shadow:
+    0 2px #8d7954,
+    0 4px #d4c2a0,
+    0 6px #8d7954,
+    0 9px 13px #160d05;
+}
+.album :is(.leaf, .blankLeaf) {
+  --edge: linear-gradient(93deg, #8d683748, #fff9e80a 12%, #fff3cd1c 86%, #65412115);
+  background:
+    var(--edge),
+    linear-gradient(#fff6dcf4, #ecdcbbf0),
+    url(assets/cloth.webp) center/330px;
+  flex: 1;
+  min-width: 0;
+  padding: clamp(12px, 2vh, 24px) 10px 13px;
+  text-align: center;
+  border-radius: 4px 10px 10px 4px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  color: #453224;
+  font:
+    17px Georgia,
+    serif;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 11px #69462244,
+    inset 1px 0 #fff9;
+}
+.album .blankLeaf {
+  min-height: clamp(230px, 42dvh, 430px);
+}
+.album .blankLeaf p {
+  color: #6b5035;
+  max-width: 28ch;
+  line-height: 1.45;
+}
+.spread[data-pages='2'] .leaf:first-child {
+  --edge: linear-gradient(88deg, #81552826, transparent 22% 78%, #795c3926 94%, #3c230977);
+  border-radius: 10px 4px 3px 10px;
+}
+.spread[data-pages='2'] .leaf:nth-child(2) {
+  --edge: linear-gradient(92deg, #49280c78, #81572a19 9%, transparent 24% 87%, #82511d21);
+}
+.album .turningLeaf {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.spread[data-pages='2'] .turningLeaf {
+  width: 50%;
+}
+:root #sheet .album h3 {
+  font:
+    normal clamp(22px, 3.4vw, 30px) Georgia,
+    serif;
+  color: #352317;
+  margin: 9px 0 2px;
+}
+.album time {
+  color: #84623d;
+  font-size: 15px;
+}
+.album strong {
+  font:
+    normal 19px Georgia,
+    serif;
+  color: #85532e;
+}
+:root #sheet .album button.studyPrint {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font:
+    16px Georgia,
+    serif;
+  color: #553922;
+  text-shadow: none;
+  max-width: 100%;
+  margin: 9px 0 4px;
+}
+.album canvas {
+  width: min(100%, 36dvh, 320px);
+  height: auto;
+  align-self: center;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px #4223134a);
+}
+:root #sheet .album .leaf :is(label, small) {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 39px;
+  font:
+    15px Georgia,
+    serif;
+  color: #60412c;
+}
+:root #sheet .album select {
+  font:
+    16px Georgia,
+    serif;
+  min-height: 34px;
+  color: #46301b;
+  box-shadow: none;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: #cfa66733;
+  border: 0;
+  border-bottom: 1px solid #79593588;
+}
+:root #sheet .album .studyEntry {
+  min-height: 40px;
+  min-width: 64%;
+  margin-top: 6px;
+  padding: 4px 13px;
+  background: linear-gradient(#3a5246, #253e35);
+  font:
+    17px Georgia,
+    serif;
+  color: #ffedcd;
+  box-shadow:
+    0 2px #201b10,
+    0 3px 5px #40291155;
+}
+.album footer {
+  margin-top: 13px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  color: #f6d3a4;
+}
+:root #sheet .album footer button {
+  min-height: 40px;
+  min-width: 44px;
+  background: none;
+  box-shadow: none;
+  font: 30px/1 Georgia;
+  color: #f3d2a4;
+}
+@media (min-width: 760px) and (min-height: 550px) {
+  :root #sheet[open][data-station='book']:has([data-pages='2']) {
+    width: min(92vw, 892px);
+  }
+}
+@media (max-height: 550px) {
+  :root #sheet[open][data-station] {
+    overflow: auto;
+  }
+  :root #sheet[data-station] :is(.album, .options) {
+    overflow: visible;
+    flex: none;
+  }
+  :root #sheet[data-station] header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: #37231a;
+  }
+}
+:root #sheet .caseNotes {
+  margin-top: 16px;
+  color: #cfc9b6;
+  font-size: 14px;
+}
+.caseNotes summary {
+  cursor: pointer;
+  font:
+    17px Georgia,
+    serif;
+  min-height: 40px;
+  color: #e3c597;
+}
+:root #sheet .caseNotes .backup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+:root #report .highlights {
+  margin: 13px 0;
+}
+:root #report .highlights h3 {
+  margin: 7px 0;
+  color: #dfbf89;
+}
+:root #report .highlights button {
+  display: grid;
+  grid-template-columns: 18px 1fr 45px 1.4fr 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  background: none;
+  box-shadow: inset 0 -1px #f3deab20;
+  padding: 5px 0;
+  color: #f4e7cc;
+  font:
+    16px Georgia,
+    serif;
+  min-height: 43px;
+  gap: 5px;
+}
+.highlights .disk {
+  width: 16px;
+  height: 16px;
+}
+.highlights i {
+  font: 14px system-ui;
+  color: #d7b789;
+  text-align: right;
+}
+:root .bestMove {
+  touch-action: none;
+}
+:root .heldComparison .bestMove {
+  position: relative;
+  color: transparent !important;
+  text-shadow: none;
+}
+.heldComparison .bestMove > * {
+  visibility: hidden;
+}
+.heldComparison .bestMove:after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  content: attr(data-caption);
+  color: #ffe0a6;
+}
+.heldComparison .actual,
+.heldComparison .quality,
+.heldComparison .odds {
+  opacity: 0.36;
+}
+
+:root #sheet[open].bookNotes[data-station='book'] {
+  overflow: auto;
+  display: block;
+  padding: 0 16px 16px;
+  width: min(92vw, 660px);
+}
+:root #sheet.bookNotes[data-station='book'] header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #2d1e14;
+}
+:root #sheet.bookNotes[data-station='book'] .studyTabs button {
+  min-width: 0;
+}

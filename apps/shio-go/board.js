@@ -656,7 +656,20 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
 
-  if (opt.field && !score) overlay(c, cam, g, opt.field);
+  if (opt.review?.delta) {
+    const v = opt.review;
+    const id = [v.preview, v.index, v.actual.x, v.actual.y].join('/');
+    if (id !== el.forecastKey) {
+      el.forecastKey = id;
+      el.forecastAt = performance.now();
+    }
+    const t = opt.ease ? Math.min(1, (performance.now() - el.forecastAt) / 475) : 1;
+    if (t < 1) opt.redraw();
+    territory(c, cam, g, v, v.preview || v.holding ? 1 : opt.field, t);
+  } else {
+    el.forecastKey = null;
+    if (opt.field && !score && !opt.reviewing) overlay(c, cam, g, opt.field);
+  }
   if (!gl && !opt.review && m && !m.pass && !score) marker(c, cam, m, dark ? '#c0ffea' : '#761f1a', progress);
   const incoming = opt.reaching && m && !m.pass && progress < 1 ? landing(n, m, opt, progress) : null;
   const occupied = ghost && g.board[ghost.y * n + ghost.x];
@@ -702,7 +715,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(x, y, s * scale * (1 - 0.24 * progress), prior, s * 0.32 * progress);
       c.globalAlpha = 1;
     }
-    const suggestion = i === recommended && !color;
+    const suggestion = i === recommended && !color && !review.holding;
     if (suggestion) {
       // Reuse the piece mesh, illumination and shadow, tinting only its opaque pixels.
       const size = s * scale * 0.94;
@@ -736,7 +749,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       );
       c.globalAlpha = 1;
     }
-    if (i === recommended || i === played) {
+    if ((i === recommended || i === played) && (!review.holding || color)) {
       const star = i === recommended;
       const size = s * scale;
       c.save();
@@ -827,17 +840,39 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       draw(xNow, yNow, s * size, g.turn, lift);
     }
     if (ghost.drag && (s / w) * width < 36) {
-      const r = Math.min(w * 0.154, (72 * w) / width),
-        inset = r + w * 0.009,
-        X = Math.min(w - inset, Math.max(inset, x)),
-        Y = y < inset + r * 1.7 ? y + r * 1.7 : y - r * 1.7;
+      const b = el.getBoundingClientRect(),
+        unit = w / b.width;
+      const left = Math.max(0, -b.left * unit),
+        right = Math.min(w, (innerWidth - b.left) * unit),
+        top = Math.max(0, -b.top * unit),
+        bottom = Math.min(w, (innerHeight - b.top) * unit);
+      const r = Math.min(70 * unit, (right - left) * 0.176, (bottom - top) * 0.175);
+      if (r < 8) return;
+      const inset = r + 6 * unit,
+        X = Math.min(right - inset, Math.max(left + inset, x)),
+        lift = r + 46 * unit,
+        Y = Math.min(bottom - inset, Math.max(top + inset, y - lift < top + inset ? y + lift : y - lift));
       c.save();
       c.beginPath();
       c.arc(X, Y, r, 0, 7);
       c.clip();
       c.fillStyle = materials[opt.theme][1];
       c.fillRect(X - r, Y - r, 2 * r, 2 * r);
-      if (gl) {
+      if (gl?.detail) {
+        const size = gl.detail.width,
+          half = (0.5 * size * r) / (70 * unit);
+        c.drawImage(
+          gl.detail,
+          size / 2 - half,
+          size / 2 - half,
+          half * 2,
+          half * 2,
+          X - r,
+          Y - r,
+          2 * r,
+          2 * r,
+        );
+      } else if (gl) {
         const b = el.getBoundingClientRect(),
           sx = gl.width / innerWidth,
           sy = gl.height / innerHeight;
@@ -854,10 +889,30 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
         );
       }
       c.drawImage(el, x - r / 2.6, y - r / 2.6, (2 * r) / 2.6, (2 * r) / 2.6, X - r, Y - r, 2 * r, 2 * r);
+      c.fillStyle = '#1a1510e6';
+      c.fillRect(X - r, Y + r * 0.52, r * 2, r * 0.49);
+      c.font = 'bold ' + Math.round(0.285 * r) + 'px Georgia,serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#fff4d6';
+      c.fillText(pointName(n, ghost.x, ghost.y), X, Y + r * 0.733);
       c.restore();
+      c.save();
       c.strokeStyle = '#221b16';
-      c.lineWidth = w * 0.007;
+      c.lineWidth = unit * 5;
+      c.shadowColor = '#140e0a99';
+      c.shadowOffsetY = 3 * unit;
+      c.shadowBlur = unit * 6;
       c.stroke();
+      c.shadowColor = 'transparent';
+      const metal = c.createLinearGradient(X - r, Y - r, X + r, Y + r);
+      metal.addColorStop(0, '#fff1c7');
+      metal.addColorStop(0.47, '#94663c');
+      metal.addColorStop(1, '#d5af7e');
+      c.strokeStyle = metal;
+      c.lineWidth = unit * 2.6;
+      c.stroke();
+      c.restore();
     }
   }
 }
@@ -990,4 +1045,46 @@ export function specimens(sheet, opt) {
     draw(125, 53, 74, 2);
     key.prepend(tile);
   });
+}
+
+// After-minus-before ownership, normalized from [-100,100] to signed change.
+// Keep both intersections and the recommended piece uncovered.
+function territory(c, { point, s }, g, review, opacity, time) {
+  c.save();
+  const origin = review.preview ? review.best : review.actual;
+  const captured = (review.preview ? g.moves.at(-1) : review.actual)?.captured || [];
+  if (time < 1)
+    for (const p of captured) {
+      const at = point(p.x, p.y);
+      c.strokeStyle = review.actual.color === 2 ? '#221c17' : '#fff2d0';
+      c.globalAlpha = opacity * (1 - time) ** 2;
+      c.lineWidth = s * 0.045;
+      c.beginPath();
+      c.arc(at.x, at.y, s * at.scale * (0.46 - 0.36 * time), 0, Math.PI * 2);
+      c.stroke();
+    }
+  for (const [i, v] of review.delta.entries()) {
+    const x = i % g.size,
+      y = Math.floor(i / g.size),
+      q = Math.abs(v);
+    if (q < 0.075 || g.board[i] || [review.actual, review.best].some((p) => p?.x === x && p?.y === y))
+      continue;
+    const delay = origin?.pass ? 0 : Math.min(0.54, (Math.hypot(origin.x - x, origin.y - y) / g.size) * 0.68);
+    if (time <= delay) continue;
+    const amount = 1 - ((1 - time) / (1 - delay)) ** 3;
+    const at = point(x, y),
+      r = s * at.scale * (0.083 + 0.195 * Math.sqrt(q)) * amount;
+    c.globalAlpha = opacity * Math.min(0.98, 0.56 + q) * amount;
+    c.beginPath();
+    c.ellipse(at.x, at.y, r, r * 0.9, 0, 0, 2 * Math.PI);
+    const light = c.createRadialGradient(at.x - r * 0.38, at.y - r * 0.4, 0, at.x, at.y, r);
+    light.addColorStop(0, v > 0 ? '#5a5850' : '#fffef6');
+    light.addColorStop(1, v > 0 ? '#0c0c10' : '#dfcfad');
+    c.fillStyle = light;
+    c.fill();
+    c.lineWidth = Math.max(1, s * 0.021);
+    c.strokeStyle = v > 0 ? '#ead2a8' : '#594025';
+    c.stroke();
+  }
+  c.restore();
 }

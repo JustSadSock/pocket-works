@@ -71,8 +71,19 @@ bias()
 assert next(stream) == 'v2/actv'
 dense()
 bias()
-# The score and ownership auxiliary heads are not used in this game.
-assert next(stream) == 'sv3/w'
+# Keep the original packed trunk file identical for offline upgrades.
+# Compile the 1x1 ownership readout into both kernels.
+tail=list(stream)
+pos=tail.index("vownership/w")
+assert tail[pos+1:pos+7]==['1','1','32','1','1','1']
+ownership=tail[pos+7:]
+assert len(ownership)==32
+from pathlib import Path
+Path(__file__).with_name('ownership.h').write_bytes(
+    ('// g170 vownership/w, extracted by pack.py\n'
+     'static const float point_weights[32] = {\n  '
+     +',\n  '.join(x+'f' for x in ownership)+'\n};\n').encode()
+)
 out=np.concatenate(weights)
 assert np.isfinite(out).all()
 print(out.size, out.nbytes)

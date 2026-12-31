@@ -188,6 +188,8 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
         p = el.view.point(8, 9);
       return { x: p.x + rect.x, y: p.y + rect.y, w: rect.width };
     });
+  // Compare zoom bounds at a fixed pitch, after the introductory camera move.
+  await page.waitForFunction(() => !(document.querySelector('#goban') as any)?.openingAt);
   const a = await target();
   // Mobile WebKit lacks a native wheel driver. Dispatch the same CSS-pixel
   // delta on each device and check projection, selection and reset together.
@@ -202,7 +204,10 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
   await expect(page.locator('[data-do=undo]')).toBeEnabled();
 });
 
-test('Table and labels remain registered when the page grows and a dialog scrolls', async ({ page }) => {
+test('Table and labels remain registered when the page grows and a dialog scrolls', async ({
+  page,
+  browserName,
+}) => {
   test.setTimeout(90000);
   await page.goto('/apps/shio-go/');
   const action = (key: string) => page.locator('[data-do="' + key + '"]').first();
@@ -220,6 +225,9 @@ test('Table and labels remain registered when the page grows and a dialog scroll
       const table = document.querySelector('#felt')!;
       const offset = () => button.getBoundingClientRect().top - table.getBoundingClientRect().top;
       await document.fonts.ready;
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
       await Promise.allSettled(button.getAnimations().map((animation) => animation.finished));
       const extra = document.createElement('div');
       extra.style.height = 'calc(100vh + 200px)';
@@ -232,10 +240,18 @@ test('Table and labels remain registered when the page grows and a dialog scroll
       extra.remove();
       return delta;
     });
-  expect(await drift('local')).toBe(0);
+  // WebKit exposes projected rectangles as floats. At 400 CSS px a
+  // one-ULP rounding difference across scroll offsets is 0.0000305 px.
+  const stationary = async (key: string) => {
+    const shift = await drift(key);
+    if (browserName === 'webkit') expect(Math.abs(shift)).toBeLessThan(0.0001);
+    else expect(shift).toBe(0);
+  };
+  await stationary('local');
   await action('local').click();
   await action('start').click();
-  expect(await drift('pass')).toBe(0);
+  await page.waitForFunction(() => !(document.querySelector('#goban') as any)?.openingAt);
+  await stationary('pass');
   await action('settings').click();
   await expect(page.locator('[data-field=mood] button')).toHaveCount(2);
   await action('set:mood:2').click();
@@ -244,7 +260,8 @@ test('Table and labels remain registered when the page grows and a dialog scroll
     el.scrollTop = el.scrollHeight;
   });
   await action('close').click();
-  expect(await drift('pass')).toBe(0);
+  await expect(page.locator('#sheet')).not.toBeVisible();
+  await stationary('pass');
 });
 
 test('Planning saves independent branches without changing the real position', async ({ page }) => {
@@ -425,6 +442,7 @@ test('Inspecting a position returns to the chosen pitch without placing a stone'
   await click('settings');
   await click('set:pitch:16');
   await click('close');
+  await expect(page.locator('#sheet')).not.toBeVisible();
   const board = page.locator('#goban');
   const pos = () =>
     board.evaluate((el: any) => {
@@ -568,4 +586,33 @@ test('Inlays persist and the score moves between the table and the compact layou
   await expect(page.locator('#sum2')).toBeInViewport();
   await click('resume');
   await expect(plate).toHaveCount(0);
+});
+
+test('Moving to the settings and back preserves a pending point', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/apps/shio-go/');
+  const click = (key: string) =>
+    page
+      .locator('[data-do="' + key + '"]')
+      .first()
+      .click();
+  const panel = page.locator('#sheet');
+  await click('local');
+  await click('start');
+  await page.locator('#goban').click();
+  const pending = page.locator('[data-do=place]');
+  const name = await pending.innerText();
+  await click('settings');
+  await expect(panel).toHaveAttribute('data-station', 'case');
+  await click('toggle:intro');
+  await click('close');
+  await expect(panel).not.toBeVisible();
+  await expect(pending).toHaveText(name);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await click('settings');
+  await page.keyboard.press('Escape');
+  await expect(panel).not.toBeVisible();
+  await expect(pending).toHaveText(name);
+  await click('place');
+  await expect(page.locator('[data-do=undo]')).toBeEnabled();
 });

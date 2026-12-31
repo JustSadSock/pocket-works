@@ -1,3 +1,4 @@
+import { eye, neutralBox } from './desk.js';
 import { positionPlaque } from './scoreboard.js';
 import { carvedKey, legend } from './keys.js';
 // The camera and the DOM share the original tabletop projection. World units
@@ -277,8 +278,53 @@ export async function liveTable(lost) {
   canvas.addEventListener('webglcontextlost', () => {
     if (!closed) lost(new Error('WebGL context lost'));
   });
+  // Render the lens through a cropped frustum before the shared front
+  // buffer is painted. Only the area under the finger needs extra pixels.
+  const loupe = document.createElement('canvas');
+  function closeUp(cam, ghost, width) {
+    const p = cam.point(ghost.x, ghost.y);
+    const diameter = 140 / 2.6;
+    const size = Math.min(320, canvas.width, canvas.height);
+    if (loupe.width !== size || loupe.height !== size) loupe.width = loupe.height = size;
+    const m = camera.projectionMatrix,
+      old = m.clone();
+    try {
+      m.elements[0] = m.elements[5] = (2 * cam.focal) / diameter;
+      m.elements[8] = (2 * (p.x - width / 2)) / diameter;
+      m.elements[9] = (2 * (cam.cy - p.y)) / diameter;
+      camera.projectionMatrixInverse.copy(m).invert();
+      renderer.setViewport(0, 0, size, size);
+      renderer.setScissor(0, 0, size, size);
+      renderer.setScissorTest(true);
+      renderer.render(scene, camera);
+      loupe.getContext('2d').drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+      canvas.detail = loupe;
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, canvas.width, canvas.height);
+      m.copy(old);
+      camera.projectionMatrixInverse.copy(old).invert();
+    }
+  }
+  let neutralDistance = 0;
+  function viewFrom(px) {
+    const origin = camera.position.clone();
+    if (px)
+      camera.translateX((2 * px * neutralDistance) / (innerWidth * camera.projectionMatrix.elements[0]));
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      camera.position.copy(origin);
+      camera.updateMatrixWorld();
+    }
+  }
   return {
     canvas,
+    travel(px) {
+      if (closed || !neutralDistance || gl.isContextLost()) return;
+      stopFlame();
+      viewFrom(px);
+    },
     close() {
       closed = true;
       stopFlame();
@@ -290,7 +336,7 @@ export async function liveTable(lost) {
     },
     render(el, g, opt, ghost, showScore, progress, previous) {
       stopFlame();
-      const rect = el.getBoundingClientRect(),
+      const rect = neutralBox(el),
         cam = el.view;
       if (!boardTexture(opt.theme).naturalWidth || !rect.width || !cam.side) return false;
       const W = innerWidth,
@@ -380,6 +426,7 @@ export async function liveTable(lost) {
         stamp,
         opt.liberties?.phase,
         reading,
+        opt.opening,
         inscription,
         W,
         H,
@@ -401,7 +448,9 @@ export async function liveTable(lost) {
       ].join('/');
       const clock = world.userData.timepiece;
       if (
+        !eye &&
         timer &&
+        opt.opening === 1 &&
         !opt.extinguish &&
         opt.ease &&
         clock?.body.visible &&
@@ -416,7 +465,10 @@ export async function liveTable(lost) {
       renderer.shadowMap.needsUpdate = keysMoved || stamp !== shadowKey || moving || lastFrame === null;
       lastFrame = moving ? null : frame;
       shadowKey = stamp;
-      renderer.render(scene, camera);
+      canvas.detail = null;
+      if (ghost?.drag && cam.s < 36 && !eye) closeUp(cam, ghost, rect.width);
+      neutralDistance = distance;
+      viewFrom(eye);
       return canvas;
     },
   };
@@ -554,7 +606,7 @@ function projectKeys(world, camera, el, opt, W, H) {
       cap.userData.reveal = rise;
     }
     cap.material.emissive.setHex(hover && !down ? 0x13100b : 0);
-    const r = b.getBoundingClientRect();
+    const r = neutralBox(b);
     ray
       .set(((r.x + r.width / 2) * 2) / W - 1, 1 - ((r.y + r.height / 2) * 2) / H, 0.5)
       .unproject(camera)
