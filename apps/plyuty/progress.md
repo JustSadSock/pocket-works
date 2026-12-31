@@ -21,3 +21,8 @@ Original prompt: PLYUTY — AFTER THE SILENCE. Build a first-person survival hor
 ## 1.3 · Village
 - Expanded the playable footprint to the OSM place outline plus a walking margin. Integrated a new elevation and canopy field, roads, water polygons, exterior architecture, gates, paths, forest sectors and the paper atlas.
 - Checked mapped road clearances every 0.5 m, reached all 169 new in-bound openings on a 20 cm collision raster in walk mode, and checked the museum, southern housing, roundabout, stops and side lanes in Chromium. Shortened the influence of a small pool on a service road and cleared a shared approach in the northern blocks. Added persistence checks for remote gates.
+
+## 1.4.0 · 2026-12-31
+
+- Added per-pellet cover and pose tests, two barrels, timed defence and shoves. Six AI roles share a finite population of 60 with 23 outlying caches. Added equipment repair, salvage, armour, distractions and illustrated field notes.
+- Verified crafting a double, aiming, firing, partial reload and shove with Playwright on desktop and an emulated touch viewport. Checked the campaign, old saves, off-axis cover, parrying and remote construction damage with Node. Preserved exploration mode.

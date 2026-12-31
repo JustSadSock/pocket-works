@@ -204,7 +204,15 @@ function arm(m,spine,v,s,coat) {
     p.x+=s*.268;p.z+=.015;p.f*=.85+.12*cos(7*a)
   })
   m.bind(shoulder)
-  const band=v===2?0xada578:coat
+  const runner=coat===0x58603f
+  if(runner) {
+    // A paired stripe of dirty tape carries all the way around each sleeve.
+    m.loft(0xddd5bf,[[1.26,.081,.085],[1.266,.08,.086],[1.292,.08,.086]],24,(p,a,j)=>{
+      p.x+=s*(.239-.003*j);p.z-=.012;p.y+=.009*cos(a)+.004*sin(4*a)
+      p.f*=.91+.13*sin(8*a+j)
+    })
+  }
+  const band=v===2?0xada578:runner?0xddd5bf:coat
   m.loft(band,[[1.191,.082,.086,0,0,.49],[1.196,.081,.087],[1.238,.081,.088],[1.241,.08,.086,0,0,.52]],20,(p,a,j)=>{
     p.z-=.016;p.x+=s*(.25-.003*j);p.y+=.009*cos(a)+.004*sin(4*a)
     p.f*=.89+.067*sin(8*a+j)
@@ -222,6 +230,72 @@ function arm(m,spine,v,s,coat) {
   return {shoulder,elbow,hand};
 }
 
+// Garments are skinned onto the existing mesh. One silhouette per gait,
+// no extra draw calls, no glowing markers over the crowd.
+function fieldGear(m,index,head,spine) {
+  m.bind(head)
+  if(index===2) {
+    // Dented hard hat with a rolled brim and three low crown ribs.
+    const ochre=0xdca43f
+    m.loft(ochre,[[1.659,.094,.109,0,0,.43],[1.663,.112,.127,0,.01,.53],
+      [1.67,.113,.128,0,.01],[1.674,.103,.121],[1.699,.101,.12],
+      [1.705,.104,.119],[1.711,.102,.12],[1.756,.094,.111],
+      [1.782,.072,.09],[1.799,.041,.053],[1.802,0,0]],40,(p,a,j)=>{
+      p.y+=.011*cos(a)-.009*sin(a)+.003*sin(4*a+j*.3)
+      p.z+=.027*max(0,cos(a))**3*(j===1||j===2?1:0)
+      if(j>=6) p.y+=.007*max(0,cos(135*p.x))*max(0,1-abs(p.x)*13)
+      p.f*=.87+.092*sin(13*a+j*.89)
+      if(sin(11*a-j*.76)>.93&&cos(5*a+j*1.64)>.09) p.col=0x75512f
+    })
+    for(const s of [-1,1])m.patch(0x433c2d,[[s*.047,1.689,.113],[s*.08,1.687,.081],
+      [s*.08,1.699,.081],[s*.047,1.701,.113]])
+  } else if(index===3) {
+    // The caller's torn red muffler.
+    m.bind(spine,head,.29)
+    m.loft(0x9c3123,[[1.375,.118,.123,0,.023,.58],[1.42,.156,.138,0,.02],
+      [1.449,.163,.137,0,.015,.62],[1.457,.162,.137,0,.019],
+      [1.503,.133,.116,0,.014],[1.54,.118,.114],[1.541,.073,.071,0,0,.4]],40,(p,a,j)=>{
+      p.y+=.018*sin(a+j*.45)-max(0,cos(a))*.044
+      p.f*=.87+.149*sin(11*a+j*.69)
+    })
+    m.bind(spine)
+    m.loft(0x952f24,[[1.052,.044,.012,.097,.155],[1.143,.047,.013,.087,.165],
+      [1.222,.044,.018,.093,.154,.74],[1.324,.053,.018,.089,.162],
+      [1.402,.037,.022,.084,.151,.63],[1.45,.047,.025,.091,.134]],18,(p,a,j)=>{
+      p.z+=.008*sin(3*a+j*.31);p.y+=.014*cos(a);p.f*=.84+.18*cos(7*a+j*.55)
+      if(j===1)p.col=0xb05c3b
+    })
+    for(let j=0;j<14;j++) m.cord(0x69271e,[.058+.006*j,1.067,.156],[.067+.006*j,1.025+.018*cos(j*4),.162],.003,.002,4)
+  } else if(index===4) {
+    // Fold a grey hood over the brow, leaving a recessed facial opening.
+    m.loft(0x626467,[[1.431,.146,.111,0,-.04],[1.499,.144,.136,0,-.028],
+      [1.581,.121,.138,0,-.018],[1.684,.114,.136,0,-.001],
+      [1.762,.105,.126,0,-.003],[1.783,.094,.119,0,-.006],
+      [1.81,.057,.073,0,-.007],[1.828,0,0]],44,(p,a,j)=>{
+      const face=max(0,cos(a))**1.45
+      if(j<4){
+        p.y+=face*[.24,.18,.108,.033][j]
+        p.z+=face*[.074,.031,.029,.017][j]
+      }
+      p.f*=.85+.145*sin(a*9+j*.66)
+      if(!j)p.col=0x2d3031
+    })
+  } else if(index===5) {
+    // Loose, stained layers of gauze, tied at the nape.
+    for(let layer=0;layer<2;layer++){
+      m.loft(0xd8c9a9,[[1.615,.092,.11,0,0,.67],[1.621,.094,.114],[1.65,.095,.113],
+        [1.661,.094,.11,0,0,.78]],40,(p,a,j)=>{
+        p.y+=.004*layer+.013*sin(a)*(layer?-1:1)+.003*sin(4*a+j*.43)
+        p.x*=1+.039*layer;p.z*=1+.05*layer
+        p.f*=.93+.08*cos(a*13+j)
+        if(sin(a*6-j*.4)>.34&&cos(a*4)>.15)p.col=0x94634e
+      })
+    }
+    m.oval(cuff,-.028,1.639,-.116,.036,.027,.028)
+    m.patch(0xafa288,[[-.045,1.637,-.13],[-.014,1.637,-.13],[-.041,1.473,-.158],[-.063,1.48,-.15]])
+  }
+}
+
 function buildInfected(index) {
   const v=index%3,alt=index>=3
   const m=new Skin();
@@ -231,6 +305,7 @@ function buildInfected(index) {
   const head=m.bone('Head',spine,0,1.525,.004);
   const jaw=m.bone('Jaw',head,0,1.595,.016);
   face(m,v,head,jaw,alt);
+  fieldGear(m,index,head,spine)
   m.bind(spine,head,.4);
   m.loft(0x705348,[[1.396,.089,.072],[1.529,.055,.062],[1.607,.05,.054]],12);
   // Coat hem, pockets, blood-dark bib, collar and zip welt.
@@ -466,12 +541,25 @@ export function createInfected(variant=0) {
   mesh.scale.set([1,.948,1.08,.935,1.01,1.04][id%6],[1,.987,1.035][v],1)
   let phase=(id*.371)%1, motion=0, lastYaw=null,follow=0, previousHit=0, stagger=0
   let prevAttack=0,lead=id%2===1?1:-1
+  const kind=id%6,heavy=kind===2
+  let rush=0,howl=0,shield=0,stoop=0,coil=0,flank=0,listen=0,pursuit=0
   function update({dt=.016,time=0,speed=0,attack=0,hit=0,dead=0,impactSide=0,
-                   impactHigh=false,mode='roam',barrier=false,reach=1.05}={}) {
+                   impactHigh=false,mode='roam',barrier=false,reach=1.05,
+                   windup=0,rushing=0,calling=0,blinded=0,stun=0,limp=0,sidestep=0,pack=false}={}) {
     const t=time+id*11.74
     const hunting=mode==='hunt',listening=mode==='investigate'||mode==='search'
     const speedMix=clamp(speed/2.8)
-    const limp=id%4===2,falling=dead>0
+    const injured=id%4===2||limp>0,falling=dead>0
+    // Damped transitions let the performance continue briefly into recovery.
+    const ease=1-Math.exp(-16*dt)
+    rush=mix(rush,+!!rushing,ease)
+    howl=mix(howl,smooth(calling/.71),ease)
+    shield=mix(shield,smooth(blinded/.28),ease)
+    stoop=mix(stoop,smooth(stun/.46),ease)
+    coil=mix(coil,smooth(windup),ease)
+    flank=mix(flank,sidestep,ease)
+    listen=mix(listen,kind===5&&listening&&!attack?1:0,ease*.53)
+    pursuit=mix(pursuit,+!!pack,ease*.66)
     const yaw=root.rotation.y
     const delta=yaw-(lastYaw??yaw)
     lastYaw=yaw
@@ -479,7 +567,7 @@ export function createInfected(variant=0) {
     follow=mix(follow,T.MathUtils.clamp(yawSpeed*.154,-.48,.48),1-Math.exp(-dt*9))
     const pivot=abs(follow)*.52
     const pace=max(speed,pivot)
-    const span=[.138,.118,.11][v]+speedMix*[.134,.152,.122][v]
+    const span=([.138,.118,.11][v]+speedMix*[.134,.152,.122][v]+.124*rush)*(limp>0?.74:1)
     motion=mix(motion,clamp(pace*2.3)*(falling?0:1),1-Math.exp(-dt*13))
     phase=(phase+dt*pace/(4*span))%1
     const sway=sin(phase*tau),weight=motion*sway
@@ -501,49 +589,51 @@ export function createInfected(variant=0) {
     // Damage is resolved at .50. Thrust must crest on that frame, even
     // when the obstacle is close enough to reach with the elbow bent.
     const wind=sin(PI*clamp(attack/.35))**2
+    const heave=heavy?smooth(attack/.265)-smooth((attack-.318)/.177):0
     const swing=smooth((attack-.22)/.28)-smooth((attack-.5)/.43)
     const retract=sin(PI*clamp((attack-.5)/.49))
     const extension=clamp((reach-.36)/.76)
     const breath=sin(t*(hunting?4.8:2.1))
     const idle=1-motion
-    const hipZ=.082*swing*extension-.049*wind-.065*recoil
-    const staggerLeg=limp?max(0,sway)*.041*motion:0
-    const spread=.036+.046*idle+.078*swing+.055*slump
+    const hipZ=.082*swing*extension-.049*wind-.065*recoil-.067*coil-.039*shield+.06*rush
+    const staggerLeg=injured?max(0,sway)*(limp>0?.083:.041)*motion:0
+    const spread=.036+.046*idle+.078*swing+.055*slump+.089*(stoop+coil+howl)*relax
     hips.rotation.set(-1.35*drop-.05*slump,
       (-.105*motion*cos(phase*tau)+.12*lead*(wind-swing)+side*.08*recoil)*relax,
       (.044*weight-.02+side*.075*brace)*relax)
-    hips.position.set((-.031*weight-.031*side*brace)*relax+.053*side*drop,
+    hips.position.set((-.031*weight-.031*side*brace-.045*flank)*relax+.053*side*drop,
       0,hipZ*relax-.282*drop+.018*rebound)
     let support=.892
     for(const leg of sides){
       const s=leg.s
       footPath(leg,phase+(s===1?.5:0),span*motion,
-        (.067+.103*speedMix)*motion*(limp&&s===1?.37:1),s*(.055*idle+.096*swing))
+        (.067+.103*speedMix)*motion*(injured&&s===1?.37:1),s*(.055*idle+.096*swing+.144*coil))
       const dz=leg.z-hips.position.z+s*.102*sin(hips.rotation.y)
       const height=leg.y+Math.sqrt(max(.16,.785**2-dz**2))+.008
       support=min(support,height-s*.102*sin(hips.rotation.z))
     }
     const fatigue=.006*v+.009*idle+.011*(1-hunting)*idle
-    hips.position.y=mix(support-fatigue-staggerLeg-.045*wind-.04*swing-.04*brace-.105*slump,
+    const crouch=.115*coil+.069*stoop+.035*abs(flank)+.027*shield
+    hips.position.y=mix(support-fatigue-staggerLeg-.045*wind-.04*swing-.04*brace-.105*slump-crouch,
       .169+.029*rebound,drop)
-    const lean=.088+.081*v+speedMix*.185
+    const lean=.088+.081*v+speedMix*.185+.274*coil+.167*rush+.455*stoop-.235*howl-.171*heave
     const torsoPitch=lean+.026*breath+(.17+.285*extension)*swing-.155*wind-.33*recoil+.215*brace
     const buckle=.48*sin(PI*clamp((dead-.08)/.48))
     const torsoWorld=mix(torsoPitch,-1.583-.093*sin(PI*settle),smooth((dead-.08)/.71))+buckle*.41
     spine.rotation.set(torsoWorld-hips.rotation.x,
       (-.186*weight+lead*(-.31*swing+.34*wind+.13*retract)-.34*side*recoil)*relax+side*.13*sin(sprawl*PI),
-      (.044*weight+.074*sin(t*.81)+side*.26*recoil-.052*v)*relax+.062*side*drop)
+      (.044*weight+.074*sin(t*.81)+side*.26*recoil-.052*v+.168*flank-.114*shield)*relax+.062*side*drop)
     const glance=sin(1.55*t)*.143*(hunting?.13:1)+(listening?.21*sin(t*3.1):0)
-    const look=follow+glance+.28*side*recoil*recoilHead
+    const look=follow+glance+.28*side*recoil*recoilHead+.46*listen*sin(t*2.2)-.33*flank+.52*shield+.064*howl*sin(39*t)
     head.rotation.set(mix(-torsoPitch*.73+.061*sin(t*2.88)-.406*recoil*recoilHead+
-        (hunting?-.061:.121*idle)+.084*wind+.09*swing,.21,slump)-.42*sin(sprawl*PI)+.078*rebound,
-      mix(look,.49*side,slump),mix(.153-.146*v+.05*sin(2.31*t)+side*.15*recoil,.123*side,slump))
-    const gape=.012+.029*(breath+1)+.068*hunting+.15*wind+.261*swing+.12*recoil
+        (hunting?-.061:.121*idle)+.084*wind+.09*swing+.43*stoop-.61*howl+.26*shield,.21,slump)-.42*sin(sprawl*PI)+.078*rebound,
+      mix(look,.49*side,slump),mix(.153-.146*v+.05*sin(2.31*t)+side*.15*recoil-.24*listen,.123*side,slump))
+    const gape=.012+.029*(breath+1)+.068*hunting+.15*wind+.261*swing+.12*recoil+.39*howl+.11*rush
     jaw.rotation.set(mix(gape,.074,settle),0,side*(.029+.062*recoil)*alive)
     for(const leg of sides){
       const {s,shoulder,elbow,hand}=leg
       setLeg(leg,hips,spread,sprawl,settle,side)
-      const driving=s===lead
+      const driving=s===lead || heavy
       const drag=sin(phase*tau+(s===1?PI:0))
       const reachAngle=barrier?1.19:1.60
       const lunge=swing*(driving?1:.62)
@@ -551,15 +641,28 @@ export function createInfected(variant=0) {
       const gaitArm=-lift+.31*motion*drag+.126*sin(t*2.6+s)-.082*s
       const toPitch=driving?-reachAngle-.46*barrier*(1-extension):-1.06
       const flail=sin(PI*clamp((dead-.09)/.69))
-      const absolute=mix(gaitArm,toPitch,lunge)+wind*(driving?-.54:.38)+.33*recoil-.18*retract
+      let ready=gaitArm
+      ready=mix(ready,-.42+drag*.797,rush)
+      ready=mix(ready,-1.17+drag*.43,pursuit)
+      ready=mix(ready,s===1?-.89:-.46,listen)
+      ready=mix(ready,.49+.25*s,coil)
+      ready=mix(ready,-1.2+.029*sin(t*27),howl)
+      ready=mix(ready,s>0?-1.53:.14,shield)
+      ready=mix(ready,-.11+.14*s,stoop)
+      const absolute=mix(mix(ready,toPitch,lunge)+wind*(driving?-.54:.38),-2.64,heave)+.33*recoil-.18*retract
       const droop=s===side?.344:.263
       shoulder.rotation.set(mix(absolute-torsoWorld,droop,smooth(dead/.60))-.86*flail,
-        -.12*lead*swing*alive,
-        s*mix(.047+.073*(1+sin(t+s))+.52*wind+.155*recoil-.203*lunge,
+        (-.12*lead*swing-.72*s*howl-.81*(s>0)*shield-.38*s*heave-.34*(s>0)*listen)*alive,
+        s*mix(.047+.073*(1+sin(t+s))+.52*wind+.155*recoil-.203*lunge+.3*coil-.13*heave+.19*abs(flank),
           .19+(s===side?.43:.12)+.49*flail,slump))
-      const crook=-.24-.19*cos(t*2.2+s)-.187*speedMix-.696*wind-.35*retract
+      let crook=-.24-.19*cos(t*2.2+s)-.187*speedMix-.696*wind-.35*retract
+      crook=mix(crook,-1.18,rush)
+      crook=mix(crook,-2.33,listen*(s>0))
+      crook=mix(crook,-2.37,howl)
+      crook=mix(crook,-2.22,(s>0)*shield)
+      crook=mix(crook,-.8,heave)
       elbow.rotation.x=mix(mix(crook,-.14-.69*(1-extension),swing),-.065-.33*flail,slump)
-      hand.rotation.set(mix(.32+.18*sin(t*2+s)-.411*swing,.18,slump),s*.173,.23*s)
+      hand.rotation.set(mix(.32+.18*sin(t*2+s)-.411*swing-.23*heave+.27*rush,.18,slump),s*.173,.23*s)
     }
   }
   update()

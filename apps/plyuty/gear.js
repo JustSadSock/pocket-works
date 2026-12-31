@@ -21,6 +21,28 @@ function prop(type,m){
   box(.149,.03,0,.133,.012,.014,'brass',0xe2b768)
   for(let j=0;j<3;j++)box(.17+j*.017,.028,.012,.009,.011,j===1?.022:.036,'brass',sand)
   box(.015,.032,0,.02,.002,.037,'lit',0xf3dd83)
+ }else if(type==='components'){
+  // Enamel field case. A brass latch and two red cartridges distinguish it
+  // from ration crates when the lid is only partly visible over the grass.
+  box(0,.102,0,.54,.198,.303,'metal',0x465c52)
+  box(0,.205,0,.563,.033,.32,'metal',0x90a083)
+  box(0,.238,0,.539,.046,.299,'metal',0x627b6e)
+  for(const side of [-1,1]){
+   box(.193*side,.133,0,.031,.266,.323,'plain',0x2d332c)
+   box(.079*side,.29,0,.013,.063,.025,'brass',steel)
+   for(const z of [-.163,.163]){
+    box(.19*side,.193,z,.055,.082,.014,'brass',sand)
+    box(.19*side,.176,z,.034,.027,.018,'plain',dark)
+   }
+   box(0,.143,.153*side,.185,.026,.005,'plain',0xedd293)
+   box(-.058,.101,.153*side,.07,.013,.005,'plain',0xedd293)
+   box(.04,.101,.153*side,.092,.013,.005,'plain',0xedd293)
+  }
+  box(0,.324,0,.18,.025,.034,'plain',0x593421)
+  for(const x of [.075,.112]){
+   rod(V(x,.278,.025),V(x,.278,.096),.015,'plain',0xb32818)
+   rod(V(x,.278,.096),V(x,.278,.109),.016,'brass',0xeab465)
+  }
  }else if(type==='timber'){
   for(let i=0;i<4;i++)box(0,.031+.058*i,0,1.17+.043*i,.055,.195,'wood',i%2?sand:0xf1d198,1.61+i*.034)
   for(const z of [-.36,.31])box(0,.117,z,.282,.236,.031,'metal',0x60503a)

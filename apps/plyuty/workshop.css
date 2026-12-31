@@ -1,0 +1,131 @@
+/* A field notebook. The spine divides inventory from action on the wide spread. */
+.paper #sheet:has(>.notebook){
+ --ink:#2c332a;--pencil:#852f14;--rule:#76633c6b;
+ --fold:linear-gradient(91deg,#e3d4acec,#f2e6c6ed 45%,#b4a487f2 49.9%,#f5e9ccee 51%,#ead7abea);
+ --grid:repeating-linear-gradient(0deg,transparent 0 24px,#69562e13 24px 25px);
+ width:min(100%,890px);min-width:0;padding:14px 30px 24px;
+ background-image:var(--grid),var(--fold),url(./land/worn_plaster_wall-Diffuse.webp);
+ background-size:auto,auto,cover;color:var(--ink);box-shadow:0 2px #baa57e,0 4px #77674f,0 6px #baaf89,0 7px #553d28,0 18px 68px #000b;
+}
+#sheet:has(>.notebook)>h2{display:none}
+.notebook{font-size:14px;line-height:1.44}
+.notebook header,.notebook .categories{display:flex;align-items:center;gap:clamp(12px,4vw,36px)}
+.notebook header{border-bottom:2px solid var(--ink)}
+#sheet .notebook button{font-size:17px;letter-spacing:.023em;min-height:46px;gap:6px;padding:5px 3px;border-color:var(--rule)}
+#sheet .notebook header button{width:auto;border:0;font-size:21px;padding:0 2px}
+#sheet .notebook header .ink{color:var(--pencil);box-shadow:inset 0 -3px}
+#sheet .notebook header .return{margin-left:auto;text-transform:none;font:14px ibm-plex-mono}
+#sheet .notebook .categories{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:8px 0;border-bottom:1px solid var(--rule)}
+#sheet .notebook .categories>*{display:flex;align-items:center;justify-content:center;font:17px oswald;letter-spacing:.025em;text-transform:uppercase;border:none;min-height:40px}
+#sheet .notebook .categories span{color:#fff3ce;background:var(--ink);transform:rotate(-.7deg)}
+#sheet .notebook button:focus-visible{outline:2px dashed var(--pencil);outline-offset:-3px}
+#sheet .notebook button:disabled{opacity:.56;cursor:default;color:#423c31}
+.notebook .leaves,.notebook .observations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:68px;padding-top:18px}
+.notebook .ledger,.notebook .ingredients{display:flex;flex-wrap:wrap;gap:6px 16px}
+.notebook .ledger{padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.notebook strong{font-weight:600}
+.notebook .ledger span,.notebook .ingredients span{white-space:nowrap}
+.notebook .ingredients{gap:4px 12px;padding-top:10px;border-top:1px dashed var(--rule)}
+.notebook .lack{color:var(--pencil);text-decoration:underline;text-underline-offset:3px}
+.notebook .marked,#sheet .notebook button.marked{color:var(--pencil);background:#8736101c;padding-left:10px;box-shadow:inset 3px 0}
+#sheet .notebook i{font:17px ibm-plex-mono,monospace;margin-left:auto;color:#2b482c}
+#sheet .notebook .execute{width:100%;border:0;background:var(--ink);color:#fff3d4;padding:9px 14px;justify-content:center;letter-spacing:.065em}
+.notebook .dismantle{position:relative}
+.notebook .dismantle summary{cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:46px;list-style:none;background:var(--ink);color:#fff3d4;font:17px oswald;letter-spacing:.065em;text-transform:uppercase}
+.notebook .dismantle summary::-webkit-details-marker{display:none}
+.notebook .dismantle summary:focus-visible{outline:2px solid var(--pencil);outline-offset:2px}
+.notebook .dismantle[open] summary{width:36%;background:#796d5026;color:var(--ink)}
+.notebook .dismantle[open] summary span:first-child,.notebook .dismantle:not([open]) summary span:last-child{display:none}
+#sheet .notebook .dismantle .execute{position:absolute;right:0;top:0;height:100%;width:62%;background:var(--pencil)}
+#sheet .notebook .execute:disabled{background:#645d4d;color:#fff7e6;opacity:1}
+@media(hover:hover){
+ #sheet .notebook button:hover:enabled{background-color:#87361014;color:var(--pencil)}
+ #sheet .notebook .execute:hover:enabled{background:#4c5740;color:#fff}
+}
+.notebook .blueprint{display:flex;flex-direction:column}
+.notebook .plate{position:relative}
+.notebook .plate em{font:12px/1.5 ibm-plex-mono;color:var(--pencil);position:absolute;top:2px;right:0;text-align:right;text-transform:uppercase;transform:rotate(4deg)}
+.notebook .etch{display:block;width:62%;height:clamp(90px,18vh,144px);margin:auto;animation:ink .22s ease-out}
+.notebook h3{font:normal 26px/1.2 oswald;letter-spacing:.018em;text-transform:uppercase;margin:6px 0}
+#sheet .notebook p{font-size:14px;line-height:1.43;margin:8px 0 14px}
+#sheet .notebook .blueprint p{flex:1;margin-top:0;min-height:4.3em}
+.notebook small{font:13px/1.35 ibm-plex-mono;color:#5b4d33;display:block;margin:10px 0;min-height:1.35em}
+.notebook .arm.marked{padding-left:10px}
+ .notebook .dismantle summary:hover{background-color:#4c5740}
+.notebook .arm{display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding:5px 2px}
+.notebook aside{font:13px/1.45 ibm-plex-mono;color:var(--pencil);margin:15px 0 0;grid-column:1/-1}
+.notebook aside::before{content:'✎';margin-right:8px}
+.notebook .observations{padding-top:0}
+.notebook article{display:grid;align-items:center;grid-template-columns:20% 1fr;column-gap:14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.notebook article h3{font-size:21px}
+#sheet .notebook article p{font-size:13px;margin:4px 0}
+#sheet .notebook article p+p{color:#772f17}
+@keyframes ink{from{opacity:.4;transform:translateY(-4px) rotate(-2deg)}}
+@media(max-width:815px),(max-height:600px){
+ .paper #sheet:has(>.notebook){padding:8px 16px 14px}
+ .notebook .leaves,.notebook .observations{column-gap:36px;padding-top:9px}
+ .notebook,#sheet .notebook p{font-size:13px}
+ .notebook .ledger{gap:3px 12px;padding-bottom:8px}
+ .notebook .etch{height:92px}
+ #sheet .notebook button,#sheet .notebook .categories>*{font-size:15px}
+ #sheet .notebook header button{font-size:18px}
+ .notebook article{grid-template-columns:18% 1fr;column-gap:8px;padding:6px 0}
+ .notebook .ingredients{gap:3px 9px}
+ .notebook h3{font-size:21px}
+}
+@media(max-width:650px) and (min-height:501px),(max-width:550px){
+ .paper #sheet:has(>.notebook){--fold:linear-gradient(93deg,#ccbc95ed,#f4e7c6f0 12%,#e7d6acde);padding:6px 12px 14px}
+ .notebook header{gap:clamp(5px,2.5vw,12px)}
+ #sheet .notebook .return span{display:none}
+ .notebook aside{margin-top:8px}
+ #sheet .notebook header .return{font-size:12px}
+ #sheet .notebook .categories{grid-template-columns:repeat(3,1fr);gap:0;padding:4px 0}
+ #sheet .notebook .categories>*{min-height:40px}
+ .notebook .leaves,.notebook .observations{grid-template-columns:1fr;row-gap:10px}
+ .notebook .index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+ .notebook .ledger{grid-column:1/-1}
+ #sheet .notebook .index button{font-size:14px;letter-spacing:.01em;line-height:1.12;min-height:44px}
+ .notebook .etch{height:82px}
+ #sheet .notebook .blueprint p{min-height:0;margin-bottom:8px}
+ .notebook .ingredients{padding-top:8px}
+ .notebook small:empty{min-height:0;margin:5px 0}
+ .notebook article{padding:3px 0}
+ .notebook .observations{row-gap:2px}
+ .notebook article h3{margin:4px 0;font-size:19px}
+}
+@media(max-height:500px) and (min-width:551px){
+ .paper #sheet:has(>.notebook){padding:2px 14px 8px}
+ #sheet .notebook button,#sheet .notebook .categories>*{min-height:37px;font-size:14px;padding:4px 3px}
+ #sheet .notebook .categories{padding:2px 0}
+ .notebook .leaves{padding-top:6px}
+ .notebook .plate em{font-size:11px;line-height:1.2}
+ .notebook .etch{height:48px;width:42%;margin:0}
+ .notebook h3{font-size:18px;margin:3px 0}
+ .notebook,#sheet .notebook p,#sheet .notebook article p{font-size:12px;line-height:1.32}
+ #sheet .notebook p{margin:4px 0}
+ #sheet .notebook .blueprint p{min-height:0}
+ .notebook .ingredients,.notebook .ledger{padding:3px 0}
+ .notebook small{font-size:12px;margin:5px 0}
+ .notebook small:empty{min-height:0;margin:2px}
+ .notebook .arm{padding:3px}
+}
+@media(max-width:370px){
+ #sheet .notebook header button{font-size:16px}
+ #sheet .notebook header .return{font-size:11px}
+ #sheet .notebook .categories>*{font-size:14px}
+}
+@media(max-width:550px) and (max-height:670px){
+ .notebook .etch{height:56px}
+ #sheet .notebook button,#sheet .notebook .index button,#sheet .notebook .categories>*{min-height:38px}
+ .notebook .ledger,.notebook .ingredients{gap:2px 8px}
+ .notebook .ledger{padding-bottom:5px}
+ .notebook h3{margin:2px 0 5px;font-size:18px}
+ .notebook .leaves{row-gap:5px;padding-top:5px}
+ .paper #sheet:has(>.notebook){padding:3px 10px 9px}
+ .notebook .dismantle summary{font-size:15px;min-height:38px}
+ .notebook,#sheet .notebook p,.notebook small{font-size:12px}
+ .notebook small{margin:6px 0}
+}
+@media(max-height:500px) and (min-width:551px){.notebook .dismantle summary{min-height:37px;font-size:14px}}
+@media(max-height:470px),(max-width:550px) and (max-height:670px){.notebook aside{display:none}}
+@media(prefers-reduced-motion:reduce){.notebook .etch{animation:none}}

@@ -3,6 +3,8 @@ import {pavement,inBounds} from './district.js'
 import {height,roadX,dryLand,bridgeFloor} from './terrain.js'
 import {clamp,dist,damp,turn,overlap,local,at} from './physics.js'
 import {spawn,noise,tickEnemies} from './enemies.js'
+import * as fight from './combat.js'
+import {population,districtLoot} from './patrols.js'
 import * as bench from './crafting.js'
 export const goal=s=>s.walk?'Откройте карту и выберите дорогу или ориентир. В прогулке калитки не заперты.':s.broadcast?'Эфир. Выдержать ещё '+Math.ceil(s.left)+' с или остановить ленту на магнитофоне.':
  s.outcome?'Передача окончена. Обыщи дворы, собери запасы и укрепи убежище.':
@@ -24,17 +26,17 @@ export const texts={
 }
 export function fresh(){
  return {time:0,minutes:317,rain:0,tape:false,power:false,broadcast:false,left:36,taken:{},threat:0,
- p:{x:14.45,z:-1.05,yaw:1.2,pitch:-.23,vx:0,vz:0,eye:1.62,speed:0,stamina:1,health:1,food:.88,water:.82,bleed:0,ammo:7,reserve:5,weapon:'axe',planks:0,meds:1,wear:0,light:false,crouch:false,
-  axe:true,pry:false,club:false,clubWear:0,pryUses:0,scrap:0,cloth:0,rations:0,agua:0,keys:[]},infected:spawn()}
+ p:{...bench.freshKit(),x:14.45,z:-1.05,yaw:1.2,pitch:-.23,vx:0,vz:0,eye:1.62,speed:0,stamina:1,health:1,food:.88,water:.82,bleed:0,ammo:7,reserve:5,weapon:'axe',planks:0,meds:1,wear:0,light:false,crouch:false,
+  axe:true,pry:false,club:false,clubWear:0,pryUses:0,scrap:0,cloth:0,rations:0,agua:0,keys:[]},infected:population(spawn())}
 }
 export class Game{
  constructor(events=()=>{},snapshot,walk=false){
   this.emit=events;this.layout=plan(walk)
   this.s=fresh()
-  this.built=[];this.loot=walk?[]:bench.supplies(yards)
+  this.built=[];this.loot=walk?[]:[...bench.supplies(yards),...districtLoot()]
   this.build=null;this.rotation=0
   for(const b of this.layout.parts)if(b.key)b.locked=!walk&&!b.quiet&&b.key!=='home'
-  this.hand={contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
+  this.hand={guard:0,parry:0,rest:0,riposte:0,heat:0,lift:0,shove:0,contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
   this.step=0;this.pulse=0
   if(walk){
    Object.assign(this.s,{walk:true,minutes:607,infected:[]})
@@ -69,28 +71,35 @@ export class Game{
    panels[b.id]={hp,open,boards,boardDamage,x,z,locked,bolt,hits}
   }
   const buildings=this.built.map(({kind,x,z,y,yaw,support})=>({kind,x,z,y,yaw,support}))
-  return JSON.stringify({state:this.s,panels,buildings,v:2})
+  return JSON.stringify({state:this.s,panels,buildings,v:3})
  }
  load(data){
   const {state:s,panels,v,buildings}=JSON.parse(data)
   if(v===1&&s?.p)s.p={...this.s.p,...s.p}
-  if((v!==1&&v!==2)||!s?.p||!panels||!s.taken||s.walk||!Array.isArray(s.infected)||s.infected.length!==this.s.infected.length||
+  if(v<3&&s?.p){
+   s.p={...bench.freshKit(),...s.p}
+   if(Array.isArray(s.infected)&&s.infected.length===13)s.infected.push(...this.s.infected.slice(13))
+  }
+  if(![1,2,3].includes(v)||!s?.p||!bench.validKit(s.p)||
+     !Number.isSafeInteger(s.p.fired??0)||(s.p.fired??0)<0||
+     s.rattle&&(![s.rattle.x,s.rattle.z,s.rattle.y,s.rattle.timer].every(Number.isFinite)||!Number.isInteger(s.rattle.beats)||s.rattle.beats<1||s.rattle.beats>7)||
+     s.bottle&&![s.bottle.x,s.bottle.y,s.bottle.z,s.bottle.vx,s.bottle.vy,s.bottle.vz].every(Number.isFinite)||!panels||!s.taken||s.walk||!Array.isArray(s.infected)||s.infected.length!==this.s.infected.length||
      ![s.time,s.minutes,s.left,...Object.keys(this.s.p).filter(k=>typeof this.s.p[k]==='number').map(k=>s.p[k])].every(Number.isFinite)||
      s.infected.some((a,i)=>a.id!==i||![a.x,a.z,a.angle,a.hp,a.target?.x,a.target?.z,a.home?.x,a.home?.z].every(Number.isFinite))||
      s.outcome&&(!['cut','full'].includes(s.outcome)||!Number.isFinite(s.fuelLeft)||s.fuelLeft<0||s.fuelLeft>300)||
-     !inBounds(s.p.x,s.p.z)||s.p.health<=0||s.end||!['gun','axe','club'].includes(s.p.weapon)||
+     !inBounds(s.p.x,s.p.z)||s.p.health<=0||s.end||!['gun','axe','club','shotgun'].includes(s.p.weapon)||
      ['axe','club','pry'].some(k=>typeof s.p[k]!=='boolean')||s.p.weapon!=='gun'&&!s.p[s.p.weapon]||
      !Array.isArray(s.p.keys)||s.p.keys.some(k=>typeof k!=='string'||!Object.hasOwn(yards,k))||
      ['planks','scrap','cloth','rations','agua','ammo','reserve','meds','pryUses'].some(k=>!Number.isSafeInteger(s.p[k])||s.p[k]<0))throw Error('save')
   this.s=s
-  if(v===2)bench.restore(this,buildings)
+  if(v>=2)bench.restore(this,buildings)
   for(const b of this.layout.parts){
    // Old numbered fence sections may have moved when a new gate was cut.
    const a=v===1&&b.style?Object.values(panels).find(o=>dist(o,b)<.05):panels[b.id]
    if(!a)continue
-   if(v===2&&b.key&&typeof a.locked!=='boolean'||
+   if(v>=2&&b.key&&typeof a.locked!=='boolean'||
     ![a.x,a.z,a.hp,a.boards??0,a.boardDamage??0,a.bolt??0].every(Number.isFinite)||
-    (b.regional?Math.hypot(a.x-b.hinge.x,a.z-b.hinge.z)>1.8:Math.abs(a.x)>300||Math.abs(a.z)>300)||a.hits&&(!Array.isArray(a.hits)||a.hits.length>6||
+    (b.built?dist(a,b)>.01:b.regional?Math.hypot(a.x-b.hinge.x,a.z-b.hinge.z)>1.8:Math.abs(a.x)>300||Math.abs(a.z)>300)||a.hits&&(!Array.isArray(a.hits)||a.hits.length>6||
     a.hits.some(o=>![o.u,o.v,o.y].every(Number.isFinite))))throw Error('panel')
    b.hp=clamp(a.hp,0,b.max);b.broken=!b.hp;b.boards=clamp(a.boards||0,0,3);b.boardDamage=clamp(a.boardDamage||0,0,50)
    if(a.hits)b.hits=a.hits
@@ -276,7 +285,11 @@ export class Game{
  hurt(amount,a){
   const h=this.hand,p=this.s.p
   if(h.hurt>.44)return
-  p.health=clamp(p.health-amount*(this.story?.48:1));h.hurt=1;p.bleed=clamp(p.bleed+(this.story?.08:.21))
+  const incoming=amount
+  amount=fight.defend(this,amount,a)
+  if(!amount)return
+  p.health=clamp(p.health-amount*(this.story?.48:1));h.hurt=amount<incoming?.62:1
+  if(amount===incoming)p.bleed=clamp(p.bleed+(this.story?.08:.21))
   this.sound('hurt');this.emit('rumble',80)
   if(a){const d=dist(p,a)||1;this.layout.space.move(p,(p.x-a.x)*.15/d,(p.z-a.z)*.15/d)}
  }
@@ -329,7 +342,7 @@ export class Game{
   }
   const treating=h.contact?.kind==='heal'
   const both=code==='heal'||code==='drink'||code==='eat'
-  if((h.reload&&['use','brace','throw','heal','eat','drink','repair'].includes(code))||
+  if((h.shove&&!['crouch','light'].includes(code))||(h.reload&&['use','brace','throw','heal','eat','drink','repair'].includes(code))||
      (h.attack&&both)||(treating&&code!=='light'&&code!=='crouch')||
      (code==='reload'&&['drink','eat','throw','pry','door'].includes(h.contact?.kind))){
    return this.note('Руки заняты')
@@ -345,11 +358,14 @@ export class Game{
     this.sound('pickup');return this.note('Попил. В запасе · '+p.agua)
    case 'repair':return this.repair()
    case 'throw':{
-    if(!p.bottle)return this.note('Сначала возьми воду у окна')
+    const decoy=p.decoys>0
+    if(!decoy&&!p.bottle)return this.note('Нужна бутылка или приманка')
+    if(decoy&&this.s.rattle)return this.note('Приманка ещё звенит')
     if(h.attack||h.reload||this.s.bottle)return
     const d=11.3*Math.cos(p.pitch)
-    this.s.bottle={x:p.x,z:p.z,y:height(p.x,p.z)+p.eye-.1,vx:-Math.sin(p.yaw)*d,vz:-Math.cos(p.yaw)*d,vy:4.3+8*Math.sin(p.pitch)}
-    p.bottle=false;this.touch('throw');this.sound('swing',null,.47);return
+    this.s.bottle={decoy,x:p.x,z:p.z,y:(this.floorY(p.x,p.z)??height(p.x,p.z))+p.eye-.1,vx:-Math.sin(p.yaw)*d,vz:-Math.cos(p.yaw)*d,vy:4.3+8*Math.sin(p.pitch)}
+    if(decoy)p.decoys--;else p.bottle=false
+    this.touch('throw');this.sound('swing',null,.47);return
    }
    case 'use':return this.use()
    case 'brace':return this.brace()
@@ -358,70 +374,10 @@ export class Game{
    case 'heal':
     if(!p.meds||(!p.bleed&&p.health>=.99))return this.note(!p.meds?'Бинтов нет':'Ран нет')
     p.health=clamp(p.health+.49);p.bleed=0;p.bandaged=true;p.meds--;this.sound('pickup');this.touch('heal');this.note('Рана перевязана');return
-   case 'switch':case 'gun':case 'axe':case 'club':{
-    if(h.attack||h.reload)return
-    const arsenal=['gun','axe','club'].filter(id=>id==='gun'||p[id])
-    if(code==='switch'&&arsenal.length===1)return this.note('Найди топор во дворе или сделай дубинку')
-    if(code!=='switch'&&!arsenal.includes(code))return this.note(code==='axe'?'Топор во дворе на верстаке':'Сначала сделай дубинку')
-    p.weapon=code==='switch'?arsenal[(arsenal.indexOf(p.weapon)+1)%arsenal.length]:code
-    this.touch('switch');this.sound('metal',null,.43);return
-   }
-   case 'reload':
-    if(h.attack||h.reload||p.weapon!=='gun')return
-    if(p.ammo>=8||!p.reserve)return this.note(!p.reserve?'Запас пуст':'Магазин полон')
-    h.reload=.001;this.sound('reload');return
-   case 'attack':
-    if(h.attack||h.reload||h.inspect>.5)return
-    if(p.weapon==='gun'){
-     if(!p.ammo){this.sound('empty');return this.note(p.reserve?'R · Сменить магазин':'Патронов нет')}
-     p.ammo--;h.recoil=1;this.sound('gun');this.noise(p,84,11);this.strike(true)
-     p.pitch=clamp(p.pitch+.038,-1.5,1.48)
-    }else{
-     if(p.stamina<.055)return
-     p.stamina=clamp(p.stamina-(this.story?.062:.115)*(p.weapon==='club'?.72:1));this.sound('swing')
-    }
-    h.attack=.001;this.emit('rumble',32)
+   default:return fight.command(this,code)
   }
  }
- strike(gun){
-  const {p,infected}=this.s,sp=this.layout.space
-  const yaw=p.yaw+(gun?(Math.random()-.5)*(.056-this.hand.aim*.045):0)
-  const dx=-Math.sin(yaw),dz=-Math.cos(yaw),y=(this.floorY(p.x,p.z)??height(p.x,p.z))+p.eye,sy=Math.tan(p.pitch)
-  const club=p.weapon==='club'
-  const range=gun?72:(club?2.34:2.09)*Math.cos(p.pitch)
-  const block=sp.ray(p,dx,dz,range,y,sy)
-  let nearest=(block?.t??range)+.03,target=null,head=false
-  for(const a of infected){
-   if(a.hp<=0)continue
-   const x=a.x-p.x,z=a.z-p.z,t=dx*x+dz*z,l=Math.abs(dx*z-dz*x)
-   if(t<=0||t>nearest||l>(gun?.31:.47+t*.2))continue
-   const hitY=y+t*sy-(gun?.000065*t*t:0)-height(a.x,a.z)
-   if(gun&&(hitY<0||hitY>1.88||(hitY>1.55&&l>.192)))continue
-   nearest=t;target=a;head=hitY>1.5
-  }
-  if(!gun){
-   this.noise(p,9)
-   if(target||block){
-    const metal=!target&&!block?.b.boards&&(block?.b.material==='metal'||block?.b.kind==='metal')
-    this.hand.impact=metal?1:target?.59:.81
-    if(club)p.clubWear=clamp(p.clubWear+(metal?.12:.046))
-    else p.wear=clamp(p.wear+(metal?.06:.022))
-   }
-  }
-  if(target){
-   target.hp-=head&&gun?3:gun?(this.story?1.8:1.04):club?.94:1.14-p.wear*.36
-   target.hit=1;target.attack=0
-   target.impactSide=clamp((dx*(target.z-p.z)-dz*(target.x-p.x))*2.6,-1,1)
-   target.impactHigh=head
-   const force=gun?.21:club?.67:.4
-   for(let i=0;i<3;i++)sp.move(target,dx*force/3,dz*force/3)
-   this.emit('chips',{x:target.x,z:target.z,y:height(target.x,target.z)+(head?1.59:1.2),mat:'blood',count:9})
-   this.sound(target.hp<=0?'death':'hit',target)
-  }else if(block)this.damage(block.b,gun?29:48,block,p.weapon)
-  if(club&&p.clubWear>=1){
-   p.club=false;p.weapon=p.axe?'axe':'gun';this.note('Дубинка сломалась')
-  }
- }
+ strike(gun){fight.strike(this,gun)}
  tick(dt,i){
   const s=this.s,p=s.p,h=this.hand,sp=this.layout.space
   if(s.end)return
@@ -476,27 +432,30 @@ export class Game{
    this.step=0;this.sound(deck||inside(p.x,p.z)?'stepWood':pavement(p.x,p.z).d<0?'stepRoad':'stepGrass',null,p.crouch?.32:.81)
    this.noise(p,p.crouch?2.4:sprint?21:9,4)
   }
-  h.hurt=clamp(h.hurt-dt*1.32);h.recoil=clamp(h.recoil-dt*5.6)
-  h.aim=damp(h.aim,i.aim?1:0,16,dt);h.inspect=damp(h.inspect,i.inspect&&!h.interact&&!h.reload&&!h.attack?1:0,12,dt)
-  if(h.inspect<.001)h.inspect=0
-  h.impact=clamp(h.impact-dt*5.4)
-  if(h.interact&&(h.interact+=dt/(h.contact?.kind==='heal'?.89:['drink','eat'].includes(h.contact?.kind)?.94:.52))>=1){h.interact=0;h.contact=null}
-  if(h.reload&&(h.reload+=dt/1.63)>=1){
-   const n=Math.min(8-p.ammo,p.reserve);p.ammo+=n;p.reserve-=n;h.reload=0
-  }
-  if(h.attack){
-   const pre=h.attack
-   h.attack+=dt/(p.weapon==='gun'?.32:p.weapon==='club'?.59:.78)
-   if(pre<.5&&h.attack>=.5&&p.weapon!=='gun')this.strike(false)
-   if(h.attack>=1)h.attack=0
+  fight.advanceFight(this,dt,i)
+  if(s.rattle){
+   const r=s.rattle
+   if((r.timer-=dt)<=0){
+    this.noise(r,63,8);this.sound(r.beats%2?'parry':'metal',r,1.28)
+    r.timer=.82+(r.beats%3)*.15
+    if(--r.beats<=0)s.rattle=null
+   }
   }
   if(s.bottle){
    const a=s.bottle,d=Math.hypot(a.vx,a.vz)||1
    const stop=sp.ray(a,a.vx/d,a.vz/d,d*dt+.03,a.y,a.vy/d)
    a.x+=a.vx*dt;a.z+=a.vz*dt;a.y+=a.vy*dt;a.vy-=9.81*dt
    if(stop||a.y<height(a.x,a.z)+.13){
-    this.noise(a,45,10);this.sound('glass',a)
-    this.emit('chips',{...a,mat:'glass',count:14});s.bottle=null
+    if(stop){a.x=stop.x-a.vx/d*.09;a.z=stop.z-a.vz/d*.09}
+    if(a.decoy){
+     const {x,z}=a
+     s.rattle={x,z,y:(this.floorY(x,z)??height(x,z))+.11,beats:7,timer:0}
+     this.sound('metal',s.rattle)
+    }else{
+     this.noise(a,45,10);this.sound('glass',a)
+     this.emit('chips',{...a,mat:'glass',count:14})
+    }
+    s.bottle=null
    }
   }
   tickEnemies(this,dt)
