@@ -39,6 +39,7 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
   const start = seed === 1717 && type === 'living'
   const wet = type === 'wc' || type === 'bath',
     cooking = type === 'kitchen'
+  const tileHeight = wet ? 1.912 : cooking ? 1.442 : 0
   const outside = type === 'balcony',
     passage = type === 'hall' || type === 'entry'
   const warm = start || (!wet && !outside && rand() < 0.79)
@@ -1144,7 +1145,7 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
             )
           )
             continue
-          if (H > 0) boxes.push(box)
+          if (H > 0) boxes.push({ ...box, id })
           marks.push({ ...box, id })
           if (id === 'window') {
             light.sky = box
@@ -1328,7 +1329,7 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
       : [[-end, end]]) {
       const W = z - a,
         c = (z + a) / 2
-      const h = wet ? 1.912 : cooking ? 1.442 : passage ? 1.242 : 0
+      const h = passage ? 1.242 : tileHeight
       if (h) {
         wallPaper(a, z, 0, h, passage ? green : tile, passage ? 7 : 5)
         block(c, h, 0.053, W, 0.036, 0.021, passage ? oak : ivory)
@@ -1447,6 +1448,7 @@ export function buildRoom({ w, d, exits, type, seed, layout = 1 }) {
   return {
     group,
     boxes,
+    tileHeight,
     items,
     light,
     dispose,

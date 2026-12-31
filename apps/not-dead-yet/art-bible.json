@@ -62,7 +62,7 @@
       "medium": "Offline authored WebGL1 indoor 3D geometry, GLSL procedural surface patterns, rounded silhouettes and an independent first-person revolver model.",
       "composition": "Furnished apartment fills the whole screen. Thumb controls frame the view and the gun converges on the visible target. Open cases with brass hardware mark loot on the floor.",
       "interaction": "Pressing WASD or a left thumb translates freely in two axes; right drag changes gaze; E, shoot, reload and inventory directly change game state.",
-      "motion": "Immediate camera parallax with minor walking bob, proportional furniture and silhouette movement, restrained firearm flash and animated memory instability.",
+      "motion": "Immediate camera parallax with minor walking bob, proportional furniture and silhouette movement, restrained firearm flash and animated memory instability. Enemy silhouettes telegraph distinct attacks through flexing mandibles, a tightening iris, a folding chair and articulated second wings.",
       "rationale": "A genuine inhabited flat makes forgotten domestic routes emotionally meaningful rather than another anonymous maze. All materials are generated locally."
     },
     {

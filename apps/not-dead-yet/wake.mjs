@@ -739,7 +739,7 @@ function frame(dt, now) {
       fireOnce = false
     }
     let { p, world, has } = game
-    pulse.tick(dt, p, p.heat, has, world.clear)
+    pulse.tick(dt, p, p.heat, has, world.clear, world)
     if (phase === 'play') {
       ui()
       if (p.time >= nextSave) save()

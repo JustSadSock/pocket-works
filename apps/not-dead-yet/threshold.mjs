@@ -176,6 +176,7 @@ export function doorway(r, e, opening) {
         0,
         a,
       )
+      this.box.material = 'wood'
     },
   }
   door.set(door.t)

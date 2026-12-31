@@ -28,7 +28,9 @@
         "tests/spatial-lighting.test.mjs",
         "tests/recall.test.mjs",
         "tests/footing.test.mjs",
-        "tests/presence.test.mjs"
+        "tests/presence.test.mjs",
+        "tests/arms-audio.test.mjs",
+        "tests/tenants.test.mjs"
       ]
     },
     {
