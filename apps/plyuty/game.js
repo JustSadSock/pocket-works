@@ -33,7 +33,7 @@ export class Game{
   this.built=[];this.loot=walk?[]:bench.supplies(yards)
   this.build=null;this.rotation=0
   for(const b of this.layout.parts)if(b.key)b.locked=!walk&&b.key!=='home'
-  this.hand={attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
+  this.hand={contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
   this.step=0;this.pulse=0
   if(walk){
    Object.assign(this.s,{walk:true,minutes:607,infected:[]})
@@ -148,6 +148,17 @@ export class Game{
   }
   return b.name
  }
+ // Keep only a snapshot of what was touched. A salvaged prop may disappear
+ // from the spatial index before the next frame is drawn.
+ touch(kind,b){
+  const h=this.hand,p=this.s.p
+  h.interact=.001
+  h.contact={kind}
+  if(!b)return
+  const pos=b.hinge?at(b,b.w/2-.20,.06):b
+  const y=b.hinge?height(b.x,b.z)+1.13:b.kind==='floor'?b.hi:b.y??height(b.x,b.z)+1.16
+  Object.assign(h.contact,{id:b.id,x:pos.x,z:pos.z,y,locked:!!b.locked,hasKey:p.keys.includes(b.key),open:!!b.open})
+ }
  brace(b=this.focus()){
   const p=this.s.p
   if(b?.kind&&b.hp<b.max&&!b.broken&&!b.boards)return this.repair(b)
@@ -156,7 +167,7 @@ export class Game{
   if(b.open||b.hinge&&Math.abs(b.yaw-b.angle)>.12)return this.note('Сначала закрой створку')
   if(b.boards===3)return this.note('Три доски уже прибиты')
   if(!p.planks)return this.note('Нужны доски. Проверь диван или ящик у генератора')
-  b.boards++;p.planks--;this.sound('wood');this.noise(b,15);this.hand.interact=.01
+  b.boards++;p.planks--;this.sound('wood');this.noise(b,15);this.touch('brace',b)
   this.note('Прибита доска · осталось '+p.planks)
  }
  repair(b=this.focus()){
@@ -165,7 +176,7 @@ export class Game{
   if(!p[id])return this.note(metal?'Нужен металл':'Нужна доска')
   p[id]--;b.hp=Math.min(b.max,b.hp+(metal?72:85))
   if(b.hp===b.max){b.hits=[];b.bolt=0}
-  this.hand.interact=.01
+  this.touch('repair',b)
   this.noise(b,19);this.sound(metal?'metal':'wood',b)
   this.note(b.hp===b.max?'Починено':'Укреплено · ещё есть трещины')
  }
@@ -202,8 +213,9 @@ export class Game{
  use(){
   const s=this.s,p=s.p,b=this.focus(),h=this.hand
   if(!b)return this.note('Посмотри на предмет ближе')
-  if(h.interact)return
-  h.interact=.01
+  if(h.interact&&h.interact<.79)return
+  const pry=b.locked&&!p.keys.includes(b.key)&&p.pry&&p.stamina>=.08&&!h.attack&&!h.reload
+  this.touch(b.boards?'brace':b.hinge?pry?'pry':'door':b.kind||b.id==='radio'||b.id==='engine'?'use':'pickup',b)
   if(b.boards){b.boards--;b.boardDamage=0;p.planks++;this.sound('wood');return}
   if(b.hinge){
    const quiet=b.locked
@@ -314,14 +326,21 @@ export class Game{
    if(code==='use')return bench.place(this)
    if(code!=='light'&&code!=='crouch')return
   }
+  const treating=h.contact?.kind==='heal'
+  const both=code==='heal'||code==='drink'||code==='eat'
+  if((h.reload&&['use','brace','throw','heal','eat','drink','repair'].includes(code))||
+     (h.attack&&both)||(treating&&code!=='light'&&code!=='crouch')||
+     (code==='reload'&&['drink','eat','throw','pry','door'].includes(h.contact?.kind))){
+   return this.note('Руки заняты')
+  }
   switch(code){
    case 'eat':
     if(!p.rations||p.food>=.99)return this.note(!p.rations?'Еда закончилась':'Сейчас сыт')
-    p.rations--;p.food=clamp(p.food+.58);p.health=clamp(p.health+.07);h.interact=.01
+    p.rations--;p.food=clamp(p.food+.58);p.health=clamp(p.health+.07);this.touch('eat')
     this.sound('pickup');return this.note('Поел. В запасе · '+p.rations)
    case 'drink':
     if(!p.agua||p.water>=.99)return this.note(!p.agua?'Вода закончилась':'Пить пока не хочется')
-    p.agua--;p.water=clamp(p.water+.66);p.stamina=1;p.bottle=true;h.interact=.01
+    p.agua--;p.water=clamp(p.water+.66);p.stamina=1;p.bottle=true;this.touch('drink')
     this.sound('pickup');return this.note('Попил. В запасе · '+p.agua)
    case 'repair':return this.repair()
    case 'throw':{
@@ -329,7 +348,7 @@ export class Game{
     if(h.attack||h.reload||this.s.bottle)return
     const d=11.3*Math.cos(p.pitch)
     this.s.bottle={x:p.x,z:p.z,y:height(p.x,p.z)+p.eye-.1,vx:-Math.sin(p.yaw)*d,vz:-Math.cos(p.yaw)*d,vy:4.3+8*Math.sin(p.pitch)}
-    p.bottle=false;h.interact=.001;this.sound('swing',null,.47);return
+    p.bottle=false;this.touch('throw');this.sound('swing',null,.47);return
    }
    case 'use':return this.use()
    case 'brace':return this.brace()
@@ -337,14 +356,14 @@ export class Game{
    case 'crouch':p.crouch=!p.crouch;return
    case 'heal':
     if(!p.meds||(!p.bleed&&p.health>=.99))return this.note(!p.meds?'Бинтов нет':'Ран нет')
-    p.health=clamp(p.health+.49);p.bleed=0;p.meds--;this.sound('pickup');h.interact=.01;this.note('Рана перевязана');return
+    p.health=clamp(p.health+.49);p.bleed=0;p.bandaged=true;p.meds--;this.sound('pickup');this.touch('heal');this.note('Рана перевязана');return
    case 'switch':case 'gun':case 'axe':case 'club':{
     if(h.attack||h.reload)return
     const arsenal=['gun','axe','club'].filter(id=>id==='gun'||p[id])
     if(code==='switch'&&arsenal.length===1)return this.note('Найди топор во дворе или сделай дубинку')
     if(code!=='switch'&&!arsenal.includes(code))return this.note(code==='axe'?'Топор во дворе на верстаке':'Сначала сделай дубинку')
     p.weapon=code==='switch'?arsenal[(arsenal.indexOf(p.weapon)+1)%arsenal.length]:code
-    h.interact=.01;this.sound('metal',null,.43);return
+    this.touch('switch');this.sound('metal',null,.43);return
    }
    case 'reload':
     if(h.attack||h.reload||p.weapon!=='gun')return
@@ -383,6 +402,7 @@ export class Game{
    this.noise(p,9)
    if(target||block){
     const metal=!target&&!block?.b.boards&&(block?.b.material==='metal'||block?.b.kind==='metal')
+    this.hand.impact=metal?1:target?.59:.81
     if(club)p.clubWear=clamp(p.clubWear+(metal?.12:.046))
     else p.wear=clamp(p.wear+(metal?.06:.022))
    }
@@ -390,6 +410,8 @@ export class Game{
   if(target){
    target.hp-=head&&gun?3:gun?(this.story?1.8:1.04):club?.94:1.14-p.wear*.36
    target.hit=1;target.attack=0
+   target.impactSide=clamp((dx*(target.z-p.z)-dz*(target.x-p.x))*2.6,-1,1)
+   target.impactHigh=head
    const force=gun?.21:club?.67:.4
    for(let i=0;i<3;i++)sp.move(target,dx*force/3,dz*force/3)
    this.emit('chips',{x:target.x,z:target.z,y:height(target.x,target.z)+(head?1.59:1.2),mat:'blood',count:9})
@@ -413,7 +435,9 @@ export class Game{
    if(!b.hinge||b.broken)continue
    const next=b.angle+(b.open?b.side*1.63:0),old=b.yaw
    if(Math.abs(next-old)<.0001)continue
-   turn(b,damp(old,next,6.7,dt))
+   const held=h.contact?.id===b.id&&h.interact
+   const rate=held?8*clamp((held-.25)/.26):6.7
+   turn(b,damp(old,next,rate,dt))
    if(!b.open){
     const blocked=overlap(b,p.x,p.z,.315)
     if(blocked||s.infected.some(a=>a.hp>0&&overlap(b,a.x,a.z,.28))){
@@ -451,9 +475,10 @@ export class Game{
    this.noise(p,p.crouch?2.4:sprint?21:9,4)
   }
   h.hurt=clamp(h.hurt-dt*1.32);h.recoil=clamp(h.recoil-dt*5.6)
-  h.aim=damp(h.aim,i.aim?1:0,16,dt);h.inspect=damp(h.inspect,i.inspect?1:0,12,dt)
+  h.aim=damp(h.aim,i.aim?1:0,16,dt);h.inspect=damp(h.inspect,i.inspect&&!h.interact&&!h.reload&&!h.attack?1:0,12,dt)
   if(h.inspect<.001)h.inspect=0
-  if(h.interact&&(h.interact+=dt*2.4)>=1)h.interact=0
+  h.impact=clamp(h.impact-dt*5.4)
+  if(h.interact&&(h.interact+=dt/(h.contact?.kind==='heal'?.89:['drink','eat'].includes(h.contact?.kind)?.94:.52))>=1){h.interact=0;h.contact=null}
   if(h.reload&&(h.reload+=dt/1.63)>=1){
    const n=Math.min(8-p.ammo,p.reserve);p.ammo+=n;p.reserve-=n;h.reload=0
   }

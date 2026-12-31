@@ -52,7 +52,7 @@ export function pier(k,b){
   k.rod(V(X,y+1.66,z),V(X,y+1.683,z),.135,'brass',iron,.142,6)
   k.rod(V(X,y+1.41,z),V(X,y+1.48,z),.023,'brass',iron,.09,6)
  }
- b.posts.forEach((p,i)=>post(p,i===0&&b.side===1&&['solid','coach','arch'].includes(s)))
+ b.posts.forEach(p=>post(p,p.lantern))
 }
 
 export function fencePanel(a,b){

@@ -13,7 +13,7 @@ import {dist,clamp} from './physics.js'
 installMobileRuntime()
 createWorkshopMode({
  appName:'PLYUTY — After the Silence',
- version:'1.1.0',
+ version:'1.2.0',
  cachePrefix: 'plyuty-',
  storageNamespace: 'pocket-works:plyuty',
  shortcut:false,
@@ -340,7 +340,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();save();overlay
 function report(){
  if(!game)return {mode}
  const {p,infected,taken,rain,time,power,broadcast,left,end}=game.s
- return {mode,phase:game.drop?.phase||'ground',altitude:game.drop?.altitude,caption:game.drop?.caption,placement:game.preview(),crafting:mode==='gear'?{page,selected}:undefined,walk:!!game.s.walk,coords:'metres, north is -Z, east +X, yaw 0 looks north',player:p,goal:goal(game.s),time,rain,power,broadcast,left,end,
+ return {mode,phase:game.drop?.phase||'ground',altitude:game.drop?.altitude,caption:game.drop?.caption,placement:game.preview(),crafting:mode==='gear'?{page,selected}:undefined,walk:!!game.s.walk,coords:'metres, north is -Z, east +X, yaw 0 looks north',player:p,hands:{...game.hand},goal:goal(game.s),time,rain,power,broadcast,left,end,
   focus:game.drop?.active?null:game.focus()?.id,items:[...items,...game.loot].filter(a=>!taken[a.id]&&dist(a,p)<18),infected:infected.filter(a=>dist(p,a)<28).map(({id,x,z,mode,hp})=>({id,x,z,mode,hp})),
   panels:game.layout.parts.filter(b=>b.hinge||b.hp<b.max||b.boards).map(({id,hp,boards,open,locked})=>({id,hp,boards,open,locked})),built:game.built.map(({kind,x,z,hp})=>({kind,x,z,hp}))}
 }

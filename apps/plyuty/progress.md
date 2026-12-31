@@ -12,3 +12,8 @@ Original prompt: PLYUTY — AFTER THE SILENCE. Build a first-person survival hor
 - Reviewed both approaches to the bend against May 2015 Street View and checked the skyline, roofs, river and trees in the satellite viewer. Removed an implausible dip and lowered an obstructing outbuilding. Built a walkable crossing and six fictional yard interiors within the existing map.
 - Added the aircraft, steerable descent, two radio voices and touchdown, scarce gear, persistent keyed or breakable gates, scavenging and crafting, repair, placement and continued survival after either ending.
 - Exercised landing, keys, crafting, placement rejection, destruction, persistence and mobile controls in Chromium. Recorded the first-person chapter with sound. Regression tests cover the slope, the bridge, locked yards and weapon wear. The phone checks use touch emulation.
+
+## 1.2 · Hands and contact
+- Split common rig tools, infected and weapons. Added articulated fingers, two-handed pistol support, a magazine path in the gun's frame, a separate spent-case trajectory, aiming transitions, arm dressing, supplies and motion near obstructions. Six appearances share articulated gait and collapse code.
+- Match key, lever and pickup movement to the timed interaction and sequence the placement of boards. Spinning tape reels, starter cord and fan follow machinery state. Chips use material-dependent geometry.
+- Captured desktop and portrait poses before and after the change. Corrected the mount of the off hand and the axe arc. Isolated a reload/dressing conflict and covered both directions with tests. Visual evidence is outside the source tree in D:/PlyutyMotion. Test emulation does not represent physical phone performance.
