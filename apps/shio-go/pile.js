@@ -44,7 +44,8 @@ export function step(pile, contact) {
     p.tiltZ = Math.max(-0.36, Math.min(0.36, p.tiltZ + p.rollZ * dt));
   }
   let impulse = 0,
-    paired = false;
+    paired = false,
+    wall = false;
   for (let iter = 0; iter < 3; iter++) {
     for (let j = 0; j < pile.length; j++) {
       const p = pile[j];
@@ -81,9 +82,22 @@ export function step(pile, contact) {
         if (hit > impulse) {
           impulse = hit;
           paired = true;
+          wall = false;
         }
         if (hit > 0.28) {
-          const kick = Math.min(4, hit * 1.5);
+          // A glancing impact transfers angular momentum even if the
+          // lower stone cannot move down through the floor of the bowl.
+          const kick = Math.min(5, hit * 1.75);
+          const slip = Math.max(-0.18, Math.min(0.18, shear * 0.13 * hit));
+          p.vx += ny * slip;
+          p.vy -= nx * slip;
+          q.vx -= ny * slip;
+          q.vy += nx * slip;
+          if (hit > 1.15) {
+            const roll = Math.sign(nz) * Math.min(2.4, hit) * 0.52;
+            q.rollX += roll * Math.cos(q.angle);
+            q.rollZ -= roll * Math.sin(q.angle);
+          }
           p.rollX += ny * kick;
           q.rollX -= ny * kick;
           p.rollZ -= nx * kick;
@@ -102,6 +116,7 @@ export function step(pile, contact) {
         if (v > impulse) {
           impulse = v;
           paired = false;
+          wall = true;
         }
       }
       const rho = radius * radius,
@@ -114,6 +129,7 @@ export function step(pile, contact) {
         if (v > impulse) {
           impulse = v;
           paired = false;
+          wall = false;
         }
         p.vx = (p.vx + 1.31 * v * nx) * 0.925;
         p.vy = (p.vy + 1.31 * v * ny) * 0.925;
@@ -127,7 +143,10 @@ export function step(pile, contact) {
       p.spin *= 0.991;
     }
   }
-  if (contact) contact.paired = paired;
+  if (contact) {
+    contact.paired = paired;
+    contact.wall = wall;
+  }
   return impulse;
 }
 export function restore(n) {

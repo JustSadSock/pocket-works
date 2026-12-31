@@ -143,14 +143,15 @@ export function patina() {
       Math.sin(3 * u + Math.sin(v * 5)) + Math.cos(v * 2 + Math.sin(u * 7)) + 0.43 * Math.cos(9 * u + v * 11);
     const pit = Math.max(0, vein - 0.45) * 0.5;
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const base = 254 - 14 * (seed / 4294967296);
+    const tooling = 3 * Math.sin(v * 54 + Math.sin(u * 4));
+    const base = 249 - 17 * (seed / 4294967296) + tooling;
     img.data.set([base - pit * 82, base - pit * 35, base - pit * 20, 255], i * 4);
   }
   ctx.putImageData(img, 0, 0);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  return { map, bumpMap: map, bumpScale: 0.012 };
+  return { map, bumpMap: map, bumpScale: 0.018 };
 }
 export function finishBrass(m, finish = patina()) {
   Object.assign(m, finish);

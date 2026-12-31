@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.18.0';
-const APP_VERSION = '2.18.0';
-const RELEASE_DATE = '2026-12-30';
+const CACHE_NAME = 'shio-go-v2.19.0';
+const APP_VERSION = '2.19.0';
+const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Табло плавно опускается на стол, а чаши и кнопки освобождают для него место. Обновлены переходы между меню, подсчётом, игрой и разбором партии.'];
+const RELEASE_NOTES = ['Камни летят с вашей стороны доски и отскакивают в чашах. В настройках появились образцы фишек и материалов, в финале — музыкальный акцент и карточка партии для сохранения в PNG.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
   './styles.css',
-  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./candles.js', './three.min.js',
+  './match.js', './app.js', './studio.js','./live.js','./keys.js','./scoreboard.js','./folio.js','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',
   './vault.js',
@@ -19,7 +19,7 @@ const APP_SHELL = [
   './board.js','./bowls.js','./pile.js','./table.js',
   './sculpt.js',
   './sound.js',
-  './assets/gate.mp3',
+  './assets/gate.mp3','./assets/cadence.mp3',
   './assets/mist.mp3',
   './assets/hall.mp3',
   './bot.js',
