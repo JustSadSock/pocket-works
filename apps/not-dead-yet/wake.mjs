@@ -711,7 +711,7 @@ function ui() {
     near.innerHTML = !touch && a ? '<kbd>E</kbd>' + glyph(targetIcon) : ''
     if (text) near.append(text)
   }
-  near.hidden = !a || (touch && !text) || p.heat > 0.47 || p.aim > 0.15
+  near.hidden = !!gun.gesture || !a || (touch && !text) || p.heat > 0.47 || p.aim > 0.15
   $('direction').style.opacity = Math.min(1, game.flash * 3)
   $('direction').style.transform = 'rotate(' + ((p.bearing || 0) + p.yaw) + 'rad)'
   write($('text'), p.time < until ? notice : '')
