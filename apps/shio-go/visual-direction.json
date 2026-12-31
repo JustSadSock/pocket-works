@@ -23,6 +23,11 @@
     "spatialRationale": "The lens frees the covered point even on a narrow nineteen-line grid.",
     "comparisons": [
       {
+        "slug": "shelltide",
+        "spatialDifference": "Shelltide follows two travellers along a pier. Go keeps the stones fixed on a tabletop as a single camera orbits the lattice or pans to the album.",
+        "interactionDifference": "The two travellers coordinate their movement to carry a letter. Go players take turns aiming at intersections, placing stones and examining captured groups."
+      },
+      {
         "slug": "plyuty",
         "spatialDifference": "Plyuty follows a road at eye level. The Go camera looks down across one table and moves sideways between the open book, the grid and the sloping control surface.",
         "interactionDifference": "Plyuty asks players to raise a watch while walking. Go keeps the clock beside the bowl and lets the player slide a piece to preview a precise intersection."
