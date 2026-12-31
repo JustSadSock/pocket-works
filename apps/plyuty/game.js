@@ -3,6 +3,7 @@ import {pavement,inBounds} from './district.js'
 import {height,roadX,dryLand,bridgeFloor} from './terrain.js'
 import {clamp,dist,damp,turn,overlap,local,at} from './physics.js'
 import {spawn,noise,tickEnemies} from './enemies.js'
+import {impulse,stepImpulse,validImpulse} from './momentum.js'
 import * as fight from './combat.js'
 import {population,districtLoot} from './patrols.js'
 import * as bench from './crafting.js'
@@ -80,12 +81,12 @@ export class Game{
    s.p={...bench.freshKit(),...s.p}
    if(Array.isArray(s.infected)&&s.infected.length===13)s.infected.push(...this.s.infected.slice(13))
   }
-  if(![1,2,3].includes(v)||!s?.p||!bench.validKit(s.p)||
+  if(![1,2,3].includes(v)||!s?.p||!bench.validKit(s.p)||!validImpulse(s.p)||
      !Number.isSafeInteger(s.p.fired??0)||(s.p.fired??0)<0||
      s.rattle&&(![s.rattle.x,s.rattle.z,s.rattle.y,s.rattle.timer].every(Number.isFinite)||!Number.isInteger(s.rattle.beats)||s.rattle.beats<1||s.rattle.beats>7)||
      s.bottle&&![s.bottle.x,s.bottle.y,s.bottle.z,s.bottle.vx,s.bottle.vy,s.bottle.vz].every(Number.isFinite)||!panels||!s.taken||s.walk||!Array.isArray(s.infected)||s.infected.length!==this.s.infected.length||
      ![s.time,s.minutes,s.left,...Object.keys(this.s.p).filter(k=>typeof this.s.p[k]==='number').map(k=>s.p[k])].every(Number.isFinite)||
-     s.infected.some((a,i)=>a.id!==i||![a.x,a.z,a.angle,a.hp,a.target?.x,a.target?.z,a.home?.x,a.home?.z].every(Number.isFinite))||
+     s.infected.some((a,i)=>a.id!==i||!validImpulse(a)||![a.x,a.z,a.angle,a.hp,a.target?.x,a.target?.z,a.home?.x,a.home?.z].every(Number.isFinite))||
      s.outcome&&(!['cut','full'].includes(s.outcome)||!Number.isFinite(s.fuelLeft)||s.fuelLeft<0||s.fuelLeft>300)||
      !inBounds(s.p.x,s.p.z)||s.p.health<=0||s.end||!['gun','axe','club','shotgun'].includes(s.p.weapon)||
      ['axe','club','pry'].some(k=>typeof s.p[k]!=='boolean')||s.p.weapon!=='gun'&&!s.p[s.p.weapon]||
@@ -162,6 +163,7 @@ export class Game{
  // from the spatial index before the next frame is drawn.
  touch(kind,b){
   const h=this.hand,p=this.s.p
+  h.next=null
   h.interact=.001
   h.contact={kind}
   if(!b)return
@@ -291,7 +293,12 @@ export class Game{
   p.health=clamp(p.health-amount*(this.story?.48:1));h.hurt=amount<incoming?.62:1
   if(amount===incoming)p.bleed=clamp(p.bleed+(this.story?.08:.21))
   this.sound('hurt');this.emit('rumble',80)
-  if(a){const d=dist(p,a)||1;this.layout.space.move(p,(p.x-a.x)*.15/d,(p.z-a.z)*.15/d)}
+  if(a){
+   const d=dist(p,a)||1,dx=(p.x-a.x)/d,dz=(p.z-a.z)/d
+   const recoil=clamp(.65*amount,.06,.2)
+   impulse(p,dx*recoil,dz*recoil,.185)
+   h.hitFrom=(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))
+  }
  }
  damage(b,amount,point,source=''){
   if(!b||b.broken||amount<=0)return
@@ -340,12 +347,9 @@ export class Game{
    if(code==='use')return bench.place(this)
    if(code!=='light'&&code!=='crouch')return
   }
-  const treating=h.contact?.kind==='heal'
-  const both=code==='heal'||code==='drink'||code==='eat'
-  if((h.shove&&!['crouch','light'].includes(code))||(h.reload&&['use','brace','throw','heal','eat','drink','repair'].includes(code))||
-     (h.attack&&both)||(treating&&code!=='light'&&code!=='crouch')||
-     (code==='reload'&&['drink','eat','throw','pry','door'].includes(h.contact?.kind))){
-   return this.note('Руки заняты')
+  if(fight.busy(this,code)){
+   if(['throw','heal','drink','eat','repair','brace'].includes(code))this.note('Руки заняты')
+   return
   }
   switch(code){
    case 'eat':
@@ -410,6 +414,7 @@ export class Game{
   p.vx=damp(p.vx,(side*c-forward*u)*speed,13,dt);p.vz=damp(p.vz,(-side*u-forward*c)*speed,13,dt)
   const [x,z]=[p.x,p.z]
   sp.surround(x,z)
+  stepImpulse(this,p,dt,.32)
   sp.move(p,p.vx*dt,p.vz*dt)
   if(!dryLand(p.x,p.z)){
    p.x=x;p.z=z

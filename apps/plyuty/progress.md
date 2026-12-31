@@ -26,3 +26,9 @@ Original prompt: PLYUTY — AFTER THE SILENCE. Build a first-person survival hor
 
 - Added per-pellet cover and pose tests, two barrels, timed defence and shoves. Six AI roles share a finite population of 60 with 23 outlying caches. Added equipment repair, salvage, armour, distractions and illustrated field notes.
 - Verified crafting a double, aiming, firing, partial reload and shove with Playwright on desktop and an emulated touch viewport. Checked the campaign, old saves, off-axis cover, parrying and remote construction damage with Node. Preserved exploration mode.
+
+## 1.5.0 · 2026-12-31
+- Changed attack interrupts, posture recovery, directional wounds, braking and the transition into falls. Shoves and hits now travel in collision-checked steps. Impulses survive a save. A leg injury also lowers the target used by the shooting simulation.
+- Holster the previous weapon, follow the grip with the off hand, ease camera kick, and retain only one late combat input. Clear a pending shot on treatment, menus and pause.
+- Tested contact and recovery at 30/60/120 Hz, playback of three interrupted gestures, direct desktop/touch controls and chapter completion. Captured item crafting and construction separately through the actual UI. Film presets supply parts or lumber and isolate the area from enemies.
+- Follow-up: improve foot planting on steep driveways. Reactions are authored procedural poses, with approximate head volumes and no full ragdoll solver.

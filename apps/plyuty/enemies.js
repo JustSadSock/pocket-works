@@ -1,3 +1,4 @@
+import {impulse,stepImpulse} from './momentum.js'
 import {clamp, damp, dist, overlap, at, local} from './physics.js'
 import {wicket,west,yards} from './street.js'
 import {engine, front, inside} from './layout.js'
@@ -24,7 +25,9 @@ const turnTo=(e,angle,dt)=>{e.angle+=Math.atan2(Math.sin(angle-e.angle),Math.cos
 // windup, crouch and stagger poses as the visible skeleton (also offscreen).
 export function headY(e) {
   const speed=clamp((e.speed||0)/2.8), v=e.id%3
-  return (1.609-.017*v-.041*speed-.174*(e.windup||0)-.061*(e.rushing?1:0)
+  const hit=e.hit||0
+  const dip=e.impactZone==='leg'?.16*clamp((1-hit)*3)*clamp(hit*3):0
+  return (1.609-dip-.017*v-.041*speed-.174*(e.windup||0)-.061*(e.rushing?1:0)
     -.136*clamp((e.stun||0)*4)-.042*Math.abs(e.sidestep||0)
     -.135*Math.sin(Math.PI*clamp(((e.attack||0)-.31)/.38)))*[1,.987,1.035][v]
 }
@@ -155,7 +158,7 @@ function sense(game,e,d,kind) {
     if(kind==='runner' && d>3.6 && d<9 && gaze>.8) {
       // Commit to this line now. Dodging later actually works.
       e.line=facing(e,p)
-      e.runLeft=d+1.55
+      e.runLeft=d+1.22
       e.windup=.001
       e.special=6
       game.sound('breath',e,1)
@@ -227,10 +230,12 @@ function specialMove(game,e,dt,d) {
   if(e.stun>0 || e.hit>.56 || e.limp>0 && (e.windup || e.rushing)){
     e.attack=e.calling=e.windup=e.rushing=e.sidestep=0
     e.cooldown=Math.max(e.cooldown,.16)
-    e.speed=0
+    e.speed=damp(e.speed,0,22,dt)
+    e.walkX=e.walkZ=0
     return true
   }
   if(e.blinded>0 || e.calling || e.windup) {
+    e.walkX=e.walkZ=0
     e.speed=damp(e.speed,0,15,dt)
     e.sidestep=0
     if(e.calling) {
@@ -254,13 +259,15 @@ function specialMove(game,e,dt,d) {
     return true
   }
   if(!e.rushing)return false
-  const p=game.s.p,step=6.85*dt
-  e.speed=6.85
+  // The planted foot drives the first strides. The last stride brakes
+  // after a sidestep so missing the player carries the runner past them.
+  e.speed=damp(e.speed,7.16*clamp(e.runLeft/1.28,.63,1),23,dt)
+  const p=game.s.p,step=e.speed*dt
   const contact=d<1.08 && aim(e,p)>.56 && !trace(game,e,p,false)
   const crash=!contact&&move(game,e,Math.sin(e.line)*step,Math.cos(e.line)*step)
   e.runLeft-=step
   if(contact||crash||e.runLeft<=0) {
-    e.speed=e.rushing=0
+    e.rushing=0
     e.cooldown=1.28
     if(contact) {
       e.attack=.51
@@ -269,7 +276,14 @@ function specialMove(game,e,dt,d) {
       game.hurt(.276,e)
     } else {
       e.stun=crash?1.16:.71
-      if(crash)game.sound('hit',e,.65)
+      if(crash){
+        game.sound('hit',e,.65)
+        e.hit=1;e.impactZone='torso';e.impactPower=.92
+        e.hitSerial=(e.hitSerial||0)+1
+        e.impactHigh=false;e.impactSide=.43*e.turn
+      }
+      const drift=crash?-.16:.34
+      impulse(e,Math.sin(e.line)*drift,Math.cos(e.line)*drift,crash?.22:.245)
     }
   }
   return true
@@ -370,7 +384,12 @@ function walk(game,e,dt,d,kind,active,budget) {
   const pace=pressing?(e.pace||gait[e.id%6])*limp*(e.limp>0?.42:e.hp<.68?.72:e.pack?1.31:1):.49
   const stop=bite || blocked || idle || swinging || e.hit>.38
   const speed=damp(e.speed,stop?0:pace,stop?15:4.6,dt)
-  let vx=stop?0:Math.sin(angle)*speed, vz=stop?0:Math.cos(angle)*speed
+  // Ease the velocity vector as well as the scalar gait. Pivoting and
+  // braking carry a fraction of the previous step through the transition.
+  const response=stop?22:kind==='breaker'?8.6:14
+  e.walkX=damp(e.walkX||0,stop?0:Math.sin(angle)*speed,response,dt)
+  e.walkZ=damp(e.walkZ||0,stop?0:Math.cos(angle)*speed,response,dt)
+  let vx=e.walkX,vz=e.walkZ
   for(const o of active) {
     if(o===e || o.hp<=0 || Math.abs(o.x-e.x)>1 || Math.abs(o.z-e.z)>1) continue
     const r=dist(e,o)||.001
@@ -382,7 +401,7 @@ function walk(game,e,dt,d,kind,active,budget) {
     vx+=(e.x-p.x)*(.72-d)*8/d
     vz+=(e.z-p.z)*(.72-d)*8/d
   }
-  if(vx||vz) move(game,e,vx*dt,vz*dt)
+  if((vx||vz)&&move(game,e,vx*dt,vz*dt))e.walkX=e.walkZ=0
   e.speed=speed
 }
 
@@ -406,6 +425,7 @@ export function tickEnemies(game,dt) {
   // Decay wounds, memory and recovery at any distance.
   const active=[],budget={plan:true}
   for (const e of s.infected) {
+    stepImpulse(game,e,dt,.277)
     e.hit=Math.max(0,(e.hit||0)-dt*2.62)
     if (e.hp<=0) {
       e.dead=clamp((e.dead||0)+dt*1.12)

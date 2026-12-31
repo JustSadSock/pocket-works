@@ -1,4 +1,5 @@
-import {height,dryLand} from './terrain.js'
+import {impulse} from './momentum.js'
+import {height} from './terrain.js'
 import {clamp,dist,damp} from './physics.js'
 import {headY,roleOf} from './enemies.js'
 
@@ -7,23 +8,31 @@ const ground=(g,p)=>g.floorY(p.x,p.z)??height(p.x,p.z)
 const forward=(p,e,d)=>((p.x-e.x)*Math.sin(p.yaw)+(p.z-e.z)*Math.cos(p.yaw))/d
 const ammo=p=>p.weapon==='shotgun'?['loaded','shells',2]:['ammo','reserve',8]
 
-function stagger(g,e,time,force){
+function stagger(g,e,time,force,zone){
  const p=g.s.p,d=dist(p,e)||1
- const step=force/(d*6),dx=(e.x-p.x)*step,dz=(e.z-p.z)*step
+ const rush=e.rushing,run=rush?.24:Math.min(e.speed||0,3)*.023
+ const dx=(e.x-p.x)/d,dz=(e.z-p.z)/d
  e.attack=e.rushing=e.calling=e.windup=e.sidestep=0
  e.hit=1;e.stun=Math.max(e.stun||0,time)
- e.impactSide=clamp((Math.cos(p.yaw)*(e.x-p.x)-Math.sin(p.yaw)*(e.z-p.z))*2.6,-1,1)
- for(let i=0;i<6;i++){
-  if(!dryLand(e.x+dx,e.z+dz))break
-  if(g.layout.space.move(e,dx,dz,.275))break
- }
+ e.hitSerial=(e.hitSerial||0)+1
+ e.impactZone=zone;e.impactHigh=zone==='head'
+ e.impactPower=clamp(.19+force*.74+(e.impactHigh?.24:0)+(rush?.16:0))
+ const flank=Math.cos(p.yaw)*(e.x-p.x)-Math.sin(p.yaw)*(e.z-p.z)
+ e.impactSide=clamp(flank*2.6,-1,1)
+ const weight=roleOf(e.id)==='breaker'?.79:1
+ // A runner carries some forward travel into a leg hit. A stopped upper
+ // body and the runner's feet no longer reverse simultaneously.
+ const carry=run*(zone==='leg'?1.28:.5),distance=force*weight
+ impulse(e,dx*distance+Math.sin(e.angle)*carry,dz*distance+Math.cos(e.angle)*carry,
+   .165+Math.min(.16,distance*.16))
+ e.walkX=e.walkZ=0
 }
 function wound(g,e,{damage,head,leg,y},force,stun){
  e.hp-=damage
  e.impactHigh=head
  if(leg)e.limp=Math.max(e.limp||0,6.5)
  g.emit('chips',{x:e.x,z:e.z,y,mat:'blood',count:head?13:7})
- stagger(g,e,stun,force)
+ stagger(g,e,stun,force,head?'head':leg?'leg':'torso')
  g.sound(e.hp<=0?'death':'hit',e)
 }
 
@@ -105,10 +114,11 @@ function swing(g,shove){
  if(!hits.length&&!block)return
  const metal=!hits.length&&!block.b.boards&&(block.b.material==='metal'||block.b.kind==='metal')
  h.impact=metal?1:hits.length?.59:.81
+ if(!shove)h.contactHold=metal?.061:h.heavy?.05:.029
  if(shove){
   for(const {e} of hits.slice(0,3)){
    const large=roleOf(e.id)==='breaker'
-   stagger(g,e,large?.37:.92,large?.33:1.19)
+   stagger(g,e,large?.37:.92,large?.33:1.19,'push')
   }
   g.sound(hits.length?'hit':metal?'metal':'wood',null,.76);g.emit('rumble',35)
   return
@@ -133,7 +143,7 @@ export function defend(g,amount,e){
   const perfect=h.parry>0,cost=(perfect?.065:roleOf(e.id)==='breaker'?.48:.25)*(p.wrap?.72:1)
   if(p.stamina>=cost){
    p.stamina-=cost;h.impact=1
-   stagger(g,e,perfect?1.26:.31,perfect?.34:.15)
+   stagger(g,e,perfect?1.26:.31,perfect?.34:.15,'parry')
    g.sound('parry',null,perfect?1:.56);g.noise(p,perfect?22:12);g.emit('rumble',perfect?54:26)
    if(perfect){h.parry=0;h.riposte=1.18;return 0}
    return amount*(roleOf(e.id)==='breaker'?.52:.24)
@@ -148,6 +158,28 @@ export function defend(g,amount,e){
  return amount
 }
 
+const attackTime=(h,w)=>w==='shotgun'?.67:w==='gun'?.32:h.counter?.55:h.heavy?.91:w==='club'?.59:.78
+const contactTime=h=>h.contact?.kind==='heal'?.89:['drink','eat'].includes(h.contact?.kind)?.94:h.contact?.kind==='switch'?.32:.52
+const combatKeys=['switch','axe','club','gun','shotgun','reload','attack','shove']
+// One short request at the end of the current action. No stockpiling hits,
+// firing into a menu or automatically using a target which may have moved.
+export function busy(g,code){
+ const h=g.hand,w=g.s.p.weapon
+ if(code==='light'||code==='crouch')return false
+ const remaining=Math.max(
+  h.attack?(1-h.attack)*attackTime(h,w)+(h.contactHold||0):0,
+  h.shove?(1-h.shove)*.5:0,
+  h.reload?(1-h.reload)*(w==='shotgun'?2.15:1.63):0,
+  h.interact?(1-h.interact)*contactTime(h):0)
+ if(!remaining)return false
+ const switching=h.contact?.kind==='switch'
+ if(combatKeys.includes(code)){
+  if(h.contact?.kind==='heal')return true
+  if(remaining<=(switching?.33:.161)&&!h.next)h.next=code
+  return true
+ }
+ return !!(h.attack||h.shove||h.reload||h.interact&&(h.interact<.79||h.contact?.kind==='heal'))
+}
 export function command(g,code){
  const {p}=g.s,h=g.hand,w=p.weapon,double=w==='shotgun',gun=firearm(w)
  if(h.attack||h.shove||h.reload)return
@@ -156,6 +188,7 @@ export function command(g,code){
   if(code==='switch'&&arsenal.length===1)return g.note('Найди топор во дворе или сделай дубинку')
   if(code!=='switch'&&!arsenal.includes(code))return g.note(code==='axe'?'Топор во дворе на верстаке':code==='shotgun'?'Собери двустволку в мастерской':'Сначала сделай дубинку')
   p.weapon=code==='switch'?arsenal[(arsenal.indexOf(w)+1)%arsenal.length]:code
+  if(p.weapon===w)return
   h.guard=h.parry=h.riposte=h.aim=0
   g.touch('switch');g.sound('metal',null,.43);return
  }
@@ -165,7 +198,7 @@ export function command(g,code){
   if(p[mag]>=max||!p[supply])return g.note(!p[supply]?'Запас пуст':double?'Стволы заряжены':'Магазин полон')
   h.reload=.001;g.sound(double?'click':'reload');return
  }
- if(h.inspect>.5)return
+ if(h.inspect>.12&&['attack','shove'].includes(code)){h.next??=code;return}
  if(code==='shove'){
   if(h.interact)return
   const cost=p.wrap?.148:.195
@@ -181,6 +214,7 @@ export function command(g,code){
   h.recoil=1
   const kick=(double?.113:p.stock?.023:.044)*(1-.32*h.aim)*(p.crouch?.8:1)
   p.pitch=clamp(p.pitch+kick,-1.5,1.48);h.lift+=kick*.82
+  h.kickLag=(h.kickLag||0)+kick
   h.heat=clamp(h.heat+(double?1:p.stock?.34:.63))
  }else{
   h.counter=h.riposte>0;h.heavy=h.counter||h.guard>.46
@@ -196,6 +230,7 @@ export function advanceFight(g,dt,i){
  const {p}=g.s,h=g.hand,w=p.weapon,gun=firearm(w),double=w==='shotgun'
  h.hurt=clamp(h.hurt-dt*1.32);h.recoil=clamp(h.recoil-dt*(double?2.78:5.6))
  const drop=h.lift*(1-Math.exp(-dt*9))
+ h.kickLag=(h.kickLag||0)*Math.exp(-dt*34)
  h.lift-=drop;p.pitch=clamp(p.pitch-drop,-1.5,1.48)
  h.heat=clamp(h.heat-dt*1.04)
  h.impact=clamp(h.impact-dt*5.4)
@@ -206,9 +241,9 @@ export function advanceFight(g,dt,i){
  h.raised=!!i.aim
  h.guard=damp(h.guard,guard?1:0,24,dt)
  h.aim=damp(h.aim,!h.shove&&!g.build&&i.aim&&gun?1:0,16,dt)
- h.inspect=damp(h.inspect,free&&i.inspect&&!h.attack&&!i.aim?1:0,12,dt)
+ h.inspect=damp(h.inspect,free&&i.inspect&&!h.next&&!h.attack&&!i.aim?1:0,12,dt)
  if(h.inspect<.001)h.inspect=0
- if(h.interact&&(h.interact+=dt/(h.contact?.kind==='heal'?.89:['drink','eat'].includes(h.contact?.kind)?.94:.52))>=1){h.interact=0;h.contact=null}
+ if(h.interact&&(h.interact+=dt/contactTime(h))>=1){h.interact=0;h.contact=null}
  if(h.reload){
   const pre=h.reload
   h.reload+=dt/(double?2.15:1.63)
@@ -228,8 +263,15 @@ export function advanceFight(g,dt,i){
  }
  if(h.attack){
   const pre=h.attack
-  h.attack+=dt/(double?.67:gun?.32:h.counter?.55:h.heavy?.91:w==='club'?.59:.78)
+  const hold=Math.min(h.contactHold||0,dt)
+  if(hold)h.contactHold-=hold
+  h.attack+=(dt-hold)/attackTime(h,w)
   if(pre<.46&&h.attack>=.46&&!gun)strike(g,false)
   if(h.attack>=1){h.attack=0;h.heavy=h.counter=false}
+ }
+ if(h.next&&h.inspect<=.12&&!h.attack&&!h.interact&&!h.reload&&!h.shove){
+  const command=h.next
+  h.next=null
+  if(!g.build)g.command(command)
  }
 }

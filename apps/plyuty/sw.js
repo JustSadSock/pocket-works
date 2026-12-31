@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.4.0';
-const APP_VERSION = '1.4.0';
+const CACHE_NAME = 'plyuty-v1.5.0';
+const APP_VERSION = '1.5.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Двустволка, прицельные ранения, толчок и парирование. Шесть видов заражённых реагируют на свет, крики и приманки. В полевом блокноте появились чертежи, улучшения, разбор снаряжения и заметки об угрозах."];
+const RELEASE_NOTES = ["Плавная смена оружия, блок и контрудар. При попадании заражённые теряют равновесие по-разному. Движение продолжается из текущей позы при ранении, падении и прерывании атаки."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const APP_SHELL = [
   './icons/icon.svg',
   './GEOGRAPHY.txt',
   './workshop.css',
+  './momentum.js',
   './combat.js',
   './patrols.js',
   './scattergun.js',

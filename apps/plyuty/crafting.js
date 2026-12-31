@@ -93,7 +93,7 @@ export function give(game,b){
 }
 
 export function handsBusy({hand:h}){
- return !!(h.reload||h.attack||h.shove||h.contact?.kind==='heal')
+ return !!(h.reload||h.attack||h.shove||['heal','eat','drink','pry','throw','switch'].includes(h.contact?.kind))
 }
 export function reason(game,id){
  const r=recipes.find(t=>t.id===id),{p,walk,end}=game.s
