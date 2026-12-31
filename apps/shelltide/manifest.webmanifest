@@ -1,0 +1,25 @@
+{
+  "id": "/apps/shelltide/",
+  "name": "Квартирный прилив",
+  "short_name": "Прилив",
+  "description": "Свободное 3D-приключение вдвоём на одном экране. Прыгайте по крышам, ныряйте за голосами и ловите ветер письмом-парусом.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "landscape",
+  "background_color": "#fff1d5",
+  "theme_color": "#12475a",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
