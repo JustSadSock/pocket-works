@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "shelltide",
+  "name": "Квартирный прилив",
+  "shortName": "Прилив",
+  "description": "Кооперативное 3D-приключение для двоих на одном экране. Луша и Тюк спасают город на спине краба, меняясь домами.",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-31",
+  "releaseDateTime": "2026-12-31T11:13:03.454Z",
+  "changelog": [
+    "Восемь глав о Луше и Тюке. Локальная игра вдвоём, русская озвучка, главы и сохранения."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#d75227",
+  "backgroundColor": "#fff1d5",
+  "themeColor": "#12475a",
+  "orientation": "any",
+  "cacheName": "shelltide-v1.0.0",
+  "storageNamespace": "pocket-works:shelltide",
+  "tags": [
+    "game",
+    "co-op",
+    "puzzle",
+    "3d",
+    "offline"
+  ],
+  "order": 100
+}

@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "product": "shelltide",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "not-dead-yet",
+      "evidence": "apps/not-dead-yet/visual-direction.json",
+      "lesson": "One vanishing point leaves room for corner controls."
+    },
+    {
+      "slug": "plyuty",
+      "evidence": "apps/plyuty/visual-direction.json",
+      "lesson": "A handheld prop grounds navigation in the world."
+    },
+    {
+      "slug": "shio-go",
+      "evidence": "apps/shio-go/visual-direction.json",
+      "lesson": "The board must remain legible as a whole."
+    },
+    {
+      "slug": "banners-of-war",
+      "evidence": "apps/banners-of-war/visual-direction.json",
+      "lesson": "Keep commands close to what they will affect."
+    },
+    {
+      "slug": "pendulum-room",
+      "evidence": "apps/pendulum-room/visual-direction.json",
+      "lesson": "A plotted curve reveals how the instrument moves."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://www.metmuseum.org/art/collection/search/39799",
+      "observation": "A large curling foreground holds a tiny mountain in its hollow.",
+      "principle": "Repeat a contour at two scales to convey distance.",
+      "application": "Spirals bind the snail house and tiled pier.",
+      "avoid": "No replication of wave outline or boats.",
+      "inspectedAt": "2026-12-31"
+    },
+    {
+      "url": "https://disneyanimation.com/process/lighting/",
+      "observation": "Natural warmth and concentrated dramatic hues alternate in the lighting studies.",
+      "principle": "Stage the dramatic change around a constant silhouette.",
+      "application": "Keep warm shells amid the much cooler drowned sorting office.",
+      "avoid": "Avoid borrowing any set or character.",
+      "inspectedAt": "2026-12-31"
+    },
+    {
+      "url": "https://www.unrealengine.com/developer-interviews/arise-a-simple-story-uses-its-art-direction-to-tie-its-story-and-gameplay-together",
+      "observation": "One dominant colour separates each memory from the last.",
+      "principle": "Reserve detail and saturation for the leads.",
+      "application": "Stage the icy crossing between amber customs and dark water.",
+      "avoid": "Omit the visual language of floating fables.",
+      "inspectedAt": "2026-12-31"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "kiln",
+      "medium": "Modeled and brush-painted glazed tinware",
+      "composition": "An open gap between broken ceramic terraces",
+      "interaction": "Transfer the home to create a physical crossing",
+      "motion": "Hard ceramic contact with soft articulated legs",
+      "rationale": "Blue marks link the portable home to the street."
+    },
+    {
+      "id": "print",
+      "medium": "Two-colour graphic relief print on rough paper",
+      "composition": "Flat frieze beneath a giant mechanical arm",
+      "interaction": "Slide joined paper strips to realign addresses",
+      "motion": "Signed rotations followed by hard cuts",
+      "rationale": "Silhouettes read very well at icon sizes."
+    },
+    {
+      "id": "felt",
+      "medium": "Fibre relief with stitched seams and woolly sea",
+      "composition": "A circular cushion crossed by knotted rope",
+      "interaction": "Pull a cable to recover a suspended parcel",
+      "motion": "Elastic overshoot delayed by rope tension",
+      "rationale": "Stitches bring the two shores into one object."
+    }
+  ],
+  "selection": {
+    "concept": "kiln",
+    "reason": "Three independent reviewers read the weight, distance and home silhouettes fastest on glazed stone.",
+    "rejected": [
+      {
+        "concept": "print",
+        "reason": "Too little depth to resolve shell and carrier."
+      },
+      {
+        "concept": "felt",
+        "reason": "Every surface looks soft enough to land on."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "three",
+      "availability": "available",
+      "reason": "Bundled from the installed repository package.",
+      "fallback": "Draw glaze directly with canvas paths and layered meshes."
+    },
+    {
+      "id": "blender",
+      "availability": "available",
+      "reason": "Blender detected, dynamic shell swaps favor a JS rig.",
+      "fallback": "Draw glaze directly with canvas paths and layered meshes."
+    },
+    {
+      "id": "imagegen",
+      "availability": "available",
+      "reason": "The three material studies are preserved in studies.webp.",
+      "fallback": "Draw glaze directly with canvas paths and layered meshes."
+    },
+    {
+      "id": "inkscape",
+      "availability": "unavailable",
+      "reason": "Not detected during the local forge probe.",
+      "fallback": "Draw glaze directly with canvas paths and layered meshes."
+    },
+    {
+      "id": "krita",
+      "availability": "unavailable",
+      "reason": "Not detected during the local forge probe.",
+      "fallback": "Draw glaze directly with canvas paths and layered meshes."
+    },
+    {
+      "id": "pixelorama",
+      "availability": "unavailable",
+      "reason": "Not detected during the local forge probe.",
+      "fallback": "Draw glaze directly with canvas paths and layered meshes."
+    }
+  ],
+  "assets": [
+    {
+      "id": "cast",
+      "tool": "three",
+      "source": "cast.js",
+      "output": "world.js",
+      "role": "Articulated carriers with detachable houses.",
+      "acceptance": "Eyes and the house silhouette must read at board scale.",
+      "integration": "Instantiate the same rig in close-ups and in play.",
+      "provenance": "Original joint geometry authored for Shelltide.",
+      "maxBytes": 150000
+    },
+    {
+      "id": "cover",
+      "tool": "imagegen",
+      "source": "assets/studies.webp",
+      "output": "assets/poster.webp",
+      "role": "Show the two neighbours negotiating the fate of one letter.",
+      "acceptance": "Both homes fit clear of the main title at landscape resolution.",
+      "integration": "Static illustrated menu background with native controls.",
+      "provenance": "Original generated artwork directed from the top study.",
+      "maxBytes": 500000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 16777216,
+    "triangles": 330000,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Tall shells hiding adjacent goals",
+      "Insufficient thumb space on small screens"
+    ],
+    "comparisons": [
+      "Check the house silhouettes at both camera distances.",
+      "Compare portrait action visibility with landscape."
+    ]
+  }
+}
