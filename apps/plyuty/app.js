@@ -1,6 +1,6 @@
 import {installMobileRuntime} from '../../shared/mobile-runtime.js'
 import {createWorkshopMode} from '../../shared/workshop-mode.js'
-import {firearm} from './combat.js'
+import {firearm,shoveLeaf} from './combat.js'
 import {roleOf} from './enemies.js'
 import {Game,goal,texts} from './game.js'
 import {Descent} from './descent.js'
@@ -18,7 +18,7 @@ import {dist,clamp,overlap} from './physics.js'
 installMobileRuntime()
 createWorkshopMode({
  appName:'PLYUTY — After the Silence',
- version:'1.6.0',
+ version:'1.7.0',
  cachePrefix: 'plyuty-',
  storageNamespace: 'pocket-works:plyuty',
  shortcut:false,
@@ -34,6 +34,7 @@ let forgiving=read('story')==='1'
 let muted=read('mute')==='1',still=(read('still')??(matchMedia('(prefers-reduced-motion:reduce)').matches?'1':'0'))==='1'
 let quality=read('quality')||'auto',sensitivity=Number(read('sense'))||1
 let game,view,mode='menu',saved=read('continue'),checkpoint=read('checkpoint'),last=0,lastSave=0,frameId,noticeTimer,saveFault=false
+let leanTouch=null
 let pointers=new Map(),keys=new Set(),pad={x:0,z:0},aim=false,watch=false
 const btn=(label,action,primary=false)=>'<button data-action="'+action+'" class="'+(primary?'gold':'')+'">'+label+'</button>'
 const exit='<a class="link" href="../../">← Pocket Works</a>'
@@ -50,7 +51,7 @@ function save(force=false){
 }
 function clearInput(){
  if(game)game.hand.next=null
- keys.clear();pointers.clear();pad={x:0,z:0};aim=watch=false
+ keys.clear();pointers.clear();leanTouch=null;pad={x:0,z:0};aim=watch=false
  $('stick').style.cssText='';$('stick').firstElementChild.style.transform=''
 }
 function stop(next){
@@ -161,8 +162,8 @@ function panel(action){
  case 'go-south':travel(-106,484,[-35,455]);break
  case 'heal':game.command('heal');resume();break
  case 'controls':overlay('controls','Управление',touch?
- '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его.</p><p>⇄ меняет оружие, ⊕ включает прицел, R перезаряжает. Включи блок перед укусом, затем сразу ударь в ответ. Толчок отбрасывает группу. Если схватили, несколько раз нажми «Вырваться» и отступай. На карте можно перевязать рану. В рюкзаке можно мастерить, есть и пить. Чтобы поставить стену или настил, выбери чертёж, найди место и подтверди. Замки открываются ключом или ломиком. Шум привлекает заражённых.</p>'+back():
- '<p>WASD · шаг &nbsp; Shift · бег &nbsp; C · присесть<br>Мышь или стрелки · обзор<br>E · взять, открыть, прочесть<br>M · карта &nbsp; I · рюкзак и крафт<br>E · прыжок или раскрытие купола<br>Enter · пропустить высадку</p><p>G · бросить приманку или бутылку<br>Левая кнопка · удар или выстрел<br>Правая · прицел или блок &nbsp; R · перезарядка<br>1 / 2 / 3 / 4 · топор / пистолет / дубинка / двустволка<br>V · толчок &nbsp; Блок + удар · сильный замах<br>Подними блок перед укусом и сразу контратакуй.<br>Если схватили, отступай и несколько раз нажми V или левую кнопку.<br>Q · часы и патроны &nbsp; L · фонарь<br>H · перевязка &nbsp; B · укрепить или починить</p><p>Стройка · E поставить, R повернуть, X отменить<br>Замок · ключ, ломик или удар по створке<br>Esc · пауза &nbsp; F · полный экран</p>'+back());break
+ '<p>Веди левым пальцем, чтобы идти. До упора — бег. Правым пальцем осматривайся. Наведи взгляд на предмет, чтобы взять его. Веди по кнопке «Ниже» вбок, чтобы выглянуть из укрытия. В приседе дверь приоткроется тихо. Встань и нажми ещё раз, чтобы пройти. Толчок распахнёт незапертую створку по ходу петель.</p><p>⇄ меняет оружие, ⊕ включает прицел, R перезаряжает. Включи блок перед укусом, затем сразу ударь в ответ. Толчок отбрасывает группу. Если схватили, несколько раз нажми «Вырваться» и отступай. На карте можно перевязать рану. В рюкзаке можно мастерить, есть и пить. Чтобы поставить стену или настил, выбери чертёж, найди место и подтверди. Замки открываются ключом или ломиком. Шум привлекает заражённых.</p>'+back():
+ '<p>WASD · шаг &nbsp; Shift · бег &nbsp; C · присесть<br>Мышь или стрелки · обзор<br>E · взять, открыть, прочесть<br>В приседе E приоткрывает дверь или тихо закрывает её. Встань и нажми E, чтобы открыть полностью.<br>Z / X · выглянуть влево или вправо<br>V · толкнуть створку по ходу петель<br>M · карта &nbsp; I · рюкзак и крафт<br>E · прыжок или раскрытие купола<br>Enter · пропустить высадку</p><p>G · бросить приманку или бутылку<br>Левая кнопка · удар или выстрел<br>Правая · прицел или блок &nbsp; R · перезарядка<br>1 / 2 / 3 / 4 · топор / пистолет / дубинка / двустволка<br>V · толчок &nbsp; Блок + удар · сильный замах<br>Подними блок перед укусом и сразу контратакуй.<br>Если схватили, отступай и несколько раз нажми V или левую кнопку.<br>Q · часы и патроны &nbsp; L · фонарь<br>H · перевязка &nbsp; B · укрепить или починить</p><p>Стройка · E поставить, R повернуть, X отменить<br>Замок · ключ, ломик или удар по створке<br>Esc · пауза &nbsp; F · полный экран</p>'+back());break
  case 'options':
   overlay('options','Настройки',btn('Сложность <b>'+(forgiving?'История':'Выживание')+'</b>','story')+btn('Звук <b>'+(muted?'Выкл':'Вкл')+'</b>','mute')+btn('Качание камеры <b>'+(still?'Выкл':'Вкл')+'</b>','motion')+
    btn('Обзор <b>'+Math.round(sensitivity*100)+'%</b>','sense')+(!game?btn('Графика <b>'+({auto:'Авто',high:'Высокая',low:'Лёгкая'})[quality]+'</b>','quality'):'')+
@@ -223,9 +224,10 @@ function refresh(){
  $('strike').hidden=!!s.walk;$('swap').hidden=!!s.walk||!!s.grapple
  const gun=firearm(p.weapon)
  $('shove').hidden=!!s.walk
+ $('shove').textContent=b?.hinge&&shoveLeaf(game)===b?(b.open?'Захлопнуть':'Распахнуть'):'Толчок'
  $('strike').textContent=s.grapple?'Толкай':gun?'Огонь':'Удар'
  const fixing=b?.hp<b?.max&&!b.boards
- $('brace').hidden=!(fixing&&(b.material==='metal'||b.kind==='metal')?p.scrap:p.planks)||!(b?.hinge||b?.kind==='glass'||b?.hp<b?.max)||!!b.open||!!s.walk
+ $('brace').hidden=!(fixing&&(b.material==='metal'||b.kind==='metal')?p.scrap:p.planks)||!(b?.hinge||b?.kind==='glass'||b?.hp<b?.max)||!!b.open||!!b.ajar||!!s.walk
  $('brace').textContent=fixing?'Ремонт':'Доска'
  $('throw').hidden=!!s.grapple||!p.bottle&&!p.decoys
  $('throw').textContent=p.decoys?'Манок':'Бросок'
@@ -234,6 +236,7 @@ function refresh(){
  $('aim').textContent=gun?'⊕':'Блок'
  $('aim').ariaLabel=gun?'Прицелиться':'Поднять блок'
  $('duck').hidden=!!s.grapple
+ $('duck').textContent=leanTouch?.moved?'Наклон':p.crouch?'Встать':'Ниже'
  $('duck').classList.toggle('active',p.crouch)
  $('aim').classList.toggle('active',aim)
  $('dot').style.opacity=aim||b?'1':'.48'
@@ -250,7 +253,8 @@ function simulate(dt){
   return
  }
  game.drop?.after(dt)
- game.tick(dt,{...movement,aim,inspect:watch||keys.has('KeyQ'),run:Math.hypot(pad.x,pad.z)>.92||keys.has('ShiftLeft')||keys.has('ShiftRight')})
+ const lean=leanTouch?.value||down('KeyX')-down('KeyZ')
+ game.tick(dt,{...movement,lean,aim,inspect:watch||keys.has('KeyQ'),run:Math.hypot(pad.x,pad.z)>.92||keys.has('ShiftLeft')||keys.has('ShiftRight')})
 }
 function advance(dt){
  if(mode!=='play')return
@@ -321,6 +325,7 @@ addEventListener('keydown',e=>{
  else if(k==='KeyI'||k==='Tab')actionInWorld('gear')
  else if(k==='KeyM')actionInWorld('map')
  else if(k==='KeyF')fullscreen()
+ else if(k==='KeyX'&&!game.build)return
  else if(bindings[k])actionInWorld(bindings[k])
 })
 addEventListener('keyup',e=>keys.delete(e.code))
@@ -357,7 +362,19 @@ canvas.onpointermove=e=>{
   look(dx,dy,e.pointerType);a.x=e.clientX;a.y=e.clientY;a.travel+=Math.hypot(dx,dy)
  }
 }
+$('duck').onpointermove=e=>{
+ if(leanTouch?.id!==e.pointerId)return
+ const x=e.clientX-leanTouch.start
+ if(Math.abs(x)>8)leanTouch.moved=true
+ if(leanTouch.moved)leanTouch.value=clamp(x/28,-1,1)
+}
 function release(e){
+ if(e.pointerId===leanTouch?.id){
+  const tap=!leanTouch.moved&&e.type==='pointerup'
+  leanTouch=null
+  if(tap)actionInWorld('crouch')
+  return
+ }
  if(e.button===2)aim=false
  const a=pointers.get(e.pointerId);if(!a)return
  if(a.stick){
@@ -371,6 +388,11 @@ addEventListener('pointerup',release);addEventListener('pointercancel',release)
 for(const b of document.querySelectorAll('#touch button'))b.onpointerdown=e=>{
  if(mode!=='play')return
  const a=b.dataset.do
+ if(a==='crouch'){
+  leanTouch={id:e.pointerId,start:e.clientX,value:0,moved:false}
+  b.setPointerCapture(e.pointerId)
+  return
+ }
  if(a==='watch'){watch=!watch;aim=false;return}
  if(a==='aim'){aim=!aim;watch=false;return}
  if(a==='switch')aim=false
@@ -394,7 +416,7 @@ function report(){
  const {p,infected,taken,rain,time,power,broadcast,left,end}=game.s
  return {mode,phase:game.drop?.phase||'ground',altitude:game.drop?.altitude,caption:game.drop?.caption,placement:game.preview(),crafting:mode==='gear'?{page,selected}:undefined,walk:!!game.s.walk,coords:'metres, north is -Z, east +X, yaw 0 looks north',player:p,hands:{...game.hand},goal:goal(game.s),time,rain,power,broadcast,left,end,
   focus:game.drop?.active?null:game.focus()?.id,items:[...items,...game.loot].filter(a=>!taken[a.id]&&dist(a,p)<18),infected:infected.filter(a=>dist(p,a)<28).map(({id,x,z,mode,hp,stun,limp,calling,windup,rushing,attack})=>({id,x,z,mode,hp,stun,limp,calling,windup,rushing,attack,role:roleOf(id)})),
-  panels:game.layout.parts.filter(b=>(!b.regional||dist(p,b)<35)&&(b.hinge||b.hp<b.max||b.boards)).map(({id,hp,boards,open,locked})=>({id,hp,boards,open,locked})),built:game.built.map(({kind,x,z,hp})=>({kind,x,z,hp}))}
+  panels:game.layout.parts.filter(b=>(!b.regional||dist(p,b)<35)&&(b.hinge||b.hp<b.max||b.boards)).map(({id,hp,boards,open,ajar,locked})=>({id,hp,boards,open,ajar,locked})),built:game.built.map(({kind,x,z,hp})=>({kind,x,z,hp}))}
 }
 window.render_game_to_text=()=>JSON.stringify(report())
 Object.defineProperty(window,'__AI_TEST_STATE__',{get:report,configurable:true})

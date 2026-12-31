@@ -39,3 +39,10 @@ Original prompt: PLYUTY — AFTER THE SILENCE. Build a first-person survival hor
 - Added moving canopies and their shadows, layered exterior glazing, folded verge leaves, contact shade, and ripples from footsteps and rain. These are artistic details. No new survey data.
 - Verified a breakaway, an unattended bite and an interrupted grab, leg hits with and without a follow-up, a guard counter and first-person movement. All 130 Node tests passed. Captured a staged 26 s encounter in Chromium with five existing infected and a supplied kit.
 - Remaining limitations include small penetrations in extreme poses, feet sliding during fast lateral transitions and no collision between settled bodies. Device testing used emulation.
+
+## 1.7.0 · 2026-12-31
+
+- Crouch and use to crack a door. Lean with Z/X or slide on the crouch control. Sight, shots and detection use the exposed eye. Shoving an unlocked leaf can knock an infected aside, with positional latch, hinge and slam sounds. The saved angle preserves a blocked leaf.
+- Revised leg support, foot braking and forearm contacts. Falling bodies check nearby settled poses. Overlapping simultaneous falls and small foot slips on rapid reversals remain possible.
+- Added a shoulder flashlight with adaptive close-range output, hanging paper boats, a drawing that responds to power, cloth and garden details. These are fictional embellishments, with no changes to survey coverage.
+- 144 Node tests passed. Chromium on desktop and emulated touch checked crouch, partial opening, over-the-shoulder sight, release, passage and save/load. Retested off-axis shove labeling and blocked-door reload after fixes. Staged a filmed encounter with two infected at the wicket.

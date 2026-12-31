@@ -156,8 +156,8 @@ function face(m,v,head,jaw,alt) {
       p.f*=.88+.23*cos(a*13+j)
     })
     // The crown follows the skull through the hairline at the temples.
-    m.loft(hair,[[1.632,.085,.104],[1.697,.087,.102],[1.719,.081,.097],
-      [1.74,.07,.081],[1.76,.051,.061],[1.777,0,0]],36,(p,a,j)=>{
+    m.loft(hair,[[1.632,.085,.104],[1.697,.088,.107],[1.719,.085,.102],
+      [1.74,.075,.089],[1.76,.056,.07],[1.772,.032,.043],[1.778,0,0]],36,(p,a,j)=>{
         p.y+=max(0,1-j*.47)*(.071*cos(a)+.008*sin(a*5)-.008*max(0,-cos(a)))
         p.f*=.86+.14*cos(a*13+j)
       })
@@ -492,7 +492,7 @@ function rigInstance(v) {
   const sides=[-1,1].map(s=>({
     s,thigh:joint('Thigh'+s),knee:joint('Knee'+s),ankle:joint('Ankle'+s),
     shoulder:joint('Shoulder'+s),elbow:joint('Elbow'+s),hand:joint('Wrist'+s),
-    planted:false,anchor:new T.Vector3(),biasX:0,biasZ:0,
+    planted:false,anchor:new T.Vector3(),biasX:0,biasZ:0,twist:0,facing:0,
     sample:new T.Vector3(Infinity,0,0),sampleCos:1,sampleSin:0,slope:0,bank:0,
     wall:new T.Vector3(),touch:0,hurt:0
   }));
@@ -562,31 +562,44 @@ function solveLimb(origin,frame,upper,lower,end,weight){
   end.quaternion.slerp(lowerQ.invert().multiply(localQ.setFromEuler(endAngles)),weight)
 }
 
-// Preserve the contact in world coordinates until toe-off. If the simulation
-// redirects or pushes the body out of reach, release the boot progressively.
-function plantBoot(leg,root,scale,c,s,ground,stance,dt){
+// Follow measured translation even when an attacker looks across its path.
+// The crowd steers and brakes independently of its scalar walking speed.
+// Each swing takes the shortest route out of the preceding contact offset.
+function plantBoot(leg,root,scale,c,s,ground,stance,dt,heading){
   const x=leg.x*scale.x,z=leg.z
   const idealX=root.x+c*x+s*z,idealZ=root.z-s*x+c*z
   const a=leg.anchor
-  if(!stance)leg.planted=false
-  else if(!leg.planted){
+  const yaw=Math.atan2(s,c)
+  if(stance&&!leg.planted){
     a.set(idealX+leg.biasX,0,idealZ+leg.biasZ)
-    leg.planted=true
+    leg.facing=yaw+heading
   }
-  if(leg.planted){
-    const drift=Math.hypot(idealX-a.x,idealZ-a.z)
-    const hold=1-smooth((drift-.045)/.13)
-    leg.biasX=(a.x-idealX)*hold
-    leg.biasZ=(a.z-idealZ)*hold
-    if(drift>.18)leg.planted=false
+  leg.planted=stance
+  if(stance){
+    leg.biasX=a.x-idealX
+    leg.biasZ=a.z-idealZ
+    leg.twist=Math.atan2(sin(leg.facing-yaw),cos(leg.facing-yaw))
   }else{
-    const release=Math.exp(-dt*21)
+    const release=Math.exp(-dt*19)
     leg.biasX*=release
     leg.biasZ*=release
+    leg.twist=mix(leg.twist,heading,1-release)
   }
-  const wx=idealX+leg.biasX,wz=idealZ+leg.biasZ
-  leg.x=(c*(wx-root.x)-s*(wz-root.z))/scale.x
-  leg.z=s*(wx-root.x)+c*(wz-root.z)
+  // A shove can carry the root beyond the reach of a planted leg.
+  // Release only the excess, preserving the other coordinate on a pivot.
+  const offsetX=leg.biasX+idealX-root.x,offsetZ=leg.biasZ+idealZ-root.z
+  leg.x=leg.s*max(.069,leg.s*(c*offsetX-s*offsetZ)/scale.x)
+  leg.z=s*offsetX+c*offsetZ
+  const across=leg.x-.109*leg.s
+  const reach=Math.hypot(across,leg.z)
+  if(reach>.432){
+    leg.x=.109*leg.s+across*.432/reach
+    leg.z*=.432/reach
+  }
+  const wx=root.x+c*leg.x*scale.x+s*leg.z,wz=root.z-s*leg.x*scale.x+c*leg.z
+  leg.biasX=wx-idealX
+  leg.biasZ=wz-idealZ
+  if(stance)a.set(wx,0,wz)
   const floor=ground(wx,wz)
   // Reuse the normal on a stationary boot. A floor being removed under
   // the actor invalidates the contact even if the ankle has not moved.
@@ -649,6 +662,7 @@ export function createInfected(variant=0) {
   let chase=0,scan=0,limping=0,drive=0,hitAge=2,lastSerial=0,wasFalling=false
   let attitude=0,breathPhase=id*1.7,yawLag=0
   let previousWind=0,previousSwing=0,previousExtension=0
+  let previousX,previousZ,travelX=0,travelZ=0
   let hold=0,prone=0,down=0,wounded=lead,stanceHeight=.892
   function update({dt=.016,time=0,speed=0,attack=0,hit=0,dead=0,impactSide=0,
                    impactHigh=false,impactZone='',impactPower=.72,hitSerial=0,
@@ -713,9 +727,24 @@ export function createInfected(variant=0) {
     const c=cos(yaw+mesh.rotation.y),sn=sin(yaw+mesh.rotation.y)
     const {position:base}=root,{scale}=mesh
     follow=mix(follow,T.MathUtils.clamp(yawSpeed*.154,-.48,.48),1-Math.exp(-dt*9))
-    const pivot=abs(follow)*.52
-    const pace=max(speed,pivot)
-    const span=([.138,.118,.11][v]+speedMix*[.134,.152,.122][v]+.124*rush)*(1-.26*limping)
+    // Redirect the legs with the actual trajectory, while the head can
+    // continue to lead a flanking turn. Ignore teleports and ragdoll pushes.
+    const shifted=previousX!==undefined&&ground&&dt>0&&Math.hypot(base.x-previousX,base.z-previousZ)<.84
+    const vx=shifted?(base.x-previousX)/dt:sn*speed
+    const vz=shifted?(base.z-previousZ)/dt:c*speed
+    previousX=base.x;previousZ=base.z
+    const lerpRate=shifted?1-Math.exp(-dt*27):1
+    travelX=mix(travelX,vx,lerpRate)
+    travelZ=mix(travelZ,vz,lerpRate)
+    const distance=Math.hypot(travelX,travelZ)
+    const pivot=ground?min(1.07,abs(yawSpeed)*.177):abs(follow)*.52
+    const pace=ground&&!falling?max(min(distance,speed+.56),pivot):max(speed,pivot)
+    const translate=distance/max(distance,pivot,.012)
+    const tangent=(travelX*c-travelZ*sn)/max(distance,.01)*translate
+    const forward=(travelZ*c+travelX*sn)/max(distance,.01)*translate
+    const sideStep=abs(tangent)
+    const regular=([.138,.118,.11][v]+speedMix*[.134,.152,.122][v]+.124*rush)*(1-.26*limping)
+    const span=ground?mix(.075,min(regular,.18/max(.01,sideStep)),translate):regular
     motion=mix(motion,clamp(pace*2.3)*(falling?0:1),1-Math.exp(-dt*(pace<.171?8:13)))
     phase=(phase+dt*pace/(4*mix(span,.173,belly)))%1
     const sway=sin(phase*tau),weight=motion*sway
@@ -784,16 +813,24 @@ export function createInfected(variant=0) {
     for(const leg of sides){
       const s=leg.s
       const cycle=(phase+(s===1?.5:0))%1
+      const extension=s*(.055*idle+.096*swing+.144*coil)
       footPath(leg,cycle,span*motion,
-        (.067+.103*speedMix)*motion*(s===1?1-.63*injury:1),s*(.055*idle+.096*swing+.144*coil),motion)
+        (.067+.103*speedMix)*motion*(s===1?1-.63*injury:1),extension,motion)
+      const lane=leg.z-extension
+      leg.x=s*(.102+.66*spread)
+      if(ground&&!falling){
+        const lateral=lane*tangent/scale.x
+        leg.x+=lateral+s*max(0,span*sideStep/scale.x-.042)*motion
+        leg.z=extension+lane*forward
+        leg.pitch*=forward
+      }
       if(s===side){
         leg.z-=.21*regain+.128*buckleKnee
         leg.y+=.083*sin(PI*clamp((hitAge-.046)/.177))*regain+.095*buckleKnee
         leg.pitch+=.34*buckleKnee
       }
-      leg.x=s*(.102+.66*spread)
       if(ground&&!falling&&belly<.99)plantBoot(leg,base,scale,c,sn,ground,
-        (cycle<.5||motion<.08)&&low+belly<.01&&(s!==side||regain+buckleKnee<.01),dt)
+        (cycle<.5||motion<.08)&&low+belly<.01&&(s!==side||regain+buckleKnee<.01),dt,tangent*.35)
       const dz=leg.z-hips.position.z+s*.102*sin(hips.rotation.y)
       const dx=leg.x-hips.position.x-s*.102
       const height=leg.y+Math.sqrt(max(.16,.785**2-dz**2-dx**2))+.008
@@ -859,7 +896,7 @@ export function createInfected(variant=0) {
         pole.set(s*mix(.13+(tucked?.32:0)*low,1,belly),
           mix((tucked?-.24:.14)*low,-.43,belly),1-.96*belly)
         endAngles.set(mix(mix(leg.pitch,tucked?1.4:0,low),1.92+.19*step,belly),
-          s*(.056+.23*low+.2*belly),mix(mix(leg.bank,s*.08,low),s*.14,belly),'ZXY')
+          s*(.056+.23*low+.2*belly)+leg.twist*(1-low)*(1-belly)*relax,mix(mix(leg.bank,s*.08,low),s*.14,belly),'ZXY')
         solveLimb(hips.position,hips.quaternion,leg.thigh,leg.knee,leg.ankle,
           max(1-smooth(dead/.36),belly))
         endAngles.order='XYZ'
@@ -948,5 +985,7 @@ export function createInfected(variant=0) {
     }
   }
   update()
+  // The neutral construction pose is not a sample of world-space velocity.
+  lastYaw=null;previousX=previousZ=undefined
   return {root,update}
 }

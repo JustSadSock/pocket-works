@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'plyuty-';
-const CACHE_NAME = 'plyuty-v1.6.0';
-const APP_VERSION = '1.6.0';
+const CACHE_NAME = 'plyuty-v1.7.0';
+const APP_VERSION = '1.7.0';
 const RELEASE_DATE = '2026-12-31';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["Заражённые хватают за руки, опираются на ограды и ползут после ранений. Вырваться можно серией толчков. Удары теперь следуют за лезвием, а падения зависят от рельефа и препятствий. Обновлены кроны деревьев, окна, тени и лужи."];
+const RELEASE_NOTES = ["Присядьте у калитки и нажмите E, чтобы приоткрыть её. Выгляните с помощью Z или X. Толчок V распахнёт створку и может сбить заражённого с ног. Улучшены движения, падения и свет фонаря. Во дворах появились новые следы жизни."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,10 @@ const APP_SHELL = [
   './icons/icon.svg',
   './GEOGRAPHY.txt',
   './workshop.css',
+  './hinges.js',
+  './cover.js',
+  './yard-detail.js',
+  './sounds/wicket.mp3',
   './contact.js',
   './ragdoll.js',
   './footprints.js',

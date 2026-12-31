@@ -1,7 +1,9 @@
+import {stepLean} from './cover.js'
+import {useLeaf,stepLeaf,restoreLeaf,offset} from './hinges.js'
 import {plan,inside,items,engine,yards} from './layout.js'
 import {pavement,inBounds} from './district.js'
 import {height,roadX,dryLand,bridgeFloor} from './terrain.js'
-import {clamp,dist,damp,turn,overlap,local,at} from './physics.js'
+import {clamp,dist,damp,overlap,local,at} from './physics.js'
 import {spawn,noise,tickEnemies} from './enemies.js'
 import {impulse,stepImpulse,validImpulse} from './momentum.js'
 import {validRagdoll} from './ragdoll.js'
@@ -39,7 +41,7 @@ export class Game{
   this.built=[];this.loot=walk?[]:[...bench.supplies(yards),...districtLoot()]
   this.build=null;this.rotation=0
   for(const b of this.layout.parts)if(b.key)b.locked=!walk&&!b.quiet&&b.key!=='home'
-  this.hand={grab:0,struggle:0,gripSide:1,wrenched:0,guard:0,parry:0,rest:0,riposte:0,heat:0,lift:0,shove:0,contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
+  this.hand={lean:0,grab:0,struggle:0,gripSide:1,wrenched:0,guard:0,parry:0,rest:0,riposte:0,heat:0,lift:0,shove:0,contact:null,impact:0,attack:0,reload:0,interact:0,recoil:0,aim:0,inspect:0,hurt:0}
   this.step=0;this.pulse=0
   if(walk){
    Object.assign(this.s,{walk:true,minutes:607,infected:[]})
@@ -71,7 +73,7 @@ export class Game{
   const panels={}
   for(const b of this.layout.parts)if(b.movable||b.hinge||b.hp!==b.max||b.boards||b.hits?.length){
    const {hp,open,boards,boardDamage,x,z,locked,bolt,hits}=b
-   panels[b.id]={hp,open,boards,boardDamage,x,z,locked,bolt,hits}
+   panels[b.id]={hp,open,ajar:b.ajar,progress:b.hinge?offset(b):undefined,boards,boardDamage,x,z,locked,bolt,hits}
   }
   const buildings=this.built.map(({kind,x,z,y,yaw,support})=>({kind,x,z,y,yaw,support}))
   return JSON.stringify({state:this.s,panels,buildings,v:3})
@@ -108,7 +110,7 @@ export class Game{
    b.hp=clamp(a.hp,0,b.max);b.broken=!b.hp;b.boards=clamp(a.boards||0,0,3);b.boardDamage=clamp(a.boardDamage||0,0,50)
    if(a.hits)b.hits=a.hits
    if(b.key){b.locked=!b.broken&&!a.open&&!!a.locked;b.bolt=clamp(a.bolt||0,0,100)}
-   if(b.hinge){b.open=!!a.open;turn(b,b.angle+(b.open?b.side*1.63:0))}
+   if(b.hinge)restoreLeaf(b,a)
    if(b.movable){b.x=a.x;b.z=a.z}
   }
  }
@@ -129,7 +131,7 @@ export class Game{
    const door=b.kind==='door',reach=door?2.45:b.kind?2.1:2.32
    // The centre of an open door can be hidden behind the gatepost. Use the
    // near edge of the leaf for the hands without reaching through the fence.
-   const targets=door&&b.open?[at(b,clamp(local(b,p.x,p.z)[0],-.4*b.w,.4*b.w),0),b]:[b]
+   const targets=door&&(b.open||b.ajar)?[at(b,clamp(local(b,p.x,p.z)[0],-.4*b.w,.4*b.w),0),b]:[b]
    for(const target of targets){
     const d=dist(p,target)
     if(d>reach)continue
@@ -150,7 +152,7 @@ export class Game{
   if(!b)return ''
   const s=this.s,p=s.p
   if(b.locked&&!b.boards)return p.keys.includes(b.key)?'Отпереть ключом':p.pry?'Поддеть ломиком':'Проверить замок'
-  if(b.hinge)return b.boards?'Снять доску':(b.open?'Закрыть':'Открыть')+(b.key?' калитку':' дверь')
+  if(b.hinge)return b.boards?'Снять доску':(b.open||p.crouch&&b.ajar?'Закрыть':p.crouch?'Приоткрыть':'Открыть')+(b.key?' калитку':' дверь')
   if(b.kind==='wall'||b.kind==='floor')return b.hp<b.max?'Починить':'Разобрать'
   if(b.kind==='metal'||b.kind==='wood')return 'Починить ограду'
   if(b.movable)return 'Подвинуть стул'
@@ -179,7 +181,7 @@ export class Game{
   if(b?.kind&&b.hp<b.max&&!b.broken&&!b.boards)return this.repair(b)
   if(!b||!(b.hinge||b.kind==='glass'))return this.note('Подойди к двери или окну')
   if(b.locked)return this.note('Сначала открой замок')
-  if(b.open||b.hinge&&Math.abs(b.yaw-b.angle)>.12)return this.note('Сначала закрой створку')
+  if(b.open||b.ajar||b.hinge&&Math.abs(b.yaw-b.angle)>.12)return this.note('Сначала закрой створку')
   if(b.boards===3)return this.note('Три доски уже прибиты')
   if(!p.planks)return this.note('Нужны доски. Проверь диван или ящик у генератора')
   b.boards++;p.planks--;this.sound('wood');this.noise(b,15);this.touch('brace',b)
@@ -198,7 +200,7 @@ export class Game{
  latch(b,amount){
   b.bolt=Math.min(100,(b.bolt||0)+amount)
   if(b.bolt<100)return false
-  b.open=true;b.locked=false
+  b.open=true;b.ajar=false;b.locked=false
   if(b.key==='home')this.s.access=true
   this.sound('metal',b);this.note('Замок сорван')
   return true
@@ -235,8 +237,7 @@ export class Game{
   if(b.hinge){
    const quiet=b.locked
    if(quiet&&!this.unlock(b))return
-   b.open=!b.open
-   this.sound(b.open?'door':'doorClose',b,quiet?.42:1);this.noise(b,quiet?3:9);return
+   return useLeaf(this,b,quiet)
   }
   if(b.kind==='wall'||b.kind==='floor'){
    if(b.hp<b.max)return this.repair(b)
@@ -397,18 +398,7 @@ export class Game{
   for(const b of this.layout.parts){
    if(b.shake)b.shake=Math.max(0,b.shake-dt*5)
    if(!b.hinge||b.broken)continue
-   const next=b.angle+(b.open?b.side*1.63:0),old=b.yaw
-   if(Math.abs(next-old)<.0001)continue
-   const held=h.contact?.id===b.id&&h.interact
-   const rate=held?8*clamp((held-.25)/.26):6.7
-   turn(b,damp(old,next,rate,dt))
-   if(!b.open){
-    const blocked=overlap(b,p.x,p.z,.315)
-    if(blocked||s.infected.some(a=>a.hp>0&&overlap(b,a.x,a.z,.28))){
-     turn(b,old);b.open=true
-     this.note(blocked?'Отступи от створки':'Кто-то мешает закрыть створку')
-    }
-   }
+   stepLeaf(this,b,dt)
   }
   const side=i.x||0,forward=s.grapple?Math.min(0,i.z||0):i.z||0,len=Math.max(1,Math.hypot(side,forward))
   tickGrip(this,dt,i)
@@ -441,6 +431,7 @@ export class Game{
    this.step=0;this.sound(deck||inside(p.x,p.z)?'stepWood':pavement(p.x,p.z).d<0?'stepRoad':'stepGrass',null,p.crouch?.32:.81)
    this.noise(p,p.crouch?2.4:sprint?21:9,4)
   }
+  stepLean(this,i,dt)
   fight.advanceFight(this,dt,i)
   if(s.rattle){
    const r=s.rattle

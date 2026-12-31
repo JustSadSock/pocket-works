@@ -1,3 +1,4 @@
+import {gaze,surface} from './cover.js'
 import {footprints} from './footprints.js'
 import {driveBody} from './ragdoll.js'
 import {crowns} from './banks.js'
@@ -5,8 +6,7 @@ import {fieldGear} from './gear.js'
 import * as T from './three.js'
 import {V,materials,rng} from './materials.js'
 import {world} from './world.js'
-import {height,roadX} from './terrain.js'
-import {roadY,width} from './street.js'
+import {height} from './terrain.js'
 import {inside} from './layout.js'
 import {clamp,dist,damp} from './physics.js'
 import {createBody,createInfected,sightWeight} from './actors.js'
@@ -19,6 +19,8 @@ uniform sampler2D frame,depth;
 uniform vec2 px;
 uniform mat4 eye,inv;
 uniform vec3 sunDir,sky;
+uniform vec3 lampAxis,lampSource;
+uniform float lampPower;
 uniform vec3 waves[6];
 uniform float time,rain,hurt,life,clearDay,aerial;
 float hash(vec2 p){
@@ -147,6 +149,18 @@ void main(){
    c=mix(c,haze,f);
    if(aerial>0.&&d>99.)c=mix(c,horizon,smoothstep(99.,147.,d)*smoothstep(0.,.03,aerial));
  }
+ if(lampPower>.001 && Z>.4){
+   // Integrate scattered light only up to the depth of the first surface.
+   float reach=min(15.,d),scatter=0.;
+   vec3 v=normalize(ray.xyz);
+   for(int i=0;i<7;i++){
+    float t=(float(i)+.27+.42*n)/7.;
+    vec3 q=v*t*reach-lampSource;
+    float facingLight=dot(normalize(q),lampAxis);
+    scatter+=smoothstep(.874,.993,facingLight)/(1.+.102*dot(q,q));
+   }
+   c+=vec3(1.,.886,.65)*scatter*reach*lampPower*.00088*(.73+rain);
+ }
  float vignette=dot(tex-.5,tex-.5);
  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,.8-.44*max(0.,1.-life));
  c=c*vec3(.98,1.012,1.014)+vec3(.005,.008,.009);
@@ -157,8 +171,77 @@ void main(){
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(n-.5)*(.023-.013*clearDay);
 }`
+// The reflector shields the operator's grip. Only a little diffuse spill
+// reaches the coat and slide, even when the muzzle passes through the cone.
+function shieldGrip(camera){
+ const start=T.ShaderChunk.lights_fragment_begin.replace(
+  'getSpotLightInfo( spotLight, geometryPosition, directLight );',
+  'getSpotLightInfo( spotLight, geometryPosition, directLight );\n directLight.color *= .0012;')
+ const shielded=new Set()
+ camera.traverse(o=>{
+  const m=o.material
+  if(!m?.isMeshStandardMaterial||shielded.has(m))return
+  shielded.add(m)
+  const before=m.onBeforeCompile
+  m.onBeforeCompile=function(shader,renderer){
+   before.call(this,shader,renderer)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',start)
+  }
+ })
+}
+// The lamp travels with the shoulder. A faint elastic delay separates it
+// from the crosshair. Keep the lens behind cover even at full lean.
+function shoulderLight(cam,low){
+ const lamp=new T.SpotLight(0xffefcf,0,25,.536,.72,1.52)
+ const N=128,texels=new Uint8Array(N*N*4)
+ for(let i=0;i<N*N;i++){
+  const x=(i%N+.5)*2/N-1,y=(Math.floor(i/N)+.5)*2/N-1
+  const a=Math.atan2(y,x),d=Math.hypot(x,y)
+  const r=d*(1+.018*Math.sin(a*4+.4)+.007*Math.sin(a*9))
+  const focus=.45+.46*Math.exp(-r*r*8)+.084*Math.exp(-((r-.42)**2)*256)+.041*Math.sin(51*r)*r
+  const v=255*clamp(focus)
+  texels.set([v,v,Math.floor(v*(.965+.034*r)),255],i*4)
+ }
+ const cookie=new T.DataTexture(texels,N,N)
+ cookie.minFilter=cookie.magFilter=T.LinearFilter;cookie.needsUpdate=true
+ lamp.map=cookie;lamp.castShadow=!low
+ lamp.shadow.mapSize.setScalar(1024)
+ lamp.shadow.normalBias=.014;lamp.shadow.bias=-.00017
+ lamp.shadow.camera.near=.113;lamp.shadow.camera.updateProjectionMatrix()
+ cam.add(lamp,lamp.target)
+ let yaw,pitch,lx=0,ly=0,beam=0,output=1
+ const axis=new T.Vector3()
+ function update(p,h,dt,near,still,head,enemies){
+  const turn=(yaw??p.yaw)-p.yaw
+  lx=damp(lx+Math.atan2(Math.sin(turn),Math.cos(turn)),0,12,dt)
+  ly=damp(ly+(pitch??p.pitch)-p.pitch,0,13,dt)
+  yaw=p.yaw;pitch=p.pitch
+  const w=clamp(1-near)*(.99-.61*Math.abs(h.lean||0))
+  const x=.061*w,y=-.04*w
+  lamp.position.set(x,y,-.195*w)
+  lamp.target.position.set(still?0:clamp(-lx*4.2,-.91,.91),still?0:clamp(ly*4.2-.58*h.shove,-.93,.93),-7)
+  beam=damp(beam,p.light?1:0,p.light?27:21,dt)
+  if(beam<.001)beam=0
+  // Dim the reflector for a face filling the beam. Fade across its edge
+  // so a passing shoulder cannot trigger an abrupt exposure change.
+  let level=1-.84*near
+  if(beam)for(const a of enemies){
+   const dx=a.x-head.x,dz=a.z-head.z,d2=dx*dx+dz*dz
+   if(d2>11||a.hp<=0)continue
+   const dir=(-dx*Math.sin(yaw)-dz*Math.cos(yaw))/Math.sqrt(d2+.001)
+   const weight=clamp((dir-.66)*4.1)*(1-(a.crawl||0)*clamp(1+pitch*2))
+   level=Math.min(level,1-weight*clamp(1-(d2-.68)/10,.02,.945))
+  }
+  output=damp(output,level,level<output?19:5,dt)
+  lamp.intensity=beam*38*output
+  lamp.shadow.autoUpdate=beam>0||!lamp.shadow.map
+  axis.copy(lamp.target.position).sub(lamp.position).normalize()
+  return beam
+ }
+ return {update,axis,source:lamp.position}
+}
 export async function makeView(canvas,game,quality,progress){
- const ground=(x,z)=>game.floorY(x,z)??(Math.abs(z)<174&&Math.abs(x-roadX(z))<width(z)*.5?roadY(x,z):height(x,z)+(inside(x,z)?.12:.07))
+ const ground=(x,z)=>surface(game,x,z)
  const low=quality==='low'||(quality==='auto'&&matchMedia('(pointer:coarse)').matches)
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false})
  renderer.shadowMap.enabled=!low;renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -171,16 +254,16 @@ export async function makeView(canvas,game,quality,progress){
  Object.assign(sun.shadow.camera,{left:-36,right:36,bottom:-36,top:36,near:.4,far:108})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.028;sun.shadow.bias=-.00021
  scene.add(sun,sun.target,sky)
- const torch=new T.SpotLight(0xffefca,0,22,.49,.55,1.52)
- torch.position.set(.23,-.19,-.14);torch.target.position.set(0,0,-7);cam.add(torch,torch.target)
+ const torch=shoulderLight(cam,low)
  const flash=new T.PointLight(0xffba63,0,5);flash.position.set(.16,-.08,-.7);cam.add(flash)
  const m=await materials(progress)
  const environment=world(scene,m,game.layout,low),body=createBody(cam),gear=fieldGear(scene,m,game)
+ shieldGrip(cam)
  const top=game.drop?crowns(scene,m,low):null
  const infected=new Map(),feet=footprints(scene,ground,low)
  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)})
  const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
- const uniforms={waves:{value:feet.waves}}
+ const uniforms={lampAxis:{value:torch.axis},lampSource:{value:torch.source},lampPower:{value:0},waves:{value:feet.waves}}
  uniforms.aerial={value:0}
  game.drop?.mount(scene,cam,m,low,sun,sky,flash)
  for(const [key,value] of Object.entries({frame:target.texture,depth:target.depthTexture,px:new T.Vector2(),inv:cam.projectionMatrixInverse,eye:cam.matrixWorld,sky:new T.Color(),sunDir:V(),time:0,rain:0,hurt:0,life:1,clearDay:game.s.walk?1:0}))uniforms[key]={value}
@@ -263,7 +346,7 @@ export async function makeView(canvas,game,quality,progress){
   if(s.walk)dir.set(-.85,.88,.34).normalize()
   sun.target.position.set(Math.round(p.x*2)/2,Math.round(height(p.x,p.z)),Math.round(p.z*2)/2)
   sun.position.copy(sun.target.position).addScaledVector(dir,51)
-  torch.intensity=p.light?22:0;flash.intensity=Math.max(0,h.recoil-.66)*33
+  flash.intensity=Math.max(0,h.recoil-.66)*33
   uniforms.sky.value.setRGB(.064+day*.63,.092+day*.695,.122+day*.699).multiplyScalar(1-.36*rain)
   if(s.walk)uniforms.sky.value.setRGB(.35,.546,.88)
   uniforms.time.value=time;uniforms.rain.value=rain;uniforms.hurt.value=h.hurt;uniforms.life.value=p.health
@@ -318,7 +401,7 @@ export async function makeView(canvas,game,quality,progress){
    rig.root.rotation.y=a.angle;rig.update({...a,ground,dt,time,speed:a.speed,attack:a.attack,dead:a.dead,hit:a.hit,
     mode:a.mode,barrier:a.swing>=0,reach:a.swing>=0&&a.contact?dist(a,a.contact):d,
     impactHigh:a.impactHigh,impactSide:a.impactSide})
-   driveBody(rig.root,a,dt,ground,game.layout.space)
+   driveBody(rig.root,a,dt,ground,game.layout.space,s.infected)
    feet.draw(rig,a,time,d)
   }
   feet.finish()
@@ -327,9 +410,10 @@ export async function makeView(canvas,game,quality,progress){
   const sill=game.layout.parts.slice(2,4).some(b=>b.broken&&Math.abs(p.z-b.z)<1.11&&Math.abs(p.x-b.x)<.42)
   const baseY=ground(p.x,p.z)
   if(!game.drop?.active)gear(s,h)
-  const targetY=baseY+p.eye+(sill?.48:0)-(still?0:h.grab*(.081-.045*h.struggle))
+  const head=gaze(game)
+  const targetY=baseY+head.eye+(sill?.48:0)-(still?0:h.grab*(.081-.045*h.struggle))
   base=Math.abs(base-targetY)>1.1?targetY:damp(base,targetY,18,dt||.05)
-  cam.position.set(p.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),p.z)
+  cam.position.set(head.x,base+Math.sin(walk)*.026*bounce+(still?0:.005*Math.sin(time*2.6)),head.z)
   // The weapon drives the shoulder first, then the head. The simulation
   // retains the actual shot direction while the camera settles against it.
   const delta=dt||1/60
@@ -338,11 +422,12 @@ export async function makeView(canvas,game,quality,progress){
   roll=damp(roll,h.hurt*(h.hitFrom??.6)*.053+h.impact*.014+h.grab*h.gripSide*(.041-.064*h.struggle),17,delta)
   zoom=damp(zoom,sightWeight(h,p.weapon),25,delta)
   cam.rotation.set(p.pitch-(h.kickLag||0)+(still?0:kick-jolt),p.yaw,
-   still?0:.007*Math.cos(walk*.5)*bounce+roll,'YXZ')
+   still?0:.007*Math.cos(walk*.5)*bounce+roll-h.lean*.112,'YXZ')
   cam.fov=(cam.aspect<.85?76:(s.walk?59:66))-zoom*17+Math.max(0,p.speed-3)*.88;cam.updateProjectionMatrix()
   const cabin=game.drop?.phase==='cabin'
-  const ahead=game.drop?.active||s.walk?null:game.layout.space.ray(p,-Math.sin(p.yaw),-Math.cos(p.yaw),.77,base-.11,Math.tan(p.pitch))
+  const ahead=game.drop?.active||s.walk?null:game.layout.space.ray(head,-Math.sin(p.yaw),-Math.cos(p.yaw),.77,base-.11,Math.tan(p.pitch))
   const obstruction=ahead?clamp((.77-ahead.t)/.45):0
+  uniforms.lampPower.value=torch.update(p,h,delta,obstruction,still,head,s.infected)
   body.update({...h,ground,x:p.x,z:p.z,baseY,obstruction,health:p.health,bandaged:p.bandaged,stamina:p.stamina,vx:p.vx,vz:p.vz,hidden:!!game.drop?.active&&!cabin,empty:s.walk||cabin,dt,time,speed:still?0:cabin&&game.drop.jump?3:p.speed,weapon:p.weapon,minutes,pitch:p.pitch,yaw:p.yaw,eye:p.eye,rounds:p.weapon==='shotgun'?p.loaded:p.ammo,reserve:p.weapon==='shotgun'?p.shells:p.reserve,stock:p.stock,wrap:p.wrap})
   uniforms.aerial.value=0
   game.drop?.draw(still,uniforms,sun,sky)

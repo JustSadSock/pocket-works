@@ -1,3 +1,4 @@
+import {yardDetail} from './yard-detail.js'
 import * as T from './three.js'
 import {height,fenceX} from './terrain.js'
 import {yards,west} from './street.js'
@@ -263,8 +264,9 @@ export function dressYards(k,walk,low){
   if(type==='planter')planter(k,x,z,w,d,a)
  }
  joinery(k)
- if(!low)yardDetails(k,r)
+ yardDetails(k,rng(14237),low)
  fruitTrees(k,special.filter(([type])=>type==='apple'),r,low)
+ return yardDetail(k,low,tables)
 }
 
 // Keep core routes free of high understory, without clearing actual CHM trees.
@@ -319,32 +321,14 @@ function joinery(k){
  }
 }
 
-function yardDetails(k,r){
- // Sun-bleached line with two abandoned kitchen towels over the pump yard.
- const pole=(x,z)=>{
-  const y=height(x,z)
-  k.rod(V(x,y-.07,z),V(x,y+2.16,z),.038,'iron',steel)
-  return V(x,y+2.107,z)
- }
- const a=pole(-21.16,-45.71),b=pole(-21.13,-37.68)
- const line=t=>{const q=a.clone().lerp(b,t);q.y-=.65*t*(1-t);return q}
- for(let j=0;j<16;j++)k.rod(line(j/16),line((j+1)/16),.007,'plain',0xd8c79b,.007,4)
- for(const u of [.41,.69]){
-  const c=line(u)
-  for(let i=0;i<12;i++){
-   const x=c.x+.031*Math.sin(i*1.4),z=c.z+i*.062-.34,off=.044*r()
-   k.box(x,c.y-.311+off,z,.016,.675,.076,'plain',u<.5?0x98aaa3:0xbeb197,Math.cos(i*1.4)*.44)
-   k.box(x+.011,c.y-.59+off,z,.016,.037,.076,'plain',0x7f4e46,Math.cos(i*1.4)*.44)
-  }
-  for(const v of [-.31,.31])k.box(c.x,c.y+.012,c.z+v,.027,.099,.029,'wood',ash)
- }
+function yardDetails(k,r,low){
  // Terracotta pots tucked beneath the masonry and outbuilding eaves.
  for(const [x,z] of [[9.65,7.46],[13.74,42.18],[13.21,42.26],[10.91,-44.09],[11.72,-44.05],[-12.33,15.92]]){
   const y=height(x,z),h=.235+r()*.147,top=y+h
   k.rod(V(x,y-.09,z),V(x,top,z),.145,'plain',0x8d4934,.231,10)
   k.rod(V(x,top-.066,z),V(x,top+.01,z),.247,'plain',0xb05c40,.247,10)
   k.rod(V(x,top+.01,z),V(x,top+.022,z),.219,'peat',0x64472e,.219,10)
-  for(let j=0;j<7;j++){
+  for(let j=0;j<(low?3:7);j++){
    const p=j*2.39
    k.rod(V(x,top+.017,z),V(x+.21*Math.cos(p),top+.073+r()*.23,z+.21*Math.sin(p)),.012,'plain',j%2?0x5f7438:0x849356,.052,4)
   }
