@@ -5,7 +5,7 @@ import { carvedKey, legend } from './keys.js';
 import * as T from './three.min.js';
 import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
-import { boardTexture, inkMark, inkPose } from './board.js';
+import { boardTexture, inkMark, inkPose, landing, reach } from './board.js';
 import { liveCups } from './bowls.js';
 const rad = Math.PI / 180;
 const cloth = new Image();
@@ -52,8 +52,11 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     const a = i % n,
       b = Math.floor(i / n);
     const last = !previous && !ghost && !showScore && g.lastMove?.x === a && g.lastMove?.y === b;
-    const lift = last ? Math.max(0, 1 - progress * 2.9) ** 2 : 0;
-    const bounce = last ? Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - 0.34) * 3.7))) : 0;
+    const travel = last && opt.reaching && progress < 1 ? landing(n, g.lastMove, opt, progress) : null;
+    const lift = travel?.lift ?? (last ? Math.max(0, 1 - progress * 2.9) ** 2 * 0.13 : 0);
+    const bounce = last
+      ? Math.sin(Math.PI * (travel?.settle ?? Math.min(1, Math.max(0, (progress - 0.34) * 3.7))))
+      : 0;
     const factor = opt.markers?.removed[i]
       ? 1 - 0.45 * opt.markers.removed[i]
       : previous && v !== previous[i]
@@ -62,13 +65,26 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
           : (1 - progress) ** 2
         : 1;
     if (factor < 0.001) return;
-    const p = pose(x(a), 0.89 + step * (lift * 0.44 + bounce * 0.032), z(b), radius * factor);
+    const p = pose(
+      x(travel?.x ?? a),
+      0.89 + step * (lift + bounce * 0.026),
+      z(travel?.y ?? b),
+      radius * factor,
+    );
     if (held?.stones.some((s) => s.x === a && s.y === b)) p.position.y += step * 0.075 * held.depth;
     p.grain = i;
     p.rotation.y = (i * 1.93) % Math.PI;
     p.scale.y *= tower * (1 - 0.074 * bounce);
-    if (last && progress > 0.34 && progress < 1) {
-      const u = (progress - 0.34) / 0.66,
+    if (opt.pieces === 1) {
+      const angle = i * 2.39996;
+      p.scale.x *= 1 + 0.009 * Math.cos(angle);
+      p.scale.z *= 1 - 0.008 * Math.cos(angle);
+      p.scale.y *= 1 + 0.035 * Math.sin(angle);
+    }
+    if (travel)
+      p.rotation.z = (color === 1 ? 1 : -1) * 0.19 * Math.sin(Math.min(1, progress / 0.64) * Math.PI);
+    if (last && progress > (travel ? 0.64 : 0.34) && progress < 1) {
+      const u = travel?.settle ?? (progress - 0.34) / 0.66,
         a = i * 2.4 + color;
       const lean = (opt.pieces === 0 ? 0.055 : 0.105) * Math.sin(u * 10) * (1 - u) ** 3;
       p.rotation.x = lean * Math.cos(a);
@@ -78,11 +94,11 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       p.position.z -= lean * step * 0.29 * Math.cos(a);
     }
     sets[color - 1].push(p);
-    contact(x(a), 0.89, z(b), step * 1.61 * factor);
+    if (lift < 0.52) contact(p.position.x, 0.89, p.position.z, step * 1.55 * factor * (1 - lift / 0.52));
   });
   if (ghost && !g.board[ghost.x + n * ghost.y]) {
     const t = progress * progress * (3 - 2 * progress),
-      from = ghost.from || { x: n * 0.54, y: n + 0.4 };
+      from = ghost.from || reach(n, g.turn, opt.seat);
     const X = from.x + (ghost.x - from.x) * t,
       Y = from.y + (ghost.y - from.y) * t;
     const arc =
@@ -92,7 +108,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
     p.rotation.y = (p.grain * 1.93) % Math.PI;
     p.scale.y *= tower;
     sets[g.turn - 1].push(p);
-    contact(x(X), 0.89, z(Y), step * 1.56);
+    if (arc < 0.55) contact(x(X), 0.89, z(Y), step * 1.43 * (1 - arc / 0.55));
     if (layout.snapshot) layout.snapshot.target = { x: X, y: Y };
   }
   marks(world, x, z, step, ghost || (!showScore && !opt.review && g.lastMove), opt.theme, !!ghost);
@@ -100,7 +116,26 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
   for (const [i, cup] of cups.entries()) {
     const loc = layout.bowls?.[i];
     cup.visible = !!loc;
-    if (!loc) continue;
+    if (!loc) {
+      // On narrow tables there is only a counter. Still lift each stone
+      // from its intersection after contact, in the normal capture order.
+      for (const f of live[i]?.flights || []) {
+        const t = Math.min(1, (f.phase || 0) * 1.4);
+        if (t >= 1) continue;
+        const s = 1 - t * t * (3 - 2 * t);
+        const p = pose(
+          x(f.pos.x) + (i ? 1 : -1) * 0.77 * t * t,
+          0.89 + 1.55 * t,
+          z(f.pos.y) - 0.88 * t * t,
+          radius * s,
+        );
+        p.grain = f.index;
+        p.rotation.z = t * 0.42;
+        sets[1 - i].push(p);
+        if (t < 0.2) contact(p.position.x, 0.89, p.position.z, step * 1.55 * (1 - 5 * t));
+      }
+      continue;
+    }
     const { cx, cz, r } = loc;
     cup.position.set(cx, 0, cz);
     cup.scale.setScalar(r / 1.32);
@@ -123,13 +158,14 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
       p.scale.lerp(q.scale, k);
       const arc = 4 * t * (1 - t),
         bend = (f.variation - 0.5) * arc;
-      p.position.y += arc * (1.56 + f.variation * 0.97);
+      p.position.y += arc * (1.32 + f.variation * 0.74);
       p.position.z += bend * 0.85;
       p.position.x += bend * 0.36 * (i ? 1 : -1);
       p.grain = f.index;
       p.rotation.y = (1 - k) * ((f.index * 1.93) % Math.PI) + k * q.rotation.y + arc * f.body.spin * 0.18;
-      p.rotation.x = k * q.rotation.x + bend * 0.85;
-      p.rotation.z = k * q.rotation.z + arc * 0.26 * Math.sin(t * 5);
+      p.rotation.x = k * q.rotation.x + bend * 0.63;
+      p.rotation.z = k * q.rotation.z + arc * 0.21 * Math.sin(t * 5);
+      if (t < 0.12) contact(p.position.x, 0.89, p.position.z, step * 1.55 * (1 - t / 0.12));
       sets[1 - i].push(p);
     }
   }
@@ -324,11 +360,15 @@ export async function liveTable(lost) {
         ghost?.y,
         progress,
         JSON.stringify(layout.bowls),
+        // Restoring a match populates the piles after the first layout pass.
+        // Refresh the instance transforms and their shadows in the same draw.
+        liveCups().map((c) => c.pile.length),
         JSON.stringify(timer),
         plate?.x,
         plate?.z,
         plate?.width,
         plate?.amount,
+        plate?.accent,
         opt.liberties?.stones[0].x,
         opt.liberties?.stones[0].y,
         opt.liberties?.depth,
@@ -358,7 +398,6 @@ export async function liveTable(lost) {
         g.lastMove?.x,
         g.lastMove?.y,
         world.userData.keyGroup.children.map((k) => k.material.emissive.getHex() + ':' + k.scale.y),
-        liveCups().map((c) => c.pile.length),
       ].join('/');
       const clock = world.userData.timepiece;
       if (

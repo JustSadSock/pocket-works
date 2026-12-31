@@ -61,7 +61,13 @@ function inscribe(face, bump, label, primary, foot, light) {
   imprint(face, h * 0.018, '#fff0bc98');
   imprint(face, -h * 0.014, '#180b05b3');
   imprint(face, 0, ink);
-  imprint(bump, 0, '#121212');
+  // A shallow V-cut catches light on the lower inside lip.
+  bump.save();
+  bump.shadowBlur = h * 0.011;
+  bump.shadowColor = '#080808';
+  imprint(bump, 0, '#545454');
+  bump.restore();
+  imprint(bump, 0, '#0c0c0c');
   if (stone) {
     const x = left + badge / 2,
       y = h * 0.49,
@@ -147,6 +153,9 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   const bump = cuts.getContext('2d');
   bump.fillStyle = '#bdbdbd';
   bump.fillRect(0, 0, cuts.width, cuts.height);
+  bump.globalAlpha = 0.12;
+  bump.drawImage(source, 0, 0, cuts.width, cuts.height);
+  bump.globalAlpha = 1;
   for (const ctx of [c, bump]) {
     ctx.save();
     ctx.scale(canvas.height, canvas.height);
@@ -172,7 +181,7 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
   const m = new T.MeshStandardMaterial({
     map: texture(canvas),
     bumpMap: texture(cuts, false),
-    bumpScale: 0.008,
+    bumpScale: 0.014,
     roughness: 0.78,
     vertexColors: true,
   });

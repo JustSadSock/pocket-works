@@ -23,6 +23,11 @@
     "spatialRationale": "The lens frees the covered point even on a narrow nineteen-line grid.",
     "comparisons": [
       {
+        "slug": "not-dead-yet",
+        "spatialDifference": "An apartment is explored from eye height. Go keeps a single tabletop in view and frames the whole lattice, bowls and engraved controls together.",
+        "interactionDifference": "Players inspect furniture and aim in real time in the apartment. Go lets a player slide a stone between intersections and confirm placement at leisure."
+      },
+      {
         "slug": "banners-of-war",
         "spatialDifference": "A continuous tactical map leaves orders in a folding sheet. Here the grid follows a user-controlled camera.",
         "interactionDifference": "Reserve the whole board for legible intersections. Shio places discrete stones after a snapped preview."

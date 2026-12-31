@@ -4764,3 +4764,207 @@ canvas#goban.turning {
     scale: 1;
   }
 }
+
+/* The selected slab forms the outer lip of a recessed, cloth-lined case. */
+:root #sheet:has(.options) {
+  --liner: linear-gradient(125deg, #142622ad, #071715c2);
+  border: 8px solid transparent;
+  border-radius: 17px;
+  background:
+    var(--liner) padding-box,
+    url(assets/cloth.webp) center/440px padding-box,
+    linear-gradient(165deg, #ffde9d29, #1c0f0575) border-box,
+    var(--surface) center/cover border-box;
+  box-shadow:
+    inset 0 0 0 1px #caa670ad,
+    inset 0 3px 10px #080803d9,
+    0 2px #84694e,
+    0 6px #231b16,
+    0 20px 36px #090604a6;
+  padding: 16px clamp(12px, 2.7vw, 31px) 26px;
+  color: #fff2d9;
+}
+:root #sheet:has(.options) header {
+  background: none;
+}
+:root #sheet .options h3 {
+  font:
+    normal 17px Georgia,
+    serif;
+  color: #e3c597;
+  margin: 14px 0 7px;
+}
+:root #sheet .options section > h3:first-child {
+  margin-top: 5px;
+}
+#sheet .sampleHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+:root #sheet .options .studioLink {
+  width: auto;
+  padding: 0 4px;
+  min-height: 36px;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+  color: #ecd7ae;
+  font:
+    15px Georgia,
+    serif;
+}
+:root #sheet .options .samples .choices {
+  gap: 7px;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+:root #sheet .options .samples button {
+  border: 0;
+  background: linear-gradient(150deg, #ffffff0b, #0207063b), #192924;
+  box-shadow:
+    inset 0 2px 4px #030704ae,
+    0 1px #fff1;
+  min-height: 39px;
+  gap: 8px;
+  padding: 4px 5px;
+  justify-content: flex-start;
+  color: #f5e6cc;
+  font:
+    15px Georgia,
+    serif;
+}
+:root #sheet .options .samples button:before {
+  width: 34%;
+  height: 26px;
+  display: block;
+  border-radius: 4px;
+  background:
+    linear-gradient(157deg, #fff2, transparent 50%, #0003),
+    var(--swatch) center/cover;
+  box-shadow:
+    inset 0 1px 1px #fff6,
+    0 2px 0 #21160d,
+    0 3px 4px #000b;
+}
+:root #sheet .options .samples button.on {
+  box-shadow:
+    inset 0 0 0 1px #f0cd8d,
+    inset 0 1px 5px #0009;
+  background: #54442a;
+  color: #fff5dc;
+}
+#sheet .options .sample {
+  height: 54px;
+  margin: 10px 0 0;
+  border-radius: 5px;
+  box-shadow:
+    0 2px #21170e,
+    0 4px 6px #0005;
+}
+:root #sheet .options [data-field='pieces'] button {
+  flex-direction: column;
+  gap: 0;
+  padding: 1px 2px 5px;
+  line-height: 1.22;
+}
+#sheet [data-field='pieces'] canvas {
+  display: block;
+  pointer-events: none;
+  width: min(78px, 19vw);
+  height: auto;
+}
+:root #sheet .options .switch i {
+  width: 57px;
+  height: 24px;
+  border-radius: 6px;
+  background: linear-gradient(#090d0d, #111815 44%, #37372f);
+  box-shadow:
+    inset 0 2px 4px #000a,
+    0 1px #fff4,
+    0 -1px #000a;
+}
+:root #sheet .options .switch[aria-checked='true'] i {
+  background:
+    radial-gradient(circle at 12px center, #ffecc6 0 2px, #b08c53 3px, transparent 4px),
+    linear-gradient(#191c18, #484737 80%, #63543f);
+}
+:root #sheet .options .switch i:before {
+  width: 29px;
+  height: 24px;
+  margin: 0 2px;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(90deg, #51351599 0 1px, #fff6 1px 2px, transparent 2px 4px) center/14px 13px
+      no-repeat,
+    linear-gradient(90deg, #71462eaa, transparent 17% 80%, #4e301db0),
+    linear-gradient(#fbdfab, #c09a62 32%, #d4b383 63%, #83633e);
+  box-shadow:
+    inset 0 1px 1px #fff5d5,
+    0 2px #58402b,
+    0 3px 4px #000b;
+}
+@media (max-width: 399px), (min-width: 760px) and (max-width: 880px) {
+  :root #sheet .options .samples button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 4px;
+  }
+  :root #sheet .options .samples button:before {
+    width: 26%;
+  }
+  :root #sheet .options .choices button {
+    font-size: 14px;
+  }
+}
+@media (min-width: 760px) {
+  #sheet .options {
+    gap: 38px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :root #sheet .options .switch {
+    min-height: 47px;
+  }
+  :root #sheet .options h3 {
+    margin: 10px 0 6px;
+  }
+}
+
+#keepsake {
+  display: block;
+  margin: 12px auto 18px;
+  max-width: 100%;
+  width: min(100%, 51dvh);
+  height: auto;
+  aspect-ratio: 10/13;
+  box-shadow: 0 6px 14px #0807059e;
+}
+.folioActions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+#sheet .folioActions button {
+  width: auto;
+  flex: 1 1 0;
+  padding: 5px 8px;
+  font-size: clamp(14px, 3.7vw, 17px);
+}
+.scorePlate[data-winner='1'] .sum:first-child,
+.scorePlate[data-winner='2'] .sum:last-child {
+  color: #ffdb97;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.quiet) .scorePlate:not(.onTable)[data-winner='1'] .sum:first-child .disk,
+  :root:not(.quiet) .scorePlate:not(.onTable)[data-winner='2'] .sum:last-child .disk,
+  :root:not(.quiet) .scorePlate:not(.onTable)[data-winner] h2:not(:has(.sum)) {
+    animation: raiseSeal 1.08s ease-in-out both;
+  }
+}
+@keyframes raiseSeal {
+  50% {
+    transform: translateY(-4px) scale(1.06);
+    color: #ffdb97;
+  }
+}

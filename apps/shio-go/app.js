@@ -1,4 +1,5 @@
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
+import { folio } from './folio.js';
 import { arrange, startLayout, layoutStep } from './table.js';
 import { journal, recordAnalysis, restoreAnalysis } from './journal.js';
 import { vault } from './vault.js';
@@ -10,9 +11,9 @@ import { PocketNet } from '../../shared/capabilities/net.js';
 import * as Go from './go-engine.js';
 import { suggestDeadGroups } from './dead-groups.js';
 import { resetBowls, syncBowls, returning, fitBowls } from './bowls.js';
-import { camera, paint, locate, pointName, onChartReady, preview } from './board.js';
+import { camera, paint, locate, pointName, onChartReady, preview, specimens } from './board.js';
 import { evaluatePly, best, stop, reserveMove, engineInfo } from './bot.js';
-import { sound, unlock, hush, volume } from './sound.js';
+import { sound, unlock, hush, volume, voiceContext } from './sound.js';
 
 installMobileRuntime();
 const $ = (id) => document.getElementById(id),
@@ -130,9 +131,66 @@ function updatePlayer() {
   pause.setAttribute('aria-label', off ? 'Воспроизвести' : 'Пауза');
   pause.innerHTML = off ? '▶' : 'Ⅱ';
 }
+// Use the existing music mixer, including mute, pause and background rules.
+let cadence, ending, endingLoad, cadenceGain, recoverMusic;
+function mixMusic() {
+  const level = (opt.musicGain / 100) * (game ? 0.56 : 1);
+  if (bus) {
+    const gain = bus.gain,
+      now = musicContext.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(recoverMusic ? level * 0.23 : level, now, recoverMusic ? 0.08 : 0.2);
+  } else if (musicEl) musicEl.volume = level;
+}
+function stopEnding() {
+  if (recoverMusic) {
+    clearTimeout(recoverMusic);
+    recoverMusic = null;
+    mixMusic();
+  }
+  if (ending) {
+    ending.stop();
+    ending = null;
+  }
+}
+function cadenceAtEnd() {
+  if (
+    !cadence ||
+    !bus ||
+    !allowed ||
+    musicPaused ||
+    opt.music !== 2 ||
+    document.hidden ||
+    musicContext.state !== 'running'
+  )
+    return false;
+  stopEnding();
+  // Leave the streaming context connected only to its media element.
+  // One-shot sounds use a separate output with an independent music level.
+  const ctx = voiceContext();
+  if (ctx?.state !== 'running') return false;
+  const player = ctx.createBufferSource(),
+    gain = ctx.createGain();
+  player.buffer = cadence;
+  cadenceGain = gain.gain;
+  cadenceGain.value = opt.musicGain * 0.009;
+  player.connect(gain).connect(ctx.destination);
+  recoverMusic = setTimeout(() => {
+    recoverMusic = null;
+    mixMusic();
+  }, 2250);
+  mixMusic();
+  player.onended = () => {
+    if (ending === player) ending = null;
+  };
+  ending = player;
+  player.start(ctx.currentTime + 0.14);
+  return true;
+}
 function music() {
   updatePlayer();
   if (musicPaused || !allowed || document.hidden || opt.music === 0 || (game && opt.music === 1)) {
+    stopEnding();
     musicEl?.pause();
     return;
   }
@@ -153,9 +211,21 @@ function music() {
     }
   }
   if (musicContext?.state === 'suspended') musicContext.resume().catch(() => {});
-  const volume = (opt.musicGain / 100) * (game ? 0.56 : 1);
-  if (bus) bus.gain.setTargetAtTime(volume, musicContext.currentTime, 0.18);
-  else musicEl.volume = volume;
+  if (bus && !endingLoad && opt.music === 2) {
+    const ctx = voiceContext();
+    endingLoad = fetch('./assets/cadence.mp3')
+      .then((r) => r.arrayBuffer())
+      .then((b) => ctx.decodeAudioData(b))
+      .then((track) => {
+        cadence = track;
+      })
+      .catch(() => {
+        endingLoad = null;
+      });
+  }
+  if (ending && game?.phase !== 'finished') stopEnding();
+  if (ending) cadenceGain.setTargetAtTime(opt.musicGain * 0.009, ending.context.currentTime, 0.04);
+  mixMusic();
   if (musicEl.dataset.track !== tracks[index]) {
     musicEl.dataset.track = tracks[index];
     musicEl.src = './assets/' + tracks[index] + '.mp3';
@@ -172,6 +242,7 @@ function nextTrack() {
   music();
 }
 function musicControl(action, value) {
+  stopEnding();
   if (!opt.music || (game && opt.music === 1)) {
     opt.music = 2;
     highlight(sheet.querySelector('[data-field=music]'), 2);
@@ -236,7 +307,7 @@ const workshopButton = $('workshop');
 workshopButton.addEventListener('click', () => sheet.close());
 createWorkshopMode({
   appName: 'Go',
-  version: '2.18.0',
+  version: '2.19.0',
   cachePrefix: 'shio-go-',
   storageNamespace: 'pocket-works:shio-go',
   async onReset() {
@@ -326,6 +397,8 @@ document.addEventListener(
 // Do not leave a suspended mobile worker holding the board and heap.
 document.addEventListener('visibilitychange', () => {
   document.documentElement.dataset.sleep = document.hidden;
+  if (document.hidden) stopEnding();
+  else redraw();
   if (document.hidden) freezeClock();
   else runClock();
   if (document.hidden) {
@@ -614,6 +687,7 @@ function disconnect(leave) {
   offline = locked = false;
 }
 sheet.onclose = () => {
+  if ($('goban')?.clockLayout) redraw();
   $('toast')?.remove();
 };
 const menuView = { yaw: 0, pitch: 29 };
@@ -823,11 +897,11 @@ function settings() {
     'Настройки',
     '<div class="options"><section><h3>Оформление</h3>' +
       choices('dark', ['День', 'Ночь'], [0, 1]) +
-      btn('studio', 'Образцы материалов · 3D', 'studioLink') +
-      '<small class="studioHint">Поверните стол пальцем. Для приближения разведите два пальца или прокрутите колесо мыши.</small>' +
       '<h3>Ракурс</h3>' +
       choices('pitch', ['Сверху', 'Лёгкий', 'Объём'], [0, 16, 29]) +
-      '<h3>Доска</h3>' +
+      '<div class="sampleHeader"><h3>Доска</h3>' +
+      btn('studio', 'Посмотреть в 3D', 'studioLink') +
+      '</div>' +
       '<div class="samples">' +
       choices('theme', ['Сланец', 'Ясень', 'Орех', 'Мрамор', 'Эбен', 'Вишня', 'Клён', 'Нефрит', 'Базальт']) +
       '</div>' +
@@ -881,6 +955,7 @@ function settings() {
       '</div>' +
       '<small>Музыка и эффекты · OpenAI Sound</small><div class="backup"><span id="storageStatus"></span><button data-do="backup">Скачать копию</button></div></section></div>',
   );
+  specimens(sheet, opt);
   const status = $('storageStatus');
   status.textContent = 'Сохранение · ' + storage.report();
   navigator.storage
@@ -1019,6 +1094,10 @@ window.addEventListener('pageshow', () => {
   if (stamp === null) runClock();
 });
 function start() {
+  if (ending) {
+    stopEnding();
+    music();
+  }
   cancel();
   sheet.close();
   ghost = null;
@@ -1033,6 +1112,9 @@ function start() {
   slot = 0;
   game = Go.createGame({ size: opt.size, handicap: opt.handicap, komi: compensation() });
   commit();
+}
+function placementDelay() {
+  return animate() ? ($('goban')?.snapshot?.target?.x != null ? 0.12 : 0.282) : 0;
 }
 function commit(cue) {
   if (cue) {
@@ -1050,7 +1132,7 @@ function commit(cue) {
       const recorded = Go.serializeGame(game, false);
       archive.unshift({ id: moveId, date: Date.now(), game: recorded, me: me || 0, fixed: !!me });
       archive.length = Math.min(16, archive.length);
-      fx('end');
+      if (!cadenceAtEnd()) fx('end');
     }
     if (mode !== 'online') save = null;
   } else {
@@ -1059,7 +1141,7 @@ function commit(cue) {
       fx(
         cue === 'take' && !animate() ? 'clink' : cue,
         landing ? game.lastMove : null,
-        landing && animate() ? 0.12 : 0,
+        landing ? placementDelay() : 0,
       );
     }
     if (mode !== 'online')
@@ -1179,7 +1261,7 @@ function tryPlan(type, p) {
       fx('bad');
       return;
     }
-    fx(r.captured.length ? 'take' : r.color, p, animate() ? 0.12 : 0);
+    fx(r.captured.length ? 'take' : r.color, p, placementDelay());
   } else if (type === 'pass') {
     Go.passTurn(g);
     fx('pass');
@@ -1467,6 +1549,15 @@ function scene(el, view) {
   const layout = el.id === 'still' ? homeLayout(view) : null;
   const fixed = el.id === 'goban' && root.classList.contains('live');
   let span = fixed ? arrange(el, view, zoom, !!renderer3d && opt.three) : undefined;
+  if (el.scoreLayout && game?.result) {
+    el.scoreLayout.winner = game.result.winner;
+    if (el.victory != null && animate()) {
+      const t = Math.min(1, (performance.now() - el.victory) / 1080);
+      el.scoreLayout.accent = Math.sin(Math.PI * t) ** 2;
+      if (t < 1) redraw();
+      else el.victory = null;
+    }
+  }
   const rect = el.getBoundingClientRect(),
     w = rect.width;
   if (!layout && !fixed) {
@@ -1497,6 +1588,8 @@ function scene(el, view) {
     ...opt,
     ...view,
     tabletop: fixed,
+    seat: me,
+    reaching: el.reaching,
     numbers: el.id === 'goban' && plan ? plan.moves.slice(game.moves.length) : null,
     liberties: el.held,
     clock,
@@ -2009,7 +2102,7 @@ function render() {
         ? btn('review', 'Разобрать партию', 'primary')
         : btn('home', 'В меню', 'primary')) +
       '<div>' +
-      btn('sgf', 'Скачать SGF') +
+      btn('outcome', 'Итоги') +
       btn(online ? 'home' : 'start', online ? 'В меню' : 'Ещё раз') +
       '</div>';
   }
@@ -2063,6 +2156,7 @@ function render() {
   if (plaque) {
     const panel = root.querySelector('aside section');
     panel.className = 'scorePlate';
+    if (g.result) panel.dataset.winner = g.result.winner;
     panel.dataset.finish = [1, 2, 4, 5, 6].includes(opt.theme) ? 'wood' : 'slate';
     if (totals) {
       panel.setAttribute('aria-live', 'off');
@@ -2086,6 +2180,7 @@ function render() {
     const kind = totals ? 'count' : root.classList.contains('notice') ? 'notice' : 'play';
     startLayout(board, prior, kind, totals ? Math.min(opt.pitch, 9) : undefined, animate());
     if (scoring && animate()) board.countTime = 0;
+    if (plaque && g.result && lastView && !lastView.finished && animate()) board.victory = performance.now();
     if (animate() && prior?.markers && !scoring && g.size * g.size === prior.markers.radii.length) {
       board.markerChange = { start: performance.now(), from: prior.markers };
     }
@@ -2104,6 +2199,7 @@ function render() {
     target: ghost ? { x: ghost.x, y: ghost.y } : null,
     position: position.board.slice(),
     reviewPly: replay,
+    finished: !!g.result,
     counting,
     get pitch() {
       return el.scorePitch ?? opt.pitch;
@@ -2137,12 +2233,13 @@ function render() {
     if (renderer3d && el.isConnected && replay === null && !el.dropping) draw();
   };
   if (replay === null) {
-    syncBowls(plan ? 'plan-' + moveId : moveId, g, opt, animate(), fx, draw);
+    el.reaching = animate() && placing && !lastView?.target;
+    syncBowls(plan ? 'plan-' + moveId : moveId, g, opt, animate(), fx, draw, el.reaching ? 282 : 120);
     if (renderer3d && g.moves.length !== render.last) draw();
   }
   if (animate() && (scoring || rewinding || (replay === null && playing && (placing || ghost)))) {
     const selection = ghost;
-    const duration = rewinding ? 205 : scoring ? 3200 : selection ? 265 : 385;
+    const duration = rewinding ? 205 : scoring ? 3200 : selection ? 295 : el.reaching ? 440 : 355;
     const started = performance.now();
     const settlingPly = replay;
     function settle(time) {
@@ -2626,6 +2723,38 @@ function review() {
   sheet.close();
   render();
 }
+async function showFolio() {
+  const date = archive.find((r) => r.id === moveId)?.date ?? Date.now();
+  const title = 'Go-' + game.size + '-' + game.moves.length + '.png';
+  popup(
+    'Итоги партии',
+    '<canvas id="keepsake" role="img"></canvas><div class="folioActions">' +
+      btn('save-card', 'Готовим…', 'primary', true) +
+      btn('sgf', 'Скачать SGF') +
+      '</div>',
+  );
+  const tile = $('keepsake'),
+    saveButton = sheet.querySelector('[data-do="save-card"]');
+  tile.setAttribute('aria-label', result(game) + ' · Ходов ' + game.moves.length);
+  try {
+    const blob = await folio(tile, game, opt, date);
+    saveButton.disabled = false;
+    saveButton.textContent = 'Сохранить PNG';
+    saveButton.onclick = () => {
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = title;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    };
+  } catch {
+    const error = document.createElement('p');
+    error.textContent = 'Не удалось подготовить изображение. Запись партии доступна в SGF.';
+    tile.replaceWith(error);
+    saveButton.remove();
+  }
+}
 function download() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([Go.toSgf(game)], { type: 'application/x-go-sgf' }));
@@ -2765,7 +2894,14 @@ document.addEventListener('click', async (e) => {
     else stepLine(branch.step + 1, true);
     return;
   }
-  if (a === 'report') popup('Разбор · KataGo', '<div id="report">' + analysis.report() + '</div>');
+  if (a === 'report')
+    popup(
+      'Разбор · KataGo',
+      '<div id="report">' +
+        analysis.report() +
+        '</div>' +
+        (game.result ? btn('outcome', 'Итоги партии') : ''),
+    );
   if (a === 'jump') {
     sheet.close();
     replay = Number(k);
@@ -2937,6 +3073,7 @@ document.addEventListener('click', async (e) => {
     render();
   }
   if (a === 'sgf') download();
+  if (a === 'outcome' && game?.result) showFolio();
   if (a === 'load') {
     moveId = archive[k].id;
     me = archive[k].me || 0;
