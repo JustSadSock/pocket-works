@@ -1,7 +1,8 @@
 import * as T from './three.js'
 import {crab,foe} from './cast.js'
 import {harbour,seasons} from './harbour.js'
-import {sea} from './glaze.js'
+import {sea,swell} from './glaze.js'
+import {balance,ripples} from './ripples.js'
 
 // Two boats tow the ends of a clothesline. The launch vector is normal
 // to the stretched line, so steering one boat affects both axes.
@@ -33,6 +34,7 @@ export function lifeboat(index,fx,done,restored){
   const local=restored||{stage:0,time:0,pair:[-1,1].map(k=>({x:k*1.55-.35,z:2.67,vx:0,vz:0,ready:0})),shot:null,rescue:0,miss:0}
   const s=structuredClone(local),keys=[{},{}]
   const town=harbour(15,11,0,8),water=sea(seasons[0])
+  const foam=ripples(scene,'boat',water.position.y),riders=[balance(),balance()]
   scene.background=new T.Color(0x96d9df)
   scene.fog=new T.Fog(0xf4dec9,19,34)
   const sun=new T.DirectionalLight(0xffdfb0,2.37)
@@ -137,10 +139,13 @@ export function lifeboat(index,fx,done,restored){
     if(q.flight>=range){
       const l=landing(s)
       if(hypot(q.tx-l.x,q.tz-l.z)<1.4){s.rescue=dt;fx('rescue',1)}
-      else if(q.flight>range+.19){s.shot=null;s.miss=1.32;fx('fall',0);s.pair.forEach(p=>p.ready=0)}
+      else if(q.flight>range+.19){
+        foam.event({type:'fall'},{x:q.tx,z:q.tz})
+        s.shot=null;s.miss=1.32;fx('fall',0);s.pair.forEach(p=>p.ready=0)
+      }
     }
   }
-  function view(aspect,reduced){
+  function view(aspect,reduced,dt=0){
     const l=landing(s),q=s.shot||aim(s),t=reduced?0:s.time
     const ready=hypot(q.tx-l.x,q.tz-l.z)<1.4
     const zoom=max(1,1.64/aspect)
@@ -159,11 +164,17 @@ export function lifeboat(index,fx,done,restored){
     const start=aim(s)
     for(const [i,{raft,wake,rod,actor}] of boats.entries()){
       const p=s.pair[i],v=hypot(p.vx,p.vz)/4
-      raft.position.set(p.x,-.045+.034*sin(t*2+i),p.z)
-      raft.rotation.set(-p.vz*.025,0,-p.vx*.03+.024*sin(t*2))
+      raft.position.set(p.x,-.045+(reduced?0:.66*swell(p.x,p.z,t)+.015*sin(t*2+i)),p.z)
+      raft.rotation.set(reduced?0:-p.vz*.025,0,reduced?0:-p.vx*.03+.024*sin(t*2))
       wake.scale.setScalar(1+.09*sin(t*5)+.16*v)
       wake.material=dye(p.ready?mint:ivory)
-      actor.userData.pose({time:t,speed:v,action:p.ready?.9:0,mood:s.rescue?'happy':'calm'})
+      const motion=riders[i](p,actor.rotation.y,dt,reduced)
+      motion.lookX=clamp((l.x-p.x)*.21,-1,1)
+      motion.lookY=s.shot?.81:.22
+      motion.reach=s.shot?0:p.ready*.83
+      motion.event=s.rescue?'win':s.shot?'pass':null
+      motion.phase=s.rescue||min(1,(q.flight||0)*3)
+      actor.userData.pose({time:t,motion,action:s.shot?0:p.ready*.9,mood:s.rescue?'happy':'calm'})
       rod.position.set((p.x+start.x)*.5,.47,(p.z+start.z)*.5)
       rod.scale.x=hypot(start.x-p.x,start.z-p.z)
       rod.rotation.y=-atan2(start.z-p.z,start.x-p.x)
@@ -190,10 +201,12 @@ export function lifeboat(index,fx,done,restored){
     if(stopped)return
     for(let r=min(dt,.12);r>0&&!stopped;r-=1/120)step(min(1/120,r))
     if(stopped){done();return}
-    view(aspect||1.78,reduced)
+    view(aspect||1.78,reduced,dt)
+    foam.tick(s.pair,dt,s.time,reduced)
   }
   function dispose(){
     stopped=true
+    foam.dispose()
     for(const obj of [...shapes.values(),...paint.values(),sun.shadow])obj.dispose()
     for(const root of [town,water])root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
     scene.traverse(o=>{if(o.name==='Smile'&&o.isMesh)o.geometry.dispose()})

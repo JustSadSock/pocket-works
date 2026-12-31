@@ -1,4 +1,6 @@
 import * as T from './three.js'
+import {docklife,rig,flutter} from './docklife.js'
+import {support} from './mechanics.js'
 
 const {sin,cos,abs,hypot,min,max,PI}=Math,tau=2*PI
 const cream=0xffffe7,brass=0xec9f29,iron=0x184662,red=0xe03b25,blue=0x0659a9
@@ -287,7 +289,7 @@ shapes.star=new T.ExtrudeGeometry(star,{depth:.115,bevelThickness:.054,bevelSize
 class Kiln {
   constructor(material,seed){
     this.material=material;this.rand=dice(seed+17)
-    this.xyz=[];this.uv=[];this.rgb=[];this.index=[]
+    this.flex=[];this.xyz=[];this.uv=[];this.rgb=[];this.index=[]
     this.col=new T.Color();this.mat=new T.Matrix4();this.e=new T.Euler();this.v=new T.Vector3()
   }
   vert(x,y,z,c,s,id,u,v){
@@ -324,6 +326,9 @@ class Kiln {
     const geo=new T.TubeGeometry(curve,n,r,5,false)
     this.put(geo,c,0,0,0,1)
   }
+  pin(start,style,x,y,z,size=1,hand=1){
+    this.flex.push({start,end:this.xyz.length,style,x,y,z,size,hand})
+  }
   make(parent){
     const geo=new T.BufferGeometry()
     geo.setIndex(this.index)
@@ -332,6 +337,7 @@ class Kiln {
     geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,this.material)
     mesh.castShadow=mesh.receiveShadow=true
+    rig(mesh,this.flex)
     parent.add(mesh)
     return mesh
   }
@@ -484,6 +490,7 @@ function quay(k,p,theme,chapter){
   const timbers=kind==='wood'?boards[chapter]:boards[0]
   const coping=kind==='wood'?[0xa75025,0xc3361d,iron,cream,0xda7c81,iron,brass,blue][chapter]:span?cream:0xa75025
   for(let i=0;i<n;i++){
+    const row=k.xyz.length
     const z=d*((i+.5)/n-.5),color=timbers[Math.floor(k.rand()*timbers.length)]
     const count=Math.ceil(w/3.65),len=(w-.077)/count,offset=(k.rand()-.5)*len*.64
     for(let j=0;j<count;j++){
@@ -496,6 +503,7 @@ function quay(k,p,theme,chapter){
       k.put('bar',iron,s*(w*.5-.338),.001,z,.028,.013,.028)
       if((span||lift||ferry)&&i%3===0)k.put('panel',cream,s*(w*.5-.557),.009,z,.351,d/n-.029,1,11,-PI*.5)
     }
+    k.pin(row,'board',0,0,z,w)
   }
   for(const s of both){
     const x=s*(w*.5-.179)
@@ -504,11 +512,14 @@ function quay(k,p,theme,chapter){
     const m=Math.ceil(d/2.79)
     for(let j=0;j<=m;j++){
       const z=(d-.33)*(j/m-.5),h=kind==='wood'?p.y+3.34:.642
-      const y=span?.382:j%2?.601:.421
+      const pile=k.xyz.length,y=span?.382:j%2?.601:.421
       k.put('bar',0x713920,x,(y-h)*.5,z,.122,h+y,.122,10)
       k.put('bar',brass,x,y-.046,z,.138,.087,.138)
       k.put('bar',cream,x,y-.152,z,.126,.078,.126)
+      k.pin(pile,'post',x,0,z,y,s)
+      const cable=k.xyz.length
       if(j)k.line([[x,y-.14,z],[x,.117,z-(d-.33)/m*.5],[x,(span?.382:j%2?.421:.601)-.14,z-(d-.33)/m]],.033,0xeac282,5)
+      if(j)k.pin(cable,'rope',x,0,z-(d-.33)/m*.5,(d-.33)/m,s)
     }
   }
   for(const s of both)k.put('plank',0x8a482b,0,-.275,s*(d*.5-.224),w-.212,.22,.316,10)
@@ -531,10 +542,12 @@ function fishery(k,p,theme){
     k.put('plank',0x914521,bx,.178,z,.671,.406,1.125,10)
     for(let j=0;j<4;j++)k.put('plank',0xc5793a,bx,.089+j*.106,z,.719,.072,1.182,10)
     for(const s of both)k.put('plank',0xe1af72,bx-.365*d,.204,z+s*.484,.057,.483,.094,10)
+    const goods=k.xyz.length
     for(let i=0;i<18;i++){
       const u=bx+.51*(k.rand()-.5),v=z+.862*(k.rand()-.5)
       k.put('chip',i%2?brass:theme[4],u,.472+k.rand()*.137,v,.157,.143,.142)
     }
+    k.pin(goods,'fruit',bx,.45,z,.45,d)
   }else{
     k.put('bar',0x995732,bx,.374,z,.33,.81,.33,10)
     for(const h of [.078,.241,.669,.804])k.put('bar',iron,bx,h,z,.344,.049,.344)
@@ -544,14 +557,17 @@ function fishery(k,p,theme){
   const u=-x-d*.096,v=-z-.327
   k.put('bar',0x914423,u,.486,v,.084,1.045,.084,10)
   k.put('bead',brass,u,1.031,v,.107)
+  const hoop=k.xyz.length
   k.put('loop',red,u+d*.093,.493,v,.427,.427,.931,4,.106,-d*.896)
   for(let j=0;j<4;j++){
     const a=j*PI*.5
     k.put('bead',cream,u+d*.093+.267*sin(a),.493+.423*cos(a),v+d*.331*sin(a)+.045*cos(a),.112,.113,.114)
   }
+  k.pin(hoop,'ring',u,1.031,v)
 }
 
 function rosette(k,x,y,z,s,theme){
+  const first=k.xyz.length
   const [,,leaf,light,bloom]=theme
   // Folded blades spring from the same point. The longer leaves droop
   // over the cliff edge, with an inflorescence tucked into the centre.
@@ -571,6 +587,7 @@ function rosette(k,x,y,z,s,theme){
     k.put('bead',bloom,u,y+h,v,.104*s,.142*s,.106*s)
     k.put('chip',brass,u,y+h+.119*s,v,.047*s)
   }
+  k.pin(first,'leaf',x,y,z,s,Math.sign(x)||1)
 }
 function fringe(k,p,theme,rim){
   const {kind,w,d}=p
@@ -608,6 +625,7 @@ function fixtures(k,p,theme){
     }
   }
   if(kind==='bounce'){
+    const mat=k.xyz.length
     k.put('disc',iron,0,.023,0,r*1.11,.076,r*1.11)
     k.put('disc',0xffbd29,0,.064,0,r,.052,r)
     k.put('loop',red,0,.081,0,r,r,.523,4,-PI*.5)
@@ -616,6 +634,7 @@ function fixtures(k,p,theme){
       const a=tau*j/24
       k.put('bar',cream,sin(a)*r,.124,cos(a)*r,.054,.046,.054)
     }
+    k.pin(mat,'trampoline',0,0,0,r)
   }
   if(kind==='wind'){
     const a=Math.atan2(-p.dx,-p.dz)
@@ -630,10 +649,12 @@ function fixtures(k,p,theme){
       const x=s*(w*.5-.282)
       k.put('bar',iron,x,.675,0,.056,1.341,.056)
       k.put('bead',brass,x,1.341,0,.115)
+      const ribbon=k.xyz.length
       for(let j=0;j<4;j++){
         const t=.189+j*.264
         k.put('bar',j%2?cream:red,x-t*sin(a),1.32-.103*t,-t*cos(a),.248-t*.111,.269,.248-t*.111,4,1.46,a)
       }
+      k.pin(ribbon,'sock',x,1.32,0)
     }
   }
   if(kind==='lift'||kind==='ferry'||kind==='float'){
@@ -643,7 +664,9 @@ function fixtures(k,p,theme){
       k.put('plank',theme[4],x,-.467,0,.447,.231,d-.082,10)
       k.put('plank',cream,x,-.618,0,.39,.091,d-.146,10)
       for(let j=-1;j<=1;j++){
+        const ballast=k.xyz.length
         k.put('loop',j?red:brass,x+s*.251,-.332,j*d*.318,.318,.318,.834,4,0,PI*.5)
+        k.pin(ballast,'ring',x+s*.251,-.037,j*d*.318)
       }
       if(p.duet)medallion(k,s*w*.192,0,0,.803,s>0?1:0)
       if(kind==='lift'){
@@ -703,17 +726,21 @@ function district(k,p,chapter,theme){
       const v=z-.394+i*.789
       k.put('cone',0xbc6234,x,.232,v,.415,.502,.416,10,PI)
       k.put('bar',cream,x,.461,v,.436,.099,.434,11)
+      const goods=k.xyz.length
       for(let j=0;j<14;j++){
         const r=(1-j/15)*.36
         k.put('chip',i?0xfea91d:0xea4723,x+r*sin(j*2.4),.702-r*.53,v+r*cos(j*2.4),.152,.131,.142)
       }
+      k.pin(goods,'fruit',x,.45,v,.39,d)
     }
   }else if(chapter===2||chapter===6){
     const c=chapter===6?0xb83e1b:iron
     k.line([[x,-2.057,z-.54],[x,.486,z-.54],[x,.79,z-.33],[x,.79,z+.33],[x,.486,z+.54],[x,-2.058,z+.54]],.143,c,12)
     for(const s of both)for(const h of [.16,.443])k.put('bar',brass,x,h,z+s*.527,.212,.083,.212)
+    const axle=k.xyz.length
     k.put('loop',brass,x-d*.199,.77,z,.345,.352,.463,4,0,PI*.5)
     for(let i=0;i<3;i++)k.put('bar',brass,x-d*.199,.77,z,.036,.68,.036,4,0,PI*.5,i*PI/3)
+    k.pin(axle,'valve',x-d*.199,.77,z,1,-PI*.5)
   }else if(chapter===3){
     for(let i=0;i<22;i++){
       const l=.296+k.rand()*.862
@@ -735,11 +762,13 @@ function district(k,p,chapter,theme){
   }
 }
 function pennant(k,x,y,z,s,w,c){
+  const first=k.xyz.length
   for(const side of both)k.surface(9,3,4,(u,v)=>{
     const t=side>0?u:1-u
     return [x+s*w*(t-.249*max(0,(t-.6)*2.5)*(1-abs(v-.5)*2)),
       y+w*((v-1)*.494+.071*sin(5*t)),z+w*.124*sin(t*6),c,.847+.15*v]
   })
+  k.pin(first,'flag',x,y,z,w,s)
 }
 // The launch posts change silhouette along with the material underfoot.
 // Nothing here projects inwards over the two departure lanes.
@@ -787,9 +816,11 @@ function launch(k,p,chapter){
       k.put('bead',brass,x,2.017,z,.11)
     }else if(chapter===6){
       k.line([[x,.016,z],[x,.743,z],[x,1.047,z+.283],[x,.948,z+1.69],[x,.07,z+2.066]],.154,0x7f351e,14)
+      const axle=k.xyz.length
       k.put('loop',brass,x,1.03,z+.622,.466,.466,.59,4,0,-side*.633)
       for(let i=0;i<3;i++)k.put('bar',brass,x,1.03,z+.622,.059,.913,.067,4,0,-side*.633,i*PI/3)
       k.put('bead',c,x,1.03,z+.622,.14)
+      k.pin(axle,'valve',x,1.03,z+.622,1,side*.633)
     }else{
       for(let j=0;j<3;j++){
         const v=z+j*.733,h=.271+.158*j
@@ -813,7 +844,9 @@ function landmarks(k,p){
     for(const y of [.212,.782,h-.066])k.put('disc',brass,x,y,z,y<.7?.363:.203,.061,y<.7?.363:.203)
     k.put('cabochon',brass,x,h+.038,z,.154)
     if(!finish){
+      const cable=k.xyz.length
       k.line([[x,.733,z],[x+d*.26,.384,z+.933],[x+d*.252,.38,z+2.448]],.044,0xf3c273)
+      k.pin(cable,'rope',x,.4,z+1.224,2.448,d)
       k.put('bar',iron,x+d*.252,.188,z+2.448,.107,.55,.107)
       k.put('bead',brass,x+d*.252,.477,z+2.448,.132)
     }
@@ -831,7 +864,7 @@ function landmarks(k,p){
     }
   }
   if(!finish)return
-  const path=[]
+  const first=k.xyz.length,path=[]
   for(let j=-10;j<=10;j++){
     const x=j*(p.w*.5-.664)/10,y=h-.123-.711*cos(j*PI/20)
     path.push([x,y,z-.377])
@@ -840,6 +873,7 @@ function landmarks(k,p){
     }
   }
   k.line(path,.024,0xd29b46,16)
+  k.pin(first,'garland',0,h,z-.377,p.w-1.328)
 }
 function shipment(k,who,y=0){
   const c=tone(who)
@@ -951,7 +985,7 @@ function object(material,root,q,index,map){
     }
     k.put('plank',c,0,.56,-.343,.733,.382,.083,10)
     k.put('panel',cream,0,.56,-.297,.44,.283,1,24)
-    shipment(active,who,.365)
+    shipment(part,who,.365)
     active.put('loop',0x67dcb4,0,.112,0,.673,.673,.409,4,-PI*.5)
   }
   if(kind==='post'){
@@ -972,6 +1006,7 @@ function object(material,root,q,index,map){
   const light=active.index.length?active.make(m):null
   if(light)light.visible=false
   if(actor){
+    if(kind==='socket')actor.visible=false
     actor.position.y=y
     if(kind==='lever')actor.rotation.x=.648
   }
@@ -1042,11 +1077,13 @@ function flotilla(root,material,map){
       pennant(k,0,5.891,0,d,1.514,c)
       for(const s of both){
         const w=post?1.913:s===1?2.42:1.81
+        const bolt=k.xyz.length
         k.surface(8,8,post?24:4,(u,v,i)=>{
           const r=(1-s)*.5+s*u
           return [s*(.096+w*r*(1-v*(post?.35:.946))),1.561+v*(s===1||post?3.69:2.83)+r*.132,
             .12+.729*sin(PI*r)*sin(PI*v),post||i%4<2?cream:c,.85+v*.29]
         })
+        k.pin(bolt,'sail',0,1.56,0,w,s)
         k.line([[0,5.57,0],[s*2.377,1.43,0],[s*2.73,1.10,0]],.022,base)
         for(let i=0;i<3;i++)k.put('bar',brass,s*(i+.43)*.696,.548,.939-i*.081,.124,.104,.124,4,PI*.5)
       }
@@ -1162,12 +1199,16 @@ function flotilla(root,material,map){
     if(wheel)wheel.castShadow=false
     boats.push({m,y,yaw,heave,tilt,wheel,spin,phase:j*1.64+index*.827})
   }
-  return (time,z)=>{
+  return (time,z,reduced)=>{
     for(const {m,y,yaw,heave,tilt,wheel,spin,phase} of boats){
-      const distance=z-m.position.z
+      const distance=z-m.position.z,wasVisible=m.visible
       m.visible=distance<38&&distance>-9
-      if(!m.visible)continue
+      if(!m.visible){
+        if(wasVisible)flutter(m,time,true)
+        continue
+      }
       const t=time+phase
+      flutter(m,t,reduced)
       m.position.y=y+heave*sin(t*1.21)
       m.rotation.set(tilt*.67*cos(t),yaw+tilt*sin(t*.69),tilt*sin(t*1.21))
       if(wheel)wheel.rotation.z=spin?t*spin:.113*sin(t*1.47)
@@ -1203,13 +1244,15 @@ export function atolls(map){
     item.m.visible=q.z>=-55
     items.push(item)
   })
-  return {group,tick(sim,time,reduced){
+  const stage=docklife(root,land)
+  return {group,react:stage.react,tick(sim,time,reduced){
     for(const {m,index} of moving){
       const p=sim.land[index]
       m.position.set(p.x,p.y,p.z)
+      m.rotation.set(p.pitch||0,0,p.roll||0)
     }
     const t=reduced?0:time,z=(sim.players[0].z+sim.players[1].z)*.5
-    drift(t,z)
+    drift(t,z,reduced)
     // Beyond the fog, omit entire islands. At intermediate distances draw
     // just their skyline from the same index buffer, no geometry swaps.
     for(let i=1;i<land.length;i++){
@@ -1217,14 +1260,33 @@ export function atolls(map){
       m.visible=gap<62
       if(m.userData.horizon)m.geometry.setDrawRange(0,gap>43?m.userData.horizon:Infinity)
     }
-    for(const {m,index,actor,light,arrow,y} of items){
+    stage.tick(sim,t,reduced)
+    for(const item of items){
+      const {m,index,actor,light,arrow,y}=item
       const q=sim.things[index]
+      const wasVisible=m.visible
       m.visible=z-q.z<55
-      if(!m.visible)continue
-      m.position.set(q.x,q.y,q.z)
-      const on=q.active||q.done
-      if(light)light.visible=!!on
-      if(q.kind==='pad')m.position.y-=on?.047:0
+      if(!m.visible){
+        if(wasVisible&&q.kind==='post')flutter(actor,t,true)
+        continue
+      }
+      const a=sim.land[q.base]
+      m.position.set(q.x,a?.roll||a?.pitch?q.oy+support(a,q.x,q.z)-a.oy:q.y,q.z)
+      m.rotation.set(a?.pitch||0,0,a?.roll||0)
+      const on=!!(q.active||q.done)
+      if(item.on!==on){
+        item.transition=item.on==null?-10:sim.time
+        item.on=on
+      }
+      const age=reduced?10:sim.time-item.transition
+      const recoil=age>.65?0:Math.exp(-9*age)*cos(14*age)
+      if(light)light.visible=on
+      if(q.kind==='pad')m.position.y-=.047*(on?1-recoil:recoil)
+      if(q.kind==='socket'){
+        actor.visible=on
+        actor.position.y=.34*abs(recoil)
+        actor.rotation.z=.22*recoil
+      }
       if(q.duet==='light'){
         light.visible=!!q.done
         actor.geometry.setDrawRange(0,6*Math.round(48*(q.done?1:q.charge||0)))
@@ -1235,19 +1297,21 @@ export function atolls(map){
       }
       if(q.kind==='lever'){
         const target=on?-.81:.648
-        actor.rotation.x+=(target-actor.rotation.x)*(reduced?1:.27)
+        actor.rotation.x=target+(on?1.458:-1.458)*recoil
         if(q.duet===true)light.scale.setScalar(q.done?1:.94+.077*sin(16*t))
       }
       if(q.kind==='post'){
-        actor.position.y=on?0:-.457
+        actor.position.y=-.457*(on?recoil:1-recoil)
         actor.rotation.y=.139*sin(3.1*t)
+        flutter(actor,t,reduced)
       }
       if(q.kind==='cargo'||q.kind==='star'||q.kind==='pearl'){
-        m.visible=!q.done
-        actor.position.y=y+.084*sin(3*t+index*1.87)
-        actor.rotation.y=q.kind==='star'?t*1.46:sin(t*1.67+index)*.317
-        if(q.kind==='cargo')actor.scale.setScalar(1.299)
+        const cargo=q.kind==='cargo',lift=q.done?min(1,age/.29):0
+        m.visible=!q.done||(!cargo&&lift<1)
+        actor.position.y=y+.084*sin(3*t+index*1.87)+lift*.94
+        actor.rotation.y=(q.kind==='star'?t*1.46:sin(t*1.67+index)*.317)+PI*lift
+        actor.scale.setScalar(cargo?1.299:1-lift*lift)
       }
     }
-  },dispose(){release(root);group.remove(root)}}
+  },dispose(){stage.dispose();release(root);group.remove(root)}}
 }

@@ -221,7 +221,7 @@ function smile(parent,w) {
   mesh.receiveShadow=false;
   return (t,a,hit,talk,{sad,angry,shock,calm})=>{
     const joy=1-sad-angry-shock-calm;
-    const syllable=talk*(.78+.61*sin(t*26));
+    const syllable=talk*max(.04,.65+.48*sin(t*26)+.26*sin(t*13.47)+.19*sin(t*8.3));
     const open=joy*(.65+.08*sin(t*2.5)+.15*a)+.24*sad+.33*angry+.86*shock+.14*calm+.37*syllable;
     const breadth=(1-.143*sad-.057*angry-.52*shock-.182*calm)*(1-.38*hit);
     const corner=.48*open*joy-.412*sad-.212*angry+.014*calm;
@@ -362,37 +362,201 @@ function pincer(parent,side,c,x,y,z,scale=1) {
     g.sweep(c,[[.018,0,0,.035,.6],[-.015,-.011,.042,.052,.92],
       [-.039,-.018,.089,.042],[-.055,-.007,.137,.023],[-.046,.002,.167,0,1.55]],10,10);
   });
-  return (time,drive,raise,pinch,fold=0)=>{
-    arm.rotation.set(.13-.12*drive-.89*raise,side*(.065+.16*drive-.33*raise-fold),side*(.13+.17*raise));
+  return (time,drive,raise,pinch,fold=0,extend=0,roll=0)=>{
+    arm.rotation.set(.13-.12*drive-.89*raise,side*(.065+.16*drive-.33*raise-fold),side*(.13+.17*raise+roll));
     arm.position.y=y+.012*sin(time*3.9+side)+raise*.041;
+    arm.position.z=z+extend*.58;
+    arm.scale.z=scale*(1+extend*1.29);
     finger.rotation.y=-.51+.08*drive+.62*pinch;
   };
 }
 
+// Two articulated links per leg. During stance the tip is kept on the
+// same place of the deck, including yaw and the motion of a passing boat.
+const clamp=(v,lo,hi)=>max(lo,min(hi,v));
+const unit=v=>clamp(v,0,1);
+const mix=(a,b,k)=>a+(b-a)*k;
+const smooth=x=>x*x*(3-2*x);
+const pace=v=>.24+.74*sqrt(unit(v));
+const pulse=(p,peak=.32)=>sin(.5*PI*unit(p<peak?p/peak:(1-p)/(1-peak)));
+
 function feet(parent,c,x,y,z) {
   const legs=[];
+  const out=new V(), down=new V(0,-1,0), root=new V();
+  const upper=.193, lower=.24;
   for(const side of sides) for(let k=0;k<3;k++) {
-    const hip=joint(parent,'Scuttle',side*x,y,z+.126*k);
-    hip.scale.set(side,1,1);
-    const foot=joint(hip,'Tarsus',.134,-.011,0);
+    const hip=joint(parent,'Scuttle');
+    const foot=joint(parent,'Tarsus');
+    // Rounded coxa, elbow rivet, ankle cuff and one fine glazed tip.
     batch(hip,'Leg '+c,g=>{
-      g.sweep(c,[[-.05,0,0,.031,.48],[.012,-.022,0,.048,.62],[.106,.002,0,.045],[.147,-.021,0,.031]],8,6);
+      g.sweep(c,[[-.027,0,0,.012,.41],[.012,-.014,0,.046,.61],[.082,-.011,0,.041],
+        [.147,.005,0,.036],[upper,0,0,.03,.68]],8,9);
+      g.drop(c,upper,0,0,.044,.044,.044,10,6);
+      g.drop(c===blue?0x81d1fa:0xffb35a,upper+.018,.03,.013,.013,.01,.012,7,4);
     });
     batch(foot,'Toe '+c,g=>{
-      g.sweep(c,[[-.028,.007,0,.018],[0,0,0,.048],[.041,-.045,0,.046],
-        [.066,-.103,0,.036],[.086,-.17,0,.017],[.113,-.198,0,0,1.39]],8,10);
+      g.sweep(c,[[0,0,0,.032,.56],[.012,-.044,0,.046],[.014,-.102,0,.043],
+        [.01,-.148,0,.029],[.001,-.196,0,.017,.72],[0,-lower,0,0,1.18]],9,11);
     });
-    legs.push({hip,foot,side,k});
+    legs.push({hip,foot,side,k,u:0,v:0,stance:false,raise:0});
   }
-  return (phase,speed,slump)=>{
-    for(const {hip,foot,side,k} of legs) {
-      const a=phase+side*PI*.5+k*2.82;
-      const lift=max(0,cos(a))*speed;
-      hip.rotation.y=side*((1-k)*.51+sin(a)*.5*speed);
-      hip.rotation.z=side*.29*lift;
-      foot.rotation.z=.31*lift+.26*slump;
-      hip.position.y=y-.041*slump;
+  let prevX=0,prevZ=0,prevYaw=0,prevScaleX=1,prevScaleZ=1,planted=false;
+  return (phase,speed,slump,m,body,t=phase/5)=>{
+    const a=m?.air||0,sail=m?.sail||0,swim=m?.swim||0,slip=m?.slip||0;
+    const spin=m?.turn||0,dash=m?.dash||0,land=m?.land||0,rise=m?.rise||0;
+    const dt=clamp(m?.dt??1/60,0,.12),reduced=!!m?.reduced;
+    const yaw=parent.rotation.y,dyaw=yaw-prevYaw,cy=cos(yaw),sy=sin(yaw);
+    const dx=parent.position.x-prevX-(m?.floorDX||0);
+    const dz=parent.position.z-prevZ-(m?.floorDZ||0);
+    const ground=!!m&&a<.05&&swim<.02&&dash<.08&&slip<.13&&!reduced;
+    const lock=ground&&planted&&dx*dx+dz*dz<.12&&abs(sin(dyaw*.5))<.22;
+    const sideStep=m?.side||0,straight=m?.forward??speed;
+    const sx=parent.scale.x||1,sz=parent.scale.z||1;
+    const stepSize=pace(speed)*(1-slip*.83);
+    const stride=unit(speed+.6*abs(spin))*(1-.82*slip)*(reduced?.5:1);
+    const dist=max(.05,Math.hypot(sideStep,straight));
+    const fz=straight/dist,fx=sideStep/dist;
+    if(body)body.updateMatrix();
+    for(const leg of legs) {
+      const {hip,foot,side:d,k}=leg;
+      const row=k-1;
+      const q=(phase/tau+(d>0?.5:0)+k*.485+3)%1;
+      const stance=q<.445;
+      const swing=unit((q-.445)/.555);
+      const reach=(stance?.2225-q:.445*(smooth(swing)-.5))*stepSize;
+      const wave=sin(swing*PI);
+      let lift=wave*(.08+.032*speed)*stride;
+      const scuff=abs(row)*.022;
+      const baseX=d*(x+.244-scuff+.052*land+.047*slip+.044*stride*(1-a)*(1-abs(fx)));
+      const baseZ=z+.126*k+.124*row;
+      let tx=baseX+fx*reach+d*wave*stride*.044+spin*baseZ*.22;
+      let tz=baseZ+fz*reach-spin*baseX*.22;
+      if(speed<.12){
+        tx=mix(baseX,tx,unit(stride/.12));
+        tz=mix(baseZ,tz,unit(stride/.12));
+      }
+      if(lock&&leg.stance&&stance&&speed>.08) {
+        const wx=leg.u*prevScaleX,wz=leg.v*prevScaleZ;
+        const holdX=(wx*cos(dyaw)-wz*sin(dyaw)-dx*cy+dz*sy)/sx;
+        const holdZ=(wx*sin(dyaw)+wz*cos(dyaw)-dx*sy-dz*cy)/sz;
+        if(abs(holdX-baseX)<.265&&abs(holdZ-baseZ)<.295){
+          tx=holdX;tz=holdZ;
+        }
+      }else if(lock&&speed<.08){
+        // Finish a stride instead of snapping the raised foot to its rest.
+        const keep=Math.exp(-dt*23);
+        tx=mix(tx,leg.u,keep);tz=mix(tz,leg.v,keep);
+        lift=max(lift,leg.raise*keep);
+      }
+      // Each row folds at a slightly different point on takeoff. The rear
+      // pair trails the glider; the front pair opens first on descent.
+      const kick=sin(t*13+2.14*k+d*1.7);
+      const tuck=unit(a*(.56+rise*.56));
+      tx+=d*(-.053*tuck+.071*sail+.057*swim*kick+.028*a-.026*dash);
+      tz+=a*(-.099-.057*rise+.035*row)-.12*(dash+sail)+swim*(.128*kick-.026);
+      lift=mix(lift,.044+.101*tuck+.028*row*tuck+.042*sail+.022*kick,a);
+      lift+=.052*dash+swim*(.109+.063*cos(t*13+2.14*k+d*1.7));
+      const ty=lift-(m?.stride!=null?.022-(reduced?0:.063*spin*tx):.003);
+      if(body)root.set(d*x,y-.282,z+.126*k-.075).applyMatrix4(body.matrix);
+      else root.set(d*x,y-.037*slump,z+.126*k);
+      hip.position.copy(root);
+      // Cosine law in a plane through hip, target and a lateral pole.
+      // A sudden reversal releases an overstretched foot along the deck.
+      const Y=ty-root.y;
+      let X=tx-root.x,Z=tz-root.z;
+      const r2=X*X+Z*Z,limit=.54*.54-Y*Y;
+      if(r2>limit&&limit>0){
+        const trim=sqrt(limit/r2);
+        X*=trim; Z*=trim;
+        tx=root.x+X;tz=root.z+Z;
+      }
+      leg.u=tx;leg.v=tz;leg.raise=lift;leg.stance=stance;
+      const span=max(.01,sqrt(X*X+Y*Y+Z*Z));
+      // On a very wide sideways step the hidden hip can slide a little
+      // towards the edge of the shell before either visible link extends.
+      const slide=clamp(span-upper-lower+.01,0,.045);
+      if(slide>0)hip.position.addScaledVector(out.set(X,Y,Z),slide/span);
+      const reachSpan=span-slide;
+      const stretch=max(1,reachSpan/(upper+lower-.004));
+      const bone=upper*stretch,shin=lower*stretch;
+      const along=clamp((reachSpan*reachSpan+bone*bone-shin*shin)/(2*reachSpan),.012,bone-.001);
+      const offset=sqrt(max(.0001,bone*bone-along*along));
+      hip.scale.x=stretch;
+      const ix=X/span,iy=Y/span,iz=Z/span;
+      const pole=d*.75*ix+iy+.31*row*iz;
+      const ox=.75*d-pole*ix,oy=1-pole*iy,oz=.31*row-pole*iz;
+      const bend=offset/max(.001,Math.hypot(ox,oy,oz));
+      const px=along*ix+ox*bend,py=along*iy+oy*bend,pz=along*iz+oz*bend;
+      hip.rotation.set(0,Math.atan2(-pz,px),Math.atan2(py,Math.hypot(px,pz)),'YXZ');
+      foot.position.set(hip.position.x+px,hip.position.y+py,hip.position.z+pz);
+      out.set(tx-foot.position.x,ty-foot.position.y,tz-foot.position.z);
+      const length=out.length()||.01;
+      foot.scale.set(d,length/lower,1);
+      foot.quaternion.setFromUnitVectors(down,out.multiplyScalar(1/length));
     }
+    prevX=parent.position.x;prevZ=parent.position.z;prevYaw=yaw;
+    prevScaleX=sx;prevScaleZ=sz;planted=ground;
+  };
+}
+
+// A small glazed windmill on Lusha's chimney, a brass semaphore on
+// Tyuk's mailbox. Both are visible from behind in the travelling shot.
+function fittings(homes) {
+  const pivot=joint(homes[0],'Vane',0,.848,-.136);
+  batch(homes[0],'Chimney pin',g=>{
+    g.wheel(brass,0,-.112,[[.728,.018],[.85,.014],[.85,0]],8);
+  });
+  batch(pivot,'Delft fan',g=>{
+    for(let k=0;k<4;k++){
+      const dir=k*PI*.5;
+      const pt=(a,b,z)=>[a*cos(dir)-b*sin(dir),a*sin(dir)+b*cos(dir),z];
+      const blade=(c,side)=>{
+        for(const d of sides)g.surface(3,4,c,(u,v)=>{
+          const radius=.014+v*.094;
+          const span=(.012+.026*v)*u*side;
+          return pt(radius,span+.016*v,.012*side*u+.008*sin(v*PI)+d*.002);
+        },false,d*side<0);
+      };
+      blade(k%2?cobalt:0x0876bb,1);
+      blade(cream,-1);
+    }
+    g.drop(brass,0,0,0,.027,.027,.034,10,6);
+  });
+  const flag=joint(homes[1],'Signal',.176,.413,.278);
+  batch(flag,'Signal arm',g=>{
+    g.drop(copper,0,0,0,.036,.032,.032,12,7);
+    g.drop(brass,.025,0,0,.027,.022,.024,10,6);
+    g.sweep(brass,[[0,-.014,0,.012],[0,.177,0,.015],[0,.33,0,.011]],8,6);
+    for(const d of sides)g.surface(7,6,red,(u,v)=>{
+      const tip=1-.36*(1-abs(2*v-1));
+      return [d*.009+.013*sin(5*u),.219+v*.114,.15*u*tip];
+    },false,d>0);
+    g.drop(cream,.013,.275,.049,.011,.022,.019,8,5);
+    g.drop(brass,0,.337,0,.021,.021,.021,8,5);
+  });
+  let angle=0,spin=0,raised=0;
+  return (dt,run,gust,lift,roll,slow)=>{
+    const k=slow?1:1-Math.exp(-dt*5.6);
+    spin+=((slow?0:.31+run*6.75+gust*11)-spin)*k;
+    raised+=(lift-raised)*(slow?1:1-Math.exp(-dt*15));
+    angle=(angle+spin*dt)%tau;
+    pivot.rotation.z=angle;
+    flag.rotation.x=1.04-.98*raised+.09*roll;
+    flag.rotation.z=-.19+.095*roll;
+  };
+}
+
+// Exact damped response, with a time constant long enough for a heavy
+// parcel to lag behind an abrupt stop without lagging the player's input.
+function spring(rate,damping) {
+  const w=rate*sqrt(1-damping*damping),b=rate*damping;
+  let last,velocity=0;
+  return (target,dt,snap)=>{
+    if(snap||last==null){last=target;velocity=0;return last;}
+    const x=last-target,c=cos(w*dt),s=sin(w*dt)/w,decay=Math.exp(-b*dt);
+    last=target+decay*(x*c+(velocity+b*x)*s);
+    velocity=decay*(velocity*c-(b*velocity+rate*rate*x)*s);
+    return last;
   };
 }
 
@@ -433,34 +597,113 @@ export function crab(i) {
   homes[1].rotation.y=PI/2;
   socket.add(...homes);
   socket.scale.setScalar(.965);
-  // Drive a coordinated tripod gait. Only the stance feet remain planted;
-  // the carapace leads the load, eyes soften before a pinch closes.
+  const rig=fittings(homes);
+  const grip=joint(body,'Cargo',0,.128,.475);
+  actor.userData.grip=grip;
+  const pitchLoad=spring(i?17:15,.61),rollLoad=spring(i?15:13,.56);
+  const yawLoad=spring(12,.64),heave=spring(i?21:18,.56);
+  const swingLid=spring(27,.65),headTurn=spring(22,.74);
   const feel=expression();
-  actor.userData.pose=({time:t=0,speed:v=0,house:h=i,action:a=0,hit:r=0,talk:l=0,mood}={})=>{
-    const face=feel(mood,t),{sad,angry,shock,calm,lean}=face;
-    const phase=t*19+i*4.3, breath=sin(t*3.84+i*1.78);
-    const bounce=.022*v*abs(sin(phase));
-    const recoil=.105*r;
-    const blink=pow(max(0,cos(t*1.78+i*2.65+PI)),480)*(1-shock);
-    const interest=sin(t*1.42+i*.93)*(.11-.087*angry-.067*shock);
-    walk(phase,v,r);
-    body.position.y=.282+.006*breath+bounce+.024*a-.044*r-.023*sad+.022*shock;
-    body.position.z=.075-recoil+.031*angry-.038*shock;
-    body.rotation.set(.073*v-.18*r-.089*a,cos(phase)*v*.074,sin(phase)*v*.063+.094*r);
-    head.rotation.set(-.14-.073*l*sin(t*13)-.112*a+.27*r+lean,interest*(1-v),.036*breath+.076*l-.09*sad);
+  let previous,odometer,cycle=i*2.73,idle=0,inspect=0;
+  actor.userData.pose=({time:t=0,speed:v=0,house:h=i,action:a=0,hit:r=0,talk:l=0,mood,motion:m}={})=>{
+    const raw=m?.dt??t-previous;
+    const dt=raw>0?min(raw,.12):0;
+    const reduced=!!m?.reduced;
+    const snap=!dt||raw>.24||reduced;
+    const gain=reduced?.3:1;
+    const air=unit(m?.air||0),rise=m?.rise||0,dash=unit(m?.dash||0);
+    const swim=unit(m?.swim||0),carry=unit(m?.carry||0),sail=unit(m?.sail||0);
+    const side=m?.side||0,fwd=m?.forward??v,spin=m?.turn||0;
+    const brake=m?.brake||0,accel=m?.accel||0,slip=m?.slip||0;
+    const land=unit(m?.land||0),target=m?.lookX||0;
+    const event=m?.event,tween=unit(m?.phase??1);
+    const eventPulse=event?pulse(tween):0;
+    const flinch=event==='brush'||event==='bump'?eventPulse:0;
+    const rebound=event==='bounce'||event==='jump'?eventPulse:0;
+    const panic=event==='fall'?eventPulse:0;
+    const stroke=event==='strike'||event==='attack'||event==='fight';
+    const windup=stroke?pulse(unit(tween/.24),.67):0;
+    const sweep=stroke?pulse(unit((tween-.14)/.86),.26):0;
+    const pull=event==='pull'||event==='rescue'?eventPulse:0;
+    const boost=event==='boost'?eventPulse:0;
+    const toss=event==='pass'||event==='socket'?eventPulse:0;
+    const catchItem=event==='grab'||event==='receive'||event==='catch'?eventPulse:0;
+    const lever=event==='lever'?eventPulse:0;
+    const joy=event==='win'||event==='pearl'||event==='star'?eventPulse:0;
+    const reach=max(m?.reach||0,catchItem,lever,toss,pull);
+    // In an idle pair, Lusha inspects a claw and Tyuk answers later
+    // with two little snaps. Dialogue and movement interrupt the gesture.
+    idle=m&&!reduced&&!event&&!l&&v<.03&&a<.03&&air<.05&&swim<.05&&carry<.05?idle+dt:0;
+    const pause=(idle%11.53)-(i?6.36:3.12);
+    inspect+=(pulse(unit(pause/1.49),.44)-inspect)*(snap?1:1-Math.exp(-dt*23));
+    const pinch=inspect*(.5+.5*cos(pause*(i?14:7)));
+    const face=feel(joy>.18?'happy':sweep>.3?'angry':mood,t);
+    const {sad,angry,shock,calm,lean}=face;
+    const swingTime=!snap&&m?.stride!=null&&odometer!=null?m.stride-odometer:-1;
+    const step=swingTime>=0&&swingTime<1.1?swingTime:dt*v*(m?6.5:3.12);
+    cycle=(cycle+gain*tau*(step/pace(v)*(1-.8*slip)+abs(spin)*dt*.68))%tau;
+    previous=t;odometer=m?.stride;
+    const breath=sin(t*(i?3.67:3.31)+i*1.78);
+    const gait=v*(1-air)*(1-.91*slip)*(1-dash)*(1-swim)*gain;
+    const sway=cos(cycle)*gait,heft=sin(cycle*2-.4)*gait;
+    const paddle=sin(t*9+i*2.1)*swim;
+    const speech=l*(.64*sin(t*12.73)+.36*sin(t*19.11+.54));
+    const bounce=.014*gait+.012*heft+.011*paddle;
+    const stretch=.016*rise*air-.038*land-.031*dash-.018*brake;
+    const anticipation=-.029*windup+.035*sweep+.044*boost-.023*pull+.026*joy+.024*rebound-.036*flinch;
+    const turning=clamp(.67*spin+.33*side,-1,1);
+    // The leading shoulder anticipates a strike. The other catches the
+    // returning weight while the eye stalks and house finish the motion.
+    body.position.set(.012*sway+.013*turning,
+      .282+gain*(.006*breath+bounce+stretch+anticipation+.018*a-.041*r-.021*sad+.021*shock-.024*carry),
+      .075+gain*(.025*angry-.024*shock-.077*r-.045*brake-.023*windup+.061*sweep+.03*dash));
+    body.rotation.set(
+      gain*(.101*fwd-.127*r-.069*a+.14*accel-.18*brake+.145*dash+.088*land+.12*carry-.153*pull-.156*boost-.148*joy+.092*paddle),
+      gain*(sway*.063+.165*turning+(i?-1:1)*(.29*sweep-.22*windup)+.18*toss),
+      gain*(.046*sway-.212*turning+.116*r+.066*paddle-.048*toss+.071*slip*sin(t*6)),'YXZ');
+    walk(cycle,v,r,m,body,t);
+    const blinkPhase=t*1.72+i*2.63+PI+.57*sin(t*.96+i);
+    const blink=pow(max(0,cos(blinkPhase)),327)*(1-shock);
+    const lazy=(1-v)*(1-air)*(1-l);
+    const interest=sin(t*1.42+i*.93)*(.105-.075*angry-.055*shock);
+    const focus=clamp((i?.44:-.44)*inspect+.46*target+.34*spin+.22*side+interest*(1-v)+.058*sin(t*4.72)*lazy,-.73,.73);
+    const lifted=.22*(m?.lookY||0)+.097*rise*air-.14*catchItem+.11*joy-.282*inspect+.21*panic;
+    const nod=headTurn(focus,dt,snap);
+    const wobble=swingLid(.17*accel-.084*brake-.125*land-.097*r-.2*rise*air,.87*dt,snap);
+    head.rotation.set(-.14+lean+gain*(-.078*speech-.106*a+.18*r-.087*accel+.13*brake-.35*lifted+.053*heft),
+      .84*nod,.03*breath+.067*l-.09*sad+gain*(.11*turning-.086*joy+.028*speech),'YXZ');
     for(const {stem,sign,look} of stalks) {
-      stem.rotation.set(.14+.026*breath-.21*r-.025*a+.17*sad+.143*angry-.113*shock,0,-sign*(.214+.024*breath+.18*r-.04*a+.106*sad+.124*shock));
-      look(-sign*.19+interest,.20-.09*a,max(blink,r*.78),face);
+      const delay=sin(4.11*t+sign*.85)*.013;
+      stem.rotation.set(.14+.021*breath-.162*r-.044*a+.175*sad+.123*angry-.102*shock+gain*(wobble+delay-.062*joy),
+        .28*focus,-sign*(.214+.023*breath+.154*r-.042*a+.083*sad+.107*shock+.091*brake)-.065*turning);
+      look(-sign*.19+.79*focus-.45*nod,.2-.09*a+lifted-.076*land,max(blink,r*.76,land*.29,windup*.4,.63*flinch),face);
     }
     for(let n=0;n<2;n++) {
-      const g=n?1:-1;
-      const gesture=(a*(n===i?1:.81)+.17*r+max(0,g*sin(t*5))*l*.39)*(1-.78*sad-.63*shock-.4*angry-.39*calm);
-      const lift=-.176*sad+.39*shock+.325*angry-.067*calm;
-      claws[n](t,g*sin(phase)*v,gesture+lift,max(a,.91*angry+.37*sad),.29*sad+.19*angry-.314*shock);
+      const d=n?1:-1,leading=stroke?n!==i:n===i;
+      const strokeWeight=leading?1:.18;
+      const primary=(a*(leading?1:.81)+.17*r+max(0,d*sin(t*5))*l*.37)*(1-.78*sad-.63*shock-.4*angry-.39*calm);
+      const rest=-.176*sad+.39*shock+.325*angry-.067*calm;
+      const raise=rest+primary+gain*(.55*boost+.61*joy+.22*air+.54*sail+.22*brake-.22*dash-.19*land+
+        (.29*windup-.17*sweep)*strokeWeight+.23*pull-.16*catchItem+(lever*.28)*(leading?1:-1)+
+        .32*flinch+.23*rebound+.31*panic+(leading?.73:-.08)*inspect+
+        .18*d*(sway+.5*turning)+swim*(.24+.41*cos(9*t+1.56*d))+.037*lazy*sin(t*2.36+d*1.3));
+      const gripPower=max(a,.91*angry+.37*sad,pull,sweep,carry,leading?pinch:0);
+      const fold=.29*sad+.19*angry-.314*shock+gain*(.17*toss+.12*catchItem-.65*sail-.41*brake-.34*dash-.42*air+.29*sweep*strokeWeight-.23*windup-.37*swim-.274*gait+(leading?.32:0)*inspect-.37*flinch+.57*pull);
+      const load=carry*(1-max(toss,catchItem)*.31);
+      const extend=gain*(.083*reach+.061*boost+.13*sweep*strokeWeight-.045*windup+.092*load+.035*d*sway+.062*sail);
+      claws[n](t,d*sway,mix(raise,.5+.09*heft,load),gripPower,mix(fold,-.21,load),extend,
+        .26*d*paddle+.23*joy-.16*brake);
       homes[n].visible=h===n;
     }
-    socket.rotation.set(-.135+.021*breath+.058*v*cos(phase-.62)-.17*a,0,.057*v*sin(phase-.9));
-    socket.position.y=-.096+.019*abs(sin(phase-.63))*v+.026*a;
+    const jolt=gain*(.071*heft+.17*accel-.19*brake-.34*land-.18*air*rise+.117*pull+.13*sweep);
+    const port=gain*((i?.14:-.14)*inspect-.082*sway+.27*turning+.11*r-.098*paddle);
+    const twist=gain*(-.19*spin-.043*sway+.093*side);
+    const bob=gain*(.033*land-.031*air*rise+.015*heft+.021*boost+.014*a);
+    socket.rotation.set(-.135+.021*breath-.118*a-pitchLoad(jolt,dt,snap),yawLoad(twist,dt,snap),rollLoad(port,dt,snap));
+    socket.position.y=-.096+heave(bob,dt,snap);
+    grip.position.set(.015*sway,.125-.052*carry+.017*heft+.042*toss-.036*catchItem,.475+.088*carry+.057*reach);
+    grip.rotation.set(-body.rotation.x*.63,.04*sway,-body.rotation.z*.54);
+    rig(dt,gait,max(sail,dash),max(carry,joy,sail,.41*reach,.33*l,.62*pinch),breath+2*turning,reduced);
     mouth(t,a,r,l,face);
   };
   actor.userData.pose();
@@ -520,10 +763,12 @@ function urchin(root) {
     g.sweep(0xff8f43,[[0,.218,0,.08],[0,.32,0,.052],[0,.456,0,0]],10,7);
   });
   return (t,a,h,l,e)=>{
-    ball.rotation.x=e.lean;
-    ball.rotation.z=.074*sin(2.5*t)+h*.45;
+    const recoil=h+.39*e.shock;
+    ball.rotation.x=e.lean-.26*recoil+.155*a;
+    ball.rotation.z=.074*sin(2.5*t)+h*.34;
     ball.position.y=.387+.014*sin(4*t)+.065*a;
-    spines.scale.setScalar(1+.031*sin(4*t)+.17*a-.19*h+.09*e.angry-.06*e.sad);
+    spines.rotation.z=.11*sin(4*t-1.3)+.17*recoil;
+    spines.scale.setScalar(1+.031*sin(4*t)+.17*a-.17*recoil+.09*e.angry-.06*e.sad);
     look(t,h,e);
     speak(t,a,l,e);
   };
@@ -557,9 +802,10 @@ function eel(root) {
     for(const d of sides) g.sweep(0xe5a92e,[[.324,.052,.025,.026],[.357+d*.031,.105,.078,.046],[.363+d*.067,.168,.13,0]],8,6,.47);
   });
   return (t,a,h,l,e)=>{
-    tail.rotation.y=.31*sin(t*5+.23)+a*.48;
-    head.position.set(.042+.036*sin(t*3),.54+.021*cos(t*3)-h*.058,.125+a*.069);
-    head.rotation.set(-.15+.088*cos(t*3)-a*.23+e.lean,.27*sin(t*2.6),.12*sin(t*2.82)+h*.52);
+    const coil=sin(t*5+.23), twitch=h*cos(32*t);
+    tail.rotation.set(.21*cos(t*5)+a*.36,.31*coil+a*.48+.59*twitch,.09*coil+.3*h);
+    head.position.set(.042+.036*sin(t*3),.54+.021*cos(t*3)-h*.058,.125+a*.069-.047*h);
+    head.rotation.set(-.15+.088*cos(t*3)-a*.23+e.lean,.27*sin(t*2.6)-.12*coil+.13*twitch,.12*sin(t*2.82)+h*.52);
     look(t,h,e,.16);
     speak(t,a,l,e);
   };
@@ -596,9 +842,13 @@ function gull(root) {
   });
   batch(beak,'Bill',g=>g.sweep(0xe28220,[[0,0,0,.045],[0,-.01,.061,.062],[0,-.027,.172,0]],9,8,.73));
   return (t,a,h,l,e)=>{
-    bird.rotation.set(.15*a-.055*cos(t*6)+e.lean,.13*sin(t*3),h*.76+.079*sin(t*5));
+    const flutter=sin(t*8.1),gust=h*sin(25*t);
+    bird.rotation.set(.15*a-.055*cos(t*6)+e.lean,.13*sin(t*3),h*.56+.079*sin(t*5));
     bird.position.y=.414+.031*sin(t*8.1-.6)+a*.069-h*.049;
-    for(const {wing,d} of wings) wing.rotation.z=d*(.22+.65*sin(t*8.1)+.56*a-.19*h+.27*e.shock-.25*e.sad)+.05;
+    for(const {wing,d} of wings) {
+      const flap=.22+.65*flutter+.56*a-.25*h+.27*e.shock-.25*e.sad;
+      wing.rotation.set(.23*cos(8.1*t)+.11*d*gust,d*(.089-.18*flutter+.38*a),d*flap+.05+.45*gust,'ZXY');
+    }
     beak.rotation.x=.08+.43*a+(.239+.18*sin(t*24))*l+.36*e.shock;
     look(t,h,e);
   };
@@ -629,12 +879,14 @@ function seal(root) {
       }
     }
     g.drop(ink,0,-.013,.24,.054,.029,.039,12,6);
-    // Lacquered customs cap with a brass badge and navy peak.
-    g.drop(navy,0,.148,.072,.234,.033,.201,22,7);
-    g.wheel(brass,0,0,[[.143,.198],[.168,.211],[.177,.208]],24);
-    g.wheel(navy,0,0,[[.175,.183],[.206,.25],[.247,.263],[.268,.219],[.283,0]],24);
-    g.drop(brass,0,.22,.255,.044,.047,.011,12,7);
-    g.drop(red,0,.22,.259,.021,.024,.011,9,6);
+  });
+  const cap=joint(head,'Cap',0,.148,0);
+  batch(cap,'Customs cap',g=>{
+    g.drop(navy,0,0,.072,.234,.033,.201,22,7);
+    g.wheel(brass,0,0,[[-.005,.198],[.02,.211],[.029,.208]],24);
+    g.wheel(navy,0,0,[[.027,.183],[.058,.25],[.099,.263],[.12,.219],[.135,0]],24);
+    g.drop(brass,0,.072,.255,.044,.047,.011,12,7);
+    g.drop(red,0,.072,.259,.021,.024,.011,9,6);
   });
   const fins=sides.map(d=>{
     const wing=joint(body,'Flipper',.194*d,.05,.018);
@@ -646,10 +898,12 @@ function seal(root) {
     return wing;
   });
   return (t,a,h,l,e)=>{
-    body.scale.y=1+.025*sin(t*2.77);
+    body.scale.y=1+.025*sin(t*2.77)-.122*h;
     head.rotation.set(-.085-.17*a-.066*l*sin(t*11)+e.lean,.27*sin(1.66*t),.09*cos(t*3.88)+.23*h);
-    fins[0].rotation.x=.15*sin(t*3)-a*1.25;
-    fins[1].rotation.x=-.15*sin(t*3)-l*.91;
+    cap.position.y=.148+.14*h+.025*a;
+    cap.rotation.set(.18*h+.07*a+.056*l*sin(t*11-.94),.14*h,-.27*h+.035*sin(t*3.88-1));
+    fins[0].rotation.set(.15*sin(t*3)-a*1.25-.55*h,0,-.45*h-.12*l);
+    fins[1].rotation.set(-.15*sin(t*3)-l*.91-.81*h,0,.45*h+.12*l);
     speak(t,a,l,e); look(t,h,e);
   };
 }
@@ -703,7 +957,10 @@ function bell(root) {
     dome.position.y=.364+.051*sin(t*3.5-.76)+.095*a;
     dome.rotation.x=e.lean;
     dome.rotation.z=.063*sin(t*2)+.34*h;
-    for(const {t:k,angle} of streamers) k.rotation.set(.25*sin(t*3.5+angle-.15)-.49*a,angle,.14*cos(t*4+angle),'YXZ');
+    for(const {t:k,angle} of streamers) {
+      const recoil=h*sin(t*16+angle);
+      k.rotation.set(.25*sin(t*3.5+angle-.15)-.49*a-.64*h,angle+.18*recoil,.14*cos(t*4+angle)+.32*recoil,'YXZ');
+    }
     look(t,h,e); speak(t,a,l,e);
   };
 }
@@ -755,9 +1012,9 @@ function collector(root) {
     body.position.y=.314+.012*sin(t*3)-.06*h;
     walk(t*7,.065,h);
     face.rotation.set(-.084-.16*l*sin(t*7)+e.lean,-.12*sin(t*2),.06*cos(t*2.22)+h*.22);
-    drum.rotation.y=.13*sin(t*3)+a*PI;
-    claws[0](t,-.3,a+.13*l-e.lean,.23+.63*a+.25*e.angry,.24*e.sad);
-    claws[1](t,.19,.21+.53*l-.15*a-e.lean,.16+.44*l,.22*e.sad);
+    drum.rotation.set(-.14*h,.13*sin(t*3)+a*PI+.42*h,.07*h*sin(t*27));
+    claws[0](t,-.3,a+.13*l-e.lean+.41*h,.23+.63*a+.25*e.angry,.24*e.sad-.4*h,.065*a);
+    claws[1](t,.19,.21+.53*l-.15*a-e.lean+.27*h,.16+.44*l,.22*e.sad-.36*h,-.024*h);
     look(t,h,e); speak(t,a,l,e);
   };
 }
@@ -766,9 +1023,42 @@ const company={urchin,eel,gull,seal,bell,collector};
 export function foe(kind) {
   const actor=new T.Group();
   actor.name=kind;
-  const animate=company[kind](actor);
-  const feel=expression();
-  actor.userData.pose=({time=0,action=0,hit=0,talk=0,mood}={})=>animate(time,action,hit,talk,feel(mood,time));
+  const impulse=joint(actor,'Recoil');
+  const animate=company[kind](impulse);
+  const feel=expression(),reel=spring(31,.47);
+  let last;
+  actor.userData.pose=({time:t=0,action=0,hit=0,talk=0,mood,defeat=0}={})=>{
+    const dt=t-last;
+    last=t;
+    const p=unit(defeat),bounce=sin(PI*p),peel=smooth(p);
+    const kick=unit(max(hit,pulse(p,.21)));
+    const lag=reel(kick,dt,!(dt>0&&dt<.25));
+    const weight=unit(.67*kick+.33*lag);
+    // Leave the gameplay transform to the collision body. Recoil travels
+    // through the pivot before the costume catches up with the impact.
+    impulse.position.set(0,.046*weight,-.071*lag);
+    impulse.rotation.set(-.128*lag,0,.043*(lag-kick));
+    impulse.scale.set(1+.064*weight,1-.13*weight,1+.056*weight);
+    if(p) {
+      impulse.scale.multiplyScalar(1-.985*peel*peel);
+      if(kind==='gull') {
+        impulse.position.y+=.77*peel;
+        impulse.rotation.y=peel*PI;
+        impulse.rotation.z-=.35*bounce;
+      } else if(kind==='urchin') {
+        impulse.position.y+=.42*bounce;
+        impulse.rotation.z+=1.44*peel;
+      } else if(kind==='eel') {
+        impulse.position.y+=.22*bounce;
+        impulse.rotation.y=-tau*peel;
+        impulse.rotation.z+=.42*bounce;
+      } else {
+        impulse.position.y+=.31*bounce;
+        impulse.rotation.z+=.47*bounce;
+      }
+    }
+    animate(t,action*(1-p),weight,talk,feel(p?'shock':mood,t));
+  };
   actor.userData.pose();
   return actor;
 }

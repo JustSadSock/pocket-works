@@ -85,7 +85,8 @@ export function guidance(hud,input,settings){
         continue
       }
       if(pick==='pull'||pick==='pass'){
-        place(p,1.96,i,pick==='pass'?'send':'pull','act')
+        const delivered=pick==='pass'&&s.things.some(t=>t.kind==='socket'&&t.link===p.cargo?.link&&t.who===i)
+        if(!delivered)place(p,1.96,i,pick==='pass'?'send':'pull','act')
         continue
       }
       if(p.recover){place(p,1.95,i,'brake');continue}

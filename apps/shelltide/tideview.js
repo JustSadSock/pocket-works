@@ -1,6 +1,9 @@
 import * as T from './three.js'
 import {harbour,seasons} from './harbour.js'
 import {sea} from './glaze.js'
+import {movement,handoffs} from './motion.js'
+import {support} from './mechanics.js'
+import {ripples} from './ripples.js'
 import * as Cast from './cast.js'
 import {atolls,parcel} from './atolls.js'
 import {freedom,landingSpot,disembark} from './freedom.js'
@@ -156,7 +159,7 @@ function stage(index){
 }
 function floorAt(land,p){
   let y=-2.81
-  for(const a of land)if(abs(p.x-a.x)<a.w*.5+.09&&abs(p.z-a.z)<a.d*.5+.09&&a.y<=p.y+.27&&(a.kind!=='bridge'||a.active))y=max(y,a.y)
+  for(const a of land)if(abs(p.x-a.x)<a.w*.5+.09&&abs(p.z-a.z)<a.d*.5+.09&&a.y<=p.y+.27&&(a.kind!=='bridge'||a.active))y=max(y,support(a,p.x,p.z))
   return y
 }
 function makeEffects(scene){
@@ -166,11 +169,21 @@ function makeEffects(scene){
   instances.frustumCulled=false;instances.count=0;scene.add(instances)
   const helper=new T.Object3D()
   const shades=[0xfffcde,0xffc749,0xff6a35,0xa4ffff,0x48ceef].map(c=>new T.Color(c))
-  function burst(p,splash=false,n=14){
-    const shift=particles.length
+  const dust=[0xfadfba,0xe2a269,0xffecd1,0xc9f8ff,0x78d9ea,0xe8eaeb,0xda9360].map(c=>new T.Color(c))
+  function burst(p,e={},n=14){
+    const shift=particles.length,power=e.intensity??.84
+    const air=e.type==='dash',celebrate=!e.type||e.type==='win'||e.type==='pickup'
+    const clash=e.type==='hit'||e.type==='fight'||e.type==='attack'
+    const ice=e.material==='ice',timber=['wood','float','bridge','ferry','sink'].includes(e.material)
     for(let i=0;i<n;i++){
-      const f=i*2.397+shift,r=.65+(i%7)*.31
-      particles.push({x:p.x,y:splash?-2.7:p.y+.04,z:p.z,u:sin(f)*r,v:(splash?4.5:1.4)+(i%9)*.42,w:cos(f)*r,age:0,color:splash?3+i%2:i%3})
+      const f=i*2.397+shift,r=(.65+(i%7)*.31)*(.62+.38*power)
+      const h=celebrate?1.1:clash?.86:air?.42:.24
+      const base=ice?3+i%2:timber?i%3:air?5:6
+      const pigment=celebrate||clash?shades[i%3]:dust[base]
+      const bias=air?.27+i*.026:0
+      particles.push({x:p.x,y:p.y+(clash?.51:air?.24:.06),z:p.z,u:sin(f)*r-p.vx*bias,
+        v:(1.32+(i%9)*.46)*h,w:cos(f)*r-p.vz*bias,age:0,pigment,
+        life:.18+h*.34,size:(celebrate?.074:.048)*(.63+.37*power)})
     }
     if(particles.length>160)particles.splice(0,particles.length-160)
   }
@@ -180,11 +193,11 @@ function makeEffects(scene){
       for(let i=particles.length-1;i>=0;i--){
         const p=particles[i]
         p.age+=dt
-        if(p.age>.57){particles.splice(i,1);continue}
+        if(p.age>p.life){particles.splice(i,1);continue}
         p.v-=14*dt;p.x+=dt*p.u;p.y+=p.v*dt;p.z+=dt*p.w
         helper.position.set(p.x,p.y,p.z)
-        helper.scale.setScalar(.072*(1-p.age/.58));helper.rotation.set(p.x,p.z,p.y);helper.updateMatrix()
-        instances.setMatrixAt(n,helper.matrix);instances.setColorAt(n++,shades[p.color])
+        helper.scale.setScalar(p.size*(1-p.age/p.life));helper.rotation.set(p.x,p.z,p.y);helper.updateMatrix()
+        instances.setMatrixAt(n,helper.matrix);instances.setColorAt(n++,p.pigment)
       }
       instances.count=n
       if(n){instances.instanceMatrix.needsUpdate=true;instances.instanceColor.needsUpdate=true}
@@ -198,19 +211,20 @@ export function expedition(index,checkpoint,notify){
   const sail=flyingLetter(scene),lights=lanterns(scene),mail=index===0?postmarks(scene):null
   const backdrop=scenery(scene,Math.floor(index/12)),effects=makeEffects(scene)
   let current=stage(index),sim=freedom(current.map,checkpoint)
-  let next,behind,step=0,localTime=0,lastWalk=[0,0],ready=false,noise=0
+  let next,behind,step=0,localTime=0,ready=false,noise=0,quiet=false
   let x=0,z=0,y=0,yaw=0,distance=0,angle=.285,tween=0,tilt=0,extraZoom=0
   scene.add(current.model.group)
   const actors=[0,1].map(i=>{
     const obj=Cast.crab(i),shade=makeShade(),box=parcel(i)
-    box.position.set(0,.41,.55);box.visible=false;obj.add(box)
+    box.visible=false
     obj.rotation.y=PI
     const ring=new T.Mesh(new T.RingGeometry(.49,.545,36),new T.MeshBasicMaterial({color:colors[i],transparent:true,depthWrite:false}))
     ring.rotation.x=-PI/2
     const rescue=rescueFloat(i)
     scene.add(obj,shade,ring,rescue)
-    return {obj,box,shade,ring,rescue,land:0,twist:PI}
+    return {obj,box,shade,ring,rescue,motion:movement()}
   })
+  const foam=ripples(scene),transfers=handoffs(scene,actors)
   function unload(part){
     if(!part)return
     scene.remove(part.model.group)
@@ -238,7 +252,9 @@ export function expedition(index,checkpoint,notify){
     const old=sim.players
     sim=freedom(current.map)
     disembark(sim,old,shift)
-    for(const p of sim.players)effects.burst({...p,y:1.25},false,32)
+    transfers.reset()
+    for(const h of actors)h.motion.reset()
+    for(const p of sim.players)effects.burst({...p,y:1.25},{},32)
     z+=shift;tween+=shift;step=0
     backdrop.shift(shift)
   }
@@ -246,10 +262,21 @@ export function expedition(index,checkpoint,notify){
     localTime+=dt
     for(const e of sim.tick(dt,inputs)||[]){
       const i=e.i===1?1:0,p=sim.players[i]
-      if(e.type==='land'||e.type==='bounce')actors[i].land=1
+      actors[0].motion.event(e,0,sim)
+      actors[1].motion.event(e,1,sim)
+      transfers.event(e,sim)
+      foam.event(e,p)
+      current.model.react?.(e,p,sim)
+      if(e.type==='fight'&&current.foes[e.targetId])current.foes[e.targetId].userData.defeatedAt=localTime
       if(e.type==='hit')noise=.16
-      if(['jump','land','dash','fall','hit','attack','win','switch','rescue','bounce','pickup'].includes(e.type))
-        effects.burst(p,e.type==='fall',e.type==='win'?52:e.type==='land'?7:13)
+      if(e.type==='land'||e.type==='bump')noise=max(noise,((e.intensity||0)-.51)*.12)
+      if(!quiet){
+        if(e.type==='win')for(const q of sim.players)effects.burst(q,e,32)
+        else if(e.type==='land'||e.type==='jump'){
+          if(!['sand','ice'].includes(e.material))effects.burst(p,e,Math.ceil(10*(e.intensity||.36)))
+        }else if(['hit','attack','fight','dash','bounce','pickup','bump','brush'].includes(e.type))
+          effects.burst(p,e,e.type==='dash'?16:9)
+      }
       notify(e)
     }
     effects.tick(dt)
@@ -257,21 +284,13 @@ export function expedition(index,checkpoint,notify){
     if(!next&&step>22&&-min(sim.players[0].z,sim.players[1].z)>max(2,current.map.length-32))preview()
     if(behind&&max(sim.players[0].z,sim.players[1].z)<-8){unload(behind);behind=null}
     noise=max(0,noise-dt)
-    for(const [i,p] of sim.players.entries()){
-      const a=actors[i]
-      a.land=max(0,a.land-6.5*dt)
-      a.twist+=atan2(sin(p.facing-a.twist),cos(p.facing-a.twist))*min(1,dt*18)
-      if(p.grounded&&hypot(p.vx,p.vz)>2.3&&localTime-lastWalk[i]>.29){
-        notify({type:'foot',i,material:sim.land[p.ground]?.kind})
-        lastWalk[i]=localTime
-      }
-    }
   }
-
 
   function view(dt,ratio,reduced,speaker,touchHeight=0){
     const [a,b]=sim.players,mid=(a.z+b.z)/2,t=reduced?0:localTime
+    quiet=reduced
     current.model.tick(sim,t,reduced)
+    foam.tick(sim,dt,t,reduced)
     sail.update(sim,dt,t,reduced)
     lights.tick(sim,t,reduced)
     mail?.tick(sim,t,reduced)
@@ -350,20 +369,18 @@ export function expedition(index,checkpoint,notify){
     camera.lookAt(repeat);camera.updateProjectionMatrix();ready=true
     backdrop.tick(x,z,t,tween*.005)
     for(const [i,p] of sim.players.entries()){
-      const {obj,box,shade,ring,twist,land}=actors[i]
-      obj.position.set(p.x,p.y+.025,p.z)
-      const fall=p.fallen>0,shrink=fall?.82:1,squat=reduced?0:land*.19
-      obj.rotation.set(!p.grounded?limit(p.vy*.016,-.25,.25):0,twist,fall?.23*sin(t*15):0,'YXZ')
-      obj.scale.set((1+squat*.48)*shrink,(1-squat)*shrink,(1+squat*.48)*shrink)
+      const {obj,shade,ring,motion}=actors[i]
+      motion.pose(obj,sim,i,dt,t,reduced,speaker)
+      const fall=p.fallen>0
       const buoy=actors[i].rescue
       buoy.visible=fall
       buoy.position.set(p.x,Math.max(.66,p.safe.y+1.1)+.08*sin(t*6),p.z)
       buoy.scale.setScalar(.12*distance)
-      const talk=String(i)===speaker
-      obj.userData.pose({time:t,speed:limit(hypot(p.vx,p.vz)/6.5,0,1),house:i,action:max(p.action||0,p.cargo?.6:0,p.grounded?0:.57),hit:p.hit||0,talk:talk?1:0,mood:fall||p.hit?'shock':sim.won?'happy':'calm'})
-      box.visible=!!p.cargo
+      const deck=sim.land[p.ground]
+      shade.rotation.set(-PI/2+(deck?.pitch||0),0,deck?.roll||0,'ZXY')
       const floor=floorAt(sim.land,p)
-      shade.position.set(p.x,floor+.06,p.z)
+      shade.visible=!fall
+      shade.position.set(p.x,floor+.043,p.z)
       shade.scale.setScalar(limit(1.5-(p.y-floor)*.21,.68,1.6))
       const target=landingSpot(sim,p)
       ring.visible=!!target&&!fall
@@ -374,20 +391,22 @@ export function expedition(index,checkpoint,notify){
       }
 
     }
+    transfers.update(sim,dt,reduced)
     for(const [j,o] of sim.things.entries()){
       const enemy=current.foes[j]
       if(!enemy)continue
-      enemy.visible=!o.done
+      const defeat=o.done?limit((localTime-(enemy.userData.defeatedAt??-1))/.46,0,1):0
+      enemy.visible=!o.done||(!reduced&&defeat<1)
       if(!enemy.visible)continue
       const p=hypot(o.x-a.x,o.z-a.z)<hypot(o.x-b.x,o.z-b.z)?a:b
       enemy.position.set(o.x,o.y,o.z)
       enemy.rotation.y=atan2(p.x-o.x,p.z-o.z)
-      enemy.userData.pose({time:t,mood:o.hit?'shock':'angry',hit:o.hit||0,action:o.action||0})
+      enemy.userData.pose({time:t,defeat,mood:o.hit?'shock':'angry',hit:o.hit||0,action:o.action||0})
     }
   }
   function dispose(){
     unload(behind);unload(current);unload(next)
-    backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
+    transfers.dispose();foam.dispose();backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
     for(const h of actors){
       h.box.userData.dispose?.()
       h.rescue.material.map.dispose();h.rescue.material.dispose()

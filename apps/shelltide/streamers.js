@@ -260,7 +260,9 @@ export function lastHarbour(){
       call.position.set(v.x*.976,v.y+1.19+sin(6.6*t)*.061,.24)
       actor.position.set(p.x*(1-home)+sign*.623*home,p.y*(1-home)-.44-.38*home+sin(home*PI)*.43,0)
       actor.rotation.set(0,-sign*(2.28-.88*home)-p.vx*.023,-p.vx*.025)
-      actor.userData.pose({time:t,action:on?.86:max(s.rise,abs(p.vy)*.09),speed:.15,house:i,mood:on||burst>.5?'happy':'calm'})
+      const motion={reduced,air:1,sail:home,reach:on?1:close?.6:.28,lookX:sign*min(1,abs(v.x-p.x)),
+        lookY:on?.56:-.14,side:p.vx*.11,rise:max(-1,min(1,p.vy*.11))}
+      actor.userData.pose({time:t,motion,action:on?.86:max(s.rise,abs(p.vy)*.09),speed:.15,house:i,mood:on||burst>.5?'happy':'calm'})
       shade.position.set(actor.position.x,p.y-.417,0)
       wheel.position.set(v.x*.97,v.y-.091,-.39)
       wheel.visible=!s.finished
