@@ -274,7 +274,8 @@ export function draw(ctx, k, v, n) {
       }
     } else {
       line('M16 17Q16 75 50 69Q84 75 84 17', navy, 6);
-      if (v === 4) for (let i = 0; i < 8; i++) ring(50 - 34 * Math.cos(i * 0.45), 18 + 50 * Math.sin(i * 0.45), 6);
+      if (v === 4)
+        for (let i = 0; i < 8; i++) ring(50 - 34 * Math.cos(i * 0.45), 18 + 50 * Math.sin(i * 0.45), 6);
       gem(50, 65, 0.9, c);
     }
     shine(83, 29, 8, gold);
@@ -464,6 +465,22 @@ export function draw(ctx, k, v, n) {
         oval(42, 41, 29, 29, c);
         oval(42, 41, 22, 22, sky);
         shine(34, 32, 7);
+        break;
+      case 8:
+        // A butterfly emerging from a fan of cards.
+        for (const side of [-1, 1]) {
+          save(50, 48, side * 0.54, () => box(-23, -34, 46, 65, 7, white));
+          line(side < 0 ? 'M50 39Q49 25 38 22' : 'M50 39Q51 25 62 22', navy, 4);
+          oval(50 + side * 20, 62, 16, 15, mint);
+          oval(50 + side * 23, 44, 19, 17, '#fb7993');
+          dot(50 + side * 26, 42, 7, gold);
+          shine(50 + side * 20, 64, 6, white);
+        }
+        oval(50, 56, 7, 21, navy);
+        dot(50, 38, 10, navy);
+        dot(47, 37, 2, white);
+        dot(53, 37, 2, white);
+        break;
     }
   }
 }

@@ -1,5 +1,6 @@
 import * as T from './assets/table.min.js';
-import { cloth, card } from './print.js';
+import { reels, symbols } from './rules.js';
+import { cloth, card, reelIcon, type } from './print.js';
 import { gold, inks, navy, white } from './art.js';
 // Piko has one WebGL surface. CPU renderers pay the texture filtering and
 // triangle setup cost every frame, even for the scenery behind the table.
@@ -287,14 +288,18 @@ function purse(g, o) {
   m.slab(0, 0, 2, o.w - 2, 26, 5, 2, navy);
   m.finish();
   const stacks = [];
+  g.userData.tokens = [];
   for (let j = 0; j < cols; j++) {
+    const stack = place(g, new T.Group(), 0, 0, 0);
     const count = Math.min(10, n - j * 10),
       x = (j - (cols - 1) * 0.5) * w;
     const h = Math.min(3.4, w * 0.26);
     for (let i = 0; i < count; i++) {
-      const half = 2 * (10 * j + i) + 1 === o.amount;
+      const part = 10 * j + i === n - 1 ? (o.amount % 2) / 2 : 0,
+        half = part === 0.5,
+        copper = part && !half;
       const z = 4 + (i + 0.5) * h;
-      m.lathe(x, 0, z, w * 0.46, w * 0.46, h, half ? '#7d9bb6' : '#b95b14');
+      m.lathe(x, 0, z, w * 0.46, w * 0.46, h, copper ? '#a04f2f' : half ? '#7d9bb6' : '#b95b14');
       m.lathe(
         x,
         0,
@@ -302,15 +307,32 @@ function purse(g, o) {
         w * 0.49,
         w * 0.49,
         h * 0.68,
-        half ? '#d7edff' : i % 5 === 4 ? '#ffae28' : '#ffdc55'
+        copper ? '#fb9962' : half ? '#d7edff' : i % 5 === 4 ? '#ffae28' : '#ffdc55'
       );
       if (i === count - 1) {
-        m.ring(x, 0, z + h * 0.47, w * 0.407, w * 0.04, half ? white : '#ffeb89');
-        for (let l = 0; l < 3; l++)
-          m.slab(x, 0, z + h * 0.55, w * 0.53, w * 0.116, 0.89, 0, half ? white : gold, 0, (l * pi) / 3);
+        m.ring(x, 0, z + h * 0.47, w * 0.407, w * 0.04, copper ? '#ffd3a5' : half ? white : '#ffeb89');
+        if (part) {
+          for (let l = 0; l < part * 4; l++)
+            m.slab(
+              x + (l - (part * 4 - 1) * 0.5) * w * 0.17,
+              0,
+              z + h * 0.55,
+              w * 0.09,
+              w * 0.38,
+              0.84,
+              0,
+              white
+            );
+        } else
+          for (let l = 0; l < 3; l++)
+            m.slab(x, 0, z + h * 0.55, w * 0.53, w * 0.116, 0.89, 0, gold, 0, (l * pi) / 3);
       }
+
+      const token = place(stack, new T.Group(), x, 0, z);
+      place(token, m.finish(), -x, 0, -z);
+      g.userData.tokens.push({ token, x, z });
     }
-    stacks.push(m.finish());
+    stacks.push(stack);
   }
   g.userData.stacks = stacks;
 }
@@ -463,6 +485,86 @@ function friend(g, o) {
   }
 }
 
+function casino(g, o) {
+  const m = model(g, 60),
+    red = '#af2537',
+    dark = '#422139';
+  m.slab(0, 0, 14, 326, 218, 28, 13, dark);
+  m.slab(0, 1, 27, 318, 209, 22, 10, '#f15443');
+  m.slab(0, -9, 37, 304, 158, 11, 6, gold);
+  m.slab(0, -9, 43, 291, 146, 9, 5, dark);
+  m.slab(0, 83, 70, 217, 35, 62, 6, red);
+  print(
+    g,
+    canvas(212, 30, (c) => type(c, 'К А З И Н О', 106, 16, 26, '#fff0a8', 199)),
+    212,
+    30,
+    3,
+    0,
+    83,
+    102,
+    true
+  );
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 4; j++) m.oval(side * (118 + j * 10), 85, 44, 4, 4, 4, white);
+    for (let j = 0; j < 7; j++) m.oval(side * 154, j * 22 - 76, 40, 4, 4, 4, j % 2 ? gold : white);
+    m.lathe(side * 164, -20, 19, 9, 9, 20, gold, 0, 0, Math.PI / 2);
+    m.oval(side * 172, -18, 19, 11, 11, 11, dark);
+  }
+  const wheels = [];
+  for (let tier = 0; tier < 3; tier++) {
+    const x = (tier - 1) * 95;
+    const strip = [
+      [-1, 5, 0, 6, 5, -1, 0, 5],
+      [-1, 6, 7, 0, 4, 5, 6, 7],
+      [-1, 4, 0, 7, 4, 6, 0, 7],
+    ][tier];
+    const wheel = place(g, new T.Group(), x, -9, 44);
+    const stock = model(wheel);
+    const r = 55;
+    for (let j = 0; j < strip.length; j++) {
+      const a = (j * pi) / 4;
+      const pic = canvas(
+        166,
+        90,
+        (c) => {
+          c.fillStyle = j % 2 ? '#fff5d8' : '#fffdf4';
+          c.fillRect(0, 0, 166, 90);
+          reelIcon(c, strip[j], 83, 44, 83);
+        },
+        o.small ? 0.42 : 1.25
+      );
+      print(wheel, pic, 83, 45.65, 0, 0, -r * Math.sin(a), r * Math.cos(a), false, a);
+    }
+    stock.add(new T.CylinderGeometry(53, 53, 82, 24), white, 0, 0, 0, 0, 0, pi / 2);
+    stock.finish(false);
+    for (const side of [-1, 1]) {
+      m.slab(x + side * 44, -9, 71, 6, 127, 59, 3, red);
+      m.slab(x + side * 44, -9, 100, 6, 125, 4, 2, gold);
+      m.oval(x + side * 43, -9, 104, 5, 5, 4, '#fd4238');
+    }
+    wheels.push({ wheel, strip });
+  }
+  for (const side of [-1, 1]) {
+    m.slab(0, -9 + side * 64, 71, 287, 17, 60, 7, red);
+    m.slab(0, -9 + side * 56, 100, 286, 4, 5, 2, gold);
+  }
+  m.finish();
+  const bulbs = [];
+  for (let i = 0; i < 13; i++) {
+    m.oval((i - 6) * 21, -104, 44, 5, 5, 4, i % 2 ? gold : white);
+    const lamp = place(g, new T.Group(), (i - 6) * 21, -104, 44);
+    place(lamp, m.finish(false), -(i - 6) * 21, 104, -44);
+    bulbs.push(lamp);
+  }
+  const lever = place(g, new T.Group(), 172, -18, 21);
+  const stick = model(lever);
+  stick.lathe(0, 40, 0, 4, 5, 80, gold, pi / 2);
+  stick.oval(0, 78, 0, 14, 14, 14, '#f03933');
+  stick.oval(-4, 82, 12, 4, 4, 3, white);
+  stick.finish();
+  g.userData.casino = { wheels, bulbs, lever };
+}
 function canopy(m, w, y, z) {
   const stripe = w / 9;
   for (let i = -4; i <= 4; i++) {
@@ -563,6 +665,10 @@ export function solid(o, sides) {
     purse(g, o);
     return g;
   }
+  if (kind === 'casino') {
+    casino(g, o);
+    return g;
+  }
   if (kind === 'stall') {
     stall(g, o);
     return g;
@@ -628,7 +734,7 @@ export function solid(o, sides) {
       }
     }
   } else if (kind === 'coin') {
-    const rim = o.half ? '#bbd5e7' : '#ffd258';
+    const rim = o.half === 0.25 || o.half === 0.75 ? '#ffc396' : o.half ? '#bbd5e7' : '#ffd258';
     m.lathe(0, 0, 0, w * 0.485, w * 0.485, d, o.edge);
     for (const s of [-1, 1]) m.ring(0, 0, s * d * 0.41, w * 0.455, w * 0.038, rim);
     for (let j = 0; j < 22; j++) {
@@ -672,8 +778,15 @@ export function solid(o, sides) {
       isPaper ? r : r - 2,
       0,
       0,
-      d / 2 + (isPaper ? 0.06 : 0.5)
+      d / 2 + (isPaper ? 0.06 : isKey ? 1.2 : 0.5)
     );
+
+    if (o.mark === 'check') {
+      m.slab(-7, -3, 9, 16, 5, 4, 1, white, 0, -0.78);
+      m.slab(5, 1, 9, 27, 5, 4, 1, white, 0, 0.78);
+    } else if (o.mark === 'cross') {
+      for (const s of [-1, 1]) m.slab(0, 0, 9, 27, 5, 4, 1, navy, 0, s * 0.785);
+    }
     if (o.raised) {
       const x = -w * 0.32,
         y = h * 0.38;

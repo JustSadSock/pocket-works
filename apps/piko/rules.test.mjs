@@ -1,7 +1,21 @@
 import { capture, movement } from './motion.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { create, valid, match, decide, act, power, family, ink, current } from './rules.js';
+import {
+  create,
+  MOLT,
+  reels,
+  prize,
+  symbols,
+  valid,
+  match,
+  decide,
+  act,
+  power,
+  family,
+  ink,
+  current,
+} from './rules.js';
 
 function turn(h = [0, 1], n = 2) {
   const g = create(n, 1, [6, ...Array(n - 1).fill(3)]);
@@ -9,21 +23,22 @@ function turn(h = [0, 1], n = 2) {
   g.players[0].hand = h.slice();
   return g;
 }
-test('111 physical cards, exact 16 per ink, 8 per family and 15 specials', () => {
+test('112 physical cards, exact 16 per ink, 8 per family and 16 specials', () => {
   for (let n = 2; n <= 6; n++) {
     const g = create(n, n, [...Array(n - 1).fill(1), 4]);
     assert(valid(g));
     assert.equal(g.turn, n - 1);
     assert(g.players.every((p) => p.hand.length === 6));
     assert.equal(g.market.length, 3);
-    const ids = Array.from({ length: 111 }, (_, i) => i);
+    const ids = [...g.deck, ...g.market, ...g.players.flatMap((q) => q.hand)];
+    assert.equal(ids.length, 112);
     for (let j = 0; j < 6; j++) assert.equal(ids.filter((i) => ink(i) === j).length, 16);
     for (let j = 0; j < 12; j++) {
       const list = ids.filter((i) => family(i) === j);
       assert.equal(list.length, 8);
       assert.equal(new Set(list.map(ink)).size, 6);
     }
-    assert.equal(ids.filter((i) => power(i) >= 0).length, 15);
+    assert.equal(ids.filter((i) => power(i) >= 0).length, 16);
     const picked = g.market[1];
     assert(!act(g, { type: 'end' }));
     assert(act(g, { type: 'take', id: picked }));
@@ -57,7 +72,7 @@ test('pass survives a takeover and reverse, then everyone is eligible for the ne
   current(g).hand = [4, 5, 6];
   g.drawn = true;
   act(g, { type: 'set', ids: [4, 5, 6] });
-  assert.equal(g.bank, 14);
+  assert.equal(g.bank, 7);
   const end = () => {
     g.drawn = true;
     act(g, { type: 'end' });
@@ -70,14 +85,15 @@ test('pass survives a takeover and reverse, then everyone is eligible for the ne
   end();
   assert.equal(g.turn, 0);
   assert.deepEqual(g.passed, [2, 3]);
-  assert.equal(g.bank, 14);
+  assert.equal(g.bank, 7);
   current(g).hand = [15, 14];
   g.drawn = true;
   assert(act(g, { type: 'set', ids: [15, 14] }));
   end();
   assert.equal(g.turn, 1);
   end();
-  assert.equal(g.players[0].score, 18);
+  assert.equal(g.players[0].score, 13);
+  assert.equal(g.players[1].score, 5);
   assert(!g.bank);
   assert.equal(g.turn, 0);
   assert.deepEqual(g.passed, []);
@@ -96,12 +112,41 @@ test('open market holds the remaining batch across turns and refills after the t
   assert.equal(g.market.length, 3);
   assert(valid(g));
 });
-test('shop, lock, victory with a fractional pot and no second purchase', () => {
-  const g = turn([0, 13, 20]);
-  current(g).score = 97;
-  assert(act(g, { type: 'buy', k: 4 }));
-  assert.equal(current(g).score, 87);
-  assert(!act(g, { type: 'buy', k: 5 }));
+
+test('Each wheel follows the advertised weights, cost and one spin per turn', () => {
+  for (let tier = 0; tier < 3; tier++) {
+    const counts = symbols.map(() => 0);
+    for (let i = 0; i < 20; i++) counts[symbols.indexOf(prize(tier, (i + 0.5) / 20))]++;
+    assert.deepEqual(counts, reels[tier].weights);
+    assert.equal(counts[0], [9, 5, 2][tier]);
+    assert.equal(counts[5], [0, 2, 6][tier]);
+    const g = turn([1, 2]);
+    current(g).score = reels[tier].cost - 0.5;
+    assert(!act(g, { type: 'spin', tier }));
+    current(g).score = 20;
+    assert(act(g, { type: 'spin', tier }));
+    assert(!act(g, { type: 'spin', tier: 0 }));
+    assert.equal(current(g).score, 20 + (g.spin.result === 0 ? 1 : -1) * reels[tier].cost);
+  }
+});
+test('Molt is deck only, draws before discarding, preserves count and retires casino cards', () => {
+  const g = turn([MOLT, 1, 2, 111]);
+  g.deck = [3];
+  g.discard = [4, 5];
+  assert(act(g, { type: 'use', id: MOLT }));
+  assert.deepEqual(current(g).hand.sort(), [3, 4, 5]);
+  assert.deepEqual(g.discard, [1, 2, MOLT]);
+  assert(g.used);
+  const empty = turn([MOLT]);
+  assert(!act(empty, { type: 'use', id: MOLT }));
+  const low = turn([MOLT, 1, 2]);
+  low.deck = [3];
+  assert(!act(low, { type: 'use', id: MOLT }));
+  assert.deepEqual(current(low).hand, [MOLT, 1, 2]);
+});
+test('lock wins with a fractional pot', () => {
+  const g = turn([0, 13, 20, 111]);
+  current(g).score = 87;
   assert(!act(g, { type: 'use', id: 111 }));
   g.bank = 8;
   g.owner = 1;
@@ -209,4 +254,37 @@ test('Picking the third market card moves it into the hand and refills from stoc
     assert.equal(routes.get(to).source, 'card70');
     for (const id of g.market) assert.equal(routes.get('card' + id).source, 'stock');
   }
+});
+
+test('Only the bank is at risk, all six rewards split exactly and the private share can win instantly', () => {
+  for (const ids of [
+    [0, 1],
+    [0, 1, 2],
+    [0, 1, 2, 3],
+    [0, 13],
+    [0, 13, 20],
+    [0, 13, 20, 27],
+  ]) {
+    const g = turn([...ids, 113]);
+    const share = match(ids).value / 2;
+    assert(act(g, { type: 'set', ids }));
+    assert.equal(g.bank, share);
+    assert.equal(current(g).score, share);
+    assert(act(g, { type: 'use', id: 113 }));
+    assert.equal(g.bank, 0);
+    assert.equal(current(g).score, share);
+    const win = turn(ids);
+    current(win).score = 100 - share;
+    assert(act(win, { type: 'set', ids }));
+    assert.equal(win.winner, 0);
+    assert.equal(current(win).score, 100);
+    assert(!act(win, { type: 'end' }));
+  }
+  const saved = create(3, 1, [6, 1, 2]);
+  saved.players[1].score = 2.5;
+  saved.bank = 4.5;
+  saved.owner = 2;
+  assert(valid(JSON.parse(JSON.stringify(saved))));
+  saved.bank = 4.25;
+  assert(!valid(saved));
 });

@@ -279,6 +279,18 @@ export function createTable(el, project) {
       changed = clock;
     }
     const routes = routeSources();
+    if (routes.molt) {
+      routes.molt.forEach((key, i) => {
+        const old = pieces.get(key);
+        if (!old) return;
+        old.molting = i;
+        pieces.delete(key);
+        pieces.set(Symbol(key), old);
+      });
+    }
+    const payout = routes.split && target.screen === 'play' && !reduce.matches;
+    const anchor = payout && list.find((o) => o.id === 'potRest');
+
     const change = !view || target.screen !== to.screen;
     const shopping = rack && ['shop', 'buy'].includes(to.screen) && ['shop', 'buy'].includes(target.screen);
     if (change && !shopping) {
@@ -343,6 +355,22 @@ export function createTable(el, project) {
       if (o.mount) {
         o.group = rack;
         rack.g.add(o.mesh);
+      }
+
+      if (o.kind === 'casino') {
+        const fresh = old && o.spin && old.spin?.seq !== o.spin.seq;
+        const { wheels } = o.mesh.userData.casino;
+        if (fresh && !reduce.matches) {
+          const { tier, result } = o.spin;
+          const { strip, wheel } = wheels[tier],
+            a = wheel.rotation.x;
+          const stop = (-strip.indexOf(result) * Math.PI) / 4;
+          o.run = {
+            time: clock,
+            start: a,
+            stop: stop + (4 + Math.ceil((a - stop) / (Math.PI * 2))) * Math.PI * 2,
+          };
+        } else if (same) o.run = old.run;
       }
       const end = location(o, target.buttons);
       if (o.id === 'merchant' && !old) react(o.seat, 'wave');
@@ -417,6 +445,29 @@ export function createTable(el, project) {
         o.alt = ms ? (old?.alt ?? start.z + (o.delay || 0) * 0.24) : end.z;
         o.vz = old?.vz || 0;
       }
+
+      if (anchor) {
+        const { actor, amount, fast } = routes.split;
+        const ms = fast ? 0.51 : 1;
+        const from = { x: anchor.x, y: anchor.y - 26, z: 63 };
+        if (o.id === 'money' + actor) {
+          o.mesh.userData.earning = {
+            from,
+            ms,
+            first: Math.floor((o.amount - amount) / 2),
+            time: clock + 380 * ms,
+          };
+          o.payday = clock + 780 * ms;
+        }
+        if (
+          o.id.startsWith('cash') &&
+          (!same || o.id === list.filter((z) => z.id.startsWith('cash')).at(-1)?.id)
+        ) {
+          o.mesh.userData.earning = { from, ms, time: clock + ms * (380 + (Number(o.id.slice(4)) % 4) * 55) };
+          o.alt = end.z;
+          o.vz = 0;
+        }
+      }
       pieces.set(o.id, o);
     }
     for (const [id, o] of pieces)
@@ -444,6 +495,15 @@ export function createTable(el, project) {
           ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
           : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };
       }
+    for (const o of pieces.values()) {
+      if (o.out && o.molting != null && !reduce.matches && target.screen === 'play') {
+        o.startAt = clock + o.molting * 31;
+        o.ms = 515;
+        o.flight = true;
+        const pile = pieces.get('stock')?.end;
+        o.end = { ...o.start, x: pile?.x ?? -130, y: pile?.y ?? 10, z: 46, k: 0.02 };
+      }
+    }
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     // Commit hit regions immediately, then finish touch dispatch before
@@ -648,6 +708,26 @@ export function createTable(el, project) {
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
 
+      if (mesh.userData.casino) {
+        const { wheels, bulbs, lever } = mesh.userData.casino;
+        const t = o.run ? clamp((clock - o.run.time) / (o.msRoll || 2100)) : 1;
+        if (t < 1) active = true;
+        const p = clamp((t - 0.06) / 0.94);
+        const pull = Math.sin(Math.PI * clamp(t * 3.5));
+        lever.rotation.x = 0.29 + 1.38 * pull;
+        wheels.forEach(({ wheel, strip }, j) => {
+          if (o.spin?.tier === j) {
+            const smooth = p < 0.18 ? (p * p) / 0.18 : 1 - (1 - p) ** 2 / 0.82;
+            const bounce = Math.sin(clamp((p - 0.84) / 0.16) * Math.PI * 2) * 0.081;
+            wheel.rotation.x = o.run
+              ? mix(o.run.start, o.run.stop, smooth) + bounce
+              : (-strip.indexOf(o.spin.result) * Math.PI) / 4;
+          } else wheel.rotation.x = (-[1, 2, 4][j] * Math.PI) / 4;
+        });
+        bulbs.forEach((bulb, i) => {
+          bulb.scale.setScalar(t < 1 ? 0.65 + 0.65 * (0.5 + 0.5 * Math.sin(44 * t - i)) : 1);
+        });
+      }
       if (mesh.userData.bell) {
         const { dome, button, waves } = mesh.userData.bell;
         const p = clamp((clock - ringAt) / 980);
@@ -680,6 +760,40 @@ export function createTable(el, project) {
       }
       if (pressed === id && !drag && o.kind !== 'bell') mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
+
+      const pay = mesh.userData.earning;
+      if (pay && !o.out) {
+        const fly = (token, index, x, y, z) => {
+          const p = clamp((clock - pay.time - index * 65 * pay.ms) / (600 * pay.ms)),
+            f = ease(p),
+            arch = Math.sin(Math.PI * f);
+          if (p < 1) active = true;
+          token.position.set(
+            mix(pay.from.x - b.x, x, f) + (pay.first != null ? 54 : -47) * arch,
+            mix(pay.from.y - b.y, y, f),
+            mix(pay.from.z - b.z, z, f) + arch * 103
+          );
+          token.rotation.x = (1 - f) * Math.PI * 2;
+          token.scale.setScalar(Math.min(1, 6 * p) * (1 + arch * (pay.first == null ? 0.12 : 0.8)));
+        };
+        if (pay.first == null) {
+          const p = clamp((clock - pay.time) / (600 * pay.ms)),
+            f = ease(p),
+            arch = Math.sin(f * Math.PI);
+          mesh.position.set(
+            mix(pay.from.x, b.x, f) - 42 * arch,
+            mix(pay.from.y, b.y, f),
+            mix(pay.from.z, b.z, f) + arch * 94
+          );
+          mesh.rotateX((1 - f) * Math.PI * 2);
+          mesh.scale.multiplyScalar(Math.min(1, 6 * p));
+          if (p < 1) active = true;
+        } else
+          mesh.userData.tokens.forEach(({ token, x, z }, i) => {
+            if (i >= pay.first) fly(token, i - pay.first, x, 0, z);
+          });
+        if (clock - pay.time >= 940 * pay.ms) delete mesh.userData.earning;
+      }
       if (!reduce.matches && !o.out && !drag) {
         if (o.pulse != null) {
           const phase = clamp((clock - o.pulse - (o.beat || 0) * 88) / 1050);
@@ -717,11 +831,15 @@ export function createTable(el, project) {
     let best,
       dist = Infinity;
     for (const o of pieces.values()) {
-      if (!o.cmd || o.out) continue;
+      if ((!o.cmd && !o.interactive) || o.out) continue;
       const hit = ray.intersectObject(o.mesh, true)[0];
       if (hit && hit.distance < dist) {
         dist = hit.distance;
-        best = o;
+        if (o.interactive) {
+          const xx = o.mesh.worldToLocal(hit.point).x;
+          const tier = Math.max(0, Math.min(2, Math.round(xx / 95) + 1));
+          best = xx > 155 && o.chosen != null ? pieces.get('slot1') : pieces.get('wheel' + tier);
+        } else best = o;
       }
     }
     return best;

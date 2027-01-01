@@ -51,7 +51,7 @@ test('Deal from the 3D menu, take a market card and restore the private screen',
   await expect(page.locator('[data-action^="pick"]')).toHaveCount(7);
   expect(errors).toEqual([]);
 });
-test('Inspect a four-card bank, buy a shield at the stall and pass', async ({ page }) => {
+test('Inspect a four-card bank, spin the middle reel and pass', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const g = create(3, 3, [6, 4, 1]);
@@ -79,15 +79,15 @@ test('Inspect a four-card bank, buy a shield at the stall and pass', async ({ pa
   await page.locator('[data-action^="market"]').first().tap();
   expect((await read()).game.market).toHaveLength(2);
   await button('shop').tap();
-  await button('buy5').tap();
-  await button('purchase').tap();
-  await button('pick112').tap();
-  await button('power').tap();
-  expect((await read()).camera.effect).toContain('Щит');
+  await button('tier1').tap();
+  await button('spin').tap();
+  await button('collect').tap();
+  const outcome = (await read()).game.spin;
+  expect(outcome.tier).toBe(1);
   await button('end').tap();
   const state = await read();
   expect(state.game.passed).toEqual([0]);
-  expect(state.game.scores[0]).toBe('2');
+  expect(state.game.scores[0]).toBe(outcome.result === 0 ? '8' : '2');
   expect(state.screen).toBe('pass');
   expect(errors).toEqual([]);
 });

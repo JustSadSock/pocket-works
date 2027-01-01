@@ -1,3 +1,4 @@
+import { MOLT } from './rules.js';
 import * as T from './assets/table.min.js';
 import { solid, canvas, dispose } from './studio.js';
 import { card } from './print.js';
@@ -83,6 +84,7 @@ function caption(g, me) {
       'Щит поднят',
       'Банк взорван',
       'Поиск в колоде',
+      'Линька',
     ][k]
   );
 }
@@ -117,7 +119,7 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
   }
 
   const physical = source?.drag;
-  const hero = physical ? add(source.mesh) : paper(k < 4 ? 96 + k : 111 + k - 4);
+  const hero = physical ? add(source.mesh) : paper(k === 8 ? MOLT : k < 4 ? 96 + k : 111 + k - 4);
   const baseWidth = physical ? source.w : 84;
   const origin = source?.now || from;
   const orientation = origin.q?.clone();
@@ -159,6 +161,21 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
         glass.rotation.set(0.44, 0, 0.55);
         glass.scale.setScalar(Math.sin(pi * clamp(t / 0.66)));
       });
+    } else if (k === 8) {
+      for (let i = 0; i < 8; i++) {
+        const wing = part(new T.SphereGeometry(1, 9, 6), i % 2 ? gold : '#46ddc1');
+        actions.push((t) => {
+          const a = (i * pi) / 4 + t * 4,
+            swirl = Math.sin(t * pi);
+          wing.position.set(
+            100 * Math.cos(a) * swirl,
+            68 + 82 * Math.sin(a) * swirl,
+            115 + 34 * Math.sin(2 * a)
+          );
+          wing.rotation.set(0.55, a, 0.3);
+          wing.scale.set(5 * swirl, 13 * swirl, 4 * swirl);
+        });
+      }
     } else if (k === 1) {
       for (const s of [0, pi]) {
         const arrow = add(new T.Group());

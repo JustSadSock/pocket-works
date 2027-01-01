@@ -14,7 +14,8 @@ export function capture(g, me) {
   };
 }
 export function movement(before, g, a, fast) {
-  const { me, actor, counts, hand, market } = before;
+  const { me, counts, hand, market } = before;
+  const actor = a.type === 'use' ? g.fx.actor : before.actor;
   const now = g.players[me].hand;
   const added = now.filter((id) => !hand.includes(id));
   const lost = hand.filter((id) => !now.includes(id));
@@ -35,11 +36,15 @@ export function movement(before, g, a, fast) {
     for (let j = 0; j < n; j++) fly(receive(actor, j), picked != null ? card(picked) : 'stock', j * 115);
     for (const id of g.market) if (!market.includes(id)) fly(card(id), 'stock', 145, 530);
   } else if (a.type === 'set') {
+    const amount = g.players[actor].score - before.scores[actor];
+    if (amount > 0) routes.split = { amount, actor, fast };
     g.pot
       .slice(-g.lastSize)
       .forEach((id, j) =>
         fly(card(id), actor === me ? card(id) : back(actor, counts[actor] - 1 - j), 55 * j, 620)
       );
+  } else if (a.type === 'spin' && g.spin?.result > 0) {
+    fly(receive(actor), actor === me ? 'prizeCard' : 'stall', actor === me ? 0 : 1300, 690);
   } else if (a.type === 'buy') {
     fly(receive(actor), actor === me ? 'store' + power(added[0]) : 'stall', 100, 735);
   } else if (a.type === 'use') {
@@ -57,6 +62,14 @@ export function movement(before, g, a, fast) {
           1300,
           -1
         );
+    }
+    if (k === 8) {
+      const n = g.players[actor].hand.length;
+      for (let i = 0; i < n; i++) fly(receive(actor, i), 'stock', 710 + i * 38, 705);
+      routes.molt =
+        actor === me
+          ? lost.filter((id) => id !== used).map(card)
+          : Array.from({ length: n }, (_, j) => back(actor, j));
     }
     if (k === 3 || k === 7) fly(receive(actor), 'stock', k === 7 ? 790 : 375, 920, 1);
   }
