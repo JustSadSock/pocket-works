@@ -171,7 +171,8 @@ test('A private safe accepts a card before drawing, survives reload and swaps in
 });
 
 test('Casino lets a sleeping seat cast and wager coins without revealing the next hand', async ({ page }) => {
-  test.setTimeout(90000);
+  // Keep the touch budget per control, allow for 16 video-recorded inputs.
+  test.setTimeout(150000);
   const g = create(3, 3, [6, 2, 4]);
   g.drawn = true;
   g.bank = 4;
@@ -182,29 +183,51 @@ test('Casino lets a sleeping seat cast and wager coins without revealing the nex
     (g) => localStorage.setItem('pocket-works:piko', JSON.stringify({ g, count: 3, humans: 3 })),
     g
   );
-  const tap = (name: string) =>
-    page
-      .locator('[data-action="' + name + '"]')
-      .first()
-      .tap();
+  // Check the projected hit area before sending a real touch. The 3D table
+  // can still be entering on WebKit when its buttons first appear in the DOM.
+  const tap = async (name: string) => {
+    const point = await page.waitForFunction(
+      (action) => {
+        const el = document.querySelector('[data-action="' + action + '"]');
+        if (!el || el.matches(':disabled')) return null;
+        const rect = el.getBoundingClientRect();
+        const x = rect.x + rect.width / 2,
+          y = rect.y + rect.height / 2;
+        if (!rect.width || !rect.height || document.elementFromPoint(x, y) !== el) return null;
+        return { x, y };
+      },
+      name,
+      { timeout: 7000 }
+    );
+    const { x, y } = await point.jsonValue();
+    await page.touchscreen.tap(x, y);
+  };
   const read = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
   await page.goto('/apps/piko/');
   await tap('resume');
   await tap('play');
   await tap('end');
   await tap('dreamFish0');
+  // The application can show and dismiss a bite before the touchscreen
+  // command returns over a slow connection. Watch the visible cue first.
+  await page.evaluate(() => {
+    const controls = document.querySelector('[data-ui]')!;
+    const observer = new MutationObserver(() => {
+      const hook = controls.querySelector<HTMLButtonElement>('[data-piece="cast"][data-action="hook"]');
+      if (hook?.getAttribute('aria-label') !== 'Подсечь!') return;
+      observer.disconnect();
+      hook.click();
+    });
+    observer.observe(controls, { childList: true });
+  });
   await tap('cast');
-  // React in the browser so software rendering and driver latency do not eat the bite window.
   await page.waitForFunction(
-    () => {
-      if (JSON.parse((window as any).render_game_to_text()).game.casino.fish !== 'bite') return false;
-      document.querySelector<HTMLButtonElement>('[data-piece="cast"][data-action="hook"]')!.click();
-      return true;
-    },
-    undefined,
-    { polling: 30 }
+    () => JSON.parse((window as any).render_game_to_text()).game.casino.catches === 1
   );
-  expect((await read()).game.casino.catches).toBe(1);
+  const fishing = (await read()).game.casino;
+  expect(fishing.catches).toBe(1);
+  expect(fishing.catchReward).toEqual({ fish: 1, pearls: 0, gifts: [] });
+  expect(fishing.goal).toMatchObject({ progress: 1, at: 12, single: false });
   await tap('bets');
   await tap('guess1');
   await tap('stake10');
