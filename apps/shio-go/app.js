@@ -450,12 +450,6 @@ const exit =
   navIcon('M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z', 'Pocket Works') +
   '</a>';
 const disk = (c) => '<i class="disk c' + c + '"></i>';
-const sizes = () =>
-  choices(
-    'size',
-    [9, 13, 19].map((x) => x + ' × ' + x),
-    [9, 13, 19],
-  );
 function choices(k, items, values = items.map((_, i) => i)) {
   const index = values.findIndex((v) => v === Number(opt[k]));
   return (
@@ -770,6 +764,10 @@ function redraw() {
 function compactTable(stage) {
   return stage.clientWidth < 620 || stage.clientHeight < 460;
 }
+for (const event of ['resize', 'scroll'])
+  window.visualViewport?.addEventListener(event, () => {
+    if ($('code')) redraw();
+  });
 const stageObserver = new ResizeObserver(() => {
   if ($('table')) redraw();
 });
@@ -956,6 +954,8 @@ function exchange(make, drawer = false) {
   step();
 }
 function backToTray() {
+  if ($('matchCase')?.dataset.room === 'replace') return lobby();
+  if (net && !game) disconnect(true);
   exchange((tray) => {
     tray.innerHTML = tray.main;
     tray.setAttribute('aria-label', 'Главное меню');
@@ -1036,6 +1036,28 @@ function bindKnob(knob) {
   };
   knob.onpointercancel = () => (drag = null);
 }
+function sizeRail() {
+  return (
+    '<div class="rackSize" role="group" aria-label="Размер доски">' +
+    [9, 13, 19].map((n) => btn('set:size:' + n, n + ' × ' + n)).join('') +
+    '</div>'
+  );
+}
+function bindSizeRail(tray) {
+  tunePanel();
+  const rail = tray.querySelector('.rackSize');
+  let sliding = null;
+  rail.onpointerdown = (e) => {
+    if (e.isPrimary) sliding = { x: e.clientX, id: e.pointerId };
+  };
+  rail.onpointermove = (e) => {
+    if (!sliding || sliding.id !== e.pointerId || Math.abs(sliding.x - e.clientX) < 5) return;
+    rail.setPointerCapture(e.pointerId);
+    const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.rackSize button');
+    if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+  };
+  rail.onpointerup = rail.onpointercancel = () => (sliding = null);
+}
 function setup() {
   const ai = mode === 'bot',
     back = !!$('tray').dataset.match;
@@ -1059,9 +1081,7 @@ function setup() {
       '</strong>' +
       btn('advanced', 'Правила ›') +
       '</div>' +
-      '<div class="rackSize" role="group" aria-label="Размер доски">' +
-      [9, 13, 19].map((n) => btn('set:size:' + n, n + ' × ' + n)).join('') +
-      '</div>' +
+      sizeRail() +
       (ai
         ? '<div class="caseRivals"><div class="dialControl"><button id="knob" role="slider" aria-label="Сложность KataGo" aria-valuemin="1" aria-valuemax="4"></button><span>Соперник</span><div>' +
           btn('weaker', '‹') +
@@ -1087,19 +1107,7 @@ function setup() {
         panel.querySelector('[data-do="' + action + '"]').setAttribute('aria-label', text);
       bindKnob($('knob'));
     }
-    tunePanel();
-    const rail = tray.querySelector('.rackSize');
-    let sliding = null;
-    rail.onpointerdown = (e) => {
-      if (e.isPrimary) sliding = { x: e.clientX, id: e.pointerId };
-    };
-    rail.onpointermove = (e) => {
-      if (!sliding || sliding.id !== e.pointerId || Math.abs(sliding.x - e.clientX) < 5) return;
-      rail.setPointerCapture(e.pointerId);
-      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.rackSize button');
-      if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
-    };
-    rail.onpointerup = rail.onpointercancel = () => (sliding = null);
+    bindSizeRail(tray);
   }, back);
 }
 function advanced() {
@@ -1860,8 +1868,22 @@ function homeLayout(view) {
   // must not be re-derived from that rounded value on every camera frame.
   canvas.keyDensity = 10 / side;
   canvas.style.width = w * fit + 'px';
-  const x = frame('x', W),
-    y = frame('y', H);
+  let y = frame('y', H);
+  const x = frame('x', W);
+  // A mobile keyboard can cover the lower part of the layout viewport.
+  // Pan the *entire* table to keep the inlaid input and join key visible.
+  const field = $('code');
+  let keyboard = false;
+  if (field && document.activeElement === field && window.visualViewport) {
+    const top = visualViewport.offsetTop - stage.getBoundingClientRect().top;
+    const bottom = top + visualViewport.height;
+    if (bottom < H - 1 || top > 0) {
+      keyboard = true;
+      const row = bounds(tx, ty + width * 0.67 - height / 2, width * 0.9, width * 0.21);
+      const ys = row.map((p) => (p.y - w / 2) * fit);
+      y = Math.max(top + 12 - Math.min(...ys), Math.min(y, bottom - 16 - Math.max(...ys)));
+    }
+  }
   const lift = Math.sin((view.pitch * Math.PI) / 180);
   const angle = (view.yaw * Math.PI) / 180;
   const lamp = (opt.sun * Math.PI) / 180;
@@ -1870,6 +1892,7 @@ function homeLayout(view) {
   tray.style.setProperty('--key-light', opt.sun + 90 + 'deg');
   tray.style.setProperty('--along', Math.sin(angle) * lift + 'px');
   tray.style.setProperty('--across', Math.cos(angle) * lift + 'px');
+  root.toggleAttribute('data-keyboard', keyboard);
   canvas.style.left = tray.style.left = x + 'px';
   canvas.style.top = tray.style.top = y + 'px';
   const sx = tx + (wide ? depart * W : 0),
@@ -1885,7 +1908,7 @@ function homeLayout(view) {
     'px)' +
     (tray.dataset.match && renderer3d && opt.three
       ? ' translateZ(' +
-        ((width * (tray.dataset.match === 'rules' ? 17 : 24)) / 400 - 0.089 * side) /
+        ((width * (['rules', 'online'].includes(tray.dataset.match) ? 17 : 24)) / 400 - 0.089 * side) /
           (1 + (lift * w) / (2 * lens.focal)) +
         'px)'
       : '');
@@ -3164,46 +3187,95 @@ function client() {
     },
   });
 }
-function lobby() {
+// The online room uses the same tray and camera as local and bot games.
+// Keep the real input in the projected face for native paste, caret and IME.
+function invitation(page, title, height, controls, mount) {
+  const tray = $('tray');
+  if (!tray) return;
+  exchange((target) => {
+    target.main ??= target.innerHTML;
+    target.dataset.match = 'online';
+    target.setAttribute('aria-label', title);
+    target.innerHTML =
+      '<section id="matchCase" data-room="' +
+      page +
+      '" data-height="' +
+      height +
+      '" style="aspect-ratio:400/' +
+      height +
+      '"><div class="caseHead">' +
+      btn('case-back', '‹ Назад') +
+      '<strong>' +
+      title +
+      '</strong></div>' +
+      controls +
+      '</section>';
+    mount?.(target);
+  }, tray.dataset.match === 'online');
+}
+function lobby(error = '') {
   const saved = client().roomId;
-  popup(
+  invitation(
+    'lobby',
     'Онлайн',
-    '<div class="parlor">' +
-      (saved ? btn('return', 'Вернуться · ' + saved.slice(0, 8).toUpperCase(), 'primary') : '') +
-      '<h3>' +
-      disk(1) +
-      'Новая комната</h3>' +
-      sizes() +
-      btn('create', 'Создать за чёрных', saved ? '' : 'primary') +
-      '<h3>' +
-      disk(2) +
-      'По приглашению</h3><div class="join"><input id="code" aria-label="Код комнаты" maxlength="36" placeholder="Код комнаты" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">' +
-      btn('join', 'Войти') +
-      '</div><p class="inkError" role="alert"></p></div>',
+    saved ? 380 : 314,
+    sizeRail() +
+      btn('create', disk(1) + 'Создать комнату', 'roomKey create') +
+      '<div class="invitationNote"><span>По приглашению</span><span role="alert" id="codeError"></span></div>' +
+      '<input id="code" aria-label="Код комнаты" aria-describedby="codeError" maxlength="36" placeholder="Код комнаты" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">' +
+      btn('join', disk(2) + 'Войти', 'roomKey joinRoom') +
+      (saved ? btn('return', 'Вернуться', 'roomKey resumeRoom') : ''),
+    (tray) => {
+      bindSizeRail(tray);
+      const field = $('code'),
+        warning = $('codeError');
+      if (saved) tray.querySelector('.resumeRoom').textContent += ' · ' + saved.slice(0, 8).toUpperCase();
+      // Keep the keyboard and the target in place until a tap is complete.
+      tray.querySelector('.joinRoom').onpointerdown = (e) => {
+        if (document.activeElement === field && e.isPrimary && e.button === 0) e.preventDefault();
+      };
+      warning.textContent = error;
+      field.value = code;
+      field.onfocus = field.onblur = redraw;
+      field.oninput = () => {
+        code = field.value;
+        field.removeAttribute('aria-invalid');
+        if (warning.textContent) {
+          warning.textContent = '';
+          redraw();
+        }
+      };
+      field.onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          tray.querySelector('[data-do="join"]').click();
+        }
+      };
+    },
   );
-  const field = $('code');
-  field.value = code;
-  field.oninput = () => {
-    code = field.value;
-    field.removeAttribute('aria-invalid');
-    sheet.querySelector('.inkError').textContent = '';
-  };
-  field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
-      e.preventDefault();
-      sheet.querySelector('[data-do="join"]').click();
-    }
-  };
 }
 function connecting(label) {
-  popup('Онлайн', '<div class="waiting" role="status">' + disk(1) + disk(2) + '<p>' + label + '</p></div>');
+  invitation(
+    'connecting',
+    'Онлайн',
+    210,
+    '<div class="roomMessage" role="status">' + disk(1) + disk(2) + '<p>' + label + '</p></div>',
+  );
+}
+function waiting(short) {
+  invitation(
+    'ticket',
+    'Ждём соперника',
+    248,
+    '<p class="roomCaption">Передайте код второму игроку</p><output class="roomCode" data-selectable aria-label="Код комнаты"></output>' +
+      btn('copy', 'Копировать код', 'roomKey copy'),
+    (tray) => (tray.querySelector('.roomCode').textContent = short),
+  );
 }
 function networkError(message) {
   disconnect(false);
-  game = null;
-  home();
-  lobby();
-  sheet.querySelector('.inkError').textContent = message;
+  if (game || !$('tray')) home();
+  lobby(message);
 }
 async function connect(op) {
   const target = code.trim();
@@ -3223,14 +3295,7 @@ async function connect(op) {
     me = state.seats.indexOf(uid) + 1;
     if (state.phase === 'lobby') {
       const short = c.roomId.slice(0, 8).toUpperCase();
-      popup(
-        'Ждём соперника',
-        '<div class="ticket"><p>Передайте код второму игроку</p><h2 data-selectable>' +
-          short +
-          '</h2>' +
-          btn('copy', 'Копировать код', 'primary') +
-          '</div>',
-      );
+      waiting(short);
       return;
     }
     if (!game || state.phase !== old?.phase) sheet.close();
@@ -3690,9 +3755,6 @@ function ask(title, action, label) {
   } else if (action === 'new') {
     note = 'Текущее сохранение будет заменено.';
     detail = '<div class="newPair" aria-hidden="true">' + disk(1) + disk(2) + '</div>';
-  } else if (action.startsWith('replace:')) {
-    note = 'Ваше место в прежней комнате освободится.';
-    label = action === 'replace:create' ? 'Создать новую' : 'Перейти';
   } else if (action === 'park') {
     note = 'Вы сможете вернуться в эту комнату через «Онлайн».';
     label = 'В меню';
@@ -3701,10 +3763,7 @@ function ask(title, action, label) {
     note = 'Этот ход выберет упрощённый бот. На следующем ходу снова запустится KataGo.';
     label = 'Сделать ход';
   }
-  const cancelKey = btn(action.startsWith('replace:') ? 'online' : 'close', back).replace(
-    '<button ',
-    '<button autofocus ',
-  );
+  const cancelKey = btn('close', back).replace('<button ', '<button autofocus ');
   popup(
     title,
     '<div class="verdict">' +
@@ -3975,17 +4034,29 @@ document.addEventListener('click', async (e) => {
     // Validate before offering to give up an existing seat.
     if (a === 'join' && !/^(?:[a-f0-9]{8}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(code.trim())) {
       $('code').setAttribute('aria-invalid', 'true');
-      sheet.querySelector('.inkError').textContent = 'Введите 8 символов кода комнаты';
+      $('codeError').textContent = 'Введите 8 символов кода комнаты';
+      redraw();
       $('code').focus();
       return;
     }
+    $('code')?.blur();
     if (a !== 'return' && client().roomId)
-      ask('Покинуть прежнюю комнату?', 'replace:' + a, 'Покинуть и войти');
+      invitation(
+        'replace',
+        'Сменить комнату?',
+        214,
+        '<p class="roomCaption">Место в прежней комнате освободится.</p>' +
+          btn('online', 'Отмена', 'roomKey stay') +
+          btn('replace:' + a, a === 'create' ? 'Создать новую' : 'Перейти', 'roomKey switchRoom'),
+      );
     else connect(a);
   }
   if (a === 'replace') {
     const old = (net = client());
     connecting('Выход из комнаты…');
+    timer = setTimeout(() => {
+      if (net === old) networkError('Нет ответа от сервера');
+    }, 15000);
     old.on('room_joined', () => {
       if (net === old) {
         disconnect(true);
@@ -4004,7 +4075,7 @@ document.addEventListener('click', async (e) => {
       if (net === old) networkError('Нет связи с сервером');
     }
   }
-  if (a === 'copy') {
+  if (a === 'copy' && net?.roomId) {
     try {
       await navigator.clipboard.writeText(net.roomId.slice(0, 8).toUpperCase());
       toast('Код скопирован');
