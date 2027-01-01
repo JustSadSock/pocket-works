@@ -25,9 +25,9 @@ function notify(text) {
 function validSet(set) {
   return Array.isArray(set) && set.length === 7 && set.every(valid)
 }
-const namespace = 'pocket-works:dice-jewel'
+const identity = { storageNamespace: 'pocket-works:dice-jewel' }
 const store = createVersionedStore({
-  namespace,
+  namespace: identity.storageNamespace,
   version: 1,
   defaults: {
     selected: 6,
@@ -63,7 +63,7 @@ createWorkshopMode({
   appName: 'Огранка',
   version: '0.1.0',
   cachePrefix: 'dice-jewel-',
-  storageNamespace: namespace,
+  ...identity,
   onReset() {
     store.reset()
     location.reload()
