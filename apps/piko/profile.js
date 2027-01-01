@@ -48,6 +48,11 @@ async function look(user, local) {
     hat: m?.hat,
     face: m?.face,
     clothes: m?.clothes,
+    accessory: m?.accessory,
+    owned:
+      local && Array.isArray(profile?.unlocked)
+        ? profile.unlocked.filter((id) => typeof id === 'string' && id.startsWith('piko.'))
+        : null,
     source: m ? 'maskot' : 'preset',
     color: coats[animal] || presets[preset],
     accent: presets[preset],
@@ -96,6 +101,7 @@ export function profiles(u, redraw) {
     if (mine) cached.set(mine.account, mine);
     redraw();
   }
+  u.reloadProfile = refresh;
   document.addEventListener('pocket-social:portrait', refresh);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && (location.protocol === 'https:' || location.port === '8787' || u.profile))

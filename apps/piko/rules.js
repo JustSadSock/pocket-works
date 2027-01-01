@@ -80,6 +80,7 @@ export function create(count, humans, rolls) {
     bankNo: 1,
     wagers: true,
     highStakes: true,
+    angling: true,
     rolls,
     turn: rolls.indexOf(Math.max(...rolls)),
     direction: 1,
@@ -128,6 +129,7 @@ export function valid(g) {
           Array.isArray(a.hand) &&
           Number.isInteger(a.score * 2) &&
           a.score >= 0 &&
+          (a.pearls == null || (Number.isSafeInteger(a.pearls) && a.pearls >= 0)) &&
           (a.dream?.bet == null ||
             (Number.isInteger(a.dream.bet) &&
               !!p[a.dream.bet] &&
@@ -221,6 +223,20 @@ export function quote(g, actor, target) {
 export const rateText = (odds) => '×' + String(odds).replace('.', ',');
 // Bets and fishing run independently of the main turn and never draw from the pot.
 export const BITE_MS = 1500;
+// Half-score units, rounded to the nearest quarter coin. A longer bank
+// keeps paying, but waiting four times as long only doubles the return.
+export const milestones = [
+  [10, 5],
+  [40, 7],
+  [90, 4],
+];
+export const haul = (n, modern = true) => {
+  const count = Number.isSafeInteger(n) && n > 0 ? n : 0;
+  const fish = modern ? Math.round(2 * Math.sqrt(count)) / 2 : Math.min(1, count);
+  const gifts = modern ? milestones.filter(([at]) => at <= count).map(([, k]) => k) : [];
+  const pearls = modern ? Number(count >= 5) + Number(count >= 20) + Math.floor(count / 60) : 0;
+  return { fish, gifts, pearls };
+};
 export function sideAction(g, a, actor, now = Date.now()) {
   const player = g.players[actor];
   if (!player || g.winner >= 0 || !g.bankNo || a.bankNo !== g.bankNo) return false;
@@ -268,6 +284,7 @@ function settle(g, burn = false) {
   g.passed = [];
   const winner = burn ? -1 : g.players.indexOf(p);
   if (!burn) {
+    p.bestBank = Math.max(n, p.bestBank || 0);
     p.score += n;
     if (p.score >= 100) g.winner = winner;
   }
@@ -278,7 +295,7 @@ function settle(g, burn = false) {
 }
 // No winner means a void ticket. An unfinished pot at game over also
 // returns the stake, without changing who crossed the finish line first.
-function payTickets(g, winner, unfinished = false) {
+function payTickets(g, winner) {
   for (const [i, q] of g.players.entries()) {
     const d = q.dream;
     delete q.dream;
@@ -289,12 +306,25 @@ function payTickets(g, winner, unfinished = false) {
     const refund = winner < 0 && cost > 0;
     // Honour a free prediction already made in a saved 1.5 game.
     const payout = refund ? cost : hit ? (cost ? cost * d.odds : 2) : 0;
-    const fish = d.count && !unfinished && (cost || !hit) ? 1 : 0;
+    const { fish, gifts, pearls } = haul(d.count);
+    if (pearls) q.pearls = (q.pearls || 0) + pearls;
+    for (const k of gifts) q.hand.push(111 + 4 * g.serial++ + k - 4);
     const net = payout - cost;
-    q.reward = { amount: payout + fish, bet: d.bet, winner, count: d.count || 0, net, refund, fish };
+    q.reward = {
+      amount: payout + fish,
+      bet: d.bet,
+      winner,
+      count: d.count || 0,
+      net,
+      refund,
+      fish,
+      gifts,
+      pearls,
+    };
     q.score += payout + fish;
     if (q.score >= 100 && g.winner < 0) g.winner = i;
-    if (fish) report(g, q.name + ' · улов +0,5');
+    if (pearls) report(g, q.name + ' · жемчуг +' + pearls);
+    if (fish) report(g, q.name + ' · улов ×' + d.count + '  +' + fmt(fish));
     if (d.bet != null)
       report(
         g,
@@ -305,7 +335,7 @@ function payTickets(g, winner, unfinished = false) {
 function checkFinish(g, p) {
   if (p.score < 100) return;
   g.winner = g.players.indexOf(p);
-  payTickets(g, -1, true);
+  payTickets(g, -1);
 }
 export function reason(g, id, actor = g.turn) {
   const k = power(id),
@@ -346,6 +376,15 @@ export function act(g, a, actor = g.turn) {
     p.safe = a.id;
     return true;
   }
+  if (a.type === 'pearl') {
+    const slot = g.market.indexOf(a.id);
+    if (slot < 0 || !(p.pearls > 0) || g.dived || g.passed.includes(actor)) return false;
+    p.pearls--;
+    g.dived = true;
+    h.push(g.market.splice(slot, 1)[0]);
+    refill(g);
+    return report(g, name + 'жемчуг → ' + title(a.id));
+  }
   if (a.type === 'take') {
     if (g.drawn) return false;
     let line;
@@ -372,6 +411,7 @@ export function act(g, a, actor = g.turn) {
     if (!m || g.played || !a.ids.every((id) => h.includes(id))) return false;
     g.pot.push(...a.ids.map((id) => remove(h, id)));
     g.lastSize = a.ids.length;
+    if (g.lastSize === 4) p.quartet = true;
     const share = m.value / 2;
     p.score += share;
     g.bank += share;
@@ -481,6 +521,7 @@ export function act(g, a, actor = g.turn) {
     } while (g.bank && (g.owner === g.turn || g.passed.includes(g.turn)));
     g.drawn = g.played = g.bought = g.used = false;
     g.interrupts = [];
+    g.dived = false;
     g.spun = [];
     g.number++;
     refill(g);

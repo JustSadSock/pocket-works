@@ -1,3 +1,4 @@
+import { collection, progress, unlocked } from './collection.js';
 import { profiles } from './profile.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
@@ -5,6 +6,8 @@ import {
   create,
   sideAction,
   quote,
+  powers,
+  haul,
   BITE_MS,
   valid,
   act,
@@ -35,6 +38,7 @@ const prefix = 'pocket-works:piko',
 const el = document.querySelector('canvas');
 const editor = document.querySelector('#entry');
 const u = {
+  album: collection(),
   g: null,
   net: null,
   code: '',
@@ -65,6 +69,14 @@ const viewer = () => u.net?.me ?? u.interrupt ?? (current(u.g).bot ? 0 : u.g.tur
 const ownHand = () => u.g.players[viewer()].hand;
 const network = rooms({
   state: receive,
+  awarded(id) {
+    if (!u.net?.signed || !id?.startsWith('piko.')) return;
+    u.latest = id;
+    u.album.fresh = true;
+    if (u.screen === 'help') u.fitting = null;
+    play('pay');
+    u.reloadProfile?.();
+  },
   status(message) {
     u.connection = message;
     goto('connecting');
@@ -82,15 +94,23 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.8.0',
+  version: '1.9.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
     network.shutdown(true);
     localStorage.removeItem(prefix);
+    localStorage.removeItem(prefix + ':album');
     location.reload();
   },
 });
+function keepAlbum() {
+  try {
+    localStorage.setItem(prefix + ':album', JSON.stringify(u.album));
+  } catch {
+    u.notice = 'Нет места для коллекции';
+  }
+}
 function save() {
   const { settings, count, humans } = u;
   const g = u.net ? localGame : u.g;
@@ -104,6 +124,11 @@ function save() {
   }
 }
 function restore() {
+  try {
+    u.album = collection(JSON.parse(localStorage.getItem(prefix + ':album')));
+  } catch {
+    u.album = collection();
+  }
   try {
     const v = JSON.parse(localStorage.getItem(prefix));
     if (!v) return;
@@ -122,6 +147,7 @@ function restore() {
       u.g = v.g;
       u.g.bankNo ??= 1;
       u.g.highStakes = true;
+      u.g.angling = true;
       u.g.spun ??= u.g.bought ? [u.g.turn] : [];
       if (!u.g.wagers) {
         for (const q of u.g.players) if (q.dream?.bet != null) q.dream.legacy = true;
@@ -240,7 +266,14 @@ function award(g, i) {
       : r.bet == null
         ? ''
         : 'Ставка ' + (r.net > 0 ? '+' : '−') + fmt(Math.abs(r.net));
-    u.receipt = [bet, r.fish ? 'Улов +0,5' : ''].filter(Boolean).join(' · ');
+    u.receipt = [
+      bet,
+      r.fish ? 'Улов +' + fmt(r.fish) : '',
+      r.pearls ? 'Жемчуг +' + r.pearls : '',
+      ...(r.gifts || []).map((k) => powers[k]),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     if (r.net < 0) play('no');
   }
   clearTimeout(u.receiptTimer);
@@ -250,6 +283,7 @@ function award(g, i) {
   }, 3300);
 }
 function refresh() {
+  if (progress(u.album, u.g, u.net?.me)) keepAlbum();
   updateFishing();
   if (u.screen === 'bets' && u.guess != null && u.g.players[u.casinoSeat].dream?.bet == null) {
     const offer = quote(u.g, u.casinoSeat, u.guess);
@@ -259,6 +293,10 @@ function refresh() {
     }
   }
   const active = document.activeElement?.dataset?.piece;
+  if (u.album.fresh && u.screen === 'help' && chapters(u.net)[u.page]?.tab === 4) {
+    u.album.fresh = false;
+    keepAlbum();
+  }
   const { list, view } = layout(u, usableWidth, usableHeight);
   items = list;
   nav.replaceChildren();
@@ -567,7 +605,8 @@ function effects(a, paid) {
     play('coin', u.settings.fast ? 0.39 : 0.76);
     navigator.vibrate?.(14);
   }
-  if (a.type === 'take') {
+  if (a.type === 'take' || a.type === 'pearl') {
+    if (a.type === 'pearl') play('catch');
     play(a.market || a.id != null ? 'lift' : 'deal');
   }
   if (a.type === 'spin') {
@@ -913,6 +952,8 @@ function openNotes() {
               : focus != null
                 ? 'set'
                 : 'start';
+  u.fitting = null;
+  u.sample = u.album.skin;
   u.bookFocus = card >= 0 ? power(focus) : null;
   u.bookTier = s === 'shop' ? u.tier : null;
   u.bookBank = u.g?.bankNo;
@@ -971,7 +1012,29 @@ function action(cmd) {
     id = Number(cmd.match(/\d+$/)?.[0]),
     sel = u.selected;
 
+  if (cmd === 'whale') {
+    table.breach();
+    play('catch');
+    return;
+  }
   if (cmd === 'help') return openNotes();
+  if (s === 'help' && cmd.startsWith('tryOn')) {
+    u.fitting = id;
+    play('lift');
+    return refresh();
+  }
+  if (s === 'help' && cmd.startsWith('sample')) {
+    u.sample = id;
+    play('lift');
+    return refresh();
+  }
+  if (s === 'help' && (cmd === 'wear' || cmd === 'companion')) {
+    if (cmd === 'wear' && unlocked(u.album, u.sample)) u.album.skin = u.sample;
+    if (cmd === 'companion' && u.album.record >= 10) u.album.companion = !u.album.companion;
+    keepAlbum();
+    play('coin');
+    return refresh();
+  }
   if (s === 'help' && cmd === 'return') return closeNotes();
   if (s === 'help' && cmd.startsWith('chapter')) {
     const ix = chapters(u.net).findIndex((p) => p.tab === id);
@@ -1129,6 +1192,14 @@ function action(cmd) {
     refresh();
     return;
   }
+  if (cmd === 'shell') {
+    if (viewer() !== g.turn) return notice('Жемчуг можно потратить в свой ход', false);
+    if (g.dived) return notice('Одна жемчужина за ход', false);
+    if (!g.market.length) return notice('Рынок пуст', false);
+    play('lift');
+    return goto('pearl');
+  }
+  if (s === 'pearl' && cmd.startsWith('dive')) return commit({ type: 'pearl', id });
   if (cmd.startsWith('market')) return commit({ type: 'take', id });
   if (cmd.startsWith('cost'))
     return notice(
@@ -1306,6 +1377,7 @@ function back() {
     join: 'online',
     menu: null,
     play: 'pause',
+    pearl: 'play',
     help: u.returnTo,
     settings: u.returnTo,
     shop: 'play',
@@ -1476,6 +1548,7 @@ function debug() {
     visible = screen === 'play';
   return JSON.stringify({
     screen,
+    album: u.album,
     webgl: table.webgl,
     camera: table.debug(),
     notebook: screen === 'help' ? chapters(u.net)[u.page].key : undefined,
@@ -1499,6 +1572,7 @@ function debug() {
       owner: g.owner,
       passed: g.passed,
       scores: g.players.map((q) => fmt(q.score)),
+      pearls: g.players.map((p) => p.pearls || 0),
       market: g.market.map(title),
       spin: g.spin,
       casino: atCasino()
@@ -1510,6 +1584,7 @@ function debug() {
             stake: g.players[u.casinoSeat].dream?.stake ?? (u.guess != null ? u.stake : null),
             odds: g.players[u.casinoSeat].dream?.odds ?? (u.guess != null ? u.odds : null),
             fish: u.screen === 'fish' ? u.biteState : null,
+            catchReward: haul(g.players[u.casinoSeat].dream?.count, !!g.angling),
             catches: g.players[u.casinoSeat].dream?.count || 0,
           }
         : undefined,

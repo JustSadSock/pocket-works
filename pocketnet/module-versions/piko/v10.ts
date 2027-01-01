@@ -1,0 +1,801 @@
+// PocketNet loads each immutable module in isolation. The rules below the
+// marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
+export const MIN_PLAYERS = 2,
+  MAX_PLAYERS = 6,
+  RULESET_VERSION = 10;
+const GRACE = 65000;
+const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
+const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
+function seat(player, seats) {
+  const name =
+    Array.from(
+      player.name
+        .replace(/^Гость · /, '')
+        .replace(/[\p{C}]/gu, '')
+        .trim()
+    )
+      .slice(0, 14)
+      .join('') || 'Игрок';
+  let label = name,
+    suffix = 2;
+  while (seats.some((q) => q.name === label)) label = name + ' ' + suffix++;
+  return {
+    id: player.id,
+    name: label,
+    guest: !player.verified,
+    seen: Date.now(),
+    profile: player.verified && player.accountId ? { id: player.accountId, avatar: player.avatar } : null,
+  };
+}
+function update(state) {
+  state.rev++;
+  return { state, events: [{ type: 'state' }] };
+}
+function deal(s) {
+  let rolls;
+  do {
+    rolls = s.seats.map(() => 1 + Math.floor(Math.random() * 6));
+  } while (rolls.filter((x) => x === Math.max(...rolls)).length > 1);
+  const g = create(rolls.length, rolls.length, rolls);
+  g.players.forEach((q, i) => {
+    q.name = s.seats[i].name;
+  });
+  s.game = g;
+  s.phase = 'play';
+  s.match++;
+  s.effect = null;
+}
+function legalShape(a, n) {
+  const card = (x) => Number.isSafeInteger(x) && x >= 0;
+  if (!a || Array.isArray(a)) return false;
+  switch (a.type) {
+    case 'safe':
+      return a.id === null || card(a.id);
+    case 'pearl':
+      return card(a.id);
+    case 'take':
+      return a.id == null || card(a.id);
+    case 'set':
+      return Array.isArray(a.ids) && a.ids.length <= 4 && a.ids.every(card);
+    case 'spin':
+      return Number.isInteger(a.tier);
+    case 'use':
+      return (
+        card(a.id) &&
+        (a.target == null || (card(a.target) && a.target < n)) &&
+        (a.give == null || card(a.give)) &&
+        (a.find == null || card(a.find))
+      );
+    case 'end':
+      return true;
+    default:
+      return false;
+  }
+}
+// Announce only the action's public effect. Never echo a client's move,
+// especially the cards selected by Search or Exchange.
+function move(state,a,index=state.game.turn){
+  const g=state.game;const result=act(g,a,index);
+  if (!result) throw Error('illegal_move');
+  state.effect = {
+    index,
+    type: a.type,
+    market: (a.type === 'take' || a.type === 'pearl') && a.id != null,
+    power: a.type === 'use' ? power(a.id) : -1,
+    line: typeof result === 'string' ? result : '',
+  };
+  if (g.winner >= 0) state.phase = 'finished';
+}
+function viewForPlayer({ state: s, player }) {
+  const now = Date.now(),
+    me = s.seats.findIndex((q) => q.id === player.id);
+  if (me < 0) throw Error('not_in_room');
+  const view = {
+    rev: s.rev,
+    phase: s.phase,
+    match: s.match,
+    me,
+    host: host(s, now) === player.id,
+    seats: s.seats.map((q) => ({
+      name: q.name,
+      guest: q.guest,
+      online: present(q, now),
+      bot: !q.id,
+      profile: q.id ? q.profile : null,
+    })),
+    effect: s.effect,
+    split: true,
+    serverTime: now,
+    bell: s.bell ? { n: s.bell.n, seat: s.bell.seat } : null,
+    game: null,
+  };
+  const g = s.game;
+  if (!g) return view;
+  const { players, deck, discard, serial, ...publicTable } = g;
+  const mine = players[me];
+  const search =
+    g.winner<0&&!g.passed.includes(me)&&!(me===g.turn?g.used:g.interrupts?.includes(me))&&
+    mine.hand.some((id) => power(id) === 7);
+  view.game = {
+    ...publicTable,
+    deckSize: deck.length,
+    discardSize: discard.length,
+    // The permitted search pool is a set. Never expose the draw order.
+    choices: search ? (deck.length ? deck : discard).slice().sort((a, b) => a - b) : [],
+    players: players.map(({ hand, receipts, safe, dream, reward, bestBank, quartet, ...q }, i) =>
+      i === me ? { ...q, hand, receipts, safe, dream, reward, bestBank, quartet } : { ...q, count: hand.length }
+    ),
+  };
+  return view;
+}
+export default {
+  protocolVersion: 1,
+  MAX_PLAYERS,
+  viewForPlayer,
+  createRoom({ player }) {
+    return { state: { phase: 'lobby', rev: 0, match: 0, seats: [seat(player, [])], game: null, effect: null } };
+  },
+  onJoin({ state, player }) {
+    if (state.phase !== 'lobby') throw Error('room_in_progress');
+    if (state.seats.length >= MAX_PLAYERS) throw Error('room_full');
+    state.seats.push(seat(player, state.seats));
+    return update(state);
+  },
+  onLeave({ state, player }) {
+    const i = state.seats.findIndex((q) => q.id === player.id);
+    if (i < 0) throw Error('not_in_room');
+    if (!state.game) state.seats.splice(i, 1);
+    else {
+      state.seats[i].id = null;
+      state.game.players[i].bot = true;
+      if (state.phase === 'play') report(state.game, state.seats[i].name + ' · место занял бот');
+    }
+    state.effect = null;
+    return update(state);
+  },
+  onMessage({ state: s, player, payload: a }) {
+    const now = Date.now(),
+      me = s.seats.findIndex((q) => q.id === player.id);
+    if (me < 0) throw Error('not_in_room');
+    const wasOnline = present(s.seats[me], now);
+    s.seats[me].seen = now;
+    if (a?.type === 'sync')
+      return { state: s, events: [wasOnline ? { type: 'state', to: player.id } : { type: 'state' }] };
+    // A ring is out of band. It never invalidates a simultaneous move,
+    // changes turn order, or gives the caller another turn.
+    if (a?.type === 'ring' && s.phase === 'play') {
+      if (now - (s.bell?.time || 0) < 3200 || now - (s.seats[me].rang || 0) < 6000)
+        return { state: s, events: [{ type: 'state', to: player.id }] };
+      s.seats[me].rang = now;
+      s.bell = { n: (s.bell?.n || 0) + 1, seat: me, time: now };
+      return { state: s, events: [{ type: 'state' }] };
+    }
+    // A private acknowledgement cannot invalidate the active player's move.
+    // Match, pot and bite identities reject delayed inputs across boundaries.
+    if (['bet', 'cast', 'hook'].includes(a?.type) && s.phase === 'play') {
+      if (a.match !== s.match || !sideAction(s.game, a, me, now)) throw Error('illegal_move');
+      // The stake changes public coin stacks, but each viewer only receives their own ticket.
+      return { state: s, events: [a.type === 'bet' ? { type: 'state' } : { type: 'state', to: player.id }] };
+    }
+    if (!a || a.rev !== s.rev) throw Error('stale_move');
+    if (a.type === 'start' && s.phase === 'lobby') {
+      if (host(s, now) !== player.id) throw Error('host_only');
+      if (s.seats.filter((q) => present(q, now)).length < MIN_PLAYERS) throw Error('waiting');
+      deal(s);
+    } else if (a.type === 'lobby' && s.phase === 'finished') {
+      s.seats = s.seats.filter((q) => q.id);
+      s.phase = 'lobby';
+      s.game = null;
+      s.effect = null;
+    } else if (s.phase === 'play') {
+      const g = s.game;
+      if (a.type === 'standIn') {
+        if (present(s.seats[g.turn], now)) throw Error('seat_online');
+        // Complete one abandoned turn only. A returning player keeps their seat.
+        const start = g.number;
+        for (let i = 0; i < 5 && g.number === start && g.winner < 0; i++) move(s, decide(g));
+      } else {
+        if (!legalShape(a, g.players.length)) throw Error('illegal_move');
+        move(s,a,me);
+      }
+    } else throw Error('illegal_move');
+    return update(s);
+  },
+};
+
+// BEGIN SHARED RULES
+// Keep the original half-point unit for saves. A split can add 0.5 units (¼ point), exact in binary. 0..110 belong to the common deck.
+// Purchases have unique serials and leave play permanently when spent.
+export const families = [
+  'Цветы',
+  'Собаки',
+  'Коты',
+  'Фрукты',
+  'Мебель',
+  'Украшения',
+  'Транспорт',
+  'Сладости',
+  'Напитки',
+  'Музыка',
+  'Одежда',
+  'Космос',
+];
+export const colors = ['Красный', 'Жёлтый', 'Зелёный', 'Синий', 'Фиолетовый', 'Оранжевый'];
+// Outside the serial range of older casino/shop cards.
+export const MOLT = 1000000000;
+// Weights out of 20 in order: miss, double stake, shield, bomb, search, lock.
+export const reels = [
+  { cost: 4, weights: [9, 3, 6, 2, 0, 0] },
+  { cost: 6, weights: [5, 3, 3, 4, 3, 2] },
+  { cost: 10, weights: [2, 4, 0, 3, 5, 6] },
+];
+export const symbols = [-1, 0, 5, 6, 7, 4];
+export function prize(tier, r) {
+  let offset = Math.floor(r * 20);
+  for (const [i, n] of reels[tier].weights.entries()) {
+    offset -= n;
+    if (offset < 0) return symbols[i];
+  }
+  return -1;
+}
+export const powers = ['Вор', 'Реверс', 'Обмен', 'Бонус', 'Замок', 'Щит', 'Бомба', 'Поиск', 'Линька'];
+export const detail = [
+  'Заберите случайную карту соперника.',
+  'Разверните порядок ходов.',
+  'Отдайте свою карту за случайную карту соперника.',
+  'Возьмите ещё одну карту из колоды.',
+  'Сразу заберите банк, если он ваш.',
+  'Отразите следующую кражу или обмен.',
+  'Сожгите банк. Игрокам вернутся их ставки.',
+  'Выберите любую карту в закрытой колоде.',
+  'Замените остальные карты на новые.',
+];
+export const names = ['Лис', 'Кит', 'Мак', 'Луч', 'Сова', 'Туча'];
+export const fmt = (n) => String(n / 2).replace('.', ',');
+export const family = (id) => (id < 96 ? Math.floor(id / 8) : -1);
+export const ink = (id) => (id < 96 ? (family(id) + (id % 8)) % 6 : -1);
+export const power = (id) =>
+  id === MOLT ? 8 : id < 96 ? -1 : id < 111 ? (id - 96) % 4 : 4 + ((id - 111) % 4);
+export const title = (id) => (id < 96 ? families[family(id)] + ' · ' + colors[ink(id)] : powers[power(id)]);
+export const current = (g) => g.players[g.turn];
+export const available = (g) => g.deck.length + g.discard.length;
+export const canTake = (g) => available(g) > 0 || g.market.length > 0;
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const remove = (list, id) => list.splice(list.indexOf(id), 1)[0];
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+export function create(count, humans, rolls) {
+  const deck = shuffle([...Array.from({ length: 111 }, (_, i) => i), MOLT]);
+  const players = Array.from({ length: count }, (_, i) => ({
+    name: humans === 1 && !i ? 'Вы' : names[i],
+    bot: i >= humans,
+    hand: deck.splice(0, 6),
+    safe: null,
+    score: 2, // One starting coin, enough to bet before the first draw.
+    shield: false,
+  }));
+  return {
+    players,
+    casino: true,
+    spun: [],
+    bankNo: 1,
+    wagers: true,
+    highStakes: true,
+    angling: true,
+    rolls,
+    turn: rolls.indexOf(Math.max(...rolls)),
+    direction: 1,
+    number: 1,
+    deck,
+    market: deck.splice(0, 3),
+    serial: 0,
+    discard: [],
+    bank: 0,
+    owner: -1,
+    pot: [],
+    passed: [],
+    winner: -1,
+    drawn: false,
+    played: false,
+    used: false,
+    bought: false,
+    log: [],
+  };
+}
+export function valid(g) {
+  try {
+    const p = g.players;
+    const cards = [
+      ...g.market,
+      ...g.deck,
+      ...g.discard,
+      ...g.pot,
+      ...p.flatMap((a) => (a.safe == null ? a.hand : [...a.hand, a.safe])),
+    ];
+    return (
+      Array.isArray(p) &&
+      p.length >= 2 &&
+      p.length <= 6 &&
+      p.some((a) => !a.bot) &&
+      !!current(g) &&
+      (g.spun == null ||
+        (Array.isArray(g.spun) &&
+          g.spun.length <= p.length &&
+          new Set(g.spun).size === g.spun.length &&
+          g.spun.every((i) => Number.isInteger(i) && !!p[i]))) &&
+      p.every(
+        (a) =>
+          typeof a.name === 'string' &&
+          typeof a.bot === 'boolean' &&
+          Array.isArray(a.hand) &&
+          Number.isInteger(a.score * 2) &&
+          a.score >= 0 &&
+          (a.pearls == null || (Number.isSafeInteger(a.pearls) && a.pearls >= 0)) &&
+          (a.dream?.bet == null ||
+            (Number.isInteger(a.dream.bet) &&
+              !!p[a.dream.bet] &&
+              ((!g.wagers && a.dream.stake == null) ||
+                (a.dream.legacy === true && a.dream.stake == null) ||
+                (Number.isInteger(a.dream.stake) &&
+                  a.dream.stake >= 1 &&
+                  a.dream.stake <= 10 &&
+                  Number.isInteger(a.dream.odds * 4) &&
+                  a.dream.odds >= 1.25 &&
+                  a.dream.odds <= 4))))
+      ) &&
+      new Set(cards).size === cards.length &&
+      cards.filter((x) => x < 111).length === 111 &&
+      (!g.casino || cards.includes(MOLT)) &&
+      cards.every((x) => Number.isInteger(x) && x >= 0 && (x === MOLT || x < 111 + g.serial * 4)) &&
+      [g.market, g.deck, g.discard, g.pot, g.passed, g.log, g.rolls].every(Array.isArray) &&
+      new Set(g.passed).size === g.passed.length &&
+      g.passed.length < p.length - 1 &&
+      g.passed.every((i) => Number.isInteger(i) && !!p[i] && i !== g.owner) &&
+      g.market.length <= 3 &&
+      g.rolls.length === p.length &&
+      [-1, 1].includes(g.direction) &&
+      [g.owner, g.winner].every((i) => i === -1 || !!p[i]) &&
+      Number.isInteger(g.bank * 2) &&
+      g.bank >= 0 &&
+      (g.bank === 0) === (g.owner === -1)
+    );
+  } catch {
+    return false;
+  }
+}
+export function match(ids) {
+  if (ids.length < 2 || ids.length > 4 || ids.some((i) => i >= 96) || new Set(ids).size !== ids.length)
+    return null;
+  const same = (f) => ids.every((i) => f(i) === f(ids[0]));
+  const byType = same(family);
+  if (!byType && !same(ink)) return null;
+  return {
+    value: [0, 0, 2, 5, 9][ids.length] * (byType ? 2 : 1),
+    byType,
+    label: byType ? families[family(ids[0])] : colors[ink(ids[0])],
+  };
+}
+export function sets(hand) {
+  const options = [];
+  for (const f of [family, ink]) {
+    for (const v of new Set(hand.map(f))) {
+      if (v < 0) continue;
+      const ids = hand.filter((i) => f(i) === v).slice(0, 4);
+      if (ids.length > 1) options.push({ ids, ...match(ids) });
+    }
+  }
+  return options.sort((a, b) => b.value - a.value || a.ids.length - b.ids.length);
+}
+function report(g, line) {
+  g.log.unshift(line);
+  g.log.length = Math.min(20, g.log.length);
+  return line;
+}
+function recycle(g) {
+  if (!g.deck.length && g.discard.length) g.deck = shuffle(g.discard.splice(0));
+}
+function refill(g) {
+  if (g.market.length) return;
+  while (g.market.length < 3 && available(g)) {
+    recycle(g);
+    g.market.push(g.deck.pop());
+  }
+}
+// Decimal odds include the stake. Whole coins × quarter steps keep every return
+// exact on the table (one internal score unit is half a coin).
+// Seats left                  2     3     4     5     6
+const opening = [0, 0, 1.75, 2.5, 3.5, 4, 4];
+const holding = [0, 0, 1.5, 1.75, 2, 2.75, 3.5];
+const chasing = [0, 0, 2.5, 3.5, 4, 4, 4];
+export function quote(g, actor, target) {
+  if (!Number.isInteger(target) || !g.players[target] || g.passed.includes(target)) return null;
+  const left = g.players.length - g.passed.length;
+  const odds = (g.owner < 0 ? opening : target === g.owner ? holding : chasing)[left];
+  // Older live rooms still validate their original limits.
+  const high = g.highStakes;
+  // A player can seal their own pot, or concede to the only rival left.
+  if (actor === target) return { odds: Math.min(1.5, odds), limit: high ? 4 : 1 };
+  if (left === 2 && target === g.owner && !g.passed.includes(actor))
+    return { odds: 1.25, limit: high ? 3 : 1 };
+  // Keep the biggest possible profit below a quarter of the race to 50.
+  const limit = high ? Math.min(10, Math.floor(12 / (odds - 1))) : Math.min(3, Math.floor(4.5 / (odds - 1)));
+  return { odds, limit };
+}
+export const rateText = (odds) => '×' + String(odds).replace('.', ',');
+// Bets and fishing run independently of the main turn and never draw from the pot.
+export const BITE_MS = 1500;
+// Half-score units, rounded to the nearest quarter coin. A longer bank
+// keeps paying, but waiting four times as long only doubles the return.
+export const milestones = [
+  [10, 5],
+  [40, 7],
+  [90, 4],
+];
+export const haul = (n, modern = true) => {
+  const count = Number.isSafeInteger(n) && n > 0 ? n : 0;
+  const fish = modern ? Math.round(2 * Math.sqrt(count)) / 2 : Math.min(1, count);
+  const gifts = modern ? milestones.filter(([at]) => at <= count).map(([, k]) => k) : [];
+  const pearls = modern ? Number(count >= 5) + Number(count >= 20) + Math.floor(count / 60) : 0;
+  return { fish, gifts, pearls };
+};
+export function sideAction(g, a, actor, now = Date.now()) {
+  const player = g.players[actor];
+  if (!player || g.winner >= 0 || !g.bankNo || a.bankNo !== g.bankNo) return false;
+  const d = player.dream || {};
+  if (a.type === 'bet') {
+    const offer = quote(g, actor, a.target);
+    if (
+      d.bet != null ||
+      !offer ||
+      a.odds !== offer.odds ||
+      !Number.isInteger(a.stake) ||
+      a.stake < 1 ||
+      a.stake > offer.limit ||
+      a.stake * 2 > player.score
+    )
+      return false;
+    player.score -= a.stake * 2;
+    d.bet = a.target;
+    d.stake = a.stake;
+    d.odds = offer.odds;
+  } else {
+    if (!g.bank || !g.passed.includes(actor)) return false;
+    if (a.type === 'cast') {
+      if ((d.bite && now <= d.bite + BITE_MS) || now < (d.reeled || 0) + 470) return false;
+      d.bite = now + 1250 + Math.floor(Math.random() * 1450);
+      d.fish = null;
+    } else if (a.type === 'hook' && d.bite && a.bite === d.bite) {
+      const caught = now >= d.bite && now <= d.bite + BITE_MS;
+      d.reeled = now;
+      d.bite = 0;
+      d.fish = caught ? Math.floor(Math.random() * 4) : -1;
+      if (caught) d.count = (d.count || 0) + 1;
+    } else return false;
+  }
+  d.seq = (d.seq || 0) + 1;
+  player.dream = d;
+  return true;
+}
+function settle(g, burn = false) {
+  const p = g.players[g.owner],
+    n = g.bank;
+  g.discard.push(...g.pot.splice(0));
+  g.bank = 0;
+  g.owner = -1;
+  g.passed = [];
+  const winner = burn ? -1 : g.players.indexOf(p);
+  if (!burn) {
+    p.bestBank = Math.max(n, p.bestBank || 0);
+    p.score += n;
+    if (p.score >= 100) g.winner = winner;
+  }
+  g.bankNo = (g.bankNo || 1) + 1;
+  payTickets(g, winner);
+  if (burn) return 'Банк сгорел';
+  return p.name + ' · банк +' + fmt(n);
+}
+// No winner means a void ticket. An unfinished pot at game over also
+// returns the stake, without changing who crossed the finish line first.
+function payTickets(g, winner) {
+  for (const [i, q] of g.players.entries()) {
+    const d = q.dream;
+    delete q.dream;
+    delete q.reward;
+    if (!d || (d.bet == null && !d.count)) continue;
+    const cost = (d.stake || 0) * 2;
+    const hit = d.bet === winner;
+    const refund = winner < 0 && cost > 0;
+    // Honour a free prediction already made in a saved 1.5 game.
+    const payout = refund ? cost : hit ? (cost ? cost * d.odds : 2) : 0;
+    const { fish, gifts, pearls } = haul(d.count);
+    if (pearls) q.pearls = (q.pearls || 0) + pearls;
+    for (const k of gifts) q.hand.push(111 + 4 * g.serial++ + k - 4);
+    const net = payout - cost;
+    q.reward = {
+      amount: payout + fish,
+      bet: d.bet,
+      winner,
+      count: d.count || 0,
+      net,
+      refund,
+      fish,
+      gifts,
+      pearls,
+    };
+    q.score += payout + fish;
+    if (q.score >= 100 && g.winner < 0) g.winner = i;
+    if (pearls) report(g, q.name + ' · жемчуг +' + pearls);
+    if (fish) report(g, q.name + ' · улов ×' + d.count + '  +' + fmt(fish));
+    if (d.bet != null)
+      report(
+        g,
+        q.name + (refund ? ' · возврат ' + fmt(cost) : ' · ставка ' + (net > 0 ? '+' : '') + fmt(net))
+      );
+  }
+}
+function checkFinish(g, p) {
+  if (p.score < 100) return;
+  g.winner = g.players.indexOf(p);
+  payTickets(g, -1);
+}
+export function reason(g, id, actor = g.turn) {
+  const k = power(id),
+    p = g.players[actor];
+  if (g.passed.includes(actor)) return 'Пас до конца банка';
+  if (actor === g.turn ? g.used : g.interrupts?.includes(actor)) return 'Уже сыграна особая карта';
+  if (k === 4 && g.owner !== actor) return 'Сначала перехватите банк';
+  if (k === 5 && p.shield) return 'Щит уже действует';
+  if (k === 6 && !g.bank) return 'Банк пуст';
+  if ((k === 3 || k === 7) && !available(g)) return 'В колоде нет карт';
+  if ((k === 0 || k === 2) && !g.players.some((a, i) => a !== p && !g.passed.includes(i) && a.hand.length))
+    return 'У соперников нет карт';
+  if (k === 8 && p.hand.length === 1) return 'Рука пуста';
+  if (k === 8 && available(g) < p.hand.length - 1) return 'Мало карт в колоде';
+  if (k === 2 && p.hand.length < 2) return 'Нечего отдать взамен';
+  return '';
+}
+export function act(g, a, actor = g.turn) {
+  if (!g.players[actor] || (actor !== g.turn && !['use', 'safe', 'spin'].includes(a.type))) return false;
+  if (g.winner >= 0 || (g.bank && g.passed.includes(g.turn))) return false;
+  const p = g.players[actor],
+    h = p.hand,
+    name = p.name + ' · ';
+  // The vault is outside every hand and draw pool. Swapping its contents
+  // is atomic so no other move can claim the protected card in between.
+  if (a.type === 'safe') {
+    if (g.passed.includes(actor)) return false;
+    const old = p.safe;
+    if (a.id === null) {
+      if (old == null) return false;
+      h.push(old);
+    } else {
+      const slot = h.indexOf(a.id);
+      if (slot < 0 || !Number.isSafeInteger(a.id)) return false;
+      if (old == null) h.splice(slot, 1);
+      else h[slot] = old;
+    }
+    p.safe = a.id;
+    return true;
+  }
+  if (a.type === 'pearl') {
+    const slot = g.market.indexOf(a.id);
+    if (slot < 0 || !(p.pearls > 0) || g.dived || g.passed.includes(actor)) return false;
+    p.pearls--;
+    g.dived = true;
+    h.push(g.market.splice(slot, 1)[0]);
+    refill(g);
+    return report(g, name + 'жемчуг → ' + title(a.id));
+  }
+  if (a.type === 'take') {
+    if (g.drawn) return false;
+    let line;
+    if (a.id == null) {
+      if (!available(g)) return false;
+      const n = Math.min(2, available(g));
+      for (let i = 0; i < n; i++) {
+        recycle(g);
+        h.push(g.deck.pop());
+      }
+      line = 'из колоды ×' + n;
+    } else {
+      if (!g.market.includes(a.id)) return false;
+      h.push(remove(g.market, a.id));
+      refill(g);
+      line = 'с рынка · ' + (families[family(a.id)] || powers[power(a.id)]);
+    }
+    g.drawn = true;
+    return report(g, name + line);
+  }
+  if (a.type !== 'use' && a.type !== 'spin' && !g.drawn && canTake(g)) return false;
+  if (a.type === 'set') {
+    const m = match(a.ids);
+    if (!m || g.played || !a.ids.every((id) => h.includes(id))) return false;
+    g.pot.push(...a.ids.map((id) => remove(h, id)));
+    g.lastSize = a.ids.length;
+    if (g.lastSize === 4) p.quartet = true;
+    const share = m.value / 2;
+    p.score += share;
+    g.bank += share;
+    checkFinish(g, p);
+    g.played = true;
+    g.owner = g.turn;
+    return report(g, name + m.label + ' +' + fmt(share) + ' · банк +' + fmt(share));
+  }
+
+  if (a.type === 'spin') {
+    const tier = a.tier;
+    if (g.spun.includes(actor) || !Number.isInteger(tier) || !reels[tier] || p.score < reels[tier].cost)
+      return false;
+    const { cost } = reels[tier],
+      result = prize(tier, Math.random());
+    g.spun.push(actor);
+    if (actor === g.turn) g.bought = true;
+    p.score -= cost;
+    if (result === 0) p.score += cost * 2;
+    if (result > 0) h.push(111 + 4 * g.serial++ + result - 4);
+    checkFinish(g, p);
+    g.spin = { seq: (g.spin?.seq || 0) + 1, actor, tier, result };
+    return report(
+      g,
+      name +
+        '−' +
+        fmt(cost) +
+        ' · ' +
+        (result < 0 ? 'Пусто' : result === 0 ? '+' + fmt(2 * cost) : powers[result])
+    );
+  }
+  if (a.type === 'use') {
+    const { id, target, give, find } = a,
+      k = power(id),
+      other = g.players[target];
+    if (!h.includes(id) || k < 0 || reason(g, id, actor)) return false;
+    let line = name + powers[k];
+    const fx = { seq: (g.fx?.seq || 0) + 1, actor, k, blocked: false };
+    if (k === 0 || k === 2) {
+      if (
+        !other ||
+        other === p ||
+        g.passed.includes(target) ||
+        !other.hand.length ||
+        (k === 2 && (!h.includes(give) || give === id))
+      )
+        return false;
+      fx.target = target;
+      if (other.shield) {
+        other.shield = false;
+        fx.blocked = true;
+        line += ' · щит ' + other.name;
+      } else {
+        const lost = remove(other.hand, pick(other.hand));
+        h.push(lost);
+        if (k === 2) other.hand.push(remove(h, give));
+        line = p.name + (k === 0 ? ' забирает карту у ' : ' меняется с ') + other.name;
+        const receipt = (q, text) => {
+          q.receipts = [text, ...(q.receipts || [])].slice(0, 6);
+        };
+        receipt(other, p.name + (k === 0 ? ' забирает ' : ' забирает в обмен ') + title(lost));
+        if (k === 2) receipt(other, 'От ' + p.name + ' получено · ' + title(give));
+        receipt(p, 'От ' + other.name + ' получено · ' + title(lost));
+      }
+    }
+    if (k === 1) g.direction *= -1;
+    if (k === 3) {
+      recycle(g);
+      h.push(g.deck.pop());
+    }
+    if (k === 4) line = 'Замок · ' + settle(g);
+    if (k === 5) p.shield = true;
+    if (k === 6) line = name + settle(g, true);
+    if (k === 7) {
+      const pool = g.deck.length ? g.deck : g.discard;
+      if (!pool.includes(find)) return false;
+      recycle(g);
+      h.push(remove(g.deck, find));
+      shuffle(g.deck);
+    }
+    remove(h, id);
+    if (k === 8) {
+      // Draw before returning anything, even when recycling the discard.
+      const old = h.splice(0);
+      for (let i = 0; i < old.length; i++) {
+        recycle(g);
+        h.push(g.deck.pop());
+      }
+      g.discard.push(...old.filter((x) => x < 111));
+    }
+    if (id < 111 || id === MOLT) g.discard.push(id);
+    if (actor === g.turn) g.used = true;
+    else (g.interrupts ??= []).push(actor);
+    g.fx = fx;
+    return report(g, line);
+  }
+  if (a.type !== 'end') return false;
+  let line = '';
+  if (g.bank && g.turn !== g.owner && !g.passed.includes(g.turn)) {
+    g.passed.push(g.turn);
+    line = report(g, p.name + ' · пас до конца банка');
+    if (g.passed.length === g.players.length - 1) line = report(g, settle(g));
+  }
+  if (g.winner < 0) {
+    do {
+      g.turn = (g.turn + g.direction + g.players.length) % g.players.length;
+    } while (g.bank && (g.owner === g.turn || g.passed.includes(g.turn)));
+    g.drawn = g.played = g.bought = g.used = false;
+    g.interrupts = [];
+    g.dived = false;
+    g.spun = [];
+    g.number++;
+    refill(g);
+  }
+  return line || true;
+}
+// Bots observe exposed information and their own hand only. Save small pairs
+// for a challenge. Cash out a large pot even if it costs the last few points.
+export function decide(g) {
+  const p = current(g),
+    h = p.hand,
+    best = sets(h)[0],
+    has = (k) => h.find((i) => power(i) === k);
+  const use = (k, extra = {}) => ({ type: 'use', id: has(k), ...extra });
+  if (!g.drawn && canTake(g)) {
+    const ranked = g.market
+      .map((id) => ({ id, gain: (sets([...h, id])[0]?.value || 0) - (best?.value || 0) }))
+      .sort((a, b) => b.gain - a.gain);
+    return {
+      type: 'take',
+      id:
+        !available(g) || ranked[0]?.gain >= 4 || (ranked[0]?.gain >= 2 && Math.random() < 0.68)
+          ? ranked[0]?.id
+          : undefined,
+    };
+  }
+  if (!g.used && g.turn === g.owner && (g.bank >= 12 || p.score + g.bank >= 100)) {
+    if (has(4) != null) return use(4);
+    if (!g.bought && p.score >= 12 && g.bank >= 16 && Math.random() < 0.45) return { type: 'spin', tier: 2 };
+  }
+  // Early in a large round, a small challenge is likely to be stolen.
+  // Accumulate triples unless the pot is about to close or decide the game.
+  const crowded = g.players.length >= 4;
+  const imminent = g.owner >= 0 && g.passed.length === g.players.length - 2;
+  const threat = g.owner >= 0 && g.players[g.owner].score + g.bank >= 100;
+  const playNow =
+    (best && p.score + best.value / 2 >= 100) ||
+    threat ||
+    (imminent && g.bank >= 10) ||
+    g.bank >= 32 ||
+    !available(g) ||
+    best?.value >= (crowded && g.bank ? 9 : 5) ||
+    h.length >= (crowded ? 12 : 9) ||
+    Math.random() < (crowded && g.bank ? 0.065 : 0.22);
+  if (!g.played && best && playNow) return { type: 'set', ids: best.ids };
+  if (!g.used) {
+    const t = g.players
+      .map((q, i) => ({ q, i }))
+      .filter((o) => o.q !== p && !g.passed.includes(o.i) && o.q.hand.length)
+      .sort((a, b) => b.q.score - a.q.score)[0]?.i;
+    const ready = (k) => has(k) != null && !reason(g, has(k));
+    if (ready(0)) return use(0, { target: t });
+    if (ready(3)) return use(3);
+    if (ready(7)) {
+      const list = g.deck.length ? g.deck : g.discard;
+      return use(7, {
+        find: list
+          .slice()
+          .sort((a, b) => (sets([...h, b])[0]?.value || 0) - (sets([...h, a])[0]?.value || 0))[0],
+      });
+    }
+    if (ready(8) && !best && h.length >= 4) return use(8);
+    if (ready(5)) return use(5);
+    if (ready(6) && g.owner !== g.turn && !g.played && !best && g.bank >= 16) return use(6);
+    if (ready(2)) return use(2, { target: t, give: h.find((id) => id !== has(2)) });
+    if (ready(1) && (!g.bank || !g.passed.length) && available(g) > 3) return use(1);
+    if (!g.bought && p.score >= 8 && !best && g.owner !== g.turn && g.bank >= 10 && Math.random() < 0.4)
+      return { type: 'spin', tier: p.score >= 18 ? 1 : 0 };
+  }
+  return { type: 'end' };
+}

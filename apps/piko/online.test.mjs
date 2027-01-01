@@ -341,3 +341,36 @@ test('off-turn spins charge only the sender, keep the active draw and reject rep
   assert.equal(g.players[j].score, 10);
   assert(valid(g));
 });
+
+test('real hook count determines private rewards. Only the owner may spend a pearl once per turn', (t) => {
+  const { s, send, view } = setup(3),
+    g = s.game,
+    i = g.turn,
+    j = (i + 1) % 3,
+    k = (i + 2) % 3;
+  Object.assign(g, { bank: 8, owner: i, passed: [j], serial: 1 });
+  const seat = g.players[j];
+  seat.dream = { count: 89 };
+  const cast = { type: 'cast', match: s.match, bankNo: g.bankNo };
+  send(j, cast);
+  const bite = seat.dream.bite;
+  t.mock.method(Date, 'now', () => bite + 200);
+  send(j, { ...cast, type: 'hook', bite, count: 9000 });
+  assert.equal(seat.dream.count, 90);
+  g.players[i].hand.push(111);
+  send(i, { type: 'use', id: 111 });
+  assert.equal(seat.pearls, 3);
+  assert.deepEqual(view(j).game.players[j].reward.gifts, [5, 7, 4]);
+  assert.equal(view(k).game.players[j].reward, undefined);
+  assert.throws(() => send(j, { type: 'pearl', id: g.market[0] }), /illegal_move/);
+  send(i, { type: 'take' });
+  send(i, { type: 'end' });
+  const id = g.market[0];
+  assert.throws(() => send(k, { type: 'pearl', id, index: j }), /illegal_move/);
+  send(j, { type: 'pearl', id });
+  assert.equal(seat.pearls, 2);
+  assert(seat.hand.includes(id));
+  assert(!g.drawn);
+  assert.throws(() => send(j, { type: 'pearl', id: g.market[0] }), /illegal_move/);
+  assert(valid(g));
+});

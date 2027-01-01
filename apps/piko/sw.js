@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.8.0';
-const APP_VERSION = '1.8.0';
+const CACHE_NAME = 'piko-v1.9.0';
+const APP_VERSION = '1.9.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Каждый может крутить автомат в любой ход, даже после паса. На столе появились отдельный автомат и объёмный сейф с дверцей. Расстановка предметов подстраивается под экран и поворот устройства.',
+  'Улов приносит монеты, жемчуг и особые карты. Меняйте жемчуг на карты рынка. В блокноте можно примерить пять наград Pocket Works, выбрать рубашку и познакомиться с китёнком Плюхом.',
 ];
 const APP_SHELL = [
   './',
@@ -24,6 +24,7 @@ const APP_SHELL = [
   '../../shared/capabilities/blockies-achievements.js',
   './studio.js',
   './rules.js',
+  './collection.js',
   './layout.js',
   './notebook.js',
   './art.js',

@@ -2,8 +2,8 @@ import { MOLT, power, powers, symbols, reels, fmt } from './rules.js';
 import { card, type, reelIcon } from './print.js';
 import { navy, white, gold } from './art.js';
 
-export const tabs = ['Партия', 'Карты', 'Казино', 'Стол'];
-export const tabColors = ['#166e68', '#bf4243', '#59418e', '#245590'];
+export const tabs = ['Партия', 'Карты', 'Казино', 'Стол', 'Призы'];
+export const tabColors = ['#166e68', '#bf4243', '#59418e', '#245590', '#903658'];
 const index = [
   [0, 2, 1],
   [3, 8, 7],
@@ -25,6 +25,7 @@ export function chapters(net) {
   const g = net?.game,
     old = g && !g.bankNo,
     safe = !net || !g || 'safe' in g.players[net.me];
+  const modern = !net || !!g?.angling;
   const high = !net || !!g?.highStakes;
   const pages = [
     {
@@ -120,14 +121,49 @@ export function chapters(net) {
                 'коснитесь воды. Упустили рыбку?',
                 'Забросьте снова.',
               ],
-              [
-                'Первый улов',
-                'При закрытии банка получите 0,5 монеты.',
-                'Остальные рыбки идут в счёт улова.',
-              ],
+              modern
+                ? [
+                    'При закрытии банка',
+                    'За 1 рыбку — 0,5 монеты, за 4 — 1,',
+                    'за 20 — 2,25, за 96 — 5. Чем больше',
+                    'улов, тем медленнее растёт выплата.',
+                  ]
+                : [
+                    'Первый улов',
+                    'При закрытии банка получите 0,5 монеты.',
+                    'Остальные рыбки идут в счёт улова.',
+                  ],
             ],
           },
         ]),
+    ...(modern
+      ? [
+          {
+            key: 'treasure',
+            tab: 2,
+            title: 'Сокровища бухты',
+            rows: [
+              [
+                'Жемчужины',
+                'По одной за 5 и 20 рыбок, затем ещё',
+                'за каждые 60. Улов считают за один банк.',
+              ],
+              [
+                'Ракушка',
+                'Раз за свой ход отдайте жемчужину',
+                'за любую карту рынка. Обычный добор',
+                'сохраняется. Жемчуг живёт до конца игры.',
+              ],
+              [
+                'Особые карты',
+                '10 рыбок — Щит, 40 — Поиск, 90 — Замок.',
+                'При закрытии банка получите все призы',
+                'за пройденные отметки.',
+              ],
+            ],
+          },
+        ]
+      : []),
     ...(safe
       ? [
           {
@@ -177,6 +213,11 @@ export function chapters(net) {
       ],
     },
   ];
+  pages.push(
+    { key: 'wardrobe', tab: 4, title: 'Pocket Works' },
+    { key: 'album', tab: 4, title: 'Рубашки Пико' },
+    { key: 'whale', tab: 4, title: 'Китёнок Плюх' }
+  );
   return pages;
 }
 
@@ -231,7 +272,12 @@ export function printPage(c, w, h, page, number, count, focus, tier) {
   const cx = w / 2;
   type(c, page.title, cx, 29, 26, color, w - 28);
   block(cx - 31, 48, 62, 4, 2, gold);
-  if (page.cards) {
+  if (page.tab === 4) {
+    if (page.key === 'whale') {
+      block(10, 66, w - 20, 160, 55, '#c9f1eb');
+      block(18, 75, w - 36, 142, 53, '#94e4e9');
+    }
+  } else if (page.cards) {
     page.cards.forEach((k, i) => {
       const y = 105 + i * 95;
       if (k === focus) block(3, y - 46, w - 6, 93, 13, '#ffedb2');
