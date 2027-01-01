@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 10;
+  RULESET_VERSION = 11;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -122,8 +122,8 @@ function viewForPlayer({ state: s, player }) {
     discardSize: discard.length,
     // The permitted search pool is a set. Never expose the draw order.
     choices: search ? (deck.length ? deck : discard).slice().sort((a, b) => a - b) : [],
-    players: players.map(({ hand, receipts, safe, dream, reward, bestBank, quartet, ...q }, i) =>
-      i === me ? { ...q, hand, receipts, safe, dream, reward, bestBank, quartet } : { ...q, count: hand.length }
+    players: players.map(({ hand, receipts, safe, dream, reward, bestBank, quartet, landed, biggest, ...q }, i) =>
+      i === me ? { ...q, hand, receipts, safe, dream, reward, bestBank, quartet, landed, biggest } : { ...q, count: hand.length }
     ),
   };
   return view;
@@ -287,6 +287,7 @@ export function create(count, humans, rolls) {
     wagers: true,
     highStakes: true,
     angling: true,
+    tide: true,
     rolls,
     turn: rolls.indexOf(Math.max(...rolls)),
     direction: 1,
@@ -335,6 +336,13 @@ export function valid(g) {
           Array.isArray(a.hand) &&
           Number.isInteger(a.score * 2) &&
           a.score >= 0 &&
+          Number.isSafeInteger(a.dream?.count ?? 0) &&
+          (a.dream?.count ?? 0) >= 0 &&
+          Number.isSafeInteger(a.landed ?? 0) &&
+          (a.landed ?? 0) >= 0 &&
+          Number.isSafeInteger(a.biggest ?? 0) &&
+          (a.biggest ?? 0) >= 0 &&
+          (a.biggest ?? 0) <= (a.landed ?? 0) &&
           (a.pearls == null || (Number.isSafeInteger(a.pearls) && a.pearls >= 0)) &&
           (a.dream?.bet == null ||
             (Number.isInteger(a.dream.bet) &&
@@ -429,9 +437,8 @@ export function quote(g, actor, target) {
 export const rateText = (odds) => '×' + String(odds).replace('.', ',');
 // Bets and fishing run independently of the main turn and never draw from the pot.
 export const BITE_MS = 1500;
-// Half-score units, rounded to the nearest quarter coin. A longer bank
-// keeps paying, but waiting four times as long only doubles the return.
-export const milestones = [
+// Pinned v10 rooms and outstanding catches from pre-1.10 local saves.
+const milestones = [
   [10, 5],
   [40, 7],
   [90, 4],
@@ -443,6 +450,63 @@ export const haul = (n, modern = true) => {
   const pearls = modern ? Number(count >= 5) + Number(count >= 20) + Math.floor(count / 60) : 0;
   return { fish, gifts, pearls };
 };
+// A nonempty bank always earns ¼ coin. Further quarters follow the
+// personal match total. Checkpoints above 30 double to avoid a hard stop.
+function nextQuarter(total) {
+  for (const n of [1, 4, 12]) if (total < n) return n;
+  let n = 30;
+  while (n <= total) n *= 2;
+  return n;
+}
+const prizes = [
+  { at: 12, key: 'pearl' },
+  { at: 20, key: 5 },
+  { at: 45, key: 7, single: true },
+  { at: 90, key: 4, single: true },
+];
+const priorCatch = (p, prize) => (prize.single ? p.biggest : p.landed) || 0;
+
+export function fishingReward(g, p, count = p.dream?.count || 0) {
+  if (!g.tide) return haul(count, !!g.angling);
+  const result = { fish: 0, pearls: 0, gifts: [] };
+  if (!Number.isSafeInteger(count) || count <= 0) return result;
+  const prior = p.landed || 0;
+  result.fish = 0.5;
+  for (let n = nextQuarter(prior); n <= prior + count; n = nextQuarter(n)) result.fish += 0.5;
+  for (const prize of prizes) {
+    const progress = priorCatch(p, prize);
+    const total = prize.single ? count : prior + count;
+    if (progress >= prize.at || total < prize.at) continue;
+    if (prize.key === 'pearl') result.pearls++;
+    else result.gifts.push(prize.key);
+  }
+  return result;
+}
+
+// Display the same threshold the server will check. Previous records rule
+// out repeats; the current bank starts from zero for single-bank prizes.
+export function fishingGoal(g, p) {
+  const count = p.dream?.count || 0;
+  if (!g.tide) {
+    const next = milestones.find(([at]) => count < at);
+    const pearl = count < 5 ? 5 : count < 20 ? 20 : (Math.floor(count / 60) + 1) * 60;
+    return next && next[0] < pearl
+      ? { label: powers[next[1]], at: next[0], progress: count, single: true }
+      : { label: 'Жемчужина', at: pearl, progress: count, single: true };
+  }
+  const total = (p.landed || 0) + count;
+  for (const prize of prizes) {
+    const progress = prize.single ? count : total;
+    if (priorCatch(p, prize) >= prize.at || progress >= prize.at) continue;
+    return {
+      label: prize.key === 'pearl' ? 'Жемчужина' : powers[prize.key],
+      at: prize.at,
+      progress,
+      single: !!prize.single,
+    };
+  }
+  return { label: '+0,25', at: nextQuarter(total), progress: total, single: false };
+}
 export function sideAction(g, a, actor, now = Date.now()) {
   const player = g.players[actor];
   if (!player || g.winner >= 0 || !g.bankNo || a.bankNo !== g.bankNo) return false;
@@ -496,6 +560,7 @@ function settle(g, burn = false) {
   }
   g.bankNo = (g.bankNo || 1) + 1;
   payTickets(g, winner);
+  g.tide = true;
   if (burn) return 'Банк сгорел';
   return p.name + ' · банк +' + fmt(n);
 }
@@ -512,7 +577,11 @@ function payTickets(g, winner) {
     const refund = winner < 0 && cost > 0;
     // Honour a free prediction already made in a saved 1.5 game.
     const payout = refund ? cost : hit ? (cost ? cost * d.odds : 2) : 0;
-    const { fish, gifts, pearls } = haul(d.count);
+    const { fish, gifts, pearls } = fishingReward(g, q, d.count || 0);
+    if (d.count && g.tide) {
+      q.landed = (q.landed || 0) + d.count;
+      q.biggest = Math.max(q.biggest || 0, d.count);
+    }
     if (pearls) q.pearls = (q.pearls || 0) + pearls;
     for (const k of gifts) q.hand.push(111 + 4 * g.serial++ + k - 4);
     const net = payout - cost;

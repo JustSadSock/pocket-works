@@ -7,7 +7,8 @@ import {
   sideAction,
   quote,
   powers,
-  haul,
+  fishingReward,
+  fishingGoal,
   BITE_MS,
   valid,
   act,
@@ -94,7 +95,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.9.0',
+  version: '1.10.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -148,6 +149,8 @@ function restore() {
       u.g.bankNo ??= 1;
       u.g.highStakes = true;
       u.g.angling = true;
+      // A saved haul already shown at the v1.9 rate is honoured until settlement.
+      u.g.tide ??= !u.g.players.some((p) => p.dream?.count);
       u.g.spun ??= u.g.bought ? [u.g.turn] : [];
       if (!u.g.wagers) {
         for (const q of u.g.players) if (q.dream?.bet != null) q.dream.legacy = true;
@@ -211,7 +214,11 @@ function sideFeedback(d, previous) {
   else if (d.bite) play('cast', 0.2);
   else if (d.fish >= 0) {
     play('catch');
-    play('coin', 0.31);
+    const p = u.g.players[u.casinoSeat];
+    const before = fishingReward(u.g, p, previous?.count || 0);
+    const after = fishingReward(u.g, p, d.count);
+    if (after.gifts.length > before.gifts.length || after.pearls > before.pearls) play('pay', 0.25);
+    else if (after.fish > before.fish) play('coin', 0.31);
     table.wave(u.casinoSeat);
   } else play('back');
 }
@@ -1584,7 +1591,9 @@ function debug() {
             stake: g.players[u.casinoSeat].dream?.stake ?? (u.guess != null ? u.stake : null),
             odds: g.players[u.casinoSeat].dream?.odds ?? (u.guess != null ? u.odds : null),
             fish: u.screen === 'fish' ? u.biteState : null,
-            catchReward: haul(g.players[u.casinoSeat].dream?.count, !!g.angling),
+            catchReward: fishingReward(g, g.players[u.casinoSeat]),
+            goal: g.angling ? fishingGoal(g, g.players[u.casinoSeat]) : undefined,
+            landed: g.players[u.casinoSeat].landed || 0,
             catches: g.players[u.casinoSeat].dream?.count || 0,
           }
         : undefined,
