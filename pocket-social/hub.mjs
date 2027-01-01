@@ -1,5 +1,6 @@
 import {zamazkaAchievements,zamazkaAwardById,ownedAchievementItem} from '../shared/capabilities/zamazka-achievements.js';
 import {canticaAchievements,canticaOwns} from '../shared/capabilities/cantica-achievements.js';
+import {pikoAchievements} from '../shared/capabilities/maskot.js';
 import {blockiesAchievements,blockiesAwardById,blockiesOwns} from '../shared/capabilities/blockies-achievements.js';
 import {verifyCanticaProof,canticaEligible} from './cantica-proof.mjs';
 // Pocket Social. Only trusted Worker headers identify users; room checks stay in PocketNet.
@@ -15,6 +16,11 @@ const maskotHats=new Set(['none','crown','beret','flower','helmet','veil','basci
 const maskotClothes=new Set(['tunic','vest','mantle','spacesuit','wedding','tabard','restorer','groom','stage-hanbok','illuminator']);
 const maskotFaces=new Set(['none','glasses','stars','monocle']);
 const maskotAccessories=new Set(['none','shoulder-dragon','spectral-quill','sun-crystal','mini-block','tiny-guardian']);
+for(const a of pikoAchievements){
+  if(a.slot==='accessory')maskotAccessories.add(a.item);
+  if(a.slot==='hat')maskotHats.add(a.item);
+  if(a.slot==='clothes')maskotClothes.add(a.item);
+}
 const maskotTitles=new Set(['','Первопроходец','Коллекционер','Хранитель хаоса','Подмастерье','Знаток подделок','Двойной агент','Авантюрист','Призрачная кисть','Всевидящий',...canticaAchievements.filter(a=>a.slot==='title').map(a=>a.item),...blockiesAchievements.filter(a=>a.slot==='title').map(a=>a.item)]);
 const codeRewards=new Map([['ORBIT-7','astronaut'],['WHITE-ROSE','wedding'],['VIGIL-1347','knight'],['HERALD-1415','herald'],['GROOM-2026','groom'],['SEOUL-MOONLIGHT','seoul-artist'],['DRAGON-EMBER','dragon-keeper']]);
 // Store only SHA-256 digests, never plaintext codes in public source or client assets.
@@ -41,6 +47,7 @@ function validMaskot(value,unlocked){
   for(const category of ['hat','clothes','face','accessory']){
     if(zamazkaAchievements.some(a=>a.slot===category&&a.item===value[category])&&!ownedAchievementItem(value[category],unlocked))return false;
     if(canticaAchievements.some(a=>a.slot===category&&a.item===value[category])&&!canticaOwns(value[category],category,unlocked))return false;
+    if(pikoAchievements.some(a=>a.slot===category&&a.item===value[category]&&!unlocked.includes(a.id)))return false;
     if(blockiesAchievements.some(a=>a.slot===category&&a.item===value[category])&&!blockiesOwns(value[category],category,unlocked))return false;
   }
   return true;
@@ -200,6 +207,7 @@ export class PocketSocial {
       if(!body||!uuid.test(body.accountId||'')||!uuid.test(body.roomId||'')||
          !uuid.test(body.matchId||'')||
          !((body.gameId==='zamazka'&&zamazkaAwardById.has(body.achievementId))||
+           (body.gameId==='piko'&&pikoAchievements.some(a=>a.id===body.achievementId))||
            (body.gameId==='blockies'&&blockiesAwardById.has(body.achievementId)))||typeof body.nickname!=='string'||!body.nickname||
          body.nickname.length>20)return reply({error:'invalid_award'},400);
       const current=this.one('SELECT id FROM profiles WHERE id=?',body.accountId);

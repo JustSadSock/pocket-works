@@ -1,3 +1,4 @@
+import {pikoAchievements} from './maskot.js';
 import {zamazkaAchievements} from './zamazka-achievements.js';
 import {canticaAchievements} from './cantica-achievements.js';
 import {blockiesAchievements} from './blockies-achievements.js';
@@ -20,6 +21,9 @@ export const profileRewardSources=[
     id:a.id,name:a.name,detail:a.detail,tier:a.tier,reward:a.reward,items:[{slot:a.slot,item:a.item}]
   }))},
   {id:'cantica',name:'Cantica',kind:'game',rewards:canticaAchievements.map(a=>({
+    id:a.id,name:a.name,detail:a.detail,tier:a.tier,reward:a.reward,items:[{slot:a.slot,item:a.item}]
+  }))},
+  {id:'piko',name:'Пико',kind:'game',rewards:pikoAchievements.map(a=>({
     id:a.id,name:a.name,detail:a.detail,tier:a.tier,reward:a.reward,items:[{slot:a.slot,item:a.item}]
   }))},
   {id:'blockies',name:'Blockies',kind:'game',rewards:blockiesAchievements.map(a=>({
