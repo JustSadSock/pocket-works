@@ -22,6 +22,24 @@ async function open(engine, suffix = '') {
   });
   browsers.push(b);
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
+
+  // Verify playback on both the ringing seat and the other client.
+  await p.addInitScript(() => {
+    window.chimes = 0;
+    if (window.AudioBufferSourceNode) {
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        const result = start.apply(this, args);
+        if (args[2] === 1.9) window.chimes++;
+        return result;
+      };
+    }
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = async function () {
+      await play.call(this);
+      if (this.src.endsWith('/bell.wav')) window.chimes++;
+    };
+  });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('websocket', (ws) =>
     ws.on('framereceived', ({ payload }) => {
@@ -69,6 +87,7 @@ try {
   for (const page of [active, other]) {
     await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.bell?.n === 1);
     assert.equal((await read(page)).online.rev, a.online.rev);
+    await page.waitForFunction(() => window.chimes === 1);
   }
   assert(!(await read(other)).actions.some((o) => o.action === 'deck'));
   await tap(active, 'deck');
@@ -96,7 +115,9 @@ try {
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:piko')).g), local);
   }
   assert.deepEqual(errors, []);
-  console.log('Two seats, private hands, socket recovery, refresh, market, exit and local saves passed');
+  console.log(
+    'Two seats, audible bell, private hands, socket recovery, refresh, market, exit and local saves passed'
+  );
 } finally {
   for (const browser of browsers) await browser.close();
 }

@@ -22,11 +22,19 @@ const voices = new Set(),
   clips = [];
 let firstEffect,
   pendingBell = -Infinity;
+// Some WebKit builds can play a WAV but expose no Web Audio API.
+let bellElement;
+function prepareBell() {
+  if (!window.Audio || bellElement) return;
+  bellElement = new Audio('./assets/bell.wav');
+  bellElement.volume = 0.58;
+}
 export function unlock() {
-  if (!window.AudioContext) return;
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return prepareBell();
   try {
     if (!ctx) {
-      ctx = new AudioContext();
+      ctx = new Context();
       master = ctx.createGain();
       master.gain.value = 0.74;
       master.connect(ctx.destination);
@@ -38,7 +46,10 @@ export function unlock() {
           else if (i === 2 && performance.now() - pendingBell < 950) play('bell');
           else if (i === 0 && firstEffect && performance.now() - firstEffect.at < 430) play(firstEffect.name);
         } catch {
-          /* The tabletop remains playable with a missing codec. */
+          if (i === 2) {
+            prepareBell();
+            if (performance.now() - pendingBell < 950) play('bell');
+          }
         }
       });
     }
@@ -46,13 +57,17 @@ export function unlock() {
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   } catch {
     unlocked = false;
+    prepareBell();
   }
 }
 let sound = true;
 export function configure(settings) {
   sound = settings.sound;
   active = settings.music;
-  if (!sound) for (const s of voices) s.stop();
+  if (!sound) {
+    bellElement?.pause();
+    for (const s of voices) s.stop();
+  }
   music();
 }
 function music() {
@@ -73,6 +88,7 @@ function music() {
   bgm.start();
 }
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) bellElement?.pause();
   if (!unlocked) return;
   if (document.hidden) ctx.suspend().catch(() => {});
   else ctx.resume().catch(() => {});
@@ -80,6 +96,12 @@ document.addEventListener('visibilitychange', () => {
 export function play(name, delay = 0, pitch = 1) {
   if (!sound || document.hidden || (voices.size >= 7 && name !== 'bell')) return;
   const clip = clips[name === 'bell' ? 2 : 0];
+  if (name === 'bell' && !clip && !ctx) prepareBell();
+  if (name === 'bell' && !clip && bellElement) {
+    bellElement.currentTime = 0;
+    bellElement.play().catch(() => {});
+    return;
+  }
   if (!clip) {
     if (name === 'bell') pendingBell = performance.now();
     else firstEffect = { name, at: performance.now() };
