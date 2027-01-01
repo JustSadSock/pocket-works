@@ -81,7 +81,7 @@ function restore() {
 function project(o) {
   const { x, y, w, h, depth } = o.rect;
   if (!o.node) return;
-  const hh = Math.max(33, h * 0.92);
+  const hh = Math.max(33, h * 0.92, (26 * H) / el.clientHeight);
   Object.assign(o.node.style, {
     left: ((x - w * 0.465) * 100) / W + '%',
     top: ((y - hh / 2) * 100) / H + '%',

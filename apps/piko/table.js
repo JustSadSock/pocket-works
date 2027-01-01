@@ -295,9 +295,13 @@ export function createTable(el, project) {
       w = o.hit || o.w,
       h = o.h;
     const points = [];
-    for (const a of [x, x + w])
-      for (const b of [-h / 2, h / 2])
-        points.push(new T.Vector3(a, b, o.d * 0.5).applyMatrix4(o.mesh.matrixWorld).project(cam));
+    // After a toss any of the six faces may point up. Take the silhouette
+    // of the whole cube so the accessible target stays under the same finger.
+    const faces = o.kind === 'die' ? [-o.d / 2, o.d / 2] : [o.d / 2];
+    for (const z of faces)
+      for (const a of [x, x + w])
+        for (const b of [-h / 2, h / 2])
+          points.push(new T.Vector3(a, b, z).applyMatrix4(o.mesh.matrixWorld).project(cam));
     const xs = points.map((p) => ((1 + p.x) * width) / 2),
       ys = points.map((p) => ((1 - p.y) * height) / 2);
     const l = Math.min(...xs),
