@@ -527,10 +527,33 @@ function friend(g, o) {
   if (!o.mini)
     cushion(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
   oval(0, 0, 48, 49, 45, 42, look?.accent || col);
+  if (look?.clothes === 'piko-coat') {
+    lathe(0, 0, 44, 52, 59, 51, '#194979');
+    for (const s of [-1, 1]) {
+      slab(s * 35, -35, 65, 24, 23, 7, 3, gold, 0, s * 0.14);
+      for (let j = 0; j < 3; j++) oval(s * 17, -53, 30 + 12 * j, 4, 4, 4, gold);
+    }
+  }
   if (look?.clothes === 'mantle') lathe(0, 6, 42, 44, 65, 53, '#9946a9');
   if (look?.clothes === 'vest')
     for (const s of [-1, 1]) oval(s * 30, -30, 44, 17, 17, 31, '#2767a1', 0, s * 0.3);
-  oval(0, -32, 43, 36, 18, 28, cream);
+  if (look?.clothes !== 'piko-coat') oval(0, -32, 43, 36, 18, 28, cream);
+  if (look?.accessory === 'piko-fan') {
+    for (let j = -1; j <= 1; j++) {
+      slab(58 + 9 * j, -41 - j * 3, 80, 21, 3, 32, 2, ['#f84a45', '#16b192', white][j + 1], 0, j * 0.42);
+      oval(60 + 9 * j, -44 - j * 3, 81, 4, 2, 6, '#ff554c');
+    }
+  }
+  if (look?.accessory === 'piko-whale') {
+    oval(58, -37, 77, 22, 15, 17, '#8264d4');
+    oval(58, -47, 71, 15, 8, 9, cream);
+    for (const s of [-1, 1]) {
+      oval(58 + s * 8, -51, 79, 2.7, 2.5, 3, navy);
+      oval(80, -33, 82 + s * 5, 10, 4, 4, '#ae93ff', 0, -s * 0.5);
+      oval(58 + s * 6, -37, 95, 3, 3, 6, gold, 0, s * 0.5);
+    }
+    lathe(58, -37, 93, 10, 8, 6, gold);
+  }
   lathe(0, 0, 68, 50, 48, 14, o.active ? gold : pine);
   ring(0, 0, 71, 49, 3, white);
   finish();
@@ -572,6 +595,20 @@ function friend(g, o) {
         y = 21 * Math.sin((j * 2 * pi) / 7) - 12;
       lathe(x, y, z + 62, 1, 9, 18, gold);
       oval(x, y, z + 72, 4, 4, 4, '#fa5354');
+    }
+  } else if (look?.hat === 'piko-hat' || look?.hat === 'piko-angler') {
+    const magic = look.hat === 'piko-hat',
+      h = z + (i === 6 ? 59 : 47);
+    lathe(0, 0, h, magic ? 42 : 48, magic ? 39 : 54, 6, magic ? '#262647' : '#ffdd7e');
+    lathe(0, 0, h + 15, magic ? 32 : 30, magic ? 28 : 41, magic ? 33 : 26, magic ? '#373454' : '#ffc740');
+    lathe(0, 0, h + 8, magic ? 31 : 39, magic ? 30 : 41, 10, magic ? '#fe4148' : '#19b694');
+    if (magic) {
+      slab(12, -29, h + 16, 15, 3, 22, 1, white, 0, 0.26);
+      oval(12, -31, h + 16, 3, 1.5, 5, '#ec3f42');
+    } else {
+      oval(41, -30, h - 5, 1, 1, 14, navy);
+      oval(41, -30, h - 17, 5, 5, 8, white);
+      oval(41, -30, h - 20, 5.1, 5.1, 5, '#f74e40');
     }
   } else if (look?.hat === 'flower') {
     for (let j = 0; j < 6; j++)
@@ -1040,6 +1077,63 @@ function gull(g) {
   m.finish();
   g.userData.gull = { head, wings };
 }
+function clam(g, ready) {
+  const m = model(g, 38);
+  m.oval(0, 0, 4, 31, 22, 5, '#b34468');
+  for (let i = -4; i <= 4; i++) {
+    const a = i * 0.287;
+    m.oval(17 * Math.sin(a), -3 + 12 * Math.cos(a), 11, 7, 22, 6, i % 2 ? '#fa797b' : '#ffabb1', 0.25, 0, -a);
+    m.oval(16 * Math.sin(a), -3 + 12 * Math.cos(a), 15, 4, 20, 3, '#ffd7b6', 0.25, 0, -a);
+  }
+  m.oval(0, -2, 21, 14, 14, 14, ready ? '#8ad5fa' : '#7397ac');
+  m.oval(-1, -1, 24, 13, 13, 13, ready ? '#fffbe2' : '#c6d6d8');
+  m.oval(-6, 4, 35, 4, 4, 2, white);
+  for (let i = -3; i <= 3; i++) m.oval(i * 6, -18 + i * i * 0.7, 15, 5, 5, 6, i % 2 ? '#ff8a81' : '#ffa7a2');
+  m.finish();
+}
+function calf(g, royal) {
+  const base = model(g, 36);
+  base.oval(0, 0, 3, 37, 26, 4, '#0f7485');
+  base.oval(0, 0, 6, 36, 25, 4, '#46d5de');
+  for (const s of [-1, 1])
+    for (let i = 0; i < 4; i++)
+      base.oval(s * (11 + i * 6), -17 + i * 3, 9, 4, 1.7, 1.2, '#dffff9', 0, 0, s * 0.4);
+  base.finish();
+  const body = place(g, new T.Group(), 0, 0, 22);
+  const m = model(body, 42),
+    blue = royal ? '#473397' : '#2256ad',
+    sky = royal ? '#aa82ff' : '#60c4ff';
+  m.oval(4, 0, 0, 23, 19, 17, blue);
+  m.oval(4, 3, 1, 22, 17, 16, sky);
+  m.oval(5, -8, 5, 20, 11, 12, '#fff5cd');
+  m.oval(-15, -1, -1, 15, 10, 10, blue);
+  for (const s of [-1, 1]) {
+    m.oval(6 + s * 11, 2, 15, 3.4, 4.3, 2.5, navy);
+    m.oval(5 + s * 11, 3, 17.2, 1.3, 1.3, 0.7, white);
+    m.oval(6 + s * 14, -3, 13, 3, 1.8, 1.5, '#ff9783');
+    m.oval(6 + s * 1.6, -4, 16.7, 2.2, 0.9, 1, navy, 0, 0, s * 0.38);
+    m.oval(4 + s * 21, -8, 6, 9, 5, 5, sky, 0, 0, -s * 0.58);
+  }
+  for (let i = 0; i < 3; i++) m.oval(-11 + i * 5, 9 + i * 2, 10, 1.7, 1.7, 1.7, white);
+  if (royal) {
+    m.lathe(4, 19, 3, 10, 8, 7, gold, Math.PI / 2);
+    for (let i = -1; i <= 1; i++) {
+      m.oval(4 + i * 7, 23, 5, 3, 6, 3, gold, 0, 0, -i * 0.29);
+      m.oval(4 + i * 8, 28, 5, 2, 2, 2, '#ff6147');
+    }
+    m.oval(4, 20, 12, 3, 3, 2, '#ef445b');
+  }
+  m.finish(false);
+  for (const s of [-1, 1]) m.oval(-5, 5 * s, 0, 10, 5, 5, sky, 0, 0, -s * 0.58);
+  const tail = m.finish(false);
+  tail.position.set(-23, 3, 0);
+  const drops = [];
+  for (let j = 0; j < 7; j++) {
+    base.oval(0, 0, 0, 2, 3, 2, j % 2 ? white : '#5ae2ff');
+    drops.push(base.finish(false));
+  }
+  g.userData.calf = { body, tail, drops };
+}
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
@@ -1098,6 +1192,14 @@ export function solid(o, sides) {
   }
   if (kind === 'purse') {
     purse(g, o);
+    return g;
+  }
+  if (kind === 'whale') {
+    calf(g, o.royal);
+    return g;
+  }
+  if (kind === 'shell') {
+    clam(g, o.ready);
     return g;
   }
   if (kind === 'pond') {

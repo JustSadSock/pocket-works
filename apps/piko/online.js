@@ -34,7 +34,7 @@ function restore() {
   } catch {}
   return null;
 }
-export function rooms({ state, status, failure, rejected }) {
+export function rooms({ state, status, failure, rejected, awarded }) {
   let saved = restore(),
     client,
     attempt = 0,
@@ -182,6 +182,8 @@ export function rooms({ state, status, failure, rejected }) {
         if (resume) sync();
       });
       c.on('game_event', (msg) => {
+        if (current() && msg.roomId === c.roomId && msg.event?.type === 'achievement_awarded')
+          awarded?.(msg.event.payload?.id);
         if (current() && msg.roomId === c.roomId && msg.event?.type === 'state')
           apply(msg.event.payload, false);
       });

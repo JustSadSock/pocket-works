@@ -8,7 +8,16 @@ export function type(ctx, text, x, y, size, color = navy, limit = 999, weight = 
   ctx.font = weight + ' ' + size + 'px Nunito, sans-serif';
   ctx.fillText(text, x, y, limit);
 }
-export function card(ctx, id) {
+// A distinct foil, field and central emblem for every earned print.
+const prints = [
+  ['#ec4946', '#ff9170', navy],
+  ['#007767', '#6acda7', '#143f53'],
+  ['#443487', '#887de5', '#282450'],
+  ['#057baf', '#53dce4', '#044569'],
+  ['#992649', '#f67860', '#601245'],
+  ['#25335c', '#5485ab', '#174566'],
+];
+export function card(ctx, id, skin = 0) {
   const { oval, save, box, shine, path, line } = brush(ctx);
   const k = family(id),
     v = id % 8,
@@ -18,17 +27,43 @@ export function card(ctx, id) {
     d = shades[n] || navy;
   box(0, 0, 200, 280, 17, white, null);
   if (id === -1) {
-    box(6, 6, 188, 268, 13, '#ec4946', null);
+    const [field, weave, center] = prints[skin] || prints[0];
+    box(6, 6, 188, 268, 13, field, null);
     ctx.save();
     ctx.clip(new Path2D('M11 12H189V268H11Z'));
     for (let i = -4; i < 7; i++)
       for (let j = 0; j < 10; j++) {
-        save(27 * i, 27 * j, 0.785, () => box(-8, -8, 16, 16, 2, null, '#ff9170', 2));
+        save(27 * i, 27 * j, 0.785, () => box(-8, -8, 16, 16, 2, null, weave, 2));
       }
     ctx.restore();
     box(13, 13, 174, 254, 10, null, white, 3);
-    oval(100, 140, 63, 63, navy, white, 5);
-    save(50, 90, 0, () => draw(ctx, 0, 0, 0));
+    oval(100, 140, 63, 63, center, skin ? gold : white, 5);
+    if (skin) {
+      for (const y of [46, 234]) {
+        line('M38 ' + y + 'h38m48 0h38', gold, 3);
+        shine(100, y, 14, gold);
+      }
+      for (let i = 0; i < 16; i++) save(100, 140, (i * Math.PI) / 8, () => oval(0, -55, 2, 2, gold, null));
+    }
+    if (skin === 1) save(57, 97, 0, () => coin(ctx, false), 0.86);
+    else if (skin === 2) save(50, 90, 0, () => draw(ctx, 11, 0, 4));
+    else if (skin === 3) {
+      path('M80 140L57 118Q49 140 57 162Z', '#ef6435', white, 3);
+      oval(109, 140, 35, 26, '#ff922e', white, 3);
+      line('M98 117Q88 140 98 163', white, 10);
+      oval(125, 136, 6, 7, navy, null);
+      shine(126, 133, 3);
+    } else if (skin === 4) {
+      path('M61 115L85 132L100 105L115 132L139 115L130 164H70Z', gold, white, 4);
+      box(68, 163, 64, 9, 4, '#ff9e28', white, 3);
+      oval(100, 147, 7, 10, '#ef3752', null);
+    } else if (skin === 5) {
+      for (let i = -3; i <= 3; i++)
+        save(100, 172, i * 0.33, () => oval(0, -37, 14, 34, i % 2 ? '#fb89a5' : '#ffcca3', white, 2));
+      oval(100, 146, 25, 25, '#7acdee', gold, 4);
+      oval(99, 141, 22, 20, '#fffaef', null);
+      shine(118, 117, 16);
+    } else save(50, 90, 0, () => draw(ctx, 0, 0, 0));
     return;
   }
   box(5, 5, 190, 270, 13, c, null);

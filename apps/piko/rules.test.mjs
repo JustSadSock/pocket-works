@@ -1,8 +1,10 @@
+import { collection, progress, unlocked } from './collection.js';
 import { capture, movement } from './motion.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   create,
+  haul,
   sideAction,
   quote,
   BITE_MS,
@@ -244,19 +246,20 @@ test('Every exchange lands in one actual hand slot from each point of view', () 
   for (const route of routes) assert.equal(route.size, 2);
 });
 test('Picking the third market card moves it into the hand and refills from stock', () => {
-  const g = turn([8, 9]);
-  g.market = [70];
-  g.drawn = false;
+  const g = create(2, 2, [6, 1]);
+  g.discard.push(...g.market.splice(1));
+  const picked = g.market[0];
   const before = capture(g, 0),
     other = capture(g, 1);
-  const take = { type: 'take', id: 70 };
+  const take = { type: 'take', id: picked };
   assert(act(g, take));
   for (const [view, to] of [
-    [before, 'card70'],
-    [other, 'back0-2'],
+    [before, 'card' + picked],
+    [other, 'back0-6'],
   ]) {
     const routes = movement(view, g, { type: 'take' }, true);
-    assert.equal(routes.get(to).source, 'card70');
+    assert.equal(routes.get(to).source, 'card' + picked);
+    assert(valid(g));
     for (const id of g.market) assert.equal(routes.get('card' + id).source, 'stock');
   }
 });
@@ -424,7 +427,7 @@ test('fishing needs a pass, a real bite and a single valid hook. No farming. Cat
     assert(act(g, { type: 'use', id: burn ? 113 : 111 }));
     assert.deepEqual(
       g.players.map((q) => q.score),
-      [burn ? 0 : 10, burn ? 3 : 4, 1, 0]
+      [burn ? 0 : 10, burn ? 3.5 : 4.5, 1.5, 0]
     );
     assert.equal(g.bank, 0);
     assert.equal(g.bankNo, 2);
@@ -566,4 +569,79 @@ test('an off-turn jackpot ends the race for the spinner and refunds unresolved t
   assert.equal(g.winner, 1);
   assert.equal(g.players[2].score, 2);
   assert(!act(g, { type: 'take' }));
+});
+
+test('fishing scales beyond ninety, with quarter coins, pearls and unique cards per seat', () => {
+  const g = create(4, 4, [6, 5, 4, 3]);
+  Object.assign(g, { bank: 10, owner: 0, passed: [1, 2] });
+  const [p, a, b] = g.players;
+  p.hand.push(111);
+  g.serial = 1;
+  a.dream = { count: 96 };
+  b.dream = { count: 20 };
+  const safe = (a.safe = a.hand.pop());
+  assert(act(g, { type: 'use', id: 111 }));
+  assert.equal(a.score, 12);
+  assert.equal(b.score, 6.5);
+  assert.equal(a.pearls, 3);
+  assert.equal(b.pearls, 2);
+  assert.deepEqual(a.hand.slice(-3).map(power), [5, 7, 4]);
+  assert.equal(power(b.hand.at(-1)), 5);
+  assert.equal(a.safe, safe);
+  assert.equal(a.reward.fish, 10);
+  assert.equal(b.reward.fish, 4.5);
+  assert(valid(g));
+  assert.equal(haul(0).fish, 0);
+  assert.equal(haul(1).fish, 1);
+  assert.equal(haul(96, false).fish, 1);
+  for (let n = 1; n <= 500; n++) {
+    assert(haul(n).fish >= haul(n - 1).fish);
+    assert(Number.isInteger(haul(n).fish * 2));
+  }
+  assert.equal(haul(120).pearls, 4);
+});
+test('earned catch survives a bomb or the final set and can never override the original winner', () => {
+  for (const burn of [true, false]) {
+    const g = turn([113, 0, 1], 3);
+    Object.assign(g, { owner: 0, bank: 4, passed: [1], serial: 1 });
+    g.players[0].score = 98;
+    g.players[1].score = 99;
+    g.players[1].dream = { count: 20 };
+    assert(act(g, burn ? { type: 'use', id: 113 } : { type: 'set', ids: [0, 1] }));
+    assert.equal(g.players[1].score, 103.5);
+    assert.equal(g.winner, burn ? 1 : 0);
+  }
+});
+test('pearl takes the last market card and refills the row without spending the draw', () => {
+  const g = create(2, 2, [6, 1]),
+    p = g.players[0],
+    id = g.market[0];
+  g.discard.push(...g.market.splice(1));
+  assert(!act(g, { type: 'pearl', id }));
+  p.pearls = 2;
+  assert(!act(g, { type: 'pearl', id: g.deck[0] }));
+  assert(act(g, { type: 'pearl', id }));
+  assert(p.hand.includes(id));
+  assert.equal(p.pearls, 1);
+  assert.equal(g.market.length, 3);
+  assert(!g.drawn);
+  assert(act(g, { type: 'take' }));
+  assert(!act(g, { type: 'pearl', id: g.market[0] }));
+  assert(act(g, { type: 'end' }));
+  assert(!g.dived);
+  assert(valid(g));
+});
+test('collection ignores bots and remote seats and survives reconnect without duplicate unlocks', () => {
+  const g = create(3, 2, [6, 4, 2]),
+    a = collection({ skin: 5 });
+  assert.equal(a.skin, 0);
+  g.players[2].reward = { count: 100 };
+  assert(!progress(a, g));
+  g.players[1].dream = { count: 96 };
+  assert(!progress(a, g, 0));
+  assert(progress(a, g, 1));
+  assert(unlocked(a, 3) && unlocked(a, 5));
+  assert(!unlocked(a, 4));
+  assert(!progress(a, g, 1));
+  assert.equal(collection({ ...a, skin: 5 }).skin, 5);
 });

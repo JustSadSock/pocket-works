@@ -632,13 +632,15 @@ export function createTable(el, project) {
     // After a toss any of the six faces may point up. Take the silhouette
     // of the whole cube so the accessible target stays under the same finger.
     const faces =
-      o.kind === 'friend'
-        ? [91, 154]
-        : o.kind === 'stall'
-          ? [0, 32]
-          : o.kind === 'die' || o.kind === 'bell'
-            ? [-o.d / 2, o.d / 2]
-            : [o.d / 2];
+      o.kind === 'shell' || o.kind === 'whale'
+        ? [11, 33]
+        : o.kind === 'friend'
+          ? [91, 154]
+          : o.kind === 'stall'
+            ? [0, 32]
+            : o.kind === 'die' || o.kind === 'bell'
+              ? [-o.d / 2, o.d / 2]
+              : [o.d / 2];
     for (const z of faces)
       for (const a of [x, x + w])
         for (const b of [-h / 2, h / 2])
@@ -890,6 +892,26 @@ export function createTable(el, project) {
         }
         if (o.id === 'marquee') mesh.rotateZ(0.013 * Math.sin(now * 1.9));
         if (o.id === 'stock' && o.cmd && !drag) mesh.rotateZ(0.012 * Math.sin(now * 2.45));
+      }
+      if (mesh.userData.calf) {
+        const { body, tail, drops } = mesh.userData.calf;
+        const t = reduce.matches ? 1 : clamp((clock - (mesh.userData.takeoff ?? -5000)) / 1120);
+        const lift = Math.sin(t * Math.PI);
+        body.position.set(0, lift * 14, 23 + 2 * Math.sin(now * 2.45) + lift * 31);
+        body.rotation.z = 0.08 * Math.sin(now * 2.8) + Math.PI * 2 * ease(t);
+        body.rotation.y = 0.21 * Math.sin(now * 1.85);
+        tail.rotation.z = 0.44 * Math.sin(now * 5 + t * 13);
+        drops.forEach((drop, i) => {
+          const tick = clamp((t - 0.32 - i * 0.026) * 1.95);
+          drop.visible = tick > 0 && tick < 1;
+          drop.position.set(
+            (i - 3) * 12 * tick,
+            12 + Math.sin(tick * Math.PI) * (40 - 5 * Math.abs(i - 3)),
+            12 + 24 * (1 - tick)
+          );
+          drop.rotation.z = (3 - i) * tick * 0.6;
+        });
+        if (!reduce.matches && !o.out) active = true;
       }
       if (mesh.userData.pond) {
         const { pole, line, cork, waves, fish, mark } = mesh.userData.pond;
@@ -1252,6 +1274,11 @@ export function createTable(el, project) {
     drag: (id, dx, dy) => {
       if (!id && !drag) return;
       drag = id ? { id, dx, dy } : null;
+      wake();
+    },
+    breach() {
+      const whale = pieces.get('whale');
+      if (whale) whale.mesh.userData.takeoff = clock;
       wake();
     },
     gull() {

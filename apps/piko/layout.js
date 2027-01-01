@@ -1,7 +1,11 @@
 import { chapters, tabs, tabColors, pageText, cover, printPage } from './notebook.js';
+import { pikoAchievements } from '../../shared/capabilities/maskot.js';
+import { backs, unlocked, collection } from './collection.js';
 import { appearance } from './profile.js';
 import {
   powers,
+  haul,
+  milestones,
   quote,
   rateText,
   reels,
@@ -22,7 +26,7 @@ const red = '#e94745',
   light = '#fff2c9',
   blue = '#214d64';
 const swatch = ['#ffb94a', '#65bdf9', '#ff8375', '#f9d635', '#c7a0ff', '#6fe8b2'];
-const reverse = (c) => card(c, -1);
+
 // Seat names are arbitrary nicknames and cannot be declined reliably.
 // Keep messages readable for both old saves and live PocketNet rooms.
 export function eventText(line) {
@@ -34,6 +38,8 @@ export function eventText(line) {
     .replace(/^(.+) забирает (?:в обмен )?(.+)$/, 'Вы → $1 · $2');
 }
 export function layout(u, W, H) {
+  const album = u.album || collection();
+  const reverse = (c) => card(c, -1, album.skin);
   const list = [],
     wide = W / H > 1.15,
     g = u.g,
@@ -79,7 +85,7 @@ export function layout(u, W, H) {
   }
   function tile(id, idx, x, y, w, cmd, opts = {}) {
     const k = idx < 0 ? 'deck' : 'card';
-    return put(id, x, y, w, w * 1.4, (c) => card(c, idx), {
+    return put(id, x, y, w, w * 1.4, (c) => card(c, idx, album.skin), {
       kind: k,
       tw: 200,
       th: 280,
@@ -88,7 +94,7 @@ export function layout(u, W, H) {
       r: w * 0.085,
       reverse,
       cmd,
-      tag: 'tile' + idx + (opts.raised ? 'up' : ''),
+      tag: 'tile' + album.skin + ':' + idx + (opts.raised ? 'up' : ''),
       label: idx < 0 ? 'Взять из колоды' : title(idx),
       edge: '#d6bf98',
       ...opts,
@@ -137,7 +143,8 @@ export function layout(u, W, H) {
       z,
       pitch,
       a: -0.091,
-      tag: 'notes',
+      tag: 'notes' + album.fresh,
+      unread: album.fresh,
     });
   }
   function panel(title, h = 455, w = 358) {
@@ -449,7 +456,7 @@ export function layout(u, W, H) {
     for (let i = 0; i < 2; i++) {
       btn(
         'sub' + i,
-        ['Блокнот', 'Настройки'][i],
+        [album.fresh ? 'Блокнот ★' : 'Блокнот', 'Настройки'][i],
         ((i ? 1 : -1) * (tw - 25)) / 4,
         h * 0.5 - 36,
         (tw - 39) / 2,
@@ -870,21 +877,23 @@ export function layout(u, W, H) {
     const opt = { z: 19, d: 7, r: 9, base: 19 };
     tabs.forEach((title, i) => {
       const active = page.tab === i;
-      const xx = x + ((i - 1.5) * inner) / 4;
-      const tint = active ? tabColors[i] : ['#98ded0', '#ffbca8', '#dac0fd', '#acdafa'][i];
+      const xx = x + ((i - 2) * inner) / 5;
+      const tint = active
+        ? tabColors[i]
+        : ['#98ded0', '#ffbca8', '#dac0fd', '#acdafa', album.fresh ? gold : '#ffc2cc'][i];
       put(
         'bookmark' + i,
         xx,
         y + (active ? 38 : 42),
-        inner / 4 - 4,
+        inner / 5 - 3,
         45,
-        (c, w, h) => key(c, w, h, title, tint, 16, active ? white : navy),
+        (c, w, h) => key(c, w, h, title, tint, 15, active ? white : navy),
         {
           ...opt,
           kind: 'key',
           edge: tabColors[i],
           top: tint,
-          tag: 'tab' + i + active,
+          tag: 'tab' + i + active + tint,
           cmd: 'chapter' + i,
           label: title,
         }
@@ -907,6 +916,146 @@ export function layout(u, W, H) {
         label: pageText(page),
       }
     );
+    if (page.key === 'wardrobe') {
+      const pick =
+        u.fitting ??
+        Math.max(
+          0,
+          pikoAchievements.findIndex((a) => a.id === u.latest)
+        );
+      const a = pikoAchievements[pick],
+        owned = u.profile?.owned;
+      const look = { shape: 0, color: '#ff953b', ...u.profile, [a.slot]: a.item };
+      prop('mannequin', 'friend', x, cy + 7, 29, 140, 140, 0, {
+        mini: true,
+        seat: 9,
+        look,
+        scale: 0.565,
+        pitch: -1.05,
+        tag: 'fitting' + pick + '-' + look.key,
+        cmd: 'wave9',
+        label: 'Примерить · ' + a.reward,
+      });
+      text('reward', a.reward, x, cy + 21, inner - 8, 20, navy, 26);
+      text('task', a.detail, x, cy + 47, inner - 12, 16, navy, 26);
+      pikoAchievements.forEach((prize, i) => {
+        const earned = owned?.includes(prize.id);
+        btn(
+          'try' + i,
+          earned ? '✓' : String(i + 1),
+          x + (i - 2) * inner * 0.184,
+          cy + 90,
+          inner * 0.158,
+          41,
+          'tryOn' + i,
+          i === pick ? gold : earned ? green : light,
+          17,
+          { ...opt, z: 26, base: 23, label: prize.name + ' · ' + prize.reward }
+        );
+      });
+      text(
+        'earned',
+        owned?.includes(a.id)
+          ? 'В гардеробе  ✓'
+          : owned
+            ? 'Ещё не получено'
+            : u.profile
+              ? 'Профиль недоступен'
+              : 'Для наград нужен Pocket ID',
+        x,
+        cy + 133,
+        inner,
+        17,
+        owned?.includes(a.id) ? green : '#903658',
+        24
+      );
+      text('wardrobeHint', 'Профиль → Коллекция → Пико', x, cy + 158, inner - 15, 15, navy, 24);
+    } else if (page.key === 'album') {
+      const pick = u.sample ?? album.skin,
+        owns = unlocked(album, pick);
+      backs.forEach(([name, goal], i) => {
+        const xx = x + ((i % 3) - 1) * inner * 0.29,
+          yy = cy - 92 + Math.floor(i / 3) * 109;
+        const selected = pick === i;
+        const size = selected ? 67 : 56;
+        const free = unlocked(album, i);
+        put('swatch' + i, xx, yy, size, size * 1.4, (c) => card(c, -1, i), {
+          kind: 'card',
+          reverse,
+          tw: 200,
+          th: 280,
+          ratio: 1.3,
+          d: 3,
+          r: 5,
+          edge: selected ? '#ffbd2b' : '#ceb898',
+          a: selected ? -0.09 : 0,
+          z: selected ? 32 : 25,
+          cmd: 'sample' + i,
+          label: name + ' · ' + goal,
+          tag: 'swatch' + i + selected,
+        });
+        if (!free || album.skin === i)
+          text('lock' + i, free ? '✓' : '●', xx + size * 0.64, yy + 24, 20, 18, free ? green : '#b78f6b', 34);
+      });
+      text('printName', backs[pick][0], x, cy + 87, inner, 21, navy, 24);
+      text('goal', backs[pick][1], x, cy + 111, inner - 5, 16, owns ? green : navy, 24);
+      if (owns && album.skin !== pick)
+        btn('wear', 'Надеть', x, cy + 151, inner - 44, 43, 'wear', green, 18, { ...opt, z: 26, base: 24 });
+      else
+        text(
+          'status',
+          owns ? 'На колоде' : 'Пока закрыто',
+          x,
+          cy + 151,
+          inner - 16,
+          19,
+          owns ? green : '#903658',
+          24
+        );
+    } else if (page.key === 'whale') {
+      prop('whale', 'whale', x, cy - 35, 27, 84, 73, 0, {
+        scale: 1.86,
+        royal: album.record >= 90,
+        tag: 'plush' + (album.record >= 90),
+        cmd: 'whale',
+        label: 'Плюх',
+      });
+      text('record', 'Рекорд за банк  ·  ' + album.record, x, cy + 46, inner - 6, 21, navy, 24);
+      text(
+        'petRule',
+        '10 рыбок — китёнок на столе',
+        x,
+        cy + 78,
+        inner - 6,
+        16,
+        album.record >= 10 ? green : navy,
+        24
+      );
+      text(
+        'crownRule',
+        '90 рыбок — золотая корона',
+        x,
+        cy + 101,
+        inner - 6,
+        16,
+        album.record >= 90 ? green : navy,
+        24
+      );
+      if (album.record >= 10)
+        btn(
+          'companion',
+          album.companion ? 'Отпустить в бухту' : 'Вернуть на стол',
+          x,
+          cy + 151,
+          inner - 44,
+          43,
+          'companion',
+          green,
+          17,
+          { ...opt, z: 26, base: 24 }
+        );
+      else text('invite', 'Поймайте 10 рыбок за один банк', x, cy + 150, inner, 16, green, 24);
+    }
     const yy = y + h - 36;
     btn('prev', '‹', x - inner / 2 + 31, yy, 62, 45, 'prev', gold, 30, opt);
     btn('next', '›', x + inner / 2 - 31, yy, 62, 45, 'next', gold, 30, opt);
@@ -920,6 +1069,18 @@ export function layout(u, W, H) {
     const n = Math.ceil(g.log.length / 10);
     if (n > 1) pager(n, u.page, y + 395 - short, w);
     btn('close', 'Назад', mid, y + 457 - short, w, 51, 'play', light);
+  } else if (s === 'pearl') {
+    const { y, w } = panel('За жемчужину', 376, 399);
+    const size = Math.min(98, w / 3.3);
+    text('free', 'Ещё одна карта с рынка', mid, y + 87, w, 19, navy, 14);
+    g.market.forEach((id, i) =>
+      tile('dive' + id, id, mid + (i - (g.market.length - 1) / 2) * (size + 7), y + 180, size, 'dive' + id, {
+        z: 17,
+        label: 'Жемчужина за ' + title(id),
+      })
+    );
+    text('cost', 'Выберите карту  ·  −1 жемчужина', mid, y + 277, w, 16, navy, 14);
+    btn('close', 'Отмена', mid, y + 328, w, 49, 'play', light);
   } else if (s === 'inspect') {
     const pile = g.pot.slice(-g.lastSize),
       m = match(pile);
@@ -1371,9 +1532,23 @@ export function layout(u, W, H) {
       label,
     });
     const tally = d.count || 0;
+    const loot = haul(tally, !!g.angling);
+    if (g.angling) {
+      const next = milestones.find(([at]) => tally < at);
+      const pearl = tally < 5 ? 5 : tally < 20 ? 20 : (Math.floor(tally / 60) + 1) * 60;
+      const target = next && next[0] < pearl ? powers[next[1]] + ' · ' + next[0] : 'Жемчужина · ' + pearl;
+      text('fishingTarget', state === 'miss' ? 'Уплыла!' : target, mid, y + 83, w - 52, 16, navy, 16);
+    }
     text(
       'catchCount',
-      state === 'miss' ? 'Уплыла!' : tally ? 'Улов   × ' + tally + '     ·     +0,5' : 'Первая рыбка   +0,5',
+      tally
+        ? 'Улов ×' +
+            tally +
+            '    +' +
+            fmt(loot.fish) +
+            (loot.pearls ? '    Жемчуг ×' + loot.pearls : '') +
+            (loot.gifts.length ? '    Карт ×' + loot.gifts.length : '')
+        : 'Первая рыбка   +0,5',
       mid,
       y + 395,
       w,
@@ -1596,7 +1771,7 @@ export function layout(u, W, H) {
         'bell',
         'bell',
         wide ? -366 - spread * 88 : -162 - fold * 72,
-        wide ? 23 : bankY - fold * 17,
+        wide ? (players[viewer].pearls ? 42 : 23) : bankY - fold * 17,
         0,
         66,
         66,
@@ -1837,7 +2012,7 @@ export function layout(u, W, H) {
       'stockLabel',
       [left ? '×' + Math.min(2, left) + ' · ' + left : 'Пусто'],
       deckX + (wide ? -82 : g.bank ? -25 : 5),
-      wide ? 122 : g.bank ? 101 : stampY,
+      wide ? 134 : g.bank ? 101 : stampY,
       4,
       wide ? 70 : 79,
       29,
@@ -1857,6 +2032,33 @@ export function layout(u, W, H) {
       15,
       { pitch: 0.29 }
     );
+    if (play && canRead && !u.vault) {
+      const x = wide ? -331 - spread * 74 : -151 - fold * 70;
+      if (album.companion && album.record >= 10)
+        prop('whale', 'whale', wide ? 326 + spread * 65 : x + 5, wide ? -221 : -213, 3, 84, 73, 0, {
+          cmd: 'whale',
+          label: 'Плюх',
+          scale: wide ? 0.74 : 0.69,
+          royal: album.record >= 90,
+          tag: 'plush' + (album.record >= 90),
+        });
+      if (you.pearls) {
+        const yy = wide ? -111 : -115;
+        const ready = !bot && !g.dived && !!g.market.length;
+        prop('shell', 'shell', x, yy, 4, 72, 60, 0, {
+          cmd: 'shell',
+          label: 'Жемчуг · ' + you.pearls,
+          ready,
+          tag: 'shell' + ready,
+          scale: wide ? 0.74 : 0.82,
+        });
+        sign('pearlCount', ['×' + you.pearls], x, yy - 28, 13, 42, 24, 15, {
+          pitch: 0.62,
+          cmd: 'shell',
+          label: 'Жемчуг · ' + you.pearls,
+        });
+      }
+    }
     const vault = canRead && (!net || 'safe' in you);
     const access = vault && !g.passed.includes(viewer);
     const stored = you.safe;
@@ -1900,16 +2102,16 @@ export function layout(u, W, H) {
     if (play)
       pocketBook(
         wide ? -340 - spread * 82 : 136 + fold * 74,
-        wide ? -91 : -245,
+        wide ? (you.pearls ? -51 : -91) : -245,
         wide ? 34 : 30,
-        wide ? 65 : 49 + fold * 12,
+        wide ? (you.pearls ? 55 : 65) : 49 + fold * 12,
         0.93
       );
     const rows = !wide && cards.length >= 5;
     const first = rows ? Math.ceil(cards.length / 2) : cards.length;
     const hw = wide ? 74 + spread * 5 : rows ? 66 + fold * 3 : 73 + fold * 12;
-    const inset = !wide ? 23 : 0;
-    const handWidth = wide ? 598 + spread * 96 : 295 + fold * 140 - inset * 2;
+    const inset = !wide ? (you.pearls || (album.companion && album.record >= 10) ? 5 : 23) : 0;
+    const handWidth = wide ? 598 + spread * 96 : 295 + fold * 140 - (inset === 5 ? 71 : 46);
     const pitch = wide ? 0.93 : 0.987;
     for (let row = 0; row < (rows ? 2 : 1); row++) {
       const count = row ? cards.length - first : first;
