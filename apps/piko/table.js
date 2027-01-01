@@ -1,5 +1,6 @@
+import { performanceFor, pose } from './effects.js';
 import * as T from './assets/table.min.js';
-import { studio, solid, canvas, dispose } from './studio.js';
+import { studio, solid, canvas, dispose, setSoftwareRendering } from './studio.js';
 
 // The mesh, its six sets of pips and the rigid body use +Z as the table normal.
 const sides = [
@@ -95,17 +96,21 @@ export function createTable(el, project) {
     rack,
     az = 0,
     alt = 0;
-  const options = { antialias: true, alpha: false, preserveDrawingBuffer: true };
-  const context = el.getContext('webgl2', options) || el.getContext('webgl', options);
+  const options = { alpha: false, preserveDrawingBuffer: true };
+  const hardware = el.getContext('webgl2', { ...options, antialias: true, failIfMajorPerformanceCaveat: true });
+  const context = hardware || el.getContext('webgl2', options) || el.getContext('webgl', options);
   if (!context) throw Error('WebGL');
-  // Rasterizing MSAA at phone DPR on a CPU can stall touch input. Keep
-  // the same meshes, materials, lights and depth buffers in this path.
+  // Use a single sample and a bounded pixel budget on software GL.
   const info = context.getExtension('WEBGL_debug_renderer_info');
   const software =
-    info &&
-    /swiftshader|llvmpipe|software rasterizer|microsoft basic render/i.test(
-      context.getParameter(info.UNMASKED_RENDERER_WEBGL)
+    !hardware ||
+    !!(
+      info &&
+      /swiftshader|llvmpipe|lavapipe|software rasterizer|microsoft basic render/i.test(
+        context.getParameter(info.UNMASKED_RENDERER_WEBGL)
+      )
     );
+  setSoftwareRendering(software);
   const render = new T.WebGLRenderer({ canvas: el, context, ...options });
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(43, 1, 65, 6000),
@@ -117,7 +122,7 @@ export function createTable(el, project) {
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -630, right: 630, bottom: -620, top: 640, near: 50, far: 2200 });
   sun.shadow.camera.updateProjectionMatrix();
-  const shadowSize = software ? 768 : 1536;
+  const shadowSize = software ? 512 : 1536;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.normalBias = 0.48;
   sun.shadow.bias = -0.00028;
@@ -138,8 +143,8 @@ export function createTable(el, project) {
     width = w;
     height = h;
     const scale = Math.min(
-      software ? 1.33 : 2,
-      Math.sqrt((software ? 460000 : 1360000) / (w * h)),
+      software ? 1.08 : 2,
+      Math.sqrt((software ? 325000 : 1360000) / (w * h)),
       2048 / Math.max(w, h),
       Math.max(1.42, (devicePixelRatio * el.clientWidth) / w)
     );
@@ -169,7 +174,20 @@ export function createTable(el, project) {
     const b = target.buttons;
     return { g, point: new T.Vector3(b.x, b.y, b.z), born: clock };
   }
+  let fx;
+  const reactions = new Map();
+  function react(i, mood) {
+    if (reduce.matches) return;
+    reactions.set(i, { time: clock, mood });
+    wake();
+  }
+  function stopEffect() {
+    fx?.dispose();
+    fx = null;
+  }
   function present(list, target) {
+    if (!['play', 'win'].includes(target.screen)) stopEffect();
+
     pressed = null;
     drag = null;
     orbit = null;
@@ -199,6 +217,20 @@ export function createTable(el, project) {
     for (const o of list) {
       const old = pieces.get(o.id);
       seen.add(o.id);
+      if (o.cue || o.unread || (o.id === 'direction' && old && o.tag !== old.tag)) {
+        o.pulse =
+          old && o.cue === old.cue && o.unread === old.unread && o.tag === old.tag
+            ? old.pulse
+            : clock + (o.cue ? 510 : 0);
+      }
+      if (o.kind === 'friend' && old && o.passed !== old.passed) react(o.seat, o.passed ? 'loss' : 'wave');
+      if (
+        o.kind === 'friend' &&
+        old &&
+        ((!old.active && o.active) || o.count !== old.count) &&
+        !reactions.has(o.seat)
+      )
+        react(o.seat, 'turn');
       const same = old && o.tag === old.tag && old.w === o.w && old.h === o.h && old.d === o.d;
       if (same) o.mesh = old.mesh;
       else {
@@ -264,8 +296,11 @@ export function createTable(el, project) {
       }
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    draw(0);
-    if (active) wake();
+    // Commit hit regions immediately, then finish touch dispatch before
+    // submitting the next frame to a CPU renderer.
+    const defer = software && !!view;
+    draw(0, defer);
+    if (active || defer) wake();
   }
   function camera(dt) {
     const t = reduce.matches ? 1 : clamp((clock - changed) / 605);
@@ -310,7 +345,14 @@ export function createTable(el, project) {
     const points = [];
     // After a toss any of the six faces may point up. Take the silhouette
     // of the whole cube so the accessible target stays under the same finger.
-    const faces = o.kind === 'die' ? [-o.d / 2, o.d / 2] : [o.d / 2];
+    const faces =
+      o.kind === 'friend'
+        ? [91, 154]
+        : o.kind === 'stall'
+          ? [0, 32]
+          : o.kind === 'die'
+            ? [-o.d / 2, o.d / 2]
+            : [o.d / 2];
     for (const z of faces)
       for (const a of [x, x + w])
         for (const b of [-h / 2, h / 2])
@@ -351,7 +393,7 @@ export function createTable(el, project) {
     }
     for (const o of pile) if (Math.abs(o.vz) > 1) active = true;
   }
-  function draw(dt) {
+  function draw(dt, defer = false) {
     clock += dt;
     active = false;
     camera(dt);
@@ -401,13 +443,47 @@ export function createTable(el, project) {
         b.q.multiply(turn(X, -0.21));
       }
       const mesh = o.mesh;
+      if (mesh.userData.rig) {
+        const cue = reactions.get(o.seat);
+        const elapsed = cue ? clock - cue.time : 1200;
+        pose(o, elapsed, cue?.mood);
+        if (elapsed < 1200) active = true;
+        else reactions.delete(o.seat);
+      }
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
       if (pressed === id && !drag) mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
+      if (!reduce.matches && !o.out && !drag) {
+        if (o.pulse != null) {
+          const phase = clamp((clock - o.pulse - (o.beat || 0) * 88) / 1050);
+          if (phase < 1) active = true;
+          const lift = Math.sin(phase * Math.PI * 2) ** 2;
+          if (o.cue === 'draw') {
+            mesh.position.z += lift * 12;
+            mesh.rotateZ(lift * 0.056);
+          } else if (o.cue) {
+            mesh.translateY(lift * 9);
+            mesh.rotateZ(lift * 0.04);
+          } else if (o.unread) {
+            mesh.scale.multiplyScalar(1 + lift * 0.12);
+            mesh.rotateZ(0.15 * lift);
+          } else mesh.rotateZ(ease(phase) * 2 * Math.PI);
+        }
+        if (o.shake != null) {
+          const phase = clamp((clock - o.shake) / 355);
+          if (phase < 1) active = true;
+          mesh.position.x += Math.sin(phase * Math.PI * 6) * (1 - phase) * 7;
+        }
+      }
+    }
+    if (fx) {
+      if (fx.draw(clock - fx.start)) active = true;
+      else stopEffect();
     }
     render.shadowMap.autoUpdate = !(orbit && !active);
-    render.render(scene, cam);
+    if (defer) scene.updateMatrixWorld();
+    else render.render(scene, cam);
     for (const o of pieces.values()) if (o.cmd && !o.out) bounds(o);
   }
   function pick(x, y) {
@@ -437,6 +513,14 @@ export function createTable(el, project) {
       frame = requestAnimationFrame(tick);
     }
   }
+  let next = 0;
+  setInterval(() => {
+    if (document.hidden || reduce.matches || !['play', 'menu'].includes(to?.screen)) return;
+    const seats = [...pieces.values()].filter((o) => o.kind === 'friend' && !o.out);
+    if (!seats.length) return;
+    const { seat } = seats[next++ % seats.length];
+    if (!reactions.has(seat)) react(seat, 'idle');
+  }, 3450);
   document.addEventListener('visibilitychange', wake);
   return {
     resize,
@@ -444,6 +528,22 @@ export function createTable(el, project) {
     wake,
     pick,
     webgl: true,
+    nudge(id, hints = false) {
+      for (const piece of pieces.values()) {
+        if (piece.id === id) piece.shake = clock;
+        if (hints && piece.cue) piece.pulse = clock;
+      }
+      wake();
+    },
+    wave: (i) => react(i, 'wave'),
+    animate(g, me, fast) {
+      stopEffect();
+      fx = performanceFor(scene, g, me, pieces, reduce.matches, fast);
+      fx.start = clock;
+      react(g.fx.actor, g.fx.blocked ? 'loss' : 'wave');
+      if (g.fx.target != null) react(g.fx.target, g.fx.blocked ? 'wave' : 'loss');
+      wake();
+    },
     advance: (ms) => draw(ms),
     press: (id) => {
       pressed = id;
@@ -471,6 +571,7 @@ export function createTable(el, project) {
     },
     debug: () => ({
       projection: 'perspective',
+      effect: fx?.label,
       tilt: view.tilt + alt,
       yaw: view.yaw + az,
       triangles: render.info.render.triangles,

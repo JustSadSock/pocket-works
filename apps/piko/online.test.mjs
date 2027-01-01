@@ -30,6 +30,31 @@ test('local engine is identical, invitations accept only valid rooms', async () 
   assert.equal(roomCode(' 42ff00da '), '42FF00DA');
   assert.equal(roomCode('890ZCDEF'), '');
 });
+test('seats expose the verified profile reference without any artwork or guest-supplied ID', () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const player = { ...people[0], verified: true, accountId, avatar: 'wave', artwork: 'private' };
+  const { state } = room.createRoom({ player });
+  room.onJoin({ state, player: { ...people[1], accountId, avatar: 'wave' } });
+  const { seats } = room.viewForPlayer({ state, player });
+  assert.deepEqual(seats[0].profile, { id: accountId, avatar: 'wave' });
+  assert.equal(seats[1].profile, null);
+});
+test('only the two people exchanging cards get private receipts', () => {
+  const { send, view, s } = setup(3);
+  const g = s.game,
+    i = g.turn,
+    j = (i + 1) % 3,
+    other = (i + 2) % 3;
+  g.players[i].hand = [98, 1];
+  g.players[j].hand = [30];
+  g.drawn = true;
+  send(i, { type: 'use', id: 98, target: j, give: 1 });
+  assert.deepEqual(view(other).game.fx, { seq: 1, actor: i, k: 2, target: j, blocked: false });
+  assert.equal(view(other).game.players[i].receipts, undefined);
+  assert.equal(view(other).game.players[j].receipts, undefined);
+  assert.equal(view(j).game.players[j].receipts.length, 2);
+  assert.equal(view(i).game.players[i].receipts.length, 1);
+});
 test('capacity, host transfer and closed table', () => {
   const { s, join, leave, send, view } = setup(6, false);
   assert.throws(() => join(6), /room_full/);

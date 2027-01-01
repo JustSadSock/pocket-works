@@ -51,6 +51,46 @@ test('Deal from the 3D menu, take a market card and restore the private screen',
   await expect(page.locator('[data-action^="pick"]')).toHaveCount(7);
   expect(errors).toEqual([]);
 });
+test('Inspect a four-card bank, buy a shield at the stall and pass', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const g = create(3, 3, [6, 4, 1]);
+  // Move four actual flowers into the pot without duplicating any cards.
+  for (const id of [0, 1, 2, 3]) {
+    const pool = [g.deck, g.market, ...g.players.map((q) => q.hand)].find((a) => a.includes(id))!;
+    pool.splice(pool.indexOf(id), 1);
+    if (pool !== g.deck) pool.push(g.deck.pop()!);
+  }
+  Object.assign(g, { pot: [0, 1, 2, 3], lastSize: 4, bank: 18, owner: 2 });
+  g.players[0].score = 10;
+  await page.addInitScript(
+    (game) => localStorage.setItem('pocket-works:piko', JSON.stringify({ g: game, count: 3, humans: 3 })),
+    g
+  );
+  const button = (a: string) => page.locator('[data-action="' + a + '"]').first();
+  const read = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
+  await page.goto('/apps/piko/');
+  await button('resume').tap();
+  await button('play').tap();
+  await expect(page.locator('[data-action="inspect"]')).toHaveCount(4);
+  await button('inspect').tap();
+  expect((await read()).screen).toBe('inspect');
+  await button('play').tap();
+  await page.locator('[data-action^="market"]').first().tap();
+  expect((await read()).game.market).toHaveLength(2);
+  await button('shop').tap();
+  await button('buy5').tap();
+  await button('purchase').tap();
+  await button('pick112').tap();
+  await button('power').tap();
+  expect((await read()).camera.effect).toContain('Щит');
+  await button('end').tap();
+  const state = await read();
+  expect(state.game.passed).toEqual([0]);
+  expect(state.game.scores[0]).toBe('3');
+  expect(state.screen).toBe('pass');
+  expect(errors).toEqual([]);
+});
 test('Hand off a saved game, draw two and leave the table', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

@@ -1,6 +1,12 @@
 import * as T from './assets/table.min.js';
 import { cloth, card } from './print.js';
 import { gold, inks, navy, white } from './art.js';
+// Piko has one WebGL surface. CPU renderers pay the texture filtering and
+// triangle setup cost every frame, even for the scenery behind the table.
+let software = false;
+export function setSoftwareRendering(value) {
+  software = !!value;
+}
 export function canvas(w, h, paint, ratio = 2.5) {
   const c = document.createElement('canvas');
   const r = Math.min(ratio, 2048 / Math.max(w, h));
@@ -14,7 +20,7 @@ export function canvas(w, h, paint, ratio = 2.5) {
 function texture(c) {
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = software ? 1 : 4;
   return map;
 }
 export function dispose(obj) {
@@ -70,7 +76,16 @@ function model(group, gloss = 24) {
   const slab = (x, y, z, w, h, d, r, col, rx, rz) =>
     add(r ? new T.RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), col, x, y, z, rx, 0, rz);
   const oval = (x, y, z, a, b, c, col, rx, ry, rz) =>
-    add(new T.SphereGeometry(1, 16, 10).scale(a, b, c), col, x, y, z, rx, ry, rz);
+    add(
+      new T.SphereGeometry(1, software ? 12 : 16, software ? 8 : 10).scale(a, b, c),
+      col,
+      x,
+      y,
+      z,
+      rx,
+      ry,
+      rz
+    );
   const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
     add(new T.CylinderGeometry(r1, r2, h, 24), col, x, y, z, Math.PI / 2 + rx, ry, rz);
   const ring = (x, y, z, r, thick, col, rx = 0) => add(new T.TorusGeometry(r, thick, 7, 36), col, x, y, z, rx);
@@ -89,7 +104,11 @@ function model(group, gloss = 24) {
     if (!parts.length) return;
     const mesh = new T.Mesh(
       T.mergeGeometries(parts),
-      new T.MeshPhongMaterial({ vertexColors: true, shininess: gloss, specular: gloss > 42 ? 0x663910 : 0x28211d })
+      new T.MeshPhongMaterial({
+        vertexColors: true,
+        shininess: gloss,
+        specular: gloss > 42 ? 0x663910 : 0x28211d,
+      })
     );
     mesh.castShadow = shadow;
     mesh.receiveShadow = shadow;
@@ -234,18 +253,34 @@ function chair(g, width, color) {
 // are solid pieces, with a private fan facing the far side of the table.
 function friend(g, o) {
   const { slab, lathe, oval, ring, finish } = model(g);
-  const i = o.seat % 6,
-    col = ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
+  const look = o.look;
+  const i = look?.shape ?? o.seat % 6,
+    col = look?.color || ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
   const dark = '#39203c',
     cream = '#fff0cd';
-  chair(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][i]);
-  oval(0, 0, 48, 49, 45, 42, col);
+  if (!o.mini) chair(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
+  oval(0, 0, 48, 49, 45, 42, look?.accent || col);
+  if (look?.clothes === 'mantle') lathe(0, 6, 42, 44, 65, 53, '#9946a9');
+  if (look?.clothes === 'vest')
+    for (const s of [-1, 1]) oval(s * 30, -30, 44, 17, 17, 31, '#2767a1', 0, s * 0.3);
   oval(0, -32, 43, 36, 18, 28, cream);
   lathe(0, 0, 68, 50, 48, 14, o.active ? gold : pine);
   ring(0, 0, 71, 49, 3, white);
+  finish();
+  const rig = (g.userData.rig = { paws: [], leaves: [] });
+  function pivot(mesh, x, y, z) {
+    const joint = place(g, new T.Group(), x, y, z);
+    place(joint, mesh, -x, -y, -z);
+    return joint;
+  }
   const z = 119;
   oval(0, -5, z, 61, 53, 53, col);
-  if (i === 3) {
+  if (i === 6) {
+    for (const s of [-1, 1]) {
+      oval(s * 30, -8, z + 36, 23, 24, 26, col);
+      oval(s * 30, -24, z + 40, 15, 14, 14, cream);
+    }
+  } else if (i === 3) {
     for (const s of [-1, 1]) oval(s * 7, 0, z + 51, 7, 9, 16, '#f39525', 0, s * 0.5);
   } else if (i === 1) {
     oval(0, -2, z + 46, 5, 6, 14, '#54d9f3');
@@ -263,24 +298,65 @@ function friend(g, o) {
         lathe(s * 38, -16, z + 40, 1, 12, 29, '#fa8974', 0, s * 0.3);
       }
     }
+  if (look?.hat === 'crown' || look?.hat?.includes('diadem')) {
+    lathe(0, -12, z + 51, 25, 20, 14, gold);
+    for (let j = 0; j < 7; j++) {
+      const x = 21 * Math.cos((j * 2 * pi) / 7),
+        y = 21 * Math.sin((j * 2 * pi) / 7) - 12;
+      lathe(x, y, z + 62, 1, 9, 18, gold);
+      oval(x, y, z + 72, 4, 4, 4, '#fa5354');
+    }
+  } else if (look?.hat === 'flower') {
+    for (let j = 0; j < 6; j++)
+      oval(
+        29 + 11 * Math.cos((j * pi) / 3),
+        -35,
+        z + (i === 6 ? 62 : 39) + 10 * Math.sin((j * pi) / 3),
+        8,
+        7,
+        8,
+        '#ff6892'
+      );
+    oval(29, -43, z + (i === 6 ? 62 : 39), 8, 6, 8, gold);
+  } else if (look?.hat && look.hat !== 'none') {
+    oval(-4, -9, z + 48, 43, 42, 14, look.hat === 'beret' ? '#dd4149' : look.accent, 0, 0.18);
+    oval(-8, -12, z + 61, 6, 6, 6, gold);
+  }
+  const ex = i === 6 ? 30 : 22,
+    ey = i === 6 ? -42 : i === 4 ? -60 : -54,
+    ez = z + (i === 6 ? 40 : 3);
   for (const s of [-1, 1]) {
-    oval(s * 22, i === 4 ? -60 : -54, z + 3, i === 4 ? 9 : 6, 5, i === 4 ? 11 : 8, dark);
-    oval(s * 21 - 1, i === 4 ? -64 : -58, z + 6, 2, 2, 2, white);
     oval(s * 37, -47, z - 8, 8, 3, 4, '#ee7565', 0, 0, s * 0.45);
-    oval(s * 44, -50, 34, 16, 21, 17, col);
+    if (look?.face === 'glasses') ring(s * ex, ey - 4, ez, 16, 2.5, navy, pi / 2);
     if (i === 0 || i === 2 || i === 5) oval(s * 8, -55, z - 13, 12, 6, 9, cream);
   }
-  if (i === 3 || i === 4) oval(0, -58, z - 8, 12, 10, 7, '#ff8d25');
+  if (look?.face === 'glasses') slab(0, ey - 5, ez, 2 * ex - 30, 4, 4, 1, navy);
+  if (i === 6) oval(0, -57, z - 7, 16, 4, 4, dark);
+  else if (i === 3 || i === 4) oval(0, -58, z - 8, 12, 10, 7, '#ff8d25');
   else if (i === 1) {
     oval(0, -50, z - 16, 20, 7, 8, cream);
     oval(0, -57, z - 13, 6, 2, 3, dark);
   } else oval(0, -62, z - 9, 6, 5, 4, dark);
-  finish();
+  rig.head = pivot(finish(), 0, 0, 78);
+  for (const s of [-1, 1]) {
+    oval(s * ex, ey, ez, i === 4 ? 9 : 6, 5, i === 4 ? 11 : 8, look?.animal === 'black-cat' ? gold : dark);
+    oval(s * ex - 1, ey - 4, ez + 3, 2, 2, 2, white);
+    if (look?.face === 'stars')
+      for (let j = 0; j < 3; j++) oval(s * ex, ey - 5, ez, 2, 2, 10, gold, 0, (j * pi) / 3);
+  }
+  rig.eyes = pivot(finish(), 0, ey, ez);
+  rig.head.attach(rig.eyes);
+  for (const s of [-1, 1]) {
+    oval(s * 44, -50, 34, 16, 21, 17, col);
+    oval(s * 44, -67, 35, 9, 5, 10, '#ffba93');
+    rig.paws.push(pivot(finish(), s * 42, -34, 41));
+  }
   if (o.count > 0) {
     const n = Math.min(5, o.count);
     for (let j = 0; j < n; j++) {
       const a = j - (n - 1) / 2;
       const leaf = new T.Group();
+      rig.leaves.push({ leaf, a });
       place(g, leaf, a * 14, -73 - a * 2.4, 56 - a * a * 2, 1.72, 0, -a * 0.05);
       const m = model(leaf);
       m.slab(0, 0, 0, 44, 62, 2, 1, white, 0, a * -0.15);
@@ -302,6 +378,33 @@ function friend(g, o) {
   }
 }
 
+function canopy(m, w, y, z) {
+  const stripe = w / 9;
+  for (let i = -4; i <= 4; i++) {
+    const color = i % 2 ? '#fff1c6' : '#f04941';
+    m.slab(i * stripe, y, z, stripe + 0.2, 37, 6, 1.6, color, 0.28);
+    m.oval(i * stripe, y - 17, z - 6, stripe * 0.51, 5, 7, color);
+  }
+}
+function stall(g, o) {
+  const m = model(g),
+    w = o.w;
+  m.slab(0, 0, -26, w - 8, 53, 10, 4, '#904321');
+  m.slab(0, -3, -14, w - 14, 44, 25, 4, '#e19046');
+  m.slab(0, -6, 0, w, 53, 6, 2, '#ffce79');
+  for (const s of [-1, 1]) {
+    m.lathe(s * (w / 2 - 10), 11, 15, 3, 3, 41, '#883d25');
+    m.oval(s * (w / 2 - 10), 11, 34, 5, 5, 5, gold);
+  }
+  for (let j = -1; j <= 1; j++) {
+    m.slab(j * 19, 1, 12, 17, 23, 2, 1, white, 1.12);
+    m.oval(j * 19, -1, 14, 5, 3, 6, [gold, inks[3], inks[0]][j + 1]);
+  }
+  m.slab(0, -37, -6, w - 9, 25, 6, 2, '#154951', 0.69);
+  print(g, o.pic, w - 12, 22, 3, 0, -39.3, -3.2, false, 0.69);
+  canopy(m, w + 3, 14, 31);
+  m.finish();
+}
 function letters(group) {
   const m = model(group, 32);
   for (let i = 0; i < 4; i++) {
@@ -367,6 +470,10 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'stall') {
+    stall(g, o);
+    return g;
+  }
   if (kind === 'friend') {
     friend(g, o);
     return g;
@@ -376,10 +483,37 @@ export function solid(o, sides) {
     return g;
   }
   const m = model(g, kind === 'coin' ? 70 : kind === 'die' ? 45 : 23);
-  if (kind === 'marker') {
+  if (kind === 'awning') {
+    canopy(m, w, 0, 0);
+  } else if (kind === 'marker') {
     m.lathe(0, 0, -1, 18, 19, 6, o.tint);
     m.ring(0, 0, 2, 16, 1.8, white);
-    if (o.bot) {
+    if (o.unread) {
+      m.oval(13, 12, 9, 8, 8, 4, white);
+      m.oval(13, 12, 11, 6.5, 6.5, 4, '#ef3834');
+    }
+    if (o.look?.icon) {
+      print(
+        g,
+        canvas(100, 100, (c) => {
+          c.fillStyle = white;
+          c.fillRect(0, 0, 100, 100);
+          c.drawImage(o.look.icon, 0, 0, 100, 100);
+        }),
+        32,
+        32,
+        16,
+        0,
+        0,
+        3
+      );
+    } else if (o.look) {
+      m.oval(0, 0, 5, 12, 11, 5, o.look.color);
+      for (const s of [-1, 1]) {
+        m.oval(s * 8, 8, 6, 4, 5, 3, o.look.color);
+        m.oval(s * 5, 1, 10, 2, 2.5, 1, navy);
+      }
+    } else if (o.bot) {
       m.slab(0, 0, 5, 24, 18, 8, 4, navy);
       for (const x of [-5, 5]) m.oval(x, 0, 9, 2.4, 3, 1.7, white);
       m.lathe(0, 10, 6, 1, 1, 6, navy, Math.PI / 2);
