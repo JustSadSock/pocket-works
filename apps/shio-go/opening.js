@@ -53,7 +53,17 @@ export function openingFrame(world, el, opt) {
   });
   from.tray.visible = t < 0.51;
   const q = ease(t, 0.08, 0.91);
-  return { from, t, q };
+  let ruling;
+  if (from.ruling?.active && t < 0.29) {
+    const u = ease(t, 0, 0.29),
+      end = (from.n - 1) / 2;
+    ruling = {
+      half: mix(from.ruling.half, end, u),
+      letters: u < 0.5 ? from.ruling.letters : end,
+      opacity: u < 0.5 ? from.ruling.opacity * (1 - ease(u, 0, 0.5)) : ease(u, 0.5, 1),
+    };
+  }
+  return { from, t, q, ruling };
 }
 
 // Two staggered sweeps lead from the far rail to the near rail. Launch

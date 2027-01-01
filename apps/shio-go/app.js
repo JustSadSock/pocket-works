@@ -1,3 +1,4 @@
+import { dial, displayStones } from './ruling.js';
 import { carriage, listenToRail } from './carriage.js';
 import { createClock, charge, nextTurn, clockText, variation, tally } from './match.js';
 import { difference, installHold, swings } from './moments.js';
@@ -1729,7 +1730,12 @@ window.render_game_to_text = () =>
     matchSetup: $('tray')?.dataset.match
       ? { panel: $('tray').dataset.match, size: opt.size, color: opt.color, level: opt.level }
       : null,
-    tableMoving: !!$('tray')?.exchanging || !!$('goban')?.shift || $('goban')?.openingAt != null,
+    gridIntervals: $('still')?.ruling?.half * 2 || undefined,
+    tableMoving:
+      !!$('still')?.ruling?.active ||
+      !!$('tray')?.exchanging ||
+      !!$('goban')?.shift ||
+      $('goban')?.openingAt != null,
   });
 function publish() {
   window.__AI_TEST_STATE__ = {
@@ -1751,52 +1757,11 @@ function publish() {
 onChartReady((theme) => {
   if (theme === opt.theme) redraw();
 });
-// Use the selected lattice at the table, including before a match.
-const arrangements = new Map();
-function exhibition(size) {
-  if (arrangements.has(size)) return arrangements.get(size);
-  const stones = Array(size * size).fill(0);
-  const d = (size - 9) / 2;
-  for (const [x, y, c] of [
-    [4, 4, 1],
-    [2, 2, 2],
-    [3, 2, 1],
-    [6, 6, 2],
-    [6, 5, 1],
-    [1, 6, 1],
-    [2, 6, 2],
-    [7, 2, 2],
-    [3, 5, 1],
-    [5, 5, 2],
-    [6, 2, 1],
-    [1, 3, 2],
-    [2, 5, 2],
-    [4, 2, 2],
-    [5, 3, 1],
-    [7, 6, 1],
-  ])
-    stones[(y + d) * size + x + d] = c;
-  if (d) {
-    const corner = size === 19 ? 3 : 2;
-    for (const i of [0, 1])
-      for (const j of [0, 1]) {
-        for (const [x, y, v] of [
-          [0, 0, 1],
-          [1, 0, 2],
-          [0, 1, 1],
-          [1, -1, 2],
-          [-1, 1, 1],
-        ]) {
-          const px = i ? size - 1 - corner - x : corner + x,
-            py = j ? size - 1 - corner - y : corner + y;
-          const at = py * size + px;
-          if (!stones[at]) stones[at] = i === j ? v : 3 - v;
-        }
-      }
-  }
-  const display = { size, board: stones };
-  arrangements.set(size, display);
-  return display;
+function exhibition(el) {
+  const sample = (el.dial ??= dial(opt.size));
+  const ruling = (el.ruling = sample(opt.size, animate()));
+  if (ruling.active) redraw();
+  return { size: opt.size, board: [], ruling, display: displayStones(ruling) };
 }
 
 // Both objects use the same tabletop coordinates in CSS pixels. The canvas
@@ -2088,7 +2053,7 @@ function scene(el, view) {
   };
 }
 function draw() {
-  if ($('still')) paint($('still'), exhibition(opt.size), scene($('still'), menuView), null, false);
+  if ($('still')) paint($('still'), exhibition($('still')), scene($('still'), menuView), null, false);
   if (!$('goban') || !game) return;
   const g = currentPosition();
   paint(

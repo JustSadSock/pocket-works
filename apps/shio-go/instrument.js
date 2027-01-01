@@ -228,24 +228,26 @@ function buildCase(handle, panel, opt, kind, h) {
     }
   }
   // A raised slider runs over a recessed, three-stop brass track.
-  let slider;
-  if (rack) {
-    slider = carvedKey(
-      panel.querySelector('.rackSize button[aria-pressed=true]'),
-      116,
-      53,
-      9,
-      false,
-      true,
-      pale,
-      0xf0bc79,
-      { text: opt.size + ' × ' + opt.size },
-      1,
-    );
-    slider.castShadow = slider.receiveShadow = true;
-    slider.position.set(82, 4.7, 96);
-    top.add(slider);
-  }
+  const sliders = [];
+  if (rack)
+    for (const button of rack.querySelectorAll('button')) {
+      const slider = carvedKey(
+        button,
+        116,
+        53,
+        9,
+        false,
+        true,
+        pale,
+        0xf0bc79,
+        { text: button.textContent.trim() },
+        1,
+      );
+      slider.castShadow = slider.receiveShadow = true;
+      slider.position.set(82, 4.7, 96);
+      top.add(slider);
+      sliders.push(slider);
+    }
   let dial;
   const stones = [];
   if (ai) {
@@ -271,7 +273,10 @@ function buildCase(handle, panel, opt, kind, h) {
     lastLevel = opt.level,
     lastActive = '';
   function run(state, o) {
-    if (slider) slider.position.x = 82 + state.size * 118;
+    sliders.forEach((slider, i) => {
+      slider.visible = [9, 13, 19][i] === o.size;
+      slider.position.x = 82 + state.size * 118;
+    });
     if (ai) {
       dial.rotation.y = ((117 - state.level * 78) * Math.PI) / 180;
       stones.forEach(({ stone, ring }, i) => {
@@ -324,7 +329,6 @@ export function instrument(world, tray, opt, density) {
     h,
     opt.theme,
     opt.fittings,
-    opt.size,
     panel.querySelector('.caseSummary')?.textContent,
   ].join('/');
   let refresh = signature !== data.keySignature || data.keyGroup?.userData.case?.panel !== panel;

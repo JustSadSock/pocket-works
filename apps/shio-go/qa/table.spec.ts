@@ -122,7 +122,19 @@ test('19×19 keeps the selected intersection through zoom and reset', async ({ p
       .locator('[data-do="' + key + '"]')
       .first()
       .click();
-  for (const key of ['local', 'set:size:19']) await click(key);
+  await click('local');
+  await page.waitForFunction(() => {
+    const tray = document.querySelector('#tray') as any;
+    return !!tray?.querySelector('[data-do="set:size:19"]') && !tray.exchanging;
+  });
+  const side = await page.locator('#still').evaluate((el: any) => el.view.side);
+  await click('set:size:19');
+  await expect(page.locator('[data-do="set:size:19"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction(() => {
+    const still = document.querySelector('#still') as any;
+    return !still.ruling.active && still.ruling.half === 9;
+  });
+  expect(await page.locator('#still').evaluate((el: any) => el.view.side)).toBeCloseTo(side, 0);
   // Inspect the first paint in the click task, even on a software GPU.
   const first = await page.locator('[data-do=start]').evaluate((button: HTMLButtonElement) => {
     const ready = document.documentElement.classList.contains('glTable');

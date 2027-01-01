@@ -1,3 +1,4 @@
+import { spacing, dial, smooth, displayStones } from './ruling.js';
 // Shared table models and an isolated WebGL2 material preview. Coordinates: y up, z toward the front edge.
 import * as T from './three.min.js';
 import { patina } from './candles.js';
@@ -18,10 +19,6 @@ const felt = [
 ];
 const pi = Math.PI,
   rad = pi / 180;
-const demo = [
-  20, 21, 29, 30, 38, 39, 48, 49, 57, 50, 58, 59, 66, 67, 42, 41, 33, 32, 24, 23, 15, 14, 16, 55, 46, 64, 65,
-  19, 11, 10,
-];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function canvas(w, h, draw) {
@@ -31,35 +28,78 @@ function canvas(w, h, draw) {
   draw(c.getContext('2d'), w, h);
   return c;
 }
-function grid(c, n, ink, coords) {
-  const s = 2048 / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
-    p = (i) => 1024 + (i - (n - 1) / 2) * s;
-  c.strokeStyle = c.fillStyle = ink;
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.font = '600 ' + Math.min(49, s * 0.45) + 'px Georgia,serif';
-  for (let i = 0; i < n; i++) {
-    c.lineWidth = (i === 0 || i === n - 1 ? 1.55 : 1) * Math.min(4, s * 0.033);
-    c.beginPath();
-    c.moveTo(p(i), p(0));
-    c.lineTo(p(i), p(n - 1));
-    c.moveTo(p(0), p(i));
-    c.lineTo(p(n - 1), p(i));
-    c.stroke();
-    if (coords) {
-      c.fillText('ABCDEFGHJKLMNOPQRST'[i], p(i), p(n - 0.51));
-      c.fillText(String(n - i), p(-0.5), p(i));
-    }
-  }
-  const k = n === 19 ? 3 : 2,
-    mid = (n - 1) / 2;
-  for (const x of [k, mid, n - 1 - k])
-    for (const y of [k, mid, n - 1 - k]) {
-      if (n === 9 && (x === mid) !== (y === mid)) continue;
-      c.beginPath();
-      c.arc(p(x), p(y), s * 0.086, 0, 2 * pi);
-      c.fill();
-    }
+// Draw only the ink analytically. The base map and its relief never rescale.
+// A thin strip holds all glyphs at print resolution, shared by every grid size.
+function engraving(parent, top, ink, coords, n) {
+  const glyphs = tex(
+    canvas(19 * 96, 192, (c) => {
+      c.fillStyle = '#fff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '600 62px Georgia,serif';
+      for (let i = 0; i < 19; i++) {
+        c.fillText('ABCDEFGHJKLMNOPQRST'[i], (i + 0.5) * 96, 144);
+        c.fillText(String(i + 1), (i + 0.5) * 96, 48);
+      }
+    }),
+  );
+  top.addEventListener('dispose', () => glyphs.dispose());
+  const layout = new Float32Array(4);
+  parent.userData.rule = (half, letters = half, opacity = 1) => {
+    layout.set([half, spacing(half), letters, coords ? opacity : 0]);
+  };
+  parent.userData.rule((n - 1) / 2);
+  return (shader) => {
+    shader.uniforms.rule = { value: layout };
+    shader.uniforms.dye = { value: new T.Color(ink) };
+    shader.uniforms.letters = { value: glyphs };
+    shader.fragmentShader =
+      'uniform vec4 rule; uniform vec3 dye; uniform sampler2D letters;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+      #include <map_fragment>
+      float halfGrid = rule.x, pitch = rule.y;
+      vec2 cell = (vMapUv - 0.5) / pitch;
+      vec2 pos = abs(cell);
+      vec2 px = max(fwidth(cell), vec2(0.0001));
+      float weight = min(4.0 / (2048.0 * pitch), 0.033);
+      vec2 nearLine = floor(pos + 0.5);
+      vec2 line = clamp((weight * 0.5 - abs(pos - nearLine)) / px + 0.5, 0.0, 1.0);
+      line = min(line, weight / px) * smoothstep(vec2(0.), vec2(.58), halfGrid - nearLine);
+      // Under the two outer rails the next pair of lines separates gradually.
+      vec2 edge = halfGrid - pos;
+      vec2 outer = clamp((weight * .775 - abs(edge)) / px + .5, 0., 1.);
+      outer = min(outer, weight * 1.55 / px);
+      vec2 inked = max(outer, line) * clamp((edge.yx + weight * .775) / px.yx + .5, 0., 1.);
+      float mark = 1. - (1. - inked.x) * (1. - inked.y);
+      float star = halfGrid - 2. - max(halfGrid - 6., 0.) / 3.;
+      float dotAA = max(px.x, px.y);
+      float d = length(pos);
+      float anchor = (1. - smoothstep(0., .58, abs(rule.z - halfGrid)));
+      float diagonal = clamp((.086 - length(pos - star)) / dotAA + .5, 0., 1.);
+      float sideDot = length(vec2(max(pos.x,pos.y) - star, min(pos.x,pos.y)));
+      float extra = smoothstep(4.9, 6., halfGrid) * clamp((.086 - sideDot) / dotAA + .5, 0., 1.);
+      mark = max(mark, max(anchor * max(diagonal,extra), clamp((.086 - d) / dotAA + .5, 0., 1.)));
+      if (rule.w > 0. && (cell.y < -halfGrid || cell.x < -halfGrid)) {
+        bool horizontal = cell.y < cell.x;
+        vec2 v = horizontal ? cell : cell.yx;
+        float i = floor(v.x + .5);
+        float font = min(49. / (2048. * pitch), .45) * (96. / 62.);
+        vec2 local = (v - vec2(i, -halfGrid - .49)) / font;
+        if (!horizontal) local = local.yx;
+        vec2 uvText = (local + vec2(i + rule.z + .5, horizontal ? .5 : 1.5)) / vec2(19., 2.);
+        vec2 pixel = px / (font * vec2(19., 2.));
+        float letter = textureGrad(letters, uvText, vec2(pixel.x,0.), vec2(0.,pixel.y)).a;
+        if (max(abs(local.x), abs(local.y)) < .5 && abs(i) <= rule.z)
+          mark = max(mark, rule.w * letter);
+      }
+      // Match the soft sRGB coverage of ink applied to a painted face.
+      vec3 stain = mix(sqrt(diffuseColor.rgb), sqrt(dye), mark);
+      diffuseColor.rgb = stain * stain;
+    `,
+    );
+  };
 }
 function lathe(profile, count = 64) {
   return new T.LatheGeometry(
@@ -117,17 +157,44 @@ export function seedPiece(batch, index, id) {
   const phase = (id + 1) * 0.61803398875;
   batch.setColorAt(index, dye.setRGB(phase - Math.floor(phase), 1, 1));
 }
+export function fillBatch(batch, poses, teeth = false) {
+  let i = 0;
+  for (const p of poses) {
+    p.updateMatrix();
+    if (batch.instanceColor && !teeth) seedPiece(batch, i, p.grain ?? i);
+    if (!teeth) batch.setMatrixAt(i++, p.matrix);
+    else
+      for (let j = 0; j < 8; j++) {
+        const local = batch.userData.crown[j];
+        batch.setMatrixAt(i++, local.matrixWorld.multiplyMatrices(p.matrix, local.matrix));
+      }
+  }
+  batch.count = i;
+  if (!i) return;
+  if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
+  batch.instanceMatrix.needsUpdate = true;
+}
+
+export function exhibit(stones, step, style, base, place, sets, contact) {
+  for (const { x, y, c, lift, scale, grain } of stones) {
+    const X = base.position.x + x * step,
+      Z = base.position.z + y * step;
+    const p = place(X, 0.89 + lift * step, Z, step * scale * (style === 0 ? 0.431 : 0.467));
+    p.grain = grain;
+    p.rotation.y = (grain * 1.93) % Math.PI;
+    p.rotation.z = lift * (x > 0 ? 0.23 : -0.23);
+    sets[c - 1].push(p);
+    if (lift < 0.52) contact(X, 0.89, Z, step * 1.55 * scale * (1 - lift / 0.52));
+  }
+}
 function instances(parent, g, m, poses, shadow = true) {
   if (!poses.length) return;
-  const live = parent.userData.live;
-  const batch = new T.InstancedMesh(g, m, live ? poses.length * 512 : poses.length);
-  if (live) {
-    batch.frustumCulled = false;
-    if (!shadow) parent.userData.contacts = batch;
-    else {
-      parent.userData.groups[parent.userData.side].push(batch);
-      if (poses.length === 8) batch.userData.crown = poses;
-    }
+  const batch = new T.InstancedMesh(g, m, poses.length * 512);
+  batch.frustumCulled = false;
+  if (!shadow) parent.userData.contacts = batch;
+  else {
+    parent.userData.groups[parent.userData.side].push(batch);
+    if (poses.length === 8) batch.userData.crown = poses;
   }
   batch.castShadow = batch.receiveShadow = shadow;
   poses.forEach((pose, i) => {
@@ -327,7 +394,7 @@ const keyDirection = `
   #endif
 `;
 export function build(parent, state, cloth) {
-  const { n, theme, style, portrait, position, coords } = state;
+  const { n, theme, style, portrait, coords } = state;
   const light = [1, 2, 3, 6].includes(theme),
     wood = [1, 2, 4, 5, 6].includes(theme);
   const source = boardTexture(theme);
@@ -391,7 +458,6 @@ export function build(parent, state, cloth) {
         }
         c.restore();
       }
-      grid(c, n, ink, coords);
     }),
   );
   // Filter the surface relief separately from the printed grid. The
@@ -418,7 +484,9 @@ export function build(parent, state, cloth) {
   relief.colorSpace = T.NoColorSpace ?? '';
   const slab = material(0xb9aba1, 0.88, { map: grain, bumpMap: relief, bumpScale: wood ? 0.023 : 0.014 });
   const top = material(0xf2e9da, 0.86, { map: face, bumpMap: relief, bumpScale: wood ? 0.033 : 0.018 });
+  const rule = engraving(parent, top, ink, coords, n);
   top.onBeforeCompile = (shader) => {
+    rule(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
@@ -517,50 +585,8 @@ export function build(parent, state, cloth) {
   );
   footprint.rotation.x = -pi / 2;
   footprint.castShadow = footprint.receiveShadow = false;
-  const contacts = [],
-    sets = [[], []];
-  function contact(x, y, z, r) {
-    const o = pose(x, y + 0.006, z, r);
-    o.rotation.x = -pi / 2;
-    contacts.push(o);
-  }
-  const step = 10 / (n - 1 + (n >= 13 ? 2.14 : 2.22));
-  const cells = state.live ? [] : position?.size === n ? position.board : Array(n * n).fill(0);
-  if (!state.live && cells !== position?.board) {
-    demo.forEach((index, i) => {
-      const k = (n - 9) / 2;
-      cells[(Math.floor(index / 9) + k) * n + (index % 9) + k] = 1 + (i % 2);
-    });
-    if (n > 9) {
-      for (let j = 0; j < 4; j++) {
-        for (const [i, [x, y]] of [
-          [3, 3],
-          [4, 3],
-          [4, 2],
-          [5, 3],
-          [3, 4],
-          [4, 4],
-          [4, 5],
-        ]
-          .slice(0, n === 13 ? 2 : 7)
-          .entries()) {
-          const dx = n === 13 ? x - 1 : x,
-            dy = n === 13 ? y - 1 : y;
-          cells[(j > 1 ? n - 1 - dy : dy) * n + (j % 2 ? n - 1 - dx : dx)] = 1 + ((j + i) % 2);
-        }
-      }
-    }
-  }
-  cells.forEach((v, i) => {
-    if (!v) return;
-    const x = boardX + ((i % n) - (n - 1) / 2) * step,
-      z = boardZ + (Math.floor(i / n) - (n - 1) / 2) * step;
-    const o = pose(x, 0.89, z, step * (style === 0 ? 0.431 : 0.467));
-    o.grain = i;
-    o.rotation.y = (i * 1.93) % pi;
-    sets[v - 1].push(o);
-    contact(x, 0.89, z, step * 1.61);
-  });
+  // Both the playing table and the material viewer reuse the same instance pools.
+  Object.assign(parent.userData, { base, dense: state.live && n >= 13, cups: [], groups: [[], []] });
   // The lathe's last UV rows run from the lip to the foot. Bake the
   // recessed shadow and concentric tool marks into that part only.
   const turned = tex(
@@ -611,8 +637,6 @@ export function build(parent, state, cloth) {
     ],
     96,
   );
-  if (state.live)
-    Object.assign(parent.userData, { base, live: true, dense: n >= 13, cups: [], groups: [[], []] });
   const ring = lathe(
     [
       [1.314, 1.042],
@@ -628,35 +652,10 @@ export function build(parent, state, cloth) {
     cup.position.set(x, 0, z);
     mesh(cup, vessel, bowlMat, 0, 0, 0);
     mesh(cup, ring, trim, 0, 0, 0);
-    if (state.live) {
-      parent.userData.cups.push(cup);
-      continue;
-    }
-    contact(x, 0, z, 3.45);
-    const count = position?.size === n ? position.captures[i + 1] : [10, 14][i];
-    const r = Math.min(step * 0.455, 0.351);
-    const ringCount = Math.floor(pi / Math.asin(r / (1.08 - r)));
-    const layer = ringCount + 1;
-    for (let j = 0; j < Math.min(count, layer * 2); j++) {
-      const a = ((j % layer) * 2 * pi) / ringCount + 0.49 * i + Math.floor(j / layer) * 0.53,
-        dist = j % layer === 0 ? 0 : 1.065 - r;
-      const stone = pose(
-        x + dist * Math.sin(a),
-        0.268 + dist * 0.228 + Math.floor(j / layer) * r * (style === 0 ? 1.27 : 1.08),
-        z + dist * Math.cos(a),
-        r,
-      );
-      stone.rotation.set(Math.cos(a) * 0.24, a, Math.sin(a) * -0.24);
-      sets[1 - i].push(stone);
-    }
+    parent.userData.cups.push(cup);
   }
-  if (state.live) {
-    sets[0].push(pose(0, 0, 0));
-    sets[1].push(pose(0, 0, 0));
-    contacts.push(pose(0, 0, 0));
-  }
-  pieces(parent, style, sets);
-  instances(parent, new T.PlaneGeometry(1, 1), shade, contacts, false);
+  pieces(parent, style, [[pose(0, 0, 0)], [pose(0, 0, 0)]]);
+  instances(parent, new T.PlaneGeometry(1, 1), shade, [pose(0, 0, 0)], false);
   if (state.live) return;
   const keys = [];
   for (let i = 0; i < 2; i++) {
@@ -686,6 +685,65 @@ export function build(parent, state, cloth) {
     keys.push(cap);
   }
   return keys;
+}
+
+// Keep a real position separate from the tabletop arrangement. The two
+// sets exchange only when entering or leaving the size of that match.
+function samplePosition(data, state, ruling) {
+  const { base, cups, groups } = data;
+  const { n, position, style } = state;
+  const { half, letters, opacity } = ruling;
+  data.rule(half, letters, opacity);
+  const step = 10 * spacing(half);
+  const sets = [[], []],
+    contacts = [];
+  function contact(x, y, z, r) {
+    const p = pose(x, y + 0.006, z, r);
+    p.rotation.x = -pi / 2;
+    contacts.push(p);
+  }
+  const real = position && (position.size - 1) / 2 === letters;
+  if (real) {
+    if (opacity > 0)
+      position.board.forEach((c, i) => {
+        if (!c) return;
+        const x = base.position.x + ((i % position.size) - letters) * step;
+        const z = base.position.z + (Math.floor(i / position.size) - letters) * step;
+        const p = pose(x, 0.89 + (1 - opacity) * 0.28, z, step * (style === 0 ? 0.431 : 0.467) * opacity);
+        p.grain = i;
+        p.rotation.y = (i * 1.93) % pi;
+        sets[c - 1].push(p);
+        contact(x, 0.89, z, step * 1.61 * opacity);
+      });
+  } else {
+    const stones = displayStones(ruling);
+    if ((position && n === position.size) || state.leaving) {
+      for (const p of stones) p.scale *= opacity;
+    }
+    exhibit(stones, step, style, base, pose, sets, contact);
+  }
+  cups.forEach((cup, i) => {
+    const { x, z } = cup.position;
+    contact(x, 0, z, 3.45);
+    const count = real ? position.captures[i + 1] : [10, 14][i];
+    const r = Math.min(step * 0.455, 0.351);
+    const ringCount = Math.floor(pi / Math.asin(r / (1.08 - r)));
+    const layer = ringCount + 1;
+    for (let j = 0; j < Math.min(count, layer * 2); j++) {
+      const a = ((j % layer) * 2 * pi) / ringCount + 0.49 * i + Math.floor(j / layer) * 0.53;
+      const dist = j % layer === 0 ? 0 : 1.065 - r;
+      const stone = pose(
+        x + dist * Math.sin(a),
+        0.268 + dist * 0.228 + Math.floor(j / layer) * r * (style === 0 ? 1.27 : 1.08),
+        z + dist * Math.cos(a),
+        r * (position && (state.leaving || n === position.size) ? opacity : 1),
+      );
+      stone.rotation.set(Math.cos(a) * 0.24, a, Math.sin(a) * 0.24);
+      sets[1 - i].push(stone);
+    }
+  });
+  groups.forEach((batches, i) => batches.forEach((batch, j) => fillBatch(batch, sets[i], j === 1)));
+  fillBatch(data.contacts, contacts);
 }
 
 export async function studio(d, opt, game, fx) {
@@ -734,6 +792,8 @@ export async function studio(d, opt, game, fx) {
     dirty = true,
     closed = false;
   let observer;
+  const sample = dial(state.n);
+  let transitioning = false;
   const pointers = new Map(),
     ray = new T.Raycaster();
   function render() {
@@ -746,13 +806,22 @@ export async function studio(d, opt, game, fx) {
     const scale = Math.min(devicePixelRatio, 2, Math.sqrt(3200000 / (w * h)));
     if (view.width !== Math.floor(w * scale) || view.height !== Math.floor(h * scale))
       renderer.setSize(w * scale, h * scale, false);
-    if (portrait !== state.portrait || dirty) {
+    const rebuild = portrait !== state.portrait || dirty;
+    if (rebuild) {
       state.portrait = portrait;
       dispose(world);
       keys = build(world, state, cloth);
       renderer.shadowMap.needsUpdate = true;
       dirty = false;
       status.hidden = true;
+    }
+    if (rebuild || transitioning) {
+      const ruling = sample(state.n, opt.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+      samplePosition(world.userData, state, ruling);
+      renderer.shadowMap.needsUpdate = true;
+      transitioning = ruling.active;
+      if (transitioning) draw();
+      else state.leaving = false;
       find('strong').textContent = game && state.n === game.size ? 'Позиция · 3D' : 'Образец · 3D';
       find('[aria-live]').textContent = names[state.theme] + ' · ' + styles[state.style];
       for (const b of d.querySelectorAll('[data-n]'))
@@ -900,8 +969,10 @@ export async function studio(d, opt, game, fx) {
   find('.homeView').onclick = reset;
   for (const b of d.querySelectorAll('[data-n]'))
     b.onclick = () => {
+      if (state.n === Number(b.dataset.n)) return;
+      state.leaving ||= state.n === game?.size;
       state.n = Number(b.dataset.n);
-      dirty = true;
+      transitioning = true;
       draw();
     };
   for (const b of d.querySelectorAll('[data-key]')) b.onclick = () => choose(Number(b.dataset.key));

@@ -1,3 +1,4 @@
+import { spacing } from './ruling.js';
 import { instrument } from './instrument.js';
 import { rememberTable, beginTable, openingFrame, clearStones, arrive, trackTable } from './opening.js';
 import { mountDesk } from './furniture.js';
@@ -8,7 +9,7 @@ import { carvedKey, legend, hovering } from './keys.js';
 // The camera and the DOM share the original tabletop projection. World units
 // are tenths of the board width, with the top of the board at y = .89.
 import * as T from './three.min.js';
-import { build, dispose, pose, seedPiece, lightTable } from './studio.js';
+import { build, dispose, pose, exhibit, fillBatch, lightTable } from './studio.js';
 import { burn, positionClock } from './candles.js';
 import {
   boardTexture,
@@ -25,23 +26,6 @@ const rad = Math.PI / 180;
 const cloth = new Image();
 cloth.src = new URL('./assets/cloth.webp', import.meta.url).href;
 
-function fillBatch(batch, poses, teeth = false) {
-  let i = 0;
-  for (const p of poses) {
-    p.updateMatrix();
-    if (batch.instanceColor && !teeth) seedPiece(batch, i, p.grain ?? i);
-    if (!teeth) batch.setMatrixAt(i++, p.matrix);
-    else
-      for (let j = 0; j < 8; j++) {
-        const local = batch.userData.crown[j];
-        batch.setMatrixAt(i++, local.matrixWorld.multiplyMatrices(p.matrix, local.matrix));
-      }
-  }
-  batch.count = i;
-  if (!i) return;
-  if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
-  batch.instanceMatrix.needsUpdate = true;
-}
 function positionTable(world, g, opt, ghost, showScore, progress, previous, layout) {
   const { groups, contacts, cups, base } = world.userData;
   // The opening borrows the lobby poses while the match draws. Distinct
@@ -74,6 +58,7 @@ function positionTable(world, g, opt, ghost, showScore, progress, previous, layo
   counters(world, opt.markers, g, opt, x, z, step, contact);
   const held = opt.liberties;
   positionPins(world, held, x, z, step, opt.theme);
+  if (g.display) exhibit(g.display, 10 * spacing(g.ruling.half), opt.pieces, base, place, sets, contact);
   g.board.forEach((v, i) => {
     if (opt.returning?.has(i)) return;
     const color = v || previous?.[i];
@@ -402,7 +387,7 @@ export async function liveTable(lost, initial) {
     }
   }
   function prepare(size, opt) {
-    const id = [size, opt.theme, opt.pieces, opt.coords].join('/');
+    const id = [opt.theme, opt.pieces, opt.coords].join('/');
     if (id === key) return id;
     dispose(world);
     world.userData = {};
@@ -474,6 +459,9 @@ export async function liveTable(lost, initial) {
       data.felt.position.set(base.position.x, 0, base.position.z);
       data.feltCentre.set(-base.position.x, -base.position.z);
       const arrival = (layout.arrival = openingFrame(world, el, opt));
+      const ruling = g.ruling || arrival?.ruling;
+      if (ruling) data.rule(ruling.half, ruling.letters, ruling.opacity);
+      else data.rule((g.size - 1) / 2);
       if (arrival && layout.bowls)
         layout.bowls = layout.bowls.map((b, i) => {
           const p = arrive(arrival, b.cx, b.cz, 0.295 + i * 0.037, 0.81 + i * 0.04);
@@ -526,6 +514,7 @@ export async function liveTable(lost, initial) {
           a,
           pitch: t,
           n: g.size,
+          ruling: g.ruling,
           W,
           H,
         };
@@ -553,6 +542,11 @@ export async function liveTable(lost, initial) {
         opt.mood,
         base.position.x,
         base.position.z,
+        g.size,
+        ruling?.half,
+        ruling?.opacity,
+        ruling?.lift,
+        ruling?.groups,
         g.board.join(''),
         showScore && g.dead,
         opt.markers?.radii.join(','),
