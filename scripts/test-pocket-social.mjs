@@ -254,11 +254,11 @@ assert.equal(drawn.portraitFrame,'wood');
 assert.equal((await call(1,'user?id='+users[0].id)).profile.portraitFrame,'wood');
 // Only internal PocketNet messages may mint achievements. Browser calls fail.
 assert.equal((await call(0,'award',{accountId:users[0].id,achievementId:'zamazka.first-stroke'})).httpStatus,403);
-const grant=async achievementId=>{
+const grant=async (achievementId,gameId='zamazka')=>{
  const req=new Request('https://example.com/pocket-social/award',{method:'POST',
    headers:{'content-type':'application/json','x-pw-internal':'1'},
    body:JSON.stringify({accountId:users[0].id,nickname:'Alice',avatar:'clay',
-     achievementId,gameId:'zamazka',roomId:room,matchId:room})});
+     achievementId,gameId,roomId:room,matchId:room})});
  const res=await hub.fetch(req),data=await res.json();calls++;return {status:res.status,...data};
 };
 assert.equal((await call(0,'profile',{...aliceCard,maskot:{...plainMaskot,face:'monocle'}})).httpStatus,400);
@@ -365,4 +365,17 @@ assert.equal((await call(0,'party',{action:'remove',id:users[2].id})).party.leng
 assert.equal((await call(0,'friend-action',{id:users[3].id,action:'remove'})).ok,true);
 assert.equal((await call(0,'me')).party.includes(users[3].id),false,
  'removing a friend also removes their saved company membership');
+const {pikoAchievements}=await import('../shared/capabilities/maskot.js');
+assert.equal((await grant('piko.whale')).status,400);
+assert.equal((await grant('piko.fake','piko')).status,400);
+for(const a of pikoAchievements){
+  const maskot={...plainMaskot,[a.slot]:a.item};
+  assert.equal((await call(0,'profile',{...aliceCard,maskot})).httpStatus,400);
+  assert.equal((await grant(a.id,'piko')).already,false);
+  assert.equal((await grant(a.id,'piko')).already,true);
+  assert.equal((await call(0,'profile',{...aliceCard,maskot})).ok,true);
+  assert.equal((await call(0,'me')).profile.maskot[a.slot],a.item);
+  assert.notEqual(safeMascot(maskot,[])[a.slot],a.item);
+  assert.equal(safeMascot(maskot,mascotPublicUnlocks)[a.slot],a.item);
+}
 console.log('Pocket Social: '+calls+' SQLite API assertions passed.');

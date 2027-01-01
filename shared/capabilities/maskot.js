@@ -1,10 +1,19 @@
 import {zamazkaAchievements} from './zamazka-achievements.js';
 import {canticaAchievements} from './cantica-achievements.js';
 import {blockiesAchievements} from './blockies-achievements.js';
+// Kept with the SVG so existing offline MASKOT consumers don't acquire a
+// new mandatory network dependency. Only PocketNet grants these items.
+export const pikoAchievements=Object.freeze([
+  {id:'piko.bank',name:'Всё моё',tier:'Простое',detail:'Заберите банк в сетевой партии Пико.',reward:'Веер карт',slot:'accessory',item:'piko-fan'},
+  {id:'piko.four',name:'Квартет',tier:'Сложное',detail:'Сыграйте набор из четырёх карт онлайн.',reward:'Цилиндр фокусника',slot:'hat',item:'piko-hat'},
+  {id:'piko.angler',name:'Тихая бухта',tier:'Сложное',detail:'Поймайте 20 рыбок за один банк онлайн.',reward:'Панама рыбака',slot:'hat',item:'piko-angler'},
+  {id:'piko.champion',name:'Капитан стола',tier:'Сложное',detail:'Выиграйте сетевую партию Пико.',reward:'Китель капитана',slot:'clothes',item:'piko-coat'},
+  {id:'piko.whale',name:'Девятый вал',tier:'Легендарное',detail:'Поймайте 90 рыбок за один банк онлайн.',reward:'Китёнок Плюх на плече',slot:'accessory',item:'piko-whale'},
+]);
 // Pocket Works MASKOT — original, hand-drawn, composable SVG geometry.
 // Asset IDs (not arbitrary markup) are the only user-controlled input.
 // Public profile renders are already server-validated; these IDs are visual decoding rights, not ownership grants.
-export const mascotPublicUnlocks=['astronaut','wedding','knight','herald','groom','seoul-artist','dragon-keeper','yasya-chaos','yasya-diadem','yasya-guardian',...zamazkaAchievements.map(a=>a.id),...canticaAchievements.map(a=>a.id),...blockiesAchievements.map(a=>a.id)];
+export const mascotPublicUnlocks=['astronaut','wedding','knight','herald','groom','seoul-artist','dragon-keeper','yasya-chaos','yasya-diadem','yasya-guardian',...zamazkaAchievements.map(a=>a.id),...canticaAchievements.map(a=>a.id),...pikoAchievements.map(a=>a.id),...blockiesAchievements.map(a=>a.id)];
 export const mascotAnimals=[['cat','Кот'],['black-cat','Чёрный кот'],['fox','Лиса'],['rabbit','Кролик'],['frog','Лягушка']];
 export const mascotHats=[['none','Без'],['crown','Корона'],['beret','Берет'],['flower','Цветок']];
 export const mascotClothes=[['tunic','Туника'],['vest','Жилет'],['mantle','Мантия']];
@@ -18,6 +27,7 @@ export function safeMascot(input,unlocks=[]){
   const valid=(item,category,standard)=>typeof item==='string'&&(standard.some(x=>x[0]===item)||
     zamazkaAchievements.some(a=>a.slot===category&&a.item===item&&u.includes(a.id))||
     canticaAchievements.some(a=>a.slot===category&&a.item===item&&u.includes(a.id))||
+    pikoAchievements.some(a=>a.slot===category&&a.item===item&&u.includes(a.id))||
     blockiesAchievements.some(a=>a.slot===category&&a.item===item&&u.includes(a.id))||
     Object.entries(mascotSecret).some(([key,x])=>u.includes(key)&&x[category]===item));
   const src=input&&typeof input==='object'?input:{};
@@ -162,6 +172,12 @@ export function mascotSvg(raw,{unlocks=[],size=256}={}){
 <g fill="#f8f1e9" stroke="#b7a49c" stroke-width="1.8"><circle cx="169" cy="203" r="5.5"/><circle cx="179" cy="203" r="5.5"/><circle cx="174" cy="196" r="5.5"/><circle cx="174" cy="209" r="5.5"/></g>
 <circle cx="174" cy="203" r="4" fill="#dfc17d"/>
 `,
+    'piko-coat':`<g stroke="#1a374a" stroke-width="4" stroke-linejoin="round">
+<path d="M44 255Q48 189 96 178L128 188 157 178Q211 188 213 255Z" fill="#215480"/>
+<path d="M78 189L118 253 98 182 128 197 155 181 138 253 179 189" fill="#ffefc3"/>
+<path d="M109 198L128 211 146 198 136 222 119 222Z" fill="#e64952"/>
+<path d="M52 212L76 195 90 207 54 224ZM201 212L181 195 167 207 201 224Z" fill="#ffc341"/>
+<g fill="#ffd25c" stroke-width="2"><circle cx="90" cy="229" r="5"/><circle cx="165" cy="229" r="5"/><circle cx="90" cy="245" r="5"/><circle cx="165" cy="245" r="5"/></g></g>`,
     illuminator:`<!-- Cathedral illuminator: layered ivory and ultramarine robe -->
 <path d="M18 255Q23 201 51 184L108 168 128 194 149 168 207 184Q234 200 240 255Z" fill="#172f56" stroke="#34434a" stroke-width="6"/>
 <path d="M27 237Q33 209 59 191M226 237Q218 209 198 191" fill="none" stroke="#94a9bb" stroke-width="5"/>
@@ -188,6 +204,18 @@ export function mascotSvg(raw,{unlocks=[],size=256}={}){
 <path d="M67 77Q79 51 121 49L184 63 178 91Q122 85 69 95Z" fill="#235e63" stroke="#2d414a" stroke-width="5" stroke-linejoin="round"/>
 <path d="M71 84 182 79 209 93Q158 109 76 99Z" fill="#83d3ba" stroke="#29494d" stroke-width="4"/>
 <path d="M90 54h18v18H90zM112 46h18v18h-18zM134 51h18v18h-18z" fill="#f6b65e" stroke="#fff0cb" stroke-width="2"/>`,
+    'piko-hat':`<g stroke="#243346" stroke-width="4" stroke-linejoin="round" transform="rotate(-9 128 56)">
+<path d="M86 67L78 16Q125 2 176 16L168 67Z" fill="#383458"/><path d="M84 43Q124 34 171 43L169 60H86Z" fill="#ed464f"/>
+<rect x="138" y="23" width="27" height="38" rx="4" transform="rotate(14 151 42)" fill="#fff7de" stroke-width="2"/>
+<path d="M151 30L157 42 148 50 144 39Z" fill="#f45049" stroke="none"/>
+<path d="M61 65Q120 47 192 62Q202 68 191 75Q132 65 65 78Q53 76 61 65Z" fill="#595885"/></g>`,
+    'piko-angler':`<g stroke="#244550" stroke-width="4" stroke-linejoin="round">
+<path d="M72 63L87 29Q129 10 168 28L181 62Z" fill="#fcbd45"/>
+<path d="M76 48Q128 34 176 46L181 63 72 64Z" fill="#32b89b"/>
+<path d="M55 67Q117 40 197 63L207 81Q134 64 49 84Z" fill="#ffdc7b"/>
+<path d="M179 44Q203 53 196 88" fill="none" stroke-width="2"/>
+<rect x="189" y="80" width="14" height="23" rx="7" fill="#fff4d1" stroke-width="3"/><path d="M190 92H202V96Q196 107 190 96Z" fill="#f34550" stroke="none"/>
+<path d="M100 30L95 41" stroke="#fff0ab" stroke-linecap="round"/></g>`,
     'block-crown':`<!-- A tetromino crown built from four large enameled squares -->
 <path d="M71 91 70 72 87 72 87 54 105 54 105 72 119 72 119 38 138 38 138 72 151 72 151 54 169 54 169 72 185 72 184 91Q127 80 71 91Z" fill="#f4c76e" stroke="#334652" stroke-width="4" stroke-linejoin="round"/>
 <path d="M74 82 183 82" stroke="#ffe7ab" stroke-width="4"/><path d="M92 57h10v10H92zM123 43h10v10h-10zM156 57h10v10h-10z" fill="#3f8796"/>`,
@@ -252,6 +280,20 @@ export function mascotSvg(raw,{unlocks=[],size=256}={}){
 <path d="M214 222 220 216 226 222" fill="none" stroke="#9b9296" stroke-width="1.6"/>
 <path d="M207 230Q219 217 231 230L225 235 220 230 214 235Z" fill="#c78aab" stroke="#865875" stroke-width="2"/>
 <circle cx="220" cy="231" r="3.2" fill="#eac77d"/>`,
+    'piko-fan':`<g stroke="#213a50" stroke-width="3" stroke-linejoin="round">
+<rect x="183" y="177" width="34" height="53" rx="5" fill="#f05351" transform="rotate(-25 198 224)"/>
+<rect x="188" y="171" width="35" height="55" rx="5" fill="#6ed4c8"/>
+<g transform="rotate(23 205 224)"><rect x="197" y="175" width="36" height="55" rx="5" fill="#fff9dd"/><path d="M215 188L225 202 215 216 205 202Z" fill="#ed4950" stroke="none"/></g>
+<circle cx="204" cy="226" r="8" fill="#ffd056"/></g>`,
+    'piko-whale':`<g stroke="#263248" stroke-width="3.5" stroke-linejoin="round">
+<path d="M230 209Q240 208 237 190L249 184Q255 214 230 221" fill="#9585ea"/>
+<ellipse cx="209" cy="209" rx="30" ry="25" fill="#8679df"/>
+<path d="M181 218Q209 207 235 219Q210 247 181 218Z" fill="#fff6d3" stroke="none"/>
+<path d="M193 188L189 174 201 179 208 165 215 179 227 173 223 188Z" fill="#ffd45a"/>
+<path d="M218 218Q240 210 235 229Q220 232 218 218Z" fill="#6c5fcc"/>
+<g fill="#202f43"><circle cx="194" cy="206" r="2"/><circle cx="215" cy="206" r="2"/></g>
+<path d="M201 211Q205 216 209 211" fill="none" stroke-linecap="round" stroke-width="2.5"/>
+<circle cx="239" cy="164" r="5" fill="#84ecef" stroke-width="2"/></g>`,
     'mini-block':`<!-- Tiny solid tetromino keeps clear of the face -->
 <path d="M196 225 196 203 212 203 212 186 229 186 229 203 244 203 244 220 229 220 229 237 212 237 212 220Z" fill="#49aabb" stroke="#304651" stroke-width="4" stroke-linejoin="round"/>
 <path d="M198 205h12v12h-12zM214 188h12v12h-12zM214 205h12v12h-12zM231 205h11v12h-11z" fill="#b6f2e7" opacity=".7"/>`,
@@ -301,7 +343,8 @@ export function mascotSvg(raw,{unlocks=[],size=256}={}){
 <path d="M67 123 76 125M189 123 180 125" stroke="#dbe2d9" stroke-width="3.4"/>
 <circle cx="66" cy="106" r="4.5" fill="#c7a66e" stroke="#34434a" stroke-width="2"/>
 <circle cx="190" cy="106" r="4.5" fill="#c7a66e" stroke="#34434a" stroke-width="2"/>`;
-  const equippedHat=m.hat==='bascinet'&&m.animal==='frog'?frogHelm:
+  const equippedHat=m.animal==='frog'&&['piko-hat','piko-angler'].includes(m.hat)?
+    '<g transform="translate(46 -1) scale(.64 .53)">'+hats[m.hat]+'</g>':m.hat==='bascinet'&&m.animal==='frog'?frogHelm:
     m.hat==='bascinet'&&m.animal==='rabbit'?'<!-- Rabbit-fitted helm: tall ears remain visible beside the narrow crown. -->'+hats.bascinet:hats[m.hat];
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="'+s+'" height="'+s+'" class="pws-maskot-svg" aria-hidden="true"><defs><linearGradient id="fur" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ffdea1"/><stop offset="1" stop-color="#d78b5b"/></linearGradient><linearGradient id="green"><stop stop-color="#a9d77f"/><stop offset="1" stop-color="#5b9f61"/></linearGradient><linearGradient id="nightFur"><stop stop-color="#3b4553"/><stop offset="1" stop-color="#171d27"/></linearGradient><linearGradient id="foxFur"><stop stop-color="#f2a451"/><stop offset="1" stop-color="#c55c35"/></linearGradient><linearGradient id="cloth"><stop stop-color="#709ba0"/><stop offset="1" stop-color="#365c69"/></linearGradient></defs>'+outfits[m.clothes]+paths[m.animal]+faces[m.face]+equippedHat+accessories[m.accessory]+'</svg>';
 }

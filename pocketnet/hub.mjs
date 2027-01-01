@@ -2,6 +2,7 @@ import { POCKET_MODULES } from './generated-modules.mjs';
 import { sessionTokenKey, findSessionByToken, isSessionToken } from './session-tokens.mjs';
 import {AdmissionLimiter} from './admission-limits.mjs';
 import {assessZamazkaAwards} from './zamazka-awards.mjs';
+import {assessPikoAwards} from './piko-awards.mjs';
 import {assessBlockiesAwards} from './blockies-awards.mjs';
 import {playerRoomView} from './private-views.mjs';
 import {roomJoinView} from './room-join-view.mjs';
@@ -444,6 +445,21 @@ export class PocketNetHub {
     }
     this.ensureAlarm();
   }
+  recordPikoRewards(room,previous,actor){
+    if(room.gameId!=='piko'||Number(room.version.slice(1))<9)return;
+    const awards=assessPikoAwards(previous,room.state,actor);
+    if(!awards.length)return;
+    const matchId=crypto.randomUUID();
+    for(const award of awards){
+      const member=room.players.find(p=>p.id===award.playerId&&p.verified&&
+        p.accountId===award.accountId&&uuid.test(p.accountId));
+      if(!member)continue;
+      const key=[room.id,room.state.match,member.accountId,award.achievementId].join(':');
+      this.sql('INSERT OR IGNORE INTO achievement_outbox(key,account_id,player_id,achievement_id,game_id,room_id,match_id,nickname,avatar) VALUES(?,?,?,?,?,?,?,?,?)',
+        key,member.accountId,member.id,award.achievementId,'piko',room.id,matchId,member.name,member.avatar||'clay');
+    }
+    this.ensureAlarm();
+  }
   recordBlockiesRewards(room,previous,next){
     if(room.gameId!=='blockies'||!next?.started||!next?.engine)return;
     const row=this.sql('SELECT data FROM blockies_award_stats WHERE room_id=?',room.id).toArray()[0];
@@ -870,6 +886,7 @@ export class PocketNetHub {
           }
           this.recordZamazkaRewards(room,prior,room.state,result.events ?? [],player.id);
           this.recordBlockiesRewards(room,prior,room.state);
+          if(msg.payload?.type!=='standIn')this.recordPikoRewards(room,prior,player.id);
           const earlyKick=room.gameId==='chyepukha'&&['v6','v7','v8','v9','v10'].includes(room.version)||room.gameId==='black-bazaar'&&['v16','v17','v18','v19','v20','v21','v22','v23'].includes(room.version);
           if(earlyKick)await this.applyKicks(room,result.events ?? [],player.id);
           this.emit(room, result.events ?? []);

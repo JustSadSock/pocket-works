@@ -2,6 +2,7 @@ import {askUnsaved,confirmShell} from './shell-dialogs.js';
 import {pocketAvatarMarkup} from './capabilities/identity.js';
 import {zamazkaAchievements} from './capabilities/zamazka-achievements.js';
 import {canticaAchievements} from './capabilities/cantica-achievements.js';
+import {pikoAchievements} from './capabilities/maskot.js';
 import {blockiesAchievements} from './capabilities/blockies-achievements.js';
 import {collectProfileRewards,profileRewardById,rewardIsEquipped,equipProfileReward} from './capabilities/profile-rewards.js';
 import {mountCardCanvas} from './capabilities/card-studio.js';
@@ -258,6 +259,7 @@ function rewardCollection(unlocks,draft){
 function editor(){
   if(state.paintOpen)return paintingStudio();
   const d=state.draft,m=d.maskot||safeMascot(null),unlocks=state.me?.profile?.unlocked||[];
+  const pikoOptions=slot=>pikoAchievements.filter(a=>a.slot===slot&&unlocks.includes(a.id)).map(a=>[a.item,a.reward]);
   const secretHats=[...(unlocks.includes('astronaut')?[['helmet','Шлем космонавта']]:[]),
     ...(unlocks.includes('wedding')?[['veil','Фата']]:[]),
     ...(unlocks.includes('knight')?[['bascinet','Бацинет стража']]:[]),
@@ -266,16 +268,17 @@ function editor(){
     ...(unlocks.includes('zamazka.shared-canvas')?[['brush','Кисть за ухом']]:[]),
      ...(unlocks.includes('zamazka.eagle-eye')?[['seer-diadem','Диадема проницательности']]:[]),
      ...(unlocks.includes('cantica.seven')?[['solar-circlet','Солнечная роза']]:[]),
+    ...pikoOptions('hat'),
     ...(unlocks.includes('blockies.double')?[['stack-cap','Пиксельный козырёк']]:[]),
     ...(unlocks.includes('blockies.hundred-lines')?[['block-crown','Корона «Четыре клетки»']]:[])];
-  const secretClothes=[...(unlocks.includes('astronaut')?[['spacesuit','Скафандр']]:[]),
+  const secretClothes=[...pikoOptions('clothes'),...(unlocks.includes('astronaut')?[['spacesuit','Скафандр']]:[]),
     ...(unlocks.includes('wedding')?[['wedding','Свадебный наряд']]:[]),
     ...(unlocks.includes('herald')?[['tabard','Накидка герольда']]:[]),
     ...(unlocks.includes('groom')?[['groom','Свадебный мужской костюм']]:[]),
      ...(unlocks.includes('seoul-artist')?[['stage-hanbok','Сценический ханбок']]:[]),
     ...(unlocks.includes('zamazka.maestro')?[['restorer','Мантия великого реставратора']]:[]),
     ...(unlocks.includes('cantica.complete')?[['illuminator','Мантия иллюминатора']]:[])];
-  const secretAccessories=[...mascotAccessories,...(unlocks.includes('dragon-keeper')?[['shoulder-dragon','Изумрудный дракон на плече']]:[]),
+  const secretAccessories=[...pikoOptions('accessory'),...mascotAccessories,...(unlocks.includes('dragon-keeper')?[['shoulder-dragon','Изумрудный дракон на плече']]:[]),
     ...((unlocks.includes('yasya-guardian')||unlocks.includes('yasya-chaos'))?[['tiny-guardian','Личный телохранитель']]:[]),
      ...(unlocks.includes('zamazka.ghost-brush')?[['spectral-quill','Призрачное перо']]:[]),
     ...(unlocks.includes('cantica.four-altars')?[['sun-crystal','Солнечный кристалл']]:[]),
