@@ -3884,6 +3884,9 @@ document.addEventListener('click', async (e) => {
     if (back.offset) $('report').scrollTop = Number(back.offset);
   }
   if (a === 'jump' || a === 'pivot') {
+    // Native close fires on a later frame. Return the camera before
+    // measuring the new position, just as when opening a saved game.
+    travel.reset();
     sheet.close();
     replay = Number(k);
     compare = false;
