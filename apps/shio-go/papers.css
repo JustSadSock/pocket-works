@@ -913,3 +913,126 @@
   color: #352518;
   text-shadow: 0 1px #fff9;
 }
+
+/* The live book carries the paper, tablets and moving caps. Keep native
+   typesetting, focus and scroll regions registered on its writing plane. */
+#sheet .studyTile {display:flex; flex:none; position:relative;}
+:root.glTable #sheet[data-school][data-solid] .recordLeaf {
+ background:transparent;
+ box-shadow:none;
+ border-radius:0;
+}
+:root.glTable #sheet[data-school][data-solid] header {
+ touch-action:none;cursor:grab;user-select:none;
+}
+:root.glTable #sheet[data-school][data-solid] header:active {cursor:grabbing}
+:root.glTable #sheet[data-school][data-solid] .recordLeaf > * {
+ animation:none;
+}
+:root.glTable #sheet[data-school][data-solid] .recordLeaf :is(.diagram, #problem, button:not(.chapter)){
+ opacity:0;
+ transform:none;
+ translate:none;
+ transition:none;
+ animation:none;
+ filter:none;
+}
+:root.glTable[data-keys] #sheet[data-school][data-solid] .recordLeaf button:not(.chapter):focus-visible {
+  opacity: 1;
+  background: none;
+  color: transparent;
+  border-color: transparent;
+  text-shadow: none;
+  box-shadow: none;
+  outline: 2px solid #6e341a;
+}
+:root.glTable[data-keys] #sheet[data-school][data-solid] .recordLeaf button:focus-visible::before,
+:root.glTable[data-keys] #sheet[data-school][data-solid] .recordLeaf button:focus-visible::after {
+  display: none;
+}
+:root.glTable[data-keys] #sheet[data-school][data-solid] .recordLeaf #problem:focus-visible {
+  opacity: 1;
+  outline: 2px solid #6e341a;
+}
+:root #sheet[data-school] .chapter .studyTile {margin-inline: 3px;}
+:root #sheet[data-school] .recordLeaf .chapter {padding-block:7px;}
+:root #sheet[data-school] .manual section {padding-top:12px;}
+
+/* Fixed sockets for the two rows of keys. Only the printed column scrolls
+   if a translation or a larger system font needs extra space. */
+:root #sheet[open][data-school] .recordLeaf.exercise:has(#problem) {
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  --key-height: 44px;
+  --row-gap: 14px;
+}
+:root #sheet[data-school] .exercise:has(#problem) section {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) repeat(2, var(--key-height));
+  gap: var(--row-gap);
+  height: 100%;
+  max-height: 410px;
+  min-height: 0;
+  padding-bottom: 7px;
+}
+:root #sheet[data-school] .exercise .lessonText {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #89674366 transparent;
+}
+:root #sheet[data-school] .exercise .lessonText :is(p, #response) {
+  margin: 0;
+}
+:root #sheet[data-school] .exercise .lessonText #response {
+  margin-top: 10px;
+  padding-top: 9px;
+  min-height: 0;
+  white-space: pre-line;
+}
+:root #sheet[data-school] .exercise:has(#problem) section > div {
+  margin: 0;
+}
+:root #sheet[data-school] .exercise:has(#problem) section > div button {
+  height: var(--key-height);
+  min-width: 0;
+  min-height: 0;
+}
+@media (max-width: 679px) and (orientation: portrait) {
+  :root #sheet[open][data-station='book'][data-school] .recordLeaf.exercise:has(#problem) {
+    grid-template-rows: auto minmax(0, 1fr);
+    --row-gap: 11px;
+  }
+  :root #sheet[data-school] .exercise:has(#problem) section {
+    max-height: 338px;
+    align-self: start;
+  }
+}
+@media (max-height: 650px) {
+  :root #sheet[open][data-school] .recordLeaf.exercise:has(#problem) {
+    --key-height: 38px;
+    --row-gap: 9px;
+  }
+  :root #sheet[data-school] .exercise .lessonText h3 {
+    font-size: 19px;
+    margin-bottom: 4px;
+  }
+  :root #sheet[data-school] .exercise .lessonText p {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  :root #sheet[data-school] .exercise .lessonText #response {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  :root #sheet[data-school] .recordLeaf.exercise:has(#problem) {
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    gap: 12px;
+  }
+}
+:root.glTable #sheet[open][data-school][data-solid] {
+  will-change: transform;
+}

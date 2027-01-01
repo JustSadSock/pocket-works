@@ -368,20 +368,49 @@ export async function liveTable(lost, initial) {
   }
   let neutralDistance = 0,
     projection;
-  let lastEye;
+  let lastEye, lastInspect;
+  // The book moves independently of the main board draw loop. Size the
+  // backing store on both render paths, never as a function of angle or speed.
+  function fitSurface(W, H) {
+    const school = document.getElementById('sheet').matches('[open][data-school]');
+    const desktop = matchMedia('(any-pointer: fine)').matches || (devicePixelRatio === 1 && W >= 1000);
+    const budget = school && desktop ? 5300000 : 3000000;
+    const scale = school ? 2 : Math.min(2, Math.max(devicePixelRatio, 1));
+    const ratio = software
+      ? Math.min(1, Math.sqrt(840000 / (W * H)))
+      : Math.min(scale, Math.sqrt(budget / (W * H)));
+    const width = Math.floor(W * ratio),
+      height = Math.floor(H * ratio);
+    if (canvas.width === width && canvas.height === height) return false;
+    renderer.setSize(width, height, false);
+    lastFrame = null;
+    return true;
+  }
   function viewFrom(px, reuse = false) {
+    const sheet = document.getElementById('sheet');
+    const inspect = sheet.hasAttribute('data-school') && sheet.open ? sheet.lean || 0 : 0;
+    projection.inspect = inspect;
     const hover = mountDesk(world, projection, sun, renderer);
     // Pointer and scroll events can arrive together with a camera frame.
     // Reuse the preserved buffer only when both the scene and the controls
     // still match. The hit plane above was refreshed even on a cache hit.
-    if (reuse && lastEye === px && !hover && !renderer.shadowMap.needsUpdate) return;
+    if (reuse && lastInspect === inspect && lastEye === px && !hover && !renderer.shadowMap.needsUpdate)
+      return;
     lastEye = px;
+    lastInspect = inspect;
+    const attitude = inspect && camera.quaternion.clone();
     const origin = camera.position.clone();
     if (px)
       camera.translateX((2 * px * neutralDistance) / (innerWidth * camera.projectionMatrix.elements[0]));
     try {
+      if (inspect) {
+        camera.translateZ(-neutralDistance);
+        camera.rotateX(inspect);
+        camera.translateZ(neutralDistance);
+      }
       renderer.render(scene, camera);
     } finally {
+      if (inspect) camera.quaternion.copy(attitude);
       camera.position.copy(origin);
       camera.updateMatrixWorld();
     }
@@ -430,7 +459,7 @@ export async function liveTable(lost, initial) {
     travel(px) {
       if (closed || !neutralDistance || gl.isContextLost()) return;
       stopFlame();
-      viewFrom(px, true);
+      viewFrom(px, !fitSurface(innerWidth, innerHeight));
       return true;
     },
     close,
@@ -442,11 +471,8 @@ export async function liveTable(lost, initial) {
       const W = innerWidth,
         H = innerHeight,
         unit = cam.side / 10;
-      const ratio = software
-        ? Math.min(1, Math.sqrt(840000 / (W * H)))
-        : Math.min(2, Math.max(devicePixelRatio, 1), Math.sqrt(3000000 / (W * H)));
-      if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
-        renderer.setSize(W * ratio, H * ratio, false);
+      fitSurface(W, H);
+      const ratio = canvas.width / W;
       const layout = { snapshot: el.snapshot, bowls: opt.tabletop ? el.cupLayout : null };
       const id = prepare(g.size, opt);
       const base = world.userData.base;
@@ -629,6 +655,7 @@ export async function liveTable(lost, initial) {
         S: cam.focal / distance,
         theme: opt.theme,
         fittings: opt.fittings,
+        style: opt.pieces,
         redraw: opt.redraw,
       };
       neutralDistance = distance;

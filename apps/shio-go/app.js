@@ -702,6 +702,7 @@ function popup(title, body) {
       tabs.after(leaf);
     }
   }
+  sheet.toggleAttribute('data-school', !!sheet.querySelector('.syllabus,.manual,#problem'));
   sheet.classList.toggle('slip', !station);
   if (!station && !decision) {
     const close = sheet.querySelector('header button');
@@ -1353,7 +1354,7 @@ function settings() {
   }
 }
 const notebook = journal({ records: () => archive, opt, popup, btn, persist, fx, sheet });
-const course = school({ opt, popup, fx, persist, btn });
+const course = school({ opt, popup, fx, persist, btn, redraw });
 function clockFace() {
   if (!clock || replay !== null) return '';
   return (
@@ -1897,6 +1898,7 @@ function fallback3d(error) {
   console.warn('Go 3D', error);
   unavailable = true;
   drop3d();
+  if (sheet.hasAttribute('data-school') && $('problem')) course.resize();
   redraw();
   sheet.querySelector('[data-do="toggle:three"]')?.setAttribute('aria-checked', 'false');
   toast('3D недоступно. Включена обычная доска.');

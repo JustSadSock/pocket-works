@@ -210,7 +210,7 @@ export function pose(x, y, z, s = 1) {
   o.scale.setScalar(s);
   return o;
 }
-function pieces(parent, style, stoneSets) {
+export function pieces(parent, style, stoneSets) {
   for (let i = 0; i < 2; i++) {
     parent.userData.side = i;
     const poses = stoneSets[i];

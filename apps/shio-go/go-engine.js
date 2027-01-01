@@ -1,4 +1,4 @@
-export const BUILD = '2.28.0';
+export const BUILD = '2.29.1';
 export const EMPTY = 0;
 export const BLACK = 1;
 export const WHITE = 2;
