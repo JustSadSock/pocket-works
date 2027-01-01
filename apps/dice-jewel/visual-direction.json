@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "dice-jewel",
+  "direction": {
+    "premise": "A lapidary's loupe holds one engraved gaming stone in raking light while its seven siblings can be recut together.",
+    "composition": "A large free-spinning polyhedron rests over ivory with a contact shadow. Seven small live models separate it from finger controls on portrait phones.",
+    "shapeLanguage": "Slender gold rails enclose cut corners, double-ended spires and stepped crystals. Circular cameos stand proud of recessed sockets.",
+    "surfaceAndMaterial": "Warped fractal mineral fields carry fine mica flecks beneath a directional sheen. Dark seats separate each stone tile from a polished beveled rim.",
+    "paletteLogic": "Deep green malachite and ochre metal against warm porcelain hold the eye. Muted ink on the controls keeps adjacent pigment comparisons reliable.",
+    "typography": "A fine serif maker name and bright beveled numerals contrast with small sans-serif tool labels and tabular dimensions.",
+    "signature": "Pressing the split layers key lifts individually mounted numbered tiles on short posts, exposing machined seats on a shaded core.",
+    "distinction": "Shio Go has a fixed lattice of intersections and Piko has a fan of visible cards. Here a single faceted object turns in place over a row of tiny editable variations."
+  },
+  "architecture": {
+    "spatialLayout": "header-stage-footer",
+    "controlLocation": "direct-on-object",
+    "navigation": "editor-toolbox",
+    "chromeTopology": "unframed-scene",
+    "dominantMotion": "rotational-inertia",
+    "primaryVerb": "Spin a die and change its silhouette or separate the stone inserts from the hub.",
+    "physicalFeedback": "A finger rotates the model immediately. Release slows the turn exponentially and the layered key extends four to twenty separate fittings according to the solid.",
+    "spatialRationale": "An open preview above the thumb tools leaves the silhouette intact while sliders recut the mesh. A wide layout moves controls to the side.",
+    "comparisons": [
+      {
+        "slug": "piko",
+        "spatialDifference": "Piko fills a standing rack with letter tiles and picture cards. The die floats above a line of seven scaled models.",
+        "interactionDifference": "Piko asks players to make words with cards. In the workshop a swipe rotates one body and a slider cuts all its corners."
+      },
+      {
+        "slug": "shio-go",
+        "spatialDifference": "Go presents a wooden board with bowls around its perimeter. A single suspended stone occupies the center of an empty field here.",
+        "interactionDifference": "Go maps a press to a board point. Here the direction and speed of a drag determine the orientation and coast of a cut crystal."
+      },
+      {
+        "slug": "shelltide",
+        "spatialDifference": "Shelltide's distant piers recede into water. The loupe uses an orthographic projection without a horizon.",
+        "interactionDifference": "Two players in Shelltide travel together. A single drag in the editor revolves rigid socket assemblies."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "Canvas rasterizes the three-dimensional mesh in an orthographic camera with tangent-space decals and view-dependent lighting, also on devices without WebGL.",
+    "focalAsset": "Generate hull planes, truncate the edges, rebuild caps, then seat individually numbered mineral tiles on surface normals. Reuse those face loops for textured GLB."
+  },
+  "motion": {
+    "character": "A heavy cut stone coasts briefly and comes to rest as the last gleam crosses the bevel.",
+    "action": "Release the face plates with the two-layer control.",
+    "anticipation": "The layer key compresses under the thumb without delaying the release.",
+    "response": "On the next frame tiles leave the core on outward-facing pins and the sockets appear.",
+    "followThrough": "Pins slow toward full extension, leaving room to inspect the base and the back of each setting.",
+    "interruption": "A second touch reverses extension from its current position. Direct rotation cancels previous spin.",
+    "reducedMotion": "Cut and disassembly change to the final state immediately and pointer rotation stops on release."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#spread"
+    },
+    "expectedChange": "The numbered green facets separate from the central metal body on their own stems. The control offers to assemble them again.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "/apps/dice-jewel/",
+  "name": "Огранка",
+  "short_name": "Огранка",
+  "description": "Мастерская 3D-костей для D&D. Меняйте форму, оправу и камень, создавайте свои наборы из семи костей.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f5f2eb",
+  "theme_color": "#f5f2eb",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "product": "dice-jewel",
+  "captures": [
+    {
+      "id": "d3160fc2e3dfb34b9cf2430d2254341e1a248546d11f37d4f9391ef544bda4c6",
+      "recordedAt": "2027-01-01T16:21:51.059Z",
+      "commit": "3a118eb58f7dcc29ebb4ced7600ca64dfe5269e7",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "D20 on first launch, lifted tiles and alternative body",
+      "engine": "Chromium",
+      "action": "Open mounting pins, rotate, assemble, change to spires and inspect the full set.",
+      "files": [
+        {
+          "path": "9711307315e2ac25358dd1eab5af2b425621339f149115184a7365e00cefe16e.png",
+          "sha256": "9711307315e2ac25358dd1eab5af2b425621339f149115184a7365e00cefe16e"
+        },
+        {
+          "path": "73c1a536f13474d4f77f273776dd4c88ef41ab1ad6cf4764a5ba47b10bbffb26.png",
+          "sha256": "73c1a536f13474d4f77f273776dd4c88ef41ab1ad6cf4764a5ba47b10bbffb26"
+        },
+        {
+          "path": "e3aff245cb138aa0855775a7aa0138faff5ee2629523fa5512d1bec7a0363856.png",
+          "sha256": "e3aff245cb138aa0855775a7aa0138faff5ee2629523fa5512d1bec7a0363856"
+        },
+        {
+          "path": "894cc659d5c61bc80e73eb2c3d3da5a10432fe3fdd206af6bba61d3b339f2c13.png",
+          "sha256": "894cc659d5c61bc80e73eb2c3d3da5a10432fe3fdd206af6bba61d3b339f2c13"
+        },
+        {
+          "path": "286b49cd6b77f299c37f524ae7d539356460892ba2c1f3b469136f585043aa5a.png",
+          "sha256": "286b49cd6b77f299c37f524ae7d539356460892ba2c1f3b469136f585043aa5a"
+        },
+        {
+          "path": "26efb046d245c700d39e4517c4f3b8f78218fbf4265838a33a5a8843d4578fd7.webm",
+          "sha256": "26efb046d245c700d39e4517c4f3b8f78218fbf4265838a33a5a8843d4578fd7"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}

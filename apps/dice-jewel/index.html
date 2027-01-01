@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f2eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Огранка">
+  <title>Огранка</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="../../shared/mobile-runtime.css">
+  <link rel="stylesheet" href="../../shared/update-manager.css">
+  <link rel="stylesheet" href="../../shared/workshop-mode.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-app-preset="interactive">
+  <main data-app-shell data-keyboard-aware>
+    <header>
+      <a href="../../" aria-label="В Pocket Works" title="В Pocket Works" data-i="back"></a>
+      <h1><span data-i="mark"></span>Огранка</h1>
+      <button id="library" data-i="shelf" title="Коллекция" aria-label="Коллекция"></button>
+      <button id="more" data-i="more" title="Меню" aria-label="Меню"></button>
+    </header>
+    <section id="view" aria-label="Просмотр в 3D">
+      <canvas id="model" tabindex="0" data-gesture-surface data-block-callout aria-label="Вращайте кость пальцем или стрелками"></canvas>
+      <div id="loading" role="status">Шлифуем грани…</div>
+      <button id="showcase" data-i="expand" title="На весь экран" aria-label="На весь экран"></button>
+      <button id="group"><span data-i="group"></span><span>Все 7</span></button>
+      <button id="spread"><span data-i="split"></span><span>Разобрать</span></button>
+      <output id="notice" aria-live="polite"></output>
+    </section>
+    <nav id="rack" aria-label="Выбор кости"></nav>
+    <section id="bench" aria-label="Редактор">
+      <div id="commands">
+        <button id="scope"><span data-i="link"></span><span>Весь набор</span><span data-i="down"></span></button>
+        <button id="undo" data-i="undo" title="Отменить" aria-label="Отменить"></button>
+        <button id="redo" data-i="redo" title="Повторить" aria-label="Повторить"></button>
+      </div>
+      <div class="tabs" role="group" aria-label="Инструменты">
+        <button data-tab="0">Форма</button><button data-tab="1">Камень</button><button data-tab="2">Оправа</button><button data-tab="3">Цифры</button>
+      </div>
+      <div class="page" id="cut">
+        <div class="variants" id="variants"></div>
+        <label>Высота<input type="range" data-native-range="false" aria-label="Высота" min="65" max="155" data-field="height"><output></output></label>
+        <label>Срез углов<input type="range" data-native-range="false" aria-label="Срез углов" min="0" max="100" data-field="trim"><output></output></label>
+      </div>
+      <div class="page" id="material" hidden>
+        <div class="samples" id="stones"></div>
+        <div class="choices" id="finishes"></div>
+        <div class="row"><span id="stoneLabel"></span><button id="grain" class="pattern"><span data-i="shuffle"></span>Новый узор</button></div>
+      </div>
+      <div class="page" id="setting" hidden>
+        <div class="variants" id="settings"></div>
+        <label>Ширина<input type="range" data-native-range="false" aria-label="Ширина оправы" data-field="width" min="0" max="100"><output></output></label>
+        <div class="row"><span id="metalLabel"></span><div class="samples" id="metals"></div></div>
+      </div>
+      <div class="page" id="glyph" hidden>
+        <div class="variants" id="scripts"></div>
+        <label>Размер<input type="range" data-native-range="false" aria-label="Размер цифр" min="70" max="115" data-field="scale"><output></output></label>
+        <div class="choices" id="inks"></div>
+      </div>
+      <div id="actions">
+        <button id="shuffle" data-native-press><span data-i="shuffle"></span><span>Случайный набор</span></button>
+        <button id="save" title="Сохранить набор" aria-label="Сохранить набор" data-i="save"></button>
+      </div>
+    </section>
+  </main>
+  <dialog id="sheet" aria-labelledby="heading">
+    <div class="bar"><h2 id="heading"></h2><button data-i="close" title="Закрыть" aria-label="Закрыть" id="close"></button></div>
+    <div id="content"></div>
+    <button data-workshop-trigger id="workshop" data-native-press hidden>Мастерская Pocket Works</button>
+  </dialog>
+
+  <script
+    type="module"
+    src="../../shared/update-manager.js"
+    data-update-manager
+    data-service-worker="./sw.js"
+    data-app-name="Огранка"
+    data-app-version="0.1.0"
+  ></script>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
