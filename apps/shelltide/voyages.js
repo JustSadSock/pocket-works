@@ -1,6 +1,7 @@
 // A voyage is drawn from shore to shore, in metres. The two approaches
 // can have different lengths and elevations. Paths are written alongside
 // the terrain so a playtest can follow them with the normal movement code.
+import {shortcuts} from './shortcuts.js'
 import {locations} from './levels.js'
 const round=x=>Math.round(x*100)/100
 const start=()=>({x:0,y:0,z:0,w:9,d:6,kind:'start'})
@@ -22,7 +23,7 @@ function crossings(index,land,route){
   return result
 }
 
-export function voyage(index){
+export function voyage(index,checkpoint){
   const chapter=Math.floor(index/12),land=[start()],things=[],route=[]
   let now=[0,0],front=3,link=0,hint=''
   const area=n=>land[now[n]]
@@ -253,6 +254,34 @@ export function voyage(index){
     quay('finish',0,0,9,6,extended?1.63:gap)
     return {index,chapter,title:locations[index].title,hint,length:-area(0).z,land,things,route,crossings:crossings(index,land,route),...(annex?{annex}:{})}
   }
+  // Each device is an actual playable part of the deck. The bridge
+  // downstream uses the same latch as pressure switches and deliveries.
+  function fair(kind,course,variant=0){
+    const props={link:++link,course,beat:0,flash:0,swap:variant===2}
+    if(kind==='boat'){
+      Object.assign(props,{rudder:variant===1?1:0,drift:0,travel:0,dx:0,dy:0,dz:-course.length*6.8})
+      quay('ferry',0,.1,8.7,7.6,1.3,props)
+      front=round(front-props.dz)
+    }else if(kind==='table'){
+      quay(variant===1?'ice':'wood',0,.32,14.6,8.4,1.44,{...props,table:true,reverse:false})
+    }else{
+      quay(variant?'ice':'sand',0,.28,12.5,9,1.48,{...props,volley:true,flight:0,retry:false})
+    }
+    for(let step=1;step<=course.length;step++)
+      route.push(now.map(l=>({...waypoint(l),fair:step})))
+    bridge(0,.27,7.6,5.7,1.05)
+  }
+  const refreshed=checkpoint?.version!==1||checkpoint.edition===2
+  if(refreshed){
+    const idea=shortcuts(index,{pearls,shelf,wood,garden,rock,ice,sand,ruin,raft,along,post,cove,boost,enemy,gust,
+      chord,wing,bridge,fork,hand,cargo,socket,light,lift,ferry,spring,sink,sluice,plates,tune,fair})
+    if(idea){
+      hint=idea
+      return {...finish(1.4),edition:2}
+    }
+  }
+  // A 1.4 save finishes its current street on the original geometry.
+  // The next street automatically takes the new route.
   switch(index){
     // I. A street tips away from the front door. Wide landings teach
     // movement before opening the harbour into separate routes.

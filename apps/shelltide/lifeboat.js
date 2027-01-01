@@ -37,12 +37,12 @@ export function lifeboat(index,fx,done,restored){
   const foam=ripples(scene,'boat',water.position.y),riders=[balance(),balance()]
   scene.background=new T.Color(0x96d9df)
   scene.fog=new T.Fog(0xf4dec9,19,34)
-  const sun=new T.DirectionalLight(0xffdfb0,2.37)
+  const sun=new T.DirectionalLight(0xffe8c5,2.12)
   sun.position.set(-5,9,4);sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.2,far:30})
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00022;sun.shadow.normalBias=.014
   const rim=new T.DirectionalLight(0xffe9bf,1.35);rim.position.set(1,4,-6)
-  scene.add(sun,rim,town,water,new T.HemisphereLight(0xfff6dc,0xfad0b4,2.11))
+  scene.add(sun,rim,town,water,new T.HemisphereLight(0xfffaed,0xffb47e,1.55))
   const shapes=new Map(),paint=new Map()
   function group(parent=scene){
     const g=new T.Group();parent.add(g);return g
@@ -64,15 +64,78 @@ export function lifeboat(index,fx,done,restored){
     const o=part(g,'hoop'+r+'-'+t,()=>new T.TorusGeometry(r,t,8,42),c,0,y,0)
     o.rotation.x=PI/2;return o
   }
+  // Fuse the fixed lacquer and brass pieces of each little vessel into
+  // one vertex-coloured mesh. Keep moving oars and signals articulated.
+  function hull(root){
+    const pieces=[]
+    root.updateWorldMatrix(true,true)
+    const inv=root.matrixWorld.clone().invert()
+    root.traverse(m=>{
+      if(!m.isMesh)return
+      const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+      g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,m.matrixWorld))
+      const n=g.attributes.position.count,c=m.material.color
+      const tint=new T.BufferAttribute(new Float32Array(3*n),3)
+      for(let j=0;j<n;j++)tint.setXYZ(j,c.r,c.g,c.b)
+      g.setAttribute('color',tint);g.deleteAttribute('uv')
+      pieces.push(g)
+    })
+    const merged=T.mergeGeometries(pieces)
+    for(const g of pieces)g.dispose()
+    root.clear()
+    shapes.set(merged,merged)
+    if(!paint.has('enamel'))paint.set('enamel',new T.MeshPhongMaterial({vertexColors:true,specular:0x41301c,shininess:37}))
+    const m=new T.Mesh(merged,paint.get('enamel'))
+    m.castShadow=m.receiveShadow=true
+    root.add(m)
+  }
+  // A regatta line between the two far piers. The centre is deliberately
+  // high to leave the entire flight and landing disc clear.
+  const arch=group()
+  for(const d of [-1,1]){
+    disk(arch,ink,d*7.33,.93,-5.69,.114,2.58,.114)
+    for(let n=0;n<4;n++)disk(arch,ivory,d*7.33,.26+n*.5,-5.69,.12,.18,.12)
+    pearl(arch,gold,d*7.33,2.29,-5.69,.2)
+    disk(arch,teal,d*7.33,-.13,-5.69,.33,.41,.33)
+  }
+  for(let j=-14;j<=14;j++){
+    const h=1.63+j*j*.0029
+    box(arch,ink,j*.506,h,-5.69,.536,.032,.032).rotation.z=j*.011
+    const signal=part(arch,'pennant',()=>new T.ConeGeometry(.26,.458,4),[ivory,red,gold,teal][(j+14)%4],j*.506,h-.24,-5.69)
+    signal.rotation.set(.14,0,PI+.12*sin(j))
+  }
+  hull(arch)
+  const boundary=group()
+  for(let n=0;n<17;n++){
+    const x=(n-8)*.86
+    pearl(boundary,n%2?ivory:gold,x,0,0,.085,.102,.085)
+    if(n!==16)box(boundary,ink,x+.43,-.018,0,.76,.023,.023)
+  }
+  hull(boundary)
   const boats=[red,blue].map((c,i)=>{
     const raft=group(),actor=crab(i)
     part(raft,'cup',()=>new T.LatheGeometry([[0,-.3],[.54,-.22],[.74,.09],[.72,.15],[.64,.15],[.58,.01],[0,.01]].map(p=>new T.Vector2(...p)),30),ivory,0,0,0)
     hoop(raft,c,.708,.069,.115);hoop(raft,gold,.632,.034,-.06)
     for(let n=0;n<10;n++)pearl(raft,n%2?c:gold,.708*cos(PI*n/5),.05,.708*sin(PI*n/5),.046)
-    actor.rotation.y=i?-.39:.39;actor.position.y=.075;raft.add(actor)
+    disk(raft,0xc76532,0,.043,0,.62,.085,.62)
+    for(let j=-3;j<=3;j++)box(raft,j%2?0xffc475:0xf79a55,0,.083,.155*j,2*Math.sqrt(.32-(j*.155)**2),.04,.143)
+    for(const d of [-1,1]){
+      const hinge=box(raft,ink,.713*d,.168,0,.18,.15,.223)
+      hinge.rotation.z=d*.15
+      pearl(raft,gold,.736*d,.255,0,.068)
+    }
+    hull(raft)
+    const paddle=group(raft),dir=i?1:-1
+    paddle.position.set(dir*.73,.192,0)
+    box(paddle,0x97552f,dir*.17,0,0,1.021,.058,.058)
+    pearl(paddle,ivory,dir*.68,0,0,.28,.055,.15)
+    pearl(paddle,c,dir*.76,0,0,.226,.057,.143)
+    box(paddle,gold,dir*.46,0,0,.067,.088,.129)
+    hull(paddle)
+    actor.rotation.y=i?-.39:.39;actor.position.y=.108;actor.scale.setScalar(1.13);raft.add(actor)
     const wake=hoop(raft,ivory,.82,.027,-.216)
     const rod=box(scene,c,0,0,0,.01,.074,.06)
-    return {raft,actor,wake,rod}
+    return {raft,actor,wake,rod,paddle}
   })
   const ring=group()
   hoop(ring,red,.375,.119,0)
@@ -80,6 +143,12 @@ export function lifeboat(index,fx,done,restored){
     const band=part(ring,'band',()=>new T.TorusGeometry(.375,.122,8,8,.7),ivory,0,0,0)
     band.rotation.set(PI/2,0,n*PI/2-.35)
   }
+  hoop(ring,ink,.542,.018,0)
+  for(let j=0;j<4;j++){
+    const a=PI*j*.5
+    box(ring,gold,.501*cos(a),0,.501*sin(a),.114,.057,.061).rotation.y=-a
+  }
+  hull(ring)
   const roof=group()
   disk(roof,0xcc6e3f,0,-1.1,0,1.29,2,1.29)
   for(let i=0;i<12;i++){
@@ -89,15 +158,33 @@ export function lifeboat(index,fx,done,restored){
   }
   disk(roof,ivory,0,-.108,0,1.39,.19,1.39)
   hoop(roof,gold,1.33,.07,-.059)
-  const target=hoop(roof,gold,1.08,.075,.028)
+  disk(roof,ink,0,-.007,0,1.232,.038,1.232)
+  disk(roof,0xf9ce82,0,.018,0,.962,.027,.962)
+  hoop(roof,ivory,.883,.033,.037)
+  for(let j=0;j<16;j++){
+    const a=PI*j/8
+    pearl(roof,ink,1.255*sin(a),.024,1.255*cos(a),.041)
+    const spoke=box(roof,j%2?0xffe5a0:0xd6803d,.62*sin(a),.042,.62*cos(a),.084,.028,.381)
+    spoke.rotation.y=a
+  }
+  hull(roof)
+  const target=hoop(roof,gold,1.078,.075,.074)
+  const pennant=group(roof)
+  disk(pennant,ink,0,.67,0,.037,1.36,.037)
+  pearl(pennant,gold,0,1.38,0,.083)
+  const flag=group(pennant)
+  flag.position.y=1.16
+  for(let j=0;j<5;j++)box(flag,j%2?ivory:red,.087+.165*j,0,0,.168,.33-j*.043,.063)
+  hull(flag)
   const people=['urchin','eel','seal'].map(k=>{
-    const p=foe(k);roof.add(p);return p
+    const p=foe(k);p.scale.setScalar(1.34);roof.add(p);return p
   })
   const trail=Array.from({length:19},(_,j)=>pearl(scene,ivory,0,0,0,.056+.012*(j%2)))
+  const eye=new T.Vector3(),bead=new T.Vector3()
   const shadow=group()
   const sight=hoop(shadow,ivory,.53,.04,.018)
   box(shadow,ink,0,.01,0,.44,.051,.097);box(shadow,ink,0,.01,0,.097,.051,.44)
-  for(let n=0;n<17;n++)pearl(scene,n%2?ivory:gold,(n-8)*.86,-.249,.34,.077,.091,.077)
+
   let stopped=false
   const oars=[1.26,.64]
   function press(i,k,down){
@@ -166,6 +253,12 @@ export function lifeboat(index,fx,done,restored){
     water.material.uniforms.time.value=t
     roof.position.set(l.x,l.y+.04*sin(t*2),l.z)
     target.material=dye(ready||s.rescue?mint:gold)
+    boundary.position.set(0,-.21+.036*sin(t*2),.34)
+    boundary.rotation.z=.004*sin(t*1.64)
+    pennant.visible=!!l.wind
+    pennant.position.set(l.wind>0?.91:-.91,.043,-.54)
+    pennant.rotation.y=(l.wind>0?0:PI)+.24*sin(t*5)
+    flag.rotation.z=.14*sin(t*8)-.047
     for(const p of people){
       p.visible=p.name===l.who
       if(!p.visible)continue
@@ -174,12 +267,15 @@ export function lifeboat(index,fx,done,restored){
       p.rotation.y=.16*sin(t*2.5)-.14*l.x
     }
     const start=aim(s)
-    for(const [i,{raft,wake,rod,actor}] of boats.entries()){
+    for(const [i,{raft,wake,rod,actor,paddle}] of boats.entries()){
       const p=s.pair[i],v=hypot(p.vx,p.vz)/4
       raft.position.set(p.x,-.045+(reduced?0:.66*swell(p.x,p.z,t)+.015*sin(t*2+i)),p.z)
       raft.rotation.set(reduced?0:-p.vz*.025,0,reduced?0:-p.vx*.03+.024*sin(t*2))
       wake.scale.setScalar(1+.09*sin(t*5)+.16*v)
       wake.material=dye(p.ready?mint:ivory)
+      const rowing=reduced?0:min(1,v)
+      paddle.rotation.z=(i?1:-1)*(-.38+rowing*.44*sin(t*10))
+      paddle.rotation.y=(i?1:-1)*(.21+.54*rowing*cos(t*10))
       const motion=riders[i](p,actor.rotation.y,dt,reduced)
       motion.lookX=clamp((l.x-p.x)*.21,-1,1)
       motion.lookY=s.shot?.81:.22
@@ -187,15 +283,21 @@ export function lifeboat(index,fx,done,restored){
       motion.event=s.rescue?'win':s.shot?'pass':null
       motion.phase=s.rescue||min(1,(q.flight||0)*3)
       actor.userData.pose({time:t,motion,action:s.shot?0:p.ready*.9,mood:s.rescue?'happy':'calm'})
-      rod.position.set((p.x+start.x)*.5,.47,(p.z+start.z)*.5)
+      rod.position.set((p.x+start.x)*.5,.38,(p.z+start.z)*.5)
       rod.scale.x=hypot(start.x-p.x,start.z-p.z)
       rod.rotation.y=-atan2(start.z-p.z,start.x-p.x)
       rod.material=dye(p.ready?mint:i?blue:red)
     }
+    // A steep launch can put the dotted guide over the stranded face.
+    // Cut a gap in screen space without changing the path of the ring.
+    camera.updateMatrixWorld()
+    eye.set(l.x,l.y+.64,l.z).project(camera)
     for(const [j,d] of trail.entries()){
       d.visible=!s.shot
       if(d.visible){
         arc(q,range*(j+(t*3)%1)/trail.length,d.position)
+        bead.copy(d.position).project(camera)
+        d.visible=hypot((bead.x-eye.x)*aspect,bead.y-eye.y)>.098/zoom
         d.material=dye(ready?mint:j%2?ivory:gold)
       }
     }

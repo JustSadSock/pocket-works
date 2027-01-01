@@ -1,5 +1,6 @@
 import {Vector3} from './three.js'
-import {stamp,keysFor} from './stamps.js'
+import {opening,behindShell,pinTime,beakTime,tracking,taut,unfurl} from './brine.js'
+import {stamp,keysFor,keyCap} from './stamps.js'
 
 const {max,min,abs,hypot,round}=Math
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
@@ -54,7 +55,7 @@ export function guidance(hud,input,settings){
     if(slot.key!==key){
       const arrow=name==='left'||name==='right'
       el.className='signal '+tint(i)+(arrow&&name==='left'?' flip':'')+(name==='ok'?' latched':name==='jump'?' leap':'')
-      el.innerHTML=stamp(arrow?'next':name)+(label?'<kbd>'+label+'</kbd>':'')
+      el.innerHTML=stamp(arrow?'next':name)+(label?keyCap(label):'')
       slot.key=key
     }
     slot.x=x;slot.y=y;slot.label=label;slot.name=name;slot.color=tint(i)
@@ -113,6 +114,16 @@ export function guidance(hud,input,settings){
     }
     if(!recovering){
       for(const l of s.land){
+        if(l.volley&&l.beat<l.course.length&&abs(l.z-middle.z)<8){
+          const [x,z,i]=l.course[l.beat]
+          const bounce={x:l.x+x,z:l.z+z,y:l.y}
+          if(l.flight>=.44&&l.flight<.92&&players[i].ground===l.id){
+            place(bounce,2.15,i,'jump','jump',min(1,(l.flight-.44)*2.2),true)
+          }else if(!l.flight&&players.some(p=>p.ground!==l.id)){
+            const waiting=players.findIndex(p=>p.ground!==l.id)
+            place(l,.63,waiting,'pair',null,0,true)
+          }
+        }
         if(!l.duet||l.phase>.04&&!l.unloaded||l.returnTrip||dist(l,players[closest(l)])>8.2)continue
         const waiting=players.findIndex(p=>p.ground===l.id)
         if(l.riding!==2)place(l,waiting===-1?.8:2,waiting===-1?-1:1-waiting,'pair')
@@ -120,10 +131,40 @@ export function guidance(hud,input,settings){
       for(const t of s.things){
         if(t.done||!t.link||t.kind==='post'||t.kind==='star')continue
         if(t.lock)continue
+        if(t.kind==='enemy'&&['gull','urchin','eel'].includes(t.enemy)){
+          if(t.bait>=0){
+            if(tracking(s,t))place(players[t.bait],1.95,t.bait,'aim')
+            else if(!t.dodged)place(players[t.bait],1.95,t.bait,'dash','dash',1-t.charge)
+            else place(t.lure?{...t.lure,y:t.oy}:t,.68,1-t.bait,'aim',null,t.charge)
+            continue
+          }
+          if(t.window){
+            const other=1-t.marked
+            const left=t.window/(t.enemy==='gull'?beakTime:pinTime)
+            if(t.enemy==='eel'){
+              const anchor=players[t.marked]
+              place(anchor,2,t.marked,'claw',anchor.held.act?'hold':'act')
+              if(players[other].grounded)place(t,1.91,other,'jump','jump',left)
+            }else if(t.enemy==='urchin'&&t.window>pinTime-unfurl){
+              place(t,1.91,other,'claw',null,(pinTime-t.window)/unfurl)
+            }else if(t.enemy==='urchin'&&!taut(s,t)){
+              place(players[t.marked],1.95,t.marked,'pull')
+            }else if(t.enemy==='urchin'&&!behindShell(s,t)){
+              const a=opening(s,t)
+              place({x:t.x+1.7*Math.sin(a),y:t.y,z:t.z+1.7*Math.cos(a)},.42,other,'foot',null,left)
+            }else place(t,1.94,other,'claw',choices[other]===t?'act':null,left)
+            continue
+          }
+          const i=closest(t)
+          if(dist(players[i],t)<3.8)place(t,1.94,i,'claw',choices[i]===t?'act':null)
+          else if(t.z>middle.z+3)place(t,1.94,i,'claw',null,0,true)
+          continue
+        }
         const owner=t.who>=0?t.who:t.marked>=0?1-t.marked:closest(t)
         const p=players[owner]
         const gap=dist(t,p),behind=t.z>middle.z+3
-        if(gap>12.5&&!behind)continue
+        const wing=t.duet==='light'&&abs(t.x-middle.x)>6&&abs(t.z-middle.z)<12
+        if(gap>12.5&&!behind&&!wing)continue
         if(used.has(owner)||t.kind==='socket'&&!players.some(q=>q.cargo?.link===t.link))continue
         let name=shape(t),cmd=null,progress=0
         if(!name)continue
@@ -162,7 +203,7 @@ export function guidance(hud,input,settings){
         }
         const where=cmd?p:t
         const lift=cmd?1.91:t.kind==='enemy'?2.73:t.active?1.87:t.kind==='pad'?.72:1.74
-        place(where,lift,owner,name,cmd,progress,behind)
+        place(where,lift,owner,name,cmd,progress,behind||wing)
         used.add(owner)
       }
     }

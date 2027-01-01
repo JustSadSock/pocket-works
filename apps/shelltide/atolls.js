@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import {docklife,rig,flutter} from './docklife.js'
 import {support} from './mechanics.js'
+import {arrived,farLine} from './passage.js'
 
 const {sin,cos,abs,hypot,min,max,PI}=Math,tau=2*PI
 const cream=0xffffe7,brass=0xec9f29,iron=0x184662,red=0xe03b25,blue=0x0659a9
@@ -834,9 +835,9 @@ function launch(k,p,chapter){
 
 function landmarks(k,p){
   const finish=p.kind==='finish'
-  const z=finish?.01:-1.64,h=finish?3.49:1.01
+  const z=finish?farLine(p)-p.z-.36:-1.64,h=finish?3.49:1.01
   for(const d of both){
-    const x=d*(p.w*.5-.664),c=d>0?blue:red
+    const x=d*(p.w*.5-(finish?.48:.664)),c=d>0?blue:red
     k.put('disc',iron,x,.071,z,.412,.171,.412)
     k.put('cone',cream,x,.481,z,.343,.816,.343,11)
     k.put('bar',0x824326,x,h*.5,z,.107,h*1.031,.107,10)
@@ -851,7 +852,7 @@ function landmarks(k,p){
       k.put('bead',brass,x+d*.252,.477,z+2.448,.132)
     }
     if(finish){
-      pennant(k,x,h-.178,z,-d,1.694,c)
+      pennant(k,x,h-.178,z,d,1.694,c)
       for(const y of [1.21,2.375])k.put('bar',c,x,y,z,.151,.349,.151)
       // A finish line is shared. Initials on pressure plates are reserved
       // for positions that actually have to be occupied by one named crab.
@@ -863,17 +864,71 @@ function landmarks(k,p){
       }
     }
   }
-  if(!finish)return
-  const first=k.xyz.length,path=[]
-  for(let j=-10;j<=10;j++){
-    const x=j*(p.w*.5-.664)/10,y=h-.123-.711*cos(j*PI/20)
-    path.push([x,y,z-.377])
-    if(j%2===0&&abs(j)<7){
-      k.put('cone',j<0?red:j>0?blue:brass,x,y-.175,z-.379,.162,.363,.127,4,PI)
+}
+// The barrier is an object on the landing, not a replacement for its
+// surface. Each side has a shell badge that turns into a brass tick when
+// that player arrives. A second flag may be earned while the first is aloft.
+function signalLine(deck,p,material){
+  const flags=new Kiln(material,178)
+  landmarks(flags,p)
+  const arch=flags.make(deck)
+  const k=new Kiln(material,179),r=p.w/2-.48
+  const path=[]
+  for(let i=-8;i<=8;i++)path.push([r*i/8,.93+.18*(i/8)**2,0])
+  const rope=k.xyz.length
+  k.line(path,.065,0xffbd59,24)
+  for(let i=-8;i<=8;i++){
+    const x=i*r/9
+    for(const side of both)k.surface(4,2,4,(u,v)=>{
+      const a=x+(u-.5)*.389*side*v
+      return [a,.93+.18*(a/r)**2-.424*(1-v),.065*sin(u*PI),i%2?cream:i<0?red:i>0?blue:brass,.9+.09*v]
+    })
+  }
+  k.pin(rope,'garland',0,.93,0,2*r)
+  const line=k.make(deck)
+  line.position.z=farLine(p)-p.z-.36
+  const lamps=both.map((s,i)=>{
+    const m=new Kiln(material,212+i),c=tone(i)
+    m.put('disc',iron,0,0,0,.399,.123,.399,4,PI/2)
+    m.put('disc',c,0,0,.068,.364,.035,.364,4,PI/2)
+    m.put('loop',cream,0,0,.096,.314,.314,.21)
+    // Two eye stalks and claws on the waiting face, check on the reverse.
+    m.put('bead',cream,0,-.06,.109,.155,.084,.038)
+    for(const d of both){
+      m.put('bead',cream,.079*d,.069,.112,.076)
+      m.put('bead',iron,.066*d,.067,.175,.032)
+      m.put('bead',cream,.19*d,-.013,.121,.056)
+    }
+    m.put('disc',brass,0,0,-.071,.354,.044,.354,4,PI/2)
+    m.put('plank',cream,.126,-.079,-.108,.103,.23,.056,4,0,0,-.82)
+    m.put('plank',cream,-.071,.001,-.108,.103,.406,.056,4,0,0,.69)
+    const lamp=m.make(line)
+    lamp.position.set(s*1.81,1.119,.074)
+    return lamp
+  })
+  let last
+  return (s,t,reduced,opened)=>{
+    const age=opened?s.time:0
+    const dt=last==null?1:opened&&last>s.time?s.time:max(0,s.time-last)
+    last=s.time
+    // Lower just the line. Keep the chequered stones and flags in place
+    // until both players have run out of camera range.
+    if(!opened&&s.players.every(q=>q.z-p.z>42))return
+    arch.visible=!opened||s.players.some(q=>q.z>-14)
+    if(arch.visible)flutter(arch,t,reduced)
+    line.visible=!opened||!reduced&&age<.35
+    if(!line.visible)return
+    const drop=min(1,age/.35)
+    line.position.y=-1.61*drop*drop*(3-2*drop)
+    flutter(line,t,reduced)
+    for(const [i,lamp] of lamps.entries()){
+      const lit=opened||arrived(s.players[i],s.land.at(-1))
+      const goal=lit?PI:0
+      lamp.rotation.y+=reduced?goal-lamp.rotation.y:
+        max(-dt*17,min(dt*17,goal-lamp.rotation.y))
+      lamp.scale.setScalar(lit||reduced?1:1+.097*sin(t*6))
     }
   }
-  k.line(path,.024,0xd29b46,16)
-  k.pin(first,'garland',0,h,z-.377,p.w-1.328)
 }
 function shipment(k,who,y=0){
   const c=tone(who)
@@ -1281,12 +1336,19 @@ export function atolls(map){
     if(!['sail','boost','bounce'].includes(c.kind))lines.push(harbourLine(root,material,map,c,i))
   })
   const land=map.land.map((p,index)=>{
-    const k=new Kiln(material,9817+map.index*503+index*37)
+    // Identical seed and departure fittings also survive saving and
+    // reloading immediately after crossing the line.
+    const end=p.kind==='finish'
+    const k=new Kiln(material,9817+(end?(map.index+1)*503:map.index*503+index*37))
     if(['bridge','wood','float','ferry','lift','sink'].includes(p.kind))quay(k,p,theme,map.chapter)
+    else if(end){
+      const shared={...p,kind:'start'}
+      outcrop(k,shared,theme,map.chapter)
+      launch(k,shared,map.chapter)
+    }
     else outcrop(k,p,theme,map.chapter)
     if(p.kind==='start')launch(k,p,map.chapter)
-    if(p.kind==='finish')landmarks(k,p)
-    if(['rock','ruin','finish'].includes(p.kind))district(k,p,map.chapter,theme)
+    if(['rock','ruin'].includes(p.kind))district(k,p,map.chapter,theme)
     const m=k.make(root)
     if(p.kind!=='finish'&&p.kind!=='start')m.userData.horizon=k.horizon
     if(p.z < -43&&m.userData.horizon)m.geometry.setDrawRange(0,k.horizon)
@@ -1297,6 +1359,21 @@ export function atolls(map){
   })
   group.userData.start=land[0]
   group.userData.finish=land.at(-1)
+  const gate=signalLine(land.at(-1),map.land.at(-1),material)
+  let departure
+  function connect(previous){
+    // Keep the exact mesh under both pairs of feet (including waving
+    // flags). Rebind it before the previous island's material is disposed.
+    const shared=previous.group.userData.finish
+    land[0].removeFromParent()
+    land[0].geometry.dispose()
+    root.add(shared)
+    shared.traverse(mesh=>{if(mesh.material)mesh.material=material})
+    shared.position.set(0,0,0)
+    shared.visible=true
+    group.userData.start=land[0]=shared
+    departure=previous.gate
+  }
   map.things.forEach((q,index)=>{
     if(q.kind==='enemy')return
     const item=object(material,root,q,index,map)
@@ -1304,13 +1381,15 @@ export function atolls(map){
     items.push(item)
   })
   const stage=docklife(root,land)
-  return {group,react:stage.react,tick(sim,time,reduced){
+  return {group,gate,connect,react:stage.react,tick(sim,time,reduced){
     for(const {m,index} of moving){
       const p=sim.land[index]
       m.position.set(p.x,p.y,p.z)
       m.rotation.set(p.pitch||0,0,p.roll||0)
     }
     const t=reduced?0:time,z=(sim.players[0].z+sim.players[1].z)*.5
+    gate(sim,t,reduced,false)
+    departure?.(sim,t,reduced,true)
     drift(t,z,reduced)
     for(const line of lines)line(sim,t,reduced,z)
     // Beyond the fog, omit entire islands. At intermediate distances draw

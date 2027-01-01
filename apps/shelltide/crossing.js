@@ -3,6 +3,7 @@
 import * as T from './three.js'
 import {crab,foe} from './cast.js'
 import {harbour,seasons} from './harbour.js'
+import {coveDetails} from './regalia.js'
 import {sea,swell} from './glaze.js'
 import {balance,ripples} from './ripples.js'
 
@@ -20,7 +21,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
   let restoring=false
   const fx=(...args)=>{if(!restoring)effect(...args)}
   const scene=new T.Scene(), camera=new T.OrthographicCamera()
-  const season=seasons[chapter],water=sea(season)
+  const season=seasons[chapter],water=sea(season,true)
   const foam=ripples(scene,'boat',water.position.y),riders=[balance(),balance()]
   const town=harbour(9,6,chapter,chapter*12+5)
   const key=new T.DirectionalLight(season[4],2.31)
@@ -149,8 +150,20 @@ export function crossing(chapter,effect,done,checkpoint=null){
     if(held(i,'alt')){
       p.vx*=exp(-dt*36);p.vz*=exp(-dt*36)
     }
-    if(fired[i].act&&chapter!==3){
-      p.vx+=(x||z?x:sin(p.angle))*v*.88;p.vz+=(x||z?z:cos(p.angle))*v*.88;p.action=.9
+    if(fired[i].act&&game.dash){
+      // A stroke follows the live heading. The short tap buffer can still
+      // contain the opposite arrow just after a turn.
+      const k=keys[i]
+      let dx=Number(!!k.right)-Number(!!k.left),dz=Number(!!k.down)-Number(!!k.up)
+      if(!dx&&!dz){
+        if(x||z){dx=x;dz=z}
+        else if(hypot(p.vx,p.vz)>.24){dx=p.vx;dz=p.vz}
+        else{dx=sin(p.angle);dz=cos(p.angle)}
+      }
+      // Set the launch velocity once, even on a reversal. Repeated strokes
+      // can maintain it but cannot accumulate unlimited momentum.
+      const launch=force*1.88/hypot(dx,dz)
+      p.vx=dx*launch;p.vz=dz*launch;p.action=.9
       fx('slide',i)
       oars[i]=0;oarRest[i]=.35
     }
@@ -208,13 +221,14 @@ export function crossing(chapter,effect,done,checkpoint=null){
     }
     bead(g,gold,0,.302,0,.074,.019,.074)
   }
-  const base={act:'Рывок',alt:'Тормоз'}
+  const base={act:'Рывок',alt:'Тормоз',dash:true}
   const blink=(g,p,base=-.107)=>{place(g,p,base+.043*sin(motion*3.5))}
   const [red,blue]=players
 
   function dredge(){
     // Only the brass bob in the middle of the shared line can lift a rivet.
-    const cord=line(ivory,.039),bob=group(),target=mark(gold)
+    const cord=line(ink,.055),bob=group(),target=mark(gold)
+    const braids=[0,1].map(i=>line(i?0x207ddf:0xff5331,.04))
     const route=[[.4,-1.68],[2.43,.36],[-2.21,1.39],[-1.56,-1.32],[1.62,1.51],[.25,-.49]]
     const loop=ring(bob,copper,0,.08,0,.26,.062)
     ring(bob,gold,0,.127,0,.26,.024)
@@ -222,6 +236,12 @@ export function crossing(chapter,effect,done,checkpoint=null){
     pin(bolt,copper,0,0,0,.18,.33,.18)
     pin(bolt,gold,0,.142,0,.248,.14,.248)
     block(bolt,ink,0,.217,0,.302,.022,.065)
+    ring(bolt,ink,0,.166,0,.285,.042)
+    ring(bolt,ivory,0,.207,0,.224,.018)
+    for(let i=0;i<10;i++){
+      const a=i*tau/10
+      block(bolt,copper,.306*sin(a),.106,.306*cos(a),.114,.119,.115).rotation.y=a
+    }
     let turn=0,progress=0,near=false
     return {...base,title:'Зубы улицы',
       get cue(){const a=near?'alt':'aim';return [a,turn+'/6',a]},
@@ -239,7 +259,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
         progress=clamp(progress+dt*(near?2.15:-2),0,1)
         blink(target.obj,a,-.197);target.on(near)
         place(bolt,a,-.09+progress*.37);bolt.rotation.y=.7+progress*PI
-        cord(red,blue,.085);place(bob,mid,.08+progress*.2)
+        cord(red,blue,.064);braids[0](red,mid,.112);braids[1](blue,mid,.112);place(bob,mid,.08+progress*.2)
         loop.material=mats.get(near?mint:copper)
         if(progress>=1){
           red.action=blue.action=1
@@ -343,13 +363,18 @@ export function crossing(chapter,effect,done,checkpoint=null){
     const puck=group(),cap=group(puck),target=mark(gold)
     puck.name='jar';target.obj.name='hole';pot(puck,'jar',[[-.161,.242],[-.112,.31],[.129,.31],[.181,.258],[.21,.256],[.21,0]],0xc03824,0,0,0)
     ring(puck,ivory,0,.052,0,.295,.026)
+    ring(cap,copper,0,.223,0,.273,.018)
+    for(let i=0;i<12;i++){
+      const a=i*PI/6
+      bead(cap,ivory,.26*sin(a),.239,.26*cos(a),.021)
+    }
     pin(cap,gold,0,.218,0,.279,.075,.279)
     block(cap,copper,0,.266,0,.324,.032,.063)
     const stamps=[-1,1].map((s,i)=>bead(cap,colors[i],0,.283,.134*s,.079,.026,.079))
     const routes=[point(2.32,-1.65),point(-2.58,.92),point(.31,-1.75)]
     const body={x:0,z:0,vx:0,vz:0}
     let goals=0,touched=0
-    return {...base,title:'Мамин компот',act:'Пас',
+    return {...base,title:'Мамин компот',act:'Пас',dash:false,
       pack:()=>[goals,touched,body.x,body.z,body.vx,body.vz,cap.rotation.y],
       unpack(row){[goals,touched,body.x,body.z,body.vx,body.vz,cap.rotation.y]=row},
       get goal(){return ['К банке! Коснитесь оба','Тюк, прими пас','Луша, прими пас','Ударьте банку в жёлтый круг'][touched]+' · '+goals+'/3'},
@@ -698,6 +723,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
 
   const game=[dredge,courier,shutter,ice,echo,lantern,ferry,capstan][chapter]()
   if(!mats.has(mint))mats.set(mint,new T.MeshPhongMaterial({color:mint,shininess:44}))
+  const adorn=coveDetails(scene,chapter,players)
   function physics(dt){
     t+=dt
     if(!reduced)motion=t
@@ -821,6 +847,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
       p.wake.scale.setScalar(.61+.061*speed+.024*cos(motion*6+i))
     }
     foam.tick(players,dt,motion,reduced)
+    adorn.draw(dt,motion,reduced)
     for(const b of streak){
       const elapsed=t-b.born
       b.beadlet.visible=!reduced&&elapsed<.58
@@ -830,6 +857,7 @@ export function crossing(chapter,effect,done,checkpoint=null){
   }
   function dispose(){
     stopped=true
+    adorn.dispose()
     foam.dispose()
     observe?.disconnect()
     for(const g of geos.values())g.dispose()
@@ -850,5 +878,5 @@ export function crossing(chapter,effect,done,checkpoint=null){
     const boats=players.map(p=>({x:p.x,z:p.z,vx:p.vx,vz:p.vz,theta:p.theta}))
     return {chapter,time:t,goal:game.goal,objects,boats,finished}
   }
-  return {scene,camera,press,tick,dispose,snapshot,save,title:game.title,act:game.act,alt:game.alt,hint:game.hint,get cue(){return !finished&&game.cue},get goal(){return finished?'Переправа пройдена!':game.goal}}
+  return {scene,camera,press,tick,dispose,snapshot,save,title:game.title,act:game.act,alt:game.alt,dash:!!game.dash,hint:game.hint,get cue(){return !finished&&game.cue},get goal(){return finished?'Переправа пройдена!':game.goal}}
 }

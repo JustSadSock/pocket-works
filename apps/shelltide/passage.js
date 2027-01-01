@@ -106,3 +106,28 @@ export function inWind(s,p){
   const c=s.crossings[0]
   return c?.kind==='sail'&&s.sailing&&p.y>.9&&p.z<s.land[c.from].z+1.55&&p.z>c.edge-.6
 }
+
+// The far side of the shared landing is closed until both couriers arrive.
+// The knots on the rendered line mark the same limit for jumps and dashes.
+export function farLine(a){
+  return a.z-a.d*.5+.68
+}
+export function arrived(p,a){
+  if(p.fallen||p.reel)return false
+  if(p.grounded)return p.ground===a.id
+  // A jump FROM the flags keeps the signal on. Flying over them, or
+  // jumping back to a missed objective, does not complete the crossing.
+  return p.safe.ground===a.id&&p.y>=a.y&&
+    Math.abs(p.z-a.z)<=a.d*.5&&Math.abs(p.x-a.x)<=a.w*.5-.12
+}
+export function checkLine(s,p,i,emit){
+  const a=s.land.at(-1)
+  if(a.kind!=='finish'||p.z>=farLine(a)||p.y<a.y-.12)return
+  const speed=-p.vz-p.carryZ
+  p.z=farLine(a)
+  p.dash=0;p.carryZ=0;p.vz=Math.max(0,p.vz)
+  if(speed>3.1){
+    p.vz=Math.min(2.55,speed*.26)
+    emit('bump',i,null,{platform:a.id,material:'wood',intensity:Math.min(.69,speed/18)})
+  }
+}
