@@ -365,12 +365,23 @@ test('School pages and room validation stay on their own surfaces', async ({ pag
   await expect(sheet.locator('progress')).toHaveAttribute('value', '1');
   await click('lesson:1');
   const puzzle = page.locator('#problem');
+  const sockets = () =>
+    sheet.locator('#problem, .exercise button').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const el = node as HTMLElement;
+        return [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+      }),
+    );
+  const fixed = await sockets();
+  expect(fixed).toHaveLength(4);
   await click('clue');
   await expect(page.locator('#response')).toContainText('D3');
+  expect(await sockets()).toEqual(fixed);
   const box = (await puzzle.boundingBox())!;
   // Aim at the next intersection to the right of the centre on the raised surface.
   await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.47);
   await expect(page.locator('#response')).toContainText('Захват!');
+  expect(await sockets()).toEqual(fixed);
   await click('index-course');
   await expect(sheet.locator('progress')).toHaveAttribute('value', '2');
   await click('close');

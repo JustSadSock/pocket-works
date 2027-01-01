@@ -97,12 +97,12 @@ export const lessons = [
   ],
   [
     'Площадь и пас',
-    'По пять камней и пять окружённых точек у каждого. Центр нейтрален. Белые спасовали. Завершите игру вторым пасом.',
+    'Центр нейтрален. Белые спасовали. Завершите партию вторым пасом.',
     [1, 6, 11, 16, 21],
     [3, 8, 13, 18, 23],
     -1,
     'Нажмите «Пас». Перед подсчётом в партии отметьте мёртвые группы.',
-    'Чёрные набрали 10. У белых 10 и ещё 6,5 коми за второй ход. При споре о мёртвых группах можно продолжить партию.',
+    'По 10 очков у каждого. Белые получают ещё 6,5 коми за второй ход и побеждают.',
   ],
 ];
 export function lessonGame(i) {
@@ -240,13 +240,13 @@ export function school({ opt, popup, fx, persist, btn, redraw }) {
     const [title, text, , , target] = lessons[i];
     popup(
       'Школа го · ' + (i + 1) + ' / ' + lessons.length,
-      '<div class="exercise recordLeaf"><canvas id="problem" tabindex="0" aria-label="Учебная доска пять на пять. Стрелки и Enter для выбора"></canvas><section><h3>' +
+      '<div class="exercise recordLeaf"><canvas id="problem" tabindex="0" aria-label="Учебная доска пять на пять. Стрелки и Enter для выбора"></canvas><section><article class="lessonText"><h3>' +
         title +
         '</h3><p>' +
         text +
         '</p><p role="status" id="response">' +
         Go.colorName(g.turn) +
-        ' ходят</p><div id="challenge">' +
+        ' ходят</p></article><div id="challenge">' +
         (target < 0 ? btn('lesson-pass', 'Пас', 'primary') : '') +
         btn('clue', 'Подсказка') +
         '</div><div>' +
@@ -294,6 +294,12 @@ export function school({ opt, popup, fx, persist, btn, redraw }) {
       g.phase === 'scoring',
     );
   }
+  function explain(text) {
+    const response = el('response');
+    response.textContent = text;
+    const column = response.parentElement;
+    column.scrollTop = Math.max(0, column.scrollHeight - column.clientHeight);
+  }
   function attempt(p) {
     if (done) return;
     const [, , , , target, hint, success, illegal] = lessons[i];
@@ -302,7 +308,7 @@ export function school({ opt, popup, fx, persist, btn, redraw }) {
       y = Math.floor(p / 5);
     const check = p < 0 ? { legal: true } : Go.inspectMove(g, x, y);
     if (p !== target || (!check.legal && !check.reason?.startsWith(illegal))) {
-      response.textContent = check.legal ? hint : check.reason + '. Попробуйте другую точку.';
+      explain(check.legal ? hint : check.reason + '. Попробуйте другую точку.');
       fx('bad');
       return;
     }
@@ -322,12 +328,13 @@ export function school({ opt, popup, fx, persist, btn, redraw }) {
         { duration: 200 },
       );
     fx(illegal ? 'bad' : p < 0 ? 'pass' : check.captured.length ? 'take' : turn);
-    response.textContent = success;
+    explain(success);
     el('challenge').innerHTML = btn(
       i + 1 < lessons.length ? 'lesson:' + (i + 1) : 'index-course',
       i + 1 < lessons.length ? 'Следующий урок' : 'Готово',
       'primary',
     );
+    if (target < 0) el('challenge').insertAdjacentHTML('beforeend', btn('lesson-score', 'Подсчёт'));
     opt.learned |= 1 << i;
     persist();
   }
@@ -339,11 +346,23 @@ export function school({ opt, popup, fx, persist, btn, redraw }) {
       if (a === 'lesson') show(Number(k));
       if (a === 'clue') {
         const target = lessons[i][4];
-        el('response').textContent =
-          lessons[i][5] + (target >= 0 ? ' · ' + pointName(5, target % 5, Math.floor(target / 5)) : '');
+        explain(lessons[i][5] + (target >= 0 ? ' · ' + pointName(5, target % 5, Math.floor(target / 5)) : ''));
         draw(target);
       }
       if (a === 'lesson-pass') attempt(-1);
+      if (a === 'lesson-score' && done && g.phase === 'scoring') {
+        const score = Go.scoreGame(g);
+        const key = el('challenge').querySelector('[data-do="lesson-score"]');
+        const details = key.getAttribute('aria-pressed') !== 'true';
+        key.setAttribute('aria-pressed', String(details));
+        explain(
+          details
+            ? 'Чёрные ' + score.blackStones + ' + ' + score.blackTerritory + ' = ' + score.black +
+              '.\nБелые ' + score.whiteStones + ' + ' + score.whiteTerritory + ' + ' +
+              String(g.komi).replace('.', ',') + ' = ' + String(score.white).replace('.', ',') + '.'
+            : lessons[i][6],
+        );
+      }
     },
   };
 }
