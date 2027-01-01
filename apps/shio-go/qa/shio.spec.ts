@@ -343,6 +343,9 @@ test('School pages and room validation stay on their own surfaces', async ({ pag
   await expect(sheet.locator('.studyTile')).toHaveCount(11);
   await click('manual');
   await expect(sheet.locator('.manual')).toContainText('Ко и самоубийство');
+  await expect(sheet).not.toHaveAttribute('data-turning', '', { timeout: 10000 });
+  await expect(sheet.locator('header h2')).toHaveCount(1);
+  await expect(sheet.locator('header h2')).toHaveCSS('opacity', '1');
   await click('index-course');
   await click('lesson:0');
   const leaf = sheet.locator('.exercise.recordLeaf');

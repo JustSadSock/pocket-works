@@ -1036,3 +1036,24 @@
 :root.glTable #sheet[open][data-school][data-solid] {
   will-change: transform;
 }
+
+/* The two physical leaves carry the ink during a turn. Native controls
+   retain their hit regions and keyboard focus throughout. */
+:root.glTable #sheet[open][data-school][data-turning] .recordLeaf > * {
+  opacity: 0;
+}
+
+@keyframes closeWorkbook {
+  to { transform: translateX(-100%); }
+}
+@keyframes openJournal {
+  from { transform: translateX(100%); }
+}
+:root[data-book-transfer]::view-transition-new(root),
+:root[data-book-transfer]::view-transition-old(root) {
+  mix-blend-mode: normal;
+  animation: closeWorkbook 560ms cubic-bezier(.44, .06, .26, 1) both;
+}
+:root[data-book-transfer]::view-transition-new(root) {
+  animation-name: openJournal;
+}
