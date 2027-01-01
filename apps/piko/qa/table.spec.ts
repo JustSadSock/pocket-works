@@ -178,10 +178,16 @@ test('Casino lets a sleeping seat cast and predict without revealing the next ha
   await tap('end');
   await tap('dreamFish0');
   await tap('cast');
+  // React in the browser so software rendering and driver latency do not eat the bite window.
   await page.waitForFunction(
-    () => JSON.parse((window as any).render_game_to_text()).game.casino.fish === 'bite'
+    () => {
+      if (JSON.parse((window as any).render_game_to_text()).game.casino.fish !== 'bite') return false;
+      document.querySelector<HTMLButtonElement>('[data-piece="cast"][data-action="hook"]')!.click();
+      return true;
+    },
+    undefined,
+    { polling: 30 }
   );
-  await page.locator('[data-piece="cast"]').tap();
   expect((await read()).game.casino.catches).toBe(1);
   await tap('bets');
   await tap('guess1');
