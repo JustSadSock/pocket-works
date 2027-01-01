@@ -213,6 +213,13 @@ export function createTable(el, project) {
     for (const o of list) {
       const old = pieces.get(o.id);
       seen.add(o.id);
+      if (o.cue || o.unread || (o.id === 'direction' && old && o.tag !== old.tag)) {
+        o.pulse =
+          old && o.cue === old.cue && o.unread === old.unread && o.tag === old.tag
+            ? old.pulse
+            : clock + (o.cue ? 510 : 0);
+      }
+      if (o.kind === 'friend' && old && o.passed !== old.passed) react(o.seat, o.passed ? 'loss' : 'wave');
       if (
         o.kind === 'friend' &&
         old &&
@@ -440,6 +447,28 @@ export function createTable(el, project) {
       mesh.quaternion.copy(b.q);
       if (pressed === id && !drag) mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
+      if (!reduce.matches && !o.out && !drag) {
+        if (o.pulse != null) {
+          const phase = clamp((clock - o.pulse - (o.beat || 0) * 88) / 1050);
+          if (phase < 1) active = true;
+          const lift = Math.sin(phase * Math.PI * 2) ** 2;
+          if (o.cue === 'draw') {
+            mesh.position.z += lift * 12;
+            mesh.rotateZ(lift * 0.056);
+          } else if (o.cue) {
+            mesh.translateY(lift * 9);
+            mesh.rotateZ(lift * 0.04);
+          } else if (o.unread) {
+            mesh.scale.multiplyScalar(1 + lift * 0.12);
+            mesh.rotateZ(0.15 * lift);
+          } else mesh.rotateZ(ease(phase) * 2 * Math.PI);
+        }
+        if (o.shake != null) {
+          const phase = clamp((clock - o.shake) / 355);
+          if (phase < 1) active = true;
+          mesh.position.x += Math.sin(phase * Math.PI * 6) * (1 - phase) * 7;
+        }
+      }
     }
     if (fx) {
       if (fx.draw(clock - fx.start)) active = true;
@@ -491,6 +520,13 @@ export function createTable(el, project) {
     wake,
     pick,
     webgl: true,
+    nudge(id, hints = false) {
+      for (const piece of pieces.values()) {
+        if (piece.id === id) piece.shake = clock;
+        if (hints && piece.cue) piece.pulse = clock;
+      }
+      wake();
+    },
     wave: (i) => react(i, 'wave'),
     animate(g, me, fast) {
       stopEffect();

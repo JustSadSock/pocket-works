@@ -294,7 +294,6 @@ function commit(a) {
     return;
   }
   if (u.screen !== 'play') goto('play');
-  if (typeof line === 'string' && (a.type !== 'take' || bot)) notice(line, false);
   else refresh();
 }
 function animatePower(g) {
@@ -409,7 +408,6 @@ function receive(next, joined) {
   }
   if (!a && g.turn === next.me) return refresh();
   goto('play');
-  if (a?.line && (a.index !== next.me || a.type !== 'take')) notice(a.line, false);
 }
 function edit(field) {
   const name = field === 'name';
@@ -562,6 +560,11 @@ function netAction(cmd) {
 function use(find) {
   commit({ type: 'use', id: u.selected[0], target: u.target, give: u.give, find });
 }
+function rejectCard(id, hints) {
+  play('no', 0, 0.89);
+  navigator.vibrate?.(12);
+  table.nudge(id, hints);
+}
 function action(cmd) {
   if (u.editing) editor.blur();
   if (u.sending && !['cancelNet', 'stay'].includes(cmd)) return;
@@ -573,19 +576,6 @@ function action(cmd) {
   if (cmd.startsWith('wave')) {
     table.wave(id);
     play('tap', 0, 1 + id * 0.045);
-    if (s === 'play') {
-      const q = g.players[id];
-      notice(
-        q.name +
-          ' · ' +
-          (g.passed.includes(id)
-            ? 'Пас до конца банка'
-            : q.shield
-              ? 'Под защитой щита'
-              : 'Карт в руке · ' + q.hand.length),
-        false
-      );
-    }
     return;
   }
   if (
@@ -674,12 +664,12 @@ function action(cmd) {
       sel.splice(sel.indexOf(id), 1);
       play('back');
     } else if (!g.drawn && canTake(g)) {
-      return notice(title(id) + ' · Сначала добор');
+      return rejectCard('card' + id, true);
     } else if (id >= 96) {
       u.selected = [id];
       play('lift');
     } else if (g.played) {
-      return notice('Набор уже сыгран');
+      return rejectCard('card' + id);
     } else if (sel[0] >= 96 || !sel.length) {
       u.selected = [id];
       play('lift');
@@ -687,7 +677,7 @@ function action(cmd) {
       sel.push(id);
       play('lift', 0, 1 + sel.length * 0.04);
     } else {
-      return notice(sel.length === 4 ? 'В наборе максимум 4 карты' : 'Нужна общая тема или цвет');
+      return rejectCard('card' + id, true);
     }
     refresh();
     return;
@@ -735,7 +725,7 @@ function action(cmd) {
       begin();
       break;
     case 'deck':
-      if (!available(g)) notice('Выберите одну открытую карту');
+      if (!available(g)) rejectCard('draw', true);
       else commit({ type: 'take' });
       break;
     case 'end':
