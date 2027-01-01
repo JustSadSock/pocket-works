@@ -235,31 +235,6 @@ small {
 .controls > div {
   justify-content: space-around;
 }
-#toast:not(:empty) {
-  position: fixed;
-  inset: auto auto 19% 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 90vw;
-  background: #111e25;
-  color: white;
-  z-index: 20;
-  padding: 12px 17px;
-  border-radius: 5px;
-  text-align: center;
-  pointer-events: none;
-}
-aside small.notice {
-  color: var(--ink, #223c35);
-  font-weight: 600;
-}
-#sheet #toast:not(:empty) {
-  display: block;
-  position: static;
-  transform: none;
-  max-width: 100%;
-  margin: 6px auto 0;
-}
 @keyframes arrive {
   from {
     transform: translateY(8px);
@@ -5449,16 +5424,6 @@ canvas#goban.turning {
   min-width: 0;
   margin: 0;
 }
-:root #sheet[open][data-station='book'].bookNotes {
-  overflow: auto;
-  display: block;
-  background-color: #27180f;
-}
-:root #sheet[open][data-station='book'].bookNotes header {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-}
 .album {
   flex: 1;
   display: flex;
@@ -5654,9 +5619,6 @@ canvas#goban.turning {
 :root #sheet .options .caseNotes #storageStatus {
   font: 16px/1.5 system-ui;
   color: #eddec3;
-}
-:root #sheet[open].bookNotes[data-station]:not([data-solid]) header {
-  background: #2b1b10;
 }
 :root #sheet[data-station] header button:active {
   box-shadow: inset 0 2px 5px #0008;
@@ -6653,7 +6615,7 @@ canvas#goban.turning {
 }
 
 /* A removable tablet, with a recessed ivory tally between the heading and keys. */
-:root #sheet:has(.verdict) {
+:root #sheet.slip {
   --darken: linear-gradient(#180d0a8c, #160d07bf);
   width: min(414px, calc(100vw - 30px));
   height: fit-content;
@@ -6683,11 +6645,11 @@ canvas#goban.turning {
     0 24px 36px #13090580;
   transform: perspective(950px) rotateX(9deg);
 }
-:root #sheet:has(.verdict)::backdrop {
+:root #sheet.slip::backdrop {
   background: #09090770;
   backdrop-filter: blur(4px);
 }
-:root #sheet:has(.verdict) header {
+:root #sheet.slip header {
   display: block;
   border: 0;
   padding: 0;
@@ -6696,7 +6658,7 @@ canvas#goban.turning {
   position: relative;
   box-shadow: none;
 }
-:root #sheet:has(.verdict) header h2 {
+:root #sheet.slip header h2 {
   margin: 0;
   padding: 0 15px;
   color: inherit;
@@ -6709,8 +6671,8 @@ canvas#goban.turning {
     0 1px #190908,
     0 -1px 1px #0006;
 }
-:root #sheet:has(.verdict) header:before,
-:root #sheet:has(.verdict) header:after {
+:root #sheet.slip header:before,
+:root #sheet.slip header:after {
   content: '';
   position: absolute;
   top: 50%;
@@ -6724,10 +6686,10 @@ canvas#goban.turning {
     0 -1px 2px #100902,
     inset 0 0 0 0.6px #5d3d1f;
 }
-:root #sheet:has(.verdict) header:before {
+:root #sheet.slip header:before {
   left: 0;
 }
-:root #sheet:has(.verdict) header:after {
+:root #sheet.slip header:after {
   right: 0;
 }
 :root #sheet .verdict {
@@ -6802,7 +6764,8 @@ canvas#goban.turning {
   gap: 12px;
   margin-top: 24px;
 }
-:root #sheet .verdict button {
+:root #sheet :is(.verdict,.parlor,.ticket,.folioActions,.schoolKeys,.exercise section) button,
+:root #sheet button.pressKey {
   margin: 0;
   padding: 8px 5px;
   min-height: 48px;
@@ -6832,7 +6795,8 @@ canvas#goban.turning {
     0 5px var(--rim),
     0 8px 5px #0008;
 }
-:root #sheet .verdict .primary {
+:root #sheet :is(.verdict,.parlor,.ticket,.folioActions,.schoolKeys,.exercise section) .primary,
+:root #sheet button.pressKey.primary {
   --lip: #ac7946;
   --rim: #4b2c19;
   color: #462b19;
@@ -6843,7 +6807,8 @@ canvas#goban.turning {
   outline: 1px solid #61422778;
   outline-offset: -5px;
 }
-:root #sheet .verdict button:active {
+:root #sheet :is(.verdict,.parlor,.ticket,.folioActions,.schoolKeys,.exercise section) button:active,
+:root #sheet button.pressKey:active {
   transform: translateY(1px);
   box-shadow:
     inset 0 2px 3px #34221552,
@@ -6858,7 +6823,7 @@ canvas#goban.turning {
   outline: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not(.quiet) #sheet[open]:has(.verdict) {
+  :root:not(.quiet) #sheet[open].slip {
     animation: offer 0.32s cubic-bezier(0.24, 0.76, 0.24, 1);
   }
   :root:not(.quiet) #sheet[open] .verdict .disk {
@@ -6892,7 +6857,7 @@ canvas#goban.turning {
   }
 }
 @media (max-height: 360px) {
-  :root #sheet:has(.verdict) {
+  :root #sheet.slip {
     padding-block: 15px 18px;
   }
   .finalPair {

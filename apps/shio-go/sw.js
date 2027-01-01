@@ -1,14 +1,14 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.25.0';
-const APP_VERSION = '2.25.0';
-const RELEASE_DATE = '2026-12-31';
+const CACHE_NAME = 'shio-go-v2.26.0';
+const APP_VERSION = '2.26.0';
+const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Разбор партии теперь в объёмном блокноте с латунными кольцами. В подтверждении подсчёта видны оба результата. Вкладки альбома сохраняют оформление при прокрутке. Исправлены лишняя подсветка кнопок и выбор хода касанием графика.'];
+const RELEASE_NOTES = ['Школа, правила и отчёт KataGo теперь на страницах альбома. Из итогов можно вернуться к нужному месту отчёта. Обновлены подтверждения, комнаты, ветки плана и настройки стола. Уведомления больше не перекрывают подписи ходов.'];
 const APP_SHELL = [
   './',
   './index.html',
   './app.config.json',
-  './styles.css',
+  './styles.css','./papers.css',
   './match.js', './app.js', './studio.js','./live.js','./opening.js','./instrument.js','./ledger.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./mechanics.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
   './school.js',

@@ -327,26 +327,17 @@ createWorkshopMode({
   },
 });
 function toast(msg) {
-  const info = !sheet.open && root.querySelector('aside section small');
-  if (info) {
-    info.dataset.original ??= info.textContent;
-    info.textContent = msg;
-    info.classList.add('notice');
-    clearTimeout(info.noticeTimer);
-    info.noticeTimer = setTimeout(() => {
-      info.textContent = info.dataset.original;
-      info.classList.remove('notice');
-      delete info.dataset.original;
-    }, 3000);
-    return;
-  }
   $('toast')?.remove();
   const out = document.createElement('output');
   out.id = 'toast';
   out.setAttribute('role', 'status');
   (sheet.open ? sheet : document.body).append(out);
   out.textContent = msg;
-  if (sheet.open) out.scrollIntoView({ block: 'nearest' });
+  // Keep notices out of the score, the move annotation and the scrolling paper.
+  if (out.showPopover) {
+    out.popover = 'manual';
+    out.showPopover();
+  }
   enter(out, 4);
   setTimeout(() => {
     if (!animate() || !out.isConnected) return out.remove();
@@ -700,7 +691,7 @@ function popup(title, body) {
     button.setAttribute('aria-pressed', String(button.classList.contains('on')));
   const station = sheet.querySelector('.options')
     ? 1
-    : sheet.querySelector('.album,.studyTabs,.exercise')
+    : sheet.querySelector('.album,.studyTabs,.exercise,.recordLeaf')
       ? -1
       : 0;
   const wasStation = !!sheet.dataset.station;
@@ -716,7 +707,12 @@ function popup(title, body) {
       tabs.after(leaf);
     }
   }
-  sheet.classList.toggle('bookNotes', station === -1 && !tabs);
+  sheet.classList.toggle('slip', !station);
+  if (!station && !decision) {
+    const close = sheet.querySelector('header button');
+    close.classList.add('leaveSlip');
+    sheet.append(close);
+  }
   if (station === 1) sheet.querySelector('header').append(sheet.querySelector('.rack'));
   if (!sheet.open) sheet.showModal();
   travel.open(station);
@@ -1348,13 +1344,7 @@ function settings() {
   }
 }
 const notebook = journal({ records: () => archive, opt, popup, btn, persist, fx, sheet });
-const course = school({ opt, popup, fx, persist, btn, rules });
-function rules() {
-  popup(
-    'Как играть',
-    '<p>Нажмите «План», чтобы разыграть продолжение за обе стороны. «Назад» убирает пробный ход, «Сначала» сбрасывает вариант, «К партии» возвращает исходную позицию.</p><p>Ставьте по одному камню на свободные пересечения. Перетаскивайте доску для поворота и наклона. Удерживайте пустую точку для лупы, а камень — чтобы увидеть свободы всей группы. В плане нажмите «План А» для выбора и копирования веток. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p><h3>Захват</h3><p>Камни одного цвета соединяются по горизонтали и вертикали. Когда у группы нет соседних свободных точек, её снимают. Самоубийство и немедленный возврат позиции (ко) запрещены.</p><h3>Подсчёт</h3><p>Два паса подряд завершают розыгрыш. Коснитесь обречённых групп, чтобы снять их со счёта. При споре продолжите игру.</p><p>Каждый живой камень и каждая пустая точка, окружённая только вашим цветом, дают по очку. Захваты отдельно не прибавляются. Белые получают коми. По умолчанию это 6,5 очка, с форой — 0,5. Часы идут и во время планирования. В меню игры и при сворачивании приложения местные часы останавливаются.</p>',
-  );
-}
+const course = school({ opt, popup, fx, persist, btn });
 function clockFace() {
   if (!clock || replay !== null) return '';
   return (
@@ -1617,9 +1607,7 @@ function lineShelf() {
     .join('');
   popup(
     'Ветки плана',
-    '<div class="lineShelf">' +
-      rows +
-      '</div><p>Выберите ветку или скопируйте текущие ходы в пустую. Ветки хранятся до следующего хода в партии.</p>',
+    '<div class="lineShelf">' + rows + '<p>Ветки сохраняются до следующего хода в партии.</p></div>',
   );
 }
 function tryPlan(type, p) {
@@ -2739,7 +2727,8 @@ function render() {
         : taken
           ? 'Снято камней: ' + taken
           : n + ' × ' + n + ' · коми ' + decimal(g.komi));
-    if (failed) info = failureText + ' · ход ' + (g.moves.length + 1);
+    if (offline) info = 'Восстанавливаем соединение…';
+    else if (failed) info = failureText + ' · ход ' + (g.moves.length + 1);
     controls =
       (failed
         ? btn('retry', 'Повторить расчёт', 'primary')
@@ -3179,34 +3168,49 @@ function lobby() {
   const saved = client().roomId;
   popup(
     'Онлайн',
-    (saved ? btn('return', 'Вернуться · ' + saved.slice(0, 8).toUpperCase(), 'primary') : '') +
-      '<h3>Новая комната · вы за чёрных</h3>' +
+    '<div class="parlor">' +
+      (saved ? btn('return', 'Вернуться · ' + saved.slice(0, 8).toUpperCase(), 'primary') : '') +
+      '<h3>' +
+      disk(1) +
+      'Новая комната</h3>' +
       sizes() +
-      btn('create', 'Создать комнату', saved ? 'row' : 'primary') +
-      '<h3>По приглашению</h3><div class="join"><input id="code" aria-label="Код комнаты" maxlength="36" placeholder="Код комнаты" autocomplete="off">' +
+      btn('create', 'Создать за чёрных', saved ? '' : 'primary') +
+      '<h3>' +
+      disk(2) +
+      'По приглашению</h3><div class="join"><input id="code" aria-label="Код комнаты" maxlength="36" placeholder="Код комнаты" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">' +
       btn('join', 'Войти') +
-      '</div>',
+      '</div><p class="inkError" role="alert"></p></div>',
   );
-  $('code').value = code;
-  $('code').oninput = (e) => (code = e.target.value);
+  const field = $('code');
+  field.value = code;
+  field.oninput = () => {
+    code = field.value;
+    field.removeAttribute('aria-invalid');
+    sheet.querySelector('.inkError').textContent = '';
+  };
+  field.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      sheet.querySelector('[data-do="join"]').click();
+    }
+  };
+}
+function connecting(label) {
+  popup('Онлайн', '<div class="waiting" role="status">' + disk(1) + disk(2) + '<p>' + label + '</p></div>');
 }
 function networkError(message) {
   disconnect(false);
   game = null;
   home();
   lobby();
-  toast(message);
+  sheet.querySelector('.inkError').textContent = message;
 }
 async function connect(op) {
   const target = code.trim();
-  if (op === 'join' && !/^(?:[a-f0-9]{8}|[a-f0-9-]{36})$/i.test(target)) {
-    toast('Введите 8 символов кода');
-    return;
-  }
   disconnect(false);
   const c = (net = client());
   if (op !== 'return') c.roomId = null;
-  popup('Онлайн', '<p>Соединение с PocketNet…</p>');
+  connecting('Соединение с PocketNet…');
   timer = setTimeout(() => {
     if (net === c) networkError('Нет ответа от сервера');
   }, 15000);
@@ -3221,10 +3225,11 @@ async function connect(op) {
       const short = c.roomId.slice(0, 8).toUpperCase();
       popup(
         'Ждём соперника',
-        '<p>Отправьте код комнаты второму игроку</p><h2 data-selectable>' +
+        '<div class="ticket"><p>Передайте код второму игроку</p><h2 data-selectable>' +
           short +
           '</h2>' +
-          btn('copy', 'Копировать код', 'primary'),
+          btn('copy', 'Копировать код', 'primary') +
+          '</div>',
       );
       return;
     }
@@ -3262,7 +3267,7 @@ async function connect(op) {
           ghost = null;
         }
         render();
-      } else toast('Восстанавливаем соединение…');
+      } else connecting('Восстанавливаем соединение…');
     }
   });
   c.on('room_closed', () => {
@@ -3409,10 +3414,16 @@ function updateStudy(completed) {
   }
   if (sheet.open && $('report')) {
     const report = $('report');
+    const focused = report.contains(document.activeElement) ? document.activeElement : null;
     const scroll = report.scrollTop,
       open = sheet.querySelector('details')?.open;
     report.innerHTML = analysis.report();
     if (open) sheet.querySelector('details').open = true;
+    if (focused) {
+      const key = focused.dataset.do;
+      const next = key ? report.querySelector('[data-do="' + key + '"]') : report.querySelector('summary');
+      next?.focus({ preventScroll: true });
+    }
     report.scrollTop = scroll;
   }
 }
@@ -3601,13 +3612,24 @@ function review() {
 async function showFolio() {
   const date = archive.find((r) => r.id === moveId)?.date ?? Date.now();
   const title = 'Go-' + game.size + '-' + game.moves.length + '.png';
+  const fromReport = sheet.open && $('report');
+  const offset = fromReport ? fromReport.scrollTop : 0;
   popup(
     'Итоги партии',
-    '<canvas id="keepsake" role="img"></canvas><div class="folioActions">' +
+    '<div class="printTray' +
+      (fromReport ? ' recordLeaf' : '') +
+      '"><canvas id="keepsake" role="img"></canvas><div class="folioActions">' +
       btn('save-card', 'Готовим…', 'primary', true) +
       btn('sgf', 'Скачать SGF') +
-      '</div>',
+      (fromReport ? btn('report', 'К отчёту') : '') +
+      '</div></div>',
   );
+  if (fromReport) {
+    // Carry the reading position on the return key, not in the saved game.
+    const back = sheet.querySelector('[data-do="report"]');
+    back.dataset.offset = offset;
+    back.dataset.expanded = fromReport.querySelector('details').open;
+  }
   const tile = $('keepsake'),
     saveButton = sheet.querySelector('[data-do="save-card"]');
   tile.setAttribute('aria-label', result(game) + ' · Ходов ' + game.moves.length);
@@ -3625,6 +3647,7 @@ async function showFolio() {
     };
   } catch {
     const error = document.createElement('p');
+    error.setAttribute('role', 'alert');
     error.textContent = 'Не удалось подготовить изображение. Запись партии доступна в SGF.';
     tile.replaceWith(error);
     saveButton.remove();
@@ -3666,8 +3689,22 @@ function ask(title, action, label) {
     back = 'Продолжить';
   } else if (action === 'new') {
     note = 'Текущее сохранение будет заменено.';
+    detail = '<div class="newPair" aria-hidden="true">' + disk(1) + disk(2) + '</div>';
+  } else if (action.startsWith('replace:')) {
+    note = 'Ваше место в прежней комнате освободится.';
+    label = action === 'replace:create' ? 'Создать новую' : 'Перейти';
+  } else if (action === 'park') {
+    note = 'Вы сможете вернуться в эту комнату через «Онлайн».';
+    label = 'В меню';
+    back = 'К партии';
+  } else if (action === 'reserve-now') {
+    note = 'Этот ход выберет упрощённый бот. На следующем ходу снова запустится KataGo.';
+    label = 'Сделать ход';
   }
-  const cancelKey = btn('close', back).replace('<button ', '<button autofocus ');
+  const cancelKey = btn(action.startsWith('replace:') ? 'online' : 'close', back).replace(
+    '<button ',
+    '<button autofocus ',
+  );
   popup(
     title,
     '<div class="verdict">' +
@@ -3834,14 +3871,18 @@ document.addEventListener('click', async (e) => {
     else stepLine(branch.step + 1, true);
     return;
   }
-  if (a === 'report')
+  if (a === 'report') {
+    const back = e.target.closest('[data-do]').dataset;
     popup(
       'Разбор · KataGo',
-      '<div id="report">' +
+      '<div id="report" class="recordLeaf">' +
         analysis.report() +
         '</div>' +
-        (game.result ? btn('outcome', 'Итоги партии') : ''),
+        (game.result ? btn('outcome', 'Итоги партии', 'pressKey') : ''),
     );
+    if (back.expanded === 'true') $('report').querySelector('details').open = true;
+    if (back.offset) $('report').scrollTop = Number(back.offset);
+  }
   if (a === 'jump' || a === 'pivot') {
     sheet.close();
     replay = Number(k);
@@ -3928,13 +3969,20 @@ document.addEventListener('click', async (e) => {
     lobby();
   }
   if (['join', 'return', 'create'].includes(a)) {
+    // Validate before offering to give up an existing seat.
+    if (a === 'join' && !/^(?:[a-f0-9]{8}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(code.trim())) {
+      $('code').setAttribute('aria-invalid', 'true');
+      sheet.querySelector('.inkError').textContent = 'Введите 8 символов кода комнаты';
+      $('code').focus();
+      return;
+    }
     if (a !== 'return' && client().roomId)
       ask('Покинуть прежнюю комнату?', 'replace:' + a, 'Покинуть и войти');
     else connect(a);
   }
   if (a === 'replace') {
     const old = (net = client());
-    popup('Онлайн', '<p>Выход из комнаты…</p>');
+    connecting('Выход из комнаты…');
     old.on('room_joined', () => {
       if (net === old) {
         disconnect(true);
@@ -4003,11 +4051,7 @@ document.addEventListener('click', async (e) => {
     render();
   }
   if (a === 'reserve' && failed && botTurn()) {
-    popup(
-      'Запасной ход',
-      '<p>Упрощённый бот выберет один ход. Затем снова запустится KataGo.</p>' +
-        btn('reserve-now', 'Сделать ход', 'primary'),
-    );
+    ask('Запасной ход', 'reserve-now', 'Сделать ход');
   }
   if (a === 'reserve-now' && failed && botTurn()) {
     sheet.close();
