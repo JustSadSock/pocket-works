@@ -21,7 +21,11 @@ async function open(engine, suffix = '') {
     ...(engine === chromium ? { args: ['--enable-unsafe-swiftshader'] } : {}),
   });
   browsers.push(b);
-  const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
+  const p = await b.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    hasTouch: true,
+  });
 
   // Verify playback on both the ringing seat and the other client.
   await p.addInitScript(() => {
@@ -47,7 +51,7 @@ async function open(engine, suffix = '') {
       const state = m.type === 'room_joined' ? m.state : m.event?.payload;
       if (!state?.game) return;
       const g = state.game;
-      if (g.deck || g.discard || g.players.some((q, i) => i !== state.me && q.hand))
+      if (g.deck || g.discard || g.players.some((q, i) => i !== state.me && (q.hand || 'safe' in q)))
         errors.push('Unexpected private data');
     })
   );
@@ -90,12 +94,30 @@ try {
     await page.waitForFunction(() => window.chimes === 1);
   }
   assert(!(await read(other)).actions.some((o) => o.action === 'deck'));
+  const privateCard = (await read(other)).game.hand[0];
+  await tap(other, 'vault');
+  await other.locator('[data-action^="store"]').first().tap();
+  await other.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.hand.length === 5);
+  await active.waitForFunction(
+    (rev) => JSON.parse(window.render_game_to_text()).online.rev > rev,
+    a.online.rev
+  );
+  assert.equal((await read(other)).game.safe.card, privateCard);
+  assert.equal((await read(active)).game.safe.card, null);
   await tap(active, 'deck');
   for (const page of [active, other])
     await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.drawn);
   const hand = (await read(active)).game.hand;
   assert.equal(hand.length, 8);
-  assert.equal((await read(other)).game.hand.length, 6);
+  assert.equal((await read(other)).game.safe.card, privateCard);
+  await other.reload();
+  await other.waitForFunction(() => !!window.render_game_to_text);
+  await screen(other, 'play');
+  assert.equal((await read(other)).game.safe.card, privateCard);
+  await tap(other, 'vault');
+  await tap(other, 'withdraw');
+  await other.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.hand.length === 6);
+  assert.equal((await read(other)).game.hand.at(-1), privateCard);
   await sockets.get(active).close({ code: 4001, reason: 'connection test' });
   await screen(active, 'connecting');
   await screen(active, 'play');
@@ -112,11 +134,14 @@ try {
     await tap(page, 'depart');
     await tap(page, 'leaveRoom');
     await screen(page, 'menu');
-    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:piko')).g), local);
+    assert.deepEqual(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:piko')).g),
+      local
+    );
   }
   assert.deepEqual(errors, []);
   console.log(
-    'Two seats, audible bell, private hands, socket recovery, refresh, market, exit and local saves passed'
+    'Two seats, audible bell, private safe and hands, socket recovery, refresh, market, exit and local saves passed'
   );
 } finally {
   for (const browser of browsers) await browser.close();

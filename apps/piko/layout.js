@@ -68,13 +68,29 @@ const rules = [
     'Бонус даёт карту из колоды.',
     'Реверс меняет направление ходов.',
     '',
-    'Линька заменяет все остальные карты.',
+    'Линька меняет остаток руки.',
     'Особую можно сыграть и в чужой ход.',
     'За ход каждому доступна одна особая.',
     'Казино даёт один спин за свой ход.',
     'Монета на барабане удваивает ставку.',
   ],
+  [
+    'Личный сейф',
+    'Откройте сейф и нажмите на карту',
+    'в руке или перетащите её в сейф.',
+    'Внутри есть место для одной карты.',
+    '',
+    'Вор, Обмен и Линька её не затронут.',
+    'Чтобы вернуть карту, откройте сейф',
+    'и нажмите на неё. Выберите другую',
+    'карту в руке, чтобы поменять их.',
+    '',
+    'Сейф доступен и в чужой ход.',
+    'После паса дождитесь конца банка.',
+  ],
 ];
+export const helpPages = (net) =>
+  rules.length - (net && !('safe' in (net.game?.players[net.me] || {})) ? 1 : 0);
 const reverse = (c) => card(c, -1);
 // Seat names are arbitrary nicknames and cannot be declined reliably.
 // Keep messages readable for both old saves and live PocketNet rooms.
@@ -704,7 +720,7 @@ export function layout(u, W, H) {
     const { y, w } = panel('Линька', 390);
     tile('molt', MOLT, mid, y + 155, 104, null, { z: 17 });
     const n = players[viewer].hand.length - 1;
-    text('moltInfo', 'Заменить все карты · ' + n + ' → ' + n, mid, y + 270, w, 18, navy, 13);
+    text('moltInfo', 'Заменить руку · ' + n + ' → ' + n, mid, y + 270, w, 18, navy, 13);
 
     for (const confirm of [false, true]) {
       btn(
@@ -873,7 +889,7 @@ export function layout(u, W, H) {
     const { y, w } = panel(help ? rules[u.page][0] : 'Ходы за столом', 508 - short, 417);
     if (!lines.length) lines.push('Здесь появятся ходы игроков.');
     lines.forEach((line, i) => text('line' + i, line, mid, y + 88 + i * 29, w - 6, 16, navy, 13));
-    const n = help ? rules.length : Math.ceil(g.log.length / 10);
+    const n = help ? helpPages(net) : Math.ceil(g.log.length / 10);
     if (n > 1) pager(n, u.page, y + 395 - short, w);
     btn('close', 'Назад', mid, y + 457 - short, w, 51, help ? 'return' : 'play', light);
   } else if (s === 'inspect') {
@@ -945,10 +961,9 @@ export function layout(u, W, H) {
       u.purse !== g.turn &&
       !q.bot &&
       u.humans > 1 &&
-      !g.passed.includes(u.purse) &&
-      !g.interrupts?.includes(u.purse)
+      !g.passed.includes(u.purse)
     )
-      pair('react', ['К столу', 'Особая карта'], ['play', 'interrupt' + u.purse], y + 412, w, gold);
+      pair('react', ['К столу', 'Мои карты'], ['play', 'interrupt' + u.purse], y + 412, w, gold);
     else btn('close', 'К столу', mid, y + 412, w, 42, 'play', green);
   } else if (s === 'journal') {
     const you = players[viewer],
@@ -1046,7 +1061,8 @@ export function layout(u, W, H) {
         14
       );
       if (chosen == null) btn('close', 'К столу', mid, y + 494, w, 45, 'play', green);
-      else pair('slot', ['К столу', 'Крутить · ' + fmt(reels[chosen].cost)], ['play', 'spin'], y + 492, w, red);
+      else
+        pair('slot', ['К столу', 'Крутить · ' + fmt(reels[chosen].cost)], ['play', 'spin'], y + 492, w, red);
     } else {
       const x = mid + ((result.tier - 1) * w) / 3;
       chip('betting', x, y + 252, 33, 21, false);
@@ -1271,7 +1287,7 @@ export function layout(u, W, H) {
       pages = Math.ceil(hand.length / pageSize);
     const page = Math.min(u.handPage, Math.max(0, pages - 1));
     const cards = hand.slice(page * pageSize, page * pageSize + pageSize);
-    const choosing = play && !bot && !take && !special && !g.played;
+    const choosing = play && !u.vault && !bot && !take && !special && !g.played;
     const example = choosing && !selected.length ? sets(cards)[0]?.ids : [];
     const bankX = wide ? 162 : -10,
       bankY = wide ? 159 : 263,
@@ -1514,10 +1530,47 @@ export function layout(u, W, H) {
       15,
       { pitch: 0.29 }
     );
+    const vault = play && canRead && (!net || 'safe' in you);
+    const access = vault && !g.passed.includes(viewer);
+    const stored = you.safe;
+    if (vault) {
+      const x = wide ? 337 : 137,
+        y = wide ? -117 : -129;
+      const pitch = 0.89;
+      const scale = wide ? 1.26 : 1;
+      const z = 38 * scale;
+      prop('vault', 'vault', x, y, z - 13, 55, 71, 26, {
+        pitch,
+        scale,
+        stored,
+        open: !!u.vault,
+        fast: u.settings.fast,
+        cmd: access && (stored != null || hand.length) ? 'vault' : null,
+        label: u.vault ? 'Закрыть сейф' : stored == null ? 'Открыть пустой сейф' : 'Открыть сейф с картой',
+      });
+      if (stored != null) {
+        const depth = 9 * scale;
+        tile(
+          'card' + stored,
+          stored,
+          x,
+          y - depth * Math.sin(pitch),
+          39 * scale,
+          u.vault ? 'withdraw' : null,
+          {
+            z: z + depth * Math.cos(pitch) - 0.95,
+            pitch,
+            transient: true,
+            label: 'В руку · ' + title(stored),
+          }
+        );
+      }
+    }
     const rows = !wide && cards.length >= 5;
     const first = rows ? Math.ceil(cards.length / 2) : cards.length;
     const hw = wide ? 74 : rows ? 66 : 73;
-    const handWidth = wide ? 598 : 295;
+    const inset = vault && !wide ? 23 : 0;
+    const handWidth = wide ? 598 : 295 - inset * 2;
     const pitch = wide ? 0.93 : 0.987;
     for (let row = 0; row < (rows ? 2 : 1); row++) {
       const count = row ? cards.length - first : first;
@@ -1525,15 +1578,15 @@ export function layout(u, W, H) {
       const hy = wide ? -112 : rows ? -130 - row * 119 : -186;
       if (count) {
         const len = Math.min(handWidth + 2, (count - 1) * spacing + hw + 20);
-        bar('rack' + row, 0, hy - 24, 0, len, 32, 12, '#883e21', '#f0af5b');
-        bar('lip' + row, 0, hy - 38, 10, len + 2, 7, 9, '#863f29', '#ffc15f');
+        bar('rack' + row, -inset, hy - 24, 0, len, 32, 12, '#883e21', '#f0af5b');
+        bar('lip' + row, -inset, hy - 38, 10, len + 2, 7, 9, '#863f29', '#ffc15f');
       }
       for (let j = 0; j < count; j++) {
         const idx = row * first + j,
           id = cards[idx],
           n = j - (count - 1) / 2,
           up = selected.includes(id);
-        const x = n * spacing,
+        const x = n * spacing - inset,
           y = hy - n * n * 0.98 - (spacing < hw ? j * 2.2 : 0);
         const z = hw * 0.7 * Math.sin(pitch) + 11 + (up ? 17 : 0) + n * n * 0.39;
         tile(
@@ -1542,7 +1595,11 @@ export function layout(u, W, H) {
           x,
           y + (up ? 4 : 0),
           hw,
-          bot && (!g.casino || id < 96 || g.passed.includes(viewer)) ? null : 'pick' + id,
+          u.vault
+            ? 'store' + id
+            : bot && (!g.casino || id < 96 || g.passed.includes(viewer))
+              ? null
+              : 'pick' + id,
           {
             z,
             pitch,
@@ -1558,13 +1615,13 @@ export function layout(u, W, H) {
             drag: true,
             raised: up,
             hit: j < count - 1 ? Math.min(hw, spacing) : hw,
-            label: (up ? 'Вернуть · ' : '') + title(id),
+            label: (u.vault ? 'В сейф · ' : up ? 'Вернуть · ' : '') + title(id),
           }
         );
       }
     }
     if (!hand.length && !bot) sign('empty', ['Рука пуста'], 0, -115, 15, 161, 45, 18, { pitch: 0.6 });
-    if (bot && !net && !hand.length) {
+    if (bot && !net && !hand.length && !canRead) {
       sign('wait', ['•••'], 0, bottom, 19, width - 20, 37, 17, { pitch: 0.3 });
       return;
     }
@@ -1576,6 +1633,12 @@ export function layout(u, W, H) {
     if (pages > 1) actionKey('another', '› ' + (page + 1) + '/' + pages, -right, segment, 'page');
     else actionKey('sort', u.order ? 'По теме' : 'По цвету', -right, segment, 'sort', light, 14);
 
+    if (u.vault) {
+      if (stored != null) actionKey('retrieve', 'В руку', 0, inner - 2 * segment - 14, 'withdraw', gold);
+      else sign('deposit', ['В сейф'], 0, bottom, 19, inner - 2 * segment - 14, 37, 16, { pitch: 0.25 });
+      actionKey('shut', 'Закрыть', right, segment, 'vault', green);
+      return;
+    }
     if (bot && u.interrupt != null && !special) {
       actionKey('handBack', 'Вернуть экран', (segment + 8) / 2, inner - segment - 8, 'returnHand', green);
       return;

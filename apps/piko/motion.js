@@ -15,7 +15,7 @@ export function capture(g, me) {
 }
 export function movement(before, g, a, fast) {
   const { me, counts, hand, market } = before;
-  const actor = a.type === 'use' ? g.fx.actor : before.actor;
+  const actor = a.index ?? (a.type === 'use' ? g.fx.actor : before.actor);
   const now = g.players[me].hand;
   const added = now.filter((id) => !hand.includes(id));
   const lost = hand.filter((id) => !now.includes(id));
@@ -30,7 +30,14 @@ export function movement(before, g, a, fast) {
     routes.set(to, { source, delay: delay * speed, ms: ms * speed, lane });
   }
   const receive = (i, n = 0) => (i === me ? card(added[n]) : back(i, g.players[i].hand.length - 1 - n));
-  if (a.type === 'take') {
+  if (a.type === 'safe' && actor === me) {
+    if (added.length) fly(card(added[0]), card(added[0]), 0, 490);
+    if (lost.length) fly(card(lost[0]), card(lost[0]), added.length ? 110 : 0, 480);
+    if (added.length && lost.length) {
+      routes.get(card(added[0])).bend = -39;
+      routes.get(card(lost[0])).bend = 39;
+    }
+  } else if (a.type === 'take') {
     const picked = market.find((id) => !g.market.includes(id));
     const n = g.players[actor].hand.length - counts[actor];
     for (let j = 0; j < n; j++) fly(receive(actor, j), picked != null ? card(picked) : 'stock', j * 115);

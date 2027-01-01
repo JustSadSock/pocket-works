@@ -6,7 +6,9 @@ import { roomCode } from './online.js';
 // Import the JS-compatible, immutable Worker source even on Node versions
 // without built-in TypeScript support.
 const source = await readFile(new URL('./server/module.ts', import.meta.url), 'utf8');
-const { default: room } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { default: room } = await import(
+  'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+);
 const people = Array.from({ length: 7 }, (_, i) => ({ id: 'id' + i, name: 'Гость · Лис', verified: false }));
 function setup(n, play = true) {
   const { state: s } = room.createRoom({ player: people[0] });
@@ -221,4 +223,37 @@ test('Reactive powers belong to the authenticated seat and do not consume the cu
   send(i, { type: 'end' });
   assert.equal(g.turn, l);
   assert(view(j).game.choices.length);
+});
+
+test('private safe survives sync, pass and stand-in, rejects forged and stale moves', () => {
+  const { s, send, view } = setup(3);
+  const g = s.game,
+    i = g.turn,
+    j = (i + 1) % 3;
+  const id = g.players[j].hand[0],
+    rev = s.rev;
+  send(j, { type: 'safe', id });
+  assert(valid(g));
+  send(j, { type: 'sync' });
+  assert.equal(view(j).game.players[j].safe, id);
+  assert(!('safe' in view(i).game.players[j]));
+  assert.equal(view(i).game.players[j].count, 5);
+  assert(!('id' in view(i).effect));
+  assert.equal(g.turn, i);
+  assert.throws(() => send(j, { type: 'safe', id: null, rev }), /stale_move/);
+  for (const bad of [id, -1, undefined, '1', g.players[i].hand[0]])
+    assert.throws(() => send(j, { type: 'safe', id: bad }), /illegal_move/);
+  assert.throws(() => send(i, { type: 'safe', id: null, target: j }), /illegal_move/);
+  g.turn = j;
+  s.seats[j].seen = 0;
+  send(i, { type: 'standIn' });
+  assert.equal(g.players[j].safe, id);
+  g.bank = 2;
+  g.owner = i;
+  g.passed = [j];
+  assert.throws(() => send(j, { type: 'safe', id: null }), /illegal_move/);
+  g.passed = [];
+  send(j, { type: 'safe', id: null });
+  assert(g.players[j].hand.includes(id));
+  assert(valid(g));
 });

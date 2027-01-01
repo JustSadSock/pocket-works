@@ -62,7 +62,8 @@ test('half point precision and the more valuable reading of the same pair', () =
     assert.equal(match(b).value, match(a).value / 2);
   }
   assert.equal(match([0, 6]).value, 4);
-  for (const ids of [[1], [0, 0], [0, 8], [0, 1, 8], [1, 2, 3, 4, 5], [96, 97]]) assert.equal(match(ids), null);
+  for (const ids of [[1], [0, 0], [0, 8], [0, 1, 8], [1, 2, 3, 4, 5], [96, 97]])
+    assert.equal(match(ids), null);
 });
 test('pass survives a takeover and reverse, then everyone is eligible for the next pot', () => {
   const g = turn([0, 1, 2, 3], 4);
@@ -287,4 +288,64 @@ test('Only the bank is at risk, all six rewards split exactly and the private sh
   assert(valid(JSON.parse(JSON.stringify(saved))));
   saved.bank = 4.25;
   assert(!valid(saved));
+});
+
+test('one safe per player, exact ownership and conservation across swaps and restores', () => {
+  const g = create(2, 2, [6, 1]);
+  const p = current(g);
+  delete p.safe; // v1.3 local save
+  assert(valid(g));
+  const [a, b] = p.hand;
+  assert(!act(g, { type: 'safe', id: null }));
+  assert(!act(g, { type: 'safe', id: g.players[1].hand[0] }));
+  assert(act(g, { type: 'safe', id: a }));
+  assert(!act(g, { type: 'safe', id: a }));
+  assert.equal(p.safe, a);
+  assert(!p.hand.includes(a));
+  assert(valid(JSON.parse(JSON.stringify(g))));
+  assert(act(g, { type: 'safe', id: b }));
+  assert.equal(p.safe, b);
+  assert(p.hand.includes(a));
+  assert(!p.hand.includes(b));
+  assert.equal(p.hand.length, 5);
+  assert(valid(g));
+  p.hand.push(b);
+  assert(!valid(g));
+  p.hand.pop();
+  assert(act(g, { type: 'safe', id: null }));
+  assert.equal(p.hand.length, 6);
+  assert(valid(g));
+  assert(!g.drawn && !g.used && !g.played && !g.bought);
+});
+test('protected cards never enter theft, either side of exchange, or a set', () => {
+  for (const id of [96, 98]) {
+    const g = turn([id, 1, 0]);
+    g.players[1].hand = [96, 12];
+    assert(act(g, { type: 'safe', id: 0 }));
+    assert(!act(g, { type: 'set', ids: [0, 1] }));
+    assert(act(g, { type: 'safe', id: 96 }, 1));
+    assert(!act(g, { type: 'use', id: 96, target: 0 }, 1));
+    if (id === 98) assert(!act(g, { type: 'use', id, target: 1, give: 0 }));
+    assert(act(g, { type: 'use', id, target: 1, give: 1 }));
+    assert.equal(current(g).safe, 0);
+    assert.equal(g.players[1].safe, 96);
+    assert(current(g).hand.includes(12));
+    assert.deepEqual(g.players[1].hand, id === 98 ? [1] : []);
+  }
+  const g = turn([96, 98, 1]);
+  g.players[1].hand = [0];
+  assert(act(g, { type: 'safe', id: 0 }, 1));
+  for (const id of [96, 98]) assert(!act(g, { type: 'use', id, target: 1, give: 1 }));
+  assert(!g.used);
+});
+test('Molt replaces only loose cards and never retires the protected prize', () => {
+  const g = turn([MOLT, 111, 0, 1]);
+  g.deck = [2, 3];
+  assert(act(g, { type: 'safe', id: 111 }));
+  assert(act(g, { type: 'use', id: MOLT }));
+  assert.deepEqual(current(g).hand, [3, 2]);
+  assert.equal(current(g).safe, 111);
+  assert(act(g, { type: 'safe', id: null }));
+  assert.deepEqual(current(g).hand, [3, 2, 111]);
+  assert(g.used);
 });

@@ -49,7 +49,10 @@ export function toss(face) {
     // A cube is symmetric. Turn the printed faces in local space to
     // reproduce the server roll without changing the simulated contacts.
     const normal = ([x, y, z]) => new T.Vector3(x, y, z);
-    const align = new T.Quaternion().setFromUnitVectors(normal(sides.find((v) => v[3] === face)), normal(side));
+    const align = new T.Quaternion().setFromUnitVectors(
+      normal(sides.find((v) => v[3] === face)),
+      normal(side)
+    );
     for (const pose of poses) pose.q.multiply(align);
     return { value: face, poses };
   }
@@ -97,7 +100,11 @@ export function createTable(el, project) {
     az = 0,
     alt = 0;
   const options = { alpha: false, preserveDrawingBuffer: true };
-  const hardware = el.getContext('webgl2', { ...options, antialias: true, failIfMajorPerformanceCaveat: true });
+  const hardware = el.getContext('webgl2', {
+    ...options,
+    antialias: true,
+    failIfMajorPerformanceCaveat: true,
+  });
   const context = hardware || el.getContext('webgl2', options) || el.getContext('webgl', options);
   if (!context) throw Error('WebGL');
   // Use a single sample and a bounded pixel budget on software GL.
@@ -357,6 +364,15 @@ export function createTable(el, project) {
         rack.g.add(o.mesh);
       }
 
+      if (o.kind === 'vault') {
+        const data = o.mesh.userData.vault;
+        const deposit = old && o.stored != null && old.stored !== o.stored;
+        if (!same || old.open !== o.open || deposit) {
+          data.start = data.door.rotation.y;
+          data.at = clock;
+          data.hold = deposit ? (o.fast ? 365 : 620) : 0;
+        }
+      }
       if (o.kind === 'casino') {
         const fresh = old && o.spin && old.spin?.seq !== o.spin.seq;
         const { wheels } = o.mesh.userData.casino;
@@ -402,6 +418,7 @@ export function createTable(el, project) {
           o.hiding = true;
         }
         o.lane = route.lane;
+        o.bend = route.bend;
         o.delay = route.delay;
       } else if (old) o.delay = 0;
       const flight = !!route || (!o.mount && travel > 42 && o.kind === 'card');
@@ -438,7 +455,18 @@ export function createTable(el, project) {
         old.end.k === end.k &&
         old.end.q.angleTo(end.q) < 0.001
       ) {
-        for (const key of ['start', 'startAt', 'ms', 'flight', 'flip', 'rolling', 'lane', 'launch', 'hiding'])
+        for (const key of [
+          'start',
+          'startAt',
+          'ms',
+          'flight',
+          'flip',
+          'rolling',
+          'lane',
+          'bend',
+          'launch',
+          'hiding',
+        ])
           o[key] = old[key];
       }
       if (o.kind === 'coin') {
@@ -638,6 +666,7 @@ export function createTable(el, project) {
       }
       if (o.flight) {
         arc(o, b, rise);
+        if (o.bend) b.y += rise * o.bend;
         if (o.lane) {
           if (t > 0 && t < 1) trail(o, t);
           else clearTrail(o);
@@ -728,6 +757,18 @@ export function createTable(el, project) {
           bulb.scale.setScalar(t < 1 ? 0.65 + 0.65 * (0.5 + 0.5 * Math.sin(44 * t - i)) : 1);
         });
       }
+      if (mesh.userData.vault) {
+        const { door, dial, lamp, at, start, hold } = mesh.userData.vault;
+        const elapsed = clock - at;
+        const speed = o.fast ? 0.55 : 1;
+        const opening = o.open || (!reduce.matches && elapsed < hold);
+        const t = reduce.matches ? 1 : clamp((opening ? elapsed : elapsed - hold) / (330 * speed));
+        const angle = 1.51;
+        door.rotation.y = mix(!opening && hold ? angle : start, opening ? angle : 0, ease(t));
+        dial.rotation.z = -1.3 * door.rotation.y;
+        lamp.visible = o.stored != null && (reduce.matches || elapsed >= hold);
+        if (!reduce.matches && (t < 1 || elapsed < hold)) active = true;
+      }
       if (mesh.userData.bell) {
         const { dome, button, waves } = mesh.userData.bell;
         const p = clamp((clock - ringAt) / 980);
@@ -750,7 +791,9 @@ export function createTable(el, project) {
       }
       if (o.cmd === 'flipCoin') {
         const p = clamp(
-          (clock - coinsAt - (o.mount ? (Number(o.id.slice(6)) % 10) * 47 : (4 - Number(o.id.slice(4))) * 58)) /
+          (clock -
+            coinsAt -
+            (o.mount ? (Number(o.id.slice(6)) % 10) * 47 : (4 - Number(o.id.slice(4))) * 58)) /
             840
         );
         if (p < 1) active = true;
