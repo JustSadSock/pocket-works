@@ -55,6 +55,27 @@ test('only the two people exchanging cards get private receipts', () => {
   assert.equal(view(j).game.players[j].receipts.length, 2);
   assert.equal(view(i).game.players[i].receipts.length, 1);
 });
+test('bell reaches the whole table outside the turn, with no replay, spam or stale moves', () => {
+  const { send, view, s } = setup(3);
+  const i = s.game.turn,
+    j = (i + 1) % 3,
+    rev = s.rev;
+  const before = structuredClone(s.game);
+  assert(view(i).game.casino);
+  assert.deepEqual(send(j, { type: 'ring', seat: i }).events, [{ type: 'state' }]);
+  for (let n = 0; n < 3; n++) assert.deepEqual(view(n).bell, { n: 1, seat: j });
+  send(i, { type: 'ring' });
+  assert.equal(s.bell.n, 1);
+  s.bell.time -= 4000;
+  send(j, { type: 'ring' });
+  assert.equal(s.bell.n, 1);
+  send(i, { type: 'ring' });
+  assert.equal(s.bell.n, 2);
+  assert.deepEqual(s.game, before);
+  assert.equal(s.rev, rev);
+  send(i, { type: 'take', rev });
+  assert(s.game.drawn);
+});
 test('capacity, host transfer and closed table', () => {
   const { s, join, leave, send, view } = setup(6, false);
   assert.throws(() => join(6), /room_full/);
@@ -90,7 +111,8 @@ test('no hidden cards, draw order, forgeable targets, duplicate or out of turn a
   assert.deepEqual(send(j, { type: 'sync' }).events, [{ type: 'state', to: people[j].id }]);
   assert.equal(s.rev, rev + 1);
   s.game.players[i].score = 10;
-  send(i, { type: 'buy', k: 7 });
+  s.game.players[i].hand.push(114);
+  s.game.serial = 1;
   const sorted = s.game.deck.slice().sort((a, b) => a - b);
   assert.deepEqual(view(i).game.choices, sorted);
   assert.deepEqual(view(j).game.choices, []);
@@ -133,4 +155,70 @@ test('real server games with 2 through 6 seats reach the same winner and support
     assert.equal(s.game.number, 1);
     assert.equal(s.game.players.length, n);
   }
+});
+
+test('Room credits the public and private halves once, before a same-turn spin', () => {
+  const { s, send, view } = setup(3),
+    g = s.game,
+    i = g.turn;
+  g.drawn = true;
+  g.players[i].score = 3.5;
+  g.players[i].hand = [0, 13, 20];
+  send(i, { type: 'set', ids: [0, 13, 20] });
+  for (let n = 0; n < 3; n++) {
+    const state = view(n);
+    assert(state.split);
+    assert.equal(state.game.players[i].score, 6);
+    assert.equal(state.game.bank, 2.5);
+  }
+  send(i, { type: 'spin', tier: 0, result: 4 });
+  assert.equal(g.players[i].score, g.spin.result === 0 ? 10 : 2);
+  assert.equal(g.bank, 2.5);
+});
+
+test('Casino is server-authoritative and a spin cannot be replayed', () => {
+  const { s, send, view } = setup(2);
+  const g = s.game,
+    i = g.turn;
+  g.drawn = true;
+  g.players[i].score = 30;
+  for (const a of [
+    { type: 'buy', k: 4 },
+    { type: 'spin', tier: 3 },
+    { type: 'spin', tier: -1 },
+  ])
+    assert.throws(() => send(i, a), /illegal_move/);
+  send(i, { type: 'spin', tier: 0, result: 4 });
+  assert.notEqual(g.spin.result, 4);
+  assert.deepEqual(view(1 - i).game.spin, g.spin);
+  assert.throws(() => send(i, { type: 'spin', tier: 0 }), /illegal_move/);
+  assert(valid(g));
+});
+
+test('Reactive powers belong to the authenticated seat and do not consume the current draw', () => {
+  const { s, send, view } = setup(3),
+    g = s.game,
+    i = g.turn,
+    j = (i + 1) % 3,
+    l = (j + 1) % 3;
+  g.players[j].hand = [97, 114];
+  g.players[i].hand = [99];
+  g.players[l].hand = [96];
+  assert(view(j).game.choices.length);
+  send(j, { type: 'use', id: 97, actor: i });
+  assert.equal(g.fx.actor, j);
+  assert.equal(g.direction, -1);
+  assert(!g.drawn && !g.used);
+  assert.equal(g.turn, i);
+  assert(!view(j).game.choices.length);
+  assert.throws(() => send(j, { type: 'use', id: 114, find: g.deck[0] }), /illegal_move/);
+  send(i, { type: 'use', id: 99 });
+  assert(g.used);
+  assert(!g.drawn);
+  send(l, { type: 'use', id: 96, target: i });
+  assert.equal(g.fx.actor, l);
+  send(i, { type: 'take' });
+  send(i, { type: 'end' });
+  assert.equal(g.turn, l);
+  assert(view(j).game.choices.length);
 });

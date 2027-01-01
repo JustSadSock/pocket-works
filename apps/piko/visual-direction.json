@@ -19,9 +19,14 @@
     "chromeTopology": "diegetic-tools",
     "dominantMotion": "sliding",
     "primaryVerb": "Lift cards of one family or ink and send the matched group to the bank.",
-    "physicalFeedback": "A stiff paper slap precedes the coin contact. A cancelled drag restores its place in the spread.",
+    "physicalFeedback": "A card lands in the same slot that received it. The reward travels to the player and the bank in two arcs. The brass bell wakes dozing opponents for a moment.",
     "spatialRationale": "The front row keeps the choices in thumb reach while the far row shows opponents and the size of the contested pot.",
     "comparisons": [
+      {
+        "slug": "dice-jewel",
+        "spatialDifference": "Dice Jewel frames one faceted die above a row of miniature models. Piko seats wooden animals around a shared card market, with a brass bell and three small reels flanking the pot.",
+        "interactionDifference": "Dice Jewel lets a finger turn a stone to inspect its faces. In Piko a tap lifts paper from a rack, then sends the selected cards across the felt as the reward splits between two stacks."
+      },
       {
         "slug": "shio-go",
         "spatialDifference": "The square lattice becomes an overlapping spread of picture cards with a top bank.",

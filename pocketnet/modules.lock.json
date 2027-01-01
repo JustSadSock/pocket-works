@@ -373,10 +373,12 @@
     ]
   },
   "piko": {
-    "current": "v2",
+    "current": "v4",
     "versions": [
       "v1",
-      "v2"
+      "v2",
+      "v3",
+      "v4"
     ]
   }
 }

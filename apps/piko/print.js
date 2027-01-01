@@ -35,7 +35,7 @@ export function card(ctx, id) {
   box(10, 10, 180, 260, 11, sp >= 0 ? '#ffdfa1' : white, null);
   const label = families[k] || powers[sp];
   if (sp >= 0) {
-    box(12, 12, 176, 256, 10, '#32476c', null);
+    box(12, 12, 176, 256, 10, sp === 8 ? '#196661' : '#32476c', null);
   }
   const badge = sp >= 0 ? gold : c;
   save(16, 15, 0, () => draw(ctx, k < 0 ? 12 : k, k < 0 ? sp : 0, n), 0.43);
@@ -79,19 +79,34 @@ export function card(ctx, id) {
   type(ctx, label, 100, 238, 23, sp >= 0 ? white : navy, 160, 1000);
   line('M79 256h42', badge, 4);
 }
+
+export function reelIcon(ctx, result, x, y, size) {
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(size / 100, size / 100);
+  if (result < 0) {
+    const { box } = brush(ctx);
+    box(18, 40, 64, 20, 9, '#cb4e48', navy, 5);
+  } else if (!result) coin(ctx);
+  else draw(ctx, 12, result, -1);
+  ctx.restore();
+}
 export function coin(ctx, half = false) {
   const { oval, dot, shine } = brush(ctx);
   const g = ctx.createLinearGradient(0, 0, 95, 98);
-  const pal = half
-    ? ['#849aaa', '#fafaf7', '#afc9d7', '#7c92aa', '#f7fcfe']
-    : ['#f29e31', '#fff599', '#ffca38', '#e68a13', '#ffeb72'];
+  const copper = half === 0.25 || half === 0.75;
+  const pal = copper
+    ? ['#bf6139', '#ffceb0', '#fb965e', '#d36f49', '#ffe5bd']
+    : half
+      ? ['#849aaa', '#fafaf7', '#afc9d7', '#7c92aa', '#f7fcfe']
+      : ['#f29e31', '#fff599', '#ffca38', '#e68a13', '#ffeb72'];
   pal.forEach((col, i) => g.addColorStop(i / 4, col));
-  const rim = half ? '#657585' : '#b86817';
+  const rim = copper ? '#793622' : half ? '#657585' : '#b86817';
   oval(50, 50, 49, 49, g, rim, 1.5);
   oval(50, 50, 39, 39, null, rim, 2.4);
   oval(50, 52, 38, 38, null, '#fffbc3', 2);
   for (let i = 0; i < 28; i++) dot(50 + 44 * Math.cos(i * 0.2244), 50 + 44 * Math.sin(i * 0.2244), 1.65, rim);
-  if (half) type(ctx, '½', 50, 52, 48, rim);
+  if (half) type(ctx, half === 0.25 ? '¼' : half === 0.75 ? '¾' : '½', 50, 52, 48, rim);
   else {
     stamp(ctx, 4, 50, 52, 26, '#fff6a4');
     stamp(ctx, 4, 50, 48, 26, rim);

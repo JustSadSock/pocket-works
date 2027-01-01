@@ -1,3 +1,4 @@
+import { MOLT } from './rules.js';
 import * as T from './assets/table.min.js';
 import { solid, canvas, dispose } from './studio.js';
 import { card } from './print.js';
@@ -8,7 +9,7 @@ const clamp = (n) => Math.max(0, Math.min(1, n));
 const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n));
 const lerp = (a, b, n) => a + (b - a) * n;
 
-export function pose(o, elapsed, mood) {
+export function pose(o, elapsed, mood, clock, sleep) {
   const rig = o.mesh.userData.rig;
   const t = clamp(elapsed / 1200),
     beat = Math.sin(t * pi),
@@ -19,15 +20,33 @@ export function pose(o, elapsed, mood) {
   const amp = idle ? 0.27 : 1;
   const swing = beat * Math.sin(t * pi * (sad ? 7 : 4)) * amp;
   const lift = jump * amp;
-  const nod = o.passed ? 0.34 : 0;
-  rig.head.rotation.set(-nod + lift * (sad ? 0.36 : idle ? -0.5 : 0.14), swing * 0.155, swing * 0.34);
-  rig.head.position.z = (o.passed ? 69 : 78) + lift * (sad ? -6 : 11);
-  rig.eyes.scale.z = o.passed ? 0.13 : 1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09);
+
+  const breath = 0.5 - 0.5 * Math.cos(clock * 0.00285 + o.seat * 2);
+  const nod = sleep * (0.21 - 0.1 * breath);
+  rig.head.rotation.set(
+    -0.16 + nod + lift * (sad ? 0.36 : idle ? -0.5 : -0.13),
+    swing * 0.155 + 0.23 * sleep,
+    swing * 0.34
+  );
+  rig.head.position.z = 78 - sleep * (14 - 6 * breath) + lift * (sad ? -6 : 11);
+  rig.eyes.scale.z = (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
+  if (rig.bubble) {
+    rig.bubble.visible = sleep > 0.01;
+    rig.bubble.position.set(18 + 5 * breath, -69, 106 + breath * 8);
+    rig.bubble.scale.setScalar(sleep * (0.23 + breath * 1.05));
+    rig.dreams.forEach((z, i) => {
+      const r = (clock / 2380 + i * 0.5 + o.seat * 0.13) % 1;
+      z.visible = sleep > 0.01;
+      z.position.set(39 + Math.sin(r * pi) * 14, -49, 129 + 52 * r);
+      z.rotation.set(-0.54, -0.21 + 0.45 * r, 0.1);
+      z.scale.setScalar(sleep * (0.7 + r) * Math.sin(pi * r));
+    });
+  }
   rig.paws.forEach((paw, j) => {
-    const high = wave && j === 1;
+    const high = (wave && j === 1) || mood === 'startle';
     paw.rotation.x = -lift * (high ? 1.6 : 0.41);
     paw.rotation.y = high ? swing * 0.8 : 0;
-    paw.position.z = 41 + lift * (high ? 49 : sad ? 14 : 7);
+    paw.position.z = 41 - sleep * 12 + lift * (high ? 49 : sad ? 14 : 7);
     paw.position.x = (j ? 1 : -1) * (42 + (high ? 16 * lift + swing * 9 : 3 * lift));
   });
   for (const { leaf, a } of rig.leaves) {
@@ -65,13 +84,14 @@ function caption(g, me) {
       'Щит поднят',
       'Банк взорван',
       'Поиск в колоде',
+      'Линька',
     ][k]
   );
 }
 
 // A public performance uses the action and seat numbers only. Moving cards
 // are blank-backed on both sides, including when the camera is rotated.
-export function performanceFor(scene, g, me, pieces, reduce, fast) {
+export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
   const { actor, target, k, blocked } = g.fx;
   const root = new T.Group();
   scene.add(root);
@@ -97,7 +117,13 @@ export function performanceFor(scene, g, me, pieces, reduce, fast) {
       solid({ kind: 'card', w: 84, h: 117.6, d: 2.4, r: 7, pic: face(id), back: face(-1), edge: '#e5cd9f' })
     );
   }
-  const hero = paper(k < 4 ? 96 + k : 111 + k - 4);
+
+  const physical = source?.drag;
+  const hero = physical ? add(source.mesh) : paper(k === 8 ? MOLT : k < 4 ? 96 + k : 111 + k - 4);
+  const baseWidth = physical ? source.w : 84;
+  const origin = source?.now || from;
+  const orientation = origin.q?.clone();
+  if (source?.hiddenHand) orientation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), pi));
   const label = caption(g, me);
   const actions = [];
   function part(geo, color, parent = root) {
@@ -106,39 +132,7 @@ export function performanceFor(scene, g, me, pieces, reduce, fast) {
     parent.add(obj);
     return obj;
   }
-  // The arc bows toward the centre for outside seats. A short trail
-  // follows the card, so its direction is legible even between adjacent hands.
-  function transfer(a, b, lane, start = 0.18, end = 0.9) {
-    const obj = paper();
-    const center = (a.x + b.x) * 0.5;
-    const widePair = Math.abs(a.y - b.y) < 105;
-    const bow = (widePair ? 0 : lane) - center * 0.47;
-    const trail = Array.from({ length: 7 }, (_, i) =>
-      part(new T.SphereGeometry(6 - i * 0.6, 10, 7), i % 2 ? white : lane > 0 ? gold : '#36e8df')
-    );
-    const place = (mesh, p) => {
-      const arch = Math.sin(pi * p);
-      const x = lerp(a.x, b.x, p) + bow * arch;
-      mesh.position.set(
-        x,
-        lerp(a.y, b.y, p) - (widePair ? (lane < 0 ? 259 : 134) : 0) * arch,
-        lerp(a.z, b.z, p) + arch * (widePair ? 76 : 133)
-      );
-    };
-    actions.push((t) => {
-      const phase = (t - start) / (end - start);
-      const p = smooth(phase);
-      place(obj, p);
-      obj.rotation.set(0.87, 0.32 * Math.sin(pi * p), lane * 0.002 * Math.sin(pi * p));
-      obj.scale.setScalar(0.78 * smooth(phase * 5) * (1 - smooth((phase - 0.8) * 5)));
-      trail.forEach((dot, i) => {
-        const r = reduce ? 0.78 - i * 0.1 : phase - 0.05 - i * 0.023;
-        place(dot, smooth(r));
-        dot.scale.setScalar(Math.sin(pi * clamp(r)));
-      });
-    });
-  }
-  if (!reduce || blocked || k === 0 || k === 2) {
+  if (!reduce || blocked) {
     if (blocked || k === 5) {
       const center = blocked ? other : from;
       if (blocked) {
@@ -158,17 +152,28 @@ export function performanceFor(scene, g, me, pieces, reduce, fast) {
           ring.scale.setScalar(1.5 * Math.sin(p * pi));
         });
       }
-    } else if (k === 0 || k === 2 || k === 3 || k === 7) {
-      transfer(k === 0 || k === 2 ? other : deck, from, k === 2 ? 69 : 55, k === 7 ? 0.4 : 0.18);
-      if (k === 2) transfer(from, other, -69);
-      if (k === 7) {
-        const glass = add(new T.Group());
-        part(new T.TorusGeometry(27, 5, 8, 32), gold, glass);
-        part(new T.RoundedBoxGeometry(10, 35, 9, 2, 3), navy, glass).position.y = -43;
+    } else if (k === 7) {
+      const glass = add(new T.Group());
+      part(new T.TorusGeometry(27, 5, 8, 32), gold, glass);
+      part(new T.RoundedBoxGeometry(10, 35, 9, 2, 3), navy, glass).position.y = -43;
+      actions.push((t) => {
+        glass.position.set(deck.x + Math.sin(t * 15) * 31, deck.y, deck.z + 68);
+        glass.rotation.set(0.44, 0, 0.55);
+        glass.scale.setScalar(Math.sin(pi * clamp(t / 0.66)));
+      });
+    } else if (k === 8) {
+      for (let i = 0; i < 8; i++) {
+        const wing = part(new T.SphereGeometry(1, 9, 6), i % 2 ? gold : '#46ddc1');
         actions.push((t) => {
-          glass.position.set(deck.x + Math.sin(t * 15) * 31, deck.y, deck.z + 68);
-          glass.rotation.set(0.44, 0, 0.55);
-          glass.scale.setScalar(Math.sin(pi * clamp(t / 0.66)));
+          const a = (i * pi) / 4 + t * 4,
+            swirl = Math.sin(t * pi);
+          wing.position.set(
+            100 * Math.cos(a) * swirl,
+            68 + 82 * Math.sin(a) * swirl,
+            115 + 34 * Math.sin(2 * a)
+          );
+          wing.rotation.set(0.55, a, 0.3);
+          wing.scale.set(5 * swirl, 13 * swirl, 4 * swirl);
         });
       }
     } else if (k === 1) {
@@ -225,17 +230,22 @@ export function performanceFor(scene, g, me, pieces, reduce, fast) {
         out = smooth((t - 0.78) / 0.22);
       const end = k === 6 || k === 4 ? bank : k === 0 || k === 2 ? other : from;
       hero.position.set(
-        lerp(from.x, 0, enter) + out * end.x,
-        lerp(from.y, 51, enter) + out * (end.y - 51),
-        lerp(from.z, 144, enter) + out * (end.z - 144)
+        lerp(origin.x, 0, enter) + out * end.x,
+        lerp(origin.y, 51, enter) + out * (end.y - 51),
+        lerp(origin.z, 144, enter) + out * (end.z - 144)
       );
       if ([0, 2, 3, 7].includes(k)) {
         const drift = smooth((t - 0.2) * 6) * (1 - out);
         hero.position.y += drift * 62;
         hero.position.z -= drift * 72;
       }
-      hero.rotation.set(0.83, (1 - enter) * pi, -0.09 + 0.09 * Math.sin(t * pi * 2));
-      hero.scale.setScalar((0.25 + 0.75 * enter) * (1 - out) * (1 - 0.24 * smooth((t - 0.23) * 6)));
+      hero.rotation.set(0.83, orientation ? 0 : (1 - enter) * pi, -0.09 + 0.09 * Math.sin(t * pi * 2));
+      if (orientation) hero.quaternion.slerp(orientation, 1 - enter);
+      hero.scale.setScalar(
+        (lerp(source ? source.w * origin.k : 21, 84, enter) / baseWidth) *
+          (1 - out) *
+          (1 - 0.24 * smooth((t - 0.23) * 6))
+      );
       for (const update of actions) update(t);
       return reduce ? elapsed < 1400 : t < 1;
     },

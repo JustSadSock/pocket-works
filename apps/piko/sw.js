@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.2.0';
-const APP_VERSION = '1.2.0';
+const CACHE_NAME = 'piko-v1.3.0';
+const APP_VERSION = '1.3.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Рынок обновляется после третьей карты. Пас действует до конца банка. Новая лавка, крупные наборы, персонажи Pocket Works и анимации всех особых карт.',
+  'Наборы делятся поровну между игроком и банком. Казино с тремя барабанами, новая «Линька» и особые карты вне очереди. Зверята засыпают после паса и просыпаются от общего звонка.',
 ];
 const APP_SHELL = [
   './',
@@ -32,6 +32,8 @@ const APP_SHELL = [
   './assets/lat.woff2',
   './assets/table.min.js',
   './assets/pieces.wav',
+  './assets/bell.wav',
+  './motion.js',
   './assets/patio.mp3',
   './manifest.webmanifest',
   './icons/icon.svg',

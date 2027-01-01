@@ -7,7 +7,8 @@ import {
   act,
   decide,
   match,
-  price,
+  MOLT,
+  reels,
   canTake,
   available,
   power,
@@ -17,6 +18,7 @@ import {
   title,
   fmt,
 } from './rules.js';
+import { capture, movement } from './motion.js';
 import { createTable, toss } from './table.js';
 import { layout, eventText } from './layout.js';
 import { play, configure, unlock } from './sound.js';
@@ -53,7 +55,8 @@ let W,
 let localGame,
   loadSeats,
   waitUntil = 0;
-const ownHand = () => (u.net ? u.g.players[u.net.me] : current(u.g)).hand;
+const viewer = () => u.net?.me ?? u.interrupt ?? (current(u.g).bot ? 0 : u.g.turn);
+const ownHand = () => u.g.players[viewer()].hand;
 const network = rooms({
   state: receive,
   status(message) {
@@ -73,7 +76,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.2.0',
+  version: '1.3.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -109,7 +112,13 @@ function restore() {
       g.drawn = g.bought = g.played = g.used = false;
       g.number++;
     }
-    if (v.g) u.g = v.g;
+    if (v.g) {
+      u.g = v.g;
+      if (!u.g.casino) {
+        u.g.deck.splice(Math.floor(Math.random() * (u.g.deck.length + 1)), 0, MOLT);
+        u.g.casino = true;
+      }
+    }
     if (Number.isInteger(v.count) && v.count >= 2 && v.count <= 6) u.count = v.count;
     if (Number.isInteger(v.humans) && v.humans >= 1 && v.humans <= u.count) u.humans = v.humans;
     for (const key in u.settings) if (typeof v.settings?.[key] === 'boolean') u.settings[key] = v.settings[key];
@@ -196,7 +205,14 @@ function schedule() {
       },
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 1850
     );
-  } else if (u.screen === 'play' && current(u.g).bot && !u.sending && (!u.net || u.net.host)) {
+  } else if (
+    u.screen === 'play' &&
+    current(u.g).bot &&
+    u.interrupt == null &&
+    !u.selected.length &&
+    !u.sending &&
+    (!u.net || u.net.host)
+  ) {
     pending = setTimeout(
       () => {
         pending = null;
@@ -214,11 +230,12 @@ function clear() {
   clearTimeout(noticeTimer);
 }
 function goto(screen) {
+  if (screen === 'menu' || screen === 'roll') u.interrupt = null;
   editor.blur();
   clearTimeout(pending);
   pending = null;
   pointer = null;
-  if (!['target', 'burn', 'give', 'search'].includes(screen)) clear();
+  if (!['target', 'burn', 'give', 'search', 'molt'].includes(screen)) clear();
   u.page = 0;
   u.screen = screen;
   refresh();
@@ -269,24 +286,37 @@ function commit(a) {
   }
   const g = u.g,
     bot = current(g).bot,
+    before = capture(g, viewer()),
     bank = g.bank,
-    oldHand = current(g).hand.slice(),
-    line = act(g, a);
+    oldHand = ownHand().slice(),
+    line = act(g, a, a.type === 'use' && u.selected.length ? viewer() : g.turn);
   if (!line) {
     notice('Действие недоступно');
     return;
   }
+  if (a.type === 'spin' && !bot) {
+    save();
+    showNew(oldHand);
+    return revealSpin(before, g, a);
+  }
+  table.move(movement(before, g, a, u.settings.fast));
   clear();
   effects(a, bank && !g.bank);
   if (a.type === 'use') animatePower(g);
   if (a.type === 'end') {
     u.order = false;
     u.handPage = 0;
-  } else if (!bot) showNew(oldHand);
+  } else if (!bot || a.type === 'use') showNew(oldHand);
   save();
   if (g.winner >= 0) {
     goto('win');
     play('coin', 0.61);
+    return;
+  }
+  if (a.type === 'use' && u.interrupt != null) {
+    u.interrupt = null;
+    u.handPage = 0;
+    goto(current(g).bot ? 'play' : 'pass');
     return;
   }
   if (a.type === 'end' && privacy()) {
@@ -295,6 +325,35 @@ function commit(a) {
   }
   if (u.screen !== 'play') goto('play');
   else refresh();
+}
+
+let payoutTimer;
+function revealSpin(before, g, a) {
+  clearTimeout(payoutTimer);
+  u.spinning = true;
+  u.payout = movement(before, g, a, u.settings.fast);
+  u.prizeId = g.spin.result > 0 ? ownHand().find((id) => !before.hand.includes(id)) : null;
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : u.settings.fast ? 1150 : 2100;
+  u.spinMs = ms;
+  goto('shop');
+  spinSound(ms);
+  payoutTimer = setTimeout(() => {
+    u.spinning = false;
+    if (u.screen !== 'shop' || u.g?.spin?.seq !== g.spin.seq) return;
+    play(g.spin.result >= 0 ? 'pay' : 'no');
+    if (g.winner >= 0) {
+      u.payout = null;
+      u.prizeId = null;
+      goto('win');
+    } else refresh();
+  }, ms);
+}
+function spinSound(ms) {
+  if (ms < 200) return;
+  play('key');
+  play('roll', 0.1, 1.35);
+  play('roll', ms * 0.00041, 1.12);
+  play('tap', ms * 0.00085, 0.75);
 }
 function animatePower(g) {
   const { actor, target, blocked } = g.fx;
@@ -306,25 +365,29 @@ function animatePower(g) {
   waitUntil = performance.now() + (u.settings.fast ? 1140 : 2080);
   clearTimeout(pending);
   pending = null;
-  table.animate(g, u.net?.me ?? (current(g).bot ? 0 : g.turn), u.settings.fast);
+  table.animate(g, viewer(), u.settings.fast);
 }
 function effects(a, paid) {
   if (a.type === 'set') {
     waitUntil = performance.now() + (u.settings.fast ? 560 : 1280);
     play('play');
-    play('coin', 0.29);
+    play('coin', u.settings.fast ? 0.39 : 0.76);
     navigator.vibrate?.(14);
   }
   if (a.type === 'take') {
     play(a.market || a.id != null ? 'lift' : 'deal');
   }
+  if (a.type === 'spin') {
+    spinSound(u.settings.fast ? 1150 : 2100);
+    waitUntil = performance.now() + (u.settings.fast ? 1210 : 2180);
+  }
   if (a.type === 'buy') play('coin');
   if (a.type === 'use') {
     const k = a.power ?? power(a.id);
     play(
-      ['lift', 'back', 'deal', 'tap', 'key', 'coin', 'no', 'special'][k],
+      ['lift', 'back', 'deal', 'tap', 'key', 'coin', 'no', 'special', 'deal'][k],
       0,
-      [1.14, 0.82, 1.05, 1.1, 0.83, 0.79, 0.69, 0.92][k]
+      [1.14, 0.82, 1.05, 1.1, 0.83, 0.79, 0.69, 0.92, 0.88][k]
     );
     if (k === 2 || k === 0) play('play', 0.63);
     if (k === 2) play('deal', 0.83);
@@ -353,6 +416,10 @@ function offline() {
 function receive(next, joined) {
   const old = u.net,
     g = next.game;
+  if (!joined && old?.game && next.bell && next.bell.n > (old.bell?.n || 0)) {
+    old.bell = next.bell;
+    chime(next.bell.seat);
+  }
   if (!old) localGame = u.g;
   if (!joined && old && next.rev === old.rev) {
     if (old.host !== next.host || next.seats.some((q, i) => q.online !== old.seats[i].online)) {
@@ -377,6 +444,27 @@ function receive(next, joined) {
     if (u.screen === 'depart' && old?.phase === 'lobby') return refresh();
     return goto('lobby');
   }
+
+  if (
+    !joined &&
+    old?.game &&
+    next.effect?.type === 'spin' &&
+    next.effect.index === next.me &&
+    next.rev === old.rev + 1
+  ) {
+    const before = capture(old.game, next.me);
+    showNew(before.hand);
+    return revealSpin(before, g, next.effect);
+  }
+  if (!joined && old?.game && next.effect && next.rev === old.rev + 1)
+    table.move(
+      movement(
+        capture(old.game, next.me),
+        g,
+        { ...next.effect, id: next.effect.index === next.me ? u.selected[0] : undefined },
+        u.settings.fast
+      )
+    );
   if (!joined && old?.game && g.fx && g.fx.seq !== old.game.fx?.seq) {
     animatePower(g);
     if (next.effect?.type !== 'use') effects({ type: 'use', power: g.fx.k }, false);
@@ -402,6 +490,17 @@ function receive(next, joined) {
   const a = next.effect;
   if (a?.type === 'take') a.count = Math.min(2, available(old.game));
   if (a) effects(a, old.game.bank && !g.bank);
+  if (u.screen === 'shop' && u.payout && g.turn === next.me) return refresh();
+  if (
+    a?.index !== next.me &&
+    g.casino &&
+    ['play', 'target', 'give', 'molt', 'burn', 'search'].includes(u.screen) &&
+    u.selected[0] >= 96 &&
+    ownHand().includes(u.selected[0]) &&
+    !reason(g, u.selected[0], next.me) &&
+    (u.give == null || ownHand().includes(u.give))
+  )
+    return refresh();
   if (['settings', 'pause', 'help', 'history', 'depart', 'roll'].includes(u.screen)) {
     refresh();
     return;
@@ -565,7 +664,31 @@ function rejectCard(id, hints) {
   navigator.vibrate?.(12);
   table.nudge(id, hints);
 }
+let lastRing = -Infinity,
+  lastRoom;
+function chime(seat) {
+  table.ring(seat);
+  play('bell');
+}
 function action(cmd) {
+  if (cmd === 'ring') {
+    if (lastRoom === u.net?.code && performance.now() - lastRing < (u.net ? 6000 : 1250)) {
+      table.nudge('bell');
+      return;
+    }
+    lastRing = performance.now();
+    lastRoom = u.net?.code;
+    if (u.net) network.send({ type: 'ring' });
+    else chime(u.g?.turn);
+    return;
+  }
+  if (cmd === 'flipCoin') {
+    table.flipCoins();
+    play('pay');
+    return;
+  }
+
+  if (u.spinning) return;
   if (u.editing) editor.blur();
   if (u.sending && !['cancelNet', 'stay'].includes(cmd)) return;
   if (netAction(cmd)) return;
@@ -573,6 +696,42 @@ function action(cmd) {
     p = g && current(g),
     id = Number(cmd.match(/\d+$/)?.[0]),
     sel = u.selected;
+
+  if (cmd.startsWith('interrupt')) {
+    u.interrupt = id;
+    u.handPage = 0;
+    goto('pass');
+    return;
+  }
+  if (cmd === 'returnHand') {
+    u.interrupt = null;
+    u.handPage = 0;
+    goto(current(g).bot ? 'play' : 'pass');
+    return;
+  }
+  if (cmd === 'collect') {
+    if (u.payout) table.move(u.payout);
+    u.payout = null;
+    u.prizeId = null;
+    goto('play');
+    return;
+  }
+  if (cmd.startsWith('tier')) {
+    if (!g.drawn && canTake(g)) return notice('Сначала возьмите карты');
+    if (g.bought) return table.nudge('cabinet');
+    if (p.score < reels[id].cost) return notice('Не хватает ' + fmt(reels[id].cost - p.score));
+    u.tier = id;
+    play('key');
+    refresh();
+    return;
+  }
+  if (cmd === 'spin') return commit({ type: 'spin', tier: u.tier });
+  if (cmd.startsWith('wallet')) {
+    u.purse = id;
+    play('coin');
+    goto('wallet');
+    return;
+  }
   if (cmd.startsWith('wave')) {
     table.wave(id);
     play('tap', 0, 1 + id * 0.045);
@@ -586,7 +745,7 @@ function action(cmd) {
     if (cmd === 'journal') {
       if (u.net) u.unread = false;
       else {
-        g.players[p.bot ? 0 : g.turn].unread = false;
+        g.players[viewer()].unread = false;
         save();
       }
     }
@@ -621,7 +780,7 @@ function action(cmd) {
           ? Math.ceil(g.log.length / 10)
           : s === 'search'
             ? Math.ceil((g.deck.length || g.discard.length) / 8)
-            : Math.ceil((p.hand.length - 1) / 8);
+            : Math.ceil((ownHand().length - 1) / 8);
     u.page = (u.page + (cmd === 'prev' ? -1 : 1) + count) % count;
     play('lift');
     refresh();
@@ -634,11 +793,12 @@ function action(cmd) {
         ? 'Покупка уже сделана'
         : !g.drawn && canTake(g)
           ? 'Сначала возьмите карты'
-          : 'Не хватает очков · ' + fmt(price[id] - p.score)
+          : 'Не хватает очков · ' + fmt((u.net ? (u.net.price?.[id] ?? [8, 4, 6, 6][id - 4]) : 0) - p.score)
     );
   if (cmd.startsWith('buy')) {
     u.k = id;
     goto('buy');
+    table.wave(8);
     play('tap');
     return;
   }
@@ -663,9 +823,12 @@ function action(cmd) {
     if (sel.includes(id)) {
       sel.splice(sel.indexOf(id), 1);
       play('back');
-    } else if (!g.drawn && canTake(g)) {
+    } else if (!g.drawn && canTake(g) && (id < 96 || !g.casino)) {
       return rejectCard('card' + id, true);
     } else if (id >= 96) {
+      if (g.casino && reason(g, id, viewer())) return notice(reason(g, id, viewer()));
+      clearTimeout(pending);
+      pending = null;
       u.selected = [id];
       play('lift');
     } else if (g.played) {
@@ -695,9 +858,8 @@ function action(cmd) {
       table.tour();
       break;
     case 'toss':
-      u.toy = toss();
-      play('roll', 0.21);
-      refresh();
+      u.toy = table.roll();
+      play('roll', 0.39);
       break;
     case 'fan':
       u.fan = (u.fan + 1) % 3;
@@ -753,6 +915,9 @@ function action(cmd) {
       refresh();
       break;
     case 'shop':
+      u.tier = null;
+      u.prizeId = null;
+      u.payout = null;
       play('key');
       goto('shop');
       break;
@@ -761,11 +926,12 @@ function action(cmd) {
       break;
     case 'power': {
       const k = power(sel[0]),
-        why = reason(g, sel[0]);
+        why = reason(g, sel[0], viewer());
       if (why) return notice(why);
       if (k === 0) goto('target');
       else if (k === 2) goto('give');
       else if (k === 7) goto('search');
+      else if (k === 8) goto('molt');
       else if (k === 6) goto('burn');
       else use();
       break;
@@ -776,6 +942,9 @@ function action(cmd) {
   }
 }
 function back() {
+  if (u.spinning) return;
+  if (u.screen === 'shop' && u.payout) return action('collect');
+  if (u.interrupt != null && ['play', 'pass'].includes(u.screen)) return action('returnHand');
   if (u.screen === 'connecting') return action('cancelNet');
   if (u.sending) return;
   if (u.screen === 'depart' || u.screen === 'forget') return action('stay');
@@ -796,9 +965,11 @@ function back() {
     history: 'play',
     inspect: 'play',
     journal: 'play',
+    wallet: 'play',
     pause: 'play',
     confirm: 'setup',
     burn: 'play',
+    molt: 'play',
     pass: 'menu',
   };
   if (u.screen === 'play' && u.selected.length) action('clear');
@@ -890,7 +1061,23 @@ document.addEventListener('visibilitychange', () => {
     table?.look();
     clearTimeout(pending);
     pending = null;
-    if (u.g && ['play', 'give', 'target', 'journal', 'search', 'burn'].includes(u.screen) && privacy())
+    if (
+      u.g &&
+      [
+        'play',
+        'give',
+        'target',
+        'journal',
+        'search',
+        'burn',
+        'molt',
+        'wallet',
+        'shop',
+        'buy',
+        'inspect',
+      ].includes(u.screen) &&
+      privacy()
+    )
       goto('pass');
     else if (table) refresh();
   } else schedule();
@@ -906,6 +1093,7 @@ function debug() {
     coordinates: 'CSS px from upper left, x right, y down',
     notice: u.notice,
     online: u.net && {
+      bell: u.net.bell,
       code: u.net.code,
       seat: u.net.me,
       host: u.net.host,
@@ -922,7 +1110,8 @@ function debug() {
       passed: g.passed,
       scores: g.players.map((q) => fmt(q.score)),
       market: g.market.map(title),
-      hand: visible && (u.net || !current(g).bot) ? ownHand().map(title) : [],
+      spin: g.spin,
+      hand: visible && (u.net || !current(g).bot || u.interrupt != null) ? ownHand().map(title) : [],
       drawn: g.drawn,
       used: g.used,
       played: g.played,

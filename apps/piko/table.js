@@ -137,7 +137,49 @@ export function createTable(el, project) {
   fill.position.set(310, 512, 295);
   scene.background = new T.Color('#ffda94');
   scene.add(sun, sky, fill);
-  const clean = (o) => dispose(o.mesh);
+
+  // Follow the real transfer mesh, including a later retarget after a sort.
+  function clearTrail(o) {
+    if (o.trail) {
+      dispose(o.trail);
+      o.trail = null;
+    }
+  }
+  function trail(o, t) {
+    const bow = Math.sin(Math.PI * t);
+    if (!o.trail) {
+      o.trail = new T.Group();
+      scene.add(o.trail);
+      for (let i = 0; i < 7; i++) {
+        const bead = new T.Mesh(
+          new T.SphereGeometry(5.7 - 0.6 * i, 8, 6),
+          new T.MeshPhongMaterial({ color: i % 2 ? 0xfff8ce : o.lane === 1 ? 0xffb628 : 0x19e7d4 })
+        );
+        o.trail.add(bead);
+      }
+    }
+    o.trail.children.forEach((bead, i) => {
+      const progress = clamp(t - 0.07 - i * 0.021),
+        e = ease(progress);
+      const point = {};
+      for (const k of ['x', 'y', 'z']) point[k] = mix(o.start[k], o.end[k], e);
+      arc(o, point, Math.sin(e * Math.PI));
+      bead.position.set(point.x, point.y, point.z);
+      bead.scale.setScalar(Math.sin(Math.PI * progress) * Math.min(1, bow * 4));
+    });
+  }
+  function arc(o, b, rise) {
+    b.z += rise * (o.lane ? 138 : 82);
+    if (!o.lane) return;
+    const near = Math.abs(o.start.y - o.end.y) < 118;
+    b.x += rise * ((near ? 0 : o.lane * 87) - 0.2 * (o.start.x + o.end.x));
+    if (near) b.y -= rise * (o.lane > 0 ? 165 : 318);
+  }
+  const clean = (o) => {
+    clearTrail(o);
+    dispose(o.mesh);
+  };
+
   function resize(w, h) {
     if (width === w && height === h) return;
     width = w;
@@ -174,7 +216,43 @@ export function createTable(el, project) {
     const b = target.buttons;
     return { g, point: new T.Vector3(b.x, b.y, b.z), born: clock };
   }
-  let fx;
+
+  let fx,
+    nextMove,
+    ringAt = -Infinity,
+    ringSeat,
+    coinsAt = -Infinity,
+    spareRoll;
+  function reserve() {
+    const prepare = () => {
+      if (!spareRoll) spareRoll = toss();
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 900 });
+    else setTimeout(prepare, 450);
+  }
+  reserve();
+  function routeSources() {
+    const routes = nextMove || new Map();
+    nextMove = null;
+    for (const [dest, r] of routes) {
+      const src = pieces.get(r.source);
+      if (!src) continue;
+      const pos = new T.Vector3(),
+        q = new T.Quaternion(),
+        scale = new T.Vector3();
+      src.mesh.updateWorldMatrix(true, false);
+      src.mesh.matrixWorld.decompose(pos, q, scale);
+      const deck = r.source === 'stock';
+      r.start = { x: pos.x, y: pos.y, z: pos.z + (deck ? src.d * 0.5 : 0), q, k: src.w * scale.x };
+      r.concealed = !!(deck || src.hiddenHand || src.kind === 'stall');
+      if (!r.concealed && dest.startsWith('back')) r.face = src.pic;
+      if (dest !== r.source && src.kind === 'card' && !routes.has(r.source)) {
+        pieces.delete(r.source);
+        clean(src);
+      }
+    }
+    return routes;
+  }
   const reactions = new Map();
   function react(i, mood) {
     if (reduce.matches) return;
@@ -200,11 +278,38 @@ export function createTable(el, project) {
       from = view || { ...target, tilt: target.tilt + 0.135, yaw: target.yaw + 0.155, d: target.d + 95 };
       changed = clock;
     }
+    const routes = routeSources();
+    if (routes.molt) {
+      routes.molt.forEach((key, i) => {
+        const old = pieces.get(key);
+        if (!old) return;
+        old.molting = i;
+        pieces.delete(key);
+        pieces.set(Symbol(key), old);
+      });
+    }
+    const payout = routes.split && target.screen === 'play' && !reduce.matches;
+    const anchor = payout && list.find((o) => o.id === 'potRest');
+
     const change = !view || target.screen !== to.screen;
-    if (change) {
+    const shopping = rack && ['shop', 'buy'].includes(to.screen) && ['shop', 'buy'].includes(target.screen);
+    if (change && !shopping) {
       if (rack) {
         for (const [key, o] of [...pieces]) {
           if (o.group !== rack) continue;
+          if (o.id.startsWith('pay') && target.screen === 'play') {
+            scene.attach(o.mesh);
+            o.group = null;
+            o.now.x = o.mesh.position.x;
+            o.now.y = o.mesh.position.y;
+            o.now.z = o.mesh.position.z;
+            o.now.k = o.mesh.scale.x;
+            o.now.q = o.mesh.quaternion.clone();
+            o.payment = true;
+            const stall = pieces.get('stall').end;
+            o.to = { x: stall.x, y: stall.y, z: stall.z + 13, k: 0.24 };
+            continue;
+          }
           pieces.delete(key);
           pieces.set(Symbol(o.id), o);
         }
@@ -223,17 +328,27 @@ export function createTable(el, project) {
             ? old.pulse
             : clock + (o.cue ? 510 : 0);
       }
-      if (o.kind === 'friend' && old && o.passed !== old.passed) react(o.seat, o.passed ? 'loss' : 'wave');
+
+      if (o.kind === 'friend') {
+        o.sleepAt = old && !!old.passed === !!o.passed ? old.sleepAt : clock;
+        o.previousSleep = old && !!old.passed === !!o.passed ? old.previousSleep : old?.sleep || 0;
+        if (old && old.passed && !o.passed) react(o.seat, 'startle');
+      }
+      if (o.kind === 'purse')
+        o.payday = old && old.amount === o.amount ? old.payday : clock + (o.id === routes.deposit ? 445 : 0);
+
       if (
         o.kind === 'friend' &&
         old &&
-        ((!old.active && o.active) || o.count !== old.count) &&
+        ((!old.active && o.active) || o.total !== old.total) &&
         !reactions.has(o.seat)
       )
         react(o.seat, 'turn');
       const same = old && o.tag === old.tag && old.w === o.w && old.h === o.h && old.d === o.d;
-      if (same) o.mesh = old.mesh;
-      else {
+      if (same) {
+        o.mesh = old.mesh;
+        clearTrail(old);
+      } else {
         if (old) clean(old);
         build(o);
       }
@@ -241,29 +356,66 @@ export function createTable(el, project) {
         o.group = rack;
         rack.g.add(o.mesh);
       }
+
+      if (o.kind === 'casino') {
+        const fresh = old && o.spin && old.spin?.seq !== o.spin.seq;
+        const { wheels } = o.mesh.userData.casino;
+        if (fresh && !reduce.matches) {
+          const { tier, result } = o.spin;
+          const { strip, wheel } = wheels[tier],
+            a = wheel.rotation.x;
+          const stop = (-strip.indexOf(result) * Math.PI) / 4;
+          o.run = {
+            time: clock,
+            start: a,
+            stop: stop + (4 + Math.ceil((a - stop) / (Math.PI * 2))) * Math.PI * 2,
+          };
+        } else if (same) o.run = old.run;
+      }
       const end = location(o, target.buttons);
+      if (o.id === 'merchant' && !old) react(o.seat, 'wave');
       const entry = o.mount
         ? end
         : o.kind === 'friend'
           ? { ...end, z: end.z - 54 }
           : { ...end, y: end.y + 26, z: end.z + 56 };
+
+      const route = routes.get(o.id);
+      if (route?.start) route.start.k /= o.w;
       const start =
-        old?.now ||
+        route?.start ||
+        (old?.now ? { ...old.now, k: (old.now.k * old.w) / o.w } : null) ||
         (o.from ? (o.mount ? location({ ...o, ...o.from }, target.buttons) : { ...end, ...o.from }) : entry);
       const travel = Math.hypot(start.x - end.x, start.y - end.y, start.z - end.z);
       const rolling = o.roll && o.roll !== old?.roll;
       if (old && !old.out) o.flip = false;
       if (old && !same && o.id.startsWith('hero')) o.flip = true;
-      const flight = !o.mount && travel > 42 && o.kind === 'card';
+
+      if (route?.start) {
+        o.flip = route.concealed && !o.hiddenHand;
+        if (route.face) {
+          const material = o.mesh.userData.reverse;
+          material.map.image = route.face;
+          material.map.needsUpdate = true;
+          o.mesh.userData.erase = true;
+          o.flip = true;
+          o.hiding = true;
+        }
+        o.lane = route.lane;
+        o.delay = route.delay;
+      } else if (old) o.delay = 0;
+      const flight = !!route || (!o.mount && travel > 42 && o.kind === 'card');
       const ms = reduce.matches
         ? 0
         : rolling
           ? o.roll.poses.length / 0.15
-          : o.flip || flight
-            ? 495
-            : travel > 0.01 || end.q.angleTo(start.q) > 0.001 || Math.abs(start.k - end.k) > 0.001
-              ? o.ms || 420
-              : 0;
+          : route
+            ? route.ms
+            : o.flip || flight
+              ? 495
+              : travel > 0.01 || end.q.angleTo(start.q) > 0.001 || Math.abs(start.k - end.k) > 0.001
+                ? o.ms || 420
+                : 0;
       Object.assign(o, {
         start,
         end,
@@ -273,20 +425,69 @@ export function createTable(el, project) {
         startAt: clock + (ms ? o.delay || 0 : 0),
         ms,
       });
+
+      if (
+        !route &&
+        same &&
+        !old.out &&
+        !rolling &&
+        old.startAt + old.ms > clock &&
+        old.end.x === end.x &&
+        old.end.y === end.y &&
+        old.end.z === end.z &&
+        old.end.k === end.k &&
+        old.end.q.angleTo(end.q) < 0.001
+      ) {
+        for (const key of ['start', 'startAt', 'ms', 'flight', 'flip', 'rolling', 'lane', 'launch', 'hiding'])
+          o[key] = old[key];
+      }
       if (o.kind === 'coin') {
         o.alt = ms ? (old?.alt ?? start.z + (o.delay || 0) * 0.24) : end.z;
         o.vz = old?.vz || 0;
+      }
+
+      if (anchor) {
+        const { actor, amount, fast } = routes.split;
+        const ms = fast ? 0.51 : 1;
+        const from = { x: anchor.x, y: anchor.y - 26, z: 63 };
+        if (o.id === 'money' + actor) {
+          o.mesh.userData.earning = {
+            from,
+            ms,
+            first: Math.floor((o.amount - amount) / 2),
+            time: clock + 380 * ms,
+          };
+          o.payday = clock + 780 * ms;
+        }
+        if (
+          o.id.startsWith('cash') &&
+          (!same || o.id === list.filter((z) => z.id.startsWith('cash')).at(-1)?.id)
+        ) {
+          o.mesh.userData.earning = { from, ms, time: clock + ms * (380 + (Number(o.id.slice(4)) % 4) * 55) };
+          o.alt = end.z;
+          o.vz = 0;
+        }
       }
       pieces.set(o.id, o);
     }
     for (const [id, o] of pieces)
       if (!seen.has(id) && !o.out) {
         o.out = true;
+        clearTrail(o);
         o.start = { ...o.now };
+
         o.startAt = clock;
+        if (routes.deposit && o.id.startsWith('cash') && pieces.has(routes.deposit)) {
+          const purse = pieces.get(routes.deposit),
+            to = purse.end;
+          o.to = { x: to.x, y: to.y, z: to.z + 16, k: 0.3 };
+          o.payment = true;
+          o.startAt += (8 - Number(o.id.slice(4))) * 46;
+        }
         const conceal =
           target.screen === 'pass' || target.screen === 'menu' || (o.drag && target.screen !== 'play');
-        o.ms = reduce.matches || conceal || o.transient ? 0 : 285;
+        o.ms = reduce.matches || conceal || o.transient ? 0 : o.payment ? 710 : 285;
+        if (o.payment && o.id.startsWith('pay')) o.startAt += Number(o.id.slice(3)) * 63;
         o.rolling = false;
         o.flip = false;
         o.flight = !!o.to && o.kind === 'card';
@@ -294,6 +495,15 @@ export function createTable(el, project) {
           ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
           : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };
       }
+    for (const o of pieces.values()) {
+      if (o.out && o.molting != null && !reduce.matches && target.screen === 'play') {
+        o.startAt = clock + o.molting * 31;
+        o.ms = 515;
+        o.flight = true;
+        const pile = pieces.get('stock')?.end;
+        o.end = { ...o.start, x: pile?.x ?? -130, y: pile?.y ?? 10, z: 46, k: 0.02 };
+      }
+    }
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     // Commit hit regions immediately, then finish touch dispatch before
@@ -350,7 +560,7 @@ export function createTable(el, project) {
         ? [91, 154]
         : o.kind === 'stall'
           ? [0, 32]
-          : o.kind === 'die'
+          : o.kind === 'die' || o.kind === 'bell'
             ? [-o.d / 2, o.d / 2]
             : [o.d / 2];
     for (const z of faces)
@@ -421,19 +631,46 @@ export function createTable(el, project) {
         b = o.now;
       for (const k of ['x', 'y', 'z', 'k']) b[k] = mix(o.start[k], o.end[k], e);
       b.q = o.start.q.clone().slerp(o.end.q, e);
-      if (o.flight) b.z += rise * 82;
+
+      if (o.payment) {
+        b.z += rise * 115;
+        b.q.multiply(turn(X, e * 2 * Math.PI));
+      }
+      if (o.flight) {
+        arc(o, b, rise);
+        if (o.lane) {
+          if (t > 0 && t < 1) trail(o, t);
+          else clearTrail(o);
+          b.k += rise * Math.max(0, 77 / o.w - b.k);
+          b.q.multiply(turn(Z, rise * o.lane * 0.2));
+        }
+      }
       if (o.flip) {
         b.z += rise * o.w * 0.48;
-        b.q.multiply(turn(new T.Vector3(0, 1, 0), (1 - e) * Math.PI));
+        b.q.multiply(turn(o.hiding ? X : new T.Vector3(0, 1, 0), (1 - e) * Math.PI));
+      }
+
+      if (o.mesh.userData.erase && (!o.hiding || e > 0.53 || o.out)) {
+        const mat = o.mesh.userData.reverse;
+        mat.map.image = o.mesh.userData.blank;
+        mat.map.needsUpdate = true;
+        o.mesh.userData.erase = false;
       }
       if (o.kind === 'coin' && !o.mount && !o.out) b.z = o.alt;
       if (o.roll && !o.out) {
-        const pose = o.roll.poses[Math.floor((o.roll.poses.length - 1) * (o.rolling ? t : 1))];
-        const final = o.roll.poses.at(-1);
-        b.x += o.w * (pose.dx - final.dx) * 0.32 * (1 - e);
-        b.y += o.w * (pose.dy - final.dy) * 0.32 * (1 - e);
-        b.z += o.w * Math.max(0, pose.h - 0.5);
-        b.q.copy(pose.q);
+        const samples = o.roll.poses;
+        const jump = o.launch ? clamp(t / 0.165) : 1;
+        const p = (o.rolling ? (o.launch ? clamp((t - 0.165) / 0.835) : t) : 1) * (samples.length - 1);
+        const i = Math.floor(p),
+          a = samples[i],
+          next = samples[Math.min(i + 1, samples.length - 1)];
+        const rotation = a.q.clone().slerp(next.q, p - i);
+        b.q.copy(o.start.q).slerp(rotation, ease(jump));
+        const dx = mix(a.dx, next.dx, p - i),
+          dy = mix(a.dy, next.dy, p - i);
+        b.x = mix(o.start.x, o.end.x + o.w * dx * 0.38 * (1 - e), jump);
+        b.y = mix(o.start.y, o.end.y + o.w * dy * 0.38 * (1 - e), jump);
+        b.z = mix(o.start.z, o.end.z + o.w * Math.max(0, mix(a.h, next.h, p - i) - 0.5), 1 - (1 - jump) ** 2);
       }
       if (drag?.id === id) {
         b.x += ((drag.dx * view.d) / view.f) * 0.87;
@@ -446,14 +683,117 @@ export function createTable(el, project) {
       if (mesh.userData.rig) {
         const cue = reactions.get(o.seat);
         const elapsed = cue ? clock - cue.time : 1200;
-        pose(o, elapsed, cue?.mood);
+
+        const reaction = clock - ringAt;
+        const near = ringSeat === o.seat;
+        const jump = reaction - (near ? 0 : 80 + o.seat * 22);
+        const alert = jump >= 0 && jump < 1200;
+        o.sleep = mix(
+          o.previousSleep,
+          Number(!!o.passed),
+          reduce.matches ? 1 : ease(clamp((clock - o.sleepAt) / 780))
+        );
+        const snooze = o.sleep * (alert ? 1 - Math.sin((Math.PI * jump) / 1200) : 1);
+        pose(
+          o,
+          alert ? jump : elapsed,
+          alert ? (near ? 'wave' : 'startle') : cue?.mood,
+          reduce.matches ? 1000 : clock,
+          snooze
+        );
+        if (!reduce.matches && (reaction < 1500 || clock - o.sleepAt < 780)) active = true;
         if (elapsed < 1200) active = true;
         else reactions.delete(o.seat);
       }
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
-      if (pressed === id && !drag) mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
+
+      if (mesh.userData.casino) {
+        const { wheels, bulbs, lever } = mesh.userData.casino;
+        const t = o.run ? clamp((clock - o.run.time) / (o.msRoll || 2100)) : 1;
+        if (t < 1) active = true;
+        const p = clamp((t - 0.06) / 0.94);
+        const pull = Math.sin(Math.PI * clamp(t * 3.5));
+        lever.rotation.x = 0.29 + 1.38 * pull;
+        wheels.forEach(({ wheel, strip }, j) => {
+          if (o.spin?.tier === j) {
+            const smooth = p < 0.18 ? (p * p) / 0.18 : 1 - (1 - p) ** 2 / 0.82;
+            const bounce = Math.sin(clamp((p - 0.84) / 0.16) * Math.PI * 2) * 0.081;
+            wheel.rotation.x = o.run
+              ? mix(o.run.start, o.run.stop, smooth) + bounce
+              : (-strip.indexOf(o.spin.result) * Math.PI) / 4;
+          } else wheel.rotation.x = (-[1, 2, 4][j] * Math.PI) / 4;
+        });
+        bulbs.forEach((bulb, i) => {
+          bulb.scale.setScalar(t < 1 ? 0.65 + 0.65 * (0.5 + 0.5 * Math.sin(44 * t - i)) : 1);
+        });
+      }
+      if (mesh.userData.bell) {
+        const { dome, button, waves } = mesh.userData.bell;
+        const p = clamp((clock - ringAt) / 980);
+        if (p < 1) active = true;
+        dome.rotation.y = Math.sin(p * 52) * 0.23 * (1 - p) ** 2;
+        button.position.z = pressed === id ? -6 : -7 * Math.sin(Math.PI * clamp(p * 5));
+        waves.forEach((wave, i) => {
+          const r = clamp((p - i * 0.135) / 0.66);
+          wave.visible = r > 0 && r < 1;
+          wave.position.z = 5 + r * 30;
+          wave.scale.set(1 + r * 1.55, 1 + r * 1.55, 1 - r);
+        });
+      }
+      if (mesh.userData.stacks && !reduce.matches) {
+        mesh.userData.stacks.forEach((stack, i) => {
+          const t = clamp((clock - o.payday - 120 - i * 75) / 545);
+          stack.position.z = Math.sin(Math.PI * t) * 12;
+          if (t < 1) active = true;
+        });
+      }
+      if (o.cmd === 'flipCoin') {
+        const p = clamp(
+          (clock - coinsAt - (o.mount ? (Number(o.id.slice(6)) % 10) * 47 : (4 - Number(o.id.slice(4))) * 58)) /
+            840
+        );
+        if (p < 1) active = true;
+        const arc = Math.sin(Math.PI * p);
+        mesh.translateZ(arc * (o.mount ? 49 : 94 + Number(o.id.slice(4)) * 11));
+        mesh.rotateX(ease(p) * Math.PI * 2);
+      }
+      if (pressed === id && !drag && o.kind !== 'bell') mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
+
+      const pay = mesh.userData.earning;
+      if (pay && !o.out) {
+        const fly = (token, index, x, y, z) => {
+          const p = clamp((clock - pay.time - index * 65 * pay.ms) / (600 * pay.ms)),
+            f = ease(p),
+            arch = Math.sin(Math.PI * f);
+          if (p < 1) active = true;
+          token.position.set(
+            mix(pay.from.x - b.x, x, f) + (pay.first != null ? 54 : -47) * arch,
+            mix(pay.from.y - b.y, y, f),
+            mix(pay.from.z - b.z, z, f) + arch * 103
+          );
+          token.rotation.x = (1 - f) * Math.PI * 2;
+          token.scale.setScalar(Math.min(1, 6 * p) * (1 + arch * (pay.first == null ? 0.12 : 0.8)));
+        };
+        if (pay.first == null) {
+          const p = clamp((clock - pay.time) / (600 * pay.ms)),
+            f = ease(p),
+            arch = Math.sin(f * Math.PI);
+          mesh.position.set(
+            mix(pay.from.x, b.x, f) - 42 * arch,
+            mix(pay.from.y, b.y, f),
+            mix(pay.from.z, b.z, f) + arch * 94
+          );
+          mesh.rotateX((1 - f) * Math.PI * 2);
+          mesh.scale.multiplyScalar(Math.min(1, 6 * p));
+          if (p < 1) active = true;
+        } else
+          mesh.userData.tokens.forEach(({ token, x, z }, i) => {
+            if (i >= pay.first) fly(token, i - pay.first, x, 0, z);
+          });
+        if (clock - pay.time >= 940 * pay.ms) delete mesh.userData.earning;
+      }
       if (!reduce.matches && !o.out && !drag) {
         if (o.pulse != null) {
           const phase = clamp((clock - o.pulse - (o.beat || 0) * 88) / 1050);
@@ -491,11 +831,15 @@ export function createTable(el, project) {
     let best,
       dist = Infinity;
     for (const o of pieces.values()) {
-      if (!o.cmd || o.out) continue;
+      if ((!o.cmd && !o.interactive) || o.out) continue;
       const hit = ray.intersectObject(o.mesh, true)[0];
       if (hit && hit.distance < dist) {
         dist = hit.distance;
-        best = o;
+        if (o.interactive) {
+          const xx = o.mesh.worldToLocal(hit.point).x;
+          const tier = Math.max(0, Math.min(2, Math.round(xx / 95) + 1));
+          best = xx > 155 && o.chosen != null ? pieces.get('slot1') : pieces.get('wheel' + tier);
+        } else best = o;
       }
     }
     return best;
@@ -506,6 +850,15 @@ export function createTable(el, project) {
     draw(last ? Math.max(0, Math.min(260, time - last)) : 0);
     last = time;
     if (active) frame = requestAnimationFrame(tick);
+    else if (!reduce.matches && to.screen === 'play' && [...pieces.values()].some((o) => o.passed)) {
+      clearTimeout(nap);
+      nap = setTimeout(
+        () => {
+          if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
+        },
+        software ? 100 : 42
+      );
+    }
   }
   function wake() {
     if (!frame) {
@@ -513,7 +866,8 @@ export function createTable(el, project) {
       frame = requestAnimationFrame(tick);
     }
   }
-  let next = 0;
+  let next = 0,
+    nap;
   setInterval(() => {
     if (document.hidden || reduce.matches || !['play', 'menu'].includes(to?.screen)) return;
     const seats = [...pieces.values()].filter((o) => o.kind === 'friend' && !o.out);
@@ -527,7 +881,38 @@ export function createTable(el, project) {
     present,
     wake,
     pick,
+
     webgl: true,
+    move(routes) {
+      nextMove = routes;
+    },
+    roll() {
+      const item = pieces.get('cube');
+      const roll = spareRoll || toss();
+      spareRoll = null;
+      reserve();
+      if (item) {
+        Object.assign(item, {
+          start: { ...item.now },
+          startAt: clock,
+          ms: reduce.matches ? 0 : roll.poses.length / 0.124,
+          launch: true,
+          rolling: true,
+          roll,
+        });
+        wake();
+      }
+      return roll;
+    },
+    ring(seat) {
+      ringAt = reduce.matches ? -Infinity : clock;
+      ringSeat = seat;
+      wake();
+    },
+    flipCoins() {
+      coinsAt = reduce.matches ? -Infinity : clock;
+      wake();
+    },
     nudge(id, hints = false) {
       for (const piece of pieces.values()) {
         if (piece.id === id) piece.shake = clock;
@@ -538,7 +923,14 @@ export function createTable(el, project) {
     wave: (i) => react(i, 'wave'),
     animate(g, me, fast) {
       stopEffect();
-      fx = performanceFor(scene, g, me, pieces, reduce.matches, fast);
+
+      const source = pieces.get(nextMove?.hero);
+      if (source) {
+        clearTrail(source);
+        pieces.delete(source.id);
+        if (!source.drag) clean(source);
+      }
+      fx = performanceFor(scene, g, me, pieces, reduce.matches, fast, source);
       fx.start = clock;
       react(g.fx.actor, g.fx.blocked ? 'loss' : 'wave');
       if (g.fx.target != null) react(g.fx.target, g.fx.blocked ? 'wave' : 'loss');
