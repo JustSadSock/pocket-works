@@ -6,7 +6,8 @@
       "tier": "smoke",
       "kind": "node-test",
       "files": [
-        "rules.test.mjs"
+        "rules.test.mjs",
+        "online.test.mjs"
       ]
     },
     {
