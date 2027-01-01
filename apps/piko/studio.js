@@ -56,7 +56,7 @@ function place(group, mesh, x, y, z, rx = 0, ry = 0, rz = 0) {
 }
 // Batch the lacquered parts of each independent object, keeping its local pivot.
 // The inked surfaces below stay separate so that their paper stock can be reprinted.
-function model(group, gloss = 24) {
+function model(group, gloss = 24, simplifySmallParts = false) {
   const parts = [];
   function add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
     if (geo.index) geo = geo.toNonIndexed();
@@ -76,9 +76,12 @@ function model(group, gloss = 24) {
   }
   const slab = (x, y, z, w, h, d, r, col, rx, rz) =>
     add(r ? new T.RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), col, x, y, z, rx, 0, rz);
-  const oval = (x, y, z, a, b, c, col, rx, ry, rz) =>
+  const oval = (x, y, z, a, b, c, col, rx, ry, rz) => {
+    // Use fewer triangles on small pond details on CPU renderers.
+    // Keep the water surface and the larger silhouettes at full resolution.
+    const small = software && simplifySmallParts && Math.max(a, b, c) <= 12;
     add(
-      new T.SphereGeometry(1, software ? 12 : 16, software ? 8 : 10).scale(a, b, c),
+      new T.SphereGeometry(1, small ? 8 : software ? 12 : 16, small ? 5 : software ? 8 : 10).scale(a, b, c),
       col,
       x,
       y,
@@ -87,6 +90,7 @@ function model(group, gloss = 24) {
       ry,
       rz
     );
+  };
   const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
     add(new T.CylinderGeometry(r1, r2, h, 24), col, x, y, z, Math.PI / 2 + rx, ry, rz);
   const ring = (x, y, z, r, thick, col, rx = 0) =>
@@ -703,7 +707,7 @@ function friend(g, o) {
 }
 
 function lagoon(g) {
-  const m = model(g, 63);
+  const m = model(g, 63, true);
   // A little pool carved into a bank of clouds with a wooden jetty.
   for (let i = 0; i < 21; i++) {
     const a = (i * 2 * pi) / 21,
@@ -757,7 +761,7 @@ function lagoon(g) {
   });
   const fish = ['#ff8844', '#ec5079', '#9ef55d', '#ffcc26'].map((c, i) => {
     const body = place(g, new T.Group(), 0, 0, 32),
-      parts = model(body);
+      parts = model(body, 24, true);
     parts.oval(0, 0, 0, 18, 10, 8, c);
     parts.oval(3, -3, 3, 12, 6, 5, '#ffedbd');
     parts.oval(-3, 7, 0, 9, 5, 3, c, 0, 0, -0.48);

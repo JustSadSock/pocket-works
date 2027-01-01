@@ -359,7 +359,12 @@ test('real hook count determines private rewards. Only the owner may spend a pea
   assert.equal(seat.dream.count, 90);
   g.players[i].hand.push(111);
   send(i, { type: 'use', id: 111 });
-  assert.equal(seat.pearls, 3);
+  assert.equal(seat.pearls, 1);
+  assert.equal(view(j).game.players[j].landed, 90);
+  assert.equal(view(j).game.players[j].biggest, 90);
+  assert.equal(view(j).game.players[j].reward.fish, 3);
+  assert(!('landed' in view(k).game.players[j]));
+  assert(!('biggest' in view(k).game.players[j]));
   assert.deepEqual(view(j).game.players[j].reward.gifts, [5, 7, 4]);
   assert.equal(view(k).game.players[j].reward, undefined);
   assert.throws(() => send(j, { type: 'pearl', id: g.market[0] }), /illegal_move/);
@@ -368,7 +373,7 @@ test('real hook count determines private rewards. Only the owner may spend a pea
   const id = g.market[0];
   assert.throws(() => send(k, { type: 'pearl', id, index: j }), /illegal_move/);
   send(j, { type: 'pearl', id });
-  assert.equal(seat.pearls, 2);
+  assert.equal(seat.pearls, 0);
   assert(seat.hand.includes(id));
   assert(!g.drawn);
   assert.throws(() => send(j, { type: 'pearl', id: g.market[0] }), /illegal_move/);

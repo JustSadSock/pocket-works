@@ -4,8 +4,8 @@ import { backs, unlocked, collection } from './collection.js';
 import { appearance } from './profile.js';
 import {
   powers,
-  haul,
-  milestones,
+  fishingReward,
+  fishingGoal,
   quote,
   rateText,
   reels,
@@ -865,7 +865,7 @@ export function layout(u, W, H) {
       );
     }
   } else if (s === 'help') {
-    const pages = chapters(net),
+    const pages = chapters(net, g),
       page = pages[u.page],
       group = pages.filter((p) => p.tab === page.tab);
     const w = Math.min(W - 20, 418),
@@ -1503,7 +1503,7 @@ export function layout(u, W, H) {
     pocketBook(mid + w / 2 - 20, y + 43, 16, 42);
     const look = appearance(u, seat);
     const state = u.biteState;
-    const k = w / 364;
+    const k = Math.min(0.94, w / 364);
     const cmd = state === 'wait' || state === 'bite' ? 'hook' : 'cast';
     const label =
       state === 'bite'
@@ -1521,7 +1521,7 @@ export function layout(u, W, H) {
       cmd,
       label,
     });
-    prop('angler', 'friend', mid - 91 * k, y + 248 - 66 * k, 44, 140, 140, 0, {
+    prop('angler', 'friend', mid - 91 * k, y + 248 - 52 * k, 44, 140, 140, 0, {
       mini: true,
       seat,
       look,
@@ -1532,12 +1532,21 @@ export function layout(u, W, H) {
       label,
     });
     const tally = d.count || 0;
-    const loot = haul(tally, !!g.angling);
+    const loot = fishingReward(g, players[seat]);
     if (g.angling) {
-      const next = milestones.find(([at]) => tally < at);
-      const pearl = tally < 5 ? 5 : tally < 20 ? 20 : (Math.floor(tally / 60) + 1) * 60;
-      const target = next && next[0] < pearl ? powers[next[1]] + ' · ' + next[0] : 'Жемчужина · ' + pearl;
-      text('fishingTarget', state === 'miss' ? 'Уплыла!' : target, mid, y + 83, w - 52, 16, navy, 16);
+      const { label: prize, at, progress, single } = fishingGoal(g, players[seat]);
+      const target =
+        prize + ' · ' + progress + '/' + at + (g.tide ? (single ? ' за банк' : ' за партию') : '');
+      text(
+        'fishingTarget',
+        state === 'miss' ? 'Уплыла!' : target,
+        mid + 56 * k,
+        y + 77,
+        w - 126 * k,
+        16,
+        navy,
+        16
+      );
     }
     text(
       'catchCount',
@@ -1547,8 +1556,8 @@ export function layout(u, W, H) {
             '    +' +
             fmt(loot.fish) +
             (loot.pearls ? '    Жемчуг ×' + loot.pearls : '') +
-            (loot.gifts.length ? '    Карт ×' + loot.gifts.length : '')
-        : 'Первая рыбка   +0,5',
+            (loot.gifts.length ? '    ' + loot.gifts.map((k) => powers[k]).join(' · ') : '')
+        : 'Первая рыбка   +' + fmt(fishingReward(g, players[seat], 1).fish),
       mid,
       y + 395,
       w,
@@ -1771,7 +1780,7 @@ export function layout(u, W, H) {
         'bell',
         'bell',
         wide ? -366 - spread * 88 : -162 - fold * 72,
-        wide ? (players[viewer].pearls ? 42 : 23) : bankY - fold * 17,
+        wide ? (players[viewer].pearls ? 42 : 23) : bankY - 8 - fold * 17,
         0,
         66,
         66,

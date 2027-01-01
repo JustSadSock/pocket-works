@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {
   create,
   haul,
+  fishingReward,
+  fishingGoal,
   sideAction,
   quote,
   BITE_MS,
@@ -427,7 +429,7 @@ test('fishing needs a pass, a real bite and a single valid hook. No farming. Cat
     assert(act(g, { type: 'use', id: burn ? 113 : 111 }));
     assert.deepEqual(
       g.players.map((q) => q.score),
-      [burn ? 0 : 10, burn ? 3.5 : 4.5, 1.5, 0]
+      [burn ? 0 : 10, burn ? 3 : 4, 1, 0]
     );
     assert.equal(g.bank, 0);
     assert.equal(g.bankNo, 2);
@@ -581,16 +583,29 @@ test('fishing scales beyond ninety, with quarter coins, pearls and unique cards 
   b.dream = { count: 20 };
   const safe = (a.safe = a.hand.pop());
   assert(act(g, { type: 'use', id: 111 }));
-  assert.equal(a.score, 12);
-  assert.equal(b.score, 6.5);
-  assert.equal(a.pearls, 3);
-  assert.equal(b.pearls, 2);
+  assert.equal(a.score, 5);
+  assert.equal(b.score, 4);
+  assert.equal(a.pearls, 1);
+  assert.equal(b.pearls, 1);
   assert.deepEqual(a.hand.slice(-3).map(power), [5, 7, 4]);
   assert.equal(power(b.hand.at(-1)), 5);
   assert.equal(a.safe, safe);
-  assert.equal(a.reward.fish, 10);
-  assert.equal(b.reward.fish, 4.5);
+  assert.equal(a.reward.fish, 3);
+  assert.equal(b.reward.fish, 2);
   assert(valid(g));
+  assert.equal(a.landed, 96);
+  assert.equal(b.landed, 20);
+  assert(!a.dream);
+});
+test('v10 rewards stay valid in pinned rooms and during a saved bank', () => {
+  const g = turn([111], 3);
+  Object.assign(g, { owner: 0, bank: 4, passed: [1], tide: false, serial: 1 });
+  const q = g.players[1];
+  q.dream = { count: 20 };
+  assert.deepEqual(fishingReward(g, q), { fish: 4.5, pearls: 2, gifts: [5] });
+  assert(act(g, { type: 'use', id: 111 }));
+  assert.equal(q.score, 4.5);
+  assert.equal(g.tide, true);
   assert.equal(haul(0).fish, 0);
   assert.equal(haul(1).fish, 1);
   assert.equal(haul(96, false).fish, 1);
@@ -608,7 +623,7 @@ test('earned catch survives a bomb or the final set and can never override the o
     g.players[1].score = 99;
     g.players[1].dream = { count: 20 };
     assert(act(g, burn ? { type: 'use', id: 113 } : { type: 'set', ids: [0, 1] }));
-    assert.equal(g.players[1].score, 103.5);
+    assert.equal(g.players[1].score, 101);
     assert.equal(g.winner, burn ? 1 : 0);
   }
 });
@@ -644,4 +659,53 @@ test('collection ignores bots and remote seats and survives reconnect without du
   assert(!unlocked(a, 4));
   assert(!progress(a, g, 1));
   assert.equal(collection({ ...a, skin: 5 }).skin, 5);
+});
+
+test('first catch always pays; quarter checkpoints and rare prizes cannot be farmed across banks', () => {
+  const g = create(3, 3, [6, 3, 1]),
+    p = g.players[1];
+  const settle = (count) => {
+    const id = 111 + 4 * g.serial++;
+    g.players[0].hand.push(id);
+    Object.assign(g, { used: false, bank: 2, owner: 0, passed: [1], turn: 0 });
+    p.dream = { count };
+    const preview = fishingReward(g, p);
+    const score = p.score;
+    assert(act(g, { type: 'use', id }));
+    const { fish, gifts, pearls } = p.reward;
+    assert.deepEqual({ fish, gifts, pearls }, preview);
+    assert.equal(p.score, score + fish);
+    assert(valid(g));
+    return [fish / 2, pearls, gifts];
+  };
+  assert.deepEqual(settle(1), [0.5, 0, []]);
+  assert.deepEqual(settle(1), [0.25, 0, []]);
+  assert.deepEqual(settle(9), [0.5, 0, []]);
+  assert.equal(fishingGoal(g, p).progress, 11);
+  assert.deepEqual(settle(1), [0.5, 1, []]);
+  assert.deepEqual(settle(8), [0.25, 0, [5]]);
+  assert.equal(fishingGoal(g, p).progress, 0);
+  assert.deepEqual(settle(44), [0.75, 0, []]);
+  assert.deepEqual(settle(45), [0.25, 0, [7]]);
+  assert.deepEqual(settle(90), [0.5, 0, [4]]);
+  assert.deepEqual(settle(90), [0.5, 0, []]);
+  assert.equal(p.landed, 289);
+  assert.equal(p.biggest, 90);
+  assert.equal(p.pearls, 1);
+  assert.equal(fishingGoal(g, p).at, 480);
+});
+test('no catch pays nothing; extending a bank can never reduce an earned reward', () => {
+  const g = create(4, 4, [6, 1, 2, 3]);
+  for (const landed of [0, 1, 12, 20, 44, 48, 77, 125, 380]) {
+    const p = { landed, biggest: Math.floor(landed / 2) };
+    let last = fishingReward(g, p, 0);
+    assert.deepEqual(last, { fish: 0, pearls: 0, gifts: [] });
+    for (let n = 1; n <= 500; n++) {
+      const r = fishingReward(g, p, n);
+      assert(Number.isInteger(r.fish * 2) && r.fish >= last.fish);
+      assert(r.gifts.length >= last.gifts.length && r.pearls >= last.pearls);
+      last = r;
+    }
+    assert(last.fish <= 5);
+  }
 });
