@@ -114,3 +114,44 @@ test('Hand off a saved game, draw two and leave the table', async ({ page }) => 
   await expect(button('exit')).toHaveAttribute('href', '../../');
   expect(errors).toEqual([]);
 });
+
+test('A private safe accepts a card before drawing, survives reload and swaps in place', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const g = create(2, 2, [6, 1]);
+  const [first, second] = g.players[0].hand;
+  await page.addInitScript((game) => {
+    if (!localStorage.getItem('pocket-works:piko'))
+      localStorage.setItem('pocket-works:piko', JSON.stringify({ g: game, count: 2, humans: 2 }));
+  }, g);
+  const tap = (cmd: string) =>
+    page
+      .locator('[data-action="' + cmd + '"]')
+      .first()
+      .tap();
+  const count = (n: number) => expect(page.locator('[data-action^="pick"]')).toHaveCount(n);
+  const stored = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:piko')!).g.players[0].safe);
+  await page.goto('/apps/piko/');
+  await tap('resume');
+  await tap('play');
+  await tap('vault');
+  await tap('store' + first);
+  await count(5);
+  expect(await stored()).toBe(first);
+  await page.reload();
+  await tap('resume');
+  await expect(page.locator('[data-action="vault"]')).toHaveCount(0);
+  await tap('play');
+  await tap('vault');
+  await tap('store' + second);
+  await count(5);
+  expect(await stored()).toBe(second);
+  await tap('deck');
+  await count(7);
+  await tap('vault');
+  await tap('withdraw');
+  expect(await stored()).toBeNull();
+  await count(8);
+  expect(errors).toEqual([]);
+});

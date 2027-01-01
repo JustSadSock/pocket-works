@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 4;
+  RULESET_VERSION = 5;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -49,6 +49,8 @@ function legalShape(a, n) {
   const card = (x) => Number.isSafeInteger(x) && x >= 0;
   if (!a || Array.isArray(a)) return false;
   switch (a.type) {
+    case 'safe':
+      return a.id === null || card(a.id);
     case 'take':
       return a.id == null || card(a.id);
     case 'set':
@@ -117,8 +119,8 @@ function viewForPlayer({ state: s, player }) {
     discardSize: discard.length,
     // The permitted search pool is a set. Never expose the draw order.
     choices: search ? (deck.length ? deck : discard).slice().sort((a, b) => a - b) : [],
-    players: players.map(({ hand, receipts, ...q }, i) =>
-      i === me ? { ...q, hand, receipts } : { ...q, count: hand.length }
+    players: players.map(({ hand, receipts, safe, ...q }, i) =>
+      i === me ? { ...q, hand, receipts, safe } : { ...q, count: hand.length }
     ),
   };
   return view;
@@ -183,7 +185,7 @@ export default {
         const start = g.number;
         for (let i = 0; i < 5 && g.number === start && g.winner < 0; i++) move(s, decide(g));
       } else {
-        if((me!==g.turn&&a.type!=='use')||!legalShape(a,g.players.length)) throw Error('illegal_move');
+        if (!legalShape(a, g.players.length)) throw Error('illegal_move');
         move(s,a,me);
       }
     } else throw Error('illegal_move');
@@ -262,6 +264,7 @@ export function create(count, humans, rolls) {
     name: humans === 1 && !i ? 'Вы' : names[i],
     bot: i >= humans,
     hand: deck.splice(0, 6),
+    safe: null,
     score: 0,
     shield: false,
   }));
@@ -291,7 +294,7 @@ export function create(count, humans, rolls) {
 export function valid(g) {
   try {
     const p = g.players;
-    const cards = [...g.market, ...g.deck, ...g.discard, ...g.pot, ...p.flatMap((a) => a.hand)];
+    const cards = [...g.market, ...g.deck, ...g.discard, ...g.pot, ...p.flatMap((a) => a.safe == null ? a.hand : [...a.hand, a.safe])];
     return (
       Array.isArray(p) &&
       p.length >= 2 &&
@@ -393,11 +396,28 @@ export function reason(g, id, actor = g.turn) {
   return '';
 }
 export function act(g, a, actor = g.turn) {
-  if (!g.players[actor] || (actor !== g.turn && a.type !== 'use')) return false;
+  if (!g.players[actor] || (actor !== g.turn && a.type !== 'use' && a.type !== 'safe')) return false;
   if (g.winner >= 0 || (g.bank && g.passed.includes(g.turn))) return false;
   const p = g.players[actor],
     h = p.hand,
     name = p.name + ' · ';
+  // The vault is outside every hand and draw pool. Swapping its contents
+  // is atomic so no other move can claim the protected card in between.
+  if (a.type === 'safe') {
+    if (g.passed.includes(actor)) return false;
+    const old = p.safe;
+    if (a.id === null) {
+      if (old == null) return false;
+      h.push(old);
+    } else {
+      const slot = h.indexOf(a.id);
+      if (slot < 0 || !Number.isSafeInteger(a.id)) return false;
+      if (old == null) h.splice(slot, 1);
+      else h[slot] = old;
+    }
+    p.safe = a.id;
+    return true;
+  }
   if (a.type === 'take') {
     if (g.drawn) return false;
     let line;

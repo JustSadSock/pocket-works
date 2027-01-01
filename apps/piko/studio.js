@@ -89,7 +89,8 @@ function model(group, gloss = 24) {
     );
   const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
     add(new T.CylinderGeometry(r1, r2, h, 24), col, x, y, z, Math.PI / 2 + rx, ry, rz);
-  const ring = (x, y, z, r, thick, col, rx = 0) => add(new T.TorusGeometry(r, thick, 7, 36), col, x, y, z, rx);
+  const ring = (x, y, z, r, thick, col, rx = 0) =>
+    add(new T.TorusGeometry(r, thick, 7, 36), col, x, y, z, rx);
   function relief(path, x, y, z, d, b, col, rz = 0) {
     const geo = new T.ExtrudeGeometry(path, {
       depth: d - 2 * b,
@@ -255,6 +256,50 @@ function cushion(g, width, color) {
   }
   finish();
 }
+// The card lies in a felt-lined recess. Door and dial have independent pivots.
+function vault(g) {
+  const body = model(g, 46),
+    enamel = '#28799a',
+    rim = '#82e5df';
+  body.slab(0, 0, -5, 55, 71, 16, 5, navy);
+  body.slab(0, 0, 2, 53, 69, 9, 4, enamel);
+  body.slab(0, 0, 6, 47, 63, 2, 1, '#123d49');
+  for (const side of [-1, 1]) {
+    body.slab(side * 24, 0, 9, 5, 62, 7, 2, rim);
+    body.slab(0, side * 32, 9, 50, 5, 7, 2, rim);
+    body.slab(side * 17, -35, -4, 11, 5, 14, 2, navy);
+    body.lathe(25, side * 20, 14, 3, 3, 12, gold, -Math.PI / 2);
+  }
+  body.finish();
+  const door = new T.Group();
+  g.add(door);
+  door.position.set(25, 0, 15);
+  const lid = model(door, 60);
+  lid.slab(-25, 0, 0, 48, 62, 5, 2, navy);
+  lid.slab(-25, 0, 2, 44, 58, 4, 2, enamel);
+  lid.ring(-25, -1, 4, 15, 2, '#ffcc53');
+  lid.lathe(-25, -1, 5, 13, 13, 4, navy);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    lid.slab(-25 - 11 * Math.sin(a), -1 + 11 * Math.cos(a), 7, 1.4, 3, 1, 0, white, 0, a);
+  }
+  lid.slab(-25, 21, 4, 18, 7, 3, 1, navy);
+  lid.finish();
+  lid.slab(-25, 21, 6, 13, 4, 2, 1, '#8dffab');
+  const lamp = lid.finish(false);
+  const dial = new T.Group();
+  door.add(dial);
+  dial.position.set(-25, -1, 8);
+  const brass = model(dial, 84);
+  brass.lathe(0, 0, 2, 7, 8, 6, gold);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * 2 * Math.PI) / 3;
+    brass.slab(-6 * Math.sin(a), 6 * Math.cos(a), 6, 4, 11, 4, 1.8, '#ffe28b', 0, a);
+  }
+  brass.lathe(0, 0, 8, 3, 3, 2, '#bb5524');
+  brass.finish();
+  g.userData.vault = { door, dial, lamp };
+}
 function bell(g) {
   const m = model(g, 80);
   m.lathe(0, 0, -22, 32, 34, 9, navy);
@@ -345,7 +390,8 @@ function friend(g, o) {
     col = look?.color || ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
   const dark = '#39203c',
     cream = '#fff0cd';
-  if (!o.mini) cushion(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
+  if (!o.mini)
+    cushion(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
   oval(0, 0, 48, 49, 45, 42, look?.accent || col);
   if (look?.clothes === 'mantle') lathe(0, 6, 42, 44, 65, 53, '#9946a9');
   if (look?.clothes === 'vest')
@@ -657,6 +703,10 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'vault') {
+    vault(g);
+    return g;
+  }
   if (kind === 'bell') {
     bell(g);
     return g;
@@ -739,7 +789,18 @@ export function solid(o, sides) {
     for (const s of [-1, 1]) m.ring(0, 0, s * d * 0.41, w * 0.455, w * 0.038, rim);
     for (let j = 0; j < 22; j++) {
       const a = (pi * 2 * j) / 22;
-      m.slab(w * 0.482 * Math.cos(a), w * 0.482 * Math.sin(a), 0, w * 0.026, w * 0.036, d * 0.7, 0, rim, 0, a);
+      m.slab(
+        w * 0.482 * Math.cos(a),
+        w * 0.482 * Math.sin(a),
+        0,
+        w * 0.026,
+        w * 0.036,
+        d * 0.7,
+        0,
+        rim,
+        0,
+        a
+      );
     }
     print(g, o.pic, w * 0.88, h * 0.88, w * 0.44, 0, 0, d / 2 + 0.06);
   } else if (kind === 'stand') {

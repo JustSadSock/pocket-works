@@ -68,6 +68,7 @@ export function create(count, humans, rolls) {
     name: humans === 1 && !i ? 'Вы' : names[i],
     bot: i >= humans,
     hand: deck.splice(0, 6),
+    safe: null,
     score: 0,
     shield: false,
   }));
@@ -97,7 +98,7 @@ export function create(count, humans, rolls) {
 export function valid(g) {
   try {
     const p = g.players;
-    const cards = [...g.market, ...g.deck, ...g.discard, ...g.pot, ...p.flatMap((a) => a.hand)];
+    const cards = [...g.market, ...g.deck, ...g.discard, ...g.pot, ...p.flatMap((a) => a.safe == null ? a.hand : [...a.hand, a.safe])];
     return (
       Array.isArray(p) &&
       p.length >= 2 &&
@@ -199,11 +200,28 @@ export function reason(g, id, actor = g.turn) {
   return '';
 }
 export function act(g, a, actor = g.turn) {
-  if (!g.players[actor] || (actor !== g.turn && a.type !== 'use')) return false;
+  if (!g.players[actor] || (actor !== g.turn && a.type !== 'use' && a.type !== 'safe')) return false;
   if (g.winner >= 0 || (g.bank && g.passed.includes(g.turn))) return false;
   const p = g.players[actor],
     h = p.hand,
     name = p.name + ' · ';
+  // The vault is outside every hand and draw pool. Swapping its contents
+  // is atomic so no other move can claim the protected card in between.
+  if (a.type === 'safe') {
+    if (g.passed.includes(actor)) return false;
+    const old = p.safe;
+    if (a.id === null) {
+      if (old == null) return false;
+      h.push(old);
+    } else {
+      const slot = h.indexOf(a.id);
+      if (slot < 0 || !Number.isSafeInteger(a.id)) return false;
+      if (old == null) h.splice(slot, 1);
+      else h[slot] = old;
+    }
+    p.safe = a.id;
+    return true;
+  }
   if (a.type === 'take') {
     if (g.drawn) return false;
     let line;

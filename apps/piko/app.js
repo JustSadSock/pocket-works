@@ -20,7 +20,7 @@ import {
 } from './rules.js';
 import { capture, movement } from './motion.js';
 import { createTable, toss } from './table.js';
-import { layout, eventText } from './layout.js';
+import { layout, eventText, helpPages } from './layout.js';
 import { play, configure, unlock } from './sound.js';
 import { rooms, roomCode } from './online.js';
 
@@ -76,7 +76,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.3.0',
+  version: '1.4.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -121,7 +121,8 @@ function restore() {
     }
     if (Number.isInteger(v.count) && v.count >= 2 && v.count <= 6) u.count = v.count;
     if (Number.isInteger(v.humans) && v.humans >= 1 && v.humans <= u.count) u.humans = v.humans;
-    for (const key in u.settings) if (typeof v.settings?.[key] === 'boolean') u.settings[key] = v.settings[key];
+    for (const key in u.settings)
+      if (typeof v.settings?.[key] === 'boolean') u.settings[key] = v.settings[key];
   } catch {
     u.recovery = true;
   }
@@ -135,7 +136,7 @@ function project(o) {
     top: ((y - hh / 2) * 100) / H + '%',
     width: (w * 0.93 * 100) / W + '%',
     height: (hh * 100) / H + '%',
-    zIndex: Math.round((1 - depth) * 100000),
+    zIndex: o.cmd === 'withdraw' ? 100001 : Math.round((1 - depth) * 100000),
   });
 }
 function refresh() {
@@ -155,6 +156,7 @@ function refresh() {
     b.setAttribute('aria-label', o.label);
     if (o.id === 'primary') b.id = 'primary-action';
     o.node = b;
+    if (o.id === 'vault') b.setAttribute('aria-expanded', String(!!u.vault));
     if (o.drag) b.setAttribute('aria-pressed', u.selected.includes(+o.cmd.slice(4)));
     b.addEventListener('click', (ev) => {
       if (o.cmd === 'exit') return;
@@ -209,6 +211,7 @@ function schedule() {
     u.screen === 'play' &&
     current(u.g).bot &&
     u.interrupt == null &&
+    !u.vault &&
     !u.selected.length &&
     !u.sending &&
     (!u.net || u.net.host)
@@ -223,6 +226,7 @@ function schedule() {
   }
 }
 function clear() {
+  u.vault = false;
   u.selected = [];
   u.give = null;
   u.target = null;
@@ -289,7 +293,9 @@ function commit(a) {
     before = capture(g, viewer()),
     bank = g.bank,
     oldHand = ownHand().slice(),
-    line = act(g, a, a.type === 'use' && u.selected.length ? viewer() : g.turn);
+    actor = a.type === 'safe' || (a.type === 'use' && u.selected.length) ? viewer() : g.turn,
+    line = act(g, a, actor);
+  if (a.type === 'safe') a = { ...a, index: actor };
   if (!line) {
     notice('Действие недоступно');
     return;
@@ -306,7 +312,7 @@ function commit(a) {
   if (a.type === 'end') {
     u.order = false;
     u.handPage = 0;
-  } else if (!bot || a.type === 'use') showNew(oldHand);
+  } else if (!bot || a.type === 'use' || a.type === 'safe') showNew(oldHand);
   save();
   if (g.winner >= 0) {
     goto('win');
@@ -368,6 +374,11 @@ function animatePower(g) {
   table.animate(g, viewer(), u.settings.fast);
 }
 function effects(a, paid) {
+  if (a.type === 'safe' && a.index === viewer()) {
+    play('lift', 0, 0.91);
+    play('key', u.settings.fast ? 0.48 : 0.83, 0.74);
+    waitUntil = performance.now() + (u.settings.fast ? 510 : 910);
+  }
   if (a.type === 'set') {
     waitUntil = performance.now() + (u.settings.fast ? 560 : 1280);
     play('play');
@@ -402,7 +413,8 @@ function showNew(oldHand) {
   const h = ownHand(),
     idx = h.findLastIndex((id) => !oldHand.includes(id));
   u.handPage = Math.floor(
-    (idx >= 0 ? idx : Math.min(u.handPage * (W >= 730 ? 9 : 8), Math.max(0, h.length - 1))) / (W >= 730 ? 9 : 8)
+    (idx >= 0 ? idx : Math.min(u.handPage * (W >= 730 ? 9 : 8), Math.max(0, h.length - 1))) /
+      (W >= 730 ? 9 : 8)
   );
 }
 const handOrder = (a, b) => (u.order ? ink(a) - ink(b) || a - b : a - b);
@@ -490,6 +502,8 @@ function receive(next, joined) {
   const a = next.effect;
   if (a?.type === 'take') a.count = Math.min(2, available(old.game));
   if (a) effects(a, old.game.bank && !g.bank);
+  if (a?.type === 'safe' && a.index !== next.me && next.rev === old.rev + 1) return refresh();
+  if (u.screen === 'play' && u.vault && a?.index !== next.me && !g.passed.includes(next.me)) return refresh();
   if (u.screen === 'shop' && u.payout && g.turn === next.me) return refresh();
   if (
     a?.index !== next.me &&
@@ -697,6 +711,18 @@ function action(cmd) {
     id = Number(cmd.match(/\d+$/)?.[0]),
     sel = u.selected;
 
+  if (cmd === 'vault') {
+    const open = !u.vault;
+    clearTimeout(pending);
+    pending = null;
+    clear();
+    u.vault = open;
+    play('key', 0, open ? 1.22 : 0.78);
+    refresh();
+    return;
+  }
+  if (cmd === 'withdraw' || cmd.startsWith('store'))
+    return commit({ type: 'safe', id: cmd === 'withdraw' ? null : id });
   if (cmd.startsWith('interrupt')) {
     u.interrupt = id;
     u.handPage = 0;
@@ -738,9 +764,18 @@ function action(cmd) {
     return;
   }
   if (
-    ['journal', 'inspect', 'menu', 'setup', 'pause', 'play', 'confirm', 'settings', 'help', 'history'].includes(
-      cmd
-    )
+    [
+      'journal',
+      'inspect',
+      'menu',
+      'setup',
+      'pause',
+      'play',
+      'confirm',
+      'settings',
+      'help',
+      'history',
+    ].includes(cmd)
   ) {
     if (cmd === 'journal') {
       if (u.net) u.unread = false;
@@ -775,7 +810,7 @@ function action(cmd) {
   if (cmd === 'next' || cmd === 'prev') {
     let count =
       s === 'help'
-        ? 4
+        ? helpPages(u.net)
         : s === 'history'
           ? Math.ceil(g.log.length / 10)
           : s === 'search'
@@ -942,6 +977,7 @@ function action(cmd) {
   }
 }
 function back() {
+  if (u.vault) return action('vault');
   if (u.spinning) return;
   if (u.screen === 'shop' && u.payout) return action('collect');
   if (u.interrupt != null && ['play', 'pass'].includes(u.screen)) return action('returnHand');
@@ -1002,7 +1038,10 @@ nav.addEventListener('pointerdown', (e) => {
 nav.addEventListener('pointermove', (e) => {
   if (pointer?.id !== e.pointerId) return;
   if (pointer.orbit) {
-    table.look(((e.clientX - pointer.x) * W) / el.clientWidth, ((e.clientY - pointer.y) * H) / el.clientHeight);
+    table.look(
+      ((e.clientX - pointer.x) * W) / el.clientWidth,
+      ((e.clientY - pointer.y) * H) / el.clientHeight
+    );
     return;
   }
   if (!pointer.o.drag) return;
@@ -1028,6 +1067,16 @@ function release(e) {
     return;
   }
   if (dragging) {
+    const safe = items.find((item) => item.id === 'vault' && item.cmd)?.node?.getBoundingClientRect();
+    if (
+      safe &&
+      e.clientX >= safe.left &&
+      e.clientX <= safe.right &&
+      e.clientY >= safe.top &&
+      e.clientY <= safe.bottom
+    )
+      return action('store' + o.id.slice(4));
+    if (u.vault) return refresh();
     if (
       (e.clientY - y < -24 && !u.selected.includes(+o.cmd.slice(4))) ||
       (e.clientY - y > 24 && u.selected.includes(+o.cmd.slice(4)))
@@ -1036,7 +1085,8 @@ function release(e) {
     else refresh();
   } else if (hit || Math.hypot(e.clientX - x, e.clientY - y) < 10) action(o.cmd);
 }
-for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) nav.addEventListener(event, release);
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  nav.addEventListener(event, release);
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('.is-open')) return;
   if (e.target === editor) return;
@@ -1112,6 +1162,13 @@ function debug() {
       market: g.market.map(title),
       spin: g.spin,
       hand: visible && (u.net || !current(g).bot || u.interrupt != null) ? ownHand().map(title) : [],
+      safe:
+        visible && items.some((o) => o.id === 'vault')
+          ? {
+              open: !!u.vault,
+              card: g.players[viewer()].safe == null ? null : title(g.players[viewer()].safe),
+            }
+          : undefined,
       drawn: g.drawn,
       used: g.used,
       played: g.played,
@@ -1167,6 +1224,7 @@ init().catch((err) => {
       'Для объёмного стола нужен WebGL. Включите аппаратное ускорение и перезапустите браузер. <a href="./">Повторить</a> · <a href="../../">Pocket Works</a>';
     return;
   }
-  output.innerHTML = 'Не удалось открыть стол. <a href="./">Повторить</a> · <a href="../../">Pocket Works</a>';
+  output.innerHTML =
+    'Не удалось открыть стол. <a href="./">Повторить</a> · <a href="../../">Pocket Works</a>';
   console.error(err);
 });
