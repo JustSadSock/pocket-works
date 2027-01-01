@@ -51,7 +51,11 @@ async function open(engine, suffix = '') {
       const state = m.type === 'room_joined' ? m.state : m.event?.payload;
       if (!state?.game) return;
       const g = state.game;
-      if (g.deck || g.discard || g.players.some((q, i) => i !== state.me && (q.hand || 'safe' in q)))
+      if (
+        g.deck ||
+        g.discard ||
+        g.players.some((q, i) => i !== state.me && (q.hand || 'safe' in q || 'dream' in q || 'reward' in q))
+      )
         errors.push('Unexpected private data');
     })
   );
@@ -94,6 +98,14 @@ try {
     await page.waitForFunction(() => window.chimes === 1);
   }
   assert(!(await read(other)).actions.some((o) => o.action === 'deck'));
+  await tap(other, 'shop');
+  await tap(other, 'bets');
+  await tap(other, 'guess' + a.game.turn);
+  await tap(other, 'placeBet');
+  await other.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.casino?.bet != null);
+  assert.equal((await read(other)).online.rev, a.online.rev);
+  await tap(other, 'backCasino');
+  await tap(other, 'exitCasino');
   const privateCard = (await read(other)).game.hand[0];
   await tap(other, 'vault');
   await other.locator('[data-action^="store"]').first().tap();
@@ -114,6 +126,9 @@ try {
   await other.waitForFunction(() => !!window.render_game_to_text);
   await screen(other, 'play');
   assert.equal((await read(other)).game.safe.card, privateCard);
+  await tap(other, 'shop');
+  assert.equal((await read(other)).game.casino.bet, a.game.turn);
+  await tap(other, 'exitCasino');
   await tap(other, 'vault');
   await tap(other, 'withdraw');
   await other.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.hand.length === 6);

@@ -3,6 +3,8 @@ import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import {
   create,
+  sideAction,
+  BITE_MS,
   valid,
   act,
   decide,
@@ -76,7 +78,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.4.0',
+  version: '1.5.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -114,6 +116,7 @@ function restore() {
     }
     if (v.g) {
       u.g = v.g;
+      u.g.bankNo ??= 1;
       if (!u.g.casino) {
         u.g.deck.splice(Math.floor(Math.random() * (u.g.deck.length + 1)), 0, MOLT);
         u.g.casino = true;
@@ -139,7 +142,87 @@ function project(o) {
     zIndex: o.cmd === 'withdraw' ? 100001 : Math.round((1 - depth) * 100000),
   });
 }
+const atCasino = () => ['shop', 'bets', 'fish'].includes(u.screen) && !!u.g?.bankNo;
+let biteTimer;
+function updateFishing() {
+  clearTimeout(biteTimer);
+  if (u.screen !== 'fish') return;
+  const d = u.g.players[u.casinoSeat].dream || {};
+  const now = Date.now() + (u.net?.offset || 0);
+  const ms = d.bite - now;
+  const phase = d.bite
+    ? ms > 0
+      ? 'wait'
+      : ms >= -BITE_MS
+        ? 'bite'
+        : 'miss'
+    : d.fish == null
+      ? 'idle'
+      : d.fish < 0
+        ? 'miss'
+        : 'land';
+  if (phase === 'bite' && u.biteState !== 'bite') {
+    play('bite');
+    navigator.vibrate?.([40, 30, 60]);
+  }
+  u.biteState = phase;
+  if (phase === 'wait' || phase === 'bite')
+    biteTimer = setTimeout(refresh, Math.max(10, ms + (phase === 'bite' ? BITE_MS : 0) + 5));
+}
+function sideFeedback(d, previous) {
+  if (!d || d.seq === previous?.seq) return;
+  if (d.bet !== previous?.bet) play('coin');
+  else if (d.bite) play('cast', 0.2);
+  else if (d.fish >= 0) {
+    play('catch');
+    play('coin', 0.31);
+    table.wave(u.casinoSeat);
+  } else play('back');
+}
+function sendSide(type) {
+  const g = u.g,
+    seat = u.casinoSeat,
+    prev = g.players[seat].dream;
+  const a = { type, bankNo: g.bankNo, match: u.net?.match };
+  if (type === 'bet') a.target = u.guess;
+  if (type === 'hook') a.bite = prev?.bite;
+  if (type === 'cast' && prev?.reeled && Date.now() + (u.net?.offset || 0) < prev.reeled + 480)
+    return table.nudge('cast');
+  if (u.net) {
+    u.sending = true;
+    network.send(a);
+    return;
+  }
+  const before = { ...prev };
+  if (!sideAction(g, a, seat)) return table.nudge('board');
+  sideFeedback(g.players[seat].dream, before);
+  save();
+  refresh();
+}
+function openCasino(screen, seat) {
+  u.casinoSeat = seat;
+  u.handoff = privacy() && (seat !== u.g.turn || u.screen === 'pass');
+  u.guess = u.tier = null;
+  u.biteState = 'idle';
+  play('key');
+  goto(screen);
+}
+function exitCasino() {
+  goto(u.handoff && privacy() ? 'pass' : 'play');
+}
+function award(g, i) {
+  const r = g.players[i]?.reward;
+  if (!r) return;
+  if (r.amount) play('coin', 0.3);
+  u.receipt = r.amount === 2 ? 'Ставка  +1' : r.amount ? 'Улов  +0,5' : 'Ставка не сыграла';
+  clearTimeout(u.receiptTimer);
+  u.receiptTimer = setTimeout(() => {
+    u.receipt = null;
+    if (u.screen === 'play') refresh();
+  }, 3300);
+}
 function refresh() {
+  updateFishing();
   const active = document.activeElement?.dataset?.piece;
   const { list, view } = layout(u, W, H);
   items = list;
@@ -208,7 +291,7 @@ function schedule() {
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 1850
     );
   } else if (
-    u.screen === 'play' &&
+    (u.screen === 'play' || atCasino()) &&
     current(u.g).bot &&
     u.interrupt == null &&
     !u.vault &&
@@ -219,9 +302,10 @@ function schedule() {
     pending = setTimeout(
       () => {
         pending = null;
-        if (u.screen === 'play' && !document.hidden) commit(u.net ? { type: 'standIn' } : decide(u.g));
+        if ((u.screen === 'play' || atCasino()) && !document.hidden)
+          commit(u.net ? { type: 'standIn' } : decide(u.g));
       },
-      Math.max(u.settings.fast ? 250 : 790, waitUntil - performance.now())
+      Math.max(atCasino() ? 2100 : u.settings.fast ? 250 : 790, waitUntil - performance.now())
     );
   }
 }
@@ -234,7 +318,21 @@ function clear() {
   clearTimeout(noticeTimer);
 }
 function goto(screen) {
-  if (screen === 'menu' || screen === 'roll') u.interrupt = null;
+  if (screen !== 'shop' && u.payout) {
+    clearTimeout(payoutTimer);
+    u.spinning = false;
+    u.payout = null;
+    u.prizeId = null;
+  }
+  if (screen === 'menu' || screen === 'roll') {
+    u.interrupt = null;
+    u.receipt = null;
+    u.justPassed = null;
+  }
+  if (!['shop', 'bets', 'fish', 'buy'].includes(screen)) {
+    u.casinoSeat = null;
+    u.handoff = false;
+  }
   editor.blur();
   clearTimeout(pending);
   pending = null;
@@ -325,9 +423,19 @@ function commit(a) {
     goto(current(g).bot ? 'play' : 'pass');
     return;
   }
+  if (bank && !g.bank && u.humans === 1) award(g, 0);
+  if (a.type === 'end' && !bot) u.justPassed = null;
+  if (a.type === 'end' && !bot && g.passed.includes(actor)) {
+    u.justPassed = actor;
+    waitUntil = performance.now() + 5100;
+  }
   if (a.type === 'end' && privacy()) {
     goto('pass');
     return;
+  }
+  if (bot && atCasino() && !(bank && !g.bank) && (u.screen !== 'fish' || g.passed.includes(u.casinoSeat))) {
+    if (g.passed.includes(u.guess)) u.guess = null;
+    return refresh();
   }
   if (u.screen !== 'play') goto('play');
   else refresh();
@@ -337,6 +445,7 @@ let payoutTimer;
 function revealSpin(before, g, a) {
   clearTimeout(payoutTimer);
   u.spinning = true;
+  u.casinoSeat = viewer();
   u.payout = movement(before, g, a, u.settings.fast);
   u.prizeId = g.spin.result > 0 ? ownHand().find((id) => !before.hand.includes(id)) : null;
   const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : u.settings.fast ? 1150 : 2100;
@@ -359,7 +468,7 @@ function spinSound(ms) {
   play('key');
   play('roll', 0.1, 1.35);
   play('roll', ms * 0.00041, 1.12);
-  play('tap', ms * 0.00085, 0.75);
+  for (let j = 0; j < 3; j++) play('key', ms * (0.000705 + j * 0.000146), 0.83 + j * 0.16);
 }
 function animatePower(g) {
   const { actor, target, blocked } = g.fx;
@@ -433,7 +542,17 @@ function receive(next, joined) {
     chime(next.bell.seat);
   }
   if (!old) localGame = u.g;
+  next.offset = next.serverTime ? next.serverTime - Date.now() : 0;
   if (!joined && old && next.rev === old.rev) {
+    if (g && old.game && g.players[next.me].dream?.seq !== old.game.players[next.me].dream?.seq) {
+      const me = old.game.players[next.me],
+        d = g.players[next.me].dream;
+      sideFeedback(d, me.dream);
+      me.dream = d;
+      old.offset = next.offset;
+      u.sending = false;
+      return refresh();
+    }
     if (old.host !== next.host || next.seats.some((q, i) => q.online !== old.seats[i].online)) {
       old.host = next.host;
       old.seats = next.seats;
@@ -497,11 +616,18 @@ function receive(next, joined) {
     u.handPage = 0;
     return goto('play');
   }
+  if (old.game.bankNo && g.bankNo !== old.game.bankNo) award(g, next.me);
   if (u.sorted) ownHand().sort(handOrder);
   showNew(old.game.players[old.me].hand);
   const a = next.effect;
   if (a?.type === 'take') a.count = Math.min(2, available(old.game));
   if (a) effects(a, old.game.bank && !g.bank);
+  if (atCasino() && !u.payout && a?.index !== next.me) {
+    if (old.game.bankNo !== g.bankNo || (u.screen === 'fish' && !g.passed.includes(next.me)))
+      return goto('play');
+    if (g.passed.includes(u.guess)) u.guess = null;
+    return refresh();
+  }
   if (a?.type === 'safe' && a.index !== next.me && next.rev === old.rev + 1) return refresh();
   if (u.screen === 'play' && u.vault && a?.index !== next.me && !g.passed.includes(next.me)) return refresh();
   if (u.screen === 'shop' && u.payout && g.turn === next.me) return refresh();
@@ -711,6 +837,22 @@ function action(cmd) {
     id = Number(cmd.match(/\d+$/)?.[0]),
     sel = u.selected;
 
+  if (cmd.startsWith('casinoSeat')) return openCasino('shop', id);
+  if (cmd.startsWith('dreamBet')) return openCasino('bets', id);
+  if (cmd.startsWith('dreamFish')) return openCasino('fish', id);
+  if (cmd === 'exitCasino') return exitCasino();
+  if (cmd === 'backCasino') return goto('shop');
+  if (cmd === 'bets' || cmd === 'fish') {
+    play('tap');
+    return goto(cmd);
+  }
+  if (cmd.startsWith('guess')) {
+    u.guess = id;
+    play('tap');
+    return refresh();
+  }
+  if (cmd === 'placeBet') return sendSide('bet');
+  if (cmd === 'hook' || cmd === 'cast') return sendSide(cmd);
   if (cmd === 'vault') {
     const open = !u.vault;
     clearTimeout(pending);
@@ -743,9 +885,7 @@ function action(cmd) {
     return;
   }
   if (cmd.startsWith('tier')) {
-    if (!g.drawn && canTake(g)) return notice('Сначала возьмите карты');
-    if (g.bought) return table.nudge('cabinet');
-    if (p.score < reels[id].cost) return notice('Не хватает ' + fmt(reels[id].cost - p.score));
+    table.nudge('cabinet' + id);
     u.tier = id;
     play('key');
     refresh();
@@ -950,6 +1090,7 @@ function action(cmd) {
       refresh();
       break;
     case 'shop':
+      if (g.bankNo) return openCasino('shop', viewer());
       u.tier = null;
       u.prizeId = null;
       u.payout = null;
@@ -980,6 +1121,7 @@ function back() {
   if (u.vault) return action('vault');
   if (u.spinning) return;
   if (u.screen === 'shop' && u.payout) return action('collect');
+  if (atCasino() && !u.sending) return u.screen === 'shop' ? exitCasino() : goto('shop');
   if (u.interrupt != null && ['play', 'pass'].includes(u.screen)) return action('returnHand');
   if (u.screen === 'connecting') return action('cancelNet');
   if (u.sending) return;
@@ -1123,6 +1265,8 @@ document.addEventListener('visibilitychange', () => {
         'molt',
         'wallet',
         'shop',
+        'bets',
+        'fish',
         'buy',
         'inspect',
       ].includes(u.screen) &&
@@ -1161,6 +1305,17 @@ function debug() {
       scores: g.players.map((q) => fmt(q.score)),
       market: g.market.map(title),
       spin: g.spin,
+      casino: atCasino()
+        ? {
+            seat: u.casinoSeat,
+            selected: u.tier,
+            guess: u.guess,
+            bet: g.players[u.casinoSeat].dream?.bet,
+            fish: u.screen === 'fish' ? u.biteState : null,
+            catches: g.players[u.casinoSeat].dream?.count || 0,
+          }
+        : undefined,
+      bankNo: g.bankNo,
       hand: visible && (u.net || !current(g).bot || u.interrupt != null) ? ownHand().map(title) : [],
       safe:
         visible && items.some((o) => o.id === 'vault')

@@ -257,3 +257,37 @@ test('private safe survives sync, pass and stand-in, rejects forged and stale mo
   assert(g.players[j].hand.includes(id));
   assert(valid(g));
 });
+
+test('bets and fishing are private, survive sync and do not invalidate simultaneous main moves', () => {
+  const { s, send, view } = setup(4),
+    g = s.game,
+    i = g.turn,
+    j = (i + 1) % 4,
+    k = (i + 2) % 4;
+  const rev = s.rev,
+    base = { match: s.match, bankNo: g.bankNo };
+  const bet = { ...base, type: 'bet', target: i };
+  assert.throws(() => send(j, { ...bet, match: 0 }), /illegal_move/);
+  assert.deepEqual(send(j, bet).events, [{ type: 'state', to: people[j].id }]);
+  assert.equal(s.rev, rev);
+  assert.throws(() => send(j, bet), /illegal_move/);
+  send(i, { type: 'take', rev });
+  assert(g.drawn);
+  assert.equal(view(j).game.players[j].dream.bet, i);
+  assert(!('dream' in view(k).game.players[j]));
+  Object.assign(g, { owner: i, bank: 6, passed: [j] });
+  assert.throws(() => send(k, { ...base, type: 'cast' }), /illegal_move/);
+  const before = s.rev;
+  send(j, { ...base, type: 'cast', rev });
+  const bite = view(j).game.players[j].dream.bite;
+  assert(bite > 0);
+  assert(!('dream' in view(i).game.players[j]));
+  send(j, { type: 'sync' });
+  assert.equal(view(j).game.players[j].dream.bite, bite);
+  assert.throws(() => send(j, { ...base, type: 'hook', bite: 0 }), /illegal_move/);
+  send(j, { ...base, type: 'hook', bite, now: bite + 100 });
+  assert.equal(g.players[j].dream.fish, -1);
+  assert.equal(s.rev, before);
+  send(i, { type: 'end', rev: before });
+  assert.notEqual(g.turn, i);
+});

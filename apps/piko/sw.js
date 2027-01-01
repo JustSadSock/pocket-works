@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.4.0';
-const APP_VERSION = '1.4.0';
+const CACHE_NAME = 'piko-v1.5.0';
+const APP_VERSION = '1.5.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Личный сейф на одну карту. Кража, обмен и «Линька» не затрагивают его содержимое. Открывайте сейф даже во время чужого хода.',
+  'В казино три отдельных автомата. Ставьте на победителя банка в любой ход, а после паса отправляйтесь на рыбалку.',
 ];
 const APP_SHELL = [
   './',
@@ -32,6 +32,7 @@ const APP_SHELL = [
   './assets/lat.woff2',
   './assets/table.min.js',
   './assets/pieces.wav',
+  './assets/lagoon.wav',
   './assets/bell.wav',
   './motion.js',
   './assets/patio.mp3',
