@@ -57,11 +57,14 @@ function buildNetworkUrl(input) {
 }
 
 async function fetchFresh(input) {
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), input instanceof Request ? 1500 : 45000);
   const response = await fetch(buildNetworkUrl(input), {
     cache: 'no-store',
     credentials: 'same-origin',
     redirect: 'follow',
-  });
+    signal: abort.signal,
+  }).finally(() => clearTimeout(timeout));
 
   if (!response || !response.ok) {
     throw new Error(`Fresh application request failed: ${response?.status || 'network'}`);
@@ -80,14 +83,25 @@ async function precacheFreshShell() {
   );
 }
 
-async function networkFirstFresh(request, canonicalUrl, fallbackUrl = canonicalUrl) {
+// A dead network can still report "online". After the first timeout, do not
+// make every module in the dependency graph wait for another failed connection.
+let offlineUntil = 0;
+async function networkFirstFresh(request, canonicalUrl) {
+  const cache = await caches.open(CACHE_NAME);
+  if (!navigator.onLine || (request.mode !== 'navigate' && Date.now() < offlineUntil)) {
+    const hit = await cache.match(canonicalUrl);
+    if (hit) return hit;
+  }
   try {
     const response = await fetchFresh(request);
-    const cache = await caches.open(CACHE_NAME);
     await cache.put(canonicalUrl, response.clone());
+    offlineUntil = 0;
     return response;
-  } catch {
-    return caches.match(canonicalUrl).then((cached) => cached || caches.match(fallbackUrl));
+  } catch (error) {
+    offlineUntil = Date.now() + 12000;
+    const hit = await cache.match(canonicalUrl);
+    if (hit) return hit;
+    throw error;
   }
 }
 
@@ -129,12 +143,32 @@ self.addEventListener('fetch', (event) => {
   if (requestUrl.origin !== self.location.origin) return;
 
   if (event.request.mode === 'navigate') {
-    event.respondWith(networkFirstFresh(event.request, SCOPE_URL.href, SCOPE_URL.href));
+    event.respondWith(networkFirstFresh(event.request, SCOPE_URL.href));
     return;
   }
 
+  // Always contact the platform for update probes. A previously observed
+  // release is usable only if that network request actually failed.
+  const releaseUrl = new URL('./release.json', SCOPE_URL);
+  if (requestUrl.pathname === releaseUrl.pathname && requestUrl.searchParams.has('__pw_probe')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        try {
+          const response = await fetch(event.request);
+          if (response.ok) await cache.put(releaseUrl.href, response.clone());
+          return response;
+        } catch (error) {
+          const previous = await cache.match(releaseUrl.href);
+          if (previous) return previous;
+          throw error;
+        }
+      })()
+    );
+    return;
+  }
   const canonicalUrl = SHELL_KEYS.get(requestUrl.pathname);
   if (!canonicalUrl) return;
 
-  event.respondWith(networkFirstFresh(event.request, canonicalUrl, SCOPE_URL.href));
+  event.respondWith(networkFirstFresh(event.request, canonicalUrl));
 });
