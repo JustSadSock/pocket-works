@@ -294,7 +294,7 @@ function mount(c, f, m, gap, scale) {
   }
 }
 export function drawDie(c, index, d, x, y, r, rotation = pose(index, d.style), open = 0, mini = false) {
-  const faces = mesh(index, d)
+  const body = mesh(index, d)
     .map((f) => ({
       ...f,
       n: apply(rotation, f.dir),
@@ -302,8 +302,8 @@ export function drawDie(c, index, d, x, y, r, rotation = pose(index, d.style), o
       u: apply(rotation, f.u),
       v: apply(rotation, f.v),
     }))
-    .filter((f) => f.n[2] > 0.001)
     .sort((a, b) => a.center[2] - b.center[2])
+  const faces = body.filter((f) => f.n[2] > 0.001)
   const vertices = faces.flatMap((f) => f.vertices.map((v) => apply(rotation, v)))
   const floor = Math.max(...vertices.map((p) => -p[1]))
   const left = Math.min(...vertices.map((p) => p[0])),
@@ -319,6 +319,24 @@ export function drawDie(c, index, d, x, y, r, rotation = pose(index, d.style), o
   footprint(c, 0.12, floor + 0.06, width * 0.65, 0.142, open ? 0.14 : 0.24)
   footprint(c, 0.015, floor + 0.038, width * 0.35, 0.064, 0.36 * (1 - open))
   const m = metals[d.metal].slice(1)
+  // Separated tiles on the far side project past the outline, even though
+  // their engraved sides are facing away. Occlude them with the body below.
+  if (open > 0) {
+    const scale = 1 - 0.23 * open
+    for (const f of body.filter((f) => !f.cap && f.n[2] <= 0.001)) {
+      const tile = insert(f, d.setting)
+      mount(c, tile, m, gap, scale)
+      plane(c, f, add(f.center, mul(f.n, gap - 0.045)), scale)
+      path(c, tile.xy)
+      c.fillStyle = gradient(c, -tile.r, -tile.r, tile.r, tile.r, [m[1], m[0], m[2]])
+      c.fill()
+      path(c, tile.xy, 0.86)
+      c.strokeStyle = m[0]
+      c.lineWidth = tile.r * 0.045
+      c.stroke()
+      c.restore()
+    }
+  }
   for (const f of faces) {
     plane(c, f, f.center, 1)
     if (open > 0 && !f.cap) {

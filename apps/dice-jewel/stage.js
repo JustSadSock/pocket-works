@@ -3,9 +3,9 @@ import { drawDie, canvasSize } from './render.js'
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 export function arrange(w, h) {
   const rows =
-    w / h >= 1.65
+    w / h >= 2.62
       ? [[0, 1, 2, 3, 4, 5, 6]]
-      : w / h >= 0.91
+      : w / h >= 1.12
         ? [
             [2, 6, 5],
             [0, 1, 3, 4],
