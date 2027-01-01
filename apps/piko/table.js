@@ -1,8 +1,7 @@
 import * as T from './assets/table.min.js';
-import { die, cloth } from './print.js';
-import { navy, white } from './art.js';
+import { studio, solid, canvas, dispose } from './studio.js';
 
-// The mesh, its six print plates and the rigid body use +Z as the table normal.
+// The mesh, its six sets of pips and the rigid body use +Z as the table normal.
 const sides = [
   [1, 0, 0, 3],
   [-1, 0, 0, 4],
@@ -42,260 +41,183 @@ export function toss() {
   if (up(side) < 0.97) return toss();
   return { value: side[3], poses };
 }
-function canvas(w, h, paint, ratio = 2.5) {
-  const c = document.createElement('canvas');
-  const r = Math.min(ratio, 2048 / Math.max(w, h));
-  c.width = Math.ceil(w * r);
-  c.height = Math.ceil(h * r);
-  const ctx = c.getContext('2d');
-  ctx.scale(c.width / w, c.height / h);
-  paint(ctx, w, h);
-  return c;
-}
-function texture(c) {
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
-}
-function shape(w, h, r) {
-  const a = w / 2,
-    b = h / 2,
-    t = new T.Shape();
-  r = Math.min(r, a - 0.01, b - 0.01);
-  t.moveTo(-a + r, -b);
-  t.lineTo(a - r, -b);
-  t.quadraticCurveTo(a, -b, a, -b + r);
-  t.lineTo(a, b - r);
-  t.quadraticCurveTo(a, b, a - r, b);
-  t.lineTo(-a + r, b);
-  t.quadraticCurveTo(-a, b, -a, b - r);
-  t.lineTo(-a, -b + r);
-  t.quadraticCurveTo(-a, -b, -a + r, -b);
-  return t;
-}
-function plate(w, h, r, mat) {
-  const geo = new T.ShapeGeometry(shape(w, h, r), 7);
-  const { uv, position: p } = geo.attributes;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / w, 0.5 + p.getY(i) / h);
-  return new T.Mesh(geo, mat);
-}
-function solid(o) {
-  const { w, h, d = 0, r = 0, kind } = o;
-  const g = new T.Group();
-  const mat = (pic) =>
-    new T.MeshBasicMaterial({
-      map: texture(pic),
-      transparent: kind === 'ink',
-      depthWrite: kind !== 'ink',
-      side: T.DoubleSide,
-    });
-  if (kind === 'die') {
-    const block = new T.Mesh(
-      new T.RoundedBoxGeometry(w, w, w, 3, w * 0.15),
-      new T.MeshPhongMaterial({ color: '#fff2d5', shininess: 40 })
-    );
-    g.add(block);
-    for (const [x, y, z, i] of sides) {
-      const face = plate(w * 0.84, w * 0.84, 0.1 * w, mat(canvas(100, 100, (c) => die(c, i), 1.4)));
-      face.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(x, y, z));
-      face.position.set(x * w * 0.501, y * w * 0.501, z * w * 0.501);
-      g.add(face);
-    }
-  } else {
-    const face = plate(w, h, r, mat(o.pic));
-    face.position.z = d / 2 + 0.045;
-    g.add(face);
-    if (d) {
-      const bevel = Math.min(d * 0.32, r * 0.28, 2.8);
-      const geo = new T.ExtrudeGeometry(shape(w - bevel * 2, h - bevel * 2, r - bevel), {
-        depth: d - 2 * bevel,
-        bevelSegments: 3,
-        curveSegments: kind === 'coin' ? 12 : 5,
-        bevelSize: bevel,
-        bevelThickness: bevel,
-      });
-      geo.translate(0, 0, -d / 2 + bevel);
-      const obj = new T.Mesh(
-        geo,
-        new T.MeshPhongMaterial({
-          color: o.edge || '#d4af78',
-          shininess: kind === 'coin' ? 75 : 18,
-          specular: kind === 'coin' ? 0xffc948 : 0x382922,
-        })
-      );
-      g.add(obj);
-      if (kind === 'card' || kind === 'deck') {
-        const back = plate(w, h, r, mat(o.back));
-        back.position.z = -d / 2 - 0.045;
-        back.rotation.y = Math.PI;
-        g.add(back);
-      }
-    }
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = (t) => t * t * (3 - 2 * t);
+const X = new T.Vector3(1, 0, 0),
+  Z = new T.Vector3(0, 0, 1);
+const turn = (axis, angle) => new T.Quaternion().setFromAxisAngle(axis, angle);
+function location(o, buttons) {
+  const rig = o.mount && buttons;
+  const v = new T.Vector3(o.x, rig ? -o.y : o.y, (o.z || 0) + (o.d || 0) / 2);
+  const q = turn(Z, o.yaw || 0)
+    .multiply(turn(X, o.pitch || 0))
+    .multiply(turn(Z, -o.a || 0));
+  if (o.kind === 'die' && !o.roll) q.premultiply(turn(Z, -0.27));
+  if (rig) {
+    const a = turn(X, rig.pitch);
+    v.multiplyScalar(rig.k || 1)
+      .applyQuaternion(a)
+      .add(new T.Vector3(rig.x, rig.y, rig.z));
+    q.premultiply(a);
   }
-  return g;
+  return { x: v.x, y: v.y, z: v.z, q, k: (rig?.k || 1) * (o.scale || 1) };
 }
-function dispose(obj) {
-  obj?.traverse?.((a) => {
-    a.geometry?.dispose();
-    a.material?.map?.dispose();
-    a.material?.dispose();
-  });
-  obj?.removeFromParent?.();
-}
-function shadowMap(w, h, r) {
-  const b = Math.min(17, Math.min(w, h) * 0.23);
-  const m = canvas(
-    w + 4 * b,
-    h + 4 * b,
-    (c) => {
-      c.fillStyle = '#021e23';
-      c.shadowColor = '#021e23';
-      c.shadowBlur = b * 1.7;
-      c.beginPath();
-      c.roundRect(2 * b, 2 * b, w, h, r);
-      c.fill();
-    },
-    1.6
-  );
-  return new T.Mesh(
-    new T.PlaneGeometry(w + 4 * b, h + 4 * b),
-    new T.MeshBasicMaterial({ map: texture(m), transparent: true, depthWrite: false, opacity: 0.27 })
-  );
-}
-const clamp = (x) => Math.max(0, Math.min(1, x));
-const mix = (x, y, t) => x + (y - x) * t;
-export function createTable(el) {
+export function createTable(el, project) {
   let width,
     height,
-    render,
-    flat,
-    ground,
-    clock = 0,
+    room,
+    view,
+    to,
+    from,
+    changed,
     frame = 0,
+    clock = 0,
     last = 0,
     pressed,
     drag,
-    active = false;
-  const ctx = el.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+    active = false,
+    orbit,
+    panorama = null,
+    rack,
+    az = 0,
+    alt = 0;
+  const options = { antialias: true, alpha: false, preserveDrawingBuffer: true };
+  const context = el.getContext('webgl2', options) || el.getContext('webgl', options);
+  if (!context) throw Error('WebGL');
+  // Rasterizing MSAA at phone DPR on a CPU can stall touch input. Keep
+  // the same meshes, materials, lights and depth buffers in this path.
+  const info = context.getExtension('WEBGL_debug_renderer_info');
+  const software =
+    info &&
+    /swiftshader|llvmpipe|software rasterizer|microsoft basic render/i.test(
+      context.getParameter(info.UNMASKED_RENDERER_WEBGL)
+    );
+  const render = new T.WebGLRenderer({ canvas: el, context, ...options });
   const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 4000);
-  const tilt = 0.33,
-    cs = Math.cos(tilt),
-    sn = Math.sin(tilt);
-  const pieces = new Map(),
-    reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const light = new T.DirectionalLight(0xfff2d7, 2.25);
-  light.position.set(-420, 670, 840);
-  scene.add(light, new T.AmbientLight(0xfff6e4, 1.64));
-  cam.position.set(0, -1500 * sn, 1500 * cs);
-  cam.lookAt(0, 0, 0);
-  if (ctx) render = new T.WebGLRenderer({ canvas: el, context: ctx, antialias: true, alpha: false });
-  else flat = el.getContext('2d');
-  const clear = (p) => {
-    dispose(p.mesh);
-    dispose(p.shadow);
-  };
+    cam = new T.PerspectiveCamera(43, 1, 65, 6000),
+    pieces = new Map();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const ray = new T.Raycaster();
+  const sun = new T.DirectionalLight(0xfff1e3, 2.16);
+  sun.position.set(-475, -315, 920);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -630, right: 630, bottom: -620, top: 640, near: 50, far: 2200 });
+  sun.shadow.camera.updateProjectionMatrix();
+  const shadowSize = software ? 768 : 1536;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
+  sun.shadow.normalBias = 0.48;
+  sun.shadow.bias = -0.00028;
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = T.PCFSoftShadowMap;
+  render.setOpaqueSort(
+    (a, b) => a.renderOrder - b.renderOrder || a.z - b.z || a.material.id - b.material.id || a.id - b.id
+  );
+  const sky = new T.HemisphereLight('#fff9f3', '#ffe4c3', 1.53);
+  sky.position.set(0, -0.4, 1);
+  const fill = new T.DirectionalLight(0xe4faff, 0.73);
+  fill.position.set(310, 512, 295);
+  scene.background = new T.Color('#ffda94');
+  scene.add(sun, sky, fill);
+  const clean = (o) => dispose(o.mesh);
   function resize(w, h) {
     if (width === w && height === h) return;
     width = w;
     height = h;
-    const scale = Math.min(2.6, 2048 / Math.max(w, h), Math.max(1.6, (devicePixelRatio * el.clientWidth) / w));
-    if (render) {
-      render.setSize(Math.ceil(w * scale), Math.ceil(h * scale), false);
-      Object.assign(cam, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
-      cam.updateProjectionMatrix();
-    } else {
-      el.width = Math.ceil(w * scale);
-      el.height = Math.ceil(h * scale);
-    }
-    dispose(ground);
-    ground = canvas(w, h, cloth, 1.8);
-    if (render) {
-      ground = new T.Mesh(new T.PlaneGeometry(w, h / cs), new T.MeshBasicMaterial({ map: texture(ground) }));
-      ground.position.set(0, -sn / cs, -1);
-      scene.add(ground);
-    }
-    pieces.forEach(clear);
+    const scale = Math.min(
+      software ? 1.33 : 2,
+      Math.sqrt((software ? 460000 : 1360000) / (w * h)),
+      2048 / Math.max(w, h),
+      Math.max(1.42, (devicePixelRatio * el.clientWidth) / w)
+    );
+    render.setSize(Math.ceil(w * scale), Math.ceil(h * scale), false);
+    cam.aspect = w / h;
+    dispose(room);
+    room = null;
+    view = null;
+    pieces.forEach((o) => {
+      clean(o);
+      o.group?.g.removeFromParent();
+    });
+    rack = null;
     pieces.clear();
   }
   function build(o) {
-    o.pic = canvas(o.tw || o.w, o.th || o.h, o.paint, o.ratio);
+    if (o.paint) o.pic = canvas(o.tw || o.w, o.th || o.h, o.paint, o.ratio);
     if (o.kind === 'card' || o.kind === 'deck') o.back = canvas(200, 280, o.reverse, 1);
-    if (!render) return;
-    o.mesh = solid(o);
+    o.mesh = solid(o, sides);
     scene.add(o.mesh);
-    if (o.d > 0 || o.kind === 'die') {
-      o.shadow = shadowMap(o.w, o.h, o.r);
-      scene.add(o.shadow);
-    }
   }
-  // The pot constrains each token laterally. Integrate vertical momentum at
-  // fixed steps and resolve contacts from the stack to the incoming token.
-  function moveTokens(dt) {
-    const pile = [...pieces.values()].filter((o) => o.kind === 'coin' && !o.out).sort((a, b) => a.end.z - b.end.z);
-    for (let remaining = Math.min(1000, dt); remaining > 0; remaining -= 1000 / 180) {
-      const h = Math.min(remaining / 1000, 1 / 180);
-      for (const [i, o] of pile.entries()) {
-        if (!o.ms || reduce.matches) {
-          o.alt = o.end.z;
-          continue;
-        }
-        if (clock - remaining < o.startAt) continue;
-        o.vz -= 2900 * h;
-        o.alt += o.vz * h;
-        let floor = o.base || 0;
-        for (let j = 0; j < i; j++) {
-          const q = pile[j];
-          if (Math.hypot(q.x - o.x, q.y - o.y) < (q.w + o.w) * 0.48) floor = Math.max(floor, q.alt + q.d);
-        }
-        floor = Math.max(floor, o.end.z);
-        if (o.alt < floor) {
-          o.alt = floor;
-          o.vz = o.vz < -65 ? -o.vz * 0.235 : 0;
-        }
-      }
-    }
-    for (const o of pile) if (Math.abs(o.vz) > 1) active = true;
+  // One transform for the rigid assembly. Button travel and the die roll
+  // are local to this board, so keys never arrive through the wood.
+  function hinge(target) {
+    const g = new T.Group();
+    scene.add(g);
+    const b = target.buttons;
+    return { g, point: new T.Vector3(b.x, b.y, b.z), born: clock };
   }
-  function present(list) {
-    drag = null;
+  function present(list, target) {
     pressed = null;
+    drag = null;
+    orbit = null;
+    panorama = null;
+    if (!room) {
+      room = studio(target.wide, target.span);
+      scene.add(room);
+    }
+    if (!view || target.screen !== to.screen || target.aim !== to.aim) {
+      from = view || { ...target, tilt: target.tilt + 0.135, yaw: target.yaw + 0.155, d: target.d + 95 };
+      changed = clock;
+    }
+    const change = !view || target.screen !== to.screen;
+    if (change) {
+      if (rack) {
+        for (const [key, o] of [...pieces]) {
+          if (o.group !== rack) continue;
+          pieces.delete(key);
+          pieces.set(Symbol(o.id), o);
+        }
+        rack = null;
+      }
+      if (target.buttons) rack = hinge(target);
+    }
+    to = target;
     const seen = new Set();
     for (const o of list) {
       const old = pieces.get(o.id);
       seen.add(o.id);
       const same = old && o.tag === old.tag && old.w === o.w && old.h === o.h && old.d === o.d;
-      if (same) Object.assign(o, { pic: old.pic, mesh: old.mesh, shadow: old.shadow });
+      if (same) o.mesh = old.mesh;
       else {
-        if (old) clear(old);
+        if (old) clean(old);
         build(o);
       }
-      const end = { x: o.x, y: o.y, z: o.z || 0, a: o.a || 0, k: 1 };
-      const start = old?.now || {
-        ...end,
-        x: o.from?.x ?? o.x,
-        y: o.from?.y ?? o.y + 24,
-        z: o.from?.z ?? end.z + 26,
-        k: o.from?.k ?? 0.84,
-      };
-      const moves = !old || Object.keys(end).some((key) => Math.abs(start[key] - end[key]) > 0.01);
+      if (o.mount) {
+        o.group = rack;
+        rack.g.add(o.mesh);
+      }
+      const end = location(o, target.buttons);
+      const entry = o.mount
+        ? end
+        : o.kind === 'friend'
+          ? { ...end, z: end.z - 54 }
+          : { ...end, y: end.y + 26, z: end.z + 56 };
+      const start =
+        old?.now ||
+        (o.from ? (o.mount ? location({ ...o, ...o.from }, target.buttons) : { ...end, ...o.from }) : entry);
+      const travel = Math.hypot(start.x - end.x, start.y - end.y, start.z - end.z);
       const rolling = o.roll && o.roll !== old?.roll;
       if (old && !old.out) o.flip = false;
-      if (old && !same && o.id.startsWith('hero')) {
-        o.flip = true;
-        start.k = 0.8;
-        start.z += 15;
-      }
-      const flight = moves && o.kind === 'card' && Math.hypot(start.x - end.x, start.y - end.y) > 36;
+      if (old && !same && o.id.startsWith('hero')) o.flip = true;
+      const flight = !o.mount && travel > 42 && o.kind === 'card';
       const ms = reduce.matches
         ? 0
-        : o.flip && old
-          ? 390
-          : rolling
-            ? o.roll.poses.length / 0.15
-            : moves
-              ? o.ms || (flight ? 440 : 320)
+        : rolling
+          ? o.roll.poses.length / 0.15
+          : o.flip || flight
+            ? 495
+            : travel > 0.01 || end.q.angleTo(start.q) > 0.001 || Math.abs(start.k - end.k) > 0.001
+              ? o.ms || 420
               : 0;
       Object.assign(o, {
         start,
@@ -307,7 +229,7 @@ export function createTable(el) {
         ms,
       });
       if (o.kind === 'coin') {
-        o.alt = ms ? (old?.alt ?? start.z + (o.delay || 0) * 0.45) : end.z;
+        o.alt = ms ? (old?.alt ?? start.z + (o.delay || 0) * 0.24) : end.z;
         o.vz = old?.vz || 0;
       }
       pieces.set(o.id, o);
@@ -317,102 +239,178 @@ export function createTable(el) {
         o.out = true;
         o.start = { ...o.now };
         o.startAt = clock;
-        o.ms = reduce.matches ? 0 : 210;
+        const conceal =
+          target.screen === 'pass' || target.screen === 'menu' || (o.drag && target.screen !== 'play');
+        o.ms = reduce.matches || conceal ? 0 : 285;
         o.rolling = false;
-        o.end = { ...o.start, y: o.y + (o.kind === 'card' ? -65 : 35), k: 0.001 };
-        if (o.to) o.end = { ...o.end, ...o.to };
+        o.flip = false;
+        o.flight = false;
+        o.end = o.group
+          ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
+          : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };
       }
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
     draw(0);
-    wake();
+    if (active) wake();
+  }
+  function camera(dt) {
+    const t = reduce.matches ? 1 : clamp((clock - changed) / 605);
+    if (t < 1) active = true;
+    view = {};
+    for (const k of ['tilt', 'yaw', 'f', 'd', 'aim', 'center']) view[k] = mix(from[k], to[k], ease(t));
+    if (panorama !== null) {
+      const progress = clamp((clock - panorama) / 3300);
+      az = 0.75 * Math.sin(progress * Math.PI * 2) * Math.sin(progress * Math.PI);
+      alt = 0.185 * Math.sin(progress * Math.PI);
+      if (progress === 1) panorama = null;
+      else active = true;
+    } else if (!orbit) {
+      const decay = Math.exp(-dt / 128);
+      az *= decay;
+      alt *= decay;
+      if (Math.abs(az) + Math.abs(alt) < 0.001) {
+        az = 0;
+        alt = 0;
+      } else active = true;
+    }
+    const yaw = view.yaw + az,
+      tilt = Math.max(0.24, Math.min(1.34, view.tilt + alt));
+    const dist = view.d * (1 + Math.abs(az) * 0.16 + Math.abs(alt) * 0.2);
+    cam.fov = (2 * Math.atan(height / (2 * view.f)) * 180) / Math.PI;
+    cam.up.set(0, 0, 1);
+    cam.position.set(
+      Math.sin(yaw) * Math.sin(tilt) * dist,
+      view.center - Math.cos(yaw) * Math.sin(tilt) * dist,
+      view.aim + Math.cos(tilt) * dist
+    );
+    cam.lookAt(0, view.center, view.aim);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+  }
+  // A button's invisible keyboard target is the projection of its actual face.
+  // Pointer picking below uses the geometry, even from a side view.
+  function bounds(o) {
+    const x = -o.w / 2,
+      w = o.hit || o.w,
+      h = o.h;
+    const points = [];
+    for (const a of [x, x + w])
+      for (const b of [-h / 2, h / 2])
+        points.push(new T.Vector3(a, b, o.d * 0.5).applyMatrix4(o.mesh.matrixWorld).project(cam));
+    const xs = points.map((p) => ((1 + p.x) * width) / 2),
+      ys = points.map((p) => ((1 - p.y) * height) / 2);
+    const l = Math.min(...xs),
+      t = Math.min(...ys),
+      r = Math.max(...xs),
+      b = Math.max(...ys);
+    o.rect = { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t, depth: points[0].z };
+    project(o);
+  }
+  // Fixed substeps and non-penetration for a vertical stack of chips.
+  function gravity(dt) {
+    const pile = [...pieces.values()]
+      .filter((o) => o.kind === 'coin' && !o.out && !o.mount)
+      .sort((a, b) => a.end.z - b.end.z);
+    for (let pending = Math.min(dt, 1000); pending > 0; pending -= 1000 / 180) {
+      const step = Math.min(pending * 0.001, 1 / 180);
+      for (let i = 0; i < pile.length; i++) {
+        const o = pile[i];
+        if (!o.ms || clock - pending < o.startAt) continue;
+        o.vz -= 2850 * step;
+        o.alt += o.vz * step;
+        let min = o.end.z;
+        for (let j = 0; j < i; j++) {
+          const other = pile[j],
+            r = (o.w + other.w) * 0.486;
+          if (Math.hypot(o.end.x - other.end.x, o.end.y - other.end.y) < r)
+            min = Math.max(min, other.alt + (o.d + other.d) / 2);
+        }
+        if (o.alt < min) {
+          o.alt = min;
+          o.vz = o.vz < -70 ? -o.vz * 0.22 : 0;
+        }
+      }
+    }
+    for (const o of pile) if (Math.abs(o.vz) > 1) active = true;
   }
   function draw(dt) {
     clock += dt;
     active = false;
-    moveTokens(dt);
+    camera(dt);
+    gravity(dt);
+    if (rack) {
+      const slide = reduce.matches ? 0 : 1 - ease(clamp((clock - rack.born) / 485));
+      const { g, point } = rack;
+      g.rotation.set(slide * 0.11, 0, slide * 0.145);
+      g.position.copy(point).applyQuaternion(g.quaternion).negate().add(point);
+      g.position.x += slide * (from.screen === to.screen ? 32 : 420);
+      g.position.z += slide * 94;
+      if (slide > 0) active = true;
+    }
     for (const [id, o] of pieces) {
-      const age = clock - o.startAt;
-      const t = o.ms ? clamp(age / o.ms) : 1;
-      if (t === 1 && o.out) {
-        clear(o);
+      const t = o.ms ? clamp((clock - o.startAt) / o.ms) : 1;
+      if (o.out && t === 1) {
+        clean(o);
+        if (o.group && o.group !== rack && !o.group.g.children.length) o.group.g.removeFromParent();
         pieces.delete(id);
         continue;
       }
       if (t < 1) active = true;
-      const e = t * t * (3 - 2 * t),
+      const e = ease(t),
+        rise = Math.sin(e * Math.PI),
         b = o.now;
-      for (const k in o.end) b[k] = mix(o.start[k], o.end[k], e);
-      if (o.flight && t < 1) b.z += 4 * t * (1 - t) * Math.min(68, height * 0.13);
-      if (o.kind === 'coin' && !o.out) b.z = o.alt;
-      if (o.flip) b.z = Math.max(b.z, Math.sin(e * Math.PI) * o.w * 0.51);
-      if (drag?.id === id) {
-        b.x += drag.dx;
-        b.y += drag.dy;
-        b.z = 90;
-        b.a *= 0.4;
+      for (const k of ['x', 'y', 'z', 'k']) b[k] = mix(o.start[k], o.end[k], e);
+      b.q = o.start.q.clone().slerp(o.end.q, e);
+      if (o.flight) b.z += rise * 82;
+      if (o.flip) {
+        b.z += rise * o.w * 0.48;
+        b.q.multiply(turn(new T.Vector3(0, 1, 0), (1 - e) * Math.PI));
       }
-      if (id === pressed && !drag) {
-        b.k *= 0.96;
-        b.z = Math.max(0, b.z - 2);
-      }
-      if (o.rolling && o.roll) {
-        b.pose = o.roll.poses[Math.floor((o.roll.poses.length - 1) * t)];
+      if (o.kind === 'coin' && !o.mount && !o.out) b.z = o.alt;
+      if (o.roll && !o.out) {
+        const pose = o.roll.poses[Math.floor((o.roll.poses.length - 1) * (o.rolling ? t : 1))];
         const final = o.roll.poses.at(-1);
-        b.x += o.w * (b.pose.dx - final.dx) * 0.55 * (1 - e);
-        b.y -= o.w * (b.pose.dy - final.dy) * 0.5 * (1 - e);
-        b.z += o.w * Math.max(0, b.pose.h - 0.5);
-      } else b.pose = o.roll?.poses.at(-1);
-      if (!render) continue;
+        b.x += o.w * (pose.dx - final.dx) * 0.32 * (1 - e);
+        b.y += o.w * (pose.dy - final.dy) * 0.32 * (1 - e);
+        b.z += o.w * Math.max(0, pose.h - 0.5);
+        b.q.copy(pose.q);
+      }
+      if (drag?.id === id) {
+        b.x += ((drag.dx * view.d) / view.f) * 0.87;
+        b.z -= ((drag.dy * view.d) / view.f) * 0.65;
+        b.z = Math.max(o.end.z + 13, b.z);
+        b.y -= 28 + drag.dy * 0.38;
+        b.q.multiply(turn(X, -0.21));
+      }
       const mesh = o.mesh;
-      const z = b.z + ((o.d || 0) * b.k) / 2;
-      mesh.position.set(b.x - width / 2, (height / 2 - b.y + sn * z) / cs, z);
-      mesh.scale.setScalar(Math.max(0.001, b.k));
-      const lift = Math.sin(Math.PI * t);
-      if (b.pose) mesh.quaternion.copy(b.pose.q);
-      else
-        mesh.rotation.set(
-          o.kind === 'die' ? 0.27 : o.flight ? 0.29 * lift : 0,
-          o.kind === 'die' ? -0.28 : o.flip ? (1 - e) * Math.PI : o.flight ? 0.14 * lift : 0,
-          -b.a,
-          'ZXY'
-        );
-      if (o.shadow) {
-        const s = o.shadow;
-        const base = o.base || 0;
-        s.position.set(
-          mesh.position.x + (z - base) * 0.19,
-          (height / 2 - b.y - (z - base) * 0.26 + sn * base) / cs,
-          base + 0.08
-        );
-        s.rotation.z = -b.a;
-        s.scale.setScalar(b.k * (1 + 0.0015 * (z - base)));
-        s.material.opacity = Math.max(0.08, 0.39 - (z - base) * 0.003);
-        s.renderOrder = base;
+      mesh.position.set(b.x, b.y, b.z);
+      mesh.quaternion.copy(b.q);
+      if (pressed === id && !drag) mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
+      mesh.scale.setScalar(Math.max(0.0001, b.k));
+    }
+    render.shadowMap.autoUpdate = !(orbit && !active);
+    render.render(scene, cam);
+    for (const o of pieces.values()) if (o.cmd && !o.out) bounds(o);
+  }
+  function pick(x, y) {
+    ray.setFromCamera({ x: (x * 2) / width - 1, y: 1 - (y * 2) / height }, cam);
+    let best,
+      dist = Infinity;
+    for (const o of pieces.values()) {
+      if (!o.cmd || o.out) continue;
+      const hit = ray.intersectObject(o.mesh, true)[0];
+      if (hit && hit.distance < dist) {
+        dist = hit.distance;
+        best = o;
       }
     }
-    if (render) render.render(scene, cam);
-    else {
-      flat.setTransform(el.width / width, 0, 0, el.height / height, 0, 0);
-      flat.drawImage(ground, 0, 0, width, height);
-      for (const o of [...pieces.values()].sort((a, b) => a.now.z - b.now.z)) {
-        const { x, y, a, k, z } = o.now;
-        flat.save();
-        flat.translate(x, y);
-        flat.rotate(a);
-        flat.scale(k, k);
-        if (o.d) {
-          flat.shadowColor = '#06252770';
-          flat.shadowBlur = 12 + z * 0.4;
-          flat.shadowOffsetY = o.d * 0.9 + z * 0.15;
-        }
-        flat.drawImage(o.pic, -o.w / 2, -o.h / 2, o.w, o.h);
-        flat.restore();
-      }
-    }
+    return best;
   }
   function tick(time) {
     frame = 0;
     if (document.hidden) return;
-    draw(last ? Math.min(90, time - last) : 0);
+    draw(last ? Math.max(0, Math.min(260, time - last)) : 0);
     last = time;
     if (active) frame = requestAnimationFrame(tick);
   }
@@ -427,16 +425,39 @@ export function createTable(el) {
     resize,
     present,
     wake,
-    webgl: !!render,
+    pick,
+    webgl: true,
     advance: (ms) => draw(ms),
     press: (id) => {
       pressed = id;
-      wake();
+      if (!reduce.matches) wake();
     },
     drag: (id, dx, dy) => {
+      if (!id && !drag) return;
       drag = id ? { id, dx, dy } : null;
       wake();
     },
-    at: (id) => pieces.get(id)?.now,
+    tour: () => {
+      panorama = clock;
+      wake();
+    },
+    look: (dx, dy) => {
+      panorama = null;
+      orbit = dx != null;
+      if (orbit) {
+        az = Math.min(1.08, Math.max(-1.08, (dx * 2.08) / width));
+        alt = Math.min(0.53, Math.max(-0.69, (-dy * 1.45) / height));
+      } else if (reduce.matches) {
+        az = alt = 0;
+      }
+      wake();
+    },
+    debug: () => ({
+      projection: 'perspective',
+      tilt: view.tilt + alt,
+      yaw: view.yaw + az,
+      triangles: render.info.render.triangles,
+      drawCalls: render.info.render.calls,
+    }),
   };
 }

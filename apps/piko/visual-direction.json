@@ -4,7 +4,7 @@
   "product": "piko",
   "direction": {
     "premise": "A brisk race to steal a pile of brass tokens at a sunny card table.",
-    "composition": "A tilted triplet of oversized picture cards fans out over a maple control tray. During play the bank sits across from a near hand.",
+    "composition": "Three upright picture cards and solid enamel letters stand in a grooved rail. Across the table each player sits with a private fan, turned wooden animal and score marker.",
     "shapeLanguage": "Small rounded paper corners, milled key edges, round chips and broad petal cuts repeat at two scales.",
     "surfaceAndMaterial": "Fine teal twill beneath a polished die, screen printed paper and golden birch grain.",
     "paletteLogic": "Coral starts the game. A cream paper ground isolates six saturated independent suit inks.",
@@ -40,14 +40,14 @@
     ]
   },
   "production": {
-    "renderer": "WebGL uses extruded profiles, physical dice and texture plates drawn from vector paths. Semantic controls track the objects.",
+    "renderer": "A perspective camera orbits one WebGL table. Solid letters, pawns, easel-mounted keys and vector prints share a directional shadow map. Raycasts pick the moving pieces.",
     "focalAsset": "An original smiling flower with seven petals on the lead card. Six inks can reprint any one of the ninety-six motifs."
   },
   "motion": {
     "character": "Crisp paper sliding, brass falling under gravity, a sharp clatter from the bouncing die.",
     "action": "Press Play to bring the maple seat selector to the center of the table.",
     "anticipation": "The red key sinks into its tray on contact.",
-    "response": "The fan clears and the setup controls arrive on the same piece of maple.",
+    "response": "The card stand clears. A maple easel arrives with its controls attached as the camera turns.",
     "followThrough": "The player markers settle over the tray and the die key becomes accessible.",
     "interruption": "Repeated taps start at the current transforms. Cancelling motion returns the card to its place.",
     "reducedMotion": "Show the new spread immediately with a lifted selection and the resulting score."

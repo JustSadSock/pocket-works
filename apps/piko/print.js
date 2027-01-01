@@ -99,44 +99,6 @@ export function coin(ctx, half = false) {
   }
   shine(29, 22, 9, '#fffde9');
 }
-export function die(ctx, value) {
-  const { box, dot } = brush(ctx);
-  box(0, 0, 100, 100, 16, '#fff7dc', null);
-  const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]][value - 1];
-  for (const i of pips) {
-    const x = 25 + (i % 3) * 25,
-      y = 25 + Math.floor(i / 3) * 25,
-      r = value === 1 ? 14 : 8;
-    dot(x, y + 1.7, r + 1, '#ffffff');
-    dot(x, y, r, value === 1 ? inks[0] : navy);
-    dot(x - 1, y - 2, r * 0.72, value === 1 ? '#da3542' : '#0e2434');
-  }
-}
-export function logo(ctx) {
-  // Four hand-lettered enamel inlays, raised cream keyline, offset navy foot.
-  const { save, path, shine } = brush(ctx);
-  const letters = [
-    'M0 8Q0 0 8 0H67Q74 0 74 7V90H47V24H27V90H0Z',
-    'M0 0H26V46L51 0H77V90H51V45L26 90H0Z',
-    'M0 0H27V34L50 0H81L51 43 83 90H50L27 54V90H0Z',
-    'M41 0C95 0 95 92 41 92C-13 92 -13 0 41 0ZM41 25C24 25 24 67 41 67C58 67 58 25 41 25Z',
-  ];
-  for (let [y, s, l] of [
-    [11, navy, 19],
-    [6, navy, 19],
-    [5, white, 14],
-    [0, white, 14],
-    [0, null, 0],
-  ]) {
-    letters.forEach((p, i) =>
-      save(19 + 83 * i, 21 + y + [2, -5, -7, -1][i], [-0.08, -0.04, 0.01, 0.1][i], () =>
-        path(p, [inks[0], gold, inks[3], inks[2]][i], s, l)
-      )
-    );
-  }
-  shine(340, 15, 12, gold);
-  shine(8, 14, 8, white);
-}
 export function cloth(ctx, w, h) {
   const { box, save, oval, line, shine, path } = brush(ctx);
   let seed = 7241;
@@ -163,23 +125,6 @@ export function cloth(ctx, w, h) {
   ctx.fillStyle = ctx.createPattern(tile, 'repeat');
   ctx.fillRect(0, 0, w * 2, h * 2);
   ctx.restore();
-  const gap = Math.max(13, Math.min(w, h) * 0.035);
-  box(gap, gap, w - 2 * gap, h - 2 * gap, 42, null, '#0757534d', 2);
-  ctx.setLineDash([4, 4]);
-  box(gap + 3, gap + 3, w - 2 * gap - 6, h - 2 * gap - 6, 40, null, '#f2ffc560', 1.15);
-  ctx.setLineDash([]);
-  // Screen-printed fern shadows fall across the two distant corners.
-  for (let i = 0; i < 2; i++)
-    save(i ? w : 0, i ? h : 0, i ? Math.PI : 0, () => {
-      save(-36, 110, -0.54, () => {
-        for (let j = 0; j < 10; j++)
-          save(j * 24, 0, 0, () => {
-            for (let s of [-1, 1])
-              save(0, 0, s * (0.8 - j * 0.035), () => oval(45, 0, 54 - j * 2, 9 - j * 0.45, '#07595a25', null));
-          });
-        line('M-20 0H260', '#07595a22', 5);
-      });
-    });
   for (let x = 46; x < w; x += 63)
     for (let y = 49; y < h; y += 63) shine(x + (Math.floor(y / 63) % 2) * 30, y, 3.5, '#ebffc522');
 }

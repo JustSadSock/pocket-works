@@ -1,24 +1,19 @@
 import {
-  families,
-  colors,
   powers,
   detail,
   price,
   fmt,
   title,
-  family,
   power,
-  ink,
   match,
   sets,
   current,
   available,
   canTake,
   reason,
-  names,
 } from './rules.js';
-import { brush, navy, white, gold, inks, shades, draw } from './art.js';
-import { card, coin, key, die, maple, type, logo } from './print.js';
+import { navy, white, gold } from './art.js';
+import { card, coin, key, maple, type } from './print.js';
 const red = '#e94745',
   green = '#126e65',
   light = '#fff2c9',
@@ -36,6 +31,7 @@ const rules = [
     'сыграть один набор, купить одну особую',
     'карту и применить одну особую карту.',
     'Порядок выбираете вы.',
+    'Потяните стол, чтобы сменить ракурс.',
   ],
   [
     'Собрать набор',
@@ -104,6 +100,7 @@ export function layout(u, W, H) {
       base: 11,
       r: Math.min(14, h * 0.29),
       cmd,
+      top: col,
       label,
       edge:
         col === red
@@ -130,7 +127,7 @@ export function layout(u, W, H) {
       r: w * 0.085,
       reverse,
       cmd,
-      tag: 'tile' + idx,
+      tag: 'tile' + idx + (opts.raised ? 'up' : ''),
       label: idx < 0 ? 'Взять из колоды' : title(idx),
       edge: '#d6bf98',
       ...opts,
@@ -143,6 +140,7 @@ export function layout(u, W, H) {
       ratio: 1.4,
       z,
       kind: 'coin',
+      half,
       tag: 'coin' + half,
       d: w * 0.14,
       r: w * 0.5,
@@ -151,7 +149,7 @@ export function layout(u, W, H) {
     });
   }
   function dice(id, x, y, w, roll, extra = {}) {
-    put(id, x, y, w, w, (c) => die(c, roll?.value || 5), {
+    put(id, x, y, w, w, null, {
       tw: 100,
       th: 100,
       kind: 'die',
@@ -163,21 +161,6 @@ export function layout(u, W, H) {
       ...extra,
     });
   }
-  function top(inGame = false) {
-    if (!inGame)
-      btn('home', '‹   Pocket Works', Math.max(85, W * 0.08), 38, 137, 39, 'exit', light, 15, {
-        z: 1,
-        base: 0,
-        d: 6,
-      });
-    else btn('pause', 'Меню', 55, 36, 76, 40, 'pause', light, 15, { z: 1, base: 0, d: 6 });
-    if (!inGame)
-      btn('audio', u.settings.sound ? 'Звук вкл' : 'Звук выкл', W - 66, 38, 99, 39, 'audio', light, 14, {
-        z: 1,
-        base: 0,
-        d: 6,
-      });
-  }
   function board(id, x, y, w, h, extra = {}) {
     put(id, x, y, w, h, maple, { kind: 'tray', d: 11, r: 19, edge: '#995027', ...extra });
   }
@@ -185,12 +168,6 @@ export function layout(u, W, H) {
     w = Math.min(w, W - 24);
     h = Math.min(h, H - 24);
     const y = cy - h / 2;
-    if (W > 650) {
-      tile('side-a', 40, mid - w / 2 - 91, cy - 93, 117, null, { a: -0.31 });
-      tile('side-b', 16, mid + w / 2 + 103, cy + 80, 129, null, { a: 0.25 });
-      dice('cube', mid + w / 2 + 78, cy - 91, 52);
-      chip('loose', mid - w / 2 - 82, cy + 83, 39);
-    }
     board('board', mid, cy, w, h);
     text('headline', title, mid, y + 42, w - 42, 26, navy, 12);
     return { y, w: w - 42, h };
@@ -207,70 +184,229 @@ export function layout(u, W, H) {
     text('count', page + 1 + '  /  ' + n, mid, y, w - 125, 16, base ? navy : white, base + 1);
     btn('next', '›', mid + w / 2 - 25, y, 50, 39, 'next', white, 27, opt);
   }
-  if (s === 'menu') {
-    top();
-    if (u.recovery) text('lost', 'Не удалось прочитать сохранение', mid, H - 19, W - 42, 14);
-    const resumed = g && g.winner < 0;
-    const scale = Math.min(wide ? 1.1 : 1.02, (H - 82) / (wide ? 420 : 595), W / (wide ? 760 : 390));
-    const x = wide ? W * 0.27 : mid,
-      y = wide ? cy : cy - 114 * scale;
-    const mx = wide ? W * 0.746 : mid,
-      my = wide ? cy + 18 : cy + 188 * scale;
-    const poses = [
-      [-87, 12, -0.33, 1],
-      [86, 12, 0.34, 2],
-      [0, -23, -0.055, 3],
-    ];
-    const hero = [49, 16, 0];
-    poses.forEach(([dx, dy, a, z], i) =>
-      tile('hero' + i, hero[i], x + dx * scale, y + dy * scale, 137 * scale, 'fan', {
-        z: z * 3,
-        a,
-        delay: i * 50,
-        label: 'Сменить картинки',
-        tag: 'cover' + i + u.fan,
-        paint: (c) => card(c, [hero, [88, 56, 12], [34, 67, 29]][u.fan][i]),
-      })
+  const resumed = g && g.winner < 0;
+  const live =
+    !!g &&
+    !['menu', 'setup', 'confirm'].includes(s) &&
+    (!['settings', 'help'].includes(s) || u.returnTo === 'pause');
+  const viewer = live ? (p.bot ? 0 : g.turn) : 0;
+  const players = live ? g.players : null;
+  const band = wide ? Math.min(1130, W) : Math.min(W, 600);
+  const seats = players ? players.length - 1 : Math.max(1, u.count - 1);
+  const play = s === 'play';
+  const hero = s === 'menu';
+  const cHeight = wide ? 591 : 810;
+  const focal = wide ? 965 : 1270;
+  const fit = Math.min(H / cHeight, band / (wide ? 860 : 390));
+  const view = {
+    tilt: wide ? 0.764 : 0.708,
+    d: focal,
+    f: focal * fit,
+    aim: wide ? 53 : 13,
+    center: wide ? -9 : 0,
+    yaw: 0,
+    screen: s,
+    span: band,
+    wide,
+  };
+  function prop(id, kind, x, y, z, w, h, d, attrs = {}) {
+    return put(id, x, y, w, h, null, { kind, z, d, ...attrs });
+  }
+  function bar(id, x, y, z, w, h, d, edge, tint, attrs = {}) {
+    prop(id, 'stand', x, y, z, w, h, d, { edge, tint, tag: id + edge + tint, ...attrs });
+  }
+  function sign(id, lines, x, y, z, w, h, sz, options = {}) {
+    const { color = '#165c59', fg = white } = options;
+    const obj = put(
+      id,
+      x,
+      y,
+      w,
+      h,
+      (c) => {
+        c.fillStyle = color;
+        c.fillRect(0, 0, w, h);
+        lines.forEach((str, i) =>
+          type(
+            c,
+            str,
+            w / 2,
+            h * (lines.length > 1 ? (i ? 0.72 : 0.3) : 0.52),
+            i ? sz * 0.83 : sz,
+            i ? options.small || fg : fg,
+            w - 11
+          )
+        );
+      },
+      {
+        kind: 'key',
+        r: Math.min(10, h * 0.27),
+        d: 9,
+        z,
+        edge: '#69381e',
+        top: options.trim || '#f9be6a',
+        tag: [id, ...lines, color, fg, sz, options.trim, options.small].join(),
+        ...options,
+      }
     );
-    put('logo', x, y + 119 * scale, 320 * scale, 120 * scale, logo, { tw: 360, th: 135, z: 20, a: -0.048 });
-    dice('cube', x - 138 * scale, y + 60 * scale, 46 * scale, u.toy, {
-      cmd: 'toss',
-      label: 'Бросить кубик',
-      z: 22,
+    return obj;
+  }
+  const friends = players
+    ? Array.from({ length: seats }, (_, i) => (viewer + i + 1) % players.length)
+    : Array.from({ length: seats }, (_, i) => [0, 5, 1, 3, 4][i]);
+  const step = wide
+    ? Math.min(220, (band - 146) / seats)
+    : Math.min(hero ? 198 : 208, Math.min(495, band * 1.19) / seats);
+  for (let j = 0; j < seats; j++) {
+    const index = friends[j],
+      q = players?.[index],
+      n = j - (seats - 1) / 2;
+    const f = Math.min(wide ? 0.76 : hero ? 1.21 : 0.91, step / 151);
+    const x = n * step,
+      y = (wide ? 323 : hero ? 490 : 457) - (wide ? 0.00035 : 0.00148) * x * x;
+    const a = x / (wide ? 915 : 675),
+      on = q && index === g.turn;
+    prop('friend' + index, 'friend', x, y, 0, 140, 140, 0, {
+      seat: index,
+      count: q ? q.hand.length : 5,
+      active: on,
+      scale: f,
+      a,
+      tag: [index, on, q?.hand.length].join(),
+      delay: j * 35,
     });
-    chip('loose', x + 136 * scale, y + 65 * scale, 46 * scale, 23, false, { a: 0.19 });
-    chip('loose2', x + 157 * scale, y + 91 * scale, 37 * scale, 31);
-    chip('loose3', x - 115 * scale, y - 119 * scale, 37 * scale, 1);
-    chip('loose4', x + 112 * scale, y - 113 * scale, 29 * scale, 1);
-    const tw = Math.min(wide ? W * 0.435 : W - 42, 390);
-    const h = (resumed ? 228 : 169) * scale;
-    board('board', mx, my, tw, h);
-    const iw = tw - 42,
-      hh = 52 * scale;
+    if (q) {
+      const ww = Math.min(wide ? 151 : 154, step * 0.92);
+      const yy = y - (wide ? 107 : 113) * f;
+      const col = on ? gold : '#144959';
+      sign(
+        'seat' + index,
+        [q.name + (q.shield ? ' +Щ' : '') + (on ? ' ●' : ''), fmt(q.score) + ' · ' + q.hand.length + ' к.'],
+        x - Math.sin(a) * 67 * f,
+        yy,
+        21,
+        ww,
+        wide ? 44 : 53,
+        wide ? 17 : 19,
+        {
+          pitch: 0.96,
+          yaw: -a * 0.76,
+          color: col,
+          fg: on ? navy : white,
+          trim: g.owner === index ? gold : swatch[index],
+        }
+      );
+    }
+  }
+  if (s === 'menu') {
+    Object.assign(
+      view,
+      wide
+        ? { tilt: 0.99, d: 925, f: 950 * fit, aim: 66, center: -34, yaw: -0.065 }
+        : { tilt: 0.997, d: 1030, f: 1070 * fit, aim: 62, center: -22, yaw: -0.032 }
+    );
+    const x = wide ? -178 : 0,
+      y = wide ? -6 : resumed ? 130 : 85;
+    const poses = [
+      [-88, 38, -0.3, 0.2],
+      [89, 38, 0.31, -0.21],
+      [0, -4, -0.045, 0],
+    ];
+    poses.forEach(([dx, dy, a, yaw], i) => {
+      const id = [
+        [49, 16, 0],
+        [88, 56, 12],
+        [34, 67, 29],
+      ][u.fan][i];
+      tile('hero' + i, id, x + dx, y + dy, 125, 'fan', {
+        z: i === 2 ? 131 : 126,
+        d: 3.2,
+        a,
+        pitch: 1.35,
+        yaw,
+        delay: i * 58,
+        label: 'Сменить картинки',
+      });
+    });
+    bar('rack', x, y - 9, 0, 317, 93, 24, '#793624', '#ed9947');
+    bar('ledge', x, y - 48, 21, 320, 20, 21, '#9a4321', '#ffc553');
+    prop('title', 'title', x, y - 65, 61, 312, 88, 0, {
+      scale: 0.92,
+      pitch: 1.33,
+      cmd: 'fan',
+      label: 'Сменить картинки',
+    });
+    bar('titleFoot', x, y - 68, 0, 308, 39, 25, '#843a24', '#e79745');
+    const mx = wide ? 170 : 0,
+      my = wide ? -88 : -238;
+    const tw = wide ? 302 : 278;
+    const h = resumed ? 184 : 137;
+    const angle = wide ? 0.54 : 0.46;
+    const front = wide ? my : my + (resumed ? 9 : 0);
+    const z = Math.sin(angle) * h * 0.5 + 4;
+    function mount() {
+      const o = list.at(-1);
+      o.mount = 'buttons';
+      return o;
+    }
+    view.buttons = { x: mx, y: front, z, pitch: angle };
+    board('board', 0, 0, tw, h, { frame: true });
+    mount();
     btn(
       'primary',
       resumed ? 'Продолжить' : 'Играть',
-      mx,
-      my - h / 2 + 51 * scale,
-      iw,
-      60 * scale,
+      0,
+      -h * 0.5 + 40,
+      tw - 31,
+      50,
       resumed ? 'resume' : 'setup',
       red,
-      25 * scale
+      24
     );
-    if (resumed) btn('new', 'Новая партия', mx, my + 2 * scale, iw, hh, 'setup', light, 18);
-    for (let i = 0; i < 2; i++)
+    mount();
+    if (resumed) {
+      btn('new', 'Новая партия', 0, 2, tw - 31, 39, 'setup', light, 17);
+      mount();
+    }
+    for (let i = 0; i < 2; i++) {
       btn(
         'sub' + i,
         ['Как играть', 'Настройки'][i],
-        mx + ((i ? 1 : -1) * (iw + 12)) / 4,
-        my + h / 2 - 46 * scale,
-        (iw - 12) / 2,
-        hh,
+        ((i ? 1 : -1) * (tw - 25)) / 4,
+        h * 0.5 - 36,
+        (tw - 39) / 2,
+        42,
         i ? 'settings' : 'help',
         white,
-        16
+        15
       );
+      mount();
+    }
+    bar('block', mx, front + h * 0.27, 0, tw - 26, h * 0.25, z + h * 0.074, '#9f4d24', '#db8945');
+    btn('home', '‹  Pocket Works', mx - 63, wide ? -218 : -346, 122, 35, 'exit', light, 14, {
+      d: 9,
+      z: 7,
+      pitch: 0.38,
+    });
+    btn(
+      'audio',
+      u.settings.sound ? 'Звук вкл' : 'Звук выкл',
+      mx + 70,
+      wide ? -218 : -346,
+      105,
+      35,
+      'audio',
+      light,
+      14,
+      { d: 9, z: 7, pitch: 0.38 }
+    );
+    dice('cube', x - 121, y - 145, 45, u.toy, { cmd: 'toss', label: 'Бросить кубик', z: 0.1 });
+    for (let j = 0; j < 5; j++) chip('gold' + j, x + 117 + Math.cos(j) * 1.2, y - 143, 41, j * 5.8);
+    chip('penny', x + 72, y - 155, 38, 0);
+    chip('silver', x + 40, y - 143, 30, 0, true);
+    if (!u.recovery)
+      btn('orbit', 'Обзор', x - 26, y - 148, 77, 29, 'orbit', light, 13, { z: 6, pitch: 0.32, d: 9 });
+    if (u.recovery) sign('lost', ['Не удалось прочитать сохранение'], x, y - 159, 10, 264, 29, 13);
   } else if (s === 'setup') {
     const { y, w } = panel('За столом', 468);
     for (let j = 0; j < 2; j++) {
@@ -293,26 +429,11 @@ export function layout(u, W, H) {
     );
     for (let i = 0; i < u.count; i++) {
       const x = mid + (i - (u.count - 1) / 2) * 44;
-      put(
-        'pawn' + i,
-        x,
-        y + 322,
-        38,
-        38,
-        (c) => {
-          const { dot, box } = brush(c);
-          dot(19, 19, 18, swatch[i]);
-          if (i >= u.humans) {
-            box(7, 10, 24, 18, 5, navy, null);
-            dot(14, 19, 2.5, white);
-            dot(24, 19, 2.5, white);
-          } else {
-            dot(19, 14, 6, navy);
-            box(10, 21, 18, 8, 4, navy, null);
-          }
-        },
-        { d: 6, z: 12, r: 19, kind: 'key', base: 11, tag: 'pawn' + i + u.humans }
-      );
+      prop('pawn' + i, 'marker', x, y + 322, 12, 37, 37, 8, {
+        tint: swatch[i],
+        bot: i >= u.humans,
+        tag: 'pawn' + i + u.humans,
+      });
     }
     text('aim', 'До 50 очков  ·  6 карт на старте', mid, y + 366, w, 15, navy, 12);
     pair('set', ['Назад', 'Кубик!'], ['menu', g && g.winner < 0 ? 'confirm' : 'start'], y + 417, w);
@@ -500,7 +621,57 @@ export function layout(u, W, H) {
     if (pool.length > 8) pager(Math.ceil(pool.length / 8), u.page, y + 386, w);
     btn('close', 'Отмена', mid, y + 472, w, 50, 'play', light);
   }
-  return list;
+
+  // The local Y axis of an easel points up. All labels, controls and
+  // confirmation buttons share the pivot and the stand rests on two feet.
+  if (!hero && !play) {
+    const tray = list.find((o) => o.id === 'board'),
+      tilt = s === 'roll' ? 0.0 : wide ? 0.46 : 0.495;
+    const k = Math.min(1.06, (W - 54) / tray.w, (H - 63) / tray.h);
+    const z0 = (tray.h * 0.5 * Math.sin(tilt) + 5) * k;
+    const y0 = live && s !== 'roll' ? (wide ? -91 : -134) : wide ? -26 : -72;
+    Object.assign(view, {
+      tilt: s === 'roll' ? 0.61 : wide ? 0.927 : 1.072,
+      d: 1165,
+      f: 1098,
+      center: y0,
+      aim: z0 + 19,
+      yaw: s === 'shop' ? 0.105 : -0.108,
+    });
+    view.buttons = { x: 0, y: y0, z: z0, pitch: tilt, k };
+    const start = list.indexOf(tray);
+    for (const o of list.slice(start)) {
+      o.mount = 'buttons';
+      o.x -= mid;
+      o.y -= cy;
+      if (o.from) {
+        o.from.x -= mid;
+        o.from.y -= cy;
+      }
+      if (o.kind === 'tray') o.frame = true;
+    }
+    if (tilt) {
+      for (const side of [-1, 1]) {
+        const x = side * (tray.w / 2 - 33) * k;
+        bar('leg' + side, x, y0 + 37, 0, 24, 40, z0 + 8, '#7b432a', '#b56732');
+        bar('foot' + side, x, y0, 0, 39, tray.h * 0.52 * k, 12, '#7b432a', '#ed9844');
+      }
+    }
+  }
+  if (live && !play && s !== 'roll') {
+    // Keep the public table laid out behind the easel. Never leave
+    // any private face from the previous turn visible during handoff.
+    const start = list.length;
+    gameplay();
+    const publicPieces = list
+      .splice(start)
+      .filter((o) => !o.drag && /^(pot|coffer|symbol|cash|card|stock|market)/.test(o.id));
+    for (const o of publicPieces) {
+      o.cmd = null;
+      list.push(o);
+    }
+  }
+  return { list, view };
   function gameplay() {
     const bot = p.bot,
       take = !g.drawn && canTake(g),
@@ -513,188 +684,38 @@ export function layout(u, W, H) {
       pages = Math.ceil(hand.length / pageSize);
     const page = Math.min(u.handPage, Math.max(0, pages - 1));
     const cards = hand.slice(page * pageSize, page * pageSize + pageSize);
-    const human = !bot,
-      hasSet = sets(hand)[0],
-      hint = take
-        ? available(g) > 1
-          ? 'Возьмите 2 из колоды или 1 с рынка'
-          : available(g)
-            ? 'Возьмите карту из колоды или с рынка'
-            : 'Возьмите одну карту с рынка'
-        : !g.played && hasSet
-          ? 'Выберите 2–4 карты одной темы или цвета'
-          : 'Можно завершить ход';
-    const size = Math.min(1, H / 690);
-    top(true);
-    text('turn', p.name + '  ·  Ход ' + g.number, mid, 36, W - 214, 19, white);
-    btn('history', 'Ходы', W - 55, 36, 76, 40, 'history', light, 15, { z: 1, d: 6, base: 0 });
-    // Player tabs encircle the bank. In a six-seat game they use two rows.
-    const cols = W < 605 && g.players.length > 3 ? 3 : g.players.length;
-    const tw = Math.min(132, (W - 27) / cols);
-    const rows = Math.ceil(g.players.length / cols);
-    g.players.forEach((q, i) => {
-      const x = mid + ((i % cols) - (Math.min(cols, g.players.length - cols * Math.floor(i / cols)) - 1) / 2) * tw;
-      const y = 87 + Math.floor(i / cols) * 48;
-      const active = i === g.turn,
-        own = i === g.owner,
-        ww = tw - 6;
-      put(
-        'tab' + i,
-        x,
-        y,
-        ww,
-        42,
-        (c) => {
-          const { box, dot } = brush(c);
-          box(0, 0, ww, 42, 10, active ? white : '#145c59', null);
-          dot(13, 13, 5, swatch[i]);
-          type(
-            c,
-            q.name + (q.shield ? ' +Щ' : '') + (active ? (g.direction === 1 ? ' ›' : ' ‹') : ''),
-            ww / 2 + 4,
-            12,
-            14,
-            active ? navy : white,
-            ww - 25
-          );
-          type(
-            c,
-            fmt(q.score) + ' / 50    ·    ' + q.hand.length + ' к.',
-            ww / 2,
-            30,
-            12,
-            active ? navy : white,
-            ww - 9
-          );
-          if (own) box(2, 2, ww - 4, 38, 8, null, gold, 3);
-        },
-        {
-          kind: 'key',
-          d: 5,
-          z: 1,
-          r: 10,
-          edge: '#104944',
-          tag: [q.name, own, active, q.shield, g.direction, q.hand.length, q.score].join(),
-        }
-      );
-    });
-    const topY = 114 + (rows - 1) * 48,
-      bottom = H - 45;
-    const twoRows = H >= 730 && W < 590 && cards.length >= 6;
-    const hw = Math.min(
-      twoRows ? Math.min(84, (H - 505) / 3.1) : 97,
-      102 * size,
-      (W - 36) / Math.min(4.15, Math.max(1, cards.length))
-    );
-    const hy = H - 98 - hw * 0.68;
-    const rowStep = twoRows ? hw * 1.36 : 0;
-    const hintY = hy - hw * 0.69 - rowStep - 37;
-    const poolH = hintY - topY - 8;
-    const compact = wide || poolH < 196;
-    const marketY = compact ? topY + poolH * 0.44 : topY + poolH * 0.63;
-    const marketW = compact ? W * 0.67 : W - 36;
-    const dw = Math.min(marketW / 4.25, (compact ? poolH - 59 : poolH * 0.68 - 56) / 1.4, 123);
-    const center = compact ? W * 0.36 : mid;
-    const bankX = compact ? W * 0.832 : mid + (g.bank ? W * 0.15 : 0),
-      bankY = compact ? marketY - (g.bank ? poolH * 0.18 : 0) : topY + poolH * 0.157;
-    const bw = compact ? Math.min(W * 0.27, 210) : Math.min(W * (g.bank ? 0.59 : 0.76), 316),
-      bh = compact ? Math.min(99, poolH * 0.45) : Math.min(76, poolH * 0.25);
-    put(
-      'pot',
-      bankX,
-      bankY,
-      bw,
-      bh,
-      (c) => {
-        const { box } = brush(c);
-        box(0, 0, bw, bh, 14, '#174f50', null);
-        box(4, 4, bw - 8, bh - 8, 11, null, '#eacf81', 1.5);
-        type(c, 'Банк  ' + fmt(g.bank), bw * 0.61, bh * 0.35, Math.min(23, bh * 0.37), gold, bw * 0.69);
-        type(
-          c,
-          g.owner < 0
-            ? 'Свободен'
-            : g.players[g.owner].name + '  ·  ' + g.passed.length + '/' + (g.players.length - 1),
-          bw * 0.61,
-          bh * 0.71,
-          Math.min(15, bh * 0.26),
-          white,
-          bw * 0.66
-        );
-      },
-      {
-        kind: 'tray',
-        d: 8,
-        r: 14,
-        tag: 'pot' + g.bank + g.owner + g.passed.length,
-        edge: '#0d4345',
-        cmd: 'history',
-        label: 'Банк ' + fmt(g.bank) + '. История ходов',
-      }
-    );
-    const cw = Math.min(bw * 0.19, bh * 0.55, 43);
-    if (g.bank) {
-      const pile = g.pot.slice(-(g.lastSize || 2)),
-        lw = Math.min(63, compact ? (poolH * 0.35) / 1.4 : bh * 0.68);
-      const px = compact ? bankX : bankX - bw / 2 - W * 0.164,
-        py = compact ? bankY + bh / 2 + lw * 0.79 + 4 : bankY;
-      pile.forEach((id, i) => {
-        const j = i - (pile.length - 1) / 2;
-        tile('card' + id, id, px + j * lw * 0.38, py, lw, null, {
-          z: 2 + i * 2.15,
-          a: j * 0.13,
-          from: { x: mid, y: hy, z: 23, k: 1.5 },
-          ms: 440,
-        });
+    const hint = take
+      ? available(g) > 1
+        ? 'Возьмите 2 из колоды или 1 с рынка'
+        : available(g)
+          ? 'Возьмите карту из колоды или с рынка'
+          : 'Возьмите одну карту с рынка'
+      : !g.played && sets(hand)[0]
+        ? 'Выберите 2–4 карты одной темы или цвета'
+        : 'Можно завершить ход';
+    const bankX = wide ? 187 : 0,
+      bankY = wide ? 123 : 247,
+      bw = wide ? 175 : 202;
+    const label =
+      g.owner < 0 ? 'Свободен' : g.players[g.owner].name + ' · ' + g.passed.length + '/' + (g.players.length - 1);
+    const frame = wide ? 355 : 161;
+    for (const [id, word, x] of [
+      ['pause', 'Меню', -frame],
+      ['history', 'Ходы', frame],
+    ]) {
+      btn(id, word, x, wide ? 20 : bankY, wide ? 92 : 86, 45, id, light, 17, {
+        pitch: 0.46,
+        d: 13,
+        z: 11,
+        a: x / 1100,
       });
     }
-    if (!g.bank) chip('symbol', bankX - bw * 0.32, bankY, cw, 9, false, { base: 8 });
-    for (let j = 0; j < Math.min(7, Math.ceil(g.bank / 2)); j++) {
-      chip(
-        'cash' + j,
-        bankX - bw * 0.32 + Math.sin(j) * 2,
-        bankY - j * 1.7,
-        cw,
-        9 + j * cw * 0.145,
-        !!(g.bank % 2 && j === Math.min(6, Math.ceil(g.bank / 2) - 1)),
-        {
-          base: 8,
-          delay: j * 34,
-          from: { x: bankX - bw * 0.32, y: bankY - 24, z: 100, k: 1 },
-          to: { x: mid, y: 86 },
-        }
-      );
-    }
-    const step = dw * 1.085,
-      deckX = center - step * 1.58;
-    if (available(g)) {
-      for (let i = 0; i < 4; i++)
-        tile('stock' + i, -1, deckX + i * 0.7, marketY + 5 - i * 2, dw, null, { d: 2, z: i * 2 });
-      tile('stock', -1, deckX + 3, marketY - 4, dw, take && human ? 'deck' : null, {
-        z: 9,
-        d: 2.2,
-        label: 'Взять ' + Math.min(2, available(g)) + ' из колоды',
-      });
-    }
-    text(
-      'stockLabel',
-      available(g) ? '×' + Math.min(2, available(g)) + ' · ' + available(g) : 'Пусто',
-      deckX,
-      marketY + dw * 0.7 + 15,
-      dw,
-      15,
-      white
-    );
-    const from = { x: deckX, y: marketY, z: 20, k: 0.91 };
-    for (let i = 0; i < g.market.length; i++) {
-      const id = g.market[i];
-      tile('card' + id, id, center + (i - 0.45) * step, marketY, dw, take && human ? 'market' + id : null, {
-        from,
-        flip: true,
-        label: 'С рынка · ' + title(id),
-      });
-    }
-    text('marketLabel', 'Рынок  ·  1 карта', center + 0.55 * step, marketY + dw * 0.7 + 15, dw * 3, 15, white);
+    const you = players[viewer];
+    const width = wide ? 539 : 290;
+    const py = wide ? -204 : -319;
+    bar('rail', 0, py - 23, 0, width + 9, 95, 15, '#874023', '#e69e51');
+    const bottom = py - 46;
+    const active = bot ? p.name + ' играет' : you.name + (you.shield ? ' +Щ' : '') + '  ' + fmt(you.score) + '/50';
     const message =
       u.notice ||
       (bot
@@ -706,113 +727,149 @@ export function layout(u, W, H) {
               ? m.label + '  ·  +' + fmt(m.value) + ' в банк'
               : title(chosen)
             : hint);
-    put(
-      'prompt',
-      mid,
-      hintY + 4,
-      W - 30,
-      29,
-      (c) => {
-        c.shadowColor = '#07352f';
-        c.shadowBlur = 5;
-        c.shadowOffsetY = 2;
-        type(c, message, (W - 30) / 2, 15, 17, white, W - 34);
-      },
-      { tag: message, z: 10 }
-    );
-    const first = twoRows ? Math.ceil(cards.length / 2) : cards.length;
-    cards.forEach((id, i) => {
-      const second = i >= first,
-        count = second ? cards.length - first : first;
-      const dx = Math.min(hw * 1.06, (W - 34 - hw) / Math.max(1, count - 1));
-      const j = (i % first) - (count - 1) / 2,
-        up = selected.includes(id),
-        x = mid + j * dx;
-      const y = hy - (second ? 0 : rowStep) + j * j * 0.48 - (up ? 15 : 0);
-      const o = tile('card' + id, id, x, y, hw, 'pick' + id, {
-        z: 2 + i * 2.5 + (up ? 0.28 : 0),
-        a: j * (twoRows ? 0.02 : 0.029),
-        from,
-        delay: i * 27,
-        flip: true,
-        drag: true,
-        hit: i % first < count - 1 ? Math.min(hw, dx + 2) : hw,
-        label: (up ? 'Вернуть · ' : '') + title(id),
-      });
-      if (up)
-        put(
-          'mark' + id,
-          x - hw * 0.27,
-          y - hw * 0.55,
-          25,
-          25,
-          (c) => {
-            const { dot, line } = brush(c);
-            dot(12, 12, 12, navy);
-            line('M6 12l4 5 9 -10', white, 3);
-          },
-          { z: o.z + 2.03 }
-        );
+    const sub = active + '     ' + (g.direction === 1 ? '›' : '‹') + '   Ход ' + g.number;
+    sign('prompt', [sub, message], 0, py, 29, width - 6, wide ? 42 : 43, wide ? 16 : 15, {
+      pitch: 0.79,
+      color: '#154755',
+      small: '#fff0ba',
     });
-    if (bot) {
-      const n = Math.min(p.hand.length, 8);
-      for (let i = 0; i < n; i++)
-        tile('bot' + i, -1, mid + (i - (n - 1) / 2) * 38, hy, 69, null, {
-          a: (i - (n - 1) / 2) * 0.045,
-          z: i * 2.2,
-          d: 2,
-          from,
+    sign('pot', ['Банк  ' + fmt(g.bank), label], bankX + 26, bankY, 23, bw - 58, 58, 22, {
+      pitch: 0.86,
+      color: '#104950',
+      fg: gold,
+      small: white,
+      cmd: 'history',
+      label: 'Банк ' + fmt(g.bank) + '. История ходов',
+    });
+    bar('coffer', bankX, bankY, 0, bw, 65, 12, '#793624', '#e7a451');
+    const cx = bankX - bw / 2 + 31;
+    const coins = Math.min(8, Math.ceil(g.bank / 2));
+    for (let i = 0; i < Math.max(1, coins); i++)
+      chip(
+        coins ? 'cash' + i : 'symbol',
+        cx + 1.6 * Math.cos(i),
+        bankY - 3,
+        43,
+        12 + i * 6.05,
+        !!(g.bank % 2 && i === coins - 1),
+        { base: 12, delay: i * 35, from: { x: cx, y: bankY, z: 140, k: 1 }, to: { x: 0, y: py, z: 70 } }
+      );
+    if (g.bank) {
+      const pile = g.pot.slice(-(g.lastSize || 2));
+      pile.forEach((id, i) => {
+        const j = i - (pile.length - 1) / 2;
+        tile('card' + id, id, bankX + j * 21, bankY - (wide ? 78 : 67), wide ? 41 : 32, null, {
+          z: i * 2.16,
+          a: j * 0.16,
+          from: { x: 0, y: py, z: 124, k: 1.5 },
         });
-      text('wait', 'Ходит ' + p.name + '…', mid, bottom, W - 60, 20);
+      });
+    }
+    const dw = wide ? 79 : 83,
+      step = dw * 1.117;
+    const center = wide ? -95 : 0,
+      marketY = wide ? 96 : 78,
+      deckX = center - 1.55 * step;
+    const left = available(g);
+    if (left)
+      tile('stock', -1, deckX, marketY, dw, take && !bot ? 'deck' : null, {
+        z: 0,
+        d: Math.min(32, 3 + left * 0.354),
+        layers: Math.ceil(Math.min(14, left / 5)),
+        a: -0.043,
+        label: 'Взять ' + Math.min(2, left) + ' из колоды',
+      });
+    const from = { x: deckX, y: marketY, z: 35, k: 1 };
+    g.market.forEach((id, i) => {
+      tile(
+        'card' + id,
+        id,
+        center + (i - 0.39) * step,
+        marketY + (i === 1 ? 1 : -1),
+        dw,
+        take && !bot ? 'market' + id : null,
+        { from, flip: true, a: [-0.054, 0.023, 0.068][i], label: 'С рынка · ' + title(id) }
+      );
+    });
+    const stampY = wide ? 179 : 181;
+    sign(
+      'stockLabel',
+      [left ? '×' + Math.min(2, left) + ' · ' + left : 'Пусто'],
+      deckX + (wide ? -88 : 5),
+      wide ? 130 : stampY,
+      4,
+      wide ? 70 : 79,
+      29,
+      16,
+      {
+        pitch: 0.29,
+      }
+    );
+    sign(
+      'marketLabel',
+      ['Рынок · 1 карта'],
+      center + (g.bank && !wide ? 1.37 : 0.66) * step,
+      stampY,
+      4,
+      g.bank && !wide ? 111 : 151,
+      29,
+      15,
+      { pitch: 0.29 }
+    );
+    const rows = !wide && cards.length >= 5;
+    const first = rows ? Math.ceil(cards.length / 2) : cards.length;
+    const hw = wide ? 74 : rows ? 66 : 73;
+    const handWidth = wide ? 598 : 295;
+    const pitch = wide ? 0.93 : 0.987;
+    for (let row = 0; row < (rows ? 2 : 1); row++) {
+      const count = row ? cards.length - first : first;
+      const spacing = Math.min(hw * 1.042, (handWidth - hw) / Math.max(1, count - 1));
+      const hy = wide ? -112 : rows ? -130 - row * 119 : -186;
+      if (count) {
+        const len = Math.min(handWidth + 2, (count - 1) * spacing + hw + 20);
+        bar('rack' + row, 0, hy - 24, 0, len, 32, 12, '#883e21', '#f0af5b');
+        bar('lip' + row, 0, hy - 38, 10, len + 2, 7, 9, '#863f29', '#ffc15f');
+      }
+      for (let j = 0; j < count; j++) {
+        const idx = row * first + j,
+          id = cards[idx],
+          n = j - (count - 1) / 2,
+          up = selected.includes(id);
+        const x = n * spacing,
+          y = hy - n * n * 0.98 - (spacing < hw ? j * 2.2 : 0);
+        const z = hw * 0.7 * Math.sin(pitch) + 11 + (up ? 17 : 0) + n * n * 0.39;
+        tile('card' + id, id, x, y + (up ? 4 : 0), hw, 'pick' + id, {
+          z,
+          pitch,
+          a: n * 0.044,
+          from,
+          delay: idx * 22,
+          flip: true,
+          drag: true,
+          raised: up,
+          hit: j < count - 1 ? Math.min(hw, spacing) : hw,
+          label: (up ? 'Вернуть · ' : '') + title(id),
+        });
+      }
+    }
+    if (!hand.length && !bot) sign('empty', ['Рука пуста'], 0, -115, 15, 161, 45, 18, { pitch: 0.6 });
+    if (bot) {
+      sign('wait', ['Ходит ' + p.name + '…'], 0, bottom, 19, width - 20, 37, 17, { pitch: 0.3 });
       return;
     }
-    if (!hand.length) text('empty', 'Рука пуста', mid, hy, W - 64, 18);
-    const aw = Math.min(W - 26, 640);
-    board('rail', mid, bottom, aw, 72);
-    const inner = aw - 24,
-      segment = Math.min(91, inner * 0.26);
-    if (pages > 1) {
-      btn(
-        'another',
-        '› ' + (page + 1) + '/' + pages,
-        mid - inner / 2 + segment / 2,
-        bottom,
-        segment,
-        45,
-        'page',
-        white,
-        16
-      );
-    } else
-      btn(
-        'sort',
-        u.order ? 'По теме' : 'По цвету',
-        mid - inner / 2 + segment / 2,
-        bottom,
-        segment,
-        45,
-        'sort',
-        light,
-        14
-      );
-    const right = mid + inner / 2 - segment / 2;
-    if (selected.length) btn('clear', 'Снять', right, bottom, segment, 45, 'clear', white, 15);
-    else btn('shop', g.bought ? 'Куплено' : 'Лавка', right, bottom, segment, 45, 'shop', light, 15);
-    const centerWidth = inner - 2 * segment - 14;
-    if (take)
-      btn(
-        'draw',
-        available(g) ? 'Взять ×' + Math.min(2, available(g)) : 'Выбрать',
-        mid,
-        bottom,
-        centerWidth,
-        47,
-        'deck',
-        red,
-        17
-      );
-    else if (special) btn('use', powers[power(chosen)], mid, bottom, centerWidth, 47, 'power', gold, 17);
-    else if (m) btn('set', 'Играть +' + fmt(m.value), mid, bottom, centerWidth, 47, 'set', red, 17);
-    else btn('end', 'Завершить', mid, bottom, centerWidth, 47, 'end', green, 16);
+    const inner = width - 10,
+      segment = wide ? 130 : 77,
+      right = (inner - segment) / 2;
+    const actionKey = (id, label, x, w, cmd = id, col = white, sz = 15) =>
+      btn(id, label, x, bottom, w, 37, cmd, col, sz, { z: 19, d: 12, pitch: 0.19 });
+    if (pages > 1) actionKey('another', '› ' + (page + 1) + '/' + pages, -right, segment, 'page');
+    else actionKey('sort', u.order ? 'По теме' : 'По цвету', -right, segment, 'sort', light, 14);
+    if (selected.length) actionKey('clear', 'Снять', right, segment);
+    else actionKey('shop', g.bought ? 'Куплено' : 'Лавка', right, segment, 'shop', light);
+    const cw = inner - 2 * segment - 14;
+    if (take) actionKey('draw', left ? 'Взять ×' + Math.min(2, left) : 'Выбрать', 0, cw, 'deck', red, 17);
+    else if (special) actionKey('use', powers[power(chosen)], 0, cw, 'power', gold, 17);
+    else if (m) actionKey('set', 'Играть +' + fmt(m.value), 0, cw, 'set', red, 16);
+    else actionKey('end', 'Завершить', 0, cw, 'end', green, 15);
   }
 }

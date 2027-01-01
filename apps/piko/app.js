@@ -78,10 +78,22 @@ function restore() {
     u.recovery = true;
   }
 }
+function project(o) {
+  const { x, y, w, h, depth } = o.rect;
+  if (!o.node) return;
+  const hh = Math.max(33, h * 0.92);
+  Object.assign(o.node.style, {
+    left: ((x - w * 0.465) * 100) / W + '%',
+    top: ((y - hh / 2) * 100) / H + '%',
+    width: (w * 0.93 * 100) / W + '%',
+    height: (hh * 100) / H + '%',
+    zIndex: Math.round((1 - depth) * 100000),
+  });
+}
 function refresh() {
   const active = document.activeElement?.dataset?.piece;
-  items = layout(u, W, H);
-  table.present(items);
+  const { list, view } = layout(u, W, H);
+  items = list;
   nav.replaceChildren();
   for (const o of items.filter((o) => o.cmd)) {
     const b = document.createElement(o.cmd === 'exit' ? 'a' : 'button');
@@ -93,16 +105,7 @@ function refresh() {
     b.dataset.action = o.cmd;
     b.setAttribute('aria-label', o.label);
     if (o.id === 'primary') b.id = 'primary-action';
-    const h = Math.max(44, o.h),
-      width = o.hit || o.w;
-    Object.assign(b.style, {
-      left: ((o.x - o.w / 2) * 100) / W + '%',
-      top: ((o.y - h / 2) * 100) / H + '%',
-      width: (width * 100) / W + '%',
-      height: (h * 100) / H + '%',
-      transform: 'rotate(' + o.a + 'rad)',
-      zIndex: Math.round(o.z * 10),
-    });
+    o.node = b;
     if (o.drag) b.setAttribute('aria-pressed', u.selected.includes(+o.cmd.slice(4)));
     b.addEventListener('click', (ev) => {
       if (o.cmd === 'exit') return;
@@ -114,6 +117,7 @@ function refresh() {
     nav.append(b);
     if (active === o.id) b.focus({ preventScroll: true });
   }
+  table.present(items, view);
   const g = u.g;
   output.className = 'ready';
   output.textContent =
@@ -131,8 +135,11 @@ function size() {
   const { width: w, height: h } = el.getBoundingClientRect();
   if (!w || !h) return;
   const scale = w / h > 1.15 ? Math.min(h / 578, w / 760) : Math.min(w / 390, h / 636);
-  W = Math.round(w / scale);
-  H = Math.round(h / scale);
+  const width = Math.round(w / scale),
+    height = Math.round(h / scale);
+  if (width === W && height === H) return;
+  W = width;
+  H = height;
   if (u.g)
     u.handPage = Math.min(u.handPage, Math.floor(Math.max(0, current(u.g).hand.length - 1) / (W >= 730 ? 9 : 8)));
   table.resize(W, H);
@@ -371,6 +378,10 @@ function action(cmd) {
     case 'workshop':
       workshop.open();
       break;
+    case 'orbit':
+      play('lift');
+      table.tour();
+      break;
     case 'toss':
       u.toy = toss();
       play('roll', 0.21);
@@ -475,17 +486,31 @@ function back() {
   if (u.screen === 'play' && u.selected.length) action('clear');
   else if (u.screen !== 'menu') goto(dest[u.screen] || 'menu');
 }
+function pick(e) {
+  const box = el.getBoundingClientRect();
+  return table.pick(((e.clientX - box.left) * W) / box.width, ((e.clientY - box.top) * H) / box.height);
+}
 nav.addEventListener('pointerdown', (e) => {
   if (pointer || e.button !== 0) return;
-  const o = items.find((o) => o.id === e.target.dataset.piece);
-  if (!o || o.cmd === 'exit') return;
+  const o = pick(e) || items.find((o) => o.id === e.target.dataset.piece);
+  if (!o) {
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, orbit: true };
+    nav.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (o.cmd === 'exit') return;
   unlock();
   pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, o };
   e.target.setPointerCapture(e.pointerId);
   table.press(o.id);
 });
 nav.addEventListener('pointermove', (e) => {
-  if (pointer?.id !== e.pointerId || !pointer.o.drag) return;
+  if (pointer?.id !== e.pointerId) return;
+  if (pointer.orbit) {
+    table.look(((e.clientX - pointer.x) * W) / el.clientWidth, ((e.clientY - pointer.y) * H) / el.clientHeight);
+    return;
+  }
+  if (!pointer.o.drag) return;
   const dx = e.clientX - pointer.x,
     dy = e.clientY - pointer.y;
   if (Math.hypot(dx, dy) > 7) pointer.dragging = true;
@@ -493,6 +518,11 @@ nav.addEventListener('pointermove', (e) => {
 });
 function release(e) {
   if (!pointer || pointer.id !== e.pointerId) return;
+  if (pointer.orbit) {
+    pointer = null;
+    table.look();
+    return;
+  }
   const { x, y, o, dragging } = pointer;
   const hit = document.elementFromPoint(e.clientX, e.clientY)?.dataset.piece === o.id;
   pointer = null;
@@ -524,6 +554,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     pointer = null;
+    table?.look();
     clearTimeout(pending);
     pending = null;
     if (u.g && ['play', 'give', 'target', 'search', 'burn'].includes(u.screen) && privacy()) goto('pass');
@@ -536,6 +567,7 @@ function debug() {
   return JSON.stringify({
     screen,
     webgl: table.webgl,
+    camera: table.debug(),
     coordinates: 'CSS px from upper left, x right, y down',
     notice: u.notice,
     game: g && {
@@ -558,8 +590,8 @@ function debug() {
       .map((o) => ({
         action: o.cmd,
         text: o.label,
-        x: Math.round((o.x * el.clientWidth) / W),
-        y: Math.round((o.y * el.clientHeight) / H),
+        x: Math.round((o.rect.x * el.clientWidth) / W),
+        y: Math.round((o.rect.y * el.clientHeight) / H),
       })),
   });
 }
@@ -570,7 +602,7 @@ async function init() {
     document.fonts.load('900 22px Nunito', 'Пико'),
     document.fonts.load('900 22px Nunito', 'Pocket 50'),
   ]);
-  table = createTable(el);
+  table = createTable(el, project);
   window.render_game_to_text = debug;
   window.advanceTime = (ms) => table.advance(ms);
   size();
@@ -584,6 +616,11 @@ async function init() {
 }
 init().catch((err) => {
   output.className = '';
+  if (err.message === 'WebGL') {
+    output.innerHTML =
+      'Для объёмного стола нужен WebGL. Включите аппаратное ускорение и перезапустите браузер. <a href="./">Повторить</a> · <a href="../../">Pocket Works</a>';
+    return;
+  }
   output.innerHTML = 'Не удалось открыть стол. <a href="./">Повторить</a> · <a href="../../">Pocket Works</a>';
   console.error(err);
 });
