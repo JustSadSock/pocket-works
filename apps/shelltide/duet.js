@@ -28,15 +28,16 @@ export function duet(index,fx,done,checkpoint){
   const [title,act,hint]=specs[mode]
   const scene=new T.Scene(),camera=new T.OrthographicCamera()
   const ocean=sea(pal),shore=harbour(6,4,chapter,index,true)
-  ocean.scale.set(1.8,2,1);scene.add(ocean,shore)
-  scene.background=new T.Color(pal[5])
-  scene.fog=new T.Fog(pal[5],14.8,24.7)
-  const key=new T.DirectionalLight(0xffecd3,2.13),rim=new T.DirectionalLight(mode===1?0x34d9ff:0xffc683,2.16)
+  // The orthographic lens would project a full sea plane over the sky.
+  ocean.scale.set(1.8,.177,1);scene.add(ocean,shore)
+  scene.fog=new T.Fog([0xe5a074,0x18517d,0xe59585][mode],15.9,27.2)
+  const key=new T.DirectionalLight(mode===1?0xeaffff:0xffecd3,2.34)
+  const rim=new T.DirectionalLight([0xffb449,0x3eeeff,0xff8e62][mode],3.2)
   key.position.set(-4.2,7,4.6);rim.position.set(1,6,-5)
   key.castShadow=true;key.shadow.mapSize.set(1024,1024)
   Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.15,far:20})
   key.shadow.normalBias=.011
-  scene.add(key,rim,new T.HemisphereLight(mode===1?0xa4c9f8:0xfff4df,0xffbc95,1.54))
+  scene.add(key,rim,new T.HemisphereLight(mode===1?0x96dff9:0xfff3e9,mode===1?0x7659a4:0xe9ae95,1.37))
   const geos=new Map(),mats=new Map(),textures=[]
   function geo(type,...args){
     const k=type.name+':'+args.join(',')
@@ -63,11 +64,156 @@ export function duet(index,fx,done,checkpoint){
   const ring=(p,c,x,y,z,r,t=.035)=>solid(p,geo(T.TorusGeometry,r,t,7,40),c,x,y,z)
   const disc=(p,c,x,y,z,r,h)=>solid(p,geo(T.CylinderGeometry,1,1,1,30),c,x,y,z,r,h,r)
   const portal=(...args)=>{const b=disc(...args);b.rotation.x=PI/2;return b}
+  // The customs pier is varnished walnut, the submerged music box has a
+  // nacre lining, and the final sorting office is built of red lacquer.
+  // Paint at instrument scale and keep every dial's marks in its own UVs.
+  function enamel(id,w,h,draw,basic=false){
+    if(mats.has(id))return mats.get(id)
+    const canvas=document.createElement('canvas')
+    canvas.width=w;canvas.height=h
+    const c=canvas.getContext('2d')
+    draw(c,w,h)
+    const map=new T.CanvasTexture(canvas)
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+    const mat=basic?new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}):
+      new T.MeshPhongMaterial({map,shininess:31,specular:0x43382e})
+    textures.push(map);mats.set(id,mat)
+    return mat
+  }
+  function fade(c,h,colors){
+    const g=c.createLinearGradient(0,0,0,h)
+    colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+    return g
+  }
+  function ringInk(c,x,y,r,stroke,w=2){
+    c.strokeStyle=stroke;c.lineWidth=w;c.beginPath();c.arc(x,y,r,0,tau);c.stroke()
+  }
+  function beam(c,x,y,r,colors){
+    const g=c.createRadialGradient(x,y,0,x,y,r)
+    colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+    c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+  }
+  function rose(c,r,n){
+    for(let i=0;i<n;i++){
+      const h=r*(i%2?.62:1)
+      for(const s of sides){
+        c.fillStyle=s>0?'#efcd80':'#af713c'
+        c.beginPath();c.moveTo(0,-h);c.lineTo(s*r*.112,-r*.115)
+        c.lineTo(0,0);c.fill()
+      }
+      c.rotate(tau/n)
+    }
+  }
+  const sky=enamel('dusk',1200,720,(c,w,h)=>{
+    c.fillStyle=fade(c,h,[
+      ['#4e4464','#dc7258','#ffcd82','#fce9ac','#bd5961'],
+      ['#06223d','#186887','#134568','#11254b','#32265a'],
+      ['#372858','#b75d77','#ff9769','#ffd487','#f08055']
+    ][mode])
+    c.fillRect(0,0,w,h)
+    const sun=mode===2?445:742
+    if(mode===1){
+      c.clearRect(0,0,w,h)
+      c.globalCompositeOperation='screen'
+      for(let i=0;i<14;i++){
+        c.fillStyle=fade(c,455,['#91f6ff22','#3b9eff00'])
+        const x=90+i*80
+        c.beginPath();c.moveTo(x,0);c.lineTo(x+39+24*sin(i),0)
+        c.lineTo(x-245,460);c.lineTo(x-361,460);c.fill()
+      }
+    }else{
+      beam(c,sun,76,290,['#fffcb3','#ffbc56a0','#ff6e3d00'])
+      c.fillStyle='#fff2af';c.beginPath();c.arc(sun,76,51,0,tau);c.fill()
+      for(let i=0;i<27;i++){
+        c.fillStyle=i%2?'#ffa78966':'#ffe99577'
+        c.beginPath();c.ellipse(600+431*sin(3.42*i),32+i*8,41+56*(1+sin(i*7)),1+i%5,-.024,0,tau);c.fill()
+      }
+    }
+    for(let j=1;j<=(mode===1?38:175);j++){
+      c.fillStyle=j%2?'#ffe9b3a1':'#fffac962'
+      c.beginPath();c.arc(w*(.5+.48*cos(j*17.2)),3+(j*47)%213,.42+j%4*.44,0,tau);c.fill()
+    }
+  },true)
+  scene.background=mode===1?new T.Color(0x134568):sky.map
+  shore.position.set(0,[-1.17,-.22,-1.62][mode],-1.24)
+  shore.traverse(o=>{if(o.material?.color)o.material.color.set([0xce9896,0x93b5cf,0xce8e85][mode])})
+  const flat=(parent,mat,x,y,z,w,h)=>{
+    const plate=solid(parent,geo(T.PlaneGeometry,w,h),mat,x,y,z)
+    plate.castShadow=false
+    return plate
+  }
+  if(mode===1){
+    sky.fog=false
+    const rays=flat(scene,sky,0,1.32,-3.1,13,7)
+    rays.receiveShadow=false
+  }
+  const floor=enamel('floor',1024,544,(c,w,h)=>{
+    c.fillStyle=fade(c,h,[
+      ['#662e24','#c47f45','#9b522b'],
+      ['#123d61','#2aa797','#164466'],
+      ['#452537','#cb6e48','#a14d41']
+    ][mode])
+    c.fillRect(0,0,w,h)
+    if(mode===1){
+      for(let y=-32;y<620;y+=32)for(let j=-1;j<=16;j++){
+        const x=68*j+(y%64?34:0)
+        for(const r of [32,26,21]){
+          c.strokeStyle=r===32?'#0c435a':'#99e8bc50';c.lineWidth=r===32?4:2
+          c.beginPath();c.arc(x,y,r,PI,2*PI);c.stroke()
+        }
+      }
+    }else{
+      for(let j=0;j<12;j++){
+        c.fillStyle=j%2?'#290d221c':'#ffc06b14'
+        c.fillRect(0,h*j/12,w,h/12)
+        c.fillStyle='#4b1827bb';c.fillRect(0,h*j/12,w,2)
+        c.fillStyle='#ffc68065';c.fillRect(0,h*j/12+2,w,1.5)
+      }
+      for(let j=0;j<530;j++){
+        const x=(j*131)%1092-90,y=(j*61)%h
+        c.strokeStyle=j%2?'#fec66c24':'#41152732';c.lineWidth=.9+j%3
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+33,y+8*sin(j*2.21),x+22+101*(j%7)/6,y)
+        c.stroke()
+      }
+    }
+    c.strokeStyle='#eab567'
+    for(const a of [11,21,33]){
+      c.lineWidth=a===21?6:2;c.strokeRect(a,a,w-a*2,h-a*2)
+    }
+    c.translate(w*.5,245)
+    for(const r of [196,187,164,154,80])ringInk(c,0,0,r,'#f2c18b',r===187?5:2)
+    for(let j=0;j<48;j++){
+      c.fillStyle='#f5d592';c.fillRect(-2,-184,4,j%4?8:16);c.rotate(tau/48)
+    }
+    rose(c,151,16)
+  })
+  const front=enamel('frieze',1024,80,(c,w,h)=>{
+    c.fillStyle=fade(c,h,['#c78146','#502736','#192d44','#162939','#b15d35'])
+    c.fillRect(0,0,w,h)
+    for(const y of [6,13,67,74]){c.fillStyle='#f4bb68';c.fillRect(0,y,w,2)}
+    for(let i=0;i<22;i++){
+      c.save();c.translate(i*48,40);c.rotate(PI/4)
+      c.strokeStyle='#cf8647';c.lineWidth=2;c.strokeRect(-13,-13,26,26)
+      c.fillStyle=i%2?'#dc4d30':'#4096a0';c.fillRect(-8,-8,16,16)
+      c.restore()
+    }
+  })
+  const soft=enamel('pool',160,160,c=>beam(c,80,80,80,['#0b0b23db','#220d286b','#1f131d00']),true)
+  const pool=(x,y,z,w,d)=>{const m=flat(scene,soft,x,y,z,w,d);m.rotation.x=-PI/2;m.receiveShadow=false;return m}
   const deck=group(scene,0,0,0)
+  box(deck,ink,0,-.31,-.1,6.58,.49,3.45)
   box(deck,copper,0,-.22,-.1,6.64,.5,3.56)
-  box(deck,ivory,0,.006,-.09,6.57,.131,3.55)
-  box(deck,ink,0,-.187,1.68,6.32,.13,.072)
-  for(let k=-5;k<=5;k++)ball(deck,brass,k*.6,-.17,1.73,.061)
+  box(deck,brass,0,.006,-.09,6.57,.131,3.55)
+  flat(deck,floor,0,.074,-.09,6.485,3.476).rotation.x=-PI/2
+  flat(deck,front,0,-.22,1.687,6.45,.411)
+  for(const d of sides){
+    box(deck,brass,d*3.18,-.213,1.682,.171,.482,.079)
+    portal(deck,ink,d*3.18,-.198,1.733,.072,.044)
+    pool(d*2.46,.079,.79,2,2)
+    pool(d*2.46,.19,.79,1.68,1.28)
+  }
+  const shadow=pool(0,.081,-.64,4.19,2.26)
+  for(let k=-5;k<=5;k++)ball(deck,brass,k*.575,-.19,1.706,.049)
   const boss=add(scene,foe(['seal','bell','collector'][mode]),0,.085,-.82)
   boss.scale.setScalar([3.45,3.64,3.67][mode])
   const pair=sides.map((d,i)=>{
@@ -97,6 +243,14 @@ export function duet(index,fx,done,checkpoint){
     const rail=group(scene,0,0,1.43)
     box(rail,ink,0,0,0,5.56,.16,.39)
     box(rail,brass,0,.073,.204,5.56,.04,.045)
+    flat(rail,enamel('ruler',1024,40,(c,w,h)=>{
+      c.fillStyle=fade(c,h,['#2b6981','#113650','#130f30'])
+      c.fillRect(0,0,w,h)
+      for(let i=0;i<81;i++){
+        c.fillStyle=i%5?'#ffce80':'#fff5ca'
+        c.fillRect(i*12.8-1,0,3,i%5?13:26)
+      }
+    }),0,-.01,.197,5.19,.13)
     for(const d of sides){
       box(rail,d<0?paint[0]:paint[1],d*2.66,.093,0,.143,.38,.45)
       portal(rail,ivory,2.64*d,.04,.253,.07,.048)
@@ -108,7 +262,12 @@ export function duet(index,fx,done,checkpoint){
       return g
     })
     const marble=group(scene)
-    ball(marble,ivory,0,0,0,.233)
+    const pearl=enamel('pearl',192,96,(c,w,h)=>{
+      c.fillStyle=fade(c,h,['#fbefbc','#ffffef','#e1f8fb','#cba5cc','#835e8a'])
+      c.fillRect(0,0,w,h)
+    })
+    pearl.shininess=68
+    ball(marble,pearl,0,0,0,.233)
     ring(marble,copper,0,0,0,.202,.031).rotation.y=.814
     ball(marble,0xffffff,.075,.107,.177,.041)
     const collar=group(scene)
@@ -200,10 +359,39 @@ export function duet(index,fx,done,checkpoint){
       return mat
     }
     const art=styles.map((_,i)=>face(i))
+    const shell=enamel('nacre',192,192,(c,w,h)=>{
+      c.fillStyle=fade(c,h,['#6cacc9','#155986','#183466','#0b214b'])
+      c.fillRect(0,0,w,h)
+      c.translate(96,142)
+      for(let j=-4;j<=4;j++){
+        c.save();c.rotate(j*.337)
+        c.fillStyle=j%2?'#91ede2':'#ffebb0'
+        c.beginPath();c.ellipse(0,-54+1.96*j*j,10,51-1.68*j*j,0,0,tau);c.fill()
+        c.restore()
+      }
+      c.fillStyle='#ffc679';c.fillRect(-26,-9,52,14)
+    })
+    const lacquer=(color,i)=>enamel('lacquer'+i,624,424,(c,w,h)=>{
+      c.fillStyle=fade(c,h,color)
+      c.fillRect(0,0,w,h)
+      c.lineWidth=6;c.strokeStyle='#ffd68f'
+      c.strokeRect(13,14,w-26,h-28)
+      for(let j=0;j<6;j++){
+        const x=w*.5+(j%3-1)*202,y=h*.5+(j<3?-104:104)
+        beam(c,x,y,100,['#061028','#152535aa','#12233500'])
+        ringInk(c,x,y,92,'#ffdfa787',3)
+      }
+    })
     const rows=sides.map((d,i)=>{
       const g=group(scene,d*2.15,1.84,-.01)
       box(g,ink,0,0,0,2.19,1.58,.16)
       box(g,paint[i],0,0,.052,2.1,1.49,.118)
+      flat(g,lacquer(i?['#336fa2','#184380','#222657']:['#db5c33','#ad2620','#702030'],i),0,0,.115,2.098,1.49)
+      for(const side of sides){
+        box(g,brass,side*1.048,0,.066,.055,1.5,.128)
+        ball(g,ivory,side*1.047,.737,.14,.064)
+        ball(g,ivory,side*1.047,-.737,.14,.064)
+      }
       for(const y of [-.737,.737])box(g,brass,0,y,.114,2.12,.065,.028)
       return faces[i].map((k,n)=>{
         const r=group(g,(n%3-1)*.68,n<3?.355:-.355,.185)
@@ -214,7 +402,9 @@ export function duet(index,fx,done,checkpoint){
         stamp.castShadow=false
         const lid=portal(knob,ink,0,0,-.06,.246,.038)
         lid.castShadow=false
-        ring(knob,brass,0,0,-.094,.165,.013)
+        const seal=solid(knob,geo(T.CircleGeometry,.239,28),shell,0,0,-.094)
+        seal.rotation.y=PI;seal.castShadow=false
+        ring(knob,brass,0,0,-.103,.221,.013)
         ball(knob,ivory,0,0,-.108,.069)
         knob.rotation.y=PI
         return {knob,trim}
@@ -275,10 +465,24 @@ export function duet(index,fx,done,checkpoint){
     }
   }
   function finalLock(){
+    const compass=enamel('compass',384,384,(c,w,h)=>{
+      c.fillStyle=fade(c,h,['#163758','#133e54','#0b2135','#071729'])
+      c.fillRect(0,0,w,h)
+      c.translate(192,192)
+      for(const r of [61,97,110,120,161,173]){
+        ringInk(c,0,0,r,'#ce9554',r===110?4:2)
+      }
+      for(let i=0;i<64;i++){
+        c.fillStyle=i%4?'#8baeba':'#fee9ac'
+        c.fillRect(-1,-167,3,i%4?9:17);c.rotate(tau/64)
+      }
+      c.rotate(PI/8);rose(c,96,16)
+    })
     const locks=sides.map((d,i)=>{
       const g=group(scene,d*2.235,2.29,1.214)
       const target=group(g),arm=group(g)
       portal(g,ink,0,0,0,.887,.243)
+      solid(g,geo(T.CircleGeometry,.816,48),compass,0,0,.123).castShadow=false
       ring(g,copper,0,0,.125,.86,.076)
       ring(g,brass,0,0,.195,.864,.028)
       for(let k=0;k<8;k++){
@@ -287,7 +491,8 @@ export function duet(index,fx,done,checkpoint){
         box(g,ink,.908*sin(a),.908*cos(a),0,.216,.199,.179).rotation.z=-a
       }
       ring(target,brass,0,.658,.247,.178,.052)
-      box(arm,paint[i],0,.281,.215,.179,.56,.147)
+      box(arm,ivory,0,.281,.198,.197,.56,.119)
+      box(arm,i?0x258bf7:0xf13c21,0,.281,.215,.134,.56,.147)
       ball(arm,ivory,0,.642,.304,.112)
       portal(g,brass,0,0,.245,.194,.176)
       const hub=portal(g,paint[i],0,0,.344,.135,.079)
@@ -392,6 +597,11 @@ export function duet(index,fx,done,checkpoint){
     }
     const t=reduced?0:data.time
     ocean.material.uniforms.time.value=t
+    const heave=mode===1?.061*sin(t*2.4):.014*sin(t*2.15)
+    boss.position.y=.085+heave
+    boss.rotation.z=.01*sin(t*1.6)
+    shadow.scale.setScalar(1-heave)
+    rim.intensity=3.2+.24*sin(t*1.91)+(reduced?0:pulse*.84)
     game.draw(t,reduced,dt)
     boss.userData.pose({time:t,action:pulse,mood:data.finished||pulse||mode===1&&data.stage>=3?'happy':mode?'sad':'angry'})
     for(let i=0;i<2;i++){

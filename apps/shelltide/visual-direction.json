@@ -23,6 +23,11 @@
     "spatialRationale": "Both players navigate the same space. Camera distance responds to their spread and the heights of their landings.",
     "comparisons": [
       {
+        "slug": "perekos",
+        "spatialDifference": "Perekos frames a portrait arena from above. The camera here tracks two runners through the depth of a sunlit archipelago, swinging over their deck at shared machines.",
+        "interactionDifference": "Perekos lets one caster steer a spell after release. The couriers move their bodies to drive separate axes of a pearl, aim a shared hull or catch a partner’s volley in midair."
+      },
+      {
         "slug": "not-dead-yet",
         "spatialDifference": "The low travelling camera frames two figures at different depths and keeps the whole harbour in view.",
         "interactionDifference": "Two independent analogue sticks or two sets of keys steer along the same corridor."

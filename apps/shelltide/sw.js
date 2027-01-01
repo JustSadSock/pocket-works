@@ -1,10 +1,18 @@
 const CACHE_PREFIX = 'shelltide-';
-const CACHE_NAME = 'shelltide-v1.4.0';
-const APP_VERSION = '1.4.0';
-const RELEASE_DATE = '2026-12-31';
+const CACHE_NAME = 'shelltide-v1.5.0';
+const APP_VERSION = '1.5.0';
+const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ["В главном меню Луша и Тюк встречают закат у маяка. Нажмите на одного из них, чтобы подбросить письмо.","У игры новая иконка, рисованное название и золотая лента выбора. Стрелки и геймпады сразу перемещают ленту с первого пункта."];
+const RELEASE_NOTES = ["На 71 участке стало меньше пробежек и доставок. Катите жемчужину вдвоём, отбивайте её в прыжке и ведите плот через створы, меняясь местами.","Против ежа, угря и чайки нужны разные приёмы. На льду противники учатся следить за вами. В мини-игры теперь переносит волна.","Флаги отмечают прибытие каждого по отдельности. В заездах с рывком используйте ○ или R1, на Xbox — B или RB. Пауза на Options или Start."];
 const APP_SHELL = [
+  './fair.js',
+  './fairground.js',
+  './shortcuts.js',
+  './brine.js',
+  './brineview.js',
+  './regalia.js',
+  './surf.js',
+  './assets/breakwater.svg',
   './stamps.js',
   './guidance.js',
   './postmarks.js',

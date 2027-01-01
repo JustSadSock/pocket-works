@@ -12,6 +12,8 @@ import {flyingLetter} from './letter.js'
 import {postmarks} from './postmarks.js'
 import {lanterns} from './lanterns.js'
 import {voyage} from './voyages.js'
+import {fairground} from './fairground.js'
+import {brineView} from './brineview.js'
 
 const {PI,sin,cos,atan2,hypot,min,max,exp,abs}=Math
 const approach=(x,to,dt,s=7)=>x+(to-x)*(1-exp(-s*dt))
@@ -146,8 +148,8 @@ function rescueFloat(i){
   s.renderOrder=95;s.visible=false
   return s
 }
-function stage(index){
-  const map=voyage(index),model=atolls(map)
+function stage(index,checkpoint){
+  const map=voyage(index,checkpoint),model=atolls(map)
   const foes=map.things.map((it,i)=>{
     if(it.kind!=='enemy')return null
     const obj=Cast.foe(it.enemy)
@@ -189,6 +191,7 @@ function makeEffects(scene){
     if(particles.length>160)particles.splice(0,particles.length-160)
   }
   return {
+    shift(dz){for(const p of particles)p.z+=dz},
     burst,tick(dt){
       let n=0
       for(let i=particles.length-1;i>=0;i--){
@@ -207,11 +210,13 @@ function makeEffects(scene){
   }
 }
 
-export function expedition(index,checkpoint,notify){
+export function expedition(index,checkpoint,notify,continuous=()=>true){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,16/9,.08,162)
+  const games=fairground(scene)
+  const signals=brineView(scene)
   const sail=flyingLetter(scene),lights=lanterns(scene),mail=index===0?postmarks(scene):null
   const backdrop=scenery(scene,Math.floor(index/12)),effects=makeEffects(scene)
-  let current=stage(index),sim=freedom(current.map,checkpoint)
+  let current=stage(index,checkpoint),sim=freedom(current.map,checkpoint)
   let next,behind,step=0,localTime=0,ready=false,noise=0,quiet=false
   let x=0,z=0,y=0,yaw=0,distance=0,angle=.285,tween=0,tilt=0,extraZoom=0
   scene.add(current.model.group)
@@ -233,8 +238,10 @@ export function expedition(index,checkpoint,notify){
     part.model.dispose()
   }
   function preview(){
-    if(next||index%12===11||index===95)return
+    if(next||index%12===11||index===95||!continuous(index))return
     next=stage(index+1)
+    next.sim=freedom(next.map)
+    next.model.tick(next.sim,localTime,quiet)
     const g=next.model.group
     g.position.z=-current.map.length
     if(g.userData.start)g.userData.start.visible=false
@@ -243,19 +250,20 @@ export function expedition(index,checkpoint,notify){
   function onward(){
     preview()
     if(!next)return
-    unload(behind);behind=current
     const shift=current.map.length
+    next.model.connect(current.model)
+    // The tide takes the old route below the water line, leaving only
+    // the shared shore. The rear lip stays solid while it recedes.
+    unload(behind);behind=current
     behind.model.group.position.z=shift
-    if(behind.model.group.userData.finish)behind.model.group.userData.finish.visible=false
-    if(next.model.group.userData.start)next.model.group.userData.start.visible=true
     current=next;next=null;index++
     current.model.group.position.z=0
     const old=sim.players
-    sim=freedom(current.map)
+    sim=current.sim
     disembark(sim,old,shift)
     transfers.reset()
     for(const h of actors)h.motion.reset()
-    for(const p of sim.players)effects.burst({...p,y:1.25},{},32)
+    effects.shift(shift)
     z+=shift;tween+=shift;step=0
     backdrop.shift(shift)
   }
@@ -294,7 +302,13 @@ export function expedition(index,checkpoint,notify){
     effects.tick(dt)
     step++
     if(!next&&step>22&&-min(sim.players[0].z,sim.players[1].z)>max(2,current.map.length-32))preview()
-    if(behind&&max(sim.players[0].z,sim.players[1].z)<-8){unload(behind);behind=null}
+    if(behind){
+      if(quiet||sim.time>=.9){unload(behind);behind=null}
+      else{
+        const u=sim.time/.9,drop=u*u*(3-2*u)
+        behind.model.group.position.set(0,-9*drop,behind.map.length+3*drop)
+      }
+    }
     noise=max(0,noise-dt)
   }
 
@@ -316,11 +330,11 @@ export function expedition(index,checkpoint,notify){
     camera.fov=ratio<1?62:52
     const f=1/Math.tan(camera.fov*PI/360)
     let horizontal=gapX*.5+2.35
-    if(sim.chapter===5){
-      const first=sim.things.find(o=>o.duet==='light'&&!o.done)
-      if(first&&abs(mid-first.z)<4){
-        for(const o of sim.things)if(o.link===first.link)horizontal=max(horizontal,abs(x-o.x)+1.8)
-      }
+    const arena=sim.land.find(l=>(l.table||l.rudder!=null||l.volley)&&abs(l.z-mid)<l.d*.5+1)
+    if(arena)horizontal=max(horizontal,arena.w*.62+abs(x-arena.x))
+    const first=sim.things.find(o=>o.duet==='light'&&!o.done)
+    if(first&&abs(mid-first.z)<4){
+      for(const o of sim.things)if(o.link===first.link)horizontal=max(horizontal,abs(x-o.x)+1.8)
     }
     const fitX=horizontal*f/max(.29,ratio)*1.12+gapZ*.39
     const desired=max(fitX,7.1+gapZ*.75+high*.74,ratio<1?7.2/ratio:7.35)
@@ -334,6 +348,7 @@ export function expedition(index,checkpoint,notify){
     }
     const danger=a.fallen||b.fallen
     let target=([3,4,6].includes(current.map.chapter)?.255:.285)+limit(gapZ*.023+high*.031,0,.285)
+    if(arena)target=max(target,arena.rudder!=null?.49:.77)
     target+=reduced?.103:.148*max(overEdge(a),overEdge(b))
     if(danger)target=max(target,.652)
     for(const l of sim.land){
@@ -404,6 +419,8 @@ export function expedition(index,checkpoint,notify){
       }
 
     }
+    games.update(sim,dt,reduced)
+    signals.update(sim,t,reduced)
     transfers.update(sim,dt,reduced)
     for(const [j,o] of sim.things.entries()){
       const enemy=current.foes[j]
@@ -415,10 +432,13 @@ export function expedition(index,checkpoint,notify){
       enemy.position.set(o.x,o.y,o.z)
       enemy.rotation.y=atan2(p.x-o.x,p.z-o.z)
       enemy.userData.pose({time:t,defeat,mood:o.hit?'shock':'angry',hit:o.hit||0,action:o.action||0})
+      signals.pose(enemy,o,t,reduced)
     }
   }
   function dispose(){
-    unload(behind);unload(current);unload(next)
+    unload(current);unload(next)
+    unload(behind)
+    games.dispose();signals.dispose()
     gates.dispose();transfers.dispose();foam.dispose();backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
     for(const h of actors){
       h.box.userData.dispose?.()

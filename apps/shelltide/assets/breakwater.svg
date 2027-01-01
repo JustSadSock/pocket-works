@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1490" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="wash" x2=".18" y2="1">
+   <stop stop-color="#3ad6c6"/><stop offset=".38" stop-color="#137b97"/>
+   <stop offset=".7" stop-color="#114569"/><stop offset="1" stop-color="#153353"/>
+  </linearGradient>
+  <path id="wave" d="M-40 169Q145 238 352 114T721 82C964 185 1080 175 1455 24V1372Q1190 1495 964 1396T519 1388Q180 1546 -40 1415Z"/>
+ </defs>
+ <use href="#wave" fill="#ffe09a" stroke="#fff7cb" stroke-width="27"/>
+ <use href="#wave" fill="url(#wash)" stroke="#42dfd1" stroke-width="6"/>
+ <path fill="#fff9d1" opacity=".64" d="M-8 232Q116 280 274 202C195 272 42 287 -8 244M452 94Q589 29 780 126Q586 57 452 94M844 164Q1081 254 1410 65L1410 94Q1098 255 844 164M47 1391Q232 1458 496 1352Q230 1484 47 1391M780 1326Q1047 1325 1170 1395Q1049 1358 780 1326"/>
+ <g fill="none" stroke="#8ce5d9" stroke-width="4" opacity=".22">
+  <path d="M-18 564Q170 732 558 471T1490 301M-18 586Q170 754 558 493T1490 323M-14 1142Q311 1200 675 1030T1437 999M-14 1153Q311 1211 675 1041T1437 1010"/>
+ </g>
+</svg>

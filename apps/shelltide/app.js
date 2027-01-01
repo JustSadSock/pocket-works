@@ -2,6 +2,7 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js'
 import {createWorkshopMode} from '../../shared/workshop-mode.js'
 import {create,step,actions,help} from './game.js'
 import {makeWorld} from './world.js'
+import {pageTurn} from './surf.js'
 import {titleBay} from './quay.js'
 import {scenes,banter,voices} from './story.js'
 import {sound} from './sound.js'
@@ -13,7 +14,7 @@ import {controllers} from './input.js'
 // Service worker registration is owned by shared/update-manager.js.
 installMobileRuntime()
 const ns='pocket-works:shelltide'
-const workshop=createWorkshopMode({appName:'Квартирный прилив',version:'1.4.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
+const workshop=createWorkshopMode({appName:'Квартирный прилив',version:'1.5.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
 const $=id=>document.getElementById(id)
 const home=$('home')
 let returnTo
@@ -48,7 +49,17 @@ try{
 }catch{toast('Не удалось прочитать сохранение. Можно начать заново.')}
 if(!save.practices||typeof save.practices!=='object'||Array.isArray(save.practices))save.practices={}
 const audio=sound(settings)
-const input=controllers({press,paused:()=>!dim.hidden,mode:()=>mode,slow:()=>settings.slow,changed:()=>{if(state)update();if(!dim.hidden&&paper.dataset.view==='settings')options()},disconnected:()=>{pause();toast('Геймпад отключён. Можно продолжить с клавиатуры.')}})
+const surf=pageTurn(canvas,settings,audio)
+function turnPage(){
+  surf.start(()=>{
+    if(run)world.draw(run.scene,run.camera)
+    else if(walk&&mode==='roam'){
+      walk.view(0,canvas.clientWidth/Math.max(1,canvas.clientHeight),settings.reduced)
+      world.draw(walk.scene,walk.camera)
+    }else{world.resize();world.tick(0,settings.reduced,0)}
+  })
+}
+const input=controllers({press,rowing:()=>run?.dash===true,paused:()=>!dim.hidden,mode:()=>mode,slow:()=>settings.slow,changed:()=>{if(state)update();if(!dim.hidden&&paper.dataset.view==='settings')options()},disconnected:()=>{pause();toast('Геймпад отключён. Можно продолжить с клавиатуры.')}})
 const direct=guidance(hud,input,settings)
 for(const id of ['pause','next','skip']){
   const b=$(id)
@@ -75,6 +86,7 @@ function releaseJourney(){
   spoken=[]
 }
 function menu(){
+  surf.cancel()
   releaseJourney();trial=null
   stopLine();mode='home';input.release();audio.pause(true)
   home.inert=home.hidden=false;hud.hidden=dim.hidden=true
@@ -101,6 +113,7 @@ function option(label,fn,cls='',disabled=false){
 }
 function leave(){const a=document.createElement('a');a.href='../../';a.textContent='← Pocket Works';paper.append(a)}
 function resume(){
+  if(run)surf.cancel()
   dim.hidden=true
   if(mode==='home'){
     home.inert=false
@@ -230,7 +243,7 @@ function guide(){
   if(mode==='roam'){
     sheet(walk.map.title,'help','<p>'+walk.sim.goal+'</p>')
     const tips=document.createElement('div')
-    tips.innerHTML='<p><b>Луша</b> · WASD, пробел для прыжка, E для действия, Q для рывка.</p><p><b>Тюк</b> · стрелки, Enter для прыжка, правый Shift для действия, / для рывка.</p><p><b>Геймпад</b> · левый стик, A для прыжка, X для действия, B для рывка. У каждого героя свой геймпад.</p><p>Вместе доберитесь до флагов. Прыгните вдвоём и удерживайте прыжок, чтобы планировать на письме. Подойдите к товарищу и нажмите действие, чтобы помочь, подбросить его или передать посылку. Покажите цель касанием экрана.</p>'
+    tips.innerHTML='<p><b>Луша</b> · WASD, пробел для прыжка, E для действия, Q для рывка.</p><p><b>Тюк</b> · стрелки, Enter для прыжка, правый Shift для действия, / для рывка.</p><p><b>Геймпад</b> · левый стик, A / × для прыжка, X / □ для действия, B / ○ или RB / R1 для рывка. У каждого героя свой геймпад.</p><p>Вместе доберитесь до флагов. Прыгните вдвоём и удерживайте прыжок, чтобы планировать на письме. Подойдите к товарищу и нажмите действие, чтобы помочь, подбросить его или передать посылку. Покажите цель касанием экрана.</p>'
     paper.append(tips)
     option('Подсказка для этого участка',e=>{const p=document.createElement('p');p.textContent=walk.map.hint;e.target.replaceWith(p)})
     option('Продолжить',resume,'primary')
@@ -243,7 +256,7 @@ function guide(){
     const p=document.createElement('p');p.textContent=run?.hint||state.hint;e.target.replaceWith(p)
   })
   const rules=document.createElement('div')
-  rules.innerHTML='<p><b>Луша</b> · WASD, E и Q<br><b>Тюк</b> · стрелки, Enter и Shift</p><p>Геймпад · крестовина или стик, A для дома, X для встречи. Y или Z отменяет ход. Пауза по Start или Esc.</p><p>Коснитесь места на воде или причале, чтобы показать его напарнику.</p>'+(run?'<p>'+run.hint+'</p>':help(state).split('\n\n').map(t=>'<p>'+t+'</p>').join(''))
+  rules.innerHTML='<p><b>Луша</b> · WASD, E и Q<br><b>Тюк</b> · стрелки, Enter и Shift</p><p>Геймпад · крестовина или стик, A / × для дома, X / □ для встречи. Y / △ или Z отменяет ход. Пауза по Start или Esc.</p><p>Коснитесь места на воде или причале, чтобы показать его напарнику.</p>'+(run?'<p>'+run.hint+'</p>':help(state).split('\n\n').map(t=>'<p>'+t+'</p>').join(''))
   paper.append(rules)
   option('Продолжить',resume,'primary')
 }
@@ -339,7 +352,7 @@ function play(c){
   stopLine();line=0
   if(mode==='end'){credits();return}
   mode='roam';input.release()
-  walk=expedition(state.index,c?.checkpoint,effects)
+  walk=expedition(state.index,c?.checkpoint,effects,i=>!trial&&i%12!==5&&i%12!==11&&!staged.has(i+1)&&!duels.includes(i)&&!specials[i])
   acc=0;autosave=0;freeStart=walk.sim.time
   const lines=[...(cut?[]:scenes[state.index]),...banter[state.index]]
   spoken=trial?[]:c?.spoken?lines.filter(l=>c.spoken.includes(l.src)):lines
@@ -350,6 +363,7 @@ function play(c){
 function adventure(){
   if(trial){award();return}
   if(walk.sim.star&&!save.stars.includes(state.index))save.stars.push(state.index)
+  if(duels.includes(state.index)||specials[state.index]||state.index%12===5)turnPage()
   if(duels.includes(state.index)||specials[state.index]){
     stopLine();input.release();releaseJourney()
     duel()
@@ -370,11 +384,12 @@ function rollForward(){
   }else enter(i)
 }
 function mini(){
-  if(mode==='roam')record()
+  if(mode==='roam'){record();turnPage()}
   stopLine();history=[];input.release();state=create(state.index)
   mode='play';live=0;world.mount(state);resume()
 }
 function exitMini(){
+  turnPage()
   state=create(state.index);history=[];mode='roam';input.release()
   stopLine();resume();update()
 }
@@ -416,6 +431,7 @@ function preview(label){
   go.setAttribute('aria-label',label)
   const more=option('?',guide,'more')
   more.setAttribute('aria-label','Как играть')
+  surf.reveal()
 }
 async function cross(checkpoint){
   if(lock)return
@@ -423,7 +439,7 @@ async function cross(checkpoint){
   try{
     const {crossing}=await import('./crossing.js')
     mode='cross';input.release()
-    run=crossing(Math.floor(state.index/12),audio.fx,()=>{queueMicrotask(()=>{if(mode==='cross'){save.reached=Math.max(save.reached,state.index+1);enter(state.index+1)}})},checkpoint)
+    run=crossing(Math.floor(state.index/12),audio.fx,()=>{queueMicrotask(()=>{if(mode==='cross'){turnPage();save.reached=Math.max(save.reached,state.index+1);enter(state.index+1)}})},checkpoint)
     preview('К переправе')
   }catch(err){console.error(err);retryScene('Переправа',()=>cross(checkpoint))}
   finally{lock=false}
@@ -443,6 +459,7 @@ async function duel(checkpoint){
     run=duet(state.index,audio.fx,()=>queueMicrotask(()=>{
       if(mode!=='duet'&&mode!=='special')return
       if(trial){award();return}
+      turnPage()
       input.release();releaseJourney();proceed()
     }),checkpoint)
     preview(extra?landing[state.index]:'Вступить в дуэт')
@@ -450,6 +467,7 @@ async function duel(checkpoint){
   finally{lock=false}
 }
 function retryScene(title,fn){
+  surf.cancel()
   sheet(title,'retry','<p>Сцена не загрузилась. Проверьте соединение.</p>')
   option('Повторить',fn,'primary');option('В главное меню',menu)
 }
@@ -598,6 +616,7 @@ function frame(dt,real=dt,paint=true){
     if($('task').lastElementChild.textContent!==run.goal){update();record();autosave=0}
     else if(autosave>3){record();autosave=0}
   }else world.tick(dt,settings.reduced,real)
+  if(paint&&surf.pending)surf.reveal()
 }
 function animation(t){
   const dt=(t-last)/1000

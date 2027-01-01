@@ -1,6 +1,8 @@
 // Continuous local co-op. Metric positions, +Y up and -Z forward.
 // Simulation never needs a browser, scene graph, or a rendering clock.
-import {advanceCrossings,crossingsFor,canReel,inWind,launch,mooring,widenInlet} from './passage.js'
+import {pinch,skirmish,brineGoal,reach} from './brine.js'
+import {isFair,playFair,fairGoal} from './fair.js'
+import {advanceCrossings,crossingsFor,canReel,inWind,launch,mooring,widenInlet,farLine,arrived,checkLine} from './passage.js'
 import {bridgeTravel,hoistReady,sluice,print,seal,extendSave} from './sluices.js'
 import {hydrostatics,buoyancy,support,supportStep,depress,floating,dashSpeed,dashTravel,dashTime,steer,sideContact,brush} from './mechanics.js'
 const { PI,sin,cos,hypot,atan2,abs,min,max,sqrt }=Math
@@ -55,7 +57,7 @@ export function landingSpot(s,p){
   for(const a of s.land){
     if(!a.active)continue
     let h=support(a,p.x,p.z),t,x,z
-    const moving=mobile.has(a.kind)&&a.kind!=='wind'
+    const moving=mobile.has(a.kind)&&a.kind!=='wind'&&a.rudder==null
     let dx=0,dz=0
     for(let j=0;j<(moving?3:1);j++){
       const disc=p.vy*p.vy+2*GRAVITY*(p.y-h)
@@ -74,6 +76,7 @@ export function landingSpot(s,p){
     const travel=p.dash?dashTravel(t,p.dash,p.cargo)/dashSpeed(p.dash,p.cargo):t
     const rate=p.drag||4.2,drift=(1-Math.exp(-rate*t))/rate
     x=p.x+p.vx*travel+p.carryX*drift;z=p.z+p.vz*travel+p.carryZ*drift
+    if(a.kind==='finish')z=max(z,farLine(a))
     if(edge(a,x-dx,z-dz)>FOOT)continue
     result={x:x-dx,y:support(a,x-dx,z-dz),z:z-dz,time:t,id:a.id}
   }
@@ -217,12 +220,19 @@ function unfold(s,emit) {
 // the player to the front of the new pier, but a fall needs fresh input.
 export function disembark(sim,previous,shift){
   for(const [i,p] of sim.players.entries()){
-    const a=previous[i],deck=sim.land[1]
-    const left=max(-3.2,deck.x-deck.w*.5+.72),right=min(3.2,deck.x+deck.w*.5-.72)
-    const x=sim.index===1?clamp(a.x,left,right):clamp(a.x,-3.3,3.3)
-    Object.assign(p,{x,z:clamp(a.z+shift,.45,2.05),vx:a.vx*.34,vz:a.vz*.34,facing:a.facing,
-      fromFlags:a.vz<-.01})
-    if(sim.index===1)p.vx=0
+    // Rebase positions, not the jump or the input edge. In particular,
+    // a held jump through the flags must not launch a second jump.
+    const a=previous[i]
+    for(const k of ['x','y','vx','vy','vz','facing','coyote','speed','stride','odometer','carryX',
+      'carryZ','drag','jumpBuffer','jumpHeld','action','dashCD','airDash','grounded'])p[k]=a[k]
+    p.z=a.z+shift
+    p.ground=p.grounded?0:-1
+    p.held={...a.held}
+    // A runner held against the closed line has zero forward speed.
+    // The next input sample, not the old velocity, decides whether to
+    // keep the safety stop at the lip of the departure deck.
+    p.fromFlags=true
+    p.departing=true
     anchor(p,sim.land[0])
   }
 }
@@ -322,18 +332,32 @@ function motion(s,i,input,emit) {
   }else{
     steer(p,deck,x,z,SPEED,stride,s.sailing,DT)
   }
-  if(p.fromFlags&&(p.ground!==0||z>-.16||p.dash||p.pressed.jump))delete p.fromFlags
+  if(p.fromFlags&&(p.ground>0||z>-.16||p.dash||p.pressed.jump))delete p.fromFlags
   const drift=p.grounded&&deck.kind==='wind'
   p.x+=(p.vx+p.carryX+(drift?deck.dx||0:0))*DT
   p.z+=(p.vz+p.carryZ+(drift?deck.dz||0:0))*DT
   const wind=catchWind(s,p)
   mooring(s,p,i,oldZ)
+  checkLine(s,p,i,emit)
+  if(p.departing){
+    if(s.time>=.9)delete p.departing
+    else if(p.z>oldZ&&p.z>s.land[0].d*.5-.15){
+      p.z=oldZ;p.vz=p.carryZ=p.dash=0
+    }
+  }
   p.drag=stride?4.2:2.3
   const drag=Math.exp(-DT*p.drag)
   p.carryX*=drag;p.carryZ*=drag
   if(p.fromFlags){
-    if(p.z<deck.z-deck.d*.5+.23){p.z=deck.z-deck.d*.5+.23;p.vz=max(p.vz,0)}
-    p.x=clamp(p.x,deck.x-deck.w*.5+.23,deck.x+deck.w*.5-.23)
+    const start=s.land[0]
+    if(p.z<start.z-start.d*.5+.23){p.z=start.z-start.d*.5+.23;p.vz=max(p.vz,0)}
+    // Keep the opening straight run aimed at the offset garden. Glide
+    // into its lane only while holding straight ahead, never snap at entry.
+    if(s.index===1&&abs(x)<.04&&p.grounded){
+      const garden=s.land[1],margin=garden.w*.5-.72
+      p.x+=clamp(clamp(p.x,garden.x-margin,garden.x+margin)-p.x,-3.4*DT,3.4*DT)
+    }
+    p.x=clamp(p.x,start.x-start.w*.5+.23,start.x+start.w*.5-.23)
   }
   p.speed=unit(hypot(p.vx,p.vz)/SPEED)
   if(!p.grounded) {
@@ -373,7 +397,7 @@ function motion(s,i,input,emit) {
     // A lift or ferry is the only way across some gaps. Remember a
     // relative point aboard it, even when the other rider has left.
     const safe=next.pressure==null||s.things[next.pressure].done
-    if(safe&&next.kind!=='wind'&&next.kind!=='sink'&&edge(next,p.x,p.z)<-.21)anchor(p,next)
+    if(safe&&next.kind!=='wind'&&next.kind!=='sink'&&(next.kind==='finish'||edge(next,p.x,p.z)<-.21))anchor(p,next)
   }else {
     p.grounded=false;p.ground=-1
     sideContact(p,s.land,oldY,emit,i)
@@ -420,7 +444,7 @@ function closestAction(s,i) {
         !enemy&&t.kind!=='lever'&&!(t.kind==='cargo'&&!p.cargo)&&
         !(t.kind==='socket'&&p.cargo?.link===t.link))continue
     const d=distance(p,t)
-    if(d<=(enemy?2.42:1.46)&&d+(enemy?1.2:0)<score){
+    if(d<=(enemy?reach:1.46)&&d+(enemy?1.2:0)<score){
       best=t;score=d+(enemy?1.2:0)
     }
   }
@@ -442,6 +466,7 @@ function flanked(s,t){
 }
 function strike(s,t,i,emit) {
   if(t.done)return
+  if(!boss.has(t.enemy))return pinch(s,t,i,emit)
   // The bell echoes after a short delay. The collector guards both hooks
   // until the crabs actually surround him, even if the first strike lands.
   if(t.marked===1-i&&((t.enemy==='bell'&&t.window>4.22)||
@@ -450,7 +475,7 @@ function strike(s,t,i,emit) {
     return
   }
   t.hit=1;t.action=0
-  if(boss.has(t.enemy)&&t.marked!==1-i) {
+  if(t.marked!==1-i) {
     if(t.marked<0){
       t.marked=i;t.window=4.5
     }
@@ -536,23 +561,16 @@ function enemy(s,t,emit){
   const victim=distance(s.players[0],t)<distance(s.players[1],t)?0:1
   const target=s.players[victim]
   t.hit=max(0,t.hit-DT*4.5)
+  if(!boss.has(kind))return skirmish(s,t,emit,DT)
   if(t.window>0) {
     t.window=max(0,t.window-DT)
     if(!t.window)t.marked=-1
   }
-  const period=kind==='bell'?3.3:kind==='eel'?2.65:kind==='gull'?2.9:3.8
+  const period=kind==='bell'?3.3:3.8
   const beat=(clock%period)/period
   t.action=t.hit||t.window?0:unit((beat-.48)*4)*unit((1-beat)*6)
   let reach=.87
-  if(kind==='gull'){
-    t.x+=sin(clock*2.17)*1.23;t.z+=cos(clock*2.17)*.63
-    t.y+=.19+.23*(1-sin(beat*2*PI))
-    reach=.68+t.action*.34
-  }else if(kind==='eel'){
-    reach=beat>.78&&beat<.89?2.18:.59
-  }else if(kind==='urchin'){
-    reach+=.26*t.action
-  }else if(kind==='bell'){
+  if(kind==='bell'){
     reach=beat>.76&&beat<.87?2.85:.98
   }else if(kind==='collector'){
     // The winch sweeps a cross over the deck. The diagonal pockets stay
@@ -570,12 +588,6 @@ function enemy(s,t,emit){
     if(p.fallen||p.reel||distance(p,t)>(chain?3.75:reach))continue
     if(p.dash&&abs(p.y-t.y)<1.26){
       if(t.hit===0)strike(s,t,i,emit)
-      continue
-    }
-    if(!boss.has(kind)&&p.vy<-.3&&p.y-t.y>.32&&p.y-t.y<.76&&distance(p,t)<.86){
-      strike(s,t,i,emit)
-      p.vy=7.4;p.action=1
-      emit('bounce',i)
       continue
     }
     if(t.hit||t.window||p.guard||p.swing||abs(t.y-p.y)>.69)continue
@@ -788,7 +800,7 @@ function contacts(s,groups,emit) {
     for(const t of g.parts)t.done=true
     emit('switch',g.parts[0].who===1?1:0)
   }
-  if(s.players.every(p=>p.ground===s.land.length-1)&&groups.every(g=>s.links[g.id])&&s.crossings.every(c=>c.open)){
+  if(s.players.every(p=>arrived(p,s.land.at(-1)))&&groups.every(g=>s.links[g.id])&&s.crossings.every(c=>c.open)){
     s.won=true;emit('win',0)
   }
 }
@@ -802,6 +814,8 @@ function objective(s,groups) {
   if(returning>=0)return names[returning]+', отпусти движение или прыгни'
   if(distance(...s.players)>TOGETHER-.27)return 'Дождитесь друг друга'
   if(s.crossings[0]?.kind==='sail'&&!s.crossings[0].open)return 'Оба держите прыжок до сада'
+  const fair=fairGoal(s)
+  if(fair)return fair
   const helper=s.players.findIndex((p,i)=>p.grounded&&p.y>s.players[1-i].y+2.15&&closestAction(s,i)==='pull')
   if(helper>=0)return names[helper]+', подтяни друга на уступ'
   for(const p of s.players){
@@ -810,7 +824,10 @@ function objective(s,groups) {
     if(deck?.duet&&deck.unloaded)return 'Встаньте вдвоём для обратного пути'
   }
   const g=groups.find(o=>!s.links[o.id])
-  if(!g)return s.players.some(p=>p.ground===s.land.length-1)?'Оба к флагам':'К флагам на дальнем берегу'
+  if(!g){
+    const ready=s.players.findIndex(p=>arrived(p,s.land.at(-1)))
+    return ready<0?'К флагам на дальнем берегу':names[1-ready]+', к флагам!'
+  }
   const t=g.parts.find(o=>!o.done)
   if(!t)return 'К флагам'
   if(t.lock==='sluice'){
@@ -855,10 +872,11 @@ function objective(s,groups) {
       return hot?names[1-hot.who]+', ответь рычагом · '+Math.ceil(hot.window)+' с':'Поверните оба рычага за 2,5 секунды'
     }
     case 'enemy':
+      if(!boss.has(t.enemy))return brineGoal(s,t)
       if(t.enemy==='bell'&&t.window>4.22)return 'Ждите отклика колокола'
       if(t.enemy==='collector'&&!flanked(s,t))return 'Зайдите к Сборщику с разных сторон'
       if(t.window)return names[1-t.marked]+', второй удар · '+Math.ceil(t.window)+' с'
-      return boss.has(t.enemy)?'Ударьте по очереди с двух сторон':'Расчистите путь клешнёй или рывком'
+      return 'Ударьте по очереди с двух сторон'
     default:return 'Идите вместе к флагам'
   }
 }
@@ -882,6 +900,17 @@ function restore(s,data){
     if(list.some((p,id)=>{
       const initial=s[key][id]
       if(!finite(p)||!hasShape(p,initial))return true
+      if(key==='land'){
+        if(!!isFair(initial)!==!!isFair(p))return true
+        if(isFair(initial)){
+          if(!Number.isInteger(p.beat)||p.beat<0||p.beat>initial.course.length||
+            (p.beat===initial.course.length)!==!!data.links[p.link]||
+            JSON.stringify(p.course)!==JSON.stringify(initial.course)||
+            !Array.isArray(p.lit)||p.lit.length!==2||p.lit.some(v=>typeof v!=='boolean')||
+            (initial.table&&(!p.ball||!hasShape(p.ball,initial.ball)))||
+            (initial.rudder!=null&&p.rudder!==0&&p.rudder!==1))return true
+        }
+      }
       return ['kind','ox','oy','oz','w','d','id','who','link','enemy','duet',
         'pressure','hoist','span','step','note','lock','sequence','layout','twin'].some(k=>p[k]!==initial[k])
     }))return
@@ -905,7 +934,11 @@ export function freedom(map,checkpoint) {
       notes:0,next:t.duet==='echo'&&t.who===0,charge:0,
       marked:-1,window:0,hit:0,action:0,facing:0}
   })
-  const s={version:1,index:map.index,chapter:map.chapter,time:0,residual:0,
+  for(const a of land)if(isFair(a)){
+    a.lit=[false,false]
+    if(a.table)a.ball={x:0,z:0,vx:0,vz:0}
+  }
+  const s={version:1,edition:map.edition||1,index:map.index,chapter:map.chapter,time:0,residual:0,
     players:[player(0),player(1)],land,things,won:false,star:false,sailing:false,links:{}}
   if(s.index===0&&checkpoint?.land?.[6]?.kind==='bridge'&&checkpoint.land[6].d===8&&land[6]?.d===9.2){
     const saved=checkpoint.land[6],top=land[6].oy
@@ -946,6 +979,7 @@ export function freedom(map,checkpoint) {
     }
     guideLights(s,g)
   }
+  const moving=s.land.filter(a=>mobile.has(a.kind)||isFair(a))
   const prior=[{},{}]
   s.goal=objective(s,groups)
   s.target=i=>closestAction(s,i)
@@ -975,7 +1009,10 @@ export function freedom(map,checkpoint) {
     s.residual+=min(dt,.25)
     while(s.residual>=DT-1e-10&&!s.won){
       s.residual-=DT;s.time+=DT
-      for(const a of s.land)if(mobile.has(a.kind))advance(a,s,DT)
+      for(const a of moving){
+        if(isFair(a))playFair(a,s,DT,emit)
+        else advance(a,s,DT)
+      }
       unfold(s,emit)
       advanceCrossings(s,DT)
       for(let i=0;i<2;i++){

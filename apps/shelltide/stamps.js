@@ -49,9 +49,20 @@ const actions={
   'Замок':'aim','Держать':'brake','Подхват':'pull','Удар':'claw'
 }
 export const actionMark=name=>actions[name]||'claw'
-export const keysFor=(i,pad,roam)=>roam?
-  pad?['A','X','B']:i?['Enter','R Shift','/']:['Пробел','E','Q']:
-  pad?['A','X']:i?['Enter','Shift']:['E','Q']
+// Font fallbacks draw a tiny hairline for ○ on some controllers' prompts.
+// Keep the same mark in the accessible button label and inside each key.
+const shapes={'×':'M2 2L12 12M12 2L2 12','□':'M2 2H12V12H2Z','○':'M7 1.5A5.5 5.5 0 1 0 7.01 1.5Z'}
+export function keyCap(key){
+  const shape=shapes[key]
+  const face=shape?'<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="vertical-align:-.2em" fill="none" stroke="currentColor" stroke-width="2"><title>'+key+'</title><path d="'+shape+'"/></svg>':key
+  return '<kbd>'+face+'</kbd>'
+}
+const microsoft=['A','X','B'],sony=['×','□','○']
+export function keysFor(i,pad,roam,dash=false){
+  if(!pad)return roam?i?['Enter','R Shift','/']:['Пробел','E','Q']:i?['Enter','Shift']:['E','Q']
+  const keys=pad==='ps'?sony:microsoft
+  return roam?keys:[keys[dash?2:0],keys[1]]
+}
 
 
 // Compact two-sided score. The game supplies a gesture per seat, apart
@@ -66,7 +77,7 @@ export function duetMarks(task,run,input,settings){
     const icon=['←','↖','↑','↗','→','↘','↓','↙'].indexOf(name)
     const key=name==='act'?0:name==='alt'?1:-1
     const verb=key===0?run.act:key===1?run.alt:null
-    const text=verb&&!settings.touch?'<kbd>'+keysFor(i,input.pad(i),false)[key]+'</kbd>':''
+    const text=verb&&!settings.touch?keyCap(keysFor(i,input.pad(i),false,run.dash)[key]):''
     const sign=icon>=0?stamp('next','d'+icon):stamp(verb?actionMark(verb):name==='✓'?'ok':name==='…'?'ring':name)
     return '<i class="'+(i?'blue':'red')+(name?'':' idle')+'">'+(name?sign:'')+text+'</i>'
   }
