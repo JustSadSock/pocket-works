@@ -296,3 +296,18 @@ test('bets and fishing are private, survive sync and do not invalidate simultane
   send(i, { type: 'end', rev: before });
   assert.notEqual(g.turn, i);
 });
+
+test('large online stakes are bounded by public odds and the real wallet', () => {
+  const { s, send, view } = setup(4);
+  const g = s.game,
+    i = g.turn,
+    j = (i + 1) % 4;
+  Object.assign(g, { owner: i, bank: 6 });
+  g.players[j].score = 22;
+  const bet = { type: 'bet', match: s.match, bankNo: g.bankNo, target: i, odds: 2, stake: 10 };
+  assert.throws(() => send(j, { ...bet, stake: 11 }), /illegal_move/);
+  send(j, bet);
+  assert.equal(view(j).game.players[j].dream.stake, 10);
+  assert.equal(view(i).game.players[j].score, 2);
+  assert.throws(() => send(j, bet), /illegal_move/);
+});

@@ -9,7 +9,7 @@ const clamp = (n) => Math.max(0, Math.min(1, n));
 const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n));
 const lerp = (a, b, n) => a + (b - a) * n;
 
-export function pose(o, elapsed, mood, clock, sleep) {
+export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0) {
   const rig = o.mesh.userData.rig;
   const t = clamp(elapsed / 1200),
     beat = Math.sin(t * pi),
@@ -23,13 +23,23 @@ export function pose(o, elapsed, mood, clock, sleep) {
 
   const breath = 0.5 - 0.5 * Math.cos(clock * 0.00285 + o.seat * 2);
   const nod = sleep * (0.21 - 0.1 * breath);
+  const awake = (1 - sleep) * (1 - jump);
+  const cycle = clock * 0.001 + o.seat * 1.9;
+  const turn = awake * (Math.sin(cycle * 1.27) * 0.057 + gazeX * 0.14);
+  const blink = (clock + o.seat * 827) % (3541 + o.seat * 229);
+  const blinkScale = 1 - 0.94 * awake * Math.max(0, 1 - Math.abs(blink - 126) / 116);
+  const sway = Math.sin(cycle * 1.92) * awake;
   rig.head.rotation.set(
-    -0.16 + nod + lift * (sad ? 0.36 : idle ? -0.5 : -0.13),
-    swing * 0.155 + 0.23 * sleep,
-    swing * 0.34
+    -0.16 +
+      nod +
+      awake * (0.036 * Math.sin(cycle * 2.1) + gazeY * 0.068) +
+      lift * (sad ? 0.36 : idle ? -0.5 : -0.13),
+    swing * 0.155 + 0.23 * sleep + 0.047 * sway,
+    swing * 0.34 + turn
   );
-  rig.head.position.z = 78 - sleep * (14 - 6 * breath) + lift * (sad ? -6 : 11);
-  rig.eyes.scale.z = (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
+  rig.head.position.z = 78 + awake * 3.2 * breath - sleep * (14 - 6 * breath) + lift * (sad ? -6 : 11);
+  rig.eyes.scale.z =
+    blinkScale * (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
   if (rig.bubble) {
     rig.bubble.visible = sleep > 0.01;
     rig.bubble.position.set(18 + 5 * breath, -69, 106 + breath * 8);
@@ -46,12 +56,14 @@ export function pose(o, elapsed, mood, clock, sleep) {
     const high = (wave && j === 1) || mood === 'startle';
     paw.rotation.x = -lift * (high ? 1.6 : 0.41);
     paw.rotation.y = high ? swing * 0.8 : 0;
-    paw.position.z = 41 - sleep * 12 + lift * (high ? 49 : sad ? 14 : 7);
+    paw.position.z =
+      41 + awake * (2.7 * breath + (j ? 1 : -1) * sway) - sleep * 12 + lift * (high ? 49 : sad ? 14 : 7);
     paw.position.x = (j ? 1 : -1) * (42 + (high ? 16 * lift + swing * 9 : 3 * lift));
   });
   for (const { leaf, a } of rig.leaves) {
-    leaf.rotation.x = 1.72 + (o.passed ? 0.36 : 0) + lift * (idle ? 0.75 : sad ? 0.4 : -0.12);
-    leaf.position.z = (o.passed ? 27 : 56) - a * a * 2 + lift * (sad ? -13 : 10) + swing * a * 2;
+    leaf.rotation.x = 1.72 + sway * 0.04 + (o.passed ? 0.36 : 0) + lift * (idle ? 0.75 : sad ? 0.4 : -0.12);
+    leaf.position.z =
+      (o.passed ? 27 : 56) + 2 * breath * awake - a * a * 2 + lift * (sad ? -13 : 10) + swing * a * 2;
     leaf.position.x = a * ((o.passed ? 5 : 14) + lift * 2);
   }
 }
@@ -123,7 +135,8 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
   const baseWidth = physical ? source.w : 84;
   const origin = source?.now || from;
   const orientation = origin.q?.clone();
-  if (source?.hiddenHand) orientation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), pi));
+  if (source?.hiddenHand)
+    orientation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), pi));
   const label = caption(g, me);
   const actions = [];
   function part(geo, color, parent = root) {

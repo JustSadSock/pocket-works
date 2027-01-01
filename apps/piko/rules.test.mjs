@@ -455,7 +455,7 @@ test('fixed ticket debits immediately, rejects stale prices, invalid stakes, dup
   Object.assign(g, { owner: 0, bank: 3 });
   assert(!sideAction(g, offer, 1));
   p.score = 6;
-  assert(!sideAction(g, bet(g, 1, 1, 2), 1));
+  assert(!sideAction(g, bet(g, 1, 1, 5), 1));
   assert(sideAction(g, bet(g, 1, 0, 3), 1));
   assert.equal(p.score, 0);
   assert(!sideAction(g, bet(g, 1, 0), 1));
@@ -477,8 +477,8 @@ test('every quote fits quarter coins, with bounded profit and no hidden-hand inp
         for (let j = 0; j < n; j++) {
           const { odds, limit } = quote(g, i, j);
           assert(odds > 1 && Number.isInteger(odds * 4));
-          assert(limit >= 1 && limit <= 3 && limit * (odds - 1) <= 4.5);
-          if (i === j) assert(limit === 1 && odds <= 1.5);
+          assert(limit >= 1 && limit <= 10 && limit * (odds - 1) <= 12);
+          if (i === j) assert(limit === 4 && odds <= 1.5);
         }
     }
   }
@@ -499,4 +499,28 @@ test('a player can win from the ticket. Unresolved stakes are refunded on instan
   assert.equal(h.players[1].score, 6);
   assert(h.players[1].reward.refund);
   assert(!h.players[1].dream);
+});
+
+test('large tickets persist and pay out exactly once, with limits on controlled finishes', () => {
+  const g = create(4, 4, [6, 3, 2, 1]);
+  Object.assign(g, { owner: 0, bank: 5 });
+  const p = g.players[1];
+  p.score = 26;
+  assert.equal(quote(g, 1, 0).limit, 10);
+  assert.equal(quote(g, 1, 2).limit, 4);
+  assert(!sideAction(g, bet(g, 1, 0, 11), 1));
+  assert(sideAction(g, bet(g, 1, 0, 10), 1));
+  assert.equal(p.score, 6);
+  const h = JSON.parse(JSON.stringify(g));
+  assert(valid(h));
+  h.passed = [1, 2];
+  assert.equal(quote(h, 3, 0).limit, 3);
+  assert.equal(quote(h, 0, 0).limit, 4);
+  h.players[0].hand.push(111);
+  assert(act(h, { type: 'use', id: 111 }));
+  assert.equal(h.players[1].score, 46);
+  assert.equal(h.players[1].reward.net, 20);
+  assert(!h.players[1].dream);
+  delete h.highStakes;
+  assert.equal(quote(h, 1, 0).limit, 1);
 });

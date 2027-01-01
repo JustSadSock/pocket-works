@@ -79,7 +79,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.6.0',
+  version: '1.7.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -118,6 +118,7 @@ function restore() {
     if (v.g) {
       u.g = v.g;
       u.g.bankNo ??= 1;
+      u.g.highStakes = true;
       if (!u.g.wagers) {
         for (const q of u.g.players) if (q.dream?.bet != null) q.dream.legacy = true;
         u.g.wagers = true;
@@ -223,7 +224,10 @@ function exitCasino() {
 function award(g, i) {
   const r = g.players[i]?.reward;
   if (!r) return;
-  if (r.amount) play('coin', 0.3);
+  if (r.amount) {
+    play('coin', 0.3);
+    table.award(i, r.amount);
+  }
   if (r.net == null) {
     u.receipt = r.amount === 2 ? 'Ставка +1' : r.amount ? 'Улов +0,5' : 'Ставка не сыграла';
   } else {
@@ -902,8 +906,17 @@ function action(cmd) {
     return refresh();
   }
   if (cmd.startsWith('stake')) {
-    u.stake = id;
-    play('coin', 0, 0.88 + 0.12 * id);
+    const q = quote(g, u.casinoSeat, u.guess);
+    const mine = g.players[u.casinoSeat];
+    if (!q || mine.dream?.bet != null) return;
+    const max = Math.min(q.limit, Math.floor(mine.score / 2));
+    const next =
+      cmd === 'stakeMax' ? max : cmd === 'stakeLess' ? u.stake - 1 : cmd === 'stakeMore' ? u.stake + 1 : id;
+    if (!Number.isInteger(next) || next < 1 || next > max || u.stake === next) return;
+    const diff = next - u.stake;
+    u.stake = next;
+    play('coin', 0, 0.86 + 0.05 * next);
+    if (Math.abs(diff) > 1) play('coin', 0.095, diff > 0 ? 1.21 : 0.75);
     return refresh();
   }
   if (cmd === 'placeBet') return sendSide('bet');
@@ -937,6 +950,12 @@ function action(cmd) {
     u.payout = null;
     u.prizeId = null;
     goto('play');
+    return;
+  }
+  if (cmd === 'greetGull') {
+    table.gull();
+    play('lift', 0, 1.38);
+    play('lift', 0.2, 1.62);
     return;
   }
   if (cmd.startsWith('tier')) {
@@ -1236,7 +1255,16 @@ nav.addEventListener('pointerdown', (e) => {
   e.target.setPointerCapture(e.pointerId);
   table.press(o.id);
 });
+nav.addEventListener('pointerleave', () => table.point(null, 0, 0));
 nav.addEventListener('pointermove', (e) => {
+  if (!pointer && e.pointerType === 'mouse') {
+    const r = el.getBoundingClientRect();
+    table.point(
+      e.target.dataset.piece,
+      (2 * (e.clientX - r.left)) / r.width - 1,
+      (2 * (e.clientY - r.top)) / r.height - 1
+    );
+  }
   if (pointer?.id !== e.pointerId) return;
   if (pointer.orbit) {
     table.look(
