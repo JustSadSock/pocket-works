@@ -17,9 +17,11 @@ export function surface(cam) {
   if (!w || !h) return;
   const side = sheet.dataset.station === 'case' ? 1 : -1;
   const { cx, cy, f, t, S } = cam;
-  const sin = Math.sin(t),
+  let sin = Math.sin(t),
     cos = Math.cos(t);
-  const height = Math.min(44, Math.max(29, w * 0.049));
+  const school = sheet.hasAttribute('data-school');
+  const angle = school && cam.redraw ? sheet.twist || 0 : 0;
+  const height = school ? Math.min(54, Math.max(34, w * 0.065)) : Math.min(44, Math.max(29, w * 0.049));
   // Bound the near corners against the viewport. Sizes stay constant
   // throughout the dolly, independent of the moving screen rectangle.
   let k = Math.min(1.16, (W - 16) / (w + 22), (H - 24) / (h * cos + 50)),
@@ -43,6 +45,12 @@ export function surface(cam) {
   }
   place();
   const x = side * W * 1.14 + (W / 2 - cx) * A;
+  // Inspect the book by orbiting the camera, without moving its base
+  // or refitting the field of view to the foreshortened page.
+  if (cam.inspect) {
+    sin = Math.sin(t + cam.inspect);
+    cos = Math.cos(t + cam.inspect);
+  }
   const x0 = x - eye - w * 0.5 * k;
   const z0 = Z - h * 0.5 * k;
   const d = 1 - (z0 * sin + U * cos) / f,
@@ -69,8 +77,32 @@ export function surface(cam) {
       0,
       d,
     ].join(',') +
-    ')';
-  return { sheet, w, h, height, side, x: x / S, z: Z / S, unit: k / S };
+    ')' +
+    (angle
+      ? ' translate(' +
+        w / 2 +
+        'px,' +
+        h / 2 +
+        'px) rotate(' +
+        angle +
+        'rad) translate(' +
+        -w / 2 +
+        'px,' +
+        -h / 2 +
+        'px)'
+      : '');
+  // Intersect the ray through a point on the paper with a parallel raised face.
+  function raised(px, pz, lift) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const ax = x - eye + k * (c * px - s * pz),
+      az = Z + k * (s * px + c * pz);
+    const q = (lift * k) / (f * cos - U);
+    const dx = (-ax * q) / k,
+      dz = ((f * sin - az) * q) / k;
+    return { x: px + c * dx + s * dz, z: pz - s * dx + c * dz };
+  }
+  return { sheet, w, h, height, side, school, angle, raised, x: x / S, z: Z / S, unit: k / S };
 }
 export function desk(sheet, root, animate, scene) {
   let side = 0,
@@ -94,10 +126,55 @@ export function desk(sheet, root, animate, scene) {
       });
     }
   };
+  let drag, recoil;
+  function release() {
+    drag = null;
+    const start = performance.now(),
+      from = sheet.twist || 0;
+    const tilt = sheet.lean || 0;
+    if (!from && !tilt) return;
+    cancelAnimationFrame(recoil);
+    function settle() {
+      const t = animate() ? Math.min(1, (performance.now() - start) / 350) : 1;
+      sheet.twist = from * (1 - t) ** 3;
+      sheet.lean = tilt * (1 - t) ** 3;
+      refresh();
+      if (t < 1) recoil = requestAnimationFrame(settle);
+    }
+    settle();
+  }
+  sheet.addEventListener('pointerdown', (e) => {
+    if (
+      !sheet.hasAttribute('data-school') ||
+      !sheet.dataset.solid ||
+      !e.isPrimary ||
+      e.button ||
+      !e.target.closest('header') ||
+      e.target.closest('button')
+    )
+      return;
+    cancelAnimationFrame(recoil);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lean: sheet.lean || 0, angle: sheet.twist || 0 };
+    sheet.setPointerCapture(e.pointerId);
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== drag?.id) return;
+    const limit = Math.min(0.183, (0.129 * innerWidth) / innerHeight);
+    const delta = (e.clientX - drag.x) / sheet.offsetWidth;
+    sheet.lean = Math.min(0.49, Math.max(0, drag.lean + ((e.clientY - drag.y) * 1.8) / sheet.offsetHeight));
+    sheet.twist = Math.max(-limit, Math.min(limit, drag.angle + delta));
+  });
+  for (const event of ['pointerup', 'lostpointercapture', 'pointercancel'])
+    sheet.addEventListener(event, (e) => {
+      if (e.pointerId === drag?.id) release();
+    });
   function reset() {
     if (!side) return;
     cancelAnimationFrame(raf);
     raf = 0;
+    cancelAnimationFrame(recoil);
+    drag = null;
+    sheet.twist = sheet.lean = 0;
     side = progress = 0;
     returning = false;
     sheet.classList.add('travelDone');
@@ -172,6 +249,8 @@ export function desk(sheet, root, animate, scene) {
     },
     true,
   );
+  // Motion on the paper shares the same frame as hover, drag and scroll.
+  sheet.repaint = repaint;
   new ResizeObserver(refresh).observe(sheet);
   for (const action of [
     'pointerdown',
@@ -184,7 +263,8 @@ export function desk(sheet, root, animate, scene) {
     sheet.addEventListener(
       action,
       (e) => {
-        if (side && e.target.closest('header button,.studyTabs button')) requestAnimationFrame(refresh);
+        if (side && e.target.closest('header button,.studyTabs button,.recordLeaf button'))
+          repaint();
       },
       true,
     );

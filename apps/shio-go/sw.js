@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.28.0';
-const APP_VERSION = '2.28.0';
+const CACHE_NAME = 'shio-go-v2.29.0';
+const APP_VERSION = '2.29.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['При смене размера линии скользят от центра доски, а камни перестраиваются вместе с ними. Можно передумать на полпути и сразу выбрать другой размер.'];
+const RELEASE_NOTES = ['Школа го теперь лежит на столе в виде книги с латунными кольцами, миниатюрами и объёмной учебной доской. Потяните верхнюю планку вбок или вниз, чтобы рассмотреть её поближе.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const APP_SHELL = [
   './styles.css','./papers.css',
   './match.js', './app.js', './studio.js','./live.js','./opening.js','./instrument.js','./ledger.js','./keys.js','./scoreboard.js','./folio.js','./desk.js','./furniture.js','./mechanics.js','./album.js','./moments.js','./assets/page.wav','./candles.js', './three.min.js',
   './study.js','./journal.js','./assets/maple.webp','./assets/jade.webp','./assets/basalt.webp',
-  './school.js',
+  './school.js', './school-table.js',
   './vault.js',
   './assets/harbor.mp3',
   './assets/rain.mp3',

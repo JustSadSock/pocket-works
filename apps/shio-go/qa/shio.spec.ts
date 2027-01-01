@@ -328,16 +328,19 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
 
 test('School pages and room validation stay on their own surfaces', async ({ page }) => {
   test.setTimeout(90000);
+  // Same software WebGL budget as the other 3D stations in table.spec.ts.
   const click = (action: string) =>
     page
       .locator('[data-do="' + action + '"]')
       .last()
-      .click();
+      .click({ timeout: 18_000 });
   await page.goto('/apps/shio-go/');
   await click('rules');
   const sheet = page.locator('#sheet');
   await expect(sheet).toHaveAttribute('data-station', 'book');
   await expect(sheet.locator('.chapter .diagram')).toHaveCount(11);
+  await expect(sheet).toHaveAttribute('data-school', '');
+  await expect(sheet.locator('.studyTile')).toHaveCount(11);
   await click('manual');
   await expect(sheet.locator('.manual')).toContainText('Ко и самоубийство');
   await click('index-course');
@@ -360,6 +363,16 @@ test('School pages and room validation stay on their own surfaces', async ({ pag
   await expect(page.locator('#response')).toContainText('Теперь ход белых');
   await click('index-course');
   await expect(sheet.locator('progress')).toHaveAttribute('value', '1');
+  await click('lesson:1');
+  const puzzle = page.locator('#problem');
+  await click('clue');
+  await expect(page.locator('#response')).toContainText('D3');
+  const box = (await puzzle.boundingBox())!;
+  // Aim at the next intersection to the right of the centre on the raised surface.
+  await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.47);
+  await expect(page.locator('#response')).toContainText('Захват!');
+  await click('index-course');
+  await expect(sheet.locator('progress')).toHaveAttribute('value', '2');
   await click('close');
   await click('online');
   const panel = page.locator('#tray[data-match=online] #matchCase');

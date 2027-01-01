@@ -1,3 +1,4 @@
+import { bindSchool, teach } from './school-table.js';
 import { adjustControls } from './mechanics.js';
 import * as T from './three.min.js';
 import { boardTexture } from './board.js';
@@ -66,7 +67,8 @@ function build(group, r, cam, keys) {
   );
   foot.rotation.x = -Math.PI / 2;
   foot.receiveShadow = foot.castShadow = false;
-  if (book) {
+  if (r.school) bindSchool(group, r, brass);
+  else if (book) {
     // Two boards, an uneven stack of cut sheets, a rounded binding.
     box(w + 8, h + 9, 0, 7, 3, dark);
     const pages = [0xa8865c, 0xe3c99f, 0xc9ae7c, 0xd7bd93].map(
@@ -145,7 +147,8 @@ export function mountDesk(world, cam, sun, renderer) {
   const r = surface(cam);
   const data = world.userData;
   if (!r && !data.station) return;
-  const sig = r ? [r.w, r.h, r.side, cam.theme, cam.fittings] : [];
+  renderer.localClippingEnabled = !!r?.school;
+  const sig = r ? [r.w, r.h, r.side, r.school, cam.theme, cam.fittings] : [];
   const keys = r
     ? [...r.sheet.querySelectorAll('header button, .studyTabs:not(.narrow) button')]
         .filter((b) => b.offsetWidth)
@@ -192,17 +195,30 @@ export function mountDesk(world, cam, sun, renderer) {
   const { unit, x, z } = r;
   const X = x * Math.cos(a) + z * Math.sin(a),
     Z = z * Math.cos(a) - x * Math.sin(a);
-  if (rig.position.x !== X || rig.position.z !== Z || rig.scale.x !== unit || rig.rotation.y !== a)
+  if (rig.position.x !== X || rig.position.z !== Z || rig.scale.x !== unit || rig.rotation.y !== a - r.angle)
     renderer.shadowMap.needsUpdate = true;
-  rig.rotation.y = a;
+  rig.rotation.y = a - r.angle;
   rig.position.set(X, 0, Z);
   rig.scale.setScalar(unit);
   const light = Math.min(1, Math.abs(eye) / (innerWidth * 0.54));
   data.lampSpot.set((X * 13) / 120, (-Z * 13) / 120, light * light * (3 - 2 * light));
-  const bound = Math.max(13, Math.ceil(Math.hypot(X, Z) + unit * Math.hypot(r.w, r.h) * 0.54 + 1));
-  if (map.right !== bound) {
-    map.left = map.bottom = -bound;
-    map.right = map.top = bound;
+  // The book sits beyond the original board shadow frustum. Once the
+  // camera arrives, spend its shadow texels on the binding and miniatures.
+  const range = Math.hypot(r.w, r.h) * unit;
+  const bound = Math.max(13, Math.ceil(Math.hypot(X, Z) + range * 0.54 + 1));
+  const focus = r.school ? Math.min(1, Math.max(0, Math.abs(eye) / innerWidth - 0.54) / 0.58) : 0;
+  const span = bound + (range * 0.545 + 0.45 - bound) * focus;
+  const origin = new T.Vector3(X, r.height * unit, Z);
+  const direction = sun.position.clone().normalize();
+  const across = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), direction).normalize();
+  const up = new T.Vector3().crossVectors(direction, across);
+  const offsetX = origin.dot(across) * focus,
+    offsetY = origin.dot(up) * focus;
+  if (map.right !== offsetX + span || map.top !== offsetY + span || map.left !== offsetX - span) {
+    map.left = offsetX - span;
+    map.bottom = offsetY - span;
+    map.right = offsetX + span;
+    map.top = offsetY + span;
     map.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
   }
@@ -223,6 +239,7 @@ export function mountDesk(world, cam, sun, renderer) {
     cap.scale.y = amount;
     cap.position.y = r.height + depth * amount * 0.5;
   });
+  if (r.school && teach(data.station, r, cam)) renderer.shadowMap.needsUpdate = true;
   if (r.side > 0) adjustControls(data.station, r, renderer, cam.redraw);
   if (r.sheet.dataset.solid !== 'true') r.sheet.dataset.solid = 'true';
   return hoverChanged;

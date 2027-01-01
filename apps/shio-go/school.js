@@ -135,13 +135,17 @@ function diagram(i, mark) {
     fill +
     '"/>';
   return (
-    '<svg class="diagram" aria-hidden="true" viewBox="0 0 50 50" stroke="#57361c" stroke-width=".65"><path fill="none" d="M5 5H45V45H5ZM15 5V45M25 5V45M35 5V45M5 15H45M5 25H45M5 35H45"/>' +
+    '<span class="studyTile" data-lesson="' +
+    i +
+    '" data-mark="' +
+    (mark ?? -1) +
+    '"><svg class="diagram" aria-hidden="true" viewBox="0 0 50 50" stroke="#57361c" stroke-width=".65"><path fill="none" d="M5 5H45V45H5ZM15 5V45M25 5V45M35 5V45M5 15H45M5 25H45M5 35H45"/>' +
     Array.from(board, (v, j) => (v ? dot(j, 4.6, v === 1 ? '#281e1b' : '#fffbee') : '')).join('') +
     (mark != null ? dot(mark, 3.2, '#a13f25') : i === 0 ? dot(12, 1.65, '#563923') : '') +
-    '</svg>'
+    '</svg></span>'
   );
 }
-export function school({ opt, popup, fx, persist, btn }) {
+export function school({ opt, popup, fx, persist, btn, redraw }) {
   const el = (id) => document.getElementById(id);
   let i = 0,
     g,
@@ -252,7 +256,7 @@ export function school({ opt, popup, fx, persist, btn }) {
     );
     const board = el('problem');
     board.onclick = (e) => {
-      const p = locate(board, 5, e);
+      const p = board.closest('[data-solid]') && board.onWood ? board.onWood(e) : locate(board, 5, e);
       if (p) attempt(p.x + 5 * p.y);
     };
     let index = 12;
@@ -274,6 +278,14 @@ export function school({ opt, popup, fx, persist, btn }) {
     const board = el('problem');
     if (!board || !board.closest('dialog[open]')) return;
     const ghost = mark >= 0 && !done ? { x: mark % 5, y: Math.floor(mark / 5) } : null;
+    board.lesson = {
+      board: Array.from(g.board),
+      mark: ghost ? mark : -1,
+      style: opt.pieces,
+      score: g.phase === 'scoring' ? Go.scoreGame(g).ownership : null,
+    };
+    redraw();
+    if (document.documentElement.classList.contains('glTable') && board.closest('[data-solid]')) return;
     paint(
       board,
       g,
