@@ -51,7 +51,7 @@ export function movement(before, g, a, fast) {
         fly(card(id), actor === me ? card(id) : back(actor, counts[actor] - 1 - j), 55 * j, 620)
       );
   } else if (a.type === 'spin' && g.spin?.result > 0) {
-    fly(receive(actor), actor === me ? 'prizeCard' : 'stall', actor === me ? 0 : 1300, 690);
+    fly(receive(actor), actor === me ? 'prizeCard' : 'stall' + g.spin.tier, actor === me ? 0 : 1300, 690);
   } else if (a.type === 'buy') {
     fly(receive(actor), actor === me ? 'store' + power(added[0]) : 'stall', 100, 735);
   } else if (a.type === 'use') {

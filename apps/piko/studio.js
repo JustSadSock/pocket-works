@@ -531,83 +531,211 @@ function friend(g, o) {
   }
 }
 
-function casino(g, o) {
-  const m = model(g, 60),
-    red = '#af2537',
-    dark = '#422139';
-  m.slab(0, 0, 14, 326, 218, 28, 13, dark);
-  m.slab(0, 1, 27, 318, 209, 22, 10, '#f15443');
-  m.slab(0, -9, 37, 304, 158, 11, 6, gold);
-  m.slab(0, -9, 43, 291, 146, 9, 5, dark);
-  m.slab(0, 83, 70, 217, 35, 62, 6, red);
-  print(
-    g,
-    canvas(212, 30, (c) => type(c, 'К А З И Н О', 106, 16, 26, '#fff0a8', 199)),
-    212,
-    30,
-    3,
-    0,
-    83,
-    102,
-    true
-  );
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 4; j++) m.oval(side * (118 + j * 10), 85, 44, 4, 4, 4, white);
-    for (let j = 0; j < 7; j++) m.oval(side * 154, j * 22 - 76, 40, 4, 4, 4, j % 2 ? gold : white);
-    m.lathe(side * 164, -20, 19, 9, 9, 20, gold, 0, 0, Math.PI / 2);
-    m.oval(side * 172, -18, 19, 11, 11, 11, dark);
+function lagoon(g) {
+  const m = model(g, 63);
+  // A little pool carved into a bank of clouds with a wooden jetty.
+  for (let i = 0; i < 21; i++) {
+    const a = (i * 2 * pi) / 21,
+      r = 17 + 6 * Math.sin(i * 11);
+    m.oval(150 * Math.sin(a), 116 * Math.cos(a), 9, r + 5, r, 11, i % 3 ? '#fffbe7' : '#daeeff');
   }
-  const wheels = [];
-  for (let tier = 0; tier < 3; tier++) {
-    const x = (tier - 1) * 95;
-    const strip = [
-      [-1, 5, 0, 6, 5, -1, 0, 5],
-      [-1, 6, 7, 0, 4, 5, 6, 7],
-      [-1, 4, 0, 7, 4, 6, 0, 7],
-    ][tier];
-    const wheel = place(g, new T.Group(), x, -9, 44);
-    const stock = model(wheel);
-    const r = 55;
-    for (let j = 0; j < strip.length; j++) {
-      const a = (j * pi) / 4;
-      const pic = canvas(
-        166,
-        90,
-        (c) => {
-          c.fillStyle = j % 2 ? '#fff5d8' : '#fffdf4';
-          c.fillRect(0, 0, 166, 90);
-          reelIcon(c, strip[j], 83, 44, 83);
-        },
-        o.small ? 0.42 : 1.25
-      );
-      print(wheel, pic, 83, 45.65, 0, 0, -r * Math.sin(a), r * Math.cos(a), false, a);
-    }
-    stock.add(new T.CylinderGeometry(53, 53, 82, 24), white, 0, 0, 0, 0, 0, pi / 2);
-    stock.finish(false);
-    for (const side of [-1, 1]) {
-      m.slab(x + side * 44, -9, 71, 6, 127, 59, 3, red);
-      m.slab(x + side * 44, -9, 100, 6, 125, 4, 2, gold);
-      m.oval(x + side * 43, -9, 104, 5, 5, 4, '#fd4238');
-    }
-    wheels.push({ wheel, strip });
+  m.oval(0, 0, 10, 155, 120, 12, '#188fbc');
+  m.oval(0, -3, 15, 147, 111, 10, '#38d4e0');
+  m.oval(6, -6, 18, 120, 91, 8, '#239dd1');
+  for (let i = 0; i < 4; i++) {
+    m.slab(-94, 86 - i * 14, 32, 99 + (i % 2) * 4, 13, 9, 3, i % 2 ? '#e79948' : '#ffc169', 0, -0.03);
+    for (const x of [-133, -55]) m.lathe(x, 86 - i * 14, 37, 1.7, 1.7, 2, wood);
   }
-  for (const side of [-1, 1]) {
-    m.slab(0, -9 + side * 64, 71, 287, 17, 60, 7, red);
-    m.slab(0, -9 + side * 56, 100, 286, 4, 5, 2, gold);
+  for (const x of [-137, -50]) m.lathe(x, 34, 24, 5, 6, 34, caramel);
+  for (const [x, y] of [
+    [98, 59],
+    [-80, -74],
+    [126, -33],
+    [-112, -42],
+  ]) {
+    m.oval(x, y, 26, 21, 14, 3, '#12896f');
+    m.oval(x, y + 2, 28, 20, 12, 2, '#7bc747');
+    m.oval(x - 3, y, 30, 10, 6, 1, '#bade5b');
+    for (let j = -1; j < 2; j++)
+      m.oval(x + 4 + j * 5, y + 4, 34, 4, 7, 5, j ? '#ff738d' : '#ffe8bc', 0, j * 0.26, -j * 0.68);
+    m.oval(x + 4, y + 2, 37, 3, 3, 3, gold);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i * pi) / 6;
+    m.oval(122 * Math.cos(a), 91 * Math.sin(a), 25, 4 + (i % 4) * 2, 1.4, 1.1, '#a4eff4', 0, 0, 0.14);
   }
   m.finish();
+  const pole = place(g, new T.Group(), -69, 67, 61);
+  const rod = model(pole);
+  rod.slab(55, 11, 0, 117, 4, 5, 2, '#924024', 0, 0.2);
+  rod.slab(55, 12, 1.3, 117, 2, 3, 1, '#ffd467', 0, 0.2);
+  rod.lathe(12, 0, 2, 8, 8, 5, navy);
+  rod.lathe(12, 0, 5, 5, 5, 3, gold);
+  rod.lathe(112, 22, 0, 4, 4, 3, navy);
+  rod.finish();
+  m.slab(0, 0, 0, 1.5, 1, 1.5, 0, white);
+  const line = m.finish(false);
+  m.oval(0, 0, 0, 9, 11, 9, '#f32930');
+  m.oval(0, -4, 1, 8.5, 6.5, 9, white);
+  m.slab(0, 12, 0, 3, 14, 4, 1, navy);
+  m.oval(0, 19, 0, 4, 4, 4, gold);
+  const cork = m.finish();
+  const waves = [0, 1, 2].map(() => {
+    m.ring(0, 0, 0, 16, 1.1, '#d2fbff');
+    return m.finish(false);
+  });
+  const fish = ['#ff8844', '#ec5079', '#9ef55d', '#ffcc26'].map((c, i) => {
+    const body = place(g, new T.Group(), 0, 0, 32),
+      parts = model(body);
+    parts.oval(0, 0, 0, 18, 10, 8, c);
+    parts.oval(3, -3, 3, 12, 6, 5, '#ffedbd');
+    parts.oval(-3, 7, 0, 9, 5, 3, c, 0, 0, -0.48);
+    parts.oval(-4, -3, 7, 7, 4, 2, c, 0, 0, 0.4);
+    parts.oval(9, 2, 6, 4, 4, 2, white);
+    parts.oval(10, 2, 8, 2, 2, 1, navy);
+    if (i === 3) for (let j = -1; j <= 1; j++) parts.oval(j * 4, 11, 0, 2, 5, 2, gold, 0, 0, -j * 0.28);
+    parts.finish(false);
+    for (const side of [1, -1]) m.oval(-5, side * 3, 0, 8, 4, 3, c, 0, 0, -side * 0.5);
+    const tail = m.finish(false);
+    body.add(tail);
+    tail.position.x = -14;
+    return { body, tail };
+  });
+  m.slab(0, 7, 0, 8, 22, 6, 3, '#ffda20');
+  m.oval(0, -11, 0, 5, 5, 4, '#ffda20');
+  const mark = m.finish(false);
+  g.userData.pond = { pole, line, cork, waves, fish, mark };
+}
+// Individual cabinets. Each wheel is a turning octagon with its own strip.
+function casino(g, o) {
+  const tier = o.tier,
+    m = model(g, 62);
+  const shell = ['#239aa1', '#d92e45', '#612698'][tier];
+  const edge = ['#8e482b', '#86233a', '#301654'][tier];
+  const trim = ['#ffca80', '#ffbf3d', '#ffcf41'][tier];
+  const face = ['#83e0cd', '#ff7454', '#af68e8'][tier];
+  const top = [60, 64, 69][tier];
+  m.slab(0, -4, 10, 94, 118, 20, 8, edge);
+  m.slab(0, -3, 19, 90, 113, 16, 7, shell);
+  m.slab(0, -58, 18, 98, 13, 36, 5, edge);
+  m.slab(0, -54, 33, 91, 6, 7, 2, trim);
+  m.slab(0, -42, 27, 83, 17, 13, 4, face);
+  m.slab(0, -42, 34, 52, 7, 3, 1, edge);
+  m.slab(0, -42, 36, 40, 3, 2, 1, navy);
+  m.slab(0, 0, 26, 88, 64, 16, 4, trim);
+  m.slab(0, 0, 34, 84, 59, 9, 3, edge);
+  m.slab(0, top - 14, 20, 83, 34, 24, 6, shell);
+  m.slab(0, top - 10, 33, 76, 21, 11, 3, trim);
+  m.slab(0, top - 10, 40, 71, 17, 4, 2, edge);
+  print(
+    g,
+    canvas(144, 32, (c) => type(c, ['БУХТА', 'ВИШНЯ', 'КОРОНА'][tier], 72, 16, 25, white, 137)),
+    69,
+    16,
+    2,
+    0,
+    top - 10,
+    42.4
+  );
+  for (const side of [-1, 1]) {
+    m.slab(side * 40, 0, 40, 5, 60, 25, 2, trim);
+    m.slab(0, side * 26, 42, 83, 6, 26, 2, trim);
+    m.oval(side * 39, 0, 56, 3.7, 3.7, 3, '#ff4438');
+    if (tier > 0)
+      for (let j = 0; j < 3; j++) m.oval(side * (35 - j * 3), top - 1 + j * 3, 27, 3, 3, 3, '#fff396');
+  }
+  if (tier === 1) {
+    for (const side of [-1, 1]) {
+      m.oval(side * 8, top + 6, 22, 8, 8, 7, '#e92539');
+      m.oval(side * 8 - 2, top + 9, 28, 2, 2, 1, white);
+      m.slab(side * 4, top + 15, 21, 2, 14, 3, 1, pine, 0, side * 0.52);
+    }
+    m.oval(-6, top + 21, 24, 8, 3, 3, '#66cc42', 0, 0, -0.26);
+  } else if (tier === 2) {
+    for (let i = -1; i <= 1; i++) {
+      const h = i === 0 ? 21 : 15;
+      m.slab(i * 14, top + 8, 37, 12, h + 6, 9, 2, trim, 0, -i * 0.35);
+      m.oval(i * 17, top + h + 2, 38, 4, 4, 4, '#fff49e');
+    }
+    m.slab(0, top + 3, 36, 40, 10, 11, 3, trim);
+    m.slab(0, top + 9, 42, 11, 11, 6, 2, '#ff3154', 0, pi / 4);
+    for (const side of [-1, 1])
+      for (let j = 0; j < 3; j++)
+        m.slab(side * (42 + j * 2), 32 + j * 5, 27, 7, 21, 8, 2, trim, 0, -side * 0.35);
+  } else {
+    m.slab(0, top + 2, 17, 73, 5, 21, 2, trim);
+  }
+  m.oval(47, -23, 22, 6, 7, 7, trim);
+  m.finish();
+  const wheels = [];
+  const strip = [
+    [-1, 5, 0, 6, 5, -1, 0, 5],
+    [-1, 6, 7, 0, 4, 5, 6, 7],
+    [-1, 4, 0, 7, 4, 6, 0, 7],
+  ][tier];
+  // One print per idle miniature instead of 24 hidden facets.
+  if (o.small && !o.spin) {
+    print(
+      g,
+      canvas(
+        220,
+        113,
+        (c) => {
+          c.fillStyle = '#fff7dc';
+          c.fillRect(0, 0, 220, 113);
+          for (let j = 0; j < 3; j++) reelIcon(c, [5, 7, 4][tier], 38 + j * 72, 56, 63);
+        },
+        0.48
+      ),
+      76,
+      46,
+      1,
+      0,
+      0,
+      49
+    );
+  }
+  const prints = new Map();
+  for (let j = 0; j < (o.small && !o.spin ? 0 : 3); j++) {
+    const x = (j - 1) * 25,
+      wheel = place(g, new T.Group(), x, 0, 28);
+    const stock = model(wheel);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * pi) / 4,
+        key = strip[i];
+      if (!prints.has(key))
+        prints.set(
+          key,
+          canvas(
+            92,
+            80,
+            (c) => {
+              c.fillStyle = '#fff9e1';
+              c.fillRect(0, 0, 92, 80);
+              reelIcon(c, key, 46, 40, 77);
+            },
+            o.small ? 0.52 : 1.35
+          )
+        );
+      print(wheel, prints.get(key), 24.5, 20.02, 0, 0, -24 * Math.sin(a), 24 * Math.cos(a), false, a);
+    }
+    stock.add(new T.CylinderGeometry(23.7, 23.7, 24, 16), white, 0, 0, 0, 0, 0, pi / 2);
+    stock.finish(false);
+    wheels.push({ wheel, strip });
+  }
   const bulbs = [];
-  for (let i = 0; i < 13; i++) {
-    m.oval((i - 6) * 21, -104, 44, 5, 5, 4, i % 2 ? gold : white);
-    const lamp = place(g, new T.Group(), (i - 6) * 21, -104, 44);
-    place(lamp, m.finish(false), -(i - 6) * 21, 104, -44);
+  for (let i = 0; i < 5 + tier * 2; i++) {
+    const x = (i - 2 - tier) * (tier === 0 ? 15 : tier === 1 ? 11 : 9);
+    m.oval(x, -31, 47, 2.5, 2.5, 2.5, i % 2 ? white : '#ffe86b');
+    const lamp = place(g, new T.Group(), x, -31, 47);
+    place(lamp, m.finish(false), -x, 31, -47);
     bulbs.push(lamp);
   }
-  const lever = place(g, new T.Group(), 172, -18, 21);
-  const stick = model(lever);
-  stick.lathe(0, 40, 0, 4, 5, 80, gold, pi / 2);
-  stick.oval(0, 78, 0, 14, 14, 14, '#f03933');
-  stick.oval(-4, 82, 12, 4, 4, 3, white);
+  const lever = place(g, new T.Group(), 49, -22, 22),
+    stick = model(lever);
+  stick.lathe(2, 18, 0, 2.5, 2.5, 39, trim, pi / 2);
+  stick.oval(2, 37, 0, 7, 7, 7, tier === 1 ? gold : '#ff3849');
+  stick.oval(0, 40, 6, 2, 2, 1, white);
   stick.finish();
   g.userData.casino = { wheels, bulbs, lever };
 }
@@ -713,6 +841,10 @@ export function solid(o, sides) {
   }
   if (kind === 'purse') {
     purse(g, o);
+    return g;
+  }
+  if (kind === 'pond') {
+    lagoon(g);
     return g;
   }
   if (kind === 'casino') {

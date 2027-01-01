@@ -1,5 +1,8 @@
 const segments = {
   bell: [0, 1.9, 0.84],
+  cast: [0.36, 0.89, 1.5],
+  bite: [1.54, 0.49, 1.9],
+  catch: [1.55, 0.88, 2.1],
   play: [0, 0.43, 1],
   lift: [0.43, 0.42, 3],
   roll: [0.85, 0.86, 0.74],
@@ -12,7 +15,7 @@ const segments = {
   key: [4.68, 0.21, 1.35],
   special: [5.26, 0.72, 0.92],
 };
-const files = ['pieces.wav', 'patio.mp3', 'bell.wav'];
+const files = ['pieces.wav', 'patio.mp3', 'bell.wav', 'lagoon.wav'];
 let ctx,
   master,
   bgm,
@@ -95,7 +98,7 @@ document.addEventListener('visibilitychange', () => {
 });
 export function play(name, delay = 0, pitch = 1) {
   if (!sound || document.hidden || (voices.size >= 7 && name !== 'bell')) return;
-  const clip = clips[name === 'bell' ? 2 : 0];
+  const clip = clips[name === 'bell' ? 2 : ['cast', 'bite', 'catch'].includes(name) ? 3 : 0];
   if (name === 'bell' && !clip && !ctx) prepareBell();
   if (name === 'bell' && !clip && bellElement) {
     bellElement.currentTime = 0;

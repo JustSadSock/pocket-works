@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 5;
+  RULESET_VERSION = 6;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -103,6 +103,7 @@ function viewForPlayer({ state: s, player }) {
     })),
     effect: s.effect,
     split: true,
+    serverTime: now,
     bell: s.bell ? { n: s.bell.n, seat: s.bell.seat } : null,
     game: null,
   };
@@ -119,8 +120,8 @@ function viewForPlayer({ state: s, player }) {
     discardSize: discard.length,
     // The permitted search pool is a set. Never expose the draw order.
     choices: search ? (deck.length ? deck : discard).slice().sort((a, b) => a - b) : [],
-    players: players.map(({ hand, receipts, safe, ...q }, i) =>
-      i === me ? { ...q, hand, receipts, safe } : { ...q, count: hand.length }
+    players: players.map(({ hand, receipts, safe, dream, reward, ...q }, i) =>
+      i === me ? { ...q, hand, receipts, safe, dream, reward } : { ...q, count: hand.length }
     ),
   };
   return view;
@@ -166,6 +167,12 @@ export default {
       s.seats[me].rang = now;
       s.bell = { n: (s.bell?.n || 0) + 1, seat: me, time: now };
       return { state: s, events: [{ type: 'state' }] };
+    }
+    // A private acknowledgement cannot invalidate the active player's move.
+    // Match, pot and bite identities reject delayed inputs across boundaries.
+    if (['bet', 'cast', 'hook'].includes(a?.type) && s.phase === 'play') {
+      if (a.match !== s.match || !sideAction(s.game, a, me, now)) throw Error('illegal_move');
+      return {state:s, events:[{type:'state', to:player.id}]};
     }
     if (!a || a.rev !== s.rev) throw Error('stale_move');
     if (a.type === 'start' && s.phase === 'lobby') {
@@ -244,7 +251,8 @@ export const names = ['Лис', 'Кит', 'Мак', 'Луч', 'Сова', 'Ту�
 export const fmt = (n) => String(n / 2).replace('.', ',');
 export const family = (id) => (id < 96 ? Math.floor(id / 8) : -1);
 export const ink = (id) => (id < 96 ? (family(id) + (id % 8)) % 6 : -1);
-export const power = (id) => (id === MOLT ? 8 : id < 96 ? -1 : id < 111 ? (id - 96) % 4 : 4 + ((id - 111) % 4));
+export const power = (id) =>
+  id === MOLT ? 8 : id < 96 ? -1 : id < 111 ? (id - 96) % 4 : 4 + ((id - 111) % 4);
 export const title = (id) => (id < 96 ? families[family(id)] + ' · ' + colors[ink(id)] : powers[power(id)]);
 export const current = (g) => g.players[g.turn];
 export const available = (g) => g.deck.length + g.discard.length;
@@ -271,6 +279,7 @@ export function create(count, humans, rolls) {
   return {
     players,
     casino: true,
+    bankNo: 1,
     rolls,
     turn: rolls.indexOf(Math.max(...rolls)),
     direction: 1,
@@ -294,7 +303,13 @@ export function create(count, humans, rolls) {
 export function valid(g) {
   try {
     const p = g.players;
-    const cards = [...g.market, ...g.deck, ...g.discard, ...g.pot, ...p.flatMap((a) => a.safe == null ? a.hand : [...a.hand, a.safe])];
+    const cards = [
+      ...g.market,
+      ...g.deck,
+      ...g.discard,
+      ...g.pot,
+      ...p.flatMap((a) => (a.safe == null ? a.hand : [...a.hand, a.safe])),
+    ];
     return (
       Array.isArray(p) &&
       p.length >= 2 &&
@@ -367,6 +382,34 @@ function refill(g) {
     g.market.push(g.deck.pop());
   }
 }
+// Private side actions are independent of the main turn and never draw from the pot.
+export const BITE_MS = 1500;
+export function sideAction(g, a, actor, now = Date.now()) {
+  const player = g.players[actor];
+  if (!player || g.winner >= 0 || !g.bankNo || a.bankNo !== g.bankNo) return false;
+  const d = player.dream || {};
+  if (a.type === 'bet') {
+    if (d.bet != null || !Number.isInteger(a.target) || !g.players[a.target] || g.passed.includes(a.target))
+      return false;
+    d.bet = a.target;
+  } else {
+    if (!g.bank || !g.passed.includes(actor)) return false;
+    if (a.type === 'cast') {
+      if ((d.bite && now <= d.bite + BITE_MS) || now < (d.reeled || 0) + 470) return false;
+      d.bite = now + 1250 + Math.floor(Math.random() * 1450);
+      d.fish = null;
+    } else if (a.type === 'hook' && d.bite && a.bite === d.bite) {
+      const caught = now >= d.bite && now <= d.bite + BITE_MS;
+      d.reeled = now;
+      d.bite = 0;
+      d.fish = caught ? Math.floor(Math.random() * 4) : -1;
+      if (caught) d.count = (d.count || 0) + 1;
+    } else return false;
+  }
+  d.seq = (d.seq || 0) + 1;
+  player.dream = d;
+  return true;
+}
 function settle(g, burn = false) {
   const p = g.players[g.owner],
     n = g.bank;
@@ -374,9 +417,24 @@ function settle(g, burn = false) {
   g.bank = 0;
   g.owner = -1;
   g.passed = [];
+  const winner = burn ? -1 : g.players.indexOf(p);
+  if (!burn) {
+    p.score += n;
+    if (p.score >= 100) g.winner = winner;
+  }
+  g.bankNo = (g.bankNo || 1) + 1;
+  for (const [i, q] of g.players.entries()) {
+    const d = q.dream;
+    delete q.dream;
+    delete q.reward;
+    if (!d || (d.bet == null && !d.count)) continue;
+    const amount = d.bet === winner ? 2 : d.count ? 1 : 0;
+    q.reward = { amount, bet: d.bet, winner, count: d.count || 0 };
+    q.score += amount;
+    if (amount && q.score >= 100 && g.winner < 0) g.winner = i;
+    if (amount) report(g, q.name + (amount === 2 ? ' · ставка +' : ' · улов +') + fmt(amount));
+  }
   if (burn) return 'Банк сгорел';
-  p.score += n;
-  if (p.score >= 100) g.winner = g.players.indexOf(p);
   return p.name + ' · банк +' + fmt(n);
 }
 export function reason(g, id, actor = g.turn) {

@@ -155,3 +155,45 @@ test('A private safe accepts a card before drawing, survives reload and swaps in
   await count(8);
   expect(errors).toEqual([]);
 });
+
+test('Casino lets a sleeping seat cast and predict without revealing the next hand', async ({ page }) => {
+  const g = create(3, 3, [6, 2, 4]);
+  g.drawn = true;
+  g.bank = 4;
+  g.owner = 1;
+  g.pot = g.deck.splice(-2);
+  await page.addInitScript(
+    (g) => localStorage.setItem('pocket-works:piko', JSON.stringify({ g, count: 3, humans: 3 })),
+    g
+  );
+  const tap = (name: string) =>
+    page
+      .locator('[data-action="' + name + '"]')
+      .first()
+      .tap();
+  const read = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
+  await page.goto('/apps/piko/');
+  await tap('resume');
+  await tap('play');
+  await tap('end');
+  await tap('dreamFish0');
+  await tap('cast');
+  // React in the browser so software rendering and driver latency do not eat the bite window.
+  await page.waitForFunction(
+    () => {
+      if (JSON.parse((window as any).render_game_to_text()).game.casino.fish !== 'bite') return false;
+      document.querySelector<HTMLButtonElement>('[data-piece="cast"][data-action="hook"]')!.click();
+      return true;
+    },
+    undefined,
+    { polling: 30 }
+  );
+  expect((await read()).game.casino.catches).toBe(1);
+  await tap('bets');
+  await tap('guess1');
+  await tap('placeBet');
+  expect((await read()).game.casino.bet).toBe(1);
+  await tap('exitCasino');
+  expect((await read()).screen).toBe('pass');
+  expect((await read()).game.hand).toEqual([]);
+});

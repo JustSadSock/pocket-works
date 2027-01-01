@@ -373,20 +373,15 @@ export function createTable(el, project) {
           data.hold = deposit ? (o.fast ? 365 : 620) : 0;
         }
       }
+      if (o.kind === 'pond') {
+        o.since = same && old.state === o.state ? old.since : clock;
+      }
       if (o.kind === 'casino') {
         const fresh = old && o.spin && old.spin?.seq !== o.spin.seq;
         const { wheels } = o.mesh.userData.casino;
         if (fresh && !reduce.matches) {
-          const { tier, result } = o.spin;
-          const { strip, wheel } = wheels[tier],
-            a = wheel.rotation.x;
-          const stop = (-strip.indexOf(result) * Math.PI) / 4;
-          o.run = {
-            time: clock,
-            start: a,
-            stop: stop + (4 + Math.ceil((a - stop) / (Math.PI * 2))) * Math.PI * 2,
-          };
-        } else if (same) o.run = old.run;
+          o.run = { time: clock, starts: wheels.map(({ wheel }) => wheel.rotation.x) };
+        } else if (same && o.spin) o.run = old.run;
       }
       const end = location(o, target.buttons);
       if (o.id === 'merchant' && !old) react(o.seat, 'wave');
@@ -737,21 +732,88 @@ export function createTable(el, project) {
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
 
+      if (mesh.userData.pond) {
+        const { pole, line, cork, waves, fish, mark } = mesh.userData.pond;
+        const t = reduce.matches ? 2 : (clock - o.since) / 1000,
+          time = reduce.matches ? 0 : clock / 1000;
+        const bite = o.state === 'bite',
+          land = o.state === 'land',
+          cast = o.state === 'wait',
+          miss = o.state === 'miss';
+        const reel = land || miss ? ease(clamp(t * 2)) : 0,
+          toss = cast ? 1 - ease(clamp(t * 2.6)) : 0;
+        if (!reduce.matches && !o.out) active = true;
+        const x = 43 - 35 * toss - 24 * reel,
+          y = -24 + 100 * toss + 46 * reel + (bite ? -10 + 4 * Math.sin(28 * t) : 3 * Math.sin(4 * time));
+        cork.position.set(x, y, 43 + 27 * reel + 23 * toss);
+        cork.rotation.z = bite ? 0.4 * Math.sin(24 * t) : 0.12 * Math.sin(4 * time);
+        cork.scale.setScalar(bite ? 0.72 : 1);
+        cork.visible = !land;
+        pole.rotation.z = (toss + reel) * 0.33 + (bite ? 0.06 * Math.cos(20 * t) : 0);
+        const tip = new T.Vector3(112, 22, 0).applyQuaternion(pole.quaternion).add(pole.position);
+        const end = cork.position.clone();
+        end.y += land ? 0 : 17;
+        if (land) end.z = 53 + 46 * reel;
+        line.position.copy(tip).lerp(end, 0.5);
+        line.scale.y = tip.distanceTo(end);
+        line.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), tip.sub(end).normalize());
+        mark.position.set(x + 23, y + 35, 64);
+        mark.visible = bite;
+        mark.scale.setScalar(1.2 + 0.15 * Math.sin(18 * t));
+        waves.forEach((ring, j) => {
+          const f = (time * (bite ? 1.8 : 0.58) + j / 3) % 1;
+          ring.position.set(43, -24, 29);
+          ring.scale.set(0.8 + f * 1.8, 0.55 + f * 1.35, Math.max(0.01, 1 - f));
+          ring.visible = f < 0.94 && toss < 0.1 && (cast || bite || t < 0.7);
+        });
+        fish.forEach(({ body, tail }, i) => {
+          const hooked = land && i === o.fish;
+          const a = time * 0.78 + (i * Math.PI) / 2 + Math.sin(time * 0.9 + i) * 0.18;
+          const approach = bite && i === 0;
+          body.position.set(
+            approach ? 24 : Math.cos(a) * (84 + i * 5),
+            approach ? -34 : Math.sin(a) * 65 - 6,
+            34
+          );
+          body.rotation.z = approach ? 0.3 : Math.atan2(65 * Math.cos(a), -90 * Math.sin(a));
+          body.scale.setScalar(0.71 + i * 0.065);
+          tail.rotation.z = 0.38 * Math.sin(10 * time + 2 * i);
+          if (hooked) {
+            body.position.set(x, y - 24 - 14 * reel, 53 + 46 * reel);
+            body.rotation.z = 1.5 + 0.28 * Math.sin(t * 12);
+            body.scale.setScalar(1 + reel * 0.9);
+          }
+        });
+      }
       if (mesh.userData.casino) {
         const { wheels, bulbs, lever } = mesh.userData.casino;
         const t = o.run ? clamp((clock - o.run.time) / (o.msRoll || 2100)) : 1;
         if (t < 1) active = true;
-        const p = clamp((t - 0.06) / 0.94);
         const pull = Math.sin(Math.PI * clamp(t * 3.5));
-        lever.rotation.x = 0.29 + 1.38 * pull;
+        lever.rotation.x = 0.17 + 1.46 * pull;
         wheels.forEach(({ wheel, strip }, j) => {
-          if (o.spin?.tier === j) {
-            const smooth = p < 0.18 ? (p * p) / 0.18 : 1 - (1 - p) ** 2 / 0.82;
-            const bounce = Math.sin(clamp((p - 0.84) / 0.16) * Math.PI * 2) * 0.081;
-            wheel.rotation.x = o.run
-              ? mix(o.run.start, o.run.stop, smooth) + bounce
-              : (-strip.indexOf(o.spin.result) * Math.PI) / 4;
-          } else wheel.rotation.x = (-[1, 2, 4][j] * Math.PI) / 4;
+          const result = o.spin?.result;
+          const icon =
+            result == null
+              ? [5, 7, 4][o.tier]
+              : result < 0
+                ? [
+                    [5, 0, -1],
+                    [7, -1, 6],
+                    [4, 0, -1],
+                  ][o.tier][j]
+                : result;
+          const phase = (-strip.indexOf(icon) * Math.PI) / 4;
+          if (!o.run || t >= 1) {
+            wheel.rotation.x = phase;
+            return;
+          }
+          const start = o.run.starts[j];
+          const stop = phase + (3 + j + Math.ceil((start - phase) / (Math.PI * 2))) * Math.PI * 2;
+          const p = clamp((t - 0.055 - j * 0.018) / (0.65 + j * 0.128));
+          const smooth = p < 0.18 ? (p * p) / 0.18 : 1 - (1 - p) ** 2 / 0.82;
+          wheel.rotation.x =
+            mix(start, stop, smooth) + Math.sin(clamp((p - 0.82) / 0.18) * Math.PI * 2) * 0.077;
         });
         bulbs.forEach((bulb, i) => {
           bulb.scale.setScalar(t < 1 ? 0.65 + 0.65 * (0.5 + 0.5 * Math.sin(44 * t - i)) : 1);
@@ -874,15 +936,11 @@ export function createTable(el, project) {
     let best,
       dist = Infinity;
     for (const o of pieces.values()) {
-      if ((!o.cmd && !o.interactive) || o.out) continue;
+      if (!o.cmd || o.out) continue;
       const hit = ray.intersectObject(o.mesh, true)[0];
       if (hit && hit.distance < dist) {
         dist = hit.distance;
-        if (o.interactive) {
-          const xx = o.mesh.worldToLocal(hit.point).x;
-          const tier = Math.max(0, Math.min(2, Math.round(xx / 95) + 1));
-          best = xx > 155 && o.chosen != null ? pieces.get('slot1') : pieces.get('wheel' + tier);
-        } else best = o;
+        best = o;
       }
     }
     return best;
