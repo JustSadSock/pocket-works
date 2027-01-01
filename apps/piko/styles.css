@@ -25,7 +25,8 @@ body {
 #table {
   min-height: 0;
   position: fixed;
-  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
@@ -84,4 +85,14 @@ output a {
 }
 [hidden] {
   display: none !important;
+}
+#entry {
+  position: absolute;
+  top: 25%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
 }
