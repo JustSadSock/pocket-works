@@ -15,12 +15,14 @@
   <link rel="stylesheet" href="../../shared/update-manager.css">
   <link rel="stylesheet" href="../../shared/workshop-mode.css">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./table.css">
 </head>
 <body data-app-preset="interactive">
   <main data-app-shell data-keyboard-aware>
     <header>
       <a href="../../" aria-label="В Pocket Works" title="В Pocket Works" data-i="back"></a>
       <h1><span data-i="mark"></span>Огранка</h1>
+      <button id="toTable" data-native-press><span data-i="roll"></span>Стол</button>
       <button id="library" data-i="shelf" title="Коллекция" aria-label="Коллекция"></button>
       <button id="more" data-i="more" title="Меню" aria-label="Меню"></button>
     </header>
@@ -68,6 +70,35 @@
       </div>
     </section>
   </main>
+  <section id="table" aria-label="Стол для бросков" hidden>
+    <div class="table-head">
+      <button id="leaveTable"><span data-i="back"></span>Мастерская</button>
+      <button id="tableHelp" data-i="help" aria-label="Правила броска" title="Правила броска"></button>
+      <button id="rollLog" data-i="history" aria-label="История бросков" title="История бросков"></button>
+      <button id="tableSound" data-i="speaker" aria-label="Звук"></button>
+    </div>
+    <div id="tray" data-gesture-surface data-block-callout>
+      <canvas id="felt" aria-hidden="true"></canvas>
+      <canvas id="shadows" aria-hidden="true"></canvas>
+      <canvas id="bodies" aria-label="Стол в 3D. Смахните по сукну или нажмите «Бросить»."></canvas>
+      <svg id="aim" aria-hidden="true" hidden><path></path></svg>
+      <div id="readings" aria-hidden="true"></div>
+      <div id="trayMessage" role="status"></div>
+    </div>
+    <div id="rollPanel">
+      <div id="receipt" aria-live="polite">
+        <span id="prompt"></span>
+        <button id="details" hidden><strong id="sum"></strong><span id="terms"></span><span data-i="next"></span></button>
+      </div>
+      <div class="shortcuts">
+        <button id="seven">Все 7</button>
+        <button id="percent">D100</button>
+        <button id="empty">Очистить</button>
+      </div>
+      <div id="hand" role="group" aria-label="Количество костей"></div>
+      <button id="roll" data-native-press><span data-i="roll"></span><span id="rollTitle">Бросить</span><span id="amount"></span></button>
+    </div>
+  </section>
   <dialog id="sheet" aria-labelledby="heading">
     <div class="bar"><h2 id="heading"></h2><button data-i="close" title="Закрыть" aria-label="Закрыть" id="close"></button></div>
     <div id="content"></div>
@@ -80,7 +111,7 @@
     data-update-manager
     data-service-worker="./sw.js"
     data-app-name="Огранка"
-    data-app-version="0.1.0"
+    data-app-version="0.2.0"
   ></script>
   <script src="./app.js" type="module"></script>
 </body>
