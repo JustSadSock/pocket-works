@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   create,
   sideAction,
+  quote,
   BITE_MS,
   MOLT,
   reels,
@@ -21,6 +22,7 @@ import {
 
 function turn(h = [0, 1], n = 2) {
   const g = create(n, 1, [6, ...Array(n - 1).fill(3)]);
+  g.players.forEach((q) => (q.score = 0));
   g.drawn = true;
   g.players[0].hand = h.slice();
   return g;
@@ -352,10 +354,15 @@ test('Molt replaces only loose cards and never retires the protected prize', () 
   assert(g.used);
 });
 
-test('free bet works before a bank, on the move, and after passing. Intercepts do not reset bets', () => {
+function bet(g, actor, target, stake = 1) {
+  return { type: 'bet', stake, bankNo: g.bankNo, target, odds: quote(g, actor, target)?.odds };
+}
+test('paid bet works before a bank, on the move, and after passing. Intercepts do not reset bets', () => {
   const g = create(4, 4, [6, 3, 2, 1]);
-  const wager = (i, target) => sideAction(g, { type: 'bet', target, bankNo: 1 }, i);
+  const wager = (i, target) => sideAction(g, { ...bet(g, i, target), bankNo: 1 }, i);
+  assert.equal(g.players[1].score, 2);
   assert(wager(1, 1));
+  assert.equal(g.players[1].score, 0);
   assert(!wager(1, 0));
   assert(!wager(2, 9));
   assert(!g.drawn && !g.bought && !g.used && g.owner === -1);
@@ -381,13 +388,13 @@ test('free bet works before a bank, on the move, and after passing. Intercepts d
   assert.equal(g.bankNo, 2);
   assert.deepEqual(
     g.players.map((q) => q.score),
-    [4, 8, 2, 0]
+    [10, 9, 3.5, 0]
   );
   assert(!g.players.some((q) => q.dream));
   assert(!wager(0, 1));
-  assert(sideAction(g, { type: 'bet', target: 1, bankNo: 2 }, 0));
+  assert(sideAction(g, bet(g, 0, 1), 0));
 });
-test('fishing needs a pass, a real bite and a single valid hook. No farming or stacking', () => {
+test('fishing needs a pass, a real bite and a single valid hook. No farming. Catch paid independently', () => {
   for (const burn of [true, false]) {
     const g = turn([burn ? 113 : 111], 4);
     Object.assign(g, { bank: 10, owner: 0, passed: [1, 2] });
@@ -396,7 +403,10 @@ test('fishing needs a pass, a real bite and a single valid hook. No farming or s
     assert(!cast(0, 1000));
     assert(!cast(3, 1000));
     for (const i of g.passed) {
-      if (i === 1) assert(sideAction(g, { type: 'bet', target: 0, bankNo: 1 }, i));
+      if (i === 1) {
+        g.players[i].score = 2;
+        assert(sideAction(g, bet(g, i, 0), i));
+      }
       const q = g.players[i];
       for (const [idx, dt] of [-1, BITE_MS + 1, 400, 900].entries()) {
         const now = 1000 + idx * 9000;
@@ -414,7 +424,7 @@ test('fishing needs a pass, a real bite and a single valid hook. No farming or s
     assert(act(g, { type: 'use', id: burn ? 113 : 111 }));
     assert.deepEqual(
       g.players.map((q) => q.score),
-      [burn ? 0 : 10, burn ? 1 : 2, 1, 0]
+      [burn ? 0 : 10, burn ? 3 : 4, 1, 0]
     );
     assert.equal(g.bank, 0);
     assert.equal(g.bankNo, 2);
@@ -425,10 +435,68 @@ test('the bank payout is credited before side rewards at the finish line', () =>
   const g = turn([111], 3);
   Object.assign(g, { owner: 0, bank: 4, passed: [1] });
   g.players[0].score = 96;
-  g.players[1].score = 98;
-  assert(sideAction(g, { type: 'bet', target: 0, bankNo: 1 }, 1));
+  g.players[1].score = 99;
+  assert(sideAction(g, bet(g, 1, 0), 1));
   assert(act(g, { type: 'use', id: 111 }));
   assert.equal(g.winner, 0);
   assert.equal(g.players[1].score, 100);
-  assert(!sideAction(g, { type: 'bet', target: 1, bankNo: 2 }, 0));
+  assert(!sideAction(g, bet(g, 0, 1), 0));
+});
+
+test('fixed ticket debits immediately, rejects stale prices, invalid stakes, duplicates and overspending', () => {
+  const g = create(4, 4, [6, 3, 2, 1]);
+  const p = g.players[1];
+  const offer = bet(g, 1, 0);
+  for (const stake of [null, undefined, -1, 0, 0.25, '1', NaN, Infinity, 2, 20]) {
+    assert(!sideAction(g, { ...offer, stake }, 1));
+    assert.equal(p.score, 2);
+    assert(!p.dream);
+  }
+  Object.assign(g, { owner: 0, bank: 3 });
+  assert(!sideAction(g, offer, 1));
+  p.score = 6;
+  assert(!sideAction(g, bet(g, 1, 1, 2), 1));
+  assert(sideAction(g, bet(g, 1, 0, 3), 1));
+  assert.equal(p.score, 0);
+  assert(!sideAction(g, bet(g, 1, 0), 1));
+  assert.equal(g.bank, 3);
+  g.passed = [1, 2];
+  assert.equal(quote(g, 1, 0).odds, 1.5);
+  assert.equal(p.dream.odds, 2);
+  g.players[0].hand.push(111);
+  assert(act(g, { type: 'use', id: 111 }));
+  assert.equal(p.score, 12);
+  assert.equal(p.reward.net, 6);
+});
+test('every quote fits quarter coins, with bounded profit and no hidden-hand inputs', () => {
+  for (let n = 2; n <= 6; n++) {
+    const g = create(n, n, [6, ...Array(n - 1).fill(1)]);
+    for (const owner of [-1, 0]) {
+      g.owner = owner;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++) {
+          const { odds, limit } = quote(g, i, j);
+          assert(odds > 1 && Number.isInteger(odds * 4));
+          assert(limit >= 1 && limit <= 3 && limit * (odds - 1) <= 4.5);
+          if (i === j) assert(limit === 1 && odds <= 1.5);
+        }
+    }
+  }
+});
+test('a player can win from the ticket. Unresolved stakes are refunded on instant victory', () => {
+  const g = turn([111], 3);
+  Object.assign(g, { owner: 0, bank: 6 });
+  g.players[1].score = 99;
+  assert(sideAction(g, bet(g, 1, 0), 1));
+  assert(act(g, { type: 'use', id: 111 }));
+  assert.equal(g.winner, 1);
+  const h = turn([0, 1]);
+  h.players[0].score = 98;
+  h.players[1].score = 6;
+  assert(sideAction(h, bet(h, 1, 0, 3), 1));
+  assert(act(h, { type: 'set', ids: [0, 1] }));
+  assert.equal(h.winner, 0);
+  assert.equal(h.players[1].score, 6);
+  assert(h.players[1].reward.refund);
+  assert(!h.players[1].dream);
 });

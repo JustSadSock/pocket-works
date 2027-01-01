@@ -103,6 +103,12 @@ try {
   await tap(other, 'guess' + a.game.turn);
   await tap(other, 'placeBet');
   await other.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.casino?.bet != null);
+  const bettor = (await read(other)).online.seat;
+  assert.equal((await read(other)).game.scores[bettor], '0');
+  await active.waitForFunction(
+    (seat) => JSON.parse(window.render_game_to_text()).game.scores[seat] === '0',
+    bettor
+  );
   assert.equal((await read(other)).online.rev, a.online.rev);
   await tap(other, 'backCasino');
   await tap(other, 'exitCasino');
@@ -128,6 +134,9 @@ try {
   assert.equal((await read(other)).game.safe.card, privateCard);
   await tap(other, 'shop');
   assert.equal((await read(other)).game.casino.bet, a.game.turn);
+  assert.equal((await read(other)).game.casino.odds, 1.75);
+  assert.equal((await read(other)).game.casino.stake, 1);
+  assert.equal((await read(other)).game.scores[bettor], '0');
   await tap(other, 'exitCasino');
   await tap(other, 'vault');
   await tap(other, 'withdraw');

@@ -1,6 +1,8 @@
 import { appearance } from './profile.js';
 import {
   powers,
+  quote,
+  rateText,
   detail,
   reels,
   symbols,
@@ -90,17 +92,17 @@ const rules = [
   ],
   [
     'Ставки и рыбалка',
-    'В казино всегда можно поставить',
-    'бесплатную фишку на игрока.',
-    'Одна ставка на банк. Если банк пуст,',
-    'ставка действует на следующий.',
-    'Верный прогноз приносит 1 очко.',
+    'На старте у каждого одна монета.',
+    'В казино выберите, кто возьмёт банк.',
+    'Можно ставить даже в чужой ход.',
+    'Ставка спишется сразу. Если угадаете,',
+    'получите ставку × коэффициент.',
+    'Промах — потеря ставки. Бомба — возврат.',
+    'Одна ставка на банк, даже до открытия.',
     '',
     'После паса забросьте удочку. Подсекайте,',
-    'когда поплавок нырнёт. Улов даёт 0,5,',
-    'если ставку не делали или не угадали.',
-    'Бонус приходит при закрытии банка.',
-    'Бомба отменяет ставки, улов остаётся.',
+    'когда поплавок нырнёт. Первый улов',
+    'даёт ещё 0,5 при закрытии банка.',
   ],
 ];
 export const helpPages = (net) =>
@@ -1156,63 +1158,157 @@ export function layout(u, W, H) {
     const seat = u.casinoSeat,
       mine = players[seat],
       d = mine.dream || {};
-    const { y, w } = panel('Кто возьмёт банк?', 551, 404);
-    const targets = players.map((q, i) => i).filter((i) => !g.passed.includes(i) || d.bet === i);
+    const locked = d.bet != null;
     const picked = d.bet ?? u.guess;
-    sign(
-      'betInfo',
-      [g.bank ? 'Банк  ' + fmt(g.bank) + '   ·   ' + players[g.owner].name : 'Следующий банк'],
-      mid,
-      y + 86,
-      14,
-      w,
-      39,
-      17,
-      { fg: gold }
+    const { y, w } = panel(
+      locked ? 'Ставка принята' : picked == null ? 'Кто возьмёт банк?' : 'Ваша ставка',
+      556,
+      408
     );
-    targets.forEach((i, j) => {
-      const q = players[i],
-        yy = y + 137 + j * 49 + (6 - targets.length) * 24.5;
-      const cmd = d.bet == null ? 'guess' + i : null;
-      const look = appearance(u, i),
-        selected = i === picked;
-      btn(
-        'targetBet' + i,
-        q.name + (i === seat ? '  ·  я' : ''),
-        mid,
-        yy,
-        w,
-        44,
-        cmd,
-        selected ? gold : light,
-        18,
-        { label: 'Ставка · ' + q.name }
-      );
-      prop('bettor' + i, 'marker', mid - w / 2 + 26, yy, 23, 38, 38, 8, {
+    const bank = g.bank ? 'Банк ' + fmt(g.bank) + '  ·  ' + players[g.owner].name : 'Следующий банк';
+    sign('betInfo', [bank], mid, y + 87, 14, w, 39, 17, { fg: gold });
+    function face(i, x, yy, size, cmd) {
+      const look = appearance(u, i);
+      prop('bettor' + i, 'marker', x, yy, 23, size, size, 8, {
         look,
         tint: swatch[i],
-        scale: 0.87,
-        tag: 'b' + i + look?.key,
+        scale: size / 44,
+        tag: 'b' + i + look?.key + size,
         cmd,
-        label: q.name,
+        label: players[i].name,
       });
-      if (selected) chip('wager', mid + w / 2 - 27, yy, 32, 25, false, { cmd, label: q.name });
-    });
-    text(
-      'howBet',
-      d.bet == null ? 'Фишка бесплатно   ·   выигрыш +1' : 'Ставка принята   ·   ' + players[d.bet].name,
-      mid,
-      y + 435,
-      w,
-      17,
-      navy,
-      13
-    );
-    if (d.bet == null && picked != null)
-      pair('betAction', ['Назад', 'Поставить'], ['backCasino', 'placeBet'], y + 499, w, red);
-    else if (g.passed.includes(seat))
-      pair('leaveBet', ['К столу', 'Рыбалка'], ['exitCasino', 'fish'], y + 499, w, blue);
-    else btn('close', 'Назад', mid, y + 499, w, 48, 'backCasino', green);
+    }
+    const exitTicket = () => {
+      if (g.passed.includes(seat))
+        pair('leaveBet', ['К столу', 'Рыбалка'], ['exitCasino', 'fish'], y + 501, w, blue);
+      else btn('close', 'Назад', mid, y + 501, w, 48, 'backCasino', green);
+    };
+    if (!g.wagers || (locked && !d.stake)) {
+      text(
+        'legacy',
+        locked ? 'Прогноз · ' + players[d.bet].name : 'Ставки за монеты — в новой комнате',
+        mid,
+        y + 275,
+        w,
+        18,
+        navy,
+        14
+      );
+      exitTicket();
+    } else if (picked == null) {
+      const targets = players.map((q, i) => i).filter((i) => !g.passed.includes(i));
+      targets.forEach((i, j) => {
+        const yy = y + 142 + j * 49 + (6 - targets.length) * 24.5;
+        const cmd = 'guess' + i;
+        const name = players[i].name + (i === seat ? '  ·  я' : '');
+        const rate = rateText(quote(g, seat, i).odds);
+        btn('targetBet' + i, name, mid, yy, w, 43, cmd, light, 18, {
+          label: name + ' ' + rate,
+          paint: (c) => {
+            key(c, w, 43, '', light);
+            type(c, name, w / 2 - 18, 22, 18, navy, w - 152);
+          },
+        });
+        face(i, mid - w / 2 + 26, yy, 36, cmd);
+        sign('rate' + i, [rate], mid + w / 2 - 49, yy, 21, 82, 33, 17, {
+          cmd,
+          label: name + ' ' + rate,
+          color: i === g.owner ? green : blue,
+          fg: gold,
+          d: 4,
+        });
+      });
+      text(
+        'wallet',
+        u.notice ||
+          'У вас  ' + fmt(mine.score) + (mine.score < 2 ? '   ·   минимум 1' : '   ·   одна ставка на банк'),
+        mid,
+        y + 441,
+        w,
+        17,
+        navy,
+        13
+      );
+      exitTicket();
+    } else {
+      const offer = locked ? d : quote(g, seat, picked);
+      const stake = locked ? d.stake : u.stake;
+      const amount = stake * 2;
+      const payout = amount * offer.odds;
+      const enough = mine.score >= amount;
+      const player = players[picked].name + (picked === seat ? '  ·  я' : '');
+      face(picked, mid - w / 2 + 39, y + 159, 64, null);
+      text('selection', player, mid - 10, y + 158, w - 172, 20, navy, 15);
+      sign('rate', [rateText(offer.odds)], mid + w / 2 - 48, y + 157, 14, 91, 43, 19, {
+        color: blue,
+        fg: gold,
+      });
+      const money = fmt(mine.score);
+      text(
+        'wallet',
+        locked
+          ? 'Осталось  ' + money
+          : 'У вас  ' + money + (enough ? '   →   ' + fmt(mine.score - amount) : '   ·   минимум 1'),
+        mid,
+        y + 220,
+        w,
+        19,
+        navy,
+        14
+      );
+      if (!locked) {
+        if (offer.limit === 1) text('cap', 'Лимит — 1 монета', mid, y + 332, w, 16, navy, 14);
+        const step = w / offer.limit;
+        for (let n = 1; n <= offer.limit; n++) {
+          const x = mid + (n - (offer.limit + 1) / 2) * step;
+          const available = mine.score >= n * 2;
+          const cmd = available ? 'stake' + n : null;
+          const label = 'Ставка ' + n;
+          const yy = y + (n === stake && available ? 277 : 283);
+          const col = available ? (n === stake ? gold : light) : '#d3bb99';
+          btn('amount' + n, String(n), x, yy, step - 8, 59, cmd, col, 20, {
+            label,
+            paint: (c) => {
+              key(c, step - 8, 59, '', col);
+              type(c, String(n), (step - 8) / 2 + 19, 30, 24, navy);
+            },
+          });
+          for (let j = 0; j < n; j++) chip('piece' + n + j, x - 16, yy + 4 - j * 4, 33, 24 + j * 4);
+        }
+      } else {
+        for (let j = 0; j < stake; j++)
+          chip('paid' + j, mid + (j - (stake - 1) / 2) * 37, y + 276, 52, 16 + j * 3, false, {
+            delay: j * 65,
+            from: { x: mid, y: y + 500, z: 72, k: 0.5 },
+          });
+        text('debited', 'Списано  −' + stake, mid, y + 328, w, 17, navy, 14);
+      }
+      const out = g.passed.includes(picked);
+      sign(
+        'possible',
+        out
+          ? ['Игрок спасовал', 'Возврат, если банк сгорит']
+          : ['Выплата  ' + fmt(payout), 'Прибыль  +' + fmt(payout - amount) + '     ·     Риск  −' + stake],
+        mid,
+        y + 397,
+        14,
+        w,
+        83,
+        23,
+        { fg: gold, color: out ? blue : green, small: white }
+      );
+      if (locked) exitTicket();
+      else if (enough)
+        pair(
+          'betAction',
+          ['Назад', u.sending ? '•••' : 'Поставить ' + stake],
+          ['reselect', 'placeBet'],
+          y + 501,
+          w,
+          red
+        );
+      else btn('backBet', 'Назад', mid, y + 501, w, 48, 'reselect', green);
+    }
   } else if (s === 'fish') {
     const seat = u.casinoSeat,
       d = players[seat].dream || {};
@@ -1250,11 +1346,7 @@ export function layout(u, W, H) {
     const tally = d.count || 0;
     text(
       'catchCount',
-      state === 'miss'
-        ? 'Уплыла!'
-        : tally
-          ? 'Улов   × ' + tally + '     ·     ' + (d.bet == null ? '+0,5' : 'минимум +0,5')
-          : 'Первая рыбка   +0,5',
+      state === 'miss' ? 'Уплыла!' : tally ? 'Улов   × ' + tally + '     ·     +0,5' : 'Первая рыбка   +0,5',
       mid,
       y + 395,
       w,
