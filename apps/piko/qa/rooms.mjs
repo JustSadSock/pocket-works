@@ -134,7 +134,7 @@ try {
   assert.equal((await read(other)).game.safe.card, privateCard);
   await tap(other, 'shop');
   assert.equal((await read(other)).game.casino.bet, a.game.turn);
-  assert.equal((await read(other)).game.casino.odds, 1.75);
+  assert.equal((await read(other)).game.casino.odds, 1.5);
   assert.equal((await read(other)).game.casino.stake, 1);
   assert.equal((await read(other)).game.scores[bettor], '0');
   await tap(other, 'exitCasino');

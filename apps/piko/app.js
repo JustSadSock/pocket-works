@@ -95,7 +95,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.10.0',
+  version: '1.11.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -148,6 +148,7 @@ function restore() {
       u.g = v.g;
       u.g.bankNo ??= 1;
       u.g.highStakes = true;
+      u.g.arcade = true;
       u.g.angling = true;
       // A saved haul already shown at the v1.9 rate is honoured until settlement.
       u.g.tide ??= !u.g.players.some((p) => p.dream?.count);

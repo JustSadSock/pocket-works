@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 11;
+  RULESET_VERSION = 12;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -224,15 +224,47 @@ export const colors = ['Красный', 'Жёлтый', 'Зелёный', 'Си
 // Outside the serial range of older casino/shop cards.
 export const MOLT = 1000000000;
 // Weights out of 20 in order: miss, double stake, shield, bomb, search, lock.
-export const reels = [
+const previousReels = [
   { cost: 4, weights: [9, 3, 6, 2, 0, 0] },
   { cost: 6, weights: [5, 3, 3, 4, 3, 2] },
   { cost: 10, weights: [2, 4, 0, 3, 5, 6] },
 ];
+// One row per table size from two to six. Prices stay the same.
+const paytables = [
+  [
+    [6, 7, 6, 1, 0, 0],
+    [4, 7, 2, 2, 4, 1],
+    [2, 8, 0, 1, 7, 2],
+  ],
+  [
+    [6, 6, 7, 1, 0, 0],
+    [4, 6, 3, 2, 4, 1],
+    [2, 7, 0, 2, 6, 3],
+  ],
+  [
+    [6, 5, 8, 1, 0, 0],
+    [4, 5, 4, 3, 3, 1],
+    [2, 6, 0, 2, 6, 4],
+  ],
+  [
+    [7, 4, 8, 1, 0, 0],
+    [4, 5, 5, 2, 3, 1],
+    [2, 6, 0, 2, 6, 4],
+  ],
+  [
+    [7, 4, 8, 1, 0, 0],
+    [4, 4, 6, 2, 3, 1],
+    [2, 5, 0, 2, 7, 4],
+  ],
+].map((row) => row.map((weights, i) => ({ cost: previousReels[i].cost, weights })));
+export const reels = paytables[2];
+export function wheels(g, seats = 4) {
+  return g && !g.arcade ? previousReels : paytables[(g?.players.length ?? seats) - 2];
+}
 export const symbols = [-1, 0, 5, 6, 7, 4];
-export function prize(tier, r) {
+export function prize(tier, r, g) {
   let offset = Math.floor(r * 20);
-  for (const [i, n] of reels[tier].weights.entries()) {
+  for (const [i, n] of wheels(g)[tier].weights.entries()) {
     offset -= n;
     if (offset < 0) return symbols[i];
   }
@@ -282,6 +314,7 @@ export function create(count, humans, rolls) {
   return {
     players,
     casino: true,
+    arcade: true,
     spun: [],
     bankNo: 1,
     wagers: true,
@@ -354,7 +387,7 @@ export function valid(g) {
                   a.dream.stake <= 10 &&
                   Number.isInteger(a.dream.odds * 4) &&
                   a.dream.odds >= 1.25 &&
-                  a.dream.odds <= 4))))
+                  a.dream.odds <= (g.arcade ? 6 : 4)))))
       ) &&
       new Set(cards).size === cards.length &&
       cards.filter((x) => x < 111).length === 111 &&
@@ -420,9 +453,46 @@ function refill(g) {
 const opening = [0, 0, 1.75, 2.5, 3.5, 4, 4];
 const holding = [0, 0, 1.5, 1.75, 2, 2.75, 3.5];
 const chasing = [0, 0, 2.5, 3.5, 4, 4, 4];
+// Calibrated on full games with 2–6 seats (qa/casino-balance.mjs).
+// Limit the influence of long hands and use only public information.
+const handWeight = [0.33, 0.33, 0.39, 0.44, 0.47];
+function liveQuote(g, actor, target, left) {
+  const seats = g.players.length;
+  const strength = g.players.map((p, i) => {
+    if (g.passed.includes(i)) return 0;
+    const count = p.hand?.length ?? p.count;
+    const hand = Math.max(-4, Math.min(4, count - 6));
+    let bias = 0;
+    // Holding a bank matters less in a duel, or if the pot makes the
+    // owner an immediate target. A challenger still needs a matching set.
+    if (i === g.owner) {
+      bias = left === 2 ? (seats === 3 ? 0.32 : 0.45) : left === 3 && seats === 3 ? 0.5 : 1;
+      if (g.bank >= 20) bias -= 0.35;
+      if (left > 2 && p.score + g.bank >= 100) bias -= 0.65;
+    } else if (i === g.turn && !g.played) bias = g.owner < 0 ? 0.35 : -0.35;
+    return Math.exp(bias + handWeight[seats - 2] * hand);
+  });
+  const chance = strength[target] / strength.reduce((sum, v) => sum + v, 0);
+  const self = actor === target;
+  const finalPass = left === 2 && target === g.owner && !g.passed.includes(actor) && !self;
+  // A decisive pass on this very combination refunds, so only price
+  // the remaining risk. Late observers see a more predictable contest.
+  const expected = finalPass ? Math.min(0.68, chance * 0.65) : chance;
+  const late = g.passed.includes(actor) && left === 2 && seats >= 4;
+  const margin = self ? 0.92 : late ? [0.77, 0.8, 0.84][seats - 4] : 0.935;
+  const odds = Math.min(self ? 2.25 : 6, Math.max(1.25, Math.round((4 * margin) / expected) / 4));
+  const maxProfit = seats >= 5 ? 5 : 8;
+  const limit = Math.min(
+    self ? 4 : finalPass ? 3 : left === 2 && seats >= 4 ? 5 : 10,
+    chance >= 0.75 ? 1 : chance >= 0.7 ? 3 : 10,
+    Math.floor(maxProfit / (odds - 1))
+  );
+  return { odds, limit };
+}
 export function quote(g, actor, target) {
   if (!Number.isInteger(target) || !g.players[target] || g.passed.includes(target)) return null;
   const left = g.players.length - g.passed.length;
+  if (g.arcade) return liveQuote(g, actor, target, left);
   const odds = (g.owner < 0 ? opening : target === g.owner ? holding : chasing)[left];
   // Older live rooms still validate their original limits.
   const high = g.highStakes;
@@ -527,6 +597,12 @@ export function sideAction(g, a, actor, now = Date.now()) {
     d.bet = a.target;
     d.stake = a.stake;
     d.odds = offer.odds;
+    if (g.arcade) {
+      // Record control at purchase, never infer it retroactively on old tickets.
+      if (actor === a.target) d.self = true;
+      else if (g.owner === a.target && !g.passed.includes(actor) && g.players.length - g.passed.length === 2)
+        d.closeAt = g.pot.length;
+    }
   } else {
     if (!g.bank || !g.passed.includes(actor)) return false;
     if (a.type === 'cast') {
@@ -545,7 +621,8 @@ export function sideAction(g, a, actor, now = Date.now()) {
   player.dream = d;
   return true;
 }
-function settle(g, burn = false) {
+function settle(g, burn = false, locked = false) {
+  const size = g.pot.length;
   const p = g.players[g.owner],
     n = g.bank;
   g.discard.push(...g.pot.splice(0));
@@ -559,14 +636,18 @@ function settle(g, burn = false) {
     if (p.score >= 100) g.winner = winner;
   }
   g.bankNo = (g.bankNo || 1) + 1;
-  payTickets(g, winner);
+  payTickets(g, winner, locked, size);
   g.tide = true;
+  if (g.arcade) {
+    g.spun = [];
+    g.bought = false;
+  }
   if (burn) return 'Банк сгорел';
   return p.name + ' · банк +' + fmt(n);
 }
 // No winner means a void ticket. An unfinished pot at game over also
 // returns the stake, without changing who crossed the finish line first.
-function payTickets(g, winner) {
+function payTickets(g, winner, locked = false, size = -1) {
   for (const [i, q] of g.players.entries()) {
     const d = q.dream;
     delete q.dream;
@@ -574,7 +655,8 @@ function payTickets(g, winner) {
     if (!d || (d.bet == null && !d.count)) continue;
     const cost = (d.stake || 0) * 2;
     const hit = d.bet === winner;
-    const refund = winner < 0 && cost > 0;
+    const fixed = hit && (locked ? i === winner && d.self : i === g.turn && d.closeAt === size);
+    const refund = cost > 0 && (winner < 0 || !!fixed);
     // Honour a free prediction already made in a saved 1.5 game.
     const payout = refund ? cost : hit ? (cost ? cost * d.odds : 2) : 0;
     const { fish, gifts, pearls } = fishingReward(g, q, d.count || 0);
@@ -701,7 +783,7 @@ export function act(g, a, actor = g.turn) {
     if (g.spun.includes(actor) || !Number.isInteger(tier) || !reels[tier] || p.score < reels[tier].cost)
       return false;
     const { cost } = reels[tier],
-      result = prize(tier, Math.random());
+      result = prize(tier, Math.random(), g);
     g.spun.push(actor);
     if (actor === g.turn) g.bought = true;
     p.score -= cost;
@@ -757,7 +839,7 @@ export function act(g, a, actor = g.turn) {
       recycle(g);
       h.push(g.deck.pop());
     }
-    if (k === 4) line = 'Замок · ' + settle(g);
+    if (k === 4) line = 'Замок · ' + settle(g, false, true);
     if (k === 5) p.shield = true;
     if (k === 6) line = name + settle(g, true);
     if (k === 7) {
@@ -797,7 +879,8 @@ export function act(g, a, actor = g.turn) {
     g.drawn = g.played = g.bought = g.used = false;
     g.interrupts = [];
     g.dived = false;
-    g.spun = [];
+    if (!g.arcade) g.spun = [];
+    else g.bought = g.spun.includes(g.turn);
     g.number++;
     refill(g);
   }

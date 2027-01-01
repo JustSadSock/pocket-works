@@ -865,7 +865,7 @@ export function layout(u, W, H) {
       );
     }
   } else if (s === 'help') {
-    const pages = chapters(net, g),
+    const pages = chapters(net, g, u.count),
       page = pages[u.page],
       group = pages.filter((p) => p.tab === page.tab);
     const w = Math.min(W - 20, 418),
@@ -912,7 +912,7 @@ export function layout(u, W, H) {
         d: 1.6,
         r: 6,
         edge: '#f1d594',
-        tag: page.key + '-' + u.bookFocus + '-' + u.bookTier,
+        tag: page.key + '-' + page.title + '-' + g?.arcade + '-' + u.bookFocus + '-' + u.bookTier,
         label: pageText(page),
       }
     );
@@ -1258,7 +1258,9 @@ export function layout(u, W, H) {
       const blocked = !maySpin
         ? 'Автоматы в свой ход'
         : (g.spun?.includes(seat) ?? g.bought)
-          ? 'Спин уже сыгран'
+          ? g.arcade
+            ? 'Следующий спин с новым банком'
+            : 'Спин уже сыгран'
           : !g.spun && !g.drawn && canTake(g)
             ? 'Сначала возьмите карты'
             : chosen != null && mine.score < reels[chosen].cost
@@ -1318,7 +1320,17 @@ export function layout(u, W, H) {
     );
     const bank = g.bank ? 'Банк ' + fmt(g.bank) + '  ·  ' + players[g.owner].name : 'Следующий банк';
     pocketBook(mid + w / 2 - 19, y + 94, 19, 35);
-    text('betInfo', bank, mid - 12, y + 94, w - 60, 18, white, 15);
+    let hint = bank;
+    if (g.arcade && picked != null && !g.passed.includes(picked)) {
+      if (locked ? d.self : picked === seat) hint = 'Свой Замок — возврат ставки';
+      else if (
+        locked
+          ? d.closeAt === g.pot.length
+          : picked === g.owner && !g.passed.includes(seat) && players.length - g.passed.length === 2
+      )
+        hint = 'Пас сейчас — возврат ставки';
+    }
+    text('betInfo', hint, mid - 12, y + 94, w - 60, 18, white, 15);
     const targetsIndex = (i) => players.slice(0, i).filter((_, j) => !g.passed.includes(j)).length;
     function face(i, x, yy, size, cmd) {
       const look = appearance(u, i);
