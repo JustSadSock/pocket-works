@@ -1,3 +1,4 @@
+import { spacing, smooth } from './ruling.js';
 import { scoreGame } from './go-engine.js';
 import { pieces } from './sculpt.js';
 export const pointName = (n, x, y) => 'ABCDEFGHJKLMNOPQRST'[x] + (n - y);
@@ -47,7 +48,7 @@ export function camera(w, n, opt) {
     span = opt.span ?? 0.977 / (Math.abs(cos) + Math.abs(sin)),
   } = opt.layout ?? {};
   const side = w * span,
-    s = side / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
+    s = opt.ruling ? side * spacing(opt.ruling.half) : side / (n - 1 + (n >= 13 ? 2.14 : 2.22)),
     mid = (n - 1) / 2;
   // The live canvas grows to contain the diagonal. Its transparent margins
   // must not change the lens, the felt scale, or the hit-test inverse.
@@ -196,6 +197,8 @@ function table(w, n, opt, cam) {
   const id = [
     w,
     n,
+    opt.ruling?.half,
+    opt.ruling?.opacity,
     opt.yaw,
     opt.pitch,
     opt.theme,
@@ -283,20 +286,31 @@ function table(w, n, opt, cam) {
     c.moveTo(p.x, p.y);
     c.lineTo(q.x, q.y);
   }
-  for (let i = 0; i < n; i++) {
+  const half = opt.ruling?.half ?? mid;
+  const low = mid - half,
+    high = mid + half;
+  function rule(offset, outer) {
     c.beginPath();
-    c.lineWidth = Math.max(1.36, side * (i === 0 || i === n - 1 ? 0.0027 : 0.00185));
-    line(point(i, 0), point(i, n - 1));
-    line(point(0, i), point(n - 1, i));
+    c.lineWidth = Math.max(1.36, side * (outer ? 0.0027 : 0.00185));
+    line(point(mid + offset, low), point(mid + offset, high));
+    line(point(low, mid + offset), point(high, mid + offset));
     c.stroke();
   }
-  const star = mid - (n === 19 ? 3 : 2);
+  rule(-half, true);
+  rule(half, true);
+  for (let i = 1 - Math.ceil(half); i < half; i++) {
+    c.globalAlpha = smooth((half - Math.abs(i)) / 0.58);
+    rule(i, false);
+  }
+  const star = half - 2 - Math.max(0, half - 6) / 3;
   for (const i of [-star, 0, star])
-    for (const j of [-star, 0, star])
-      if (n === 19 || (i === 0) === (j === 0)) {
-        const v = point(mid + i, mid + j);
-        disc(c, v.x, v.y, s * 0.08 * v.scale, ink);
-      }
+    for (const j of [-star, 0, star]) {
+      c.globalAlpha =
+        (i === 0) === (j === 0) ? 1 : opt.ruling ? smooth((half - 4.9) / 1.1) : Number(n === 19);
+      if (opt.ruling && (i || j)) c.globalAlpha *= 1 - smooth(Math.abs(opt.ruling.letters - half) / 0.58);
+      const v = point(mid + i, mid + j);
+      disc(c, v.x, v.y, s * 0.08 * v.scale, ink);
+    }
   c.restore();
   if (opt.coords) {
     c.fillStyle = ink;
@@ -310,16 +324,17 @@ function table(w, n, opt, cam) {
         unit = s * 0.01;
       c.save();
       c.transform((u.x - o.x) / unit, (u.y - o.y) / unit, (v.x - o.x) / unit, (v.y - o.y) / unit, o.x, o.y);
-      c.globalAlpha = 0.88;
+      c.globalAlpha = 0.88 * (opt.ruling?.opacity ?? 1);
       c.shadowOffsetY = 0.8;
       c.shadowColor = '#ffffff68';
       c.fillText(text, 0, 0);
       c.restore();
     }
-    for (let i = 0; i < n; i++) {
-      const offset = (r / s - mid) * 0.62;
-      engrave(pointName(n, i, 0)[0], i, n - 1 + offset);
-      engrave(n - i, -offset, i);
+    const letters = opt.ruling?.letters ?? mid;
+    for (let i = 0; i <= 2 * letters; i++) {
+      const offset = (r / s - half) * 0.62;
+      engrave(pointName(n, i, 0)[0], mid + i - letters, high + offset);
+      engrave(2 * letters + 1 - i, low - offset, mid + i - letters);
     }
   }
   key = id;
@@ -664,6 +679,7 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
       el.castKey = filter;
     }
   }
+  if (g.ruling) opt = { ...opt, ruling: g.ruling };
   const n = g.size;
   el.view = camera(width, n, opt);
 
@@ -705,6 +721,24 @@ export function paint(el, g, opt, ghost, showScore, progress = 1, previous = nul
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = opt.moving ? 'low' : 'high';
   if (!gl) c.drawImage(table(w, n, opt, cam), 0, 0);
+  if (!gl && g.display) {
+    // Keep the sculpted sprite cache stable while its projected diameter changes.
+    const paintStone = painter(c, opt, cam.side * spacing(4));
+    const stones = g.display
+      .map((stone) => {
+        const p = point(cam.mid + stone.x, cam.mid + stone.y);
+        return {
+          ...p,
+          c: stone.c,
+          size: s * p.scale * stone.scale,
+          lift: s * p.scale * stone.lift * Math.sin(opt.pitch * rad),
+        };
+      })
+      .sort((a, b) => a.y - b.y);
+    for (const p of stones) cast(c, p.x, p.y, p.size, p.lift, opt);
+    for (const p of stones) paintStone(p.x, p.y, p.size, p.c, p.lift, true);
+    return;
+  }
   const draw = gl ? null : painter(c, opt, s),
     dark = [0, 4, 5, 7, 8].includes(opt.theme);
 

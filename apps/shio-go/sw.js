@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.27.0';
-const APP_VERSION = '2.27.0';
+const CACHE_NAME = 'shio-go-v2.28.0';
+const APP_VERSION = '2.28.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Онлайн теперь на общем 3D-столе. Доска, переключатель размера и кнопки комнаты поворачиваются вместе. При смене уроков в школе бумага больше не темнеет. На компактных экранах удобнее вводить код и читать ответы.'];
+const RELEASE_NOTES = ['При смене размера линии скользят от центра доски, а камни перестраиваются вместе с ними. Можно передумать на полпути и сразу выбрать другой размер.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const APP_SHELL = [
   './assets/harbor.mp3',
   './assets/rain.mp3',
   './assets/snow.mp3',
-  './board.js','./bowls.js','./pile.js','./table.js',
+  './ruling.js', './board.js','./bowls.js','./pile.js','./table.js',
   './sculpt.js',
   './sound.js', './paper.js', './carriage.js', './assets/kit.wav',
   './assets/gate.mp3','./assets/cadence.mp3',

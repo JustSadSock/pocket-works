@@ -1,3 +1,4 @@
+import { dial, displayStones, spacing } from './ruling.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -437,4 +438,29 @@ test('The cached inference fallback and SGF use the installed release', async ()
   assert.equal(config.cacheName, 'shio-go-v' + G.BUILD);
   assert.ok(sw.includes("const CACHE_NAME = '" + config.cacheName + "'"));
   assert.ok(G.toSgf(G.createGame()).includes('AP[Go:' + config.version + ']'));
+});
+
+test('Table sizes share a centre, reverse without a jump and finish on intersections', () => {
+  const sample = dial(9);
+  assert.equal(sample(19, true, 0).half, 4);
+  const middle = sample(19, true, 333);
+  assert.ok(middle.half > 4 && middle.half < 9);
+  assert.deepEqual(displayStones(sample(13, true, 334)), displayStones(middle));
+  for (const size of [13, 9, 19, 13, 19, 9]) {
+    sample(size, true, 0);
+    const state = sample(size, true, 900);
+    assert.equal(state.half, (size - 1) / 2);
+    assert.equal(state.active, false);
+    assert.equal(state.opacity, 1);
+    assert.equal(spacing(state.half), 1 / (size - 1 + (size >= 13 ? 2.14 : 2.22)));
+    const points = displayStones(state);
+    assert.equal(points.length, size === 9 ? 16 : 36);
+    assert.equal(new Set(points.map((p) => p.x + ',' + p.y)).size, points.length);
+    for (const p of points) {
+      assert.ok(Number.isInteger(p.x) && Number.isInteger(p.y));
+      assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) <= state.half);
+      assert.equal(p.lift, 0);
+    }
+  }
+  assert.equal(sample(19, false, 1000).half, 9);
 });
