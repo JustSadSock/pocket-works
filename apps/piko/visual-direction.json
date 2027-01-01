@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "status": "ready",
+  "product": "piko",
+  "direction": {
+    "premise": "A brisk race to steal a pile of brass tokens at a sunny card table.",
+    "composition": "A tilted triplet of oversized picture cards fans out over a maple control tray. During play the bank sits across from a near hand.",
+    "shapeLanguage": "Small rounded paper corners, milled key edges, round chips and broad petal cuts repeat at two scales.",
+    "surfaceAndMaterial": "Fine teal twill beneath a polished die, screen printed paper and golden birch grain.",
+    "paletteLogic": "Coral starts the game. A cream paper ground isolates six saturated independent suit inks.",
+    "typography": "Very heavy rounded Nunito for short labels with custom block lettering on the lid.",
+    "signature": "The flower on the cover repeats on the pack. Lift it out of the hand and see the entire set shrink into the pot.",
+    "distinction": "Go uses dark felt with two stone colors on a fixed lattice. Piko exposes overlapping printed corners and a free card fan. Shelltide follows a horizon."
+  },
+  "architecture": {
+    "spatialLayout": "open-workbench",
+    "controlLocation": "direct-on-object",
+    "navigation": "spatial-props",
+    "chromeTopology": "diegetic-tools",
+    "dominantMotion": "sliding",
+    "primaryVerb": "Lift cards of one family or ink and send the matched group to the bank.",
+    "physicalFeedback": "A stiff paper slap precedes the coin contact. A cancelled drag restores its place in the spread.",
+    "spatialRationale": "The front row keeps the choices in thumb reach while the far row shows opponents and the size of the contested pot.",
+    "comparisons": [
+      {
+        "slug": "shio-go",
+        "spatialDifference": "The square lattice becomes an overlapping spread of picture cards with a top bank.",
+        "interactionDifference": "A lifted selection can collect up to four cards across the near rows before commitment."
+      },
+      {
+        "slug": "shelltide",
+        "spatialDifference": "An overhead view with no horizon keeps the card corners readable in portrait.",
+        "interactionDifference": "The players take separate turns choosing and combining printed symbols by touch."
+      },
+      {
+        "slug": "perekos",
+        "spatialDifference": "The tabletop spans the screen, trading the stepped pixel title for a stack of physical prints.",
+        "interactionDifference": "Cards fly between the market, the hand and a shared bank in discrete turns."
+      }
+    ]
+  },
+  "production": {
+    "renderer": "WebGL uses extruded profiles, physical dice and texture plates drawn from vector paths. Semantic controls track the objects.",
+    "focalAsset": "An original smiling flower with seven petals on the lead card. Six inks can reprint any one of the ninety-six motifs."
+  },
+  "motion": {
+    "character": "Crisp paper sliding, brass falling under gravity, a sharp clatter from the bouncing die.",
+    "action": "Press Play to bring the maple seat selector to the center of the table.",
+    "anticipation": "The red key sinks into its tray on contact.",
+    "response": "The fan clears and the setup controls arrive on the same piece of maple.",
+    "followThrough": "The player markers settle over the tray and the die key becomes accessible.",
+    "interruption": "Repeated taps start at the current transforms. Cancelling motion returns the card to its place.",
+    "reducedMotion": "Show the new spread immediately with a lifted selection and the resulting score."
+  },
+  "evidence": {
+    "entry": "./",
+    "interaction": {
+      "type": "click",
+      "selector": "#primary-action"
+    },
+    "expectedChange": "Player and bot counts replace the title fan, with the roll action on the maple tray.",
+    "capture": [
+      "initial",
+      "action",
+      "settled"
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+const segments = {
+  play: [0, 0.43, 1],
+  lift: [0.43, 0.42, 3],
+  roll: [0.85, 0.86, 0.74],
+  coin: [1.71, 0.35, 0.63],
+  pay: [1.71, 1.65, 0.78],
+  tap: [3.36, 0.25, 0.55],
+  back: [3.61, 0.26, 0.65],
+  deal: [3.87, 0.81, 1],
+  no: [4.68, 0.58, 1.45],
+  key: [4.68, 0.21, 1.35],
+  special: [5.26, 0.72, 0.92],
+};
+const files = ['pieces.wav', 'patio.mp3'];
+let ctx,
+  master,
+  bgm,
+  active = false,
+  unlocked = false;
+const voices = new Set(),
+  clips = [];
+let firstEffect;
+export function unlock() {
+  if (!window.AudioContext) return;
+  try {
+    if (!ctx) {
+      ctx = new AudioContext();
+      master = ctx.createGain();
+      master.gain.value = 0.74;
+      master.connect(ctx.destination);
+      files.forEach(async (file, i) => {
+        try {
+          const res = await fetch('./assets/' + file);
+          clips[i] = await ctx.decodeAudioData(await res.arrayBuffer());
+          if (i) music();
+          else if (firstEffect && performance.now() - firstEffect.at < 430) play(firstEffect.name);
+        } catch {
+          /* The tabletop remains playable with a missing codec. */
+        }
+      });
+    }
+    unlocked = true;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  } catch {
+    unlocked = false;
+  }
+}
+let sound = true;
+export function configure(settings) {
+  sound = settings.sound;
+  active = settings.music;
+  if (!sound) for (const s of voices) s.stop();
+  music();
+}
+function music() {
+  if (!unlocked || !clips[1]) return;
+  if (!active) {
+    bgm?.stop();
+    bgm = null;
+    return;
+  }
+  if (bgm) return;
+  bgm = ctx.createBufferSource();
+  bgm.buffer = clips[1];
+  bgm.loop = true;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.22;
+  bgm.connect(gain);
+  gain.connect(master);
+  bgm.start();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!unlocked) return;
+  if (document.hidden) ctx.suspend().catch(() => {});
+  else ctx.resume().catch(() => {});
+});
+export function play(name, delay = 0, pitch = 1) {
+  if (!sound || document.hidden || voices.size >= 7) return;
+  if (!clips[0]) {
+    firstEffect = { name, at: performance.now() };
+    return;
+  }
+  const [start, duration, vol] = segments[name];
+  const s = ctx.createBufferSource(),
+    gain = ctx.createGain(),
+    t = ctx.currentTime + delay;
+  s.buffer = clips[0];
+  s.playbackRate.value = (0.962 + Math.random() * 0.076) * pitch;
+  gain.gain.setValueAtTime(vol * (0.89 + 0.1 * Math.random()), t);
+  gain.gain.linearRampToValueAtTime(0, t + duration / s.playbackRate.value);
+  s.connect(gain);
+  gain.connect(master);
+  s.start(t, start, duration);
+  voices.add(s);
+  s.onended = () => voices.delete(s);
+}

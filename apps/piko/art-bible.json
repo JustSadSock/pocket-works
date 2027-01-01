@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "product": "piko",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "shio-go",
+      "evidence": "apps/shio-go/visual-direction.json",
+      "lesson": "Keep tactile controls on the same physical surface as the game."
+    },
+    {
+      "slug": "shelltide",
+      "evidence": "apps/shelltide/visual-direction.json",
+      "lesson": "Give each player a recognizable color and silhouette."
+    },
+    {
+      "slug": "perekos",
+      "evidence": "apps/perekos/visual-direction.json",
+      "lesson": "Let the player select a tangible card rather than decipher a list."
+    },
+    {
+      "slug": "plyuty",
+      "evidence": "apps/plyuty/visual-direction.json",
+      "lesson": "Use a raised hand to change the focal distance."
+    },
+    {
+      "slug": "not-dead-yet",
+      "evidence": "apps/not-dead-yet/visual-direction.json",
+      "lesson": "Anchor bold lettering to a physical prop."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/4b056a428059c10d49b11ca916a41960a7256f9c/apps/shio-go/visual-direction.json",
+      "inspectedAt": "2027-01-01",
+      "observation": "The raised board and bevelled menu keys cast shadows in the same direction on dark felt.",
+      "principle": "Keep tactile controls on the same physical surface as the game.",
+      "application": "Mount start and confirmation keys directly on a maple tray.",
+      "avoid": "Avoid low-key lighting on the cloth."
+    },
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/4b056a428059c10d49b11ca916a41960a7256f9c/apps/shelltide/visual-direction.json",
+      "inspectedAt": "2027-01-01",
+      "observation": "Saturated red and blue travellers stand out against the sunny paving.",
+      "principle": "Give each player a recognizable color and silhouette.",
+      "application": "Assign a repeated stamp to each ink alongside the card illustration.",
+      "avoid": "Keep scenery away from playable objects."
+    },
+    {
+      "url": "https://github.com/JustSadSock/pocket-works/blob/4b056a428059c10d49b11ca916a41960a7256f9c/apps/perekos/visual-direction.json",
+      "inspectedAt": "2027-01-01",
+      "observation": "Three illustrated choices hinge on a row of amber seals against the dark valley.",
+      "principle": "Let the player select a tangible card rather than decipher a list.",
+      "application": "Stage the three market cards between the draw pile and the bank.",
+      "avoid": "Avoid pixel outlines that break when rotating cards."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "fan",
+      "medium": "WebGL solids with vector-printed faces",
+      "composition": "Open fan, scattered brass counters and a wooden action tray",
+      "interaction": "Lift matching cards and commit the set to the pot",
+      "motion": "Toss a die and let the chosen cards land in a stack",
+      "rationale": "The card corners remain visible while a hand is growing."
+    },
+    {
+      "id": "carousel",
+      "medium": "Mechanical wire and enamel models",
+      "composition": "Ring of hanging samples around a spindle",
+      "interaction": "Turn the axle to inspect one pair at a time",
+      "motion": "Angular momentum carries samples through detents",
+      "rationale": "Hides the important second matching attribute on adjacent cards."
+    },
+    {
+      "id": "album",
+      "medium": "Etched paper sheets and ink stamps",
+      "composition": "Ledger with facing pages and a vertical index",
+      "interaction": "Stamp each match into an empty collection slot",
+      "motion": "Fold the paper along its spine",
+      "rationale": "Competes with the pot and consumes too much phone width."
+    }
+  ],
+  "selection": {
+    "concept": "fan",
+    "reason": "All three sources of information remain visible during a match and objects can travel between them.",
+    "rejected": [
+      {
+        "concept": "carousel",
+        "reason": "It hides the simultaneous color and category options."
+      },
+      {
+        "concept": "album",
+        "reason": "A two page spread makes the active market too small."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "Vector",
+      "availability": "available",
+      "reason": "Editable paths and transforms print from the runtime at device resolution."
+    },
+    {
+      "id": "Inkscape",
+      "availability": "unavailable",
+      "reason": "Local Art Forge probe found no editor.",
+      "fallback": "Write SVG paths by hand and check them in Chromium."
+    },
+    {
+      "id": "Blender",
+      "availability": "available",
+      "reason": "Probe found Blender 5. Parametric rounded pieces are resized live on the table."
+    }
+  ],
+  "assets": [
+    {
+      "id": "flower",
+      "tool": "Vector",
+      "source": "art/icon-source.svg",
+      "output": "icons/icon.svg",
+      "role": "Identify the flower face and its yellow centre on a red card.",
+      "acceptance": "Petals and two leaves stay distinct at small sizes.",
+      "integration": "Install icon and launcher mark on turquoise felt.",
+      "provenance": "Original scalable vector illustration for this game.",
+      "maxBytes": 10000
+    },
+    {
+      "id": "prints",
+      "tool": "Vector",
+      "source": "art.js",
+      "output": "print.js",
+      "role": "Twelve families of eight signs with six independent ink plates.",
+      "acceptance": "A hand shows both family and ink on overlapping cards.",
+      "integration": "Card printer uses parameterized paths as the top of each WebGL solid.",
+      "provenance": "Hand authored vector paths and layout code for Piko.",
+      "maxBytes": 50000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 48000000,
+    "triangles": 125000,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Fan overlap on short screens",
+      "Half point legibility in the bank",
+      "Private cards exposed during handoff"
+    ],
+    "comparisons": [
+      "Portrait versus landscape hands",
+      "WebKit versus Chromium card prints"
+    ]
+  }
+}
