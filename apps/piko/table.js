@@ -1,3 +1,4 @@
+import { performanceFor, pose } from './effects.js';
 import * as T from './assets/table.min.js';
 import { studio, solid, canvas, dispose } from './studio.js';
 
@@ -169,7 +170,20 @@ export function createTable(el, project) {
     const b = target.buttons;
     return { g, point: new T.Vector3(b.x, b.y, b.z), born: clock };
   }
+  let fx;
+  const reactions = new Map();
+  function react(i, mood) {
+    if (reduce.matches) return;
+    reactions.set(i, { time: clock, mood });
+    wake();
+  }
+  function stopEffect() {
+    fx?.dispose();
+    fx = null;
+  }
   function present(list, target) {
+    if (!['play', 'win'].includes(target.screen)) stopEffect();
+
     pressed = null;
     drag = null;
     orbit = null;
@@ -199,6 +213,13 @@ export function createTable(el, project) {
     for (const o of list) {
       const old = pieces.get(o.id);
       seen.add(o.id);
+      if (
+        o.kind === 'friend' &&
+        old &&
+        ((!old.active && o.active) || o.count !== old.count) &&
+        !reactions.has(o.seat)
+      )
+        react(o.seat, 'turn');
       const same = old && o.tag === old.tag && old.w === o.w && old.h === o.h && old.d === o.d;
       if (same) o.mesh = old.mesh;
       else {
@@ -310,7 +331,14 @@ export function createTable(el, project) {
     const points = [];
     // After a toss any of the six faces may point up. Take the silhouette
     // of the whole cube so the accessible target stays under the same finger.
-    const faces = o.kind === 'die' ? [-o.d / 2, o.d / 2] : [o.d / 2];
+    const faces =
+      o.kind === 'friend'
+        ? [91, 154]
+        : o.kind === 'stall'
+          ? [0, 32]
+          : o.kind === 'die'
+            ? [-o.d / 2, o.d / 2]
+            : [o.d / 2];
     for (const z of faces)
       for (const a of [x, x + w])
         for (const b of [-h / 2, h / 2])
@@ -401,10 +429,21 @@ export function createTable(el, project) {
         b.q.multiply(turn(X, -0.21));
       }
       const mesh = o.mesh;
+      if (mesh.userData.rig) {
+        const cue = reactions.get(o.seat);
+        const elapsed = cue ? clock - cue.time : 1200;
+        pose(o, elapsed, cue?.mood);
+        if (elapsed < 1200) active = true;
+        else reactions.delete(o.seat);
+      }
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
       if (pressed === id && !drag) mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
+    }
+    if (fx) {
+      if (fx.draw(clock - fx.start)) active = true;
+      else stopEffect();
     }
     render.shadowMap.autoUpdate = !(orbit && !active);
     render.render(scene, cam);
@@ -437,6 +476,14 @@ export function createTable(el, project) {
       frame = requestAnimationFrame(tick);
     }
   }
+  let next = 0;
+  setInterval(() => {
+    if (document.hidden || reduce.matches || !['play', 'menu'].includes(to?.screen)) return;
+    const seats = [...pieces.values()].filter((o) => o.kind === 'friend' && !o.out);
+    if (!seats.length) return;
+    const { seat } = seats[next++ % seats.length];
+    if (!reactions.has(seat)) react(seat, 'idle');
+  }, 3450);
   document.addEventListener('visibilitychange', wake);
   return {
     resize,
@@ -444,6 +491,15 @@ export function createTable(el, project) {
     wake,
     pick,
     webgl: true,
+    wave: (i) => react(i, 'wave'),
+    animate(g, me, fast) {
+      stopEffect();
+      fx = performanceFor(scene, g, me, pieces, reduce.matches, fast);
+      fx.start = clock;
+      react(g.fx.actor, g.fx.blocked ? 'loss' : 'wave');
+      if (g.fx.target != null) react(g.fx.target, g.fx.blocked ? 'wave' : 'loss');
+      wake();
+    },
     advance: (ms) => draw(ms),
     press: (id) => {
       pressed = id;
@@ -471,6 +527,7 @@ export function createTable(el, project) {
     },
     debug: () => ({
       projection: 'perspective',
+      effect: fx?.label,
       tilt: view.tilt + alt,
       yaw: view.yaw + az,
       triangles: render.info.render.triangles,

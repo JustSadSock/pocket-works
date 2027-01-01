@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 1;
+  RULESET_VERSION = 2;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -12,14 +12,20 @@ function seat(player, seats) {
       player.name
         .replace(/^Гость · /, '')
         .replace(/[\p{C}]/gu, '')
-        .trim(),
+        .trim()
     )
       .slice(0, 14)
       .join('') || 'Игрок';
   let label = name,
     suffix = 2;
   while (seats.some((q) => q.name === label)) label = name + ' ' + suffix++;
-  return { id: player.id, name: label, guest: !player.verified, seen: Date.now() };
+  return {
+    id: player.id,
+    name: label,
+    guest: !player.verified,
+    seen: Date.now(),
+    profile: player.verified && player.accountId ? { id: player.accountId, avatar: player.avatar } : null,
+  };
 }
 function update(state) {
   state.rev++;
@@ -88,7 +94,13 @@ function viewForPlayer({ state: s, player }) {
     match: s.match,
     me,
     host: host(s, now) === player.id,
-    seats: s.seats.map((q) => ({ name: q.name, guest: q.guest, online: present(q, now), bot: !q.id })),
+    seats: s.seats.map((q) => ({
+      name: q.name,
+      guest: q.guest,
+      online: present(q, now),
+      bot: !q.id,
+      profile: q.id ? q.profile : null,
+    })),
     effect: s.effect,
     game: null,
   };
@@ -108,7 +120,9 @@ function viewForPlayer({ state: s, player }) {
     discardSize: discard.length,
     // The permitted search pool is a set. Never expose the draw order.
     choices: search ? (deck.length ? deck : discard).slice().sort((a, b) => a - b) : [],
-    players: players.map(({ hand, ...q }, i) => (i === me ? { ...q, hand } : { ...q, count: hand.length })),
+    players: players.map(({ hand, receipts, ...q }, i) =>
+      i === me ? { ...q, hand, receipts } : { ...q, count: hand.length }
+    ),
   };
   return view;
 }
@@ -272,6 +286,9 @@ export function valid(g) {
       cards.filter((x) => x < 111).length === 111 &&
       cards.every((x) => Number.isInteger(x) && x >= 0 && x < 111 + g.serial * 4) &&
       [g.market, g.deck, g.discard, g.pot, g.passed, g.log, g.rolls].every(Array.isArray) &&
+      new Set(g.passed).size === g.passed.length &&
+      g.passed.length < p.length - 1 &&
+      g.passed.every((i) => Number.isInteger(i) && !!p[i] && i !== g.owner) &&
       g.market.length <= 3 &&
       g.rolls.length === p.length &&
       [-1, 1].includes(g.direction) &&
@@ -316,6 +333,7 @@ function recycle(g) {
   if (!g.deck.length && g.discard.length) g.deck = shuffle(g.discard.splice(0));
 }
 function refill(g) {
+  if (g.market.length) return;
   while (g.market.length < 3 && available(g)) {
     recycle(g);
     g.market.push(g.deck.pop());
@@ -341,12 +359,13 @@ export function reason(g, id) {
   if (k === 5 && p.shield) return 'Щит уже действует';
   if (k === 6 && !g.bank) return 'Банк пуст';
   if ((k === 3 || k === 7) && !available(g)) return 'В колоде нет карт';
-  if ((k === 0 || k === 2) && !g.players.some((a) => a !== p && a.hand.length)) return 'У соперников нет карт';
+  if ((k === 0 || k === 2) && !g.players.some((a, i) => a !== p && !g.passed.includes(i) && a.hand.length))
+    return 'У соперников нет карт';
   if (k === 2 && p.hand.length < 2) return 'Нечего отдать взамен';
   return '';
 }
 export function act(g, a) {
-  if (g.winner >= 0) return false;
+  if (g.winner >= 0 || (g.bank && g.passed.includes(g.turn))) return false;
   const p = current(g),
     h = p.hand,
     name = p.name + ' · ';
@@ -379,7 +398,6 @@ export function act(g, a) {
     g.bank += m.value;
     g.played = true;
     g.owner = g.turn;
-    g.passed = [];
     return report(g, name + m.label + ' +' + fmt(m.value));
   }
   if (a.type === 'buy') {
@@ -395,16 +413,32 @@ export function act(g, a) {
       other = g.players[target];
     if (!h.includes(id) || k < 0 || reason(g, id)) return false;
     let line = name + powers[k];
+    const fx = { seq: (g.fx?.seq || 0) + 1, actor: g.turn, k, blocked: false };
     if (k === 0 || k === 2) {
-      if (!other || other === p || !other.hand.length || (k === 2 && (!h.includes(give) || give === id)))
+      if (
+        !other ||
+        other === p ||
+        g.passed.includes(target) ||
+        !other.hand.length ||
+        (k === 2 && (!h.includes(give) || give === id))
+      )
         return false;
+      fx.target = target;
       if (other.shield) {
         other.shield = false;
+        fx.blocked = true;
         line += ' · щит ' + other.name;
       } else {
-        h.push(remove(other.hand, pick(other.hand)));
+        const lost = remove(other.hand, pick(other.hand));
+        h.push(lost);
         if (k === 2) other.hand.push(remove(h, give));
-        line += ' → ' + other.name;
+        line = p.name + (k === 0 ? ' забирает карту у ' : ' меняется с ') + other.name;
+        const receipt = (q, text) => {
+          q.receipts = [text, ...(q.receipts || [])].slice(0, 6);
+        };
+        receipt(other, p.name + (k === 0 ? ' забирает ' : ' забирает в обмен ') + title(lost));
+        if (k === 2) receipt(other, 'От ' + p.name + ' получено · ' + title(give));
+        receipt(p, 'От ' + other.name + ' получено · ' + title(lost));
       }
     }
     if (k === 1) g.direction *= -1;
@@ -412,7 +446,7 @@ export function act(g, a) {
       recycle(g);
       h.push(g.deck.pop());
     }
-    if (k === 4) line = settle(g);
+    if (k === 4) line = 'Замок · ' + settle(g);
     if (k === 5) p.shield = true;
     if (k === 6) line = name + settle(g, true);
     if (k === 7) {
@@ -425,6 +459,7 @@ export function act(g, a) {
     remove(h, id);
     if (id < 111) g.discard.push(id);
     g.used = true;
+    g.fx = fx;
     g.drawn = true;
     return report(g, line);
   }
@@ -432,10 +467,13 @@ export function act(g, a) {
   let line = '';
   if (g.bank && g.turn !== g.owner && !g.passed.includes(g.turn)) {
     g.passed.push(g.turn);
+    line = report(g, p.name + ' · пас до конца банка');
     if (g.passed.length === g.players.length - 1) line = report(g, settle(g));
   }
   if (g.winner < 0) {
-    g.turn = (g.turn + g.direction + g.players.length) % g.players.length;
+    do {
+      g.turn = (g.turn + g.direction + g.players.length) % g.players.length;
+    } while (g.bank && (g.owner === g.turn || g.passed.includes(g.turn)));
     g.drawn = g.played = g.bought = g.used = false;
     g.number++;
     refill(g);
@@ -483,7 +521,7 @@ export function decide(g) {
   if (!g.used) {
     const t = g.players
       .map((q, i) => ({ q, i }))
-      .filter((o) => o.q !== p && o.q.hand.length)
+      .filter((o) => o.q !== p && !g.passed.includes(o.i) && o.q.hand.length)
       .sort((a, b) => b.q.score - a.q.score)[0]?.i;
     const ready = (k) => has(k) != null && !reason(g, has(k));
     if (ready(0)) return use(0, { target: t });
@@ -491,7 +529,9 @@ export function decide(g) {
     if (ready(7)) {
       const list = g.deck.length ? g.deck : g.discard;
       return use(7, {
-        find: list.slice().sort((a, b) => (sets([...h, b])[0]?.value || 0) - (sets([...h, a])[0]?.value || 0))[0],
+        find: list
+          .slice()
+          .sort((a, b) => (sets([...h, b])[0]?.value || 0) - (sets([...h, a])[0]?.value || 0))[0],
       });
     }
     if (ready(5)) return use(5);

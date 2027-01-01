@@ -1,3 +1,4 @@
+import { appearance } from './profile.js';
 import {
   powers,
   detail,
@@ -30,7 +31,7 @@ const rules = [
     '1 открытую карту с рынка. Затем можно',
     'сыграть один набор, купить одну особую',
     'карту и применить одну особую карту.',
-    'Порядок выбираете вы.',
+    'Рынок обновится после третьей карты.',
     'Потяните стол, чтобы сменить ракурс.',
   ],
   [
@@ -51,10 +52,11 @@ const rules = [
     'Последний сыгранный набор делает',
     'вас владельцем всего банка.',
     '',
-    'Если каждый соперник завершит ход',
-    'без нового набора, заберите банк.',
-    'Любой новый набор перехватит его.',
-    '',
+    'Завершили ход без ответа? Это пас.',
+    'До конца банка вы пропускаете ходы,',
+    'даже если банк перехватили снова.',
+    'Когда все соперники спасуют, владелец',
+    'забирает банк. Затем играют все.',
     'Карты банка уходят в отбой. Пустую',
     'колоду пополняют из отбоя.',
   ],
@@ -264,26 +266,32 @@ export function layout(u, W, H) {
       n = j - (seats - 1) / 2;
     const f = Math.min(wide ? 0.76 : hero ? 1.21 : 0.91, step / 151);
     const x = n * step,
-      y = (wide ? 323 : hero ? 490 : 457) - (wide ? 0.00035 : 0.00148) * x * x;
+      y = (wide ? 355 : hero ? 490 : 488) - (wide ? 0.00035 : 0.00148) * x * x;
     const a = x / (wide ? 915 : 675),
       on = q && index === g.turn;
+    const look = appearance(u, index),
+      passed = g?.passed.includes(index) && live;
     prop('friend' + index, 'friend', x, y, 0, 140, 140, 0, {
       seat: index,
+      look,
+      passed,
+      cmd: play ? 'wave' + index : null,
+      label: 'Поприветствовать · ' + (q?.name || look?.nick || 'Пико'),
       count: q ? q.hand.length : 5,
       active: on,
       scale: f,
       a,
-      tag: [index, on, q?.hand.length].join(),
+      tag: [index, on, q?.hand.length, look?.key].join(),
       delay: j * 35,
     });
     if (q) {
       const ww = Math.min(wide ? 151 : 154, step * 0.92);
       const yy = y - (wide ? 107 : 113) * f;
-      const col = on ? gold : '#144959';
+      const col = passed ? '#685d70' : on ? gold : '#144959';
       sign(
         'seat' + index,
         [
-          q.name + (q.shield ? ' +Щ' : '') + (on ? ' ●' : ''),
+          (passed ? 'Пас · ' : '') + q.name + (q.shield ? ' +Щ' : '') + (on ? ' ●' : ''),
           (net && !net.seats[index].online ? (q.bot ? 'Бот · ' : 'Нет связи · ') : '') +
             fmt(q.score) +
             ' · ' +
@@ -298,6 +306,8 @@ export function layout(u, W, H) {
         wide ? 17 : 19,
         {
           pitch: 0.96,
+          cmd: play ? 'wave' + index : null,
+          label: q.name + (passed ? ' · Пас' : ''),
           yaw: -a * 0.76,
           color: col,
           fg: on ? navy : white,
@@ -512,7 +522,8 @@ export function layout(u, W, H) {
         yy = y + 256 + Math.floor(i / 2) * 51;
       prop('pawn' + i, 'marker', x - w / 4 + 20, yy, 13, 31, 31, 8, {
         tint: seat ? swatch[i] : '#bf8855',
-        tag: 'seat' + i + !!seat,
+        look: appearance(u, i),
+        tag: 'seat' + i + !!seat + appearance(u, i)?.key,
         delay: 35 * i,
       });
       text(
@@ -612,7 +623,8 @@ export function layout(u, W, H) {
       prop('pawn' + i, 'marker', x, y + 322, 12, 37, 37, 8, {
         tint: swatch[i],
         bot: i >= u.humans,
-        tag: 'pawn' + i + u.humans,
+        look: appearance(u, i),
+        tag: 'pawn' + i + u.humans + appearance(u, i)?.key,
       });
     }
     text('aim', 'До 50 очков  ·  6 карт на старте', mid, y + 366, w, 15, navy, 12);
@@ -772,32 +784,90 @@ export function layout(u, W, H) {
     const n = help ? rules.length : Math.ceil(g.log.length / 10);
     if (n > 1) pager(n, u.page, y + 395 - short, w);
     btn('close', 'Назад', mid, y + 457 - short, w, 51, help ? 'return' : 'play', light);
+  } else if (s === 'inspect') {
+    const pile = g.pot.slice(-g.lastSize),
+      m = match(pile);
+    const { y, w } = panel('Набор · ' + players[g.owner].name, 466, 395);
+    const rows = pile.length > 2,
+      size = rows ? 91 : Math.min(130, w / 2 - 7);
+    pile.forEach((id, i) => {
+      const count = rows && i >= 2 ? pile.length - 2 : 2;
+      tile(
+        'zoom' + id,
+        id,
+        mid + ((i % 2) - (count - 1) / 2) * (size + 10),
+        y + 209 + (rows ? (i < 2 ? -73 : 73) : 0),
+        size,
+        null,
+        { z: 14, delay: i * 70, flip: true }
+      );
+    });
+    text('earned', m.label + '   +' + fmt(m.value) + ' в банк', mid, y + 367, w, 20, navy, 13);
+    btn('close', 'К столу', mid, y + 417, w, 48, 'play', green);
+  } else if (s === 'journal') {
+    const you = players[viewer],
+      look = appearance(u, viewer);
+    const { y, w } = panel(look?.nick || you.name, 464, 409);
+    prop('miniature', 'friend', mid + 68, y + 153, 24, 140, 140, 0, {
+      mini: true,
+      seat: viewer,
+      look,
+      scale: 0.51,
+      pitch: -0.94,
+      tag: 'mini' + viewer + look?.key,
+      cmd: 'wave' + viewer,
+      label: 'Помахать лапой',
+    });
+    prop('portrait', 'marker', mid - 57, y + 107, 24, 38, 38, 9, {
+      scale: 2.3,
+      tint: swatch[viewer],
+      look,
+      tag: 'picture' + viewer + look?.key,
+    });
+    text('personal', 'Мои обмены и кражи', mid, y + 183, w, 19, navy, 13);
+    const lines = you.receipts?.length
+      ? you.receipts
+      : ['У вас пока никто не забирал карты.', 'Здесь будут видны и полученные карты.'];
+    lines.forEach((str, i) => text('receipt' + i, str, mid, y + 213 + i * 29, w, 16, navy, 13));
+    pair('journal', ['К столу', 'Все ходы'], ['play', 'history'], y + 413, w, green);
   } else if (s === 'shop') {
-    const { y, w } = panel('Лавка', 524, 406);
-    text('balance', u.notice || 'Ваш счёт  ·  ' + fmt(p.score), mid, y + 79, w, 19, navy, 12);
+    const { y, w } = panel('', 528, 396);
+    prop('stripes', 'awning', mid, y + 16, 28, w + 40, 34, 7);
+    sign('counter', ['Лавка чудес'], mid, y + 63, 16, w * 0.76, 38, 22, { fg: light });
+    const status = g.bought
+      ? 'Покупка уже сделана'
+      : !g.drawn && canTake(g)
+        ? 'Сначала возьмите карты'
+        : 'Ваш счёт  ·  ' + fmt(p.score);
+    text('balance', u.notice || status, mid, y + 104, w, 17, navy, 12);
     for (let k = 4; k < 8; k++) {
-      const yy = y + 143 + 89 * (k - 4),
-        afford = p.score >= price[k];
+      const x = mid + ((k % 2 ? 1 : -1) * w) / 4,
+        yy = y + 177 + 170 * Math.floor((k - 4) / 2);
+      const afford = p.score >= price[k] && !g.bought && (g.drawn || !canTake(g));
       const action = afford ? 'buy' + k : 'cost' + k;
+      if (k % 2 === 0) bar('shelf' + k, mid, yy + 48, 12, w, 9, 9, '#9c522b', '#fcac4f');
+      tile('store' + k, 111 + k - 4, x, yy, 60, action, {
+        z: 20,
+        base: 11,
+        pitch: 0.13,
+        a: k % 2 ? 0.055 : -0.055,
+      });
+      const desc = ['Забрать свой банк', 'Защита от атаки', 'Обнулить банк', 'Карта на выбор'][k - 4];
+      text('short' + k, desc, x, yy + 63, w / 2 - 6, 15, navy, 12);
       btn(
         'buy' + k,
-        fmt(price[k]) + ' очк.',
-        mid + w / 2 - 40,
-        yy,
-        79,
-        48,
+        powers[k] + ' · ' + fmt(price[k]),
+        x,
+        yy + 96,
+        w / 2 - 14,
+        37,
         action,
-        afford ? gold : '#d7b893',
+        afford ? gold : light,
         16,
         { label: 'Купить ' + powers[k] + ' за ' + fmt(price[k]) }
       );
-      tile('store' + k, 111 + k - 4, mid - w / 2 + 23, yy, 44, action, { z: 14, base: 11, a: -0.05 });
-      const ww = w - 145;
-      text('exp' + k, powers[k], mid - 16, yy - 14, ww, 19, navy, 12);
-      const desc = ['Забрать свой банк', 'Защита от атаки', 'Обнулить банк', 'Карта на выбор'][k - 4];
-      text('short' + k, desc, mid - 16, yy + 13, ww, 14, navy, 12);
     }
-    btn('close', 'Назад', mid, y + 473, w, 50, 'play');
+    btn('close', 'К столу', mid, y + 488, w, 42, 'play', green);
   } else if (s === 'buy') {
     const { y, w } = panel(powers[u.k], 387);
     tile('store' + u.k, 111 + u.k - 4, mid, y + 146, 96, null, { z: 14, base: 11 });
@@ -806,7 +876,9 @@ export function layout(u, W, H) {
     pair('buy', ['Отмена', 'Купить за ' + fmt(price[u.k])], ['shop', 'purchase'], y + 335, w);
   } else if (s === 'target') {
     const { y, w } = panel('Кого выбрать?', 458);
-    const choices = g.players.map((q, i) => ({ q, i })).filter((a) => a.q !== p && a.q.hand.length);
+    const choices = g.players
+      .map((q, i) => ({ q, i }))
+      .filter((a) => a.q !== p && !g.passed.includes(a.i) && a.q.hand.length);
     choices.forEach(({ q, i }, j) =>
       btn(
         'victim' + i,
@@ -888,7 +960,7 @@ export function layout(u, W, H) {
     gameplay();
     const publicPieces = list
       .splice(start)
-      .filter((o) => !o.drag && /^(pot|coffer|symbol|cash|card|stock|market)/.test(o.id));
+      .filter((o) => !o.drag && /^(pot|coffer|symbol|cash|card|stock|market|stall)/.test(o.id));
     for (const o of publicPieces) {
       o.cmd = null;
       list.push(o);
@@ -916,25 +988,41 @@ export function layout(u, W, H) {
       : !g.played && sets(hand)[0]
         ? 'Выберите 2–4 карты одной темы или цвета'
         : 'Можно завершить ход';
-    const bankX = wide ? 187 : 0,
-      bankY = wide ? 123 : 247,
+    const bankX = wide ? 162 : -10,
+      bankY = wide ? 159 : 263,
       bw = wide ? 175 : 202;
     const label =
       g.owner < 0
         ? 'Свободен'
         : g.players[g.owner].name + ' · ' + g.passed.length + '/' + (g.players.length - 1);
-    const frame = wide ? 355 : 161;
-    for (const [id, word, x] of [
-      ['pause', 'Меню', -frame],
-      ['history', 'Ходы', frame],
-    ]) {
-      btn(id, word, x, wide ? 20 : bankY, wide ? 92 : 86, 45, id, light, 17, {
-        pitch: 0.46,
-        d: 13,
-        z: 11,
-        a: x / 1100,
-      });
-    }
+    btn('pause', 'Меню', wide ? -370 : -162, wide ? 20 : bankY, 84, 45, 'pause', light, 17, {
+      pitch: 0.46,
+      d: 13,
+      z: 11,
+      a: -0.14,
+    });
+    const sw = wide ? 99 : 87;
+    put(
+      'stall',
+      wide ? 351 : 160,
+      wide ? 71 : 221,
+      sw,
+      64,
+      (c, w, h) => {
+        c.fillStyle = '#154951';
+        c.fillRect(0, 0, w, h);
+        type(c, 'Лавка', w / 2, h / 2, 17, white, w - 6);
+      },
+      {
+        kind: 'stall',
+        d: 64,
+        tw: sw - 12,
+        th: 22,
+        a: 0.117,
+        cmd: bot ? null : 'shop',
+        label: 'Лавка особых карт',
+      }
+    );
     const you = players[viewer];
     const width = wide ? 539 : 290;
     const py = wide ? -204 : -319;
@@ -943,24 +1031,54 @@ export function layout(u, W, H) {
     const who = net ? (bot ? 'Вы' : 'Ваш ход') : you.name;
     const active =
       bot && !net ? p.name + ' играет' : who + (you.shield ? ' +Щ' : '') + '  ' + fmt(you.score) + '/50';
+    const unread = net ? u.unread : you.unread;
     const message =
       (u.sending ? 'Отправляем ход…' : '') ||
       u.notice ||
       (bot
         ? g.log[0] || 'Ход соперника'
-        : special
-          ? reason(g, chosen) || detail[power(chosen)]
-          : selected.length
-            ? m
-              ? m.label + '  ·  +' + fmt(m.value) + ' в банк'
-              : title(chosen)
-            : hint);
-    const sub = active + '     ' + (g.direction === 1 ? '›' : '‹') + '   Ход ' + g.number;
-    sign('prompt', [sub, message], 0, py, 29, width - 6, wide ? 42 : 43, wide ? 16 : 15, {
-      pitch: 0.79,
-      color: '#154755',
-      small: '#fff0ba',
-    });
+        : unread && !selected.length && !g.drawn
+          ? 'Коснитесь жетона · Новые действия'
+          : special
+            ? reason(g, chosen) || detail[power(chosen)]
+            : selected.length
+              ? m
+                ? m.label + '  ·  +' + fmt(m.value) + ' в банк'
+                : title(chosen)
+              : hint);
+    const canRead = net || !bot || players.filter((q) => !q.bot).length === 1;
+    const look = appearance(u, viewer);
+    if (canRead)
+      prop('myToken', 'marker', -width / 2 + 20, py, 30, 38, 38, 8, {
+        pitch: 0.79,
+        look,
+        unread,
+        tint: swatch[viewer],
+        tag: 'token' + viewer + look?.key + !!unread,
+        cmd: 'journal',
+        label: (unread ? 'Новое · ' : '') + 'Мои обмены и кражи',
+      });
+    const sub =
+      (g.passed.includes(viewer) ? 'Пас до конца банка' : active) +
+      '     ' +
+      (g.direction === 1 ? '›' : '‹') +
+      '   Ход ' +
+      g.number;
+    sign(
+      'prompt',
+      [sub, message],
+      canRead ? 19 : 0,
+      py,
+      29,
+      width - (canRead ? 44 : 6),
+      wide ? 42 : 43,
+      wide ? 16 : 15,
+      {
+        pitch: 0.79,
+        color: '#154755',
+        small: '#fff0ba',
+      }
+    );
     sign('pot', ['Банк  ' + fmt(g.bank), label], bankX + 26, bankY, 23, bw - 58, 58, 22, {
       pitch: 0.86,
       color: '#104950',
@@ -988,19 +1106,26 @@ export function layout(u, W, H) {
       );
     if (g.bank) {
       const pile = g.pot.slice(-(g.lastSize || 2));
+      const size = wide ? 58 : 57;
+      const setY = wide ? 54 : 160;
+      const length = pile.length * (size + 5);
+      bar('potRest', bankX, setY + 26, 0, length, 11, 21, '#9e572a', '#f1b350');
+      bar('potLip', bankX, setY - 39, 0, length, 5, 5, '#9e572a', '#f8c55e');
       pile.forEach((id, i) => {
         const j = i - (pile.length - 1) / 2;
-        tile('card' + id, id, bankX + j * 21, bankY - (wide ? 78 : 67), wide ? 41 : 32, null, {
-          z: i * 2.16,
-          a: j * 0.16,
+        tile('card' + id, id, bankX + j * (size + 5), setY, size, 'inspect', {
+          z: 15,
+          pitch: 0.32,
+          a: j * 0.035,
+          label: 'Набор · ' + title(id),
           from: { ...position(g.owner), z: 124, k: 1.5 },
         });
       });
     }
-    const dw = wide ? 79 : 83,
+    const dw = wide ? 73 : g.bank ? 68 : 83,
       step = dw * 1.117;
-    const center = wide ? -95 : 0,
-      marketY = wide ? 96 : 78,
+    const center = wide ? -154 : 0,
+      marketY = wide ? 76 : g.bank ? 20 : 78,
       deckX = center - 1.55 * step;
     const left = available(g);
     if (left)
@@ -1031,7 +1156,7 @@ export function layout(u, W, H) {
       tile(
         'card' + id,
         id,
-        center + (i - 0.39) * step,
+        center + (i - 0.39 + (3 - g.market.length) / 2) * step,
         marketY + (i === 1 ? 1 : -1),
         dw,
         take && !bot ? 'market' + id : null,
@@ -1044,12 +1169,12 @@ export function layout(u, W, H) {
         }
       );
     });
-    const stampY = wide ? 179 : 181;
+    const stampY = wide ? 167 : g.bank ? 89 : 181;
     sign(
       'stockLabel',
       [left ? '×' + Math.min(2, left) + ' · ' + left : 'Пусто'],
-      deckX + (wide ? -88 : 5),
-      wide ? 130 : stampY,
+      deckX + (wide ? -82 : g.bank ? -25 : 5),
+      wide ? 122 : g.bank ? 101 : stampY,
       4,
       wide ? 70 : 79,
       29,
@@ -1060,8 +1185,8 @@ export function layout(u, W, H) {
     );
     sign(
       'marketLabel',
-      ['Рынок · 1 карта'],
-      center + (g.bank && !wide ? 1.37 : 0.66) * step,
+      [g.market.length ? 'Рынок · ' + g.market.length + '/3' : 'Рынок пуст'],
+      center + 0.66 * step,
       stampY,
       4,
       g.bank && !wide ? 111 : 151,
@@ -1135,11 +1260,11 @@ export function layout(u, W, H) {
       return;
     }
     if (selected.length) actionKey('clear', 'Снять', right, segment);
-    else actionKey('shop', g.bought ? 'Куплено' : 'Лавка', right, segment, 'shop', light);
+    else actionKey('history', 'Ходы', right, segment, 'history', light);
     const cw = inner - 2 * segment - 14;
     if (take) actionKey('draw', left ? 'Взять ×' + Math.min(2, left) : 'Выбрать', 0, cw, 'deck', red, 17);
     else if (special) actionKey('use', powers[power(chosen)], 0, cw, 'power', gold, 17);
     else if (m) actionKey('set', 'Играть +' + fmt(m.value), 0, cw, 'set', red, 16);
-    else actionKey('end', 'Завершить', 0, cw, 'end', green, 15);
+    else actionKey('end', g.bank && g.owner !== g.turn ? 'Пас' : 'Завершить', 0, cw, 'end', green, 15);
   }
 }

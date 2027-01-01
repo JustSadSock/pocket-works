@@ -28,7 +28,7 @@ test('111 physical cards, exact 16 per ink, 8 per family and 15 specials', () =>
     assert(act(g, { type: 'take', id: picked }));
     assert(!act(g, { type: 'take' }));
     assert(current(g).hand.includes(picked));
-    assert.equal(g.market.length, 3);
+    assert.equal(g.market.length, 2);
     assert(valid(g));
     act(g, { type: 'end' });
     act(g, { type: 'take' });
@@ -48,7 +48,7 @@ test('half point precision and the more valuable reading of the same pair', () =
   assert.equal(match([0, 6]).value, 4);
   for (const ids of [[1], [0, 0], [0, 8], [0, 1, 8], [1, 2, 3, 4, 5], [96, 97]]) assert.equal(match(ids), null);
 });
-test('intercept, reverse and count distinct opponents even if one passes twice', () => {
+test('pass survives a takeover and reverse, then everyone is eligible for the next pot', () => {
   const g = turn([0, 1, 2, 3], 4);
   assert(act(g, { type: 'set', ids: [0, 1] }));
   assert(!act(g, { type: 'set', ids: [2, 3] }));
@@ -67,14 +67,33 @@ test('intercept, reverse and count distinct opponents even if one passes twice',
   g.drawn = true;
   act(g, { type: 'use', id: 97 });
   end();
+  assert.equal(g.turn, 0);
+  assert.deepEqual(g.passed, [2, 3]);
+  assert.equal(g.bank, 14);
+  current(g).hand = [15, 14];
+  g.drawn = true;
+  assert(act(g, { type: 'set', ids: [15, 14] }));
   end();
   assert.equal(g.turn, 1);
-  assert.equal(g.bank, 14);
   end();
-  end();
-  assert.equal(g.players[1].score, 14);
+  assert.equal(g.players[0].score, 18);
   assert(!g.bank);
-  assert.equal(g.discard.length, 6);
+  assert.equal(g.turn, 0);
+  assert.deepEqual(g.passed, []);
+  assert.equal(g.discard.length, 8);
+});
+test('open market holds the remaining batch across turns and refills after the third pick', () => {
+  const g = create(2, 2, [5, 1]);
+  const row = g.market.slice(),
+    left = g.deck.length;
+  for (let i = 0; i < 3; i++) {
+    assert(act(g, { type: 'take', id: row[i] }));
+    assert(act(g, { type: 'end' }));
+    if (i < 2) assert.deepEqual(g.market, row.slice(i + 1));
+  }
+  assert.equal(g.deck.length, left - 3);
+  assert.equal(g.market.length, 3);
+  assert(valid(g));
 });
 test('shop, lock, victory with a fractional pot and no second purchase', () => {
   const g = turn([0, 13, 20]);

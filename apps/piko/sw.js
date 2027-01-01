@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.1.0';
-const APP_VERSION = '1.1.0';
+const CACHE_NAME = 'piko-v1.2.0';
+const APP_VERSION = '1.2.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Онлайн с друзьями для 2–6 игроков. Создайте комнату, поделитесь ссылкой или кодом и сыграйте со своего устройства.',
+  'Рынок обновляется после третьей карты. Пас действует до конца банка. Новая лавка, крупные наборы, персонажи Pocket Works и анимации всех особых карт.',
 ];
 const APP_SHELL = [
   './',
@@ -15,6 +15,13 @@ const APP_SHELL = [
   './online.js',
   '../../shared/capabilities/net.js',
   './table.js',
+  './effects.js',
+  './profile.js',
+  '../../shared/capabilities/identity.js',
+  '../../shared/capabilities/maskot.js',
+  '../../shared/capabilities/zamazka-achievements.js',
+  '../../shared/capabilities/cantica-achievements.js',
+  '../../shared/capabilities/blockies-achievements.js',
   './studio.js',
   './rules.js',
   './layout.js',
