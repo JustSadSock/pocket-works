@@ -249,6 +249,8 @@ export function desk(sheet, root, animate, scene) {
     },
     true,
   );
+  // Motion on the paper shares the same frame as hover, drag and scroll.
+  sheet.repaint = repaint;
   new ResizeObserver(refresh).observe(sheet);
   for (const action of [
     'pointerdown',
@@ -262,7 +264,7 @@ export function desk(sheet, root, animate, scene) {
       action,
       (e) => {
         if (side && e.target.closest('header button,.studyTabs button,.recordLeaf button'))
-          requestAnimationFrame(refresh);
+          repaint();
       },
       true,
     );

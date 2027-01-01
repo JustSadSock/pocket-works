@@ -328,11 +328,12 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
 
 test('School pages and room validation stay on their own surfaces', async ({ page }) => {
   test.setTimeout(90000);
+  // Same software WebGL budget as the other 3D stations in table.spec.ts.
   const click = (action: string) =>
     page
       .locator('[data-do="' + action + '"]')
       .last()
-      .click();
+      .click({ timeout: 18_000 });
   await page.goto('/apps/shio-go/');
   await click('rules');
   const sheet = page.locator('#sheet');

@@ -8,6 +8,9 @@ const pi = Math.PI;
 const finish = (color, options) => new T.MeshStandardMaterial({ color, roughness: 0.88, ...options });
 function add(group, geometry, material, x, y, z) {
   const mesh = new T.Mesh(geometry, material);
+  // Stamp depth from the top sheet first. Otherwise the GPU shades the full
+  // book multiple times through the binding and thirteen stacks of paper.
+  if (!material.transparent) mesh.renderOrder = -y;
   mesh.position.set(x, y, z);
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
@@ -354,6 +357,8 @@ function miniature(frame, el, w, { theme, style }) {
 
 function mount(el, pos, cam, planes) {
   const root = new T.Group();
+  // The raised objects occlude the page, even on software WebGL.
+  root.renderOrder = -1;
   const { w, h } = pos;
   let update;
   const key = el.matches('button');
@@ -459,6 +464,7 @@ export function teach(station, r, cam) {
     root.scale.y = level;
     if (it.update?.(r, pos, now, motion)) moving = true;
   }
-  if (moving) cam.redraw();
+  // Keep the board behind the book untouched during a page turn.
+  if (moving) r.sheet.repaint();
   return moving || changed;
 }
