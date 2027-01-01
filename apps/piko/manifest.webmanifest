@@ -1,0 +1,25 @@
+{
+  "id": "/apps/piko/",
+  "name": "Пико",
+  "short_name": "Пико",
+  "description": "Собирайте карты по теме или цвету и перехватывайте общий банк. До 50 очков с ботами или вдвоём–вшестером за одним экраном.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#178d80",
+  "theme_color": "#178d80",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "rules",
+      "tier": "smoke",
+      "kind": "node-test",
+      "files": [
+        "rules.test.mjs"
+      ]
+    },
+    {
+      "id": "table",
+      "tier": "smoke",
+      "kind": "playwright",
+      "files": [
+        "qa/table.spec.ts"
+      ]
+    }
+  ]
+}
