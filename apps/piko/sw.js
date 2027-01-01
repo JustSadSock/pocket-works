@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.0.0';
-const APP_VERSION = '1.0.0';
+const CACHE_NAME = 'piko-v1.1.0';
+const APP_VERSION = '1.1.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Первая партия на бирюзовом сукне. 96 рисунков, шесть цветов, восемь особых карт и общий банк.',
+  'Онлайн с друзьями для 2–6 игроков. Создайте комнату, поделитесь ссылкой или кодом и сыграйте со своего устройства.',
 ];
 const APP_SHELL = [
   './',
@@ -12,6 +12,8 @@ const APP_SHELL = [
   './app.config.json',
   './styles.css',
   './app.js',
+  './online.js',
+  '../../shared/capabilities/net.js',
   './table.js',
   './studio.js',
   './rules.js',

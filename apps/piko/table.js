@@ -10,7 +10,7 @@ const sides = [
   [0, 0, 1, 1],
   [0, 0, -1, 6],
 ];
-export function toss() {
+export function toss(face) {
   const world = new T.World({ gravity: new T.Vec3(0, 0, -26) });
   world.defaultContactMaterial.restitution = 0.32;
   world.defaultContactMaterial.friction = 0.47;
@@ -32,13 +32,26 @@ export function toss() {
   for (let step = 0; step < 240; step++) {
     world.step(1 / 120);
     const { x, y, z, w } = body.quaternion;
-    poses.push({ q: new T.Quaternion(x, y, z, w), h: body.position.z, dx: body.position.x, dy: body.position.y });
+    poses.push({
+      q: new T.Quaternion(x, y, z, w),
+      h: body.position.z,
+      dx: body.position.x,
+      dy: body.position.y,
+    });
     if (step > 118 && body.angularVelocity.length() < 0.05 && body.velocity.length() < 0.04) break;
   }
   const q = poses.at(-1).q;
   const up = ([x, y, z]) => new T.Vector3(x, y, z).applyQuaternion(q).z;
   const side = sides.slice().sort((a, b) => up(b) - up(a))[0];
-  if (up(side) < 0.97) return toss();
+  if (up(side) < 0.97) return toss(face);
+  if (face && face !== side[3]) {
+    // A cube is symmetric. Turn the printed faces in local space to
+    // reproduce the server roll without changing the simulated contacts.
+    const normal = ([x, y, z]) => new T.Vector3(x, y, z);
+    const align = new T.Quaternion().setFromUnitVectors(normal(sides.find((v) => v[3] === face)), normal(side));
+    for (const pose of poses) pose.q.multiply(align);
+    return { value: face, poses };
+  }
   return { value: side[3], poses };
 }
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -241,10 +254,10 @@ export function createTable(el, project) {
         o.startAt = clock;
         const conceal =
           target.screen === 'pass' || target.screen === 'menu' || (o.drag && target.screen !== 'play');
-        o.ms = reduce.matches || conceal ? 0 : 285;
+        o.ms = reduce.matches || conceal || o.transient ? 0 : 285;
         o.rolling = false;
         o.flip = false;
-        o.flight = false;
+        o.flight = !!o.to && o.kind === 'card';
         o.end = o.group
           ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
           : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };

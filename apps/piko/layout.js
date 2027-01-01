@@ -185,11 +185,12 @@ export function layout(u, W, H) {
     btn('next', '›', mid + w / 2 - 25, y, 50, 39, 'next', white, 27, opt);
   }
   const resumed = g && g.winner < 0;
+  const net = u.net;
   const live =
     !!g &&
-    !['menu', 'setup', 'confirm'].includes(s) &&
+    !['menu', 'setup', 'confirm', 'online', 'join', 'connecting', 'lobby'].includes(s) &&
     (!['settings', 'help'].includes(s) || u.returnTo === 'pause');
-  const viewer = live ? (p.bot ? 0 : g.turn) : 0;
+  const viewer = live ? (net ? net.me : p.bot ? 0 : g.turn) : 0;
   const players = live ? g.players : null;
   const band = wide ? Math.min(1130, W) : Math.min(W, 600);
   const seats = players ? players.length - 1 : Math.max(1, u.count - 1);
@@ -281,7 +282,14 @@ export function layout(u, W, H) {
       const col = on ? gold : '#144959';
       sign(
         'seat' + index,
-        [q.name + (q.shield ? ' +Щ' : '') + (on ? ' ●' : ''), fmt(q.score) + ' · ' + q.hand.length + ' к.'],
+        [
+          q.name + (q.shield ? ' +Щ' : '') + (on ? ' ●' : ''),
+          (net && !net.seats[index].online ? (q.bot ? 'Бот · ' : 'Нет связи · ') : '') +
+            fmt(q.score) +
+            ' · ' +
+            q.hand.length +
+            ' к.',
+        ],
         x - Math.sin(a) * 67 * f,
         yy,
         21,
@@ -306,7 +314,7 @@ export function layout(u, W, H) {
         : { tilt: 0.997, d: 1030, f: 1070 * fit, aim: 62, center: -22, yaw: -0.032 }
     );
     const x = wide ? -178 : 0,
-      y = wide ? -6 : resumed ? 130 : 85;
+      y = wide ? -6 : 147;
     const poses = [
       [-88, 38, -0.3, 0.2],
       [89, 38, 0.31, -0.21],
@@ -340,9 +348,9 @@ export function layout(u, W, H) {
     const mx = wide ? 170 : 0,
       my = wide ? -88 : -238;
     const tw = wide ? 302 : 278;
-    const h = resumed ? 184 : 137;
+    const h = 184;
     const angle = wide ? 0.54 : 0.46;
-    const front = wide ? my : my + (resumed ? 9 : 0);
+    const front = wide ? my : my + 9;
     const z = Math.sin(angle) * h * 0.5 + 4;
     function mount() {
       const o = list.at(-1);
@@ -354,20 +362,32 @@ export function layout(u, W, H) {
     mount();
     btn(
       'primary',
-      resumed ? 'Продолжить' : 'Играть',
+      resumed ? 'Продолжить' : 'За одним экраном',
       0,
       -h * 0.5 + 40,
       tw - 31,
       50,
       resumed ? 'resume' : 'setup',
       red,
-      24
+      21
     );
     mount();
     if (resumed) {
-      btn('new', 'Новая партия', 0, 2, tw - 31, 39, 'setup', light, 17);
+      btn('new', 'Новая партия', -(tw - 25) / 4, 2, (tw - 39) / 2, 40, 'setup', light, 15);
       mount();
     }
+    btn(
+      'online',
+      u.savedRoom ? 'К столу онлайн' : 'Онлайн',
+      resumed ? (tw - 25) / 4 : 0,
+      2,
+      resumed ? (tw - 39) / 2 : tw - 31,
+      41,
+      'online',
+      gold,
+      resumed ? 15 : 20
+    );
+    mount();
     for (let i = 0; i < 2; i++) {
       btn(
         'sub' + i,
@@ -407,6 +427,166 @@ export function layout(u, W, H) {
     if (!u.recovery)
       btn('orbit', 'Обзор', x - 26, y - 148, 77, 29, 'orbit', light, 13, { z: 6, pitch: 0.32, d: 9 });
     if (u.recovery) sign('lost', ['Не удалось прочитать сохранение'], x, y - 159, 10, 264, 29, 13);
+  } else if (s === 'online' || s === 'join') {
+    const keypad = s === 'join';
+    const { y, w } = panel(keypad ? 'Код комнаты' : 'Онлайн', keypad ? 510 : 421);
+    if (keypad) {
+      btn('code', u.code.padEnd(8, '·').split('').join(' '), mid, y + 99, w, 55, 'code', blue, 25, {
+        label: 'Ввести код или ссылку',
+      });
+      for (let i = 0; i < 16; i++) {
+        const key = i.toString(16).toUpperCase();
+        btn(
+          'digit' + key,
+          key,
+          mid + (((i % 4) - 1.5) * w) / 4,
+          y + 163 + Math.floor(i / 4) * 54,
+          w / 4 - 8,
+          45,
+          'digit' + key,
+          i < 10 ? white : light,
+          21
+        );
+      }
+      btn('erase', 'Стереть', mid + w / 4, y + 381, w / 2 - 9, 43, 'erase', light, 16);
+      btn('paste', 'Вставить', mid - w / 4, y + 381, w / 2 - 9, 43, 'paste', light, 16);
+      text('tip', u.notice || '8 знаков из приглашения', mid, y + 422, w, 15, navy, 12);
+      pair('join', ['Назад', 'Войти'], ['online', 'connect'], y + 462, w);
+    } else if (u.savedRoom) {
+      text('saved', 'Комната  ·  ' + u.savedRoom, mid, y + 109, w, 25, navy, 12);
+      text('tip', u.notice || 'Ваше место сохранено', mid, y + 158, w, 16, navy, 12);
+      btn('rejoin', 'Вернуться за стол', mid, y + 221, w, 56, 'rejoin', red, 20);
+      btn('forget', 'Забыть комнату', mid, y + 293, w, 47, 'forget', white, 17);
+      btn('back', 'В меню', mid, y + 362, w, 48, 'menu', light);
+    } else {
+      text('nameLabel', 'Имя гостя', mid, y + 87, w, 17, navy, 12);
+      btn(
+        'name',
+        (u.name || 'Имя игрока') + (u.editing === 'name' ? ' |' : ''),
+        mid,
+        y + 132,
+        w,
+        53,
+        'name',
+        white,
+        21,
+        { label: 'Изменить имя' }
+      );
+      text('tip', u.notice || '2–6 игроков  ·  С Pocket ID — имя профиля', mid, y + 187, w, 16, navy, 12);
+      const invited = u.code.length === 8;
+      btn(
+        'make',
+        invited ? 'Войти  ·  ' + u.code : 'Создать комнату',
+        mid,
+        y + 237,
+        w,
+        55,
+        invited ? 'connect' : 'createRoom',
+        red,
+        20
+      );
+      btn('join', invited ? 'Другой код' : 'Войти по коду', mid, y + 306, w, 51, 'join', gold, 18);
+      btn('back', 'В меню', mid, y + 368, w, 46, 'menu', light);
+    }
+  } else if (s === 'connecting') {
+    const { y, w } = panel('Онлайн', 265);
+    for (let i = 0; i < 3; i++)
+      prop('joining' + i, 'marker', mid + (i - 1) * 52, y + 102, 14, 40, 40, 9, {
+        tint: swatch[i],
+        delay: i * 95,
+      });
+    text('status', u.connection, mid, y + 156, w, 17, navy, 12);
+    btn('cancel', 'Отмена', mid, y + 212, w, 49, 'cancelNet', light);
+  } else if (s === 'lobby') {
+    const { y, w } = panel('Комната', 506, 375);
+    const ready = net.seats.filter((q) => q.online).length;
+    btn('copy', net.code.split('').join(' '), mid, y + 94, w, 57, 'copy', blue, 27, {
+      label: 'Скопировать код ' + net.code,
+    });
+    text('inviteHint', u.notice || 'Нажмите на код, чтобы скопировать', mid, y + 148, w, 15, navy, 12);
+    if (net.signed) pair('send', ['Ссылка', 'Друзья'], ['link', 'friends'], y + 193, w, gold);
+    else btn('link', 'Скопировать ссылку', mid, y + 193, w, 49, 'link', gold, 18);
+    for (let i = 0; i < 6; i++) {
+      const seat = net.seats[i],
+        x = mid + ((i % 2) - 0.5) * (w / 2 + 6),
+        yy = y + 256 + Math.floor(i / 2) * 51;
+      prop('pawn' + i, 'marker', x - w / 4 + 20, yy, 13, 31, 31, 8, {
+        tint: seat ? swatch[i] : '#bf8855',
+        tag: 'seat' + i + !!seat,
+        delay: 35 * i,
+      });
+      text(
+        'player' + i,
+        seat ? seat.name : 'Свободно',
+        x + 17,
+        yy - (seat ? 9 : 0),
+        w / 2 - 46,
+        seat ? 17 : 14,
+        seat ? navy : '#774927',
+        12
+      );
+      if (seat)
+        text(
+          'who' + i,
+          !seat.online ? 'Нет связи' : i === net.me ? 'Это вы' : seat.guest ? 'Гость' : 'Pocket ID',
+          x + 17,
+          yy + 11,
+          w / 2 - 46,
+          13,
+          green,
+          12
+        );
+    }
+    const canStart = net.host && ready > 1;
+    text(
+      'ready',
+      u.sending
+        ? 'Начинаем…'
+        : ready < 2
+          ? 'Ждём ещё одного игрока'
+          : net.host
+            ? 'За столом  ·  ' + net.seats.length + ' из 6'
+            : 'Ведущий скоро начнёт партию',
+      mid,
+      y + 407,
+      w,
+      16,
+      navy,
+      12
+    );
+    if (canStart) pair('room', ['Выйти', 'Начать'], ['depart', 'netStart'], y + 457, w);
+    else btn('depart', 'Выйти', mid, y + 457, w, 49, 'depart', light);
+  } else if (s === 'depart' || s === 'forget') {
+    const { y, w } = panel(s === 'forget' ? 'Забыть комнату?' : 'Выйти из комнаты?', 254);
+    text(
+      'warning',
+      s === 'forget'
+        ? 'Вы потеряете доступ к месту.'
+        : net.game?.winner < 0
+          ? 'Ваше место займёт бот'
+          : 'Вы покинете этот стол.',
+      mid,
+      y + 101,
+      w,
+      17,
+      navy,
+      12
+    );
+    text(
+      'warning2',
+      s === 'forget'
+        ? 'Партия продолжится без вас.'
+        : net.game?.winner < 0
+          ? 'до конца партии.'
+          : 'Локальная игра сохранится.',
+      mid,
+      y + 130,
+      w,
+      17,
+      navy,
+      12
+    );
+    pair('leave', ['Отмена', s === 'forget' ? 'Забыть' : 'Выйти'], ['stay', 'leaveRoom'], y + 199, w);
   } else if (s === 'setup') {
     const { y, w } = panel('За столом', 468);
     for (let j = 0; j < 2; j++) {
@@ -469,7 +649,17 @@ export function layout(u, W, H) {
       dice('roll' + i, x, yy, 48, u.rolls[i], { z: 14, base: 11, delay: i * 52 });
       text('who' + i, q.name + (u.rolling ? '' : '  ' + g.rolls[i]), x, yy + 43, dx - 4, 16, navy, 12);
     });
-    text('first', u.rolling ? 'Бросаем кубик…' : 'Первый ход · ' + p.name, mid, y + 311, w, 20, navy, 12);
+    const first = g.rolls.indexOf(Math.max(...g.rolls));
+    text(
+      'first',
+      u.rolling ? 'Бросаем кубик…' : 'Первый ход · ' + g.players[first].name,
+      mid,
+      y + 311,
+      w,
+      20,
+      navy,
+      12
+    );
     btn(
       'deal',
       u.rolling ? 'Пропустить' : 'Раздать карты',
@@ -494,7 +684,13 @@ export function layout(u, W, H) {
     const win = s === 'win',
       pause = s === 'pause';
     const { y, w } = panel(
-      win ? 'Победа · ' + g.players[g.winner].name : pause ? 'Пауза' : 'Настройки',
+      win
+        ? 'Победа · ' + g.players[g.winner].name
+        : pause
+          ? net
+            ? 'Онлайн  ·  ' + net.code
+            : 'Пауза'
+          : 'Настройки',
       win ? 470 - 26 * (6 - g.players.length) : 427
     );
     if (win) {
@@ -515,21 +711,40 @@ export function layout(u, W, H) {
           from: { x: mid + (j - 4) * 32, y: y + 215 - offset, z: z + 118, k: 0.94 },
         });
       }
-      btn('rematch', 'Ещё партию', mid, y + 345 - offset, w, 51, 'start', red, 20);
-      pair('leave', ['В меню', 'Pocket Works'], ['menu', 'exit'], y + 411 - offset, w, light);
+      btn(
+        'rematch',
+        net ? 'В комнату' : 'Ещё партию',
+        mid,
+        y + 345 - offset,
+        w,
+        51,
+        net ? 'rematch' : 'start',
+        red,
+        20
+      );
+      pair(
+        'leave',
+        ['В меню', 'Pocket Works'],
+        [net ? 'leaveRoom' : 'menu', 'exit'],
+        y + 411 - offset,
+        w,
+        light
+      );
     } else {
       const lines = pause
         ? [
             ['Продолжить', 'play'],
             ['Как играть', 'help'],
             ['Настройки', 'settings'],
-            ['В меню', 'menu'],
+            net ? ['Выйти из комнаты', 'depart'] : ['В меню', 'menu'],
             ['Pocket Works', 'exit'],
           ]
         : [
             ['Эффекты  ·  ' + (u.settings.sound ? 'вкл' : 'выкл'), 'sound'],
             ['Музыка  ·  ' + (u.settings.music ? 'вкл' : 'выкл'), 'music'],
-            ['Боты  ·  ' + (u.settings.fast ? 'быстро' : 'обычно'), 'speed'],
+            net
+              ? ['К партии онлайн', 'play']
+              : ['Боты  ·  ' + (u.settings.fast ? 'быстро' : 'обычно'), 'speed'],
             ['Мастерская Pocket Works', 'workshop'],
             ['Назад', 'return'],
           ];
@@ -613,10 +828,18 @@ export function layout(u, W, H) {
     const dx = w / 4,
       ww = Math.min(79, dx - 6);
     pool.slice(u.page * 8, u.page * 8 + 8).forEach((id, j) => {
-      tile('choice' + id, id, mid + ((j % 4) - 1.5) * dx, y + 137 + 135 * Math.floor(j / 4), ww, 'choice' + id, {
-        z: 14,
-        base: 11,
-      });
+      tile(
+        'choice' + id,
+        id,
+        mid + ((j % 4) - 1.5) * dx,
+        y + 137 + 135 * Math.floor(j / 4),
+        ww,
+        'choice' + id,
+        {
+          z: 14,
+          base: 11,
+        }
+      );
     });
     if (pool.length > 8) pager(Math.ceil(pool.length / 8), u.page, y + 386, w);
     btn('close', 'Отмена', mid, y + 472, w, 50, 'play', light);
@@ -633,7 +856,7 @@ export function layout(u, W, H) {
     Object.assign(view, {
       tilt: s === 'roll' ? 0.61 : wide ? 0.927 : 1.072,
       d: 1165,
-      f: 1098,
+      f: ['lobby', 'online', 'join'].includes(s) ? (wide ? 1150 : 1130) : 1098,
       center: y0,
       aim: z0 + 19,
       yaw: s === 'shop' ? 0.105 : -0.108,
@@ -673,13 +896,13 @@ export function layout(u, W, H) {
   }
   return { list, view };
   function gameplay() {
-    const bot = p.bot,
+    const bot = net ? viewer !== g.turn : p.bot,
       take = !g.drawn && canTake(g),
       selected = u.selected,
       m = match(selected);
     const chosen = selected[0],
       special = chosen >= 96,
-      hand = bot ? [] : p.hand;
+      hand = net ? players[viewer].hand : bot ? [] : p.hand;
     const pageSize = W >= 730 ? 9 : 8,
       pages = Math.ceil(hand.length / pageSize);
     const page = Math.min(u.handPage, Math.max(0, pages - 1));
@@ -697,7 +920,9 @@ export function layout(u, W, H) {
       bankY = wide ? 123 : 247,
       bw = wide ? 175 : 202;
     const label =
-      g.owner < 0 ? 'Свободен' : g.players[g.owner].name + ' · ' + g.passed.length + '/' + (g.players.length - 1);
+      g.owner < 0
+        ? 'Свободен'
+        : g.players[g.owner].name + ' · ' + g.passed.length + '/' + (g.players.length - 1);
     const frame = wide ? 355 : 161;
     for (const [id, word, x] of [
       ['pause', 'Меню', -frame],
@@ -715,8 +940,11 @@ export function layout(u, W, H) {
     const py = wide ? -204 : -319;
     bar('rail', 0, py - 23, 0, width + 9, 95, 15, '#874023', '#e69e51');
     const bottom = py - 46;
-    const active = bot ? p.name + ' играет' : you.name + (you.shield ? ' +Щ' : '') + '  ' + fmt(you.score) + '/50';
+    const who = net ? (bot ? 'Вы' : 'Ваш ход') : you.name;
+    const active =
+      bot && !net ? p.name + ' играет' : who + (you.shield ? ' +Щ' : '') + '  ' + fmt(you.score) + '/50';
     const message =
+      (u.sending ? 'Отправляем ход…' : '') ||
       u.notice ||
       (bot
         ? g.log[0] || 'Ход соперника'
@@ -742,6 +970,10 @@ export function layout(u, W, H) {
       label: 'Банк ' + fmt(g.bank) + '. История ходов',
     });
     bar('coffer', bankX, bankY, 0, bw, 65, 12, '#793624', '#e7a451');
+    const position = (i) => {
+      const seat = list.find((o) => o.id === 'friend' + i);
+      return seat ? { x: seat.x, y: seat.y - 70, z: 62 } : { x: 0, y: py, z: 88 };
+    };
     const cx = bankX - bw / 2 + 31;
     const coins = Math.min(8, Math.ceil(g.bank / 2));
     for (let i = 0; i < Math.max(1, coins); i++)
@@ -752,7 +984,7 @@ export function layout(u, W, H) {
         43,
         12 + i * 6.05,
         !!(g.bank % 2 && i === coins - 1),
-        { base: 12, delay: i * 35, from: { x: cx, y: bankY, z: 140, k: 1 }, to: { x: 0, y: py, z: 70 } }
+        { base: 12, delay: i * 35, from: { x: cx, y: bankY, z: 140, k: 1 }, to: position(g.owner) }
       );
     if (g.bank) {
       const pile = g.pot.slice(-(g.lastSize || 2));
@@ -761,7 +993,7 @@ export function layout(u, W, H) {
         tile('card' + id, id, bankX + j * 21, bankY - (wide ? 78 : 67), wide ? 41 : 32, null, {
           z: i * 2.16,
           a: j * 0.16,
-          from: { x: 0, y: py, z: 124, k: 1.5 },
+          from: { ...position(g.owner), z: 124, k: 1.5 },
         });
       });
     }
@@ -780,6 +1012,21 @@ export function layout(u, W, H) {
         label: 'Взять ' + Math.min(2, left) + ' из колоды',
       });
     const from = { x: deckX, y: marketY, z: 35, k: 1 };
+    // Deal face down across the table. Only the real recipient gets IDs.
+    if (play && net?.effect?.type === 'take' && !net.effect.market && bot) {
+      const to = position(g.turn);
+      for (let i = 0; i < net.effect.count; i++) {
+        tile('drawn' + net.rev + '-' + i, -1, to.x, to.y, dw, null, {
+          kind: 'card',
+          z: to.z,
+          pitch: 1.2,
+          from,
+          delay: i * 110,
+          scale: 0.001,
+          transient: true,
+        });
+      }
+    }
     g.market.forEach((id, i) => {
       tile(
         'card' + id,
@@ -788,7 +1035,13 @@ export function layout(u, W, H) {
         marketY + (i === 1 ? 1 : -1),
         dw,
         take && !bot ? 'market' + id : null,
-        { from, flip: true, a: [-0.054, 0.023, 0.068][i], label: 'С рынка · ' + title(id) }
+        {
+          from,
+          flip: true,
+          to: bot ? position(g.turn) : null,
+          a: [-0.054, 0.023, 0.068][i],
+          label: 'С рынка · ' + title(id),
+        }
       );
     });
     const stampY = wide ? 179 : 181;
@@ -838,7 +1091,7 @@ export function layout(u, W, H) {
         const x = n * spacing,
           y = hy - n * n * 0.98 - (spacing < hw ? j * 2.2 : 0);
         const z = hw * 0.7 * Math.sin(pitch) + 11 + (up ? 17 : 0) + n * n * 0.39;
-        tile('card' + id, id, x, y + (up ? 4 : 0), hw, 'pick' + id, {
+        tile('card' + id, id, x, y + (up ? 4 : 0), hw, bot ? null : 'pick' + id, {
           z,
           pitch,
           a: n * 0.044,
@@ -853,7 +1106,7 @@ export function layout(u, W, H) {
       }
     }
     if (!hand.length && !bot) sign('empty', ['Рука пуста'], 0, -115, 15, 161, 45, 18, { pitch: 0.6 });
-    if (bot) {
+    if (bot && !net) {
       sign('wait', ['Ходит ' + p.name + '…'], 0, bottom, 19, width - 20, 37, 17, { pitch: 0.3 });
       return;
     }
@@ -864,6 +1117,23 @@ export function layout(u, W, H) {
       btn(id, label, x, bottom, w, 37, cmd, col, sz, { z: 19, d: 12, pitch: 0.19 });
     if (pages > 1) actionKey('another', '› ' + (page + 1) + '/' + pages, -right, segment, 'page');
     else actionKey('sort', u.order ? 'По теме' : 'По цвету', -right, segment, 'sort', light, 14);
+    if (bot) {
+      if (!net.seats[g.turn].online)
+        actionKey(
+          'standIn',
+          p.bot ? 'Ход бота' : 'Бот за ' + p.name,
+          (segment + 8) / 2,
+          inner - segment - 8,
+          'standIn',
+          gold,
+          16
+        );
+      else
+        sign('wait', ['Ходит ' + p.name], (segment + 8) / 2, bottom, 19, inner - segment - 8, 37, 17, {
+          pitch: 0.25,
+        });
+      return;
+    }
     if (selected.length) actionKey('clear', 'Снять', right, segment);
     else actionKey('shop', g.bought ? 'Куплено' : 'Лавка', right, segment, 'shop', light);
     const cw = inner - 2 * segment - 14;

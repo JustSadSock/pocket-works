@@ -371,5 +371,11 @@
     "versions": [
       "v1"
     ]
+  },
+  "piko": {
+    "current": "v1",
+    "versions": [
+      "v1"
+    ]
   }
 }

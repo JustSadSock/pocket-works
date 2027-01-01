@@ -19,14 +19,19 @@ import {
 import { createTable, toss } from './table.js';
 import { layout } from './layout.js';
 import { play, configure, unlock } from './sound.js';
+import { rooms, roomCode } from './online.js';
 
 installMobileRuntime();
 const prefix = 'pocket-works:piko',
   output = document.querySelector('output'),
   nav = document.querySelector('nav');
 const el = document.querySelector('canvas');
+const editor = document.querySelector('#entry');
 const u = {
   g: null,
+  net: null,
+  code: '',
+  name: '',
   screen: 'menu',
   count: 3,
   humans: 1,
@@ -44,20 +49,41 @@ let W,
   noticeTimer,
   pointer,
   failed = false;
+let localGame;
+const ownHand = () => (u.net ? u.g.players[u.net.me] : current(u.g)).hand;
+const network = rooms({
+  state: receive,
+  status(message) {
+    u.connection = message;
+    goto('connecting');
+  },
+  failure(message) {
+    offline();
+    goto(u.code && !u.savedRoom ? 'join' : 'online');
+    notice(message);
+  },
+  rejected(message) {
+    u.sending = false;
+    goto(u.net.game ? 'play' : 'lobby');
+    notice(message);
+  },
+});
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.0.0',
+  version: '1.1.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
+    network.shutdown(true);
     localStorage.removeItem(prefix);
     location.reload();
   },
 });
 function save() {
-  const { g, settings, count, humans } = u;
+  const { settings, count, humans } = u;
+  const g = u.net ? localGame : u.g;
   try {
-    localStorage.setItem(prefix, JSON.stringify({ g, settings, count, humans }));
+    localStorage.setItem(prefix, JSON.stringify({ g, settings, count, humans, name: u.name }));
   } catch {
     if (!failed) {
       failed = true;
@@ -69,6 +95,7 @@ function restore() {
   try {
     const v = JSON.parse(localStorage.getItem(prefix));
     if (!v) return;
+    if (typeof v.name === 'string') u.name = v.name.slice(0, 14);
     if (v.g && !valid(v.g)) throw Error();
     if (v.g) u.g = v.g;
     if (Number.isInteger(v.count) && v.count >= 2 && v.count <= 6) u.count = v.count;
@@ -103,6 +130,7 @@ function refresh() {
     }
     b.dataset.piece = o.id;
     b.dataset.action = o.cmd;
+    if (o.cmd === 'friends') b.dataset.socialInvite = '';
     b.setAttribute('aria-label', o.label);
     if (o.id === 'primary') b.id = 'primary-action';
     o.node = b;
@@ -141,7 +169,7 @@ function size() {
   W = width;
   H = height;
   if (u.g)
-    u.handPage = Math.min(u.handPage, Math.floor(Math.max(0, current(u.g).hand.length - 1) / (W >= 730 ? 9 : 8)));
+    u.handPage = Math.min(u.handPage, Math.floor(Math.max(0, ownHand().length - 1) / (W >= 730 ? 9 : 8)));
   table.resize(W, H);
   refresh();
 }
@@ -156,11 +184,11 @@ function schedule() {
       },
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 1850
     );
-  } else if (u.screen === 'play' && current(u.g).bot) {
+  } else if (u.screen === 'play' && current(u.g).bot && !u.sending && (!u.net || u.net.host)) {
     pending = setTimeout(
       () => {
         pending = null;
-        if (u.screen === 'play' && !document.hidden) commit(decide(u.g));
+        if (u.screen === 'play' && !document.hidden) commit(u.net ? { type: 'standIn' } : decide(u.g));
       },
       u.settings.fast ? 250 : 790
     );
@@ -174,6 +202,7 @@ function clear() {
   clearTimeout(noticeTimer);
 }
 function goto(screen) {
+  editor.blur();
   clearTimeout(pending);
   pending = null;
   pointer = null;
@@ -188,7 +217,7 @@ function notice(str, bad = true) {
   u.notice = str;
   noticeTimer = setTimeout(() => {
     u.notice = '';
-    if (['play', 'shop'].includes(u.screen)) refresh();
+    if (['play', 'shop', 'online', 'join', 'lobby'].includes(u.screen)) refresh();
   }, 2100);
   refresh();
 }
@@ -213,12 +242,19 @@ function start() {
   goto('roll');
   play('roll', 0.22);
 }
-const privacy = () => u.g.players.filter((p) => !p.bot).length > 1 && !current(u.g).bot;
+const privacy = () => !u.net && u.g.players.filter((p) => !p.bot).length > 1 && !current(u.g).bot;
 function begin() {
   u.handPage = 0;
   goto(privacy() ? 'pass' : 'play');
 }
 function commit(a) {
+  if (u.net) {
+    if (u.sending) return;
+    u.sending = true;
+    network.send({ ...a, rev: u.net.rev });
+    refresh();
+    return;
+  }
   const g = u.g,
     bot = current(g).bot,
     bank = g.bank,
@@ -229,39 +265,11 @@ function commit(a) {
     return;
   }
   clear();
-  if (a.type === 'set') {
-    play('play');
-    play('coin', 0.29);
-    navigator.vibrate?.(14);
-  }
-  if (a.type === 'take') {
-    play(a.id == null ? 'deal' : 'lift');
-  }
-  if (a.type === 'buy') play('coin');
-  if (a.type === 'use') {
-    const k = power(a.id);
-    play(
-      ['lift', 'back', 'deal', 'tap', 'key', 'coin', 'no', 'special'][k],
-      0,
-      [1.14, 0.82, 1.05, 1.1, 0.83, 0.79, 0.69, 0.92][k]
-    );
-    if (k === 2) play('play', 0.16);
-    if (k === 1) play('lift', 0.08, 0.81);
-    if (k === 6) play('special', 0.12, 0.63);
-    if (k === 5) play('key', 0.11, 1.2);
-  }
-  if (bank && g.bank === 0 && power(a.id ?? 0) !== 6) play('pay', 0.09);
+  effects(a, bank && !g.bank);
   if (a.type === 'end') {
-    play('key');
     u.order = false;
     u.handPage = 0;
-  } else if (!bot) {
-    const h = current(g).hand,
-      idx = h.findLastIndex((id) => !oldHand.includes(id));
-    u.handPage = Math.floor(
-      (idx >= 0 ? idx : Math.min(u.handPage * (W >= 730 ? 9 : 8), Math.max(0, h.length - 1))) / (W >= 730 ? 9 : 8)
-    );
-  }
+  } else if (!bot) showNew(oldHand);
   save();
   if (g.winner >= 0) {
     goto('win');
@@ -276,10 +284,255 @@ function commit(a) {
   if (typeof line === 'string' && (a.type !== 'take' || bot)) notice(line, false);
   else refresh();
 }
+function effects(a, paid) {
+  if (a.type === 'set') {
+    play('play');
+    play('coin', 0.29);
+    navigator.vibrate?.(14);
+  }
+  if (a.type === 'take') {
+    play(a.market || a.id != null ? 'lift' : 'deal');
+  }
+  if (a.type === 'buy') play('coin');
+  if (a.type === 'use') {
+    const k = a.power ?? power(a.id);
+    play(
+      ['lift', 'back', 'deal', 'tap', 'key', 'coin', 'no', 'special'][k],
+      0,
+      [1.14, 0.82, 1.05, 1.1, 0.83, 0.79, 0.69, 0.92][k]
+    );
+    if (k === 2) play('play', 0.16);
+    if (k === 1) play('lift', 0.08, 0.81);
+    if (k === 6) play('special', 0.12, 0.63);
+    if (k === 5) play('key', 0.11, 1.2);
+  }
+  if (paid && (a.power ?? power(a.id ?? 0)) !== 6) play('pay', 0.09);
+  if (a.type === 'end') play('key');
+}
+function showNew(oldHand) {
+  const h = ownHand(),
+    idx = h.findLastIndex((id) => !oldHand.includes(id));
+  u.handPage = Math.floor(
+    (idx >= 0 ? idx : Math.min(u.handPage * (W >= 730 ? 9 : 8), Math.max(0, h.length - 1))) / (W >= 730 ? 9 : 8)
+  );
+}
+const handOrder = (a, b) => (u.order ? ink(a) - ink(b) || a - b : a - b);
+function offline() {
+  if (u.net) u.g = localGame;
+  u.net = null;
+  u.sending = false;
+  u.savedRoom = roomCode(network.saved?.roomId);
+  u.order = u.sorted = false;
+}
+function receive(next, joined) {
+  const old = u.net,
+    g = next.game;
+  if (!old) localGame = u.g;
+  if (!joined && old && next.rev === old.rev) {
+    if (old.host !== next.host || next.seats.some((q, i) => q.online !== old.seats[i].online)) {
+      old.host = next.host;
+      old.seats = next.seats;
+      refresh();
+    }
+    return;
+  }
+  pointer = null;
+  table.press(null);
+  table.drag(null);
+  u.sending = false;
+  u.net = next;
+  u.g = g;
+  u.savedRoom = next.code;
+  u.code = '';
+  if (!g) {
+    if (old && next.seats.length > old.seats.length) play('coin');
+    if (u.screen === 'depart' && old?.phase === 'lobby') return refresh();
+    return goto('lobby');
+  }
+  if (g.winner >= 0) {
+    if (old?.phase !== 'finished') play('pay');
+    return goto('win');
+  }
+  if (!joined && old?.phase === 'lobby') {
+    u.order = u.sorted = false;
+    u.handPage = 0;
+    u.rolls = g.rolls.map((face) => toss(face));
+    u.rolling = true;
+    play('roll', 0.22);
+    return goto('roll');
+  }
+  if (joined || !old?.game) {
+    u.handPage = 0;
+    return goto('play');
+  }
+  if (u.sorted) ownHand().sort(handOrder);
+  showNew(old.game.players[old.me].hand);
+  const a = next.effect;
+  if (a?.type === 'take') a.count = Math.min(2, available(old.game));
+  if (a) effects(a, old.game.bank && !g.bank);
+  if (['settings', 'pause', 'help', 'history', 'depart', 'roll'].includes(u.screen)) {
+    refresh();
+    return;
+  }
+  if (!a && g.turn === next.me) return refresh();
+  goto('play');
+  if (a?.line && (a.index !== next.me || a.type !== 'take')) notice(a.line, false);
+}
+function edit(field) {
+  const name = field === 'name';
+  editor.hidden = false;
+  editor.maxLength = name ? 14 : 512;
+  editor.setAttribute('aria-label', name ? 'Ваше имя' : 'Код или ссылка');
+  editor.value = u[field];
+  u.editing = field;
+  editor.focus({ preventScroll: true });
+  editor.select();
+  refresh();
+}
+editor.addEventListener('input', () => {
+  if (u.editing === 'name') u.name = editor.value;
+  if (u.editing === 'code')
+    u.code =
+      roomCode(editor.value) ||
+      editor.value
+        .toUpperCase()
+        .replace(/[^A-F0-9]/g, '')
+        .slice(0, 8);
+  refresh();
+});
+editor.addEventListener('blur', () => {
+  u.editing = null;
+  editor.hidden = true;
+  u.name = u.name.trim() || 'Игрок';
+  save();
+  if (table) refresh();
+});
+editor.addEventListener('keydown', (e) => {
+  if (['Enter', 'Escape'].includes(e.key)) {
+    e.preventDefault();
+    const join = u.editing === 'code' && e.key === 'Enter';
+    editor.blur();
+    if (join) action('connect');
+  }
+});
+function paste(text) {
+  const code = roomCode(text);
+  if (!code) return notice('Нужен код из 8 знаков или ссылка');
+  u.code = code;
+  clear();
+  refresh();
+}
+document.addEventListener('paste', (e) => {
+  if (u.screen === 'join' && !u.editing) {
+    e.preventDefault();
+    paste(e.clipboardData?.getData('text'));
+  }
+});
+async function copyInvite(link) {
+  const url = new URL('./', location.href);
+  url.searchParams.set('room', u.net.code);
+  const text = link ? url.href : u.net.code;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (u.screen === 'lobby') notice(link ? 'Ссылка скопирована' : 'Код скопирован', false);
+  } catch {
+    if (u.screen === 'lobby') notice('Передайте другу код над этой строкой');
+  }
+}
+function netAction(cmd) {
+  switch (cmd) {
+    case 'online':
+      if (u.screen === 'join') u.code = '';
+      goto('online');
+      break;
+    case 'join':
+      u.code = '';
+      goto('join');
+      break;
+    case 'code':
+    case 'name':
+      edit(cmd);
+      break;
+    case 'erase':
+      u.code = u.code.slice(0, -1);
+      clear();
+      refresh();
+      break;
+    case 'paste':
+      if (navigator.clipboard?.readText)
+        navigator.clipboard
+          .readText()
+          .then((text) => {
+            if (u.screen === 'join') paste(text);
+          })
+          .catch(() => {
+            if (u.screen === 'join') notice('Нажмите на код и вставьте из буфера');
+          });
+      else edit('code');
+      break;
+    case 'copy':
+    case 'link':
+      void copyInvite(cmd === 'link');
+      break;
+    case 'friends':
+      if (window.PocketSocial) window.PocketSocial.open(network.roomId, 'piko');
+      else notice('Отправьте ссылку на комнату');
+      break;
+    case 'rejoin':
+      network.resume();
+      break;
+    case 'createRoom':
+    case 'connect':
+      if (cmd === 'connect' && !roomCode(u.code)) {
+        notice('Введите все 8 знаков');
+        return true;
+      }
+      save();
+      network.connect({ name: u.name, code: cmd === 'connect' ? u.code : null });
+      break;
+    case 'cancelNet':
+      network.shutdown();
+      offline();
+      goto('online');
+      break;
+    case 'netStart':
+      commit({ type: 'start' });
+      break;
+    case 'standIn':
+      commit({ type: 'standIn' });
+      break;
+    case 'rematch':
+      commit({ type: 'lobby' });
+      break;
+    case 'depart':
+    case 'forget':
+      u.beforeExit = u.screen;
+      goto(cmd);
+      break;
+    case 'stay':
+      goto(u.beforeExit);
+      break;
+    case 'leaveRoom':
+      network.shutdown(true);
+      offline();
+      goto(u.screen === 'forget' ? 'online' : 'menu');
+      break;
+    default:
+      if (!cmd.startsWith('digit')) return false;
+      if (u.code.length < 8) u.code += cmd.at(-1);
+      clear();
+      refresh();
+  }
+  play('key');
+  return true;
+}
 function use(find) {
   commit({ type: 'use', id: u.selected[0], target: u.target, give: u.give, find });
 }
 function action(cmd) {
+  if (u.editing) editor.blur();
+  if (u.sending && !['cancelNet', 'stay'].includes(cmd)) return;
+  if (netAction(cmd)) return;
   const { g, screen: s } = u,
     p = g && current(g),
     id = Number(cmd.match(/\d+$/)?.[0]),
@@ -429,13 +682,14 @@ function action(cmd) {
       break;
     case 'sort':
       u.order = !u.order;
-      p.hand.sort((a, b) => (u.order ? ink(a) - ink(b) || a - b : a - b));
+      u.sorted = true;
+      ownHand().sort(handOrder);
       play('deal');
       save();
       refresh();
       break;
     case 'page':
-      u.handPage = (u.handPage + 1) % Math.ceil(p.hand.length / (W >= 730 ? 9 : 8));
+      u.handPage = (u.handPage + 1) % Math.ceil(ownHand().length / (W >= 730 ? 9 : 8));
       play('lift');
       refresh();
       break;
@@ -467,7 +721,14 @@ function action(cmd) {
   }
 }
 function back() {
+  if (u.screen === 'connecting') return action('cancelNet');
+  if (u.sending) return;
+  if (u.screen === 'depart' || u.screen === 'forget') return action('stay');
+  if (u.screen === 'lobby') return action('depart');
+  if (u.net && u.screen === 'win') return action('leaveRoom');
+  if (u.net && u.screen === 'roll') return begin();
   const dest = {
+    join: 'online',
     menu: null,
     play: 'pause',
     help: u.returnTo,
@@ -490,6 +751,11 @@ function pick(e) {
   const box = el.getBoundingClientRect();
   return table.pick(((e.clientX - box.left) * W) / box.width, ((e.clientY - box.top) * H) / box.height);
 }
+// A touch generates a compatibility mouse event after the 3D key is
+// released. Keep it from taking focus back from the native text editor.
+nav.addEventListener('mousedown', (e) => {
+  if (u.editing) e.preventDefault();
+});
 nav.addEventListener('pointerdown', (e) => {
   if (pointer || e.button !== 0) return;
   const o = pick(e) || items.find((o) => o.id === e.target.dataset.piece);
@@ -499,6 +765,7 @@ nav.addEventListener('pointerdown', (e) => {
     return;
   }
   if (o.cmd === 'exit') return;
+  if (u.editing || o.cmd === 'name' || o.cmd === 'code') e.preventDefault();
   unlock();
   pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, o };
   e.target.setPointerCapture(e.pointerId);
@@ -544,6 +811,15 @@ function release(e) {
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) nav.addEventListener(event, release);
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('.is-open')) return;
+  if (e.target === editor) return;
+  if (u.screen === 'join' && !e.metaKey && !e.ctrlKey) {
+    if (/^[a-f0-9]$/i.test(e.key)) return action('digit' + e.key.toUpperCase());
+    if (e.key === 'Backspace') return action('erase');
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      return action('connect');
+    }
+  }
   unlock();
   if (e.key === 'Escape' && !document.fullscreenElement) back();
   if (e.key === 'f' && !e.repeat) {
@@ -570,6 +846,14 @@ function debug() {
     camera: table.debug(),
     coordinates: 'CSS px from upper left, x right, y down',
     notice: u.notice,
+    online: u.net && {
+      code: u.net.code,
+      seat: u.net.me,
+      host: u.net.host,
+      rev: u.net.rev,
+      seats: u.net.seats,
+      sending: !!u.sending,
+    },
     game: g && {
       turn: g.turn,
       round: g.number,
@@ -578,7 +862,7 @@ function debug() {
       owner: g.owner,
       scores: g.players.map((q) => fmt(q.score)),
       market: g.market.map(title),
-      hand: visible && !current(g).bot ? current(g).hand.map(title) : [],
+      hand: visible && (u.net || !current(g).bot) ? ownHand().map(title) : [],
       drawn: g.drawn,
       used: g.used,
       played: g.played,
@@ -597,6 +881,15 @@ function debug() {
 }
 async function init() {
   restore();
+  if (!u.name) u.name = ['Лис', 'Кит', 'Мак', 'Луч', 'Сова', 'Туча'][Math.floor(Math.random() * 6)];
+  const url = new URL(location.href);
+  u.code = roomCode(url.searchParams.get('room'));
+  if (u.code) {
+    url.searchParams.delete('room');
+    history.replaceState(null, '', url);
+    u.screen = 'online';
+  }
+  u.savedRoom = roomCode(network.saved?.roomId);
   configure(u.settings);
   await Promise.all([
     document.fonts.load('900 22px Nunito', 'Пико'),
@@ -606,6 +899,7 @@ async function init() {
   window.render_game_to_text = debug;
   window.advanceTime = (ms) => table.advance(ms);
   size();
+  if (u.savedRoom && (!u.code || u.code === u.savedRoom)) network.resume();
   new ResizeObserver(size).observe(el);
   el.addEventListener('webglcontextrestored', () => location.reload());
   el.addEventListener('webglcontextlost', (e) => {

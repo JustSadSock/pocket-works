@@ -1,0 +1,111 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { decide, valid } from './rules.js';
+import { roomCode } from './online.js';
+// Import the JS-compatible, immutable Worker source even on Node versions
+// without built-in TypeScript support.
+const source = await readFile(new URL('./server/module.ts', import.meta.url), 'utf8');
+const { default: room } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const people = Array.from({ length: 7 }, (_, i) => ({ id: 'id' + i, name: 'Гость · Лис', verified: false }));
+function setup(n, play = true) {
+  const { state: s } = room.createRoom({ player: people[0] });
+  const join = (i) => room.onJoin({ state: s, player: people[i] });
+  for (let i = 1; i < n; i++) join(i);
+  const send = (i, a) => room.onMessage({ state: s, player: people[i], payload: { rev: s.rev, ...a } });
+  const view = (i) => room.viewForPlayer({ state: structuredClone(s), player: people[i] });
+  const leave = (i) => room.onLeave({ state: s, player: people[i] });
+  if (play) send(0, { type: 'start' });
+  return { s, join, leave, send, view };
+}
+test('local engine is identical, invitations accept only valid rooms', async () => {
+  assert.equal(
+    source.split('// BEGIN SHARED RULES\n')[1],
+    await readFile(new URL('./rules.js', import.meta.url), 'utf8')
+  );
+  assert.equal(
+    roomCode('https://example.org/apps/piko/?room=dEFabC00-1234-1234-1234-abcdef123456'),
+    'DEFABC00'
+  );
+  assert.equal(roomCode(' 42ff00da '), '42FF00DA');
+  assert.equal(roomCode('890ZCDEF'), '');
+});
+test('capacity, host transfer and closed table', () => {
+  const { s, join, leave, send, view } = setup(6, false);
+  assert.throws(() => join(6), /room_full/);
+  assert.throws(() => send(2, { type: 'start' }), /host_only/);
+  assert.equal(new Set(view(1).seats.map((q) => q.name)).size, 6);
+  leave(0);
+  assert(view(1).host);
+  send(1, { type: 'start' });
+  assert.equal(s.game.players.length, 5);
+  assert.throws(() => join(6), /room_in_progress/);
+});
+test('no hidden cards, draw order, forgeable targets, duplicate or out of turn actions', () => {
+  const { s, send, view } = setup(2);
+  const i = s.game.turn,
+    j = 1 - i;
+  assert.throws(() => send(j, { type: 'take' }), /illegal_move/);
+  const rev = s.rev;
+  assert.deepEqual(send(i, { type: 'take' }).events, [{ type: 'state' }]);
+  assert.throws(() => send(i, { type: 'take' }), /illegal_move/);
+  assert.throws(() => send(i, { type: 'end', rev }), /stale_move/);
+  for (const bad of [
+    { type: 'set', ids: '22' },
+    { type: 'set', ids: [-1, 1] },
+    { type: 'use', id: 96, target: 'constructor' },
+    { type: 'buy', k: 4 },
+  ])
+    assert.throws(() => send(i, bad), /illegal_move/);
+  assert.equal(view(j).game.players[i].count, 8);
+  assert.equal(view(j).game.players[i].hand, undefined);
+  assert.equal(view(i).game.players[j].hand, undefined);
+  assert.equal(view(j).game.deck, undefined);
+  assert.deepEqual(view(j).game.choices, []);
+  assert.deepEqual(send(j, { type: 'sync' }).events, [{ type: 'state', to: people[j].id }]);
+  assert.equal(s.rev, rev + 1);
+  s.game.players[i].score = 10;
+  send(i, { type: 'buy', k: 7 });
+  const sorted = s.game.deck.slice().sort((a, b) => a - b);
+  assert.deepEqual(view(i).game.choices, sorted);
+  assert.deepEqual(view(j).game.choices, []);
+  send(i, { type: 'use', id: 114, find: sorted[0] });
+  assert(!('find' in view(j).effect));
+  assert(view(i).game.players[i].hand.includes(sorted[0]));
+  assert.deepEqual(view(i).game.choices, []);
+  assert(valid(s.game));
+});
+test('absence lasts one turn, reconnect retains hand, explicit departure becomes a bot', () => {
+  const { s, send, view, leave } = setup(3);
+  const me = s.game.turn,
+    other = (me + 1) % 3;
+  assert.throws(() => send(other, { type: 'standIn' }), /seat_online/);
+  s.seats[me].seen -= 66000;
+  send(other, { type: 'standIn' });
+  assert.equal(s.game.number, 2);
+  send(me, { type: 'sync' });
+  assert(view(other).seats[me].online);
+  assert.deepEqual(view(me).game.players[me].hand, s.game.players[me].hand);
+  const next = s.game.turn;
+  leave(next);
+  assert(s.game.players[next].bot);
+  send(me, { type: 'standIn' });
+  assert.equal(s.game.number, 3);
+  assert.throws(() => view(next), /not_in_room/);
+});
+test('real server games with 2 through 6 seats reach the same winner and support replay', () => {
+  for (let n = 2; n <= 6; n++) {
+    const { s, send, view } = setup(n);
+    for (let k = 0; k < 2000 && s.game.winner < 0; k++) {
+      send(s.game.turn, decide(s.game));
+      assert(valid(s.game));
+    }
+    assert.equal(s.phase, 'finished');
+    for (let i = 0; i < n; i++) assert.equal(view(i).game.winner, s.game.winner);
+    send(1, { type: 'lobby' });
+    send(0, { type: 'start' });
+    assert.equal(s.match, 2);
+    assert.equal(s.game.number, 1);
+    assert.equal(s.game.players.length, n);
+  }
+});

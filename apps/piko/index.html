@@ -20,6 +20,7 @@
   <main id="table" data-app-shell data-keyboard-aware>
     <canvas aria-hidden="true"></canvas>
     <nav aria-label="Игровой стол" data-ui></nav>
+    <input id="entry" autocomplete="off" autocorrect="off" spellcheck="false" tabindex="-1" hidden>
     <output role="status" aria-live="polite">Раскладываем карты…</output>
     <button hidden data-workshop-trigger data-native-press>Мастерская Pocket Works</button>
   </main>
@@ -30,7 +31,7 @@
     data-update-manager
     data-service-worker="./sw.js"
     data-app-name="Пико"
-    data-app-version="1.0.0"
+    data-app-version="1.1.0"
   ></script>
   <script src="./app.js" type="module"></script>
 </body>

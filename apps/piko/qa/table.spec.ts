@@ -3,6 +3,26 @@ import { create } from '../rules.js';
 // Exercise the private handoff with actual touch input and reduced motion.
 // The visual and exploratory workflows cover animated transitions.
 test.use({ hasTouch: true, reducedMotion: 'reduce' });
+test('Invitation, 3D keypad and local save are independent', async ({ page }) => {
+  const g = create(2, 2, [6, 1]);
+  await page.addInitScript(
+    (game) => localStorage.setItem('pocket-works:piko', JSON.stringify({ g: game, count: 2, humans: 2 })),
+    g
+  );
+  const button = (cmd: string) => page.locator('[data-action="' + cmd + '"]').first();
+  await page.goto('/apps/piko/?room=0123abcd');
+  await expect(button('connect')).toHaveAttribute('aria-label', 'Войти  ·  0123ABCD');
+  await button('join').tap();
+  await button('digitF').tap();
+  await button('erase').tap();
+  await button('connect').tap();
+  await expect(page.locator('output')).toContainText('Введите все 8 знаков');
+  await button('online').tap();
+  await button('menu').tap();
+  await button('resume').tap();
+  await button('play').tap();
+  await expect(page.locator('[data-action^="pick"]')).toHaveCount(6);
+});
 test('Deal from the 3D menu, take a market card and restore the private screen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

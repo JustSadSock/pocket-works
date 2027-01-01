@@ -1,0 +1,97 @@
+// Run against a local Wrangler with real Durable Object storage and WebSockets.
+import { chromium, webkit } from 'playwright';
+import assert from 'node:assert/strict';
+import { create } from '../rules.js';
+
+const url = 'http://127.0.0.1:8787/apps/piko/';
+const browsers = [],
+  errors = [],
+  sockets = new Map();
+const local = create(2, 2, [6, 1]);
+const read = (p) => p.evaluate(() => JSON.parse(window.render_game_to_text()));
+const tap = (p, cmd) =>
+  p
+    .locator('[data-action="' + cmd + '"]')
+    .first()
+    .tap();
+const screen = (p, s) => p.waitForFunction((s) => JSON.parse(window.render_game_to_text()).screen === s, s);
+async function open(engine, suffix = '') {
+  const b = await engine.launch({
+    headless: true,
+    ...(engine === chromium ? { args: ['--enable-unsafe-swiftshader'] } : {}),
+  });
+  browsers.push(b);
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('websocket', (ws) =>
+    ws.on('framereceived', ({ payload }) => {
+      const m = JSON.parse(payload);
+      const state = m.type === 'room_joined' ? m.state : m.event?.payload;
+      if (!state?.game) return;
+      const g = state.game;
+      if (g.deck || g.discard || g.players.some((q, i) => i !== state.me && q.hand))
+        errors.push('Unexpected private data');
+    })
+  );
+  await p.routeWebSocket('**/pocketnet/ws', (ws) => {
+    ws.connectToServer();
+    sockets.set(p, ws);
+  });
+  await p.addInitScript((g) => {
+    if (!localStorage.getItem('pocket-works:piko'))
+      localStorage.setItem('pocket-works:piko', JSON.stringify({ g, humans: 2, count: 2 }));
+  }, local);
+  await p.goto(url + suffix);
+  await p.waitForFunction(() => !!window.render_game_to_text);
+  return p;
+}
+try {
+  const host = await open(chromium);
+  await tap(host, 'online');
+  await tap(host, 'createRoom');
+  await screen(host, 'lobby');
+  const code = (await read(host)).online.code;
+  const guest = await open(webkit, '?room=' + code);
+  await tap(guest, 'connect');
+  await screen(guest, 'lobby');
+  await tap(host, 'netStart');
+  for (const page of [host, guest]) {
+    await screen(page, 'roll');
+    await tap(page, 'begin');
+    await screen(page, 'play');
+  }
+  const a = await read(host),
+    b = await read(guest);
+  assert.deepEqual(a.game.market, b.game.market);
+  assert.equal(a.game.turn, b.game.turn);
+  const [active, other] = a.game.turn ? [guest, host] : [host, guest];
+  assert(!(await read(other)).actions.some((o) => o.action === 'deck'));
+  await tap(active, 'deck');
+  for (const page of [active, other])
+    await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.drawn);
+  const hand = (await read(active)).game.hand;
+  assert.equal(hand.length, 8);
+  assert.equal((await read(other)).game.hand.length, 6);
+  await sockets.get(active).close({ code: 4001, reason: 'connection test' });
+  await screen(active, 'connecting');
+  await screen(active, 'play');
+  assert.deepEqual((await read(active)).game.hand, hand);
+  await active.reload();
+  await active.waitForFunction(() => !!window.render_game_to_text);
+  await screen(active, 'play');
+  assert.deepEqual((await read(active)).game.hand, hand);
+  await tap(active, 'end');
+  await other.locator('[data-action^="market"]').first().tap();
+  await other.waitForFunction(() => JSON.parse(window.render_game_to_text()).game.hand.length === 7);
+  for (const page of [active, other]) {
+    await tap(page, 'pause');
+    await tap(page, 'depart');
+    await tap(page, 'leaveRoom');
+    await screen(page, 'menu');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-works:piko')).g), local);
+  }
+  assert.deepEqual(errors, []);
+  console.log('Two seats, private hands, socket recovery, refresh, market, exit and local saves passed');
+} finally {
+  for (const browser of browsers) await browser.close();
+}
