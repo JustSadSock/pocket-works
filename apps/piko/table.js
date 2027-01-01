@@ -83,6 +83,7 @@ function location(o, buttons) {
 export function createTable(el, project) {
   let width,
     height,
+    viewport,
     room,
     view,
     to,
@@ -195,8 +196,8 @@ export function createTable(el, project) {
     dispose(o.mesh);
   };
 
-  function resize(w, h) {
-    if (width === w && height === h) return;
+  function resize(w, h, safe) {
+    viewport = safe;
     width = w;
     height = h;
     const scale = Math.min(
@@ -260,7 +261,7 @@ export function createTable(el, project) {
       src.mesh.matrixWorld.decompose(pos, q, scale);
       const deck = r.source === 'stock';
       r.start = { x: pos.x, y: pos.y, z: pos.z + (deck ? src.d * 0.5 : 0), q, k: src.w * scale.x };
-      r.concealed = !!(deck || src.hiddenHand || src.kind === 'stall');
+      r.concealed = !!(deck || src.hiddenHand || src.kind === 'stall' || src.kind === 'casino');
       if (!r.concealed && dest.startsWith('back')) r.face = src.pic;
       if (dest !== r.source && src.kind === 'card' && !routes.has(r.source)) {
         pieces.delete(r.source);
@@ -282,7 +283,7 @@ export function createTable(el, project) {
   function present(list, target) {
     const gain = gainPending;
     gainPending = null;
-    const desk = gain && list.find((o) => o.id === 'stall1');
+    const desk = gain && list.find((o) => o.id === 'stallSlot');
     if (!['play', 'win'].includes(target.screen)) stopEffect();
 
     pressed = null;
@@ -383,7 +384,9 @@ export function createTable(el, project) {
         if (!same || old.open !== o.open || deposit) {
           data.start = data.door.rotation.y;
           data.at = clock;
-          data.hold = deposit ? (o.fast ? 365 : 620) : 0;
+          const extracting = old?.stored != null && o.stored == null;
+          data.hold = deposit ? (o.fast ? 365 : 620) : extracting ? (o.fast ? 120 : 215) : 0;
+          data.preview = deposit && !old.open;
         }
       }
       if (o.kind === 'pond') {
@@ -433,6 +436,7 @@ export function createTable(el, project) {
         }
         o.lane = route.lane;
         o.bend = route.bend;
+        if (o.inVault || old?.inVault) o.safeRoute = o.inVault ? 'in' : 'out';
         o.delay = route.delay;
       } else if (old) o.delay = 0;
       const flight = !!route || (!o.mount && travel > 42 && o.kind === 'card');
@@ -605,7 +609,10 @@ export function createTable(el, project) {
     const yaw = view.yaw + az,
       tilt = Math.max(0.24, Math.min(1.34, view.tilt + alt));
     const dist = view.d * (1 + Math.abs(az) * 0.16 + Math.abs(alt) * 0.2);
-    cam.fov = (2 * Math.atan(height / (2 * view.f)) * 180) / Math.PI;
+    // Fit controls inside the safe region, then extend the same lens around the notch.
+    const { sw, sh, ox, oy } = viewport;
+    cam.fov = (2 * Math.atan(sh / (2 * view.f)) * 180) / Math.PI;
+    cam.setViewOffset(sw, sh, -ox, -oy, width, height);
     cam.up.set(0, 0, 1);
     cam.position.set(
       Math.sin(yaw) * Math.sin(tilt) * dist,
@@ -613,7 +620,6 @@ export function createTable(el, project) {
       view.aim + Math.cos(tilt) * dist
     );
     cam.lookAt(0, view.center, view.aim);
-    cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }
   // A button's invisible keyboard target is the projection of its actual face.
@@ -752,7 +758,22 @@ export function createTable(el, project) {
         b.z += rise * 115;
         b.q.multiply(turn(X, e * 2 * Math.PI));
       }
-      if (o.flight) {
+      if (o.safeRoute && t < 1) {
+        // A card travels through the open mouth before turning toward the hand.
+        const entering = o.safeRoute === 'in',
+          time = entering ? 1 - t : t;
+        const inside = entering ? o.end : o.start,
+          outside = entering ? o.start : o.end;
+        const distance = clamp(time / 0.31),
+          p = ease(clamp((time - 0.31) / 0.69));
+        const dir = new T.Vector3(0, 0, 1).applyQuaternion(inside.q);
+        for (const axis of ['x', 'y', 'z'])
+          b[axis] = mix(inside[axis] + dir[axis] * distance * 62, outside[axis], p);
+        b.z += Math.sin(p * Math.PI) * 74;
+        b.y += (o.bend || 0) * Math.sin(p * Math.PI);
+        b.q = inside.q.clone().slerp(outside.q, p);
+        b.k = mix(inside.k, outside.k, p);
+      } else if (o.flight) {
         arc(o, b, rise);
         if (o.bend) b.y += rise * o.bend;
         if (o.lane) {
@@ -947,7 +968,9 @@ export function createTable(el, project) {
           const result = o.spin?.result;
           const icon =
             result == null
-              ? [5, 7, 4][o.tier]
+              ? o.kiosk
+                ? 8
+                : [5, 7, 4][o.tier]
               : result < 0
                 ? [
                     [5, 0, -1],
@@ -955,7 +978,7 @@ export function createTable(el, project) {
                     [4, 0, -1],
                   ][o.tier][j]
                 : result;
-          const phase = (-strip.indexOf(icon) * Math.PI) / 4;
+          const phase = (-strip.indexOf(icon) * Math.PI) / 4 + (o.kiosk ? -0.57 : 0);
           if (!o.run || t >= 1) {
             wheel.rotation.x =
               phase + (idle ? 0.047 * Math.sin(now * 2.1 + j * 1.28 + o.tier) + bump * 0.38 : 0);
@@ -981,8 +1004,9 @@ export function createTable(el, project) {
         const speed = o.fast ? 0.55 : 1;
         const opening = o.open || (!reduce.matches && elapsed < hold);
         const t = reduce.matches ? 1 : clamp((opening ? elapsed : elapsed - hold) / (330 * speed));
-        const angle = 1.51;
-        door.rotation.y = mix(!opening && hold ? angle : start, opening ? angle : 0, ease(t));
+        const angle = 1.94;
+        const progress = opening && mesh.userData.vault.preview ? clamp(elapsed / (190 * speed)) : t;
+        door.rotation.y = mix(!opening && hold ? angle : start, opening ? angle : 0, ease(progress));
         dial.rotation.z = -1.3 * door.rotation.y;
         lamp.visible = o.stored != null && (reduce.matches || elapsed >= hold);
         if (!reduce.matches && (t < 1 || elapsed < hold)) active = true;

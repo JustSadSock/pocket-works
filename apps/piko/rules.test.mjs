@@ -524,3 +524,46 @@ test('large tickets persist and pay out exactly once, with limits on controlled 
   delete h.highStakes;
   assert.equal(quote(h, 1, 0).limit, 1);
 });
+
+test('spins belong to each seat including sleepers and reset only on a turn change', () => {
+  const g = create(4, 4, [6, 1, 2, 3]);
+  g.players.forEach((p) => (p.score = 20));
+  g.passed = [2];
+  g.owner = 3;
+  g.bank = 2;
+  g.pot = g.deck.splice(-2);
+  const spin = { type: 'spin', tier: 1 };
+  assert(!act(g, { type: 'spin', tier: 9 }, 1));
+  const hand = g.players[0].hand.slice();
+  for (const seat of [2, 1, 3, 0]) {
+    assert(act(g, spin, seat));
+    assert.equal(g.turn, 0);
+    assert.equal(g.spin.actor, seat);
+    assert.equal(g.drawn, false);
+    assert.equal(g.bought, seat === 0);
+    assert.deepEqual(g.passed, [2]);
+    assert.equal(g.bank, 2);
+    assert.equal(g.players[seat].score, g.spin.result === 0 ? 26 : 14);
+    assert(!act(g, spin, seat));
+    if (seat !== 0) assert.deepEqual(g.players[0].hand, hand);
+  }
+  assert(valid(g));
+  assert(act(g, { type: 'take' }));
+  assert(!act(g, spin));
+  assert(act(g, { type: 'end' }));
+  assert.equal(g.turn, 1);
+  assert.deepEqual(g.spun, []);
+  assert(act(g, spin, 2));
+  assert(valid(g));
+});
+test('an off-turn jackpot ends the race for the spinner and refunds unresolved tickets', (t) => {
+  const g = create(3, 3, [6, 2, 1]);
+  g.players[1].score = 98;
+  assert(sideAction(g, bet(g, 2, 0), 2));
+  t.mock.method(Math, 'random', () => 0.52);
+  assert(act(g, { type: 'spin', tier: 0 }, 1));
+  assert.equal(g.spin.result, 0);
+  assert.equal(g.winner, 1);
+  assert.equal(g.players[2].score, 2);
+  assert(!act(g, { type: 'take' }));
+});

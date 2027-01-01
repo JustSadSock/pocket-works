@@ -183,19 +183,24 @@ export function layout(u, W, H) {
     (!['settings', 'help'].includes(s) || ['play', 'pause', 'shop', 'bets', 'fish'].includes(u.returnTo));
   const viewer = live ? (net?.me ?? u.interrupt ?? (p.bot ? 0 : g.turn)) : 0;
   const players = live ? g.players : null;
-  const band = wide ? Math.min(1130, W) : Math.min(W, 600);
+  // Extra tabletop goes to seats, hand racks and the two side stations.
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const aspect = W / H;
+  const fold = wide ? 0 : clamp01((aspect - 0.515) / 0.405);
+  const spread = wide ? clamp01((aspect - 1.46) / 0.58) : 0;
+  const band = wide ? Math.min(1260, W) : Math.min(390 + fold * 325, Math.max(W, aspect * 810));
   const seats = players ? players.length - 1 : Math.max(1, u.count - 1);
   const play = s === 'play';
   const hero = s === 'menu';
-  const cHeight = wide ? 591 : 810;
+  const cHeight = wide ? 591 : 810 + fold * 20;
   const focal = wide ? 965 : 1270;
-  const fit = Math.min(H / cHeight, band / (wide ? 860 : 390));
+  const fit = Math.min(H / cHeight, W / (wide ? 870 : 397));
   const view = {
     tilt: wide ? 0.764 : 0.708,
     d: focal,
     f: focal * fit,
     aim: wide ? 53 : 13,
-    center: wide ? -9 : 0,
+    center: wide ? -9 : 14 * fold,
     yaw: 0,
     screen: s,
     span: band,
@@ -247,15 +252,15 @@ export function layout(u, W, H) {
     ? Array.from({ length: seats }, (_, i) => (viewer + i + 1) % players.length)
     : Array.from({ length: seats }, (_, i) => [0, 5, 1, 3, 4][i]);
   const step = wide
-    ? Math.min(220, (band - 146) / seats)
-    : Math.min(hero ? 198 : 208, Math.min(495, band * 1.19) / seats);
+    ? Math.min(238, (band - 146) / seats)
+    : Math.min(hero ? 198 : 208, Math.min(472 + fold * 243, band * 1.19) / seats);
   for (let j = 0; j < seats; j++) {
     const index = friends[j],
       q = players?.[index],
       n = j - (seats - 1) / 2;
-    const f = Math.min(wide ? 0.76 : hero ? 1.21 : 0.91, step / 151);
+    const f = Math.min(wide ? 0.76 : hero ? 1.21 : 0.91 + fold * 0.065, step / 151);
     const x = n * step,
-      y = (wide ? 355 : hero ? 490 : 488) - (wide ? 0.00035 : 0.00148) * x * x;
+      y = (wide ? 367 : hero ? 490 : 488 + fold * 11) - (wide ? 0.00023 : 0.00132 - fold * 0.00108) * x * x;
     const a = x / (wide ? 915 : 675),
       on = q && index === g.turn;
     const look = appearance(u, index),
@@ -363,10 +368,10 @@ export function layout(u, W, H) {
     Object.assign(
       view,
       wide
-        ? { tilt: 0.99, d: 925, f: 950 * fit, aim: 66, center: -34, yaw: -0.065 }
-        : { tilt: 0.997, d: 1030, f: 1070 * fit, aim: 62, center: -22, yaw: -0.032 }
+        ? { tilt: 0.99, d: 925, f: (950 + spread * 87) * fit, aim: 66, center: -34, yaw: -0.065 }
+        : { tilt: 0.997, d: 1030, f: (1070 + fold * 95) * fit, aim: 62, center: -22, yaw: -0.032 }
     );
-    const x = wide ? -178 : 0,
+    const x = wide ? -178 - spread * 49 : 0,
       y = wide ? -6 : 147;
     const poses = [
       [-88, 38, -0.3, 0.2],
@@ -398,9 +403,9 @@ export function layout(u, W, H) {
       label: 'Сменить картинки',
     });
     bar('titleFoot', x, y - 68, 0, 308, 39, 25, '#843a24', '#e79745');
-    const mx = wide ? 170 : 0,
+    const mx = wide ? 170 + spread * 49 : 0,
       my = wide ? -88 : -238;
-    const tw = wide ? 302 : 278;
+    const tw = wide ? 302 + spread * 46 : 278 + fold * 89;
     const h = 184;
     const angle = wide ? 0.54 : 0.46;
     const front = wide ? my : my + 9;
@@ -1032,9 +1037,9 @@ export function layout(u, W, H) {
     const seat = u.casinoSeat ?? viewer;
     const mine = players[seat],
       sleeping = g.passed.includes(seat);
-    const maySpin = seat === g.turn && !p.bot && (!net || net.me === seat);
+    const maySpin = !mine.bot && (!net || net.me === seat) && (g.spun || seat === g.turn);
     const chosen = u.tier;
-    const result = u.payout && g.spin?.actor === seat ? g.spin : null;
+    const result = u.payout && u.reelResult?.actor === seat ? u.reelResult : null;
     const k = w / 373;
     if (!result) {
       prop('marquee', 'marquee', mid, y + 37, 14, w + 3, 58, 0, { title: 'К А З И Н О', tag: 'arcade' });
@@ -1091,9 +1096,9 @@ export function layout(u, W, H) {
     if (!result) {
       const blocked = !maySpin
         ? 'Автоматы в свой ход'
-        : g.bought
+        : (g.spun?.includes(seat) ?? g.bought)
           ? 'Спин уже сыгран'
-          : !g.drawn && canTake(g)
+          : !g.spun && !g.drawn && canTake(g)
             ? 'Сначала возьмите карты'
             : chosen != null && mine.score < reels[chosen].cost
               ? 'Не хватает ' + fmt(reels[chosen].cost - mine.score)
@@ -1488,7 +1493,7 @@ export function layout(u, W, H) {
   if (!hero && !play) {
     const tray = list.find((o) => o.id === 'board'),
       tilt = s === 'roll' ? 0.0 : wide ? 0.46 : 0.495;
-    const k = Math.min(1.06, (W - (tray.arcade ? 65 : 54)) / tray.w, (H - (tray.arcade ? 85 : 63)) / tray.h);
+    const k = Math.min(1.19, (W - (tray.arcade ? 52 : 46)) / tray.w, (H - (tray.arcade ? 65 : 54)) / tray.h);
     const clearance = live && tilt ? 78 : 0;
     const z0 = (tray.h * 0.5 * Math.sin(tilt) + 5) * k + clearance;
     const y0 = live && s !== 'roll' ? (wide ? -91 : -134) : wide ? -26 : -72;
@@ -1554,7 +1559,7 @@ export function layout(u, W, H) {
               'wallet',
               'journal',
             ].includes(s)
-          : /^(pot|coffer|symbol|cash|card|stock|market|stall|bell|money)/.test(o.id)
+          : /^(pot|coffer|symbol|cash|card|stock|market|stall|vault|bell|money)/.test(o.id)
       );
     for (const o of publicPieces) {
       o.cmd = null;
@@ -1579,49 +1584,68 @@ export function layout(u, W, H) {
     const cards = hand.slice(page * pageSize, page * pageSize + pageSize);
     const choosing = play && !u.vault && !bot && !take && !special && !g.played;
     const example = choosing && !selected.length ? sets(cards)[0]?.ids : [];
-    const bankX = wide ? 162 : -10,
+    const bankX = wide ? 162 + spread * 34 : -10,
       bankY = wide ? 159 : 263,
-      bw = wide ? 175 : 202;
+      bw = wide ? 175 + spread * 30 : 202 + fold * 56;
     const label =
       g.owner < 0
         ? 'Свободен'
         : g.players[g.owner].name + ' · ' + g.passed.length + '/' + (g.players.length - 1);
     if (!net || net.bell !== undefined)
-      prop('bell', 'bell', wide ? -366 : -162, wide ? 23 : bankY, 0, 66, 66, 56, {
-        cmd: 'ring',
-        label: 'Позвонить всем',
-      });
-    btn('pause', 'Меню', wide ? -330 : -168, wide ? -191 : 171, wide ? 82 : 60, 41, 'pause', light, 15, {
-      pitch: 0.46,
-      d: 13,
-      z: 11,
-      a: -0.14,
-    });
-    const sw = wide ? 99 : 87;
-
+      prop(
+        'bell',
+        'bell',
+        wide ? -366 - spread * 88 : -162 - fold * 72,
+        wide ? 23 : bankY - fold * 17,
+        0,
+        66,
+        66,
+        56,
+        {
+          cmd: 'ring',
+          label: 'Позвонить всем',
+        }
+      );
+    btn(
+      'pause',
+      'Меню',
+      wide ? -330 - spread * 70 : -168 - fold * 72,
+      wide ? -191 : 171,
+      wide ? 82 : 60 + fold * 31,
+      41,
+      'pause',
+      light,
+      15,
+      {
+        pitch: 0.46,
+        d: 13,
+        z: 11,
+        a: -0.14,
+      }
+    );
     if (g.casino) {
-      sign('stallSign', ['Казино'], wide ? 345 : 154, wide ? 42 : 189, 9, sw, 26, 15, {
-        pitch: 0.58,
-        fg: gold,
-        color: '#54204c',
-        cmd: g.bankNo || !bot ? 'shop' : null,
-        label: 'Казино',
-      });
-      for (let j = 0; j < 3; j++) {
-        const k = sw / 349,
-          x = (wide ? 345 : 154) + ((j - 1) * sw) / 3;
-        prop('stall' + j, 'casino', x, wide ? 74 : 218, 12, 96, 133, 0, {
-          tier: j,
-          tag: 'stall' + j + (g.spin?.tier === j),
-          scale: k * (0.88 + j * 0.084),
-          pitch: 0.66,
-          small: true,
-          spin: g.spin?.tier === j ? g.spin : null,
+      const k = wide ? 0.78 + spread * 0.12 : 0.64 + fold * 0.235;
+      prop(
+        'stallSlot',
+        'casino',
+        wide ? 352 + spread * 95 : 161 + fold * 94,
+        wide ? 76 : 217 - fold * 35,
+        66.5 * k,
+        105,
+        148,
+        0,
+        {
+          tier: 2,
+          kiosk: true,
+          scale: k,
+          pitch: Math.PI / 2,
+          yaw: wide ? -0.33 : -0.24,
+          spin: g.spin,
           msRoll: u.settings.fast ? 1150 : 2100,
           cmd: g.bankNo || !bot ? 'shop' : null,
           label: 'Казино',
-        });
-      }
+        }
+      );
     } else
       put(
         'stall',
@@ -1645,7 +1669,7 @@ export function layout(u, W, H) {
         }
       );
     const you = players[viewer];
-    const width = wide ? 539 : 290;
+    const width = wide ? 539 + spread * 92 : 290 + fold * 167;
     const py = wide ? -204 : -319;
     bar('rail', 0, py - 23, 0, width + 9, 95, 15, '#874023', '#e69e51');
     const bottom = py - 46;
@@ -1757,14 +1781,14 @@ export function layout(u, W, H) {
       );
     if (g.bank) {
       const pile = g.pot.slice(-(g.lastSize || 2));
-      const size = wide ? 58 : 57;
+      const size = wide ? 58 + spread * 6 : 57 + fold * 7;
       const setY = wide ? 54 : 160;
-      const length = pile.length * (size + 5);
+      const length = pile.length * (size + 5 + fold * 13);
       bar('potRest', bankX, setY + 26, 0, length, 11, 21, '#9e572a', '#f1b350');
       bar('potLip', bankX, setY - 39, 0, length, 5, 5, '#9e572a', '#f8c55e');
       pile.forEach((id, i) => {
         const j = i - (pile.length - 1) / 2;
-        tile('card' + id, id, bankX + j * (size + 5), setY, size, 'inspect', {
+        tile('card' + id, id, bankX + j * (size + 5 + fold * 13), setY, size, 'inspect', {
           z: 15,
           pitch: 0.32,
           a: j * 0.035,
@@ -1773,10 +1797,10 @@ export function layout(u, W, H) {
         });
       });
     }
-    const dw = wide ? 73 : g.bank ? 68 : 83,
-      step = dw * 1.117;
-    const center = wide ? -154 : 0,
-      marketY = wide ? 76 : g.bank ? 20 : 78,
+    const dw = wide ? 73 + spread * 6 : g.bank ? 68 + fold * 3 : 83 + fold * 10,
+      step = dw * 1.117 + fold * 21 + spread * 12;
+    const center = wide ? -154 - spread * 50 : 0,
+      marketY = wide ? 76 : g.bank ? 25 : 78,
       deckX = center - 1.55 * step;
     const left = available(g);
     if (left)
@@ -1833,17 +1857,19 @@ export function layout(u, W, H) {
       15,
       { pitch: 0.29 }
     );
-    const vault = play && canRead && (!net || 'safe' in you);
+    const vault = canRead && (!net || 'safe' in you);
     const access = vault && !g.passed.includes(viewer);
     const stored = you.safe;
     if (vault) {
-      const x = wide ? 337 : 137,
-        y = wide ? -117 : -129;
-      const pitch = 0.89;
-      const scale = wide ? 1.26 : 1;
-      const z = 38 * scale;
-      prop('vault', 'vault', x, y, z - 13, 55, 71, 26, {
+      const x = wide ? 333 + spread * 69 : 136 + fold * 86,
+        y = wide ? -124 : -131 - fold * 5;
+      const pitch = Math.PI / 2,
+        yaw = wide ? -0.33 : -0.24;
+      const scale = wide ? 1.17 + spread * 0.18 : 0.91 + fold * 0.25;
+      const z = 42 * scale;
+      prop('vault', 'vault', x, y, z - 24, 63, 79, 48, {
         pitch,
+        yaw,
         scale,
         stored,
         open: !!u.vault,
@@ -1851,34 +1877,46 @@ export function layout(u, W, H) {
         cmd: access && (stored != null || hand.length) ? 'vault' : null,
         label: u.vault ? 'Закрыть сейф' : stored == null ? 'Открыть пустой сейф' : 'Открыть сейф с картой',
       });
-      if (stored != null) {
-        const depth = 9 * scale;
+      if (play && stored != null) {
+        const depth = (u.vault ? 15 : 6) * scale;
         tile(
           'card' + stored,
           stored,
-          x,
-          y - depth * Math.sin(pitch),
-          39 * scale,
+          x + depth * Math.sin(yaw),
+          y - depth * Math.cos(yaw),
+          38 * scale,
           u.vault ? 'withdraw' : null,
           {
-            z: z + depth * Math.cos(pitch) - 0.95,
+            z: z - 0.95,
             pitch,
+            yaw,
+            inVault: true,
             transient: true,
             label: 'В руку · ' + title(stored),
           }
         );
       }
     }
-    if (play) pocketBook(wide ? -340 : 136, wide ? -91 : -239, wide ? 34 : 30, wide ? 65 : 49, 0.93);
+    if (play)
+      pocketBook(
+        wide ? -340 - spread * 82 : 136 + fold * 74,
+        wide ? -91 : -245,
+        wide ? 34 : 30,
+        wide ? 65 : 49 + fold * 12,
+        0.93
+      );
     const rows = !wide && cards.length >= 5;
     const first = rows ? Math.ceil(cards.length / 2) : cards.length;
-    const hw = wide ? 74 : rows ? 66 : 73;
-    const inset = vault && !wide ? 23 : 0;
-    const handWidth = wide ? 598 : 295 - inset * 2;
+    const hw = wide ? 74 + spread * 5 : rows ? 66 + fold * 3 : 73 + fold * 12;
+    const inset = !wide ? 23 : 0;
+    const handWidth = wide ? 598 + spread * 96 : 295 + fold * 140 - inset * 2;
     const pitch = wide ? 0.93 : 0.987;
     for (let row = 0; row < (rows ? 2 : 1); row++) {
       const count = row ? cards.length - first : first;
-      const spacing = Math.min(hw * 1.042, (handWidth - hw) / Math.max(1, count - 1));
+      const spacing = Math.min(
+        hw * 1.042 + fold * 16 + spread * 12,
+        (handWidth - hw) / Math.max(1, count - 1)
+      );
       const hy = wide ? -112 : rows ? -130 - row * 119 : -186;
       if (count) {
         const len = Math.min(handWidth + 2, (count - 1) * spacing + hw + 20);
@@ -1930,7 +1968,7 @@ export function layout(u, W, H) {
       return;
     }
     const inner = width - 10,
-      segment = wide ? 130 : 77,
+      segment = wide ? 130 + spread * 18 : 77 + fold * 49,
       right = (inner - segment) / 2;
     const actionKey = (id, label, x, w, cmd = id, col = white, sz = 15) =>
       btn(id, label, x, bottom, w, 37, cmd, col, sz, { z: 19, d: 12, pitch: 0.19 });

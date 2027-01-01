@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 8;
+  RULESET_VERSION = 9;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -280,6 +280,7 @@ export function create(count, humans, rolls) {
   return {
     players,
     casino: true,
+    spun: [],
     bankNo: 1,
     wagers: true,
     highStakes: true,
@@ -319,6 +320,11 @@ export function valid(g) {
       p.length <= 6 &&
       p.some((a) => !a.bot) &&
       !!current(g) &&
+      (g.spun == null ||
+        (Array.isArray(g.spun) &&
+          g.spun.length <= p.length &&
+          new Set(g.spun).size === g.spun.length &&
+          g.spun.every((i) => Number.isInteger(i) && !!p[i]))) &&
       p.every(
         (a) =>
           typeof a.name === 'string' &&
@@ -502,7 +508,7 @@ function payTickets(g, winner, unfinished = false) {
 }
 function checkFinish(g, p) {
   if (p.score < 100) return;
-  g.winner = g.turn;
+  g.winner = g.players.indexOf(p);
   payTickets(g, -1, true);
 }
 export function reason(g, id, actor = g.turn) {
@@ -522,7 +528,7 @@ export function reason(g, id, actor = g.turn) {
   return '';
 }
 export function act(g, a, actor = g.turn) {
-  if (!g.players[actor] || (actor !== g.turn && a.type !== 'use' && a.type !== 'safe')) return false;
+  if (!g.players[actor] || (actor !== g.turn && !['use', 'safe', 'spin'].includes(a.type))) return false;
   if (g.winner >= 0 || (g.bank && g.passed.includes(g.turn))) return false;
   const p = g.players[actor],
     h = p.hand,
@@ -564,7 +570,7 @@ export function act(g, a, actor = g.turn) {
     g.drawn = true;
     return report(g, name + line);
   }
-  if (a.type !== 'use' && !g.drawn && canTake(g)) return false;
+  if (a.type !== 'use' && a.type !== 'spin' && !g.drawn && canTake(g)) return false;
   if (a.type === 'set') {
     const m = match(a.ids);
     if (!m || g.played || !a.ids.every((id) => h.includes(id))) return false;
@@ -581,15 +587,17 @@ export function act(g, a, actor = g.turn) {
 
   if (a.type === 'spin') {
     const tier = a.tier;
-    if (g.bought || !Number.isInteger(tier) || !reels[tier] || p.score < reels[tier].cost) return false;
+    if (g.spun.includes(actor) || !Number.isInteger(tier) || !reels[tier] || p.score < reels[tier].cost)
+      return false;
     const { cost } = reels[tier],
       result = prize(tier, Math.random());
-    g.bought = true;
+    g.spun.push(actor);
+    if (actor === g.turn) g.bought = true;
     p.score -= cost;
     if (result === 0) p.score += cost * 2;
     if (result > 0) h.push(111 + 4 * g.serial++ + result - 4);
     checkFinish(g, p);
-    g.spin = { seq: (g.spin?.seq || 0) + 1, actor: g.turn, tier, result };
+    g.spin = { seq: (g.spin?.seq || 0) + 1, actor, tier, result };
     return report(
       g,
       name +
@@ -677,6 +685,7 @@ export function act(g, a, actor = g.turn) {
     } while (g.bank && (g.owner === g.turn || g.passed.includes(g.turn)));
     g.drawn = g.played = g.bought = g.used = false;
     g.interrupts = [];
+    g.spun = [];
     g.number++;
     refill(g);
   }
