@@ -3,6 +3,7 @@ import { boardTexture } from './board.js';
 import { carvedKey, legend, hovering } from './keys.js';
 import { dispose, fillBatch, pieces, pose } from './studio.js';
 import { lessonGame } from './school.js';
+import { impression, turnLeaf } from './school-turn.js';
 
 const pi = Math.PI;
 const finish = (color, options) => new T.MeshStandardMaterial({ color, roughness: 0.88, ...options });
@@ -405,9 +406,27 @@ export function teach(station, r, cam) {
     !document.documentElement.classList.contains('quiet') &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const items = (station.parts ??= new Map());
-  if (station.leaf !== leaf) {
-    station.turn = motion && station.leaf ? now : null;
-    station.leaf = leaf;
+  const sheet = r.sheet;
+  sheet.impression = impression;
+  let restored = false;
+  if (station.flip) {
+    if (sheet.pageTurn === station.flip.job && motion && station.flip.draw(now)) {
+      sheet.repaint();
+      // The fold shades the page directly. The stationary binding casts
+      // exactly the same shadow, so the depth pass stays cached.
+      return 'paper';
+    }
+    const settled = sheet.pageTurn === station.flip.job;
+    station.flip.remove();
+    station.flip = null;
+    restored = true;
+    if (settled) sheet.finishTurn(true);
+  }
+  if (sheet.pageTurn) {
+    station.flip = turnLeaf(station, r, paper, sheet.pageTurn);
+    station.flip.draw(now);
+    sheet.repaint();
+    return true;
   }
   const planes = (station.planes ??= [1, -1].map(() => ({ normal: new T.Vector3(), constant: 0 })));
   const a = group.rotation.y;
@@ -417,24 +436,7 @@ export function teach(station, r, cam) {
     p.constant = -p.normal.dot(group.position) + (paper.h / 2 - sign * paper.z) * r.unit;
   }
   let moving = false,
-    changed = false;
-  // A little flex at the free corner when a new page settles. Never fade
-  // the paper or the text, and keep the flat area under the board fixed.
-  if (station.turn != null) {
-    const u = motion ? Math.min(1, (now - station.turn) / 420) : 1;
-    const geometry = group.userData.paper.geometry,
-      p = geometry.attributes.position;
-    const original = (station.flat ??= p.clone());
-    for (let i = 0; i < p.count; i++) {
-      const corner = Math.max(0, (p.getX(i) / paper.w - p.getY(i) / paper.h - 0.75) * 4);
-      p.setZ(i, original.getZ(i) + 11 * corner ** 2 * Math.sin(pi * u) * (1 - u));
-    }
-    p.needsUpdate = true;
-    geometry.computeVertexNormals();
-    if (u === 1) station.turn = null;
-    else moving = true;
-    changed = true;
-  }
+    changed = restored;
   for (const [el, it] of items) {
     if (!leaf.contains(el) || it.w !== el.offsetWidth || it.h !== el.offsetHeight) {
       group.remove(it.root);

@@ -239,7 +239,11 @@ export function mountDesk(world, cam, sun, renderer) {
     cap.scale.y = amount;
     cap.position.y = r.height + depth * amount * 0.5;
   });
-  if (r.school && teach(data.station, r, cam)) renderer.shadowMap.needsUpdate = true;
+  if (r.school) {
+    const change = teach(data.station, r, cam);
+    if (change === 'paper') hoverChanged = true;
+    else if (change) renderer.shadowMap.needsUpdate = true;
+  }
   if (r.side > 0) adjustControls(data.station, r, renderer, cam.redraw);
   if (r.sheet.dataset.solid !== 'true') r.sheet.dataset.solid = 'true';
   return hoverChanged;

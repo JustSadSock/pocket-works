@@ -322,8 +322,8 @@ export function school({ opt, popup, fx, persist, btn, redraw }) {
     if (opt.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       response.animate(
         [
-          { opacity: 0.3, transform: 'translateY(4px)' },
-          { opacity: 1, transform: 'none' },
+          { opacity: 0.3 },
+          { opacity: 1 },
         ],
         { duration: 200 },
       );

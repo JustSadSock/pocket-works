@@ -662,8 +662,36 @@ function pointerSource(e) {
 }
 for (const event of ['pointerover', 'pointerdown']) document.addEventListener(event, pointerSource, true);
 const travel = desk(sheet, root, animate, () => renderer3d);
-function popup(title, body) {
+// A new interaction takes precedence over the last part of a turn.
+function finishTurn(settled = false) {
+  if (!sheet.pageTurn) return;
+  sheet.pageTurn.outgoing.remove();
+  sheet.pageTurn.heading.style.opacity = '';
+  sheet.pageTurn = null;
+  delete sheet.dataset.turning;
+  if (settled) fx('leafRest', sheet);
+  else travel.refresh();
+}
+sheet.finishTurn = finishTurn;
+for (const event of ['pointerdown', 'keydown', 'wheel', 'click', 'cancel'])
+  sheet.addEventListener(event, () => finishTurn(), true);
+window.addEventListener('resize', () => finishTurn());
+function captureLesson() {
+  if (!renderer3d || !sheet.dataset.solid) return;
+  try {
+    return sheet.impression?.(sheet);
+  } catch (error) {
+    // A device can lose its graphics context between the tap and the first frame.
+    console.warn('Go: page capture unavailable', error);
+  }
+}
+function popup(title, body, lessonPage = false) {
   haltReel();
+  finishTurn();
+  const oldTitle = sheet.querySelector('h2')?.textContent;
+  const turning =
+    lessonPage && sheet.open && animate() && sheet.hasAttribute('data-school') && oldTitle !== title;
+  const before = turning && captureLesson();
   const previous =
     sheet.open && animate()
       ? { box: sheet.getBoundingClientRect(), title: sheet.querySelector('h2')?.textContent }
@@ -713,6 +741,40 @@ function popup(title, body) {
   if (!sheet.open) sheet.showModal();
   travel.open(station);
   sheet.scrollTop = 0;
+  if (turning) {
+    const leaf = sheet.querySelector('.recordLeaf');
+    const reverse = leaf.classList.contains('syllabus');
+    // The problem is populated by the lesson immediately after popup returns.
+    queueMicrotask(() => {
+      if (!sheet.open || !leaf.isConnected || !animate()) return;
+      travel.refresh();
+      const after = before && captureLesson();
+      const duration = reverse ? 530 : 580;
+      if (after) {
+        const heading = sheet.querySelector('h2');
+        const outgoing = heading.cloneNode(false);
+        outgoing.removeAttribute('id');
+        outgoing.setAttribute('aria-hidden', 'true');
+        outgoing.textContent = oldTitle;
+        outgoing.style.cssText = 'position:absolute;pointer-events:none';
+        heading.after(outgoing);
+        sheet.pageTurn = { before, after, reverse, duration, outgoing, heading };
+        sheet.dataset.turning = '';
+        travel.refresh();
+      } else {
+        leaf.animate([
+          { clipPath: reverse ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)' },
+          { clipPath: 'inset(0)' },
+        ], { duration: 330, easing: 'ease-out' });
+      }
+      fx('leaf', sheet);
+      if (!after)
+        sheet.querySelector('h2').animate(
+          [{ opacity: 0, translate: '0 3px' }, { opacity: 1, translate: 'none' }],
+          { duration: 260, delay: 85, fill: 'backwards' },
+        );
+    });
+  }
   if (!station && !wasStation) turnPage(previous);
 }
 function cancel() {
@@ -739,6 +801,7 @@ function disconnect(leave) {
   offline = locked = false;
 }
 sheet.onclose = () => {
+  finishTurn();
   if ($('goban')?.clockLayout) redraw();
   $('toast')?.remove();
 };
@@ -1354,7 +1417,7 @@ function settings() {
   }
 }
 const notebook = journal({ records: () => archive, opt, popup, btn, persist, fx, sheet });
-const course = school({ opt, popup, fx, persist, btn, redraw });
+const course = school({ opt, popup: (title, body) => popup(title, body, true), fx, persist, btn, redraw });
 function clockFace() {
   if (!clock || replay !== null) return '';
   return (
@@ -1895,6 +1958,7 @@ function drop3d() {
   document.documentElement.classList.remove('glTable', 'warming');
 }
 function fallback3d(error) {
+  if (sheet.pageTurn) finishTurn(true);
   console.warn('Go 3D', error);
   unavailable = true;
   drop3d();
@@ -3869,6 +3933,26 @@ document.addEventListener('click', async (e) => {
   if (a === 'field') {
     toggleMap();
     fx(mapOn ? 'latch' : 'release', e.target.closest('button'));
+  }
+  // The coach belongs to another volume. Exchange both bindings together,
+  // including the live WebGL surface and the type in the native dialog.
+  if (a === 'train' && sheet.hasAttribute('data-school') && animate()) {
+    fx('leaf', sheet);
+    if (document.startViewTransition) {
+      const cover = sheet.querySelector('.syllabus');
+      htmlRoot.dataset.bookTransfer = '';
+      const change = document.startViewTransition(() => {
+        if (sheet.open && cover?.isConnected) notebook.action(a, k);
+      });
+      change.finished.finally(() => delete htmlRoot.dataset.bookTransfer);
+    } else {
+      notebook.action(a, k);
+      sheet.querySelector('.recordLeaf')?.animate(
+        [{ translate: '0 12px', opacity: 0 }, { translate: 'none', opacity: 1 }],
+        { duration: 290, easing: 'ease-out' },
+      );
+    }
+    return;
   }
   notebook.action(a, k);
   course.action(a, k);

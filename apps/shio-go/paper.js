@@ -11,7 +11,7 @@ export function printLeaf(page, side) {
   const w = page.offsetWidth,
     h = page.offsetHeight;
   const image = document.createElement('canvas');
-  const dpi = Math.min(2, Math.max(1.5, devicePixelRatio), 1600 / Math.max(w, h));
+  const dpi = Math.min(2, 1600 / Math.max(w, h));
   image.width = Math.round(w * dpi);
   image.height = Math.round(h * dpi);
   const ctx = image.getContext('2d');
@@ -47,8 +47,15 @@ export function printLeaf(page, side) {
     ctx.fillStyle = cs.color;
     ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + width / 2, y + height / 2 + 1, width);
+    ctx.textBaseline = 'alphabetic';
+    const metrics = ctx.measureText(text);
+    const shift = (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+    ctx.fillText(
+      text,
+      x + width / 2,
+      y + height / 2 + (Number.isFinite(shift) ? shift : parseFloat(cs.fontSize) * 0.32),
+      width,
+    );
   }
   if (page.classList.contains('blankLeaf')) label(page, page.textContent, [0, 0, w, h]);
   for (const el of page.querySelectorAll('time,h3,strong,.studyPrint span,small')) label(el, el.textContent);
@@ -69,7 +76,20 @@ export function printLeaf(page, side) {
     label(parent, parent.firstChild.textContent.trim(), [x, y, box[0] - x - 8, height]);
     ctx.fillStyle = '#cfa66733';
     ctx.fillRect(...box);
-    label(select, select.selectedOptions[0].text + '  ▾', box);
+    const [left, top, width, rows] = box;
+    const text = select.selectedOptions[0].text;
+    const cs = getComputedStyle(select);
+    ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    label(select, text, [left + 6, top, ctx.measureText(text).width, rows - 1]);
+    const xTip = left + width - 11,
+      yTip = top + rows / 2;
+    ctx.beginPath();
+    ctx.strokeStyle = cs.color;
+    ctx.lineWidth = 1.5;
+    ctx.moveTo(xTip - 4, yTip - 2);
+    ctx.lineTo(xTip, yTip + 2);
+    ctx.lineTo(xTip + 4, yTip - 2);
+    ctx.stroke();
   }
   const action = page.querySelector('.studyEntry');
   if (action) {
@@ -212,12 +232,14 @@ export function bindPaper(spread) {
     frame.className = 'leafMotion';
     frame.setAttribute('aria-hidden', 'true');
     frame.inert = true;
-    if (!narrow || dir < 0) {
-      const still = previous[dir > 0 ? 0 : count - 1];
-      still.classList.add(dir > 0 ? 'folioLeft' : 'folioRight');
+    // Leave the original type and board in place until the turning face
+    // covers them. The opposite page remains seated until the fold lands.
+    const outgoing = previous[dir > 0 ? count - 1 : 0];
+    for (const [index, still] of previous.entries()) {
+      if (!narrow) still.classList.add(index === 0 ? 'folioLeft' : 'folioRight');
       still.style.cssText =
         'position:absolute;top:0;left:' +
-        (dir > 0 || narrow ? 0 : w + gap) +
+        (index === 0 ? 0 : w + gap) +
         'px;width:' +
         w +
         'px;height:' +
@@ -233,7 +255,7 @@ export function bindPaper(spread) {
     shade.className = 'paperShade';
     frame.append(shade);
     const overhang = Math.ceil(w * (narrow ? 0.14 : 0.36));
-    const scale = Math.min(2, Math.max(1.25, devicePixelRatio), 1750 / Math.max(width, h + overhang));
+    const scale = Math.min(2, Math.max(1.8, devicePixelRatio), 1850 / Math.max(width, h + overhang));
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round((h + overhang) * scale);
     canvas.style.cssText = 'width:100%;height:' + (h + overhang) + 'px;top:-' + overhang + 'px';
@@ -264,6 +286,14 @@ export function bindPaper(spread) {
     function draw(p) {
       value = clamp(p);
       const t = narrow && dir < 0 ? 1 - value : value;
+      // Blend only at the flat endpoints, before any appreciable rotation.
+      // A cancelled drag follows the same handoff in the opposite direction.
+      const take = clamp(value / 0.016);
+      const land = clamp((1 - value) / 0.016);
+      const comingBack = narrow && dir < 0;
+      outgoing.style.opacity = comingBack ? 1 : 1 - clamp((value - 0.016) / 0.009);
+      frame.style.opacity = land;
+      leaf.style.opacity = comingBack ? 1 : take;
       const arc = Math.sin(pi * t);
       const hinge = gap * 0.5 * Math.cos(pi * t);
       if (!hardware) {
