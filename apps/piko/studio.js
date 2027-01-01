@@ -1,0 +1,461 @@
+import * as T from './assets/table.min.js';
+import { cloth, card } from './print.js';
+import { gold, inks, navy, white } from './art.js';
+export function canvas(w, h, paint, ratio = 2.5) {
+  const c = document.createElement('canvas');
+  const r = Math.min(ratio, 2048 / Math.max(w, h));
+  c.width = Math.ceil(w * r);
+  c.height = Math.ceil(h * r);
+  const ctx = c.getContext('2d');
+  ctx.scale(c.width / w, c.height / h);
+  paint(ctx, w, h);
+  return c;
+}
+function texture(c) {
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+export function dispose(obj) {
+  obj?.traverse?.((a) => {
+    a.geometry?.dispose();
+    a.material?.map?.dispose();
+    a.material?.dispose();
+  });
+  obj?.removeFromParent?.();
+}
+function shape(w, h, r) {
+  const a = w / 2,
+    b = h / 2,
+    t = new T.Shape();
+  r = Math.max(0.01, Math.min(r, a - 0.01, b - 0.01));
+  t.moveTo(-a + r, -b);
+  t.lineTo(a - r, -b);
+  t.quadraticCurveTo(a, -b, a, -b + r);
+  t.lineTo(a, b - r);
+  t.quadraticCurveTo(a, b, a - r, b);
+  t.lineTo(-a + r, b);
+  t.quadraticCurveTo(-a, b, -a, b - r);
+  t.lineTo(-a, -b + r);
+  t.quadraticCurveTo(-a, -b, -a + r, -b);
+  return t;
+}
+function place(group, mesh, x, y, z, rx = 0, ry = 0, rz = 0) {
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, rz, 'ZXY');
+  group.add(mesh);
+  return mesh;
+}
+// Batch the lacquered parts of each independent object, keeping its local pivot.
+// The inked surfaces below stay separate so that their paper stock can be reprinted.
+function model(group, gloss = 24) {
+  const parts = [];
+  function add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
+    if (geo.index) geo = geo.toNonIndexed();
+    if (rx) geo.rotateX(rx);
+    if (ry) geo.rotateY(ry);
+    if (rz) geo.rotateZ(rz);
+    geo.translate(x, y, z);
+    const c = new T.Color(col),
+      a = new Float32Array(geo.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) {
+      a[i] = c.r;
+      a[i + 1] = c.g;
+      a[i + 2] = c.b;
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(a, 3));
+    parts.push(geo);
+  }
+  const slab = (x, y, z, w, h, d, r, col, rx, rz) =>
+    add(r ? new T.RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), col, x, y, z, rx, 0, rz);
+  const oval = (x, y, z, a, b, c, col, rx, ry, rz) =>
+    add(new T.SphereGeometry(1, 16, 10).scale(a, b, c), col, x, y, z, rx, ry, rz);
+  const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
+    add(new T.CylinderGeometry(r1, r2, h, 24), col, x, y, z, Math.PI / 2 + rx, ry, rz);
+  const ring = (x, y, z, r, thick, col, rx = 0) => add(new T.TorusGeometry(r, thick, 7, 36), col, x, y, z, rx);
+  function relief(path, x, y, z, d, b, col, rz = 0) {
+    const geo = new T.ExtrudeGeometry(path, {
+      depth: d - 2 * b,
+      bevelEnabled: b > 0,
+      bevelSegments: 2,
+      bevelSize: b,
+      bevelThickness: b,
+      curveSegments: d > 10 ? 11 : 5,
+    });
+    add(geo, col, x, y, z + b, 0, 0, rz);
+  }
+  function finish(shadow = true) {
+    if (!parts.length) return;
+    const mesh = new T.Mesh(
+      T.mergeGeometries(parts),
+      new T.MeshPhongMaterial({ vertexColors: true, shininess: gloss, specular: gloss > 42 ? 0x663910 : 0x28211d })
+    );
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = shadow;
+    group.add(mesh);
+    parts.forEach((p) => p.dispose());
+    parts.length = 0;
+    return mesh;
+  }
+  return { add, slab, oval, lathe, ring, relief, finish };
+}
+function print(g, pic, w, h, r, x, y, z, alpha = false, rx = 0, rz = 0) {
+  const geo = new T.ShapeGeometry(shape(w, h, r), 6);
+  const { uv, position: p } = geo.attributes;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / w, 0.5 + p.getY(i) / h);
+  const m = new T.Mesh(
+    geo,
+    new T.MeshPhongMaterial({
+      map: texture(pic),
+      transparent: alpha,
+      depthWrite: !alpha,
+      shininess: 20,
+      specular: 0x0b0b0b,
+      emissive: 0x060505,
+    })
+  );
+  m.receiveShadow = true;
+  return place(g, m, x, y, z, rx, 0, rz);
+}
+const caramel = '#b96630',
+  birch = '#f4b869',
+  wood = '#8f4426',
+  brass = '#ffa832',
+  pine = '#10584f';
+const pi = Math.PI;
+
+// Z is height. The edge and seats stay fixed while the camera visits the stand,
+// the market and the near rack. The stage also exists behind every dialog.
+export function studio(wide, span) {
+  const group = new T.Group(),
+    { slab, lathe, oval, ring, finish } = model(group);
+  const tw = wide ? Math.max(1030, span * 1.07) : Math.max(665, span * 1.22),
+    th = wide ? 743 : 974,
+    cy = wide ? 57 : 87;
+  const r = wide ? 230 : 260;
+  const body = model(group);
+  for (const [z, d, margin, col, b] of [
+    [-78, 51, 0, wood, 8],
+    [-37, 11, 7, brass, 3],
+    [-28, 24, 10, caramel, 6],
+    [-16, 13, 0, birch, 4],
+    [-7, 6, -17, wood, 2],
+    [-5, 4.45, -21, gold, 1.5],
+    [-3, 2.7, -25, pine, 1],
+  ]) {
+    body.relief(shape(tw + margin * 2, th + margin * 2, r + margin), 0, cy, z, d, b, col);
+  }
+  body.finish();
+  const felt = canvas(
+    tw - 54,
+    th - 54,
+    (c, w, h) => {
+      cloth(c, w, h);
+      c.strokeStyle = '#094b4d70';
+      c.lineWidth = 4;
+      c.beginPath();
+      c.roundRect(11, 11, w - 22, h - 22, r - 38);
+      c.stroke();
+      c.setLineDash([7, 6]);
+      c.strokeStyle = '#fff7b888';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.roundRect(15, 15, w - 30, h - 30, r - 42);
+      c.stroke();
+      c.setLineDash([]);
+      c.strokeStyle = '#fffec13b';
+      c.lineWidth = 2.5;
+      for (const size of [146, 154]) {
+        c.beginPath();
+        c.arc(w / 2, h / 2, size, 0, 2 * pi);
+        c.stroke();
+      }
+    },
+    1.65
+  );
+  print(group, felt, tw - 54, th - 54, r - 27, 0, cy, 0);
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) {
+      lathe(s * (tw / 2 - 130), cy + t * (th / 2 - 150), -230, 44, 28, 354, caramel);
+    }
+  for (let j = -12; j <= 13; j++)
+    slab(0, j * 132, -423, 4700, 132, 25, 4, ['#df995c', '#e7ab6c', '#d6935a', '#ebae6a'][(j + 12) % 4]);
+  const wall = 1280;
+  slab(0, wall + 18, 235, 4800, 40, 1470, 0, '#ffdf9d');
+  for (let j = -18; j <= 18; j++) slab(j * 115, wall - 4, 260, 52, 5, 1470, 0, '#ffeaba');
+  slab(0, wall - 8, -241, 4800, 30, 370, 4, '#9ecbaa');
+  slab(0, wall - 36, -56, 4800, 43, 33, 6, '#fff1cc');
+  slab(-110, wall - 40, 430, 1270, 50, 932, 5, '#fff6cf');
+  slab(-110, wall - 73, 430, 1196, 30, 858, 0, '#81d6ea');
+  for (let j = 0; j < 7; j++) {
+    oval(-616 + 172 * j, wall - 98, 95 + 31 * Math.cos(j * 4), 115, 23, 123, '#7cc977');
+    oval(-560 + 168 * j, wall - 118, 44 + 38 * Math.sin(j * 8), 125, 30, 105, '#4baf77');
+  }
+  for (const x of [-705, -305, 85, 485]) slab(x, wall - 151, 430, 28, 37, 870, 3, '#fff5db');
+  for (const z of [5, 456, 870]) slab(-110, wall - 153, z, 1240, 40, 24, 3, white);
+  slab(-110, wall - 174, -12, 1340, 167, 40, 9, '#edaa59');
+  for (const s of [-1, 1]) {
+    const x = s * (wide ? 665 : 432),
+      y = 850;
+    lathe(x, y, -235, 133, 99, 352, '#ed734c');
+    lathe(x, y, -65, 143, 143, 42, '#ffb35d');
+    for (let j = -3; j <= 3; j++) {
+      const bend = j * 0.36;
+      oval(
+        x + j * 40,
+        y + Math.sin(j * 23) * 98,
+        81 + 108 * Math.cos(j * 4),
+        55,
+        35,
+        222,
+        ['#15a178', '#57be62', '#a8d758'][(j + 3) % 3],
+        0.23 * Math.sin(j),
+        bend
+      );
+    }
+  }
+  finish(false);
+  return group;
+}
+function chair(g, width, color) {
+  const { slab, lathe, finish } = model(g);
+  const w = width;
+  for (const s of [-1, 1]) {
+    lathe(s * w * 0.4, 62, 80, 8, 8, 151, caramel);
+    lathe(s * w * 0.4, 62, 136, 10, 10, 12, gold);
+  }
+  slab(0, 62, 116, w, 26, 85, 12, caramel);
+  slab(0, 52, 117, w - 10, 20, 73, 10, color);
+  slab(0, 10, 8, w - 12, 128, 16, 7, color);
+  finish();
+}
+// A player is a turned wooden animal. Its eyes, muzzle, ears, bib and paws
+// are solid pieces, with a private fan facing the far side of the table.
+function friend(g, o) {
+  const { slab, lathe, oval, ring, finish } = model(g);
+  const i = o.seat % 6,
+    col = ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
+  const dark = '#39203c',
+    cream = '#fff0cd';
+  chair(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][i]);
+  oval(0, 0, 48, 49, 45, 42, col);
+  oval(0, -32, 43, 36, 18, 28, cream);
+  lathe(0, 0, 68, 50, 48, 14, o.active ? gold : pine);
+  ring(0, 0, 71, 49, 3, white);
+  const z = 119;
+  oval(0, -5, z, 61, 53, 53, col);
+  if (i === 3) {
+    for (const s of [-1, 1]) oval(s * 7, 0, z + 51, 7, 9, 16, '#f39525', 0, s * 0.5);
+  } else if (i === 1) {
+    oval(0, -2, z + 46, 5, 6, 14, '#54d9f3');
+    for (const s of [-1, 1]) oval(s * 9, -2, z + 58, 6, 6, 13, '#89e1fe', 0, s * 0.93);
+  } else
+    for (const s of [-1, 1]) {
+      if (i === 5) {
+        oval(s * 26, 0, z + 58, 14, 15, 37, col, 0, s * 0.16);
+        oval(s * 27, -10, z + 60, 8, 7, 28, '#ffb793', 0, s * 0.16);
+      } else if (i === 4) {
+        oval(s * 35, 0, z + 32, 17, 19, 23, col, 0, s * 0.55);
+        oval(s * 23, -45, z + 2, 26, 14, 29, cream);
+      } else {
+        lathe(s * 39, -6, z + 39, 3, 22, 46, col, 0, s * 0.3);
+        lathe(s * 38, -16, z + 40, 1, 12, 29, '#fa8974', 0, s * 0.3);
+      }
+    }
+  for (const s of [-1, 1]) {
+    oval(s * 22, i === 4 ? -60 : -54, z + 3, i === 4 ? 9 : 6, 5, i === 4 ? 11 : 8, dark);
+    oval(s * 21 - 1, i === 4 ? -64 : -58, z + 6, 2, 2, 2, white);
+    oval(s * 37, -47, z - 8, 8, 3, 4, '#ee7565', 0, 0, s * 0.45);
+    oval(s * 44, -50, 34, 16, 21, 17, col);
+    if (i === 0 || i === 2 || i === 5) oval(s * 8, -55, z - 13, 12, 6, 9, cream);
+  }
+  if (i === 3 || i === 4) oval(0, -58, z - 8, 12, 10, 7, '#ff8d25');
+  else if (i === 1) {
+    oval(0, -50, z - 16, 20, 7, 8, cream);
+    oval(0, -57, z - 13, 6, 2, 3, dark);
+  } else oval(0, -62, z - 9, 6, 5, 4, dark);
+  finish();
+  if (o.count > 0) {
+    const n = Math.min(5, o.count);
+    for (let j = 0; j < n; j++) {
+      const a = j - (n - 1) / 2;
+      const leaf = new T.Group();
+      place(g, leaf, a * 14, -73 - a * 2.4, 56 - a * a * 2, 1.72, 0, -a * 0.05);
+      const m = model(leaf);
+      m.slab(0, 0, 0, 44, 62, 2, 1, white, 0, a * -0.15);
+      m.finish();
+      print(
+        leaf,
+        canvas(200, 280, (c) => card(c, -1), 0.45),
+        44,
+        62,
+        4,
+        0,
+        0,
+        1.08,
+        false,
+        0,
+        -a * 0.15
+      );
+    }
+  }
+}
+
+function letters(group) {
+  const m = model(group, 32);
+  for (let i = 0; i < 4; i++) {
+    const path = new T.Shape();
+    const trace = (points) => {
+      points.forEach(([x, y], j) => path[j ? 'lineTo' : 'moveTo'](x, y));
+      path.closePath();
+    };
+    if (i === 0)
+      trace([
+        [-32, -37],
+        [-32, 37],
+        [32, 37],
+        [32, -37],
+        [12, -37],
+        [12, 17],
+        [-12, 17],
+        [-12, -37],
+      ]);
+    if (i === 1)
+      trace([
+        [-32, -37],
+        [-32, 37],
+        [-12, 37],
+        [-12, -2],
+        [13, 37],
+        [32, 37],
+        [32, -37],
+        [12, -37],
+        [12, 2],
+        [-13, -37],
+      ]);
+    if (i === 2)
+      trace([
+        [-32, -37],
+        [-32, 37],
+        [-12, 37],
+        [-12, 9],
+        [9, 37],
+        [33, 37],
+        [6, 1],
+        [34, -37],
+        [8, -37],
+        [-12, -9],
+        [-12, -37],
+      ]);
+    if (i === 3) {
+      path.absellipse(0, 0, 33, 38, 0, 2 * pi, false);
+      const hole = new T.Path();
+      hole.absellipse(0, 0, 13, 18, 0, 2 * pi, true);
+      path.holes.push(hole);
+    }
+    const x = (i - 1.5) * 78,
+      y = [1, 4, 6, 3][i],
+      a = [0.064, 0.02, -0.06, -0.1][i];
+    m.relief(path, x, y, -12, 21, 6, navy, a);
+    m.relief(path, x, y, 1, 15, 5, white, a);
+    m.relief(path, x, y, 13, 10, 2, [inks[0], gold, inks[3], inks[2]][i], a);
+  }
+  m.finish();
+}
+const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+export function solid(o, sides) {
+  const { w, h, d = 0, r = 0, kind } = o;
+  const g = new T.Group();
+  if (kind === 'friend') {
+    friend(g, o);
+    return g;
+  }
+  if (kind === 'title') {
+    letters(g);
+    return g;
+  }
+  const m = model(g, kind === 'coin' ? 70 : kind === 'die' ? 45 : 23);
+  if (kind === 'marker') {
+    m.lathe(0, 0, -1, 18, 19, 6, o.tint);
+    m.ring(0, 0, 2, 16, 1.8, white);
+    if (o.bot) {
+      m.slab(0, 0, 5, 24, 18, 8, 4, navy);
+      for (const x of [-5, 5]) m.oval(x, 0, 9, 2.4, 3, 1.7, white);
+      m.lathe(0, 10, 6, 1, 1, 6, navy, Math.PI / 2);
+      m.oval(0, 13, 6, 2, 2, 2, navy);
+    } else {
+      m.oval(0, 5, 6, 6, 6, 6, navy);
+      m.slab(0, -6, 5, 18, 8, 7, 4, navy);
+    }
+  } else if (kind === 'die') {
+    m.add(new T.RoundedBoxGeometry(w, w, w, 3, w * 0.156), '#fff6d7', 0, 0, 0);
+    for (const [x, y, z, i] of sides) {
+      const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(x, y, z));
+      for (const j of pips[i - 1]) {
+        const dot = new T.SphereGeometry(1, 10, 6)
+          .scale(1, 1, 0.3)
+          .scale(...Array(3).fill(w * (i === 1 ? 0.114 : 0.068)));
+        dot.translate(((j % 3) - 1) * w * 0.227, (Math.floor(j / 3) - 1) * w * 0.227, w * 0.496);
+        m.add(dot.applyQuaternion(q), i === 1 ? inks[0] : navy, 0, 0, 0);
+      }
+    }
+  } else if (kind === 'coin') {
+    const rim = o.half ? '#bbd5e7' : '#ffd258';
+    m.lathe(0, 0, 0, w * 0.485, w * 0.485, d, o.edge);
+    for (const s of [-1, 1]) m.ring(0, 0, s * d * 0.41, w * 0.455, w * 0.038, rim);
+    for (let j = 0; j < 22; j++) {
+      const a = (pi * 2 * j) / 22;
+      m.slab(w * 0.482 * Math.cos(a), w * 0.482 * Math.sin(a), 0, w * 0.026, w * 0.036, d * 0.7, 0, rim, 0, a);
+    }
+    print(g, o.pic, w * 0.88, h * 0.88, w * 0.44, 0, 0, d / 2 + 0.06);
+  } else if (kind === 'stand') {
+    m.slab(0, 0, 0, w, h, d, Math.min(d * 0.4, 7), o.edge || caramel);
+    m.slab(0, 0, d * 0.35, w - 5, h - 5, d * 0.5, 3, o.tint || birch);
+  } else if (kind === 'ink') {
+    print(g, o.pic, w, h, 0, 0, 0, 0.06, true);
+  } else {
+    const isKey = kind === 'key',
+      isTray = kind === 'tray',
+      isPaper = kind === 'card' || kind === 'deck';
+    const bevel = isPaper ? 0.42 : Math.min(d * 0.29, r * 0.37, 4);
+    if (o.id === 'stock') {
+      for (let j = 0; j < o.layers; j++) {
+        const z = -d / 2 + ((j + 0.5) * d) / o.layers;
+        m.slab(Math.sin(j) * 0.48, 0, z, w - 0.8, h - 0.8, d / o.layers, 0.38, j % 2 ? '#ffe9c9' : '#cea77f');
+      }
+    } else {
+      m.relief(shape(w - 2 * bevel, h - 2 * bevel, r - bevel), 0, 0, -d / 2, d, bevel, o.edge || wood);
+    }
+    if (isKey || isTray) {
+      m.relief(shape(w - 3, h - 3, r - 1), 0, 0, d / 2 - 3.6, 4, 1.4, o.top || birch);
+      if (isKey && o.cmd) m.relief(shape(w + 2, h + 2, r + 1), 0, 0, -d / 2 - 1.5, 2.8, 1.1, '#734223');
+      if (isTray && o.frame) {
+        for (const s of [-1, 1])
+          for (const t of [-1, 1]) {
+            m.oval(s * (w * 0.5 - 12), t * (h * 0.5 - 12), d / 2 + 0.6, 3.3, 3.3, 1.6, brass);
+          }
+      }
+    }
+    print(
+      g,
+      o.pic,
+      w - (isPaper ? 0.6 : 5),
+      h - (isPaper ? 0.6 : 5),
+      isPaper ? r : r - 2,
+      0,
+      0,
+      d / 2 + (isPaper ? 0.06 : 0.5)
+    );
+    if (o.raised) {
+      const x = -w * 0.32,
+        y = h * 0.38;
+      m.lathe(x, y, 2.1, 10, 10, 3, navy);
+      m.slab(x - 3, y - 1, 4, 6, 2.2, 1, 0, white, 0, -0.81);
+      m.slab(x + 2, y + 0.3, 4, 11, 2.2, 1, 0, white, 0, 0.89);
+    }
+    if (isPaper) print(g, o.back, w - 0.6, h - 0.6, r, 0, 0, -d / 2 - 0.06, false, pi);
+  }
+  m.finish();
+  return g;
+}

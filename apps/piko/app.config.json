@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "piko",
+  "name": "Пико",
+  "shortName": "Пико",
+  "description": "Собирайте карты по теме или цвету и перехватывайте общий банк. До 50 очков с ботами или вдвоём–вшестером за одним экраном.",
+  "version": "1.0.0",
+  "releaseDate": "2027-01-01",
+  "releaseDateTime": "2027-01-01T10:48:44.042Z",
+  "changelog": [
+    "Первая партия на бирюзовом сукне. 96 рисунков, шесть цветов, восемь особых карт и общий банк."
+  ],
+  "status": "active",
+  "preset": "game-2d",
+  "accent": "#e94745",
+  "backgroundColor": "#178d80",
+  "themeColor": "#178d80",
+  "orientation": "any",
+  "cacheName": "piko-v1.0.0",
+  "storageNamespace": "pocket-works:piko",
+  "tags": [
+    "game-2d",
+    "Карты",
+    "3D",
+    "offline"
+  ],
+  "order": 100
+}
