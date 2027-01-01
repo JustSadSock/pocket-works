@@ -13,7 +13,10 @@
         "tests/passages.test.mjs",
         "tests/locks-boundary.test.mjs",
         "tests/essential-extras.test.mjs",
-        "tests/campaign.test.mjs"
+        "tests/campaign.test.mjs",
+        "tests/brine.test.mjs",
+        "tests/fair.test.mjs",
+        "tests/pier-seams.test.mjs"
       ],
       "tier": "smoke"
     },

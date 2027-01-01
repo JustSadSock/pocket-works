@@ -318,3 +318,17 @@ h2{font-size:clamp(24px,5vw,37px);margin:0 0 .5em;letter-spacing:-.03em}
  #paper[data-view="trials"] :is(h2,small,.back){grid-column:1/-1}
  #paper[data-view="trials"] button:not(.back){font-size:clamp(11px,1.9vw,15px);padding-inline:8px;gap:.35em}
 }
+
+/* The wax seal carries over from the shared pier to the next game. */
+.breakwater{position:absolute;inset:0;z-index:12;overflow:hidden;pointer-events:none}
+.breakwater canvas{position:absolute;inset:0;width:100%;height:100%}
+.breakwater>div{position:absolute;inset:0 0 auto;height:176%;background:url(assets/breakwater.svg) center/100% 100% no-repeat;will-change:transform}
+.breakwater>div::before{
+  content:"";position:absolute;top:49%;left:50%;width:clamp(68px,17vmin,190px);aspect-ratio:1.5;
+  transform:translate(-50%,-50%) rotate(-11deg);border-radius:8%;border:.48vmin solid #612939;
+  background:radial-gradient(circle at 50% 60%,#ffe8a0 0 6%,#db3d22 7% 14%,#8f281b 15% 17%,transparent 18%),
+   linear-gradient(140deg,#fff8de 49%,#d5904e 50% 53%,transparent 54%) right top/50.1% 70% no-repeat,
+   linear-gradient(220deg,#fff8de 49%,#d5904e 50% 53%,transparent 54%) left top/50% 70% no-repeat,#ffdc91;
+  box-shadow:0 .66vmin #ad532a,0 1.2vmin 3vmin #0b345fbb
+}
+.breakwater>div::after{content:"✦  ·            ✦";white-space:pre;position:absolute;left:50%;top:48%;transform:translate(-50%,-50%) rotate(-16deg);font-size:max(24px,4vmin);color:#ffe289}

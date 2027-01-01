@@ -106,7 +106,7 @@ export function swell(x,z,t){
   return .024*Math.sin(.82*x+1.7*z-2.04*t)+.012*Math.sin(2.18*x-1.07*z+2.61*t)
     +.008*Math.sin(-.96*x+3.68*z+2.97*t)
 }
-export function sea(theme){
+export function sea(theme,cove=false){
   const u={time:{value:0},horizon:{value:new T.Color(theme[5])},deep:{value:new T.Color(theme[0])},shoal:{value:new T.Color(theme[1])},
     splash0:{value:new T.Vector4(0,0,2,0)},splash1:{value:new T.Vector4(0,0,2,0)},
     wind:{value:1}}
@@ -168,6 +168,24 @@ export function sea(theme){
     gl_FragColor=vec4(mix(c,horizon,mist),1.);
     #include <colorspace_fragment>
   }`})
+  if(cove){
+    // In the harbour the eye looks straight down through green water.
+    // A second, slower caustic layer sits below the reflected shop fronts.
+    m.fragmentShader=m.fragmentShader.replace('float mist=',`
+      vec2 bay=sea+.58*slope+.09*wake.xy;
+      float lip=abs(bay.x)+.19*sin(6.4*bay.y-t)+.13*sin(bay.y*16.+time);
+      float pier=smoothstep(3.3,5.55,lip);
+      float roof=.5+.5*sin(bay.y*2.15+bay.x*.39+.35*cos(t+bay.x*11.));
+      vec3 shade=mix(vec3(.08,.34,.46),vec3(.76,.49,.25),smoothstep(.37,.57,roof));
+      c=mix(c,c*shade,pier*.83);
+      float facet=sin(bay.x*7.4+bay.y*13.+t*2.)+cos(bay.y*17.-bay.x*2.8-t*4.);
+      c+=vec3(.06,.32,.26)*smoothstep(1.35,1.91,facet)*(.32+pier);
+      c+=vec3(1.,.88,.54)*smoothstep(1.88,2.,facet)*smoothstep(.42,.91,roof)*.69;
+      float stripe=abs(fract(bay.y*.32+.19*cos(bay.x*2.+t)+facet*.048)-.5);
+      c+=vec3(.04,.22,.24)*(1.-smoothstep(.0,.045,stripe))*.36;
+      c*=.75+.25*(1.-smoothstep(2.1,5.,abs(sea.y)));
+      float mist=`)
+  }
   // Fine tessellation under the camera falls away towards the mist.
   const seaFloor=new T.PlaneGeometry(180,180,72,72)
   const grid=seaFloor.attributes.position

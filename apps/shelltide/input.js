@@ -1,4 +1,4 @@
-import {stamp,actionMark,keysFor} from './stamps.js'
+import {stamp,actionMark,keysFor,keyCap} from './stamps.js'
 const commands=[
   {KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyE:'act',KeyQ:'alt'},
   {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'act',NumpadEnter:'act',ShiftRight:'alt',ShiftLeft:'alt'}
@@ -8,14 +8,16 @@ const running=[
   {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'jump',NumpadEnter:'jump',ShiftRight:'act',Numpad0:'act',Slash:'dash',NumpadDecimal:'dash',ControlRight:'dash'}
 ]
 const $=id=>document.getElementById(id)
-export function controllers({press,mode,paused,changed,disconnected,slow}){
+export function controllers({press,mode,paused,changed,disconnected,slow,rowing}){
   const held=new Map(),pads=new Map(),direction=['left','right','up','down']
   const views=[],sticks=[{x:0,z:0},{x:0,z:0}],analog=[{x:0,z:0},{x:0,z:0}],taps=[{},{}]
   const roam=()=>mode()==='roam'
   function start(key,i,cmd){
     if(held.has(key))return
+    const duplicate=Array.from(held.values()).some(b=>b.i===i&&b.cmd===cmd)
     const el=views[i]?.[cmd]
     held.set(key,{i,cmd,el,wait:.34})
+    if(duplicate)return
     if(roam()&&!paused()&&!direction.includes(cmd))taps[i][cmd]=true
     el?.classList.add('held')
     press(i,cmd,true)
@@ -23,7 +25,9 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
   function end(key){
     const item=held.get(key)
     if(!item)return
-    held.delete(key);item.el?.classList.remove('held')
+    held.delete(key)
+    if(Array.from(held.values()).some(b=>b.i===item.i&&b.cmd===item.cmd))return
+    item.el?.classList.remove('held')
     press(item.i,item.cmd,false)
   }
   function release(){
@@ -126,7 +130,19 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
   window.addEventListener('keyup',e=>end(e.code))
   window.addEventListener('blur',release)
   const padBy=i=>Array.from(pads.values()).find(o=>o.i===i)
+  // Sample edges on physical controls, before translating them to actions.
+  // The same button can mean confirm, jump or skip in adjacent frames.
+  const padStyle=id=>/054c|dual[ -]?(sense|shock)|playstation|\bps[345]\b/i.test(id)?'ps':'standard'
+  const menuButtons={south:'act',east:'back'}
+  const walkButtons={south:'jump',west:'act',east:'dash',shoulder:'dash'}
+  const rowingButtons={east:'act',shoulder:'act',west:'alt'}
+  const gameButtons={south:'act',west:'alt',north:'undo'}
+  const cinemaButtons={south:'act',east:'back'}
+  const channel=()=>lobby()?'menu':mode()
   function poll(dt){
+    const scene=channel()
+    const inMenu=scene==='menu',walking=scene==='roam'
+    const episode=scene==='cross'||scene==='special'||scene==='duet'
     let seen=[]
     try{seen=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false)}catch{}
     for(const [idx,p] of pads)if(!seen.some(v=>v.index===idx)){
@@ -135,27 +151,41 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     for(const pad of seen){
       if(!pads.has(pad.index)){
         if(pads.size===2)continue
-        pads.set(pad.index,{i:padBy(0)?1:0,was:{}})
+        pads.set(pad.index,{i:padBy(0)?1:0,style:padStyle(pad.id),was:{}})
         changed()
       }
       const seat=pads.get(pad.index),{i,was}=seat,x=pad.axes[0]||0,y=pad.axes[1]||0
-      // A jump held during a disconnect must never confirm the pause menu.
-      // Consume the current physical state when the controls change meaning.
-      const inMenu=lobby(),entering=inMenu&&!seat.inMenu&&mode()!=='home'
+      const entering=inMenu&&!seat.inMenu&&mode()!=='home'
       seat.inMenu=inMenu
       const hit=j=>pad.buttons[j]?.pressed
       const len=Math.hypot(x,y),gain=len>.18?Math.min(1,(len-.18)/.76)/len:0
-      analog[i].x=roam()?((hit(15)?1:0)-(hit(14)?1:0)||x*gain):0
-      analog[i].z=roam()?((hit(13)?1:0)-(hit(12)?1:0)||y*gain):0
-      const now=roam()&&!lobby()?{up:false,down:false,left:false,right:false,jump:hit(0),act:hit(2),dash:hit(1)||hit(5),help:hit(4),pause:hit(9)}:{up:hit(12)||y<-.52,down:hit(13)||y>.52,left:hit(14)||x<-.52,right:hit(15)||x>.52,act:hit(0),alt:hit(2),back:hit(1),undo:hit(3),help:hit(4),pause:hit(9)}
-      for(const cmd of Object.keys(was))if(!(cmd in now)){end('g'+i+cmd);delete was[cmd]}
-      for(const [cmd,value] of Object.entries(now)){
-        const key='g'+i+cmd
-        if(value&&!was[cmd]&&!entering&&inMenu===lobby()&&!$('game').inert){
-          if(inMenu)navigate(cmd)
-          else start(key,i,cmd)
-        }else if(!value&&was[cmd])end(key)
-        was[cmd]=value
+      analog[i].x=walking?((hit(15)?1:0)-(hit(14)?1:0)||x*gain):0
+      analog[i].z=walking?((hit(13)?1:0)-(hit(12)?1:0)||y*gain):0
+      // A light diagonal deflection must still steer a boat. Use radial
+      // dead zones in the episodes and hysteresis at sector boundaries.
+      const steering=len>(seat.steering ? .21 : .29)
+      seat.steering=steering
+      function tilt(key,value,button){
+        if(walking)return false
+        if(hit(button))return true
+        if(episode)return steering&&value>len*(was[key] ? .31 : .41)
+        return value>(was[key] ? .38 : .52)
+      }
+      const bindings=inMenu?menuButtons:walking?walkButtons:
+        scene==='cross'&&rowing()?rowingButtons:scene==='cut'||scene==='end'?cinemaButtons:gameButtons
+      const now={pause:hit(9),help:hit(4),
+        up:tilt('up',-y,12),down:tilt('down',y,13),left:tilt('left',-x,14),right:tilt('right',x,15),
+        south:hit(0),east:hit(1),west:hit(2),north:hit(3),shoulder:hit(5)}
+      for(const [button,value] of Object.entries(now)){
+        const key='g'+i+button
+        if(value&&!was[button]&&!entering&&scene===channel()&&!$('game').inert){
+          const cmd=bindings[button]||(button==='pause'||button==='help'||direction.includes(button)?button:null)
+          if(cmd){
+            if(inMenu)navigate(cmd)
+            else start(key,i,cmd)
+          }
+        }else if(!value&&was[button])end(key)
+        was[button]=value
       }
     }
     if(!lobby()&&mode()==='play')for(const v of held.values()){
@@ -168,7 +198,7 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     const view=views[i],pad=padBy(i)
     view.root.classList.toggle('free',roam())
     view.jump.hidden=view.dash.hidden=!roam()
-    const keys=keysFor(i,pad,roam()),symbolic=mode()!=='play'&&mode()!=='win'
+    const keys=keysFor(i,pad?.style,roam(),mode()==='cross'&&rowing()),symbolic=mode()!=='play'&&mode()!=='win'
     view.alt.hidden=roam()||!action.alt
     const label=(symbolic?stamp(i?'envelope':'spiral'):name)+' <kbd>'+(pad?'P'+(i+1):i?'← ↑ ↓ →':'W A S D')+'</kbd>'
     if(view.last!==label){view.label.innerHTML=label;view.last=label}
@@ -178,7 +208,7 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
       el.hidden=!action[id]
       if(el.hidden)continue
       const title=name+' · '+action[id]+' · '+keys[k]
-      const content='<kbd>'+keys[k]+'</kbd>'+(symbolic?stamp(actionMark(action[id])):action[id])
+      const content=keyCap(keys[k])+(symbolic?stamp(actionMark(action[id])):action[id])
       if(el.dataset.label!==title||el.dataset.symbolic!==String(symbolic)){
         el.dataset.label=title;el.dataset.symbolic=String(symbolic)
         el.setAttribute('aria-label',title);el.title=title;el.innerHTML=content
@@ -190,5 +220,5 @@ export function controllers({press,mode,paused,changed,disconnected,slow}){
     const id=Array.from(pads).find(([,p])=>p.i===i)?.[0]
     if(id!=null)try{navigator.getGamepads()[id]?.vibrationActuator?.playEffect('dual-rumble',{duration:strong?147:Math.round(46*k),weakMagnitude:.25*k,strongMagnitude:strong?.46:.12*k})?.catch(()=>{})}catch{}
   }
-  return {poll,read,release,labels,rumble,pad:i=>!!padBy(i),count:()=>pads.size}
+  return {poll,read,release,labels,rumble,pad:i=>padBy(i)?.style,count:()=>pads.size}
 }

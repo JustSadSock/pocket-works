@@ -13,6 +13,30 @@ export function guideFreedom(sim,target){
     const deck=sim.land[mark.land],current=sim.land[p.ground],item=sim.things[mark.thing]
     if(p.fallen||p.reel)continue
     const same=p.grounded&&p.ground===mark.land
+    // Follow the coloured runners with ordinary analogue motion.
+    if(same&&mark.fair!=null){
+      const j=deck.beat,goal=deck.course[j]
+      if(j>=mark.fair||!goal){completed[i]=true;continue}
+      let dx=0,dz=0
+      if(deck.table){
+        const axis=i^(deck.reverse?1:0),ball=deck.ball
+        const v=axis?ball.vz:ball.vx,at=axis?ball.z:ball.x
+        const push=bound((goal[axis]-at)*.83-v*.28,1.28)
+        dx=(i?4.55:-4.55)+(axis?0:push);dz=axis?push:0
+      }else if(deck.volley){
+        const future=deck.course.slice(j).find(o=>o[2]===i)
+        dx=future?.[0]??(i?3:-3);dz=future?.[1]??0
+        if(goal[2]===i&&deck.flight>.52&&deck.flight<.78&&!p.held.jump&&hypot(p.x-deck.x-dx,p.z-deck.z-dz)<.98)a.jump=true
+      }else{
+        const back=deck.rudder===i
+        dx=back?bound((goal[0]-deck.x)*.8-deck.drift*.23,1.83):goal[1]
+        dz=back?1.64:-1.64
+      }
+      const rate=deck.kind==='ice'?3.3:6
+      a.x=bound((deck.x+dx-p.x)*rate/6.5,1)
+      a.z=bound((deck.z+dz-p.z)*rate/6.5,1)
+      continue
+    }
     const tx=deck.x+(mark.x??deck.ox)-deck.ox,tz=item?.spot??(deck.z+(mark.z??deck.oz)-deck.oz)
     const delta=hypot(tx-p.x,tz-p.z)
     if(same) {
@@ -39,7 +63,7 @@ export function guideFreedom(sim,target){
         }
         if(!item.done&&!p.held.act&&!p.swing) {
           const radius=hypot(item.x-p.x,item.z-p.z)
-          if(item.kind==='enemy'&&radius<=2.37&&item.marked!==i)a.act=true
+          if(item.kind==='enemy'&&!['gull','urchin','eel'].includes(item.enemy)&&radius<=2.37&&item.marked!==i)a.act=true
           if(['cargo','lever','socket'].includes(item.kind)&&radius<=1.4&&(item.duet==='echo'?item.next:!item.active&&!(item.twin!=null&&item.window)))a.act=true
         }
       } else completed[i]=delta<.26&&hypot(p.vx+(deck.kind==='wind'?deck.dx:0),p.vz+(deck.kind==='wind'?deck.dz:0))<1.72
@@ -48,7 +72,33 @@ export function guideFreedom(sim,target){
     if(!same&&!deck.active)continue
     if(!same&&current?.duet&&current.phase<.999)continue
     let x=tx,z=tz
-    if(same&&item?.kind==='enemy'&&!item.done&&hypot(item.x-p.x,item.z-p.z)>2.08) {
+    if(item?.kind==='enemy'&&!item.done&&['gull','urchin','eel'].includes(item.enemy)){
+      const anchor=item.marked<0?0:item.marked
+      const claw=()=>{if(!p.held.act&&!p.swing&&hypot(item.x-p.x,item.z-p.z)<=2.36)a.act=true}
+      x=deck.x+(i?1.47:-1.47);z=deck.z
+      if(item.enemy==='gull'){
+        if(item.bait===i&&!item.dodged&&item.charge>(sim.index>=36?.39:.2)&&same&&!p.dashCD&&!p.held.dash){
+          a.x=i?-1:1;a.dash=true
+          continue
+        }
+        if(item.bait===i&&item.dodged)x=deck.x+(i?-1.6:1.6)
+        if(item.window&&i!==anchor){
+          x=item.x;z=item.z
+          if(same)claw()
+        }else if(!item.window&&!(item.bait>=0)&&!i&&same&&!p.dashCD&&hypot(p.x-x,p.z-z)<.24)claw()
+      }else if(i===anchor){
+        if(item.enemy==='urchin'&&sim.index>=36&&item.window)x=deck.x+(i?2.53:-2.53)
+        if(same&&item.window)a.act=true
+        else if(same&&hypot(p.x-x,p.z-z)<.24)claw()
+      }else if(item.window){
+        if(item.enemy==='urchin'){
+          if(same&&hypot(p.x-x,p.z-z)<.24&&(sim.index<36||hypot(q.x-item.x,q.z-item.z)>2.12))claw()
+        }else{
+          x=item.x;z=item.z
+          if(same&&!p.held.jump&&hypot(p.x-x,p.z-z)<1.84)a.jump=true
+        }
+      }
+    }else if(same&&item?.kind==='enemy'&&!item.done&&hypot(item.x-p.x,item.z-p.z)>2.08) {
       x=item.x;z=item.z
     }
     if(!same&&p.grounded){

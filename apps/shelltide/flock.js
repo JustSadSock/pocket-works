@@ -306,14 +306,14 @@ function market(){
   seaMesh.position.y=-.8
   const city=browser?harbour(19,12,1,15):null
   if(city)scene.add(city)
-  const sun=new T.DirectionalLight(0xffecd4,2.28)
+  const sun=new T.DirectionalLight(0xffedd2,2.09)
   sun.position.set(-7,14,7)
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.1,far:43})
   sun.shadow.normalBias=.014
   const edge=new T.DirectionalLight(0xadebff,1.55)
   edge.position.set(1,5,-8)
-  scene.add(sun,edge,new T.HemisphereLight(0xfff8ee,0xffbf95,1.43))
+  scene.add(sun,edge,new T.HemisphereLight(0xfff9ec,0xffb986,1.37))
   scene.background=new T.Color(palette[5])
   scene.fog=new T.Fog(palette[5],29,48)
   function geo(type,...args){
@@ -398,6 +398,36 @@ function market(){
     }
     c.fillStyle='#ffebb8';c.beginPath();c.arc(0,0,49,0,tau);c.fill();c.stroke()
     c.strokeStyle='#18717f89';c.lineWidth=11;c.strokeRect(-739,-482,1478,964)
+    // Carved scrolls and flaked stripes along the margin of the
+    // market board. Keep the running lanes pale and unlettered.
+    for(const d of sides){
+      c.save();c.scale(d,1)
+      for(const v of sides){
+        c.save();c.scale(1,v);c.translate(729,474)
+        c.fillStyle='#126271b8'
+        c.beginPath();c.moveTo(0,0);c.lineTo(-238,0)
+        c.bezierCurveTo(-151,-3,-156,-21,-109,-18)
+        c.bezierCurveTo(-44,-8,-6,-55,-15,-123)
+        c.quadraticCurveTo(-21,-178,0,-217)
+        c.closePath();c.fill()
+        for(let j=0;j<7;j++){
+          c.fillStyle=j%2?'#9d4d34c4':'#ffeebe'
+          c.beginPath();c.arc(-22-j*19,-12,4.8,0,tau);c.fill()
+          c.beginPath();c.arc(-11,-22-j*19,4.8,0,tau);c.fill()
+        }
+        c.lineWidth=4;c.strokeStyle='#92523898'
+        for(let i=0;i<3;i++){
+          c.beginPath();c.arc(-62-i*7,-61-i*7,38+i*7,.14,1.43);c.stroke()
+        }
+        c.restore()
+      }
+      for(let j=0;j<24;j++){
+        const z=j*26-300
+        c.fillStyle=j%2?'#d94d3077':'#13557688'
+        c.beginPath();c.moveTo(711,z);c.lineTo(728,z-9);c.lineTo(728,z+5);c.lineTo(711,z+14);c.fill()
+      }
+      c.restore()
+    }
     const tex=keep(new T.CanvasTexture(page));tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
     board.map=tex
   }
@@ -412,6 +442,15 @@ function market(){
     for(let k=-4;k<=4;k++){
       rod(floor,iron,k*2.2,-.48,6.24*d,.136,1.34)
       rod(floor,gold,k*2.2,.21,6.24*d,.154,.086)
+    }
+    // Brass plates and nails on the rim of each wooden skate ramp.
+    for(const edge of sides)for(let k=0;k<5;k++){
+      const y=.129+k*.118,w=3.78-k*.265
+      for(const front of sides){
+        const x=d*5.79+edge*(w*.5-.176),z=front*(1.62-k*.132)
+        box(floor,amber,x,y,z,.262,.054,.208)
+        rod(floor,gold,x,y+.035,z,.051,.038)
+      }
     }
     // Matching slopes for the two painted fish crates.
     for(let level=0;level<7;level++){
@@ -576,9 +615,22 @@ function market(){
   })
   const targets=sides.map((d,i)=>{
     const base=group(scene)
+    const plate=group(base)
+    rod(plate,indigo,0,.023,0,1.48,.027)
+    rod(plate,pine,0,.043,0,1.236,.02)
+    hoop(plate,gold,0,.067,0,1.089,.025)
+    for(let k=0;k<16;k++){
+      const a=tau*k/16
+      box(plate,cream,1.36*sin(a),.085,1.36*cos(a),.063,.023,.128).rotation.y=a
+    }
+    // The envelope in the landing stamp tells where the catch belongs.
+    box(plate,cream,0,.068,.22,1.35,.034,.858)
+    for(const d of sides)box(plate,clay,d*.324,.091,.074,.801,.023,.063).rotation.y=d*.581
+    rod(plate,red,0,.118,.257,.146,.05)
+    bake(plate)
     const circle=hoop(base,gold,0,.054,0,1.47,.087)
     hoop(base,cream,0,.048,0,1.316,.037)
-    const arrow=group(base,0,.64,0)
+    const arrow=group(base,0,.64,-.46)
     for(const sign of sides)box(arrow,bright,.177*sign,0,0,.5,.148,.145).rotation.z=sign*.68
     const sign=hoop(base,gold,0,0,0,1.05,.037)
     const landing=group(base,0,-1.3,0)
@@ -597,7 +649,8 @@ function market(){
       base.position.copy(p)
       const both=s.stage===1
       landing.visible=s.stage===2
-      const shade=both?lights[i]:coat(gold)
+      const delivered=s.stage===3?s.smacked:s.mail.every(m=>m.caught)
+      const shade=both?lights[i]:coat(delivered?mint:gold)
       for(const m of [circle,...arrow.children])m.material=shade
       arrow.position.y=.75+.18*sin(t*4)
       sign.visible=s.stage===2||s.stage===4
@@ -623,19 +676,32 @@ function market(){
   sail.moveTo(0,0);sail.lineTo(-1.41,0);sail.lineTo(0,1.54);sail.closePath()
   solid(boat,keep(new T.ExtrudeGeometry(sail,{depth:.06,bevelEnabled:false})),cream,-.071,.892,-.186)
   seal(boat,clay,-.55,1.29,-.099,.216)
-  box(boat,red,.34,2.38,-.228,.68,.308,.04)
+  for(let j=-3;j<=3;j++)box(boat,amber,0,.566,j*.15,3.38-.1*j*j,.50,.143)
+  for(const [x,z,w] of [[.93,-.09,.62],[.39,.185,.42]]){
+    box(boat,cream,x,.81+.4*w,z,w,.8*w,w)
+    box(boat,red,x,.81+.4*w,z,.08,.8*w+.02,w+.02)
+    box(boat,clay,x,.81+.4*w,z,w+.02,.8*w+.025,.08)
+  }
+  orb(boat,gold,0,2.54,-.228,.117)
   for(const d of sides){
     const wheel=ring(boat,cream,d*1.24,.21,.834,.218,.057)
     wheel.rotation.x=-.32
   }
   bake(boat)
+  const streamer=group(boat,0,2.33,-.228)
+  for(let j=0;j<6;j++)box(streamer,j===1?cream:red,.08+.15*j,0,0,.155,.31-.028*j,.056)
+  bake(streamer)
   const runners=sides.map((d,i)=>{
     const actor=add(scene,crab(i))
     const shadow=drop(scene,.738)
     const marker=hoop(scene,lights[i],0,0,0,.789,.05)
     const baton=group(scene)
-    rod(baton,colors[i],0,0,0,.057,.63)
-    orb(baton,gold,0,.34,0,.099)
+    rod(baton,indigo,0,0,0,.067,.88)
+    for(const side of sides){
+      rod(baton,colors[i],0,.331*side,0,.084,.156)
+      orb(baton,gold,0,.47*side,0,.095)
+    }
+    bake(baton)
     let grounded=true,land=0,last=0
     return (p,t,s,reduced)=>{
       const pace=min(1,hypot(p.vx,p.vz)/6.3)
@@ -659,24 +725,37 @@ function market(){
   // A bowed mesh of criss-crossing thread. Endpoints track the hands;
   // small swells and the stitched red border keep the web legible on sand.
   const web=group(scene)
+  // The coloured mesh bows with the same centre line as the catch.
+  // Fold the lower seam into a pouch when a moving letter snags it.
+  const fabric=keep(new T.PlaneGeometry(1,1,26,2))
+  const trim=keep(new T.MeshBasicMaterial({color:indigo,transparent:true,depthWrite:false,opacity:.31,side:T.DoubleSide}))
+  trim.forceSinglePass=true
+  const net=add(web,new T.Mesh(fabric,trim))
+  net.frustumCulled=false
+  const threads=fabric.attributes.position
   const cords=[]
-  for(const tint of [0xffffd9,0xbd421f]){
+  for(const tint of [0xffffd9,0xffd165]){
     const g=keep(new T.BufferGeometry())
     const array=new T.Float32BufferAttribute(new Float32Array(26*12),3)
     g.setAttribute('position',array)
-    const thread=add(web,new T.LineSegments(g,keep(new T.LineBasicMaterial({color:tint}))))
-    thread.frustumCulled=false
+    const thread=add(web,new T.LineSegments(g,keep(new T.LineBasicMaterial({color:tint,transparent:true,opacity:.985,depthWrite:false}))))
+    thread.frustumCulled=false;thread.renderOrder=2
     cords.push(array)
   }
   const floats=Array.from({length:13},(_,i)=>orb(web,i%2?gold:cream,0,0,0,.061))
   function thread(s,t){
     web.visible=raised(s)
     if(!web.visible)return
+    const catchCount=s.mail.filter(o=>o.caught).length
+    const [a,b]=s.players
+    const flex=clamp(1-distance(a,b)/limit,0,1)
+    const ripple=s.flash*sin(s.flash*PI*3)
+    trim.color.setHex(distance(a,b)>limit-.7?clay:catchCount?pine:0x0c486b)
     const bow=(u,top)=>{
       const h=line(s,u)
-      const sag=.1*sin(tau*u+t*3.4)*sin(PI*u)
-      h.y+=top?.34+sag:-.29+sag
-      h.z+=.06*sin(tau*u+t)
+      const bow=sin(PI*u),sag=(flex*.14*sin(tau*u+t*3.4)+.22*ripple)*bow
+      h.y+=(top?.394:-.34)+sag
+      h.z+=bow*(.086*sin(tau*u+t)+(top?-.057:.154)+min(1,catchCount)*.089)
       return h
     }
     for(let k=0;k<26;k++){
@@ -687,7 +766,17 @@ function market(){
         for(let j=0;j<4;j++)cords[i].setXYZ(k*4+j,row[j].x,row[j].y,row[j].z)
       }
     }
-    floats.forEach((m,i)=>m.position.copy(bow(i/12,true)))
+    for(let j=0;j<=26;j++){
+      const high=bow(j/26,true),low=bow(j/26,false)
+      threads.setXYZ(j,high.x,high.y,high.z)
+      threads.setXYZ(j+27,high.x,(high.y+low.y)/2,(high.z+low.z)/2+.09)
+      threads.setXYZ(j+54,low.x,low.y,low.z)
+    }
+    threads.needsUpdate=true
+    floats.forEach((m,i)=>{
+      m.position.copy(bow(i/12,true))
+      m.material=coat(i%2?gold:catchCount?mint:cream)
+    })
     for(const a of cords)a.needsUpdate=true
   }
 
@@ -732,6 +821,7 @@ function market(){
     boat.visible=s.stage===4
     boat.position.set(goals[0].x,-.27+.061*sin(3*t),-7.22-s.closing*1.65)
     boat.rotation.z=.042*cos(3.72*t)
+    streamer.rotation.set(0,.19*sin(t*6),.13*sin(t*8))
     sack.visible=s.stage===3
     if(sack.visible){
       const m=s.mail[0]
