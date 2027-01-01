@@ -1,3 +1,4 @@
+import { capture, movement } from './motion.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { create, valid, match, decide, act, power, family, ink, current } from './rules.js';
@@ -97,7 +98,7 @@ test('open market holds the remaining batch across turns and refills after the t
 });
 test('shop, lock, victory with a fractional pot and no second purchase', () => {
   const g = turn([0, 13, 20]);
-  current(g).score = 103 - 8;
+  current(g).score = 97;
   assert(act(g, { type: 'buy', k: 4 }));
   assert.equal(current(g).score, 87);
   assert(!act(g, { type: 'buy', k: 5 }));
@@ -172,5 +173,40 @@ test('bots can complete full games from all table sizes with conservation after 
       }
   } finally {
     Math.random = random;
+  }
+});
+
+test('Every exchange lands in one actual hand slot from each point of view', () => {
+  const g = turn([98, 16, 17], 3);
+  g.players[1].hand = [30];
+  g.players[2].hand = [52];
+  const views = g.players.map((_, me) => capture(g, me));
+  const action = { type: 'use', id: 98, target: 1, give: 16 };
+  assert(act(g, action));
+  const routes = views.map((v) => movement(v, g, { type: 'use' }, false));
+  assert.equal(routes[0].hero, 'card98');
+  assert.equal(routes[0].get('card30').source, 'back1-0');
+  assert.equal(routes[0].get('back1-0').source, 'card16');
+  assert.equal(routes[1].get('card16').source, 'back0-1');
+  assert.equal(routes[1].get('back0-1').source, 'card30');
+  assert.equal(routes[2].get('back1-0').source, 'back0-1');
+  assert.equal(routes[2].get('back0-1').source, 'back1-0');
+  for (const route of routes) assert.equal(route.size, 2);
+});
+test('Picking the third market card moves it into the hand and refills from stock', () => {
+  const g = turn([8, 9]);
+  g.market = [70];
+  g.drawn = false;
+  const before = capture(g, 0),
+    other = capture(g, 1);
+  const take = { type: 'take', id: 70 };
+  assert(act(g, take));
+  for (const [view, to] of [
+    [before, 'card70'],
+    [other, 'back0-2'],
+  ]) {
+    const routes = movement(view, g, { type: 'take' }, true);
+    assert.equal(routes.get(to).source, 'card70');
+    for (const id of g.market) assert.equal(routes.get('card' + id).source, 'stock');
   }
 });

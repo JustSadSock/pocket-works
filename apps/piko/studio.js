@@ -237,17 +237,82 @@ export function studio(wide, span) {
   finish(false);
   return group;
 }
-function chair(g, width, color) {
-  const { slab, lathe, finish } = model(g);
-  const w = width;
-  for (const s of [-1, 1]) {
-    lathe(s * w * 0.4, 62, 80, 8, 8, 151, caramel);
-    lathe(s * w * 0.4, 62, 136, 10, 10, 12, gold);
+
+function cushion(g, width, color) {
+  const { oval, slab, lathe, ring, finish } = model(g);
+  const r = width * 0.48;
+  lathe(0, 0, 5, r - 4, r - 9, 9, caramel);
+  oval(0, 0, 19, r, r, 23, color);
+  ring(0, 0, 14, r - 1, 2.75, '#ffe39a');
+  for (let j = 0; j < 12; j++) {
+    const a = (j * Math.PI) / 6;
+    oval((r - 9) * Math.cos(a), (r - 9) * Math.sin(a), 25, 3, 3, 2, '#ffe09c');
   }
-  slab(0, 62, 116, w, 26, 85, 12, caramel);
-  slab(0, 52, 117, w - 10, 20, 73, 10, color);
-  slab(0, 10, 8, w - 12, 128, 16, 7, color);
+  for (const side of [-1, 1]) {
+    slab(side * (r - 9), 0, 31, 21, 91, 27, 10, color);
+    oval(side * (r - 9), -44, 32, 9, 9, 8, gold);
+  }
   finish();
+}
+function bell(g) {
+  const m = model(g, 80);
+  m.lathe(0, 0, -22, 32, 34, 9, navy);
+  m.ring(0, 0, -23, 31, 2, '#944429');
+  m.ring(0, 0, -18, 29, 2, gold);
+  m.lathe(0, 0, -14, 21, 24, 7, '#994123');
+  m.finish();
+  m.oval(0, 0, -9, 27, 27, 26, '#f9ad23');
+  m.ring(0, 0, -9, 27, 2.6, '#ffde68');
+  m.ring(0, 0, -5, 26, 1, '#c27119');
+  m.oval(-14, -13, 8, 4, 3, 5, '#fff6b0', 0.56, -0.72);
+  const dome = m.finish();
+  m.lathe(0, 0, 18, 4, 5, 11, navy);
+  m.lathe(0, 0, 24, 10, 10, 5, '#aa3129');
+  m.oval(0, 0, 26, 10, 10, 4, '#ff5947');
+  const button = m.finish();
+  const waves = [0, 1, 2].map((i) => {
+    m.ring(0, 0, 0, 28, 1.5, i === 1 ? gold : white);
+    const wave = m.finish(false);
+    wave.visible = false;
+    return wave;
+  });
+  g.userData.bell = { button, dome, waves };
+}
+function purse(g, o) {
+  const m = model(g, 52),
+    n = Math.ceil(o.amount / 2),
+    cols = Math.min(5, Math.ceil(n / 10));
+  const w = Math.min(o.w / cols, 28);
+  m.slab(0, 0, 0, o.w, 28, 7, 3, caramel);
+  m.slab(0, 0, 2, o.w - 2, 26, 5, 2, navy);
+  m.finish();
+  const stacks = [];
+  for (let j = 0; j < cols; j++) {
+    const count = Math.min(10, n - j * 10),
+      x = (j - (cols - 1) * 0.5) * w;
+    const h = Math.min(3.4, w * 0.26);
+    for (let i = 0; i < count; i++) {
+      const half = 2 * (10 * j + i) + 1 === o.amount;
+      const z = 4 + (i + 0.5) * h;
+      m.lathe(x, 0, z, w * 0.46, w * 0.46, h, half ? '#7d9bb6' : '#b95b14');
+      m.lathe(
+        x,
+        0,
+        z + 0.16 * h,
+        w * 0.49,
+        w * 0.49,
+        h * 0.68,
+        half ? '#d7edff' : i % 5 === 4 ? '#ffae28' : '#ffdc55'
+      );
+      if (i === count - 1) {
+        m.ring(x, 0, z + h * 0.47, w * 0.407, w * 0.04, half ? white : '#ffeb89');
+        for (let l = 0; l < 3; l++)
+          m.slab(x, 0, z + h * 0.55, w * 0.53, w * 0.116, 0.89, 0, half ? white : gold, 0, (l * pi) / 3);
+      }
+    }
+    stacks.push(m.finish());
+  }
+  g.userData.stacks = stacks;
 }
 // A player is a turned wooden animal. Its eyes, muzzle, ears, bib and paws
 // are solid pieces, with a private fan facing the far side of the table.
@@ -258,7 +323,7 @@ function friend(g, o) {
     col = look?.color || ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
   const dark = '#39203c',
     cream = '#fff0cd';
-  if (!o.mini) chair(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
+  if (!o.mini) cushion(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
   oval(0, 0, 48, 49, 45, 42, look?.accent || col);
   if (look?.clothes === 'mantle') lathe(0, 6, 42, 44, 65, 53, '#9946a9');
   if (look?.clothes === 'vest')
@@ -337,6 +402,12 @@ function friend(g, o) {
     oval(0, -50, z - 16, 20, 7, 8, cream);
     oval(0, -57, z - 13, 6, 2, 3, dark);
   } else oval(0, -62, z - 9, 6, 5, 4, dark);
+
+  if (o.shopkeeper) {
+    slab(0, -39, z + 46, 53, 28, 6, 3, '#156759', -0.19);
+    oval(0, -49, z + 50, 7, 4, 7, gold);
+    for (const side of [-1, 1]) oval(11 * side, -51, 79, 13, 7, 9, '#ef3c48', 0, side * 0.35);
+  }
   rig.head = pivot(finish(), 0, 0, 78);
   for (const s of [-1, 1]) {
     oval(s * ex, ey, ez, i === 4 ? 9 : 6, 5, i === 4 ? 11 : 8, look?.animal === 'black-cat' ? gold : dark);
@@ -350,6 +421,20 @@ function friend(g, o) {
     oval(s * 44, -50, 34, 16, 21, 17, col);
     oval(s * 44, -67, 35, 9, 5, 10, '#ffba93');
     rig.paws.push(pivot(finish(), s * 42, -34, 41));
+  }
+
+  if (!o.mini) {
+    oval(0, 0, 0, 12, 11, 13, '#93dff4');
+    oval(-4, -8, 7, 3.6, 2.7, 3.5, white);
+    rig.bubble = finish(false);
+    rig.bubble.visible = false;
+    rig.dreams = [0, 1].map(() => {
+      for (const s of [-1, 1]) slab(0, 0, 7 * s, 16, 4, 4, 1, white);
+      oval(0, 0, 0, 2.4, 2.6, 10, white, 0, 0.74);
+      const z = finish(false);
+      z.visible = false;
+      return z;
+    });
   }
   if (o.count > 0) {
     const n = Math.min(5, o.count);
@@ -470,6 +555,14 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'bell') {
+    bell(g);
+    return g;
+  }
+  if (kind === 'purse') {
+    purse(g, o);
+    return g;
+  }
   if (kind === 'stall') {
     stall(g, o);
     return g;
@@ -588,7 +681,10 @@ export function solid(o, sides) {
       m.slab(x - 3, y - 1, 4, 6, 2.2, 1, 0, white, 0, -0.81);
       m.slab(x + 2, y + 0.3, 4, 11, 2.2, 1, 0, white, 0, 0.89);
     }
-    if (isPaper) print(g, o.back, w - 0.6, h - 0.6, r, 0, 0, -d / 2 - 0.06, false, pi);
+    if (isPaper) {
+      g.userData.reverse = print(g, o.back, w - 0.6, h - 0.6, r, 0, 0, -d / 2 - 0.06, false, pi).material;
+      g.userData.blank = o.back;
+    }
   }
   m.finish();
   return g;

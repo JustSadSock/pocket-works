@@ -65,6 +65,11 @@ try {
   assert.deepEqual(a.game.market, b.game.market);
   assert.equal(a.game.turn, b.game.turn);
   const [active, other] = a.game.turn ? [guest, host] : [host, guest];
+  await tap(other, 'ring');
+  for (const page of [active, other]) {
+    await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.bell?.n === 1);
+    assert.equal((await read(page)).online.rev, a.online.rev);
+  }
   assert(!(await read(other)).actions.some((o) => o.action === 'deck'));
   await tap(active, 'deck');
   for (const page of [active, other])

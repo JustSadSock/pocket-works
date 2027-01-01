@@ -26,7 +26,8 @@ export const detail = [
   'Обнулите общий банк вместе со всеми ставками.',
   'Выберите любую карту в закрытой колоде.',
 ];
-export const price = [0, 0, 0, 0, 8, 4, 6, 6];
+// The shop rounds the increase to whole points before converting to halves.
+export const price = [0, 0, 0, 0, 4, 2, 3, 3].map((n) => Math.round(n * 1.3) * 2);
 export const names = ['Лис', 'Кит', 'Мак', 'Луч', 'Сова', 'Туча'];
 export const fmt = (n) => String(n / 2).replace('.', ',');
 export const family = (id) => (id < 96 ? Math.floor(id / 8) : -1);
@@ -314,7 +315,7 @@ export function decide(g) {
   }
   if (!g.used && g.turn === g.owner && (g.bank >= 12 || p.score + g.bank >= 100)) {
     if (has(4) != null) return use(4);
-    if (!g.bought && p.score >= 8) return { type: 'buy', k: 4 };
+    if (!g.bought && p.score >= price[4] && g.bank > price[4]) return { type: 'buy', k: 4 };
   }
   // Early in a large round, a small challenge is likely to be stolen.
   // Accumulate triples unless the pot is about to close or decide the game.

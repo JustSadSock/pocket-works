@@ -17,6 +17,7 @@ import {
   title,
   fmt,
 } from './rules.js';
+import { capture, movement } from './motion.js';
 import { createTable, toss } from './table.js';
 import { layout, eventText } from './layout.js';
 import { play, configure, unlock } from './sound.js';
@@ -73,7 +74,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.2.0',
+  version: '1.3.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -269,6 +270,7 @@ function commit(a) {
   }
   const g = u.g,
     bot = current(g).bot,
+    before = capture(g, bot ? 0 : g.turn),
     bank = g.bank,
     oldHand = current(g).hand.slice(),
     line = act(g, a);
@@ -276,6 +278,7 @@ function commit(a) {
     notice('Действие недоступно');
     return;
   }
+  table.move(movement(before, g, a, u.settings.fast));
   clear();
   effects(a, bank && !g.bank);
   if (a.type === 'use') animatePower(g);
@@ -353,6 +356,10 @@ function offline() {
 function receive(next, joined) {
   const old = u.net,
     g = next.game;
+  if (!joined && old?.game && next.bell && next.bell.n > (old.bell?.n || 0)) {
+    old.bell = next.bell;
+    chime(next.bell.seat);
+  }
   if (!old) localGame = u.g;
   if (!joined && old && next.rev === old.rev) {
     if (old.host !== next.host || next.seats.some((q, i) => q.online !== old.seats[i].online)) {
@@ -377,6 +384,15 @@ function receive(next, joined) {
     if (u.screen === 'depart' && old?.phase === 'lobby') return refresh();
     return goto('lobby');
   }
+  if (!joined && old?.game && next.effect && next.rev === old.rev + 1)
+    table.move(
+      movement(
+        capture(old.game, next.me),
+        g,
+        { ...next.effect, id: next.effect.index === next.me ? u.selected[0] : undefined },
+        u.settings.fast
+      )
+    );
   if (!joined && old?.game && g.fx && g.fx.seq !== old.game.fx?.seq) {
     animatePower(g);
     if (next.effect?.type !== 'use') effects({ type: 'use', power: g.fx.k }, false);
@@ -565,7 +581,30 @@ function rejectCard(id, hints) {
   navigator.vibrate?.(12);
   table.nudge(id, hints);
 }
+let lastRing = -Infinity,
+  lastRoom;
+function chime(seat) {
+  table.ring(seat);
+  play('bell');
+}
 function action(cmd) {
+  if (cmd === 'ring') {
+    if (lastRoom === u.net?.code && performance.now() - lastRing < (u.net ? 6000 : 1250)) {
+      table.nudge('bell');
+      return;
+    }
+    lastRing = performance.now();
+    lastRoom = u.net?.code;
+    if (u.net) network.send({ type: 'ring' });
+    else chime(u.g?.turn);
+    return;
+  }
+  if (cmd === 'flipCoin') {
+    table.flipCoins();
+    play('pay');
+    return;
+  }
+
   if (u.editing) editor.blur();
   if (u.sending && !['cancelNet', 'stay'].includes(cmd)) return;
   if (netAction(cmd)) return;
@@ -573,6 +612,12 @@ function action(cmd) {
     p = g && current(g),
     id = Number(cmd.match(/\d+$/)?.[0]),
     sel = u.selected;
+  if (cmd.startsWith('wallet')) {
+    u.purse = id;
+    play('coin');
+    goto('wallet');
+    return;
+  }
   if (cmd.startsWith('wave')) {
     table.wave(id);
     play('tap', 0, 1 + id * 0.045);
@@ -634,11 +679,13 @@ function action(cmd) {
         ? 'Покупка уже сделана'
         : !g.drawn && canTake(g)
           ? 'Сначала возьмите карты'
-          : 'Не хватает очков · ' + fmt(price[id] - p.score)
+          : 'Не хватает очков · ' +
+            fmt((u.net ? (u.net.price?.[id] ?? [8, 4, 6, 6][id - 4]) : price[id]) - p.score)
     );
   if (cmd.startsWith('buy')) {
     u.k = id;
     goto('buy');
+    table.wave(8);
     play('tap');
     return;
   }
@@ -695,9 +742,8 @@ function action(cmd) {
       table.tour();
       break;
     case 'toss':
-      u.toy = toss();
-      play('roll', 0.21);
-      refresh();
+      u.toy = table.roll();
+      play('roll', 0.39);
       break;
     case 'fan':
       u.fan = (u.fan + 1) % 3;
@@ -796,6 +842,7 @@ function back() {
     history: 'play',
     inspect: 'play',
     journal: 'play',
+    wallet: 'play',
     pause: 'play',
     confirm: 'setup',
     burn: 'play',
@@ -890,7 +937,13 @@ document.addEventListener('visibilitychange', () => {
     table?.look();
     clearTimeout(pending);
     pending = null;
-    if (u.g && ['play', 'give', 'target', 'journal', 'search', 'burn'].includes(u.screen) && privacy())
+    if (
+      u.g &&
+      ['play', 'give', 'target', 'journal', 'search', 'burn', 'wallet', 'shop', 'buy', 'inspect'].includes(
+        u.screen
+      ) &&
+      privacy()
+    )
       goto('pass');
     else if (table) refresh();
   } else schedule();
@@ -906,6 +959,7 @@ function debug() {
     coordinates: 'CSS px from upper left, x right, y down',
     notice: u.notice,
     online: u.net && {
+      bell: u.net.bell,
       code: u.net.code,
       seat: u.net.me,
       host: u.net.host,

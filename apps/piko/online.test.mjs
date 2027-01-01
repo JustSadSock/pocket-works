@@ -55,6 +55,27 @@ test('only the two people exchanging cards get private receipts', () => {
   assert.equal(view(j).game.players[j].receipts.length, 2);
   assert.equal(view(i).game.players[i].receipts.length, 1);
 });
+test('bell reaches the whole table outside the turn, with no replay, spam or stale moves', () => {
+  const { send, view, s } = setup(3);
+  const i = s.game.turn,
+    j = (i + 1) % 3,
+    rev = s.rev;
+  const before = structuredClone(s.game);
+  assert.deepEqual(view(i).price.slice(4), [10, 6, 8, 8]);
+  assert.deepEqual(send(j, { type: 'ring', seat: i }).events, [{ type: 'state' }]);
+  for (let n = 0; n < 3; n++) assert.deepEqual(view(n).bell, { n: 1, seat: j });
+  send(i, { type: 'ring' });
+  assert.equal(s.bell.n, 1);
+  s.bell.time -= 4000;
+  send(j, { type: 'ring' });
+  assert.equal(s.bell.n, 1);
+  send(i, { type: 'ring' });
+  assert.equal(s.bell.n, 2);
+  assert.deepEqual(s.game, before);
+  assert.equal(s.rev, rev);
+  send(i, { type: 'take', rev });
+  assert(s.game.drawn);
+});
 test('capacity, host transfer and closed table', () => {
   const { s, join, leave, send, view } = setup(6, false);
   assert.throws(() => join(6), /room_full/);

@@ -1,4 +1,5 @@
 const segments = {
+  bell: [0, 1.9, 0.84],
   play: [0, 0.43, 1],
   lift: [0.43, 0.42, 3],
   roll: [0.85, 0.86, 0.74],
@@ -11,7 +12,7 @@ const segments = {
   key: [4.68, 0.21, 1.35],
   special: [5.26, 0.72, 0.92],
 };
-const files = ['pieces.wav', 'patio.mp3'];
+const files = ['pieces.wav', 'patio.mp3', 'bell.wav'];
 let ctx,
   master,
   bgm,
@@ -19,7 +20,8 @@ let ctx,
   unlocked = false;
 const voices = new Set(),
   clips = [];
-let firstEffect;
+let firstEffect,
+  pendingBell = -Infinity;
 export function unlock() {
   if (!window.AudioContext) return;
   try {
@@ -32,8 +34,9 @@ export function unlock() {
         try {
           const res = await fetch('./assets/' + file);
           clips[i] = await ctx.decodeAudioData(await res.arrayBuffer());
-          if (i) music();
-          else if (firstEffect && performance.now() - firstEffect.at < 430) play(firstEffect.name);
+          if (i === 1) music();
+          else if (i === 2 && performance.now() - pendingBell < 950) play('bell');
+          else if (i === 0 && firstEffect && performance.now() - firstEffect.at < 430) play(firstEffect.name);
         } catch {
           /* The tabletop remains playable with a missing codec. */
         }
@@ -75,16 +78,18 @@ document.addEventListener('visibilitychange', () => {
   else ctx.resume().catch(() => {});
 });
 export function play(name, delay = 0, pitch = 1) {
-  if (!sound || document.hidden || voices.size >= 7) return;
-  if (!clips[0]) {
-    firstEffect = { name, at: performance.now() };
+  if (!sound || document.hidden || (voices.size >= 7 && name !== 'bell')) return;
+  const clip = clips[name === 'bell' ? 2 : 0];
+  if (!clip) {
+    if (name === 'bell') pendingBell = performance.now();
+    else firstEffect = { name, at: performance.now() };
     return;
   }
   const [start, duration, vol] = segments[name];
   const s = ctx.createBufferSource(),
     gain = ctx.createGain(),
     t = ctx.currentTime + delay;
-  s.buffer = clips[0];
+  s.buffer = clip;
   s.playbackRate.value = (0.962 + Math.random() * 0.076) * pitch;
   gain.gain.setValueAtTime(vol * (0.89 + 0.1 * Math.random()), t);
   gain.gain.linearRampToValueAtTime(0, t + duration / s.playbackRate.value);

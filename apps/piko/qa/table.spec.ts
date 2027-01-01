@@ -87,7 +87,7 @@ test('Inspect a four-card bank, buy a shield at the stall and pass', async ({ pa
   await button('end').tap();
   const state = await read();
   expect(state.game.passed).toEqual([0]);
-  expect(state.game.scores[0]).toBe('3');
+  expect(state.game.scores[0]).toBe('2');
   expect(state.screen).toBe('pass');
   expect(errors).toEqual([]);
 });

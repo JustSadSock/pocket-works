@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 2;
+  RULESET_VERSION = 3;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -102,6 +102,8 @@ function viewForPlayer({ state: s, player }) {
       profile: q.id ? q.profile : null,
     })),
     effect: s.effect,
+    price,
+    bell: s.bell ? { n: s.bell.n, seat: s.bell.seat } : null,
     game: null,
   };
   const g = s.game;
@@ -159,6 +161,15 @@ export default {
     s.seats[me].seen = now;
     if (a?.type === 'sync')
       return { state: s, events: [wasOnline ? { type: 'state', to: player.id } : { type: 'state' }] };
+    // A ring is out of band. It never invalidates a simultaneous move,
+    // changes turn order, or gives the caller another turn.
+    if (a?.type === 'ring' && s.phase === 'play') {
+      if (now - (s.bell?.time || 0) < 3200 || now - (s.seats[me].rang || 0) < 6000)
+        return { state: s, events: [{ type: 'state', to: player.id }] };
+      s.seats[me].rang = now;
+      s.bell = { n: (s.bell?.n || 0) + 1, seat: me, time: now };
+      return { state: s, events: [{ type: 'state' }] };
+    }
     if (!a || a.rev !== s.rev) throw Error('stale_move');
     if (a.type === 'start' && s.phase === 'lobby') {
       if (host(s, now) !== player.id) throw Error('host_only');
@@ -214,7 +225,8 @@ export const detail = [
   'Обнулите общий банк вместе со всеми ставками.',
   'Выберите любую карту в закрытой колоде.',
 ];
-export const price = [0, 0, 0, 0, 8, 4, 6, 6];
+// The shop rounds the increase to whole points before converting to halves.
+export const price = [0, 0, 0, 0, 4, 2, 3, 3].map((n) => Math.round(n * 1.3) * 2);
 export const names = ['Лис', 'Кит', 'Мак', 'Луч', 'Сова', 'Туча'];
 export const fmt = (n) => String(n / 2).replace('.', ',');
 export const family = (id) => (id < 96 ? Math.floor(id / 8) : -1);
@@ -502,7 +514,7 @@ export function decide(g) {
   }
   if (!g.used && g.turn === g.owner && (g.bank >= 12 || p.score + g.bank >= 100)) {
     if (has(4) != null) return use(4);
-    if (!g.bought && p.score >= 8) return { type: 'buy', k: 4 };
+    if (!g.bought && p.score >= price[4] && g.bank > price[4]) return { type: 'buy', k: 4 };
   }
   // Early in a large round, a small challenge is likely to be stolen.
   // Accumulate triples unless the pot is about to close or decide the game.

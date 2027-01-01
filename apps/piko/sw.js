@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.2.0';
-const APP_VERSION = '1.2.0';
+const CACHE_NAME = 'piko-v1.3.0';
+const APP_VERSION = '1.3.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Рынок обновляется после третьей карты. Пас действует до конца банка. Новая лавка, крупные наборы, персонажи Pocket Works и анимации всех особых карт.',
+  'Звонок для всех за столом, сон зверят, стопки монет и плавное движение карт. В лавке появился продавец, цены выросли на 30% с округлением.',
 ];
 const APP_SHELL = [
   './',
@@ -32,6 +32,8 @@ const APP_SHELL = [
   './assets/lat.woff2',
   './assets/table.min.js',
   './assets/pieces.wav',
+  './assets/bell.wav',
+  './motion.js',
   './assets/patio.mp3',
   './manifest.webmanifest',
   './icons/icon.svg',
