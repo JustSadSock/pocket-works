@@ -434,140 +434,16 @@
   left: auto;
   right: 6px;
 }
-:root #sheet.slip :is(.parlor, .ticket, .waiting, .printTray, .lineShelf) {
+:root #sheet.slip :is(.printTray, .lineShelf) {
   margin: 17px auto 0;
 }
-:root #sheet.slip :is(.parlor, .ticket, .waiting, .printTray, .lineShelf) p {
+:root #sheet.slip :is(.printTray, .lineShelf) p {
   font:
     17px/1.33 Georgia,
     serif;
   text-wrap: balance;
   color: #ffedcc;
   margin: 13px auto 5px;
-}
-:root #sheet .parlor h3 {
-  font:
-    20px Georgia,
-    serif;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  margin: 22px auto 13px;
-  color: #fff0d6;
-}
-#sheet .parlor .disk {
-  width: 21px;
-  height: 21px;
-}
-:root #sheet .parlor .choices {
-  border-radius: 7px;
-  background: #130d09a6;
-  box-shadow:
-    inset 0 3px 4px #110806aa,
-    0 1px #ffedce50;
-  margin: 0 0 18px;
-  padding: 4px;
-}
-:root #sheet .parlor .choices button {
-  min-height: 40px;
-  box-shadow: none;
-  background: none;
-  border: none;
-  transform: none;
-  outline: none;
-  font:
-    17px Georgia,
-    serif;
-}
-:root #sheet .parlor .choices button.on {
-  color: #402617;
-  text-shadow: 0 1px #fff9;
-}
-:root #sheet .parlor .join {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(82px, 31%);
-  gap: 11px;
-  align-items: center;
-}
-:root #sheet .parlor #code {
-  border: 1px solid #210e06;
-  border-radius: 5px;
-  color: #392412;
-  background:
-    linear-gradient(110deg, #fadfb9bd, #ffedcce0),
-    url(assets/cloth.webp) center/230px;
-  box-shadow:
-    inset 0 3px 6px #3a201c8c,
-    0 1px #fff5;
-  padding: 8px;
-  min-width: 0;
-  height: 49px;
-  width: 100%;
-  text-align: center;
-  font:
-    bold 18px Georgia,
-    serif;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-:root #sheet .parlor #code::placeholder {
-  font:
-    17px Georgia,
-    serif;
-  color: #73503b;
-  letter-spacing: 0;
-  text-transform: none;
-}
-:root #sheet .parlor .inkError:empty {
-  display: none;
-}
-:root #sheet .parlor .inkError:not(:empty) {
-  color: #ffd4ad;
-}
-:root #sheet .ticket h2 {
-  display: block;
-  background:
-    linear-gradient(120deg, #ffe9c8db, #f7e8c5e8),
-    url(assets/cloth.webp) center/235px;
-  color: var(--ink);
-  text-shadow: 0 1px #fff6;
-  box-shadow:
-    0 2px #947d57,
-    0 4px 6px #160c0566;
-  border-radius: 3px;
-  margin: 18px auto 22px;
-  padding: 17px 0;
-  font:
-    clamp(21px, 6vw, 27px) Georgia,
-    serif;
-  letter-spacing: 0.2em;
-  user-select: all;
-  -webkit-user-select: all;
-}
-:root #sheet .waiting .disk {
-  display: inline-block;
-  margin: 10px 2px 0;
-  width: 29px;
-  height: 29px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not(.quiet) #sheet .waiting .disk {
-    animation: searchStone 1.5s ease-in-out infinite;
-  }
-  :root:not(.quiet) #sheet .waiting .c2 {
-    animation-delay: -0.75s;
-  }
-}
-@keyframes searchStone {
-  0%,
-  56%,
-  100% {
-    translate: 0 0;
-  }
-  28% {
-    translate: 0 -6px;
-  }
 }
 :root #sheet .lineShelf section {
   margin: 14px auto 0;
@@ -642,9 +518,6 @@
   }
   :root #sheet.slip .leaveSlip {
     margin-top: 5px;
-  }
-  :root #sheet .parlor h3 {
-    margin: 14px auto 8px;
   }
 }
 :root #toast:not(:empty),
@@ -820,7 +693,7 @@
 /* Light woods and marble need deeper engraving behind cream lettering. */
 :root:is([data-material='marble'], [data-material='ash'], [data-material='maple'])
   #sheet
-  :is(.verdict, .parlor, .ticket, .folioActions, .schoolKeys, .exercise section)
+  :is(.verdict, .folioActions, .schoolKeys, .exercise section)
   button:not(.primary):not(.choices button),
 :root:is([data-material='marble'], [data-material='ash'], [data-material='maple'])
   #sheet
@@ -829,10 +702,6 @@
     linear-gradient(165deg, #362317a6, #190c08bd),
     var(--surface) center/cover;
 }
-:root[data-keys] #sheet .parlor .choices button:focus-visible {
-  outline: 2px solid #f8c971;
-  outline-offset: -3px;
-}
 @media (prefers-reduced-motion: reduce) {
   #studio .studioBar button,
   :root #sheet .options .studioLink,
@@ -840,4 +709,207 @@
   :root #sheet .recordLeaf :is(.chapter, .highlights button, button.record) {
     transition: none;
   }
+}
+
+/* Inlaid PocketNet controls, on the same 400-unit case as the size rail. */
+#tray #matchCase[data-room] .caseHead {
+  justify-content: flex-start;
+}
+#matchCase[data-room] .caseHead strong {
+  position: absolute;
+  left: 23%;
+  right: 23%;
+  font-size: 4.7cqw;
+}
+#tray #matchCase .roomKey,
+#tray #matchCase #code,
+#matchCase .roomCode,
+#matchCase .roomCaption,
+#matchCase .invitationNote,
+#matchCase .roomMessage {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  left: 6%;
+  width: 88%;
+  height: 14cqw;
+  box-sizing: border-box;
+}
+#tray #matchCase .roomKey {
+  gap: 2cqw;
+  background: var(--cap);
+  color: var(--letter);
+  font-size: 4.85cqw;
+  border-radius: 2cqw;
+  box-shadow:
+    inset 0 0.32cqw #ffedce80,
+    0 0.85cqw var(--cap-side),
+    0 1.35cqw 1.1cqw #1007048a;
+}
+#tray #matchCase .roomKey .disk {
+  width: 4.8cqw;
+  height: 4.8cqw;
+}
+#tray #matchCase :is(.roomKey.create, .roomKey.copy) {
+  background: var(--light-cap);
+  color: var(--engraving);
+  text-shadow: 0 0.2cqw #fff7;
+}
+#tray #matchCase .create {
+  top: 34cqw;
+}
+#tray #matchCase .joinRoom {
+  left: 63%;
+  width: 31%;
+  top: 60cqw;
+}
+#tray #matchCase .resumeRoom {
+  top: 76.5cqw;
+  height: 13cqw;
+}
+#matchCase .invitationNote {
+  top: 49cqw;
+  height: 10cqw;
+  font-size: 4.35cqw;
+}
+#matchCase .invitationNote:has(#codeError:not(:empty)) span:first-child {
+  display: none;
+}
+#matchCase #codeError {
+  font-size: 4cqw;
+  color: #ffdaa3;
+}
+#tray #matchCase #code,
+#matchCase .roomCode {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  font:
+    600 max(16px, 5.05cqw) Georgia,
+    serif;
+  text-align: center;
+  letter-spacing: 0.12em;
+  color: #392717;
+  caret-color: #873c25;
+  text-shadow: 0 0.18cqw #fff9;
+  padding: 0 2cqw;
+  background: #eed8b4;
+  box-shadow: inset 0 0.65cqw 1cqw #351a108a;
+  border: 0;
+  border-radius: 1.4cqw;
+  outline: none;
+  text-transform: uppercase;
+}
+#tray #matchCase #code {
+  display: block;
+  top: 60cqw;
+  width: 54%;
+  height: 13.4cqw;
+  min-width: 0;
+  min-height: 0;
+}
+#tray #matchCase #code::placeholder {
+  color: #75573e;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#matchCase .roomCode {
+  top: 24.5cqw;
+  font-size: 6.9cqw;
+  letter-spacing: 0.2em;
+  height: 13.25cqw;
+  user-select: all;
+  -webkit-user-select: all;
+}
+#matchCase .roomCaption {
+  top: 15cqw;
+  height: 9cqw;
+  font-size: 4.55cqw;
+}
+#tray #matchCase .copy {
+  top: 43cqw;
+}
+#matchCase .roomMessage {
+  top: 18cqw;
+  height: auto;
+  display: block;
+  font-size: 4.8cqw;
+}
+#matchCase .roomMessage .disk {
+  display: inline-block;
+  width: 9cqw;
+  height: 9cqw;
+  margin: 1cqw;
+}
+#matchCase .roomMessage p {
+  margin: 4cqw auto;
+}
+:root.glTable #tray #matchCase #code,
+:root.glTable #tray #matchCase .roomCode {
+  background: none;
+  box-shadow: none;
+}
+:root[data-keys] #tray #matchCase #code:focus-visible {
+  outline: 2px solid #f6d395;
+  outline-offset: 2px;
+}
+:root.glTable[data-keys] #tray #ruleCase footer button:focus-visible {
+  opacity: 1;
+  background: none;
+  color: transparent;
+  text-shadow: none;
+  box-shadow: none;
+  outline: 2px solid #ffe3ae;
+}
+@media (max-width: 679px) and (orientation: portrait) {
+  :root #sheet[open][data-station='book'] .recordLeaf.exercise:has(#problem) {
+    padding: 12px;
+    gap: 10px;
+    align-content: safe center;
+  }
+  :root #sheet[data-station='book'] .exercise #problem {
+    max-width: min(100%, clamp(162px, calc(94dvh - 432px), 37dvh));
+  }
+  :root #sheet[data-station='book'] .exercise #response {
+    min-height: 2.6em;
+    margin: 8px 0 12px;
+    padding-top: 7px;
+  }
+}
+
+#root.home[data-keyboard] > :is(a, .home-reset) {
+  visibility: hidden;
+}
+#tray #matchCase[data-room='replace'] .roomCaption {
+  top: 15cqw;
+  height: 15cqw;
+  font-size: 4.3cqw;
+}
+#tray #matchCase .roomKey.stay {
+  width: 33%;
+  top: 33cqw;
+}
+#tray #matchCase .roomKey.switchRoom {
+  left: 42%;
+  width: 52%;
+  top: 33cqw;
+  background: var(--light-cap);
+  color: var(--engraving);
+  text-shadow: 0 0.2cqw #fff7;
+}
+
+:root:not(.glTable):is([data-material='marble'], [data-material='ash'], [data-material='maple'])
+  #tray
+  #matchCase[data-room] {
+  background: linear-gradient(#281b11a3, #291c12c2), var(--cap);
+}
+:root:not(.glTable):is([data-material='marble'], [data-material='ash'], [data-material='maple'])
+  #tray
+  #matchCase
+  :is(.joinRoom, .stay, .resumeRoom) {
+  color: #352518;
+  text-shadow: 0 1px #fff9;
 }

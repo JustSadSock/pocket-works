@@ -342,20 +342,37 @@ test('School pages and room validation stay on their own surfaces', async ({ pag
   await expect(sheet.locator('.manual')).toContainText('Ко и самоубийство');
   await click('index-course');
   await click('lesson:0');
+  const leaf = sheet.locator('.exercise.recordLeaf');
+  await expect(leaf).toHaveCSS('opacity', '1');
+  // A fade on the paper itself exposes the dark spine between chapters.
+  expect(
+    await leaf.evaluate((el) =>
+      el
+        .getAnimations()
+        .some((a) =>
+          (a.effect as KeyframeEffect)
+            ?.getKeyframes()
+            .some((f) => f.opacity != null && Number(f.opacity) < 1),
+        ),
+    ),
+  ).toBe(false);
   await page.locator('#problem').click();
   await expect(page.locator('#response')).toContainText('Теперь ход белых');
   await click('index-course');
   await expect(sheet.locator('progress')).toHaveAttribute('value', '1');
   await click('close');
   await click('online');
-  await expect(sheet).toHaveClass(/slip/);
+  const panel = page.locator('#tray[data-match=online] #matchCase');
+  await expect(panel).toHaveAttribute('data-room', 'lobby');
+  await expect(sheet).not.toBeVisible();
   await click('set:size:19');
-  await expect(sheet.locator('[data-do="set:size:19"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('[data-do="set:size:19"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#code').fill('FFF');
   await page.locator('#code').press('Enter');
-  await expect(sheet.locator('[role=alert]')).toContainText('8 символов');
+  await expect(panel.locator('[role=alert]')).toContainText('8 символов');
   await page.locator('#code').fill('ABCDEF01');
-  await expect(sheet.locator('[role=alert]')).toBeEmpty();
-  await click('close');
+  await expect(panel.locator('[role=alert]')).toBeEmpty();
+  await click('case-back');
+  await expect(page.locator('#tray .menu')).toBeVisible();
   await expect(sheet).not.toBeVisible();
 });
