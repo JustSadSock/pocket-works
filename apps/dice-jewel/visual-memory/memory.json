@@ -39,6 +39,36 @@
           "sha256": "26efb046d245c700d39e4517c4f3b8f78218fbf4265838a33a5a8843d4578fd7"
         }
       ]
+    },
+    {
+      "id": "8e4bcc1c1faf03304fe596b9f6b71b9c4d029eea8ba2b1dfeda9a4ca068ebc73",
+      "recordedAt": "2027-01-01T17:13:02.925Z",
+      "commit": "98ef2135538e8d4a188b1334ae17cb625c061a8e",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Seven engraved jade dice over the felt, in flight and scored individually",
+      "engine": "Chromium",
+      "action": "Flick a complete set across the table, inspect its total, clear, select two D6 and a D20 and throw with the button.",
+      "files": [
+        {
+          "path": "03b1c0ad8ad8cb50d52455c312fed303b40b8b87e5a11e108e560bc963ee1dbd.png",
+          "sha256": "03b1c0ad8ad8cb50d52455c312fed303b40b8b87e5a11e108e560bc963ee1dbd"
+        },
+        {
+          "path": "73bc851054fa498ac727c49460e3a2aa0f750b7fcbf298f89ea2fd1055fc52b5.png",
+          "sha256": "73bc851054fa498ac727c49460e3a2aa0f750b7fcbf298f89ea2fd1055fc52b5"
+        },
+        {
+          "path": "893f971a56ef813bebe5573dd4edde5ebdeaccfa7d7b80da607d1c101b2d5363.png",
+          "sha256": "893f971a56ef813bebe5573dd4edde5ebdeaccfa7d7b80da607d1c101b2d5363"
+        },
+        {
+          "path": "514e6236568aca65c6a6f8143ed1414595c2692067dda5a3b13c99f6e4d9aa8a.mp4",
+          "sha256": "514e6236568aca65c6a6f8143ed1414595c2692067dda5a3b13c99f6e4d9aa8a"
+        }
+      ]
     }
   ],
   "feedback": []
