@@ -1,3 +1,4 @@
+import { subscribeRegistry } from './shared/launcher-registry.js';
 import { sameRelease, needsReleaseConvergence, clearStaleAppRuntime } from './shared/release-coordinator.js';
 
 (()=>{
@@ -32,12 +33,15 @@ import { sameRelease, needsReleaseConvergence, clearStaleAppRuntime } from './sh
     const slug=linkSlug(anchor);
     const release=releases.get(slug);
     if(!slug||!release)return;
+    if(anchor.dataset.pwFingerprint===release.fingerprint && anchor.dataset.pwVersion===release.version)return;
     try{
       const url=new URL(anchor.getAttribute('href')||`./apps/${slug}/`,location.href);
       url.searchParams.set('pw_release',release.version);
       url.searchParams.set('pw_fp',release.fingerprint);
       url.searchParams.set('pw_source','launcher');
       if(anchor.href!==url.href)anchor.href=url.href;
+      anchor.dataset.pwFingerprint=release.fingerprint;
+      anchor.dataset.pwVersion=release.version;
     }catch{}
   }
 
@@ -77,21 +81,43 @@ import { sameRelease, needsReleaseConvergence, clearStaleAppRuntime } from './sh
 
   readState();
   scheduleRewrite();
+  subscribeRegistry(()=>{readState();scheduleRewrite();});
 
-  const observer=new MutationObserver(scheduleRewrite);
-  for(const root of [document.querySelector('#app-list'),document.querySelector('#detail-panel')]){
-    if(root)observer.observe(root,{childList:true,subtree:true});
+  const observer=new MutationObserver(records=>{
+    if(frame)return;
+    for(const record of records){
+      for(const node of record.addedNodes){
+        if(node.nodeType!==1||!node.matches('.app-entry'))continue;
+        const link=node.querySelector(OPEN_LINKS);
+        if(link)versionedHref(link);
+        annotateEntry(node);
+      }
+    }
+  });
+  const list=document.querySelector('#app-list');
+  const detail=document.querySelector('#detail-open');
+  const detailObserver=new MutationObserver(()=>{
+    delete detail.dataset.pwFingerprint;
+    versionedHref(detail);
+  });
+  function observe(){
+    if(list)observer.observe(list,{childList:true});
+    if(detail)detailObserver.observe(detail,{attributes:true,attributeFilter:['data-slug']});
   }
+  observe();
 
   document.addEventListener('pointerdown',event=>versionedHref(event.target.closest(OPEN_LINKS)),{capture:true,passive:true});
   document.addEventListener('click',event=>{
     const anchor=event.target.closest?.(OPEN_LINKS);
     const slug=linkSlug(anchor);
+    if(!anchor||!slug)return;
     // Same-tab registry writes do not fire a storage event; use the latest
     // published release before deciding whether a launch needs convergence.
     readState();
     const release=releases.get(slug);
-    if(!anchor||!slug||!release||!needsReleaseConvergence(slug,release)||opening.has(slug))return;
+    if(!release)return;
+    versionedHref(anchor);
+    if(!needsReleaseConvergence(slug,release)||opening.has(slug))return;
     if('button'in event&&event.button!==0)return;
     if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
 
@@ -99,7 +125,6 @@ import { sameRelease, needsReleaseConvergence, clearStaleAppRuntime } from './sh
     event.stopImmediatePropagation();
     opening.add(slug);
     document.dispatchEvent(new CustomEvent('pocketworks:release-launch',{detail:{slug}}));
-    versionedHref(anchor);
     void clearStaleAppRuntime(slug,release).catch(error => {
       console.warn('Pocket Works failed to clean stale release', error);
     }).finally(()=>{
@@ -142,6 +167,11 @@ import { sameRelease, needsReleaseConvergence, clearStaleAppRuntime } from './sh
 
   window.addEventListener('pagehide',()=>{
     observer.disconnect();
-    if(frame)cancelAnimationFrame(frame);
-  },{once:true});
+    detailObserver.disconnect();
+    cancelAnimationFrame(frame);
+    frame=0;
+  });
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted){observe();readState();scheduleRewrite();}
+  });
 })();

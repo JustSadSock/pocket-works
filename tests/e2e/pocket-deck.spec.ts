@@ -455,3 +455,80 @@ test('refreshing the same guest identity preserves the layout editor',async({pag
   expect(await rows.evaluateAll(items=>items.map(x=>x.getAttribute('data-edit-id')))).toEqual(before);
   await page.locator('#deck-editor-save').click();
 });
+
+test('catalog rows keep their exact height beyond the first viewport at every density',async({page})=>{
+  await openDeck(page);
+  await page.locator('#deck-bottom-nav [data-deck-view="library"]').click();
+  const cards=page.locator('#app-list .app-entry');
+  await expect(cards.first()).toBeVisible();
+  for(const density of ['compact','micro','comfortable']){
+    await page.locator(`button[data-deck-density="${density}"]`).click();
+    const samples=await page.locator('#app-list').evaluate(async list=>{
+      const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      const heights=[list.offsetHeight];
+      for(const fraction of [.28,.7,1,0]){
+        window.scrollTo(0,list.offsetHeight*fraction);
+        await frame();
+        heights.push(list.offsetHeight);
+      }
+      return heights;
+    });
+    expect(Math.max(...samples)-Math.min(...samples),density).toBeLessThanOrEqual(1);
+  }
+});
+
+test('rapid catalog controls settle on the last selection and a cleared search reuses the cards',async({page})=>{
+  await openDeck(page);
+  await page.locator('#deck-bottom-nav [data-deck-view="library"]').click();
+  const list=page.locator('#app-list');
+  await expect(list.locator('.app-entry').first()).toBeVisible();
+  const retained=await list.evaluate(el=>{
+    const before=new Set(el.children);
+    const input=document.querySelector<HTMLInputElement>('#app-search')!;
+    for(const query of ['screen','screen lab','zzzzz123456789','']){
+      input.value=query;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    for(const size of ['micro','comfortable','micro']){
+      document.querySelector<HTMLButtonElement>(`button[data-deck-density="${size}"]`)!.click();
+    }
+    return el.children.length===before.size && Array.from(el.children).every(card=>before.has(card));
+  });
+  expect(retained).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-deck-density','micro');
+  await expect.poll(()=>list.evaluate(el=>Array.from(el.children).some(card=>card.getAnimations().length))).toBe(false);
+  await expect(page.locator('#empty-state')).toBeHidden();
+  const hits=await list.locator('.app-entry').first().evaluate(card=>{
+    card.scrollIntoView({block:'center'});
+    return ['.app-preview','.app-entry__select','.app-entry__more'].map(selector=>{
+      const rect=card.querySelector(selector)!.getBoundingClientRect();
+      const target=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+      return target?.closest('[data-action]')?.getAttribute('data-action');
+    });
+  });
+  expect(hits).toEqual(['open','open','details']);
+  await assertNoHorizontalOverflow(page);
+});
+
+test('closing details and switching tabs preserve a deep position and the search',async({page})=>{
+  await openDeck(page);
+  const view=(name:string)=>page.locator(`#deck-bottom-nav [data-deck-view="${name}"]`);
+  await view('library').click();
+  await page.locator('#app-search').fill('a');
+  await page.locator('#app-search').blur();
+  const more=page.locator('#app-list .app-entry__more').nth(41);
+  await more.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const before=await page.evaluate(()=>window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  await more.click();
+  await expect(page.locator('#detail-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#detail-panel')).toBeHidden();
+  await expect(more).toBeFocused();
+  expect(Math.abs(await page.evaluate(()=>window.scrollY)-before)).toBeLessThanOrEqual(1);
+  await view('archive').click();
+  await expect(page.locator('#app-search')).toHaveValue('');
+  await view('library').click();
+  await expect(page.locator('#app-search')).toHaveValue('a');
+  await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-before)).toBeLessThanOrEqual(1);
+});

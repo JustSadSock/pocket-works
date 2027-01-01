@@ -10,6 +10,9 @@ import { inspectOfflineReadiness } from './shared/offline-readiness.js';
 import { createShelfStateStore } from './shared/shelf-state.js';
 import { installShelfTools } from './shared/shell-tools.js';
 import { installPocketDeck } from './shared/pocket-deck.js';
+import { isNewArrival } from './launcher-new-app-focus.js';
+import { applyIcon } from './shared/app-icon-previews.js';
+import { createCatalogMotion } from './shared/catalog-motion.js';
 import { catalogIconUrl, systemIcon } from './shared/catalog-art.js';
 
 installMobileRuntime();
@@ -19,16 +22,16 @@ const FILTERS = ['all', 'favorites', 'recent', 'offline', 'experimental'];
 const SORTS = ['updated', 'recent', 'name'];
 const SORT_LABELS = {
   updated: 'Сначала новые ↓',
-  recent: 'Недавно открытые ↓',
+  recent: 'По запуску ↓',
   name: 'По названию А–Я'
 };
 
 const root = document.documentElement;
 const body = document.body;
-const mobilePanelQuery = window.matchMedia('(max-width: 980px)');
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const list = document.querySelector('#app-list');
+const motion = createCatalogMotion(list, reducedMotionQuery);
 const template = document.querySelector('#app-card-template');
 const emptyState = document.querySelector('#empty-state');
 const errorState = document.querySelector('#error-state');
@@ -89,7 +92,6 @@ const detailFavorite = document.querySelector('#detail-favorite');
 const detailCopy = document.querySelector('#detail-copy');
 const installNote = document.querySelector('#install-note');
 const launchStage = document.querySelector('#launch-stage');
-const launchObject = launchStage?.querySelector('.launch-stage__object');
 const launchName = launchStage?.querySelector('.launch-stage__object strong');
 
 let registry = [];
@@ -98,6 +100,8 @@ let offlineStates = new Map();
 let offlineAuditGeneration = 0;
 let panelOpen = false;
 let lastFocusedElement = null;
+let panelScroll = 0;
+const positions = new Map();
 let lastSyncAt = null;
 let launchInProgress = false;
 let deck = null;
@@ -145,48 +149,19 @@ function normalizeRegistry(apps) {
     }));
 }
 
-function hashString(value) {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function configurePreview(element, app) {
-  if (!element || !app) return;
-  const seed = hashString(app.slug);
-  const x = 32 + (seed % 42);
-  const y = 28 + ((seed >>> 5) % 44);
-  const rotation = -24 + ((seed >>> 9) % 49);
-
-  element.dataset.preset = app.preset || 'vanilla';
-  element.style.setProperty('--entry-accent', app.accent || '#c8a460');
-  element.style.setProperty('--preview-x', `${x}%`);
-  element.style.setProperty('--preview-y', `${y}%`);
-  element.style.setProperty('--preview-r', `${rotation}deg`);
-}
-
+// Request art slightly before it enters the viewport. Do not unload it on reverse scroll.
 const previewObserver = 'IntersectionObserver' in window
-  ? new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        entry.target.classList.toggle('is-in-view', entry.isIntersecting && !document.hidden);
+  ? new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        target.pwParts.preview.classList.add('is-in-view');
+        previewObserver.unobserve(target);
       }
-    }, { rootMargin: '80px 0px', threshold: 0.08 })
+    }, { rootMargin: '640px 0px' })
   : null;
 
-function observeListPreviews() {
-  for (const preview of list.querySelectorAll('.app-preview:not([data-observed])')) {
-    preview.dataset.observed = 'true';
-    if (previewObserver) previewObserver.observe(preview);
-    else preview.classList.add('is-in-view');
-  }
-  syncDetailPreviewMotion();
-}
-
 function syncDetailPreviewMotion() {
-  const shouldAnimate = !document.hidden && (!mobilePanelQuery.matches || panelOpen);
+  const shouldAnimate = !document.hidden && panelOpen;
   detailPreview.classList.toggle('is-in-view', shouldAnimate);
 }
 
@@ -221,7 +196,8 @@ function rememberLaunch(slug) {
   try {
     sessionStorage.setItem('pocket-works:return-object',slug);
     sessionStorage.setItem('pocket-works:return-deck-view',deck?.getView()||'library');
-    sessionStorage.setItem('pocket-works:return-scroll',String(window.scrollY));
+    sessionStorage.setItem('pocket-works:return-scroll',String(panelOpen ? panelScroll : window.scrollY));
+    sessionStorage.setItem('pocket-works:return-query', shelfState.query);
   } catch { /* Local navigation remains available without storage. */ }
 }
 document.addEventListener('pocketworks:release-launch',event=>{
@@ -267,32 +243,42 @@ function launchApp(event, slug, link) {
   window.location.assign(link.href);
 }
 
-function restoreLibraryPosition() {
-  let slug = null;
-  let scrollY = 0;
+function consumeReturn() {
   try {
-    slug = sessionStorage.getItem('pocket-works:return-object');
-    scrollY = Number(sessionStorage.getItem('pocket-works:return-scroll')) || 0;
-    sessionStorage.removeItem('pocket-works:return-object');
-    sessionStorage.removeItem('pocket-works:return-scroll');
-  } catch {
-    return;
-  }
-
-  if (!slug) return;
-  requestAnimationFrame(() => {
-    window.scrollTo({ top: scrollY, behavior: 'instant' });
-    const entry = list.querySelector(`.app-entry[data-slug="${CSS.escape(slug)}"]`);
-    if (!entry || reducedMotionQuery.matches) return;
-    entry.animate(
-      [
-        { transform: 'translateY(-10px) scale(1.018)', filter: 'brightness(1.13)' },
-        { transform: 'translateY(0) scale(1)', filter: 'brightness(1)' }
-      ],
-      { duration: 620, easing: 'cubic-bezier(.16,.78,.22,1)' }
-    );
-  });
+    const result = {
+      slug: sessionStorage.getItem('pocket-works:return-object'),
+      scroll: Number(sessionStorage.getItem('pocket-works:return-scroll')) || 0,
+      query: sessionStorage.getItem('pocket-works:return-query') || ''
+    };
+    for (const name of ['object', 'scroll', 'query', 'deck-view']) {
+      sessionStorage.removeItem('pocket-works:return-' + name);
+    }
+    return result.slug ? result : null;
+  } catch { return null; }
 }
+
+function restoreLibraryPosition(saved) {
+  if (!saved || deck.getView() === 'home') return;
+  window.scrollTo({ top: saved.scroll, behavior: 'instant' });
+  const entry = list.querySelector('.app-entry[data-slug="' + CSS.escape(saved.slug) + '"]');
+  if (!entry || reducedMotionQuery.matches) return;
+  const rect = entry.getBoundingClientRect();
+  if (rect.top < innerHeight && rect.bottom > 0) {
+    entry.pwParts.preview.animate?.([{ transform: 'scale(.94)' }, { transform: 'none' }],
+      { duration: 210, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  launchInProgress = false;
+  launchStage?.classList.remove('is-launching', 'deck-launch');
+  body.classList.remove('is-launching-app');
+  closeDetailPanel({ restoreFocus: false });
+  const saved = consumeReturn();
+  renderShelf();
+  restoreLibraryPosition(saved);
+});
 
 function toggleFavorite(slug) {
   if (isFavorite(slug)) {
@@ -336,17 +322,20 @@ function updateSystemStatus() {
   offlineCount.textContent = `${offlineReady.size} offline-ready`;
 }
 
+const dateFormats = new Map();
 function formatDate(value, compact = false) {
   if (!value) return '—';
   const source = String(value);
   const hasTime = source.includes('T');
   const date = new Date(hasTime ? source : `${source}T12:00:00`);
   if (Number.isNaN(date.getTime())) return source;
-  return new Intl.DateTimeFormat('ru-RU', {
+  const key = [compact, hasTime].join(':');
+  if (!dateFormats.has(key)) dateFormats.set(key, new Intl.DateTimeFormat('ru-RU', {
     ...(compact ? {} : { year: 'numeric' }),
     month: 'short', day: 'numeric',
     ...(hasTime ? { hour: '2-digit', minute: '2-digit' } : {})
-  }).format(date);
+  }));
+  return dateFormats.get(key).format(date);
 }
 
 function formatRecent(timestamp) {
@@ -362,9 +351,10 @@ function formatRecent(timestamp) {
   return new Intl.DateTimeFormat('ru-RU', { month: 'short', day: 'numeric' }).format(new Date(timestamp));
 }
 
+const searchIndex = new WeakMap();
 function appMatchesQuery(app, query) {
   if (!query) return true;
-  const haystack = [
+  if (!searchIndex.has(app)) searchIndex.set(app, [
     app.name,
     app.shortName,
     app.description,
@@ -373,8 +363,8 @@ function appMatchesQuery(app, query) {
     app.preset,
     ...(app.tags || []),
     ...(app.changelog || [])
-  ].filter(Boolean).join(' ').toLocaleLowerCase();
-  return haystack.includes(query.toLocaleLowerCase());
+  ].filter(Boolean).join(' ').toLocaleLowerCase());
+  return searchIndex.get(app).includes(query);
 }
 
 function appMatchesFilter(app) {
@@ -405,7 +395,7 @@ function compareApps(left, right) {
 }
 
 function visibleApps() {
-  const query = shelfState.query.trim();
+  const query = shelfState.query.trim().toLocaleLowerCase();
   const view = deck?.getView() || 'library';
   const pool = view === 'home' ? registry : (deck?.getVisibleList() || registry);
   return pool
@@ -429,23 +419,28 @@ function updateControlState(apps) {
   const counts = filterCounts();
   for (const button of filterStrip.querySelectorAll('[data-filter]')) {
     const filter = button.dataset.filter;
-    button.setAttribute('aria-pressed', String(filter === shelfState.filter));
+    const pressed = String(filter === shelfState.filter);
+    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
     const counter = button.querySelector('[data-filter-count]');
-    if (counter) counter.textContent = String(counts[filter] || 0);
+    if (counter) setText(counter, counts[filter] || 0);
   }
 
   const extraLabel = document.querySelector('#library-options-label');
   if (extraLabel) extraLabel.textContent = shelfState.filter === 'offline' ? 'Без интернета' : shelfState.filter === 'experimental' ? 'В разработке' : 'Фильтры';
   if (searchInput.value !== shelfState.query) searchInput.value = shelfState.query;
   clearSearch.hidden = shelfState.query.length === 0;
-  sortButton.dataset.sort = shelfState.sort;
-  sortButton.textContent = SORT_LABELS[shelfState.sort];
-  count.textContent = String(apps.length);
+  if (sortButton.dataset.sort !== shelfState.sort) sortButton.dataset.sort = shelfState.sort;
+  setText(sortButton, SORT_LABELS[shelfState.sort]);
+  setText(count, apps.length);
 
   resultSummary.textContent = shelfState.query ? `Найдено: ${apps.length}` : `Приложений: ${apps.length}`;
 }
 
-function createAppEntry() {
+// Search temporarily detaches cards. Reuse them while their registry objects are live.
+const cards = new WeakMap();
+template.content.querySelector('.app-entry__favorite').innerHTML = systemIcon('star');
+function createAppEntry(app) {
+  if (cards.has(app)) return cards.get(app);
   const entry = template.content.firstElementChild.cloneNode(true);
   entry.pwParts = {
     select: entry.querySelector('.app-entry__select'),
@@ -453,55 +448,69 @@ function createAppEntry() {
     more: entry.querySelector('.app-entry__more'),
     preview: entry.querySelector('.app-preview'),
     name: entry.querySelector('.app-entry__name'),
-    status: entry.querySelector('.app-entry__status'),
-    description: entry.querySelector('.app-entry__description'),
     meta: entry.querySelector('.app-entry__meta')
   };
-  entry.pwParts.favorite.innerHTML=systemIcon('star');
-  entry.pwParts.more.innerHTML=systemIcon('more');
   return entry;
 }
 
-function patchAppEntry(entry, app, index) {
+function patchAppEntry(entry, app) {
   const p = entry.pwParts;
-  entry.dataset.slug = app.slug;
-  entry.style.setProperty('--entry-accent', app.accent || '#c8a460');
-  entry.style.setProperty('--delay', `${Math.min(index, 10) * 34}ms`);
-  entry.classList.toggle('is-selected', shelfState.selected === app.slug);
-  entry.classList.toggle('is-globally-pinned', Boolean(deck?.isPinned(app.slug)));
-
-  p.select.dataset.slug = app.slug;
-  p.select.setAttribute('aria-label', `Открыть ${app.name}${deck?.isPinned(app.slug)?' — закреплено для всех':''}`);
-  if (p.select.getAttribute('href') !== app.path) p.select.href = app.path;
-  p.more.dataset.slug = app.slug;
-  p.more.setAttribute('aria-label', `Подробнее: ${app.name}`);
-  p.favorite.dataset.slug = app.slug;
-  p.favorite.setAttribute('aria-label', isFavorite(app.slug) ? `Убрать ${app.name} из избранного` : `В избранное: ${app.name}`);
-  p.favorite.setAttribute('aria-pressed', String(isFavorite(app.slug)));
-
-   setText(p.name, app.name);
-  setText(p.status, app.status === 'experimental' ? 'lab' : app.status);
-  setText(p.description, app.description);
+  const pinned = Boolean(deck?.isPinned(app.slug));
+  const saved = isFavorite(app.slug);
   const cacheState = offlineStates.get(app.slug)?.status;
-  const cacheLabel = cacheState === 'ready' ? 'offline Готово' :
-    cacheState === 'partial' ? 'partial cache' : 'not cached';
-  const baseMeta = [
-    `v${app.version}`, formatDate(app.updatedAt, true), cacheLabel,
-    ...(app.tags || []).slice(0, 2)
-  ].filter(Boolean).join(' / ');
-  if (p.meta.dataset.pwBase !== baseMeta) {
-    p.meta.dataset.pwBase = baseMeta;
-    setText(p.meta, baseMeta);
+  const changed = p.app !== app;
+  if (changed) {
+    p.app = app;
+    entry.classList.toggle('is-new', isNewArrival(app.slug));
+    cards.set(app, entry);
+    entry.dataset.slug = app.slug;
+    p.select.dataset.slug = p.more.dataset.slug = p.favorite.dataset.slug = app.slug;
+    p.select.href = app.path;
+    delete p.select.dataset.pwFingerprint;
+    p.more.setAttribute('aria-label', 'Подробнее: ' + app.name);
+    setText(p.name, app.name);
+    applyIcon(p.preview, app);
   }
-  if (p.preview.dataset.preset !== (app.preset || 'vanilla') ||
-      p.preview.dataset.iconSlug !== app.slug) configurePreview(p.preview, app);
+  if (!entry.isConnected && !p.preview.classList.contains('is-in-view')) {
+    if (previewObserver) previewObserver.observe(entry);
+    else p.preview.classList.add('is-in-view');
+  }
+  entry.classList.toggle('is-selected', shelfState.selected === app.slug);
+  if (changed || p.pinned !== pinned) {
+    p.pinned = pinned;
+    if (pinned && !p.pin) {
+      p.pin = document.createElement('span');
+      p.pin.className = 'app-entry__pin';
+      p.pin.title = 'Закреплено для всех';
+      p.pin.innerHTML = systemIcon('pin');
+      p.preview.append(p.pin);
+    } else if (!pinned && p.pin) {
+      p.pin.remove();
+      p.pin = null;
+    }
+    p.select.setAttribute('aria-label', 'Открыть ' + app.name + (pinned ? ' — закреплено для всех' : '') + (isNewArrival(app.slug) ? ' — новое' : ''));
+  }
+  if (changed || p.saved !== saved) {
+    p.saved = saved;
+    p.favorite.setAttribute('aria-label', saved ? 'Убрать ' + app.name + ' из избранного' : 'В избранное: ' + app.name);
+    p.favorite.setAttribute('aria-pressed', String(saved));
+  }
+  if (changed || p.cacheState !== cacheState) {
+    p.cacheState = cacheState;
+    const cacheLabel = cacheState === 'ready' ? 'offline Готово' :
+      cacheState === 'partial' ? 'partial cache' : 'not cached';
+    const baseMeta = [
+      'v' + app.version, formatDate(app.updatedAt, true), cacheLabel,
+      ...app.tags.slice(0, 2)
+    ].filter(Boolean).join(' / ');
+    if (p.meta.dataset.pwBase !== baseMeta) {
+      p.meta.dataset.pwBase = baseMeta;
+      setText(p.meta, baseMeta);
+    }
+  }
 }
 
 function renderApps(apps) {
-  const oldRects=new Map();
-  if(!reducedMotionQuery.matches && deck?.getView()!=='home'){
-    for(const entry of [...list.children].slice(0,24)){const r=entry.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)oldRects.set(entry.dataset.slug,r);}
-  }
   const inArchive = deck?.getView() === 'archive';
   emptyState.querySelector('strong').textContent = inArchive ? 'Архив пуст.' : 'Здесь пока пусто.';
   emptyState.querySelector('p').textContent = inArchive
@@ -512,17 +521,8 @@ function renderApps(apps) {
     key: app => app.slug,
     create: createAppEntry,
     patch: patchAppEntry,
-    remove: entry => previewObserver?.unobserve(entry.querySelector('.app-preview'))
+    remove: entry => previewObserver?.unobserve(entry)
   });
-  observeListPreviews();
-  if(oldRects.size && list.getBoundingClientRect().height>0){
-    for(const entry of [...list.children].slice(0,24)){
-      const next=entry.getBoundingClientRect(),old=oldRects.get(entry.dataset.slug);
-      if(next.top>innerHeight||next.bottom<0)continue;
-      const dx=old?old.left-next.left:0,dy=old?old.top-next.top:5;
-      if(Math.abs(dx)+Math.abs(dy)>1)entry.animate([{translate:`${dx}px ${dy}px`,opacity:old?1:0},{translate:'0 0',opacity:1}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});
-    }
-  }
 }
 
 function selectedApp() {
@@ -549,7 +549,7 @@ function renderDetail(app) {
   const signature = app ? JSON.stringify([
     app.slug, app.version, app.description, app.updatedAt, app.status, app.preset,
     app.accent, app.tags, app.changelog, isFavorite(app.slug),
-    offlineStates.get(app.slug), recentTimestamp(app.slug), panelOpen
+    offlineStates.get(app.slug), recentTimestamp(app.slug)
   ]) : 'empty';
   if (lastDetailSignature === signature) return;
   lastDetailSignature = signature;
@@ -559,7 +559,6 @@ function renderDetail(app) {
     detailOpen.removeAttribute('data-slug');
     document.querySelector('#detail-screenshot').hidden=true;
     detailPanel.style.removeProperty('--detail-accent');
-    if (!mobilePanelQuery.matches) detailPanel.setAttribute('aria-hidden', 'true');
     syncDetailPreviewMotion();
     return;
   }
@@ -600,82 +599,74 @@ function renderDetail(app) {
     detailChangelog.append(item);
   }
 
-  configurePreview(detailPreview, app);
-  if (!mobilePanelQuery.matches || panelOpen) detailPanel.setAttribute('aria-hidden', 'false');
+  applyIcon(detailPreview, app);
   syncDetailPreviewMotion();
 }
 
-function runViewTransition(callback) {
-  if (document.startViewTransition && !reducedMotionQuery.matches) {
-    document.startViewTransition(callback);
-  } else {
-    callback();
-  }
-}
-
-function renderShelf({ transition = false } = {}) {
-  const render = () => {
-    const apps = visibleApps();
-    updateControlState(apps);
-    renderApps(apps);
-    const selected=selectedApp();
-    renderDetail(apps.some(app=>app.slug===selected?.slug)?selected:null);
+function renderShelf({ transition = false, position = null } = {}) {
+  if (!deck) return;
+  motion.update(() => {
+    if (deck.getView() !== 'home') {
+      const apps = visibleApps();
+      updateControlState(apps);
+      renderApps(apps);
+      if (panelOpen) {
+        const selected = selectedApp();
+        // Keep the inspector and any draft open while a stage or favorite moves the card.
+        if (selected) renderDetail(selected);
+        else closeDetailPanel({ restoreFocus: false });
+      }
+    }
     updateSystemStatus();
-    deck?.refresh();
-  };
-
-  if (transition) runViewTransition(render);
-  else render();
+    deck.refresh();
+    if (position !== null) window.scrollTo({top: position, behavior: 'instant'});
+  }, transition);
 }
 
-function openDetailPanel() {
-  if (!mobilePanelQuery.matches || !selectedApp()) return;
-  const extras = document.querySelector('#detail-extras');
-  if (extras) extras.open = false;
+const behindPanel = document.querySelectorAll('.masthead, .command-deck, .collection-panel, #deck-bottom-nav, .shelf-footer');
+function openDetailPanel(trigger) {
   panelOpen = true;
-  lastFocusedElement = document.activeElement;
-  detailBackdrop.hidden = false;
-  requestAnimationFrame(() => {
-    detailPanel.classList.add('is-open');
-    detailBackdrop.classList.add('is-open');
-  });
+  panelScroll = window.scrollY;
+  lastFocusedElement = trigger || document.activeElement;
+  detailPanel.scrollTop = 0;
+  detailPanel.inert = false;
   detailPanel.setAttribute('aria-hidden', 'false');
+  detailPanel.classList.add('is-open');
+  detailBackdrop.classList.add('is-open');
+  for (const element of behindPanel) element.inert = true;
   setDocumentScrollLocked(true);
   syncDetailPreviewMotion();
-  window.setTimeout(() => detailClose.focus({ preventScroll: true }), reducedMotionQuery.matches ? 0 : 180);
+  detailClose.focus({ preventScroll: true });
 }
 
 function closeDetailPanel({ restoreFocus = true } = {}) {
-  if (!mobilePanelQuery.matches) {
-    shelfState.selected=null;persistShelfState();renderShelf();return;
-  }
+  if (!panelOpen) return;
   panelOpen = false;
   detailPanel.classList.remove('is-open');
   detailBackdrop.classList.remove('is-open');
-  detailPanel.setAttribute('aria-hidden', 'true');
+  for (const element of behindPanel) element.inert = false;
   setDocumentScrollLocked(false);
-  syncDetailPreviewMotion();
-
-  window.setTimeout(() => {
-    if (!panelOpen) detailBackdrop.hidden = true;
-  }, reducedMotionQuery.matches ? 0 : 230);
-
-  if (restoreFocus && lastFocusedElement instanceof HTMLElement) {
-    lastFocusedElement.focus({ preventScroll: true });
+  if (restoreFocus) {
+    const target = lastFocusedElement?.isConnected ? lastFocusedElement : document.querySelector('#deck-bottom-nav [aria-current=page]');
+    target?.focus({ preventScroll: true });
   }
+  lastFocusedElement = null;
+  detailPanel.inert = true;
+  detailPanel.setAttribute('aria-hidden', 'true');
+  syncDetailPreviewMotion();
 }
 
-function selectApp(slug, { openPanel = true } = {}) {
-  const app = registry.find((item) => item.slug === slug);
+function selectApp(slug, trigger) {
+  const app = registry.find(item => item.slug === slug);
   if (!app) return;
-  if (deck?.getView() === 'home') deck.setView('library');
   shelfState.selected = slug;
   persistShelfState();
-  // Commit the selected project's fields before exposing the editable panel.
-  // A deferred view-transition callback otherwise shows the previous project
-  // briefly and can overwrite notes typed during the panel's opening motion.
-  renderShelf({ transition: false });
-  if (openPanel) openDetailPanel();
+  document.querySelector('#detail-extras').open = false;
+  renderDetail(app);
+  list.querySelector('.is-selected')?.classList.remove('is-selected');
+  cards.get(app)?.classList.add('is-selected');
+  openDetailPanel(trigger);
+  deck.refresh();
 }
 
 async function copyAppLink(slug) {
@@ -779,7 +770,7 @@ async function applyExternalRegistrySnapshot(apps) {
 
   void readOfflineReadiness();
   syncStatus.textContent = `Synced ${formatRecent(lastSyncAt)}`;
-  renderShelf({ transition: true });
+  renderShelf();
   return true;
 }
 
@@ -806,7 +797,7 @@ filterStrip.addEventListener('click', (event) => {
 
 searchInput.addEventListener('input', () => {
   shelfState.query = searchInput.value;
-  renderShelf();
+  renderShelf({ transition: 'search' });
 });
 
 clearSearch.addEventListener('click', () => {
@@ -834,7 +825,7 @@ list.addEventListener('click', (event) => {
 
   const details = event.target.closest('[data-action="details"]');
   if (details) {
-    selectApp(details.dataset.slug);
+    selectApp(details.dataset.slug, details);
     return;
   }
 
@@ -872,20 +863,6 @@ window.addEventListener('offline', () => {
 window.addEventListener('appviewportchange', updateSystemStatus, { passive: true });
 window.addEventListener('fullscreenchange', updateSystemStatus);
 
-mobilePanelQuery.addEventListener('change', () => {
-  if (!mobilePanelQuery.matches) {
-    panelOpen = false;
-    detailPanel.classList.remove('is-open');
-    detailBackdrop.classList.remove('is-open');
-    detailBackdrop.hidden = true;
-    setDocumentScrollLocked(false);
-    detailPanel.setAttribute('aria-hidden', selectedApp() ? 'false' : 'true');
-  } else {
-    detailPanel.setAttribute('aria-hidden', panelOpen ? 'false' : 'true');
-  }
-  syncDetailPreviewMotion();
-});
-
 document.addEventListener('visibilitychange', async () => {
   body.classList.toggle('is-document-hidden', document.hidden);
   syncDetailPreviewMotion();
@@ -896,11 +873,14 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (document.querySelector('dialog[open]')) return;
   const target = event.target;
   const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
 
   if ((event.key === '/' && !typing) || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
     event.preventDefault();
+    if (panelOpen) closeDetailPanel({restoreFocus:false});
+    if (deck.getView() === 'home') deck.setView('library', {focus:true});
     searchInput.focus();
     searchInput.select();
     return;
@@ -922,9 +902,16 @@ deck = installPocketDeck({
   getFavorites: () => shelfState.favorites,
   getRecents: () => shelfState.recents,
   getSelected: () => shelfState.selected,
-  onViewChanged: () => {
-    if (deck?.getView() !== 'library') shelfState.query = '';
-    renderShelf();
+  onViewChanged: (previous, next) => {
+    if (!deck) return;
+    if (previous && previous.view !== next.view) {
+      positions.set(previous.view, {scroll: window.scrollY, query: shelfState.query});
+      const saved = positions.get(next.view);
+      shelfState.query = saved?.query || '';
+      renderShelf({ transition: 'view', position: saved?.scroll || 0 });
+    } else {
+      renderShelf({ transition: previous && previous.density !== next.density ? 'density' : false });
+    }
   },
   onDismissDetails: () => closeDetailPanel(),
   onOpen: (event, slug, link) => launchApp(event, slug, link),
@@ -947,6 +934,8 @@ document.addEventListener('pocket-id:changed',event=>{
   // Profile edits or badge changes must not interrupt an active search.
   if(nextAccountId===activeShelfAccountId)return;
   activeShelfAccountId=nextAccountId;
+  positions.clear();
+  closeDetailPanel({restoreFocus:false});
   shelfState.query='';
   searchInput.value='';
   void shelfStore.setAccount(nextAccountId);
@@ -956,9 +945,14 @@ window.addEventListener('storage', (event) => {
   try { shelfStore.acceptCrossTabRecord(JSON.parse(event.newValue)); }
   catch { /* another tab has malformed shelf data */ }
 });
+const returnTo = consumeReturn();
+if (returnTo) {
+  root.dataset.returningFromApp = 'true';
+  if (deck.getView() !== 'home') shelfState.query = returnTo.query;
+}
 loadRegistry().then(() => {
   launcherInitialized = true;
   shelfCanRender = true;
   body.classList.add('is-library-ready');
-  restoreLibraryPosition();
+  restoreLibraryPosition(returnTo);
 });

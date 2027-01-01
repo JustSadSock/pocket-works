@@ -8,23 +8,23 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Pocket Works">
-  <meta name="pocket-works-build" content="0.13.5">
+  <meta name="pocket-works-build" content="0.13.6">
   <title>Pocket Works</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.13.5">
-  <link rel="icon" href="./shared/pocket-works-icon.svg?v=0.13.5" type="image/svg+xml">
-  <link rel="stylesheet" href="./shared/mobile-runtime.css?v=0.13.5">
-  <link rel="stylesheet" href="./shared/update-manager.css?v=0.13.5">
-  <link rel="stylesheet" href="./styles.css?v=0.13.5">
-  <link rel="stylesheet" href="./launcher-performance.css?v=0.13.5">
-  <link rel="stylesheet" href="./launcher-sync.css?v=0.13.5">
-  <link rel="stylesheet" href="./shared/app-icon-previews.css?v=0.13.5">
-  <link rel="stylesheet" href="./shared/launcher-list-motion.css?v=0.13.5">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.13.6">
+  <link rel="icon" href="./shared/pocket-works-icon.svg?v=0.13.6" type="image/svg+xml">
+  <link rel="stylesheet" href="./shared/mobile-runtime.css?v=0.13.6">
+  <link rel="stylesheet" href="./shared/update-manager.css?v=0.13.6">
+  <link rel="stylesheet" href="./styles.css?v=0.13.6">
+  <link rel="stylesheet" href="./launcher-performance.css?v=0.13.6">
+  <link rel="stylesheet" href="./launcher-sync.css?v=0.13.6">
+  <link rel="stylesheet" href="./shared/app-icon-previews.css?v=0.13.6">
+  <link rel="stylesheet" href="./shared/launcher-list-motion.css?v=0.13.6">
 
-  <link rel="stylesheet" href="./shared/capabilities/identity.css?v=0.13.5">
-  <link rel="stylesheet" href="./shared/pocket-id.css?v=0.13.5">
-  <link rel="stylesheet" href="./shared/pocket-social.css?v=0.13.5">
-  <link rel="stylesheet" href="./shared/shell-dialogs.css?v=0.13.5">
-  <link rel="stylesheet" href="./deck-shell.css?v=0.13.5">
+  <link rel="stylesheet" href="./shared/capabilities/identity.css?v=0.13.6">
+  <link rel="stylesheet" href="./shared/pocket-id.css?v=0.13.6">
+  <link rel="stylesheet" href="./shared/pocket-social.css?v=0.13.6">
+  <link rel="stylesheet" href="./shared/shell-dialogs.css?v=0.13.6">
+  <link rel="stylesheet" href="./deck-shell.css?v=0.13.6">
 </head>
 <body>
   <div class="library-room" aria-hidden="true"><span class="room-light"></span><span class="room-grain"></span><span class="room-shadow"></span></div>
@@ -35,7 +35,7 @@
         <span><strong>Pocket Works</strong><small>personal library</small></span>
       </a>
       <div class="shelf-heading">
-        <p class="eyebrow">COLLECTION · 0.13.5</p>
+        <p class="eyebrow">COLLECTION · 0.13.6</p>
         <h1>PocketWorks</h1>
       </div>
       <div class="system-rail" aria-label="Library status">
@@ -74,7 +74,8 @@
       </div>
     </section>
     <div class="deck-library-head" data-ui>
-      <div><h2 id="deck-view-title">Каталог</h2></div>
+      <h2 id="deck-view-title">Каталог</h2>
+      <p id="result-summary" aria-live="polite">Загружаем каталог…</p>
     </div>
     <div id="deck-organize-bar" class="deck-organize-bar" hidden role="toolbar" aria-label="Organize library">
       <strong id="deck-organize-count">0 selected</strong>
@@ -113,13 +114,12 @@
       </div>
     </section>
     <section class="shelf-workspace">
-      <section class="collection-panel" aria-labelledby="catalog-title">
-        <header class="collection-head" data-ui><div><p class="section-code">THE COLLECTION</p><h2 id="catalog-title">Works</h2></div><p id="result-summary" aria-live="polite">Загружаем каталог…</p></header>
+      <section class="collection-panel" aria-labelledby="deck-view-title">
         <div id="app-list" class="app-list" aria-live="polite" data-loading="true"></div>
         <div id="empty-state" class="shelf-message" hidden><span aria-hidden="true">∅</span><strong>Здесь пока пусто.</strong><p>Измени фильтр или очисти поиск.</p></div>
         <div id="error-state" class="shelf-message shelf-message--error" hidden><span aria-hidden="true">!</span><strong>Не удалось обновить каталог.</strong><p id="error-copy">Покажем сохранённую копию, если она доступна.</p></div>
       </section>
-      <aside class="detail-panel" id="detail-panel" aria-labelledby="detail-name" aria-hidden="true" tabindex="-1">
+      <aside class="detail-panel" id="detail-panel" role="dialog" aria-modal="true" inert aria-labelledby="detail-name" aria-hidden="true" tabindex="-1">
         <div class="detail-handle" aria-hidden="true"></div><button class="detail-close" id="detail-close" type="button" aria-label="Закрыть подробности" data-native-press>×</button>
         <div class="detail-empty" id="detail-empty"><span class="empty-object" aria-hidden="true"><i></i></span><strong>Выбери приложение</strong></div>
         <div class="detail-content" id="detail-content" hidden>
@@ -148,7 +148,7 @@
       <button type="button" data-deck-view="archive" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v12h14V9M9 14h6"></path></svg><span>Архив</span></button>
     </nav>
     <footer class="shelf-footer" data-ui><div class="shelf-footer__technical" hidden><span id="sync-status">Registry not synced</span><span id="offline-count">0 offline-ready</span><span id="storage-status">Checking personal shelf backup…</span></div><a class="pw-id-privacy-link" href="/privacy">Политика конфиденциальности</a></footer>
-    <button class="detail-backdrop" id="detail-backdrop" type="button" aria-label="Закрыть подробности" hidden></button>
+    <button class="detail-backdrop" id="detail-backdrop" type="button" aria-label="Закрыть подробности" tabindex="-1"></button>
   </main>
   <dialog id="deck-batch-picker" class="deck-batch" aria-labelledby="deck-batch-title">
     <div class="deck-batch__head">
@@ -238,7 +238,7 @@
     <p class="shelf-tools__intro">Каталог — список приложений. Проверка обновлений — версии уже открытых игр.</p>
     <div class="shelf-tools__maintenance deck-actions"><button id="refresh-button" type="button" data-native-press>Обновить каталог</button><button id="update-installed-button" type="button" data-native-press>Проверить обновления</button><button id="shelf-tools-button" type="button" hidden>Диагностика</button></div>
     </section>
-    <details class="shelf-tools__about"><summary>О PocketWorks</summary><p>Версия 0.13.5</p><a href="/privacy">Политика конфиденциальности</a></details>
+    <details class="shelf-tools__about"><summary>О PocketWorks</summary><p>Версия 0.13.6</p><a href="/privacy">Политика конфиденциальности</a></details>
     <details class="shelf-tools__advanced">
       <summary>Диагностика и восстановление</summary>
       <div class="shelf-tools__facts" id="tools-facts" aria-live="polite">Проверяем устройство…</div>
@@ -324,18 +324,24 @@
   <dialog id="catalog-lightbox" class="catalog-lightbox" aria-label="Скриншот приложения"><button id="catalog-lightbox-close" type="button" aria-label="Закрыть скриншот">×</button><img id="catalog-lightbox-image" alt="Скриншот приложения"></dialog>
   <div class="launch-stage" id="launch-stage" aria-hidden="true"><div class="launch-stage__room"></div><div class="launch-stage__object"><span class="launch-stage__icon"></span><strong></strong><small>открываем</small></div></div>
   <template id="app-card-template">
-    <article class="app-entry"><a class="app-entry__select" data-action="open" data-native-press><span class="app-preview" aria-hidden="true"><span class="preview-grid"></span><span class="preview-orbit"></span><span class="preview-signal"></span><span class="preview-bars"><i></i><i></i><i></i><i></i><i></i></span><span class="preview-scan"></span><span class="app-entry__pin" title="Закреплено для всех"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3 6 0-1 6 4 4v2h-5v6l-2-3v-3H6v-2l4-4z"/></svg></span></span><span class="app-entry__body"><span class="app-entry__topline"><strong class="app-entry__name"></strong><span class="app-entry__status"></span></span><span class="app-entry__description"></span><span class="app-entry__meta"></span></span></a><button class="app-entry__favorite" type="button" data-action="favorite" data-native-press aria-label="В избранное" aria-pressed="false">☆</button><button type="button" class="app-entry__more" data-action="details" data-native-press aria-label="Об приложении"><span aria-hidden="true">···</span></button></article>
+    <article class="app-entry">
+      <a class="app-entry__select" data-action="open" data-native-press>
+        <span class="app-preview" aria-hidden="true"></span>
+        <strong class="app-entry__name"></strong>
+        <span class="app-entry__meta" hidden></span>
+      </a>
+      <button class="app-entry__favorite" type="button" data-action="favorite" data-native-press aria-label="В избранное" aria-pressed="false"></button>
+      <button class="app-entry__more" type="button" data-action="details" data-native-press aria-label="Об приложении"></button>
+    </article>
   </template>
-  <script type="module" src="./shared/update-manager.js?v=0.13.5" data-update-manager data-service-worker="./sw.js?build=0.13.5" data-app-name="Pocket Works" data-app-version="0.13.5" data-quiet-updates="true"></script>
-  <script src="./shared/view-transition-guard.js?v=0.13.5" type="module"></script>
-  <script src="./launcher-new-app-focus.js?v=0.13.5"></script>
-  <script src="./app.js?v=0.13.5" type="module"></script>
-  <script src="./launcher-release-links.js?v=0.13.5" type="module"></script>
-  <script src="./launcher-update-all-v3.js?v=0.13.5" type="module"></script>
-  <script src="./launcher-sync.js?v=0.13.5" type="module"></script>
-  <script src="./shared/launcher-list-motion.js?v=0.13.5" type="module"></script>
-  <script type="module" src="./shared/pocket-id.js?v=0.13.5"></script>
-  <script type="module" src="./shared/pocket-social.js?v=0.13.5"></script>
-  <script src="./shared/app-icon-previews.js?v=0.13.5" type="module"></script>
+  <script type="module" src="./shared/update-manager.js?v=0.13.6" data-update-manager data-service-worker="./sw.js?build=0.13.6" data-app-name="Pocket Works" data-app-version="0.13.6" data-quiet-updates="true"></script>
+  <script src="./shared/view-transition-guard.js?v=0.13.6" type="module"></script>
+  <script src="./app.js?v=0.13.6" type="module"></script>
+  <script src="./launcher-release-links.js?v=0.13.6" type="module"></script>
+  <script src="./launcher-update-all-v3.js?v=0.13.6" type="module"></script>
+  <script src="./launcher-sync.js?v=0.13.6" type="module"></script>
+  <script src="./shared/launcher-list-motion.js?v=0.13.6" type="module"></script>
+  <script type="module" src="./shared/pocket-id.js?v=0.13.6"></script>
+  <script type="module" src="./shared/pocket-social.js?v=0.13.6"></script>
 </body>
 </html>

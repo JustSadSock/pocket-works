@@ -392,7 +392,7 @@ if (list) {
 
     const detailObserver = new MutationObserver(() => {
       patchReleaseTimes();
-      if (!detailContent || detailContent.hidden || reducedMotion.matches) return;
+      if (isPocketDeck || !detailContent || detailContent.hidden || reducedMotion.matches) return;
       trackAnimation(detailContent.animate(
         [
           { opacity: .72, transform: 'translateY(6px)' },

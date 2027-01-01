@@ -480,7 +480,8 @@ function workerInfo(worker, timeout = 1800) {
 }
 
 async function showCurrentShellRelease() {
-  if (!('serviceWorker' in navigator) || !returningUser) return;
+  // Keep the just-restored card usable. A normal visit can still show these notes.
+  if (!('serviceWorker' in navigator) || !returningUser || document.documentElement?.dataset.returningFromApp) return;
 
   const receiptKey = managedStorageKey(MANAGED_RECEIPT_PREFIX, './sw.js');
   const seenKey = managedStorageKey(MANAGED_SEEN_PREFIX, './sw.js');
@@ -500,8 +501,8 @@ async function showCurrentShellRelease() {
     enqueueDigest({
       id: `shell:${info.version}`,
       kind: 'shell',
-      eyebrow: 'POCKET WORKS UPDATED',
-      title: `Version ${info.version}`,
+      eyebrow: 'ОБНОВЛЕНИЕ POCKET WORKS',
+      title: `Версия ${info.version}`,
       notes: releaseNotes.length > 0 ? releaseNotes : ['The launcher shell was updated.'],
       savedAt: Date.now()
     });
