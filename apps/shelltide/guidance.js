@@ -87,6 +87,11 @@ export function guidance(hud,input,settings){
         place(p,1.95,i,'jump','jump')
         continue
       }
+      if(pick?.kind==='dial'||pick?.kind==='bell'){
+        if(pick.kind==='dial'||pick.on)place(p,2.1,i,'claw','act')
+        else place(pick,2.5,i,'foot')
+        continue
+      }
       if(pick==='rescue'){
         place({...partner,y:max(.66,partner.safe.y+1.1)},.72,i,'buoy','act',partner.fallen/1.24,true)
         continue
@@ -108,7 +113,16 @@ export function guidance(hud,input,settings){
       if(!recovering&&p.fromFlags&&p.z< -2.26)place(p,1.95,i,'jump','jump')
       if(still>5&&p.ground===s.land.length-1&&partner.ground!==p.ground)place(p,1.87,1-i,'flag')
     }
-    if(!recovering&&dist(...players)>13.3)place(middle,.62,-1,'pair')
+    if(s.bay&&!recovering){
+      for(const n of s.bay.nodes)if(n.kind==='wheel'&&!n.done&&n.car>=0){
+        const car=s.land[n.car]
+        const driver=players.findIndex(p=>p.ground===n.land)
+        const passenger=players.findIndex(p=>p.ground===car.id)
+        if(driver>=0&&passenger<0)place(car,.86,1-driver,'height',null,0,true)
+        else if(passenger>=0&&driver<0)place(n,1.82,1-passenger,'spiral',null,0,true)
+      }
+    }
+    if(!s.bay&&!recovering&&dist(...players)>13.3)place(middle,.62,-1,'pair')
     if(gliding&&!recovering&&!s.sailing&&players.some(p=>p.z< -4.1&&p.y>=0)){
       place(middle,3.08,-1,'sail','hold',min(1,min(...players.map(p=>p.jumpHeld))/.42))
     }

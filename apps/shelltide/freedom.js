@@ -1,5 +1,6 @@
 // Continuous local co-op. Metric positions, +Y up and -Z forward.
 // Simulation never needs a browser, scene graph, or a rendering clock.
+import {portTarget,turn,workPort,portGoal,savedPort,hoist} from './port.js'
 import {pinch,skirmish,brineGoal,reach} from './brine.js'
 import {isFair,playFair,fairGoal} from './fair.js'
 import {advanceCrossings,crossingsFor,canReel,inWind,launch,mooring,widenInlet,farLine,arrived,checkLine} from './passage.js'
@@ -108,7 +109,8 @@ function advance(p,s,step) {
   const x=p.x,y=p.y,z=p.z
   switch(p.kind) {
     case 'lift':case 'ferry': {
-      if(p.duet) {
+      if(p.motor!=null)hoist(p,s,step)
+      else if(p.duet) {
         const riders=s.players.filter(q=>q.ground===p.id).length
         p.riding=riders
         // Dock on the far shore until both have really disembarked. A
@@ -338,6 +340,12 @@ function motion(s,i,input,emit) {
   p.z+=(p.vz+p.carryZ+(drift?deck.dz||0:0))*DT
   const wind=catchWind(s,p)
   mooring(s,p,i,oldZ)
+  if(s.bay&&!s.links[1]){
+    const gate=s.bay.nodes.at(-1)
+    if(p.z<gate.z+.3&&Math.abs(p.x)<4.5){
+      p.z=gate.z+.3;p.dash=p.carryZ=0;p.vz=max(0,p.vz)
+    }
+  }
   checkLine(s,p,i,emit)
   if(p.departing){
     if(s.time>=.9)delete p.departing
@@ -432,7 +440,8 @@ function tether(s,prior){
 function closestAction(s,i) {
   const p=s.players[i],q=s.players[1-i]
   if(p.fallen||p.reel)return null
-  if(q.fallen&&p.grounded&&canReel(s,1-i,p.safe))return 'rescue'
+  if(s.bay){const target=portTarget(s,p);if(target)return target}
+  if(q.fallen&&p.grounded&&(!s.bay||distance(p,q)<7)&&canReel(s,1-i,p.safe))return 'rescue'
   let best=null,score=Infinity
   for(const t of s.things) {
     if(t.done||!who(t,i)||!activeFor(p,t))continue
@@ -501,6 +510,7 @@ function act(s,i,emit){
   const target=closestAction(s,i)
   if(!target)return
   p.swing=.205;p.action=1
+  if(s.bay&&(target.kind==='dial'||target.kind==='bell'))return turn(s,i,target,emit)
   if(target==='rescue'||target==='pull'){
     // Anchor the line on the helper's last stable foothold. The player
     // keeps cargo and can be caught before losing progress to a fall.
@@ -800,7 +810,7 @@ function contacts(s,groups,emit) {
     for(const t of g.parts)t.done=true
     emit('switch',g.parts[0].who===1?1:0)
   }
-  if(s.players.every(p=>arrived(p,s.land.at(-1)))&&groups.every(g=>s.links[g.id])&&s.crossings.every(c=>c.open)){
+  if((!s.bay||s.links[1])&&s.players.every(p=>arrived(p,s.land.at(-1)))&&groups.every(g=>s.links[g.id])&&s.crossings.every(c=>c.open)){
     s.won=true;emit('win',0)
   }
 }
@@ -812,6 +822,7 @@ function objective(s,groups) {
   if(missing>=0)return s.players[1-missing].fallen?'Возвращаемся на берег':names[1-missing]+', вытяни друга из воды'
   const returning=s.players.findIndex(p=>p.recover)
   if(returning>=0)return names[returning]+', отпусти движение или прыгни'
+  if(s.bay)return portGoal(s)
   if(distance(...s.players)>TOGETHER-.27)return 'Дождитесь друг друга'
   if(s.crossings[0]?.kind==='sail'&&!s.crossings[0].open)return 'Оба держите прыжок до сада'
   const fair=fairGoal(s)
@@ -920,6 +931,7 @@ function restore(s,data){
   if(data.players.some(p=>!buttons(p.held)||!buttons(p.pressed)||!target(p.safe)||
       (p.reel>0&&(!finite(p.from)||!target(p.to)))||
       (p.grounded?!s.land[p.ground]:p.ground!==-1)))return
+  if(s.bay&&!savedPort(s.bay,data))return
   const clone=copy(data)
   for(const k of ['players','land','things','links','time','won','star','residual'])s[k]=clone[k]
   s.sailing=!!clone.sailing&&canSail(s)
@@ -940,6 +952,7 @@ export function freedom(map,checkpoint) {
   }
   const s={version:1,edition:map.edition||1,index:map.index,chapter:map.chapter,time:0,residual:0,
     players:[player(0),player(1)],land,things,won:false,star:false,sailing:false,links:{}}
+  if(map.bay)s.bay=copy(map.bay)
   if(s.index===0&&checkpoint?.land?.[6]?.kind==='bridge'&&checkpoint.land[6].d===8&&land[6]?.d===9.2){
     const saved=checkpoint.land[6],top=land[6].oy
     checkpoint={...checkpoint,land:[...checkpoint.land]}
@@ -985,7 +998,7 @@ export function freedom(map,checkpoint) {
   s.target=i=>closestAction(s,i)
   s.actions=i=>{
     const selected=closestAction(s,i)
-    const text=objectNames[selected?.kind]||({pass:'Передать',rescue:'Выручить',pull:'Подтянуть',boost:'Подсадить'})[selected]||'Клешня'
+    const text=({bell:'Ударить',dial:'Повернуть'})[selected?.kind]||objectNames[selected?.kind]||({pass:'Передать',rescue:'Выручить',pull:'Подтянуть',boost:'Подсадить'})[selected]||'Клешня'
     return {jump:s.players[i].boost?'Выше!':'Прыжок',act:text,dash:'Рывок'}
   }
   s.save=()=>copy(s)
@@ -1021,7 +1034,8 @@ export function freedom(map,checkpoint) {
         motion(s,i,inputs[i]||{},emit)
       }
       brush(...s.players,s.land[s.players[0].ground],emit)
-      tether(s,prior)
+      if(s.bay)workPort(s,DT,emit)
+      else tether(s,prior)
       // Count only actual steps relative to the surface, after the camera
       // leash removes outward travel. A ferry or a skid is not a footstep.
       for(let i=0;i<2;i++){

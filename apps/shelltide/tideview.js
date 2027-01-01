@@ -12,6 +12,8 @@ import {flyingLetter} from './letter.js'
 import {postmarks} from './postmarks.js'
 import {lanterns} from './lanterns.js'
 import {voyage} from './voyages.js'
+import {kite} from './kite.js'
+import {harbourWorks} from './harbourworks.js'
 import {fairground} from './fairground.js'
 import {brineView} from './brineview.js'
 
@@ -28,7 +30,8 @@ const horizon=[0xc5dbe7,0xffd8c1,0xe6afb3,0xe2f4ff,0x21668c,0xffe4c4,0xffae9c,0x
 
 function scenery(scene,chapter){
   const palette=seasons[chapter],fog=horizon[chapter]
-  scene.fog=new T.FogExp2(fog,chapter===4?.030:.0187)
+  const haze=chapter===4?.030:.0187
+  scene.fog=new T.FogExp2(fog,haze)
   scene.background=new T.Color(palette[5])
   const ambient=new T.HemisphereLight(chapter===4?0x87e4ff:0xfffafa,chapter===4?0x4058a5:0xffc786,chapter===4?1.32:1.57)
   const sun=new T.DirectionalLight(palette[4],2.19)
@@ -78,6 +81,7 @@ function scenery(scene,chapter){
     shore.position.set(side*((row<0?13.8:18.5)+2.7*cos(i+chapter)),-2.53,-20-(i>1?49:0)+side*4.8)
     if(chapter===6)shore.position.y-=1.75
     shore.traverse(p=>{if(p.isMesh)p.castShadow=p.receiveShadow=false})
+    shore.userData.home=shore.position.x
     coast.push(shore);scene.add(shore)
   }
   const stars=new Float32Array(960)
@@ -90,12 +94,22 @@ function scenery(scene,chapter){
   dust.geometry.setAttribute('position',pts)
   return {
     shift(amount){for(const g of coast)g.position.z+=amount},
-    tick(x,z,t,shift){
+    tick(x,z,t,shift,radius,span,range){
+      // Preserve colour contrast on the far shore when the lens backs out.
+      scene.fog.density=haze/(1+max(0,range-12)*.034)
+      const size=19+Math.round(max(0,span-23)*.48)
+      const lens=sun.shadow.camera
+      if(lens.right!==size){
+        Object.assign(lens,{left:-size,right:size,bottom:-size,top:size})
+        lens.updateProjectionMatrix()
+      }
       sun.target.position.set(x,.1,z-6)
       sun.position.set(x-15,21,z+2)
       sky.position.set(x*.63+9*sin(shift*.43),(row===-1?25.5:15.4)+sin(shift*.63)*.96,z-94)
       tide.position.z=z;tide.material.uniforms.time.value=t
       for(const [i,g] of coast.entries()){
+        const home=g.userData.home
+        g.position.x=home+Math.sign(home)*radius
         const local=z-g.position.z
         if(local < -29)g.position.z-=98
         if(local > 84)g.position.z+=98
@@ -131,6 +145,31 @@ function makeShade(){
   s.rotation.x=-PI/2
   return s
 }
+// Small pennants stay a constant screen size once the couriers separate.
+// The notches distinguish them even when the two paints look alike.
+function pennant(i){
+  const c=document.createElement('canvas')
+  c.width=c.height=96
+  const g=c.getContext('2d')
+  g.lineJoin='round'
+  g.beginPath()
+  g.moveTo(11,17);g.lineTo(85,17);g.lineTo(48,84);g.closePath()
+  g.fillStyle=i?'#087be8':'#ee3923'
+  g.fill()
+  for(const [ink,w] of [['#123549',16],['#fffad5',7]]){
+    g.strokeStyle=ink;g.lineWidth=w;g.stroke()
+  }
+  g.fillStyle='#fffad5'
+  for(let j=0;j<=i;j++)g.fillRect(43-i*8+j*16,29,10,17)
+  const map=new T.CanvasTexture(c)
+  map.colorSpace=T.SRGBColorSpace
+  const flag=new T.Sprite(new T.SpriteMaterial({map,sizeAttenuation:false,depthWrite:false,depthTest:false,fog:false}))
+  flag.center.set(.5,0)
+  flag.scale.setScalar(.032)
+  flag.renderOrder=94
+  return flag
+}
+
 function rescueFloat(i){
   const c=document.createElement('canvas')
   c.width=c.height=128
@@ -158,7 +197,10 @@ function stage(index,checkpoint){
     model.group.add(obj)
     return obj
   })
-  return {model,map,foes}
+  const extent=map.land.reduce((edge,l)=>max(edge,abs(l.x)+l.w*.5),0)
+  const lift=map.bay&&map.land.find(l=>l.motor!=null)
+  const roof=lift&&map.land.find(l=>l.y>lift.y+lift.dy-.1&&abs(l.z-lift.z)<6&&abs(l.x-lift.x)<16)
+  return {model,map,foes,extent,lift,roof}
 }
 function floorAt(land,p){
   let y=-2.81
@@ -212,13 +254,14 @@ function makeEffects(scene){
 
 export function expedition(index,checkpoint,notify,continuous=()=>true){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,16/9,.08,162)
-  const games=fairground(scene)
+  const games=fairground(scene),works=harbourWorks(scene),silk=kite(scene)
   const signals=brineView(scene)
   const sail=flyingLetter(scene),lights=lanterns(scene),mail=index===0?postmarks(scene):null
   const backdrop=scenery(scene,Math.floor(index/12)),effects=makeEffects(scene)
   let current=stage(index,checkpoint),sim=freedom(current.map,checkpoint)
   let next,behind,step=0,localTime=0,ready=false,noise=0,quiet=false
   let x=0,z=0,y=0,yaw=0,distance=0,angle=.285,tween=0,tilt=0,extraZoom=0
+  let survey=0,radius=0,leadX=0,leadZ=0
   scene.add(current.model.group)
   const actors=[0,1].map(i=>{
     const obj=Cast.crab(i),shade=makeShade(),box=parcel(i)
@@ -301,7 +344,7 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
     }
     effects.tick(dt)
     step++
-    if(!next&&step>22&&-min(sim.players[0].z,sim.players[1].z)>max(2,current.map.length-32))preview()
+    if(!next&&step>22&&(!sim.bay||sim.links[1])&&-min(sim.players[0].z,sim.players[1].z)>max(2,current.map.length-32))preview()
     if(behind){
       if(quiet||sim.time>=.9){unload(behind);behind=null}
       else{
@@ -323,13 +366,42 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
     mail?.tick(sim,t,reduced)
     const gapX=abs(a.x-b.x),gapZ=abs(a.z-b.z),high=abs(a.y-b.y)
     const newX=(a.x+b.x)/2,newY=max(-1.15,(a.y+b.y)*.5-(a.grounded?0:.43)-(b.grounded?0:.43))
+    // Ease from the travelling camera to a high three-quarter view. The
+    // central court must be navigable in all four directions, even south.
+    const bay=sim.bay?1:0
+    // Let the first pier frame the two branches and the skyline. As the
+    // pair leaves it, the viewing angle rises to reveal the courtyards.
+    survey=ready?approach(survey,bay,dt,3.3):bay
+    const approachBay=survey*limit(1-(abs(mid)+gapZ*.4)/13,0,1)
+    // Draw the coastline away before the party steps onto a wide chart.
+    // Keep it still while the couriers explore independent wings.
+    const width=bay?current.extent:next?.sim.bay?
+      next.extent*limit(1-(current.map.length+mid)/30,0,1):0
+    radius=ready?approach(radius,width,dt,4):width
     if(!ready){x=newX;z=mid;y=newY}
-    x=approach(x,newX,dt,8);z=approach(z,mid,dt,10)
+    const lead=bay&&!reduced?limit(1-(gapX+gapZ)*.04,0,1)*.14:0
+    leadX=approach(leadX,lead*limit(a.vx+b.vx,-13,13),dt,3.7)
+    leadZ=approach(leadZ,lead*limit(a.vz+b.vz,-13,13),dt,3.7)
+    // When one courier reaches the outer wall, spend the spare water
+    // margin on the other courier's next landing (e.g. the high lift).
+    const edge=limit(max(abs(a.x),abs(b.x))-current.extent+8,0,3.8)
+    let focus=newX-limit(newX,-edge,edge)*limit((gapX-16)/11,0,1)*survey
+    const {lift,roof}=current
+    let riding=0
+    if(roof){
+      // Include the landing while winding the drum. Ease in as the rider
+      // approaches, not on contact, so jumping doesn't pop the lens.
+      for(const p of sim.players)riding=max(riding,limit((10-hypot(p.x-lift.x,p.z-lift.z))/6,0,1))
+      const centre=(min(a.x,b.x,roof.x)+max(a.x,b.x,roof.x))*.5
+      focus+=(centre-focus)*riding
+    }
+    x=approach(x,focus+leadX,dt,8);z=approach(z,mid+leadZ,dt,10)
     y=approach(y,newY,dt,4.4)
     camera.aspect=ratio
     camera.fov=ratio<1?62:52
     const f=1/Math.tan(camera.fov*PI/360)
-    let horizontal=gapX*.5+2.35
+    let horizontal=gapX*.5+2.35+survey*4.85
+    if(riding)horizontal+=max(0,abs(roof.x-focus)+6.2-horizontal)*riding
     const arena=sim.land.find(l=>(l.table||l.rudder!=null||l.volley)&&abs(l.z-mid)<l.d*.5+1)
     if(arena)horizontal=max(horizontal,arena.w*.62+abs(x-arena.x))
     const first=sim.things.find(o=>o.duet==='light'&&!o.done)
@@ -337,9 +409,11 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
       for(const o of sim.things)if(o.link===first.link)horizontal=max(horizontal,abs(x-o.x)+1.8)
     }
     const fitX=horizontal*f/max(.29,ratio)*1.12+gapZ*.39
-    const desired=max(fitX,7.1+gapZ*.75+high*.74,ratio<1?7.2/ratio:7.35)
+    const desired=max(fitX,7.1+gapZ*.75+high*.74,ratio<1?7.2/ratio:7.35,
+      survey*(14.8+gapZ*.79+high*.37)+max(6.2,current.extent*1.17-21)*approachBay)
     distance=ready?approach(distance,desired,dt,desired>distance?11:3.4):desired
     distance=max(distance,desired*.91)
+    camera.far=bay?max(162,distance+120):162
     const overEdge=p=>{
       const a=sim.land[p.ground]
       if(!a)return 1
@@ -356,9 +430,20 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
       if(dz>1&&dz<distance&&abs(l.x-x)<l.w*.5+1.7&&l.y>y+.58)
         target=max(target,limit(atan2(l.y-y+.6,dz)-.12,.345,.735))
     }
-    angle=approach(angle,target,dt,danger?8:3.4)
-    yaw=approach(yaw,reduced?0:limit(-(a.vx+b.vx)*.009,-.13,.13),dt,3)
-    const shake=reduced?0:noise*.32,pitch=angle+.187,travel=distance*cos(pitch)
+    // When either player is behind a tall shelf, steepen the view before
+    // the foreground begins to cover their shell.
+    if(survey>.001){
+      let pitch=.705-.31*approachBay+limit(gapX*.005+gapZ*.009,0,.19)
+      for(const p of sim.players)for(const l of sim.land){
+        const dz=l.z-p.z-l.d*.5
+        if(!l.active||dz<0||dz>12||abs(l.x-p.x)>l.w*.5+.8)continue
+        if(l.y>p.y+.48)pitch=max(pitch,limit(atan2(l.y-p.y,dz+.3),.7,1.17))
+      }
+      target+=(pitch-target)*survey
+    }
+    angle=!ready&&bay?target:approach(angle,target,dt,danger?8:3.4)
+    yaw=approach(yaw,reduced||bay?0:limit(-(a.vx+b.vx)*.009,-.13,.13),dt,3)
+    const shake=reduced?0:noise*.32,pitch=angle+.187-.139*survey+.174*approachBay,travel=distance*cos(pitch)
     camera.position.set(x+sin(yaw)*travel+shake*sin(t*85),y+distance*sin(pitch)+.45+shake*cos(t*77),z+travel*cos(yaw))
     // Frame the projected feet, shell and rescue buoy of both players.
     // Pitch down for the nearer player. If the span exceeds the lens,
@@ -388,6 +473,13 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
         const depth=along*co+(foot-up)*si
         const height=abs(along*si-(foot-up)*co)
         pull=max(pull,max((cross+.94)/(.88*ratio),height/.738)*f+.35-depth)
+        if(bay&&touchHeight&&ratio>=1&&!up){
+          // Clear the two thumb zones by the shorter exit. A large
+          // diagonal split can otherwise put one crab under the jump key.
+          const strip=limit(1-2*max(218,touchHeight*.4)/(touchHeight*ratio),.34,.75)
+          const safe=min((cross+.94)/(strip*ratio),(foot*co-along*si)/thumbLine)
+          pull=max(pull,safe*f-depth)
+        }
       }
     }
     extraZoom=max(pull,approach(extraZoom,pull,dt,4))
@@ -395,7 +487,8 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
     pos.addScaledVector(repeat,-extraZoom)
     repeat.add(pos)
     camera.lookAt(repeat);camera.updateProjectionMatrix();ready=true
-    backdrop.tick(x,z,t,tween*.005)
+    const range=(distance+extraZoom)*survey
+    backdrop.tick(x,z,t,tween*.005,radius,max(gapX,gapZ)*survey,range)
     for(const [i,p] of sim.players.entries()){
       const {obj,shade,ring,motion}=actors[i]
       motion.pose(obj,sim,i,dt,t,reduced,calling?.(i)?String(i):speaker)
@@ -404,6 +497,20 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
       buoy.visible=fall
       buoy.position.set(p.x,Math.max(.66,p.safe.y+1.1)+.08*sin(t*6),p.z)
       buoy.scale.setScalar(.12*distance)
+      const h=actors[i]
+      if(bay&&!h.flag){
+        h.flag=pennant(i)
+        scene.add(h.flag)
+        h.halo=new T.Mesh(new T.RingGeometry(.41,.62,36),new T.MeshBasicMaterial({color:0x123549,transparent:true,depthWrite:false}))
+        h.halo.rotation.x=-PI/2
+        scene.add(h.halo)
+      }
+      if(h.flag){
+        h.flag.visible=!!bay&&!fall&&range>16
+        h.flag.position.set(p.x,p.y+1.81,p.z-.48)
+        h.flag.material.opacity=limit((range-16)*.19,0,1)
+        h.halo.visible=false
+      }
       const deck=sim.land[p.ground]
       shade.rotation.set(-PI/2+(deck?.pitch||0),0,deck?.roll||0,'ZXY')
       const floor=floorAt(sim.land,p)
@@ -415,11 +522,21 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
       if(target){
         ring.position.set(target.x,target.y+.082,target.z)
         ring.material.opacity=limit(target.time*8,.1,.95)
-        ring.scale.setScalar(.81+.29*min(1,target.time))
+        const scale=.81+.29*min(1,target.time)
+        ring.scale.setScalar(scale)
+        if(bay){
+          ring.scale.setScalar(max(scale,limit(range*.034,1,1.56)))
+          h.halo.visible=true
+          h.halo.position.copy(ring.position)
+          h.halo.position.y-=.018
+          h.halo.scale.copy(ring.scale)
+          h.halo.material.opacity=ring.material.opacity*.73
+        }
       }
 
     }
     games.update(sim,dt,reduced)
+    works.update(sim,dt,reduced);silk.update(sim)
     signals.update(sim,t,reduced)
     transfers.update(sim,dt,reduced)
     for(const [j,o] of sim.things.entries()){
@@ -438,10 +555,11 @@ export function expedition(index,checkpoint,notify,continuous=()=>true){
   function dispose(){
     unload(current);unload(next)
     unload(behind)
-    games.dispose();signals.dispose()
+    games.dispose();works.dispose();silk.dispose();signals.dispose()
     gates.dispose();transfers.dispose();foam.dispose();backdrop.dispose();effects.dispose();sail.dispose();lights.dispose();mail?.dispose()
     for(const h of actors){
       h.box.userData.dispose?.()
+      if(h.flag){h.flag.material.map.dispose();h.flag.material.dispose();h.halo.geometry.dispose();h.halo.material.dispose()}
       h.rescue.material.map.dispose();h.rescue.material.dispose()
       for(const mesh of [h.ring,h.shade]){mesh.geometry.dispose();mesh.material.dispose()}
     }

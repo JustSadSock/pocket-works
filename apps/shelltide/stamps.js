@@ -42,7 +42,7 @@ export const stamp=(name,cls='')=>'<svg aria-hidden="true" class="stamp '+cls+'"
 
 // The noun on a control is kept in its accessible name and in help.
 const actions={
-  'Клешня':'claw','Подсадить':'boost','Выше!':'boost','Прыжок':'jump','Поворот':'spiral','Рывок':'dash','Спасти':'buoy','Выручить':'buoy',
+  'Повернуть':'spiral','Ударить':'claw','Клешня':'claw','Подсадить':'boost','Выше!':'boost','Прыжок':'jump','Поворот':'spiral','Рывок':'dash','Спасти':'buoy','Выручить':'buoy',
   'Подтянуть':'pull','Взять':'box','Передать':'send','Вставить':'socket','Пас':'send','Рычаг':'lever','Свет':'sun',
   'Всплыть':'up','Нырнуть':'down','Поднять':'up','Опустить':'down','Парус':'sail','Стопор':'brake','Якорь':'brake','Бросить':'buoy',
   'Точнее':'aim','Сачок':'net','Тормоз':'brake','Укрыться':'spiral','Стук':'note','Эхо':'wave','Открыть':'eye',

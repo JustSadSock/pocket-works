@@ -99,5 +99,5 @@ test('fair | keep a pre-update street and switch on the next section',()=>{
   assert.equal(r.time,s.time)
   assert.deepEqual(r.players,s.players)
   assert.equal(r.land.some(isFair),false)
-  assert.equal(voyage(37).edition,2)
+  assert.equal(voyage(37).edition,3)
 })
