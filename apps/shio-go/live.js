@@ -368,20 +368,32 @@ export async function liveTable(lost, initial) {
   }
   let neutralDistance = 0,
     projection;
-  let lastEye;
+  let lastEye, lastInspect;
   function viewFrom(px, reuse = false) {
+    const sheet = document.getElementById('sheet');
+    const inspect = sheet.hasAttribute('data-school') && sheet.open ? sheet.lean || 0 : 0;
+    projection.inspect = inspect;
     const hover = mountDesk(world, projection, sun, renderer);
     // Pointer and scroll events can arrive together with a camera frame.
     // Reuse the preserved buffer only when both the scene and the controls
     // still match. The hit plane above was refreshed even on a cache hit.
-    if (reuse && lastEye === px && !hover && !renderer.shadowMap.needsUpdate) return;
+    if (reuse && lastInspect === inspect && lastEye === px && !hover && !renderer.shadowMap.needsUpdate)
+      return;
     lastEye = px;
+    lastInspect = inspect;
+    const attitude = inspect && camera.quaternion.clone();
     const origin = camera.position.clone();
     if (px)
       camera.translateX((2 * px * neutralDistance) / (innerWidth * camera.projectionMatrix.elements[0]));
     try {
+      if (inspect) {
+        camera.translateZ(-neutralDistance);
+        camera.rotateX(inspect);
+        camera.translateZ(neutralDistance);
+      }
       renderer.render(scene, camera);
     } finally {
+      if (inspect) camera.quaternion.copy(attitude);
       camera.position.copy(origin);
       camera.updateMatrixWorld();
     }
@@ -629,6 +641,7 @@ export async function liveTable(lost, initial) {
         S: cam.focal / distance,
         theme: opt.theme,
         fittings: opt.fittings,
+        style: opt.pieces,
         redraw: opt.redraw,
       };
       neutralDistance = distance;
