@@ -78,19 +78,23 @@ export function bindSchool(group, r, brass) {
     slab(group, spine + 2, 7, 1, D + 2, 3, edge, sx, t * h);
     slab(group, spine + 3, 2.4, 1, D + 2.4, 1, brass, sx, t * h);
   }
-  const paper = [0xba925d, 0xe8d3a7, 0xc4a472, 0xf0dbb2, 0xd9be8d].map((c) => finish(c));
+  // Adjacent edges share a warm midtone. Keep the folds geometrically
+  // distinct without alternating bright/dark lines below one screen pixel.
+  const paper = [0xd3b583, 0xe4cda0, 0xdac193, 0xebd6ad, 0xe0c79b].map((c) =>
+    finish(c, { roughness: 1, emissive: 0x1e140b }),
+  );
   const lift = D - 11;
   for (let j = 0; j < 13; j++) {
     const a = lift / 13;
     slab(
       group,
-      width + 0.9 * Math.sin(j * 42),
-      length + Math.sin(j * 9),
+      width + 0.38 * Math.sin(j * 42),
+      length + 0.34 * Math.sin(j * 9),
       9 + j * a,
       a + 0.1,
-      0.32,
+      0.19,
       paper[j % 5],
-      x + 0.65 * Math.sin(j * 51),
+      x + 0.26 * Math.sin(j * 51),
       z,
     );
   }
@@ -247,7 +251,7 @@ function miniature(frame, el, w, { theme, style }) {
     new T.PlaneGeometry(span * 0.986, span * 0.986),
     finish(0xf9efdf, { map: img }),
     0,
-    d + 0.06,
+    d + 0.12,
     0,
   );
   face.rotation.x = -pi / 2;

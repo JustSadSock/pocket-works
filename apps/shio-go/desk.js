@@ -251,7 +251,7 @@ export function desk(sheet, root, animate, scene) {
   );
   // Motion on the paper shares the same frame as hover, drag and scroll.
   sheet.repaint = repaint;
-  new ResizeObserver(refresh).observe(sheet);
+  new ResizeObserver(repaint).observe(sheet);
   for (const action of [
     'pointerdown',
     'pointerup',

@@ -173,9 +173,11 @@ export function carvedKey(b, width, h, depth, primary, light, source, tint, labe
     ctx.lineJoin = 'round';
     ctx.stroke();
   }
-  outline(c, 0.089, 0.027, dark + 'bc');
-  outline(c, 0.104, 0.011, brass);
-  outline(bump, 0.089, 0.024, '#484848');
+  // A wider, softer cut survives minification when the book is tipped.
+  const school = b.closest('[data-school]');
+  outline(c, 0.089, school ? 0.033 : 0.027, dark + (school ? '95' : 'bc'));
+  outline(c, 0.104, school ? 0.022 : 0.011, brass + (school ? 'c2' : ''));
+  outline(bump, 0.089, school ? 0.031 : 0.024, school ? '#797979' : '#484848');
   // Hairline scuffs on the fittings. The centre is reserved for type.
   const strokes = Math.floor(23 * aspect);
   for (let i = 0; i < strokes; i++) {

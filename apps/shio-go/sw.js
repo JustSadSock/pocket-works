@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.29.0';
-const APP_VERSION = '2.29.0';
+const CACHE_NAME = 'shio-go-v2.29.1';
+const APP_VERSION = '2.29.1';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Школа го теперь лежит на столе в виде книги с латунными кольцами, миниатюрами и объёмной учебной доской. Потяните верхнюю планку вбок или вниз, чтобы рассмотреть её поближе.'];
+const RELEASE_NOTES = ['В школе го доска и кнопки остаются на месте при смене пояснений. Сглажены края страниц и гравировка при наклоне книги. После паса в последнем уроке можно посмотреть подсчёт очков.'];
 const APP_SHELL = [
   './',
   './index.html',
