@@ -1,1 +1,1 @@
-Original SVG drawing spec. On a 128 unit ivory tile, a forest-green arched window runs from x20 to x108. Place an ivory gate in front of two low ridges. The black stone at (46,93) overlaps the white one at (78,89), matching the home composition.
+Hand-drawn SVG. A 512-unit honey maple tile with grid and grain rotated by ten degrees. Two black slate stones flank one ivory stone. Leave the fourth intersection open with a dark star point. Render the PNG install icons from the same drawing with the board extended to square corners.

@@ -5,11 +5,11 @@
   "name": "Go",
   "shortName": "Go",
   "description": "Go на объёмной доске из дерева и камня. Играйте с KataGo, вдвоём за одной доской или по коду комнаты в PocketNet.",
-  "version": "2.29.2",
+  "version": "2.29.3",
   "releaseDate": "2027-01-01",
-  "releaseDateTime": "2027-01-01T12:07:55.083Z",
+  "releaseDateTime": "2027-01-01T15:38:19.669Z",
   "changelog": [
-    "Страницы школы го плавно перелистываются с изгибом бумаги, тенью и шелестом. При возврате к оглавлению лист движется обратно."
+    "Новая иконка Go с тремя камнями на деревянной доске для каталога Pocket Works и домашнего экрана."
   ],
   "status": "active",
   "preset": "game-2d",
@@ -17,7 +17,7 @@
   "backgroundColor": "#253e34",
   "themeColor": "#253e34",
   "orientation": "any",
-  "cacheName": "shio-go-v2.29.2",
+  "cacheName": "shio-go-v2.29.3",
   "storageNamespace": "pocket-works:shio-go",
   "tags": [
     "game-2d",
