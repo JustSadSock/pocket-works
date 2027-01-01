@@ -171,7 +171,7 @@ test('A private safe accepts a card before drawing, survives reload and swaps in
 });
 
 test('Casino lets a sleeping seat cast and wager coins without revealing the next hand', async ({ page }) => {
-  // Keep the touch budget per control, allow for 16 video-recorded inputs.
+  // Allow for the full sequence of recorded inputs on a software renderer.
   test.setTimeout(150000);
   const g = create(3, 3, [6, 2, 4]);
   g.drawn = true;
@@ -183,25 +183,13 @@ test('Casino lets a sleeping seat cast and wager coins without revealing the nex
     (g) => localStorage.setItem('pocket-works:piko', JSON.stringify({ g, count: 3, humans: 3 })),
     g
   );
-  // Check the projected hit area before sending a real touch. The 3D table
-  // can still be entering on WebKit when its buttons first appear in the DOM.
-  const tap = async (name: string) => {
-    const point = await page.waitForFunction(
-      (action) => {
-        const el = document.querySelector('[data-action="' + action + '"]');
-        if (!el || el.matches(':disabled')) return null;
-        const rect = el.getBoundingClientRect();
-        const x = rect.x + rect.width / 2,
-          y = rect.y + rect.height / 2;
-        if (!rect.width || !rect.height || document.elementFromPoint(x, y) !== el) return null;
-        return { x, y };
-      },
-      name,
-      { timeout: 7000 }
-    );
-    const { x, y } = await point.jsonValue();
-    await page.touchscreen.tap(x, y);
-  };
+  // Wait for the moving 3D target to settle. Capturing software WebGL on
+  // the mobile runner can take over seven seconds for one touch round trip.
+  const tap = (name: string) =>
+    page
+      .locator('[data-action="' + name + '"]')
+      .first()
+      .tap({ timeout: 12000 });
   const read = () => page.evaluate(() => JSON.parse((window as any).render_game_to_text()));
   await page.goto('/apps/piko/');
   await tap('resume');
@@ -222,7 +210,9 @@ test('Casino lets a sleeping seat cast and wager coins without revealing the nex
   });
   await tap('cast');
   await page.waitForFunction(
-    () => JSON.parse((window as any).render_game_to_text()).game.casino.catches === 1
+    () => JSON.parse((window as any).render_game_to_text()).game.casino.catches === 1,
+    undefined,
+    { timeout: 7000 }
   );
   const fishing = (await read()).game.casino;
   expect(fishing.catches).toBe(1);
