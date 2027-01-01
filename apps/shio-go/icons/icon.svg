@@ -1,8 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-<rect width="128" height="128" rx="24" fill="#f4f0e6"/>
-<path fill="#223c35" d="M20 91V56a44 44 0 0 1 88 0v35Z"/>
-<path fill="#c9c2ad" d="M22 88l21-33 18 19 26-28 19 35v10H22Z"/>
-<path fill="#f4f0e6" d="M47 79l4-30-4-3v-9h7v5h7v-5h6v5h7v-5h7v9l-4 3 4 30H69V67a5 5 0 0 0-10 0v12Z"/>
-<circle cx="78" cy="89" r="19" fill="#fffdf7" stroke="#aca794" stroke-width="2"/>
-<circle cx="46" cy="93" r="20" fill="#181d1e"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">
+  <title>Go</title>
+  <defs>
+    <linearGradient id="edge" x2=".25" y2="1">
+      <stop stop-color="#fff1c0"/><stop offset=".42" stop-color="#d28c46"/>
+      <stop offset=".96" stop-color="#763713"/><stop offset="1" stop-color="#542912"/>
+    </linearGradient>
+    <linearGradient id="wood" x2=".76" y2="1">
+      <stop stop-color="#ffe3a4"/><stop offset=".32" stop-color="#f3be75"/>
+      <stop offset=".68" stop-color="#dd924d"/><stop offset="1" stop-color="#af5d2e"/>
+    </linearGradient>
+    <pattern id="grain" width="143" height="740" patternUnits="userSpaceOnUse">
+      <path fill="#8c451e" opacity=".145" d="M2 0q6 270-2 690Q5 330 2 0M7 0q-2 306 6 740Q9 336 10 0M15 0q8 280 6 443L17 0M27 0q-7 267 5 740Q22 250 30 0M41 0q-3 246 1 518L44 0M55 0q10 276-2 740Q67 319 58 0M65 0q5 520-3 740Q74 365 65 0M82 0q-11 387 0 740Q74 446 84 0M90 0q-9 220 9 496Q85 239 94 0M110 0q10 366 0 740Q124 300 110 0M120 0q8 446-1 740Q131 322 123 0M135 0q-8 365 1 740Q130 316 138 0Z"/>
+      <path fill="#fff2c9" opacity=".115" d="M12 0q1 422 4 555L15 0M34 0q-9 237 4 740Q30 322 39 0M49 0q6 352-5 740Q58 421 53 0M73 0q-11 569-4 740L76 0M98 0q-7 132 6 570L102 0M125 0q10 235 1 679Q139 288 130 0Z"/>
+    </pattern>
+    <radialGradient id="slate" cx=".5" cy=".48" r=".53" fx=".26" fy=".17">
+      <stop stop-color="#717784"/><stop offset=".23" stop-color="#393e4a"/>
+      <stop offset=".63" stop-color="#161820"/><stop offset=".91" stop-color="#090912"/>
+      <stop offset="1" stop-color="#625045"/>
+    </radialGradient>
+    <radialGradient id="shell" cx=".49" cy=".47" r=".55" fx=".26" fy=".17">
+      <stop stop-color="#fff"/><stop offset=".44" stop-color="#fffdf3"/>
+      <stop offset=".75" stop-color="#f1e6cf"/><stop offset=".94" stop-color="#b9a487"/>
+      <stop offset="1" stop-color="#816b53"/>
+    </radialGradient>
+    <radialGradient id="shadow">
+      <stop offset=".48" stop-color="#200e06" stop-opacity=".88"/>
+      <stop offset=".7" stop-color="#290e00" stop-opacity=".66"/>
+      <stop offset=".87" stop-color="#3d1400" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#5e2400" stop-opacity="0"/>
+    </radialGradient>
+    <g id="piece">
+      <ellipse cy="20" cx="10" rx="129" ry="122" fill="url(#shadow)"/>
+      <ellipse cy="9" cx="3" rx="109" ry="101" fill="url(#shadow)"/>
+      <ellipse rx="100" ry="96"/>
+      <path d="M-96-18A98 94 0 0 1 53-79Q-48-125-96-18" fill="#fff" opacity=".24"/>
+    </g>
+    <clipPath id="face"><rect width="512" height="496" rx="107"/></clipPath>
+    <path id="grid" d="M-315-480V480M-105-480V480M105-480V480M315-480V480M-480-315H480M-480-105H480M-480 105H480M-480 315H480"/>
+  </defs>
+  <rect width="512" height="512" rx="107" fill="url(#edge)"/>
+  <g clip-path="url(#face)">
+    <rect width="512" height="496" fill="url(#wood)"/>
+    <g transform="rotate(-10 256 248)">
+      <rect x="-143" y="-100" width="858" height="740" fill="url(#grain)"/>
+      <g transform="translate(256 248)" stroke-width="8">
+        <use xlink:href="#grid" stroke="#fff1c3" opacity=".48" y="2"/>
+        <use xlink:href="#grid" stroke="#4c271a"/>
+        <circle cx="105" cy="-105" r="17" fill="#381b12"/>
+      </g>
+    </g>
+    <use xlink:href="#piece" x="134" y="158" fill="url(#slate)"/>
+    <use xlink:href="#piece" x="171" y="364" fill="url(#shell)"/>
+    <use xlink:href="#piece" x="378" y="328" fill="url(#slate)"/>
+    <rect x="2" y="2" width="508" height="492" rx="105" fill="none" stroke="#fff0b0" stroke-width="5" opacity=".44"/>
+  </g>
 </svg>

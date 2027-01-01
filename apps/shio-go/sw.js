@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'shio-go-';
-const CACHE_NAME = 'shio-go-v2.29.2';
-const APP_VERSION = '2.29.2';
+const CACHE_NAME = 'shio-go-v2.29.3';
+const APP_VERSION = '2.29.3';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
-const RELEASE_NOTES = ['Страницы школы го плавно перелистываются с изгибом бумаги, тенью и шелестом. При возврате к оглавлению лист движется обратно.'];
+const RELEASE_NOTES = ['Новая иконка Go с тремя камнями на деревянной доске для каталога Pocket Works и домашнего экрана.'];
 const APP_SHELL = [
   './',
   './index.html',
@@ -44,7 +44,7 @@ const APP_SHELL = [
   './assets/kata/g170.bin',
   '../../shared/capabilities/net.js',
   './manifest.webmanifest',
-  './icons/icon.svg',
+  './icons/icon.svg', './icons/touch-180.png', './icons/board-192.png', './icons/board-512.png',
   '../../shared/mobile-runtime.css',
   '../../shared/mobile-runtime.js',
   '../../shared/pwa-utils.js',
