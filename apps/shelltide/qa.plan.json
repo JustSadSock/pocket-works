@@ -16,7 +16,8 @@
         "tests/campaign.test.mjs",
         "tests/brine.test.mjs",
         "tests/fair.test.mjs",
-        "tests/pier-seams.test.mjs"
+        "tests/pier-seams.test.mjs",
+        "tests/ports.test.mjs"
       ],
       "tier": "smoke"
     },

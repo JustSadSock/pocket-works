@@ -13,6 +13,24 @@ export function guideFreedom(sim,target){
     const deck=sim.land[mark.land],current=sim.land[p.ground],item=sim.things[mark.thing]
     if(p.fallen||p.reel)continue
     const same=p.grounded&&p.ground===mark.land
+    if(same&&mark.work!=null){
+      const nodes=sim.bay.nodes,n=nodes[mark.work]
+      const dx=p.x-n.x,dz=p.z-n.z,d=hypot(dx,dz)
+      if(n.done){completed[i]=true;continue}
+      if(n.kind==='wheel'){
+        const theta=Math.atan2(dz,dx)
+        const advance=d>1.32&&d<2.92?n.sign*.55:0
+        a.x=bound((2.12*Math.cos(theta+advance)-dx)*.83,1)
+        a.z=bound((2.12*Math.sin(theta+advance)-dz)*.83,1)
+      }else{
+        a.x=bound(-dx*.72,1);a.z=bound(-dz*.72,1)
+        const aligned=n.kind==='dial'&&n.dir===nodes[n.clue].dir
+        if(aligned&&d<.63){completed[i]=true;continue}
+        if(d<1.17&&!p.held.act&&!p.swing&&(n.kind==='dial'||n.on))a.act=true
+      }
+      continue
+    }
+    if(sim.bay&&!same&&current?.motor!=null&&current.phase<.995)continue
     // Follow the coloured runners with ordinary analogue motion.
     if(same&&mark.fair!=null){
       const j=deck.beat,goal=deck.course[j]
@@ -66,7 +84,7 @@ export function guideFreedom(sim,target){
           if(item.kind==='enemy'&&!['gull','urchin','eel'].includes(item.enemy)&&radius<=2.37&&item.marked!==i)a.act=true
           if(['cargo','lever','socket'].includes(item.kind)&&radius<=1.4&&(item.duet==='echo'?item.next:!item.active&&!(item.twin!=null&&item.window)))a.act=true
         }
-      } else completed[i]=delta<.26&&hypot(p.vx+(deck.kind==='wind'?deck.dx:0),p.vz+(deck.kind==='wind'?deck.dz:0))<1.72
+      } else completed[i]=(mark.ring==null||sim.bay.rings[mark.ring].done)&&delta<.26&&hypot(p.vx+(deck.kind==='wind'?deck.dx:0),p.vz+(deck.kind==='wind'?deck.dz:0))<1.72
     }
     if(!p.grounded&&p.vy<0&&p.y<deck.y-.25)continue
     if(!same&&!deck.active)continue

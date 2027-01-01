@@ -2,6 +2,8 @@ import {installMobileRuntime} from '../../shared/mobile-runtime.js'
 import {createWorkshopMode} from '../../shared/workshop-mode.js'
 import {create,step,actions,help} from './game.js'
 import {makeWorld} from './world.js'
+import {ports,chart} from './charts.js'
+import {harbourMap} from './harbourmap.js'
 import {pageTurn} from './surf.js'
 import {titleBay} from './quay.js'
 import {scenes,banter,voices} from './story.js'
@@ -14,7 +16,7 @@ import {controllers} from './input.js'
 // Service worker registration is owned by shared/update-manager.js.
 installMobileRuntime()
 const ns='pocket-works:shelltide'
-const workshop=createWorkshopMode({appName:'Квартирный прилив',version:'1.5.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
+const workshop=createWorkshopMode({appName:'Квартирный прилив',version:'1.6.0',cachePrefix: 'shelltide-', storageNamespace: 'pocket-works:shelltide',shortcut:false,onReset(){location.reload()}})
 const $=id=>document.getElementById(id)
 const home=$('home')
 let returnTo
@@ -132,7 +134,7 @@ function back(){
 function pause(){
   if(mode==='home'||mode==='credits'||lock)return
   record()
-  sheet(state.title,'pause','<small>Глава '+(Math.floor(state.index/12)+1)+' · '+chapters[Math.floor(state.index/12)]+'</small>')
+  sheet(mode==='roam'?walk.map.title:state.title,'pause','<small>Глава '+(Math.floor(state.index/12)+1)+' · '+chapters[Math.floor(state.index/12)]+'</small>')
   option('Продолжить',resume,'primary')
   if(['roam','play','cross','duet','special'].includes(mode)){
     option('Подсказки и управление',guide)
@@ -231,7 +233,8 @@ function chapter(i){
   sheet(chapters[i],'chapter')
   for(let j=i*12;j<Math.min((i+1)*12,save.reached+1);j++){
     const idx=j
-    option((j%12+1)+'. '+create(j).title+(save.stars.includes(j)?' ★':''),()=>{
+    const label=ports.includes(j)?chart(j,i).title:create(j).title
+    option((j%12+1)+'. '+label+(save.stars.includes(j)?' ★':''),()=>{
       const fn=()=>enter(idx)
       if(save.current&&mode!=='home')confirm('Начать с этой улицы?',fn)
       else fn()
@@ -242,6 +245,17 @@ function chapter(i){
 function guide(){
   if(mode==='roam'){
     sheet(walk.map.title,'help','<p>'+walk.sim.goal+'</p>')
+    if(walk.sim.bay){
+      paper.prepend(harbourMap(walk.sim))
+      option('Продолжить',resume,'primary')
+      option('Подсказка',e=>{
+        const p=document.createElement('p')
+        p.textContent=walk.map.hint
+        e.currentTarget.replaceWith(p)
+        p.scrollIntoView({block:'nearest'})
+      })
+      return
+    }
     const tips=document.createElement('div')
     tips.innerHTML='<p><b>Луша</b> · WASD, пробел для прыжка, E для действия, Q для рывка.</p><p><b>Тюк</b> · стрелки, Enter для прыжка, правый Shift для действия, / для рывка.</p><p><b>Геймпад</b> · левый стик, A / × для прыжка, X / □ для действия, B / ○ или RB / R1 для рывка. У каждого героя свой геймпад.</p><p>Вместе доберитесь до флагов. Прыгните вдвоём и удерживайте прыжок, чтобы планировать на письме. Подойдите к товарищу и нажмите действие, чтобы помочь, подбросить его или передать посылку. Покажите цель касанием экрана.</p>'
     paper.append(tips)

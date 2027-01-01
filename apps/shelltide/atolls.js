@@ -287,6 +287,7 @@ for(let i=0;i<10;i++){
   star.lineTo(sin(a)*r,cos(a)*r)
 }
 shapes.star=new T.ExtrudeGeometry(star,{depth:.115,bevelThickness:.054,bevelSize:.045,bevelSegments:3})
+import {promenade,skyline} from './quayside.js'
 class Kiln {
   constructor(material,seed){
     this.material=material;this.rand=dice(seed+17)
@@ -1330,6 +1331,7 @@ export function atolls(map){
   const group=new T.Group(),root=new T.Group(),theme=themes[map.chapter],material=glaze()
   group.add(root)
   const moving=[],items=[]
+  const harbour=map.bay&&skyline(map,root,Kiln,material)
   const drift=flotilla(root,material,map)
   const lines=[]
   map.crossings?.forEach((c,i)=>{
@@ -1340,7 +1342,8 @@ export function atolls(map){
     // reloading immediately after crossing the line.
     const end=p.kind==='finish'
     const k=new Kiln(material,9817+(end?(map.index+1)*503:map.index*503+index*37))
-    if(['bridge','wood','float','ferry','lift','sink'].includes(p.kind))quay(k,p,theme,map.chapter)
+    if(p.alley)promenade(k,p)
+    else if(['bridge','wood','float','ferry','lift','sink'].includes(p.kind))quay(k,p,theme,map.chapter)
     else if(end){
       const shared={...p,kind:'start'}
       outcrop(k,shared,theme,map.chapter)
@@ -1391,6 +1394,7 @@ export function atolls(map){
     gate(sim,t,reduced,false)
     departure?.(sim,t,reduced,true)
     drift(t,z,reduced)
+    if(harbour)harbour(sim,t)
     for(const line of lines)line(sim,t,reduced,z)
     // Beyond the fog, omit entire islands. At intermediate distances draw
     // just their skyline from the same index buffer, no geometry swaps.

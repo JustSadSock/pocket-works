@@ -1,6 +1,7 @@
 // A voyage is drawn from shore to shore, in metres. The two approaches
 // can have different lengths and elevations. Paths are written alongside
 // the terrain so a playtest can follow them with the normal movement code.
+import {chart,ports} from './charts.js'
 import {shortcuts} from './shortcuts.js'
 import {locations} from './levels.js'
 const round=x=>Math.round(x*100)/100
@@ -25,6 +26,7 @@ function crossings(index,land,route){
 
 export function voyage(index,checkpoint){
   const chapter=Math.floor(index/12),land=[start()],things=[],route=[]
+  if(ports.includes(index)&&(checkpoint?.version!==1||checkpoint.edition===3))return chart(index,chapter)
   let now=[0,0],front=3,link=0,hint=''
   const area=n=>land[now[n]]
   const add=(kind,x,y,z,w,d,extra)=>land.push({kind,x,y,z:round(z),w,d,...extra})-1

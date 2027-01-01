@@ -112,5 +112,5 @@ test('passages | the complete campaign uses its marked crossings before reaching
       seen[c.kind]=(seen[c.kind]||0)+1
     }
   }
-  assert.deepEqual(seen,{sail:1,bridge:116,lift:13,ferry:8,sluice:36,bounce:16,boost:10})
+  assert.deepEqual(seen,{sail:1,bridge:105,lift:12,ferry:7,sluice:32,bounce:15,boost:10})
 })
