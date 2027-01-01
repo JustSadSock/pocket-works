@@ -57,6 +57,36 @@
           "sha256": "871ca7a50131e949830e573de269461de1abda1a5ae7a71d890b51e6a3395503"
         }
       ]
+    },
+    {
+      "id": "75737188efb4b3eb9a4a6bba9cee8b3bf3429a4cfab3634e76c5a61097b42249",
+      "recordedAt": "2027-01-01T11:48:34.257Z",
+      "commit": "a607f14f8987d7a9a340cd7a1e61bf8feb1891a5",
+      "viewport": [
+        390,
+        844
+      ],
+      "state": "Единая трёхмерная сцена. Поворот камеры вокруг стола, меню, бросок кубиков, передача экрана и игровой ход.",
+      "engine": "WebKit",
+      "action": "Нажать «Обзор», открыть выбор мест, раздать карты трём людям. Взять две карты, сыграть зелёную пару, открыть лавку и вернуться.",
+      "files": [
+        {
+          "path": "2fc7511a2ec958ee9d4f6ebc840bea4262e68c504b175d5b1c074c6c635f5d68.png",
+          "sha256": "2fc7511a2ec958ee9d4f6ebc840bea4262e68c504b175d5b1c074c6c635f5d68"
+        },
+        {
+          "path": "7c332b464879b77fbedb7172687f9724ff5042ce46e359f56bb5a8b33fac7172.png",
+          "sha256": "7c332b464879b77fbedb7172687f9724ff5042ce46e359f56bb5a8b33fac7172"
+        },
+        {
+          "path": "30a228004b7d6a214987f86ebdf480d6bf6d683d434bbed351f8c5e93e9fec34.png",
+          "sha256": "30a228004b7d6a214987f86ebdf480d6bf6d683d434bbed351f8c5e93e9fec34"
+        },
+        {
+          "path": "e035a3055f37c5f739ac832cca2eaa3aed26385e46b7f106be77c8a2e07c291f.webm",
+          "sha256": "e035a3055f37c5f739ac832cca2eaa3aed26385e46b7f106be77c8a2e07c291f"
+        }
+      ]
     }
   ],
   "feedback": []
