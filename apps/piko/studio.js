@@ -200,42 +200,160 @@ export function studio(wide, span) {
     for (const t of [-1, 1]) {
       lathe(s * (tw / 2 - 130), cy + t * (th / 2 - 150), -230, 44, 28, 354, caramel);
     }
-  for (let j = -12; j <= 13; j++)
-    slab(0, j * 132, -423, 4700, 132, 25, 4, ['#df995c', '#e7ab6c', '#d6935a', '#ebae6a'][(j + 12) % 4]);
-  const wall = 1280;
-  slab(0, wall + 18, 235, 4800, 40, 1470, 0, '#ffdf9d');
-  for (let j = -18; j <= 18; j++) slab(j * 115, wall - 4, 260, 52, 5, 1470, 0, '#ffeaba');
-  slab(0, wall - 8, -241, 4800, 30, 370, 4, '#9ecbaa');
-  slab(0, wall - 36, -56, 4800, 43, 33, 6, '#fff1cc');
-  slab(-110, wall - 40, 430, 1270, 50, 932, 5, '#fff6cf');
-  slab(-110, wall - 73, 430, 1196, 30, 858, 0, '#81d6ea');
-  for (let j = 0; j < 7; j++) {
-    oval(-616 + 172 * j, wall - 98, 95 + 31 * Math.cos(j * 4), 115, 23, 123, '#7cc977');
-    oval(-560 + 168 * j, wall - 118, 44 + 38 * Math.sin(j * 8), 125, 30, 105, '#4baf77');
+  // A sunlit pier with an actual horizon beyond it. Keep distant objects in
+  // merged colour batches, only the moving assemblies need their own draw.
+  for (let j = -14; j <= 5; j++)
+    slab(0, j * 132, -423, 5400, 132, 25, 4, ['#ce844b', '#e79c59', '#cb7341', '#e5a262'][(j + 16) % 4]);
+  const sea = -263;
+  slab(0, 1980, sea - 8, 7100, 2460, 14, 0, '#28bdc2');
+  const tide = canvas(
+    1024,
+    560,
+    (c, w, h) => {
+      const gradient = c.createLinearGradient(0, 0, 0, h);
+      gradient.addColorStop(0, '#3067ae');
+      gradient.addColorStop(0.4, '#1b9fc1');
+      gradient.addColorStop(0.85, '#30c9c4');
+      gradient.addColorStop(1, '#62ded5');
+      c.fillStyle = gradient;
+      c.fillRect(0, 0, w, h);
+      for (let j = 0; j < 620; j++) {
+        c.fillStyle = j % 2 ? '#99ffff40' : '#124e8a12';
+        c.beginPath();
+        c.ellipse((j * 309.7) % w, (j * 123.6) % h, 6 + 4 * Math.cos(j * 1.95), 0.68, 0, 0, pi * 2);
+        c.fill();
+      }
+    },
+    1.65
+  );
+  print(group, tide, 6800, 2430, 0, 0, 1974, sea - 0.9);
+  const sky = canvas(
+    1280,
+    512,
+    (c, w, h) => {
+      const grad = c.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#64ccf6');
+      grad.addColorStop(0.72, '#82e6f6');
+      grad.addColorStop(1, '#ffefb4');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, w, h);
+    },
+    1
+  );
+  const horizon = print(group, sky, 7800, 2500, 0, 0, 3060, 980, false, pi / 2);
+  horizon.material.emissiveMap = horizon.material.map;
+  horizon.material.emissive.setScalar(0.54);
+  for (let j = -8; j <= 8; j++) {
+    if (j === 0) continue;
+    oval(385 * j, 2830, sea - 45, 440, 200, 166 + 96 * Math.cos(j * 4), '#6ac6b0');
+    oval(372 * j, 2550, sea - 22, 320, 180, 113 + 75 * Math.sin(j * 2), '#36a695');
   }
-  for (const x of [-705, -305, 85, 485]) slab(x, wall - 151, 430, 28, 37, 870, 3, '#fff5db');
-  for (const z of [5, 456, 870]) slab(-110, wall - 153, z, 1240, 40, 24, 3, white);
-  slab(-110, wall - 174, -12, 1340, 167, 40, 9, '#edaa59');
-  for (const s of [-1, 1]) {
-    const x = s * (wide ? 665 : 432),
-      y = 850;
-    lathe(x, y, -235, 133, 99, 352, '#ed734c');
-    lathe(x, y, -65, 143, 143, 42, '#ffb35d');
-    for (let j = -3; j <= 3; j++) {
-      const bend = j * 0.36;
-      oval(
-        x + j * 40,
-        y + Math.sin(j * 23) * 98,
-        81 + 108 * Math.cos(j * 4),
-        55,
-        35,
-        222,
-        ['#15a178', '#57be62', '#a8d758'][(j + 3) % 3],
-        0.23 * Math.sin(j),
-        bend
+  const sun = model(group);
+  sun.oval(545, 2490, 135, 127, 38, 127, '#ffed98');
+  sun.finish(false).material.emissive.setRGB(0.54, 0.29, 0.08);
+  const haze = [];
+  for (let j = -2; j <= 2; j++) {
+    const cloud = place(group, new T.Group(), j * 621, 2120 + 35 * j, 175 + 146 * Math.cos(j * 3));
+    const m = model(cloud);
+    for (let i = -2; i <= 2; i++)
+      m.oval(i * 56, 0, 18 * Math.cos(i * 4), 89, 43, 73 - 19 * Math.abs(i), '#fffce7');
+    m.finish(false);
+    haze.push(cloud);
+  }
+  const island = -362;
+  oval(island, 1820, sea - 12, 252, 149, 51, '#ffe098');
+  for (let i = -3; i <= 3; i++)
+    oval(island + i * 47, 1830, sea + 14, 46, 47, 55 + 26 * Math.sin(i * 7), '#30aa6c');
+  for (let j = 0; j < 5; j++)
+    lathe(island, 1810, sea + 81 + j * 55, 59 - 4 * j, 63 - 4 * j, 55, j % 2 ? '#ff5553' : '#fff6d6');
+  lathe(island, 1810, sea + 336, 65, 62, 15, navy);
+  lathe(island, 1810, sea + 367, 37, 39, 50, '#ffd957');
+  lathe(island, 1810, sea + 413, 6, 61, 44, '#f14e45');
+  oval(island, 1810, sea + 436, 9, 9, 11, gold);
+  for (let j = 0; j < 3; j++) oval(island, 1750 + j * 7, sea + 102 + 88 * j, 10, 7, 16, navy);
+  const beacon = place(group, new T.Group(), island, 1810, sea + 367);
+  const light = model(beacon);
+  light.oval(0, -36, 0, 23, 8, 21, '#ffffc5');
+  light.finish(false);
+  const boat = place(group, new T.Group(), 0, 1820, sea + 15);
+  const ship = model(boat);
+  ship.slab(0, 0, 0, 185, 72, 44, 18, '#d73c39');
+  ship.slab(0, 0, 17, 205, 76, 16, 6, '#ffefc0');
+  ship.slab(1, 0, 122, 7, 7, 211, 2, navy);
+  for (const side of [-1, 1]) {
+    const path = new T.Shape();
+    path.moveTo(0, 0);
+    path.lineTo(side * 77, 0);
+    path.quadraticCurveTo(side * 64, 56, 0, side === 1 ? 133 : 166);
+    path.closePath();
+    const sail = place(boat, new T.Group(), side * 10, 0, 41, pi / 2);
+    const cloth = model(sail);
+    cloth.relief(path, 0, 0, 0, 5, 1, side === 1 ? '#ffc547' : '#fff9e2');
+    cloth.finish(false);
+  }
+  ship.slab(24, 0, 223, 51, 6, 25, 2, '#fb4548');
+  ship.finish(false);
+  const wakes = [];
+  for (let j = 0; j < 3; j++) {
+    const waves = place(group, new T.Group(), 0, 0, sea + 1);
+    const m = model(waves);
+    for (let i = 0; i < 40; i++) {
+      const k = i * 3 + j;
+      m.slab(
+        1730 * Math.sin(k * 7.93),
+        880 + ((k * 157) % 1710),
+        0,
+        28 + ((k * 91) % 107),
+        6 + (k % 4),
+        2,
+        0,
+        k % 3 ? '#83eee3' : '#fdf7bd'
       );
     }
+    m.finish(false);
+    wakes.push(waves);
   }
+  for (const z of [-177, -76]) slab(0, 754, z, 3950, 24, 20, 5, '#fff4d7');
+  for (let j = -12; j <= 12; j++) slab(163 * j, 748, -235, 23, 30, 339, 3, '#ffc56c');
+  const buoys = [];
+  for (let j = -1; j <= 1; j++) {
+    const buoy = place(group, new T.Group(), j * 509 - 108, 1187 + 197 * Math.sin(j), sea + 4);
+    const m = model(buoy);
+    m.oval(0, 0, 1, 30, 29, 23, '#ff5235');
+    m.lathe(0, 0, 22, 14, 24, 17, '#fff4cd');
+    m.lathe(0, 0, 37, 9, 14, 15, '#ff6129');
+    m.ring(0, 0, 50, 7, 2, navy, pi / 2);
+    m.finish(false);
+    buoys.push(buoy);
+  }
+  const palms = [];
+  for (const side of [-1, 1]) {
+    const x = side * (wide ? 658 : 457),
+      y = 707;
+    lathe(x, y, -260, 132, 98, 309, '#eb663a');
+    lathe(x, y, -101, 140, 140, 41, '#ffbd57');
+    const palm = place(group, new T.Group(), x, y, -102);
+    const m = model(palm);
+    for (let j = -3; j <= 3; j++) {
+      const a = (j + side * 0.4) * 0.34;
+      const len = 205 + Math.cos(j * 3.52) * 43;
+      m.oval(
+        Math.sin(a) * len,
+        Math.sin(j * 8) * 69,
+        Math.cos(a) * len,
+        48,
+        31,
+        len,
+        ['#149b7a', '#4db952', '#a0d438'][(j + 3) % 3],
+        0.17 * Math.sin(j),
+        a
+      );
+      if (j % 2) m.oval(j * 34, -56, 132 - 19 * j, 19, 18, 22, '#ff7052');
+    }
+    m.finish(false);
+    palms.push(palm);
+  }
+  group.userData.pier = { boat, haze, palms, wakes, beacon, buoys };
   finish(false);
   return group;
 }
@@ -828,9 +946,129 @@ function letters(group) {
   m.finish();
 }
 const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+// Baked brass wings. The individual lamp banks move in a chasing pattern.
+function marquee(g, o) {
+  const m = model(g, 66),
+    half = o.w / 2,
+    width = o.w - 102;
+  const lamps = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const len = 53 - 10 * i;
+      m.slab(side * (width / 2 + len / 2 - 6), 10 - i * 12, 6, len, 10, 8, 3, '#ffb52f', 0, side * 0.15);
+      m.slab(side * (width / 2 + len / 2 - 6), 12 - i * 12, 10, len - 2, 2, 2, 1, '#ffeaa5', 0, side * 0.15);
+    }
+    m.slab(side * (half - 11), 0, 14, 14, 14, 9, 2, '#ed4649', 0, Math.PI / 4);
+  }
+  m.slab(0, 0, 7, width + 10, 61, 12, 10, '#95293a');
+  m.slab(0, 0, 14, width + 7, 57, 7, 9, '#ffbe40');
+  m.slab(0, 0, 17, width - 2, 51, 7, 9, '#b22037');
+  m.finish();
+  const board = canvas(width, 44, (c, w, h) => {
+    const fade = c.createLinearGradient(0, 0, 0, h);
+    fade.addColorStop(0, '#fa5741');
+    fade.addColorStop(1, '#bc203a');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, w, h);
+    type(c, o.title, w / 2, 25, 26, '#841f3a', w - 20);
+    type(c, o.title, w / 2, 22, 26, '#ffefac', w - 20);
+  });
+  print(g, board, width - 7, 42, 8, 0, 0, 21);
+  for (let i = 0; i < 4; i++) {
+    const bank = model(g, 45);
+    for (let j = 0; j < 12; j++)
+      for (let s of [-1, 1]) {
+        if ((s > 0 ? j : 11 - j) % 4 !== i) continue;
+        bank.oval(((j - 5.5) * (width - 15)) / 11, 25 * s, 20, 2.6, 2.6, 2.2, '#fff6b8');
+      }
+    lamps.push(bank.finish(false));
+  }
+  g.userData.lights = lamps;
+}
+// The little usher rests his feet on the marquee and folds his wings.
+function gull(g) {
+  const body = model(g),
+    wings = [];
+  const plum = '#242f54',
+    bill = '#ff962a',
+    ivory = '#fff9e8';
+  body.oval(0, -3, 0, 22, 20, 17, ivory);
+  for (const side of [-1, 1]) {
+    body.oval(side * 10, -23, 4, 8, 4, 8, bill);
+    const wing = place(g, new T.Group(), side * 17, 2, 0);
+    const m = model(wing);
+    m.oval(side * 12, 0, 0, 17, 8, 10, '#b9d6e6');
+    m.oval(side * 25, 0, -2, 10, 5, 6, plum);
+    m.oval(side * 21, -4, 4, 9, 4, 4, '#506489');
+    m.finish();
+    wings.push(wing);
+  }
+  body.finish();
+  const head = place(g, new T.Group(), 0, 12, 4);
+  const m = model(head);
+  m.oval(0, 3, 0, 21, 19, 18, ivory);
+  m.oval(0, -2, 19, 9, 5, 7, bill);
+  m.oval(0, -5, 18, 7, 4, 6, '#e56826');
+  for (let side of [-1, 1]) {
+    m.oval(10 * side, 3, 16, 3.4, 4.6, 2.8, plum);
+    m.oval(10 * side - 1, 5, 18, 1.2, 1.4, 1.1, white);
+    m.oval(side * 15, -3, 12, 3, 2, 3, '#ff9090');
+  }
+  m.oval(0, 17, 2, 21, 6, 19, navy);
+  m.oval(0, 20, 0, 20, 8, 17, '#ec413e');
+  m.oval(0, 15, 14, 17, 2.5, 13, navy);
+  m.oval(0, 20, 17, 4, 4, 2, gold);
+  m.finish();
+  g.userData.gull = { head, wings };
+}
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'notebook') {
+    const m = model(g, 46),
+      open = o.open,
+      inset = open ? 9 : 2;
+    m.slab(0, 0, -d / 2 + 2, w, h, 5, 2, '#17354a');
+    m.slab(0, 0, -d / 2 + 4, w - 2, h - 2, 3, 1, '#257579');
+    for (let i = 0; i < 3; i++)
+      m.slab(
+        0,
+        0,
+        -d / 2 + 6 + i * (open ? 3 : 1),
+        w - inset * 1.65,
+        h - inset * 1.65,
+        open ? 3 : 1,
+        0.5,
+        i === 1 ? '#d7ad72' : '#ffeab9'
+      );
+    if (open) {
+      m.slab(0, 0, 10, w - 14, h - 14, 2, 1, '#fffae9');
+      m.slab(-w / 2 + 28, 0, 11.2, 1.5, h - 21, 0.45, 0, '#f8a098');
+      m.slab(0, -h / 2 + 70, 11.2, w - 31, 1, 0.5, 0, '#c6dcd2');
+    } else {
+      m.slab(0, 0, 5, w, h, 3, 1.4, '#113550');
+      print(g, o.pic, w - 2, h - 2, 4, 0, 0, 6.6);
+      m.slab(w * 0.23, -h / 2, 3, 7, 10, 2, 1, '#e53242');
+    }
+    const count = open ? 10 : 4,
+      radius = open ? 15 : 4,
+      x = -w / 2 + radius * 0.38;
+    for (let i = 0; i < count; i++) {
+      const y = ((i - (count - 1) / 2) * h) / (count + 0.5);
+      m.lathe(x + radius, y, open ? 11.6 : 6.8, open ? 5 : 1.9, open ? 5 : 1.9, 0.6, navy);
+      m.ring(x, y, open ? 8 : 5, radius, open ? 3.25 : 1.12, '#ffbc46', Math.PI / 2);
+    }
+    m.finish();
+    return g;
+  }
+  if (kind === 'gull') {
+    gull(g);
+    return g;
+  }
+  if (kind === 'marquee') {
+    marquee(g, o);
+    return g;
+  }
   if (kind === 'vault') {
     vault(g);
     return g;
@@ -956,6 +1194,14 @@ export function solid(o, sides) {
     if (isKey || isTray) {
       m.relief(shape(w - 3, h - 3, r - 1), 0, 0, d / 2 - 3.6, 4, 1.4, o.top || birch);
       if (isKey && o.cmd) m.relief(shape(w + 2, h + 2, r + 1), 0, 0, -d / 2 - 1.5, 2.8, 1.1, '#734223');
+      if (isTray && o.arcade) {
+        for (const s of [-1, 1]) {
+          m.slab(s * (w / 2 - 4), 0, 4, 8, h - 38, 9, 3, '#e99832');
+          for (let j = -5; j <= 5; j++) {
+            m.slab(s * (w / 2 - 4), j * 45, 9, 6, 6, 3, 1, j % 2 ? '#fff19d' : '#e44342', 0, pi / 4);
+          }
+        }
+      }
       if (isTray && o.frame) {
         for (const s of [-1, 1])
           for (const t of [-1, 1]) {

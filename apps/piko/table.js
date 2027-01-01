@@ -98,7 +98,15 @@ export function createTable(el, project) {
     panorama = null,
     rack,
     az = 0,
-    alt = 0;
+    alt = 0,
+    vAz = 0,
+    vAlt = 0,
+    lookTime = 0,
+    hover,
+    pointerX = 0,
+    pointerY = 0,
+    gazeX = 0,
+    gazeY = 0;
   const options = { alpha: false, preserveDrawingBuffer: true };
   const hardware = el.getContext('webgl2', {
     ...options,
@@ -224,7 +232,8 @@ export function createTable(el, project) {
     return { g, point: new T.Vector3(b.x, b.y, b.z), born: clock };
   }
 
-  let fx,
+  let gainPending,
+    fx,
     nextMove,
     ringAt = -Infinity,
     ringSeat,
@@ -271,6 +280,9 @@ export function createTable(el, project) {
     fx = null;
   }
   function present(list, target) {
+    const gain = gainPending;
+    gainPending = null;
+    const desk = gain && list.find((o) => o.id === 'stall1');
     if (!['play', 'win'].includes(target.screen)) stopEffect();
 
     pressed = null;
@@ -299,7 +311,8 @@ export function createTable(el, project) {
     const anchor = payout && list.find((o) => o.id === 'potRest');
 
     const change = !view || target.screen !== to.screen;
-    const shopping = rack && ['shop', 'buy'].includes(to.screen) && ['shop', 'buy'].includes(target.screen);
+    const shopping =
+      rack && ['shop', 'buy', 'bets'].includes(to.screen) && ['shop', 'buy', 'bets'].includes(target.screen);
     if (change && !shopping) {
       if (rack) {
         for (const [key, o] of [...pieces]) {
@@ -384,6 +397,12 @@ export function createTable(el, project) {
         } else if (same && o.spin) o.run = old.run;
       }
       const end = location(o, target.buttons);
+      if (o.ticketRow != null) o.entered = old?.entered ?? clock + o.ticketRow * 39;
+      o.hover = old?.hover || 0;
+      o.release = old?.release;
+      if (o.stakeCoin)
+        o.drop = same && old.booked === o.booked && !old.out ? old.drop : clock + (o.delay || 0);
+      if (o.kind === 'casino') o.latch = old?.focused === o.focused ? old?.latch : clock;
       if (o.id === 'merchant' && !old) react(o.seat, 'wave');
       const entry = o.mount
         ? end
@@ -491,6 +510,16 @@ export function createTable(el, project) {
           o.vz = 0;
         }
       }
+      if (desk && !reduce.matches && o.id === 'money' + gain.seat && target.screen === 'play') {
+        o.mesh.userData.earning = {
+          from: { x: desk.x, y: desk.y, z: 62 },
+          ms: 1,
+          first: Math.max(0, Math.floor((o.amount - gain.amount) / 2)),
+          time: clock + 160,
+          step: Math.min(60, 470 / Math.max(1, Math.ceil(gain.amount / 2))),
+        };
+        o.payday = clock + 640;
+      }
       pieces.set(o.id, o);
     }
     for (const [id, o] of pieces)
@@ -510,13 +539,24 @@ export function createTable(el, project) {
         const conceal =
           target.screen === 'pass' || target.screen === 'menu' || (o.drag && target.screen !== 'play');
         o.ms = reduce.matches || conceal || o.transient ? 0 : o.payment ? 710 : 285;
+        if (o.kind === 'leaf' && target.screen === 'help' && o.group === rack) {
+          o.turnPage = true;
+          o.ms = reduce.matches ? 0 : 345;
+          o.end = { ...o.start };
+          continue;
+        }
         if (o.payment && o.id.startsWith('pay')) o.startAt += Number(o.id.slice(3)) * 63;
         o.rolling = false;
         o.flip = false;
         o.flight = !!o.to && o.kind === 'card';
-        o.end = o.group
-          ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
-          : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };
+        o.end =
+          shopping && o.group === rack && !o.stakeCoin
+            ? { ...o.start, z: o.start.z - 62, k: 0.05 }
+            : o.stakeCoin && target.screen === 'bets'
+              ? { ...o.start, x: o.start.x + 87, y: o.start.y + 55, z: o.start.z + 74, k: 0.001 }
+              : o.group
+                ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
+                : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };
       }
     for (const o of pieces.values()) {
       if (o.out && o.molting != null && !reduce.matches && target.screen === 'play') {
@@ -547,14 +587,21 @@ export function createTable(el, project) {
       if (progress === 1) panorama = null;
       else active = true;
     } else if (!orbit) {
-      const decay = Math.exp(-dt / 128);
-      az *= decay;
-      alt *= decay;
-      if (Math.abs(az) + Math.abs(alt) < 0.001) {
-        az = 0;
-        alt = 0;
-      } else active = true;
+      // Analytic damped spring, including the pan velocity at finger lift.
+      const dtSec = Math.min(0.32, dt / 1000),
+        decay = Math.exp(-8 * dtSec);
+      const c = Math.cos(6 * dtSec),
+        sn = Math.sin(6 * dtSec) / 6;
+      const spring = (x, v) => [decay * (x * c + (v + 8 * x) * sn), decay * (v * c - (8 * v + 100 * x) * sn)];
+      [az, vAz] = spring(az, vAz);
+      [alt, vAlt] = spring(alt, vAlt);
+      if (Math.abs(az) + Math.abs(alt) + 0.1 * (Math.abs(vAz) + Math.abs(vAlt)) < 0.0006 || reduce.matches)
+        az = alt = vAz = vAlt = 0;
+      else active = true;
     }
+    const smooth = reduce.matches ? 0 : 1 - Math.exp(-dt / 155);
+    gazeX += ((hover ? 0 : pointerX) - gazeX) * smooth;
+    gazeY += ((hover ? 0 : pointerY) - gazeY) * smooth;
     const yaw = view.yaw + az,
       tilt = Math.max(0.24, Math.min(1.34, view.tilt + alt));
     const dist = view.d * (1 + Math.abs(az) * 0.16 + Math.abs(alt) * 0.2);
@@ -596,6 +643,16 @@ export function createTable(el, project) {
       t = Math.min(...ys),
       r = Math.max(...xs),
       b = Math.max(...ys);
+    // Ignore subpixel shimmer in the keyboard/touch rectangles. Raycasts stay exact.
+    const prev = o.rect;
+    if (
+      prev &&
+      Math.abs(prev.x - (l + r) / 2) < 1.5 &&
+      Math.abs(prev.y - (t + b) / 2) < 1.5 &&
+      Math.abs(prev.w - (r - l)) < 2 &&
+      Math.abs(prev.h - (b - t)) < 2
+    )
+      return;
     o.rect = { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t, depth: points[0].z };
     project(o);
   }
@@ -631,12 +688,34 @@ export function createTable(el, project) {
     active = false;
     camera(dt);
     gravity(dt);
+    const now = reduce.matches ? 0 : clock * 0.001;
+    const pier = room.userData.pier;
+    pier.boat.position.x = 224 * Math.sin(now * 0.18 + 0.12) + 90;
+    pier.buoys.forEach((m, i) => {
+      m.position.z = -258 + 5 * Math.sin(now * 2.62 + i);
+      m.rotation.y = 0.18 * Math.sin(now * 2.62 + 0.85 + i);
+    });
+    pier.boat.position.z = -248 + 5 * Math.sin(now * 2.25);
+    pier.boat.rotation.y = 0.055 * Math.cos(now * 2.25);
+    pier.beacon.rotation.z = now * 1.6;
+    pier.haze.forEach((cloud, i) => (cloud.position.x = (i - 2) * 621 + 215 * Math.sin(now * 0.055 + i)));
+    pier.palms.forEach(
+      (p, i) => (p.rotation.y = 0.052 * Math.sin(now * 1.3 + i * 0.83) + 0.016 * Math.cos(3.4 * now))
+    );
+    pier.wakes.forEach((m, i) => {
+      m.position.x = 30 * Math.sin(now * 0.88 + 2 * i);
+      m.position.y = 7 * Math.cos(now * 1.6 + i);
+      m.position.z = -262 + 2 * Math.cos(now * 1.5 + i * 2.1);
+    });
     if (rack) {
       const slide = reduce.matches ? 0 : 1 - ease(clamp((clock - rack.born) / 485));
       const { g, point } = rack;
-      g.rotation.set(slide * 0.11, 0, slide * 0.145);
+      const rebound = reduce.matches ? 0 : Math.max(0, (clock - rack.born - 335) / 1000);
+      const rock = Math.sin(rebound * 17) * Math.exp(-rebound * 8);
+      g.rotation.set(slide * 0.11 + rock * 0.04, rock * 0.018, slide * 0.145);
+      if (!reduce.matches && rebound > 0 && rebound < 0.83) active = true;
       g.position.copy(point).applyQuaternion(g.quaternion).negate().add(point);
-      g.position.x += slide * (from.screen === to.screen ? 32 : 420);
+      g.position.x += slide * (from.screen === to.screen ? 32 : 420) - rock * 14;
       g.position.z += slide * 94;
       if (slide > 0) active = true;
     }
@@ -655,6 +734,20 @@ export function createTable(el, project) {
       for (const k of ['x', 'y', 'z', 'k']) b[k] = mix(o.start[k], o.end[k], e);
       b.q = o.start.q.clone().slerp(o.end.q, e);
 
+      if (!reduce.matches && !o.out && o.ticketRow != null) {
+        const t = clamp((clock - o.entered) / 440);
+        if (t < 1) active = true;
+        b.x -= Math.cos(t * 4) * 72 * (1 - t) ** 3;
+        b.z += 17 * (1 - t) ** 3;
+      }
+      if (!reduce.matches && !o.out && o.stakeCoin) {
+        const t = clamp((clock - o.drop) / 620);
+        if (t < 1) active = true;
+        b.q.multiply(turn(X, (o.booked ? 2 : 1) * 2 * Math.PI * ease(clamp(t * 1.59))));
+        b.z += o.booked
+          ? Math.sin(Math.PI * t) * 36
+          : Math.abs(Math.sin(Math.PI * Math.max(0, t - 0.59) * 5)) * 29 * (1 - t);
+      }
       if (o.payment) {
         b.z += rise * 115;
         b.q.multiply(turn(X, e * 2 * Math.PI));
@@ -723,7 +816,9 @@ export function createTable(el, project) {
           alert ? jump : elapsed,
           alert ? (near ? 'wave' : 'startle') : cue?.mood,
           reduce.matches ? 1000 : clock,
-          snooze
+          snooze,
+          gazeX,
+          gazeY
         );
         if (!reduce.matches && (reaction < 1500 || clock - o.sleepAt < 780)) active = true;
         if (elapsed < 1200) active = true;
@@ -732,6 +827,49 @@ export function createTable(el, project) {
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
 
+      if (o.out && o.turnPage) {
+        const pivot = (o.w * b.k) / 2;
+        mesh.translateZ(2.4);
+        mesh.translateX(-pivot);
+        mesh.rotateY(-Math.PI * 0.64 * e);
+        mesh.translateX(pivot);
+        mesh.scale.setScalar(b.k * (1 - clamp((t - 0.76) / 0.24)));
+        continue;
+      }
+      if (mesh.userData.gull) {
+        const { head, wings } = mesh.userData.gull;
+        const t = reduce.matches ? 1 : clamp((clock - (mesh.userData.takeoff ?? -5000)) / 2150);
+        const flight = Math.sin(t * Math.PI);
+        const idle = reduce.matches ? 0 : Math.pow(Math.max(0, Math.cos(now * 1.34)), 12);
+        if (t < 1) active = true;
+        mesh.translateX(216 * flight * flight);
+        mesh.translateY(28 * flight + idle * 2.2);
+        mesh.translateZ(flight * 63);
+        mesh.rotateZ(0.28 * Math.sin(t * 2 * Math.PI));
+        head.rotation.z = 0.14 * Math.sin(now * 1.4) + 0.22 * idle;
+        head.rotation.y = 0.25 * Math.sin(now * 2.1);
+        head.rotation.x = 0.12 * idle - 0.12 * flight;
+        wings.forEach(
+          (wing, i) =>
+            (wing.rotation.z =
+              (i ? 1 : -1) * (-1.23 + 0.16 * idle + flight * (1.6 + Math.sin(t * Math.PI * 16) * 1.05)))
+        );
+      }
+      if (mesh.userData.lights)
+        mesh.userData.lights.forEach((bank, i) => {
+          const shine = (1 + Math.sin(now * 5.8 - i * Math.PI * 0.5)) * 0.5;
+          bank.material.emissive.setRGB(shine * 0.68, shine * 0.41, shine * 0.13);
+          bank.material.color.setScalar(0.56 + 0.53 * shine);
+        });
+      if (!reduce.matches && !o.out) {
+        if (o.id.startsWith('hero')) {
+          const wave = Math.sin(now * 1.84 + o.x * 0.015);
+          mesh.translateY(3.6 * wave);
+          mesh.rotateZ(0.029 * wave);
+        }
+        if (o.id === 'marquee') mesh.rotateZ(0.013 * Math.sin(now * 1.9));
+        if (o.id === 'stock' && o.cmd && !drag) mesh.rotateZ(0.012 * Math.sin(now * 2.45));
+      }
       if (mesh.userData.pond) {
         const { pole, line, cork, waves, fish, mark } = mesh.userData.pond;
         const t = reduce.matches ? 2 : (clock - o.since) / 1000,
@@ -790,7 +928,21 @@ export function createTable(el, project) {
         const t = o.run ? clamp((clock - o.run.time) / (o.msRoll || 2100)) : 1;
         if (t < 1) active = true;
         const pull = Math.sin(Math.PI * clamp(t * 3.5));
-        lever.rotation.x = 0.17 + 1.46 * pull;
+        const idle = !reduce.matches && !o.spin;
+        const wobble = idle ? Math.sin(now * 2.8 + o.tier * 1.5) : 0;
+        const latch = reduce.matches ? 1 : clamp((clock - (o.latch ?? -1500)) / 720);
+        const bump = o.focused ? Math.sin(latch * 12) * Math.exp(-latch * 4) * (1 - latch) : 0;
+        if (o.focused && latch < 1) active = true;
+        const rebound = Math.max(t - 0.29, 0);
+        lever.rotation.x =
+          0.17 +
+          1.46 * pull +
+          0.16 * wobble +
+          0.8 * bump -
+          Math.sin(45 * rebound) * Math.exp(-18 * rebound) * 0.32;
+        if (o.focused) mesh.translateZ(3 + 1.5 * wobble + 11 * bump);
+        mesh.rotateX(0.06 * bump);
+        mesh.rotateZ(pull * 0.026);
         wheels.forEach(({ wheel, strip }, j) => {
           const result = o.spin?.result;
           const icon =
@@ -805,7 +957,8 @@ export function createTable(el, project) {
                 : result;
           const phase = (-strip.indexOf(icon) * Math.PI) / 4;
           if (!o.run || t >= 1) {
-            wheel.rotation.x = phase;
+            wheel.rotation.x =
+              phase + (idle ? 0.047 * Math.sin(now * 2.1 + j * 1.28 + o.tier) + bump * 0.38 : 0);
             return;
           }
           const start = o.run.starts[j];
@@ -816,7 +969,10 @@ export function createTable(el, project) {
             mix(start, stop, smooth) + Math.sin(clamp((p - 0.82) / 0.18) * Math.PI * 2) * 0.077;
         });
         bulbs.forEach((bulb, i) => {
-          bulb.scale.setScalar(t < 1 ? 0.65 + 0.65 * (0.5 + 0.5 * Math.sin(44 * t - i)) : 1);
+          const light =
+            t < 1 ? 0.5 + 0.5 * Math.sin(44 * t - i) : 0.5 + 0.5 * Math.sin(now * 4.8 - i + o.tier * 2);
+          bulb.scale.setScalar(0.82 + 0.42 * light);
+          bulb.children[0].material.emissive.setRGB(light * 0.55, light * 0.23, light * 0.08);
         });
       }
       if (mesh.userData.vault) {
@@ -863,13 +1019,27 @@ export function createTable(el, project) {
         mesh.translateZ(arc * (o.mount ? 49 : 94 + Number(o.id.slice(4)) * 11));
         mesh.rotateX(ease(p) * Math.PI * 2);
       }
+      if (!reduce.matches && !o.out && !drag) {
+        const h = hover === id && o.cmd ? 1 : 0;
+        o.hover += (h - o.hover) * (1 - Math.exp(-dt / 83));
+        if (Math.abs(o.hover - h) > 0.012) active = true;
+        if (o.hover > 0.005 && ['key', 'card', 'casino', 'die', 'coin', 'marker'].includes(o.kind)) {
+          mesh.translateZ(o.hover * (o.kind === 'card' ? 9 : 4));
+          mesh.rotateX(o.hover * 0.04);
+        }
+        if (o.release != null && o.kind === 'key') {
+          const t = clamp((clock - o.release) / 440);
+          if (t < 1) active = true;
+          mesh.translateZ(-3.4 * Math.cos(t * 12) * Math.exp(-t * 6));
+        }
+      }
       if (pressed === id && !drag && o.kind !== 'bell') mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
 
       const pay = mesh.userData.earning;
       if (pay && !o.out) {
         const fly = (token, index, x, y, z) => {
-          const p = clamp((clock - pay.time - index * 65 * pay.ms) / (600 * pay.ms)),
+          const p = clamp((clock - pay.time - index * (pay.step ?? 65) * pay.ms) / (600 * pay.ms)),
             f = ease(p),
             arch = Math.sin(Math.PI * f);
           if (p < 1) active = true;
@@ -897,7 +1067,7 @@ export function createTable(el, project) {
           mesh.userData.tokens.forEach(({ token, x, z }, i) => {
             if (i >= pay.first) fly(token, i - pay.first, x, 0, z);
           });
-        if (clock - pay.time >= 940 * pay.ms) delete mesh.userData.earning;
+        if (clock - pay.time >= (pay.step ? 1110 : 940) * pay.ms) delete mesh.userData.earning;
       }
       if (!reduce.matches && !o.out && !drag) {
         if (o.pulse != null) {
@@ -951,13 +1121,13 @@ export function createTable(el, project) {
     draw(last ? Math.max(0, Math.min(260, time - last)) : 0);
     last = time;
     if (active) frame = requestAnimationFrame(tick);
-    else if (!reduce.matches && to.screen === 'play' && [...pieces.values()].some((o) => o.passed)) {
+    else if (!reduce.matches) {
       clearTimeout(nap);
       nap = setTimeout(
         () => {
           if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
         },
-        software ? 100 : 42
+        software ? 132 : 25
       );
     }
   }
@@ -984,6 +1154,9 @@ export function createTable(el, project) {
     pick,
 
     webgl: true,
+    award(seat, amount) {
+      gainPending = { seat, amount };
+    },
     move(routes) {
       nextMove = routes;
     },
@@ -1038,7 +1211,17 @@ export function createTable(el, project) {
       wake();
     },
     advance: (ms) => draw(ms),
+    point: (id, x, y) => {
+      if (reduce.matches) return;
+      pointerX = x;
+      pointerY = y;
+      if (id !== hover) {
+        hover = id;
+        wake();
+      }
+    },
     press: (id) => {
+      if (!id && pressed && pieces.has(pressed)) pieces.get(pressed).release = clock;
       pressed = id;
       if (!reduce.matches) wake();
     },
@@ -1047,18 +1230,33 @@ export function createTable(el, project) {
       drag = id ? { id, dx, dy } : null;
       wake();
     },
+    gull() {
+      const bird = pieces.get('gull');
+      if (bird) bird.mesh.userData.takeoff = clock;
+      wake();
+    },
     tour: () => {
       panorama = clock;
       wake();
     },
     look: (dx, dy) => {
       panorama = null;
+      const time = performance.now();
+      const elapsed = time - lookTime;
+      const oldAz = az,
+        oldAlt = alt,
+        was = orbit;
       orbit = dx != null;
       if (orbit) {
+        lookTime = time;
         az = Math.min(1.08, Math.max(-1.08, (dx * 2.08) / width));
         alt = Math.min(0.53, Math.max(-0.69, (-dy * 1.45) / height));
-      } else if (reduce.matches) {
-        az = alt = 0;
+        const gain = was ? 1000 / Math.max(12, elapsed) : 0;
+        vAz = Math.max(-2.8, Math.min(2.8, (az - oldAz) * gain));
+        vAlt = Math.max(-1.4, Math.min(1.4, (alt - oldAlt) * gain));
+      } else if (elapsed > 90 || reduce.matches) {
+        vAz = vAlt = 0;
+        if (reduce.matches) az = alt = 0;
       }
       wake();
     },

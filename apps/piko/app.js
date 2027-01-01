@@ -23,7 +23,8 @@ import {
 } from './rules.js';
 import { capture, movement } from './motion.js';
 import { createTable, toss } from './table.js';
-import { layout, eventText, helpPages } from './layout.js';
+import { layout, eventText } from './layout.js';
+import { chapters, bookCard } from './notebook.js';
 import { play, configure, unlock } from './sound.js';
 import { rooms, roomCode } from './online.js';
 
@@ -79,7 +80,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.6.0',
+  version: '1.7.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -118,6 +119,7 @@ function restore() {
     if (v.g) {
       u.g = v.g;
       u.g.bankNo ??= 1;
+      u.g.highStakes = true;
       if (!u.g.wagers) {
         for (const q of u.g.players) if (q.dream?.bet != null) q.dream.legacy = true;
         u.g.wagers = true;
@@ -223,7 +225,10 @@ function exitCasino() {
 function award(g, i) {
   const r = g.players[i]?.reward;
   if (!r) return;
-  if (r.amount) play('coin', 0.3);
+  if (r.amount) {
+    play('coin', 0.3);
+    table.award(i, r.amount);
+  }
   if (r.net == null) {
     u.receipt = r.amount === 2 ? 'Ставка +1' : r.amount ? 'Улов +0,5' : 'Ставка не сыграла';
   } else {
@@ -847,6 +852,55 @@ function chime(seat) {
   table.ring(seat);
   play('bell');
 }
+function openNotes() {
+  const s = u.screen;
+  const focus = s === 'play' ? u.selected[0] : null;
+  const card = bookCard(focus);
+  const key =
+    s === 'shop'
+      ? 'odds'
+      : s === 'bets'
+        ? 'bets'
+        : s === 'fish'
+          ? 'fish'
+          : u.vault
+            ? 'safe'
+            : card >= 0
+              ? 'power' + card
+              : focus != null
+                ? 'set'
+                : 'start';
+  u.bookFocus = card >= 0 ? power(focus) : null;
+  u.bookTier = s === 'shop' ? u.tier : null;
+  u.bookBank = u.g?.bankNo;
+  u.returnTo = s;
+  clearTimeout(pending);
+  pending = null;
+  u.screen = 'help';
+  u.page = Math.max(
+    0,
+    chapters(u.net).findIndex((p) => p.key === key)
+  );
+  play('lift');
+  refresh();
+}
+function closeNotes() {
+  play('back');
+  const next = u.returnTo;
+  if (['shop', 'bets', 'fish'].includes(next) && u.bookBank !== u.g?.bankNo) return exitCasino();
+  if (next === 'play' && u.net) {
+    const me = u.net.me;
+    if (
+      u.g.passed.includes(me) ||
+      u.selected.some((id) => !ownHand().includes(id)) ||
+      (u.selected.length && u.selected[0] < 96 && me !== u.g.turn)
+    )
+      clear();
+  }
+  u.screen = next;
+  u.page = 0;
+  refresh();
+}
 function action(cmd) {
   if (cmd === 'ring') {
     if (lastRoom === u.net?.code && performance.now() - lastRing < (u.net ? 6000 : 1250)) {
@@ -874,6 +928,18 @@ function action(cmd) {
     id = Number(cmd.match(/\d+$/)?.[0]),
     sel = u.selected;
 
+  if (cmd === 'help') return openNotes();
+  if (s === 'help' && cmd === 'return') return closeNotes();
+  if (s === 'help' && cmd.startsWith('chapter')) {
+    const ix = chapters(u.net).findIndex((p) => p.tab === id);
+    if (ix === u.page) {
+      table.nudge('bookmark' + id);
+      return;
+    }
+    u.page = ix;
+    play('lift');
+    return refresh();
+  }
   if (cmd.startsWith('casinoSeat')) return openCasino('shop', id);
   if (cmd.startsWith('dreamBet')) return openCasino('bets', id);
   if (cmd.startsWith('dreamFish')) return openCasino('fish', id);
@@ -902,8 +968,17 @@ function action(cmd) {
     return refresh();
   }
   if (cmd.startsWith('stake')) {
-    u.stake = id;
-    play('coin', 0, 0.88 + 0.12 * id);
+    const q = quote(g, u.casinoSeat, u.guess);
+    const mine = g.players[u.casinoSeat];
+    if (!q || mine.dream?.bet != null) return;
+    const max = Math.min(q.limit, Math.floor(mine.score / 2));
+    const next =
+      cmd === 'stakeMax' ? max : cmd === 'stakeLess' ? u.stake - 1 : cmd === 'stakeMore' ? u.stake + 1 : id;
+    if (!Number.isInteger(next) || next < 1 || next > max || u.stake === next) return;
+    const diff = next - u.stake;
+    u.stake = next;
+    play('coin', 0, 0.86 + 0.05 * next);
+    if (Math.abs(diff) > 1) play('coin', 0.095, diff > 0 ? 1.21 : 0.75);
     return refresh();
   }
   if (cmd === 'placeBet') return sendSide('bet');
@@ -939,6 +1014,12 @@ function action(cmd) {
     goto('play');
     return;
   }
+  if (cmd === 'greetGull') {
+    table.gull();
+    play('lift', 0, 1.38);
+    play('lift', 0.2, 1.62);
+    return;
+  }
   if (cmd.startsWith('tier')) {
     table.nudge('cabinet' + id);
     u.tier = id;
@@ -959,18 +1040,7 @@ function action(cmd) {
     return;
   }
   if (
-    [
-      'journal',
-      'inspect',
-      'menu',
-      'setup',
-      'pause',
-      'play',
-      'confirm',
-      'settings',
-      'help',
-      'history',
-    ].includes(cmd)
+    ['journal', 'inspect', 'menu', 'setup', 'pause', 'play', 'confirm', 'settings', 'history'].includes(cmd)
   ) {
     if (cmd === 'journal') {
       if (u.net) u.unread = false;
@@ -979,7 +1049,7 @@ function action(cmd) {
         save();
       }
     }
-    if (cmd === 'settings' || cmd === 'help') u.returnTo = s;
+    if (cmd === 'settings') u.returnTo = s;
     play(cmd === 'menu' || cmd === 'play' ? 'back' : 'key');
     goto(cmd);
     return;
@@ -1005,7 +1075,7 @@ function action(cmd) {
   if (cmd === 'next' || cmd === 'prev') {
     let count =
       s === 'help'
-        ? helpPages(u.net)
+        ? chapters(u.net).length
         : s === 'history'
           ? Math.ceil(g.log.length / 10)
           : s === 'search'
@@ -1173,6 +1243,7 @@ function action(cmd) {
   }
 }
 function back() {
+  if (u.screen === 'help') return closeNotes();
   if (u.vault) return action('vault');
   if (u.spinning) return;
   if (u.screen === 'shop' && u.payout) return action('collect');
@@ -1225,7 +1296,7 @@ nav.addEventListener('pointerdown', (e) => {
   if (pointer || e.button !== 0) return;
   const o = pick(e) || items.find((o) => o.id === e.target.dataset.piece);
   if (!o) {
-    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, orbit: true };
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, orbit: true, leaf: u.screen === 'help' };
     nav.setPointerCapture(e.pointerId);
     return;
   }
@@ -1236,8 +1307,18 @@ nav.addEventListener('pointerdown', (e) => {
   e.target.setPointerCapture(e.pointerId);
   table.press(o.id);
 });
+nav.addEventListener('pointerleave', () => table.point(null, 0, 0));
 nav.addEventListener('pointermove', (e) => {
+  if (!pointer && e.pointerType === 'mouse') {
+    const r = el.getBoundingClientRect();
+    table.point(
+      e.target.dataset.piece,
+      (2 * (e.clientX - r.left)) / r.width - 1,
+      (2 * (e.clientY - r.top)) / r.height - 1
+    );
+  }
   if (pointer?.id !== e.pointerId) return;
+  if (pointer.leaf) return;
   if (pointer.orbit) {
     table.look(
       ((e.clientX - pointer.x) * W) / el.clientWidth,
@@ -1253,6 +1334,14 @@ nav.addEventListener('pointermove', (e) => {
 });
 function release(e) {
   if (!pointer || pointer.id !== e.pointerId) return;
+  if (pointer.leaf) {
+    const dx = e.clientX - pointer.x,
+      dy = e.clientY - pointer.y;
+    pointer = null;
+    if (e.type === 'pointerup' && Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.3))
+      action(dx < 0 ? 'next' : 'prev');
+    return;
+  }
   if (pointer.orbit) {
     pointer = null;
     table.look();
@@ -1300,6 +1389,10 @@ document.addEventListener('keydown', (e) => {
     }
   }
   unlock();
+  if (u.screen === 'help' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    return action(e.key === 'ArrowLeft' ? 'prev' : 'next');
+  }
   if (e.key === 'Escape' && !document.fullscreenElement) back();
   if (e.key === 'f' && !e.repeat) {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -1328,7 +1421,7 @@ document.addEventListener('visibilitychange', () => {
         'fish',
         'buy',
         'inspect',
-      ].includes(u.screen) &&
+      ].includes(u.screen === 'help' ? u.returnTo : u.screen) &&
       privacy()
     )
       goto('pass');
@@ -1342,6 +1435,7 @@ function debug() {
     screen,
     webgl: table.webgl,
     camera: table.debug(),
+    notebook: screen === 'help' ? chapters(u.net)[u.page].key : undefined,
     avatar: u.profile?.source || 'guest',
     coordinates: 'CSS px from upper left, x right, y down',
     notice: u.notice,

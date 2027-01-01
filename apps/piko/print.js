@@ -121,7 +121,14 @@ export function cloth(ctx, w, h) {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   }
-  const wash = ctx.createRadialGradient(w * 0.43, h * 0.39, w * 0.06, w * 0.51, h * 0.51, Math.max(w, h) * 0.7);
+  const wash = ctx.createRadialGradient(
+    w * 0.43,
+    h * 0.39,
+    w * 0.06,
+    w * 0.51,
+    h * 0.51,
+    Math.max(w, h) * 0.7
+  );
   wash.addColorStop(0, '#41bca7');
   wash.addColorStop(0.6, '#219b8d');
   wash.addColorStop(1, '#096b69');
@@ -171,4 +178,62 @@ export function key(ctx, w, h, label, col, sz = 18, fg = navy) {
   box(2, 2, w - 4, h - 4, rad - 1, null, '#ffffff9e', 1.5);
   box(4, 4, w - 8, h - 8, rad - 2, null, '#54260925', 1);
   type(ctx, label, w / 2, h * 0.52, sz, fg, w - 13, 950);
+}
+
+// Painted enamel inset in a brass frame. Draw every line at the panel's own scale.
+export function enamel(c, w, h) {
+  const g = c.createLinearGradient(0, 0, w * 0.27, h);
+  g.addColorStop(0, '#196384');
+  g.addColorStop(0.38, '#16877f');
+  g.addColorStop(1, '#123d56');
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  c.save();
+  c.translate(w / 2, h * 0.33);
+  for (let i = 0; i < 32; i++) {
+    c.rotate(Math.PI / 16);
+    c.fillStyle = '#ffe09d0c';
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(570, -28);
+    c.lineTo(570, 28);
+    c.fill();
+  }
+  c.restore();
+  for (const [n, col, t] of [
+    [5, '#ffc363', 3],
+    [10, '#b9ffee85', 1.3],
+  ]) {
+    c.beginPath();
+    c.roundRect(n, n, w - 2 * n, h - 2 * n, 17 - n * 0.5);
+    c.strokeStyle = col;
+    c.lineWidth = t;
+    c.stroke();
+  }
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 9; col++) {
+      const x = 26 + (col * (w - 52)) / 8,
+        y = 32 + row * 43;
+      c.fillStyle = '#9cf6da35';
+      c.beginPath();
+      c.moveTo(x, y - 4);
+      c.lineTo(x + 2, y);
+      c.lineTo(x, y + 4);
+      c.lineTo(x - 2, y);
+      c.fill();
+    }
+  }
+}
+export function ticket(c, w, h) {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#fff8dc');
+  g.addColorStop(1, '#ffdda0');
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#c17736';
+  c.lineWidth = 1.6;
+  c.setLineDash([5, 4]);
+  c.beginPath();
+  c.roundRect(5, 5, w - 10, h - 10, 9);
+  c.stroke();
 }

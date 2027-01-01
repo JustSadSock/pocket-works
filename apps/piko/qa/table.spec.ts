@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { create } from '../rules.js';
 // Exercise the private handoff with actual touch input and reduced motion.
 // The visual and exploratory workflows cover animated transitions.
+// Full handoff, vault and casino paths include a reload or 13+ actions with WebGL
+// video capture. Budget the whole trip separately from the 7s limit per touch.
 test.use({ hasTouch: true, reducedMotion: 'reduce' });
 test('Invitation, 3D keypad and local save are independent', async ({ page }) => {
   const g = create(2, 2, [6, 1]);
@@ -24,6 +26,7 @@ test('Invitation, 3D keypad and local save are independent', async ({ page }) =>
   await expect(page.locator('[data-action^="pick"]')).toHaveCount(6);
 });
 test('Deal from the 3D menu, take a market card and restore the private screen', async ({ page }) => {
+  test.setTimeout(90000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const button = (action: string) => page.locator('[data-action="' + action + '"]').first();
@@ -52,6 +55,7 @@ test('Deal from the 3D menu, take a market card and restore the private screen',
   expect(errors).toEqual([]);
 });
 test('Inspect a four-card bank, spin the middle reel and pass', async ({ page }) => {
+  test.setTimeout(90000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const g = create(3, 3, [6, 4, 1]);
@@ -80,6 +84,12 @@ test('Inspect a four-card bank, spin the middle reel and pass', async ({ page })
   expect((await read()).game.market).toHaveLength(2);
   await button('shop').tap();
   await button('tier1').tap();
+  await button('help').tap();
+  expect((await read()).notebook).toBe('odds');
+  await button('chapter1').tap();
+  expect((await read()).notebook).toBe('power0');
+  await button('return').tap();
+  expect((await read()).game.casino.selected).toBe(1);
   await button('spin').tap();
   await button('collect').tap();
   const outcome = (await read()).game.spin;
@@ -116,6 +126,7 @@ test('Hand off a saved game, draw two and leave the table', async ({ page }) => 
 });
 
 test('A private safe accepts a card before drawing, survives reload and swaps in place', async ({ page }) => {
+  test.setTimeout(90000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const g = create(2, 2, [6, 1]);
@@ -136,6 +147,9 @@ test('A private safe accepts a card before drawing, survives reload and swaps in
   await tap('resume');
   await tap('play');
   await tap('vault');
+  await tap('help');
+  expect(JSON.parse(await page.evaluate(() => (window as any).render_game_to_text())).notebook).toBe('safe');
+  await tap('return');
   await tap('store' + first);
   await count(5);
   expect(await stored()).toBe(first);
@@ -157,10 +171,11 @@ test('A private safe accepts a card before drawing, survives reload and swaps in
 });
 
 test('Casino lets a sleeping seat cast and wager coins without revealing the next hand', async ({ page }) => {
+  test.setTimeout(90000);
   const g = create(3, 3, [6, 2, 4]);
   g.drawn = true;
   g.bank = 4;
-  g.players[0].score = 7;
+  g.players[0].score = 27;
   g.owner = 1;
   g.pot = g.deck.splice(-2);
   await page.addInitScript(
@@ -192,10 +207,21 @@ test('Casino lets a sleeping seat cast and wager coins without revealing the nex
   expect((await read()).game.casino.catches).toBe(1);
   await tap('bets');
   await tap('guess1');
+  await tap('stake10');
+  expect((await read()).game.casino.stake).toBe(10);
+  await tap('help');
+  expect((await read()).notebook).toBe('bets');
+  await tap('return');
+  expect((await read()).game.casino.stake).toBe(10);
+  expect((await read()).game.scores[0]).toBe('13,5');
+  await tap('stakeLess');
+  expect((await read()).game.casino.stake).toBe(9);
+  await tap('stakeMore');
+  expect((await read()).game.casino.stake).toBe(10);
   await tap('stake2');
-  expect((await read()).game.scores[0]).toBe('3,5');
+  expect((await read()).game.scores[0]).toBe('13,5');
   await tap('placeBet');
-  expect((await read()).game.scores[0]).toBe('1,5');
+  expect((await read()).game.scores[0]).toBe('11,5');
   expect((await read()).game.casino.odds).toBe(1.5);
   expect((await read()).game.casino.stake).toBe(2);
   await expect(page.locator('[data-action="placeBet"]')).toHaveCount(0);

@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.6.0';
-const APP_VERSION = '1.6.0';
+const CACHE_NAME = 'piko-v1.7.0';
+const APP_VERSION = '1.7.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Ставьте свои монеты на победителя банка. Выберите игрока и сумму, проверьте коэффициент и возможную выплату. В начале новой партии у каждого одна монета.',
+  'Блокнот на столе подскажет действия карт и шансы автоматов. В казино можно поставить до 10 монет. Зверята следят за движениями, а чайку на вывеске можно позвать касанием.',
 ];
 const APP_SHELL = [
   './',
@@ -25,6 +25,7 @@ const APP_SHELL = [
   './studio.js',
   './rules.js',
   './layout.js',
+  './notebook.js',
   './art.js',
   './print.js',
   './sound.js',

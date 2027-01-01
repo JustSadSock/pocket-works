@@ -78,6 +78,7 @@ export function create(count, humans, rolls) {
     casino: true,
     bankNo: 1,
     wagers: true,
+    highStakes: true,
     rolls,
     turn: rolls.indexOf(Math.max(...rolls)),
     direction: 1,
@@ -128,7 +129,7 @@ export function valid(g) {
                 (a.dream.legacy === true && a.dream.stake == null) ||
                 (Number.isInteger(a.dream.stake) &&
                   a.dream.stake >= 1 &&
-                  a.dream.stake <= 3 &&
+                  a.dream.stake <= 10 &&
                   Number.isInteger(a.dream.odds * 4) &&
                   a.dream.odds >= 1.25 &&
                   a.dream.odds <= 4))))
@@ -201,10 +202,15 @@ export function quote(g, actor, target) {
   if (!Number.isInteger(target) || !g.players[target] || g.passed.includes(target)) return null;
   const left = g.players.length - g.passed.length;
   const odds = (g.owner < 0 ? opening : target === g.owner ? holding : chasing)[left];
+  // Older live rooms still validate their original limits.
+  const high = g.highStakes;
   // A player can seal their own pot, or concede to the only rival left.
-  if (actor === target) return { odds: Math.min(1.5, odds), limit: 1 };
-  if (left === 2 && target === g.owner && !g.passed.includes(actor)) return { odds: 1.25, limit: 1 };
-  return { odds, limit: Math.min(3, Math.floor(4.5 / (odds - 1))) };
+  if (actor === target) return { odds: Math.min(1.5, odds), limit: high ? 4 : 1 };
+  if (left === 2 && target === g.owner && !g.passed.includes(actor))
+    return { odds: 1.25, limit: high ? 3 : 1 };
+  // Keep the biggest possible profit below a quarter of the race to 50.
+  const limit = high ? Math.min(10, Math.floor(12 / (odds - 1))) : Math.min(3, Math.floor(4.5 / (odds - 1)));
+  return { odds, limit };
 }
 export const rateText = (odds) => '×' + String(odds).replace('.', ',');
 // Bets and fishing run independently of the main turn and never draw from the pot.
