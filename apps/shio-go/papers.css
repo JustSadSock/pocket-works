@@ -1,0 +1,843 @@
+/* The album, school and analysis share a single bound volume. Its cover and header
+   stay fixed while the paper scrolls. */
+:root #sheet[open][data-station='book'] header {
+  flex-shrink: 0;
+}
+:root #sheet .recordLeaf :is(h3, strong, .chapter) {
+  font-family: Georgia, serif;
+}
+:root #sheet[data-station='book'] .recordLeaf :is(h3, .courseHead strong) {
+  font-size: clamp(20px, 3vw, 26px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  margin: 0 0 0.4em;
+}
+:root #sheet[open][data-station='book'] :is(.syllabus, .manual, .exercise, #report) {
+  margin-top: 7px;
+  --rule: 1px solid #72441b42;
+  font-variant-numeric: tabular-nums;
+}
+#sheet .courseHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+#sheet .courseHead span {
+  color: #71432b;
+  font:
+    14px Georgia,
+    serif;
+}
+#sheet .syllabus progress {
+  appearance: none;
+  border: 0;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: #91642a36;
+  margin: 4px 0 10px;
+}
+.syllabus progress::-webkit-progress-bar {
+  background: transparent;
+}
+.syllabus progress::-webkit-progress-value {
+  background: #905032;
+}
+.syllabus progress::-moz-progress-bar {
+  background: #905032;
+}
+#sheet .course {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(50px, 1fr));
+  grid-auto-flow: column;
+  column-gap: 7%;
+  background: linear-gradient(90deg, transparent 49.8%, #70431a38 50%, transparent 50.2%);
+}
+:root #sheet .recordLeaf .chapter {
+  border-radius: 0;
+  border: 0;
+  border-bottom: var(--rule);
+  background: none;
+  color: inherit;
+  text-shadow: inherit;
+  box-shadow: none;
+  font-size: clamp(15px, 2.3vw, 20px);
+  padding: 6px 0;
+  gap: clamp(6px, 1.1vw, 14px);
+  min-height: clamp(54px, 7.8vh, 73px);
+  text-align: left;
+  line-height: 1.1;
+}
+:root #sheet .course .chapter :is(b, small) {
+  color: #874329;
+  font-weight: 400;
+}
+#sheet .course small {
+  font:
+    italic 15px Georgia,
+    serif;
+}
+#sheet .chapter b {
+  font-size: 22px;
+}
+#sheet .diagram {
+  flex: none;
+  width: clamp(34px, 4.7vw, 49px);
+  filter: drop-shadow(0 1px 0.6px #75400a52);
+}
+#sheet :is(.schoolKeys, .folioActions) {
+  display: flex;
+  gap: 14px;
+  margin-top: 24px;
+  justify-content: center;
+}
+:root #sheet .recordLeaf .schoolKeys button {
+  flex: 1;
+  max-width: 310px;
+  min-height: 48px;
+}
+#sheet .manual section {
+  display: flex;
+  gap: clamp(10px, 3vw, 28px);
+  align-items: flex-start;
+  border-bottom: var(--rule);
+  padding: 20px 0 16px;
+}
+#sheet .manual section:first-child {
+  padding-top: 4px;
+}
+#sheet .manual .diagram {
+  width: clamp(52px, 11vw, 94px);
+}
+:root #sheet .manual p {
+  font:
+    clamp(15px, 1.9vw, 18px) / 1.44 Georgia,
+    serif;
+  margin: 0;
+}
+:root #sheet .manual > h3 {
+  margin-top: 20px;
+}
+:root #sheet .manual button.pressKey {
+  max-width: 220px;
+  display: block;
+  margin: 20px auto 9px;
+}
+#sheet .exercise {
+  align-content: center;
+  align-content: safe center;
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  gap: clamp(12px, 3vw, 36px);
+}
+:root #sheet .recordLeaf.exercise section {
+  min-width: 0;
+}
+:root #sheet[data-station='book'] .exercise h3 {
+  font-size: clamp(24px, 4vw, 34px);
+}
+:root #sheet .exercise p {
+  font:
+    clamp(16px, 2.2vw, 19px) / 1.42 Georgia,
+    serif;
+  text-wrap: pretty;
+}
+:root #sheet[data-station='book'] .exercise :is(#response, #coachNote) {
+  color: #7e371e;
+  min-height: 2.6em;
+  padding-top: 12px;
+  border-top: var(--rule);
+  margin: 12px 0 18px;
+}
+:root #sheet .exercise section > div {
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+:root #sheet .exercise section > div button {
+  flex: 1;
+  font-size: clamp(14px, 2vw, 17px);
+  white-space: normal;
+  min-height: 43px;
+}
+:root #sheet .exercise #problem {
+  max-width: min(100%, calc(92dvh - 110px));
+}
+@media (max-width: 679px) and (orientation: portrait) {
+  #sheet .exercise {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  :root #sheet .exercise #problem {
+    max-width: min(100%, 39dvh);
+  }
+  :root #sheet .recordLeaf.exercise h3 {
+    font-size: 22px;
+  }
+  :root #sheet .recordLeaf.exercise p {
+    font-size: 16px;
+    line-height: 1.26;
+  }
+  :root #sheet .exercise :is(#response, #coachNote) {
+    padding-top: 8px;
+    margin: 9px 0;
+  }
+  :root #sheet .exercise section > div {
+    margin: 12px 0 6px;
+  }
+}
+@media (max-width: 679px) {
+  #sheet .course {
+    display: block;
+    background: none;
+  }
+  :root #sheet .course .chapter {
+    gap: 14px;
+    min-height: 48px;
+    padding: 3px 0;
+    font-size: 17px;
+  }
+  #sheet .courseHead span {
+    font-size: 13px;
+    flex: none;
+  }
+  #sheet .schoolKeys {
+    gap: 10px;
+    margin: 18px 0 8px;
+  }
+}
+@media (max-height: 520px) {
+  :root #sheet .recordLeaf.exercise p {
+    font-size: 15px;
+    line-height: 1.23;
+  }
+  :root #sheet .recordLeaf.exercise h3 {
+    font-size: 20px;
+    margin: 0;
+  }
+  :root #sheet .recordLeaf.exercise :is(#response, #coachNote) {
+    padding-top: 5px;
+    margin: 6px 0;
+    min-height: 0;
+  }
+  :root #sheet .exercise section > div {
+    margin: 11px 0 6px;
+  }
+  :root #sheet .exercise section > div button {
+    min-height: 36px;
+    padding: 4px;
+  }
+}
+/* Printed scorebook. The summary, move links and explanation share the page. */
+:root #sheet[data-station='book'] #report {
+  scrollbar-gutter: auto;
+}
+:root #sheet #report > p:first-child {
+  margin: 0 0 14px;
+  font:
+    italic clamp(16px, 2vw, 20px) Georgia,
+    serif;
+  text-align: center;
+}
+:root #sheet #report .ratings {
+  gap: 0;
+  border-block: var(--rule);
+}
+:root #sheet #report .rating {
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  padding: 12px clamp(8px, 2vw, 24px);
+  border: none;
+}
+:root #sheet #report .rating + .rating {
+  border-left: var(--rule);
+}
+:root #sheet #report .rating .medal {
+  font:
+    clamp(15px, 2.4vw, 21px) Georgia,
+    serif;
+  color: inherit;
+  gap: 5px;
+}
+:root #sheet #report .rating strong {
+  color: #f9e7c9;
+  text-shadow: 0 1px #0009;
+  background:
+    radial-gradient(closest-side, #392519 81%, transparent 84%),
+    conic-gradient(#935125 var(--rating), #84501e33 0);
+}
+:root #sheet #report .metric {
+  font-size: clamp(12px, 1.9vw, 15px);
+}
+:root #sheet #report .metric i {
+  height: 4px;
+  border-radius: 0;
+  background: linear-gradient(90deg, #61442a var(--value), #79573530 var(--value));
+}
+:root #sheet #report :is(summary, .highlights h3) {
+  color: #734021;
+}
+:root #sheet #report summary {
+  padding: 9px 0;
+  font:
+    17px Georgia,
+    serif;
+}
+:root #sheet #report details {
+  margin: 8px 0 14px;
+}
+:root #sheet #report details p {
+  font:
+    16px/1.42 Georgia,
+    serif;
+  margin: 0 0 10px;
+}
+:root #sheet #report :is(.record, .highlights button) {
+  color: inherit;
+  box-shadow: none;
+  background: none;
+  border-radius: 0;
+  border: none;
+  border-bottom: var(--rule);
+  padding: 5px 2px;
+  font:
+    clamp(14px, 2vw, 18px) Georgia,
+    serif;
+  min-height: 43px;
+  text-shadow: inherit;
+}
+:root #sheet #report .legend {
+  position: sticky;
+  top: 0;
+  background: #efdeb9;
+  box-shadow: 0 2px 3px #67431622;
+  z-index: 1;
+  color: #754224;
+}
+:root #sheet #report .record span:last-child {
+  text-align: right;
+}
+:root #sheet #report .record span:nth-child(3) {
+  color: #255047;
+}
+:root #sheet #report .record .severe {
+  color: #91361e;
+  font-weight: 700;
+}
+:root #sheet #report .highlights i {
+  color: #81381b;
+}
+:root #sheet button[data-do='outcome'].pressKey {
+  max-width: 280px;
+  align-self: center;
+  margin: 11px 0 4px;
+  min-height: 42px;
+}
+:root #sheet .recordLeaf :is(.chapter, .highlights button, button.record) {
+  transition: background-color 0.14s;
+}
+@media (hover: hover) {
+  :root #sheet .recordLeaf .course button:hover,
+  :root #sheet #report :is(.highlights button, button.record):hover {
+    background-color: #92551e19;
+  }
+}
+@media (max-width: 460px) {
+  :root #sheet[open][data-station='book'] #report {
+    padding-inline: 9px;
+  }
+  :root #sheet #report .rating {
+    padding: 8px 5px;
+  }
+  :root #sheet #report .rating .medal {
+    gap: 2px;
+  }
+  :root #sheet #report .rating small {
+    font-size: 11px;
+  }
+  :root #sheet #report .highlights i {
+    font-size: 13px;
+  }
+  :root #sheet #report .record {
+    grid-template-columns: 1.45fr 1fr 1fr 0.7fr;
+  }
+}
+
+/* Small decisions use a low material block with turned brass pins. */
+:root #sheet[open][data-station='book']:has(#report) {
+  display: flex;
+}
+:root #sheet.slip {
+  --ink: #412a1d;
+  --pin: radial-gradient(circle at 34% 25%, #fff4c4, #c79c64 39%, #643b19 77%);
+  text-align: center;
+  overscroll-behavior: contain;
+}
+:root #sheet.slip .leaveSlip {
+  display: block;
+  margin: 13px auto -9px;
+  padding: 5px 24px;
+  min-height: 42px;
+  width: auto;
+  box-shadow: none;
+  background: none;
+  color: #f6dfba;
+  font:
+    17px Georgia,
+    serif;
+  text-shadow: 0 2px 2px #100700;
+}
+:root #sheet .newPair {
+  display: flex;
+  justify-content: center;
+  margin: 17px auto 0;
+}
+#sheet .newPair .disk {
+  width: 32px;
+  height: 32px;
+}
+#sheet .newPair .disk + .disk {
+  margin-left: -4px;
+  translate: 0 3px;
+}
+:root #sheet :is(.confirmKeys, .schoolKeys, .folioActions) button,
+:root #sheet .pressKey {
+  position: relative;
+  border-radius: 7px;
+  padding-inline: 13px;
+}
+:root #sheet :is(.confirmKeys, .schoolKeys, .folioActions) button:before,
+:root #sheet .pressKey:before,
+:root #sheet :is(.confirmKeys, .schoolKeys, .folioActions) button:after,
+:root #sheet .pressKey:after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pin, radial-gradient(circle at 34% 25%, #fff4c4, #c79c64 39%, #643b19 77%));
+  box-shadow:
+    0 1px 1px #fff5,
+    0 -1px 1px #200e06,
+    inset 0 0 1px #5b3519;
+  pointer-events: none;
+}
+:root #sheet :is(.confirmKeys, .schoolKeys, .folioActions) button:after,
+:root #sheet .pressKey:after {
+  left: auto;
+  right: 6px;
+}
+:root #sheet.slip :is(.parlor, .ticket, .waiting, .printTray, .lineShelf) {
+  margin: 17px auto 0;
+}
+:root #sheet.slip :is(.parlor, .ticket, .waiting, .printTray, .lineShelf) p {
+  font:
+    17px/1.33 Georgia,
+    serif;
+  text-wrap: balance;
+  color: #ffedcc;
+  margin: 13px auto 5px;
+}
+:root #sheet .parlor h3 {
+  font:
+    20px Georgia,
+    serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 22px auto 13px;
+  color: #fff0d6;
+}
+#sheet .parlor .disk {
+  width: 21px;
+  height: 21px;
+}
+:root #sheet .parlor .choices {
+  border-radius: 7px;
+  background: #130d09a6;
+  box-shadow:
+    inset 0 3px 4px #110806aa,
+    0 1px #ffedce50;
+  margin: 0 0 18px;
+  padding: 4px;
+}
+:root #sheet .parlor .choices button {
+  min-height: 40px;
+  box-shadow: none;
+  background: none;
+  border: none;
+  transform: none;
+  outline: none;
+  font:
+    17px Georgia,
+    serif;
+}
+:root #sheet .parlor .choices button.on {
+  color: #402617;
+  text-shadow: 0 1px #fff9;
+}
+:root #sheet .parlor .join {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(82px, 31%);
+  gap: 11px;
+  align-items: center;
+}
+:root #sheet .parlor #code {
+  border: 1px solid #210e06;
+  border-radius: 5px;
+  color: #392412;
+  background:
+    linear-gradient(110deg, #fadfb9bd, #ffedcce0),
+    url(assets/cloth.webp) center/230px;
+  box-shadow:
+    inset 0 3px 6px #3a201c8c,
+    0 1px #fff5;
+  padding: 8px;
+  min-width: 0;
+  height: 49px;
+  width: 100%;
+  text-align: center;
+  font:
+    bold 18px Georgia,
+    serif;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+:root #sheet .parlor #code::placeholder {
+  font:
+    17px Georgia,
+    serif;
+  color: #73503b;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root #sheet .parlor .inkError:empty {
+  display: none;
+}
+:root #sheet .parlor .inkError:not(:empty) {
+  color: #ffd4ad;
+}
+:root #sheet .ticket h2 {
+  display: block;
+  background:
+    linear-gradient(120deg, #ffe9c8db, #f7e8c5e8),
+    url(assets/cloth.webp) center/235px;
+  color: var(--ink);
+  text-shadow: 0 1px #fff6;
+  box-shadow:
+    0 2px #947d57,
+    0 4px 6px #160c0566;
+  border-radius: 3px;
+  margin: 18px auto 22px;
+  padding: 17px 0;
+  font:
+    clamp(21px, 6vw, 27px) Georgia,
+    serif;
+  letter-spacing: 0.2em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+:root #sheet .waiting .disk {
+  display: inline-block;
+  margin: 10px 2px 0;
+  width: 29px;
+  height: 29px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.quiet) #sheet .waiting .disk {
+    animation: searchStone 1.5s ease-in-out infinite;
+  }
+  :root:not(.quiet) #sheet .waiting .c2 {
+    animation-delay: -0.75s;
+  }
+}
+@keyframes searchStone {
+  0%,
+  56%,
+  100% {
+    translate: 0 0;
+  }
+  28% {
+    translate: 0 -6px;
+  }
+}
+:root #sheet .lineShelf section {
+  margin: 14px auto 0;
+}
+:root #sheet .lineShelf button {
+  border: 0;
+  background: #170d087d;
+  color: #fae6c6;
+  box-shadow:
+    inset 0 2px 5px #100906a9,
+    0 1px #fff4;
+  text-shadow: 0 1px #100907;
+  font:
+    16px Georgia,
+    serif;
+}
+:root #sheet .lineShelf button:first-child {
+  min-width: 0;
+}
+:root #sheet .lineShelf button.selected {
+  background:
+    linear-gradient(#fff0d5b8, #edcc9db8),
+    url(assets/ash.webp) center/cover;
+  color: #432719;
+  text-shadow: 0 1px #fff7;
+  box-shadow:
+    0 2px #97683d,
+    0 4px 6px #140a0670;
+}
+:root #sheet .lineShelf button :is(small, strong) {
+  color: inherit;
+  flex: none;
+}
+:root #sheet .lineShelf button span {
+  line-height: 1.45;
+}
+:root #sheet .printTray #keepsake {
+  display: block;
+  margin: 0 auto;
+  width: min(100%, max(172px, calc((100dvh - 263px) * 0.74)));
+  border-radius: 3px;
+  box-shadow:
+    0 2px #3a2111,
+    0 8px 12px #190e07ad;
+}
+:root #sheet .printTray .folioActions {
+  margin-top: 18px;
+  gap: 10px;
+}
+:root #sheet .printTray .folioActions button {
+  min-height: 47px;
+  font-size: clamp(14px, 3.7vw, 16px);
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  :root #sheet.slip:has(.printTray) {
+    width: min(540px, 90vw);
+  }
+  :root #sheet .printTray {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  :root #sheet .printTray #keepsake {
+    width: min(46%, calc((100dvh - 185px) * 0.75));
+  }
+  :root #sheet .printTray .folioActions {
+    flex: 1;
+    flex-direction: column;
+  }
+  :root #sheet.slip {
+    padding: 14px 16px 18px;
+  }
+  :root #sheet.slip .leaveSlip {
+    margin-top: 5px;
+  }
+  :root #sheet .parlor h3 {
+    margin: 14px auto 8px;
+  }
+}
+:root #toast:not(:empty),
+:root #sheet #toast:not(:empty) {
+  display: block;
+  position: fixed;
+  z-index: 20;
+  text-align: center;
+  width: max-content;
+  inset: calc(var(--app-safe-top, 0px) + 14px) 0 auto;
+  transform: none;
+  margin: 0 auto;
+  max-width: min(90vw, 490px);
+  border: 1px solid #684226;
+  color: #432817;
+  box-shadow:
+    0 1px #ae834f,
+    0 3px #382014,
+    0 6px 14px #0006;
+  text-shadow: 0 1px #fff8;
+  font:
+    16px/1.24 Georgia,
+    serif;
+  background:
+    linear-gradient(100deg, #fff1cbc9, #f5d8adc9),
+    url(assets/ash.webp) center/cover;
+  padding: 10px 15px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#studio .studioBar {
+  background:
+    linear-gradient(#140a0469, #0d0806b5),
+    var(--surface) center/cover;
+  box-shadow:
+    inset 0 1px #f8c88d66,
+    0 2px 7px #10080699;
+  padding-block: 7px;
+  text-shadow: 0 2px 2px #130c07;
+}
+#studio .studioBar button,
+:root #sheet .options .studioLink,
+#tray #ruleCase footer button {
+  background:
+    linear-gradient(#1c130c4d, #1e0e068a),
+    var(--surface) center/cover;
+  color: #ffe9c9;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px #fff6,
+    inset 0 0 0 1px #ffd7af3d,
+    0 2px #352317,
+    0 4px 5px #08050499;
+  text-shadow: 0 1px 2px #100b07;
+  font-family: Georgia, serif;
+  transition: translate 0.1s;
+}
+:root #sheet .options .studioLink {
+  padding: 0 10px;
+}
+#studio .studioBar button[aria-pressed='true'],
+#tray #ruleCase footer button.primary {
+  background:
+    linear-gradient(#ffefd696, #f7d6a45c),
+    url(assets/ash.webp) center/cover;
+  color: #412817;
+  text-shadow: 0 1px #fff8;
+}
+#studio .studioBar div {
+  display: flex;
+  gap: 4px;
+}
+#studio .studioBar button:active,
+:root #sheet .options .studioLink:active,
+#tray #ruleCase footer button:active {
+  translate: 0 2px;
+}
+:root #studio p:not([hidden]) {
+  background:
+    linear-gradient(#231409aa, #120a05bb),
+    var(--surface) center/cover;
+  padding: 17px 20px;
+  box-shadow:
+    0 3px #403226,
+    0 6px 12px #0006;
+  border-radius: 8px;
+  color: #ffeccc;
+  line-height: 1.35;
+  max-width: min(86vw, 450px);
+  margin: 0;
+}
+#tray #ruleCase select {
+  background:
+    linear-gradient(120deg, #ffe9cfa8, #fbe6bbe3),
+    url(assets/ash.webp) center/cover;
+  box-shadow:
+    inset 0 2px 4px #1e11079e,
+    0 1px #fff5;
+}
+:root .play header :is(.planKey, [data-do='field'])[aria-pressed='true'] {
+  background: none;
+  box-shadow: none;
+  color: #ffdf9a;
+  text-shadow: 0 1px 3px #200e05;
+}
+:root #root.live.notice aside section:not(.scorePlate) {
+  border-radius: 5px;
+  color: #ffefcf;
+  background:
+    linear-gradient(#180c058f, #190e09be),
+    var(--surface) center/cover;
+  box-shadow:
+    0 2px #392312,
+    0 5px 9px #0006;
+  padding: 6px 10px;
+}
+@media (max-width: 370px) {
+  :root #sheet .options .studioLink {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  #studio .studioBar button {
+    padding-inline: 4px;
+  }
+}
+
+:root #sheet .recordLeaf.printTray {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  align-items: center;
+}
+:root #sheet .recordLeaf.printTray #keepsake {
+  width: min(100%, 430px, max(165px, calc((100dvh - 248px) * 0.71)));
+}
+:root #sheet .recordLeaf.printTray .folioActions {
+  width: 100%;
+  margin-bottom: 7px;
+}
+:root #sheet .recordLeaf.printTray .folioActions button {
+  flex: auto;
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  :root #sheet .recordLeaf.printTray .folioActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px 8px;
+  }
+  :root #sheet .recordLeaf.printTray button[data-do='report'] {
+    grid-column: 1/-1;
+  }
+  :root #sheet .recordLeaf.printTray .folioActions button {
+    min-height: 44px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  :root #sheet[open][data-station='book']:has(.recordLeaf):not(:has(.studyTabs)) {
+    width: min(810px, 96vw);
+    padding: 8px 16px 8px 20px;
+  }
+  :root #sheet .recordLeaf.printTray {
+    flex-direction: row;
+  }
+  :root #sheet .recordLeaf.printTray #keepsake {
+    width: min(46%, calc((100dvh - 155px) * 0.72));
+  }
+  :root #sheet .recordLeaf.printTray .folioActions {
+    margin: 0;
+  }
+}
+
+/* Light woods and marble need deeper engraving behind cream lettering. */
+:root:is([data-material='marble'], [data-material='ash'], [data-material='maple'])
+  #sheet
+  :is(.verdict, .parlor, .ticket, .folioActions, .schoolKeys, .exercise section)
+  button:not(.primary):not(.choices button),
+:root:is([data-material='marble'], [data-material='ash'], [data-material='maple'])
+  #sheet
+  button.pressKey:not(.primary) {
+  background:
+    linear-gradient(165deg, #362317a6, #190c08bd),
+    var(--surface) center/cover;
+}
+:root[data-keys] #sheet .parlor .choices button:focus-visible {
+  outline: 2px solid #f8c971;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #studio .studioBar button,
+  :root #sheet .options .studioLink,
+  #tray #ruleCase footer button,
+  :root #sheet .recordLeaf :is(.chapter, .highlights button, button.record) {
+    transition: none;
+  }
+}

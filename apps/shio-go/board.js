@@ -175,8 +175,13 @@ function mixRGB(a, b, f) {
 
 let material, texels, grain, frame;
 export function locate(el, n, e) {
-  const b = el.getBoundingClientRect(),
-    p = el.view.inverse(e.clientX - b.left, ((e.clientY - b.top) * b.width) / b.height);
+  // A lesson is painted in local paper coordinates. The browser unprojects
+  // the pointer for us, including perspective and scrolling inside the book.
+  const local = el.id === 'practice' || el.id === 'problem';
+  const b = local ? null : el.getBoundingClientRect();
+  const p = local
+    ? el.view.inverse(e.offsetX, e.offsetY)
+    : el.view.inverse(e.clientX - b.left, ((e.clientY - b.top) * b.width) / b.height);
   return p.x >= 0 && p.x < n && p.y >= 0 && p.y < n ? p : null;
 }
 function skin(c, opt, x, y, w, h) {
@@ -626,7 +631,9 @@ function stampScore(c, side, size) {
   c.stroke();
 }
 export function paint(el, g, opt, ghost, showScore, progress = 1, previous = null) {
-  const width = opt.exportWidth ?? el.getBoundingClientRect().width;
+  const width =
+    opt.exportWidth ??
+    (el.id === 'practice' || el.id === 'problem' ? el.clientWidth : el.getBoundingClientRect().width);
   if (!width) return;
   const dpr = opt.exportWidth ? 1 : Math.max(1, devicePixelRatio || 1);
   // Keep the lattice dense while moving. Restore full subpixel coverage on release.

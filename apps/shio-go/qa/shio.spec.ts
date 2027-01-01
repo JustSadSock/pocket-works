@@ -61,6 +61,17 @@ test('KataGo review grades only analysed moves and opens the report', async ({ p
   await expect(page.locator('#eval')).toContainText('3/3', { timeout: 50000 });
   await page.locator('[data-do=report]').click();
   await expect(page.locator('#report .rating strong')).toHaveCount(2);
+  await expect(page.locator('#sheet')).toHaveAttribute('data-station', 'book');
+  await page.locator('#report summary').click();
+  await page.locator('#report').evaluate((el) => {
+    el.scrollTop = 120;
+  });
+  await page.locator('#sheet [data-do=outcome]').click();
+  await expect(page.locator('#keepsake')).toHaveAttribute('width', '1200');
+  await page.locator('#sheet [data-do=report]').click();
+  await expect(page.locator('#report details')).toHaveAttribute('open', '');
+  expect(await page.locator('#report').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.locator('#report summary').click();
   await page.locator('[data-do="jump:1"]').click();
   await expect(page.locator('#ply')).toHaveValue('1');
   const bounds = () =>
@@ -313,4 +324,38 @@ test('Timed scoring stops the clock and can resume or finish without waiting', a
   expect(await motion()).toMatchObject({ tableMoving: false, pitch: 16 });
   await expect(page.locator('#sum1')).toHaveText('0');
   await expect(page.locator('#sum2')).toHaveText('3,5');
+});
+
+test('School pages and room validation stay on their own surfaces', async ({ page }) => {
+  test.setTimeout(90000);
+  const click = (action: string) =>
+    page
+      .locator('[data-do="' + action + '"]')
+      .last()
+      .click();
+  await page.goto('/apps/shio-go/');
+  await click('rules');
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toHaveAttribute('data-station', 'book');
+  await expect(sheet.locator('.chapter .diagram')).toHaveCount(11);
+  await click('manual');
+  await expect(sheet.locator('.manual')).toContainText('Ко и самоубийство');
+  await click('index-course');
+  await click('lesson:0');
+  await page.locator('#problem').click();
+  await expect(page.locator('#response')).toContainText('Теперь ход белых');
+  await click('index-course');
+  await expect(sheet.locator('progress')).toHaveAttribute('value', '1');
+  await click('close');
+  await click('online');
+  await expect(sheet).toHaveClass(/slip/);
+  await click('set:size:19');
+  await expect(sheet.locator('[data-do="set:size:19"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#code').fill('FFF');
+  await page.locator('#code').press('Enter');
+  await expect(sheet.locator('[role=alert]')).toContainText('8 символов');
+  await page.locator('#code').fill('ABCDEF01');
+  await expect(sheet.locator('[role=alert]')).toBeEmpty();
+  await click('close');
+  await expect(sheet).not.toBeVisible();
 });

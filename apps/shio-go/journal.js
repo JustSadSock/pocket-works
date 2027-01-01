@@ -366,7 +366,7 @@ export function journal({ records, opt, popup, btn, persist, fx, sheet }) {
     };
     popup(
       'Ход ' + (t.i + 1),
-      '<div class="exercise"><canvas id="practice" tabindex="0" aria-label="Выберите ход на доске"></canvas><section><h3>' +
+      '<div class="exercise recordLeaf"><canvas id="practice" tabindex="0" aria-label="Выберите ход на доске"></canvas><section><h3>' +
         side(task.game.turn) +
         ' · ' +
         g.size +

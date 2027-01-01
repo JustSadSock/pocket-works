@@ -121,36 +121,111 @@ export function lessonGame(i) {
   }
   return g;
 }
-export function school({ opt, popup, fx, persist, btn, rules }) {
+// Small diagrams use the same intersections as the playable exercises, including ko.
+function diagram(i, mark) {
+  const { board } = lessonGame(i);
+  const dot = (j, r, fill) =>
+    '<circle cx="' +
+    (5 + (j % 5) * 10) +
+    '" cy="' +
+    (5 + Math.floor(j / 5) * 10) +
+    '" r="' +
+    r +
+    '" fill="' +
+    fill +
+    '"/>';
+  return (
+    '<svg class="diagram" aria-hidden="true" viewBox="0 0 50 50" stroke="#57361c" stroke-width=".65"><path fill="none" d="M5 5H45V45H5ZM15 5V45M25 5V45M35 5V45M5 15H45M5 25H45M5 35H45"/>' +
+    Array.from(board, (v, j) => (v ? dot(j, 4.6, v === 1 ? '#281e1b' : '#fffbee') : '')).join('') +
+    (mark != null ? dot(mark, 3.2, '#a13f25') : i === 0 ? dot(12, 1.65, '#563923') : '') +
+    '</svg>'
+  );
+}
+export function school({ opt, popup, fx, persist, btn }) {
   const el = (id) => document.getElementById(id);
   let i = 0,
     g,
     done = false;
   function menu() {
+    const count = lessons.filter((_, j) => opt.learned & (1 << j)).length;
     popup(
       'Школа го',
-      btn('train', 'Тренер · Мои ошибки', 'primary') +
-        '<div class="course"><p>От первого камня до подсчёта · ' +
-        lessons.filter((_, j) => opt.learned & (1 << j)).length +
+      '<div class="recordLeaf syllabus"><div class="courseHead"><strong>От камня до партии</strong><span>Пройдено ' +
+        count +
         ' из ' +
         lessons.length +
-        '</p>' +
+        '</span></div>' +
+        '<progress value="' +
+        count +
+        '" max="' +
+        lessons.length +
+        '" aria-label="Пройдено уроков"></progress><div class="course">' +
         lessons
-          .map(([title], j) =>
-            btn(
+          .map(([title], j) => {
+            const finished = !!(opt.learned & (1 << j));
+            return btn(
               'lesson:' + j,
               '<small>' +
                 String(j + 1).padStart(2, '0') +
                 '</small>' +
+                diagram(j) +
                 title +
-                '<b>' +
-                (opt.learned & (1 << j) ? '✓' : '›') +
-                '</b>',
+                (finished ? '<b aria-label="Пройдено">✓</b>' : '<b aria-hidden="true">›</b>'),
               'chapter',
-            ),
+            );
+          })
+          .join('') +
+        '</div><div class="schoolKeys">' +
+        btn('manual', 'Правила и управление', 'pressKey') +
+        btn('train', 'Тренер · Мои ошибки', 'pressKey primary') +
+        '</div></div>',
+    );
+  }
+  function rules() {
+    const rows = [
+      [
+        0,
+        12,
+        'Первый ход',
+        'Чёрные начинают. Ставьте камни по очереди на свободные пересечения. На схеме отмечен центр доски.',
+      ],
+      [
+        1,
+        13,
+        'Дыхания и захват',
+        'Соседние камни одного цвета соединяются по горизонтали и вертикали. Займите последнее дыхание белого камня, чтобы снять его.',
+      ],
+      [
+        7,
+        null,
+        'Ко и самоубийство',
+        'Нельзя сразу вернуть прежнюю позицию. Нельзя оставлять свою группу без дыханий, если ход не снимает камней соперника.',
+      ],
+      [
+        lessons.length - 1,
+        null,
+        'Подсчёт',
+        'Два паса подряд открывают подсчёт. Коснитесь обречённых групп. При споре продолжите игру. Каждый живой камень и каждая окружённая только вами пустая точка дают одно очко. Захваты отдельно не прибавляются. Белые получают коми. Обычно это 6,5 очка, с форой — 0,5.',
+      ],
+    ];
+    popup(
+      'Как играть',
+      '<div class="recordLeaf manual">' +
+        rows
+          .map(
+            ([j, mark, title, body]) =>
+              '<section>' +
+              diagram(j, mark) +
+              '<div><h3>' +
+              title +
+              '</h3><p>' +
+              body +
+              '</p></div></section>',
           )
           .join('') +
-        btn('manual', 'Правила и управление', 'chapter') +
+        '<h3>За столом</h3><p>Потяните доску, чтобы повернуть её. Удерживайте пустую точку для лупы или камень, чтобы увидеть дыхания группы. Уголки отмечают последний ход. Кнопка ↺ возвращает исходный ракурс.</p>' +
+        '<h3>План и часы</h3><p>В «Плане» можно сыграть за обе стороны. «Назад» отменяет пробный ход, «Сначала» очищает вариант, «К партии» возвращает исходную позицию. Нажмите «План А», чтобы скопировать ветку. Во время планирования часы идут. При выходе в меню или сворачивании местные часы останавливаются.</p>' +
+        btn('index-course', 'Все уроки', 'pressKey') +
         '</div>',
     );
   }
@@ -161,7 +236,7 @@ export function school({ opt, popup, fx, persist, btn, rules }) {
     const [title, text, , , target] = lessons[i];
     popup(
       'Школа го · ' + (i + 1) + ' / ' + lessons.length,
-      '<div class="exercise"><canvas id="problem" tabindex="0" aria-label="Учебная доска пять на пять. Стрелки и Enter для выбора"></canvas><section><h3>' +
+      '<div class="exercise recordLeaf"><canvas id="problem" tabindex="0" aria-label="Учебная доска пять на пять. Стрелки и Enter для выбора"></canvas><section><h3>' +
         title +
         '</h3><p>' +
         text +
