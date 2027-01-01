@@ -311,3 +311,33 @@ test('large online stakes are bounded by public odds and the real wallet', () =>
   assert.equal(view(i).game.players[j].score, 2);
   assert.throws(() => send(j, bet), /illegal_move/);
 });
+
+test('off-turn spins charge only the sender, keep the active draw and reject replay', (t) => {
+  const { s, send, view } = setup(3),
+    g = s.game,
+    i = g.turn,
+    j = (i + 1) % 3;
+  const spin = { type: 'spin', tier: 2, index: i, result: 0 };
+  assert.throws(() => send(j, spin), /illegal_move/);
+  g.players[i].score = g.players[j].score = 20;
+  const prev = s.rev;
+  t.mock.method(Math, 'random', () => 0.92);
+  send(j, spin);
+  assert.equal(g.spin.actor, j);
+  assert.equal(g.spin.result, 4);
+  assert.equal(g.players[j].score, 10);
+  assert.equal(g.players[i].score, 20);
+  assert.equal(g.turn, i);
+  assert(!g.drawn);
+  assert(!g.bought);
+  assert.equal(view(j).game.players[j].hand.length, 7);
+  assert.equal(view(i).game.players[j].hand, undefined);
+  assert.throws(() => send(j, { ...spin, rev: prev }), /stale_move/);
+  assert.throws(() => send(j, spin), /illegal_move/);
+  send(i, { type: 'take' });
+  send(i, spin);
+  assert.equal(g.spin.actor, i);
+  assert.equal(g.players[i].score, 10);
+  assert.equal(g.players[j].score, 10);
+  assert(valid(g));
+});

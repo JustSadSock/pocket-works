@@ -48,7 +48,9 @@ const u = {
   selected: [],
   settings: { music: true, sound: true, fast: false },
 };
-let W,
+let usableWidth,
+  usableHeight,
+  W,
   H,
   table,
   items = [],
@@ -80,7 +82,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.7.0',
+  version: '1.8.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -120,6 +122,7 @@ function restore() {
       u.g = v.g;
       u.g.bankNo ??= 1;
       u.g.highStakes = true;
+      u.g.spun ??= u.g.bought ? [u.g.turn] : [];
       if (!u.g.wagers) {
         for (const q of u.g.players) if (q.dream?.bet != null) q.dream.legacy = true;
         u.g.wagers = true;
@@ -256,7 +259,7 @@ function refresh() {
     }
   }
   const active = document.activeElement?.dataset?.piece;
-  const { list, view } = layout(u, W, H);
+  const { list, view } = layout(u, usableWidth, usableHeight);
   items = list;
   nav.replaceChildren();
   for (const o of items.filter((o) => o.cmd)) {
@@ -300,15 +303,44 @@ function size() {
   pointer = null;
   const { width: w, height: h } = el.getBoundingClientRect();
   if (!w || !h) return;
-  const scale = w / h > 1.15 ? Math.min(h / 578, w / 760) : Math.min(w / 390, h / 636);
+  const css = getComputedStyle(el.parentElement);
+  const [top, right, bottom, left] = ['Top', 'Right', 'Bottom', 'Left'].map(
+    (side) => parseFloat(css['padding' + side]) || 0
+  );
+  const vw = w - left - right,
+    vh = h - top - bottom;
+  if (vw < 1 || vh < 1) return;
+  const aspect = vw / vh;
+  const scale = aspect > 1.15 ? Math.min(vh / 578, vw / 760) : Math.min(vw / 390, vh / 636);
   const width = Math.round(w / scale),
     height = Math.round(h / scale);
-  if (width === W && height === H) return;
+  const sw = (width * vw) / w,
+    sh = (height * vh) / h;
+  const ox = (left * width) / w,
+    oy = (top * height) / h;
+  if (
+    width === W &&
+    height === H &&
+    sw === usableWidth &&
+    sh === usableHeight &&
+    ox === u.offsetX &&
+    oy === u.offsetY &&
+    u.dpr === devicePixelRatio
+  )
+    return;
+  u.offsetX = ox;
+  u.offsetY = oy;
+  u.dpr = devicePixelRatio;
+  usableWidth = sw;
+  usableHeight = sh;
   W = width;
   H = height;
   if (u.g)
-    u.handPage = Math.min(u.handPage, Math.floor(Math.max(0, ownHand().length - 1) / (W >= 730 ? 9 : 8)));
-  table.resize(W, H);
+    u.handPage = Math.min(
+      u.handPage,
+      Math.floor(Math.max(0, ownHand().length - 1) / (usableWidth >= 730 ? 9 : 8))
+    );
+  table.resize(W, H, { sw, sh, ox, oy });
   refresh();
 }
 function schedule() {
@@ -324,6 +356,8 @@ function schedule() {
     );
   } else if (
     (u.screen === 'play' || atCasino()) &&
+    !u.payout &&
+    !u.handoff &&
     current(u.g).bot &&
     u.interrupt == null &&
     !u.vault &&
@@ -410,7 +444,7 @@ function begin() {
   u.handPage = 0;
   goto(privacy() ? 'pass' : 'play');
 }
-function commit(a) {
+function commit(a, spinSeat) {
   if (u.net) {
     if (u.sending) return;
     u.sending = true;
@@ -420,20 +454,26 @@ function commit(a) {
   }
   const g = u.g,
     bot = current(g).bot,
-    before = capture(g, viewer()),
+    manualSpin = a.type === 'spin' && spinSeat != null,
+    observer = manualSpin ? spinSeat : viewer(),
+    before = capture(g, observer),
     bank = g.bank,
     oldHand = ownHand().slice(),
-    actor = a.type === 'safe' || (a.type === 'use' && u.selected.length) ? viewer() : g.turn,
+    actor = manualSpin
+      ? observer
+      : a.type === 'safe' || (a.type === 'use' && u.selected.length)
+        ? viewer()
+        : g.turn,
     line = act(g, a, actor);
   if (a.type === 'safe') a = { ...a, index: actor };
   if (!line) {
     notice('Действие недоступно');
     return;
   }
-  if (a.type === 'spin' && !bot) {
+  if (manualSpin) {
     save();
-    showNew(oldHand);
-    return revealSpin(before, g, a);
+    if (!u.handoff) showNew(oldHand);
+    return revealSpin(before, g, { ...a, index: actor });
   }
   table.move(movement(before, g, a, u.settings.fast));
   clear();
@@ -476,17 +516,19 @@ let payoutTimer;
 function revealSpin(before, g, a) {
   clearTimeout(payoutTimer);
   u.spinning = true;
-  u.casinoSeat = viewer();
+  u.casinoSeat = before.me;
+  // A remote spin can replace g.spin before the wheels have stopped.
+  const result = (u.reelResult = { ...g.spin });
   u.payout = movement(before, g, a, u.settings.fast);
-  u.prizeId = g.spin.result > 0 ? ownHand().find((id) => !before.hand.includes(id)) : null;
+  u.prizeId = result.result > 0 ? g.players[before.me].hand.find((id) => !before.hand.includes(id)) : null;
   const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : u.settings.fast ? 1150 : 2100;
   u.spinMs = ms;
   goto('shop');
   spinSound(ms);
   payoutTimer = setTimeout(() => {
     u.spinning = false;
-    if (u.screen !== 'shop' || u.g?.spin?.seq !== g.spin.seq) return;
-    play(g.spin.result >= 0 ? 'pay' : 'no');
+    if (u.screen !== 'shop' || u.reelResult !== result || !u.payout) return;
+    play(result.result >= 0 ? 'pay' : 'no');
     if (g.winner >= 0) {
       u.payout = null;
       u.prizeId = null;
@@ -553,8 +595,8 @@ function showNew(oldHand) {
   const h = ownHand(),
     idx = h.findLastIndex((id) => !oldHand.includes(id));
   u.handPage = Math.floor(
-    (idx >= 0 ? idx : Math.min(u.handPage * (W >= 730 ? 9 : 8), Math.max(0, h.length - 1))) /
-      (W >= 730 ? 9 : 8)
+    (idx >= 0 ? idx : Math.min(u.handPage * (usableWidth >= 730 ? 9 : 8), Math.max(0, h.length - 1))) /
+      (usableWidth >= 730 ? 9 : 8)
   );
 }
 const handOrder = (a, b) => (u.order ? ink(a) - ink(b) || a - b : a - b);
@@ -672,7 +714,8 @@ function receive(next, joined) {
   }
   if (a?.type === 'safe' && a.index !== next.me && next.rev === old.rev + 1) return refresh();
   if (u.screen === 'play' && u.vault && a?.index !== next.me && !g.passed.includes(next.me)) return refresh();
-  if (u.screen === 'shop' && u.payout && g.turn === next.me) return refresh();
+  if (u.screen === 'shop' && u.payout) return refresh();
+  if (a?.type === 'spin' && a.index !== next.me) return refresh();
   if (
     a?.index !== next.me &&
     g.casino &&
@@ -1008,10 +1051,10 @@ function action(cmd) {
     return;
   }
   if (cmd === 'collect') {
-    if (u.payout) table.move(u.payout);
+    if (u.payout && !u.handoff && (u.prizeId == null || ownHand().includes(u.prizeId))) table.move(u.payout);
     u.payout = null;
     u.prizeId = null;
-    goto('play');
+    exitCasino();
     return;
   }
   if (cmd === 'greetGull') {
@@ -1027,7 +1070,7 @@ function action(cmd) {
     refresh();
     return;
   }
-  if (cmd === 'spin') return commit({ type: 'spin', tier: u.tier });
+  if (cmd === 'spin') return commit({ type: 'spin', tier: u.tier }, u.casinoSeat);
   if (cmd.startsWith('wallet')) {
     u.purse = id;
     play('coin');
@@ -1210,7 +1253,7 @@ function action(cmd) {
       refresh();
       break;
     case 'page':
-      u.handPage = (u.handPage + 1) % Math.ceil(ownHand().length / (W >= 730 ? 9 : 8));
+      u.handPage = (u.handPage + 1) % Math.ceil(ownHand().length / (usableWidth >= 730 ? 9 : 8));
       play('lift');
       refresh();
       break;
@@ -1519,7 +1562,11 @@ async function init() {
     if (!pointer && table) refresh();
   });
   if (u.savedRoom && (!u.code || u.code === u.savedRoom)) network.resume();
-  new ResizeObserver(size).observe(el);
+  const observer = new ResizeObserver(size);
+  observer.observe(el);
+  observer.observe(el.parentElement);
+  window.addEventListener('resize', size);
+  window.visualViewport?.addEventListener('resize', size);
   el.addEventListener('webglcontextrestored', () => location.reload());
   el.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();

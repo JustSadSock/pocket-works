@@ -379,22 +379,38 @@ function vault(g) {
   const body = model(g, 46),
     enamel = '#28799a',
     rim = '#82e5df';
-  body.slab(0, 0, -5, 55, 71, 16, 5, navy);
-  body.slab(0, 0, 2, 53, 69, 9, 4, enamel);
-  body.slab(0, 0, 6, 47, 63, 2, 1, '#123d49');
+  // Local +Y is up. Four distinct walls leave a real cavity behind the door.
+  body.slab(0, 0, -27, 62, 72, 7, 3, navy);
+  body.slab(0, 0, -22, 53, 65, 4, 2, '#116051');
+  body.slab(0, 0, -19, 46, 60, 3, 1, '#164254');
   for (const side of [-1, 1]) {
-    body.slab(side * 24, 0, 9, 5, 62, 7, 2, rim);
-    body.slab(0, side * 32, 9, 50, 5, 7, 2, rim);
-    body.slab(side * 17, -35, -4, 11, 5, 14, 2, navy);
-    body.lathe(25, side * 20, 14, 3, 3, 12, gold, -Math.PI / 2);
+    body.slab(side * 27, 0, -5, 8, 70, 46, 3, enamel);
+    body.slab(0, side * 33, -5, 61, 7, 48, 3, enamel);
+    body.slab(0, side * 35, -5, 64, 5, 50, 2, navy);
+    body.slab(side * 27, 0, 17, 6, 66, 6, 2, rim);
+    body.slab(0, side * 32, 17, 56, 5, 6, 2, rim);
+    for (const z of [-21, 11]) {
+      body.slab(side * 21, -39, z, 15, 6, 11, 2, navy);
+      body.slab(side * 21, -37, z, 16, 3, 12, 1, '#e59c39');
+    }
+    body.lathe(27, side * 20, 21, 3.5, 3.5, 13, gold, -pi / 2);
+    body.slab(side * 31, 1, -6, 2, 45, 32, 1, '#16556e');
+    for (let j = -1; j <= 1; j++) body.slab(side * 32, j * 7, -5, 2, 3, 18, 1, navy);
+    body.slab(side * 23, -28, 1, 4, 6, 29, 1, gold);
+    body.slab(side * 10, 39, -3, 4, 6, 8, 1, gold);
   }
+  body.slab(0, 42, -3, 24, 4, 7, 1.9, '#ffcc53');
+  body.slab(0, -28, 8, 43, 3, 8, 1, gold);
   body.finish();
   const door = new T.Group();
   g.add(door);
-  door.position.set(25, 0, 15);
+  door.position.set(25, 0, 21);
   const lid = model(door, 60);
   lid.slab(-25, 0, 0, 48, 62, 5, 2, navy);
   lid.slab(-25, 0, 2, 44, 58, 4, 2, enamel);
+  lid.slab(-25, 0, -3, 41, 55, 3, 1, '#176083');
+  for (const y of [-19, 0, 19]) lid.lathe(-47, y, -2, 2.2, 2.2, 9, '#e2eafa', 0, pi / 2);
+  for (const dx of [-43, -7]) for (const y of [-25, 25]) lid.lathe(dx, y, 4, 1.7, 1.7, 1, gold);
   lid.ring(-25, -1, 4, 15, 2, '#ffcc53');
   lid.lathe(-25, -1, 5, 13, 13, 4, navy);
   for (let i = 0; i < 12; i++) {
@@ -728,11 +744,24 @@ function lagoon(g) {
 function casino(g, o) {
   const tier = o.tier,
     m = model(g, 62);
-  const shell = ['#239aa1', '#d92e45', '#612698'][tier];
-  const edge = ['#8e482b', '#86233a', '#301654'][tier];
+  const shell = o.kiosk ? '#e84235' : ['#239aa1', '#d92e45', '#612698'][tier];
+  const edge = o.kiosk ? '#70193e' : ['#8e482b', '#86233a', '#301654'][tier];
   const trim = ['#ffca80', '#ffbf3d', '#ffcf41'][tier];
-  const face = ['#83e0cd', '#ff7454', '#af68e8'][tier];
+  const face = o.kiosk ? '#fc7445' : ['#83e0cd', '#ff7454', '#af68e8'][tier];
   const top = [60, 64, 69][tier];
+  if (o.kiosk) {
+    m.slab(0, -60, 18, 108, 13, 68, 5, edge);
+    m.slab(0, -54, 18, 104, 6, 64, 3, trim);
+    m.slab(0, -9, -3, 92, 99, 22, 7, shell);
+    for (const side of [-1, 1]) {
+      m.slab(side * 45, 1, 10, 6, 101, 33, 3, edge);
+      m.slab(side * 46, 8, 8, 6, 78, 9, 2, trim);
+      m.slab(side * 32, -45, 34, 11, 9, 8, 3, trim);
+      for (let j = 0; j < 4; j++) m.oval(side * 44, 17 - j * 12, 52, 2.85, 2.85, 3.2, '#fff8ad');
+    }
+    m.slab(0, -48, 44, 54, 6, 10, 2, trim);
+    for (let i = 0; i < 4; i++) m.lathe(-13 + i * 9, -43, 43, 5, 5, 3, gold, pi / 2);
+  }
   m.slab(0, -4, 10, 94, 118, 20, 8, edge);
   m.slab(0, -3, 19, 90, 113, 16, 7, shell);
   m.slab(0, -58, 18, 98, 13, 36, 5, edge);
@@ -747,7 +776,9 @@ function casino(g, o) {
   m.slab(0, top - 10, 40, 71, 17, 4, 2, edge);
   print(
     g,
-    canvas(144, 32, (c) => type(c, ['БУХТА', 'ВИШНЯ', 'КОРОНА'][tier], 72, 16, 25, white, 137)),
+    canvas(144, 32, (c) =>
+      type(c, o.kiosk ? 'КАЗИНО' : ['БУХТА', 'ВИШНЯ', 'КОРОНА'][tier], 72, 16, 25, white, 137)
+    ),
     69,
     16,
     2,
@@ -757,7 +788,7 @@ function casino(g, o) {
   );
   for (const side of [-1, 1]) {
     m.slab(side * 40, 0, 40, 5, 60, 25, 2, trim);
-    m.slab(0, side * 26, 42, 83, 6, 26, 2, trim);
+    m.slab(0, side * (o.kiosk ? 30 : 26), 42, 83, 6, o.kiosk ? 12 : 26, 2, trim);
     m.oval(side * 39, 0, 56, 3.7, 3.7, 3, '#ff4438');
     if (tier > 0)
       for (let j = 0; j < 3; j++) m.oval(side * (35 - j * 3), top - 1 + j * 3, 27, 3, 3, 3, '#fff396');
@@ -786,35 +817,15 @@ function casino(g, o) {
   m.oval(47, -23, 22, 6, 7, 7, trim);
   m.finish();
   const wheels = [];
-  const strip = [
-    [-1, 5, 0, 6, 5, -1, 0, 5],
-    [-1, 6, 7, 0, 4, 5, 6, 7],
-    [-1, 4, 0, 7, 4, 6, 0, 7],
-  ][tier];
-  // One print per idle miniature instead of 24 hidden facets.
-  if (o.small && !o.spin) {
-    print(
-      g,
-      canvas(
-        220,
-        113,
-        (c) => {
-          c.fillStyle = '#fff7dc';
-          c.fillRect(0, 0, 220, 113);
-          for (let j = 0; j < 3; j++) reelIcon(c, [5, 7, 4][tier], 38 + j * 72, 56, 63);
-        },
-        0.48
-      ),
-      76,
-      46,
-      1,
-      0,
-      0,
-      49
-    );
-  }
+  const strip = o.kiosk
+    ? [0, 4, 5, 6, 7, -1, 8, 0]
+    : [
+        [-1, 5, 0, 6, 5, -1, 0, 5],
+        [-1, 6, 7, 0, 4, 5, 6, 7],
+        [-1, 4, 0, 7, 4, 6, 0, 7],
+      ][tier];
   const prints = new Map();
-  for (let j = 0; j < (o.small && !o.spin ? 0 : 3); j++) {
+  for (let j = 0; j < 3; j++) {
     const x = (j - 1) * 25,
       wheel = place(g, new T.Group(), x, 0, 28);
     const stock = model(wheel);
@@ -830,9 +841,12 @@ function casino(g, o) {
             (c) => {
               c.fillStyle = '#fff9e1';
               c.fillRect(0, 0, 92, 80);
-              reelIcon(c, key, 46, 40, 77);
+              if (o.kiosk && key === 8) {
+                type(c, '7', 46, 42, 94, '#bd152e', 77);
+                type(c, '7', 46, 38, 91, '#ff422f', 75);
+              } else reelIcon(c, key, 46, 40, 77);
             },
-            o.small ? 0.52 : 1.35
+            o.kiosk ? 0.87 : 1.35
           )
         );
       print(wheel, prints.get(key), 24.5, 20.02, 0, 0, -24 * Math.sin(a), 24 * Math.cos(a), false, a);
@@ -840,6 +854,11 @@ function casino(g, o) {
     stock.add(new T.CylinderGeometry(23.7, 23.7, 24, 16), white, 0, 0, 0, 0, 0, pi / 2);
     stock.finish(false);
     wheels.push({ wheel, strip });
+  }
+  if (o.kiosk) {
+    for (const side of [-1, 1]) m.slab(0, side * 28, 48, 77, 4, 3, 1, edge);
+    m.slab(0, -42, 39, 52, 8, 6, 2, edge);
+    m.slab(0, -41, 43, 43, 4, 2, 1, navy);
   }
   const bulbs = [];
   for (let i = 0; i < 5 + tier * 2; i++) {
