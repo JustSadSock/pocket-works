@@ -1024,6 +1024,43 @@ function gull(g) {
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'notebook') {
+    const m = model(g, 46),
+      open = o.open,
+      inset = open ? 9 : 2;
+    m.slab(0, 0, -d / 2 + 2, w, h, 5, 2, '#17354a');
+    m.slab(0, 0, -d / 2 + 4, w - 2, h - 2, 3, 1, '#257579');
+    for (let i = 0; i < 3; i++)
+      m.slab(
+        0,
+        0,
+        -d / 2 + 6 + i * (open ? 3 : 1),
+        w - inset * 1.65,
+        h - inset * 1.65,
+        open ? 3 : 1,
+        0.5,
+        i === 1 ? '#d7ad72' : '#ffeab9'
+      );
+    if (open) {
+      m.slab(0, 0, 10, w - 14, h - 14, 2, 1, '#fffae9');
+      m.slab(-w / 2 + 28, 0, 11.2, 1.5, h - 21, 0.45, 0, '#f8a098');
+      m.slab(0, -h / 2 + 70, 11.2, w - 31, 1, 0.5, 0, '#c6dcd2');
+    } else {
+      m.slab(0, 0, 5, w, h, 3, 1.4, '#113550');
+      print(g, o.pic, w - 2, h - 2, 4, 0, 0, 6.6);
+      m.slab(w * 0.23, -h / 2, 3, 7, 10, 2, 1, '#e53242');
+    }
+    const count = open ? 10 : 4,
+      radius = open ? 15 : 4,
+      x = -w / 2 + radius * 0.38;
+    for (let i = 0; i < count; i++) {
+      const y = ((i - (count - 1) / 2) * h) / (count + 0.5);
+      m.lathe(x + radius, y, open ? 11.6 : 6.8, open ? 5 : 1.9, open ? 5 : 1.9, 0.6, navy);
+      m.ring(x, y, open ? 8 : 5, radius, open ? 3.25 : 1.12, '#ffbc46', Math.PI / 2);
+    }
+    m.finish();
+    return g;
+  }
   if (kind === 'gull') {
     gull(g);
     return g;

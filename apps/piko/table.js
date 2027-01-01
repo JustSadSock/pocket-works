@@ -539,6 +539,12 @@ export function createTable(el, project) {
         const conceal =
           target.screen === 'pass' || target.screen === 'menu' || (o.drag && target.screen !== 'play');
         o.ms = reduce.matches || conceal || o.transient ? 0 : o.payment ? 710 : 285;
+        if (o.kind === 'leaf' && target.screen === 'help' && o.group === rack) {
+          o.turnPage = true;
+          o.ms = reduce.matches ? 0 : 345;
+          o.end = { ...o.start };
+          continue;
+        }
         if (o.payment && o.id.startsWith('pay')) o.startAt += Number(o.id.slice(3)) * 63;
         o.rolling = false;
         o.flip = false;
@@ -821,6 +827,15 @@ export function createTable(el, project) {
       mesh.position.set(b.x, b.y, b.z);
       mesh.quaternion.copy(b.q);
 
+      if (o.out && o.turnPage) {
+        const pivot = (o.w * b.k) / 2;
+        mesh.translateZ(2.4);
+        mesh.translateX(-pivot);
+        mesh.rotateY(-Math.PI * 0.64 * e);
+        mesh.translateX(pivot);
+        mesh.scale.setScalar(b.k * (1 - clamp((t - 0.76) / 0.24)));
+        continue;
+      }
       if (mesh.userData.gull) {
         const { head, wings } = mesh.userData.gull;
         const t = reduce.matches ? 1 : clamp((clock - (mesh.userData.takeoff ?? -5000)) / 2150);

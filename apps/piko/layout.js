@@ -1,11 +1,10 @@
+import { chapters, tabs, tabColors, pageText, cover, printPage } from './notebook.js';
 import { appearance } from './profile.js';
 import {
   powers,
   quote,
   rateText,
-  detail,
   reels,
-  symbols,
   MOLT,
   fmt,
   title,
@@ -17,96 +16,12 @@ import {
   canTake,
 } from './rules.js';
 import { navy, white, gold } from './art.js';
-import { card, coin, key, maple, type, reelIcon, enamel, ticket } from './print.js';
+import { card, coin, key, maple, type, enamel, ticket } from './print.js';
 const red = '#e94745',
   green = '#126e65',
   light = '#fff2c9',
   blue = '#214d64';
 const swatch = ['#ffb94a', '#65bdf9', '#ff8375', '#f9d635', '#c7a0ff', '#6fe8b2'];
-const rules = [
-  [
-    'До 50 очков',
-    'Соберите 50 очков раньше остальных.',
-    'Каждый получает 6 карт. Начинает тот,',
-    'кто выбросил больше всех на кубике.',
-    '',
-    'Возьмите 2 карты из колоды или',
-    '1 открытую карту с рынка. Затем можно',
-    'сыграть набор и крутануть барабан.',
-    'Особую можно сыграть и до добора.',
-    'Рынок обновится после третьей карты.',
-    'Потяните стол, чтобы сменить ракурс.',
-  ],
-  [
-    'Собрать набор',
-    'Нажмите на 2–4 карты с общей темой',
-    'или цветом. Нажмите ещё раз, чтобы',
-    'вернуть карту. Цвет дублирует знак.',
-    '',
-    'Карт                      2          3          4',
-    'Одна тема           2          5          9',
-    'Один цвет           1         2,5       4,5',
-    '',
-    'При двойном совпадении важнее тема.',
-  ],
-  [
-    'Перехват',
-    'Половина очков сразу ваша.',
-    'Вторая половина идёт в общий банк.',
-    'Банк за тем, кто сыграл последним.',
-    '',
-    'Завершили ход без ответа? Это пас.',
-    'До конца банка вы пропускаете ходы,',
-    'даже если банк перехватили снова.',
-    'Когда все соперники спасуют, владелец',
-    'забирает банк. Затем играют все.',
-    'Карты банка уходят в отбой. Пустую',
-    'колоду пополняют из отбоя.',
-  ],
-  [
-    'Особые карты',
-    'Вор берёт случайную карту соперника.',
-    'Обмен отдаёт вашу за случайную чужую.',
-    'Бонус даёт карту из колоды.',
-    'Реверс меняет направление ходов.',
-    '',
-    'Линька меняет остаток руки.',
-    'Особую можно сыграть и в чужой ход.',
-    'За ход каждому доступна одна особая.',
-    'Казино даёт один спин за свой ход.',
-    'Монета на барабане удваивает ставку.',
-  ],
-  [
-    'Личный сейф',
-    'Откройте сейф и нажмите на карту',
-    'в руке или перетащите её в сейф.',
-    'Внутри есть место для одной карты.',
-    '',
-    'Вор, Обмен и Линька её не затронут.',
-    'Чтобы вернуть карту, откройте сейф',
-    'и нажмите на неё. Выберите другую',
-    'карту в руке, чтобы поменять их.',
-    '',
-    'Сейф доступен и в чужой ход.',
-    'После паса дождитесь конца банка.',
-  ],
-  [
-    'Ставки и рыбалка',
-    'На старте у каждого одна монета.',
-    'От 1 до 10 монет на победителя банка.',
-    'Можно ставить даже в чужой ход.',
-    'Ставка спишется сразу. Если угадаете,',
-    'получите ставку × коэффициент.',
-    'Промах — потеря ставки. Бомба — возврат.',
-    'Одна ставка на банк, даже до открытия.',
-    '',
-    'После паса забросьте удочку. Подсекайте,',
-    'когда поплавок нырнёт. Первый улов',
-    'даёт ещё 0,5 при закрытии банка.',
-  ],
-];
-export const helpPages = (net) =>
-  rules.length - (net && !net.game?.bankNo ? ('safe' in (net.game?.players[net.me] || {}) ? 1 : 2) : 0);
 const reverse = (c) => card(c, -1);
 // Seat names are arbitrary nicknames and cannot be declined reliably.
 // Keep messages readable for both old saves and live PocketNet rooms.
@@ -210,6 +125,21 @@ export function layout(u, W, H) {
   function board(id, x, y, w, h, extra = {}) {
     put(id, x, y, w, h, maple, { kind: 'tray', d: 11, r: 19, edge: '#995027', ...extra });
   }
+  function pocketBook(x, y, z, w, pitch = 0) {
+    return put('notebook', x, y, w, w * 1.18, cover, {
+      kind: 'notebook',
+      d: 9,
+      r: 6,
+      cmd: 'help',
+      label: 'Блокнот',
+      tw: 86,
+      th: 103,
+      z,
+      pitch,
+      a: -0.091,
+      tag: 'notes',
+    });
+  }
   function panel(title, h = 455, w = 358) {
     w = Math.min(w, W - 24);
     h = Math.min(h, H - 24);
@@ -250,7 +180,7 @@ export function layout(u, W, H) {
   const live =
     !!g &&
     !['menu', 'setup', 'confirm', 'online', 'join', 'connecting', 'lobby'].includes(s) &&
-    (!['settings', 'help'].includes(s) || u.returnTo === 'pause');
+    (!['settings', 'help'].includes(s) || ['play', 'pause', 'shop', 'bets', 'fish'].includes(u.returnTo));
   const viewer = live ? (net?.me ?? u.interrupt ?? (p.bot ? 0 : g.turn)) : 0;
   const players = live ? g.players : null;
   const band = wide ? Math.min(1130, W) : Math.min(W, 600);
@@ -514,7 +444,7 @@ export function layout(u, W, H) {
     for (let i = 0; i < 2; i++) {
       btn(
         'sub' + i,
-        ['Как играть', 'Настройки'][i],
+        ['Блокнот', 'Настройки'][i],
         ((i ? 1 : -1) * (tw - 25)) / 4,
         h * 0.5 - 36,
         (tw - 39) / 2,
@@ -894,7 +824,7 @@ export function layout(u, W, H) {
       const lines = pause
         ? [
             ['Продолжить', 'play'],
-            ['Как играть', 'help'],
+            ['Блокнот', 'help'],
             ['Настройки', 'settings'],
             net ? ['Выйти из комнаты', 'depart'] : ['В меню', 'menu'],
             ['Pocket Works', 'exit'],
@@ -922,17 +852,69 @@ export function layout(u, W, H) {
         )
       );
     }
-  } else if (s === 'help' || s === 'history') {
-    const help = s === 'help',
-      lines = help ? rules[u.page].slice(1) : g.log.slice(u.page * 10, u.page * 10 + 10).map(eventText);
-    if (help && u.page === 2 && !split) lines.splice(0, 2, 'Все очки идут в общий банк.');
-    const short = help ? 0 : Math.max(0, 9 - lines.length) * 26;
-    const { y, w } = panel(help ? rules[u.page][0] : 'Ходы за столом', 508 - short, 417);
+  } else if (s === 'help') {
+    const pages = chapters(net),
+      page = pages[u.page],
+      group = pages.filter((p) => p.tab === page.tab);
+    const w = Math.min(W - 20, 418),
+      h = 546,
+      y = cy - h / 2,
+      x = mid + 10,
+      inner = w - 44;
+    prop('board', 'notebook', mid, cy, 0, w, h, 14, { open: true, tag: 'book' });
+    const opt = { z: 19, d: 7, r: 9, base: 19 };
+    tabs.forEach((title, i) => {
+      const active = page.tab === i;
+      const xx = x + ((i - 1.5) * inner) / 4;
+      const tint = active ? tabColors[i] : ['#98ded0', '#ffbca8', '#dac0fd', '#acdafa'][i];
+      put(
+        'bookmark' + i,
+        xx,
+        y + (active ? 38 : 42),
+        inner / 4 - 4,
+        45,
+        (c, w, h) => key(c, w, h, title, tint, 16, active ? white : navy),
+        {
+          ...opt,
+          kind: 'key',
+          edge: tabColors[i],
+          top: tint,
+          tag: 'tab' + i + active,
+          cmd: 'chapter' + i,
+          label: title,
+        }
+      );
+    });
+    put(
+      'leaf' + page.key,
+      x,
+      cy + 1,
+      inner,
+      404,
+      (c, w, h) => printPage(c, w, h, page, group.indexOf(page), group.length, u.bookFocus, u.bookTier),
+      {
+        kind: 'leaf',
+        z: 21,
+        d: 1.6,
+        r: 6,
+        edge: '#f1d594',
+        tag: page.key + '-' + u.bookFocus + '-' + u.bookTier,
+        label: pageText(page),
+      }
+    );
+    const yy = y + h - 36;
+    btn('prev', '‹', x - inner / 2 + 31, yy, 62, 45, 'prev', gold, 30, opt);
+    btn('next', '›', x + inner / 2 - 31, yy, 62, 45, 'next', gold, 30, opt);
+    btn('close', 'Закрыть', x, yy, inner - 140, 45, 'return', green, 18, opt);
+  } else if (s === 'history') {
+    const lines = g.log.slice(u.page * 10, u.page * 10 + 10).map(eventText);
+    const short = Math.max(0, 9 - lines.length) * 26;
+    const { y, w } = panel('Ходы за столом', 508 - short, 417);
     if (!lines.length) lines.push('Здесь появятся ходы игроков.');
     lines.forEach((line, i) => text('line' + i, line, mid, y + 88 + i * 29, w - 6, 16, navy, 13));
-    const n = help ? helpPages(net) : Math.ceil(g.log.length / 10);
+    const n = Math.ceil(g.log.length / 10);
     if (n > 1) pager(n, u.page, y + 395 - short, w);
-    btn('close', 'Назад', mid, y + 457 - short, w, 51, help ? 'return' : 'play', light);
+    btn('close', 'Назад', mid, y + 457 - short, w, 51, 'play', light);
   } else if (s === 'inspect') {
     const pile = g.pot.slice(-g.lastSize),
       m = match(pile);
@@ -1094,7 +1076,7 @@ export function layout(u, W, H) {
       if (!result) {
         btn(
           'wheel' + j,
-          cost + '   ·   ' + (100 - reels[j].weights[0] * 5) + '%',
+          cost + (j === 2 ? ' монет' : ' монеты'),
           x,
           y + 248,
           w / 3 - 8,
@@ -1102,7 +1084,7 @@ export function layout(u, W, H) {
           cmd,
           sel ? red : [light, '#ffb69b', gold][j],
           17,
-          { label: 'Автомат за ' + cost + ' · шанс приза ' + (100 - reels[j].weights[0] * 5) + '%' }
+          { label: 'Автомат за ' + cost }
         );
       }
     }
@@ -1116,29 +1098,8 @@ export function layout(u, W, H) {
             : chosen != null && mine.score < reels[chosen].cost
               ? 'Не хватает ' + fmt(reels[chosen].cost - mine.score)
               : '';
-      if (chosen != null) {
-        const r = reels[chosen];
-        put(
-          'odds',
-          mid,
-          y + 312,
-          w,
-          64,
-          (c) => {
-            symbols.forEach((symbol, i) => {
-              const x = (w * (i + 0.5)) / 6;
-              c.globalAlpha = r.weights[i] ? 1 : 0.36;
-              reelIcon(c, symbol, x, 18, 34);
-              type(c, r.weights[i] ? r.weights[i] * 5 + '%' : '—', x, 51, 15, navy, w / 6 - 2);
-            });
-            c.globalAlpha = 1;
-          },
-          { z: 21, tag: 'odds' + chosen }
-        );
-      } else {
-        text('pickOne', 'Цена   ·   шанс приза', mid, y + 295, w, 17, navy, 21);
-        text('credit', mine.name + '    ' + fmt(mine.score) + ' / 50', mid, y + 327, w, 20, navy, 21);
-      }
+      pocketBook(mid + w / 2 - 44, y + 316, 22, 48);
+      text('credit', mine.name + '    ' + fmt(mine.score) + ' / 50', mid - 41, y + 315, w - 99, 22, navy, 21);
       if (!blocked && chosen != null)
         btn('spin', 'Крутить за ' + fmt(reels[chosen].cost), mid, y + 379, w, 46, 'spin', red, 20);
       else text('waitFor', blocked || 'Выберите автомат', mid, y + 379, w, 18, white, 14);
@@ -1158,7 +1119,6 @@ export function layout(u, W, H) {
           from: { x: mid, y: y + 200, z: 82, k: 0.2 },
           flip: true,
         });
-        text('outcome', detail[n], mid, y + 442, w, 17, white, 13);
       } else {
         if (n === 0)
           for (let j = 0; j < 5; j++)
@@ -1191,7 +1151,8 @@ export function layout(u, W, H) {
       408
     );
     const bank = g.bank ? 'Банк ' + fmt(g.bank) + '  ·  ' + players[g.owner].name : 'Следующий банк';
-    text('betInfo', bank, mid, y + 94, w, 18, white, 15);
+    pocketBook(mid + w / 2 - 19, y + 94, 19, 35);
+    text('betInfo', bank, mid - 12, y + 94, w - 60, 18, white, 15);
     const targetsIndex = (i) => players.slice(0, i).filter((_, j) => !g.passed.includes(j)).length;
     function face(i, x, yy, size, cmd) {
       const look = appearance(u, i);
@@ -1373,6 +1334,7 @@ export function layout(u, W, H) {
     const seat = u.casinoSeat,
       d = players[seat].dream || {};
     const { y, w } = panel('Сонная бухта', 546, 408);
+    pocketBook(mid + w / 2 - 20, y + 43, 16, 42);
     const look = appearance(u, seat);
     const state = u.biteState;
     const k = w / 364;
@@ -1458,7 +1420,7 @@ export function layout(u, W, H) {
       const total = price[u.k] / 2;
       tile('store' + u.k, 111 + u.k - 4, mid, y + 222, 122, null, { z: 21, base: 11, pitch: 0.062 });
       bar('shelf', mid, y + 313, 12, w, 11, 10, '#934b2b', '#fcad4f');
-      text('effect', detail[u.k], mid, y + 337, w, 17, navy, 12);
+
       for (let i = 0; i < total; i++) {
         chip('pay' + i, mid + 39 * (i - (total - 1) * 0.5), y + 383, 36, 16, false, {
           delay: 55 * i,
@@ -1536,7 +1498,7 @@ export function layout(u, W, H) {
       f: ['lobby', 'online', 'join'].includes(s) ? (wide ? 1150 : 1130) : 1098,
       center: y0,
       aim: z0 + 19,
-      yaw: s === 'shop' || s === 'buy' ? 0.105 : -0.108,
+      yaw: s === 'help' ? -0.037 : s === 'shop' || s === 'buy' ? 0.105 : -0.108,
     });
     view.buttons = { x: 0, y: y0, z: z0, pitch: tilt, k };
     const start = list.indexOf(tray);
@@ -1629,7 +1591,7 @@ export function layout(u, W, H) {
         cmd: 'ring',
         label: 'Позвонить всем',
       });
-    btn('pause', 'Меню', wide ? -365 : -168, wide ? -64 : 171, wide ? 82 : 60, 41, 'pause', light, 15, {
+    btn('pause', 'Меню', wide ? -330 : -168, wide ? -191 : 171, wide ? 82 : 60, 41, 'pause', light, 15, {
       pitch: 0.46,
       d: 13,
       z: 11,
@@ -1907,6 +1869,7 @@ export function layout(u, W, H) {
         );
       }
     }
+    if (play) pocketBook(wide ? -340 : 136, wide ? -91 : -239, wide ? 34 : 30, wide ? 65 : 49, 0.93);
     const rows = !wide && cards.length >= 5;
     const first = rows ? Math.ceil(cards.length / 2) : cards.length;
     const hw = wide ? 74 : rows ? 66 : 73;

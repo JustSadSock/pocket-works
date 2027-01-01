@@ -80,6 +80,12 @@ test('Inspect a four-card bank, spin the middle reel and pass', async ({ page })
   expect((await read()).game.market).toHaveLength(2);
   await button('shop').tap();
   await button('tier1').tap();
+  await button('help').tap();
+  expect((await read()).notebook).toBe('odds');
+  await button('chapter1').tap();
+  expect((await read()).notebook).toBe('power0');
+  await button('return').tap();
+  expect((await read()).game.casino.selected).toBe(1);
   await button('spin').tap();
   await button('collect').tap();
   const outcome = (await read()).game.spin;
