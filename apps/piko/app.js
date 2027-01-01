@@ -18,7 +18,7 @@ import {
   fmt,
 } from './rules.js';
 import { createTable, toss } from './table.js';
-import { layout } from './layout.js';
+import { layout, eventText } from './layout.js';
 import { play, configure, unlock } from './sound.js';
 import { rooms, roomCode } from './online.js';
 
@@ -161,9 +161,9 @@ function refresh() {
   const g = u.g;
   output.className = 'ready';
   output.textContent =
-    u.notice ||
+    eventText(u.notice) ||
     (u.screen === 'play'
-      ? current(g).name + ' · Банк ' + fmt(g.bank) + ' · ' + (g.log[0] || 'Начало партии')
+      ? current(g).name + ' · Банк ' + fmt(g.bank) + ' · ' + (eventText(g.log[0]) || 'Начало партии')
       : items
           .filter((o) => o.label)
           .map((o) => o.label)

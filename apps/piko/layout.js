@@ -74,6 +74,16 @@ const rules = [
   ],
 ];
 const reverse = (c) => card(c, -1);
+// Seat names are arbitrary nicknames and cannot be declined reliably.
+// Keep messages readable for both old saves and live PocketNet rooms.
+export function eventText(line) {
+  if (!line) return line;
+  return line
+    .replace(/^(.+) меняется с (.+)$/, 'Обмен · $1 ↔ $2')
+    .replace(/^(.+) забирает карту у (.+)$/, 'Кража · $2 → $1')
+    .replace(/^От (.+) получено · (.+)$/, '$1 → вы · $2')
+    .replace(/^(.+) забирает (?:в обмен )?(.+)$/, 'Вы → $1 · $2');
+}
 export function layout(u, W, H) {
   const list = [],
     wide = W / H > 1.15,
@@ -776,7 +786,7 @@ export function layout(u, W, H) {
     }
   } else if (s === 'help' || s === 'history') {
     const help = s === 'help',
-      lines = help ? rules[u.page].slice(1) : g.log.slice(u.page * 10, u.page * 10 + 10);
+      lines = help ? rules[u.page].slice(1) : g.log.slice(u.page * 10, u.page * 10 + 10).map(eventText);
     const short = help ? 0 : Math.max(0, 9 - lines.length) * 26;
     const { y, w } = panel(help ? rules[u.page][0] : 'Ходы за столом', 508 - short, 417);
     if (!lines.length) lines.push('Здесь появятся ходы игроков.');
@@ -826,7 +836,7 @@ export function layout(u, W, H) {
     });
     text('personal', 'Мои обмены и кражи', mid, y + 183, w, 19, navy, 13);
     const lines = you.receipts?.length
-      ? you.receipts
+      ? you.receipts.map(eventText)
       : ['У вас пока никто не забирал карты.', 'Здесь будут видны и полученные карты.'];
     lines.forEach((str, i) => text('receipt' + i, str, mid, y + 213 + i * 29, w, 16, navy, 13));
     pair('journal', ['К столу', 'Все ходы'], ['play', 'history'], y + 413, w, green);
@@ -1034,9 +1044,9 @@ export function layout(u, W, H) {
     const unread = net ? u.unread : you.unread;
     const message =
       (u.sending ? 'Отправляем ход…' : '') ||
-      u.notice ||
+      eventText(u.notice) ||
       (bot
-        ? g.log[0] || 'Ход соперника'
+        ? eventText(g.log[0]) || 'Ход соперника'
         : unread && !selected.length && !g.drawn
           ? 'Коснитесь жетона · Новые действия'
           : special
