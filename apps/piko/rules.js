@@ -40,7 +40,7 @@ export const detail = [
   'Возьмите ещё одну карту из колоды.',
   'Сразу заберите банк, если он ваш.',
   'Отразите следующую кражу или обмен.',
-  'Обнулите общий банк вместе со всеми ставками.',
+  'Сожгите банк. Игрокам вернутся их ставки.',
   'Выберите любую карту в закрытой колоде.',
   'Замените остальные карты на новые.',
 ];
@@ -70,13 +70,14 @@ export function create(count, humans, rolls) {
     bot: i >= humans,
     hand: deck.splice(0, 6),
     safe: null,
-    score: 0,
+    score: 2, // One starting coin, enough to bet before the first draw.
     shield: false,
   }));
   return {
     players,
     casino: true,
     bankNo: 1,
+    wagers: true,
     rolls,
     turn: rolls.indexOf(Math.max(...rolls)),
     direction: 1,
@@ -119,7 +120,18 @@ export function valid(g) {
           typeof a.bot === 'boolean' &&
           Array.isArray(a.hand) &&
           Number.isInteger(a.score * 2) &&
-          a.score >= 0
+          a.score >= 0 &&
+          (a.dream?.bet == null ||
+            (Number.isInteger(a.dream.bet) &&
+              !!p[a.dream.bet] &&
+              ((!g.wagers && a.dream.stake == null) ||
+                (a.dream.legacy === true && a.dream.stake == null) ||
+                (Number.isInteger(a.dream.stake) &&
+                  a.dream.stake >= 1 &&
+                  a.dream.stake <= 3 &&
+                  Number.isInteger(a.dream.odds * 4) &&
+                  a.dream.odds >= 1.25 &&
+                  a.dream.odds <= 4))))
       ) &&
       new Set(cards).size === cards.length &&
       cards.filter((x) => x < 111).length === 111 &&
@@ -179,16 +191,44 @@ function refill(g) {
     g.market.push(g.deck.pop());
   }
 }
-// Private side actions are independent of the main turn and never draw from the pot.
+// Decimal odds include the stake. Whole coins × quarter steps keep every return
+// exact on the table (one internal score unit is half a coin).
+// Seats left                  2     3     4     5     6
+const opening = [0, 0, 1.75, 2.5, 3.5, 4, 4];
+const holding = [0, 0, 1.5, 1.75, 2, 2.75, 3.5];
+const chasing = [0, 0, 2.5, 3.5, 4, 4, 4];
+export function quote(g, actor, target) {
+  if (!Number.isInteger(target) || !g.players[target] || g.passed.includes(target)) return null;
+  const left = g.players.length - g.passed.length;
+  const odds = (g.owner < 0 ? opening : target === g.owner ? holding : chasing)[left];
+  // A player can seal their own pot, or concede to the only rival left.
+  if (actor === target) return { odds: Math.min(1.5, odds), limit: 1 };
+  if (left === 2 && target === g.owner && !g.passed.includes(actor)) return { odds: 1.25, limit: 1 };
+  return { odds, limit: Math.min(3, Math.floor(4.5 / (odds - 1))) };
+}
+export const rateText = (odds) => '×' + String(odds).replace('.', ',');
+// Bets and fishing run independently of the main turn and never draw from the pot.
 export const BITE_MS = 1500;
 export function sideAction(g, a, actor, now = Date.now()) {
   const player = g.players[actor];
   if (!player || g.winner >= 0 || !g.bankNo || a.bankNo !== g.bankNo) return false;
   const d = player.dream || {};
   if (a.type === 'bet') {
-    if (d.bet != null || !Number.isInteger(a.target) || !g.players[a.target] || g.passed.includes(a.target))
+    const offer = quote(g, actor, a.target);
+    if (
+      d.bet != null ||
+      !offer ||
+      a.odds !== offer.odds ||
+      !Number.isInteger(a.stake) ||
+      a.stake < 1 ||
+      a.stake > offer.limit ||
+      a.stake * 2 > player.score
+    )
       return false;
+    player.score -= a.stake * 2;
     d.bet = a.target;
+    d.stake = a.stake;
+    d.odds = offer.odds;
   } else {
     if (!g.bank || !g.passed.includes(actor)) return false;
     if (a.type === 'cast') {
@@ -220,19 +260,40 @@ function settle(g, burn = false) {
     if (p.score >= 100) g.winner = winner;
   }
   g.bankNo = (g.bankNo || 1) + 1;
+  payTickets(g, winner);
+  if (burn) return 'Банк сгорел';
+  return p.name + ' · банк +' + fmt(n);
+}
+// No winner means a void ticket. An unfinished pot at game over also
+// returns the stake, without changing who crossed the finish line first.
+function payTickets(g, winner, unfinished = false) {
   for (const [i, q] of g.players.entries()) {
     const d = q.dream;
     delete q.dream;
     delete q.reward;
     if (!d || (d.bet == null && !d.count)) continue;
-    const amount = d.bet === winner ? 2 : d.count ? 1 : 0;
-    q.reward = { amount, bet: d.bet, winner, count: d.count || 0 };
-    q.score += amount;
-    if (amount && q.score >= 100 && g.winner < 0) g.winner = i;
-    if (amount) report(g, q.name + (amount === 2 ? ' · ставка +' : ' · улов +') + fmt(amount));
+    const cost = (d.stake || 0) * 2;
+    const hit = d.bet === winner;
+    const refund = winner < 0 && cost > 0;
+    // Honour a free prediction already made in a saved 1.5 game.
+    const payout = refund ? cost : hit ? (cost ? cost * d.odds : 2) : 0;
+    const fish = d.count && !unfinished && (cost || !hit) ? 1 : 0;
+    const net = payout - cost;
+    q.reward = { amount: payout + fish, bet: d.bet, winner, count: d.count || 0, net, refund, fish };
+    q.score += payout + fish;
+    if (q.score >= 100 && g.winner < 0) g.winner = i;
+    if (fish) report(g, q.name + ' · улов +0,5');
+    if (d.bet != null)
+      report(
+        g,
+        q.name + (refund ? ' · возврат ' + fmt(cost) : ' · ставка ' + (net > 0 ? '+' : '') + fmt(net))
+      );
   }
-  if (burn) return 'Банк сгорел';
-  return p.name + ' · банк +' + fmt(n);
+}
+function checkFinish(g, p) {
+  if (p.score < 100) return;
+  g.winner = g.turn;
+  payTickets(g, -1, true);
 }
 export function reason(g, id, actor = g.turn) {
   const k = power(id),
@@ -302,7 +363,7 @@ export function act(g, a, actor = g.turn) {
     const share = m.value / 2;
     p.score += share;
     g.bank += share;
-    if (p.score >= 100) g.winner = g.turn;
+    checkFinish(g, p);
     g.played = true;
     g.owner = g.turn;
     return report(g, name + m.label + ' +' + fmt(share) + ' · банк +' + fmt(share));
@@ -317,7 +378,7 @@ export function act(g, a, actor = g.turn) {
     p.score -= cost;
     if (result === 0) p.score += cost * 2;
     if (result > 0) h.push(111 + 4 * g.serial++ + result - 4);
-    if (p.score >= 100) g.winner = g.turn;
+    checkFinish(g, p);
     g.spin = { seq: (g.spin?.seq || 0) + 1, actor: g.turn, tier, result };
     return report(
       g,

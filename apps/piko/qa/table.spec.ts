@@ -156,10 +156,11 @@ test('A private safe accepts a card before drawing, survives reload and swaps in
   expect(errors).toEqual([]);
 });
 
-test('Casino lets a sleeping seat cast and predict without revealing the next hand', async ({ page }) => {
+test('Casino lets a sleeping seat cast and wager coins without revealing the next hand', async ({ page }) => {
   const g = create(3, 3, [6, 2, 4]);
   g.drawn = true;
   g.bank = 4;
+  g.players[0].score = 7;
   g.owner = 1;
   g.pot = g.deck.splice(-2);
   await page.addInitScript(
@@ -191,7 +192,13 @@ test('Casino lets a sleeping seat cast and predict without revealing the next ha
   expect((await read()).game.casino.catches).toBe(1);
   await tap('bets');
   await tap('guess1');
+  await tap('stake2');
+  expect((await read()).game.scores[0]).toBe('3,5');
   await tap('placeBet');
+  expect((await read()).game.scores[0]).toBe('1,5');
+  expect((await read()).game.casino.odds).toBe(1.5);
+  expect((await read()).game.casino.stake).toBe(2);
+  await expect(page.locator('[data-action="placeBet"]')).toHaveCount(0);
   expect((await read()).game.casino.bet).toBe(1);
   await tap('exitCasino');
   expect((await read()).screen).toBe('pass');

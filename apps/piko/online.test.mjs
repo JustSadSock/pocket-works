@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { decide, valid } from './rules.js';
+import { decide, quote, valid } from './rules.js';
 import { roomCode } from './online.js';
 // Import the JS-compatible, immutable Worker source even on Node versions
 // without built-in TypeScript support.
@@ -266,9 +266,14 @@ test('bets and fishing are private, survive sync and do not invalidate simultane
     k = (i + 2) % 4;
   const rev = s.rev,
     base = { match: s.match, bankNo: g.bankNo };
-  const bet = { ...base, type: 'bet', target: i };
+  const bet = { ...base, type: 'bet', target: i, stake: 1, odds: quote(g, j, i).odds };
+  assert.throws(() => send(j, { ...bet, odds: 80 }), /illegal_move/);
+  assert.throws(() => send(j, { ...bet, stake: 5 }), /illegal_move/);
   assert.throws(() => send(j, { ...bet, match: 0 }), /illegal_move/);
-  assert.deepEqual(send(j, bet).events, [{ type: 'state', to: people[j].id }]);
+  assert.deepEqual(send(j, bet).events, [{ type: 'state' }]);
+  assert.equal(view(k).game.players[j].score, 0);
+  assert.equal(view(j).game.players[j].dream.stake, 1);
+  assert.equal(view(j).game.players[j].dream.odds, bet.odds);
   assert.equal(s.rev, rev);
   assert.throws(() => send(j, bet), /illegal_move/);
   send(i, { type: 'take', rev });

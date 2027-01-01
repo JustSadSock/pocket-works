@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.5.0';
-const APP_VERSION = '1.5.0';
+const CACHE_NAME = 'piko-v1.6.0';
+const APP_VERSION = '1.6.0';
 const RELEASE_DATE = '2027-01-01';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'В казино три отдельных автомата. Ставьте на победителя банка в любой ход, а после паса отправляйтесь на рыбалку.',
+  'Ставьте свои монеты на победителя банка. Выберите игрока и сумму, проверьте коэффициент и возможную выплату. В начале новой партии у каждого одна монета.',
 ];
 const APP_SHELL = [
   './',
