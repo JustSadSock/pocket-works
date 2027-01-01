@@ -1,9 +1,9 @@
 const CACHE_PREFIX = 'dice-jewel-'
-const CACHE_NAME = 'dice-jewel-v0.1.0'
-const APP_VERSION = '0.1.0'
+const CACHE_NAME = 'dice-jewel-v0.2.0'
+const APP_VERSION = '0.2.0'
 const RELEASE_DATE = '2027-01-01'
 const CACHE_PROTOCOL = 2
-const RELEASE_NOTES = ["Семь костей, сменные грани, случайная генерация и коллекция наборов."];
+const RELEASE_NOTES = ["Стол для бросков со столкновениями и объёмным звуком. Выбор до 20 костей, режим D100 и история результатов."];
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,6 +13,12 @@ const APP_SHELL = [
   './icons.js',
   './export.js',
   './stage.js',
+  './table.css',
+  './table.js',
+  './table-view.js',
+  './strike.js',
+  './toss.js',
+  './vendor/rapier.mjs',
   './render.js',
   './geometry.js',
   './stone.js',
