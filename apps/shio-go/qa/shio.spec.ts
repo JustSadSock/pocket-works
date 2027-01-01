@@ -358,7 +358,7 @@ test('School pages and room validation stay on their own surfaces', async ({ pag
         .some((a) =>
           (a.effect as KeyframeEffect)
             ?.getKeyframes()
-            .some((f) => f.opacity != null && Number(f.opacity) < 1),
+            .some((f) => (f.opacity != null && Number(f.opacity) < 1) || (f.translate != null && f.translate !== 'none')),
         ),
     ),
   ).toBe(false);

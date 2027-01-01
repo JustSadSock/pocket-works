@@ -23,6 +23,11 @@
     "spatialRationale": "The lens frees the covered point even on a narrow nineteen-line grid.",
     "comparisons": [
       {
+        "slug": "piko",
+        "spatialDifference": "Piko seats private fans of cards around a central rail. Go arranges two bowls beside a square grid and moves the camera across the table to a bound book of exercises.",
+        "interactionDifference": "Piko players lift overlapping cards from their hands to claim tokens. Go players aim at a grid intersection and can turn a lesson page to try the next capture on its inset board."
+      },
+      {
         "slug": "perekos",
         "spatialDifference": "Perekos keeps both pixel-art mages in a fixed overhead courtyard with input at its perimeter. Go places the board, bowls, tactile menu keys and analysis notebook on one carved tabletop that the camera can orbit or pan across.",
         "interactionDifference": "Perekos uses continuous real-time movement, spell steering and three evolving seals. Go uses discrete alternating stone placements on snapped intersections, a magnified preview for precise touch input, then deliberate scoring and move-by-move review."

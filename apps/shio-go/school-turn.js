@@ -71,14 +71,21 @@ export function impression(sheet) {
       c.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
       if ('letterSpacing' in c)
         c.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
-      c.textBaseline = 'middle';
+      c.textBaseline = 'alphabetic';
+      const metrics = c.measureText('Нр');
+      const baseline = (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
       for (const part of node.data.matchAll(/\S+/gu)) {
         range.setStart(node, part.index);
         range.setEnd(node, part.index + part[0].length);
         const r = range.getBoundingClientRect();
         if (r.bottom < box.top || r.top > box.bottom || !r.width || !r.height) continue;
         align(r.x, r.y, r.width, r.height);
-        c.fillText(part[0], 0, r.height * 0.52, r.width + 0.5);
+        c.fillText(
+          part[0],
+          0,
+          r.height * 0.5 + (Number.isFinite(baseline) ? baseline : parseFloat(style.fontSize) * 0.32),
+          r.width + 0.5,
+        );
       }
     }
     for (const el of leaf.querySelectorAll('progress, .chapter, .manual section, #response')) {
@@ -121,7 +128,7 @@ export function turnLeaf(station, r, paper, job) {
   const base = new T.PlaneGeometry(w, h, 48, 16);
   const rest = new T.Mesh(base, printed(job.reverse ? job.before : job.after, base));
   rest.rotation.x = -pi / 2;
-  rest.position.set(x, r.height + 0.26, z);
+  rest.position.set(x, r.height, z);
   group.add(rest);
   const geo = new T.PlaneGeometry(w, h, cols, rows);
   const face = printed(job.reverse ? job.after : job.before, geo);
@@ -141,7 +148,7 @@ export function turnLeaf(station, r, paper, job) {
   geo.addGroup(0, geo.index.count, 0);
   geo.addGroup(0, geo.index.count, 1);
   const leaf = new T.Mesh(geo, [face, back]);
-  leaf.position.set(x, r.height + 0.49, z);
+  leaf.position.set(x, r.height + 0.15, z);
   leaf.frustumCulled = false;
   group.add(leaf);
   station.group.add(group);

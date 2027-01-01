@@ -5108,14 +5108,35 @@ canvas#goban.turning {
     serif;
   color: #60412c;
 }
+:root #sheet .album .leaf label {
+  position: relative;
+}
+:root #sheet .album .leaf label::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  right: 8px;
+  top: calc(50% - 4px);
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #46301b;
+  border-bottom: 1.5px solid #46301b;
+  transform: rotate(45deg);
+}
+:root #sheet .album footer span {
+  min-width: min(13ch, 38vw);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 :root #sheet .album select {
+  appearance: none;
   font:
     16px Georgia,
     serif;
   min-height: 34px;
   color: #46301b;
   box-shadow: none;
-  padding: 0 3px;
+  padding: 0 23px 0 6px;
   border-radius: 2px;
   background: #cfa66733;
   border: 0;
@@ -6550,16 +6571,8 @@ canvas#goban.turning {
     display: none;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  /* The paper and its shadow never fade to the wood between chapters. */
-  :root:not(.quiet) #sheet .recordLeaf:not(#report) > :not(canvas, button) {
-    animation: layNote 0.23s cubic-bezier(.18,.74,.26,1);
-  }
-}
-@keyframes layNote {
-  from { translate: 0 5px; }
-  to { translate: 0 0; }
-}
+/* Ink must already be at its final baseline when a page is printed.
+   Animate the sheet as a unit, never the individual paragraphs. */
 /* Keep the invisible native hit surface invisible, including dialog focus restoration. */
 :root.glTable:not([data-keys]) #root :is(#tray, .controls) button:focus,
 :root:not([data-keys]) #sheet[data-solid] :is(header, .studyTabs) button:focus {
