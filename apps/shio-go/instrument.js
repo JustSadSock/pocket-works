@@ -15,6 +15,11 @@ function buildCase(handle, panel, opt, kind, h) {
   const texture = boardTexture(opt.theme);
   const light = [1, 3, 6].includes(opt.theme);
   const ai = kind === 'bot';
+  const room = panel.dataset.room;
+  const invite = room === 'lobby';
+  const pending = room === 'connecting';
+  const warning = panel.querySelector('#codeError');
+  const rack = panel.querySelector('.rackSize');
   const dark = [0, 3, 7, 8].includes(opt.theme);
   const wood = new T.MeshStandardMaterial({ color: dark ? 0x363d3a : 0x583d2a, roughness: 0.79 });
   const mat = (color) => new T.MeshStandardMaterial({ color, roughness: 0.7 });
@@ -96,11 +101,46 @@ function buildCase(handle, panel, opt, kind, h) {
     if (kind !== 'rules') {
       const active = panel.querySelector(':active[data-do]')?.dataset.do;
       print(58, 34, '‹ Назад', 17, active === 'case-back' ? '#fff' : palette, 80);
-      print(200, 34, ai ? 'С компьютером' : 'Вдвоём', 21, '#fff0d4', 174, true);
-      print(340, 34, 'Правила ›', 17, active === 'advanced' ? '#fff' : palette, 92);
-      round(20, 62, 360, 60, 9, '#130f0cac', '#ffdaa260', 1.45);
-      round(21, 62, 358, 57, 8, null, '#0f0c0999', 2);
-      [9, 13, 19].forEach((n, i) => print(82 + 118 * i, 93, n + ' × ' + n, 23, '#f2dbb5', 92));
+      print(200, 34, panel.querySelector('.caseHead strong').textContent, 21, '#fff0d4', 189, true);
+      if (!room) print(340, 34, 'Правила ›', 17, active === 'advanced' ? '#fff' : palette, 92);
+      if (rack) {
+        round(20, 62, 360, 60, 9, '#130f0cac', '#ffdaa260', 1.45);
+        round(21, 62, 358, 57, 8, null, '#0f0c0999', 2);
+        [9, 13, 19].forEach((n, i) => print(82 + 118 * i, 93, n + ' × ' + n, 23, '#f2dbb5', 92));
+      }
+      if (invite) {
+        if (warning.textContent) print(200, 216, warning.textContent, 17, '#ffdbac', 349, true);
+        else {
+          for (const x of [23, 289]) {
+            round(x, 215, 88, 1, 0, '#140d09a0');
+            round(x, 216, 88, 1, 0, '#dea65688');
+          }
+          print(200, 216, 'По приглашению', 18, palette);
+        }
+      } else if (room === 'ticket') {
+        print(200, 78, 'Передайте код второму игроку', 19, palette, 340);
+      } else if (room === 'replace') {
+        print(200, 91, panel.querySelector('.roomCaption').textContent, 19, palette, 350);
+      } else if (pending) {
+        print(200, 159, panel.querySelector('.roomMessage p').textContent, 20, palette, 346);
+      }
+      if (invite || room === 'ticket') {
+        // Cut the mortise into the face; the editable characters stay native.
+        const y = invite ? 240 : 98,
+          width = invite ? 216 : 352;
+        round(22, y - 2, width + 4, 59, 7, '#1a120e', '#b99760', 1);
+        round(25, y, width - 2, 53, 5, '#e9d5ad');
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.drawImage(texture, 27, y + 1, width - 6, 51);
+        ctx.restore();
+        const shade = ctx.createLinearGradient(25, y, 25, y + 53);
+        shade.addColorStop(0, '#352114bb');
+        shade.addColorStop(0.12, '#4f2b121a');
+        shade.addColorStop(0.56, '#fff4da36');
+        shade.addColorStop(1, '#fff2d344');
+        round(25, y, width - 2, 53, 5, shade);
+      }
       if (ai) {
         print(179, 157, 'Соперник', 17, palette);
         print(182, 192, panel.querySelector('#levelName').textContent, 20, '#fff4d6', 98, true);
@@ -127,8 +167,7 @@ function buildCase(handle, panel, opt, kind, h) {
   ink();
   const bolt = new T.SphereGeometry(3.1, 16, 8);
   for (const x of [12, 388]) for (const z of [12, h - 12]) put(top, bolt, brass, x, 0, z).scale.y = 0.52;
-  if (kind === 'rules') return { base, height, run: () => false };
-  const strong = panel.querySelector('[data-do=start]');
+
   const pale = document.createElement('canvas');
   pale.width = 768;
   pale.height = 170;
@@ -137,26 +176,76 @@ function buildCase(handle, panel, opt, kind, h) {
   c.fillRect(0, 0, 768, 170);
   c.globalAlpha = 0.19;
   c.drawImage(texture, 0, 0, 768, 170);
-  const launch = carvedKey(strong, 352, 56, 12, true, true, pale, 0xfff5e2, legend(strong), opt.fittings);
-  launch.castShadow = launch.receiveShadow = true;
-  launch.position.set(200, 6, h - 48);
-  top.add(launch);
+  // Native hit targets and their meshes share one plan, including the
+  // optional room-return key and the variable-height rules drawer.
+  const caps = [];
+  const unit = 400 / panel.offsetWidth;
+  for (const control of panel.querySelectorAll('[data-do=start],.roomKey,footer button')) {
+    let x = control.offsetWidth / 2,
+      z = control.offsetHeight / 2;
+    for (let el = control; el && el !== panel; el = el.offsetParent) {
+      x += el.offsetLeft;
+      z += el.offsetTop;
+    }
+    const action = control.dataset.do;
+    const primary = ['start', 'create', 'copy'].includes(action) || action.startsWith('replace:');
+    const ivory = primary || action === 'setup-back';
+    const key = carvedKey(
+      control,
+      control.offsetWidth * unit,
+      control.offsetHeight * unit,
+      11,
+      primary,
+      ivory,
+      ivory ? pale : texture,
+      ivory ? 0xfff5e2 : light ? 0x775e48 : 0xc3b09e,
+      legend(control),
+      opt.fittings,
+    );
+    key.castShadow = key.receiveShadow = true;
+    key.position.set(x * unit, 5.6, z * unit);
+    top.add(key);
+    caps.push({ control, key });
+  }
+  const pair = [];
+  if (room) {
+    for (let i = 0; i < 2; i++) {
+      const x = pending ? 175 + i * 50 : 337 + i * 25,
+        z = pending ? 94 : 34,
+        r = pending ? 19 : 10;
+      disk(top, r + 2, 1.6, brass, x, 0.8, z);
+      disk(top, r + 1.2, 2, seat, x, 1, z);
+      const stone = put(
+        top,
+        new T.SphereGeometry(r, 36, 20),
+        mat(i ? 0xfff4dd : 0x191921),
+        x,
+        2 + r * 0.34,
+        z,
+      );
+      stone.scale.y = 0.51;
+      pair.push(stone);
+    }
+  }
   // A raised slider runs over a recessed, three-stop brass track.
-  const slider = carvedKey(
-    panel.querySelector('.rackSize button[aria-pressed=true]'),
-    116,
-    53,
-    9,
-    false,
-    true,
-    pale,
-    0xf0bc79,
-    { text: opt.size + ' × ' + opt.size },
-    1,
-  );
-  slider.castShadow = slider.receiveShadow = true;
-  slider.position.set(82, 4.7, 96);
-  top.add(slider);
+  let slider;
+  if (rack) {
+    slider = carvedKey(
+      panel.querySelector('.rackSize button[aria-pressed=true]'),
+      116,
+      53,
+      9,
+      false,
+      true,
+      pale,
+      0xf0bc79,
+      { text: opt.size + ' × ' + opt.size },
+      1,
+    );
+    slider.castShadow = slider.receiveShadow = true;
+    slider.position.set(82, 4.7, 96);
+    top.add(slider);
+  }
   let dial;
   const stones = [];
   if (ai) {
@@ -178,11 +267,11 @@ function buildCase(handle, panel, opt, kind, h) {
       stones.push({ stone, ring });
     }
   }
-  let lastLevel = opt.level,
+  let lastWarning = warning?.textContent,
+    lastLevel = opt.level,
     lastActive = '';
   function run(state, o) {
-    const dx = 82 + state.size * 118;
-    slider.position.x = dx;
+    if (slider) slider.position.x = 82 + state.size * 118;
     if (ai) {
       dial.rotation.y = ((117 - state.level * 78) * Math.PI) / 180;
       stones.forEach(({ stone, ring }, i) => {
@@ -191,18 +280,38 @@ function buildCase(handle, panel, opt, kind, h) {
         ring.position.y = -1 + 3.25 * weight;
       });
     }
-    launch.position.y = 6.1 - 4.6 * state.press;
-    launch.material.emissive.setHex(hovering(strong) ? 0x100c06 : 0);
+    let changed = false;
+    if (pending && o.ease && !document.hidden) {
+      const t = Math.sin(performance.now() * 0.006);
+      pair.forEach((stone, i) => (stone.position.y = 8.5 + Math.max(0, i ? t : -t) ** 2 * 6));
+      changed = true;
+      o.redraw();
+    }
+    for (const { control, key } of caps) {
+      const down = control.matches(':active:enabled');
+      const hot = hovering(control) && !down ? 0x100c06 : 0;
+      const lift = 5.6 - (down ? 4.3 : 0);
+      const delta = lift - key.position.y;
+      if (delta || key.userData.hot !== hot) {
+        changed = true;
+        key.userData.hot = hot;
+        key.material.emissive.setHex(hot);
+        key.position.y = !o.ease || Math.abs(delta) < 0.025 ? lift : key.position.y + delta * 0.58;
+        if (key.position.y !== lift) o.redraw();
+      }
+    }
+    if (kind === 'rules') return changed;
     const active = panel.querySelector(':active[data-do]')?.dataset.do;
-    if (lastLevel !== o.level || lastActive !== active) {
+    if (lastLevel !== o.level || lastActive !== active || lastWarning !== warning?.textContent) {
+      lastWarning = warning?.textContent;
       lastLevel = o.level;
       lastActive = active;
       ink();
       return true;
     }
-    return false;
+    return changed;
   }
-  return { base, height, run };
+  return { base, height, run, panel };
 }
 export function instrument(world, tray, opt, density) {
   const data = world.userData,
@@ -218,7 +327,7 @@ export function instrument(world, tray, opt, density) {
     opt.size,
     panel.querySelector('.caseSummary')?.textContent,
   ].join('/');
-  let refresh = signature !== data.keySignature;
+  let refresh = signature !== data.keySignature || data.keyGroup?.userData.case?.panel !== panel;
   if (refresh) {
     if (data.keyGroup) {
       world.remove(data.keyGroup);
@@ -242,7 +351,6 @@ export function instrument(world, tray, opt, density) {
     size: [9, 13, 19].indexOf(opt.size),
     level: [3, 0, 1, 2].indexOf(opt.level),
     white: opt.color - 1,
-    press: tray.querySelector('[data-do=start]:active') ? 1 : 0,
   };
   const now = performance.now();
   const state = (tray.dials ??= { ...dst, last: now });
@@ -255,15 +363,10 @@ export function instrument(world, tray, opt, density) {
     refresh = true;
     if (!opt.ease || Math.abs(d) < 0.002) state[k] = dst[k];
     else {
-      state[k] += d * (1 - Math.exp(-Math.min(35, dt) / (k === 'press' ? 27 : 62)));
+      state[k] += d * (1 - Math.exp(-Math.min(35, dt) / 62));
       moving = true;
     }
   }
   if (moving) opt.redraw();
-  const highlight = hovering(panel.querySelector('[data-do=start]'));
-  if (highlight !== state.hover) {
-    state.hover = highlight;
-    refresh = true;
-  }
   return run(state, opt) || refresh;
 }

@@ -6075,7 +6075,8 @@ canvas#goban.turning {
   background: none;
   box-shadow: none;
 }
-.glTable #tray[data-match] #matchCase > * {
+.glTable #tray[data-match] #matchCase > :not(#code, .roomCode),
+.glTable #tray[data-match] #ruleCase footer button {
   opacity: 0;
 }
 /* Match record: linen over a milled case, brass rail and a strip of paper. */
@@ -6550,19 +6551,14 @@ canvas#goban.turning {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not(.quiet) #sheet .recordLeaf {
-    animation: layNote 0.27s ease-out;
+  /* The paper and its shadow never fade to the wood between chapters. */
+  :root:not(.quiet) #sheet .recordLeaf:not(#report) > :not(canvas, button) {
+    animation: layNote 0.23s cubic-bezier(.18,.74,.26,1);
   }
 }
 @keyframes layNote {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
+  from { translate: 0 5px; }
+  to { translate: 0 0; }
 }
 /* Keep the invisible native hit surface invisible, including dialog focus restoration. */
 :root.glTable:not([data-keys]) #root :is(#tray, .controls) button:focus,
@@ -6764,7 +6760,7 @@ canvas#goban.turning {
   gap: 12px;
   margin-top: 24px;
 }
-:root #sheet :is(.verdict,.parlor,.ticket,.folioActions,.schoolKeys,.exercise section) button,
+:root #sheet :is(.verdict,.folioActions,.schoolKeys,.exercise section) button,
 :root #sheet button.pressKey {
   margin: 0;
   padding: 8px 5px;
@@ -6795,7 +6791,7 @@ canvas#goban.turning {
     0 5px var(--rim),
     0 8px 5px #0008;
 }
-:root #sheet :is(.verdict,.parlor,.ticket,.folioActions,.schoolKeys,.exercise section) .primary,
+:root #sheet :is(.verdict,.folioActions,.schoolKeys,.exercise section) .primary,
 :root #sheet button.pressKey.primary {
   --lip: #ac7946;
   --rim: #4b2c19;
@@ -6807,7 +6803,7 @@ canvas#goban.turning {
   outline: 1px solid #61422778;
   outline-offset: -5px;
 }
-:root #sheet :is(.verdict,.parlor,.ticket,.folioActions,.schoolKeys,.exercise section) button:active,
+:root #sheet :is(.verdict,.folioActions,.schoolKeys,.exercise section) button:active,
 :root #sheet button.pressKey:active {
   transform: translateY(1px);
   box-shadow:
