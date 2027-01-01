@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "product": "piko",
+  "captures": [
+    {
+      "id": "0969538d6ab53ce04583d5e38e6088cffb9c6348c739a0f90a7cc3f15f140bbd",
+      "recordedAt": "2027-01-01T11:15:30.616Z",
+      "commit": "d529545c593c815ec0162a7e597cc1e79677af60",
+      "viewport": [
+        393,
+        851
+      ],
+      "state": "Начальная раскладка и выбор количества игроков",
+      "engine": "Chromium",
+      "action": "Нажать «Играть» и отпустить клавишу на подносе.",
+      "files": [
+        {
+          "path": "20a6d7372663cea9e34f81a438e4e26d2b2d6cf3a38d38fc7f657bc47b248780.jpg",
+          "sha256": "20a6d7372663cea9e34f81a438e4e26d2b2d6cf3a38d38fc7f657bc47b248780"
+        },
+        {
+          "path": "f5afeb7f4cffc003834c9f0d205f9cb7dd0457d7df68f8686befd543b558446f.jpg",
+          "sha256": "f5afeb7f4cffc003834c9f0d205f9cb7dd0457d7df68f8686befd543b558446f"
+        },
+        {
+          "path": "afac035f916caa926a3e7844e7f4fedc296a0ea2ede95e02e942f426c72493a8.jpg",
+          "sha256": "afac035f916caa926a3e7844e7f4fedc296a0ea2ede95e02e942f426c72493a8"
+        },
+        {
+          "path": "8aed5d9c78d54e81f93a75719ede4b19eb8a0bb7a908b6062ac5315094e1cf25.webm",
+          "sha256": "8aed5d9c78d54e81f93a75719ede4b19eb8a0bb7a908b6062ac5315094e1cf25"
+        }
+      ]
+    },
+    {
+      "id": "af8cd07c11cd9c9be7de5c095d8113ee6046589a4a7fda82de868dd4763a58f1",
+      "recordedAt": "2027-01-01T11:15:31.031Z",
+      "commit": "d529545c593c815ec0162a7e597cc1e79677af60",
+      "viewport": [
+        360,
+        760
+      ],
+      "state": "Ход, банк и завершение партии с ботом",
+      "engine": "Chromium",
+      "action": "Добрать две карты, отправить цветовую тройку в банк, продолжить до 50 очков.",
+      "files": [
+        {
+          "path": "94185f4b3418f0e0a2b0095cd15a58af2c1f1a81ca6794fa834c4dce495bb2a6.jpg",
+          "sha256": "94185f4b3418f0e0a2b0095cd15a58af2c1f1a81ca6794fa834c4dce495bb2a6"
+        },
+        {
+          "path": "123ca57ab31d49a287a2b2391ed93ec4628d1f4d1439c0141377478401999be8.jpg",
+          "sha256": "123ca57ab31d49a287a2b2391ed93ec4628d1f4d1439c0141377478401999be8"
+        },
+        {
+          "path": "871ca7a50131e949830e573de269461de1abda1a5ae7a71d890b51e6a3395503.jpg",
+          "sha256": "871ca7a50131e949830e573de269461de1abda1a5ae7a71d890b51e6a3395503"
+        }
+      ]
+    }
+  ],
+  "feedback": []
+}
