@@ -62,7 +62,6 @@ export async function inspectOfflineReadiness(apps, {
     if (!scope.pathname.endsWith('/')) scope.pathname += '/';
     const baseUrl = canonical(scope.href, base);
     const entryUrl = baseUrl + 'index.html';
-    const sameAppFiles = [...files.keys()].filter(url => url.startsWith(baseUrl));
     if (!activeScopes.has(baseUrl)) {
       results.set(app.slug, { status: 'uncached', reason: 'No active application worker' });
       continue;
@@ -79,6 +78,7 @@ export async function inspectOfflineReadiness(apps, {
       const required = criticalEntrypointUrls(html, entryUrl);
       const missing = required.filter(url => !files.has(url));
       if (app.runtime === 'godot') {
+        const sameAppFiles = [...files.keys()].filter(url => url.startsWith(baseUrl));
         if (!sameAppFiles.some(url => /\.pck$/i.test(url))) missing.push('Godot game data');
         const wasm = [...sameAppFiles, ...required].filter(url => /\.wasm(?:\.part-[0-9]+)?$/i.test(url));
         if (!wasm.length) missing.push('Godot WebAssembly');

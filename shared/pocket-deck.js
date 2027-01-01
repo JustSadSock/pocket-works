@@ -23,7 +23,14 @@ export function installPocketDeck({
   const home=$('#deck-home'), widgets=$('#deck-widgets'), editor=$('#deck-editor');
   const nav=$('#deck-bottom-nav'), panel=$('#detail-panel');
   const deckSearch=$('#deck-search-action'), homeCustomize=$('#deck-customize');
-  const store=createDeckStateStore({onChange:()=>{render();onViewChanged?.();}});
+  const store=createDeckStateStore({onChange:next=>{
+    const previous=state;
+    state=next;
+    // Measure the old geometry before renderNavigation changes density.
+    if(onViewChanged)onViewChanged(previous,next);
+    else render();
+  }});
+  let state=store.get();
   let covers=new Map();
   let modelSignature='';
   let pendingSeed=0;
@@ -44,12 +51,16 @@ export function installPocketDeck({
     if(Array.isArray(saved?.archived))globalArchived=new Set(saved.archived.filter(validSlug));
     if(Array.isArray(saved?.pinned))globalPinned=new Set(saved.pinned.filter(validSlug));
   }catch{/* The cache provides offline presentation only, never administrator authority. */}
-  const current=()=>store.get();
+  // The store supplies a fresh sanitized snapshot on each write. Never clone it inside a comparator.
+  const current=()=>state;
   const isArchived=slug=>globalArchived.has(slug)||current().archived.includes(slug);
   const favoriteSet=()=>new Set(getFavorites());
   const available=()=>getApps().filter(app=>!isArchived(app.slug));
   const sorted=()=>available().sort(byRelease);
-  const recent=()=>Object.entries(getRecents()).sort((a,b)=>b[1]-a[1]).map(([slug])=>available().find(app=>app.slug===slug)).filter(Boolean);
+  const recent=()=>{
+    const bySlug=new Map(available().map(app=>[app.slug,app]));
+    return Object.entries(getRecents()).sort((a,b)=>b[1]-a[1]).map(([slug])=>bySlug.get(slug)).filter(Boolean);
+  };
   const appBySlug=slug=>getApps().find(app=>app.slug===slug);
   const visibleTitle = {home:'Главная',library:'Каталог',archive:'Архив'};
   const artMarkup=(app,extra='',large=false)=>{
@@ -162,8 +173,12 @@ export function installPocketDeck({
       photo.addEventListener('error',()=>photo.remove(),{once:true});
     }
   }
+  let navigationView, navigationDensity;
   function renderNavigation(){
     const state=current();
+    if(navigationView===state.view&&navigationDensity===state.density)return;
+    navigationView=state.view;
+    navigationDensity=state.density;
     document.documentElement.dataset.deckView=state.view;
     document.documentElement.dataset.deckDensity=state.density;
     home.hidden=state.view!=='home';
@@ -189,11 +204,6 @@ export function installPocketDeck({
     }
   }
   function paintCovers(){
-    // Icon identity never depends on a screenshot loading or on its crop.
-    for(const preview of document.querySelectorAll('.app-preview')){
-      preview.querySelector(':scope > .deck-cover-photo')?.remove();
-      preview.classList.remove('has-deck-cover');
-    }
     const shot=$('#detail-screenshot'), image=$('#detail-screenshot-image');
     const slug=$('#detail-open')?.dataset.slug;
     const cover=covers.get(slug);
@@ -222,6 +232,7 @@ export function installPocketDeck({
       button.hidden=!canManageGlobal;
       button.disabled=!globalReady||globalBusy||![...chosen].some(slug=>globalPinned.has(slug)!==shouldPin);
     }
+    if(!organizing && !document.querySelector('#app-list .deck-is-chosen'))return;
     for(const card of document.querySelectorAll('#app-list .app-entry[data-slug]')){
       const selected=chosen.has(card.dataset.slug);
       card.classList.toggle('deck-is-chosen',selected);
@@ -246,14 +257,17 @@ export function installPocketDeck({
     if(!data||!Array.isArray(data.archived)||data.archived.some(slug=>!validSlug(slug))||
        (data.pinned!==undefined&&(!Array.isArray(data.pinned)||data.pinned.some(slug=>!validSlug(slug)))))
       throw new Error('Invalid server library response');
+    const matches=(set,items)=>set.size===items.length&&items.every(slug=>set.has(slug));
+    const changed=!matches(globalArchived,data.archived)||!matches(globalPinned,data.pinned||[]);
+    if(!changed&&globalReady&&canManageGlobal===(data.canManage===true))return;
     globalArchived=new Set(data.archived);
     globalPinned=new Set(data.pinned||[]);
     canManageGlobal=data.canManage===true;
     globalReady=true;
-    globalRevision++;
+    if(changed)globalRevision++;
     try{localStorage.setItem(GLOBAL_CACHE_KEY,JSON.stringify({archived:[...globalArchived],pinned:[...globalPinned],savedAt:Date.now()}));}catch{}
-    render();
-    onViewChanged?.();
+    if(changed)onViewChanged?.();
+    else render();
   }
   async function refreshGlobalArchive(){
     const requestId=++globalRequest;
@@ -329,12 +343,11 @@ export function installPocketDeck({
       globalBusy=false;
       $('#deck-global-status').textContent=globalMessage;
       render();
-      onViewChanged?.();
     }
   }
   function render(){
     renderNavigation();
-    renderHome();
+    if(current().view==='home')renderHome();
     paintCovers();
     renderProjectDetails();
     renderOrganize();
@@ -344,9 +357,12 @@ export function installPocketDeck({
     if(!['home','library','archive'].includes(view))return;
     onDismissDetails?.();
     const options=$('#library-options');if(options)options.open=false;
-    store.update({view});
-    if(view==='library'&&focus)$('#app-search')?.focus();
-    window.scrollTo({top:0,behavior:'instant'});
+    if(current().view!==view)store.update({view});
+    else window.scrollTo({top:0,behavior:'instant'});
+    if(view==='library'&&focus){
+      window.scrollTo({top:0,behavior:'instant'});
+      $('#app-search')?.focus({preventScroll:true});
+    }
   }
   function stageOf(slug){return current().archived.includes(slug)?'archive':(current().projectStages[slug]||'trial');}
   function setStage(slug,stage){
@@ -357,7 +373,7 @@ export function installPocketDeck({
     if(stage==='kept'&&!favoriteSet().has(slug))onFavorite(slug);
   }
   function renderProjectDetails(){
-    const root=$('#deck-project-detail');if(!root)return;
+    const root=$('#deck-project-detail');if(!root||!panel.classList.contains('is-open'))return;
     const slug=$('#detail-open')?.dataset.slug||'',app=appBySlug(slug);
     root.hidden=!app;
     if(!app)return;
@@ -407,13 +423,13 @@ export function installPocketDeck({
     }catch{/* App art falls back to each app's genuine icon. */}
   }
   function changeWidget(id,change){
-    const state=editingLayout||current();
+    const state=editingLayout||store.get();
     state.widgets=state.widgets.map(w=>w.id===id?{...w,...change}:w);
     editingLayout=state;
     renderEditorRows();
   }
   function renderEditorRows(){
-    const data=editingLayout||current();
+    const data=editingLayout||store.get();
     const apps=getApps();
     const tags=[...new Set(apps.flatMap(app=>app.tags||[]))].sort((a,b)=>a.localeCompare(b));
     $('#deck-editor-preview').innerHTML=data.widgets.map(w=>`<span data-size="${escapeHtml(w.size)}">${escapeHtml(DECK_WIDGET_KINDS.find(k=>k.kind===w.kind)?.title||w.kind)}<i>${(w.kind==='saved'?getApps().filter(a=>favoriteSet().has(a.slug)):w.kind==='spotlight'?getApps().filter(a=>a.slug===w.slug):sorted()).slice(0,4).map(a=>`<img src="${escapeHtml(catalogIconUrl(a))}" alt="">`).join('')}</i></span>`).join('');
@@ -434,7 +450,7 @@ export function installPocketDeck({
     }).join('') || '<p class="deck-editor-empty">Добавь подборку ниже.</p>';
   }
   function openEditor(){
-    editingLayout=current();initialLayout=JSON.stringify(editingLayout);editing=true;renderEditorRows();
+    editingLayout=store.get();initialLayout=JSON.stringify(editingLayout);editing=true;renderEditorRows();
     if(!editor.open)editor.showModal();
   }
   async function closeEditor(save){
@@ -448,13 +464,13 @@ export function installPocketDeck({
   }
   function addWidget(kind){
     if(!DECK_WIDGET_KINDS.some(w=>w.kind===kind))return;
-    const data=editingLayout||current();if(data.widgets.length>=20)return;
+    const data=editingLayout||store.get();if(data.widgets.length>=20)return;
     let id;do{id=`${kind}-${(++pendingSeed).toString(36)}`;}while(data.widgets.some(w=>w.id===id));
     data.widgets.push({id,kind,size:kind==='continue'?'large':'wide',tag:'',slug:getApps()[0]?.slug||''});
     editingLayout=data;renderEditorRows();
   }
   async function exportLayout(){
-    const file=new Blob([JSON.stringify({...store.exportBackup(),data:editingLayout||current()},null,2)],{type:'application/json'});
+    const file=new Blob([JSON.stringify({...store.exportBackup(),data:editingLayout||store.get()},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(file);const a=document.createElement('a');
     a.href=url;a.download='pocket-works-layout.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -528,7 +544,7 @@ export function installPocketDeck({
     if(event.target.closest('[data-deck-tools]')){onTools();return;}
     if(event.target.closest('[data-deck-refresh]')){onRefresh();return;}
     const density=event.target.closest('button[data-deck-density]');
-    if(density){store.update({density:density.dataset.deckDensity});return;}
+    if(density){if(current().density!==density.dataset.deckDensity)store.update({density:density.dataset.deckDensity});return;}
     const action=event.target.closest('[data-deck-stage]');
     if(action){setStage($('#detail-open')?.dataset.slug,action.dataset.deckStage);return;}
     if(event.target.closest('#detail-screenshot')){
@@ -660,7 +676,8 @@ export function installPocketDeck({
   let returnView=null;
   try{returnView=sessionStorage.getItem('pocket-works:return-deck-view');}catch{}
   if(returnView&&['home','library','archive'].includes(returnView)){
-    store.update({view:returnView});try{sessionStorage.removeItem('pocket-works:return-deck-view');}catch{}
+    if(current().view!==returnView)store.update({view:returnView});
+    try{sessionStorage.removeItem('pocket-works:return-deck-view');}catch{}
   }
   document.addEventListener('pocket-id:changed',event=>{
     const nextAccount=event.detail?.user?.complete?event.detail.user.id:null;
@@ -717,7 +734,7 @@ export function installPocketDeck({
   else void store.hydrate();
   void loadCovers();void refreshGlobalArchive();
   return {
-    store, getView:()=>current().view, getState:current, setView, isPinned:slug=>globalPinned.has(slug),
+    store, getView:()=>current().view, getState:store.get, setView, isPinned:slug=>globalPinned.has(slug),
     getVisibleList:()=>{
       const state=current();
       return state.view==='archive'?getApps().filter(app=>isArchived(app.slug)):

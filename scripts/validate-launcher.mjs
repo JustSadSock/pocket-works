@@ -108,7 +108,7 @@ for (const token of [
   'inspectOfflineReadiness',
   'data-action="details"',
   'navigator.clipboard',
-  'startViewTransition',
+  'createCatalogMotion',
   "addEventListener('online'",
   "addEventListener('offline'",
   'setDocumentScrollLocked'
@@ -195,6 +195,7 @@ for (const asset of [
   './shared/launcher-list-motion.js',
   './launcher-performance.css',
   './deck-shell.css',
+  './shared/catalog-motion.js',
   './shared/deck-state.js',
   './shared/pocket-deck.js',
   './shared/identity-tab-bridge.js',
