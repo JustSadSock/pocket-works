@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "id": "geometry",
+      "tier": "smoke",
+      "kind": "node-test",
+      "files": [
+        "geometry.test.mjs"
+      ]
+    },
+    {
+      "id": "studio",
+      "tier": "smoke",
+      "kind": "playwright",
+      "files": [
+        "qa/studio.spec.ts"
+      ]
+    },
+    {
+      "id": "assembly",
+      "tier": "smoke",
+      "kind": "visual",
+      "viewports": [
+        "mobile",
+        "desktop"
+      ],
+      "ready": "#spread",
+      "steps": [
+        {
+          "action": "screenshot"
+        },
+        {
+          "action": "click",
+          "selector": "#spread"
+        },
+        {
+          "action": "screenshot"
+        }
+      ]
+    }
+  ]
+}

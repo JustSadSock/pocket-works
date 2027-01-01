@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runtime": "quick",
+  "slug": "dice-jewel",
+  "name": "Огранка",
+  "shortName": "Огранка",
+  "description": "Мастерская 3D-костей для D&D. Меняйте форму, оправу и камень, создавайте свои наборы из семи костей.",
+  "version": "0.1.0",
+  "releaseDate": "2027-01-01",
+  "releaseDateTime": "2027-01-01T16:03:25.851Z",
+  "changelog": [
+    "Семь костей, сменные грани, случайная генерация и коллекция наборов."
+  ],
+  "status": "active",
+  "preset": "interactive",
+  "accent": "#126156",
+  "backgroundColor": "#f5f2eb",
+  "themeColor": "#f5f2eb",
+  "orientation": "any",
+  "cacheName": "dice-jewel-v0.1.0",
+  "storageNamespace": "pocket-works:dice-jewel",
+  "tags": [
+    "interactive",
+    "gesture",
+    "offline"
+  ],
+  "order": 100
+}

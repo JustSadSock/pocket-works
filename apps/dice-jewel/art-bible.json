@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "product": "dice-jewel",
+  "status": "ready",
+  "memoryReview": [
+    {
+      "slug": "piko",
+      "evidence": "apps/piko/visual-direction.json",
+      "lesson": "Avoid overlapping letter tiles when comparing the seven silhouettes."
+    },
+    {
+      "slug": "shio-go",
+      "evidence": "apps/shio-go/visual-direction.json",
+      "lesson": "Let the volume fill an uninterrupted surface and keep peripheral actions quiet."
+    },
+    {
+      "slug": "shelltide",
+      "evidence": "apps/shelltide/visual-direction.json",
+      "lesson": "Use distinct contact shadows even where the table is pale."
+    },
+    {
+      "slug": "perekos",
+      "evidence": "apps/perekos/visual-direction.json",
+      "lesson": "Keep the lower right free of the silhouette during orientation changes."
+    },
+    {
+      "slug": "plyuty",
+      "evidence": "apps/plyuty/visual-direction.json",
+      "lesson": "Let a single light source explain the hierarchy of materials."
+    }
+  ],
+  "references": [
+    {
+      "url": "https://www.onlycrits.com/products/ancient-sparkled-meteor-hollow-metal-dice-set",
+      "inspectedAt": "2027-01-01",
+      "observation": "The black pierced outer cage leaves space around a raised gold numeral.",
+      "principle": "Give numbers an independent value range.",
+      "application": "Cut a shadow below every metal digit.",
+      "avoid": "Omit the sculpted dragon motif and its outline."
+    },
+    {
+      "url": "https://www.etsy.com/listing/4412995576/prismflare-spire-dice-set-sharp-edge",
+      "inspectedAt": "2027-01-01",
+      "observation": "Tall red and blue spires meet at a broad central belt.",
+      "principle": "Stretch a profile along a single axis.",
+      "application": "Build spires with numbered triangular faces and selectable height.",
+      "avoid": "Avoid reproducing their two-tone resin mix and typography."
+    },
+    {
+      "url": "https://sangdice.com/catalogue/",
+      "inspectedAt": "2027-01-01",
+      "observation": "The catalogue pairs sharp edges and elongated silhouettes with geode inclusions.",
+      "principle": "Separate the cut of a stone from inclusions under its surface.",
+      "application": "Use a different texture crop for every face and a separate edge bevel.",
+      "avoid": "Do not reuse photographs or skull inserts."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "loupe",
+      "medium": "Software rasterized polyhedra with polished gemstone inclusions and fluted metal borders",
+      "composition": "Single suspended die above a line of tiny siblings and a flat tool strip",
+      "interaction": "Spin the die with a finger or release the face inserts from the core",
+      "motion": "Facets ride along their own normals and the object coasts to a stop",
+      "rationale": "One large stone makes surface and contour changes legible together."
+    },
+    {
+      "id": "drawer",
+      "medium": "Isometric miniature trays in stained wood and velvet",
+      "composition": "Seven slots occupy a nested drawer in a two column cabinet",
+      "interaction": "Drag sample stones between compartments to copy a finish",
+      "motion": "Drawers slide out to expose the next combination",
+      "rationale": "The case would hide the silhouettes of the elongated shapes."
+    },
+    {
+      "id": "blueprint",
+      "medium": "Ink linework over an orthographic square drafting grid",
+      "composition": "Two projections flank an unfolded net of polygons",
+      "interaction": "Drag section handles to set the dimensions of a prism",
+      "motion": "Sections hinge into a full volume on release",
+      "rationale": "A busy diagram makes a poor background for inspecting materials."
+    }
+  ],
+  "selection": {
+    "concept": "loupe",
+    "reason": "One large stone makes surface and contour changes legible together.",
+    "rejected": [
+      {
+        "concept": "drawer",
+        "reason": "The case would hide the silhouettes of the elongated shapes."
+      },
+      {
+        "concept": "blueprint",
+        "reason": "A busy diagram makes a poor background for inspecting materials."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "id": "Canvas",
+      "availability": "available",
+      "reason": "Native affine texture sampling on projected three-dimensional face planes."
+    },
+    {
+      "id": "Inkscape",
+      "availability": "unavailable",
+      "reason": "Capability probe did not find the executable.",
+      "fallback": "Write the launcher artwork directly in SVG."
+    }
+  ],
+  "assets": [
+    {
+      "id": "gem",
+      "tool": "Canvas",
+      "source": "geometry.js",
+      "output": "icons/icon.svg",
+      "role": "Faceted dark jade body in a warm gold bezel.",
+      "acceptance": "Bright twenty remains clear at launcher size.",
+      "integration": "The icon echoes the opening d20 projected in the editor.",
+      "provenance": "Original mesh generator and hand-drawn vector reduction.",
+      "maxBytes": 12000
+    }
+  ],
+  "constraints": {
+    "viewport": [
+      390,
+      844
+    ],
+    "textureBytes": 8388608,
+    "triangles": 12000,
+    "targetFps": 60
+  },
+  "verification": {
+    "states": [
+      "initial",
+      "action",
+      "settled"
+    ],
+    "risks": [
+      "Compressed percentile numbers",
+      "Clipped cap tips on short screens"
+    ],
+    "comparisons": [
+      "piko",
+      "shio-go"
+    ]
+  }
+}
