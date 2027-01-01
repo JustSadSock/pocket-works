@@ -1,6 +1,6 @@
 import { performanceFor, pose } from './effects.js';
 import * as T from './assets/table.min.js';
-import { studio, solid, canvas, dispose } from './studio.js';
+import { studio, solid, canvas, dispose, setSoftwareRendering } from './studio.js';
 
 // The mesh, its six sets of pips and the rigid body use +Z as the table normal.
 const sides = [
@@ -96,17 +96,21 @@ export function createTable(el, project) {
     rack,
     az = 0,
     alt = 0;
-  const options = { antialias: true, alpha: false, preserveDrawingBuffer: true };
-  const context = el.getContext('webgl2', options) || el.getContext('webgl', options);
+  const options = { alpha: false, preserveDrawingBuffer: true };
+  const hardware = el.getContext('webgl2', { ...options, antialias: true, failIfMajorPerformanceCaveat: true });
+  const context = hardware || el.getContext('webgl2', options) || el.getContext('webgl', options);
   if (!context) throw Error('WebGL');
-  // Rasterizing MSAA at phone DPR on a CPU can stall touch input. Keep
-  // the same meshes, materials, lights and depth buffers in this path.
+  // Use a single sample and a bounded pixel budget on software GL.
   const info = context.getExtension('WEBGL_debug_renderer_info');
   const software =
-    info &&
-    /swiftshader|llvmpipe|software rasterizer|microsoft basic render/i.test(
-      context.getParameter(info.UNMASKED_RENDERER_WEBGL)
+    !hardware ||
+    !!(
+      info &&
+      /swiftshader|llvmpipe|lavapipe|software rasterizer|microsoft basic render/i.test(
+        context.getParameter(info.UNMASKED_RENDERER_WEBGL)
+      )
     );
+  setSoftwareRendering(software);
   const render = new T.WebGLRenderer({ canvas: el, context, ...options });
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(43, 1, 65, 6000),
@@ -118,7 +122,7 @@ export function createTable(el, project) {
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -630, right: 630, bottom: -620, top: 640, near: 50, far: 2200 });
   sun.shadow.camera.updateProjectionMatrix();
-  const shadowSize = software ? 768 : 1536;
+  const shadowSize = software ? 512 : 1536;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.normalBias = 0.48;
   sun.shadow.bias = -0.00028;
@@ -139,8 +143,8 @@ export function createTable(el, project) {
     width = w;
     height = h;
     const scale = Math.min(
-      software ? 1.33 : 2,
-      Math.sqrt((software ? 460000 : 1360000) / (w * h)),
+      software ? 1.08 : 2,
+      Math.sqrt((software ? 325000 : 1360000) / (w * h)),
       2048 / Math.max(w, h),
       Math.max(1.42, (devicePixelRatio * el.clientWidth) / w)
     );
@@ -292,8 +296,11 @@ export function createTable(el, project) {
       }
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    draw(0);
-    if (active) wake();
+    // Commit hit regions immediately, then finish touch dispatch before
+    // submitting the next frame to a CPU renderer.
+    const defer = software && !!view;
+    draw(0, defer);
+    if (active || defer) wake();
   }
   function camera(dt) {
     const t = reduce.matches ? 1 : clamp((clock - changed) / 605);
@@ -386,7 +393,7 @@ export function createTable(el, project) {
     }
     for (const o of pile) if (Math.abs(o.vz) > 1) active = true;
   }
-  function draw(dt) {
+  function draw(dt, defer = false) {
     clock += dt;
     active = false;
     camera(dt);
@@ -475,7 +482,8 @@ export function createTable(el, project) {
       else stopEffect();
     }
     render.shadowMap.autoUpdate = !(orbit && !active);
-    render.render(scene, cam);
+    if (defer) scene.updateMatrixWorld();
+    else render.render(scene, cam);
     for (const o of pieces.values()) if (o.cmd && !o.out) bounds(o);
   }
   function pick(x, y) {

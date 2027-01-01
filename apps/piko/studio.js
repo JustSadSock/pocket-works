@@ -1,6 +1,12 @@
 import * as T from './assets/table.min.js';
 import { cloth, card } from './print.js';
 import { gold, inks, navy, white } from './art.js';
+// Piko has one WebGL surface. CPU renderers pay the texture filtering and
+// triangle setup cost every frame, even for the scenery behind the table.
+let software = false;
+export function setSoftwareRendering(value) {
+  software = !!value;
+}
 export function canvas(w, h, paint, ratio = 2.5) {
   const c = document.createElement('canvas');
   const r = Math.min(ratio, 2048 / Math.max(w, h));
@@ -14,7 +20,7 @@ export function canvas(w, h, paint, ratio = 2.5) {
 function texture(c) {
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = software ? 1 : 4;
   return map;
 }
 export function dispose(obj) {
@@ -70,7 +76,16 @@ function model(group, gloss = 24) {
   const slab = (x, y, z, w, h, d, r, col, rx, rz) =>
     add(r ? new T.RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), col, x, y, z, rx, 0, rz);
   const oval = (x, y, z, a, b, c, col, rx, ry, rz) =>
-    add(new T.SphereGeometry(1, 16, 10).scale(a, b, c), col, x, y, z, rx, ry, rz);
+    add(
+      new T.SphereGeometry(1, software ? 12 : 16, software ? 8 : 10).scale(a, b, c),
+      col,
+      x,
+      y,
+      z,
+      rx,
+      ry,
+      rz
+    );
   const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
     add(new T.CylinderGeometry(r1, r2, h, 24), col, x, y, z, Math.PI / 2 + rx, ry, rz);
   const ring = (x, y, z, r, thick, col, rx = 0) => add(new T.TorusGeometry(r, thick, 7, 36), col, x, y, z, rx);
