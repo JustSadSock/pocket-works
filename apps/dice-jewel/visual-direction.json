@@ -4,7 +4,7 @@
   "product": "dice-jewel",
   "direction": {
     "premise": "A lapidary's loupe holds one engraved gaming stone in raking light while its seven siblings can be recut together.",
-    "composition": "A large free-spinning polyhedron rests over ivory with a contact shadow. Seven small live models separate it from finger controls on portrait phones.",
+    "composition": "A large free-spinning polyhedron rests over ivory with a contact shadow. Seven small live models separate it from finger controls on portrait phones. On the table, the same miniatures become counters around a stitched field of dark felt.",
     "shapeLanguage": "Slender gold rails enclose cut corners, double-ended spires and stepped crystals. Circular cameos stand proud of recessed sockets.",
     "surfaceAndMaterial": "Warped fractal mineral fields carry fine mica flecks beneath a directional sheen. Dark seats separate each stone tile from a polished beveled rim.",
     "paletteLogic": "Deep green malachite and ochre metal against warm porcelain hold the eye. Muted ink on the controls keeps adjacent pigment comparisons reliable.",
@@ -19,7 +19,7 @@
     "chromeTopology": "unframed-scene",
     "dominantMotion": "rotational-inertia",
     "primaryVerb": "Spin a die and change its silhouette or separate the stone inserts from the hub.",
-    "physicalFeedback": "A finger rotates the model immediately. Release slows the turn exponentially and the layered key extends four to twenty separate fittings according to the solid.",
+    "physicalFeedback": "A finger rotates the model immediately. Release slows the turn exponentially and the layered key extends four to twenty separate fittings according to the solid. On the felt a flick sets the initial velocity and collisions determine the score.",
     "spatialRationale": "An open preview above the thumb tools leaves the silhouette intact while sliders recut the mesh. A wide layout moves controls to the side.",
     "comparisons": [
       {
@@ -40,7 +40,7 @@
     ]
   },
   "production": {
-    "renderer": "Canvas rasterizes the three-dimensional mesh in an orthographic camera with tangent-space decals and view-dependent lighting, also on devices without WebGL.",
+    "renderer": "Canvas rasterizes the three-dimensional mesh in an orthographic camera with tangent-space decals and view-dependent lighting, also on devices without WebGL. The rolling table shares these decals through a WebGL2 atlas with a Canvas fallback.",
     "focalAsset": "Generate hull planes, truncate the edges, rebuild caps, then seat individually numbered mineral tiles on surface normals. Reuse those face loops for textured GLB."
   },
   "motion": {
@@ -50,15 +50,15 @@
     "response": "On the next frame tiles leave the core on outward-facing pins and the sockets appear.",
     "followThrough": "Pins slow toward full extension, leaving room to inspect the base and the back of each setting.",
     "interruption": "A second touch reverses extension from its current position. Direct rotation cancels previous spin.",
-    "reducedMotion": "Cut and disassembly change to the final state immediately and pointer rotation stops on release."
+    "reducedMotion": "Cut and disassembly change to the final state immediately and pointer rotation stops on release. The table runs the same simulation but displays only its final pose."
   },
   "evidence": {
     "entry": "./",
     "interaction": {
       "type": "click",
-      "selector": "#spread"
+      "selector": "#toTable"
     },
-    "expectedChange": "The numbered green facets separate from the central metal body on their own stems. The control offers to assemble them again.",
+    "expectedChange": "A felt table opens with the current design above seven counters. The roll button releases the selected dice and the result appears next to each resting body.",
     "capture": [
       "initial",
       "action",

@@ -54,14 +54,14 @@ let tab = 0,
   thumbnailFrame
 const current = () => state.set[state.selected]
 function save() {
-  const { selected, set, collection, linked, sound } = state
-  const ok = store.replace({ selected, set, collection, linked, sound })
+  const { selected, set, collection, linked, sound, throws } = state
+  const ok = store.replace({ selected, set, collection, linked, sound, throws })
   if (!ok) notify('Память недоступна. Изменения останутся до закрытия.')
   return ok
 }
 createWorkshopMode({
   appName: 'Огранка',
-  version: '0.1.0',
+  version: '0.2.0',
   cachePrefix: 'dice-jewel-',
   ...identity,
   onReset() {
@@ -285,7 +285,7 @@ function focusMode(on) {
 }
 $('showcase').onclick = () => focusMode(!main.classList.contains('focus'))
 document.addEventListener('keydown', (e) => {
-  if (sheet.open) return
+  if (sheet.open || main.hidden) return
   if (e.key === 'Escape') focusMode(false)
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
     e.preventDefault()
@@ -457,8 +457,32 @@ $('more').onclick = () => {
   option('Как пользоваться', () => {
     show('Как пользоваться')
     content.innerHTML =
-      '<p>Вращайте кость пальцем или стрелками. Кнопка «Разобрать» отделит грани от сердцевины. В режиме «Все 7» коснитесь нужной кости.</p><p>По умолчанию правки меняют весь набор. Нажмите «Весь набор», чтобы редактировать только выбранную кость. Случайная генерация учитывает этот выбор.</p><p>Закладка сохраняет копию на этом устройстве. В меню можно скачать снимок PNG или 3D-модель GLB с отдельными вставками.</p><p>Это визуальный конструктор. Баланс броска и допуски для печати не рассчитываются.</p>'
+      '<p>Вращайте кость пальцем или стрелками. Кнопка «Разобрать» отделит грани от сердцевины. В режиме «Все 7» коснитесь нужной кости.</p><p>По умолчанию правки меняют весь набор. Нажмите «Весь набор», чтобы редактировать только выбранную кость. Случайная генерация учитывает этот выбор.</p><p>Закладка сохраняет копию на этом устройстве. В меню можно скачать снимок PNG или 3D-модель GLB с отдельными вставками.</p><p>На «Столе» можно собрать бросок из своих костей. Форма влияет на вероятность выпадения граней. Допуски для печати не рассчитываются.</p>'
   })
+}
+let table
+$('toTable').onclick = async () => {
+  const btn = $('toTable')
+  btn.disabled = true
+  btn.setAttribute('aria-busy', 'true')
+  const loading = setTimeout(() => notify('Готовим стол…'), 180)
+  try {
+    if (!table) {
+      const { createTable } = await import('./table.js')
+      table = await createTable({ state, save, show, option, sound, main })
+    }
+    clearTimeout(loading)
+    $('notice').textContent = ''
+    table.open()
+  } catch {
+    main.hidden = false
+    $('table').hidden = true
+    clearTimeout(loading)
+    notify('Стол не загрузился. Повторите попытку.')
+  } finally {
+    btn.disabled = false
+    btn.removeAttribute('aria-busy')
+  }
 }
 window.addEventListener('pagehide', save)
 window.__AI_TEST_STATE__ = () => ({
@@ -468,5 +492,6 @@ window.__AI_TEST_STATE__ = () => ({
   split: state.split,
   linked: state.linked,
   collection: state.collection.length,
+  table: table?.inspect() || null,
 })
 refresh(false)

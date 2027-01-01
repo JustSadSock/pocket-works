@@ -6,7 +6,8 @@
       "tier": "smoke",
       "kind": "node-test",
       "files": [
-        "geometry.test.mjs"
+        "geometry.test.mjs",
+        "toss.test.mjs"
       ]
     },
     {
@@ -14,7 +15,8 @@
       "tier": "smoke",
       "kind": "playwright",
       "files": [
-        "qa/studio.spec.ts"
+        "qa/studio.spec.ts",
+        "qa/table.spec.ts"
       ]
     },
     {
@@ -32,7 +34,11 @@
         },
         {
           "action": "click",
-          "selector": "#spread"
+          "selector": "#toTable"
+        },
+        {
+          "action": "click",
+          "selector": "#seven"
         },
         {
           "action": "screenshot"

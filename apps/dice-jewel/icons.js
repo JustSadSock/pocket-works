@@ -1,4 +1,12 @@
 const paths = {
+  roll: 'M9 4 3 8v8l7 4 7-4V8L9 4Zm-6 4 7 4 7-4m-7 4v8m5-16 4 2 2 4M7 13v.1m6 2v.1',
+  speaker: 'M3 9h4l5-4v14l-5-4H3Zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
+  muted: 'M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5',
+  history: 'M4 11a8 8 0 1 1 1 5M4 5v6h6m2-4v5l3 2',
+  help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.12',
+  minus: 'M6 12h12',
+  plus: 'M5 12h14M12 5v14',
+  next: 'M9 5l7 7-7 7',
   back: 'M20 12H4m7-7-7 7 7 7',
   close: 'M6 6l12 12M18 6 6 18',
   shelf: 'M4 4h12v16H4zM8 4v16m10-15 3 14',

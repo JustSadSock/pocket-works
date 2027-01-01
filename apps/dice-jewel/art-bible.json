@@ -97,6 +97,16 @@
   },
   "tools": [
     {
+      "id": "WebGL2",
+      "availability": "available",
+      "reason": "Share engraved texture atlases across identical rolling dice, with highlights tied to the orientation."
+    },
+    {
+      "id": "Rapier",
+      "availability": "available",
+      "reason": "Simulate collisions directly on the hull of the selected cut."
+    },
+    {
       "id": "Canvas",
       "availability": "available",
       "reason": "Native affine texture sampling on projected three-dimensional face planes."
@@ -126,8 +136,8 @@
       390,
       844
     ],
-    "textureBytes": 8388608,
-    "triangles": 12000,
+    "textureBytes": 50331648,
+    "triangles": 18000,
     "targetFps": 60
   },
   "verification": {
@@ -138,7 +148,8 @@
     ],
     "risks": [
       "Compressed percentile numbers",
-      "Clipped cap tips on short screens"
+      "Clipped cap tips on short screens",
+      "Overlapping results in large handfuls and table edges after rotation"
     ],
     "comparisons": [
       "piko",

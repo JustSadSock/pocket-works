@@ -66,6 +66,7 @@ export function createStage(canvas, state, pick) {
     if (spin < 0.002) spin = 0
     const w = canvas.clientWidth,
       h = canvas.clientHeight
+    if (!w || !h) return
     const c = canvasSize(canvas, w, h)
     const view = compose(turn(spin * 0.24, spin, -spin * 0.09), rotation)
     if (all) {
