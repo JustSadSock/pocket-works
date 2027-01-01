@@ -83,7 +83,7 @@
   ],
   "selection": {
     "concept": "citadel",
-    "reason": "A European castle print and a light ash Go board on ivory paper.",
+    "reason": "Three stones and a star point on a close crop of a maple Go board.",
     "rejected": [
       {
         "concept": "book",
@@ -131,9 +131,9 @@
       "source": "art/icon.txt",
       "output": "icons/icon.svg",
       "role": "A European castle print and a light ash Go board on ivory paper.",
-      "acceptance": "Both stones remain distinct at launcher size.",
-      "integration": "Launcher icon repeats the arched print and two stones.",
-      "provenance": "Original arch, gate and two counters in SVG.",
+      "acceptance": "All three stones remain distinct at launcher size.",
+      "integration": "The launcher and install icons echo the game’s dimensional stones and wood grain.",
+      "provenance": "Original vector artwork with two slate stones and one shell stone.",
       "maxBytes": 500000
     },
     {

@@ -76,7 +76,7 @@
   },
   "production": {
     "renderer": "Canvas caches wood and grid while the DOM handles disclosure and keyboard focus.",
-    "focalAsset": "Two dimensional stones overlap the base of a monochrome arch."
+    "focalAsset": "Three stones sit on adjacent intersections of a maple board, with a star point in the open corner."
   },
   "motion": {
     "character": "Quiet and precise to make consecutive placements readable.",
