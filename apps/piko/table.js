@@ -1527,21 +1527,26 @@ export function createTable(el, project) {
     }
     return best || (to.eye ? pieces.get('cast') : undefined);
   }
+  // On software WebGL a second frame in flight can block the next input.
+  // Yield only after sustained slow frames. Pointer events can still wake the
+  // table immediately and animation time continues to follow the RAF clock.
+  let frameCost = 0;
+  function requestTick() {
+    if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
+  }
   function tick(time) {
     frame = 0;
     if (document.hidden) return;
-    draw(last ? Math.max(0, Math.min(260, time - last)) : 0);
+    const elapsed = last ? Math.max(0, time - last) : 0;
+    const busy = active;
+    draw(Math.min(260, elapsed));
     last = time;
-    if (active) frame = requestAnimationFrame(tick);
-    else if (!reduce.matches) {
-      clearTimeout(nap);
-      nap = setTimeout(
-        () => {
-          if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
-        },
-        software ? 132 : 25
-      );
-    }
+    frameCost = software && busy && active ? Math.min(360, 0.52 * elapsed + 0.48 * frameCost) : 0;
+    clearTimeout(nap);
+    if (active) {
+      if (frameCost > 76 && !drag) nap = setTimeout(requestTick, Math.min(134, frameCost * 0.41));
+      else requestTick();
+    } else if (!reduce.matches) nap = setTimeout(requestTick, software ? 132 : 25);
   }
   function wake() {
     if (!frame) {
