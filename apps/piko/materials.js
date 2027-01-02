@@ -16,8 +16,9 @@ const reflection = `
 // Filter the sun over the broad horizontal receiver only. Small gaps between
 // stock and cloth cast a tight shadow; an upright fan gives a wider penumbra.
 // Sample the same map as the other meshes, with receiver-plane depth bias.
+// GLSL ES 1.00 lacks core derivatives. Keep Three’s PCFSoft filter there.
 const clothShadow = `
-#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+#if __VERSION__ >= 300 && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   float clothTap(sampler2D depths, vec3 pos, vec2 offset, vec2 slope) {
     float blocker = unpackRGBAToDepth(texture2D(depths,pos.xy + offset));
     float gap = pos.z + dot(slope, offset) - blocker;
