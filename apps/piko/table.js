@@ -1,5 +1,6 @@
 import { performanceFor, pose } from './effects.js';
 import * as T from './assets/table.min.js';
+import { contactLayer } from './materials.js';
 import { studio, solid, canvas, dispose, setSoftwareRendering } from './studio.js';
 
 // The mesh, its six sets of pips and the rigid body use +Z as the table normal.
@@ -95,6 +96,7 @@ export function createTable(el, project) {
     pressed,
     drag,
     active = false,
+    shadowsDirty = true,
     orbit,
     panorama = null,
     rack,
@@ -133,8 +135,8 @@ export function createTable(el, project) {
     pieces = new Map();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const ray = new T.Raycaster();
-  const sun = new T.DirectionalLight(0xfff1e3, 2.16);
-  sun.position.set(-475, -315, 920);
+  const sun = new T.DirectionalLight(0xffefd6, 1.93);
+  sun.position.set(-538, -244, 873);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -630, right: 630, bottom: -620, top: 640, near: 50, far: 2200 });
   sun.shadow.camera.updateProjectionMatrix();
@@ -147,12 +149,13 @@ export function createTable(el, project) {
   render.setOpaqueSort(
     (a, b) => a.renderOrder - b.renderOrder || a.z - b.z || a.material.id - b.material.id || a.id - b.id
   );
-  const sky = new T.HemisphereLight('#fff9f3', '#ffe4c3', 1.53);
+  const sky = new T.HemisphereLight('#ebf7ff', '#ffccab', 1.37);
   sky.position.set(0, -0.4, 1);
-  const fill = new T.DirectionalLight(0xe4faff, 0.73);
-  fill.position.set(310, 512, 295);
+  const fill = new T.DirectionalLight(0xbbecff, 1.24);
+  fill.position.set(410, 520, 252);
   scene.background = new T.Color('#ffda94');
   scene.add(sun, sky, fill);
+  const contacts = contactLayer(scene);
 
   // Follow the real transfer mesh, including a later retarget after a sort.
   function clearTrail(o) {
@@ -336,6 +339,7 @@ export function createTable(el, project) {
     fx = null;
   }
   function present(list, target) {
+    shadowsDirty = true;
     const gain = gainPending;
     gainPending = null;
     const desk = gain && list.find((o) => o.id === 'stallSlot');
@@ -1205,9 +1209,16 @@ export function createTable(el, project) {
       else stopEffect();
     }
     drawCheers();
-    render.shadowMap.autoUpdate = !(orbit && !active);
     if (defer) scene.updateMatrixWorld();
-    else render.render(scene, cam);
+    else {
+      // Cache the settled scene's depth map with reduced motion. Always
+      // draw the final pose after an animation or after releasing the pointer.
+      const moving = !!(active || pressed || drag);
+      render.shadowMap.autoUpdate = shadowsDirty || moving || (!reduce.matches && !orbit);
+      shadowsDirty = moving;
+      contacts(pieces, room.userData.felt);
+      render.render(scene, cam);
+    }
     for (const o of pieces.values()) if (o.cmd && !o.out) bounds(o);
   }
   function pick(x, y) {

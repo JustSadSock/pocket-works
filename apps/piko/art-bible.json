@@ -155,6 +155,7 @@
     "risks": [
       "Fan overlap on short screens",
       "Half point legibility in the bank",
+      "Glare on matte stock or the stamped fractional coins during a camera turn",
       "Private cards exposed during handoff"
     ],
     "comparisons": [

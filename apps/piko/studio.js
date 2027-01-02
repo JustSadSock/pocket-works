@@ -1,4 +1,5 @@
 import * as T from './assets/table.min.js';
+import { finishMaterial } from './materials.js';
 import { reels, symbols } from './rules.js';
 import { cloth, card, reelIcon, type } from './print.js';
 import { gold, inks, navy, white } from './art.js';
@@ -56,7 +57,7 @@ function place(group, mesh, x, y, z, rx = 0, ry = 0, rz = 0) {
 }
 // Batch the lacquered parts of each independent object, keeping its local pivot.
 // The inked surfaces below stay separate so that their paper stock can be reprinted.
-function model(group, gloss = 24, simplifySmallParts = false) {
+function model(group, gloss = 24, simplifySmallParts = false, coating = gloss > 40 ? 'enamel' : null) {
   const parts = [];
   function add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
     if (geo.index) geo = geo.toNonIndexed();
@@ -67,21 +68,28 @@ function model(group, gloss = 24, simplifySmallParts = false) {
     const c = new T.Color(col),
       a = new Float32Array(geo.attributes.position.count * 3);
     for (let i = 0; i < a.length; i += 3) {
-      a[i] = c.r;
-      a[i + 1] = c.g;
-      a[i + 2] = c.b;
+      const shade = geo.attributes.tint?.getX(i / 3) ?? 1;
+      a[i] = c.r * shade;
+      a[i + 1] = c.g * shade;
+      a[i + 2] = c.b * shade;
     }
+    geo.deleteAttribute('tint');
     geo.setAttribute('color', new T.Float32BufferAttribute(a, 3));
     parts.push(geo);
   }
   const slab = (x, y, z, w, h, d, r, col, rx, rz) =>
     add(r ? new T.RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), col, x, y, z, rx, 0, rz);
   const oval = (x, y, z, a, b, c, col, rx, ry, rz) => {
-    // Use fewer triangles on small pond details on CPU renderers.
-    // Keep the water surface and the larger silhouettes at full resolution.
-    const small = software && simplifySmallParts && Math.max(a, b, c) <= 12;
+    // Spend the tessellation budget on the curved silhouettes and specular
+    // areas. Tiny pupils, pins, far islands and pond bubbles use shorter rings.
+    const size = Math.max(a, b, c);
+    const focus = size >= 23 && size <= 75 && (coating === 'toy' || gloss >= 70);
+    let segments = software ? 12 : 16;
+    if (focus) segments = software ? 16 : 24;
+    else if (size <= 12 || (simplifySmallParts && size <= 18)) segments = software ? 8 : 10;
+    else if (size <= 22 || size > 80) segments = software ? 10 : 12;
     add(
-      new T.SphereGeometry(1, small ? 8 : software ? 12 : 16, small ? 5 : software ? 8 : 10).scale(a, b, c),
+      new T.SphereGeometry(1, segments, Math.round(segments * 0.625)).scale(a, b, c),
       col,
       x,
       y,
@@ -92,9 +100,18 @@ function model(group, gloss = 24, simplifySmallParts = false) {
     );
   };
   const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
-    add(new T.CylinderGeometry(r1, r2, h, 24), col, x, y, z, Math.PI / 2 + rx, ry, rz);
+    add(
+      new T.CylinderGeometry(r1, r2, h, Math.max(r1, r2) < 6 ? 10 : Math.max(r1, r2) < 19 ? 16 : 24),
+      col,
+      x,
+      y,
+      z,
+      Math.PI / 2 + rx,
+      ry,
+      rz
+    );
   const ring = (x, y, z, r, thick, col, rx = 0) =>
-    add(new T.TorusGeometry(r, thick, 7, 36), col, x, y, z, rx);
+    add(new T.TorusGeometry(r, thick, thick < 2 ? 4 : 6, r < 12 ? 16 : r < 25 ? 24 : 36), col, x, y, z, rx);
   function relief(path, x, y, z, d, b, col, rz = 0) {
     const geo = new T.ExtrudeGeometry(path, {
       depth: d - 2 * b,
@@ -102,11 +119,11 @@ function model(group, gloss = 24, simplifySmallParts = false) {
       bevelSegments: 2,
       bevelSize: b,
       bevelThickness: b,
-      curveSegments: d > 10 ? 11 : 5,
+      curveSegments: d > 10 ? 10 : b < 0.8 ? 3 : 5,
     });
     add(geo, col, x, y, z + b, 0, 0, rz);
   }
-  function finish(shadow = true) {
+  function finish(shadow = true, surface = coating) {
     if (!parts.length) return;
     const mesh = new T.Mesh(
       T.mergeGeometries(parts),
@@ -116,6 +133,7 @@ function model(group, gloss = 24, simplifySmallParts = false) {
         specular: gloss > 42 ? 0x663910 : 0x28211d,
       })
     );
+    finishMaterial(mesh.material, surface);
     mesh.castShadow = shadow;
     mesh.receiveShadow = shadow;
     group.add(mesh);
@@ -125,8 +143,8 @@ function model(group, gloss = 24, simplifySmallParts = false) {
   }
   return { add, slab, oval, lathe, ring, relief, finish };
 }
-function print(g, pic, w, h, r, x, y, z, alpha = false, rx = 0, rz = 0) {
-  const geo = new T.ShapeGeometry(shape(w, h, r), 6);
+function print(g, pic, w, h, r, x, y, z, alpha = false, rx = 0, rz = 0, surface) {
+  const geo = new T.ShapeGeometry(shape(w, h, r), r <= 5 ? 3 : 6);
   const { uv, position: p } = geo.attributes;
   for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / w, 0.5 + p.getY(i) / h);
   const m = new T.Mesh(
@@ -140,6 +158,7 @@ function print(g, pic, w, h, r, x, y, z, alpha = false, rx = 0, rz = 0) {
       emissive: 0x060505,
     })
   );
+  finishMaterial(m.material, surface);
   m.receiveShadow = true;
   return place(g, m, x, y, z, rx, 0, rz);
 }
@@ -159,11 +178,14 @@ export function studio(wide, span) {
     th = wide ? 743 : 974,
     cy = wide ? 57 : 87;
   const r = wide ? 230 : 260;
+  group.userData.felt = { edge: new T.Vector3(tw / 2 - r, th / 2 - r, cy), radius: r - 27 };
   const body = model(group);
   for (const [z, d, margin, col, b] of [
     [-78, 51, 0, wood, 8],
     [-37, 11, 7, brass, 3],
     [-28, 24, 10, caramel, 6],
+    [-23, 3, 11, '#793523', 1],
+    [-20, 2, 11, '#ffbb54', 0.75],
     [-16, 13, 0, birch, 4],
     [-7, 6, -17, wood, 2],
     [-5, 4.45, -21, gold, 1.5],
@@ -171,24 +193,52 @@ export function studio(wide, span) {
   ]) {
     body.relief(shape(tw + margin * 2, th + margin * 2, r + margin), 0, cy, z, d, b, col);
   }
-  body.finish();
+  body.finish(true, 'maple');
+  // Brass inlay set flush into the routed edge, including the curved ends.
+  const pins = model(group, 65, false, 'metal');
+  for (const side of [-1, 1]) {
+    const y = cy + side * (th / 2 - 7);
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const x = s * (tw / 2 - r - 17 - 15 * j);
+        const size = j === 1 ? 6 : 3.7;
+        pins.slab(x, y, -2.7, size, size, 1, 0.35, '#ffdb85', 0, pi / 4);
+      }
+      for (let j = 1; j <= 3; j++) {
+        const a = (pi * j) / 8;
+        const x = s * (tw / 2 - r + (r - 7) * Math.cos(a));
+        const yy = cy + side * (th / 2 - r + (r - 7) * Math.sin(a));
+        pins.lathe(x, yy, -2.6, 3, 3.5, 1.35, '#f9cc69');
+        pins.slab(x, yy, -1.85, 4.2, 0.9, 0.4, 0, '#99442a', 0, s * side * a);
+      }
+    }
+  }
+  pins.finish(false);
   const felt = canvas(
     tw - 54,
     th - 54,
     (c, w, h) => {
       cloth(c, w, h);
-      c.strokeStyle = '#094b4d70';
-      c.lineWidth = 4;
-      c.beginPath();
-      c.roundRect(11, 11, w - 22, h - 22, r - 38);
-      c.stroke();
-      c.setLineDash([7, 6]);
-      c.strokeStyle = '#fff7b888';
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.roundRect(15, 15, w - 30, h - 30, r - 42);
-      c.stroke();
+      // A recessed seam with a double line of thread in the rolled edge.
+      c.save();
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      function border(inset, width, colour) {
+        c.lineWidth = width;
+        c.strokeStyle = colour;
+        c.beginPath();
+        c.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, r - 27 - inset);
+        c.stroke();
+      }
+      border(3, 18, '#022f3c33');
+      border(10, 4, '#043f49b0');
+      border(12, 1.2, '#a3f9d981');
+      c.setLineDash([5, 5.5]);
+      border(17, 3.4, '#043b3fc9');
+      border(17, 1.9, '#ffe9a8cd');
       c.setLineDash([]);
+      border(23, 1, '#acf7dc63');
+      c.restore();
       c.strokeStyle = '#fffec13b';
       c.lineWidth = 2.5;
       for (const size of [146, 154]) {
@@ -199,7 +249,7 @@ export function studio(wide, span) {
     },
     1.65
   );
-  print(group, felt, tw - 54, th - 54, r - 27, 0, cy, 0);
+  print(group, felt, tw - 54, th - 54, r - 27, 0, cy, 0, false, 0, 0, 'felt');
   for (const s of [-1, 1])
     for (const t of [-1, 1]) {
       lathe(s * (tw / 2 - 130), cy + t * (th / 2 - 150), -230, 44, 28, 354, caramel);
@@ -221,6 +271,16 @@ export function studio(wide, span) {
       gradient.addColorStop(1, '#62ded5');
       c.fillStyle = gradient;
       c.fillRect(0, 0, w, h);
+      // Short broken reflections, denser towards the sunny end of the pier.
+      for (let i = 0; i < 106; i++) {
+        const t = i / 106;
+        const x = w * 0.58 + Math.sin(i * 91.216) * Math.cos(i * 13.84) * (14 + t * 42);
+        const y = h * (0.08 + 0.84 * t);
+        c.fillStyle = i % 3 === 0 ? '#fff7af88' : '#c7fff378';
+        c.beginPath();
+        c.ellipse(x, y, 1 + 5 * Math.abs(Math.sin(i * 37)), 0.66 + 0.4 * t, 0, 0, pi * 2);
+        c.fill();
+      }
       for (let j = 0; j < 620; j++) {
         c.fillStyle = j % 2 ? '#99ffff40' : '#124e8a12';
         c.beginPath();
@@ -341,17 +401,23 @@ export function studio(wide, span) {
     for (let j = -3; j <= 3; j++) {
       const a = (j + side * 0.4) * 0.34;
       const len = 205 + Math.cos(j * 3.52) * 43;
-      m.oval(
-        Math.sin(a) * len,
-        Math.sin(j * 8) * 69,
-        Math.cos(a) * len,
-        48,
-        31,
-        len,
-        ['#149b7a', '#4db952', '#a0d438'][(j + 3) % 3],
-        0.17 * Math.sin(j),
-        a
-      );
+      const blade = new T.SphereGeometry(1, 12, 8);
+      // The leaf veins follow its bend and taper. Vary both the actual
+      // surface and its local colour so the ribs hold up against bright sky.
+      const pos = blade.attributes.position;
+      const shades = new Float32Array(pos.count);
+      const col = new T.Color(['#0c957a', '#54b74b', '#abd839'][(j + 3) % 3]);
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i);
+        const t = pos.getX(i);
+        shades[i] = (0.79 + 0.25 * z) * (Math.abs(t) < 0.01 ? 1.4 : t < 0 ? 1 : 0.8);
+        pos.setX(i, t * (1 - 0.24 * z));
+        pos.setY(i, pos.getY(i) + 0.38 * z * z + 0.16 * Math.abs(pos.getX(i)));
+      }
+      blade.setAttribute('tint', new T.Float32BufferAttribute(shades, 1));
+      blade.scale(48, 31, len);
+      blade.computeVertexNormals();
+      m.add(blade, col, Math.sin(a) * len, Math.sin(j * 8) * 69, Math.cos(a) * len, 0.17 * Math.sin(j), a);
       if (j % 2) m.oval(j * 34, -56, 132 - 19 * j, 19, 18, 22, '#ff7052');
     }
     m.finish(false);
@@ -368,9 +434,9 @@ function cushion(g, width, color) {
   lathe(0, 0, 5, r - 4, r - 9, 9, caramel);
   oval(0, 0, 19, r, r, 23, color);
   ring(0, 0, 14, r - 1, 2.75, '#ffe39a');
-  for (let j = 0; j < 12; j++) {
-    const a = (j * Math.PI) / 6;
-    oval((r - 9) * Math.cos(a), (r - 9) * Math.sin(a), 25, 3, 3, 2, '#ffe09c');
+  for (let j = 0; j < 32; j++) {
+    const a = (j * Math.PI) / 16;
+    slab((r - 1) * Math.cos(a), (r - 1) * Math.sin(a), 23, 1.9, 7, 1.8, 0, '#fff1cc', 0, a);
   }
   for (const side of [-1, 1]) {
     slab(side * (r - 9), 0, 31, 21, 91, 27, 10, color);
@@ -414,7 +480,11 @@ function vault(g) {
   lid.slab(-25, 0, 2, 44, 58, 4, 2, enamel);
   lid.slab(-25, 0, -3, 41, 55, 3, 1, '#176083');
   for (const y of [-19, 0, 19]) lid.lathe(-47, y, -2, 2.2, 2.2, 9, '#e2eafa', 0, pi / 2);
-  for (const dx of [-43, -7]) for (const y of [-25, 25]) lid.lathe(dx, y, 4, 1.7, 1.7, 1, gold);
+  for (const dx of [-43, -7])
+    for (const y of [-25, 25]) {
+      lid.lathe(dx, y, 4, 2.25, 2.5, 1.5, gold);
+      lid.slab(dx, y, 4.8, 3.5, 0.96, 0.45, 0, navy, 0, y > 0 ? 0.52 : -0.36);
+    }
   lid.ring(-25, -1, 4, 15, 2, '#ffcc53');
   lid.lathe(-25, -1, 5, 13, 13, 4, navy);
   for (let i = 0; i < 12; i++) {
@@ -428,7 +498,7 @@ function vault(g) {
   const dial = new T.Group();
   door.add(dial);
   dial.position.set(-25, -1, 8);
-  const brass = model(dial, 84);
+  const brass = model(dial, 84, false, 'metal');
   brass.lathe(0, 0, 2, 7, 8, 6, gold);
   for (let i = 0; i < 3; i++) {
     const a = (i * 2 * Math.PI) / 3;
@@ -446,10 +516,10 @@ function bell(g) {
   m.lathe(0, 0, -14, 21, 24, 7, '#994123');
   m.finish();
   m.oval(0, 0, -9, 27, 27, 26, '#f9ad23');
+  m.ring(0, 0, 14.3, 11.3, 1, '#ffe379');
   m.ring(0, 0, -9, 27, 2.6, '#ffde68');
   m.ring(0, 0, -5, 26, 1, '#c27119');
-  m.oval(-14, -13, 8, 4, 3, 5, '#fff6b0', 0.56, -0.72);
-  const dome = m.finish();
+  const dome = m.finish(true, 'metal');
   m.lathe(0, 0, 18, 4, 5, 11, navy);
   m.lathe(0, 0, 24, 10, 10, 5, '#aa3129');
   m.oval(0, 0, 26, 10, 10, 4, '#ff5947');
@@ -512,7 +582,7 @@ function purse(g, o) {
       }
 
       const token = place(stack, new T.Group(), x, 0, z);
-      place(token, m.finish(), -x, 0, -z);
+      place(token, m.finish(true, 'metal'), -x, 0, -z);
       g.userData.tokens.push({ token, x, z });
     }
     stacks.push(stack);
@@ -522,7 +592,7 @@ function purse(g, o) {
 // A player is a turned wooden animal. Its eyes, muzzle, ears, bib and paws
 // are solid pieces, with a private fan facing the far side of the table.
 function friend(g, o) {
-  const { slab, lathe, oval, ring, finish } = model(g);
+  const { slab, lathe, oval, ring, finish } = model(g, 29, false, 'toy');
   const look = o.look;
   const i = look?.shape ?? o.style ?? o.seat % 6,
     col = look?.color || ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
@@ -663,7 +733,7 @@ function friend(g, o) {
     if (look?.face === 'stars')
       for (let j = 0; j < 3; j++) oval(s * ex, ey - 5, ez, 2, 2, 10, gold, 0, (j * pi) / 3);
   }
-  rig.eyes = pivot(finish(), 0, ey, ez);
+  rig.eyes = pivot(finish(true, 'enamel'), 0, ey, ez);
   rig.head.attach(rig.eyes);
   for (const s of [-1, 1]) {
     oval(s * 44, -50, 34, 16, 21, 17, col);
@@ -950,7 +1020,7 @@ function stall(g, o) {
   m.finish();
 }
 function letters(group) {
-  const m = model(group, 32);
+  const m = model(group, 48);
   for (let i = 0; i < 4; i++) {
     const path = new T.Shape();
     const trace = (points) => {
@@ -1387,7 +1457,7 @@ export function solid(o, sides) {
         a
       );
     }
-    print(g, o.pic, w * 0.88, h * 0.88, w * 0.44, 0, 0, d / 2 + 0.06);
+    print(g, o.pic, w * 0.88, h * 0.88, w * 0.44, 0, 0, d / 2 + 0.06, false, 0, 0, 'metal');
   } else if (kind === 'stand') {
     m.slab(0, 0, 0, w, h, d, Math.min(d * 0.4, 7), o.edge || caramel);
     m.slab(0, 0, d * 0.35, w - 5, h - 5, d * 0.5, 3, o.tint || birch);
@@ -1432,7 +1502,11 @@ export function solid(o, sides) {
       isPaper ? r : r - 2,
       0,
       0,
-      d / 2 + (isPaper ? 0.06 : isKey ? 1.2 : 0.5)
+      d / 2 + (isPaper ? 0.06 : isKey ? 1.2 : 0.5),
+      false,
+      0,
+      0,
+      isPaper ? 'paper' : isTray && !o.arcade ? 'maple' : isKey ? 'enamel' : null
     );
 
     if (o.mark === 'check') {
@@ -1449,10 +1523,23 @@ export function solid(o, sides) {
       m.slab(x + 2, y + 0.3, 4, 11, 2.2, 1, 0, white, 0, 0.89);
     }
     if (isPaper) {
-      g.userData.reverse = print(g, o.back, w - 0.6, h - 0.6, r, 0, 0, -d / 2 - 0.06, false, pi).material;
+      g.userData.reverse = print(
+        g,
+        o.back,
+        w - 0.6,
+        h - 0.6,
+        r,
+        0,
+        0,
+        -d / 2 - 0.06,
+        false,
+        pi,
+        0,
+        'paper'
+      ).material;
       g.userData.blank = o.back;
     }
   }
-  m.finish();
+  m.finish(true, kind === 'coin' ? 'metal' : kind === 'stand' || kind === 'tray' ? 'maple' : undefined);
   return g;
 }
