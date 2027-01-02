@@ -77,9 +77,19 @@ try {
   await tap(host, 'createRoom');
   await screen(host, 'lobby');
   const code = (await read(host)).online.code;
+  await tap(host, 'addBot');
+  await host.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.seats[1]?.bot);
+  assert.equal((await read(host)).online.seats[1].profile, null);
   const guest = await open(webkit, '?room=' + code);
   await tap(guest, 'connect');
   await screen(guest, 'lobby');
+  assert.equal((await read(guest)).online.seat, 1);
+  assert.equal((await read(guest)).online.seats[2].bot, true);
+  assert.equal(await guest.locator('[data-action="removeBot"]').count(), 0);
+  await host.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.seats.length === 3);
+  await tap(host, 'removeBot');
+  for (const page of [host, guest])
+    await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.seats.length === 2);
   await tap(host, 'netStart');
   for (const page of [host, guest]) {
     await screen(page, 'roll');
@@ -98,6 +108,14 @@ try {
     await page.waitForFunction(() => window.chimes === 1);
   }
   assert(!(await read(other)).actions.some((o) => o.action === 'deck'));
+  await tap(other, 'emotions');
+  await tap(other, 'cheer1');
+  for (const page of [active, other]) {
+    await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.cheer?.face === 1);
+    const after = await read(page);
+    assert.equal(after.online.cheer.seat, (await read(other)).online.seat);
+    assert.equal(after.online.rev, a.online.rev);
+  }
   await tap(other, 'shop');
   await tap(other, 'bets');
   await tap(other, 'guess' + a.game.turn);

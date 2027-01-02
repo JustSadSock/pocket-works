@@ -4,6 +4,8 @@ import { installMobileRuntime } from '../../shared/mobile-runtime.js';
 import { createWorkshopMode } from '../../shared/workshop-mode.js';
 import {
   create,
+  faces,
+  botReaction,
   sideAction,
   quote,
   powers,
@@ -95,7 +97,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.11.0',
+  version: '1.12.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -409,7 +411,7 @@ function schedule() {
     !u.vault &&
     !u.selected.length &&
     !u.sending &&
-    (!u.net || u.net.host)
+    (!u.net || (u.net.host && !u.net.botSeats))
   ) {
     pending = setTimeout(
       () => {
@@ -430,6 +432,7 @@ function clear() {
   clearTimeout(noticeTimer);
 }
 function goto(screen) {
+  if (screen !== 'play') u.wheel = false;
   if (screen !== 'shop' && u.payout) {
     clearTimeout(payoutTimer);
     u.spinning = false;
@@ -504,6 +507,7 @@ function commit(a, spinSeat) {
     observer = manualSpin ? spinSeat : viewer(),
     before = capture(g, observer),
     bank = g.bank,
+    previousOwner = g.owner,
     oldHand = ownHand().slice(),
     actor = manualSpin
       ? observer
@@ -515,6 +519,13 @@ function commit(a, spinSeat) {
   if (!line) {
     notice('Действие недоступно');
     return;
+  }
+  if (performance.now() - lastBotCheer > 5500) {
+    const reaction = botReaction(g, actor, a, previousOwner);
+    if (reaction) {
+      showCheer(reaction.seat, reaction.face);
+      lastBotCheer = performance.now();
+    }
   }
   if (manualSpin) {
     save();
@@ -657,6 +668,10 @@ function offline() {
 function receive(next, joined) {
   const old = u.net,
     g = next.game;
+  if (!joined && old?.game && old.match === next.match && next.cheer && next.cheer.n > (old.cheer?.n || 0)) {
+    old.cheer = next.cheer;
+    showCheer(next.cheer.seat, next.cheer.face);
+  }
   if (!joined && old?.game && next.bell && next.bell.n > (old.bell?.n || 0)) {
     old.bell = next.bell;
     chime(next.bell.seat);
@@ -704,6 +719,7 @@ function receive(next, joined) {
   u.code = '';
   if (!g) {
     if (old && next.seats.length > old.seats.length) play('coin');
+    if (old && next.seats.length < old.seats.length) play('back');
     if (u.screen === 'depart' && old?.phase === 'lobby') return refresh();
     return goto('lobby');
   }
@@ -897,6 +913,10 @@ function netAction(cmd) {
       offline();
       goto('online');
       break;
+    case 'addBot':
+    case 'removeBot':
+      if (u.net?.host && u.net.botSeats && u.screen === 'lobby') commit({ type: cmd });
+      break;
     case 'netStart':
       commit({ type: 'start' });
       break;
@@ -993,7 +1013,37 @@ function closeNotes() {
   u.page = 0;
   refresh();
 }
+let lastCheer = -Infinity,
+  lastBotCheer = -Infinity;
+function showCheer(seat, face) {
+  if (u.screen !== 'play' || !faces[face]) return;
+  table.emote(seat, face, seat === viewer());
+  play(['catch', 'coin', 'bite', 'no', 'back', 'key'][face], 0, 0.56);
+}
 function action(cmd) {
+  if (cmd === 'emotions') {
+    if (u.screen !== 'play') return;
+    u.wheel = !u.wheel;
+    play(u.wheel ? 'lift' : 'back');
+    return refresh();
+  }
+  if (cmd.startsWith('cheer') && u.wheel) {
+    const face = Number(cmd.slice(5));
+    if (!faces[face]) return;
+    if (u.net && performance.now() - lastCheer < 1950) {
+      table.nudge('mood' + face);
+      play('no', 0, 0.4);
+      return;
+    }
+    u.wheel = false;
+    refresh();
+    if (u.net) {
+      lastCheer = performance.now();
+      network.send({ type: 'cheer', match: u.net.match, face });
+    } else showCheer(viewer(), face);
+    return;
+  }
+
   if (cmd === 'ring') {
     if (lastRoom === u.net?.code && performance.now() - lastRing < (u.net ? 6000 : 1250)) {
       table.nudge('bell');
@@ -1365,6 +1415,7 @@ function action(cmd) {
   }
 }
 function back() {
+  if (u.wheel) return action('emotions');
   if (u.screen === 'help') return closeNotes();
   if (u.vault) return action('vault');
   if (u.spinning) return;
@@ -1419,6 +1470,7 @@ nav.addEventListener('pointerdown', (e) => {
   if (pointer || e.button !== 0) return;
   const o = pick(e) || items.find((o) => o.id === e.target.dataset.piece);
   if (!o) {
+    if (u.wheel) return action('emotions');
     pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, orbit: true, leaf: u.screen === 'help' };
     nav.setPointerCapture(e.pointerId);
     return;
@@ -1560,11 +1612,14 @@ function debug() {
     webgl: table.webgl,
     camera: table.debug(),
     notebook: screen === 'help' ? chapters(u.net)[u.page].key : undefined,
+    emotions: !!u.wheel,
     avatar: u.profile?.source || 'guest',
     coordinates: 'CSS px from upper left, x right, y down',
     notice: u.notice,
     online: u.net && {
       bell: u.net.bell,
+      cheer: u.net.cheer,
+      botSeats: u.net.botSeats,
       code: u.net.code,
       seat: u.net.me,
       host: u.net.host,

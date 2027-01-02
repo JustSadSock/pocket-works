@@ -524,7 +524,7 @@ function purse(g, o) {
 function friend(g, o) {
   const { slab, lathe, oval, ring, finish } = model(g);
   const look = o.look;
-  const i = look?.shape ?? o.seat % 6,
+  const i = look?.shape ?? o.style ?? o.seat % 6,
     col = look?.color || ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
   const dark = '#39203c',
     cream = '#fff0cd';
@@ -569,6 +569,11 @@ function friend(g, o) {
   }
   const z = 119;
   oval(0, -5, z, 61, 53, 53, col);
+  if (o.bot) {
+    // A little wind-up key just behind the ear identifies the automaton.
+    lathe(46, 3, z + 40, 3.5, 3.5, 32, '#dd9125', 0, 0.32);
+    for (const side of [-1, 1]) ring(50 + side * 8, -1, z + 60, 8.5, 3.5, gold, Math.PI / 2);
+  }
   if (i === 6) {
     for (const s of [-1, 1]) {
       oval(s * 30, -8, z + 36, 23, 24, 26, col);
@@ -1138,9 +1143,94 @@ function calf(g, royal) {
   }
   g.userData.calf = { body, tail, drops };
 }
+// Lacquered tokens: every expression is raised geometry, including eyes,
+// tear drops, glasses and the little enamel hearts.
+function expression(g, o) {
+  const m = model(g, 54),
+    face = o.face,
+    ink = '#362037',
+    pink = '#ff4468';
+  if (o.kind === 'wheel') {
+    m.lathe(0, 0, -3, 124, 120, 15, '#9f4b23');
+    m.lathe(0, 0, 3, 119, 124, 10, '#f9a130');
+    m.lathe(0, 0, 8, 110, 110, 6, '#106265');
+    m.ring(0, 0, 11, 112, 3.5, '#ffdc79');
+    m.ring(0, 0, 11, 36, 2.6, '#ffcb60');
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI) / 18,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      m.oval(118 * c, 118 * s, 8, 2.5, 2.5, 2.3, i % 2 ? '#fff1ad' : '#eb5c3d');
+      if (!(i % 6)) m.slab(73 * c, 73 * s, 11, 64, 3.1, 3, 1.5, '#419188', 0, a);
+    }
+    m.finish();
+    return;
+  }
+  const color = ['#ffbd24', '#ff88ac', '#93e6eb', '#ff623f', '#a8b2ff', '#ffcc34', '#ffcd39'][face];
+  if (o.bubble) {
+    m.oval(0, -30, 1, 6, 6, 4, white);
+    m.oval(-2, -41, 0, 3, 3, 2, white);
+  }
+  m.lathe(0, 0, 0, 30, 30, 7, o.bubble ? white : '#ad5328');
+  m.ring(0, 0, 4, 28.5, 2.7, o.bubble ? white : '#fff0af');
+  m.oval(0, 0, 4, 27, 27, 9.6, color);
+  const eye = (x, y, w, h, c = ink, rz = 0, z = 14) => m.oval(x, y, z, w, h, 2, c, 0, 0, rz);
+  const curve = (x, y, w, h, c = ink, th = 1.6) => {
+    for (let j = -5; j <= 5; j++) eye(x + (w * j) / 5, y + h * (1 - (j * j) / 25), th, th, c, 0, 14);
+  };
+  for (const s of [-1, 1]) {
+    const x = s * 10;
+    if (face === 0) curve(x, 4, 5, 5);
+    if (face === 1) {
+      const a = new T.Shape();
+      a.moveTo(0, -7);
+      a.bezierCurveTo(-16, 4, -5, 12, 0, 5);
+      a.bezierCurveTo(5, 12, 16, 4, 0, -7);
+      m.relief(a, x, 6, 12, 4, 0.8, '#e91848', s * 0.12);
+      eye(x - 3.3, 10, 1.6, 1, white, 0.5, 16);
+    }
+    if (face === 2 || face === 6) {
+      if (face === 2) eye(x, 5, 7, 8, white);
+      eye(x, 5, face === 6 ? 3 : 3.5, face === 6 ? 5 : 5.2, ink, 0, 15);
+      eye(x - 1, 7, 1.25, 1.6, white, 0, 17);
+    }
+    if (face === 3) {
+      eye(x, 4, 3.8, 4.5);
+      eye(x, 9, 8, 2.3, ink, s * 0.48, 16);
+      for (let j = 0; j < 3; j++) m.oval(s * (24 + j * 3), 12 + j * 4, 8, 5 - j * 0.8, 5 - j * 0.8, 4, white);
+    }
+    if (face === 4) {
+      curve(x, 6, 5, 3);
+      eye(x, 12, 5, 1.6, ink, -s * 0.4);
+      m.slab(x, -6, 14, 6, 21, 3, 1.3, '#17bbff');
+      eye(x, -15, 4, 6, '#32caff');
+      eye(x - 1, -10, 1, 5, white, 0, 16);
+    }
+    if (face === 5) {
+      m.slab(x, 5, 15, 17, 12, 4, 2, ink);
+      eye(x - 3, 6, 1.4, 5, '#92f3ff', -0.55, 17);
+    }
+    if ([0, 1, 2, 6].includes(face)) eye(17 * s, -4, 4, 2.2, face === 1 ? '#fd3870' : '#ff8080', s * 0.2, 12);
+  }
+  if (face === 5) m.slab(0, 10, 15, 42, 3, 4, 1.4, ink);
+  if (face < 2) {
+    eye(0, -8, 11, 8.5);
+    eye(0, -12, 6.8, 4, pink, 0, 16);
+    if (!face) m.slab(0, -4, 16, 17, 4, 2, 1.1, white);
+  } else if (face === 2) eye(0, -11, 5.2, 7.4);
+  else if (face === 4) {
+    eye(0, -9, 6.7, 7.7);
+    eye(0, -13, 4, 3, pink, 0, 16);
+  } else curve(0, face === 3 ? -13 : -6, 9, face === 3 ? 5 : -6);
+  m.finish();
+}
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'reaction' || kind === 'wheel') {
+    expression(g, o);
+    return g;
+  }
   if (kind === 'notebook') {
     const m = model(g, 46),
       open = o.open,

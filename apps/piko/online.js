@@ -13,7 +13,7 @@ const failures = {
   invalid_token: 'Сессия истекла. Войдите заново.',
   illegal_move: 'Этот ход недоступен',
   stale_move: 'Стол обновился. Повторите ход.',
-  host_only: 'Начинает ведущий',
+  host_only: 'Только для ведущего',
   seat_online: 'Игрок уже вернулся',
   waiting: 'Ждём второго игрока',
   not_in_room: 'Место больше не доступно',
@@ -41,6 +41,7 @@ export function rooms({ state, status, failure, rejected, awarded }) {
     timeout,
     retry,
     pulse,
+    botTimer,
     lock;
   function remember(data) {
     saved = data;
@@ -53,6 +54,7 @@ export function rooms({ state, status, failure, rejected, awarded }) {
     clearTimeout(retry);
     clearTimeout(timeout);
     clearInterval(pulse);
+    clearTimeout(botTimer);
     const c = client;
     client = null;
     if (leave && c?.roomId)
@@ -153,6 +155,16 @@ export function rooms({ state, status, failure, rejected, awarded }) {
       });
       function apply(view, joined) {
         clearTimeout(timeout);
+        clearTimeout(botTimer);
+        // The room sets the deadline. Other seats are delayed backups in
+        // case the host leaves, loses connectivity or backgrounds the tab.
+        if (view.botAt != null && view.phase === 'play') {
+          const { match, rev } = view;
+          const delay = Math.max(0, view.botAt - view.serverTime) + (view.host ? 30 : 630 + view.me * 90);
+          botTimer = setTimeout(() => {
+            if (current() && !document.hidden) send({ type: 'botStep', match, rev });
+          }, delay);
+        }
         const g = view.game;
         if (g) {
           // Preserve the offline layout's array-length contract. Unknown

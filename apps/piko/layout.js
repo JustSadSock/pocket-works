@@ -4,6 +4,8 @@ import { backs, unlocked, collection } from './collection.js';
 import { appearance } from './profile.js';
 import {
   powers,
+  faces,
+  character,
   fishingReward,
   fishingGoal,
   quote,
@@ -274,6 +276,8 @@ export function layout(u, W, H) {
       passed = g?.passed.includes(index) && live;
     prop('friend' + index, 'friend', x, y, 0, 140, 140, 0, {
       seat: index,
+      bot: q?.bot,
+      style: q?.style,
       look,
       passed,
       cmd: play ? 'wave' + index : null,
@@ -283,7 +287,7 @@ export function layout(u, W, H) {
       active: on,
       scale: f,
       a,
-      tag: [index, on, !!q, look?.key].join(),
+      tag: [index, on, !!q, q?.bot, q?.style, look?.key].join(),
       delay: j * 35,
     });
     if (q) {
@@ -566,8 +570,10 @@ export function layout(u, W, H) {
     text('status', u.connection, mid, y + 156, w, 17, navy, 12);
     btn('cancel', 'Отмена', mid, y + 212, w, 49, 'cancelNet', light);
   } else if (s === 'lobby') {
-    const { y, w } = panel('Комната', 506, 375);
-    const ready = net.seats.filter((q) => q.online).length;
+    const manage = net.botSeats && net.host;
+    const { y, w } = panel('Комната', manage ? 540 : 506, 375);
+    const bots = net.seats.filter((q) => q.bot).length;
+    const ready = net.seats.filter((q) => q.online || q.bot).length;
     btn('copy', net.code.split('').join(' '), mid, y + 94, w, 57, 'copy', blue, 27, {
       label: 'Скопировать код ' + net.code,
     });
@@ -577,11 +583,12 @@ export function layout(u, W, H) {
     for (let i = 0; i < 6; i++) {
       const seat = net.seats[i],
         x = mid + ((i % 2) - 0.5) * (w / 2 + 6),
-        yy = y + 256 + Math.floor(i / 2) * 51;
+        yy = y + 252 + Math.floor(i / 2) * 49;
       prop('pawn' + i, 'marker', x - w / 4 + 20, yy, 13, 31, 31, 8, {
         tint: seat ? swatch[i] : '#bf8855',
         look: appearance(u, i),
-        tag: 'seat' + i + !!seat + appearance(u, i)?.key,
+        bot: !!seat?.bot,
+        tag: 'seat' + i + !!seat + !!seat?.bot + appearance(u, i)?.key,
         delay: 35 * i,
       });
       text(
@@ -597,7 +604,15 @@ export function layout(u, W, H) {
       if (seat)
         text(
           'who' + i,
-          !seat.online ? 'Нет связи' : i === net.me ? 'Это вы' : seat.guest ? 'Гость' : 'Pocket ID',
+          seat.bot
+            ? 'Бот · ' + character(seat, i).title
+            : !seat.online
+              ? 'Нет связи'
+              : i === net.me
+                ? 'Это вы'
+                : seat.guest
+                  ? 'Гость'
+                  : 'Pocket ID',
           x + 17,
           yy + 11,
           w / 2 - 46,
@@ -607,24 +622,54 @@ export function layout(u, W, H) {
         );
     }
     const canStart = net.host && ready > 1;
-    text(
-      'ready',
-      u.sending
-        ? 'Начинаем…'
-        : ready < 2
-          ? 'Ждём ещё одного игрока'
-          : net.host
-            ? 'За столом  ·  ' + net.seats.length + ' из 6'
-            : 'Ведущий скоро начнёт партию',
-      mid,
-      y + 407,
-      w,
-      16,
-      navy,
-      12
-    );
-    if (canStart) pair('room', ['Выйти', 'Начать'], ['depart', 'netStart'], y + 457, w);
-    else btn('depart', 'Выйти', mid, y + 457, w, 49, 'depart', light);
+    if (manage) {
+      const add = net.seats.length < 6,
+        remove = bots > 0;
+      btn(
+        'removeBot',
+        '−',
+        mid - w / 2 + 32,
+        y + 409,
+        64,
+        48,
+        remove && !u.sending ? 'removeBot' : null,
+        remove ? light : '#d6ad83',
+        28,
+        { label: 'Убрать бота' }
+      );
+      text('botTotal', 'Боты  ·  ' + bots, mid, y + 408, w - 146, 21, navy, 14);
+      btn(
+        'addBot',
+        '+',
+        mid + w / 2 - 32,
+        y + 409,
+        64,
+        48,
+        add && !u.sending ? 'addBot' : null,
+        add ? green : '#d6ad83',
+        28,
+        { label: 'Добавить бота' }
+      );
+    } else
+      text(
+        'ready',
+        u.sending
+          ? 'Начинаем…'
+          : ready < 2
+            ? 'Ждём ещё одного игрока'
+            : net.host
+              ? 'За столом  ·  ' + net.seats.length + ' из 6'
+              : 'Ведущий скоро начнёт партию',
+        mid,
+        y + 407,
+        w,
+        16,
+        navy,
+        12
+      );
+    const base = y + (manage ? 486 : 457);
+    if (canStart) pair('room', ['Выйти', 'Начать'], ['depart', 'netStart'], base, w);
+    else btn('depart', 'Выйти', mid, base, w, 49, 'depart', light);
   } else if (s === 'depart' || s === 'forget') {
     const { y, w } = panel(s === 'forget' ? 'Забыть комнату?' : 'Выйти из комнаты?', 254);
     text(
@@ -1116,7 +1161,7 @@ export function layout(u, W, H) {
   } else if (s === 'wallet') {
     const q = players[u.purse],
       amount = q.score;
-    const { y, w } = panel(q.name, 452, 405);
+    const { y, w } = panel(q.bot ? q.name + ' · ' + character(q, u.purse).title : q.name, 452, 405);
     text('balance', fmt(amount) + ' / 50', mid, y + 85, w, 24, navy, 13);
     const n = Math.ceil(amount / 2);
     const columns = Math.max(10, Math.ceil(n / 5)),
@@ -1762,6 +1807,65 @@ export function layout(u, W, H) {
       list.push(o);
     }
   }
+  // Keep the hand and its selection in place underneath the wheel.
+  if (play && (!net || net.cheer !== undefined)) {
+    const x = wide ? 12 : -159 - fold * 72,
+      y = wide ? 161 : g.bank ? -60 : -33;
+    if (!u.wheel)
+      prop('moods', 'reaction', x, y, 10, 60, 60, 10, {
+        pitch: 0.57,
+        scale: 0.83,
+        face: 6,
+        cmd: 'emotions',
+        label: 'Колесо эмоций',
+      });
+    else {
+      for (const o of list) o.cmd = null;
+      const pitch = view.tilt,
+        cs = Math.cos(pitch),
+        sn = Math.sin(pitch);
+      const k = wide ? 1.07 : 1;
+      const centerY = wide ? -87 : -131,
+        centerZ = wide ? 162 : 198;
+      const from = { x, y, z: 38, k: 0.16 };
+      prop('moodWheel', 'wheel', 0, centerY, centerZ, 244, 244, 0, {
+        pitch,
+        scale: k,
+        from,
+      });
+      faces.forEach((label, face) => {
+        const a = (face * Math.PI) / 3;
+        const dy = 73 * k * Math.cos(a);
+        prop(
+          'mood' + face,
+          'reaction',
+          73 * k * Math.sin(a),
+          centerY + dy * cs - 19 * sn,
+          centerZ + dy * sn + 19 * cs,
+          60,
+          60,
+          0,
+          {
+            face,
+            label,
+            cmd: 'cheer' + face,
+            from,
+            scale: 1.04 * k,
+            pitch,
+            delay: face * 24,
+            tag: 'mood' + face,
+          }
+        );
+      });
+      btn('moodCancel', '×', 0, centerY - 19 * sn, 52 * k, 52 * k, 'emotions', red, 31, {
+        z: centerZ + 19 * cs - 4,
+        pitch,
+        r: 25,
+        label: 'Закрыть эмоции',
+        from,
+      });
+    }
+  }
   return { list, view };
   function gameplay() {
     const bot = viewer !== g.turn || (!net && p.bot),
@@ -2032,7 +2136,7 @@ export function layout(u, W, H) {
     sign(
       'stockLabel',
       [left ? '×' + Math.min(2, left) + ' · ' + left : 'Пусто'],
-      deckX + (wide ? -82 : g.bank ? -25 : 5),
+      deckX + (wide ? -82 : g.bank ? -25 : 56),
       wide ? 134 : g.bank ? 101 : stampY,
       4,
       wide ? 70 : 79,
@@ -2196,7 +2300,7 @@ export function layout(u, W, H) {
     const actionKey = (id, label, x, w, cmd = id, col = white, sz = 15) =>
       btn(id, label, x, bottom, w, 37, cmd, col, sz, { z: 19, d: 12, pitch: 0.19 });
     if (g.bankNo && g.passed.includes(viewer)) {
-      const extra = net && !net.seats[g.turn].online;
+      const extra = net && !net.seats[g.turn].online && !(net.botSeats && p.bot);
       const size = (inner - (extra ? 94 : 5)) / 2;
       actionKey('predict', 'Ставки', -inner / 2 + size / 2, size, 'dreamBet' + viewer, gold, 17);
       actionKey('catch', 'Рыбалка', -inner / 2 + size * 1.5 + 6, size, 'dreamFish' + viewer, blue, 17);
@@ -2217,7 +2321,7 @@ export function layout(u, W, H) {
       return;
     }
     if (bot && !special) {
-      if (net && !net.seats[g.turn].online)
+      if (net && !net.seats[g.turn].online && !(net.botSeats && p.bot))
         actionKey(
           'standIn',
           p.bot ? 'Ход бота' : 'Бот за ' + p.name,
