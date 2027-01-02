@@ -150,54 +150,91 @@ export function coin(ctx, half = false) {
   shine(29, 22, 9, '#fffde9');
 }
 export function cloth(ctx, w, h) {
-  const { box, save, oval, line, shine, path } = brush(ctx);
-  let seed = 7241;
-  function random() {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  }
-  const wash = ctx.createRadialGradient(
-    w * 0.43,
-    h * 0.39,
-    w * 0.06,
-    w * 0.51,
-    h * 0.51,
-    Math.max(w, h) * 0.7
-  );
-  wash.addColorStop(0, '#41bca7');
-  wash.addColorStop(0.6, '#219b8d');
-  wash.addColorStop(1, '#096b69');
+  // Diagonal nap. Paired short strokes are part of the cloth map so the
+  // renderer can filter the threads down to subpixel sizes in the overview.
+  ctx.save();
+  const wash = ctx.createRadialGradient(w * 0.39, h * 0.32, 16, w * 0.48, h * 0.49, Math.max(w, h) * 0.63);
+  wash.addColorStop(0, '#45bba4');
+  wash.addColorStop(0.54, '#188f81');
+  wash.addColorStop(0.87, '#08605b');
+  wash.addColorStop(1, '#0a464c');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
   const tile = document.createElement('canvas');
-  tile.width = tile.height = 160;
+  tile.width = tile.height = 96;
   const t = tile.getContext('2d');
-  for (let i = 0; i < 160 * 160; i++) {
-    t.fillStyle = random() > 0.5 ? '#e8ffd5' : '#0a534b';
-    t.globalAlpha = random() * 0.17;
-    t.fillRect(i % 160, Math.floor(i / 160), 1, 1);
+  let seed = 7241;
+  for (let row = 0; row < 48; row++) {
+    for (let col = -1; col < 25; col++) {
+      seed = (seed * 16807) % 2147483647;
+      const x = 4 * col + (row % 4),
+        y = row * 2;
+      t.globalAlpha = 0.04 + (0.12 * seed) / 2147483647;
+      t.fillStyle = '#b0ffd8';
+      t.fillRect(x, y, 2, 1);
+      t.fillStyle = '#093e46';
+      t.fillRect(x + 1, y + 1, 2, 1);
+    }
   }
   ctx.save();
-  ctx.scale(0.65, 0.65);
+  ctx.scale(0.67, 0.67);
   ctx.fillStyle = ctx.createPattern(tile, 'repeat');
   ctx.fillRect(0, 0, w * 2, h * 2);
   ctx.restore();
-  for (let x = 46; x < w; x += 63)
-    for (let y = 49; y < h; y += 63) shine(x + (Math.floor(y / 63) % 2) * 30, y, 3.5, '#ebffc522');
+
+  // Debossed flower rosette, picked up from the printed backs.
+  ctx.translate(w / 2, h / 2);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(-9, 161);
+    ctx.quadraticCurveTo(0, 165, 0, 178);
+    ctx.quadraticCurveTo(0, 165, 9, 161);
+    ctx.quadraticCurveTo(0, 160, 0, 155);
+    ctx.quadraticCurveTo(0, 160, -9, 161);
+    ctx.fillStyle = '#d6ffe535';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, 99, 24, 43, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#bdffdf1b';
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 export function maple(ctx, w, h) {
-  const { box, line } = brush(ctx);
+  const { box } = brush(ctx);
   const g = ctx.createLinearGradient(0, 0, w * 0.27, h);
   g.addColorStop(0, '#ffda98');
   g.addColorStop(0.58, '#ecad65');
   g.addColorStop(1, '#ce8747');
   box(0, 0, w, h, 19, g, null);
-  for (let i = 0; i < h; i += 2.1)
-    line(
-      'M0 ' + i + 'q' + w * 0.34 + ' ' + Math.sin(i * 0.12) * 5 + ' ' + w * 0.58 + ' 0t' + w * 0.42 + ' 1',
-      i % 11 < 4 ? '#af5f221a' : '#ffefbd33',
-      1
-    );
+  // Long bands of earlywood turn around two knots. Draw the growth rings
+  // once per board, leaving dark type and small counters on clear stock.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, 19);
+  ctx.clip();
+  for (let row = -8; row < h + 10; row += 2.65) {
+    const y = row + Math.sin(row * 0.047) * 2.4;
+    ctx.beginPath();
+    for (let x = -3; x < w + 6; x += 5) {
+      let bend = 1.3 * Math.sin(x * 0.028 + row * 0.072) + 0.7 * Math.sin(x * 0.045 - row * 0.023);
+      for (const [u, v] of [
+        [0.18, 0.45],
+        [0.84, 0.78],
+      ]) {
+        const dy = (row - v * h) / 18,
+          dx = (x - u * w) / 48;
+        bend += 14 * dy * Math.exp(-dx * dx - dy * dy);
+      }
+      ctx.lineTo(x, y + bend);
+    }
+    ctx.lineWidth = 1.2 + Math.sin(row * 0.6) * 0.55;
+    ctx.strokeStyle = row % 9 < 4 ? '#8b3c1523' : '#fff7b33d';
+    ctx.stroke();
+  }
+  ctx.restore();
   box(6, 6, w - 12, h - 12, 14, null, '#8f562980', 1.7);
   box(8, 8, w - 16, h - 16, 13, null, '#ffecbb98', 1);
 }

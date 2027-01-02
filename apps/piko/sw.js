@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.12.0';
-const APP_VERSION = '1.12.0';
+const CACHE_NAME = 'piko-v1.13.0';
+const APP_VERSION = '1.13.0';
 const RELEASE_DATE = '2027-01-02';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Добавляйте ботов в онлайн-комнаты кнопкой «+» перед стартом. У каждого свой характер и реакции. Нажмите на улыбку на столе, чтобы открыть колесо из шести объёмных эмоций.',
+  'Солнечный свет и мягкие тени на столе. Лакированные фигурки, полированная латунь, матовые карты, узор клёна и прошитый край сукна. Блики меняются при повороте камеры.',
 ];
 const APP_SHELL = [
   './',
@@ -23,6 +23,7 @@ const APP_SHELL = [
   '../../shared/capabilities/cantica-achievements.js',
   '../../shared/capabilities/blockies-achievements.js',
   './studio.js',
+  './materials.js',
   './rules.js',
   './collection.js',
   './layout.js',

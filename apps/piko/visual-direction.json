@@ -6,7 +6,7 @@
     "premise": "A brisk race to steal a pile of brass tokens at a sunny card table.",
     "composition": "Three upright picture cards and solid enamel letters stand in a grooved rail. Across the table each player sits with a private fan, turned wooden animal and score marker.",
     "shapeLanguage": "Small rounded paper corners, milled key edges, round chips and broad petal cuts repeat at two scales.",
-    "surfaceAndMaterial": "Fine teal twill beneath a polished die, screen printed paper and golden birch grain.",
+    "surfaceAndMaterial": "A sewn teal playing surface sits in a brass-inlaid maple rim. Lacquered toys and polished metal catch the skylight as the camera turns. A matte finish protects the six printed inks from glare.",
     "paletteLogic": "Coral starts the game. A cream paper ground isolates six saturated independent suit inks.",
     "typography": "Very heavy rounded Nunito for short labels with custom block lettering on the lid.",
     "signature": "The flower on the cover repeats on the pack. Lift it out of the hand and see the entire set shrink into the pot.",
@@ -45,7 +45,7 @@
     ]
   },
   "production": {
-    "renderer": "A perspective camera orbits one WebGL table. Solid letters, pawns, easel-mounted keys and vector prints share a directional shadow map. Raycasts pick the moving pieces.",
+    "renderer": "A perspective camera orbits one WebGL table. Solid letters, pawns, easel-mounted keys and vector prints share a directional shadow map. Broad shadows soften on the felt and one batch draws contact shadows at each moving base. Raycasts pick the moving pieces.",
     "focalAsset": "An original smiling flower with seven petals on the lead card. Six inks can reprint any one of the ninety-six motifs."
   },
   "motion": {
