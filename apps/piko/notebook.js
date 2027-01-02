@@ -1,4 +1,4 @@
-import { MOLT, power, powers, symbols, reels, fmt } from './rules.js';
+import { MOLT, power, powers, symbols, wheels, fmt } from './rules.js';
 import { card, type, reelIcon } from './print.js';
 import { navy, white, gold } from './art.js';
 
@@ -21,7 +21,11 @@ const notes = [
   ['Замените все остальные карты', 'в руке на столько же новых.', 'Сейф останется закрытым.'],
 ];
 export const bookCard = (id) => index.findIndex((row) => row.includes(power(id)));
-export function chapters(net, local) {
+export function chapters(net, local, count = 3) {
+  const game = net?.game ?? local;
+  const arcade = !game || !!game.arcade;
+  const seats = game?.players.length ?? count;
+
   const tide = net ? !!net.game?.tide : local?.tide !== false;
   const g = net?.game,
     old = g && !g.bankNo,
@@ -39,7 +43,11 @@ export function chapters(net, local) {
         [
           'Дальше',
           'Сыграйте один набор или копите карты.',
-          g && !g.spun ? 'После добора доступен один спин за ход.' : 'Каждый может крутить раз за любой ход.',
+          arcade
+            ? 'Один спин на игрока за банк в любой ход.'
+            : g && !g.spun
+              ? 'После добора доступен один спин за ход.'
+              : 'Каждый может крутить раз за любой ход.',
           'Очки служат и монетами, и счётом.',
         ],
       ],
@@ -71,7 +79,13 @@ export function chapters(net, local) {
       title: ['Соперники', 'Новые карты', 'Защита и банк'][i],
       cards,
     })),
-    { key: 'odds', tab: 2, title: 'Автоматы', odds: true },
+    {
+      key: 'odds',
+      tab: 2,
+      title: arcade ? 'Автоматы · ' + seats + (seats < 5 ? ' игрока' : ' игроков') : 'Автоматы',
+      odds: wheels(game, seats),
+      arcade,
+    },
     ...(old
       ? []
       : [
@@ -79,8 +93,28 @@ export function chapters(net, local) {
             key: 'bets',
             tab: 2,
             title: 'Ставки',
-            rows:
-              g && !g.wagers
+            rows: arcade
+              ? [
+                  [
+                    'Одна ставка на банк',
+                    'Даже до первого набора и после паса.',
+                    'Коэффициент зависит от состава стола,',
+                    'числа карт на руках и владельца банка.',
+                  ],
+                  [
+                    'До 10 монет, на себя до 4',
+                    'Монеты спишутся сразу. За верный выбор',
+                    'вернётся ставка × коэффициент.',
+                    'Ошиблись? Ставка сгорает.',
+                  ],
+                  [
+                    'Возврат без прибыли',
+                    'Банк сгорел, вы выиграли ставку на себя',
+                    'Замком или поставили на соперника',
+                    'и сразу отдали ему банк своим пасом.',
+                  ],
+                ]
+              : g && !g.wagers
                 ? [
                     ['Прогноз', 'Угадайте, кто заберёт банк.', 'Выберите одного игрока.'],
                     ['Когда', 'В этой комнате прогноз доступен', 'по правилам прежней версии.'],
@@ -252,7 +286,7 @@ export function pageText(page) {
   const text = [page.title, ...(page.rows?.flat() || [])];
   if (page.cards) for (const k of page.cards) text.push(powers[k], ...notes[k]);
   if (page.odds)
-    reels.forEach((r, i) =>
+    page.odds.forEach((r, i) =>
       text.push(
         ['Бухта', 'Вишня', 'Корона'][i],
         fmt(r.cost) + ' монет',
@@ -328,7 +362,7 @@ export function printPage(c, w, h, page, number, count, focus, tier) {
     const col = (j) => 118 + step * (j + 0.5);
     type(c, 'Цена', 62, 102, 16, navy);
     type(c, 'Шанс приза', 62, 133, 16, color);
-    reels.forEach((r, j) => {
+    page.odds.forEach((r, j) => {
       type(c, ['Бухта', 'Вишня', 'Корона'][j], col(j), 78, 16, navy, step - 3);
       type(c, fmt(r.cost), col(j), 103, 18);
       type(c, 100 - r.weights[0] * 5 + '%', col(j), 133, 17, color);
@@ -337,11 +371,19 @@ export function printPage(c, w, h, page, number, count, focus, tier) {
       const y = 168 + i * 30;
       reelIcon(c, symbol, 20, y, 25);
       type(c, ['Пусто', '×2', 'Щит', 'Бомба', 'Поиск', 'Замок'][i], 73, y, 16, navy, 76);
-      reels.forEach((r, j) =>
+      page.odds.forEach((r, j) =>
         type(c, r.weights[i] ? r.weights[i] * 5 + '%' : '—', col(j), y, 16, r.weights[i] ? navy : '#938d7b')
       );
     });
-    type(c, '×2 — выплата вдвое больше цены спина.', cx, h - 48, 15, navy, w - 12);
+    type(
+      c,
+      page.arcade ? 'Спин раз за банк. ×2 вернёт двойную цену.' : '×2 — выплата вдвое больше цены спина.',
+      cx,
+      h - 48,
+      15,
+      navy,
+      w - 12
+    );
   } else if (page.combo) {
     [0, 1, 2].forEach((id, i) => {
       c.save();

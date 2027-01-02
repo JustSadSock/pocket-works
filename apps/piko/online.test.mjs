@@ -304,11 +304,11 @@ test('large online stakes are bounded by public odds and the real wallet', () =>
     j = (i + 1) % 4;
   Object.assign(g, { owner: i, bank: 6 });
   g.players[j].score = 22;
-  const bet = { type: 'bet', match: s.match, bankNo: g.bankNo, target: i, odds: 2, stake: 10 };
-  assert.throws(() => send(j, { ...bet, stake: 11 }), /illegal_move/);
+  const bet = { type: 'bet', match: s.match, bankNo: g.bankNo, target: i, odds: 2, stake: 8 };
+  assert.throws(() => send(j, { ...bet, stake: 9 }), /illegal_move/);
   send(j, bet);
-  assert.equal(view(j).game.players[j].dream.stake, 10);
-  assert.equal(view(i).game.players[j].score, 2);
+  assert.equal(view(j).game.players[j].dream.stake, 8);
+  assert.equal(view(i).game.players[j].score, 6);
   assert.throws(() => send(j, bet), /illegal_move/);
 });
 
@@ -378,4 +378,38 @@ test('real hook count determines private rewards. Only the owner may spend a pea
   assert(!g.drawn);
   assert.throws(() => send(j, { type: 'pearl', id: g.market[0] }), /illegal_move/);
   assert(valid(g));
+});
+
+test('public hands price all seats like the server. Draws invalidate stale bets without charging', () => {
+  for (let n = 2; n <= 6; n++) {
+    const { s, send, view } = setup(n),
+      g = s.game;
+    const t = g.turn,
+      j = (t + 1) % n;
+    const ticket = {
+      type: 'bet',
+      match: s.match,
+      bankNo: g.bankNo,
+      target: t,
+      odds: quote(g, j, t).odds,
+      stake: 1,
+    };
+    send(t, { type: 'take' });
+    assert.throws(() => send(j, ticket), /illegal_move/);
+    assert.equal(g.players[j].score, 2);
+    for (let i = 0; i < n; i++) {
+      const publicGame = view(i).game;
+      for (let k = 0; k < n; k++) {
+        assert.deepEqual(quote(publicGame, i, k), quote(g, i, k));
+        if (i !== k) assert.equal(publicGame.players[k].hand, undefined);
+      }
+    }
+    send(j, { ...ticket, odds: quote(view(j).game, j, t).odds });
+    assert.equal(g.players[j].score, 0);
+    g.players[j].score = 20;
+    send(j, { type: 'spin', tier: 0 });
+    send(t, { type: 'end' });
+    assert.throws(() => send(j, { type: 'spin', tier: 1 }), /illegal_move/);
+    assert(valid(g));
+  }
 });
