@@ -1,9 +1,10 @@
+import { water, tackle, bowl, poleOnRest } from './lagoon.js';
 import * as T from './assets/table.min.js';
 import { stockGeometry } from './paper.js';
 import { actor, portrait, forepaws } from './actors.js';
 import { finishMaterial } from './materials.js';
 import { stripFor, intake, hatch } from './reels.js';
-import { cloth, card, reelIcon, type } from './print.js';
+import { cloth, card, coin, reelIcon, type } from './print.js';
 import { gold, inks, navy, white } from './art.js';
 // Piko has one WebGL surface. CPU renderers pay the texture filtering and
 // triangle setup cost every frame, even for the scenery behind the table.
@@ -658,80 +659,10 @@ function friend(g, o) {
   }
 }
 
-function lagoon(g) {
-  const m = model(g, 63, true);
-  // A little pool carved into a bank of clouds with a wooden jetty.
-  for (let i = 0; i < 21; i++) {
-    const a = (i * 2 * pi) / 21,
-      r = 17 + 6 * Math.sin(i * 11);
-    m.oval(150 * Math.sin(a), 116 * Math.cos(a), 9, r + 5, r, 11, i % 3 ? '#fffbe7' : '#daeeff');
-  }
-  m.oval(0, 0, 10, 155, 120, 12, '#188fbc');
-  m.oval(0, -3, 15, 147, 111, 10, '#38d4e0');
-  m.oval(6, -6, 18, 120, 91, 8, '#239dd1');
-  for (let i = 0; i < 4; i++) {
-    m.slab(-94, 86 - i * 14, 32, 99 + (i % 2) * 4, 13, 9, 3, i % 2 ? '#e79948' : '#ffc169', 0, -0.03);
-    for (const x of [-133, -55]) m.lathe(x, 86 - i * 14, 37, 1.7, 1.7, 2, wood);
-  }
-  for (const x of [-137, -50]) m.lathe(x, 34, 24, 5, 6, 34, caramel);
-  for (const [x, y] of [
-    [98, 59],
-    [-80, -74],
-    [126, -33],
-    [-112, -42],
-  ]) {
-    m.oval(x, y, 26, 21, 14, 3, '#12896f');
-    m.oval(x, y + 2, 28, 20, 12, 2, '#7bc747');
-    m.oval(x - 3, y, 30, 10, 6, 1, '#bade5b');
-    for (let j = -1; j < 2; j++)
-      m.oval(x + 4 + j * 5, y + 4, 34, 4, 7, 5, j ? '#ff738d' : '#ffe8bc', 0, j * 0.26, -j * 0.68);
-    m.oval(x + 4, y + 2, 37, 3, 3, 3, gold);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = (i * pi) / 6;
-    m.oval(122 * Math.cos(a), 91 * Math.sin(a), 25, 4 + (i % 4) * 2, 1.4, 1.1, '#a4eff4', 0, 0, 0.14);
-  }
-  m.finish();
-  const pole = place(g, new T.Group(), -69, 67, 61);
-  const rod = model(pole);
-  rod.slab(55, 11, 0, 117, 4, 5, 2, '#924024', 0, 0.2);
-  rod.slab(55, 12, 1.3, 117, 2, 3, 1, '#ffd467', 0, 0.2);
-  rod.lathe(12, 0, 2, 8, 8, 5, navy);
-  rod.lathe(12, 0, 5, 5, 5, 3, gold);
-  rod.lathe(112, 22, 0, 4, 4, 3, navy);
-  rod.finish();
-  m.slab(0, 0, 0, 1.5, 1, 1.5, 0, white);
-  const line = m.finish(false);
-  m.oval(0, 0, 0, 9, 11, 9, '#f32930');
-  m.oval(0, -4, 1, 8.5, 6.5, 9, white);
-  m.slab(0, 12, 0, 3, 14, 4, 1, navy);
-  m.oval(0, 19, 0, 4, 4, 4, gold);
-  const cork = m.finish();
-  const waves = [0, 1, 2].map(() => {
-    m.ring(0, 0, 0, 16, 1.1, '#d2fbff');
-    return m.finish(false);
-  });
-  const fish = ['#ff8844', '#ec5079', '#9ef55d', '#ffcc26'].map((c, i) => {
-    const body = place(g, new T.Group(), 0, 0, 32),
-      parts = model(body, 24, true);
-    parts.oval(0, 0, 0, 18, 10, 8, c);
-    parts.oval(3, -3, 3, 12, 6, 5, '#ffedbd');
-    parts.oval(-3, 7, 0, 9, 5, 3, c, 0, 0, -0.48);
-    parts.oval(-4, -3, 7, 7, 4, 2, c, 0, 0, 0.4);
-    parts.oval(9, 2, 6, 4, 4, 2, white);
-    parts.oval(10, 2, 8, 2, 2, 1, navy);
-    if (i === 3) for (let j = -1; j <= 1; j++) parts.oval(j * 4, 11, 0, 2, 5, 2, gold, 0, 0, -j * 0.28);
-    parts.finish(false);
-    for (const side of [1, -1]) m.oval(-5, side * 3, 0, 8, 4, 3, c, 0, 0, -side * 0.5);
-    const tail = m.finish(false);
-    body.add(tail);
-    tail.position.x = -14;
-    return { body, tail };
-  });
-  m.slab(0, 7, 0, 8, 22, 6, 3, '#ffda20');
-  m.oval(0, -11, 0, 5, 5, 4, '#ffda20');
-  const mark = m.finish(false);
-  g.userData.pond = { pole, line, cork, waves, fish, mark };
+export function lake() {
+  const g = new T.Group();
+  water(g, model, canvas, print);
+  return g;
 }
 // A single continuous printed band wraps a true cylinder. The seam
 // sits between icons. No overlapping flat plates at octagon corners.
@@ -1193,6 +1124,45 @@ function expression(g, o) {
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
+  if (kind === 'switch') {
+    const m = model(g, 42);
+    m.slab(0, 0, 0, 103, 46, 8, 4, '#824128');
+    m.slab(0, 0, 4, 99, 42, 6, 3, gold);
+    m.slab(0, 0, 6, 91, 35, 5, 2, '#15354a');
+    m.slab(19, 0, 9, 42, 27, 2, 1, '#0fa67f');
+    m.slab(-19, 0, 9, 42, 27, 2, 1, '#c84445');
+    m.ring(-24, 0, 11, 6, 1.85, white);
+    m.slab(24, 0, 11, 4, 14, 2, 1, white);
+    m.finish();
+    m.lathe(0, 0, 15, 18, 20, 9, '#c47328');
+    m.lathe(0, 0, 20, 17, 18, 6, white);
+    for (const x of [-5, 0, 5]) m.slab(x, 0, 23, 1.6, 14, 1, 0.35, '#dfa755');
+    g.userData.switch = m.finish();
+    return g;
+  }
+  if (kind === 'poker') {
+    const m = model(g, 53),
+      col = o.active ? '#c83845' : '#163e72';
+    m.lathe(0, 0, 0, 25, 25, 7, col);
+    m.ring(0, 0, 4, 17, 1.3, gold);
+    for (let i = 0; i < 8; i++) {
+      const a = i * pi * 0.25;
+      m.slab(Math.cos(a) * 21, Math.sin(a) * 21, 0, 6, 7, 8, 0.6, white, 0, a);
+    }
+    m.finish();
+    print(
+      g,
+      canvas(72, 72, (c) => type(c, String(o.chips), 36, 36, 48, white, 68)),
+      30,
+      30,
+      4,
+      0,
+      0,
+      5,
+      true
+    );
+    return g;
+  }
   if (kind === 'reaction' || kind === 'wheel') {
     expression(g, o);
     return g;
@@ -1263,7 +1233,15 @@ export function solid(o, sides) {
     return g;
   }
   if (kind === 'pond') {
-    lagoon(g);
+    tackle(g, o, model, makeHands, canvas, print, card, coin, type);
+    return g;
+  }
+  if (kind === 'aquarium') {
+    bowl(g, o, model);
+    return g;
+  }
+  if (kind === 'pole') {
+    poleOnRest(g, model);
     return g;
   }
   if (kind === 'casino') {

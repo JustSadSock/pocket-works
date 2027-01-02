@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.16.0';
-const APP_VERSION = '1.16.0';
+const CACHE_NAME = 'piko-v1.17.0';
+const APP_VERSION = '1.17.0';
 const RELEASE_DATE = '2027-01-02';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Полоски на автомате закреплены. У «Бухты», «Вишни» и «Короны» появились свои рычаги и барабаны. Чайка-крупье встречает выигрыш, а монеты и карты выезжают на поднос.',
+  'После паса можно развернуться к пруду, закинуть удочку и поймать рыбку, монету, жемчужину или карту. На старте появился личный аквариум. В казино монеты можно бросать в автомат, а приз забирать из лотка.',
 ];
 const APP_SHELL = [
   './',
@@ -28,6 +28,8 @@ const APP_SHELL = [
   '../../shared/capabilities/blockies-achievements.js',
   './studio.js',
   './reels.js',
+  './lagoon.js',
+  './wharf.js',
   './materials.js',
   './rules.js',
   './collection.js',

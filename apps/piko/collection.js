@@ -14,6 +14,7 @@ export function unlocked(a, id) {
 
 export function collection(v) {
   const a = {
+    species: (v?.species | 0) & 63,
     bank: v?.bank === true,
     four: v?.four === true,
     win: v?.win === true,
@@ -29,9 +30,10 @@ export function collection(v) {
 // Maximums make refresh, reconnect and replaying the same snapshot idempotent.
 export function progress(a, g, seat) {
   if (!g) return false;
-  const before = [a.bank, a.four, a.win, a.record];
+  const before = [a.bank, a.four, a.win, a.record, a.species];
   for (const [i, p] of g.players.entries()) {
     if (seat == null ? p.bot : i !== seat) continue;
+    a.species |= (p.species || 0) | (p.dream?.basket?.species || 0);
     a.bank ||= p.bestBank > 0;
     a.four ||= !!p.quartet;
     a.win ||= g.winner === i;
@@ -44,5 +46,5 @@ export function progress(a, g, seat) {
     win !== a.win ||
     [10, 20, 90].some((n) => record < n && a.record >= n);
   if (opened) a.fresh = true;
-  return opened || record !== a.record;
+  return opened || record !== a.record || a.species !== before[4];
 }

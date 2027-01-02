@@ -10,6 +10,7 @@
         "actors.test.mjs",
         "hands.test.mjs",
         "reels.test.mjs",
+        "lagoon.test.mjs",
         "online.test.mjs"
       ]
     },

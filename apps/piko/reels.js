@@ -61,7 +61,7 @@ export function driveCabinet(o, clock, reduced, pressed) {
   if (selected) mesh.translateZ(3 + 7 * bump);
   if (feed) {
     const p = clamp(t / 0.188);
-    feed.visible = p > 0 && p < 1;
+    feed.visible = !o.street && p > 0 && p < 1;
     if (feed.visible) {
       const u = smooth(p);
       feed.position.set(intake.x + Math.sin(pi * u) * 12, intake.y - 16 * (1 - u), intake.z + 41 - 51 * u);
