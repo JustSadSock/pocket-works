@@ -2029,9 +2029,10 @@ export function layout(u, W, H) {
       cx: tank.x,
       center: tank.y,
       aim: 42,
-      d: 189,
-      f: Math.min(W * 1.56, H * 1.18),
-      tilt: 1.21,
+      // Keep the near shelf below the sight line to the foot of the tank.
+      d: 146,
+      f: Math.min(W * 1.22, H * 0.94),
+      tilt: 1.04,
       yaw: 0.015,
     });
     for (const o of list) if (o !== tank) o.cmd = null;
