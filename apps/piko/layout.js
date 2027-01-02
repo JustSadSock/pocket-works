@@ -212,6 +212,8 @@ export function layout(u, W, H) {
     center: wide ? -9 : 14 * fold,
     yaw: 0,
     screen: s,
+    viewer,
+    look: appearance(u, viewer),
     span: band,
     wide,
   };
@@ -280,7 +282,7 @@ export function layout(u, W, H) {
       style: q?.style,
       look,
       passed,
-      cmd: play ? 'wave' + index : null,
+      cmd: play || hero ? 'wave' + index : null,
       label: 'Поприветствовать · ' + (q?.name || look?.nick || 'Пико'),
       count: q ? 0 : 5,
       total: q?.hand.length,
@@ -312,6 +314,8 @@ export function layout(u, W, H) {
             d: 1.35,
             seat: index,
             hiddenHand: true,
+            first: h === 0,
+            last: h === count - 1,
             scale: f,
             z: f * (46 - dx * dx * 0.004),
             pitch: passed ? 1.53 : 1.24,
@@ -358,6 +362,7 @@ export function layout(u, W, H) {
     const cmd = play ? 'wallet' + index : null;
     prop('money' + index, 'purse', x, y, z, w, 29, 7, {
       amount,
+      seat: index,
       cmd,
       label: players[index].name + ' · ' + fmt(amount),
       tag: 'purse' + amount,
@@ -847,9 +852,19 @@ export function layout(u, W, H) {
       scores.forEach((q, i) => {
         const yy = y + 88 + i * 33;
         text('rank' + i, i + 1 + '.  ' + q.name, mid - 65, yy, 138, 19, navy, 12);
-        text('score' + i, fmt(q.score), mid + 84, yy, 78, 20, navy, 12);
+        text('score' + i, fmt(q.score), mid + 109, yy, 66, 20, navy, 12);
       });
-      chip('prize', mid + 30, y + 88, 30, 14);
+      const winner = appearance(u, g.winner);
+      prop('champion', 'friend', mid + 41, y + 164, 24, 140, 140, 0, {
+        seat: 7,
+        look: winner,
+        mini: true,
+        scale: 0.345,
+        pitch: -1.15,
+        cmd: 'dance',
+        label: 'Танец победителя',
+        tag: 'dance' + winner.key,
+      });
       const offset = 26 * (6 - scores.length);
       for (let j = 0; j < 9; j++) {
         const z = 12 + (j % 2) * 6;
@@ -2088,7 +2103,14 @@ export function layout(u, W, H) {
         43,
         12 + i * 6.05,
         i === coins - 1 ? (g.bank % 2) / 2 : 0,
-        { base: 12, delay: i * 35, from: { x: cx, y: bankY, z: 140, k: 1 }, to: position(g.owner) }
+        {
+          cmd: play && coins && i === coins - 1 ? 'bankCoin' : null,
+          label: 'Закрутить монету',
+          base: 12,
+          delay: i * 35,
+          from: { x: cx, y: bankY, z: 140, k: 1 },
+          to: position(g.owner),
+        }
       );
     if (g.bank) {
       const pile = g.pot.slice(-(g.lastSize || 2));

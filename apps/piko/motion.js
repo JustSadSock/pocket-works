@@ -23,8 +23,14 @@ export function movement(before, g, a, fast) {
   const back = (i, n) => 'back' + i + '-' + n;
   const tail = (i) => back(i, counts[i] - 1);
   const routes = new Map();
-  if (before.bank && !g.bank && g.players[before.owner]?.score > before.scores[before.owner])
-    routes.deposit = 'money' + before.owner;
+  if (before.bank && !g.bank) {
+    const k = a.type === 'use' ? g.fx.k : null;
+    if (k === 6) routes.bomb = { fast };
+    else if (g.players[before.owner]?.score > before.scores[before.owner]) {
+      routes.deposit = 'money' + before.owner;
+      routes.collect = { previous: before.scores[before.owner], fast, locked: k === 4 };
+    }
+  }
   function fly(to, source, delay = 0, ms = 635, lane = 0) {
     const speed = fast ? 0.55 : 1;
     routes.set(to, { source, delay: delay * speed, ms: ms * speed, lane });
@@ -74,13 +80,37 @@ export function movement(before, g, a, fast) {
     }
     if (k === 8) {
       const n = g.players[actor].hand.length;
-      for (let i = 0; i < n; i++) fly(receive(actor, i), 'stock', 710 + i * 38, 705);
+      for (let i = 0; i < n; i++)
+        fly(receive(actor, i), 'stock', 710 + i * Math.min(38, 420 / Math.max(1, n - 1)), 705);
+      routes.moltSpeed = fast ? 0.55 : 1;
       routes.molt =
         actor === me
           ? lost.filter((id) => id !== used).map(card)
           : Array.from({ length: n }, (_, j) => back(actor, j));
     }
     if (k === 3 || k === 7) fly(receive(actor), 'stock', k === 7 ? 790 : 375, 920, 1);
+  }
+  // Resolve physical seats while original slot numbers still exist. The only
+  // card identities here are the same public and private ones the viewer
+  // already sees. Each hand can carry two independent objects at a time.
+  let sequence = 0;
+  for (const [dest, r] of routes) {
+    const source = r.source;
+    const backSeat = (name) => (name?.startsWith('back') ? Number(name.split('-')[0].slice(4)) : null);
+    const send = backSeat(source) ?? (lost.some((id) => card(id) === source) ? me : null);
+    const receive = backSeat(dest) ?? (added.some((id) => card(id) === dest) ? me : null);
+    if ((send == null && receive == null) || a.type === 'safe') continue;
+    const side = (sequence % 2 ? -1 : 1) * (send === me && a.type === 'set' ? -1 : 1);
+    const pair = a.type === 'use' && g.fx.k === 2;
+    r.grip = { send, receive, side, other: pair ? side : receive === me ? -side : side, lane: r.lane };
+    const speed = fast ? 0.55 : 1;
+    if (a.type === 'set') r.delay = speed * ((sequence % 2) * 65 + Math.floor(sequence / 2) * 205);
+    if (a.type === 'take' && receive === me) r.grip.other = sequence % 2 ? -1 : 1;
+    if (a.type === 'use' && g.fx.k === 8) {
+      r.bend = -62;
+      if (sequence >= 2) r.grip = null;
+    }
+    sequence++;
   }
   return routes;
 }

@@ -57,6 +57,7 @@ export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0, face 
   // Secondary motion lags the nod. The pin, ribbons and brim move with their hat.
   rig.ears.forEach((ear, i) => {
     const flick = Math.max(0, Math.cos(cycle * 1.25 + i * 1.6)) ** 28 * Math.sin(cycle * 15 + i);
+    ear.rotation.z = 0;
     ear.rotation.y =
       (i ? 1 : -1) * (0.1 + sleep * 0.52 + awake * 0.2 * flick + lift * (sad ? 0.55 : 0.15 * bounce));
     ear.rotation.x = sleep * 0.48 + 0.1 * sway + lift * 0.19 * Math.cos(tick * 8 + i);
@@ -70,7 +71,13 @@ export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0, face 
     rig.pet.rotation.y = 0.13 * Math.cos(cycle * 2.3) + swing * 0.6;
     rig.pet.rotation.z = turn + 0.17 * sway;
   }
-  const { eyes, mouth, tears } = rig.setFace(face);
+  const { eyes, mouth, tears } = rig.setFace(
+    face >= 0 ? face : mood === 'yawn' && jump > 0.06 ? 2 : mood === 'win' && jump > 0.1 ? 0 : -1
+  );
+  mouth.scale.x = 1;
+  rig.gaze = eyes;
+  o.handsBusy = jump;
+  rig.head.position.y = 0;
   eyes.scale.z = acting
     ? 0.16 + hold * (0.84 + (face === 1 ? 0.18 * bounce : 0))
     : blinkScale * (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
@@ -117,9 +124,74 @@ export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0, face 
                   : 7);
     paw.position.y = -34 - lift * (reach ? 19 : 0);
     paw.position.x = s * (42 + (hug ? -27 : high ? 16 : acting && sad ? -9 : 3) * lift + swing * 9);
+  });
+  // Body language has a lower priority than a real grip. The same rig
+  // can nod or twitch while a paw is still busy holding the last coin.
+  const nudge = (index, x, y, z, tilt = 0) => {
+    const paw = rig.paws[index];
+    paw.position.x += x;
+    paw.position.y += y;
+    paw.position.z += z;
+    paw.rotation.y += tilt;
+  };
+  const personality = o.bot ? (o.style ?? seat) : -1;
+  const pulse = Math.sin(8 * pi * t);
+  if (mood === 'stroke') {
+    rig.head.rotation.y += lift * 0.22;
+    rig.head.rotation.x -= lift * 0.28;
+    rig.head.position.z += 4 * lift;
+    eyes.scale.z *= 1 - 0.92 * lift;
+    rig.ears.forEach((ear, i) => (ear.rotation.z += (i ? 1 : -1) * 0.6 * lift));
+    for (const j of [0, 1]) nudge(j, (j ? -1 : 1) * 13 * lift, -14 * lift, (19 + 4 * bounce) * lift);
+  } else if (mood === 'yawn') {
+    rig.head.rotation.x -= 0.36 * lift;
+    eyes.scale.z *= 1 - lift * 0.96;
+    mouth.scale.set(1 - lift * 0.38, 1, 1 + lift * 1.15);
+    nudge(1, -30 * lift, -27 * lift, 58 * lift);
+  } else if (mood === 'stretch') {
+    for (const j of [0, 1]) nudge(j, (j ? 1 : -1) * 27 * lift, 1, 70 * lift);
+    rig.head.rotation.y += 0.27 * lift;
+    rig.head.rotation.x -= 0.15 * lift;
+  } else if (mood === 'win' || mood === 'jackpot') {
+    const beat = lift * (0.5 - 0.5 * Math.cos(tick * 6));
+    rig.head.position.z += 13 * beat;
+    rig.head.rotation.y += lift * 0.22 * Math.sin(tick * 5);
+    for (const j of [0, 1])
+      nudge(j, (j ? 1 : -1) * 13 * lift, -9 * lift, lift * (36 + 19 * (j ? pulse : -pulse)) + 24 * beat);
+  } else if (!acting && (idle || mood === 'turn' || mood === 'sneak')) {
+    const f = jump * (1 - sleep);
+    switch (mood === 'sneak' ? 0 : personality) {
+      case 0: // rub the pads before a sleight of hand
+        for (const j of [0, 1]) nudge(j, (j ? -1 : 1) * 28 * f, -29 * f, (28 + (j ? 9 : -9) * pulse) * f);
+        rig.head.rotation.z -= 0.21 * f;
+        break;
+      case 1: // count the gold
+        nudge(0, -24 * f, -37 * f, (-4 + 11 * pulse) * f);
+        rig.head.rotation.z -= 0.29 * f;
+        rig.head.rotation.x += 0.29 * f;
+        break;
+      case 2:
+        rig.head.position.z += f * (5 + 9 * Math.sin(tick * 5));
+        for (const j of [0, 1]) nudge(j, 0, -7 * f, (16 + 12 * pulse) * f);
+        break;
+      case 3:
+        nudge(1, 14 * f, -32 * f, (14 * pulse - 13) * f);
+        rig.ears.forEach((ear, i) => (ear.rotation.x += f * 0.29 * Math.sin(tick * 6 + i)));
+        break;
+      case 4:
+        rig.head.rotation.y -= 0.34 * f;
+        nudge(0, 24 * f, -16 * f, 39 * f);
+        break;
+      case 5:
+        rig.head.rotation.z += 0.49 * f;
+        nudge(1, 11 * f, 67 * f, 19 * f);
+        break;
+    }
+  }
+  rig.paws.forEach((paw, j) => {
     const arm = rig.sleeves[j];
     reachVector
-      .set(2 * s, -9, -1)
+      .set(j ? 2 : -2, -9, -1)
       .applyQuaternion(paw.quaternion)
       .add(paw.position)
       .sub(arm.position);
@@ -169,7 +241,7 @@ function caption(g, me) {
 
 // A public performance uses the action and seat numbers only. Moving cards
 // are blank-backed on both sides, including when the camera is rotated.
-export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
+export function performanceFor(scene, g, me, pieces, reduce, fast, source, hands) {
   const { actor, target, k, blocked } = g.fx;
   const root = new T.Group();
   scene.add(root);
@@ -184,7 +256,7 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
   const from = seat(actor),
     other = seat(target),
     deck = anchor('stock', { x: -133, y: 40, z: 36 }),
-    bank = anchor('pot', { x: 0, y: 208, z: 36 });
+    bank = anchor('cash0', anchor('pot', { x: 0, y: 208, z: 36 }));
   const add = (obj) => {
     root.add(obj);
     return obj;
@@ -196,13 +268,20 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
     );
   }
 
-  const physical = source?.drag;
-  const hero = physical ? add(source.mesh) : paper(k === 8 ? MOLT : k < 4 ? 96 + k : 111 + k - 4);
-  const baseWidth = physical ? source.w : 84;
-  const origin = source?.now || from;
+  const special = k === 8 ? MOLT : k < 4 ? 96 + k : 111 + k - 4;
+  const hero = source ? add(source.mesh) : paper(special);
+  const baseWidth = source?.w || 84;
+  const origin = source ? { ...hero.position, k: hero.scale.x, q: hero.quaternion } : from;
   const orientation = origin.q?.clone();
-  if (source?.hiddenHand)
-    orientation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), pi));
+  const reveal = !!source?.hiddenHand;
+  if (reveal) {
+    // Only the card just made public gets ink on the concealed side.
+    // Keep the original back and any earned design until it actually turns.
+    const map = hero.userData.reverse.map;
+    map.image = canvas(200, 280, (c) => card(c, special), 1);
+    map.needsUpdate = true;
+    orientation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pi));
+  }
   const label = caption(g, me);
   const actions = [];
   function part(geo, color, parent = root) {
@@ -214,21 +293,59 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
   if (!reduce || blocked) {
     if (blocked || k === 5) {
       const center = blocked ? other : from;
-      if (blocked) {
-        const shield = paper(112);
-        actions.push((t) => {
-          shield.position.set(center.x, center.y - 8, center.z + 25);
-          shield.rotation.x = 0.81;
-          shield.scale.setScalar(0.8 * smooth((t - 0.18) * 6) * (1 - smooth((t - 0.78) * 6)));
-        });
+
+      const shield = add(new T.Group());
+      const enamel = new T.Shape();
+      enamel.moveTo(0, 38);
+      enamel.lineTo(34, 26);
+      enamel.bezierCurveTo(34, -12, 26, -28, 0, -43);
+      enamel.bezierCurveTo(-26, -28, -34, -12, -34, 26);
+      enamel.closePath();
+      for (const [z, s, color] of [
+        [0, 1, gold],
+        [4, 0.86, navy],
+        [6, 0.76, '#0fc8c2'],
+      ]) {
+        const plate = part(
+          new T.ExtrudeGeometry(enamel, {
+            depth: 4,
+            bevelThickness: 2,
+            bevelSize: 1.7,
+            bevelSegments: 2,
+            curveSegments: 10,
+          }),
+          color,
+          shield
+        );
+        plate.position.z = z;
+        plate.scale.set(s, s, 1);
       }
-      for (let i = 0; i < 3; i++) {
-        const ring = part(new T.TorusGeometry(58, 4 - i * 0.65, 8, 36), i === 1 ? white : '#38caf5');
+      for (const sign of [-1, 1]) {
+        const wing = part(new T.RoundedBoxGeometry(sign === 1 ? 30 : 17, 8, 6, 2, 2), white, shield);
+        wing.rotation.z = sign * 0.79;
+        wing.position.set(sign === 1 ? 5 : -10, sign === 1 ? 2 : -3, 14);
+      }
+      actions.push((t) => {
+        const clash = clamp((t - 0.49) / 0.27);
+        const kick = Math.sin(clash * 13) * (1 - clash) ** 2;
+        const scale = smooth((t - 0.17) / 0.21) * (1 - smooth((t - 0.72) / 0.23));
+        shield.position.set(center.x, center.y - 28 + kick * 13, center.z + 27 + kick * 10);
+        shield.rotation.set(0.88 + kick * 0.33, -0.28 * (1 - scale), 0.12 + kick * 0.15);
+        shield.scale.setScalar(scale * (1 - 0.16 * kick));
+      });
+      for (let i = 0; i < 7; i++) {
+        const spark = part(new T.RoundedBoxGeometry(6, 16, 5, 2, 2), i % 2 ? white : gold);
         actions.push((t) => {
-          const p = clamp((t - 0.12 - i * 0.08) / 0.55);
-          ring.rotation.x = 0.65 + p * 0.64;
-          ring.position.set(center.x, center.y, center.z + 30 * p);
-          ring.scale.setScalar(1.5 * Math.sin(p * pi));
+          const p = clamp((t - 0.49 - i * 0.006) / 0.28),
+            a = (i * 2 * pi) / 7;
+          const r = 38 + 48 * p;
+          spark.rotation.set(0.87, 0, a);
+          spark.position.set(
+            center.x - Math.sin(a) * r,
+            center.y - 25 + Math.cos(a) * r * 0.5,
+            center.z + 32 + Math.cos(a) * r * 0.74
+          );
+          spark.scale.setScalar(Math.sin(p * pi));
         });
       }
     } else if (k === 7) {
@@ -275,9 +392,12 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
       part(new T.SphereGeometry(6, 10, 8), navy, lock).position.z = 6;
       actions.push((t) => {
         lock.position.set(bank.x, bank.y - 10, bank.z + 62);
+        const slap = clamp((t - 0.39) / 0.22);
+        lock.position.z += 26 * (1 - smooth((t - 0.16) / 0.23)) + 10 * Math.sin(slap * 12) * (1 - slap) ** 2;
         lock.rotation.x = 0.85;
+        lock.rotation.z = 0.28 * (1 - smooth(t / 0.39));
         lock.scale.setScalar(Math.min(1, Math.sin(t * pi) * 3));
-        hoop.position.y = 43 - 26 * smooth((t - 0.38) * 9);
+        hoop.position.y = 43 - 26 * smooth((t - 0.29) * 10);
       });
     } else if (k === 6) {
       for (let j = 0; j < 19; j++) {
@@ -305,7 +425,7 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
     dispose: () => dispose(root),
     draw(elapsed) {
       const t = reduce ? 0.48 : clamp(elapsed / (fast ? 1090 : 2030));
-      const enter = smooth(t / 0.24),
+      const enter = smooth((t - 0.038) / 0.208),
         out = smooth((t - 0.78) / 0.22);
       const end = k === 6 || k === 4 ? bank : k === 0 || k === 2 ? other : from;
       hero.position.set(
@@ -313,7 +433,16 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
         lerp(origin.y, 51, enter) + out * (end.y - 51),
         lerp(origin.z, 144, enter) + out * (end.z - 144)
       );
-      if ([0, 2, 3, 7].includes(k)) {
+      if (blocked) {
+        const strike = smooth((t - 0.25) / 0.24) * (1 - smooth((t - 0.49) / 0.23));
+        const recoil = Math.sin(clamp((t - 0.49) / 0.29) * pi);
+        hero.position.lerp(
+          new T.Vector3(other.x + (other.x > 0 ? -38 : 38), other.y + 9, other.z + 14),
+          strike
+        );
+        hero.position.z += recoil * 83;
+        hero.position.x += recoil * 46;
+      } else if ([0, 2, 3, 7].includes(k)) {
         const drift = smooth((t - 0.2) * 6) * (1 - out);
         hero.position.y += drift * 62;
         hero.position.z -= drift * 72;
@@ -325,6 +454,13 @@ export function performanceFor(scene, g, me, pieces, reduce, fast, source) {
           (1 - out) *
           (1 - 0.24 * smooth((t - 0.23) * 6))
       );
+      if (blocked) hero.rotateZ(smooth((t - 0.49) / 0.48) * 2 * pi);
+      if (reveal) hero.rotateX(pi);
+      hero.userData.bend?.(0.3 * Math.sin(pi * enter));
+      const grip = smooth(t / 0.034) * smooth((0.1 - t) / 0.046);
+      const side = actor === me && origin.x < 0 ? -1 : 1;
+      if (source) hands.edgeGrip(hero, baseWidth, baseWidth * 1.4, actor, side, grip, 4, 'special');
+      hands.follow(hero.position, Math.sin(t * pi) * (blocked ? 1 : 0.61));
       for (const update of actions) update(t);
       return reduce ? elapsed < 1400 : t < 1;
     },

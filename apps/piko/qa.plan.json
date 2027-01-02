@@ -7,6 +7,8 @@
       "kind": "node-test",
       "files": [
         "rules.test.mjs",
+        "actors.test.mjs",
+        "hands.test.mjs",
         "online.test.mjs"
       ]
     },

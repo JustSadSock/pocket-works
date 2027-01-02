@@ -97,7 +97,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.14.0',
+  version: '1.15.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -640,13 +640,20 @@ function effects(a, paid) {
       0,
       [1.14, 0.82, 1.05, 1.1, 0.83, 0.79, 0.69, 0.92, 0.88][k]
     );
-    if (k === 2 || k === 0) play('play', 0.63);
-    if (k === 2) play('deal', 0.83);
-    if (k === 1) play('lift', 0.08, 0.81);
-    if (k === 6) play('special', 0.12, 0.63);
-    if (k === 5) play('key', 0.11, 1.2);
+    const rate = u.settings.fast ? 0.54 : 1;
+    if (u.g.fx?.blocked) play('key', rate * 0.99, 1.32);
+    else {
+      if (k === 2 || k === 0) play('play', rate * 0.68);
+      if (k === 2) play('deal', rate * 1.25);
+      if (k === 1) play('lift', rate * 0.18, 0.81);
+      if (k === 4) play('key', rate * 0.78, 0.69);
+      if (k === 6) play('special', rate * 0.49, 0.63);
+      if (k === 5) play('key', rate * 0.58, 1.2);
+      if (k === 8) play('deal', rate * 0.81, 1.22);
+    }
   }
-  if (paid && (a.power ?? power(a.id ?? 0)) !== 6) play('pay', 0.09);
+  if (paid && (a.power ?? power(a.id ?? 0)) !== 6)
+    play('pay', (a.power ?? power(a.id ?? 0)) === 4 ? (u.settings.fast ? 0.45 : 0.83) : 0.09);
   if (a.type === 'end') play('key');
 }
 function showNew(oldHand) {
@@ -1055,6 +1062,11 @@ function action(cmd) {
     else chime(u.g?.turn);
     return;
   }
+  if (cmd === 'bankCoin') {
+    table.flick(items.find((o) => o.cmd === cmd)?.id, 60, 110);
+    play('coin');
+    return;
+  }
   if (cmd === 'flipCoin') {
     table.flipCoins();
     play('pay');
@@ -1196,6 +1208,11 @@ function action(cmd) {
     u.purse = id;
     play('coin');
     goto('wallet');
+    return;
+  }
+  if (cmd === 'dance') {
+    table.dance();
+    play('catch');
     return;
   }
   if (cmd.startsWith('wave')) {
@@ -1478,7 +1495,7 @@ nav.addEventListener('pointerdown', (e) => {
   if (o.cmd === 'exit') return;
   if (u.editing || o.cmd === 'name' || o.cmd === 'code') e.preventDefault();
   unlock();
-  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, o };
+  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, o, down: performance.now() };
   e.target.setPointerCapture(e.pointerId);
   table.press(o.id);
 });
@@ -1499,6 +1516,28 @@ nav.addEventListener('pointermove', (e) => {
       ((e.clientX - pointer.x) * W) / el.clientWidth,
       ((e.clientY - pointer.y) * H) / el.clientHeight
     );
+    return;
+  }
+  if (pointer.o.kind === 'purse' || ['flipCoin', 'bankCoin'].includes(pointer.o.cmd)) {
+    const dx = e.clientX - pointer.x;
+    if (Math.abs(dx) > 9 || pointer.flicked) {
+      if (!pointer.flicked) play('coin', 0, 1.14);
+      pointer.flicked = true;
+      table.flick(pointer.o.id, dx, performance.now() - pointer.down);
+      return;
+    }
+  }
+  if (pointer.o.kind === 'friend' && pointer.o.id.startsWith('friend')) {
+    const dx = e.clientX - pointer.x,
+      dy = e.clientY - pointer.y;
+    if (Math.hypot(dx, dy) > 6 || pointer.stroking) {
+      if (!pointer.stroking) {
+        play('tap', 0, 1.35);
+        play('catch', 0.19, 1.22);
+      }
+      pointer.stroking = true;
+      table.stroke(pointer.o.seat, dx);
+    }
     return;
   }
   if (!pointer.o.drag) return;
@@ -1522,11 +1561,12 @@ function release(e) {
     table.look();
     return;
   }
-  const { x, y, o, dragging } = pointer;
+  const { x, y, o, dragging, stroking, flicked } = pointer;
   const hit = document.elementFromPoint(e.clientX, e.clientY)?.dataset.piece === o.id;
   pointer = null;
   table.press(null);
   table.drag(null);
+  if (stroking || flicked) return;
   if (e.type !== 'pointerup') {
     refresh();
     return;
