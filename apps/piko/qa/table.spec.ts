@@ -214,10 +214,22 @@ test('Casino lets a sleeping seat cast and wager coins without revealing the nex
     undefined,
     { timeout: 7000 }
   );
-  const fishing = (await read()).game.casino;
+  const state = await read();
+  expect(state.camera.yaw).toBeCloseTo(Math.PI, 1);
+  const fishing = state.game.casino;
+  expect(['fish', 'pearl', 'card', 'coin']).toContain(fishing.catch.kind);
+  expect(fishing.catchReward).toMatchObject({
+    fish: fishing.catch.kind === 'coin' ? fishing.catch.amount : 0,
+    pearls: fishing.catch.kind === 'pearl' ? 1 : 0,
+    gifts: fishing.catch.kind === 'card' ? [fishing.catch.key] : [],
+  });
   expect(fishing.catches).toBe(1);
-  expect(fishing.catchReward).toEqual({ fish: 1, pearls: 0, gifts: [] });
-  expect(fishing.goal).toMatchObject({ progress: 1, at: 12, single: false });
+  expect(fishing.goal.coin).toBeGreaterThan(0);
+  expect(fishing.goal.card).toBeGreaterThan(0);
+  expect(
+    fishing.catchReward.fish + fishing.catchReward.pearls + fishing.catchReward.gifts.length
+  ).toBeLessThanOrEqual(2);
+
   await tap('bets');
   await tap('guess1');
   await tap('stake10');

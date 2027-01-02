@@ -1,9 +1,11 @@
+import { feedPose, dropHeight } from './wharf.js';
+import { swimBowl } from './lagoon.js';
 import { driveCabinet, hatch } from './reels.js';
 import { performanceFor, pose } from './effects.js';
 import * as T from './assets/table.min.js';
 import { contactLayer } from './materials.js';
 import { handling, cardPath, coinPath } from './hands.js';
-import { studio, makeHands, solid, canvas, dispose, setSoftwareRendering } from './studio.js';
+import { studio, lake, makeHands, solid, canvas, dispose, setSoftwareRendering } from './studio.js';
 
 // The mesh, its six sets of pips and the rigid body use +Z as the table normal.
 const sides = [
@@ -73,7 +75,13 @@ function location(o, buttons) {
   const q = turn(Z, o.yaw || 0)
     .multiply(turn(X, o.pitch || 0))
     .multiply(turn(Z, -o.a || 0));
-  if (o.kind === 'die' && !o.roll) q.premultiply(turn(Z, -0.27));
+  if (o.kind === 'die' && !o.roll) {
+    if (o.face)
+      q.multiply(
+        new T.Quaternion().setFromUnitVectors(new T.Vector3(...sides.find((v) => v[3] === o.face)), Z)
+      );
+    else q.premultiply(turn(Z, -0.27));
+  }
   if (rig) {
     const a = turn(X, rig.pitch);
     v.multiplyScalar(rig.k || 1)
@@ -89,7 +97,9 @@ function location(o, buttons) {
 function collectBank(pieces, purse, payment, clock) {
   const { tokens } = purse.mesh.userData;
   const first = Math.floor(payment.previous / 2);
-  const bank = [...pieces.values()].filter((o) => !o.out && o.id.startsWith('cash')).reverse();
+  const bank = [...pieces.values()]
+    .filter((o) => !o.out && o.id.startsWith(payment.jackpot ? 'jackpot' : 'cash'))
+    .reverse();
   if (!bank.length || first >= tokens.length) return;
   const origins = bank.map((src) => {
     const { position: v, quaternion: q, scale: s } = src.mesh;
@@ -164,6 +174,7 @@ export function createTable(el, project) {
     height,
     viewport,
     room,
+    water,
     view,
     to,
     from,
@@ -314,7 +325,12 @@ export function createTable(el, project) {
     const g = new T.Group();
     scene.add(g);
     const b = target.buttons;
-    return { g, point: new T.Vector3(b.x, b.y, b.z), born: clock };
+    const point = new T.Vector3(b.x, b.y, b.z);
+    const base = pieces.get(b.source)?.mesh;
+    const source = base
+      ? base.getWorldPosition(new T.Vector3())
+      : point.clone().add(new T.Vector3(0, 0, -32));
+    return { g, point, source, born: clock };
   }
 
   let gainPending,
@@ -394,7 +410,21 @@ export function createTable(el, project) {
       room = studio(target.wide, target.span);
       scene.add(room);
     }
-    if (!view || target.screen !== to.screen || target.aim !== to.aim) {
+    if (target.eye && !water) {
+      water = lake();
+      scene.add(water);
+      water.rotation.z = Math.PI;
+    }
+    if (water) water.position.y = target.shore;
+    if (
+      !view ||
+      target.screen !== to.screen ||
+      target.aim !== to.aim ||
+      target.cx !== to.cx ||
+      target.d !== to.d ||
+      target.f !== to.f ||
+      target.center !== to.center
+    ) {
       from = view || { ...target, tilt: target.tilt + 0.135, yaw: target.yaw + 0.155, d: target.d + 95 };
       changed = clock;
     }
@@ -497,6 +527,14 @@ export function createTable(el, project) {
       }
       if (o.kind === 'pond') {
         o.since = same && old.state === o.state ? old.since : clock;
+        if (o.state === 'land') o.lift = { at: o.since, catch: o.catch, fish: o.fish, aim: o.aim };
+        else if (same && old.lift && clock - old.lift.at < 1050) o.lift = old.lift;
+        o.transient = true;
+      }
+      if (o.kind === 'switch') {
+        const oldState = old?.mesh.userData.switch.position.x;
+        o.changeAt = old?.on === o.on ? old.changeAt : clock;
+        o.previous = old?.on === o.on ? old.previous : (oldState ?? (o.on ? 22 : -22));
       }
       if (o.kind === 'gull') {
         o.cueAt =
@@ -519,11 +557,14 @@ export function createTable(el, project) {
         o.drop = same && old.booked === o.booked && !old.out ? old.drop : clock + (o.delay || 0);
       if (o.kind === 'casino') o.latch = old?.focused === o.focused ? (old?.latch ?? clock) : clock;
       if (o.id === 'merchant' && !old) react(o.seat, 'wave');
-      const entry = o.mount
-        ? end
-        : o.kind === 'friend'
-          ? { ...end, z: end.z - 54 }
-          : { ...end, y: end.y + 26, z: end.z + 56 };
+      const entry =
+        o.id === 'angler' && !old
+          ? { ...end, z: -142, q: turn(Z, Math.PI) }
+          : o.mount || o.kind === 'pond'
+            ? end
+            : o.kind === 'friend'
+              ? { ...end, z: end.z - 54 }
+              : { ...end, y: end.y + 26, z: end.z + 56 };
 
       const route = routes.get(o.id);
       if (route?.start) route.start.k /= o.w;
@@ -554,7 +595,7 @@ export function createTable(el, project) {
       } else if (old) o.delay = 0;
       const sorting = !route && old?.drag && o.drag && !old.out && travel > 42;
       if (sorting) o.delay = routes.size ? 149 : 0;
-      const flight = !!route || (!o.mount && travel > 42 && o.kind === 'card');
+      const flight = !!route || (!o.street && !o.mount && travel > 42 && o.kind === 'card');
       const ms = reduce.matches
         ? 0
         : rolling
@@ -673,6 +714,18 @@ export function createTable(el, project) {
       collectBank(pieces, pieces.get(routes.deposit), routes.collect, clock);
       react(Number(routes.deposit.slice(5)), 'jackpot');
     }
+    if (!reduce.matches && target.screen === 'play' && pieces.has('jackpot0')) {
+      const coins = [...pieces.values()].filter((o) => !o.out && o.id.startsWith('jackpot'));
+      const purse = pieces.get('money' + target.viewer);
+      if (purse && seen.has(purse.id) && coins.length && coins[0].winner === target.viewer) {
+        collectBank(
+          pieces,
+          purse,
+          { previous: Math.max(0, purse.amount - coins.length * 2), jackpot: true },
+          clock
+        );
+      }
+    }
     for (const [id, o] of pieces)
       if (!seen.has(id) && !o.out) {
         o.out = true;
@@ -690,6 +743,13 @@ export function createTable(el, project) {
         const conceal =
           target.screen === 'pass' || target.screen === 'menu' || (o.drag && target.screen !== 'play');
         o.ms = reduce.matches || conceal || o.transient ? 0 : o.payment ? 710 : 285;
+        if (o.insert && target.cashier && list.find((v) => v.id === o.insert)?.spin && !reduce.matches) {
+          o.feeding = true;
+          o.ms = 300;
+          o.startAt += o.order * 44;
+          o.end = { ...o.start, k: 0.001 };
+          continue;
+        }
         if (o.kind === 'leaf' && target.screen === 'help' && o.group === rack) {
           o.turnPage = true;
           o.ms = reduce.matches ? 0 : 345;
@@ -712,7 +772,7 @@ export function createTable(el, project) {
             : o.stakeCoin && target.screen === 'bets'
               ? { ...o.start, x: o.start.x + 87, y: o.start.y + 55, z: o.start.z + 74, k: 0.001 }
               : o.group
-                ? { ...o.start, x: o.start.x - 570, z: o.start.z + 100 }
+                ? { ...o.start, x: o.group.source.x, y: o.group.source.y, z: o.group.source.z, k: 0.001 }
                 : { ...o.start, y: o.now.y + 70, z: o.now.z + 36, k: 0.001, ...o.to };
       }
     for (const o of pieces.values()) {
@@ -734,10 +794,12 @@ export function createTable(el, project) {
     if (active || defer) wake();
   }
   function camera(dt) {
-    const t = reduce.matches ? 1 : clamp((clock - changed) / 605);
+    const turning = !!to.eye || Math.abs(from.yaw) > 1.6;
+    const t = reduce.matches ? 1 : clamp((clock - changed) / (turning ? 990 : 605));
     if (t < 1) active = true;
     view = {};
-    for (const k of ['tilt', 'yaw', 'f', 'd', 'aim', 'center']) view[k] = mix(from[k], to[k], ease(t));
+    for (const k of ['tilt', 'yaw', 'f', 'd', 'aim', 'center', 'cx']) view[k] = mix(from[k], to[k], ease(t));
+    if (water) water.visible = !!to.eye || Math.abs(view.yaw) > 0.1;
     if (panorama !== null) {
       const progress = clamp((clock - panorama) / 3300);
       az = 0.75 * Math.sin(progress * Math.PI * 2) * Math.sin(progress * Math.PI);
@@ -765,20 +827,40 @@ export function createTable(el, project) {
     const dist = view.d * (1 + Math.abs(az) * 0.16 + Math.abs(alt) * 0.2);
     // Fit controls inside the safe region, then extend the same lens around the notch.
     const { sw, sh, ox, oy } = viewport;
+    cam.near = Math.min(48, dist * 0.05);
     cam.fov = (2 * Math.atan(sh / (2 * view.f)) * 180) / Math.PI;
     cam.setViewOffset(sw, sh, -ox, -oy, width, height);
     cam.up.set(0, 0, 1);
     cam.position.set(
-      Math.sin(yaw) * Math.sin(tilt) * dist,
+      view.cx + Math.sin(yaw) * Math.sin(tilt) * dist,
       view.center - Math.cos(yaw) * Math.sin(tilt) * dist,
       view.aim + Math.cos(tilt) * dist
     );
-    cam.lookAt(0, view.center, view.aim);
+    if (turning && t < 1) {
+      // Pivot around the seated viewer, not the distant bobber.
+      const eye = (v) =>
+        new T.Vector3(
+          v.cx + Math.sin(v.yaw) * Math.sin(v.tilt) * v.d,
+          v.center - Math.cos(v.yaw) * Math.sin(v.tilt) * v.d,
+          v.aim + Math.cos(v.tilt) * v.d
+        );
+      cam.position.copy(eye(from)).lerp(eye(to), ease(t));
+      cam.position.z += Math.sin(t * Math.PI) * 56;
+      view.cx = cam.position.x - Math.sin(yaw) * Math.sin(tilt) * dist;
+      view.center = cam.position.y + Math.cos(yaw) * Math.sin(tilt) * dist;
+      view.aim = cam.position.z - Math.cos(tilt) * dist;
+    }
+    cam.lookAt(view.cx, view.center, view.aim);
     cam.updateMatrixWorld();
   }
   // A button's invisible keyboard target is the projection of its actual face.
   // Pointer picking below uses the geometry, even from a side view.
   function bounds(o) {
+    if (o.kind === 'pond') {
+      o.rect = { x: width * 0.5, y: height * 0.43, w: width * 1.07, h: height * 0.89, depth: 0.999 };
+      project(o);
+      return;
+    }
     const x = -o.w / 2,
       w = o.hit || o.w,
       h = o.h;
@@ -821,7 +903,7 @@ export function createTable(el, project) {
   // Fixed substeps and non-penetration for a vertical stack of chips.
   function gravity(dt) {
     const pile = [...pieces.values()]
-      .filter((o) => o.kind === 'coin' && !o.out && !o.mount)
+      .filter((o) => o.kind === 'coin' && !o.out && !o.mount && !o.street)
       .sort((a, b) => a.end.z - b.end.z);
     for (let pending = Math.min(dt, 1000); pending > 0; pending -= 1000 / 180) {
       const step = Math.min(pending * 0.001, 1 / 180);
@@ -856,6 +938,13 @@ export function createTable(el, project) {
     hands.start(to.viewer, !reduce.matches && to.screen === 'play');
     const now = reduce.matches ? 0 : clock * 0.001;
     const pier = room.userData.pier;
+    if (water?.visible) {
+      water.userData.sparkle.position.set(
+        6 * Math.sin(now * 1.3),
+        3 * Math.cos(now * 2),
+        0.2 * Math.sin(now)
+      );
+    }
     pier.boat.position.x = 224 * Math.sin(now * 0.18 + 0.12) + 90;
     pier.buoys.forEach((m, i) => {
       m.position.z = -258 + 5 * Math.sin(now * 2.62 + i);
@@ -875,14 +964,18 @@ export function createTable(el, project) {
     });
     if (rack) {
       const slide = reduce.matches ? 0 : 1 - ease(clamp((clock - rack.born) / 485));
-      const { g, point } = rack;
-      const rebound = reduce.matches ? 0 : Math.max(0, (clock - rack.born - 335) / 1000);
-      const rock = Math.sin(rebound * 17) * Math.exp(-rebound * 8);
-      g.rotation.set(slide * 0.11 + rock * 0.04, rock * 0.018, slide * 0.145);
-      if (!reduce.matches && rebound > 0 && rebound < 0.83) active = true;
-      g.position.copy(point).applyQuaternion(g.quaternion).negate().add(point);
-      g.position.x += slide * (from.screen === to.screen ? 32 : 420) - rock * 14;
-      g.position.z += slide * 94;
+      const { g, point, source } = rack;
+      const bounce = Math.max(0, (clock - rack.born - 356) * 0.001);
+      const rock = reduce.matches ? 0 : Math.sin(bounce * 20) * Math.exp(-bounce * 11);
+      g.rotation.set(-slide * 0.37 + rock * 0.025, 0, slide * 0.085);
+      const scale = 1 - slide * 0.88 + rock * 0.014;
+      g.scale.setScalar(scale);
+      g.position
+        .copy(point)
+        .multiplyScalar(-scale)
+        .applyQuaternion(g.quaternion)
+        .add(point.clone().lerp(source, slide));
+      if (bounce < 0.63 && !reduce.matches) active = true;
       if (slide > 0) active = true;
     }
     for (const [id, o] of pieces) {
@@ -903,8 +996,8 @@ export function createTable(el, project) {
       if (!reduce.matches && !o.out && o.ticketRow != null) {
         const t = clamp((clock - o.entered) / 440);
         if (t < 1) active = true;
-        b.x -= Math.cos(t * 4) * 72 * (1 - t) ** 3;
-        b.z += 17 * (1 - t) ** 3;
+        b.x -= Math.cos(t * 4) * 29 * (1 - t) ** 3;
+        b.z += 7 * (1 - t) ** 3;
       }
       if (!reduce.matches && !o.out && o.stakeCoin) {
         const t = clamp((clock - o.drop) / 620);
@@ -1003,12 +1096,15 @@ export function createTable(el, project) {
         mat.map.needsUpdate = true;
         o.mesh.userData.erase = false;
       }
-      if (o.kind === 'coin' && !o.mount && !o.out) b.z = o.alt;
+      if (o.kind === 'coin' && !o.mount && !o.out && !o.street) b.z = o.alt;
+      if (o.feeding) {
+        const cab = pieces.get(o.insert)?.mesh;
+        if (cab) feedPose(b, o.start, cab, t, turn, new T.Vector3(0, 1, 0), T);
+      }
       if (o.dispense && t < 1 && !o.out) {
         const cabinet = pieces.get(o.dispense)?.mesh;
         if (cabinet) {
-          // The machine is sliding back as it pays. Sample its live outlet
-          // in the shared easel coordinates, not a cached screen position.
+          // Sample the actual working outlet as the lever settles.
           const slot = new T.Vector3(hatch.x, hatch.y, hatch.z + 1)
             .multiplyScalar(cabinet.scale.x)
             .applyQuaternion(cabinet.quaternion)
@@ -1016,11 +1112,16 @@ export function createTable(el, project) {
           const coin = o.kind === 'coin',
             lift = Math.sin(Math.PI * t);
           for (const axis of ['x', 'y', 'z']) b[axis] = mix(slot[axis], o.end[axis], e);
-          b.z += lift * (coin ? 112 : 95);
-          b.y -= lift * (coin ? 20 : 26);
-          b.k = mix(0, o.end.k, ease(clamp(t * 1.45)));
-          b.q = cabinet.quaternion.clone().slerp(o.end.q, e);
-          b.q.multiply(turn(X, coin ? Math.PI * 2 * e : -1.02 * (1 - e)));
+          const k = o.street || 1;
+          if (coin) {
+            const slide = 1 - (1 - clamp(t / 0.81)) ** 2;
+            b.x = mix(slot.x, o.end.x, slide);
+            b.y = mix(slot.y, o.end.y, slide);
+            b.z = o.end.z + k * dropHeight(t, (slot.z - o.end.z) / k);
+          } else b.z += lift * 42 * k;
+          b.k = mix(0, o.end.k, ease(clamp(t * 3.2)));
+          b.q = cabinet.quaternion.clone().slerp(o.end.q, ease(clamp(t / 0.63)));
+          b.q.multiply(turn(X, coin ? Math.PI * 2 * ease(clamp(t / 0.61)) : -1.02 * (1 - e)));
           b.q.multiply(turn(Z, lift * (coin ? o.end.x * 0.0017 : -0.13)));
           if (!coin) flex = 0.36 * lift;
         }
@@ -1040,7 +1141,13 @@ export function createTable(el, project) {
         b.y = mix(o.start.y, o.end.y + o.w * dy * 0.38 * (1 - e), jump);
         b.z = mix(o.start.z, o.end.z + o.w * Math.max(0, mix(a.h, next.h, p - i) - 0.5), 1 - (1 - jump) ** 2);
       }
-      if (drag?.id === id) {
+      if (drag?.id === id && (o.insert || o.stakeTarget)) {
+        const f = view.d / view.f;
+        b.x += drag.dx * f * 0.81;
+        b.z -= drag.dy * f * 0.64;
+        b.y -= drag.dy * f * 0.48;
+        b.q.multiply(turn(X, 0.34));
+      } else if (drag?.id === id) {
         b.x += ((drag.dx * view.d) / view.f) * 0.87;
         b.z -= ((drag.dy * view.d) / view.f) * 0.65;
         b.z = Math.max(o.end.z + 13, b.z);
@@ -1139,13 +1246,22 @@ export function createTable(el, project) {
         mesh.scale.setScalar(b.k * (1 - clamp((t - 0.76) / 0.24)));
         continue;
       }
+      if (mesh.userData.switch) {
+        const t = reduce.matches ? 1 : clamp((clock - o.changeAt) / 282);
+        const slider = mesh.userData.switch;
+        slider.position.x =
+          mix(o.previous, o.on ? 22 : -22, ease(t)) +
+          (o.on ? 1 : -1) * Math.sin(t * 8) * Math.sin(t * Math.PI) * 2;
+        slider.rotation.z = t * Math.PI * 2;
+        if (t < 1) active = true;
+      }
       if (mesh.userData.gull) {
         const { head, wings } = mesh.userData.gull;
         const t = reduce.matches ? 1 : clamp((clock - (mesh.userData.takeoff ?? -5000)) / 2150);
         const flight = Math.sin(t * Math.PI);
         const idle = reduce.matches ? 0 : Math.pow(Math.max(0, Math.cos(now * 1.34)), 12);
         if (t < 1) active = true;
-        mesh.translateX(216 * flight * flight);
+        mesh.translateX((o.street || 0.51) * 216 * flight * flight);
         mesh.translateY(28 * flight + idle * 2.2);
         mesh.translateZ(flight * 63);
         const p = reduce.matches ? 1 : clamp((clock - o.cueAt) / 1170);
@@ -1213,59 +1329,18 @@ export function createTable(el, project) {
         });
         if (!reduce.matches && !o.out) active = true;
       }
-      if (mesh.userData.pond) {
-        const { pole, line, cork, waves, fish, mark } = mesh.userData.pond;
-        const t = reduce.matches ? 2 : (clock - o.since) / 1000,
-          time = reduce.matches ? 0 : clock / 1000;
-        const bite = o.state === 'bite',
-          land = o.state === 'land',
-          cast = o.state === 'wait',
-          miss = o.state === 'miss';
-        const reel = land || miss ? ease(clamp(t * 2)) : 0,
-          toss = cast ? 1 - ease(clamp(t * 2.6)) : 0;
-        if (!reduce.matches && !o.out) active = true;
-        const x = 43 - 35 * toss - 24 * reel,
-          y = -24 + 100 * toss + 46 * reel + (bite ? -10 + 4 * Math.sin(28 * t) : 3 * Math.sin(4 * time));
-        cork.position.set(x, y, 43 + 27 * reel + 23 * toss);
-        cork.rotation.z = bite ? 0.4 * Math.sin(24 * t) : 0.12 * Math.sin(4 * time);
-        cork.scale.setScalar(bite ? 0.72 : 1);
-        cork.visible = !land;
-        pole.rotation.z = (toss + reel) * 0.33 + (bite ? 0.06 * Math.cos(20 * t) : 0);
-        const tip = new T.Vector3(112, 22, 0).applyQuaternion(pole.quaternion).add(pole.position);
-        const end = cork.position.clone();
-        end.y += land ? 0 : 17;
-        if (land) end.z = 53 + 46 * reel;
-        line.position.copy(tip).lerp(end, 0.5);
-        line.scale.y = tip.distanceTo(end);
-        line.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), tip.sub(end).normalize());
-        mark.position.set(x + 23, y + 35, 64);
-        mark.visible = bite;
-        mark.scale.setScalar(1.2 + 0.15 * Math.sin(18 * t));
-        waves.forEach((ring, j) => {
-          const f = (time * (bite ? 1.8 : 0.58) + j / 3) % 1;
-          ring.position.set(43, -24, 29);
-          ring.scale.set(0.8 + f * 1.8, 0.55 + f * 1.35, Math.max(0.01, 1 - f));
-          ring.visible = f < 0.94 && toss < 0.1 && (cast || bite || t < 0.7);
-        });
-        fish.forEach(({ body, tail }, i) => {
-          const hooked = land && i === o.fish;
-          const a = time * 0.78 + (i * Math.PI) / 2 + Math.sin(time * 0.9 + i) * 0.18;
-          const approach = bite && i === 0;
-          body.position.set(
-            approach ? 24 : Math.cos(a) * (84 + i * 5),
-            approach ? -34 : Math.sin(a) * 65 - 6,
-            34
-          );
-          body.rotation.z = approach ? 0.3 : Math.atan2(65 * Math.cos(a), -90 * Math.sin(a));
-          body.scale.setScalar(0.71 + i * 0.065);
-          tail.rotation.z = 0.38 * Math.sin(10 * time + 2 * i);
-          if (hooked) {
-            body.position.set(x, y - 24 - 14 * reel, 53 + 46 * reel);
-            body.rotation.z = 1.5 + 0.28 * Math.sin(t * 12);
-            body.scale.setScalar(1 + reel * 0.9);
-          }
-        });
+      if (mesh.userData.fishing) {
+        mesh.userData.fishing(
+          o,
+          now,
+          reduce.matches ? 4 : (clock - o.since) / 1000,
+          reduce.matches,
+          reduce.matches || !o.lift ? 2 : (clock - o.lift.at) / 1000
+        );
+        if (!reduce.matches) active = true;
       }
+      if (mesh.userData.aquarium)
+        swimBowl(mesh.userData.aquarium, now, Math.sin(Math.PI * clamp((clock - changed) / 850)));
       if (mesh.userData.casino && driveCabinet(o, clock, reduce.matches, pressed)) active = true;
       if (mesh.userData.vault) {
         const { door, dial, lamp, at, start, hold } = mesh.userData.vault;
@@ -1333,6 +1408,7 @@ export function createTable(el, project) {
         if (Math.abs(o.hover - h) > 0.012) active = true;
         if (
           o.hover > 0.005 &&
+          !o.anchored &&
           ['key', 'card', 'casino', 'die', 'coin', 'marker', 'reaction'].includes(o.kind)
         ) {
           mesh.translateZ(o.hover * (o.kind === 'card' ? 9 : 4));
@@ -1344,7 +1420,8 @@ export function createTable(el, project) {
           mesh.translateZ(-3.4 * Math.cos(t * 12) * Math.exp(-t * 6));
         }
       }
-      if (pressed === id && !drag && o.kind !== 'bell') mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
+      if (pressed === id && !drag && !o.anchored && o.kind !== 'bell')
+        mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
 
       if (o.id === 'moods' && em && !reduce.matches) {
@@ -1417,7 +1494,7 @@ export function createTable(el, project) {
           active = true;
         }
       }
-      if (o.kind === 'card' && !o.mount) hands.card(o, t, drag?.id === id);
+      if (o.kind === 'card' && !o.mount && !o.street) hands.card(o, t, drag?.id === id);
     }
     if (fx) {
       if (fx.draw(clock - fx.start)) active = true;
@@ -1441,14 +1518,14 @@ export function createTable(el, project) {
     let best,
       dist = Infinity;
     for (const o of pieces.values()) {
-      if (!o.cmd || o.out) continue;
+      if (!o.cmd || o.out || o.kind === 'pond') continue;
       const hit = ray.intersectObject(o.mesh, true)[0];
       if (hit && hit.distance < dist) {
         dist = hit.distance;
         best = o;
       }
     }
-    return best;
+    return best || (to.eye ? pieces.get('cast') : undefined);
   }
   function tick(time) {
     frame = 0;
@@ -1489,6 +1566,16 @@ export function createTable(el, project) {
     wake,
     pick,
 
+    aim(x, y) {
+      ray.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, cam);
+      const { origin, direction } = ray.ray;
+      if (direction.z >= -1e-5) return;
+      const point = ray.ray.at((-175 - origin.z) / direction.z, new T.Vector3());
+      return {
+        x: Math.max(-145, Math.min(145, -point.x)),
+        y: Math.max(233, Math.min(568, to.shore - point.y)),
+      };
+    },
     webgl: true,
     award(seat, amount) {
       gainPending = { seat, amount };
@@ -1626,6 +1713,8 @@ export function createTable(el, project) {
     },
     debug: () => ({
       projection: 'perspective',
+      focus: [view.cx, view.center, view.aim].map((x) => Math.round(x)),
+      distance: Math.round(view.d),
       grips: hands.contacts,
       expressions: Array.from(expressions, ([seat, { face }]) => [seat, face]),
       characters: Array.from(pieces.values())

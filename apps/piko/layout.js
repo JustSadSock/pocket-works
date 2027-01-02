@@ -1,3 +1,4 @@
+import { harbour } from './wharf.js';
 import { chapters, tabs, tabColors, pageText, cover, printPage } from './notebook.js';
 import { pikoAchievements } from '../../shared/capabilities/maskot.js';
 import { backs, unlocked, collection } from './collection.js';
@@ -6,8 +7,6 @@ import {
   powers,
   faces,
   character,
-  fishingReward,
-  fishingGoal,
   quote,
   rateText,
   reels,
@@ -204,7 +203,10 @@ export function layout(u, W, H) {
   const cHeight = wide ? 591 : 810 + fold * 20;
   const focal = wide ? 965 : 1270;
   const fit = Math.min(H / cHeight, W / (wide ? 870 : 397));
+  const shore = wide ? -359 : -445;
   const view = {
+    cx: 0,
+    shore,
     tilt: wide ? 0.764 : 0.708,
     d: focal,
     f: focal * fit,
@@ -217,6 +219,22 @@ export function layout(u, W, H) {
     span: band,
     wide,
   };
+  const street = {
+    x: wide ? 359 + spread * 95 : 169 + fold * 94,
+    y: wide ? 83 : 221 - fold * 35,
+    k: wide ? 0.43 : 0.373,
+  };
+  function machines(seat) {
+    harbour({
+      u,
+      W,
+      H,
+      view,
+      street,
+      seat,
+      props: { list, prop, chip, btn, text, bar, tile, pocketBook, white, light, green, gold, blue, navy },
+    });
+  }
   function prop(id, kind, x, y, z, w, h, d, attrs = {}) {
     return put(id, x, y, w, h, null, { kind, z, d, ...attrs });
   }
@@ -281,7 +299,9 @@ export function layout(u, W, H) {
       bot: q?.bot,
       style: q?.style,
       look,
-      passed,
+      passed: passed && !q?.facing,
+      facing: !!q?.facing,
+      yaw: q?.facing ? Math.PI : 0,
       cmd: play || hero ? 'wave' + index : null,
       label: 'Поприветствовать · ' + (q?.name || look?.nick || 'Пико'),
       count: q ? 0 : 5,
@@ -292,6 +312,12 @@ export function layout(u, W, H) {
       tag: [index, !!q, q?.bot, q?.style, look?.key].join(),
       delay: j * 35,
     });
+    if (q?.facing)
+      prop('rod' + index, 'pole', x + 25 * f, y + 66 * f, 69 * f, 120, 50, 0, {
+        pitch: 0.58,
+        a: -1.18,
+        scale: f * 0.74,
+      });
     if (q) {
       const ww = Math.min(wide ? 151 : 154, step * 0.92);
 
@@ -360,6 +386,10 @@ export function layout(u, W, H) {
 
   function money(index, amount, x, y, z, w) {
     const cmd = play ? 'wallet' + index : null;
+    if (view.cashier && u.payout && u.reelResult?.actor === index && u.reelResult.result === 0) {
+      amount -= reels[u.reelResult.tier].cost * 2;
+      if (amount <= 0) return;
+    }
     prop('money' + index, 'purse', x, y, z, w, 29, 7, {
       amount,
       seat: index,
@@ -465,16 +495,28 @@ export function layout(u, W, H) {
     for (let i = 0; i < 2; i++) {
       btn(
         'sub' + i,
-        [album.fresh ? 'Блокнот ★' : 'Блокнот', 'Настройки'][i],
+        [album.fresh ? '       Блокнот ★' : '       Блокнот', 'Настройки       '][i],
         ((i ? 1 : -1) * (tw - 25)) / 4,
         h * 0.5 - 36,
         (tw - 39) / 2,
         42,
         i ? 'settings' : 'help',
         white,
-        15
+        13
       );
       mount();
+      if (!i) {
+        pocketBook(-(tw - 25) / 4 - (tw - 39) * 0.164, h * 0.5 - 35, 24, 28);
+        mount();
+      } else {
+        prop('settingsDial', 'switch', (tw - 25) / 4 + (tw - 39) * 0.16, h * 0.5 - 35, 24, 103, 49, 10, {
+          scale: 0.27,
+          cmd: 'settings',
+          label: 'Настройки',
+          on: u.settings.sound,
+        });
+        mount();
+      }
     }
     bar('block', mx, front + h * 0.27, 0, tw - 26, h * 0.25, z + h * 0.074, '#9f4d24', '#db8945');
     btn('home', '‹  Pocket Works', mx - 63, wide ? -218 : -346, 122, 35, 'exit', light, 14, {
@@ -501,8 +543,20 @@ export function layout(u, W, H) {
         label: 'Подбросить монеты',
       });
     prop('bell', 'bell', x + 54, y - 144, 0, 64, 64, 56, { cmd: 'ring', label: 'Позвонить', scale: 0.81 });
-    if (!u.recovery)
-      btn('orbit', 'Обзор', x - 26, y - 148, 77, 29, 'orbit', light, 13, { z: 6, pitch: 0.32, d: 9 });
+    prop('aquarium', 'aquarium', x - 27, y - 147, 0, 96, 86, 0, {
+      types: album.species,
+      scale: 0.85,
+      tag: 'bowl' + album.species,
+      cmd: 'bowl',
+      label: 'Аквариум · ' + (album.species.toString(2).split('1').length - 1),
+    });
+    if (!u.recovery && wide && !u.bowl)
+      btn('orbit', 'Обзор', x - 26, y - 202, 77, 29, 'orbit', light, 13, { z: 6, pitch: 0.32, d: 9 });
+    if (!wide && !u.bowl && !u.recovery)
+      Object.assign(
+        list.find((o) => o.id === 'title'),
+        { cmd: 'orbit', label: 'Обзор стола' }
+      );
     if (u.recovery) sign('lost', ['Не удалось прочитать сохранение'], x, y - 159, 10, 264, 29, 13);
   } else if (s === 'online' || s === 'join') {
     const keypad = s === 'join';
@@ -710,10 +764,16 @@ export function layout(u, W, H) {
   } else if (s === 'setup') {
     const { y, w } = panel('За столом', 468);
     for (let j = 0; j < 2; j++) {
-      const yy = y + 120 + j * 102;
-      text('which' + j, j ? 'Людей за экраном' : 'Всего игроков', mid, yy - 43, w, 17, navy, 13);
+      const yy = y + 124 + j * 102;
+      text('which' + j, j ? 'Людей за экраном' : 'Всего игроков', mid, yy - 46, w, 17, navy, 13);
       btn('less' + j, '−', mid - w / 2 + 31, yy, 62, 51, 'less' + j, light, 26);
-      text('value' + j, String(j ? u.humans : u.count), mid, yy, w - 145, 36, navy, 12);
+      dice('value' + j, mid, yy, 38, null, {
+        z: 14,
+        cmd: 'more' + j,
+        label: String(j ? u.humans : u.count),
+        face: j ? u.humans : u.count,
+        a: 0,
+      });
       btn('more' + j, '+', mid + w / 2 - 31, yy, 62, 51, 'more' + j, light, 26);
     }
     const bots = u.count - u.humans;
@@ -734,6 +794,8 @@ export function layout(u, W, H) {
         tint: swatch[i],
         bot: i >= u.humans,
         look: appearance(u, i),
+        cmd: 'human' + i,
+        label: 'Людей за экраном · ' + (i + 1),
         tag: 'pawn' + i + u.humans + appearance(u, i)?.key,
       });
     }
@@ -741,7 +803,7 @@ export function layout(u, W, H) {
     pair('set', ['Назад', 'Кубик!'], ['menu', g && g.winner < 0 ? 'confirm' : 'start'], y + 417, w);
   } else if (s === 'molt') {
     const { y, w } = panel('Линька', 390);
-    tile('molt', MOLT, mid, y + 155, 104, null, { z: 17 });
+    tile('molt', MOLT, mid, y + 155, 104, 'use', { z: 17 });
     const n = players[viewer].hand.length - 1;
     text('moltInfo', 'Заменить руку · ' + n + ' → ' + n, mid, y + 270, w, 18, navy, 13);
 
@@ -788,7 +850,13 @@ export function layout(u, W, H) {
     g.players.forEach((q, i) => {
       const x = mid + ((i % cols) - (Math.min(cols, count - cols * Math.floor(i / cols)) - 1) / 2) * dx;
       const yy = y + (count < 4 ? 172 : 113) + Math.floor(i / cols) * 110;
-      dice('roll' + i, x, yy, 48, u.rolls[i], { z: 14, base: 11, delay: i * 52 });
+      dice('roll' + i, x, yy, 48, u.rolls[i], {
+        cmd: u.rolling ? 'skip' : 'begin',
+        label: 'Кубик · ' + q.name,
+        z: 14,
+        base: 11,
+        delay: i * 52,
+      });
       text('who' + i, q.name + (u.rolling ? '' : '  ' + g.rolls[i]), x, yy + 43, dx - 4, 16, navy, 12);
     });
     const first = g.rolls.indexOf(Math.max(...g.rolls));
@@ -818,17 +886,24 @@ export function layout(u, W, H) {
     const { y, w } = panel('Передайте экран', rest ? 463 : 366);
     if (rest) {
       text('dreamName', players[u.justPassed].name + ' · до конца банка', mid, y + 366, w, 16, navy, 13);
-      pair(
-        'afterPass',
-        ['Ставки', 'Рыбалка'],
-        ['dreamBet' + u.justPassed, 'dreamFish' + u.justPassed],
-        y + 416,
-        w,
-        blue
-      );
+      chip('afterPass0', mid - w * 0.31, y + 410, 53, 14, false, {
+        cmd: 'dreamBet' + u.justPassed,
+        label: 'Ставки',
+      });
+      prop('afterPass1', 'pole', mid + w * 0.16, y + 414, 17, 140, 44, 1, {
+        cmd: 'dreamFish' + u.justPassed,
+        label: 'Рыбалка',
+        pitch: 0.16,
+      });
     }
     for (let i = -1; i <= 1; i++)
-      tile('secret' + i, -1, mid + i * 42, y + 133, 75, null, { a: i * 0.18, d: 2, z: 17 + i * 2, base: 11 });
+      tile('secret' + i, -1, mid + i * 42, y + 133, 75, 'play', {
+        label: 'Открыть руку',
+        a: i * 0.18,
+        d: 2,
+        z: 17 + i * 2,
+        base: 11,
+      });
     text('name', players[viewer].name, mid, y + 222, w, 29, navy, 12);
     text('private', 'Остальные могут отвернуться', mid, y + 258, w, 16, navy, 12);
     btn('reveal', 'Открыть руку', mid, y + 312, w, 52, 'play', red, 20);
@@ -912,19 +987,19 @@ export function layout(u, W, H) {
             ['Мастерская Pocket Works', 'workshop'],
             ['Назад', 'return'],
           ];
-      lines.forEach(([label, cmd], i) =>
-        btn(
-          'option' + i,
-          label,
-          mid,
-          y + 104 + i * 66,
-          w,
-          50,
-          cmd,
-          pause && !i ? red : i === 4 ? light : white,
-          18
-        )
-      );
+      lines.forEach(([label, cmd], i) => {
+        const yy = y + 104 + i * 66;
+        if (['sound', 'music', 'speed'].includes(cmd)) {
+          const on = u.settings[cmd === 'speed' ? 'fast' : cmd];
+          prop('switch' + cmd, 'switch', mid + 86, yy, 18, 103, 49, 10, { cmd, label, on });
+          text('option' + i, label, mid - 60, yy, 155, 17, navy, 14);
+        } else if (cmd === 'help') {
+          pocketBook(mid - 80, yy, 18, 42);
+          text('option' + i, label, mid + 26, yy, 131, 19, navy, 14);
+          list.at(-1).cmd = cmd;
+          list.at(-1).label = label;
+        } else btn('option' + i, label, mid, yy, w, 50, cmd, pause && !i ? red : i === 4 ? light : white, 18);
+      });
     }
   } else if (s === 'help') {
     const pages = chapters(net, g, u.count),
@@ -1131,50 +1206,167 @@ export function layout(u, W, H) {
     const n = Math.ceil(g.log.length / 10);
     if (n > 1) pager(n, u.page, y + 395 - short, w);
     btn('close', 'Назад', mid, y + 457 - short, w, 51, 'play', light);
-  } else if (s === 'pearl') {
-    const { y, w } = panel('За жемчужину', 376, 399);
-    const size = Math.min(98, w / 3.3);
-    text('free', 'Ещё одна карта с рынка', mid, y + 87, w, 19, navy, 14);
-    g.market.forEach((id, i) =>
-      tile('dive' + id, id, mid + (i - (g.market.length - 1) / 2) * (size + 7), y + 180, size, 'dive' + id, {
-        z: 17,
-        label: 'Жемчужина за ' + title(id),
-      })
-    );
-    text('cost', 'Выберите карту  ·  −1 жемчужина', mid, y + 277, w, 16, navy, 14);
-    btn('close', 'Отмена', mid, y + 328, w, 49, 'play', light);
-  } else if (s === 'inspect') {
-    const pile = g.pot.slice(-g.lastSize),
-      m = match(pile);
-    const { y, w } = panel('Набор · ' + players[g.owner].name, 466, 395);
-    const rows = pile.length > 2,
-      size = rows ? 91 : Math.min(130, w / 2 - 7);
-    pile.forEach((id, i) => {
-      const count = rows && i >= 2 ? pile.length - 2 : 2;
-      tile(
-        'zoom' + id,
-        id,
-        mid + ((i % 2) - (count - 1) / 2) * (size + 10),
-        y + 209 + (rows ? (i < 2 ? -73 : 73) : 0),
-        size,
-        null,
-        { z: 14, delay: i * 70, flip: true }
-      );
+  } else if (['pearl', 'inspect', 'give', 'search', 'target'].includes(s)) {
+    // Keep the same card identities and touch the objects at their source.
+    view.direct = true;
+    const targets = s === 'target',
+      market = s === 'pearl',
+      audit = s === 'inspect',
+      search = s === 'search';
+    const pile = audit
+      ? g.pot.slice(-(g.lastSize || 2))
+      : market
+        ? g.market
+        : targets
+          ? []
+          : (search
+              ? g.deck.length
+                ? g.deck
+                : g.discard
+              : players[viewer].hand.filter((id) => id !== u.selected[0])
+            )
+              .slice()
+              .sort((a, b) => a - b);
+    const page = search || s === 'give' ? u.page : 0;
+    const cards = pile.slice(8 * page, 8 * page + 8);
+    const cols = search || s === 'give' ? 4 : audit && cards.length === 4 && !wide ? 2 : cards.length;
+    const rows = targets ? 0 : Math.ceil(cards.length / cols);
+    const x = targets
+      ? 0
+      : market
+        ? wide
+          ? -139 - spread * 52
+          : 12
+        : audit
+          ? wide
+            ? 162 + spread * 34
+            : -10
+          : search
+            ? wide
+              ? -239
+              : -50
+            : 0;
+    const y = targets
+      ? wide
+        ? 305
+        : 405
+      : audit
+        ? wide
+          ? 54
+          : 155
+        : market
+          ? wide
+            ? 76
+            : g.bank
+              ? 25
+              : 78
+          : search
+            ? 25
+            : -145;
+    const distance = targets ? 765 : 609;
+    const zone = targets ? Math.min(band + 105, seats * step + 108) : Math.max(248, cols * 89 + 60);
+    const height = targets ? 302 : rows * 137 + 131;
+    const z = targets ? 65 : rows > 1 ? 199 : 164;
+    Object.assign(view, {
+      cx: x,
+      center: y,
+      aim: z,
+      d: distance,
+      tilt: targets ? 1.04 : 0.64,
+      f: distance * Math.min(W / zone, H / height),
+      yaw: 0,
     });
-    const share = fmt(m.value / 2);
-    text(
-      'earned',
-      split
-        ? players[g.owner].name + ' +' + share + '     Банк +' + share
-        : m.label + '   +' + fmt(m.value) + ' в банк',
-      mid,
-      y + 367,
-      w,
-      20,
-      navy,
-      13
+    gameplay();
+    const old = new Map(list.map((o) => [o.id, o]));
+    for (const o of list) {
+      o.cmd = null;
+      o.drag = false;
+    }
+    if (targets) {
+      for (const [i, q] of players.entries()) {
+        if (i === viewer || g.passed.includes(i) || !q.hand.length) continue;
+        for (const id of ['friend' + i, 'seat' + i]) {
+          const piece = old.get(id);
+          if (!piece) continue;
+          piece.cmd = 'target' + i;
+          piece.label = 'Выбрать · ' + q.name;
+        }
+      }
+    } else {
+      // An expanding pair of brass rails holds the actual cards above the hand.
+      for (let row = 0; row < rows; row++) {
+        const offset = ((rows - 1) / 2 - row) * 121 - 54;
+        bar(
+          'display' + row,
+          x,
+          y + offset * 0.815 - 2,
+          z + offset * 0.58 - 6,
+          cols * 86,
+          14,
+          8,
+          '#8f401e',
+          '#ffa630'
+        );
+      }
+      cards.forEach((id, j) => {
+        const width = 78;
+        const src = old.get('card' + id);
+        const col = (j % cols) - (Math.min(cols, cards.length - Math.floor(j / cols) * cols) - 1) / 2;
+        const dy = ((rows - 1) / 2 - Math.floor(j / cols)) * 121;
+        const cmd = market ? 'dive' + id : audit ? 'play' : 'choice' + id;
+        if (src) list.splice(list.indexOf(src), 1);
+        tile('card' + id, id, x + col * 86, y + dy * 0.815, width, cmd, {
+          z: z + dy * 0.58,
+          pitch: 0.63,
+          a: 0.018 * col,
+          delay: j * 21,
+          from: { x: old.get('stock')?.x ?? x, y: old.get('stock')?.y ?? y, z: 32, k: 0.8 },
+          flip: search,
+          label: audit ? 'Вернуться · ' + title(id) : title(id),
+        });
+      });
+    }
+    const above = targets ? 0 : rows * 60 + 23;
+    if (!targets)
+      sign(
+        'headline',
+        [
+          audit
+            ? players[g.owner].name + ' · +' + fmt(match(pile).value)
+            : market
+              ? 'За жемчужину'
+              : search
+                ? 'Из колоды'
+                : 'Что отдать?',
+        ],
+        x,
+        y + above * 0.815,
+        z + above * 0.58,
+        203,
+        33,
+        16,
+        { pitch: 0.64 }
+      );
+    const depth = targets ? 103 : rows * 60 + 27;
+    const line = targets ? y - 131 : y - depth * 0.815;
+    const base = targets ? 75 : z - depth * 0.58;
+    btn(
+      'close',
+      targets ? 'Отмена' : audit ? '‹ Стол' : 'Отмена',
+      x,
+      line,
+      targets ? 126 : 102,
+      39,
+      'play',
+      light,
+      17,
+      { pitch: targets ? 1 : 0.64, z: base }
     );
-    btn('close', 'К столу', mid, y + 417, w, 48, 'play', green);
+    if (pile.length > 8)
+      for (const dir of [-1, 1]) {
+        const cmd = dir < 0 ? 'prev' : 'next';
+        btn(cmd, dir < 0 ? '‹' : '›', x + dir * 103, line, 64, 42, cmd, gold, 24, { z: base, pitch: 0.64 });
+      }
   } else if (s === 'wallet') {
     const q = players[u.purse],
       amount = q.score;
@@ -1257,142 +1449,7 @@ export function layout(u, W, H) {
     lines.forEach((str, i) => text('receipt' + i, str, mid, y + 213 + i * 29, w, 16, navy, 13));
     pair('journal', ['К столу', 'Все ходы'], ['play', 'history'], y + 413, w, green);
   } else if (s === 'shop' && g.casino) {
-    const { y, w } = panel('', 556, 408);
-    const seat = u.casinoSeat ?? viewer;
-    const mine = players[seat],
-      sleeping = g.passed.includes(seat);
-    const maySpin = !mine.bot && (!net || net.me === seat) && (g.spun || seat === g.turn);
-    const chosen = u.tier;
-    const result = u.payout && u.reelResult?.actor === seat ? u.reelResult : null;
-    const k = w / 373;
-    if (!result) {
-      prop('marquee', 'marquee', mid, y + 37, 14, w + 3, 58, 0, { title: 'К А З И Н О', tag: 'arcade' });
-      bar('podium', mid, y + 207, 13, w - 3, 20, 8, '#842638', '#ffb63c');
-      put('ledger', mid, y + 315, w, 78, ticket, {
-        kind: 'key',
-        r: 12,
-        z: 13,
-        d: 6,
-        top: gold,
-        edge: '#864022',
-      });
-    }
-    for (let j = 0; j < 3; j++) {
-      if (result && result.tier !== j) continue;
-      const x = result ? mid : mid + ((j - 1) * w) / 3;
-      const sel = (result?.tier ?? chosen) === j;
-      const cmd = result ? null : 'tier' + j;
-      const cost = fmt(reels[j].cost);
-      prop(
-        'cabinet' + j,
-        'casino',
-        x - 3,
-        y + (result ? (u.spinning ? 308 : 161) : 169) - (sel ? 1 : 0),
-        sel ? 23 : 18,
-        96,
-        124,
-        0,
-        {
-          tier: j,
-          focused: sel && !result,
-          scale: k * (result ? (u.spinning ? 2.45 : 1.19) : [0.89, 0.92, 0.94][j]),
-          spin: result?.tier === j ? result : null,
-          msRoll: u.spinMs,
-          cmd,
-          label: ['Бухта', 'Вишня', 'Корона'][j] + ' · ' + cost,
-        }
-      );
-      if (!result) {
-        btn(
-          'wheel' + j,
-          cost + (j === 2 ? ' монет' : ' монеты'),
-          x,
-          y + 248,
-          w / 3 - 8,
-          40,
-          cmd,
-          sel ? red : [light, '#ffb69b', gold][j],
-          17,
-          { label: 'Автомат за ' + cost }
-        );
-      }
-    }
-    if (!result) {
-      const blocked = !maySpin
-        ? 'Автоматы в свой ход'
-        : (g.spun?.includes(seat) ?? g.bought)
-          ? g.arcade
-            ? 'Следующий спин с новым банком'
-            : 'Спин уже сыгран'
-          : !g.spun && !g.drawn && canTake(g)
-            ? 'Сначала возьмите карты'
-            : chosen != null && mine.score < reels[chosen].cost
-              ? 'Не хватает ' + fmt(reels[chosen].cost - mine.score)
-              : '';
-      pocketBook(mid + w / 2 - 44, y + 316, 22, 48);
-      text('credit', mine.name + '    ' + fmt(mine.score) + ' / 50', mid - 41, y + 315, w - 99, 22, navy, 21);
-      if (!blocked && chosen != null)
-        btn('spin', 'Крутить за ' + fmt(reels[chosen].cost), mid, y + 379, w, 46, 'spin', red, 20);
-      else text('waitFor', blocked || 'Выберите автомат', mid, y + 379, w, 18, white, 14);
-      if (g.bankNo) {
-        const bet = mine.dream?.bet;
-        const caption = bet == null ? 'Ставки' : 'Ставка · ' + players[bet].name;
-        if (sleeping) pair('side', [caption, 'Рыбалка'], ['bets', 'fish'], y + 441, w, blue);
-        else btn('betDesk', caption, mid, y + 441, w, 49, 'bets', gold, 19);
-      }
-      btn('close', 'К столу', mid, y + 503, w, 45, 'exitCasino', green);
-    } else if (!u.spinning) {
-      const n = result.result;
-      const trayTint = ['#166d6b', '#922b49', '#482674'][result.tier];
-      if (n >= 0)
-        prop(
-          'prizeTray',
-          'platter',
-          mid,
-          y + (n ? 337 : 325),
-          10,
-          n ? 134 : Math.min(305, w),
-          n ? 180 : 145,
-          6,
-          { tint: trayTint, tag: 'tray' + result.tier }
-        );
-      if (n > 0) {
-        tile('prizeCard', 111 + n - 4, mid, y + 337, 107, null, {
-          z: 22,
-          base: 11,
-          from: { x: mid, y: y + 200, z: 82, k: 0.2 },
-          dispense: 'cabinet' + result.tier,
-          ms: 740,
-        });
-      } else {
-        if (n === 0) {
-          // Prices are in half-points. Double the stake in whole coins.
-          const count = reels[result.tier].cost;
-          const cols = count > 5 ? count / 2 : count;
-          for (let j = 0; j < count; j++) {
-            const dx = (j % cols) - (cols - 1) * 0.5;
-            const row = count > 5 ? Math.floor(j / cols) - 0.5 : 0;
-            chip('jackpot' + j, mid + dx * 55, y + 320 + row * 57 + Math.abs(dx) * 6, 49, 21, false, {
-              dispense: 'cabinet' + result.tier,
-              delay: 42 * j,
-              ms: 650,
-              from: { x: mid, y: y + 185, z: 89, k: 0.22 },
-            });
-          }
-        }
-        text(
-          'outcome',
-          n === 0 ? '+' + fmt(reels[result.tier].cost * 2) : 'Пусто',
-          mid,
-          y + (n === 0 ? 428 : 353),
-          w,
-          33,
-          white,
-          13
-        );
-      }
-      btn('close', n >= 0 ? 'Забрать' : 'К столу', mid, y + 500, w, 48, 'collect', green);
-    }
+    machines(u.casinoSeat ?? viewer);
   } else if (s === 'bets') {
     const seat = u.casinoSeat,
       mine = players[seat],
@@ -1423,6 +1480,8 @@ export function layout(u, W, H) {
       const look = appearance(u, i);
       prop('bettor' + i, 'marker', x, yy, 23, size, size, 8, {
         seat: i,
+        w: 44,
+        h: 44,
         look,
         tint: swatch[i],
         scale: size / 44,
@@ -1452,26 +1511,23 @@ export function layout(u, W, H) {
     } else if (picked == null) {
       const targets = players.map((q, i) => i).filter((i) => !g.passed.includes(i));
       targets.forEach((i, j) => {
-        const yy = y + 144 + j * 49 + (6 - targets.length) * 24.5;
+        const cols = targets.length > 4 ? 3 : 2;
+        const rows = Math.ceil(targets.length / cols);
+        const x =
+          mid +
+          (((j % cols) - (Math.min(cols, targets.length - Math.floor(j / cols) * cols) - 1) / 2) * w) / cols;
+        const yy = y + 235 + (Math.floor(j / cols) - (rows - 1) / 2) * 149;
         const cmd = 'guess' + i;
-        const name = players[i].name + (i === seat ? '  ·  я' : '');
+        const name = players[i].name + (i === seat ? ' · я' : '');
         const rate = rateText(quote(g, seat, i).odds);
-        const tint = i === g.owner ? '#ffe18a' : light;
-        btn('targetBet' + i, name, mid, yy, w, 43, cmd, tint, 18, {
-          ticketRow: j,
-          label: name + ' ' + rate,
-          paint: (c) => {
-            key(c, w, 43, '', tint);
-            type(c, name, w / 2 - 18, 22, 18, navy, w - 152);
-          },
-        });
-        face(i, mid - w / 2 + 26, yy, 36, cmd);
-        sign('rate' + i, [rate], mid + w / 2 - 49, yy, 21, 82, 33, 17, {
+        face(i, x, yy, rows === 1 ? 103 : 78, cmd);
+        sign('rate' + i, [name, rate], x, yy + (rows === 1 ? 86 : 67), 20, w / cols - 8, 49, 17, {
           cmd,
           label: name + ' ' + rate,
           color: i === g.owner ? green : blue,
+          fg: white,
+          small: gold,
           ticketRow: j,
-          fg: gold,
           d: 4,
         });
       });
@@ -1504,7 +1560,13 @@ export function layout(u, W, H) {
       });
       if (locked)
         prop('escrow', 'platter', mid, y + 274, 10, Math.min(305, w - 6), 91, 6, { tint: '#136961' });
-      face(picked, locked ? mid - 99 : mid - w / 2 + 39, y + (locked ? 274 : 152), 64, null);
+      face(
+        picked,
+        locked ? mid - 99 : mid - w / 2 + 39,
+        y + (locked ? 274 : 152),
+        64,
+        locked ? null : 'reselect'
+      );
       text('selection', player, mid - (locked ? 45 : 10), y + 152, w - (locked ? 110 : 172), 20, navy, 22);
       sign('rate', [rateText(offer.odds)], mid + w / 2 - 55, y + 152, 20, 87, 43, 19, {
         color: blue,
@@ -1549,8 +1611,11 @@ export function layout(u, W, H) {
         const step = Math.min(105, w / picks.length);
         picks.forEach((n, j) => {
           const x = mid + (j - (picks.length - 1) / 2) * step;
-          const label = n === max && max > 2 ? 'Макс ' + n : String(n);
-          btn('quick' + n, label, x, y + 335, step - 6, 40, 'stake' + n, n === stake ? gold : light, 17, {
+          prop('quick' + n, 'poker', x, y + 335, 19, 50, 50, 6, {
+            chips: n,
+            active: stake === n,
+            tag: 'poker' + n + (stake === n),
+            cmd: 'stake' + n,
             label: 'Ставка ' + n,
           });
         });
@@ -1571,6 +1636,9 @@ export function layout(u, W, H) {
           {
             delay: j * (locked ? 37 : 22),
             stakeCoin: true,
+            stakeTarget: !locked && enough,
+            cmd: !locked && enough && j === count - 1 ? 'placeBet' : null,
+            label: 'Поставить ' + stake + ' · ' + player,
             booked: locked,
             from: { x: mid + w * 0.25, y: y + 209, z: 85, scale: 0.55 },
             ms: locked ? 570 : 395,
@@ -1618,11 +1686,30 @@ export function layout(u, W, H) {
   } else if (s === 'fish') {
     const seat = u.casinoSeat,
       d = players[seat].dream || {};
-    const { y, w } = panel('Сонная бухта', 546, 408);
-    pocketBook(mid + w / 2 - 20, y + 43, 16, 42);
-    const look = appearance(u, seat);
-    const state = u.biteState;
-    const k = Math.min(0.94, w / 364);
+    const state = u.biteState,
+      look = appearance(u, seat),
+      pitch = wide ? 0.87 : 0.965;
+    prop('angler', 'friend', 0, shore + 65, 0, 140, 140, 0, {
+      seat,
+      look,
+      scale: 0.8,
+      tag: 'seat' + look.key,
+      a: 0,
+      ms: 650,
+    });
+    const f = H * (wide ? 0.94 : 0.746),
+      d0 = 312 / Math.cos(pitch);
+    const half = Math.min(194, ((W / 2) * 233) / f);
+    Object.assign(view, {
+      tilt: pitch,
+      yaw: Math.PI,
+      f,
+      d: d0,
+      center: shore - Math.sin(pitch) * d0,
+      aim: -175,
+      look,
+      eye: true,
+    });
     const cmd = state === 'wait' || state === 'bite' ? 'hook' : 'cast';
     const label =
       state === 'bite'
@@ -1632,60 +1719,46 @@ export function layout(u, W, H) {
           : state === 'idle'
             ? 'Забросить'
             : 'Ещё заброс';
-    prop('lagoon', 'pond', mid, y + 248, 14, 345, 285, 0, {
-      scale: k,
+    prop('cast', 'pond', 0, shore, 0, 1, 1, 0, {
       state,
-      fish: d.fish,
-      seq: d.seq,
-      cmd,
-      label,
-    });
-    prop('angler', 'friend', mid - 91 * k, y + 248 - 52 * k, 44, 140, 140, 0, {
-      mini: true,
-      seat,
       look,
-      scale: 0.48 * k,
-      pitch: -1.24,
-      tag: 'ang' + seat + look?.key,
+      half,
       cmd,
       label,
+      tag: look.key + ':pond',
+      yaw: Math.PI,
+      fish: d.fish,
+      count: d.count || 0,
+      catch: d.catch,
+      seq: d.seq,
+      aim: u.castPoint,
+      basket: d.basket,
+      species: d.basket?.species || 0,
+      school: (d.count || 0) % 6,
     });
-    const tally = d.count || 0;
-    const loot = fishingReward(g, players[seat]);
-    if (g.angling) {
-      const { label: prize, at, progress, single } = fishingGoal(g, players[seat]);
-      const target =
-        prize + ' · ' + progress + '/' + at + (g.tide ? (single ? ' за банк' : ' за партию') : '');
-      text(
-        'fishingTarget',
-        state === 'miss' ? 'Уплыла!' : target,
-        mid + 56 * k,
-        y + 77,
-        w - 126 * k,
-        16,
-        navy,
-        16
+    // These plates are nailed to the jetty, in front of the bucket and rod.
+    const slope = (0.423 * H) / f,
+      dep = 198 / (Math.cos(pitch) + slope * Math.sin(pitch));
+    const y = shore - dep * (Math.sin(pitch) - slope * Math.cos(pitch));
+    const k = (dep / f) * (wide ? 1.19 : 1);
+    for (const [i, cmd, label] of [
+      [-1, 'exitCasino', '‹ Стол'],
+      [1, 'bets', 'Ставки'],
+    ]) {
+      const w = Math.min(105, W * 0.25);
+      btn(
+        'fishExit' + i,
+        label,
+        (-i * w * 0.54 - (wide ? 0 : 21)) * k,
+        y,
+        w,
+        43,
+        cmd,
+        i < 0 ? white : gold,
+        18,
+        { base: 0, z: -65, yaw: Math.PI, pitch: 0.4, scale: k, d: 4 }
       );
     }
-    text(
-      'catchCount',
-      tally
-        ? 'Улов ×' +
-            tally +
-            '    +' +
-            fmt(loot.fish) +
-            (loot.pearls ? '    Жемчуг ×' + loot.pearls : '') +
-            (loot.gifts.length ? '    ' + loot.gifts.map((k) => powers[k]).join(' · ') : '')
-        : 'Первая рыбка   +' + fmt(fishingReward(g, players[seat], 1).fish),
-      mid,
-      y + 395,
-      w,
-      18,
-      navy,
-      14
-    );
-    btn('cast', label, mid, y + 443, w, 48, cmd, state === 'bite' ? red : state === 'wait' ? blue : gold, 21);
-    pair('fishExit', ['К столу', 'Ставки'], ['exitCasino', 'bets'], y + 501, w, green);
   } else if (s === 'shop' || s === 'buy') {
     const { y, w } = panel('', 528, 396);
     prop('stripes', 'awning', mid, y + 16, 28, w + 40, 34, 7);
@@ -1738,88 +1811,87 @@ export function layout(u, W, H) {
       text('newscore', fmt(p.score) + '   →   ' + fmt(p.score - price[u.k]), mid, y + 425, w, 21, navy, 12);
       pair('buyConfirm', ['Отмена', 'Купить за ' + fmt(price[u.k])], ['shop', 'purchase'], y + 479, w);
     }
-  } else if (s === 'target') {
-    const { y, w } = panel('Кого выбрать?', 458);
-    const choices = g.players
-      .map((q, i) => ({ q, i }))
-      .filter((a) => a.i !== viewer && !g.passed.includes(a.i) && a.q.hand.length);
-    choices.forEach(({ q, i }, j) =>
-      btn(
-        'victim' + i,
-        q.name + (q.shield ? ' · Щит' : '') + '  ·  Карт ' + q.hand.length,
-        mid,
-        y + 95 + 61 * j,
-        w,
-        47,
-        'target' + i
-      )
-    );
-    btn('close', 'Отмена', mid, y + 405, w, 48, 'play', light);
-  } else if (s === 'search' || s === 'give') {
-    const search = s === 'search';
-    const pool = (
-      search ? (g.deck.length ? g.deck : g.discard) : players[viewer].hand.filter((i) => i !== u.selected[0])
-    )
-      .slice()
-      .sort((a, b) => a - b);
-    const { y, w } = panel(search ? 'Взять из колоды' : 'Что отдать?', 526, 447);
-    const dx = w / 4,
-      ww = Math.min(79, dx - 6);
-    pool.slice(u.page * 8, u.page * 8 + 8).forEach((id, j) => {
-      tile(
-        'choice' + id,
-        id,
-        mid + ((j % 4) - 1.5) * dx,
-        y + 137 + 135 * Math.floor(j / 4),
-        ww,
-        'choice' + id,
-        {
-          z: 14,
-          base: 11,
-        }
-      );
-    });
-    if (pool.length > 8) pager(Math.ceil(pool.length / 8), u.page, y + 386, w);
-    btn('close', 'Отмена', mid, y + 472, w, 50, 'play', light);
   }
-
-  // The local Y axis of an easel points up. All labels, controls and
-  // confirmation buttons share the pivot and the stand rests on two feet.
-  if ((s === 'shop' && g.casino) || s === 'bets') {
+  if (s === 'bets')
     prop('gull', 'gull', mid - 143, cy - 286, 29, 60, 56, 0, {
       cmd: 'greetGull',
       label: 'Позвать чайку',
-      a: -0.11,
+      booked: players[u.casinoSeat ?? viewer]?.dream?.bet != null,
     });
-    const usher = list.at(-1);
-    if (s === 'shop') {
-      usher.watch = u.tier;
-      if (u.payout) {
-        usher.cmd = null;
-        const cash = u.reelResult?.result === 0;
-        usher.x = mid + (u.spinning ? -116 : cash ? 117 : 113);
-        usher.y = cy + (u.spinning ? -221 : cash ? -80 : 33);
-        usher.scale = u.spinning ? 1.15 : 1.46;
-        usher.result = u.spinning ? null : u.reelResult?.result;
-      }
-    } else if (players[u.casinoSeat ?? viewer]?.dream?.bet != null) usher.booked = true;
-  }
-  if (!hero && !play) {
-    const tray = list.find((o) => o.id === 'board'),
-      tilt = s === 'roll' ? 0.0 : wide ? 0.46 : 0.495;
-    const k = Math.min(1.19, (W - (tray.arcade ? 52 : 46)) / tray.w, (H - (tray.arcade ? 65 : 54)) / tray.h);
-    const clearance = live && tilt ? 78 : 0;
-    const z0 = (tray.h * 0.5 * Math.sin(tilt) + 5) * k + clearance;
-    const y0 = live && s !== 'roll' ? (wide ? -91 : -134) : wide ? -26 : -72;
+  if (!hero && !play && s !== 'fish' && !view.cashier && !view.direct) {
+    const tray = list.find((o) => o.id === 'board');
+    const notes = ['help', 'journal', 'history'].includes(s);
+    const tableBook = live && notes && u.returnTo !== 'shop' && u.returnTo !== 'bets';
+    const cashier = s === 'bets' || (notes && live && ['shop', 'bets'].includes(u.returnTo));
+    const rail = live && ['pass', 'pause', 'settings', 'depart'].includes(s);
+    const who = s === 'wallet' ? list.find((o) => o.id === 'friend' + u.purse) : null;
+    const tilt = s === 'roll' ? 0 : notes ? 0.34 : cashier ? 0.37 : 0.41;
+    const k = cashier ? 0.404 : notes ? (live ? 0.45 : 0.54) : s === 'wallet' ? 0.51 : live ? 0.59 : 0.78;
+    const x = cashier
+      ? street.x
+      : tableBook
+        ? wide
+          ? -299
+          : 66
+        : who
+          ? who.x
+          : rail
+            ? wide
+              ? -93
+              : 0
+            : wide && !live
+              ? 129
+              : 0;
+    const y0 = cashier
+      ? street.y - 33
+      : tableBook
+        ? wide
+          ? -61
+          : -172
+        : who
+          ? who.y - 163
+          : rail
+            ? -144
+            : live
+              ? -96
+              : -92;
+    const lift = live ? (cashier ? 57 : rail ? 105 : 104) : 0;
+    const z0 = lift + (tray.h * 0.5 * Math.sin(tilt) + 8) * k;
+    const distance = 1010 * k;
+    const cover = Math.min((W - 34) / tray.w, (H - 49) / tray.h);
     Object.assign(view, {
-      tilt: s === 'roll' ? 0.61 : wide ? 0.927 : 1.072,
-      d: 1165,
-      f: ['lobby', 'online', 'join'].includes(s) ? (wide ? 1150 : 1130) : 1098,
+      tilt: tilt + 0.35,
+      d: distance,
+      f: 1010 * cover,
       center: y0,
-      aim: z0 + 19,
-      yaw: s === 'help' ? -0.037 : s === 'shop' || s === 'buy' ? 0.105 : -0.108,
+      cx: x,
+      aim: z0 + 15 * k,
+      yaw: s === 'help' ? -0.024 : cashier ? 0 : -0.042,
     });
-    view.buttons = { x: 0, y: y0, z: z0, pitch: tilt, k };
+    view.buttons = {
+      x,
+      y: y0,
+      z: z0,
+      pitch: tilt,
+      k,
+      source: cashier
+        ? 'stallSlot'
+        : s === 'wallet'
+          ? 'money' + u.purse
+          : notes
+            ? 'notebook'
+            : s === 'roll'
+              ? 'cube'
+              : s === 'setup' || s === 'online'
+                ? 'primary'
+                : rail
+                  ? 'pause'
+                  : 'board',
+    };
+    if ((s === 'journal' || s === 'history') && tray.kind === 'tray') {
+      Object.assign(tray, { kind: 'notebook', open: true, tag: 'ledger', paint: null, d: 14 });
+      for (const o of list.slice(list.indexOf(tray) + 1)) o.z += 10;
+    }
     const start = list.indexOf(tray);
     for (const o of list.slice(start)) {
       o.mount = 'buttons';
@@ -1831,27 +1903,14 @@ export function layout(u, W, H) {
       }
       if (o.kind === 'tray') o.frame = true;
     }
-    if (tilt) {
+    if (lift || tilt)
       for (const side of [-1, 1]) {
-        const x = side * (tray.w / 2 - 33) * k;
-        if (clearance)
-          bar(
-            'brace' + side,
-            x,
-            y0 - tray.h * 0.41 * k,
-            0,
-            24,
-            34,
-            z0 - (tray.h * 0.41 * k + 17) * Math.tan(tilt) - 7,
-            '#7b432a',
-            '#b56732'
-          );
-        bar('leg' + side, x, y0 + 37, 0, 24, 40, z0 + 17 * Math.tan(tilt) - 7, '#7b432a', '#b56732');
-        bar('foot' + side, x, y0, 0, 39, tray.h * 0.52 * k, 12, '#7b432a', '#ed9844');
+        const dx = (tray.w * 0.5 - 29) * k * side;
+        bar('leg' + side, x + dx, y0 + 10, 0, 14, 20, z0 - 14, '#793d25', '#d69550');
+        bar('foot' + side, x + dx, y0, 0, 24, tray.h * 0.46 * k, 8, '#7b432a', '#ed9844');
       }
-    }
   }
-  if (live && !play && s !== 'roll') {
+  if (live && !play && s !== 'roll' && !view.direct) {
     // Keep the public table laid out behind the easel. Never leave
     // any private face from the previous turn visible during handoff.
     const start = list.length;
@@ -1873,7 +1932,7 @@ export function layout(u, W, H) {
               'wallet',
               'journal',
             ].includes(s)
-          : /^(pot|coffer|symbol|cash|card|stock|market|stall|vault|bell|money)/.test(o.id)
+          : /^(pot|coffer|symbol|cash|card|stock|market|stall|cabinet|arcadeTag|vault|bell|money)/.test(o.id)
       );
     for (const o of publicPieces) {
       o.cmd = null;
@@ -1945,6 +2004,56 @@ export function layout(u, W, H) {
       });
     }
   }
+  if (play && g.passed.includes(viewer)) {
+    const look = appearance(u, viewer);
+    prop('angler', 'friend', 0, shore + 65, -146, 140, 140, 0, {
+      seat: viewer,
+      passed: true,
+      look,
+      scale: 0.8,
+      tag: 'seat' + look.key,
+      a: Math.PI,
+    });
+  }
+  if (play && u.vault) {
+    view.cx = wide ? 56 : 8;
+    view.center = wide ? -116 : -194;
+    view.aim = wide ? 51 : 46;
+    view.d = wide ? 847 : 916;
+    view.f = wide ? Math.min(W * 1.04, H * 1.85) : Math.min(W * 2.31, H * 1.72);
+    view.tilt = 0.91;
+  }
+  if (hero && u.bowl) {
+    const tank = list.find((o) => o.id === 'aquarium');
+    Object.assign(view, {
+      cx: tank.x,
+      center: tank.y,
+      aim: 42,
+      d: 189,
+      f: Math.min(W * 1.56, H * 1.18),
+      tilt: 1.21,
+      yaw: 0.015,
+    });
+    for (const o of list) if (o !== tank) o.cmd = null;
+    btn('backBowl', '‹ Стол', tank.x, tank.y - 42, 48, 15, 'bowl', white, 8, {
+      pitch: 0.97,
+      z: 9,
+      d: 3,
+      ratio: 10,
+    });
+    btn(
+      'sizes',
+      album.species.toString(2).split('1').length - 1 + ' / 6',
+      tank.x,
+      tank.y + 6,
+      39,
+      15,
+      'bowl',
+      green,
+      9,
+      { pitch: 1.23, z: 84, d: 3, ratio: 10 }
+    );
+  }
   return { list, view };
   function gameplay() {
     const bot = viewer !== g.turn || (!net && p.bot),
@@ -2003,28 +2112,7 @@ export function layout(u, W, H) {
       }
     );
     if (g.casino) {
-      const k = wide ? 0.78 + spread * 0.12 : 0.64 + fold * 0.235;
-      prop(
-        'stallSlot',
-        'casino',
-        wide ? 352 + spread * 95 : 161 + fold * 94,
-        wide ? 76 : 217 - fold * 35,
-        66.5 * k,
-        105,
-        148,
-        0,
-        {
-          tier: 2,
-          kiosk: true,
-          scale: k,
-          pitch: Math.PI / 2,
-          yaw: wide ? -0.33 : -0.24,
-          spin: g.spin,
-          msRoll: u.settings.fast ? 1150 : 2100,
-          cmd: g.bankNo || !bot ? 'shop' : null,
-          label: 'Казино',
-        }
-      );
+      if (!view.cashier && s !== 'bets') machines(viewer);
     } else
       put(
         'stall',
@@ -2278,7 +2366,7 @@ export function layout(u, W, H) {
     const stored = you.safe;
     if (vault) {
       const x = wide ? 333 + spread * 69 : 136 + fold * 86,
-        y = wide ? -124 : -131 - fold * 5;
+        y = wide ? (view.cashier || s === 'bets' ? -245 : -124) : -131 - fold * 5;
       const pitch = Math.PI / 2,
         yaw = wide ? -0.33 : -0.24;
       const scale = wide ? 1.17 + spread * 0.18 : 0.91 + fold * 0.25;
@@ -2391,8 +2479,19 @@ export function layout(u, W, H) {
     if (g.bankNo && g.passed.includes(viewer)) {
       const extra = net && !net.seats[g.turn].online && !(net.botSeats && p.bot);
       const size = (inner - (extra ? 94 : 5)) / 2;
-      actionKey('predict', 'Ставки', -inner / 2 + size / 2, size, 'dreamBet' + viewer, gold, 17);
-      actionKey('catch', 'Рыбалка', -inner / 2 + size * 1.5 + 6, size, 'dreamFish' + viewer, blue, 17);
+      prop('predict', 'poker', -inner / 2 + size / 2, bottom, 17, 50, 50, 6, {
+        cmd: 'dreamBet' + viewer,
+        label: 'Ставки',
+        chips: '×',
+        pitch: 0.31,
+        active: true,
+      });
+      prop('catch', 'pole', -inner / 2 + size * 1.5 - 26, bottom, 18, 146, 48, 0, {
+        scale: Math.min(1.27, size / 144),
+        pitch: 0.25,
+        cmd: 'dreamFish' + viewer,
+        label: 'Рыбалка',
+      });
       if (extra) actionKey('standIn', 'Ход бота', inner / 2 - 41, 82, 'standIn');
       return;
     }

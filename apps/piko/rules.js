@@ -115,6 +115,7 @@ export function create(count, humans, rolls) {
     highStakes: true,
     angling: true,
     tide: true,
+    cove: true,
     rolls,
     turn: rolls.indexOf(Math.max(...rolls)),
     direction: 1,
@@ -165,6 +166,18 @@ export function valid(g) {
           a.score >= 0 &&
           Number.isSafeInteger(a.dream?.count ?? 0) &&
           (a.dream?.count ?? 0) >= 0 &&
+          (!a.dream?.basket ||
+            (g.cove &&
+              a.dream.count > 0 &&
+              Number.isSafeInteger(a.dream.basket.fish * 2) &&
+              a.dream.basket.fish >= 0 &&
+              a.dream.basket.fish <= a.dream.count * 2 &&
+              Number.isSafeInteger(a.dream.basket.pearls) &&
+              a.dream.basket.pearls >= 0 &&
+              a.dream.basket.pearls <= 3 &&
+              Array.isArray(a.dream.basket.gifts) &&
+              a.dream.basket.gifts.length <= 2 &&
+              a.dream.basket.gifts.every((n) => [4, 5, 6, 7].includes(n)))) &&
           Number.isSafeInteger(a.landed ?? 0) &&
           (a.landed ?? 0) >= 0 &&
           Number.isSafeInteger(a.biggest ?? 0) &&
@@ -330,7 +343,53 @@ const prizes = [
 ];
 const priorCatch = (p, prize) => (prize.single ? p.biggest : p.landed) || 0;
 
+// One authoritative roll per *successful* hook. A sealed basket travels with
+// the pending ticket and is paid once, even after reconnect or a burned pot.
+// Unit = half a coin. Long tables and slow games have far more casts.
+export function catchOdds(g, p) {
+  const d = p.dream || {},
+    b = d.basket;
+  const total = (p.landed || 0) + (d.count || 0);
+  const pace = [1, 1, 1, 1, 1.28, 1.57, 1.84][g.players.length];
+  const weight = 1 / (Math.sqrt(pace) + (pace * total) / 5);
+  const card = (p.salvaged || 0) + (b?.gifts.length || 0) < 2 ? 0.04 * weight : 0;
+  const pearl = (p.divedUp || 0) + (b?.pearls || 0) < 3 ? 0.06 * weight : 0;
+  // Freeze the guarantee at the start of a streak. A moving target would
+  // outrun the player at six seats.
+  const dry = p.dry || 0;
+  const guard = Math.min(160, Math.ceil(3 * Math.sqrt(pace) + pace * Math.max(0, total - dry)));
+  const coin = dry >= guard ? 1 - card - pearl : 0.3 * weight;
+  return { coin, card, pearl };
+}
+function land(g, p, d) {
+  const { coin, card, pearl } = catchOdds(g, p);
+  const b = (d.basket ??= { fish: 0, pearls: 0, gifts: [], species: 0 });
+  const roll = Math.random(),
+    detail = Math.random();
+  if (roll < card) {
+    const key = detail < 0.64 ? 5 : detail < 0.89 ? 7 : detail < 0.97 ? 6 : 4;
+    b.gifts.push(key);
+    d.catch = { kind: 'card', key };
+  } else if (roll < card + pearl) {
+    b.pearls++;
+    d.catch = { kind: 'pearl' };
+  } else if (roll < card + pearl + coin) {
+    const amount = detail < 0.72 ? 0.5 : detail < 0.97 ? 1 : 2;
+    b.fish += amount;
+    d.catch = { kind: 'coin', amount };
+  } else {
+    const kind =
+      detail < 0.3 ? 0 : detail < 0.55 ? 1 : detail < 0.75 ? 2 : detail < 0.9 ? 3 : detail < 0.98 ? 4 : 5;
+    b.species |= 1 << kind;
+    d.catch = { kind: 'fish', species: kind };
+  }
+  p.dry = d.catch.kind === 'fish' ? (p.dry || 0) + 1 : 0;
+}
 export function fishingReward(g, p, count = p.dream?.count || 0) {
+  if (g.cove && p.dream?.basket) {
+    const { fish, pearls, gifts } = p.dream.basket;
+    return { fish, pearls, gifts: [...gifts] };
+  }
   if (!g.tide) return haul(count, !!g.angling);
   const result = { fish: 0, pearls: 0, gifts: [] };
   if (!Number.isSafeInteger(count) || count <= 0) return result;
@@ -403,12 +462,16 @@ export function sideAction(g, a, actor, now = Date.now()) {
       if ((d.bite && now <= d.bite + BITE_MS) || now < (d.reeled || 0) + 470) return false;
       d.bite = now + 1250 + Math.floor(Math.random() * 1450);
       d.fish = null;
+      delete d.catch;
     } else if (a.type === 'hook' && d.bite && a.bite === d.bite) {
       const caught = now >= d.bite && now <= d.bite + BITE_MS;
       d.reeled = now;
       d.bite = 0;
       d.fish = caught ? Math.floor(Math.random() * 4) : -1;
-      if (caught) d.count = (d.count || 0) + 1;
+      if (caught) {
+        if (g.cove && (!d.count || d.basket)) land(g, player, d);
+        d.count = (d.count || 0) + 1;
+      }
     } else return false;
   }
   d.seq = (d.seq || 0) + 1;
@@ -432,6 +495,7 @@ function settle(g, burn = false, locked = false) {
   g.bankNo = (g.bankNo || 1) + 1;
   payTickets(g, winner, locked, size);
   g.tide = true;
+  g.cove = true;
   if (g.arcade) {
     g.spun = [];
     g.bought = false;
@@ -444,6 +508,8 @@ function settle(g, burn = false, locked = false) {
 function payTickets(g, winner, locked = false, size = -1) {
   for (const [i, q] of g.players.entries()) {
     const d = q.dream;
+    const basket = d?.count ? fishingReward(g, q) : { fish: 0, pearls: 0, gifts: [] };
+    delete q.facing;
     delete q.dream;
     delete q.reward;
     if (!d || (d.bet == null && !d.count)) continue;
@@ -453,10 +519,15 @@ function payTickets(g, winner, locked = false, size = -1) {
     const refund = cost > 0 && (winner < 0 || !!fixed);
     // Honour a free prediction already made in a saved 1.5 game.
     const payout = refund ? cost : hit ? (cost ? cost * d.odds : 2) : 0;
-    const { fish, gifts, pearls } = fishingReward(g, q, d.count || 0);
+    const { fish, gifts, pearls } = basket;
     if (d.count && g.tide) {
       q.landed = (q.landed || 0) + d.count;
       q.biggest = Math.max(q.biggest || 0, d.count);
+    }
+    if (d.basket) {
+      q.salvaged = (q.salvaged || 0) + gifts.length;
+      q.divedUp = (q.divedUp || 0) + pearls;
+      q.species = (q.species || 0) | d.basket.species;
     }
     if (pearls) q.pearls = (q.pearls || 0) + pearls;
     for (const k of gifts) q.hand.push(111 + 4 * g.serial++ + k - 4);

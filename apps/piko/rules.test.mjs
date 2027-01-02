@@ -404,6 +404,7 @@ test('fishing needs a pass, a real bite and a single valid hook. No farming. Cat
     assert(!cast(0, 1000));
     assert(!cast(3, 1000));
     const ticket = bet(g, 1, 0);
+    const rewards = [0];
     for (const i of g.passed) {
       if (i === 1) {
         g.players[i].score = 2;
@@ -421,12 +422,13 @@ test('fishing needs a pass, a real bite and a single valid hook. No farming. Cat
         assert.equal(q.dream.fish >= 0, idx >= 2);
       }
       assert.equal(q.dream.count, 2);
+      rewards[i] = fishingReward(g, q).fish;
       assert.equal(q.score, 0);
     }
     assert(act(g, { type: 'use', id: burn ? 113 : 111 }));
     assert.deepEqual(
       g.players.map((q) => q.score),
-      [burn ? 0 : 10, burn ? 3 : 1 + 2 * ticket.odds, 1, 0]
+      [burn ? 0 : 10, rewards[1] + (burn ? 2 : 2 * ticket.odds), rewards[2], 0]
     );
     assert.equal(g.bank, 0);
     assert.equal(g.bankNo, 2);

@@ -546,3 +546,38 @@ test('all 15 mixed table compositions finish and keep their invited personalitie
       assert.equal(view(0).cheer, null);
     }
 });
+
+test('v14: a public pivot neither reveals nor rerolls the private catch', (t) => {
+  const { s, send, view } = setup(4),
+    g = s.game,
+    i = g.turn,
+    j = (i + 1) % 4,
+    k = (i + 2) % 4;
+  Object.assign(g, { bank: 8, owner: i, passed: [j], serial: 1 });
+  const rev = s.rev,
+    base = { bankNo: g.bankNo, match: s.match };
+  send(k, { ...base, type: 'shore', out: true });
+  assert(!view(j).game.players[k].facing);
+  send(j, { ...base, type: 'shore', out: true });
+  assert(view(k).game.players[j].facing);
+  send(j, { ...base, type: 'cast' });
+  const bite = view(j).game.players[j].dream.bite;
+  t.mock.method(Date, 'now', () => bite + 200);
+  t.mock.method(Math, 'random', () => 0.01);
+  const hook = { ...base, type: 'hook', bite, catch: { kind: 'card', key: 4 }, basket: { fish: 100 } };
+  send(j, hook);
+  assert.deepEqual(view(j).game.players[j].dream.catch, { kind: 'card', key: 5 });
+  assert.throws(() => send(j, hook), /illegal_move/);
+  send(j, { type: 'sync' });
+  for (const key of ['dream', 'dry', 'species', 'divedUp', 'salvaged', 'reward'])
+    assert(!Object.hasOwn(view(k).game.players[j], key));
+  assert.equal(s.rev, rev);
+  g.players[i].hand.push(111);
+  send(i, { type: 'use', id: 111 });
+  const result = view(j).game.players[j];
+  assert.equal(result.hand.length, 7);
+  assert.deepEqual(result.reward.gifts, [5]);
+  assert(!result.facing);
+  assert.throws(() => send(j, hook), /illegal_move/);
+  assert(valid(g));
+});
