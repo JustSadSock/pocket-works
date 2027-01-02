@@ -9,40 +9,74 @@ const clamp = (n) => Math.max(0, Math.min(1, n));
 const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n));
 const lerp = (a, b, n) => a + (b - a) * n;
 
-export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0) {
-  const rig = o.mesh.userData.rig;
-  const t = clamp(elapsed / 1200),
-    beat = Math.sin(t * pi),
-    jump = beat ** 2,
+const gestures = ['laugh', 'love', 'startle', 'steam', 'loss', 'cool'];
+
+const up = new T.Vector3(0, 0, 1);
+const reachVector = new T.Vector3();
+
+export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0, face = -1, phase = 0) {
+  const rig = o.mesh.userData.rig || o.mesh.userData.portrait.rig;
+  const seat = o.seat ?? 0;
+  const acting = face >= 0;
+  const t = acting ? phase : clamp(elapsed / 1200);
+  if (acting) mood = gestures[face];
+  const hold = acting ? smooth(Math.min(t * 6, (1 - t) * 6)) : 0;
+  sleep *= 1 - hold;
+  const beat = Math.sin(t * pi),
+    jump = acting ? hold : beat ** 2,
     sad = mood === 'loss',
     wave = mood === 'wave',
     idle = mood === 'idle';
   const amp = idle ? 0.27 : 1;
-  const swing = beat * Math.sin(t * pi * (sad ? 7 : 4)) * amp;
+  const swing = beat * Math.sin(t * pi * (sad ? 7 : 4)) * amp * (acting ? 0.56 : 1);
   const lift = jump * amp;
-
-  const breath = 0.5 - 0.5 * Math.cos(clock * 0.00285 + o.seat * 2);
+  const tick = t * pi;
+  const bounce = Math.sin(tick * 9);
+  const breath = 0.5 - 0.5 * Math.cos(clock * 0.00285 + seat * 2);
   const nod = sleep * (0.21 - 0.1 * breath);
   const awake = (1 - sleep) * (1 - jump);
-  const cycle = clock * 0.001 + o.seat * 1.9;
+  const cycle = clock * 0.001 + seat * 1.9;
   const turn = awake * (Math.sin(cycle * 1.27) * 0.057 + gazeX * 0.14);
-  const blink = (clock + o.seat * 827) % (3541 + o.seat * 229);
+  const blink = (clock + seat * 827) % (3541 + seat * 229);
   const blinkScale = 1 - 0.94 * awake * Math.max(0, 1 - Math.abs(blink - 126) / 116);
   const sway = Math.sin(cycle * 1.92) * awake;
   rig.head.rotation.set(
     -0.16 +
       nod +
       awake * (0.036 * Math.sin(cycle * 2.1) + gazeY * 0.068) +
-      lift * (sad ? 0.36 : idle ? -0.5 : -0.13),
+      lift * (sad ? 0.25 : idle ? -0.5 : -0.13),
     swing * 0.155 + 0.23 * sleep + 0.047 * sway,
     swing * 0.34 + turn
   );
-  rig.head.position.z = 78 + awake * 3.2 * breath - sleep * (14 - 6 * breath) + lift * (sad ? -6 : 11);
-  if (mood === 'laugh') rig.head.position.z += 7 * lift * Math.sin(t * pi * 8);
-  if (mood === 'steam') rig.head.rotation.z += lift * 0.21 * Math.sin(t * pi * 12);
-  if (mood === 'cool') rig.head.rotation.y += lift * 0.4;
-  rig.eyes.scale.z =
-    blinkScale * (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
+  rig.head.position.z = 78 + awake * 3.2 * breath - sleep * (14 - 6 * breath) + lift * (sad ? -6 : 9);
+  if (mood === 'laugh') rig.head.position.z += 8 * lift * bounce;
+  if (mood === 'steam') rig.head.rotation.z += lift * 0.17 * Math.sin(tick * 14);
+  if (mood === 'cool') rig.head.rotation.y += lift * 0.32;
+  if (mood === 'love') rig.head.rotation.y -= lift * (0.19 + 0.09 * bounce);
+  if (mood === 'startle') rig.head.position.z += lift * 12 * Math.exp(-((t - 0.22) ** 2) / 0.012);
+  // Secondary motion lags the nod. The pin, ribbons and brim move with their hat.
+  rig.ears.forEach((ear, i) => {
+    const flick = Math.max(0, Math.cos(cycle * 1.25 + i * 1.6)) ** 28 * Math.sin(cycle * 15 + i);
+    ear.rotation.y =
+      (i ? 1 : -1) * (0.1 + sleep * 0.52 + awake * 0.2 * flick + lift * (sad ? 0.55 : 0.15 * bounce));
+    ear.rotation.x = sleep * 0.48 + 0.1 * sway + lift * 0.19 * Math.cos(tick * 8 + i);
+  });
+  if (rig.hat) {
+    rig.hat.rotation.y = -0.06 * sway - 0.16 * swing;
+    rig.hat.rotation.x = lift * 0.09 * Math.cos(tick * 8);
+  }
+  if (rig.pet) {
+    rig.pet.position.z = 87 + 4 * Math.cos(cycle * 2.4) + lift * (9 + 6 * Math.cos(tick * 8));
+    rig.pet.rotation.y = 0.13 * Math.cos(cycle * 2.3) + swing * 0.6;
+    rig.pet.rotation.z = turn + 0.17 * sway;
+  }
+  const { eyes, mouth, tears } = rig.setFace(face);
+  eyes.scale.z = acting
+    ? 0.16 + hold * (0.84 + (face === 1 ? 0.18 * bounce : 0))
+    : blinkScale * (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
+  eyes.position.x = awake * gazeX * 2;
+  mouth.scale.z = acting ? 0.1 + hold * (0.9 + ([0, 2, 4].includes(face) ? 0.27 * bounce : 0)) : 1;
+  if (tears) tears.scale.z = hold * (1 + 0.32 * bounce);
   if (rig.bubble) {
     rig.bubble.visible = sleep > 0.01;
     rig.bubble.position.set(18 + 5 * breath, -69, 106 + breath * 8);
@@ -56,17 +90,46 @@ export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0) {
     });
   }
   rig.paws.forEach((paw, j) => {
-    const high = (wave && j === 1) || mood === 'startle' || mood === 'laugh' || mood === 'steam';
-    paw.rotation.x = -lift * (high ? 1.6 : 0.41);
+    const s = j ? 1 : -1;
+    const hug = mood === 'love',
+      salute = mood === 'cool' && j;
+    const high = (wave && j) || ['startle', 'laugh', 'steam'].includes(mood) || salute;
+    const reach = high || hug || (acting && sad);
+    paw.rotation.x = -lift * (reach ? 1.18 : 0.41);
     paw.rotation.y = high ? swing * 0.8 : 0;
     paw.position.z =
-      41 + awake * (2.7 * breath + (j ? 1 : -1) * sway) - sleep * 12 + lift * (high ? 49 : sad ? 14 : 7);
-    paw.position.x = (j ? 1 : -1) * (42 + (high ? 16 * lift + swing * 9 : 3 * lift));
+      (o.mesh.userData.portrait ? 59 : 41) +
+      awake * (2.7 * breath + s * sway) -
+      sleep * 12 +
+      lift *
+        (salute
+          ? 61
+          : high
+            ? (o.mesh.userData.portrait ? 37 : 49) + s * 9 * bounce
+            : hug
+              ? 22
+              : acting && sad
+                ? o.mesh.userData.portrait
+                  ? 20
+                  : 38
+                : sad
+                  ? 14
+                  : 7);
+    paw.position.y = -34 - lift * (reach ? 19 : 0);
+    paw.position.x = s * (42 + (hug ? -27 : high ? 16 : acting && sad ? -9 : 3) * lift + swing * 9);
+    const arm = rig.sleeves[j];
+    reachVector
+      .set(2 * s, -9, -1)
+      .applyQuaternion(paw.quaternion)
+      .add(paw.position)
+      .sub(arm.position);
+    arm.scale.z = reachVector.length();
+    arm.quaternion.setFromUnitVectors(up, reachVector.normalize());
   });
   for (const { leaf, a } of rig.leaves) {
     leaf.rotation.x = 1.72 + sway * 0.04 + (o.passed ? 0.36 : 0) + lift * (idle ? 0.75 : sad ? 0.4 : -0.12);
     leaf.position.z =
-      (o.passed ? 27 : 56) + 2 * breath * awake - a * a * 2 + lift * (sad ? -13 : 10) + swing * a * 2;
+      (o.passed ? 27 : 42) + 2 * breath * awake - a * a * 2 + lift * (sad ? -13 : 10) + swing * a * 2;
     leaf.position.x = a * ((o.passed ? 5 : 14) + lift * 2);
   }
 }

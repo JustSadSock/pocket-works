@@ -97,7 +97,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.13.0',
+  version: '1.14.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -713,7 +713,7 @@ function receive(next, joined) {
   u.sending = false;
   u.net = next;
   if (!g || joined || !old?.game) u.unread = !!g?.players[next.me].receipts?.length;
-  loadSeats?.(next.seats);
+  loadSeats?.(next.seats, joined || (!!g && !old?.game));
   u.g = g;
   u.savedRoom = next.code;
   u.code = '';
@@ -1017,7 +1017,7 @@ let lastCheer = -Infinity,
   lastBotCheer = -Infinity;
 function showCheer(seat, face) {
   if (u.screen !== 'play' || !faces[face]) return;
-  table.emote(seat, face, seat === viewer());
+  table.emote(seat, face);
   play(['catch', 'coin', 'bite', 'no', 'back', 'key'][face], 0, 0.56);
 }
 function action(cmd) {
