@@ -1,4 +1,5 @@
 import * as T from './assets/table.min.js';
+import { actor, portrait } from './actors.js';
 import { finishMaterial } from './materials.js';
 import { reels, symbols } from './rules.js';
 import { cloth, card, reelIcon, type } from './print.js';
@@ -57,7 +58,13 @@ function place(group, mesh, x, y, z, rx = 0, ry = 0, rz = 0) {
 }
 // Batch the lacquered parts of each independent object, keeping its local pivot.
 // The inked surfaces below stay separate so that their paper stock can be reprinted.
-function model(group, gloss = 24, simplifySmallParts = false, coating = gloss > 40 ? 'enamel' : null) {
+function model(
+  group,
+  gloss = 24,
+  simplifySmallParts = false,
+  coating = gloss > 40 ? 'enamel' : null,
+  mini = false
+) {
   const parts = [];
   function add(geo, col, x, y, z, rx = 0, ry = 0, rz = 0) {
     if (geo.index) geo = geo.toNonIndexed();
@@ -85,7 +92,8 @@ function model(group, gloss = 24, simplifySmallParts = false, coating = gloss > 
     const size = Math.max(a, b, c);
     const focus = size >= 23 && size <= 75 && (coating === 'toy' || gloss >= 70);
     let segments = software ? 12 : 16;
-    if (focus) segments = software ? 16 : 24;
+    if (mini) segments = size >= 40 ? 12 : 8;
+    else if (focus) segments = software ? 16 : 24;
     else if (size <= 12 || (simplifySmallParts && size <= 18)) segments = software ? 8 : 10;
     else if (size <= 22 || size > 80) segments = software ? 10 : 12;
     add(
@@ -101,7 +109,12 @@ function model(group, gloss = 24, simplifySmallParts = false, coating = gloss > 
   };
   const lathe = (x, y, z, r1, r2, h, col, rx = 0, ry = 0, rz = 0) =>
     add(
-      new T.CylinderGeometry(r1, r2, h, Math.max(r1, r2) < 6 ? 10 : Math.max(r1, r2) < 19 ? 16 : 24),
+      new T.CylinderGeometry(
+        r1,
+        r2,
+        h,
+        mini ? 12 : Math.max(r1, r2) < 6 ? 10 : Math.max(r1, r2) < 19 ? 16 : 24
+      ),
       col,
       x,
       y,
@@ -111,7 +124,14 @@ function model(group, gloss = 24, simplifySmallParts = false, coating = gloss > 
       rz
     );
   const ring = (x, y, z, r, thick, col, rx = 0) =>
-    add(new T.TorusGeometry(r, thick, thick < 2 ? 4 : 6, r < 12 ? 16 : r < 25 ? 24 : 36), col, x, y, z, rx);
+    add(
+      new T.TorusGeometry(r, thick, mini || thick < 2 ? 4 : 6, mini || r < 12 ? 16 : r < 25 ? 24 : 36),
+      col,
+      x,
+      y,
+      z,
+      rx
+    );
   function relief(path, x, y, z, d, b, col, rz = 0) {
     const geo = new T.ExtrudeGeometry(path, {
       depth: d - 2 * b,
@@ -592,155 +612,10 @@ function purse(g, o) {
 // A player is a turned wooden animal. Its eyes, muzzle, ears, bib and paws
 // are solid pieces, with a private fan facing the far side of the table.
 function friend(g, o) {
-  const { slab, lathe, oval, ring, finish } = model(g, 29, false, 'toy');
-  const look = o.look;
-  const i = look?.shape ?? o.style ?? o.seat % 6,
-    col = look?.color || ['#ff923b', '#499fea', '#fe7768', '#ffcb23', '#a782e0', '#32c7a0'][i];
-  const dark = '#39203c',
-    cream = '#fff0cd';
   if (!o.mini)
     cushion(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
-  oval(0, 0, 48, 49, 45, 42, look?.accent || col);
-  if (look?.clothes === 'piko-coat') {
-    lathe(0, 0, 44, 52, 59, 51, '#194979');
-    for (const s of [-1, 1]) {
-      slab(s * 35, -35, 65, 24, 23, 7, 3, gold, 0, s * 0.14);
-      for (let j = 0; j < 3; j++) oval(s * 17, -53, 30 + 12 * j, 4, 4, 4, gold);
-    }
-  }
-  if (look?.clothes === 'mantle') lathe(0, 6, 42, 44, 65, 53, '#9946a9');
-  if (look?.clothes === 'vest')
-    for (const s of [-1, 1]) oval(s * 30, -30, 44, 17, 17, 31, '#2767a1', 0, s * 0.3);
-  if (look?.clothes !== 'piko-coat') oval(0, -32, 43, 36, 18, 28, cream);
-  if (look?.accessory === 'piko-fan') {
-    for (let j = -1; j <= 1; j++) {
-      slab(58 + 9 * j, -41 - j * 3, 80, 21, 3, 32, 2, ['#f84a45', '#16b192', white][j + 1], 0, j * 0.42);
-      oval(60 + 9 * j, -44 - j * 3, 81, 4, 2, 6, '#ff554c');
-    }
-  }
-  if (look?.accessory === 'piko-whale') {
-    oval(58, -37, 77, 22, 15, 17, '#8264d4');
-    oval(58, -47, 71, 15, 8, 9, cream);
-    for (const s of [-1, 1]) {
-      oval(58 + s * 8, -51, 79, 2.7, 2.5, 3, navy);
-      oval(80, -33, 82 + s * 5, 10, 4, 4, '#ae93ff', 0, -s * 0.5);
-      oval(58 + s * 6, -37, 95, 3, 3, 6, gold, 0, s * 0.5);
-    }
-    lathe(58, -37, 93, 10, 8, 6, gold);
-  }
-  lathe(0, 0, 68, 50, 48, 14, o.active ? gold : pine);
-  ring(0, 0, 71, 49, 3, white);
-  finish();
-  const rig = (g.userData.rig = { paws: [], leaves: [] });
-  function pivot(mesh, x, y, z) {
-    const joint = place(g, new T.Group(), x, y, z);
-    place(joint, mesh, -x, -y, -z);
-    return joint;
-  }
-  const z = 119;
-  oval(0, -5, z, 61, 53, 53, col);
-  if (o.bot) {
-    // A little wind-up key just behind the ear identifies the automaton.
-    lathe(46, 3, z + 40, 3.5, 3.5, 32, '#dd9125', 0, 0.32);
-    for (const side of [-1, 1]) ring(50 + side * 8, -1, z + 60, 8.5, 3.5, gold, Math.PI / 2);
-  }
-  if (i === 6) {
-    for (const s of [-1, 1]) {
-      oval(s * 30, -8, z + 36, 23, 24, 26, col);
-      oval(s * 30, -24, z + 40, 15, 14, 14, cream);
-    }
-  } else if (i === 3) {
-    for (const s of [-1, 1]) oval(s * 7, 0, z + 51, 7, 9, 16, '#f39525', 0, s * 0.5);
-  } else if (i === 1) {
-    oval(0, -2, z + 46, 5, 6, 14, '#54d9f3');
-    for (const s of [-1, 1]) oval(s * 9, -2, z + 58, 6, 6, 13, '#89e1fe', 0, s * 0.93);
-  } else
-    for (const s of [-1, 1]) {
-      if (i === 5) {
-        oval(s * 26, 0, z + 58, 14, 15, 37, col, 0, s * 0.16);
-        oval(s * 27, -10, z + 60, 8, 7, 28, '#ffb793', 0, s * 0.16);
-      } else if (i === 4) {
-        oval(s * 35, 0, z + 32, 17, 19, 23, col, 0, s * 0.55);
-        oval(s * 23, -45, z + 2, 26, 14, 29, cream);
-      } else {
-        lathe(s * 39, -6, z + 39, 3, 22, 46, col, 0, s * 0.3);
-        lathe(s * 38, -16, z + 40, 1, 12, 29, '#fa8974', 0, s * 0.3);
-      }
-    }
-  if (look?.hat === 'crown' || look?.hat?.includes('diadem')) {
-    lathe(0, -12, z + 51, 25, 20, 14, gold);
-    for (let j = 0; j < 7; j++) {
-      const x = 21 * Math.cos((j * 2 * pi) / 7),
-        y = 21 * Math.sin((j * 2 * pi) / 7) - 12;
-      lathe(x, y, z + 62, 1, 9, 18, gold);
-      oval(x, y, z + 72, 4, 4, 4, '#fa5354');
-    }
-  } else if (look?.hat === 'piko-hat' || look?.hat === 'piko-angler') {
-    const magic = look.hat === 'piko-hat',
-      h = z + (i === 6 ? 59 : 47);
-    lathe(0, 0, h, magic ? 42 : 48, magic ? 39 : 54, 6, magic ? '#262647' : '#ffdd7e');
-    lathe(0, 0, h + 15, magic ? 32 : 30, magic ? 28 : 41, magic ? 33 : 26, magic ? '#373454' : '#ffc740');
-    lathe(0, 0, h + 8, magic ? 31 : 39, magic ? 30 : 41, 10, magic ? '#fe4148' : '#19b694');
-    if (magic) {
-      slab(12, -29, h + 16, 15, 3, 22, 1, white, 0, 0.26);
-      oval(12, -31, h + 16, 3, 1.5, 5, '#ec3f42');
-    } else {
-      oval(41, -30, h - 5, 1, 1, 14, navy);
-      oval(41, -30, h - 17, 5, 5, 8, white);
-      oval(41, -30, h - 20, 5.1, 5.1, 5, '#f74e40');
-    }
-  } else if (look?.hat === 'flower') {
-    for (let j = 0; j < 6; j++)
-      oval(
-        29 + 11 * Math.cos((j * pi) / 3),
-        -35,
-        z + (i === 6 ? 62 : 39) + 10 * Math.sin((j * pi) / 3),
-        8,
-        7,
-        8,
-        '#ff6892'
-      );
-    oval(29, -43, z + (i === 6 ? 62 : 39), 8, 6, 8, gold);
-  } else if (look?.hat && look.hat !== 'none') {
-    oval(-4, -9, z + 48, 43, 42, 14, look.hat === 'beret' ? '#dd4149' : look.accent, 0, 0.18);
-    oval(-8, -12, z + 61, 6, 6, 6, gold);
-  }
-  const ex = i === 6 ? 30 : 22,
-    ey = i === 6 ? -42 : i === 4 ? -60 : -54,
-    ez = z + (i === 6 ? 40 : 3);
-  for (const s of [-1, 1]) {
-    oval(s * 37, -47, z - 8, 8, 3, 4, '#ee7565', 0, 0, s * 0.45);
-    if (look?.face === 'glasses') ring(s * ex, ey - 4, ez, 16, 2.5, navy, pi / 2);
-    if (i === 0 || i === 2 || i === 5) oval(s * 8, -55, z - 13, 12, 6, 9, cream);
-  }
-  if (look?.face === 'glasses') slab(0, ey - 5, ez, 2 * ex - 30, 4, 4, 1, navy);
-  if (i === 6) oval(0, -57, z - 7, 16, 4, 4, dark);
-  else if (i === 3 || i === 4) oval(0, -58, z - 8, 12, 10, 7, '#ff8d25');
-  else if (i === 1) {
-    oval(0, -50, z - 16, 20, 7, 8, cream);
-    oval(0, -57, z - 13, 6, 2, 3, dark);
-  } else oval(0, -62, z - 9, 6, 5, 4, dark);
-
-  if (o.shopkeeper) {
-    slab(0, -39, z + 46, 53, 28, 6, 3, '#156759', -0.19);
-    oval(0, -49, z + 50, 7, 4, 7, gold);
-    for (const side of [-1, 1]) oval(11 * side, -51, 79, 13, 7, 9, '#ef3c48', 0, side * 0.35);
-  }
-  rig.head = pivot(finish(), 0, 0, 78);
-  for (const s of [-1, 1]) {
-    oval(s * ex, ey, ez, i === 4 ? 9 : 6, 5, i === 4 ? 11 : 8, look?.animal === 'black-cat' ? gold : dark);
-    oval(s * ex - 1, ey - 4, ez + 3, 2, 2, 2, white);
-    if (look?.face === 'stars')
-      for (let j = 0; j < 3; j++) oval(s * ex, ey - 5, ez, 2, 2, 10, gold, 0, (j * pi) / 3);
-  }
-  rig.eyes = pivot(finish(true, 'enamel'), 0, ey, ez);
-  rig.head.attach(rig.eyes);
-  for (const s of [-1, 1]) {
-    oval(s * 44, -50, 34, 16, 21, 17, col);
-    oval(s * 44, -67, 35, 9, 5, 10, '#ffba93');
-    rig.paws.push(pivot(finish(), s * 42, -34, 41));
-  }
-
+  const rig = (g.userData.rig = actor(g, o, model, dispose));
+  const { oval, slab, finish } = model(g);
   if (!o.mini) {
     oval(0, 0, 0, 12, 11, 13, '#93dff4');
     oval(-4, -8, 7, 3.6, 2.7, 3.5, white);
@@ -1213,13 +1088,8 @@ function calf(g, royal) {
   }
   g.userData.calf = { body, tail, drops };
 }
-// Lacquered tokens: every expression is raised geometry, including eyes,
-// tear drops, glasses and the little enamel hearts.
 function expression(g, o) {
-  const m = model(g, 54),
-    face = o.face,
-    ink = '#362037',
-    pink = '#ff4468';
+  const m = model(g, 54);
   if (o.kind === 'wheel') {
     m.lathe(0, 0, -3, 124, 120, 15, '#9f4b23');
     m.lathe(0, 0, 3, 119, 124, 10, '#f9a130');
@@ -1236,64 +1106,9 @@ function expression(g, o) {
     m.finish();
     return;
   }
-  const color = ['#ffbd24', '#ff88ac', '#93e6eb', '#ff623f', '#a8b2ff', '#ffcc34', '#ffcd39'][face];
-  if (o.bubble) {
-    m.oval(0, -30, 1, 6, 6, 4, white);
-    m.oval(-2, -41, 0, 3, 3, 2, white);
-  }
-  m.lathe(0, 0, 0, 30, 30, 7, o.bubble ? white : '#ad5328');
-  m.ring(0, 0, 4, 28.5, 2.7, o.bubble ? white : '#fff0af');
-  m.oval(0, 0, 4, 27, 27, 9.6, color);
-  const eye = (x, y, w, h, c = ink, rz = 0, z = 14) => m.oval(x, y, z, w, h, 2, c, 0, 0, rz);
-  const curve = (x, y, w, h, c = ink, th = 1.6) => {
-    for (let j = -5; j <= 5; j++) eye(x + (w * j) / 5, y + h * (1 - (j * j) / 25), th, th, c, 0, 14);
-  };
-  for (const s of [-1, 1]) {
-    const x = s * 10;
-    if (face === 0) curve(x, 4, 5, 5);
-    if (face === 1) {
-      const a = new T.Shape();
-      a.moveTo(0, -7);
-      a.bezierCurveTo(-16, 4, -5, 12, 0, 5);
-      a.bezierCurveTo(5, 12, 16, 4, 0, -7);
-      m.relief(a, x, 6, 12, 4, 0.8, '#e91848', s * 0.12);
-      eye(x - 3.3, 10, 1.6, 1, white, 0.5, 16);
-    }
-    if (face === 2 || face === 6) {
-      if (face === 2) eye(x, 5, 7, 8, white);
-      eye(x, 5, face === 6 ? 3 : 3.5, face === 6 ? 5 : 5.2, ink, 0, 15);
-      eye(x - 1, 7, 1.25, 1.6, white, 0, 17);
-    }
-    if (face === 3) {
-      eye(x, 4, 3.8, 4.5);
-      eye(x, 9, 8, 2.3, ink, s * 0.48, 16);
-      for (let j = 0; j < 3; j++) m.oval(s * (24 + j * 3), 12 + j * 4, 8, 5 - j * 0.8, 5 - j * 0.8, 4, white);
-    }
-    if (face === 4) {
-      curve(x, 6, 5, 3);
-      eye(x, 12, 5, 1.6, ink, -s * 0.4);
-      m.slab(x, -6, 14, 6, 21, 3, 1.3, '#17bbff');
-      eye(x, -15, 4, 6, '#32caff');
-      eye(x - 1, -10, 1, 5, white, 0, 16);
-    }
-    if (face === 5) {
-      m.slab(x, 5, 15, 17, 12, 4, 2, ink);
-      eye(x - 3, 6, 1.4, 5, '#92f3ff', -0.55, 17);
-    }
-    if ([0, 1, 2, 6].includes(face)) eye(17 * s, -4, 4, 2.2, face === 1 ? '#fd3870' : '#ff8080', s * 0.2, 12);
-  }
-  if (face === 5) m.slab(0, 10, 15, 42, 3, 4, 1.4, ink);
-  if (face < 2) {
-    eye(0, -8, 11, 8.5);
-    eye(0, -12, 6.8, 4, pink, 0, 16);
-    if (!face) m.slab(0, -4, 16, 17, 4, 2, 1.1, white);
-  } else if (face === 2) eye(0, -11, 5.2, 7.4);
-  else if (face === 4) {
-    eye(0, -9, 6.7, 7.7);
-    eye(0, -13, 4, 3, pink, 0, 16);
-  } else curve(0, face === 3 ? -13 : -6, 9, face === 3 ? 5 : -6);
-  m.finish();
+  portrait(g, o, model, dispose);
 }
+
 export function solid(o, sides) {
   const { w, h, d = 0, r = 0, kind } = o;
   const g = new T.Group();
@@ -1396,7 +1211,7 @@ export function solid(o, sides) {
       m.oval(13, 12, 9, 8, 8, 4, white);
       m.oval(13, 12, 11, 6.5, 6.5, 4, '#ef3834');
     }
-    if (o.look?.icon) {
+    if (o.look?.icon && (o.look.source === 'drawing' || o.id === 'portrait')) {
       print(
         g,
         canvas(100, 100, (c) => {
@@ -1412,11 +1227,7 @@ export function solid(o, sides) {
         3
       );
     } else if (o.look) {
-      m.oval(0, 0, 5, 12, 11, 5, o.look.color);
-      for (const s of [-1, 1]) {
-        m.oval(s * 8, 8, 6, 4, 5, 3, o.look.color);
-        m.oval(s * 5, 1, 10, 2, 2.5, 1, navy);
-      }
+      portrait(g, o, model, dispose);
     } else if (o.bot) {
       m.slab(0, 0, 5, 24, 18, 8, 4, navy);
       for (const x of [-5, 5]) m.oval(x, 0, 9, 2.4, 3, 1.7, white);

@@ -114,6 +114,7 @@ try {
     await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).online.cheer?.face === 1);
     const after = await read(page);
     assert.equal(after.online.cheer.seat, (await read(other)).online.seat);
+    assert(after.camera.expressions.some(([seat, face]) => seat === after.online.cheer.seat && face === 1));
     assert.equal(after.online.rev, a.online.rev);
   }
   await tap(other, 'shop');

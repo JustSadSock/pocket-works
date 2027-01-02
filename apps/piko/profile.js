@@ -1,6 +1,9 @@
 import { getPocketIdentity } from '../../shared/capabilities/identity.js';
 import { safeMascot, mascotSvg, mascotPublicUnlocks } from '../../shared/capabilities/maskot.js';
 
+import { coats, backgrounds, frames, basicLook } from './looks.js';
+export { appearance } from './looks.js';
+
 const presets = {
   clay: '#d58155',
   moss: '#6baf65',
@@ -11,7 +14,6 @@ const presets = {
   plum: '#a474c6',
   stone: '#85908e',
 };
-const coats = { cat: '#ffb354', 'black-cat': '#41405b', fox: '#f77d33', rabbit: '#ffe3d5', frog: '#65bc72' };
 const valid = (id) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
 const art = (data) =>
   typeof data === 'string' &&
@@ -39,26 +41,23 @@ async function look(user, local) {
     profile?.maskot && typeof profile.maskot === 'object'
       ? safeMascot(profile.maskot, mascotPublicUnlocks)
       : null;
-  const animal = m?.animal;
+  const base = basicLook(Object.keys(presets).indexOf(preset) % 6);
+  const animal = m?.animal ?? base.animal;
   const out = {
+    ...base,
     key: ++serial,
     account: user.id,
-    nick: user.nickname,
+    nick: user.nickname || profile?.nickname,
     animal,
-    hat: m?.hat,
-    face: m?.face,
-    clothes: m?.clothes,
-    accessory: m?.accessory,
+    ...(m || {}),
+    background: Object.hasOwn(backgrounds, profile?.background) ? profile.background : null,
+    frame: Object.hasOwn(frames, profile?.portraitFrame) ? profile.portraitFrame : 'wood',
     owned:
       local && Array.isArray(profile?.unlocked)
         ? profile.unlocked.filter((id) => typeof id === 'string' && id.startsWith('piko.'))
         : null,
     source: m ? 'maskot' : 'preset',
-    color: coats[animal] || presets[preset],
-    accent: presets[preset],
-    shape: animal
-      ? { fox: 0, cat: 2, 'black-cat': 2, rabbit: 5, frog: 6 }[animal]
-      : Object.keys(presets).indexOf(preset) % 6,
+    color: m ? coats[animal] : presets[preset],
   };
   const data = m
     ? 'data:image/svg+xml;charset=utf-8,' +
@@ -99,6 +98,7 @@ export function profiles(u, redraw) {
     if (u.profile) cached.delete(u.profile.account);
     u.profile = mine;
     if (mine) cached.set(mine.account, mine);
+    if (u.net) loadSeats(u.net.seats, true);
     redraw();
   }
   u.reloadProfile = refresh;
@@ -110,24 +110,25 @@ export function profiles(u, redraw) {
   // Pocket ID is served over HTTPS or by the local Pocket Works Worker.
   // A standalone HTTP copy of the assets has no account service.
   if (location.protocol === 'https:' || location.port === '8787') void refresh();
-  return (seats) => {
+  // A public request can finish after /me. Never replace the local snapshot
+  // (including private unlocks) with a less complete public one.
+  const pending = new Set();
+  function loadSeats(seats, refreshPublic = false) {
     for (const { profile } of seats) {
-      if (!valid(profile?.id) || cached.has(profile.id)) continue;
-      cached.set(profile.id, null);
+      const id = profile?.id;
+      if (!valid(id) || id === u.profile?.account || pending.has(id) || (!refreshPublic && cached.has(id)))
+        continue;
+      pending.add(id);
       look(profile, false)
         .then((v) => {
-          cached.set(profile.id, v);
-          redraw();
+          if (id !== u.profile?.account && u.net?.seats.some((q) => q.profile?.id === id)) {
+            cached.set(id, v);
+            redraw();
+          }
         })
-        .catch(() => {
-          cached.delete(profile.id);
-        });
+        .catch(() => {})
+        .finally(() => pending.delete(id));
     }
-  };
+  }
+  return loadSeats;
 }
-export const appearance = (u, i) =>
-  u.net
-    ? u.profiles?.get(u.net.seats[i]?.profile?.id) || (u.net.me === i ? u.profile : null)
-    : i === 0
-      ? u.profile
-      : null;

@@ -279,60 +279,12 @@ export function createTable(el, project) {
     reactions.set(i, { time: clock, mood });
     wake();
   }
-  // Small 3D speech tokens are visual events. They never capture a card
-  // touch or enter the layout, and several seats can react at once.
-  const bubbles = new Map();
-  function emote(seat, face, mine) {
-    if (to?.screen !== 'play') return;
-    const key = mine ? 'myToken' : 'friend' + seat;
-    if (!pieces.has(key)) return;
-    const old = bubbles.get(seat);
-    if (old) dispose(old.mesh);
-    const mesh = solid({ kind: 'reaction', face, bubble: true }, sides);
-    scene.add(mesh);
-    bubbles.set(seat, { mesh, key, mine, start: clock, face });
-    react(seat, ['laugh', 'wave', 'startle', 'steam', 'loss', 'cool'][face]);
+  const expressions = new Map();
+  const duration = 1840;
+  function emote(seat, face) {
+    if (to?.screen !== 'play' || !Number.isInteger(face) || face < 0 || face > 5) return;
+    expressions.set(seat, { face, time: clock });
     wake();
-  }
-  function drawCheers() {
-    for (const [seat, b] of bubbles) {
-      const { mesh, key, mine, start, face } = b,
-        anchor = pieces.get(key);
-      const t = clamp((clock - start) / 1840);
-      if (t === 1 || to.screen !== 'play' || !anchor || anchor.out) {
-        dispose(mesh);
-        bubbles.delete(seat);
-        continue;
-      }
-      active = true;
-      const lean = reduce.matches ? 0 : Math.sin(9 * t) * Math.sin(Math.PI * t);
-      const f = anchor.now.k;
-      mesh.position.copy(anchor.mesh.position);
-      if (mine) mesh.position.add(new T.Vector3(1, 10, 59 + lean * 4));
-      else {
-        const side = Math.sign(mesh.position.x) || 1;
-        if (f < 0.71) {
-          mesh.position.z += 210 * f + 46 + lean * 7;
-          mesh.position.y += 11 * f;
-        } else {
-          mesh.position.x -= side * (59 * f + 21);
-          mesh.position.z += 152 * f + 26 + lean * 7;
-          mesh.position.y -= 23 * f;
-        }
-        const projected = mesh.position.clone().project(cam);
-        if (projected.y > 0.85) {
-          projected.y = 0.85;
-          mesh.position.copy(projected.unproject(cam));
-        }
-      }
-      mesh.quaternion.copy(cam.quaternion);
-      mesh.rotateZ((face === 3 ? Math.sin(t * 64) * 0.13 : 0.14) * lean);
-      if (face === 0) mesh.translateY(lean * Math.cos(t * 35) * 7);
-      const pop = reduce.matches
-        ? 1
-        : Math.min(1, t * 9, (1 - t) * 7) * (1 + 0.16 * Math.sin(t * 30) * Math.exp(-t * 6));
-      mesh.scale.setScalar(pop * (mine ? 0.76 : Math.min(1.24, 0.69 + f * 0.56)));
-    }
   }
   function stopEffect() {
     fx?.dispose();
@@ -752,7 +704,10 @@ export function createTable(el, project) {
   }
   function draw(dt, defer = false) {
     clock += dt;
-    active = false;
+    for (const [seat, event] of expressions) {
+      if (to?.screen !== 'play' || clock - event.time >= duration) expressions.delete(seat);
+    }
+    active = expressions.size > 0;
     camera(dt);
     gravity(dt);
     const now = reduce.matches ? 0 : clock * 0.001;
@@ -879,6 +834,19 @@ export function createTable(el, project) {
         b.q.multiply(turn(X, -0.21));
       }
       const mesh = o.mesh;
+      const preview = o.kind === 'reaction' && o.face < 6;
+      const em = (mesh.userData.rig || o.id === 'moods' || o.id === 'myToken') && expressions.get(o.seat);
+      const phase = reduce.matches
+        ? 0.5
+        : em
+          ? clamp((clock - em.time) / duration)
+          : preview
+            ? 0.5 + 0.18 * Math.sin(now * 1.6 + o.face)
+            : 0;
+      const face = preview ? o.face : (em?.face ?? -1);
+      if (mesh.userData.portrait) {
+        pose(o, 1200, null, reduce.matches ? 1000 : clock, 0, gazeX, gazeY, face, phase);
+      }
       if (mesh.userData.rig) {
         const cue = reactions.get(o.seat);
         const elapsed = cue ? clock - cue.time : 1200;
@@ -900,7 +868,9 @@ export function createTable(el, project) {
           reduce.matches ? 1000 : clock,
           snooze,
           gazeX,
-          gazeY
+          gazeY,
+          face,
+          phase
         );
         if (!reduce.matches && (reaction < 1500 || clock - o.sleepAt < 780)) active = true;
         if (elapsed < 1200) active = true;
@@ -1148,6 +1118,11 @@ export function createTable(el, project) {
       if (pressed === id && !drag && o.kind !== 'bell') mesh.translateZ(o.kind === 'key' ? -3.5 : 4);
       mesh.scale.setScalar(Math.max(0.0001, b.k));
 
+      if (o.id === 'moods' && em && !reduce.matches) {
+        const rise = Math.sin(phase * Math.PI) ** 0.65;
+        mesh.scale.multiplyScalar(1 + rise * 0.62);
+        mesh.translateZ(24 * rise);
+      }
       const pay = mesh.userData.earning;
       if (pay && !o.out) {
         const fly = (token, index, x, y, z) => {
@@ -1208,7 +1183,6 @@ export function createTable(el, project) {
       if (fx.draw(clock - fx.start)) active = true;
       else stopEffect();
     }
-    drawCheers();
     if (defer) scene.updateMatrixWorld();
     else {
       // Cache the settled scene's depth map with reduced motion. Always
@@ -1388,6 +1362,13 @@ export function createTable(el, project) {
     },
     debug: () => ({
       projection: 'perspective',
+      expressions: Array.from(expressions, ([seat, { face }]) => [seat, face]),
+      characters: Array.from(pieces.values())
+        .filter((o) => !o.out && (o.kind === 'friend' || o.id === 'moods'))
+        .map((o) => {
+          const { animal, hat, clothes, face, accessory } = o.look || {};
+          return [o.id, animal, hat, clothes, face, accessory];
+        }),
       effect: fx?.label,
       tilt: view.tilt + alt,
       yaw: view.yaw + az,

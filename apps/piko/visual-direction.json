@@ -4,7 +4,7 @@
   "product": "piko",
   "direction": {
     "premise": "A brisk race to steal a pile of brass tokens at a sunny card table.",
-    "composition": "Three upright picture cards and solid enamel letters stand in a grooved rail. Across the table each player sits with a private fan, turned wooden animal and score marker.",
+    "composition": "Three upright picture cards and solid enamel letters stand in a grooved rail. Across the table each player sits with a private fan, jointed MASKOT figurine and score marker.",
     "shapeLanguage": "Small rounded paper corners, milled key edges, round chips and broad petal cuts repeat at two scales.",
     "surfaceAndMaterial": "A sewn teal playing surface sits in a brass-inlaid maple rim. Lacquered toys and polished metal catch the skylight as the camera turns. A matte finish protects the six printed inks from glare.",
     "paletteLogic": "Coral starts the game. A cream paper ground isolates six saturated independent suit inks.",
@@ -49,13 +49,13 @@
     "focalAsset": "An original smiling flower with seven petals on the lead card. Six inks can reprint any one of the ninety-six motifs."
   },
   "motion": {
-    "character": "Crisp paper sliding, brass falling under gravity, a sharp clatter from the bouncing die.",
+    "character": "Crisp paper sliding, brass falling under gravity, a sharp clatter from the bouncing die. Each seat wears a fitted costume. Ears and headwear follow a nod, sleeves stretch to raised paws and the viewer previews the same gestures on the brass wheel.",
     "action": "Press Play to bring the maple seat selector to the center of the table.",
     "anticipation": "The red key sinks into its tray on contact.",
     "response": "The card stand clears. A maple easel arrives with its controls attached as the camera turns.",
     "followThrough": "The player markers settle over the tray and the die key becomes accessible.",
     "interruption": "Repeated taps start at the current transforms. Cancelling motion returns the card to its place.",
-    "reducedMotion": "Show the new spread immediately with a lifted selection and the resulting score."
+    "reducedMotion": "Show the new spread immediately with a lifted selection and the resulting score. Hold each expression in its key pose."
   },
   "evidence": {
     "entry": "./",

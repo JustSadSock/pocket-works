@@ -259,7 +259,7 @@ export function layout(u, W, H) {
   }
   const friends = players
     ? Array.from({ length: seats }, (_, i) => (viewer + i + 1) % players.length)
-    : Array.from({ length: seats }, (_, i) => [0, 5, 1, 3, 4][i]);
+    : Array.from({ length: seats }, (_, i) => [0, 2, 1, 3, 4][i]);
   const step = wide
     ? Math.min(238, (band - 146) / seats)
     : Math.min(hero ? 198 : 208, Math.min(472 + fold * 243, band * 1.19) / seats);
@@ -267,7 +267,7 @@ export function layout(u, W, H) {
     const index = friends[j],
       q = players?.[index],
       n = j - (seats - 1) / 2;
-    const f = Math.min(wide ? 0.76 : hero ? 1.21 : 0.91 + fold * 0.065, step / 151);
+    const f = Math.min(hero ? (wide ? 0.76 : 1.21) : wide ? 0.695 : 0.816 - fold * 0.028, step / 151);
     const x = n * step,
       y = (wide ? 367 : hero ? 490 : 488 + fold * 11) - (wide ? 0.00023 : 0.00132 - fold * 0.00108) * x * x;
     const a = x / (wide ? 915 : 675),
@@ -287,7 +287,7 @@ export function layout(u, W, H) {
       active: on,
       scale: f,
       a,
-      tag: [index, on, !!q, q?.bot, q?.style, look?.key].join(),
+      tag: [index, !!q, q?.bot, q?.style, look?.key].join(),
       delay: j * 35,
     });
     if (q) {
@@ -313,7 +313,7 @@ export function layout(u, W, H) {
             seat: index,
             hiddenHand: true,
             scale: f,
-            z: f * (63 - dx * dx * 0.004),
+            z: f * (46 - dx * dx * 0.004),
             pitch: passed ? 1.53 : 1.24,
             yaw: -a,
             a: dx * 0.008,
@@ -368,7 +368,7 @@ export function layout(u, W, H) {
       mini: true,
       seat: 8,
       shopkeeper: true,
-      look: { shape: 0, color: '#ef743f', accent: '#196665', clothes: 'vest', face: 'glasses', hat: 'beret' },
+      look: { animal: 'fox', color: '#ef743f', clothes: 'vest', face: 'glasses', hat: 'beret' },
       scale: 0.591,
       pitch: -1.12,
       cmd: 'wave8',
@@ -585,8 +585,9 @@ export function layout(u, W, H) {
         x = mid + ((i % 2) - 0.5) * (w / 2 + 6),
         yy = y + 252 + Math.floor(i / 2) * 49;
       prop('pawn' + i, 'marker', x - w / 4 + 20, yy, 13, 31, 31, 8, {
+        seat: i,
         tint: seat ? swatch[i] : '#bf8855',
-        look: appearance(u, i),
+        look: seat ? appearance(u, i) : null,
         bot: !!seat?.bot,
         tag: 'seat' + i + !!seat + !!seat?.bot + appearance(u, i)?.key,
         delay: 35 * i,
@@ -724,6 +725,7 @@ export function layout(u, W, H) {
     for (let i = 0; i < u.count; i++) {
       const x = mid + (i - (u.count - 1) / 2) * 44;
       prop('pawn' + i, 'marker', x, y + 322, 12, 37, 37, 8, {
+        seat: i,
         tint: swatch[i],
         bot: i >= u.humans,
         look: appearance(u, i),
@@ -970,7 +972,7 @@ export function layout(u, W, H) {
         );
       const a = pikoAchievements[pick],
         owned = u.profile?.owned;
-      const look = { shape: 0, color: '#ff953b', ...u.profile, [a.slot]: a.item };
+      const look = { ...appearance(u, viewer), [a.slot]: a.item };
       prop('mannequin', 'friend', x, cy + 7, 29, 140, 140, 0, {
         mini: true,
         seat: 9,
@@ -1227,6 +1229,7 @@ export function layout(u, W, H) {
       label: 'Помахать лапой',
     });
     prop('portrait', 'marker', mid - 57, y + 107, 24, 38, 38, 9, {
+      seat: viewer,
       scale: 2.3,
       tint: swatch[viewer],
       look,
@@ -1380,6 +1383,7 @@ export function layout(u, W, H) {
     function face(i, x, yy, size, cmd) {
       const look = appearance(u, i);
       prop('bettor' + i, 'marker', x, yy, 23, size, size, 8, {
+        seat: i,
         look,
         tint: swatch[i],
         scale: size / 44,
@@ -1809,6 +1813,7 @@ export function layout(u, W, H) {
   }
   // Keep the hand and its selection in place underneath the wheel.
   if (play && (!net || net.cheer !== undefined)) {
+    const look = appearance(u, viewer);
     const x = wide ? 12 : -159 - fold * 72,
       y = wide ? 161 : g.bank ? -60 : -33;
     if (!u.wheel)
@@ -1816,6 +1821,9 @@ export function layout(u, W, H) {
         pitch: 0.57,
         scale: 0.83,
         face: 6,
+        look,
+        seat: viewer,
+        tag: 'moods' + viewer + look.key,
         cmd: 'emotions',
         label: 'Колесо эмоций',
       });
@@ -1853,7 +1861,9 @@ export function layout(u, W, H) {
             scale: 1.04 * k,
             pitch,
             delay: face * 24,
-            tag: 'mood' + face,
+            look,
+            seat: viewer,
+            tag: 'mood' + face + look.key,
           }
         );
       });
@@ -1979,6 +1989,7 @@ export function layout(u, W, H) {
     if (canRead)
       prop('myToken', 'marker', -width / 2 + 20, py, 30, 38, 38, 8, {
         pitch: 0.79,
+        seat: viewer,
         look,
         unread,
         tint: swatch[viewer],
