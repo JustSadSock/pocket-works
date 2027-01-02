@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.14.0';
-const APP_VERSION = '1.14.0';
+const CACHE_NAME = 'piko-v1.15.0';
+const APP_VERSION = '1.15.0';
 const RELEASE_DATE = '2027-01-02';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Ваш MASKOT оживает за столом в наряде из Pocket Works. Нажмите на свой портрет с облачком, чтобы рассмеяться, прослезиться или примерить тёмные очки. У ботов и гостей свои образы из базового гардероба.',
+  'Персонажи ловят карты лапками, следят за полётом и складывают выигрыш в стопки. Проведите пальцем по монетке, чтобы её закрутить, или погладьте соседа по голове. У победителя свой танец.',
 ];
 const APP_SHELL = [
   './',
@@ -19,6 +19,8 @@ const APP_SHELL = [
   './profile.js',
   './looks.js',
   './actors.js',
+  './paper.js',
+  './hands.js',
   '../../shared/capabilities/identity.js',
   '../../shared/capabilities/maskot.js',
   '../../shared/capabilities/zamazka-achievements.js',

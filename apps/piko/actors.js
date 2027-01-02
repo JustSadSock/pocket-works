@@ -589,22 +589,7 @@ export function actor(g, o, build, dispose) {
     companion(pet, look.accessory);
     pet.finish();
   }
-  for (const s of sides) {
-    const sleeve = joint(g, s * 42, -17, o.bust ? 75 : 61);
-    const arm = build(sleeve, 20, true);
-    arm.lathe(0, 0, 0.5, 14, 17, 1, cloth);
-    arm.finish();
-    rig.sleeves.push(sleeve);
-    const paw = joint(g, s * 42, -34, 41);
-    const hand = build(paw, 29, true);
-    hand.oval(s * 2, -9, -1, 18, 17, 20, cloth);
-    hand.oval(s * 2, -18, -1, 15, 19, 16, fur);
-    hand.oval(s * 2, -34, 1, 8, 4, 7, night ? '#bd7e90' : '#ffa58a');
-    if (rabbit || night || animal === 'cat')
-      for (let i = -1; i <= 1; i++) hand.oval(s * 2 + i * 6, -33, 10, 2, 2, 2, '#fba49e');
-    hand.finish();
-    rig.paws.push(paw);
-  }
+  attachPaws(g, rig, build, cloth, fur, o.bust);
   const base = features(joint(skull), look, o.preview ?? -1, build);
   let extra;
   rig.setFace = (id) => {
@@ -680,4 +665,55 @@ export function portrait(g, o, build, dispose) {
     dispose
   );
   g.userData.portrait = { rig, figurine };
+}
+
+export function forepaws(look, build) {
+  const g = new T.Group();
+  const rig = (g.userData.rig = { paws: [], look });
+  attachPaws(g, rig, build, (designs[look.clothes] || designs.tunic)[0], look.color || coats[look.animal]);
+  return g;
+}
+function attachPaws(g, rig, build, cloth, fur, bust = false) {
+  const animal = rig.look.animal,
+    rabbit = animal === 'rabbit',
+    night = animal === 'black-cat';
+  for (const s of sides) {
+    if (rig.sleeves) {
+      const sleeve = joint(g, s * 42, -17, bust ? 75 : 61);
+      const arm = build(sleeve, 20, true);
+      arm.lathe(0, 0, 0.5, 14, 17, 1, cloth);
+      arm.finish();
+      rig.sleeves.push(sleeve);
+    }
+    const paw = joint(g, s * 42, -34, 41);
+    const hand = build(paw, 29, true);
+    hand.oval(s * 2, -9, -1, 18, 17, 20, cloth);
+    hand.oval(s * 2, -18, -1, 15, 19, 16, fur);
+    hand.oval(s * 2, -34, 1, 8, 4, 7, night ? '#bd7e90' : '#ffa58a');
+    if (rabbit || night || animal === 'cat')
+      for (let i = -1; i <= 1; i++) hand.oval(s * 2 + i * 6, -33, 10, 2, 2, 2, '#fba49e');
+
+    if (!rig.sleeves) {
+      hand.oval(s * 2, 9, -1, 17, 25, 16, cloth);
+      hand.lathe(s * 2, 330, -1, 29, 12, 624, cloth, pi / 2);
+      hand.oval(s * 2, -23, 4, 19, 19, 17, fur);
+      hand.ring(s * 2, 21, -1, 15, 3.3, gold, pi / 2);
+      for (let i = 0; i < 3; i++) hand.ring(s * 2, 32 + i * 9, -1, 13 + i * 0.4, 1.55, cream, pi / 2);
+      hand.oval(s * 2, 12, 14, 6, 7, 3, gold);
+      for (let i = -1; i <= 1; i++) {
+        hand.oval(s * 2 + i * 11, -34 + Math.abs(i) * 2, 10, 7, 11, 9, fur);
+        hand.oval(s * 2 + i * 11, -38 + Math.abs(i) * 2, 16, 3, 4, 2, cream);
+      }
+      hand.ring(s * 2, 0, -1, 16, 2.4, cream, pi / 2);
+    }
+    hand.finish();
+    if (!bust) {
+      const thumb = (paw.userData.thumb = joint(paw));
+      const finger = build(thumb, 28, true);
+      finger.oval(0, 0, 0, 7.5, 8, 11, fur);
+      finger.finish();
+      thumb.visible = false;
+    }
+    rig.paws.push(paw);
+  }
 }

@@ -1,5 +1,6 @@
 import * as T from './assets/table.min.js';
-import { actor, portrait } from './actors.js';
+import { stockGeometry } from './paper.js';
+import { actor, portrait, forepaws } from './actors.js';
 import { finishMaterial } from './materials.js';
 import { reels, symbols } from './rules.js';
 import { cloth, card, reelIcon, type } from './print.js';
@@ -163,8 +164,8 @@ function model(
   }
   return { add, slab, oval, lathe, ring, relief, finish };
 }
-function print(g, pic, w, h, r, x, y, z, alpha = false, rx = 0, rz = 0, surface) {
-  const geo = new T.ShapeGeometry(shape(w, h, r), r <= 5 ? 3 : 6);
+function print(g, pic, w, h, r, x, y, z, alpha = false, rx = 0, rz = 0, surface, cut) {
+  const geo = cut || new T.ShapeGeometry(shape(w, h, r), r <= 5 ? 3 : 6);
   const { uv, position: p } = geo.attributes;
   for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / w, 0.5 + p.getY(i) / h);
   const m = new T.Mesh(
@@ -603,7 +604,7 @@ function purse(g, o) {
 
       const token = place(stack, new T.Group(), x, 0, z);
       place(token, m.finish(true, 'metal'), -x, 0, -z);
-      g.userData.tokens.push({ token, x, z });
+      g.userData.tokens.push({ token, x, z, width: w });
     }
     stacks.push(stack);
   }
@@ -611,6 +612,7 @@ function purse(g, o) {
 }
 // A player is a turned wooden animal. Its eyes, muzzle, ears, bib and paws
 // are solid pieces, with a private fan facing the far side of the table.
+export const makeHands = (look) => forepaws(look, model);
 function friend(g, o) {
   if (!o.mini)
     cushion(g, 150, ['#ff7c61', '#ffd347', '#97c747', '#61b6ea', '#f87856', '#feb83d'][o.seat % 6]);
@@ -1279,7 +1281,16 @@ export function solid(o, sides) {
       isTray = kind === 'tray',
       isPaper = kind === 'card' || kind === 'deck';
     const bevel = isPaper ? 0.42 : Math.min(d * 0.29, r * 0.37, 4);
-    if (o.id === 'stock') {
+    const cut = kind === 'card' ? stockGeometry(w, h, d, r) : null;
+    if (cut) {
+      const edge = new T.Mesh(
+        cut.edge,
+        new T.MeshPhongMaterial({ color: o.edge || '#ebd6ae', shininess: 12 })
+      );
+      edge.castShadow = true;
+      g.add(edge);
+      g.userData.bend = cut.bend;
+    } else if (o.id === 'stock') {
       for (let j = 0; j < o.layers; j++) {
         const z = -d / 2 + ((j + 0.5) * d) / o.layers;
         m.slab(Math.sin(j) * 0.48, 0, z, w - 0.8, h - 0.8, d / o.layers, 0.38, j % 2 ? '#ffe9c9' : '#cea77f');
@@ -1305,20 +1316,22 @@ export function solid(o, sides) {
           }
       }
     }
-    print(
+    const face = print(
       g,
       o.pic,
-      w - (isPaper ? 0.6 : 5),
-      h - (isPaper ? 0.6 : 5),
+      cut ? w : w - (isPaper ? 0.6 : 5),
+      cut ? h : h - (isPaper ? 0.6 : 5),
       isPaper ? r : r - 2,
       0,
       0,
-      d / 2 + (isPaper ? 0.06 : isKey ? 1.2 : 0.5),
+      d / 2 + (isPaper ? (cut ? 0 : 0.06) : isKey ? 1.2 : 0.5),
       false,
       0,
       0,
-      isPaper ? 'paper' : isTray && !o.arcade ? 'maple' : isKey ? 'enamel' : null
+      isPaper ? 'paper' : isTray && !o.arcade ? 'maple' : isKey ? 'enamel' : null,
+      cut?.front
     );
+    if (cut) face.castShadow = true;
 
     if (o.mark === 'check') {
       m.slab(-7, -3, 9, 16, 5, 4, 1, white, 0, -0.78);
@@ -1337,16 +1350,17 @@ export function solid(o, sides) {
       g.userData.reverse = print(
         g,
         o.back,
-        w - 0.6,
-        h - 0.6,
+        cut ? w : w - 0.6,
+        cut ? h : h - 0.6,
         r,
         0,
         0,
-        -d / 2 - 0.06,
+        -d / 2 - (cut ? 0 : 0.06),
         false,
         pi,
         0,
-        'paper'
+        'paper',
+        cut?.back
       ).material;
       g.userData.blank = o.back;
     }
