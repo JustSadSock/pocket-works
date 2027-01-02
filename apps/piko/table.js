@@ -1120,8 +1120,10 @@ export function createTable(el, project) {
 
       if (o.id === 'moods' && em && !reduce.matches) {
         const rise = Math.sin(phase * Math.PI) ** 0.65;
-        mesh.scale.multiplyScalar(1 + rise * 0.62);
-        mesh.translateZ(24 * rise);
+        // Leave space for the rim as the medal leans towards the camera.
+        mesh.scale.multiplyScalar(1 + rise * (to.wide ? 0.43 : 0.27));
+        if (!to.wide) mesh.translateX(13 * rise);
+        mesh.translateZ(32 * rise);
       }
       const pay = mesh.userData.earning;
       if (pay && !o.out) {
