@@ -2093,7 +2093,9 @@ export function layout(u, W, H) {
           pitch: 0.32,
           a: j * 0.035,
           label: 'Набор · ' + title(id),
-          from: { ...position(g.owner), z: 124, k: 1.5 },
+          // On resume all the prints leave one seat at once. Separate the
+          // layers until the fan has opened, then land flush in the rack.
+          from: { ...position(g.owner), z: 124 + i * 4, k: 1.5 },
         });
       });
     }
