@@ -413,3 +413,136 @@ test('public hands price all seats like the server. Draws invalidate stale bets 
     assert(valid(g));
   }
 });
+
+test('only the host can fill the table, joining humans never replace or get removed as bots', () => {
+  const { s, send, join, leave, view } = setup(1, false);
+  assert.equal(view(0).botSeats, true);
+  assert.throws(() => send(0, { type: 'removeBot' }), /illegal_move/);
+  assert.throws(() => send(0, { type: 'start' }), /waiting/);
+  send(0, { type: 'addBot', id: 'forged', profile: { id: 'forged' } });
+  const added = view(0).seats[1];
+  assert(added.bot && !added.profile && !added.online);
+  join(1);
+  assert.equal(view(1).me, 1);
+  assert.deepEqual(view(1).seats[2], added);
+  assert.throws(() => send(1, { type: 'addBot' }), /host_only/);
+  assert.throws(() => send(1, { type: 'removeBot' }), /host_only/);
+  const rev = s.rev;
+  send(0, { type: 'removeBot', index: 1 });
+  assert.equal(view(1).me, 1);
+  assert.throws(() => send(0, { type: 'removeBot', rev }), /stale_move/);
+  assert.throws(() => send(0, { type: 'removeBot' }), /illegal_move/);
+  for (let i = 0; i < 4; i++) send(0, { type: 'addBot' });
+  assert.equal(new Set(s.seats.map((q) => q.name)).size, 6);
+  assert.throws(() => send(0, { type: 'addBot' }), /room_full/);
+  assert.throws(() => join(2), /room_full/);
+  leave(0);
+  assert(view(1).host);
+  send(1, { type: 'addBot' });
+  send(1, { type: 'start' });
+  assert.throws(() => send(1, { type: 'removeBot' }), /illegal_move/);
+  assert.throws(() => send(1, { type: 'addBot' }), /illegal_move/);
+  assert.equal(view(1).game.players.filter((p) => p.bot).length, 5);
+  assert.throws(() => room.viewForPlayer({ state: s, player: { id: null } }), /not_in_room/);
+});
+test('manual expressions use a real sender, are rate limited and never take a turn', (t) => {
+  let now = 100000;
+  t.mock.method(Date, 'now', () => now);
+  const { s, view, send } = setup(4);
+  const { match, rev } = s,
+    i = s.game.turn,
+    j = (i + 1) % 4;
+  const request = { type: 'cheer', match, seat: i, face: 0 };
+  const before = structuredClone(s.game);
+  for (const face of [-1, 6, 1.5, '1', null])
+    assert.throws(() => send(j, { ...request, face }), /illegal_move/);
+  send(j, { ...request, match: 0 });
+  assert.equal(view(i).cheer, null);
+  for (let face = 0; face < 6; face++) {
+    const result = send(j, { ...request, face });
+    assert.deepEqual(result.events, [{ type: 'state' }]);
+    send(j, { ...request, face: 4 });
+    assert.deepEqual(view(i).cheer, { n: face + 1, seat: j, face });
+    assert.equal(s.rev, rev);
+    assert.deepEqual(s.game, before);
+    now += 2000;
+  }
+  send(i, { type: 'take', rev });
+  assert(s.game.drawn);
+});
+test('a second client can wake a bot once per action, never force a play or advance a person', (t) => {
+  let now = 100000;
+  t.mock.method(Date, 'now', () => now);
+  const { s, send, view } = setup(2, false);
+  send(0, { type: 'addBot' });
+  send(0, { type: 'start' });
+  const g = s.game;
+  while (g.turn !== 2) {
+    send(g.turn, { type: 'take' });
+    send(g.turn, { type: 'end' });
+  }
+  const { rev, match, botAt } = s;
+  const wake = { type: 'botStep', match, rev, ids: [0, 1], index: 0 };
+  assert(botAt > now);
+  assert.throws(() => send(0, { type: 'standIn' }), /illegal_move/);
+  send(0, wake);
+  assert.equal(s.rev, rev);
+  now = botAt + 10;
+  send(1, { ...wake, match: 0 });
+  assert.equal(s.rev, rev);
+  send(1, wake);
+  assert.equal(s.effect.index, 2);
+  assert.equal(s.effect.type, 'take');
+  assert(g.drawn);
+  assert.equal(view(1).game.players[2].hand, undefined);
+  assert(!('id' in view(1).effect));
+  now += 5000;
+  send(0, wake);
+  assert.equal(s.rev, rev + 1);
+  for (let k = 0; k < 8 && g.turn === 2; k++) {
+    now += 5000;
+    send(1, { type: 'botStep', match });
+  }
+  assert(!g.players[g.turn].bot);
+  const current = s.rev;
+  send(0, { type: 'botStep', match });
+  assert.equal(s.rev, current);
+  assert.equal(s.botAt, null);
+});
+test('all 15 mixed table compositions finish and keep their invited personalities on replay', (t) => {
+  let now = 100000;
+  t.mock.method(Date, 'now', () => now);
+  let seed = 137;
+  t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let n = 2; n <= 6; n++)
+    for (let people = 1; people < n; people++) {
+      const { s, send, view } = setup(people, false);
+      for (let i = people; i < n; i++) send(0, { type: 'addBot' });
+      const bots = view(0).seats.filter((x) => x.bot);
+      assert.equal(new Set(bots.map((b) => b.style)).size, n - people);
+      send(0, { type: 'start' });
+      const g = s.game;
+      assert.deepEqual(
+        g.players.filter((q) => q.bot).map((q) => q.style),
+        bots.map((q) => q.style)
+      );
+      for (let k = 0; g.winner < 0 && k < 2200; k++) {
+        if (g.players[g.turn].bot) {
+          assert(s.botAt > 0);
+          now = s.botAt + 10;
+          send(0, { type: 'botStep', match: s.match });
+        } else send(g.turn, decide(g));
+        assert(valid(g));
+      }
+      assert.equal(s.phase, 'finished');
+      for (let j = 0; j < people; j++) assert.equal(view(j).game.winner, g.winner);
+      send(0, { type: 'lobby' });
+      assert.deepEqual(
+        view(0).seats.filter((x) => x.bot),
+        bots
+      );
+      send(0, { type: 'start' });
+      assert.equal(s.match, 2);
+      assert.equal(view(0).cheer, null);
+    }
+});

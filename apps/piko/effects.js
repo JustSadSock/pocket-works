@@ -38,6 +38,9 @@ export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0) {
     swing * 0.34 + turn
   );
   rig.head.position.z = 78 + awake * 3.2 * breath - sleep * (14 - 6 * breath) + lift * (sad ? -6 : 11);
+  if (mood === 'laugh') rig.head.position.z += 7 * lift * Math.sin(t * pi * 8);
+  if (mood === 'steam') rig.head.rotation.z += lift * 0.21 * Math.sin(t * pi * 12);
+  if (mood === 'cool') rig.head.rotation.y += lift * 0.4;
   rig.eyes.scale.z =
     blinkScale * (1 - sleep * 0.93) * (1 - 0.93 * Math.max(0, 1 - Math.abs(t - 0.38) / 0.09));
   if (rig.bubble) {
@@ -53,7 +56,7 @@ export function pose(o, elapsed, mood, clock, sleep, gazeX = 0, gazeY = 0) {
     });
   }
   rig.paws.forEach((paw, j) => {
-    const high = (wave && j === 1) || mood === 'startle';
+    const high = (wave && j === 1) || mood === 'startle' || mood === 'laugh' || mood === 'steam';
     paw.rotation.x = -lift * (high ? 1.6 : 0.41);
     paw.rotation.y = high ? swing * 0.8 : 0;
     paw.position.z =

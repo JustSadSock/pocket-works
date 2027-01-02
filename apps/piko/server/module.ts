@@ -2,7 +2,7 @@
 // marker are copied verbatim by sync.mjs. Parity is enforced by the smoke suite.
 export const MIN_PLAYERS = 2,
   MAX_PLAYERS = 6,
-  RULESET_VERSION = 12;
+  RULESET_VERSION = 13;
 const GRACE = 65000;
 const present = (seat, time) => !!seat.id && time - seat.seen < GRACE;
 const host = (s, time) => s.seats.find((q) => present(q, time))?.id;
@@ -27,8 +27,25 @@ function seat(player, seats) {
     profile: player.verified && player.accountId ? { id: player.accountId, avatar: player.avatar } : null,
   };
 }
+// Invited bots stay for rematches. A substitute left by a departing
+// human belongs to the current match only. No bot has a Pocket ID.
+function addBot(seats) {
+  if (seats.length >= MAX_PLAYERS) throw Error('room_full');
+  const free = names.filter((name) => !seats.some((q) => q.name === name));
+  const name = free[Math.floor(Math.random() * free.length)];
+  seats.push({ id: null, name, invited: true, guest: false, profile: null });
+}
 function update(state) {
   state.rev++;
+  // PocketNet clients wake the room. The server chooses and times each
+  // individual action so all players see the draw, set and power in order.
+  const g = state.game;
+  if (state.phase !== 'play' || !g.players[g.turn].bot) state.botAt = null;
+  else if (state.botAt == null) {
+    const delay = { take: 1000, set: 1350, use: 2140, spin: 2250, end: 1050 };
+    state.botAt =
+      Date.now() + (state.effect ? (delay[state.effect.type] ?? 1000) : g.number === 1 ? 3100 : 1050);
+  }
   return { state, events: [{ type: 'state' }] };
 }
 function deal(s) {
@@ -39,10 +56,14 @@ function deal(s) {
   const g = create(rolls.length, rolls.length, rolls);
   g.players.forEach((q, i) => {
     q.name = s.seats[i].name;
+    q.bot = !!s.seats[i].invited;
+    if (q.bot) q.style = names.indexOf(q.name);
   });
   s.game = g;
   s.phase = 'play';
   s.match++;
+  s.cheer = null;
+  s.lastBotCheer = 0;
   s.effect = null;
 }
 function legalShape(a, n) {
@@ -74,9 +95,17 @@ function legalShape(a, n) {
 }
 // Announce only the action's public effect. Never echo a client's move,
 // especially the cards selected by Search or Exchange.
-function move(state,a,index=state.game.turn){
-  const g=state.game;const result=act(g,a,index);
+function move(state, a, index = state.game.turn) {
+  const g = state.game,
+    owner = g.owner;
+  const result = act(g, a, index);
   if (!result) throw Error('illegal_move');
+  const now = Date.now();
+  const reaction = botReaction(g, index, a, owner);
+  if (reaction && now - (state.lastBotCheer || 0) > 5500) {
+    state.lastBotCheer = now;
+    state.cheer = { n: (state.cheer?.n || 0) + 1, ...reaction };
+  }
   state.effect = {
     index,
     type: a.type,
@@ -88,7 +117,7 @@ function move(state,a,index=state.game.turn){
 }
 function viewForPlayer({ state: s, player }) {
   const now = Date.now(),
-    me = s.seats.findIndex((q) => q.id === player.id);
+    me = s.seats.findIndex((q) => !!q.id && q.id === player.id);
   if (me < 0) throw Error('not_in_room');
   const view = {
     rev: s.rev,
@@ -101,10 +130,14 @@ function viewForPlayer({ state: s, player }) {
       guest: q.guest,
       online: present(q, now),
       bot: !q.id,
+      style: q.invited ? names.indexOf(q.name) : null,
       profile: q.id ? q.profile : null,
     })),
     effect: s.effect,
     split: true,
+    botSeats: true,
+    cheer: s.cheer ? { n: s.cheer.n, seat: s.cheer.seat, face: s.cheer.face } : null,
+    botAt: s.botAt ?? null,
     serverTime: now,
     bell: s.bell ? { n: s.bell.n, seat: s.bell.seat } : null,
     game: null,
@@ -114,7 +147,9 @@ function viewForPlayer({ state: s, player }) {
   const { players, deck, discard, serial, ...publicTable } = g;
   const mine = players[me];
   const search =
-    g.winner<0&&!g.passed.includes(me)&&!(me===g.turn?g.used:g.interrupts?.includes(me))&&
+    g.winner < 0 &&
+    !g.passed.includes(me) &&
+    !(me === g.turn ? g.used : g.interrupts?.includes(me)) &&
     mine.hand.some((id) => power(id) === 7);
   view.game = {
     ...publicTable,
@@ -122,8 +157,11 @@ function viewForPlayer({ state: s, player }) {
     discardSize: discard.length,
     // The permitted search pool is a set. Never expose the draw order.
     choices: search ? (deck.length ? deck : discard).slice().sort((a, b) => a - b) : [],
-    players: players.map(({ hand, receipts, safe, dream, reward, bestBank, quartet, landed, biggest, ...q }, i) =>
-      i === me ? { ...q, hand, receipts, safe, dream, reward, bestBank, quartet, landed, biggest } : { ...q, count: hand.length }
+    players: players.map(
+      ({ hand, receipts, safe, dream, reward, bestBank, quartet, landed, biggest, ...q }, i) =>
+        i === me
+          ? { ...q, hand, receipts, safe, dream, reward, bestBank, quartet, landed, biggest }
+          : { ...q, count: hand.length }
     ),
   };
   return view;
@@ -133,16 +171,20 @@ export default {
   MAX_PLAYERS,
   viewForPlayer,
   createRoom({ player }) {
-    return { state: { phase: 'lobby', rev: 0, match: 0, seats: [seat(player, [])], game: null, effect: null } };
+    return {
+      state: { phase: 'lobby', rev: 0, match: 0, seats: [seat(player, [])], game: null, effect: null },
+    };
   },
   onJoin({ state, player }) {
     if (state.phase !== 'lobby') throw Error('room_in_progress');
     if (state.seats.length >= MAX_PLAYERS) throw Error('room_full');
-    state.seats.push(seat(player, state.seats));
+    // Keep real players first so the minus key never touches a person.
+    const firstBot = state.seats.findIndex((q) => q.invited);
+    state.seats.splice(firstBot < 0 ? state.seats.length : firstBot, 0, seat(player, state.seats));
     return update(state);
   },
   onLeave({ state, player }) {
-    const i = state.seats.findIndex((q) => q.id === player.id);
+    const i = state.seats.findIndex((q) => !!q.id && q.id === player.id);
     if (i < 0) throw Error('not_in_room');
     if (!state.game) state.seats.splice(i, 1);
     else {
@@ -155,12 +197,23 @@ export default {
   },
   onMessage({ state: s, player, payload: a }) {
     const now = Date.now(),
-      me = s.seats.findIndex((q) => q.id === player.id);
+      me = s.seats.findIndex((q) => !!q.id && q.id === player.id);
     if (me < 0) throw Error('not_in_room');
     const wasOnline = present(s.seats[me], now);
     s.seats[me].seen = now;
     if (a?.type === 'sync')
       return { state: s, events: [wasOnline ? { type: 'state', to: player.id } : { type: 'state' }] };
+    // Expressions carry no game authority. Bind them to a real sender.
+    if (a?.type === 'cheer') {
+      if (s.phase !== 'play' || a.match !== s.match)
+        return { state: s, events: [{ type: 'state', to: player.id }] };
+      if (!Number.isInteger(a.face) || !faces[a.face]) throw Error('illegal_move');
+      if (now - (s.seats[me].cheered ?? 0) < 1900)
+        return { state: s, events: [{ type: 'state', to: player.id }] };
+      s.seats[me].cheered = now;
+      s.cheer = { n: (s.cheer?.n || 0) + 1, seat: me, face: a.face };
+      return { state: s, events: [{ type: 'state' }] };
+    }
     // A ring is out of band. It never invalidates a simultaneous move,
     // changes turn order, or gives the caller another turn.
     if (a?.type === 'ring' && s.phase === 'play') {
@@ -177,26 +230,49 @@ export default {
       // The stake changes public coin stacks, but each viewer only receives their own ticket.
       return { state: s, events: [a.type === 'bet' ? { type: 'state' } : { type: 'state', to: player.id }] };
     }
+    // Other browsers can take over if the host is backgrounded. A late
+    // wake-up only resyncs its sender, never advances a second action.
+    if (a?.type === 'botStep') {
+      if (
+        s.phase !== 'play' ||
+        a.match !== s.match ||
+        a.rev !== s.rev ||
+        !s.game.players[s.game.turn].bot ||
+        s.botAt == null ||
+        now < s.botAt
+      )
+        return { state: s, events: [{ type: 'state', to: player.id }] };
+      move(s, decide(s.game));
+      s.botAt = null;
+      return update(s);
+    }
     if (!a || a.rev !== s.rev) throw Error('stale_move');
-    if (a.type === 'start' && s.phase === 'lobby') {
+    if (s.phase === 'lobby' && (a.type === 'addBot' || a.type === 'removeBot')) {
       if (host(s, now) !== player.id) throw Error('host_only');
-      if (s.seats.filter((q) => present(q, now)).length < MIN_PLAYERS) throw Error('waiting');
+      if (a.type === 'addBot') addBot(s.seats);
+      else if (s.seats.at(-1)?.invited) s.seats.pop();
+      else throw Error('illegal_move');
+    } else if (a.type === 'start' && s.phase === 'lobby') {
+      if (host(s, now) !== player.id) throw Error('host_only');
+      if (s.seats.filter((q) => q.invited || present(q, now)).length < MIN_PLAYERS) throw Error('waiting');
       deal(s);
     } else if (a.type === 'lobby' && s.phase === 'finished') {
-      s.seats = s.seats.filter((q) => q.id);
+      s.seats = s.seats.filter((q) => q.id || q.invited);
       s.phase = 'lobby';
       s.game = null;
       s.effect = null;
     } else if (s.phase === 'play') {
       const g = s.game;
       if (a.type === 'standIn') {
+        if (s.seats[g.turn].invited) throw Error('illegal_move');
         if (present(s.seats[g.turn], now)) throw Error('seat_online');
         // Complete one abandoned turn only. A returning player keeps their seat.
+        s.botAt = null;
         const start = g.number;
         for (let i = 0; i < 5 && g.number === start && g.winner < 0; i++) move(s, decide(g));
       } else {
         if (!legalShape(a, g.players.length)) throw Error('illegal_move');
-        move(s,a,me);
+        move(s, a, me);
       }
     } else throw Error('illegal_move');
     return update(s);
@@ -886,10 +962,49 @@ export function act(g, a, actor = g.turn) {
   }
   return line || true;
 }
+export const faces = ['Хохочу', 'Влюблён', 'Вот это да!', 'Закипаю', 'Реву', 'Круто!'];
+// A disposition changes what a bot waits for and what risks it takes,
+// never its information, odds, hand size or score.
+export const traits = [
+  { title: 'Ловкач', market: 0.84, challenge: 1.1, lock: 10, spin: 0.36, cheer: 5 },
+  { title: 'Копилка', market: 0.85, challenge: 0.42, lock: 14, spin: 0.08, cheer: 1 },
+  { title: 'Везунчик', market: 0.42, challenge: 1, lock: 14, spin: 0.76, cheer: 0 },
+  { title: 'Шустрик', market: 0.74, challenge: 1.85, lock: 8, spin: 0.32, cheer: 2 },
+  { title: 'Тактик', market: 1, challenge: 0.74, lock: 10, spin: 0.2, cheer: 5 },
+  { title: 'Шалун', market: 0.52, challenge: 1.28, lock: 12, spin: 0.48, cheer: 0 },
+];
+export function character(p, i) {
+  return p.bot ? traits[p.style ?? i] : null;
+}
+// Reactions only follow public actions. Don't consume randomness or let
+// private hands influence what another player sees.
+export function botReaction(g, i, a, previousOwner) {
+  const style = character(g.players[i], i);
+  const target = a.type === 'use' ? g.fx?.target : null;
+  if (target != null && g.players[target].bot) {
+    const victim = character(g.players[target], target);
+    const face = g.fx.blocked ? victim.cheer : [traits[1], traits[2]].includes(victim) ? 4 : 3;
+    return { seat: target, face };
+  }
+  if (previousOwner >= 0 && g.players[previousOwner].bot) {
+    if (a.type === 'end' && g.owner < 0)
+      return { seat: previousOwner, face: character(g.players[previousOwner], previousOwner).cheer };
+    if (a.type === 'set' && g.bank >= 14) return { seat: previousOwner, face: 2 };
+  }
+  if (!style) return null;
+  if (a.type === 'spin')
+    return { seat: i, face: g.spin.result < 0 ? 4 : g.spin.result === 4 ? 2 : style.cheer };
+  if (a.type === 'set' && (g.lastSize >= 3 || (previousOwner >= 0 && g.bank >= 12)))
+    return { seat: i, face: style.cheer };
+  if (a.type === 'use' && g.fx?.blocked) return { seat: i, face: 3 };
+  if (a.type === 'use' && [0, 2, 6].includes(g.fx?.k)) return { seat: i, face: 0 };
+  return null;
+}
 // Bots observe exposed information and their own hand only. Save small pairs
 // for a challenge. Cash out a large pot even if it costs the last few points.
 export function decide(g) {
   const p = current(g),
+    style = character(p, g.turn),
     h = p.hand,
     best = sets(h)[0],
     has = (k) => h.find((i) => power(i) === k);
@@ -901,14 +1016,17 @@ export function decide(g) {
     return {
       type: 'take',
       id:
-        !available(g) || ranked[0]?.gain >= 4 || (ranked[0]?.gain >= 2 && Math.random() < 0.68)
+        !available(g) ||
+        ranked[0]?.gain >= 4 ||
+        (ranked[0]?.gain >= 2 && Math.random() < (style?.market ?? 0.68))
           ? ranked[0]?.id
           : undefined,
     };
   }
-  if (!g.used && g.turn === g.owner && (g.bank >= 12 || p.score + g.bank >= 100)) {
+  if (!g.used && g.turn === g.owner && (g.bank >= (style?.lock ?? 12) || p.score + g.bank >= 100)) {
     if (has(4) != null) return use(4);
-    if (!g.bought && p.score >= 12 && g.bank >= 16 && Math.random() < 0.45) return { type: 'spin', tier: 2 };
+    if (!g.bought && p.score >= 12 && g.bank >= 16 && Math.random() < (style?.spin ?? 0.45))
+      return { type: 'spin', tier: 2 };
   }
   // Early in a large round, a small challenge is likely to be stolen.
   // Accumulate triples unless the pot is about to close or decide the game.
@@ -923,7 +1041,7 @@ export function decide(g) {
     !available(g) ||
     best?.value >= (crowded && g.bank ? 9 : 5) ||
     h.length >= (crowded ? 12 : 9) ||
-    Math.random() < (crowded && g.bank ? 0.065 : 0.22);
+    Math.random() < (crowded && g.bank ? 0.065 : 0.22) * (style?.challenge ?? 1);
   if (!g.played && best && playNow) return { type: 'set', ids: best.ids };
   if (!g.used) {
     const t = g.players
@@ -931,6 +1049,7 @@ export function decide(g) {
       .filter((o) => o.q !== p && !g.passed.includes(o.i) && o.q.hand.length)
       .sort((a, b) => b.q.score - a.q.score)[0]?.i;
     const ready = (k) => has(k) != null && !reason(g, has(k));
+    if (style === traits[5] && ready(2)) return use(2, { target: t, give: h.find((id) => id !== has(2)) });
     if (ready(0)) return use(0, { target: t });
     if (ready(3)) return use(3);
     if (ready(7)) {
@@ -946,7 +1065,14 @@ export function decide(g) {
     if (ready(6) && g.owner !== g.turn && !g.played && !best && g.bank >= 16) return use(6);
     if (ready(2)) return use(2, { target: t, give: h.find((id) => id !== has(2)) });
     if (ready(1) && (!g.bank || !g.passed.length) && available(g) > 3) return use(1);
-    if (!g.bought && p.score >= 8 && !best && g.owner !== g.turn && g.bank >= 10 && Math.random() < 0.4)
+    if (
+      !g.bought &&
+      p.score >= 8 &&
+      !best &&
+      g.owner !== g.turn &&
+      g.bank >= 10 &&
+      Math.random() < (style?.spin ?? 0.4)
+    )
       return { type: 'spin', tier: p.score >= 18 ? 1 : 0 };
   }
   return { type: 'end' };

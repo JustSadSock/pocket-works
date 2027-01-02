@@ -276,6 +276,61 @@ export function createTable(el, project) {
     reactions.set(i, { time: clock, mood });
     wake();
   }
+  // Small 3D speech tokens are visual events. They never capture a card
+  // touch or enter the layout, and several seats can react at once.
+  const bubbles = new Map();
+  function emote(seat, face, mine) {
+    if (to?.screen !== 'play') return;
+    const key = mine ? 'myToken' : 'friend' + seat;
+    if (!pieces.has(key)) return;
+    const old = bubbles.get(seat);
+    if (old) dispose(old.mesh);
+    const mesh = solid({ kind: 'reaction', face, bubble: true }, sides);
+    scene.add(mesh);
+    bubbles.set(seat, { mesh, key, mine, start: clock, face });
+    react(seat, ['laugh', 'wave', 'startle', 'steam', 'loss', 'cool'][face]);
+    wake();
+  }
+  function drawCheers() {
+    for (const [seat, b] of bubbles) {
+      const { mesh, key, mine, start, face } = b,
+        anchor = pieces.get(key);
+      const t = clamp((clock - start) / 1840);
+      if (t === 1 || to.screen !== 'play' || !anchor || anchor.out) {
+        dispose(mesh);
+        bubbles.delete(seat);
+        continue;
+      }
+      active = true;
+      const lean = reduce.matches ? 0 : Math.sin(9 * t) * Math.sin(Math.PI * t);
+      const f = anchor.now.k;
+      mesh.position.copy(anchor.mesh.position);
+      if (mine) mesh.position.add(new T.Vector3(1, 10, 59 + lean * 4));
+      else {
+        const side = Math.sign(mesh.position.x) || 1;
+        if (f < 0.71) {
+          mesh.position.z += 210 * f + 46 + lean * 7;
+          mesh.position.y += 11 * f;
+        } else {
+          mesh.position.x -= side * (59 * f + 21);
+          mesh.position.z += 152 * f + 26 + lean * 7;
+          mesh.position.y -= 23 * f;
+        }
+        const projected = mesh.position.clone().project(cam);
+        if (projected.y > 0.85) {
+          projected.y = 0.85;
+          mesh.position.copy(projected.unproject(cam));
+        }
+      }
+      mesh.quaternion.copy(cam.quaternion);
+      mesh.rotateZ((face === 3 ? Math.sin(t * 64) * 0.13 : 0.14) * lean);
+      if (face === 0) mesh.translateY(lean * Math.cos(t * 35) * 7);
+      const pop = reduce.matches
+        ? 1
+        : Math.min(1, t * 9, (1 - t) * 7) * (1 + 0.16 * Math.sin(t * 30) * Math.exp(-t * 6));
+      mesh.scale.setScalar(pop * (mine ? 0.76 : Math.min(1.24, 0.69 + f * 0.56)));
+    }
+  }
   function stopEffect() {
     fx?.dispose();
     fx = null;
@@ -1033,6 +1088,10 @@ export function createTable(el, project) {
         lamp.visible = o.stored != null && (reduce.matches || elapsed >= hold);
         if (!reduce.matches && (t < 1 || elapsed < hold)) active = true;
       }
+      if (o.kind === 'reaction' && !reduce.matches && !o.out) {
+        mesh.translateZ(Math.sin(now * 3 + o.face) * 1.45);
+        mesh.rotateZ(Math.sin(now * 2 + o.face) * 0.055);
+      }
       if (mesh.userData.bell) {
         const { dome, button, waves } = mesh.userData.bell;
         const p = clamp((clock - ringAt) / 980);
@@ -1069,7 +1128,10 @@ export function createTable(el, project) {
         const h = hover === id && o.cmd ? 1 : 0;
         o.hover += (h - o.hover) * (1 - Math.exp(-dt / 83));
         if (Math.abs(o.hover - h) > 0.012) active = true;
-        if (o.hover > 0.005 && ['key', 'card', 'casino', 'die', 'coin', 'marker'].includes(o.kind)) {
+        if (
+          o.hover > 0.005 &&
+          ['key', 'card', 'casino', 'die', 'coin', 'marker', 'reaction'].includes(o.kind)
+        ) {
           mesh.translateZ(o.hover * (o.kind === 'card' ? 9 : 4));
           mesh.rotateX(o.hover * 0.04);
         }
@@ -1142,6 +1204,7 @@ export function createTable(el, project) {
       if (fx.draw(clock - fx.start)) active = true;
       else stopEffect();
     }
+    drawCheers();
     render.shadowMap.autoUpdate = !(orbit && !active);
     if (defer) scene.updateMatrixWorld();
     else render.render(scene, cam);
@@ -1240,6 +1303,7 @@ export function createTable(el, project) {
       }
       wake();
     },
+    emote,
     wave: (i) => react(i, 'wave'),
     animate(g, me, fast) {
       stopEffect();
