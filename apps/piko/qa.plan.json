@@ -9,6 +9,7 @@
         "rules.test.mjs",
         "actors.test.mjs",
         "hands.test.mjs",
+        "reels.test.mjs",
         "online.test.mjs"
       ]
     },

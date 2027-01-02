@@ -1287,7 +1287,7 @@ export function layout(u, W, H) {
         'cabinet' + j,
         'casino',
         x - 3,
-        y + (result ? (u.spinning ? 302 : 164) : 169) - (sel ? 1 : 0),
+        y + (result ? (u.spinning ? 308 : 161) : 169) - (sel ? 1 : 0),
         sel ? 23 : 18,
         96,
         124,
@@ -1343,25 +1343,48 @@ export function layout(u, W, H) {
       btn('close', 'К столу', mid, y + 503, w, 45, 'exitCasino', green);
     } else if (!u.spinning) {
       const n = result.result;
+      const trayTint = ['#166d6b', '#922b49', '#482674'][result.tier];
+      if (n >= 0)
+        prop(
+          'prizeTray',
+          'platter',
+          mid,
+          y + (n ? 337 : 325),
+          10,
+          n ? 134 : Math.min(305, w),
+          n ? 180 : 145,
+          6,
+          { tint: trayTint, tag: 'tray' + result.tier }
+        );
       if (n > 0) {
         tile('prizeCard', 111 + n - 4, mid, y + 337, 107, null, {
-          z: 19,
+          z: 22,
           base: 11,
           from: { x: mid, y: y + 200, z: 82, k: 0.2 },
-          flip: true,
+          dispense: 'cabinet' + result.tier,
+          ms: 740,
         });
       } else {
-        if (n === 0)
-          for (let j = 0; j < 5; j++)
-            chip('jackpot' + j, mid + (j - 2) * 40, y + 318 + Math.abs(j - 2) * 14, 52, 15 + j * 3, false, {
-              delay: 65 * j,
-              from: { x: mid, y: y + 158, z: 91, k: 0.24 },
+        if (n === 0) {
+          // Prices are in half-points. Double the stake in whole coins.
+          const count = reels[result.tier].cost;
+          const cols = count > 5 ? count / 2 : count;
+          for (let j = 0; j < count; j++) {
+            const dx = (j % cols) - (cols - 1) * 0.5;
+            const row = count > 5 ? Math.floor(j / cols) - 0.5 : 0;
+            chip('jackpot' + j, mid + dx * 55, y + 320 + row * 57 + Math.abs(dx) * 6, 49, 21, false, {
+              dispense: 'cabinet' + result.tier,
+              delay: 42 * j,
+              ms: 650,
+              from: { x: mid, y: y + 185, z: 89, k: 0.22 },
             });
+          }
+        }
         text(
           'outcome',
           n === 0 ? '+' + fmt(reels[result.tier].cost * 2) : 'Пусто',
           mid,
-          y + (n === 0 ? 409 : 353),
+          y + (n === 0 ? 428 : 353),
           w,
           33,
           white,
@@ -1376,6 +1399,7 @@ export function layout(u, W, H) {
       d = mine.dream || {};
     const locked = d.bet != null;
     const picked = d.bet ?? u.guess;
+    view.ticket = picked;
     const { y, w } = panel(
       locked ? 'Ставка принята' : picked == null ? 'Кто возьмёт банк?' : 'Ваша ставка',
       556,
@@ -1478,8 +1502,10 @@ export function layout(u, W, H) {
         top: gold,
         edge: '#864022',
       });
-      face(picked, mid - w / 2 + 39, y + 152, 64, null);
-      text('selection', player, mid - 10, y + 152, w - 172, 20, navy, 22);
+      if (locked)
+        prop('escrow', 'platter', mid, y + 274, 10, Math.min(305, w - 6), 91, 6, { tint: '#136961' });
+      face(picked, locked ? mid - 99 : mid - w / 2 + 39, y + (locked ? 274 : 152), 64, null);
+      text('selection', player, mid - (locked ? 45 : 10), y + 152, w - (locked ? 110 : 172), 20, navy, 22);
       sign('rate', [rateText(offer.odds)], mid + w / 2 - 55, y + 152, 20, 87, 43, 19, {
         color: blue,
         fg: gold,
@@ -1498,7 +1524,7 @@ export function layout(u, W, H) {
         14
       );
       const max = locked ? stake : Math.min(offer.limit, Math.floor(mine.score / 2));
-      const cx = mid - 30,
+      const cx = mid - (locked ? 1 : 30),
         yy = y + 265;
       if (!locked) {
         for (const side of [-1, 1]) {
@@ -1529,21 +1555,38 @@ export function layout(u, W, H) {
           });
         });
       }
-      const stackY = locked ? y + 287 : yy + 12;
+      const stackY = locked ? y + 280 : yy + 12;
       const diam = locked ? 51 : 42;
       const count = enough || locked ? stake : 0;
       for (let j = 0; j < count; j++) {
         const col = count > 5 ? Math.floor(j / 5) : 0;
         const dx = count > 5 ? (col - 0.5) * diam : 0;
-        chip('wager' + j, cx + dx, stackY - (j % 5) * 3, diam, 18 + (j % 5) * diam * 0.148, false, {
-          delay: j * 22,
-          stakeCoin: true,
-          booked: locked,
-          from: { x: mid + w * 0.25, y: y + 209, z: 85, scale: 0.55 },
-          ms: 395,
-        });
+        chip(
+          'wager' + j,
+          cx + dx,
+          stackY - (j % 5) * 3,
+          diam,
+          (locked ? 22 : 18) + (j % 5) * diam * 0.148,
+          false,
+          {
+            delay: j * (locked ? 37 : 22),
+            stakeCoin: true,
+            booked: locked,
+            from: { x: mid + w * 0.25, y: y + 209, z: 85, scale: 0.55 },
+            ms: locked ? 570 : 395,
+          }
+        );
       }
-      text('stakeTotal', String(stake), mid + 42, locked ? y + 279 : yy, 65, 39, gold, 18);
+      text(
+        'stakeTotal',
+        String(stake),
+        mid + (locked ? 99 : 42),
+        locked ? y + 274 : yy,
+        65,
+        39,
+        gold,
+        locked ? 26 : 18
+      );
       if (locked) text('debited', 'Списано  −' + stake, mid, y + 333, w, 18, white, 14);
       else if (!max) text('emptyWallet', 'Сначала заработайте монету', mid, y + 331, w, 17, white, 14);
       const out = g.passed.includes(picked);
@@ -1748,7 +1791,18 @@ export function layout(u, W, H) {
       label: 'Позвать чайку',
       a: -0.11,
     });
-    if (s === 'shop' && u.payout) list.at(-1).cmd = null;
+    const usher = list.at(-1);
+    if (s === 'shop') {
+      usher.watch = u.tier;
+      if (u.payout) {
+        usher.cmd = null;
+        const cash = u.reelResult?.result === 0;
+        usher.x = mid + (u.spinning ? -116 : cash ? 117 : 113);
+        usher.y = cy + (u.spinning ? -221 : cash ? -80 : 33);
+        usher.scale = u.spinning ? 1.15 : 1.46;
+        usher.result = u.spinning ? null : u.reelResult?.result;
+      }
+    } else if (players[u.casinoSeat ?? viewer]?.dream?.bet != null) usher.booked = true;
   }
   if (!hero && !play) {
     const tray = list.find((o) => o.id === 'board'),

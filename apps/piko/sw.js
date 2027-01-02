@@ -1,10 +1,10 @@
 const CACHE_PREFIX = 'piko-';
-const CACHE_NAME = 'piko-v1.15.0';
-const APP_VERSION = '1.15.0';
+const CACHE_NAME = 'piko-v1.16.0';
+const APP_VERSION = '1.16.0';
 const RELEASE_DATE = '2027-01-02';
 const CACHE_PROTOCOL = 2;
 const RELEASE_NOTES = [
-  'Персонажи ловят карты лапками, следят за полётом и складывают выигрыш в стопки. Проведите пальцем по монетке, чтобы её закрутить, или погладьте соседа по голове. У победителя свой танец.',
+  'Полоски на автомате закреплены. У «Бухты», «Вишни» и «Короны» появились свои рычаги и барабаны. Чайка-крупье встречает выигрыш, а монеты и карты выезжают на поднос.',
 ];
 const APP_SHELL = [
   './',
@@ -27,6 +27,7 @@ const APP_SHELL = [
   '../../shared/capabilities/cantica-achievements.js',
   '../../shared/capabilities/blockies-achievements.js',
   './studio.js',
+  './reels.js',
   './materials.js',
   './rules.js',
   './collection.js',
@@ -149,7 +150,9 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
         )
       )
       .then(() => self.clients.claim())

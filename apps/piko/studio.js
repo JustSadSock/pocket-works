@@ -2,7 +2,7 @@ import * as T from './assets/table.min.js';
 import { stockGeometry } from './paper.js';
 import { actor, portrait, forepaws } from './actors.js';
 import { finishMaterial } from './materials.js';
-import { reels, symbols } from './rules.js';
+import { stripFor, intake, hatch } from './reels.js';
 import { cloth, card, reelIcon, type } from './print.js';
 import { gold, inks, navy, white } from './art.js';
 // Piko has one WebGL surface. CPU renderers pay the texture filtering and
@@ -733,7 +733,49 @@ function lagoon(g) {
   const mark = m.finish(false);
   g.userData.pond = { pole, line, cork, waves, fish, mark };
 }
-// Individual cabinets. Each wheel is a turning octagon with its own strip.
+// A single continuous printed band wraps a true cylinder. The seam
+// sits between icons. No overlapping flat plates at octagon corners.
+function drums(g, o) {
+  const strip = stripFor(o);
+  const sheet = canvas(
+    100,
+    800,
+    (c) => {
+      c.fillStyle = '#fffae7';
+      c.fillRect(0, 0, 100, 800);
+      for (const [i, key] of strip.entries()) {
+        const y = i * 100 + 50;
+        if (o.kiosk && key === 8) {
+          type(c, '7', 50, y + 3, 108, '#ae193d', 78);
+          type(c, '7', 50, y - 2, 104, '#ff483d', 75);
+        } else reelIcon(c, key, 50, y, 85);
+      }
+      const edge = c.createLinearGradient(0, 0, 100, 0);
+      for (const [k, color] of [
+        [0, '#70340942'],
+        [0.09, '#d3a36215'],
+        [0.52, '#fff7ed00'],
+        [0.93, '#a0632818'],
+        [1, '#69311152'],
+      ])
+        edge.addColorStop(k, color);
+      c.fillStyle = edge;
+      c.fillRect(0, 0, 100, 800);
+    },
+    o.kiosk ? 0.86 : 1.55
+  );
+  const coating = new T.MeshPhongMaterial({ map: texture(sheet), shininess: 19, specular: 0x13100d });
+  return [-25, 0, 25].map((x) => {
+    const geo = new T.CylinderGeometry(25, 25, 24.45, 64, 1, true, pi / 8).rotateZ(pi / 2);
+    // The cylinder's axis is now X. Rotate the UV coordinates with it.
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getY(i), uv.getX(i));
+    const wheel = place(g, new T.Mesh(geo, coating), x, 0, 28);
+    wheel.receiveShadow = true;
+    return { wheel, strip };
+  });
+}
+
 function casino(g, o) {
   const tier = o.tier,
     m = model(g, 62);
@@ -781,18 +823,18 @@ function casino(g, o) {
   );
   for (const side of [-1, 1]) {
     m.slab(side * 40, 0, 40, 5, 60, 25, 2, trim);
-    m.slab(0, side * (o.kiosk ? 30 : 26), 42, 83, 6, o.kiosk ? 12 : 26, 2, trim);
+    m.slab(0, side * (o.kiosk ? 30 : 26), o.kiosk ? 42 : 46, 83, 6, o.kiosk ? 12 : 14, 2, trim);
     m.oval(side * 39, 0, 56, 3.7, 3.7, 3, '#ff4438');
     if (tier > 0)
       for (let j = 0; j < 3; j++) m.oval(side * (35 - j * 3), top - 1 + j * 3, 27, 3, 3, 3, '#fff396');
   }
   if (tier === 1) {
     for (const side of [-1, 1]) {
-      m.oval(side * 8, top + 6, 22, 8, 8, 7, '#e92539');
-      m.oval(side * 8 - 2, top + 9, 28, 2, 2, 1, white);
-      m.slab(side * 4, top + 15, 21, 2, 14, 3, 1, pine, 0, side * 0.52);
+      m.oval(side * 8, top + 8, 44, 9, 9, 8, '#e92539');
+      m.oval(side * 8 - 2, top + 11, 51, 2, 2, 1, white);
+      m.slab(side * 4, top + 16, 44, 3, 15, 3, 1, pine, 0, side * 0.52);
     }
-    m.oval(-6, top + 21, 24, 8, 3, 3, '#66cc42', 0, 0, -0.26);
+    m.oval(-6, top + 22, 46, 9, 4, 4, '#66cc42', 0, 0, -0.26);
   } else if (tier === 2) {
     for (let i = -1; i <= 1; i++) {
       const h = i === 0 ? 21 : 15;
@@ -809,65 +851,98 @@ function casino(g, o) {
   }
   m.oval(47, -23, 22, 6, 7, 7, trim);
   m.finish();
-  const wheels = [];
-  const strip = o.kiosk
-    ? [0, 4, 5, 6, 7, -1, 8, 0]
-    : [
-        [-1, 5, 0, 6, 5, -1, 0, 5],
-        [-1, 6, 7, 0, 4, 5, 6, 7],
-        [-1, 4, 0, 7, 4, 6, 0, 7],
-      ][tier];
-  const prints = new Map();
-  for (let j = 0; j < 3; j++) {
-    const x = (j - 1) * 25,
-      wheel = place(g, new T.Group(), x, 0, 28);
-    const stock = model(wheel);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * pi) / 4,
-        key = strip[i];
-      if (!prints.has(key))
-        prints.set(
-          key,
-          canvas(
-            92,
-            80,
-            (c) => {
-              c.fillStyle = '#fff9e1';
-              c.fillRect(0, 0, 92, 80);
-              if (o.kiosk && key === 8) {
-                type(c, '7', 46, 42, 94, '#bd152e', 77);
-                type(c, '7', 46, 38, 91, '#ff422f', 75);
-              } else reelIcon(c, key, 46, 40, 77);
-            },
-            o.kiosk ? 0.87 : 1.35
-          )
-        );
-      print(wheel, prints.get(key), 24.5, 20.02, 0, 0, -24 * Math.sin(a), 24 * Math.cos(a), false, a);
+  // Separate material batches keep wood, metal and enamel distinct.
+  if (!o.kiosk) {
+    const shoe = model(g, 31, false, tier === 0 ? 'maple' : 'enamel');
+    const base = ['#9b4b25', '#bc182e', '#441250'][tier];
+    shoe.slab(0, -57, 27, 98, 15, 33, 5, base);
+    shoe.slab(0, -58, 44, 92, 5, 3, 1, trim);
+    for (const side of [-1, 1]) {
+      const x = side * 42;
+      shoe.slab(x, 1, 32, 11, 93, 21, 4, base);
+      if (tier === 0) {
+        shoe.slab(x, 0, 44, 7, 81, 5, 2, '#c77839');
+        for (const y of [-33, 34]) shoe.lathe(x, y, 48, 2, 2, 2, gold);
+      } else if (tier === 1) {
+        for (let j = 0; j < 3; j++) shoe.slab(x, 31 + j * 5, 42, 14 - j * 2, 3, 7, 1, white, 0, -side * 0.25);
+      } else {
+        shoe.slab(x, 0, 46, 7, 83, 9, 3, trim);
+        for (const y of [-32, 32]) shoe.slab(x, y, 51, 9, 9, 4, 2, '#ff3865', 0, pi / 4);
+      }
     }
-    stock.add(new T.CylinderGeometry(23.7, 23.7, 24, 16), white, 0, 0, 0, 0, 0, pi / 2);
-    stock.finish(false);
-    wheels.push({ wheel, strip });
+    shoe.finish();
+    const plate = model(g, 76, false, 'metal');
+    plate.slab(hatch.x, hatch.y, 38, 56, 13, 6, 3, trim);
+    plate.slab(hatch.x, hatch.y, 41, 50, 9, 3, 2, navy);
+    plate.slab(0, -51, 42, 78, 3, 11, 1, trim);
+    plate.lathe(intake.x, intake.y, 38, 9.9, 9.9, 5, trim);
+    plate.lathe(intake.x, intake.y, 41, 7.8, 7.8, 2, edge);
+    plate.slab(intake.x, intake.y, 42, 3.3, 13.6, 2, 1, '#241528');
+    for (const side of [-1, 1]) {
+      const x = side * 12.5;
+      plate.slab(x, 0, 54, 1.25, 48, 2, 0.55, '#b57833');
+    }
+    if (tier === 0) {
+      plate.ring(0, top + 11, 43, 12, 2.4, trim);
+      for (let j = 0; j < 4; j++) plate.slab(0, top + 11, 43, 2.7, 34, 3, 1, trim, 0, (pi * j) / 4);
+      plate.lathe(0, top + 11, 45, 4, 5, 3, navy);
+    }
+    plate.finish();
   }
+  const wheels = drums(g, o);
   if (o.kiosk) {
     for (const side of [-1, 1]) m.slab(0, side * 28, 48, 77, 4, 3, 1, edge);
     m.slab(0, -42, 39, 52, 8, 6, 2, edge);
     m.slab(0, -41, 43, 43, 4, 2, 1, navy);
   }
+  // Finish the fixed rails and payout slot before creating any lamps.
+  // Each lamp owns only its lens, with its pivot at the lens centre.
+  m.finish();
   const bulbs = [];
   for (let i = 0; i < 5 + tier * 2; i++) {
     const x = (i - 2 - tier) * (tier === 0 ? 15 : tier === 1 ? 11 : 9);
-    m.oval(x, -31, 47, 2.5, 2.5, 2.5, i % 2 ? white : '#ffe86b');
     const lamp = place(g, new T.Group(), x, -31, 47);
-    place(lamp, m.finish(false), -x, 31, -47);
+    const lens = model(lamp);
+    lens.oval(0, 0, 0, 2.5, 2.5, 2.5, i % 2 ? white : '#ffe86b');
+    lens.finish(false);
     bulbs.push(lamp);
   }
-  const lever = place(g, new T.Group(), 49, -22, 22),
-    stick = model(lever);
+  const lever = place(g, new T.Group(), 49, -22, 27);
+  const stick = model(lever, 79, false, 'metal');
+  stick.oval(1, 0, 0, 7, 8, 8, edge);
   stick.lathe(2, 18, 0, 2.5, 2.5, 39, trim, pi / 2);
-  stick.oval(2, 37, 0, 7, 7, 7, tier === 1 ? gold : '#ff3849');
-  stick.oval(0, 40, 6, 2, 2, 1, white);
+  stick.lathe(2, 6, 0, 4, 5, 9, trim, pi / 2);
   stick.finish();
-  g.userData.casino = { wheels, bulbs, lever };
+  const cap = place(lever, new T.Group(), 2, 37, 0);
+  const knob = model(cap, 60);
+  if (!o.kiosk && tier === 0) {
+    knob.slab(0, 0, 0, 16, 8, 9, 3, '#b05c32');
+    for (const sign of [-1, 1]) knob.oval(sign * 7, 0, 0, 3, 5, 5, trim);
+  } else if (!o.kiosk && tier === 2) {
+    knob.lathe(0, 0, 0, 7, 9, 6, trim);
+    knob.add(new T.CylinderGeometry(4.5, 7, 6, 8), '#fd225c', 0, 0, 5, pi / 2);
+    knob.oval(-1, 2, 8, 2, 1, 1, white);
+  } else {
+    knob.oval(0, 0, 0, 7.7, 7.7, 7.7, '#ed203b');
+    knob.oval(-2, 3, 6.3, 2, 2, 1, white);
+  }
+  knob.finish();
+  let feed, door;
+  if (!o.kiosk) {
+    feed = place(g, new T.Group(), 0, 0, 0);
+    const coin = model(feed, 67, false, 'metal');
+    coin.lathe(0, 0, 0, 7.7, 7.7, 1.9, gold);
+    coin.ring(0, 0, 1, 6.4, 0.75, '#ffeb90');
+    for (let j = 0; j < 3; j++) coin.slab(0, 0, 1.2, 8, 1.1, 0.8, 0.35, '#b8731a', 0, (pi * j) / 3);
+    coin.finish(false);
+    feed.visible = false;
+    door = place(g, new T.Group(), hatch.x, hatch.y + 4, hatch.z + 1);
+    const flap = model(door, 51);
+    flap.slab(0, -3.3, 0, 47, 6.3, 2, 1, edge);
+    flap.slab(0, -5, 1, 36, 1.35, 1, 0.5, trim);
+    flap.finish(false);
+  }
+  g.userData.casino = { wheels, bulbs, lever, cap, feed, door };
 }
 function canopy(m, w, y, z) {
   const stripe = w / 9;
@@ -1005,6 +1080,10 @@ function gull(g) {
     bill = '#ff962a',
     ivory = '#fff9e8';
   body.oval(0, -3, 0, 22, 20, 17, ivory);
+  body.oval(0, -13, 2, 21, 11, 16, plum);
+  for (const s of [-1, 1]) body.oval(6 * s, -11, 18, 6.8, 5, 4, '#ec413e', 0, 0, s * 0.19);
+  body.oval(0, -11, 21, 3, 3, 3, gold);
+  body.lathe(0, -18, 18, 1.8, 1.8, 1.5, gold);
   for (const side of [-1, 1]) {
     body.oval(side * 10, -23, 4, 8, 4, 8, bill);
     const wing = place(g, new T.Group(), side * 17, 2, 0);
@@ -1271,6 +1350,14 @@ export function solid(o, sides) {
       );
     }
     print(g, o.pic, w * 0.88, h * 0.88, w * 0.44, 0, 0, d / 2 + 0.06, false, 0, 0, 'metal');
+  } else if (kind === 'platter') {
+    // Recessed baize insert, raised lip and corner rivets.
+    m.slab(0, 0, 0, w, h, d, 6, '#823649');
+    m.slab(0, 0, 3, w - 3, h - 3, 6, 3, gold);
+    m.slab(0, 0, 5.5, w - 10, h - 10, 3, 1.5, '#102840');
+    m.slab(0, 0, 6.2, w - 15, h - 15, 3, 1.5, o.tint);
+    for (const x of [-1, 1])
+      for (const y of [-1, 1]) m.oval(x * (w / 2 - 6), y * (h / 2 - 6), 7, 2.6, 2.6, 1.8, white);
   } else if (kind === 'stand') {
     m.slab(0, 0, 0, w, h, d, Math.min(d * 0.4, 7), o.edge || caramel);
     m.slab(0, 0, d * 0.35, w - 5, h - 5, d * 0.5, 3, o.tint || birch);
