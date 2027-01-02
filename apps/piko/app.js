@@ -1,3 +1,4 @@
+import { stops } from './reels.js';
 import { collection, progress, unlocked } from './collection.js';
 import { profiles } from './profile.js';
 import { installMobileRuntime } from '../../shared/mobile-runtime.js';
@@ -97,7 +98,7 @@ const network = rooms({
 });
 const workshop = createWorkshopMode({
   appName: 'Пико',
-  version: '1.15.0',
+  version: '1.16.0',
   cachePrefix: 'piko-',
   storageNamespace: 'pocket-works:piko',
   onReset() {
@@ -596,9 +597,10 @@ function revealSpin(before, g, a) {
 function spinSound(ms) {
   if (ms < 200) return;
   play('key');
-  play('roll', 0.1, 1.35);
+  play('coin', ms * 0.000098, 1.2);
+  play('roll', ms * 0.000172, 1.35);
   play('roll', ms * 0.00041, 1.12);
-  for (let j = 0; j < 3; j++) play('key', ms * (0.000705 + j * 0.000146), 0.83 + j * 0.16);
+  for (let j = 0; j < 3; j++) play('key', (ms * stops[j]) / 1000, 0.83 + j * 0.16);
 }
 function animatePower(g) {
   const { actor, target, blocked } = g.fx;
@@ -1197,7 +1199,6 @@ function action(cmd) {
     return;
   }
   if (cmd.startsWith('tier')) {
-    table.nudge('cabinet' + id);
     u.tier = id;
     play('key');
     refresh();

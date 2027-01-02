@@ -1,3 +1,4 @@
+import { driveCabinet, hatch } from './reels.js';
 import { performanceFor, pose } from './effects.js';
 import * as T from './assets/table.min.js';
 import { contactLayer } from './materials.js';
@@ -497,6 +498,12 @@ export function createTable(el, project) {
       if (o.kind === 'pond') {
         o.since = same && old.state === o.state ? old.since : clock;
       }
+      if (o.kind === 'gull') {
+        o.cueAt =
+          old && old.result === o.result && old.watch === o.watch && old.booked === o.booked
+            ? old.cueAt
+            : clock;
+      }
       if (o.kind === 'casino') {
         const fresh = old && o.spin && old.spin?.seq !== o.spin.seq;
         const { wheels } = o.mesh.userData.casino;
@@ -510,7 +517,7 @@ export function createTable(el, project) {
       o.release = old?.release;
       if (o.stakeCoin)
         o.drop = same && old.booked === o.booked && !old.out ? old.drop : clock + (o.delay || 0);
-      if (o.kind === 'casino') o.latch = old?.focused === o.focused ? old?.latch : clock;
+      if (o.kind === 'casino') o.latch = old?.focused === o.focused ? (old?.latch ?? clock) : clock;
       if (o.id === 'merchant' && !old) react(o.seat, 'wave');
       const entry = o.mount
         ? end
@@ -903,8 +910,17 @@ export function createTable(el, project) {
         const t = clamp((clock - o.drop) / 620);
         if (t < 1) active = true;
         b.q.multiply(turn(X, (o.booked ? 2 : 1) * 2 * Math.PI * ease(clamp(t * 1.59))));
+        if (o.booked) {
+          const reach = Math.sin(t * Math.PI) ** 2;
+          // Arc past the bettor's portrait before the chips stack in order.
+          const marker = pieces.get('bettor' + to.ticket);
+          if (marker) {
+            b.x = mix(b.x, marker.end.x, reach * 0.85);
+            b.y += reach * 19;
+          }
+        }
         b.z += o.booked
-          ? Math.sin(Math.PI * t) * 36
+          ? Math.sin(Math.PI * t) * 67
           : Math.abs(Math.sin(Math.PI * Math.max(0, t - 0.59) * 5)) * 29 * (1 - t);
       }
       if (o.explosion != null) {
@@ -988,6 +1004,27 @@ export function createTable(el, project) {
         o.mesh.userData.erase = false;
       }
       if (o.kind === 'coin' && !o.mount && !o.out) b.z = o.alt;
+      if (o.dispense && t < 1 && !o.out) {
+        const cabinet = pieces.get(o.dispense)?.mesh;
+        if (cabinet) {
+          // The machine is sliding back as it pays. Sample its live outlet
+          // in the shared easel coordinates, not a cached screen position.
+          const slot = new T.Vector3(hatch.x, hatch.y, hatch.z + 1)
+            .multiplyScalar(cabinet.scale.x)
+            .applyQuaternion(cabinet.quaternion)
+            .add(cabinet.position);
+          const coin = o.kind === 'coin',
+            lift = Math.sin(Math.PI * t);
+          for (const axis of ['x', 'y', 'z']) b[axis] = mix(slot[axis], o.end[axis], e);
+          b.z += lift * (coin ? 112 : 95);
+          b.y -= lift * (coin ? 20 : 26);
+          b.k = mix(0, o.end.k, ease(clamp(t * 1.45)));
+          b.q = cabinet.quaternion.clone().slerp(o.end.q, e);
+          b.q.multiply(turn(X, coin ? Math.PI * 2 * e : -1.02 * (1 - e)));
+          b.q.multiply(turn(Z, lift * (coin ? o.end.x * 0.0017 : -0.13)));
+          if (!coin) flex = 0.36 * lift;
+        }
+      }
       if (o.roll && !o.out) {
         const samples = o.roll.poses;
         const jump = o.launch ? clamp(t / 0.165) : 1;
@@ -1111,14 +1148,34 @@ export function createTable(el, project) {
         mesh.translateX(216 * flight * flight);
         mesh.translateY(28 * flight + idle * 2.2);
         mesh.translateZ(flight * 63);
+        const p = reduce.matches ? 1 : clamp((clock - o.cueAt) / 1170);
+        const beat = Math.sin(Math.PI * p) ** 2;
+        const win = o.result >= 0 || o.booked;
+        const shrug = o.result < 0;
+        const clap = win ? beat * (0.72 - 0.55 * Math.cos(8 * Math.PI * p)) : 0;
+        const hop = Math.sin(Math.PI * e);
+        if (p < 1) active = true;
+        mesh.translateZ(74 * hop + clap * 19);
+        mesh.translateY(28 * hop + clap * 8);
+        mesh.rotateZ(shrug ? beat * 0.31 : clap * -0.14);
         mesh.rotateZ(0.28 * Math.sin(t * 2 * Math.PI));
         head.rotation.z = 0.14 * Math.sin(now * 1.4) + 0.22 * idle;
         head.rotation.y = 0.25 * Math.sin(now * 2.1);
-        head.rotation.x = 0.12 * idle - 0.12 * flight;
+        head.rotation.x = 0.12 * idle - 0.12 * flight + 0.28 * clap + 0.32 * beat * (shrug ? 1 : 0.32);
+        if (o.result != null) head.rotation.y -= 0.46;
+        else if (o.watch != null) head.rotation.y += 0.27 * (o.watch + 1) * beat;
+        if (shrug) head.rotation.y += Math.sin(p * 6 * Math.PI) * beat * 0.39;
         wings.forEach(
           (wing, i) =>
             (wing.rotation.z =
-              (i ? 1 : -1) * (-1.23 + 0.16 * idle + flight * (1.6 + Math.sin(t * Math.PI * 16) * 1.05)))
+              (i ? 1 : -1) *
+              (-1.23 +
+                0.88 * hop +
+                1.16 * clap +
+                (shrug ? 0.81 * beat : 0) +
+                (o.result != null && !i ? 0.72 : 0) +
+                0.16 * idle +
+                flight * (1.6 + Math.sin(t * Math.PI * 16) * 1.05)))
         );
       }
       if (mesh.userData.lights)
@@ -1133,7 +1190,7 @@ export function createTable(el, project) {
           mesh.translateY(3.6 * wave);
           mesh.rotateZ(0.029 * wave);
         }
-        if (o.id === 'marquee') mesh.rotateZ(0.013 * Math.sin(now * 1.9));
+
         if (o.id === 'stock' && o.cmd && !drag) mesh.rotateZ(0.012 * Math.sin(now * 2.45));
       }
       if (mesh.userData.calf) {
@@ -1209,60 +1266,7 @@ export function createTable(el, project) {
           }
         });
       }
-      if (mesh.userData.casino) {
-        const { wheels, bulbs, lever } = mesh.userData.casino;
-        const t = o.run ? clamp((clock - o.run.time) / (o.msRoll || 2100)) : 1;
-        if (t < 1) active = true;
-        const pull = Math.sin(Math.PI * clamp(t * 3.5));
-        const idle = !reduce.matches && !o.spin;
-        const wobble = idle ? Math.sin(now * 2.8 + o.tier * 1.5) : 0;
-        const latch = reduce.matches ? 1 : clamp((clock - (o.latch ?? -1500)) / 720);
-        const bump = o.focused ? Math.sin(latch * 12) * Math.exp(-latch * 4) * (1 - latch) : 0;
-        if (o.focused && latch < 1) active = true;
-        const rebound = Math.max(t - 0.29, 0);
-        lever.rotation.x =
-          0.17 +
-          1.46 * pull +
-          0.16 * wobble +
-          0.8 * bump -
-          Math.sin(45 * rebound) * Math.exp(-18 * rebound) * 0.32;
-        if (o.focused) mesh.translateZ(3 + 1.5 * wobble + 11 * bump);
-        mesh.rotateX(0.06 * bump);
-        mesh.rotateZ(pull * 0.026);
-        wheels.forEach(({ wheel, strip }, j) => {
-          const result = o.spin?.result;
-          const icon =
-            result == null
-              ? o.kiosk
-                ? 8
-                : [5, 7, 4][o.tier]
-              : result < 0
-                ? [
-                    [5, 0, -1],
-                    [7, -1, 6],
-                    [4, 0, -1],
-                  ][o.tier][j]
-                : result;
-          const phase = (-strip.indexOf(icon) * Math.PI) / 4 + (o.kiosk ? -0.57 : 0);
-          if (!o.run || t >= 1) {
-            wheel.rotation.x =
-              phase + (idle ? 0.047 * Math.sin(now * 2.1 + j * 1.28 + o.tier) + bump * 0.38 : 0);
-            return;
-          }
-          const start = o.run.starts[j];
-          const stop = phase + (3 + j + Math.ceil((start - phase) / (Math.PI * 2))) * Math.PI * 2;
-          const p = clamp((t - 0.055 - j * 0.018) / (0.65 + j * 0.128));
-          const smooth = p < 0.18 ? (p * p) / 0.18 : 1 - (1 - p) ** 2 / 0.82;
-          wheel.rotation.x =
-            mix(start, stop, smooth) + Math.sin(clamp((p - 0.82) / 0.18) * Math.PI * 2) * 0.077;
-        });
-        bulbs.forEach((bulb, i) => {
-          const light =
-            t < 1 ? 0.5 + 0.5 * Math.sin(44 * t - i) : 0.5 + 0.5 * Math.sin(now * 4.8 - i + o.tier * 2);
-          bulb.scale.setScalar(0.82 + 0.42 * light);
-          bulb.children[0].material.emissive.setRGB(light * 0.55, light * 0.23, light * 0.08);
-        });
-      }
+      if (mesh.userData.casino && driveCabinet(o, clock, reduce.matches, pressed)) active = true;
       if (mesh.userData.vault) {
         const { door, dial, lamp, at, start, hold } = mesh.userData.vault;
         const elapsed = clock - at;

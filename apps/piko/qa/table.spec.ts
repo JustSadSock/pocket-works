@@ -243,3 +243,44 @@ test('Casino lets a sleeping seat cast and wager coins without revealing the nex
   expect((await read()).screen).toBe('pass');
   expect((await read()).game.hand).toEqual([]);
 });
+
+// Regression for the rails that used to be batched into the first lens.
+// Exercise real Three geometry and real vector printing in the browser.
+test('Cabinet rails and parked reels stay fixed while lamps change brightness', async ({ page }) => {
+  await page.goto('/apps/piko/');
+  const report = await page.evaluate(async () => {
+    const { solid, dispose } = await import(new URL('./studio.js', location.href).href);
+    const { driveCabinet } = await import(new URL('./reels.js', location.href).href);
+    const metrics = [];
+    for (const type of [0, 1, 2, 3]) {
+      const o = { id: 'test', kind: 'casino', tier: Math.min(type, 2), kiosk: type === 3 };
+      const mesh = solid(o);
+      const actor = { ...o, mesh };
+      const { bulbs, wheels } = mesh.userData.casino;
+      const frames = new Set(),
+        angles = new Set(),
+        lights = new Set();
+      let extent = 0;
+      for (let ms = 0; ms < 2600; ms += 51) {
+        driveCabinet(actor, ms, false, null);
+        mesh.updateMatrixWorld();
+        const fixed = [];
+        for (const bulb of bulbs) {
+          bulb.traverse((part: any) => {
+            if (!part.geometry) return;
+            part.geometry.computeBoundingSphere();
+            extent = Math.max(extent, part.geometry.boundingSphere.radius);
+            fixed.push(part.matrixWorld.elements);
+          });
+        }
+        frames.add(JSON.stringify(fixed));
+        angles.add(wheels.map((v: any) => v.wheel.rotation.x).join());
+        lights.add(bulbs[0].children[0].material.emissive.r);
+      }
+      metrics.push([extent < 3, frames.size === 1, angles.size === 1, lights.size > 1]);
+      dispose(mesh);
+    }
+    return metrics;
+  });
+  expect(report).toEqual(Array(4).fill([true, true, true, true]));
+});
